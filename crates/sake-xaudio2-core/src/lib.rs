@@ -31,3 +31,4 @@ pub mod resample;
 pub mod units;
 pub mod voice;
 pub mod xapo;
+pub mod volume_meter;

@@ -40,9 +40,8 @@ use sake_gdiplus_rules::paint::cover::Strip;
 use sake_gdiplus_rules::paint::mix::{Deep, deep};
 use sake_gdiplus_rules::paint::row::Scattered;
 use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
-use crate::pen::{PIXEL, Pen};
-use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, recast};
-use sake_num::low_word;
+use crate::pen::{PIXEL, Pen, Spec};
+use sake_gdiplus_rules::paint::mix::{Blend, Mixer, Tones, low_word, recast};
 use crate::status::{Answer, Status};
 use sake_vector::real::Real;
 
@@ -186,7 +185,7 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
     close(ctx, api, store)?;
     let smoothing = if letters.figure.smooth { SMOOTH } else { ROUGH };
     for rule in &letters.figure.rules {
-        let Some(pen) = Pen::of(solid, rule.width, PIXEL) else { return Ok(Status::InvalidParameter.reply()) };
+        let Some(pen) = Pen::of(Spec { color: solid, width: rule.width, unit: PIXEL }) else { return Ok(Status::InvalidParameter.reply()) };
         let reach = stroke(rule.ends, pen.nib(Real::ONE), (Real::ONE, smoothing), canvas.size);
         match cover_with(ctx, api, &canvas, &letters.brush, reach)? {
             Ok(Status::Ok) => {}

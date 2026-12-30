@@ -8,7 +8,7 @@ use super::headers::{Refusal, apply, split};
 use super::options;
 use super::query::raw;
 use super::url::Target;
-use super::{Entry, Handles, Header, Node, Timeouts, Wire};
+use super::{Entry, Handles, Header, Hinternet, Node, Timeouts, Wire};
 
 fn entry(parent: u32) -> Entry {
     Entry { parent, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }
@@ -85,7 +85,7 @@ proptest! {
         prop_assert!(handle.is_ok());
         if let Ok(handle) = handle {
             let guest = Guest::sole(&mut memory);
-            let answer = options::set(Wire { guest, handles: &mut handles }, (Number(handle), Number(id), Va::new(4096), Number(4)));
+            let answer = options::set(Wire { guest, handles: &mut handles }, (Hinternet(handle), Number(id), Va::new(4096), Number(4)));
             prop_assert!(answer.is_ok_and(|answer| answer.value == 1));
             let timeouts = handles.get(handle).map(|entry| entry.timeouts);
             let read = timeouts.map(|timeouts| match id {

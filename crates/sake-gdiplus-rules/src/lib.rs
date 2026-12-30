@@ -5,8 +5,10 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod attributes;
 pub mod blend;
 pub mod bounds;
+pub mod brush;
 pub mod cap;
 pub mod clip;
 pub mod loaded;
@@ -22,8 +24,10 @@ pub mod matrix;
 pub mod numbering;
 pub mod page;
 pub mod paint;
+pub mod pen;
 pub mod pixel;
 pub mod ramp;
+pub mod region;
 pub mod path;
 pub mod path_gradient;
 pub mod ranges;

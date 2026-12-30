@@ -24,6 +24,7 @@ mod redirect_tests;
 mod tests;
 pub mod url;
 
+use sake_winapi::args::FromArg;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -107,6 +108,18 @@ pub enum Node {
     },
 }
 
+/// ゲストが渡す HINTERNET。番地の幅の値で、私たちの渡すハンドルは 4 GiB より下にある。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hinternet(pub u32);
+
+impl FromArg for Hinternet {
+    fn from_arg(word: u32) -> Self {
+        Self(word)
+    }
+}
+
+sake_winapi::portable_address!(Hinternet);
+
 /// 開いているハンドル一つ。
 #[derive(Clone, Debug, Save)]
 pub struct Entry {
@@ -115,7 +128,7 @@ pub struct Entry {
     /// 時間切れ。
     pub timeouts: Timeouts,
     /// 作るときに渡した呼び出し側の値 (INTERNET_OPTION_CONTEXT_VALUE)。
-    pub context: u32,
+    pub context: u64,
     /// 中身。
     pub node: Node,
 }

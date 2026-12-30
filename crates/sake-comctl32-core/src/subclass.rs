@@ -1,6 +1,8 @@
 //! ウィンドウに差し替えの手続き (comctl32 の `SetWindowSubclass`) を重ねる順番。新しく足したものから先に呼び、同じ手続きと番号を
 //! もう一度足すと値だけが替わる。
 
+pub mod calls;
+
 use sake_save::Save;
 
 /// 重ねた手続き一つ。

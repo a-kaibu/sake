@@ -2,6 +2,7 @@
 //!
 //! 命令の読みは [`sake_ddraw_core::execute`]。中身はゲストのメモリに置き、Lock がその番地を渡す。
 
+pub(crate) use sake_ddraw_core::scene::ExecuteBuffer;
 use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::Reply;
@@ -10,7 +11,6 @@ use sake::win::args::{ComObject, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::execute::{Data, Parts, Run, Step, run, vertex_count};
 use sake_ddraw_core::tracking::holds;
-use sake_save::Save;
 
 use super::any_device7;
 use super::draw::draw_bytes;
@@ -41,19 +41,6 @@ const UNCLIPPED: u32 = 2;
 const TLVERTEX: u32 = 0x1c4;
 /// 描くときに、装置のクリップの状態と範囲を書き換えない旗 (D3DDP_DONOTCLIP と DONOTUPDATEEXTENTS)。
 const UNTRACKED: u32 = 0xc;
-
-/// 実行バッファの状態。
-#[derive(Debug, Save)]
-pub(crate) struct ExecuteBuffer {
-    /// 中身のあるゲストのメモリの番地。
-    pub(crate) memory: u32,
-    /// 大きさ。
-    pub(crate) size: u32,
-    /// Lock から Unlock の間か。
-    pub(crate) locked: bool,
-    /// SetExecuteData の D3DEXECUTEDATA。実行すると dsStatus を書き換える。
-    pub(crate) data: [u32; 12],
-}
 
 fn buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a ExecuteBuffer, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {

@@ -9,6 +9,7 @@ use sake_save::Save;
 use sake_vector::form::{Format, IGNORED, PREMULTIPLIED};
 use sake_vector::real::Real;
 
+use crate::cases::E_INVALIDARG;
 use crate::wic::Source;
 
 mod pixels;
@@ -17,8 +18,6 @@ mod tests;
 
 pub use pixels::{load, span, store};
 
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 /// DXGI_FORMAT_B8G8R8A8_UNORM。

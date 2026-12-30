@@ -119,9 +119,9 @@ pub static ID3D11CLASSINSTANCE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetClassLinkage", instance_linkage)),
-        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDesc", instance_desc)),
-        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetInstanceName", instance_name)),
-        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetTypeName", instance_type_name)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDesc", narrow pure(described) instance_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetInstanceName", narrow pure(described) instance_name)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetTypeName", narrow pure(described) instance_type_name)),
     ],
 };
 

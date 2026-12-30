@@ -3,9 +3,8 @@
 
 use super::D3d9;
 use super::image::Image;
-use super::texture::{Place, Texture};
+use sake_d3d9_core::d3d9::texture::{Place, Texture};
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
@@ -18,7 +17,7 @@ pub(super) mod counts;
 mod lookup;
 mod kinds;
 
-pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface, VolumeLevel};
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Kind, Object, Private, Surface};
 pub(in crate::d3d9) use kinds::interface;
 use sake_d3d9_core::d3d9::chain::Chain;
 use sake_d3d9_core::d3d9::device::Device;
@@ -88,17 +87,4 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> 
 pub(super) fn new_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, kind: Kind) -> Result<u32, End> {
     retain(ctx.dll_mut(), api, device)?;
     new_object(ctx, 1, kind)
-}
-
-/// 装置 `device` のものとして参照 1 のオブジェクトを作り、番地を `out` に書いて D3D_OK を返す。
-///
-/// # 契約
-/// - 拒む: [`new_child`] の拒むものか、書けない出力先なら `End`
-/// - 後: `out` に新しいオブジェクトの番地。装置の参照は一つ増える @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Kind, u32) -> Result<Reply, End>)]
-pub(super) fn give_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, kind: Kind, out: u32) -> Result<Reply, End> {
-    let made = new_child(ctx, api, device, kind)?;
-    super::image::put_words(ctx, api, out, &[made])?;
-    Ok(Reply::Return(super::D3D_OK))
 }

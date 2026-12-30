@@ -4,7 +4,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 use sake_num::{Absent, OrAbsent as _};
 
-use super::read::{POINTERS, PORT, Parts, SCHEME_ID, Slot, field, replaced};
+use super::read::{Parts, Slot, field, pointer_bytes, replaced};
 use super::{Cracked, Mode, Piece, file_name, in_place};
 
 /// 道の部分の番号。
@@ -58,11 +58,12 @@ impl Output<'_> {
     ///
     /// 書けない番地。
     pub(super) fn narrow(&mut self, guest: &mut Guest<'_>) -> Result<bool, Halt> {
-        for ((index, piece), (slot, offset)) in pieces(self.cracked).into_iter().enumerate().zip(self.parts.slots.into_iter().zip(POINTERS)) {
-            let length_at = field(self.parts.at, offset.wrapping_add(4));
+        let layout = self.parts.layout;
+        for ((index, piece), (slot, (offset, length_offset))) in pieces(self.cracked).into_iter().enumerate().zip(self.parts.slots.into_iter().zip(layout.pointers.into_iter().zip(layout.lengths))) {
+            let length_at = field(self.parts.at, length_offset);
             match slot {
                 Slot::Skip => {}
-                Slot::Pointer => self.point(guest, offset, piece)?,
+                Slot::Pointer => self.point(guest, (offset, length_offset), piece)?,
                 Slot::Buffer(place, capacity) => {
                     let Some(bytes) = self.value(index, piece) else {
                         guest.write(length_at, &0_u32.to_le_bytes())?;
@@ -110,10 +111,11 @@ impl Output<'_> {
             values.push((piece, slot, value));
         }
         self.numbers(guest)?;
-        for ((piece, slot, value), offset) in values.into_iter().zip(POINTERS) {
-            let length_at = field(self.parts.at, offset.wrapping_add(4));
+        let layout = self.parts.layout;
+        for ((piece, slot, value), (offset, length_offset)) in values.into_iter().zip(layout.pointers.into_iter().zip(layout.lengths)) {
+            let length_at = field(self.parts.at, length_offset);
             match (slot, value) {
-                (Slot::Pointer, _) => self.point(guest, offset, piece)?,
+                (Slot::Pointer, _) => self.point(guest, (offset, length_offset), piece)?,
                 (Slot::Buffer(place, capacity), Some(bytes)) => {
                     let mut units = widened(&bytes, &mut self.lossy);
                     let count = sake_num::len32(units.len()).absent(Absent::OutOfRange, u32::MAX);
@@ -143,18 +145,18 @@ impl Output<'_> {
 
     /// 番号とポートを書く。
     fn numbers(&self, guest: &mut Guest<'_>) -> Result<(), Halt> {
-        guest.write(field(self.parts.at, SCHEME_ID), &self.cracked.scheme_id.to_le_bytes())?;
-        guest.write(field(self.parts.at, PORT), &self.cracked.port.to_le_bytes())
+        guest.write(field(self.parts.at, self.parts.layout.scheme_id), &self.cracked.scheme_id.to_le_bytes())?;
+        guest.write(field(self.parts.at, self.parts.layout.port), &self.cracked.port.to_le_bytes())
     }
 
     /// ポインタと長さを書く。W は、受けた URL の戻す前の範囲を UTF-16 の位置にする。
-    fn point(&self, guest: &mut Guest<'_>, offset: u32, piece: Option<Piece>) -> Result<(), Halt> {
+    fn point(&self, guest: &mut Guest<'_>, (offset, length_offset): (u32, u32), piece: Option<Piece>) -> Result<(), Halt> {
         let (pointer, length) = match piece {
             Some(piece) => self.place(piece),
             None => (0, 0),
         };
-        guest.write(field(self.parts.at, offset), &pointer.to_le_bytes())?;
-        guest.write(field(self.parts.at, offset.wrapping_add(4)), &length.to_le_bytes())
+        guest.write(field(self.parts.at, offset), &pointer_bytes(self.parts.width, pointer))?;
+        guest.write(field(self.parts.at, length_offset), &length.to_le_bytes())
     }
 
     /// 部分のポインタと長さ。

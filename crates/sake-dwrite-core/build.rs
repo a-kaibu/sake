@@ -2,6 +2,8 @@
 
 #[path = "build/compositions.rs"]
 mod compositions;
+#[path = "build/dwfall.rs"]
+mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
 #[path = "build/linebreak.rs"]
@@ -28,9 +30,24 @@ fn dwfonts_table(guest: &Path, out: &Path) -> Done {
     write(out, "dwfonts_table.rs", &dwfonts::generate(&texts)?)
 }
 
+/// DirectWrite の代わりの書体の表 (機械ごと) を全ての文字の測った出力から作る。
+fn dwfall_table(guest: &Path, out: &Path) -> Done {
+    let mut source = String::new();
+    for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
+        let golden = format!("dwfallmap.{extension}");
+        let (table, files) = of(&golden, dwfall::generate(machine, &read(&guest.join(&golden))?))?;
+        source.push_str(&table);
+        for (name, bytes) in files {
+            write_bytes(out, &name, &bytes)?;
+        }
+    }
+    write(out, "dwfall_table.rs", &source)
+}
+
 fn main() -> Done {
     let (guest, out) = places()?;
     dwfonts_table(&guest, &out)?;
+    dwfall_table(&guest, &out)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

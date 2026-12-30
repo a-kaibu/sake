@@ -11,7 +11,7 @@ use sake_core::end::Broken;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, settled};
-use crate::grid::Grid;
+use crate::guestly::{method, words_at};
 use crate::refusal::Refusal;
 use crate::words::{Halves, supplied};
 
@@ -72,15 +72,6 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
-impl State<'_> {
-    /// 物 `this` の今の表の `slot` 番目のメソッドを、`args` で呼ぶ頼み。
-    fn method(&mut self, slot: u32, this: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
-        let table = u32::from_le_bytes(self.guest.read::<4>(Va::new(this))?);
-        let target = u32::from_le_bytes(self.guest.read::<4>(Va::new(Grid { at: table, stride: 4 }.row(slot)))?);
-        Ok(Invoke { target, args })
-    }
-}
-
 /// 引数を断る答え。
 const fn refused() -> Result<Answer, Halt> {
     settled(Err(Stop::Refused(Refusal::InvalidArgument)))
@@ -135,7 +126,7 @@ impl<const SLOT: u32, const NEEDED: u32, A: Words + PortableArgs> Relayed for Pa
     fn call(mut state: State<'_>, args: A) -> Result<Option<Invoke>, Halt> {
         let words = args.words();
         match words.first() {
-            Some(&this) if supplied(&words, NEEDED) => state.method(SLOT, this, words.iter().copied().map(Argument::Value).collect()).map(Some),
+            Some(&this) if supplied(&words, NEEDED) => method(&mut state.guest, this, SLOT, words.iter().copied().map(Argument::Value).collect()).map(Some),
             Some(_) | None => Ok(None),
         }
     }
@@ -155,7 +146,7 @@ impl Relayed for SetResolution {
         if this.0 == 0 || !(Halves { low: x.0, high: x_high.0 }).fine() || !(Halves { low: y.0, high: y_high.0 }).fine() {
             return Ok(None);
         }
-        state.method(SET_RESOLUTION, this.0, args.words().into_iter().map(Argument::Value).collect()).map(Some)
+        method(&mut state.guest, this.0, SET_RESOLUTION, args.words().into_iter().map(Argument::Value).collect()).map(Some)
     }
 }
 
@@ -174,19 +165,13 @@ impl Relayed for WriteSource {
         }
         let mut passed = 0;
         if rect.get() != 0 {
-            let bytes = state.guest.read::<16>(rect)?;
-            let (edges, _) = bytes.as_chunks::<4>();
-            let mut words = [0; 4];
-            for (word, edge) in words.iter_mut().zip(edges) {
-                *word = i32::from_le_bytes(*edge);
-            }
-            match drawable(words) {
+            match drawable(words_at(&mut state.guest, rect)?) {
                 Some(true) => passed = rect.get(),
                 Some(false) => {}
                 None => return Ok(None),
             }
         }
-        state.method(WRITE_SOURCE, this.0, [this.0, source.0, passed].map(Argument::Value).to_vec()).map(Some)
+        method(&mut state.guest, this.0, WRITE_SOURCE, [this.0, source.0, passed].map(Argument::Value).to_vec()).map(Some)
     }
 }
 
@@ -211,7 +196,7 @@ impl Operation for GetColorCount {
             return Ok(Step::Done(refused()?));
         }
         let args = vec![Argument::Value(this.0), Argument::Block(vec![0; 4])];
-        Ok(Step::Ask(state.method(GET_COLOR_COUNT, this.0, args)?, Counted(out)))
+        Ok(Step::Ask(method(&mut state.guest, this.0, GET_COLOR_COUNT, args)?, Counted(out)))
     }
 
     fn resume(mut state: State<'_>, Counted(out): Counted, returned: Returned) -> Result<Step<Invoke, Counted>, Halt> {

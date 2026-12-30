@@ -83,10 +83,8 @@ pub struct Xaudio2 {
     pub(super) resting: BTreeMap<ThreadId, Resting>,
     /// 拍の終わりを待っている、作る途中の効果の列。
     pub(super) building: BTreeMap<ThreadId, super::chain::Build>,
-    /// 音量メーターの IXAPO の番地ごとの状態。
-    pub(super) meters: BTreeMap<u32, super::meter::Held>,
-    /// 音量メーターの IXAPOParameters の番地から IXAPO の番地。
-    pub(super) faces: BTreeMap<u32, u32>,
+    /// 音量メーター。
+    pub(super) meters: sake_xaudio2_core::volume_meter::Meters,
 }
 
 /// 拍の終わりを待った後で行うこと。

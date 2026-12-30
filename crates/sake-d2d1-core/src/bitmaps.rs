@@ -10,14 +10,12 @@ use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::cases::E_INVALIDARG;
 use crate::drawing::{given, put, put_dots, words};
 use crate::places::{First, Line, Pixels, Table};
 
 #[cfg(test)]
 mod tests;
-
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// ビットマップの答える大きさと形式と点の数。DXGI の面のビットマップにもある。
 #[derive(Clone, Copy, Debug)]

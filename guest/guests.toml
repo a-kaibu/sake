@@ -15457,6 +15457,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2attribget"
+about = "汎用の頂点属性の問い合わせのゲスト (`guest/gl2attribget.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2pointer"
+about = "汎用の頂点属性の配列のゲスト (`guest/gl2pointer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
@@ -15618,6 +15630,13 @@ exit = 0
 codepage = 1252
 
 [[guest]]
+name = "x64crackurl"
+about = "x64 の wininet: crackurl.c (`guest/x64crackurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl2"
 about = "wininet: InternetCrackUrlA のフラグと小さいバッファ (`guest/crackurl2.c`)。"
 golden = true
@@ -15632,11 +15651,25 @@ exit = 0
 codepage = 1252
 
 [[guest]]
+name = "x64crackurl3"
+about = "x64 の wininet: crackurl3.c (`guest/x64crackurl3.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl4"
 about = "wininet: InternetCrackUrlW (`guest/crackurl4.c`)。"
 golden = true
 exit = 0
 codepage = 1252
+
+[[guest]]
+name = "x64crackurl4"
+about = "x64 の wininet: crackurl4.c (`guest/x64crackurl4.c`)。"
+golden = true
+exit = 0
+machine = "x64"
 
 [[guest]]
 name = "crackurl5"
@@ -15678,9 +15711,33 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dns"
+about = "x64 の dnsapi: 8 バイトの番地の欄を持つ DNS_RECORD (`guest/x64dns.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "wininethandles"
 about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64wininet"
+about = "x64 の wininet: 8 バイトのハンドル・呼び出し側の値・受け付ける型の並び (`guest/x64wininet.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wininethandles"
+about = "x64 の wininet: wininethandles.c (`guest/x64wininethandles.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -15781,3 +15838,8 @@ about = "D3DXCreateEffect でコンパイル済みの効果を読み、ID3DXEffe
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "d3d8clip"
+about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
+golden = true

@@ -20,6 +20,7 @@ pub mod fiber;
 pub mod file;
 pub mod find;
 pub mod fls;
+mod directories;
 pub mod folders;
 pub mod fullpath;
 pub mod heap;
@@ -154,8 +155,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &findres::APIS,
     &fls::APIS,
     &folders::APIS,
-    &folders::system::APIS,
-    &folders::wide::APIS,
+    &directories::APIS,
+    &directories::TEMP_W,
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,

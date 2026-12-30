@@ -5,6 +5,7 @@ use sake::win::args::GlEnum;
 use sake_gl::command::Command;
 use sake_gl::{array, buffer};
 use sake_gl::framebuffer::calls;
+use sake_gl::query::calls as queries;
 use sake_gl::shader::calls as shaders;
 
 use super::commands::{Do};
@@ -16,7 +17,7 @@ use super::{arrays, borrowed, multi, palette};
 use super::{attributes, extensions::{blit_order, gl_add_swap_hint_rect}};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 207] = [
+pub static ENTRIES: [Api; 214] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -224,6 +225,13 @@ pub static ENTRIES: [Api; 207] = [
     api!(Opengl32, "glVertexAttrib4Nubv", attributes::scaled_behind::<u8, 4>),
     api!(Opengl32, "glVertexAttrib4Nusv", attributes::scaled_behind::<u16, 4>),
     api!(Opengl32, "glVertexAttrib4Nuiv", attributes::scaled_behind::<u32, 4>),
+    api!(Opengl32, "glDisableVertexAttribArray", narrow pure(view) array::calls::disable_vertex_attrib_array),
+    api!(Opengl32, "glEnableVertexAttribArray", narrow pure(view) array::calls::enable_vertex_attrib_array),
+    api!(Opengl32, "glVertexAttribPointer", narrow pure(view) array::calls::vertex_attrib_pointer),
+    api!(Opengl32, "glGetVertexAttribdv", narrow pure(view) queries::get_vertex_attrib::<f64>),
+    api!(Opengl32, "glGetVertexAttribfv", narrow pure(view) queries::get_vertex_attrib::<f32>),
+    api!(Opengl32, "glGetVertexAttribiv", narrow pure(view) queries::get_vertex_attrib::<i32>),
+    api!(Opengl32, "glGetVertexAttribPointerv", narrow pure(view) queries::get_vertex_attrib_pointer),
 ];
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。

@@ -21,15 +21,6 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
 
-pub(super) mod blit;
-mod images;
-pub(super) use images::{spread, draw_bitmap, draw_interpolated_bitmap};
-
-/// D2DERR_BITMAP_BOUND_AS_TARGET。
-pub(super) const BOUND_AS_TARGET: u32 = 0x8899_0025;
-
-/// 最後の引き方 (D2D1_BITMAP_INTERPOLATION_MODE_LINEAR)。
-pub(super) const LAST_SAMPLING: u32 = 1;
 
 /// [`sake_d2d1_core::paints::ready`] の、断る使い方を方法 `api` の誤りにする形。
 ///

@@ -1,0 +1,112 @@
+type0 open=1!0
+close=1!0
+type1 open=1!0
+close=1!0
+type2 open=0!57
+type3 open=0!57
+type4 open=1!0
+close=1!0
+type5 open=0!57
+open-proxy=1!0
+open-noagent=1!0
+open-emptyagent=1!0
+open-async=1!0
+open-offline=1!0
+open-flag1=1!0
+net=1!0
+connect-nullnet=0!6
+connect-nullhost=0!57
+connect-emptyhost=0!57
+connect-ftp-service=0!2ee7
+connect-gopher-service=0!57
+connect-service0=0!57
+connect-service4=0!57
+connect-badhost=1!0
+connect-port0=1!0
+connect-port-big=1!0
+connect-userpass=1!0
+connection=1!0
+request-nullnet=0!6
+request-onsession=0!2ef2
+request=1!0
+request-defaults=1!0
+request-noslash=1!0
+request-crlf=1!0
+request-space=1!0
+request-emptyverb=1!0
+request-emptyaccept=1!0
+request-version=1!0
+raw-new=1 n=4c!0 [POST /p/a?q=1 HTTP/1.1<d><a>Referer: http://ref/<d><a>Accept: text/html, image/*<d><a><d><a>]
+raw-plain=1 n=12!0 [GET / HTTP/1.1<d><a><d><a>]
+raw-version=1 n=12!0 [GET / HTTP/1.1<d><a><d><a>]
+raw21=1 n=47!0 [POST /p/a?q=1 HTTP/1.1<0>Referer: http://ref/<0>Accept: text/html, image/*<0>]
+raw-short=0 n=4d!7a
+raw-zero=0 n=4d!7a
+method=1 n=4!0 [POST]
+version=1 n=8!0 [HTTP/1.1]
+status=1 n=1!0 [0]
+status-num=1 n=4!0 [<0><0><0><0>]
+statustext=0 n=64!2f76
+response-header=0 n=64!2f76
+response-raw=1 n=4!0 [<d><a><d><a>]
+onsession=0 n=7d0!2ef2
+onconnection=0 n=7d0!2ef2
+add-nothing=0!57
+add-basic=1!0
+add-again=1!0
+add-zero-modifier=1!0
+add-zero-modifier-again=1!0
+add-if-new-existing=0!2f7b
+add-if-new=1!0
+comma=1!0
+semicolon=1!0
+replace=1!0
+replace-missing=1!0
+replace-add=1!0
+replace-empty=1!0
+no-colon=0!57
+space-name=1!0
+empty-name=0!57
+empty-value=0!57
+lf-only=1!0
+trim=1!0
+partial-length=1!0
+null=0!57
+onconnection=0!2ef2
+raw-added=1 n=d1!0 [POST /p/a?q=1 HTTP/1.1<d><a>Referer: http://ref/<d><a>Accept: text/html, image/*<d><a>X-Two: 2, 5; 6<d><a>X-One: 3<d><a>X-Zero: 1<d><a>X-Zero: 2<d><a>X-New: 7<d><a>X-Missing: 8<d><a>a b: 1<d><a>X-Lf: 1<d><a>X-Lf2: 2<d><a>X-Trim: v<d><a>X-After: 1<d><a>X-Part: 1<d><a><d><a>]
+one-0=1 n=7 i=1!0 [2, 5; 6]
+one-1=0 n=64 i=1!2f76
+zero-0=1 n=1 i=1!0 [1]
+zero-1=1 n=1 i=2!0 [2]
+zero-2=0 n=64 i=2!2f76
+absent=0 n=64!2f76
+small=0 n=8!7a
+named-agent=0 n=64!2f76
+named-accept=1 n=12!0 [text/html, image/*]
+named-referer=1 n=b!0 [http://ref/]
+named-host=0 n=64!2f76
+number=1 n=4!0 [<3><0><0><0>]
+unknown-kind=0 n=64!57
+type-net=1 n=4!0 v=1
+type-connection=1 n=4!0 v=4
+type-request=1 n=4!0 v=d
+connect-timeout=1 n=4!0 v=ea60
+send-timeout=1 n=4!0 v=7530
+receive-timeout=1 n=4!0 v=7530
+flags=1 n=4!0 v=0
+set-receive=1!0
+receive-net=1 n=4!0 v=5dc
+receive-request=1 n=4!0 v=7530
+set-receive-request=1!0
+receive-request2=1 n=4!0 v=9c4
+set-short=0!2eea
+set-null=0!57
+set-onnull=1!0
+query-onnull=1 n=4!0 v=9c4
+close-request=1!0
+close-request-again=0!6
+close-null=0!6
+close-connection=1!0
+close-child-of-closed=0!6
+close-net=1!0
+after-close=0 n=7d0!6

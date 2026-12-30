@@ -23,6 +23,7 @@ sake_core::cases! {
         ToolbarImages = "無い画像の並びの TB_SETIMAGELIST",
         ToolbarCreation = "HINST_COMMCTRL の IDB_STD_SMALL_COLOR と IDB_VIEW_SMALL_COLOR、大きさ 0、20 バイトの文字の無いボタンの他の CreateToolbarEx",
         FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
+        SubclassWideData = "32 ビットの呼び出しの GetWindowSubclass が返せない大きさの値",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
         FlatScrollStyles = "版 5.82 のスクロールバーの様式のあるウィンドウの InitializeFlatSB",
         FlatAdjustedRelease = "性質か範囲を置いた後の版 5.82 の UninitializeFlatSB",

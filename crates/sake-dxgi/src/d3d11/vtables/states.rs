@@ -13,8 +13,8 @@ pub static ID3D11BLENDSTATE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11BlendState1::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11BlendState1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11BlendState1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11BlendState1::GetDesc", blend_desc)),
-        Slot::Api(api!(D3d11, "ID3D11BlendState1::GetDesc1", blend_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11BlendState1::GetDesc", narrow pure(described) blend_desc)),
+        Slot::Api(api!(D3d11, "ID3D11BlendState1::GetDesc1", narrow pure(described) blend_desc1)),
     ],
 };
 
@@ -30,9 +30,9 @@ pub static ID3D11RASTERIZERSTATE2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11RasterizerState2::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11RasterizerState2::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc", raster_desc)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc1", raster_desc1)),
-        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc2", raster_desc2)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc", narrow pure(described) raster_desc)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc1", narrow pure(described) raster_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc2", narrow pure(described) raster_desc2)),
     ],
 };
 
@@ -48,7 +48,7 @@ pub static ID3D11DEPTHSTENCILSTATE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DepthStencilState::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11DepthStencilState::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11DepthStencilState::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11DepthStencilState::GetDesc", depth_desc)),
+        Slot::Api(api!(D3d11, "ID3D11DepthStencilState::GetDesc", narrow pure(described) depth_desc)),
     ],
 };
 
@@ -64,7 +64,7 @@ pub static ID3D11SAMPLERSTATE: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11SamplerState::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11SamplerState::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11SamplerState::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11SamplerState::GetDesc", sampler_desc)),
+        Slot::Api(api!(D3d11, "ID3D11SamplerState::GetDesc", narrow pure(described) sampler_desc)),
     ],
 };
 
@@ -80,8 +80,8 @@ pub static ID3D11QUERY: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Query::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11Query::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11Query::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11Query::GetDataSize", get_data_size)),
-        Slot::Api(api!(D3d11, "ID3D11Query::GetDesc", query_desc)),
+        Slot::Api(api!(D3d11, "ID3D11Query::GetDataSize", narrow pure(described) get_data_size)),
+        Slot::Api(api!(D3d11, "ID3D11Query::GetDesc", narrow pure(described) query_desc)),
     ],
 };
 
@@ -97,9 +97,9 @@ pub static ID3D11QUERY1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Query1::GetPrivateData", get_private_data)),
         Slot::Api(api!(D3d11, "ID3D11Query1::SetPrivateData", set_private_data)),
         Slot::Api(api!(D3d11, "ID3D11Query1::SetPrivateDataInterface", set_private_data_interface)),
-        Slot::Api(api!(D3d11, "ID3D11Query1::GetDataSize", get_data_size)),
-        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc", query_desc)),
-        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc1", query_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDataSize", narrow pure(described) get_data_size)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc", narrow pure(described) query_desc)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc1", narrow pure(described) query_desc1)),
     ],
 };
 

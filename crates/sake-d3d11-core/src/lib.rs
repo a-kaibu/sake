@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod address;
+pub mod cases;
 pub mod clear;
 pub mod compute;
 pub mod context_state;

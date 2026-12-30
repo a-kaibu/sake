@@ -1,6 +1,6 @@
 //! 版ごとのインターフェイスの仮想関数の表。版の型と番地の記録は [`sake_ddraw_core::faces`]。
 
-pub(crate) use sake_ddraw_core::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
+pub(crate) use sake_ddraw_core::faces::{Direct3dVersion, DrawVersion, Known, Maker, SurfaceVersion, TextureVersion};
 
 use sake::end::End;
 use sake::win::ole32::com::Interface;
