@@ -1,3 +1,4 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::{Asked, CONSOLE, CURRENT, Clock, Form, Listing, Names, Processes, Refusal, SERVICES, Server, Session, query};
@@ -38,7 +39,7 @@ proptest! {
 
     #[test]
     fn listed_names_lie_inside_the_block(base in 0..0x8000_0000u32, form in forms()) {
-        let bytes = Listing { base, form }.bytes();
+        let bytes = Listing { base, form, width: Word::Narrow }.bytes();
         for (at, session) in [(4, Session::Services), (16, Session::Console)] {
             let word = bytes.get(at..).and_then(|rest| rest.first_chunk::<4>()).unwrap();
             let offset = usize::try_from(u32::from_le_bytes(*word).checked_sub(base).unwrap()).unwrap();

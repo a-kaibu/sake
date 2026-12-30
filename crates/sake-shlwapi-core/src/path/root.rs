@@ -104,7 +104,7 @@ pub(super) fn plain_unc(s: &[u16]) -> bool {
 /// guest/pathgrid.ja-golden の `\\L\`)。
 ///
 /// # 契約
-/// - 後: `i` 以後の初めの字の頭の `\` の次の位置と真、無ければ文字列の長さと偽 @test(sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids) @kani(path_skip_root_never_panics)
+/// - 後: `i` 以後の初めの字の頭の `\` の次の位置と真、無ければ文字列の長さと偽 @test(sake-shlwapi-core::path::calls tests::the_rules_match_the_windows_grids) @kani(path_skip_root_never_panics)
 pub(super) fn next_segment(form: Form, s: &[u16], i: usize) -> (bool, usize) {
     match find_head(form.walk(), s, i, BACKSLASH) {
         Some(place) => (true, place.saturating_add(1)),

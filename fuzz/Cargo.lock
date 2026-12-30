@@ -866,6 +866,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-hlsl",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -956,10 +957,12 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1181,6 +1184,7 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-gdiplus-rules",
+ "sake-num",
  "sake-ordered",
  "sake-vector",
  "sake-winapi",
@@ -1215,6 +1219,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-core",
  "sake-geom",
  "sake-glsl",
  "sake-mem",
@@ -1500,6 +1505,8 @@ name = "sake-msacm32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
+ "sake-mem",
  "sake-num",
  "sake-save",
  "sake-tablegen",
@@ -1807,6 +1814,7 @@ dependencies = [
  "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-tablegen",
  "sake-winapi",

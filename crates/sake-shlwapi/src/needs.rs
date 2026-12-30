@@ -16,6 +16,7 @@ use sake_winapi::guest::Guest;
 
 use super::Shlwapi;
 use sake_shlwapi_core::view::Texts;
+use sake_shlwapi_core::blocks::calls::Sharing;
 use sake_shlwapi_core::identity::Asked;
 
 /// 呼んだプロセスのメモリの口。
@@ -95,4 +96,12 @@ pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> &'a mut Asked {
 pub(super) fn texts<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Texts<'a> {
     let code_page = ctx.core().code_page;
     Texts { guest: guest(ctx), code_page }
+}
+
+/// 共有のブロックの関数の借りるもの。
+pub(super) fn sharing<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Sharing<'a> {
+    let pid = ctx.core().pid;
+    let process = ctx.process();
+    let (shlwapi, _, env) = ctx.parts();
+    Sharing { guest: Guest::new(env, process), blocks: &mut shlwapi.shared, pid }
 }

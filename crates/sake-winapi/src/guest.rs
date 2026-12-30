@@ -74,6 +74,20 @@ impl<'a> Guest<'a> {
         Ok(bytes)
     }
 
+    /// 番地 `at` から続く `N` 語。先頭の語から順に読む。
+    ///
+    /// # Errors
+    /// 読めない番地がある。
+    pub fn words<const N: usize>(&mut self, at: Va) -> Result<[u32; N], Halt> {
+        let mut made = [0; N];
+        let mut from = at;
+        for word in &mut made {
+            *word = u32::from_le_bytes(self.read(from)?);
+            from = from.wrapping_add(4);
+        }
+        Ok(made)
+    }
+
     /// `at` から `into` の長さだけ読む。
     ///
     /// # Errors

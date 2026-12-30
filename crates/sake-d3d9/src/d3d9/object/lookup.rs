@@ -130,14 +130,6 @@ impl D3d9 {
         Ok(chain)
     }
 
-    /// 頂点の宣言 `this`。
-    pub(in crate::d3d9) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
-        let Kind::Declaration(declaration) = self.kind(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotDeclaration));
-        };
-        Ok(declaration)
-    }
-
     /// 頂点かピクセルのシェーダー `this`。
     pub(in crate::d3d9) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
         let Kind::Shader(shader) = self.kind(api, this)? else {

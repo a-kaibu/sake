@@ -16,13 +16,13 @@
 //! `env.compute` ([`Far`])・`env.chain` ([`crate::chain::wide_module`]) を import し、`run(budget: i64) -> i32` を export する。
 //! 返り値は [`Code`] の番号。ブロックを選んで動かすのは [`dispatch`]。
 
+use sake_isa::Addr64;
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Kind, Node, Step, Value};
-use sake_ssa::isa::{Entry, Statepoint, Word};
-use wasm_encoder::{BlockType, Instruction};
+use sake_ssa::isa::{Statepoint, Word};
 
-use crate::abi::Code;
 use crate::body::Body;
+use crate::region::Continuation;
 use crate::plan::{alloc_flags, inlined_with_uses, loaded_nodes, order, reach};
 use crate::ways::Way;
 
@@ -34,6 +34,7 @@ mod fast;
 pub mod head;
 mod places;
 mod region;
+mod straight;
 mod vector;
 mod writer;
 pub mod x64;
@@ -51,6 +52,18 @@ mod far;
 use self::far::FLAGS;
 pub use self::far::{Far, answer};
 
+/// 復帰先へのつなぎを持たないブロック `blocks` の module ([`joined`])。
+///
+/// # 契約
+/// - 前: 先頭は昇順 @caller
+/// - 拒む: [`joined`] と同じ
+/// - 後: [`joined`] と同じ @test(x64_modules_run_the_same_as_the_reference)
+#[must_use]
+#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>]) -> Option<Vec<u8>>)]
+pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u8>> {
+    joined(head, blocks, None)
+}
+
 /// 先頭のアドレスの順に並んだブロック `blocks` (最初が入口) の module。一つだけで先頭へ戻らなければブロックの module、他は領域
 /// ([`region`]) の module。
 ///
@@ -59,8 +72,8 @@ pub use self::far::{Far, answer};
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
 #[must_use]
-#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>]) -> Option<Vec<u8>>)]
-pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u8>> {
+#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>) -> Option<Vec<u8>>)]
+pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>) -> Option<Vec<u8>> {
     const { assert!(<M::Word as Word>::BITS == 64, "値はどれも i64 の局所変数に置く") };
     let mut ways: Vec<Way<M::Word>> = Vec::with_capacity(blocks.len());
     for block in blocks {
@@ -70,9 +83,9 @@ pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u
         && let (Some(block), Some(way)) = (blocks.first(), ways.first())
         && !goes_to(*way, block.start())
     {
-        return straight(head, block);
+        return straight::module(head, block);
     }
-    region::module(head, blocks, &ways)
+    region::module(head, blocks, &ways, continuation)
 }
 
 /// 終わり `way` が番地 `start` へ移りうるか。
@@ -86,35 +99,6 @@ fn goes_to<W: Word + PartialEq + Copy>(way: Way<W>, start: W) -> bool {
         }
     }
     false
-}
-
-/// 先頭へ戻らない一つのブロック `block` の module。抜け道ごとに、入口から変わった状態を記憶へ書く。
-///
-/// # 契約
-/// - 拒む: [`module`] と同じ
-/// - 後: [`module`] と同じ @test(x64_modules_run_the_same_as_the_reference)
-fn straight<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
-    let last = *block.steps.last()?;
-    let mut changes = None;
-    let sketch = Sketch::new(block, Some(last.after().next()), false, Some(&mut changes))?;
-    let reads_flags = sketch.reads(M::Input::FLAGS);
-    let needs = |input: M::Input| sketch.reads(input);
-    let room = Room::new::<M>(needs).with(sketch.values);
-    let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
-    let count = sketch.count;
-    let mut writer = sketch.draw(&room, Body::with_capacity(block.nodes.len().saturating_mul(16)), None)?;
-    writer.begin(!block.effects.is_empty(), &entries);
-    if reads_flags {
-        writer.materialize_flags();
-    }
-    crate::plan::short_of(&mut writer, count, false);
-    writer.op(Instruction::If(BlockType::Empty));
-    writer.exit(None, 0, Code::Short);
-    writer.op(Instruction::End);
-    writer.steps()?;
-    writer.depart(&last, count);
-    writer.op(Instruction::End);
-    room.wrap::<M>(head, &writer.code)
 }
 
 /// ブロックの本体を書く前に分かること。
@@ -263,6 +247,7 @@ fn input_read_slots<M: Target>(block: &Block<M>, reached: &[bool]) -> Vec<bool> 
 
 #[cfg(test)]
 mod tests {
+    use sake_ssa::isa::Entry as _;
     use super::*;
     use sake_ssa::arm64::Arm64;
     use sake_ssa::ir::Stop;

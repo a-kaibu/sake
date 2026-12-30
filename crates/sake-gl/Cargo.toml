@@ -19,6 +19,7 @@ sake-raster.workspace = true
 # ゲストの番地と、処理の関数の引数・答え・メモリの口の型。
 sake-mem.workspace = true
 sake-winapi.workspace = true
+sake-core.workspace = true
 flux-rs.workspace = true
 # 正弦と余弦 (どの目標でも同じビット)。
 libm.workspace = true

@@ -14,9 +14,10 @@ use sake_save::Save;
 use sake_winapi::args::{DataLength, Index};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{Array, Insert, ON_HEAP, Shift, Start, started};
+use crate::heap::Heap;
 use crate::cases::ShlwapiCase;
 
 #[cfg(test)]
@@ -76,20 +77,6 @@ pub fn fdsa_delete_item(mut guest: Guest<'_>, (at, index): (Va, Index)) -> Resul
     array.count = array.count.saturating_sub(1);
     guest.write(at, &array.bytes())?;
     Ok(Answer::new(TRUE))
-}
-
-/// ヒープへの頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Heap {
-    /// 0 で埋めたこの大きさのブロック。
-    Alloc(u32),
-    /// このブロックを返す。
-    Free(u32),
-}
-
-impl Ask for Heap {
-    /// 確保は番地 (できなければ `None`)、返すのは返せたときだけ `Some`。
-    type Reply = Option<u32>;
 }
 
 /// `FDSA_Destroy(構造体)`。
@@ -186,7 +173,7 @@ impl Operation for InsertItem {
             return put(&mut guest, inserting);
         }
         let whole = array.offset(capacity).ok_or_else(shape)?;
-        Ok(Step::Ask(Heap::Alloc(whole), Grown::Allocating { inserting, capacity }))
+        Ok(Step::Ask(Heap::Zeroed(whole), Grown::Allocating { inserting, capacity }))
     }
 
     fn resume(mut guest: Guest<'_>, next: Grown, reply: Option<u32>) -> Result<Step<Heap, Grown>, Halt> {

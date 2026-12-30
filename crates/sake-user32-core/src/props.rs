@@ -3,6 +3,8 @@
 //! Windows 実機 (guest/atoms.golden・propwide.golden) で測った並びの規則: 同じアトムは一つで、外した所には並びの最後のプロパティが入る
 //! (列挙の順に現れる)。多くのウィンドウはプロパティを持たないので、持つウィンドウだけをキーにした表に覚える。
 
+pub mod calls;
+pub mod walk;
 #[cfg(test)]
 mod tests;
 

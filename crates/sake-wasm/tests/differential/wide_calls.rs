@@ -1,0 +1,113 @@
+//! 呼び出しを含むループ: 呼び出し先から戻る所まで一つの module にする。復帰の番地は実際の値で確かめ、呼び出し先が番地を変える・
+//! 命令を書き換える・フォルトするときも参照実行器と同じに動く。
+
+use sake_arm64::{Cpu as Arm, Gpr, Index, Size};
+use sake_harness::Rng;
+use sake_harness::wide::{CODE, DATA};
+use sake_isa::{Addr64, Gate};
+use sake_ssa::arm64::Arm64;
+use sake_ssa::x64::X64;
+use sake_wasm::dispatch::Limits;
+use sake_x64::{Cpu as X86, Reg};
+
+use super::wide_pair::{Pair, Subject, jit, memory};
+
+/// 呼び出しの次の番地の、CODE からの位置。
+const RETURN_TO: u64 = 5;
+
+/// 呼び出し先を呼んでから数え下ろす x64 のループ (RCX 回)。呼び出し先は、ループのすぐ後に置く。
+///
+/// `falls` なら数え下ろした後はそのまま呼び出し先へ落ちる。継続先が領域の中の後のブロックへ移るので、復帰は `loop` の頭を
+/// 通って継続先へ移る。他は HLT で止まり、継続先は末尾に書く。
+fn x64_loop(falls: bool, callee: &[u8]) -> Vec<u8> {
+    // dec rcx; jne 0 (と hlt)
+    let body: &[u8] = if falls { &[0x48, 0xFF, 0xC9, 0x75, 0xF6] } else { &[0x48, 0xFF, 0xC9, 0x75, 0xF6, 0xF4] };
+    // call の行き先は body の直後。
+    let mut code = vec![0xE8];
+    code.extend(u32::try_from(body.len()).unwrap().to_le_bytes());
+    code.extend(body);
+    code.extend(callee);
+    code
+}
+
+fn x64_pair(code: &[u8], rounds: u64) -> Pair<X64> {
+    let bytes = memory::<X64>(&mut Rng::new(1), code);
+    let mut cpu = X86::new(CODE);
+    cpu.set_reg(Reg::Rsp, DATA + 0x2000);
+    cpu.set_reg(Reg::Rcx, rounds);
+    Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true)
+}
+
+/// add rax,rcx; ret
+const PLAIN: [u8; 4] = [0x48, 0x01, 0xC8, 0xC3];
+
+/// どの実行量でも参照実行器と同じ所で止まる。
+fn every_budget<I: Subject>(pair: &mut Pair<I>, name: &str, most: u64, gate: Option<Gate<Addr64>>)
+where
+    I::Cpu: Copy,
+{
+    let start = pair.cpu;
+    for budget in 1..=most {
+        pair.cpu = start;
+        pair.run(&format!("{name} 実行量 {budget}"), gate, budget);
+    }
+}
+
+/// 呼び出しを含むループは一つの module になり、一度の呼び出しで周を続ける。
+#[test]
+fn a_wide_loop_with_a_call_is_one_module() {
+    for falls in [false, true] {
+        x64_pair(&x64_loop(falls, &PLAIN), 1000).stays_in_one_module(&format!("falls {falls}"), 100_000);
+    }
+}
+
+/// 呼び出し先が復帰の番地を変える・フォルトする・継続先の命令を書き換える場合も、どの実行量でも参照実行器と同じに動く。
+#[test]
+fn x64_call_loops_keep_actual_returns_faults_and_code_writes() {
+    // add qword [rsp],0x40; ret (復帰の番地を、コードの後の HLT へ変える)
+    let changed_return = [0x48, 0x83, 0x04, 0x24, 0x40, 0xC3];
+    // mov rsp,0xF0000000; ret
+    let fault_return = [0x48, 0xBC, 0, 0, 0, 0xF0, 0, 0, 0, 0, 0xC3];
+    for falls in [false, true] {
+        // mov byte [rip+d],0xCA; ret は、継続先の dec rcx (CODE+5 から) を dec rdx にする。
+        let next = i32::try_from(x64_loop(falls, &[]).len()).unwrap() + 7;
+        let mut changed_code = vec![0xC6, 0x05];
+        changed_code.extend((7 - next).to_le_bytes());
+        changed_code.extend([0xCA, 0xC3]);
+        let callees: [(&str, &[u8]); 4] = [("素直", &PLAIN), ("番地を変える", &changed_return), ("フォルト", &fault_return), ("書き換える", &changed_code)];
+        for (name, callee) in callees {
+            let code = x64_loop(falls, callee);
+            every_budget(&mut x64_pair(&code, 4), name, 40, None);
+            // 継続先に境界があれば、そこで止まる。
+            let at = Addr64::new(CODE + RETURN_TO);
+            every_budget(&mut x64_pair(&code, 4), name, 12, Some(Gate { first: at, last: at }));
+        }
+    }
+}
+
+/// 番号 `number` のレジスタ。
+fn x(number: u8) -> Gpr {
+    Gpr::X(Index::new(number).unwrap())
+}
+
+/// Arm64 の呼び出しを含むループは一つの module になり、呼び出し先が X30 を変えても参照実行器と同じに動く。
+#[test]
+fn arm64_call_loops_keep_actual_returns() {
+    // bl +16; subs x1,x1,#1; b.ne -8; brk #0; add x2,x2,x1; ret
+    let plain: [u32; 6] = [0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000, 0x8B01_0042, 0xD65F_03C0];
+    // 呼び出し先が復帰の番地を 8 だけ先 (brk) にする: add x30,x30,#8; ret
+    let changed: [u32; 6] = [0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0xD420_0000, 0x9100_23DE, 0xD65F_03C0];
+    for (name, words) in [("素直", plain), ("番地を変える", changed)] {
+        let code: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let bytes = memory::<Arm64>(&mut Rng::new(1), &code);
+        let mut cpu = Arm::new(CODE);
+        cpu.set(x(1), Size::X, 4);
+        let mut pair: Pair<Arm64> = Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true);
+        every_budget(&mut pair, name, 30, None);
+        if name == "素直" {
+            let mut pair: Pair<Arm64> = Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true);
+            pair.cpu.set(x(1), Size::X, 1000);
+            pair.stays_in_one_module("呼び出し", 100_000);
+        }
+    }
+}

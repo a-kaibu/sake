@@ -97,6 +97,8 @@ width_shaped! {
     PaintStructAt,
     /// BCRYPT_PKCS1_PADDING_INFO・BCRYPT_PSS_PADDING_INFO・BCRYPT_OAEP_PADDING_INFO を指す引数。番地の欄の幅が違う。
     PaddingAt,
+    /// PROCESS_MEMORY_COUNTERS の書き戻し先。大きさの欄は番地の幅。
+    MemoryCountersOut,
     /// NCryptGetProperty と NCryptSetProperty の値の番地。ハンドルが値のプロパティの大きさは幅で違う。
     PropertyAt,
     /// BCryptBufferDesc と NCryptBufferDesc を指す引数。番地の欄の幅が違う。

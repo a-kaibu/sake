@@ -4,6 +4,7 @@ use sake_ordered::BTreeMap;
 use sake_shell32_core::folders::Lookups;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Querying, query_value_a, query_value_w};
@@ -43,7 +44,7 @@ fn memory(path: &str, wide: bool) -> BTreeMap<u32, u8> {
 fn ask(memory: &mut BTreeMap<u32, u8>, lookups: &mut Lookups, wide: bool) -> Result<Answer, Halt> {
     let guest = Guest::sole(memory);
     let state = Querying { guest, lookups };
-    let args = (Va::new(BLOCK), Va::new(SUB), Va::new(VALUE), Va::new(LEN));
+    let args = (Va::new(BLOCK), Va::new(SUB), WordOut::narrow(Va::new(VALUE)), Va::new(LEN));
     if wide { query_value_w(state, args) } else { query_value_a(state, args) }
 }
 

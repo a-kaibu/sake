@@ -1,0 +1,10 @@
+x64immstatus: start
+open=0x00000000 error=0x00000000
+set.open=0x00000001 error=0x00000000
+open=0x00000001 error=0x00000000
+set.conversion=0x00000001 error=0x00000000
+conversion=0x00000001 error=0x00000000
+values=0x00000019 0x00000008
+font.null=0x00000000 error=0x00000006
+default=0x00000001 error=0x000004d2
+x64immstatus: exit
