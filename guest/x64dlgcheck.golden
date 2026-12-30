@@ -31,3 +31,5 @@ units=0x00100008
 map.missing=0x00000000
   error=0x00000578
   left=0x00000004
+end.missing=0x00000000
+  error=0x00000578

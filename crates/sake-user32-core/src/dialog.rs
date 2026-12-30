@@ -1,6 +1,7 @@
 //! ダイアログの単位と書体の高さの換え方。
 
 pub mod calls;
+pub mod end;
 pub mod number;
 pub mod state;
 pub mod tab;
