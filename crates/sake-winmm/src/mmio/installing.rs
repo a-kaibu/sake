@@ -10,6 +10,7 @@ use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use super::super::Winmm;
 use super::*;
+use sake_winmm_core::mmio::procs::Installation;
 
 /// mmioInstallIOProcA と mmioInstallIOProcW の処理 (手続きの表は一つ)。
 ///
@@ -26,7 +27,7 @@ pub(super) fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, pr
         Request::Nothing => 0,
         Request::Install => {
             if procedure.get() != 0 {
-                procedures.install(code.0, procedure.get());
+                procedures.install(Installation { code: code.0, procedure: procedure.get() });
             }
             procedure.get()
         }

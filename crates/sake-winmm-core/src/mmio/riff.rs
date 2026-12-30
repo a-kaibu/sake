@@ -1,11 +1,11 @@
 //! 塊へ降りる・塊から上がる・塊を作る関数の進み方。
 
-use crate::cases::WinmmCase;
+use super::MmioCase;
 
-use sake_winmm_core::riff::{Chunk, Find, HEADER_LEN, LIST, RIFF};
-use sake_winmm_core::mmio::DIRTY;
+use crate::riff::{Chunk, Find, HEADER_LEN, LIST, RIFF};
+use crate::mmio::DIRTY;
 use super::machine::Machine;
-use super::want::{ASCEND_OUT_OF_RANGE, CANNOT_SEEK, CANNOT_WRITE, CHUNK_NOT_FOUND, DONE, FAILED, FROM_START, INVALID_FLAG, Source, Step, Stop, Want};
+use super::want::{ASCEND_OUT_OF_RANGE, CANNOT_SEEK, CANNOT_WRITE, CHUNK_NOT_FOUND, DONE, FAILED, FROM_START, INVALID_FLAG, Source, Stepped, Stop, Want};
 
 /// RIFF・LIST の種類の長さ。
 const FORM_LEN: u32 = 4;
@@ -13,7 +13,8 @@ const FORM_LEN: u32 = 4;
 const SIZE_AT: u32 = 4;
 const FORM_AT: u32 = 8;
 const OFFSET_AT: u32 = 12;
-pub(super) const FLAGS_AT: u32 = 16;
+/// MMCKINFO の dwFlags の位置。
+pub const FLAGS_AT: u32 = 16;
 
 /// mmioCreateChunk の MMIO_CREATERIFF・MMIO_CREATELIST。
 const CREATE_RIFF: u32 = 0x20;
@@ -27,7 +28,7 @@ impl Machine<'_> {
     /// - 後: 降りれば 0 で、塊の名前・大きさ・種類・中身の位置を書く。頭を読み切れないか親の終わりより後ろなら 0x109、飛ばせなければ 0x107 @test(sake::guests mmiomem::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, Option<Chunk>, Find) -> Result<u32, Stop>)]
-    pub(super) fn descend(&mut self, at: u32, parent: Option<Chunk>, find: Find) -> Step<u32> {
+    pub(crate) fn descend(&mut self, at: u32, parent: Option<Chunk>, find: Find) -> Stepped<u32> {
         if self.read(at, HEADER_LEN)? != HEADER_LEN {
             return Ok(CHUNK_NOT_FOUND);
         }
@@ -48,7 +49,7 @@ impl Machine<'_> {
         if find.accepts(&chunk) {
             return Ok(DONE);
         }
-        let end = Chunk { offset, ..chunk }.end().ok_or(Stop::Refuse(WinmmCase::SkippedChunkOutOfRange))?;
+        let end = Chunk { offset, ..chunk }.end().ok_or(Stop::Refuse(MmioCase::SkippedChunkOutOfRange))?;
         if self.seek(end, FROM_START)? == FAILED {
             return Ok(CANNOT_SEEK);
         }
@@ -62,7 +63,7 @@ impl Machine<'_> {
     /// - 後: mmioCreateChunk で作った塊は、今の位置までを大きさとして (奇数なら 0 を一つ足し)、前の大きさと違えば塊の頭へ書いて戻る。今の位置が中身より前か、書けなければ 0x106。他の塊は塊の後へ動き、動けなければ 0x107、終わりが 31 ビットを越えれば 0x110 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, Chunk) -> Result<u32, Stop>)]
-    pub(super) fn ascend(&mut self, at: u32, chunk: Chunk) -> Step<u32> {
+    pub(crate) fn ascend(&mut self, at: u32, chunk: Chunk) -> Stepped<u32> {
         if chunk.flags & DIRTY == 0 {
             let Some(end) = chunk.end() else { return Ok(ASCEND_OUT_OF_RANGE) };
             return Ok(if self.seek(end, FROM_START)? == FAILED { CANNOT_SEEK } else { DONE });
@@ -91,7 +92,7 @@ impl Machine<'_> {
     /// - 後: 知らない旗は何もせずに 10。RIFF か LIST の旗なら塊の名前を書き換え、中身の位置を書いてから、頭 (RIFF と LIST は種類も) を一度に書く。書き切れなければ 0x106、他は塊に MMIO_DIRTY を立てて 0 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
-    pub(super) fn create_chunk(&mut self, at: u32, flags: u32) -> Step<u32> {
+    pub(crate) fn create_chunk(&mut self, at: u32, flags: u32) -> Stepped<u32> {
         if flags & !(CREATE_RIFF | CREATE_LIST) != 0 {
             return Ok(INVALID_FLAG);
         }

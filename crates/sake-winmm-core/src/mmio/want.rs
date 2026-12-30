@@ -1,48 +1,64 @@
 //! mmio の関数の進み方が頼むことと、その答え。
 
-mod operation;
-pub(super) use self::operation::{Operation};
+mod call;
+pub use self::call::Call;
 use sake_save::Save;
-use crate::cases::WinmmCase;
-use sake::win::error::WinError;
+use super::MmioCase;
+use sake_winapi::error::WinError;
 
-pub(super) use sake_winmm_core::mmio::open::{First, Opening, Source};
-use sake_winmm_core::mmio::File;
+pub use super::open::{First, Opening, Source};
+use super::File;
 
-/// mmio の関数の答え。
-pub(super) const DONE: u32 = 0;
-pub(super) const INVALID_FLAG: u32 = 10;
-pub(super) const FILE_NOT_FOUND: u32 = 0x101;
-pub(super) const CANNOT_CLOSE: u32 = 0x104;
-pub(super) const CANNOT_READ: u32 = 0x105;
-pub(super) const CANNOT_WRITE: u32 = 0x106;
-pub(super) const CANNOT_SEEK: u32 = 0x107;
-pub(super) const CANNOT_EXPAND: u32 = 0x108;
-pub(super) const CHUNK_NOT_FOUND: u32 = 0x109;
-pub(super) const UNBUFFERED: u32 = 0x10A;
+/// 成功。
+pub const DONE: u32 = 0;
+/// MMSYSERR_INVALFLAG。
+pub const INVALID_FLAG: u32 = 10;
+/// MMIOERR_FILENOTFOUND。
+pub const FILE_NOT_FOUND: u32 = 0x101;
+/// MMIOERR_CANNOTCLOSE。
+pub const CANNOT_CLOSE: u32 = 0x104;
+/// MMIOERR_CANNOTREAD。
+pub const CANNOT_READ: u32 = 0x105;
+/// MMIOERR_CANNOTWRITE。
+pub const CANNOT_WRITE: u32 = 0x106;
+/// MMIOERR_CANNOTSEEK。
+pub const CANNOT_SEEK: u32 = 0x107;
+/// MMIOERR_CANNOTEXPAND。
+pub const CANNOT_EXPAND: u32 = 0x108;
+/// MMIOERR_CHUNKNOTFOUND。
+pub const CHUNK_NOT_FOUND: u32 = 0x109;
+/// MMIOERR_UNBUFFERED。
+pub const UNBUFFERED: u32 = 0x10A;
 /// 塊の終わりが 31 ビットに収まらない mmioAscend の答え (guest/mmiomem.golden の up.back・up.large・up.negative)。
-pub(super) const ASCEND_OUT_OF_RANGE: u32 = 0x110;
+pub const ASCEND_OUT_OF_RANGE: u32 = 0x110;
 /// 数を返す関数の失敗。
-pub(super) const FAILED: u32 = u32::MAX;
+pub const FAILED: u32 = u32::MAX;
 
 /// mmioFlush の MMIO_EMPTYBUF。
-pub(super) const EMPTY_BUFFER: u32 = 0x10;
+pub const EMPTY_BUFFER: u32 = 0x10;
 
-/// 手続きへの知らせ: MMIOM_READ・MMIOM_WRITE・MMIOM_SEEK・MMIOM_OPEN・MMIOM_CLOSE・MMIOM_WRITEFLUSH。
-pub(super) const READ: u32 = 0;
-pub(super) const WRITE: u32 = 1;
-pub(super) const SEEK: u32 = 2;
-pub(super) const OPEN: u32 = 3;
-pub(super) const CLOSE: u32 = 4;
-pub(super) const WRITE_FLUSH: u32 = 5;
-/// 位置の元: SEEK_SET・SEEK_CUR・SEEK_END。
-pub(super) const FROM_START: u32 = 0;
-pub(super) const FROM_HERE: u32 = 1;
-pub(super) const FROM_END: u32 = 2;
+/// MMIOM_READ の知らせ。
+pub const READ: u32 = 0;
+/// MMIOM_WRITE の知らせ。
+pub const WRITE: u32 = 1;
+/// MMIOM_SEEK の知らせ。
+pub const SEEK: u32 = 2;
+/// MMIOM_OPEN の知らせ。
+pub const OPEN: u32 = 3;
+/// MMIOM_CLOSE の知らせ。
+pub const CLOSE: u32 = 4;
+/// MMIOM_WRITEFLUSH の知らせ。
+pub const WRITE_FLUSH: u32 = 5;
+/// SEEK_SET。
+pub const FROM_START: u32 = 0;
+/// SEEK_CUR。
+pub const FROM_HERE: u32 = 1;
+/// SEEK_END。
+pub const FROM_END: u32 = 2;
 
 /// ファイルの中身を持つもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Device {
+pub enum Device {
     /// 入れ物そのもの ('MEM ')。
     Memory,
     /// kernel32 のファイル ('DOS ')。ハンドルは adwInfo の一つ目。
@@ -53,7 +69,7 @@ pub(super) enum Device {
 
 /// kernel32 に頼むこと。名前を使うものは、開いている関数の名前を渡す。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Disk {
+pub enum Disk {
     /// CreateFileA。答えはハンドル。
     Open(Opening),
     /// GetFileAttributesA。答えは属性。
@@ -98,7 +114,7 @@ pub(super) enum Disk {
 
 /// 進み方が頼むこと。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Want {
+pub enum Want {
     /// ゲストのバイトを写す。
     Copy {
         /// 写す先。
@@ -163,11 +179,11 @@ pub(super) enum Want {
 
 /// 頼んだことの答え。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Answer {
+pub struct Answer {
     /// 語。
-    pub(super) words: [u32; 5],
+    pub words: [u32; 5],
     /// 手続きから返った後の状態。
-    pub(super) file: Option<File>,
+    pub file: Option<File>,
 }
 
 impl Answer {
@@ -175,7 +191,8 @@ impl Answer {
     ///
     /// # 契約
     /// - 後: 一つ目の語が `value` で、状態は変えない @kani(winmm_mmio_replay)
-    pub(super) const fn one(value: u32) -> Answer {
+    #[must_use]
+    pub const fn one(value: u32) -> Answer {
         Answer { words: [value, 0, 0, 0, 0], file: None }
     }
 
@@ -183,7 +200,8 @@ impl Answer {
     ///
     /// # 契約
     /// - 後: 一つ目の語 @kani(winmm_mmio_replay)
-    pub(super) const fn value(&self) -> u32 {
+    #[must_use]
+    pub const fn value(&self) -> u32 {
         let [value, ..] = self.words;
         value
     }
@@ -191,14 +209,14 @@ impl Answer {
 
 /// 進み方が先へ行けない訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Stop {
+pub enum Stop {
     /// 答えの要ること。
     Want(Want),
     /// 今の状態から同じ関数をやり直す (塊を一つ飛ばした)。
     Again,
     /// 扱わない使い方。
-    Refuse(WinmmCase),
+    Refuse(MmioCase),
 }
 
 /// 進み方の結果。
-pub(super) type Step<T> = Result<T, Stop>;
+pub type Stepped<T> = Result<T, Stop>;
