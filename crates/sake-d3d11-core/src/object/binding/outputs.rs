@@ -33,7 +33,7 @@ const fn quiet() -> Bound {
 }
 
 /// 番号 `id` の見え方。
-fn view_of(objects: &crate::lives::Objects<Kind>, id: Id) -> Option<&View> {
+pub(in crate::object) fn view_of(objects: &crate::lives::Objects<Kind>, id: Id) -> Option<&View> {
     match objects.get(id).map(|object| &object.kind) {
         Some(Kind::Child(Child::View(view))) => Some(view),
         _ => None,

@@ -68,6 +68,8 @@ sake_core::cases! {
         ContextState = "装置の状態の物でないポインタ",
         ContextStateOfTen = "Direct3D 10 の装置で作った状態の物の入れ替え",
         SharedKind = "NT ハンドルの共有の資源のハンドル",
+        NotHeld = "持っていない錠を出る ID3D10Multithread::Leave (実機の答えは確かめていない)",
+        TooDeep = "2^32 回重ねる ID3D10Multithread::Enter",
         KeyedUnheld = "錠を持たない錠付きの資源を、答えを確かめていない使い方で使う",
     }
 }

@@ -1,4 +1,6 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::locking::{Enter, Leave};
+use crate::dxgi::views::locking;
 use sake_d3d11_core::object::creating::{CreateBuffer10, CreateTexture1D10, CreateTexture2D10, CreateTexture3D10};
 use crate::dxgi::views::creating;
 use sake_d3d11_core::object::binding::{ClearDepthStencilView, ClearRenderTargetView, CopyResource, CopySubresourceRegion, Draw, DrawIndexed, DrawIndexedInstanced, DrawInstanced, GenerateMips, ResolveSubresource, UpdateSubresource};
@@ -133,8 +135,8 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Multithread::QueryInterface", narrow step(unknown) QueryInterface)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::AddRef", narrow step(unknown) AddRef)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::Release", narrow step(unknown) Release)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::Enter", multithread::enter_lock)),
-        Slot::Api(api!(D3d11, "ID3D10Multithread::Leave", multithread::leave_lock)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Enter", narrow step(locking) Enter)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Leave", narrow step(locking) Leave)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::SetMultithreadProtected", narrow pure(objects) set_protected)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::GetMultithreadProtected", narrow pure(objects) get_protected)),
     ],

@@ -2,16 +2,12 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_raster::shading::contents::Contents;
 use sake_winapi::args::{ComObject, Param};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
 use super::*;
-use crate::describe::buffer;
-use crate::faces::Face;
-use crate::object::parts::Memory;
-use crate::object::testing::{OUT, ROOM, THIS, a_device, memory, table, words};
+use crate::object::testing::{OUT, ROOM, THIS, a_buffer, a_device, memory, table, words};
 
 /// 資源の面。
 const RESOURCE: u32 = 0x1100;
@@ -19,10 +15,7 @@ const RESOURCE: u32 = 0x1100;
 /// 装置 (面 [`THIS`]) とバッファ (面 [`RESOURCE`]) の表と、[`ROOM`] に資源の面を並べたメモリ。
 fn world() -> (Objects<Kind>, BTreeMap<u32, u8>) {
     let mut objects = table(a_device());
-    let device = objects.id(THIS).expect("番号");
-    let resource = buffer([256, 0, 0, 0, 0, 0]).expect("バッファ").holding(Memory::Host(Contents::default()));
-    let id = objects.place(Kind::Child(Child::Resource(Box::new(resource))), vec![device], Vec::new()).expect("資源");
-    objects.show(id, Face::Main, RESOURCE).expect("面");
+    a_buffer(&mut objects, RESOURCE, 0);
     (objects, memory(RESOURCE))
 }
 

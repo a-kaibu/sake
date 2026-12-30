@@ -15,6 +15,10 @@ use sake_d3d11_core::object::watching::{EVENT, NOTHING, Notice, OTHER};
 use sake::win::args::Hwnd;
 use sake::win::handles::Handle;
 use super::needs::Named;
+use sake_d3d11_core::object::locking::{Held, Hold};
+use sake_winapi::wait::{Signals, Wait};
+use sake::win::kernel32::wait::deadline_after;
+use kome::{SignalMode, SignalOp, SignalSpec, WaitMode};
 use sake_save::Save;
 
 use super::Dxgi;
@@ -109,5 +113,46 @@ impl Carry<Dxgi> for Notice {
 
     fn received(_: Arrived<'_>) -> Result<u32, End> {
         Err(state("窓とイベントへの頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Hold {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<Held, N>, End> {
+        let answer = match self {
+            Hold::Create => {
+                let process = ctx.process();
+                Held::Made(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1))?)
+            }
+            Hold::Park { signal, millis } => {
+                let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+                let wait = Wait { signals: Signals::One(signal), mode: WaitMode::Any, deadline, alertable: false };
+                return Ok(match Carry::<Dxgi>::carry(wait, ctx, keep)? {
+                    Carried::Now(woken, keep) => Carried::Now(Held::Woken(woken), keep),
+                    Carried::Later(reply) => Carried::Later(reply),
+                });
+            }
+            Hold::Set(signal) => {
+                let process = ctx.process();
+                ctx.env().kernel.signal(process, signal, SignalOp::Set(1))?;
+                Held::Done
+            }
+            Hold::Release(signal) => {
+                let process = ctx.process();
+                ctx.env().kernel.release_object(process, signal)?;
+                Held::Done
+            }
+            Hold::Drop(dropped) => {
+                dropped.into_iter().try_for_each(|id| let_go(ctx, id))?;
+                Held::Done
+            }
+        };
+        Ok(Carried::Now(answer, keep))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Held, End> {
+        match arrived {
+            Arrived::Woken(woken) => Ok(Held::Woken(woken)),
+            Arrived::Returned(..) => Err(state("錠の待ちの続きに、手続きの戻りが届いた")),
+        }
     }
 }

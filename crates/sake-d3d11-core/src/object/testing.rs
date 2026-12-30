@@ -1,5 +1,8 @@
 //! 尋ねる方法の試験が使う、表とゲストのメモリ。
 
+use crate::describe::buffer;
+use crate::object::parts::Memory;
+use sake_raster::shading::contents::Contents;
 use sake_ordered::BTreeMap;
 
 use super::Kind;
@@ -68,4 +71,14 @@ pub(super) fn contexts(ten: Option<u32>) -> (Objects<Kind>, Id, Id) {
     objects.show(device, Face::Main, THIS).expect("装置の面");
     objects.show(device, Face::Device10, ROOM).expect("ID3D10Device の面");
     (objects, first, second)
+}
+
+/// 装置 (面 [`THIS`]) の子の、旗 `misc` の 256 バイトのバッファを面 `at` に置く。
+pub(super) fn a_buffer(objects: &mut Objects<Kind>, at: u32, misc: u32) -> Id {
+    let device = objects.id(THIS).expect("装置");
+    let mut made = buffer([256, 0, 0, 0, 0, 0]).expect("バッファ").holding(Memory::Host(Contents::default()));
+    made.misc = misc;
+    let id = objects.place(Kind::Child(Child::Resource(Box::new(made))), vec![device], Vec::new()).expect("資源");
+    objects.show(id, Face::Main, at).expect("面");
+    id
 }

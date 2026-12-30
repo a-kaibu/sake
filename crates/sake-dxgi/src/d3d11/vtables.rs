@@ -21,7 +21,6 @@ pub use ten_device::*;
 
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 pub use self::context::ID3D11DEVICECONTEXT2;
-use super::multithread;
 use sake_d3d11_core::object::resources::{get_eviction_priority, resource_desc, resource_desc1, resource_desc10, resource_type, set_eviction_priority};
 use crate::dxgi::views::{creating, linking, described, objects};
 use sake_d3d11_core::object::asking::{get_data_size, instance_desc, instance_name, instance_type_name, query_desc, query_desc1, view_desc, view_desc1};
