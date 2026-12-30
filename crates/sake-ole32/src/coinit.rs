@@ -43,7 +43,7 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoUninitialize", portable co_uninitialize),
     api!(Ole32, "OleInitialize", portable ole_initialize),
     api!(Ole32, "OleUninitialize", portable ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", narrow pure(serial) co_create_guid, loads Guid),
+    api!(Ole32, "CoCreateGuid", pure(serial) co_create_guid, loads Guid),
 ];
 
 /// `CoCreateGuid` が借りる状態。
