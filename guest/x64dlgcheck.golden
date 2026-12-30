@@ -28,3 +28,6 @@ item.missing=0x00000000
   error=0x0000058d
 units=0x00100008
   error=0x000004d2
+map.missing=0x00000000
+  error=0x00000578
+  left=0x00000004

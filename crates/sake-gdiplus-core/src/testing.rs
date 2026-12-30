@@ -1,28 +1,27 @@
-//! 一続きの領域だけがある偽のゲストのメモリ。
-
+//! 試験で共通の、一続きの領域だけがある偽のゲストのメモリ。
 
 use kome::ProcessId;
 use sake_winapi::guest::{Access, Cause, Guest, MemFault, Memory, Va};
 use sake_winapi::step::Halt;
 
 /// 領域の初めの番地。
-pub(super) const BASE: u32 = 0x1000;
+pub(crate) const BASE: u32 = 0x1000;
 
 /// 領域のバイト数。
-pub(super) const PLACES: usize = 256;
+pub(crate) const PLACES: usize = 256;
 
 /// `BASE` から `PLACES` バイトだけに触れられるメモリ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Mapped {
+pub(crate) struct Mapped {
     bytes: Vec<u8>,
 }
 
 impl Mapped {
-    pub(super) fn new(filled: &[u8]) -> Self {
+    pub(crate) fn new(filled: &[u8]) -> Self {
         Self { bytes: filled.to_vec() }
     }
 
-    pub(super) fn guest(&mut self) -> Guest<'_> {
+    pub(crate) fn guest(&mut self) -> Guest<'_> {
         Guest::sole(self)
     }
 
@@ -33,12 +32,12 @@ impl Mapped {
         (end <= self.bytes.len()).then_some(start..end)
     }
 
-    pub(super) fn read(&self, at: u32) -> Option<u32> {
+    pub(crate) fn read(&self, at: u32) -> Option<u32> {
         let range = self.range(Va::new(at), 4)?;
         Some(u32::from_le_bytes(self.bytes.get(range)?.try_into().ok()?))
     }
 
-    pub(super) fn put(&mut self, at: u32, bytes: &[u8]) -> Option<()> {
+    pub(crate) fn put(&mut self, at: u32, bytes: &[u8]) -> Option<()> {
         let range = self.range(Va::new(at), bytes.len())?;
         self.bytes.get_mut(range)?.copy_from_slice(bytes);
         Some(())
@@ -46,7 +45,7 @@ impl Mapped {
 }
 
 /// 触れられなかった番地の止まり方。比べるのは止まったことだけである。
-pub(super) fn fault() -> Halt {
+pub(crate) fn fault() -> Halt {
     Halt::Fault(MemFault { addr: 0, access: Access::Read, cause: Cause::NotPresent })
 }
 
