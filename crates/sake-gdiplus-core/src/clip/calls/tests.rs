@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 use sake_gdiplus_rules::graphics::Target;
+use sake_gdiplus_rules::matrix::Matrix;
 
 use super::*;
 use crate::testing::{BASE, Mapped, PLACES};
@@ -81,6 +82,13 @@ proptest! {
         check(&mut world, &expected)?;
         prop_assert_eq!(reset_clip(world.state(), (graphics,)), Ok(status(Status::Ok)));
         check(&mut world, &Area::everything())?;
+        for skew in [[1, 1, 0, 1], [1, 0, 1, 1]] {
+            let [m11, m12, m21, m22] = skew.map(Real::from_int);
+            if let Some(held) = world.graphics.get_mut(&1) {
+                held.world = Matrix::of([m11, m12, m21, m22, Real::ZERO, Real::ZERO]);
+            }
+            prop_assert_eq!(translate_clip(world.state(), (graphics, dx, dy)), Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into())));
+        }
         prop_assert_eq!(reset_clip(world.state(), (GpGraphics(0),)), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(get_clip_bounds(world.state(), (graphics, Va::new(0))), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(is_clip_empty(world.state(), (GpGraphics(2), Va::new(BASE))), Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
