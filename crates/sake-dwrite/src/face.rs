@@ -1,17 +1,15 @@
 //! 書体の実体 (IDWriteFontFace) の方法に貸すものと、頼み ([`Needed`]) を運ぶ所。方法は [`sake_dwrite_core::faces::calls`]。
 
-use sake_dwrite_core::faces::calls::{self, Glyphs, Needed, known_glyph};
+use sake_dwrite_core::faces::calls::{self, Glyphs, Needed};
 use sake_dwrite_core::color::{Colors, Table as Colored};
 use super::api::works;
 use super::cases::DwriteCase;
 use super::held::kind_at;
 use super::object::{Kind, Lent};
-use super::text::{measured, read_items};
+use super::text::measured;
 use super::{Dwrite, needs};
 use core::fmt::Debug;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -54,19 +52,6 @@ impl Carry<Dwrite> for Needed {
     fn received(_: Arrived<'_>) -> Result<Option<(u32, u32)>, End> {
         Err(state("書体の実体の頼みは後から届かない"))
     }
-}
-
-/// ゲストの `at` から `count` 個のグリフの番号を読む。実体に無い番号は 0 にする。
-///
-/// # 契約
-/// - 拒む: 数が大きすぎれば `End`
-/// - 後: 番号の並び。`glyphs` 以上の番号は [`known_glyph`] の 0。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwoutline::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, u32), u32) -> Result<Result<Vec<u16>, Reply>, End>)]
-pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32), glyphs: u32) -> Result<Result<Vec<u16>, Reply>, End> {
-    Ok(read_items(ctx, at, (count, 2))?.map(|bytes| {
-        bytes.as_chunks().0.iter().map(|pair| known_glyph(u16::from_le_bytes(*pair), glyphs)).collect()
-    }))
 }
 
 /// 渡した表 `tables` の中の、名前が `tag` の表。
