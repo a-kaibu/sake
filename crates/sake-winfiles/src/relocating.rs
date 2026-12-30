@@ -5,6 +5,7 @@
 //! (guest/movecopy.golden)。W 版は名前を UTF-16 で読む他は A 版と同じ (guest/movecopyw.golden)。
 
 pub mod copy;
+pub mod linking;
 pub mod moving;
 #[cfg(kani)]
 mod proofs;
@@ -34,6 +35,12 @@ pub trait Relocating: Changing {
     /// # Errors
     /// 記憶域の失敗。
     fn shift(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError>;
+
+    /// 記憶域で `existing` の中身を指す名前 `name` を足す。
+    ///
+    /// # Errors
+    /// 記憶域の失敗。
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError>;
 
     /// 中身の識別。無いものは `None`。
     ///

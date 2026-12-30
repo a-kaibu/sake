@@ -22,6 +22,10 @@ impl Relocating for Ctx<'_, '_, Kernel32> {
         self.env().host.relocate(from, to, how)
     }
 
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        self.env().host.link(existing, name)
+    }
+
     fn identity(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
         self.env().host.identify(path)
     }

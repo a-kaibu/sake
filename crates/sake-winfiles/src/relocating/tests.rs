@@ -8,6 +8,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
+use super::linking::{create_hard_link_a, create_hard_link_w, create_symbolic_link_a, create_symbolic_link_w};
 use super::copy::{copy_file_a, copy_file_w, copy_pair};
 use super::moving::{move_file_a, move_file_ex, move_file_w, move_pair};
 use super::rules::into_itself;
@@ -19,6 +20,10 @@ use crate::volume::tests::{NAME, World, path};
 impl Relocating for World {
     fn shift(&mut self, _: &HostPath, _: &HostPath, _: Relocation) -> Result<u64, StorageError> {
         self.storage.map(|()| 5)
+    }
+
+    fn link(&mut self, _: &HostPath, _: &HostPath) -> Result<(), StorageError> {
+        self.storage
     }
 
     fn identity(&mut self, _: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
@@ -123,5 +128,22 @@ proptest! {
         let copied = if wide { copy_file_w } else { copy_file_a };
         let same = Answer::fail(WinError::SHARING_VIOLATION, 0);
         prop_assert_eq!(copied(&mut world(), (names.0, names.1, sake_winapi::args::Bool32(0))), Ok(same));
+    }
+
+    #[test]
+    fn a_hard_link_answers_as_the_storage_does(wide in any::<bool>(), there in any::<bool>()) {
+        let mut world = world();
+        world.storage = if there { Ok(()) } else { Err(StorageError::NotFound) };
+        let row = if wide { create_hard_link_w } else { create_hard_link_a };
+        let expected = if there { Answer::new(1) } else { Answer::fail(WinError::FILE_NOT_FOUND, 0) };
+        prop_assert_eq!(row(&mut world, (Va::new(NAME), Va::new(NAME), Va::new(0))), Ok(expected));
+    }
+
+    #[test]
+    fn a_symbolic_link_needs_the_privilege(wide in any::<bool>(), missing in any::<bool>()) {
+        let row = if wide { create_symbolic_link_w } else { create_symbolic_link_a };
+        let target = if missing { Va::new(0) } else { Va::new(NAME) };
+        let error = if missing { WinError::INVALID_PARAMETER } else { WinError::PRIVILEGE_NOT_HELD };
+        prop_assert_eq!(row(&mut world(), (Va::new(NAME), target, Flags(0))), Ok(Answer::fail(error, 0)));
     }
 }
