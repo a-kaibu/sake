@@ -78,8 +78,12 @@ pub fn touch(part: Option<Part>, full: bool, x: i32, widths: &[Width]) -> Touch 
     let flags = match part {
         Some(Part::Icon) => LVHT_ONITEMICON,
         Some(Part::Label) => LVHT_ONITEMLABEL,
-        None if !full || x < 0 || label::missed(x, widths) == Some(-1) => return NOWHERE,
-        None => LVHT_ONITEM,
+        None => {
+            if !full || x < 0 || label::missed(x, widths) == Some(-1) {
+                return NOWHERE;
+            }
+            LVHT_ONITEM
+        }
     };
     Touch { flags, on_item: true }
 }
