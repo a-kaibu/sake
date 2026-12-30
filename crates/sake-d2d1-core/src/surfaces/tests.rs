@@ -6,6 +6,7 @@ use sake_winapi::step::Operation;
 
 use super::*;
 use crate::canvases::Place;
+use crate::made::Factories;
 use crate::surface::{Asked, TARGET};
 use crate::tests::{put, words};
 
@@ -31,6 +32,16 @@ struct World {
 impl Targets for World {
     fn drawn(&mut self, at: u32) -> Option<&mut Target> {
         (at == 1).then_some(&mut self.target)
+    }
+}
+
+impl Factories for World {
+    fn is_factory(&self, at: u32) -> bool {
+        at == 9
+    }
+
+    fn geometry_factory(&self, _at: u32) -> Option<u32> {
+        None
     }
 }
 
@@ -110,4 +121,20 @@ fn a_context_takes_a_new_target() {
     let Ok(Step::Ask(_, next)) = off else { panic!("画素にする") };
     let release = SetTarget::resume(surfacing(&mut world, &mut memory), next, zero);
     assert_eq!(release, Ok(Step::Ask(Wanting::Release(2), Surfaced::Released)));
+}
+
+#[test]
+fn a_context_is_made_on_a_surface() {
+    let (mut world, mut memory) = world();
+    let args = (ComObject(5), Va::new(0), Va::new(0x180));
+    let Ok(Step::Ask(Wanting::Source(5), next)) = CreateContextAlone::start(surfacing(&mut world, &mut memory), args) else { panic!("装置を調べる") };
+    let gone = CreateContextAlone::resume(surfacing(&mut world, &mut memory), next, Replied::Source(None));
+    assert_eq!(gone, done(E_INVALIDARG));
+    let source = Replied::Source(Some(world.source));
+    let Ok(Step::Ask(Wanting::Find { surface: 5, .. }, next)) = CreateContextAlone::resume(surfacing(&mut world, &mut memory), next, source) else { panic!("面を調べる") };
+    let found = Found { id: world.source, pixels: [8, 4], format: 87, bind: 0x28 };
+    let Ok(Step::Ask(Wanting::Build(made), _)) = CreateContextAlone::resume(surfacing(&mut world, &mut memory), next, Replied::Found(found)) else { panic!("作る") };
+    assert_eq!((made.maker, made.dots, made.shown.map(|(_, options)| options)), (None, [DPI; 2], Some(TARGET)));
+    let other = CreateSurfaceTarget::start(surfacing(&mut world, &mut memory), (ComObject(1), ComObject(5), Va::new(0x100), Va::new(0x180)));
+    assert!(other.is_err());
 }

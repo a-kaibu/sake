@@ -1,32 +1,23 @@
-//! DXGI の面へ直に描く描画先 (ID2D1Factory::CreateDxgiSurfaceRenderTarget) と文脈 (D2D1CreateDeviceContext)。
+//! DXGI の面へ直に描く文脈を作る。方法は [`sake_d2d1_core::surfaces`]。
 //!
-//! どちらも、面の装置を元にした装置と、面のビットマップを描く先にした装置の文脈を一度に作る。装置とビットマップは文脈だけが持つ
-//! (guest/d2dstraight.golden の factory.refs・surface.refs・device.refs)。
+//! 装置とビットマップは文脈だけが持つ (guest/d2dstraight.golden の factory.refs・surface.refs・device.refs)。
 
 use super::D2d1;
-use super::cases::D2d1Case;
-use super::device::{Device, turned_down};
-use super::factory::{DPI, E_INVALIDARG, factory, reals, refuse, refused};
-use super::form::{self, BGRA, Format, RGBA};
-use super::needs::{self, Surface};
-use super::object::{Object, Thing, create, given, release};
-use super::surface::{INVALID_TARGET, SURFACE_REFS, Shared};
-use super::target::{Place, Target, render_properties};
+use super::device::Device;
+use super::form::Format;
+use super::needs;
+use super::object::{Object, Thing, create, release};
+use super::surface::{INVALID_TARGET, SURFACE_REFS, Shared, surfacing};
+use super::target::{Place, Target};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake_d3d11_core::lives::Id;
-use sake_d2d1_core::straight::{BGRX, Described, judge};
-use sake_d2d1_core::surface;
-use sake::win::ole32::com::S_OK;
-use sake_vector::real::Real;
+use sake_d2d1_core::surfaces::{CreateContextAlone, Straight};
 
 /// 文脈を作る関数。
 pub static APIS: [Api; 1] = [
-    api!(D2d1, "D2D1CreateDeviceContext", create_context_alone, loads Unmeasured),
+    api!(D2d1, "D2D1CreateDeviceContext", narrow step(surfacing) CreateContextAlone, loads Unmeasured),
 ];
 
 /// 面 `found` の装置 `source` を元にした装置の、工場 `maker` の文脈を作る。`shown` があれば、その形式・選択肢・点の数の面のビットマップを
@@ -35,8 +26,8 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 区画を作れないか、参照の数があふれれば `End`
 /// - 後: 文脈のポインタ。装置とビットマップは文脈だけが持つ @test(sake::guests d2dstraight::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Id, Surface, Option<(Format, u32)>, [Real; _]) -> Result<u32, End>)]
-fn build(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, source: Id, found: Surface, shown: Option<(Format, u32)>, dots: [Real; 2]) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Straight) -> Result<u32, End>)]
+fn build(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, Straight { source, found, shown, dots, .. }: Straight) -> Result<u32, End> {
     needs::keep_reference(ctx, source)?;
     let device = create(ctx, api, Object::Device(Device::new(maker, Some(source))))?;
     let (bitmap, place, pixels, format) = match shown {
@@ -62,77 +53,14 @@ fn build(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, source: Id,
     Ok(addr)
 }
 
-/// 面 `surface` の装置と資源。
-///
-/// # 契約
-/// - 拒む: [`needs::surface`] の断る面なら `End`
-/// - 後: 装置と資源。BGRA の旗の無い装置の面は `out` に NULL を書いた E_INVALIDARG の答え @test(sake::guests d2dstraight::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject, Va) -> Result<Result<(Id, Surface), Reply>, End>)]
-fn opened(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject, out: Va) -> Result<Result<(Id, Surface), Reply>, End> {
-    let Some(source) = needs::surface_source(ctx, api, surface)? else {
-        return refuse(ctx, api, out, E_INVALIDARG).map(Err);
-    };
-    Ok(Ok((source, needs::surface(ctx, api, surface, Some(source))?)))
-}
-
-/// ID2D1Factory::CreateDxgiSurfaceRenderTarget。
-///
-/// # 契約
-/// - 拒む: 工場のポインタでないか、NULL の面か記述か出力先か、測っていない面か記述なら `End`
-/// - 後: 面を描く先にした文脈を作って S_OK。BGRA の旗の無い装置の面は E_INVALIDARG、他の作れない組は [`judge`] の答えで、どれも NULL を書く @test(sake::guests d2dstraight::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, properties, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory2::CreateDxgiSurfaceRenderTarget";
-    factory(ctx.dll(), API, this.0)?;
-    given(API, &[Va::new(surface.0), properties, out])?;
-    let (source, found) = match opened(ctx, API, surface, out)? {
-        Ok(made) => made,
-        Err(refused) => return Ok(refused),
-    };
-    let [kind, code, alpha, across, down, usage, level] = match render_properties(ctx, properties)? {
-        Ok(words) => words,
-        Err(raised) => return Ok(raised),
-    };
-    let dots = form::dots(reals([across, down]), [DPI; 2]);
-    let wanted = Described { kind, code, alpha, usage, level };
-    let (format, dots) = match judge(wanted, dots, surface::Surface { format: found.format, bind: found.bind }) {
-        Ok(made) => made,
-        Err(why) => return refused(ctx, API, out, why),
-    };
-    let options = match surface::judge(surface::Surface { format: found.format, bind: found.bind }, None) {
-        Ok((_, options)) => options,
-        Err(why) => return refused(ctx, API, out, why),
-    };
-    let addr = build(ctx, API, this.0, source, found, Some((format, options)), dots)?;
-    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-/// `HRESULT D2D1CreateDeviceContext(IDXGISurface *surface, const D2D1_CREATION_PROPERTIES *properties, ID2D1DeviceContext **context)`。
-///
-/// # 契約
-/// - 拒む: NULL の面か出力先か、測っていない面なら `End`
-/// - 後: 新しい工場の装置の、面を描く先にした文脈を作って S_OK。描く先にできない面の文脈は描く先が無い。知らない記述と、BGRA の旗の無い装置の面は
-///   E_INVALIDARG、面の形式が描けない形式なら WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT で、どれも NULL を書く @test(sake::guests d2dstraight::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "D2D1CreateDeviceContext";
-    given(API, &[Va::new(surface.0), out])?;
-    if let Some(reply) = turned_down(ctx, API, properties, out)? {
-        return Ok(reply);
+/// 頼まれた文脈を作って、ポインタを返す。工場が無ければ、装置だけが持つ新しい工場を作る。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Straight) -> Result<u32, End>)]
+pub(super) fn straight(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, made: Straight) -> Result<u32, End> {
+    if let Some(maker) = made.maker {
+        return build(ctx, api, maker, made);
     }
-    let (source, found) = match opened(ctx, API, surface, out)? {
-        Ok(made) => made,
-        Err(refused) => return Ok(refused),
-    };
-    if !matches!(found.format, BGRA | RGBA | BGRX) {
-        return Err(unsupported(API, D2d1Case::UnmeasuredFormat));
-    }
-    let shown = match surface::judge(surface::Surface { format: found.format, bind: found.bind }, None) {
-        Ok((format, options)) => (options != 0).then_some((format, options)),
-        Err(why) => return refused(ctx, API, out, why),
-    };
-    let maker = create(ctx, API, Object::Factory)?;
-    let addr = build(ctx, API, maker, source, found, shown, [DPI; 2])?;
+    let maker = create(ctx, api, Object::Factory)?;
+    let addr = build(ctx, api, maker, made)?;
     release(ctx, (ComObject(maker),))?;
-    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
+    Ok(addr)
 }

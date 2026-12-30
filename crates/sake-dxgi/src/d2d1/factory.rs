@@ -5,7 +5,7 @@
 use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
 use sake_save::Save;
 use super::D2d1;
-use super::object::{Object, answering, create, given, stranger};
+use super::object::{Object, answering, create, given};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -90,10 +90,3 @@ impl Carry<D2d1> for NewFactory {
     }
 }
 
-/// 方法 `api` を呼んだ `this` が工場であることを確かめる。
-pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
-    match dll.objects.kind_ref(this) {
-        Some(Object::Factory) => Ok(()),
-        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
-    }
-}

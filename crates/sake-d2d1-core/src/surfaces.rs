@@ -3,11 +3,13 @@
 use sake_d3d11_core::lives::Id;
 use sake_save::Save;
 use sake_vector::form::Format;
+use sake_vector::real::Real;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 use crate::canvases::Target;
 use crate::canvases::clips::Targets;
+use crate::made::Factories;
 use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{put, refused};
 use crate::surface::Shared;
@@ -15,11 +17,13 @@ use crate::{Refused, made::S_OK};
 
 mod making;
 mod retargeting;
+mod straight;
 #[cfg(test)]
 mod tests;
 
 pub use making::{CreateBitmapFromSurface, CreateOwnBitmap, GetSurface};
 pub use retargeting::SetTarget;
+pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
 /// E_OUTOFMEMORY。
 const E_OUTOFMEMORY: u32 = 0x8007_000E;
@@ -27,7 +31,7 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 
 /// 描画先と、装置の物。
-pub trait Surfaces: Targets {
+pub trait Surfaces: Targets + Factories {
     /// 物 `at` の装置。
     fn maker(&self, at: u32) -> Option<u32>;
     /// 装置 `device` の元の Direct3D 11 の装置。装置でなければ `None`。
@@ -55,6 +59,21 @@ pub struct Found {
     pub format: u32,
     /// 結び付け (D3D11_BIND_FLAG)。
     pub bind: u32,
+}
+
+/// 作る、面を描く先にした文脈。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Straight {
+    /// 工場。無ければ、文脈の装置だけが持つ新しい工場。
+    pub maker: Option<u32>,
+    /// 面の装置。
+    pub source: Id,
+    /// 面の資源。
+    pub found: Found,
+    /// 描く先にする面のビットマップの形式と選択肢。無ければ描く先の無い文脈。
+    pub shown: Option<(Format, u32)>,
+    /// 一インチの点の数。
+    pub dots: [Real; 2],
 }
 
 /// ホストへの頼み。答えの無い頼みの答えは [`Replied::Word`] の 0。
@@ -85,6 +104,10 @@ pub enum Wanting {
         /// 面の参照を持つか。
         retain: bool,
     },
+    /// IDXGISurface `surface` を持つ Direct3D 11 の装置を調べる。
+    Source(u32),
+    /// 面を描く先にした文脈を作り、ポインタを答える。
+    Build(Straight),
     /// 面の参照を一つ増やして、IDXGISurface のポインタを答える。
     Hand(Id),
     /// 描画先の溜めた命令を画素にする。
@@ -102,6 +125,8 @@ pub enum Replied {
     Found(Found),
     /// 作った面の資源。
     Surface(Id),
+    /// 面の装置。BGRA の旗の無い装置は無し。
+    Source(Option<Id>),
     /// 語。
     Word(u32),
 }
@@ -154,6 +179,28 @@ pub enum Surfaced {
     },
     /// 古い描く先を返した後。
     Released,
+    /// 面の装置を調べた後。
+    Sourcing {
+        /// 工場。
+        maker: Option<u32>,
+        /// IDXGISurface。
+        surface: u32,
+        /// 描画先の記述の番地。
+        properties: u32,
+        /// 出力先。
+        out: u32,
+    },
+    /// 面の資源を調べた後の文脈作り。
+    Opening {
+        /// 工場。
+        maker: Option<u32>,
+        /// 面の装置。
+        source: Id,
+        /// 描画先の記述の番地。
+        properties: u32,
+        /// 出力先。
+        out: u32,
+    },
 }
 
 type Stepped = Result<Step<Wanting, Surfaced>, Halt>;

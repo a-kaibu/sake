@@ -1,0 +1,97 @@
+//! 番地を答える関数 (wglGetProcAddress・wglGetDefaultProcAddress・glGetString)。番地は殻が決めるので、尋ねてから答える。
+
+use sake_mem::guest::Va;
+use sake_winapi::args::GlEnum;
+use sake_winapi::error::WinError;
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+
+use super::calls::Wgl;
+use crate::context::Context;
+use crate::query::GlString;
+
+#[cfg(test)]
+mod tests;
+
+/// 拡張の名前の最も長いもの (29 文字) より長ければ、どの名前でもない。
+const LONGEST: usize = 64;
+
+/// 名前の関数の番地を殻に尋ねる頼み。拡張の関数でもなく、ドライバーのある機械の 2.x の関数でもなければ `None`。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProcAddress(pub Vec<u8>);
+
+impl Ask for ProcAddress {
+    type Reply = Option<u32>;
+}
+
+/// 文字列の、ゲストから見える番地を殻に尋ねる頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextAddress(pub GlString);
+
+impl Ask for TextAddress {
+    type Reply = Va;
+}
+
+/// 名前を引いて、見つからなければ ERROR_PROC_NOT_FOUND。
+fn named(mut state: Wgl<'_>, name: Va) -> Result<Step<ProcAddress, ()>, Halt> {
+    Ok(match state.guest.c_string(name, LONGEST)? {
+        Some(name) => Step::Ask(ProcAddress(name), ()),
+        None => Step::Done(not_found()),
+    })
+}
+
+const fn not_found() -> Answer {
+    Answer::fail(WinError::code::<127>(), 0)
+}
+
+const fn found(address: Option<u32>) -> Answer {
+    match address {
+        Some(address) => Answer::new(address),
+        None => not_found(),
+    }
+}
+
+/// wglGetProcAddress (`CURRENT`) と wglGetDefaultProcAddress。前者は今の文脈が無ければ ERROR_INVALID_HANDLE で名前を読まず、後者は文脈が
+/// 無くても番地を答える。
+#[derive(Debug)]
+pub struct GetProcAddress<const CURRENT: bool>;
+
+impl<const CURRENT: bool> Operation for GetProcAddress<CURRENT> {
+    type Args = (Va,);
+    type State<'a> = Wgl<'a>;
+    type Ask = ProcAddress;
+    type Next = ();
+
+    fn start(state: Wgl<'_>, (name,): (Va,)) -> Result<Step<ProcAddress, ()>, Halt> {
+        if CURRENT && !state.driver.is_current(state.thread) {
+            return Ok(Step::Done(Answer::fail(WinError::INVALID_HANDLE, 0)));
+        }
+        named(state, name)
+    }
+
+    fn resume(_state: Wgl<'_>, (): (), address: Option<u32>) -> Result<Step<ProcAddress, ()>, Halt> {
+        Ok(Step::Done(found(address)))
+    }
+}
+
+/// glGetString。誤りと、文脈の無いときは NULL。
+#[derive(Debug)]
+pub struct GetString;
+
+impl Operation for GetString {
+    type Args = (GlEnum,);
+    type State<'a> = Wgl<'a>;
+    type Ask = TextAddress;
+    type Next = ();
+
+    fn start(state: Wgl<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Step<TextAddress, ()>, Halt> {
+        let text = state.driver.current_state(state.thread).and_then(|(context, _)| context.noted(Context::text(name)));
+        Ok(match text {
+            Some(text) => Step::Ask(TextAddress(text), ()),
+            None => Step::Done(Answer::new(0)),
+        })
+    }
+
+    fn resume(_state: Wgl<'_>, (): (), at: Va) -> Result<Step<TextAddress, ()>, Halt> {
+        Ok(Step::Done(Answer::new(at.get())))
+    }
+}

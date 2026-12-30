@@ -12,10 +12,9 @@ use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_comctl32_core::sheet::calls::{CreatePage, DestroyPage, Pages, Request, Told};
 use sake_save::Save;
 use sake_winapi::guest::Guest;
-use sake_winapi::invoke::{Invoke, Returned};
 
-use crate::Comctl32;
 use crate::cases::Comctl32Case;
+use crate::{Comctl32, needs};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [
@@ -51,7 +50,7 @@ impl Carry<Comctl32> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        <Invoke as Carry<Comctl32>>::received(arrived).map(|returned: Returned| Told::Returned(returned))
+        needs::invoked(arrived).map(Told::Returned)
     }
 }
 

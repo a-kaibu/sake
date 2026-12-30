@@ -1,7 +1,7 @@
 //! 段の口の操作の性質の試験。
 
 use proptest::prelude::*;
-use sake_winapi::args::{ComObject, DataLength, Index};
+use sake_winapi::args::{ComObject, DataLength, Flags, Index};
 use sake_winapi::guest::{Guest, Va};
 
 use super::super::testing::{OUT, ROOM, contexts, memory, words};
@@ -9,7 +9,7 @@ use super::*;
 use crate::describe::buffer;
 use crate::faces::Face;
 use crate::object::making::{Making, Which};
-use crate::object::parts::{Memory, State};
+use crate::object::parts::{Memory, Shader, State};
 use crate::pipeline::Slot;
 use crate::resource::{BIND_SHADER, MISC_KEYED, Resource};
 use crate::states::Class;
@@ -157,5 +157,45 @@ proptest! {
         let finished = matches!(done, Ok(Step::Done(_)));
         prop_assert!(finished);
         prop_assert_eq!(words(&memory), vec![0, address, 0, 0, 4096, 4096]);
+    }
+
+    #[test]
+    fn a_blend_state_keeps_its_factor_and_mask(mask in any::<u32>()) {
+        let mut world = World::new();
+        let mut memory = memory(0);
+        let done = SetBlendState::start(world.view(&mut memory), (ComObject(CONTEXT), ComObject(0), Va::new(0), Flags(mask)));
+        let finished = matches!(done, Ok(Step::Done(_)));
+        prop_assert!(finished);
+        let asked = GetBlendState::start(world.view(&mut memory), (ComObject(CONTEXT), Va::new(0), Va::new(OUT), Va::new(OUT.wrapping_add(16))));
+        let finished = matches!(asked, Ok(Step::Done(_)));
+        prop_assert!(finished);
+        prop_assert_eq!(words(&memory), vec![0x3F80_0000, 0x3F80_0000, 0x3F80_0000, 0x3F80_0000, mask]);
+    }
+
+    #[test]
+    fn a_shader_goes_only_to_its_own_stage(classes in 1u32..4) {
+        let mut world = World::new();
+        let made = world.place(Kind::Child(Child::Shader(Shader { stage: Stage::Vertex, code: None })), BOUND);
+        let mut memory = memory(0);
+        let args = (ComObject(CONTEXT), ComObject(BOUND), Va::new(0), DataLength(0));
+        prop_assert!(SetShader::<Pixel>::start(world.view(&mut memory), args).is_err());
+        prop_assert!(SetShader::<Vertex>::start(world.view(&mut memory), (args.0, args.1, args.2, DataLength(classes))).is_err());
+        prop_assert!(SetShader::<Vertex>::start(world.view(&mut memory), args).is_ok());
+        prop_assert_eq!(world.at(Slot::Shader(Stage::Vertex)), Some(made));
+    }
+
+    #[test]
+    fn a_streamed_buffer_is_not_read(slot in 0u32..32) {
+        let mut world = World::new();
+        let held = world.buffer(BOUND, 0x11, 0);
+        let mut bound = memory(BOUND);
+        prop_assert!(SetStreamTargets::start(world.view(&mut bound), (ComObject(CONTEXT), DataLength(1), Va::new(ROOM), Va::new(0))).is_ok());
+        let room = Va::new(ROOM);
+        prop_assert!(SetVertexBuffers::start(world.view(&mut bound), (ComObject(CONTEXT), Index(slot), DataLength(1), room, room, room)).is_ok());
+        prop_assert_eq!(world.at(Slot::Stream(0)), Some(held));
+        prop_assert_eq!(world.at(Slot::Vertex(slot)), None);
+        let strides = (ComObject(CONTEXT), Index(slot), DataLength(1), Va::new(0), Va::new(OUT), Va::new(0));
+        prop_assert!(GetVertexBuffers::start(world.view(&mut bound), strides).is_ok());
+        prop_assert_eq!(words(&bound), vec![BOUND]);
     }
 }

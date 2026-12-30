@@ -16,7 +16,7 @@ use super::commands::{Do};
 use super::view::view;
 use sake_gl::texture::table;
 use super::uniforms;
-use super::glsl::{gl_compile_shader, glsl};
+use super::glsl::glsl;
 use super::{borrowed, multi};
 
 use super::{attributes, extensions::blit_order};
@@ -196,7 +196,7 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "glUniformMatrix2fv", narrow pure(view) uniform::uniform_matrix::<2>),
     api!(Opengl32, "glUniformMatrix3fv", narrow pure(view) uniform::uniform_matrix::<3>),
     api!(Opengl32, "glUniformMatrix4fv", narrow pure(view) uniform::uniform_matrix::<4>),
-    api!(Opengl32, "glCompileShader", gl_compile_shader),
+    api!(Opengl32, "glCompileShader", narrow pure(glsl) shaders::compile_shader),
     api!(Opengl32, "glBindAttribLocation", narrow pure(glsl) shaders::bind_attribute),
     api!(Opengl32, "glGetAttribLocation", narrow pure(glsl) shaders::attribute_location),
     api!(Opengl32, "glVertexAttrib1f", Do(attributes::given::<f32, 1>)),
