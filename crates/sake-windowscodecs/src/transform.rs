@@ -3,13 +3,14 @@
 //! 全て Windows 実機 (guest/wicconvert.golden・guest/wicedge.golden) で測った。どれも一度だけ初期化でき、断った初期化は何も残さない。
 
 
+use sake_windowscodecs_core::object::releasing;
 use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
 use sake_windowscodecs_core::source::calls as sourcing;
 use sake::win::step::Guest;
 use sake_windowscodecs_core::turning::{calls, rotating};
 pub(crate) use sake_windowscodecs_core::turning::Turning;
-use super::objects::{release, counting};
+use super::objects::{releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::source::{self, copy_palette, copy_pixels, sourced};
 use sake::win::api::{Dll, api};
@@ -23,7 +24,7 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),
@@ -40,7 +41,7 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),

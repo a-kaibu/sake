@@ -1,6 +1,11 @@
 //! 参照の数と QueryInterface。
 
 use super::*;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_save::Save;
+use sake_winapi::invoke::Invoke;
+use sake_windowscodecs_core::object::releasing;
+use sake_windowscodecs_core::object::releasing::{Supplied, Wanted};
 
 /// 面の仮想関数の表。
 ///
@@ -141,20 +146,29 @@ pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out
     write(ctx, out, &addr.to_le_bytes())
 }
 
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら物を消し、ゲストの作った源を持っていればその Release を呼ぶ @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let held = ctx.dll().objects.kind_ref(this.0).into_iter().flat_map(foreign::held).collect::<Vec<_>>();
-    let (left, streams) = dropped(ctx, "IWICUnknown::Release", this.0)?;
-    // 消えた物がゲストの作った源かゲームの流れを持っていれば、持つ数だけ Release を呼んでから数を返す。
-    let mut released = if left == 0 { held } else { Vec::new() };
-    released.extend(streams);
-    if !released.is_empty() {
-        return series::methods(ctx, released.into_iter().map(Method::release).collect(), left);
+/// Release の行が借りる状態。
+pub(crate) fn releasing<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> releasing::State<'a> {
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    releasing::State { guest: Guest::new(env, process) }
+}
+
+impl Carry<Windowscodecs> for Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+        match self {
+            Self::Drop { this } => {
+                let held = ctx.dll().objects.kind_ref(this).into_iter().flat_map(foreign::held).collect::<Vec<_>>();
+                let (left, streams) = dropped(ctx, "IWICUnknown::Release", this)?;
+                Ok(Carried::Now(Supplied::Dropped { left, held, streams }, keep))
+            }
+            Self::Call(invoke) => Ok(match Carry::<Windowscodecs>::carry(invoke, ctx, keep)? {
+                Carried::Now(returned, keep) => Carried::Now(Supplied::Returned(returned), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            }),
+        }
     }
-    Ok(Reply::Return(left))
+
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        <Invoke as Carry<Windowscodecs>>::received(arrived).map(Supplied::Returned)
+    }
 }

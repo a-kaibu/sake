@@ -7,6 +7,7 @@
 //!
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
+use sake_windowscodecs_core::object::releasing;
 use super::objects::creating;
 use sake_windowscodecs_core::metadata::creating as creations;
 use sake_windowscodecs_core::incoming::scan::Stream;
@@ -21,7 +22,7 @@ mod frames;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::loads;
-use super::objects::{Face, Halt, Object, given, made, object, release, write, counting};
+use super::objects::{Face, Halt, Object, given, made, object, releasing, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::incoming;
 use super::needs;
@@ -54,7 +55,7 @@ pub static IWICBITMAPDECODER: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Missing("IWICBitmapDecoder::QueryCapability"),
         Slot::Missing("IWICBitmapDecoder::Initialize"),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", pure(decoders) calls::get_container_format)),
