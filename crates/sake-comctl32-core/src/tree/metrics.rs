@@ -195,8 +195,9 @@ impl Tree {
     ///   (guest/treemouse.golden の reveals) @test(tests::an_opened_item_shows_what_it_holds)
     pub fn reveal_children(&mut self, item: ItemId, client: Client) -> bool {
         let rows = self.rows();
+        let page = self.page(client).max(1);
         let Some(row) = rows.iter().position(|other| *other == item) else {
-            return self.scroll_to(usize::MAX, client);
+            return self.scroll_to(rows.len().saturating_sub(page), client);
         };
         let level = self.level(item);
         let mut last = row;
@@ -206,7 +207,6 @@ impl Tree {
             }
             last = at;
         }
-        let page = self.page(client).max(1);
         if last >= self.top && last < self.top.saturating_add(page) {
             return false;
         }
