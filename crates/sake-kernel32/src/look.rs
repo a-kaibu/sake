@@ -133,7 +133,7 @@ pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) 
 pub fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
     match sake::win::kernel32::look::kind_of(ctx, path, ending) {
         Ok(found) => Ok(found),
-        Err(halt) => Err(sake::win::kernel32::vm::ended("GetFileAttributes", halt)),
+        Err(halt) => Err(sake::win::step::ended("GetFileAttributes", halt)),
     }
 }
 

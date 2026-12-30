@@ -8,7 +8,7 @@ use sake_winapi::guest::Memory;
 use sake_winapi::step::Halt;
 
 use super::RECORDING;
-use crate::end::{Broken, End, Unsupported, or_limit};
+use crate::end::{Broken, End, or_limit};
 use crate::guest::Va;
 use crate::win::Env;
 
@@ -26,18 +26,6 @@ fn halted(end: End) -> Halt {
         End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_) => {
             Halt::Broken(Broken::State("仮想メモリの操作が、障害でも上限でもない訳で終わった"))
         }
-    }
-}
-
-/// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
-#[must_use]
-pub const fn ended(api: &'static str, halt: Halt) -> End {
-    match halt {
-        Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
-        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
-        Halt::Exhausted(resource) => End::Limit(resource),
-        Halt::Storage(error) => End::Host(error),
-        Halt::Broken(broken) => End::Broken(broken),
     }
 }
 

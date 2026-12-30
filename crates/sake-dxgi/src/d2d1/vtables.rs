@@ -13,6 +13,8 @@ mod interop;
 mod radial;
 mod targets;
 
+use crate::d2d1::figures::counting;
+use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetBlockParams, SetBlockParams};
 use self::dc::ID2D1DCRENDERTARGET;
@@ -31,7 +33,7 @@ pub use self::targets::{
 use super::layout::{query_renderer, renderer_glyph_run};
 use super::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
-use super::object::{add_ref, query_interface, release};
+use super::object::{query_interface, release};
 use super::figures::figures;
 use sake_d2d1_core::figures::{get_description, set_description};
 use sake::win::api::api;
@@ -46,7 +48,7 @@ pub static IDWRITETEXTRENDERER: Interface = Interface {
     name: "IDWriteTextRenderer",
     slots: &[
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::QueryInterface", query_renderer)),
-        Slot::Api(api!(D2d1, "IDWriteTextRenderer::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "IDWriteTextRenderer::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::Release", portable release)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::IsPixelSnappingDisabled", narrow pure(held) held_calls::snapping_disabled)),
         Slot::Api(api!(D2d1, "IDWriteTextRenderer::GetCurrentTransform", narrow pure(held) held_calls::current_transform)),
@@ -64,7 +66,7 @@ pub static ID2D1MULTITHREAD: Interface = Interface {
     name: "ID2D1Multithread",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1Multithread::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1Multithread::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1Multithread::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1Multithread::Release", portable release)),
         Slot::Missing("ID2D1Multithread::GetMultithreadProtected"),
         Slot::Missing("ID2D1Multithread::Enter"),
@@ -78,7 +80,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
     name: "ID2D1DrawingStateBlock1",
     slots: &[
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::QueryInterface", portable query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", portable add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", narrow pure(figures) get_description)),

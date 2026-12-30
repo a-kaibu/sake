@@ -3,8 +3,11 @@
 use sake_ordered::BTreeMap;
 
 use super::Kind;
+use super::child::Child;
+use super::device::Device;
 use crate::faces::Face;
-use crate::lives::Objects;
+use crate::gate::Gate;
+use crate::lives::{Id, Objects};
 
 /// 尋ねる相手の面。
 pub(super) const THIS: u32 = 0x1000;
@@ -38,4 +41,19 @@ pub(super) fn words(memory: &BTreeMap<u32, u8>) -> Vec<u32> {
         words.pop();
     }
     words
+}
+
+/// 装置と、その直ちの文脈と D3D10 の状態のための二つ目の文脈。装置は面 [`THIS`] (主な面) と [`ROOM`] (ID3D10Device の面)。
+pub(super) fn contexts(ten: Option<u32>) -> (Objects<Kind>, Id, Id) {
+    let mut objects = Objects::default();
+    let device = Device { level: 0xB000, flags: 0, raise: 0, urgency: 0, latency: 3, ten, protected: None, gate: Gate::default() };
+    let device = objects.place(Kind::Device(Box::new(device)), Vec::new(), Vec::new()).expect("装置");
+    let context = |objects: &mut Objects<Kind>| objects.place(Kind::Child(Child::Context(Box::default())), vec![device], Vec::new()).expect("文脈");
+    let first = context(&mut objects);
+    objects.keep(device, first).expect("直ちの文脈を持つ");
+    let second = context(&mut objects);
+    objects.keep(device, second).expect("二つ目の文脈を持つ");
+    objects.show(device, Face::Main, THIS).expect("装置の面");
+    objects.show(device, Face::Device10, ROOM).expect("ID3D10Device の面");
+    (objects, first, second)
 }

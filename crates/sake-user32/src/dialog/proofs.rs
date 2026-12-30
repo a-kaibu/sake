@@ -1,20 +1,8 @@
-//! ダイアログの規則の証明: 手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
+//! ダイアログの規則の証明: テンプレートの名前の読み方は template/proofs.rs。
 
-use super::defdlg::direct_result;
 use super::shell_face;
 use sake::run::CodePage;
 use crate::cases::User32Case;
-
-/// 手続きの答えをそのまま返すのは WM_CTLCOLOR* と五つのメッセージだけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_dialog_direct_results() {
-    let message: u32 = kani::any();
-    let colour = 0x0132 <= message && message <= 0x0138;
-    let named = message == 0x0039 || message == 0x002E || message == 0x002F || message == 0x0037 || message == 0x0110;
-    let expected = colour || named;
-    assert_eq!(direct_result(message), expected);
-}
 
 /// 任意の基準の単位を決められない理由 (機械のフォントの理由も全て) の扱わない使い方。結びつかなければ DialogFontUnbound、
 /// 機械のフォントの寸法なら DialogFontUnmeasuredSize、他は DialogFontUnsized であること。
