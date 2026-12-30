@@ -17,7 +17,7 @@ const BACK: ComObject = ComObject(0x43);
 /// DirectDraw と、その参照を `held` 持つ色表。
 fn owned_palette(held: u32) -> Table {
     let mut table = table(Kind::Device(Box::new(Device::new(DrawVersion::Seventh, Maker::Ex))));
-    table.objects.get_mut(&THIS.0).unwrap().refs = 1 + held;
+    table.objects.get_mut(&THIS.0).unwrap().refs = held.wrapping_add(1);
     let palette = Palette { owner: Owner { face: THIS.0, refs: held }, caps: 4, entries: Entries::Colors(Vec::new()) };
     table.objects.insert(PALETTE.0, Object { refs: 1, kind: Kind::Palette(palette), serial: 1 });
     table
@@ -30,7 +30,7 @@ proptest! {
         prop_assert_eq!(table.children(THIS.0), vec![PALETTE.0]);
         prop_assert!(table.directdraw_mut(THIS.0).is_ok());
         let mut freed = Vec::new();
-        prop_assert!(table.release(PALETTE, 1 + extra, &mut freed).is_err());
+        prop_assert!(table.release(PALETTE, extra.wrapping_add(1), &mut freed).is_err());
         prop_assert_eq!(table.release(PALETTE, 1, &mut freed).unwrap(), 0);
         prop_assert_eq!(&freed, &[Free::Object(PALETTE.0)]);
         prop_assert_eq!(table.objects.get(&THIS.0).unwrap().refs, 1);
@@ -43,7 +43,7 @@ proptest! {
     fn ddraw_unhooking_gives_back_the_reference_of_the_link(refs in 1_u32..4) {
         let mut table = table(Kind::Surface(Box::new(surface(0, SurfaceVersion::Seventh))));
         table.objects.insert(FRONT.0, Object { refs, kind: Kind::Surface(Box::new(surface(0, SurfaceVersion::Seventh))), serial: 1 });
-        table.objects.insert(BACK.0, Object { refs: refs + 1, kind: Kind::Surface(Box::new(surface(0, SurfaceVersion::Seventh))), serial: 2 });
+        table.objects.insert(BACK.0, Object { refs: refs.wrapping_add(1), kind: Kind::Surface(Box::new(surface(0, SurfaceVersion::Seventh))), serial: 2 });
         let link = Link { to: BACK.0, counted: true, role: Role::Depth };
         table.surface_mut(FRONT.0).unwrap().links.join(link);
         let mut freed = Vec::new();
