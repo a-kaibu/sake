@@ -19,6 +19,8 @@ use crate::objects::{answer, held};
 /// 画素を分けた後で書くもの。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Job {
+    /// 何も書かない (分けるだけ)。
+    Split,
     /// 一つの画素を色で書く。
     Pixel {
         /// 列。
@@ -146,6 +148,7 @@ pub(crate) fn place(plane: &Plane, x: u32, y: u32) -> Va {
 fn write(mut state: State<'_>, key: u32, job: Job) -> Result<Step<Allocate, Waiting>, Halt> {
     let Some(sheet) = state.sheets.held.get_mut(&key) else { return Err(Halt::Broken(lost())) };
     match job {
+        Job::Split => Ok(Step::Done(answer(Status::Ok))),
         Job::Palette { flags, colors } => {
             sheet.palette = Palette { flags, colors };
             Ok(Step::Done(answer(Status::Ok)))

@@ -13,6 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
+pub use sake::win::kernel32::mapping::shell::follow_move;
 use sake::win::kernel32::file::{whole_bytes, issue};
 use sake::win::kernel32::mapping::backed::SectionRead;
 use sake::win::kernel32::mapping::sections;
@@ -95,30 +96,4 @@ pub fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
         }
     }
     largest
-}
-
-/// 記憶域で `from` のファイルを `to` へ移した (`None` なら消した)。写像はファイルに付いていき、置き換わった `to` のファイルの写像は離れる。
-///
-/// # 契約
-/// - 後: `from` を裏にする写像の裏の道筋は `to`。前に `to` を裏にしていた写像 (`from` と違うとき) は中身を保ってファイルから離れる (guest/filemapro.golden の move・replace・delete の still) @test(sake::guests filemapro::the_default_host_matches_windows)
-pub fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &FoldedPath, to: Option<&FoldedPath>) {
-    let dll = ctx.dll_mut();
-    for section in dll.mappings.sections.values_mut() {
-        relink(&mut section.file, from, to);
-    }
-    for read in dll.section_reads.values_mut() {
-        relink(&mut read.path, from, to);
-    }
-}
-
-/// `from` のファイルを `to` へ移した (`None` なら消した) 後の、写像の裏の道筋 `file` を直す。
-///
-/// # 契約
-/// - 後: `from` は `to` に、`from` と違う `to` は `None` (置き換わった) になり、他は変わらない @test(sake::guests filemapro::the_default_host_matches_windows)
-fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPath>) {
-    if file.as_ref() == Some(from) {
-        *file = to.cloned();
-    } else if file.as_ref() == to {
-        *file = None;
-    }
 }

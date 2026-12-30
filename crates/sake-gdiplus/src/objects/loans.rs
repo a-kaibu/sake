@@ -69,15 +69,3 @@ pub(crate) fn read_rows<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
     })?;
     Ok(ctx.or_raise(read))
 }
-
-/// ゲストの `points` から `count` 個の点を読む。数は `real` で REAL に直す。
-///
-/// # 契約
-/// - 拒む: [`read_rows`] の拒むもの
-/// - 後: 触れられない点があれば access violation の答え、他は点の並び @test(sake::guests gdippath::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize), fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End>)]
-pub(crate) fn read_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, usize), real: fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End> {
-    let rows = read_rows(ctx, api, points)?;
-    Ok(rows.map(|rows| rows.into_iter().map(|[x, y]| Point { x: real(x), y: real(y) }).collect()))
-}

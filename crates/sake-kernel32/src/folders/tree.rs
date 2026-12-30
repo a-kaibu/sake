@@ -1,14 +1,13 @@
 //! 途中ごとディレクトリを作る shell32 の関数が頼むこと: ゲストの名前を UTF-16 で読み、ディレクトリを一つずつ作る。
 //! 作る順の組み立ては `sake-shell32-core` の `mkdir`。規則は guest/shmkdir.golden。
 
-use sake_kernel32_core::counts::Grown;
 use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::{Change, HostPath, ListedKind, StorageError};
+use sake::host::{Change, ListedKind, StorageError};
 use sake::win::{Reply, abi};
 use sake::win::abi::Guest;
-use crate::folders::{Chars, ROOT_ATTRIBUTES, directory_bits, file_bits, guest_error, part_ending, read_name, read_name_units};
+use crate::folders::{Chars, ROOT_ATTRIBUTES, directory_bits, file_bits, part_ending, read_name, read_name_units};
 use sake::win::kernel32::look::{Kind, marks_of_name};
 use crate::look::kind_of;
 use sake::svc::stamps::Entry;
@@ -23,9 +22,7 @@ use sake::win::kernel32::path::{PathError, decode, ending_of};
 use crate::path::{ntfs_order, resolve_wide, search_units};
 use sake::win::kernel32::stat::file_time;
 use sake::win::kernel32::{Kernel32, notify};
-
-/// ディレクトリを作れる道筋の長さの上限 (これ以上は ERROR_FILENAME_EXCED_RANGE、guest/shmkdir.golden)。
-const LONGEST: usize = 248;
+use sake_winfiles::changing::rules::{guest_error, too_long_to_create};
 
 /// [`read_long_units`] が読む名前の長さの上限 (UNICODE_STRING の文字の数)。
 const LONGEST_NAME: usize = 32767;
@@ -70,7 +67,7 @@ pub fn refused(api: &'static str, error: PathError) -> End {
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, SecurityIn) -> Result<(), End>)]
 pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
-    crate::folders::security::plain_security(ctx, api, security)
+    crate::folders::plain_security(ctx, api, security)
 }
 
 /// A 版の関数 `api` の、MAX_PATH より長くてもよい名前を読んで単位にする (imagehlp の道筋を扱う関数)。
@@ -196,14 +193,4 @@ pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
 /// 正規化を省かせる `\\?\` で始まる名前か (MAX_PATH の決まりが掛からない)。
 fn verbatim(units: &[u16]) -> bool {
     units.starts_with(&[0x5C, 0x5C, 0x3F, 0x5C])
-}
-
-/// 道筋 `path` がディレクトリを作るには長すぎるか (CreateDirectory の類は ERROR_FILENAME_EXCED_RANGE)。
-pub(super) fn too_long_to_create(path: &HostPath) -> bool {
-    full_length(path) >= LONGEST
-}
-
-/// ドライブから書いた道筋 `path` の単位の数 (`C:` と、部分ごとの区切りと名前)。
-fn full_length(path: &HostPath) -> usize {
-    path.parts().iter().fold(2, |length: usize, part| Grown { len: Grown { len: length, more: 1 }.total(), more: part.to_units().len() }.total())
 }

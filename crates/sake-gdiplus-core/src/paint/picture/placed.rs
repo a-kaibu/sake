@@ -10,8 +10,8 @@ use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch, upright};
 use sake_gdiplus_rules::paint::turned::{Filter, Source, Tap, Tilted};
 use sake_ordered::BTreeMap;
 
-use sake::win::env::abi::Batch;
-use sake_cpu::exec::MemFault;
+use sake_winapi::guest::Guest;
+use sake_winapi::step::Halt;
 use sake_gdiplus_rules::paint::mix::recast;
 use sake_num::low_word;
 use sake_gdiplus_rules::paint::wrap::Wrap;
@@ -20,8 +20,9 @@ use sake_gdiplus_rules::paint::sample::{Blend, Pair, Span};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::spot::pixel;
 
-use crate::attributes::Adjust;
-use crate::image::sheet::{Placed as _, Plane};
+use sake_gdiplus_rules::attributes::Adjust;
+use crate::paint::Placed as _;
+use sake_gdiplus_rules::pixel::plane::Plane;
 
 /// 元の画素の拾い方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,8 +91,8 @@ impl Placed {
     /// # 契約
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, Option<i64>) -> Result<Vec<u8>, MemFault>)]
-    fn row(&self, memory: &mut Batch<'_, '_>, index: Option<i64>) -> Result<Vec<u8>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, Option<i64>) -> Result<Vec<u8>, Halt>)]
+    fn row(&self, memory: &mut Guest<'_>, index: Option<i64>) -> Result<Vec<u8>, Halt> {
         let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
         let found = index.and_then(|index| match wrap {
             Some(wrap) => wrap.row(index, self.plane.height),
@@ -100,7 +101,7 @@ impl Placed {
         let Some(index) = found else { return Ok(Vec::new()) };
         let mut bytes = vec![0; self.plane.span(self.plane.width)];
         let (at, _) = self.plane.place(0, index);
-        memory.read(at, &mut bytes)?;
+        memory.read_into(at, &mut bytes)?;
         Ok(bytes)
     }
 
@@ -138,8 +139,8 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、拾い方どおりの色 @test(sake::guests gdipdk::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
-    pub(in crate::paint) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, u32, Range<u32>) -> Result<Vec<u32>, Halt>)]
+    pub(in crate::paint) fn line(&self, memory: &mut Guest<'_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, Halt> {
         match &self.laying {
             Laying::Straight { across, down } => self.straight(memory, (*across, *down), (y, columns)),
             Laying::Cubic { cubic, part } => self.cubic(memory, (*cubic, *part), (y, columns)),
@@ -153,8 +154,8 @@ impl Placed {
     /// # 契約
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, (Span, Span), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn straight(&self, memory: &mut Batch<'_, '_>, (across, down): (Span, Span), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, (Span, Span), (u32, Range<u32>)) -> Result<Vec<u32>, Halt>)]
+    fn straight(&self, memory: &mut Guest<'_>, (across, down): (Span, Span), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, Halt> {
         match self.sampling {
             Sampling::Nearest => {
                 // 折り返しの指定が無ければ、縦だけは元の範囲の外の行を読まない。横はいつも範囲の外の列も読む。
@@ -189,8 +190,8 @@ impl Placed {
     /// # 契約
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, &mut BTreeMap<i64, Vec<u8>>, Source) -> Result<u32, MemFault>)]
-    fn kept(&self, memory: &mut Batch<'_, '_>, lines: &mut BTreeMap<i64, Vec<u8>>, at: Source) -> Result<u32, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, &mut BTreeMap<i64, Vec<u8>>, Source) -> Result<u32, Halt>)]
+    fn kept(&self, memory: &mut Guest<'_>, lines: &mut BTreeMap<i64, Vec<u8>>, at: Source) -> Result<u32, Halt> {
         let row = lines.entry(at.row).or_try_insert_with(|| self.row(memory, Some(at.row)))?;
         Ok(self.color(row, Some(at.column)))
     }
@@ -201,8 +202,8 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、周りの 16 画素を混ぜた色 @test(sake::guests gdipbc::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, (Cubic, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn cubic(&self, memory: &mut Batch<'_, '_>, (cubic, part): (Cubic, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, (Cubic, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, Halt>)]
+    fn cubic(&self, memory: &mut Guest<'_>, (cubic, part): (Cubic, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, Halt> {
         let Some(line) = cubic.row(Point { x: columns.start, y }) else { return Ok(columns.map(|_| 0).collect()) };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
         // 一部を元の範囲にした双三次は、行だけを範囲の周りの帯から拾う。
@@ -226,8 +227,8 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、重みを掛けた画素の色 @test(sake::guests gdiphq::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, (&Stretch, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn stretched(&self, memory: &mut Batch<'_, '_>, (stretch, part): (&Stretch, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, (&Stretch, Option<Part>), (u32, Range<u32>)) -> Result<Vec<u32>, Halt>)]
+    fn stretched(&self, memory: &mut Guest<'_>, (stretch, part): (&Stretch, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, Halt> {
         let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
         let mut rows = Vec::new();
         for tap in stretch.rows(y) {
@@ -259,8 +260,8 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、拾う元の画素の色 @test(sake::guests gdiprt::the_default_host_matches_windows)
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, &Tilted, (Line, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
-    fn tilted(&self, memory: &mut Batch<'_, '_>, tilted: &Tilted, (line, columns): (Line, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+    #[flux_rs::spec(fn(&Self, &mut Guest, &Tilted, (Line, Range<u32>)) -> Result<Vec<u32>, Halt>)]
+    fn tilted(&self, memory: &mut Guest<'_>, tilted: &Tilted, (line, columns): (Line, Range<u32>)) -> Result<Vec<u32>, Halt> {
         let filter = match self.sampling {
             Sampling::Nearest => Filter::Nearest,
             Sampling::Bilinear | Sampling::Cubic | Sampling::Stretched(_) => Filter::Bilinear,
