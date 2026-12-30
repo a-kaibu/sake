@@ -8,12 +8,12 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{Color, Extent, GpGraphics, GpImage};
+use sake::win::args::{Color, GpImage};
 use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
-use crate::graphics::Graphics;
-use crate::image::Image;
+use crate::image::view;
+use sake_gdiplus_core::image::create;
 use sake_gdiplus_rules::pixel::convert::Way;
 use sake_gdiplus_rules::pixel::over::{Background, Over};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
@@ -26,7 +26,7 @@ use crate::status::{Answer, Status};
 
 /// 絵とビットマップの関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipCreateBitmapFromGraphics", create_bitmap_from_graphics),
+    api!(Gdiplus, "GdipCreateBitmapFromGraphics", narrow step(view) create::CreateFromGraphics),
     api!(Gdiplus, "GdipCreateHBITMAPFromBitmap", create_bitmap_handle),
 ];
 
@@ -50,24 +50,6 @@ fn lay_over(ctx: &mut Ctx<'_, '_, Gdiplus>, plane: &Plane, background: u32) -> R
         }
         Ok(())
     })
-}
-
-/// `GdipCreateBitmapFromGraphics(幅, 高さ, 描く先, 出力先)`。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] と [`objects::give_object`] と [`sheet::add_sheet`] の拒むもの
-/// - 後: 描く先か出力先が NULL なら InvalidParameter で出力先に触れない。[`sheet::fresh_plane`] が拒む大きさなら NULL を書いて InvalidParameter、他は、不透明度を掛けた 32 ビットの色の、全て 0 の絵のポインタを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End>)]
-fn create_bitmap_from_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (width, height, graphics, out): (Extent, Extent, GpGraphics, Va)) -> Result<Reply, End> {
-    const API: &str = "GdipCreateBitmapFromGraphics";
-    if let Err(status) = objects::held_for_output::<Graphics>(ctx, API, graphics.0, out)? {
-        return Ok(status.reply());
-    }
-    let Some(plane) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width.0.cast_unsigned(), height.0.cast_unsigned()))? else {
-        return objects::give_nothing(ctx, Status::InvalidParameter, out);
-    };
-    let sheet = sheet::add_sheet(ctx, API, (plane, Palette::default(), true))?;
-    objects::give_object(ctx, API, Image { sheet }, out)
 }
 
 /// `GdipCreateHBITMAPFromBitmap(絵, HBITMAP の出力先, 背景の色)`。
