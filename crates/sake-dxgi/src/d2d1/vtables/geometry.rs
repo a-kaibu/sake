@@ -1,5 +1,7 @@
 //! ジオメトリと線の形の仮想関数の表。
 
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
@@ -7,7 +9,6 @@ use sake_d2d1_core::unknown::add_ref;
 use sake_d2d1_core::made::OpenSink;
 use crate::d2d1::figures::figures;
 use sake_d2d1_core::figures as calls;
-use crate::d2d1::object::query_interface;
 use crate::d2d1::sink::sinks;
 use sake_d2d1_core::sink as sink_calls;
 use sake::win::api::api;
@@ -20,7 +21,7 @@ pub static ID2D1RECTANGLEGEOMETRY: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1RectangleGeometry",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1RectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -46,7 +47,7 @@ pub static ID2D1ROUNDEDRECTANGLEGEOMETRY: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1RoundedRectangleGeometry",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1RoundedRectangleGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -72,7 +73,7 @@ pub static ID2D1ELLIPSEGEOMETRY: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1EllipseGeometry",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1EllipseGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -98,7 +99,7 @@ pub static ID2D1GEOMETRYGROUP: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1GeometryGroup",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1GeometryGroup::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1GeometryGroup::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -126,7 +127,7 @@ pub static ID2D1TRANSFORMEDGEOMETRY: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1TransformedGeometry",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1TransformedGeometry::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -153,7 +154,7 @@ pub static ID2D1PATHGEOMETRY1: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1PathGeometry1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFactory", narrow pure(held) held_calls::get_factory)),
@@ -183,7 +184,7 @@ pub static ID2D1GEOMETRYSINK: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1GeometrySink",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1GeometrySink::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1GeometrySink::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1GeometrySink::SetFillMode", narrow pure(sinks) sink_calls::set_fill_mode)),
@@ -206,7 +207,7 @@ pub static ID2D1STROKESTYLE1: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1StrokeStyle1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::QueryInterface", portable query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::QueryInterface", step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::AddRef", pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", narrow pure(held) held_calls::get_factory)),

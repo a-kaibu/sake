@@ -1,12 +1,13 @@
 //! ビットマップのブラシの表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::object::querying;
+use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
 use sake_d2d1_core::release::Release;
 use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::brush::bitmap::{bitmap_brushes, set_bitmap};
 
-use crate::d2d1::object::query_interface;
 use crate::d2d1::brush::view::values;
 use sake::win::api::api;
 use sake_d2d1_core::values as brush_values;
@@ -20,7 +21,7 @@ pub static ID2D1BITMAPBRUSH: Interface = Interface {
     module: sake::win::api::Dll::D2d1,
     name: "ID2D1BitmapBrush",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapBrush::QueryInterface", narrow step(querying) QueryInterface)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::AddRef", narrow pure(counting) add_ref)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::Release", narrow step(droppings) Release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapBrush::GetFactory", narrow pure(held) held_calls::get_factory)),
