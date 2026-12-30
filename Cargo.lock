@@ -2677,12 +2677,28 @@ dependencies = [
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-node-core",
  "sake-num",
  "sake-ordered",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-windows",
+]
+
+[[package]]
+name = "sake-node-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-host",
+ "sake-isa",
+ "sake-meter",
+ "sake-num",
+ "sake-ordered",
+ "sake-text",
 ]
 
 [[package]]

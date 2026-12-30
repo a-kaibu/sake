@@ -17,15 +17,15 @@
 use core::cell::{Cell, RefCell};
 use core::marker::PhantomData;
 use sake_num::Clamped;
-use sake_ordered::BTreeMap;
 use std::thread::LocalKey;
 
 use sake_cpu::Cpu;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::{LinearRegion, RegionSource};
-use sake_guestmem::tlb::{TLB_SLOTS, WIDE_ENTRY_BYTES};
+use sake_guestmem::tlb::{TLB_SLOTS, WIDE_TABLE_WORDS};
 use sake_guestmem::{Page, PageOf, WidePage};
 use sake_isa::{Addr64, Address, MemFault};
+use sake_node_core::batches::Batches;
 use sake_wasm::abi::{self, Linked, Running, Stored};
 use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine, Loader};
@@ -56,15 +56,8 @@ pub struct JsEngine<A> {
     /// 64 ビットのブロックが、メモリに表の無いときに引く、何も載っていない表 (要るときに作る)。
     never: Vec<u64>,
     width: PhantomData<fn() -> A>,
-    /// 読み込んだ module (ブロックの関数) の番号から、それを読み込んだまとめた module の識別へ。
-    modules: BTreeMap<i32, u64>,
-    /// まとめた module の識別から、その Wasm のバイト数と、まだ返されていない関数の数へ。V8 は関数が一つでも
-    /// 残っていればまとめた module の全体を持つので、最後の関数が返されるまで全体を数える。
-    batches: BTreeMap<u64, (usize, usize)>,
-    /// 次のまとめた module の識別。
-    next_batch: u64,
-    /// 返されていない関数のある、まとめた module の Wasm のバイト数の合計。
-    held: usize,
+    /// JavaScript に返していない module と、V8 が持っているその Wasm の大きさ。
+    modules: Batches,
     /// つなぎの表に置いてまだ外していない module。表は JavaScript の Sake が実行をまたいで持つので、
     /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
     placed: Placements<i32>,
@@ -75,7 +68,7 @@ pub struct JsEngine<A> {
 impl<A> JsEngine<A> {
     /// 何も読み込んでいない実行器。
     const fn empty(side: i32) -> JsEngine<A> {
-        JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, placed: Placements::new(), side }
+        JsEngine { never: Vec::new(), width: PhantomData, modules: Batches::new(), placed: Placements::new(), side }
     }
 
     /// 返されていない module を持ったまま、つなぎを全て外す。
@@ -124,7 +117,7 @@ impl<A> Drop for JsEngine<A> {
     fn drop(&mut self) {
         select(self.side);
         imports::unlink();
-        for module in core::mem::take(&mut self.modules).into_keys() {
+        for module in self.modules.take() {
             imports::release(module);
         }
         if self.side != 0 {
@@ -157,8 +150,7 @@ impl Tag for u32 {
 
 impl Tag for Addr64 {
     fn halves(self) -> (u32, u32) {
-        let [a, b, c, d, e, f, g, h] = self.get().to_le_bytes();
-        (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]))
+        sake_node_core::wire::halves(self)
     }
 }
 
@@ -173,14 +165,7 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
         if imports::instantiate(batch.bytes(), &mut modules) < 0 || modules.iter().any(|module| *module < 0) {
             return Err("V8 がブロックの module を読み込めなかった");
         }
-        let id = self.next_batch;
-        self.next_batch = self.next_batch.wrapping_add(1);
-        let bytes = batch.bytes().len();
-        self.batches.insert(id, (bytes, modules.len()));
-        self.held = self.held.saturating_add(bytes);
-        for module in &modules {
-            self.modules.insert(*module, id);
-        }
+        self.modules.load(batch.bytes().len(), &modules);
         Ok(modules)
     }
 
@@ -191,20 +176,12 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
             select(self.side);
             imports::unlink_slot(slot.index());
         }
-        if let Some(id) = self.modules.remove(&module)
-            && let Some((bytes, live)) = self.batches.get_mut(&id)
-        {
-            *live = live.saturating_sub(1);
-            if *live == 0 {
-                self.held = self.held.saturating_sub(*bytes);
-                self.batches.remove(&id);
-            }
-        }
+        self.modules.release(module);
         imports::release(module);
     }
 
     fn held(&self) -> usize {
-        self.held
+        self.modules.held()
     }
 
     #[flux_rs::spec(fn(&mut Self, abi::Slot, A, &i32) -> Result<(), &str>)]
@@ -269,7 +246,7 @@ impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
         select(self.side);
         let never = || {
             // 印 1 はどの頁の先頭とも等しくない。
-            self.never = (0..TLB_SLOTS * (WIDE_ENTRY_BYTES / 8)).map(|_| 1).collect();
+            self.never = vec![1; WIDE_TABLE_WORDS];
             self.never.as_ptr().addr()
         };
         let mut state = I::encode(cpu, bases(bus, never)?);
