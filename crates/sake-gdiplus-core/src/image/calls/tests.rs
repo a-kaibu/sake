@@ -22,7 +22,7 @@ use crate::testing::{BASE, Mapped, PLACES};
 mod lock;
 mod write;
 
-struct World {
+pub(crate) struct World {
     graphics: BTreeMap<u32, Graphics>,
     running: bool,
     pixels: BTreeSet<u32>,
@@ -33,7 +33,12 @@ struct World {
 }
 
 impl World {
-    fn state(&mut self) -> State<'_> {
+    /// 物の無い、起きている GDI+。
+    pub(crate) fn new() -> World {
+        World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[0; PLACES]) }
+    }
+
+    pub(crate) fn state(&mut self) -> State<'_> {
         State { running: self.running, pixels: &mut self.pixels, made: &mut self.made, graphics: &self.graphics, images: &mut self.images, sheets: &mut self.sheets, guest: self.memory.guest() }
     }
 
