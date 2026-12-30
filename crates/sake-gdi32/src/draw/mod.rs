@@ -65,7 +65,7 @@ pub(super) use super::api::dc_ref_of;
 use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
-use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
+use super::regions::Mode;
 use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
 use super::tile;
 use sake_gdi32_core::brushing::{self, pattern};
@@ -136,21 +136,6 @@ pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
     let Surface::Bitmap(bitmap) = dc.surface() else { return false };
     !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
-}
-
-/// クリップを保存・照会するときは、切った後でつながる帯を一つにする。
-/// 描画だけなら帯をつなぎ直す必要はない。
-fn clip_to_rect(region: &Region, rect: Area) -> Region {
-    if region.areas().len() <= 1 {
-        region.intersect(rect)
-    } else {
-        combine_scanline(region.areas(), &[rect], Mode::And)
-    }
-}
-
-/// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
-fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
-    canvas::surface_bounds(ctx.dll(), current).map_err(|halt| stopped(api, halt))
 }
 
 /// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。

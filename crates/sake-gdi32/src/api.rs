@@ -10,8 +10,10 @@ use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel,  poly_polyline, set_pixel_v,   fill_rgn,     paint_rgn, invert_rgn, frame_rgn,  pat_blt,  set_pixel};
 use sake_gdi32_core::objects::Deletion;
+use sake_gdi32_core::clipping;
+use super::draw::clipping;
 use sake_gdi32_core::colortable::{self, Colors};
 use super::pen;
 use sake_gdi32_core::tools::calls;
@@ -66,15 +68,15 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "GdiTransparentBlt", gdi_transparent_blt),
     api!(Gdi32, "SetPixel", set_pixel),
     api!(Gdi32, "GetPixel", portable get_pixel),
-    api!(Gdi32, "GetClipBox", get_clip_box),
-    api!(Gdi32, "IntersectClipRect", portable intersect_clip_rect),
-    api!(Gdi32, "PtVisible", pt_visible),
-    api!(Gdi32, "RectVisible", portable rect_visible),
-    api!(Gdi32, "OffsetClipRgn", offset_clip_rgn),
-    api!(Gdi32, "ExcludeClipRect", portable exclude_clip_rect),
-    api!(Gdi32, "SelectClipRgn", portable select_clip_rgn),
-    api!(Gdi32, "ExtSelectClipRgn", ext_select_clip_rgn),
-    api!(Gdi32, "GetClipRgn", portable get_clip_rgn),
+    api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
+    api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
+    api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
+    api!(Gdi32, "RectVisible", pure(clipping) clipping::rect_visible),
+    api!(Gdi32, "OffsetClipRgn", narrow pure(clipping) clipping::offset_clip_rgn),
+    api!(Gdi32, "ExcludeClipRect", pure(clipping) clipping::exclude_clip_rect),
+    api!(Gdi32, "SelectClipRgn", pure(clipping) clipping::select_clip_rgn),
+    api!(Gdi32, "ExtSelectClipRgn", narrow pure(clipping) clipping::ext_select_clip_rgn),
+    api!(Gdi32, "GetClipRgn", pure(clipping) clipping::get_clip_rgn),
     api!(Gdi32, "FillRgn", fill_rgn),
     api!(Gdi32, "PaintRgn", paint_rgn),
     api!(Gdi32, "InvertRgn", invert_rgn),
