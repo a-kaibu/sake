@@ -14,7 +14,7 @@ use sake::win::ctx::{Ctx, DllState};
 use sake::win::error::WinError;
 use sake::win::leaf::Loans;
 use sake::win::state;
-use sake_d3d9_core::d3d9::reset::{WhileLost, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
+use sake_d3d9_core::d3d9::reset::{WhileLost, clears_last_error, failed_words, refuses, used_interval_one, while_lost};
 
 use super::adapter::TABLES;
 use super::cases::D3d9Case;
@@ -40,17 +40,6 @@ pub(super) fn gate(loans: &mut Loans<'_>, process: ProcessId, method: &'static s
         WhileLost::Runs => Ok(None),
         WhileLost::Answers(answer) => Ok(Some(answer)),
     }
-}
-
-/// IDirect3DDevice9::TestCooperativeLevel。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: [`cooperative_level`] の答え @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let lost = ctx.dll().device("IDirect3DDevice9::TestCooperativeLevel", this.0)?.lost;
-    Ok(Reply::Return(cooperative_level(lost)))
 }
 
 /// IDirect3DDevice9::Reset。

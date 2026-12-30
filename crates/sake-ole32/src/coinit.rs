@@ -21,7 +21,6 @@ use sake::win::ole32::coinit::{Apartment, Entered};
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::Flags;
 use sake::win::cases::Ole32Case;
-use sake::win::abi::{self, Guest};
 
 
 use sake::win::api::{Api, api, unsupported};
@@ -33,6 +32,8 @@ use sake::win::ctx::Ctx;
 use sake::win::leaf::Requests;
 use crate::needs;
 use sake::end::End;
+use sake::win::step::Guest as StepGuest;
+use sake_ole32_core::serial::{Serial, co_create_guid};
 use sake::guest::Va;
 
 /// COM の初期化の関数。
@@ -42,30 +43,21 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoUninitialize", portable co_uninitialize),
     api!(Ole32, "OleInitialize", portable ole_initialize),
     api!(Ole32, "OleUninitialize", portable ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", portable co_create_guid, loads Guid),
+    api!(Ole32, "CoCreateGuid", pure(serial) co_create_guid, loads Guid),
 ];
+
+/// `CoCreateGuid` が借りる状態。
+fn serial<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Serial<'a> {
+    let process = ctx.process();
+    let (ole32, _, env) = ctx.neighbours();
+    Serial { guest: StepGuest::new(env, process), made: &mut ole32.co_init.guids }
+}
 
 /// E_INVALIDARG。
 pub const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// RPC_E_CHANGED_MODE (違う種類のアパートメントで初期化してある)。
 const RPC_E_CHANGED_MODE: u32 = 0x8001_0106;
-
-/// # 契約
-/// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 番号を進めた後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
-fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (Va,)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let bytes = ctx.dll_mut().co_init.next_guid();
-    if abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_fault()?.is_err() {
-        return Err(unsupported("CoCreateGuid", Ole32Case::UnwritableOut));
-    }
-    Ok(Reply::Return(S_OK))
-}
 
 /// # 契約
 /// - 拒む: 初期化していないスレッドへの NULL でない予約の引数と、複数のスレッドのアパートメントのスレッド (測っていない)、回数が尽きれば `End`

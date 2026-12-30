@@ -214,6 +214,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT void * WINAPI MonitorFromWindow(HWND h, DWORD flags);
 IMPORT void * WINAPI MonitorFromRect(const RECT *r, DWORD flags);
 IMPORT BOOL WINAPI GetMonitorInfoW(void *monitor, MONITORINFO *info);
+IMPORT BOOL WINAPI GetMonitorInfoA(void *monitor, MONITORINFO *info);
 IMPORT BOOL WINAPI PeekMessageW(MSG *m, HWND h, UINT first, UINT last, UINT remove);
 IMPORT HBRUSH WINAPI CreateSolidBrush(DWORD color);
 IMPORT BOOL WINAPI DeleteObject(void *object);
@@ -559,6 +560,7 @@ static void monitors(void) {
     line("monitor", monitor != NULL);
     line("same_monitor", MonitorFromRect(&r, 2) == monitor);
     line("monitor_info", GetMonitorInfoW(monitor, &info));
+    line("monitor_info_a", GetMonitorInfoA(monitor, &info));
     line("primary", info.flags);
     line("face", GetSysColor(15));
     line("caption", GetSystemMetrics(4) > 0);

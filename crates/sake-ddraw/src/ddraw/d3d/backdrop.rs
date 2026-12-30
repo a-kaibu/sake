@@ -1,5 +1,6 @@
 //! ビューポートの背景の深度面: SetBackgroundDepth・2、GetBackgroundDepth・2 と、深度の消去への写し (guest/d3d6part.golden)。
 
+pub(crate) use sake_ddraw_core::scene::Backdrop;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -11,7 +12,6 @@ use sake::win::state;
 use sake_raster::geom::Point;
 use sake_raster::surface::blit::{self, Source, Transfer};
 use sake_raster::surface::plane::Rect;
-use sake_save::Save;
 
 use super::view::viewport_mut;
 use crate::ddraw::Ddraw;
@@ -20,32 +20,6 @@ use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::SurfaceVersion;
 use crate::ddraw::refs::{core_of, drop_ref, lend, retain, surface_face};
 use crate::ddraw::transfer::{read_surface_band, write_band};
-use crate::ddraw::Kind;
-
-/// ビューポートの背景の深度面。置き換えるときに `face` の参照を一つ手放す。SetBackgroundDepth は渡されたインターフェイスを参照を増やさず覚え、
-/// SetBackgroundDepth2 は IDirectDrawSurface を参照を一つ増やして覚える (guest/d3d6part.golden の swaps)。
-#[derive(Clone, Copy, Debug, Save)]
-pub(crate) struct Backdrop {
-    /// 覚えたインターフェイスの番地。
-    pub(crate) face: u32,
-}
-
-impl Backdrop {
-    /// Clear がこの面を写せるか。実機は、覚えたのが IDirectDrawSurface4 や 7 なら E_INVALIDARG を返す
-    /// (guest/d3d6part.golden の v3 の 1set の後の clear)。
-    pub(super) fn readable(self, ddraw: &Ddraw) -> bool {
-        !matches!(version_of(ddraw, self.face), Some(SurfaceVersion::Fourth | SurfaceVersion::Seventh))
-    }
-}
-
-/// インターフェイス `face` の面の版。面でなければ `None`。
-fn version_of(ddraw: &Ddraw, face: u32) -> Option<SurfaceVersion> {
-    match ddraw.objects.get(&face).map(|object| &object.kind) {
-        Some(Kind::SurfaceFace { core: _, version }) => Some(*version),
-        Some(Kind::Surface(made)) => Some(made.faces.made()),
-        Some(_) | None => None,
-    }
-}
 
 /// 背景の深度面を `face` にして、前に覚えたインターフェイスの参照を一つ手放す。
 fn replace(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, face: Option<u32>) -> Result<Reply, End> {

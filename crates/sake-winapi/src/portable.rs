@@ -155,7 +155,7 @@ impl Portable for VaList {
 
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
-    CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
+    CodePageNumber, DataLength, GpBrush, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
     Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     AddressFamily, SocketKind, Protocol, SocketHandle, SockOptLevel, SockOptName, IoctlCode,
@@ -163,7 +163,7 @@ crate::portable_low! {
     InfoClass, ProviderType, CharByte, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
-    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer,
+    Himc, Csidl, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PaintBuffer, PropertyPage,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits,
 }

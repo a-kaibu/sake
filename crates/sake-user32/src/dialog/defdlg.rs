@@ -5,6 +5,7 @@ use crate::api::procedure_args;
 use sake_user32_core::le::dword;
 use sake::end::End;
 use sake::win::api::unsupported;
+use sake::win::step::halted;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
@@ -112,8 +113,14 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
     match message {
         control::WM_SETFONT | WM_INITDIALOG | crate::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         control::WM_GETFONT => Ok(Reply::Return(modal.font)),
-        DM_GETDEFID => Ok(Reply::Return(sake_user32_core::dialog::default_id_answer(super::modal(ctx.dll(), super::default_id::root(ctx.dll(), hwnd)).and_then(|outer| outer.def_chosen.then_some(outer.def_id))))),
-        DM_SETDEFID => super::default_id::set(ctx, hwnd, wparam),
+        DM_GETDEFID => Ok(Reply::Return(sake_user32_core::dialog::default_id_answer(super::modal(ctx.dll(), sake_user32_core::dialog::defid::root(&ctx.dll().windows, ctx.dll(), hwnd)).and_then(|outer| outer.def_chosen.then_some(outer.def_id))))),
+        DM_SETDEFID => match sake_user32_core::dialog::defid::set(ctx.dll_mut(), hwnd, wparam) {
+            Ok(acts) => {
+                let thread = ctx.at().thread;
+                crate::seq::run(ctx, thread, acts.into_iter().map(super::end::step).collect(), Done::Value(sake::win::api::TRUE))
+            }
+            Err(halt) => halted(API, ctx.at(), halt),
+        },
         // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
         WM_ACTIVATE if wparam & 0xFFFF != 0 && modal.focus.is_none() => Ok(Reply::Return(0)),
         // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
