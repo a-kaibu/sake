@@ -1,6 +1,8 @@
 # sake
 
-32 ビットの Windows の実行ファイルを、[kome](https://github.com/komodaru/kome) の上で動かすランタイム。
+[kome](https://github.com/komodaru/kome) の上で Windows の実行ファイルや Linux・Mac のコマンドを動かすランタイム。
+
+[ブラウザでの実行と Android での照合](docs/browser.md) では、Chrome の Worker で Windows の計算とファイル入出力を試せます。
 
 - 構成と責務: [docs/architecture.md](docs/architecture.md)
 - 実装している API: `crates/sake/src/win/<DLL>/` の `api!` の表

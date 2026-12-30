@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sake • ブラウザ実行テスト</title>
+<style>
+  body { color-scheme: light dark; font-family: system-ui, sans-serif; margin: 0 auto; padding: 5vw; max-width: 44rem; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  strong { color: #08705f; font-size: 1.5rem; }
+  h1 { font-size: 1.3rem; margin: 1.8rem 0 .6rem; }
+  button { font: inherit; padding: .45rem .8rem; border-radius: .35rem; border: 1px solid #84878a; }
+  p { font-size: .9rem; line-height: 1.7; overflow-wrap: anywhere; }
+  #status { font-weight: 600; }
+  #status[data-error] { color: #cc4635; }
+  table { width: 100%; font-size: clamp(.8rem, 3vw, 1rem); font-variant-numeric: tabular-nums; border-collapse: collapse; }
+  th, td { text-align: right; padding: .8rem 0; border-bottom: 1px solid #8886; }
+  th:first-child { text-align: left; }
+  @media (prefers-color-scheme: dark) { strong { color: #62d5be; } #status[data-error] { color: #ffa795; } }
+</style>
+<header><strong>sake</strong><button disabled>再実行</button></header>
+<h1>ブラウザ実行テスト</h1>
+<p>Windows、Linux、Mac のプログラムを Worker で実行し、出力と終了コードを記録に照らします。</p>
+<p id="status" role="status">読み込み中…</p>
+<table>
+<thead><tr><th scope="col">照合済み</th><th scope="col">初回 ms</th><th scope="col">再実行 ms</th><th scope="col">記憶 MiB</th></tr></thead>
+<tbody></tbody>
+</table>
+<p>初回は Worker の作成から、再実行は同じ Worker への依頼から結果の受け取りまでを測ります。どちらも本体のダウンロードとコンパイルは含みません。記憶は初回終了時の Wasm メモリです。</p>
+<script type="module" src="/browser/page.mjs"></script>
+</html>
