@@ -21,8 +21,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -83,8 +83,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=20105
 read file=6 at=46 count=8
 read file=6 at=4e count=18
@@ -119,8 +119,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -155,8 +155,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=10105
 read file=6 at=47 count=8
 read file=6 at=4f count=5f0
@@ -232,8 +232,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=40105
 read file=6 at=46 count=8
 read file=6 at=4e count=90
@@ -286,8 +286,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=48 count=8
 read file=6 at=50 count=1566
@@ -337,8 +337,8 @@ read file=6 at=24 count=8
 seek file=6 offset=94 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=200105
 read file=6 at=94 count=8
 read file=6 at=9c count=207a
@@ -452,8 +452,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 free
 free
 free
@@ -481,8 +481,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 free
 free
 free
@@ -510,8 +510,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 free
 free
 free
@@ -539,8 +539,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=200105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -572,8 +572,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -608,8 +608,8 @@ free
 free
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -1381,7 +1381,7 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
+alloc size=50
 free
 free
 close file=64
@@ -1414,8 +1414,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 free
 free
 free
@@ -1449,8 +1449,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 free
 free
@@ -1486,8 +1486,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2
@@ -1529,8 +1529,8 @@ read file=6 at=24 count=8
 seek file=6 offset=47 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=47 count=8
 read file=6 at=4f count=a2

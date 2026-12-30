@@ -498,8 +498,8 @@ read file=6 at=33 count=8
 seek file=6 offset=86 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=86 count=8
 read file=6 at=8e count=1f72
@@ -884,8 +884,8 @@ read file=6 at=33 count=8
 seek file=6 offset=86 origin=0
 alloc size=9804
 alloc size=8000
-alloc size=2c
-alloc size=2efc
+alloc size=50
+alloc size=2f28
 alloc size=8105
 read file=6 at=86 count=8
 read file=6 at=8e count=1772
