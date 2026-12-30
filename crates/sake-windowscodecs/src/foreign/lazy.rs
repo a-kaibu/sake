@@ -95,7 +95,7 @@ pub(super) fn used(ctx: &mut Ctx<'_, '_, Windowscodecs>, fill: Fill) -> Result<R
     let this = ComObject(fill.this);
     let reply = match fill.then {
         Use::Pixels { rect, stride, size, out } => source::copy_pixels(ctx, (this, Va::new(rect), DataLength(stride), DataLength(size), Va::new(out))),
-        Use::Lock { rect, flags, out } => bitmap::lock(ctx, (this, Va::new(rect), Flags(flags), Va::new(out))),
+        Use::Lock { rect, flags, out } => return bitmap::lock_filled(ctx, (this, Va::new(rect), Flags(flags), Va::new(out))),
         Use::Palette(out) => source::copy_palette(ctx, (this, Va::new(out))),
         Use::Change(change) => {
             let outcome = bitmap::changing(ctx).applied(this, change);

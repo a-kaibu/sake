@@ -91,7 +91,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),
         Step::Scale(step) => scale::returned(ctx, step, result, contents),
-        Step::View(locking) => view::returned(ctx, locking, result),
     }
 }
 
