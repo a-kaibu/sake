@@ -1,15 +1,16 @@
 //! 行ごとの描く区切りと、下線と取り消し線。
 
-use sake::end::End;
-use sake::win::state;
-use super::super::compose::{Composed, JUSTIFIED};
-use sake_dwrite_core::ink::rules::{Part, Rule, averaged, strikethrough, underline};
-use sake_dwrite_core::ink::{is_bare, leftmost, slid};
-use super::super::format::Choice;
-use super::super::fonts::Look;
-use super::super::layout::state::Layout;
-use sake_dwrite_core::typeset::Piece;
-use super::{Line, Stroke, Paint, Mark, marks, Ink, glyphs, locale};
+use sake_winapi::step::Halt;
+
+use super::{Ink, Line, Mark, Paint, Stroke, glyphs, locale, marks};
+use crate::cases::DwriteCase;
+use crate::compose::{Composed, JUSTIFIED};
+use crate::fonts::Look;
+use crate::format::Choice;
+use crate::ink::rules::{Part, Rule, averaged, strikethrough, underline};
+use crate::ink::{is_bare, leftmost, slid};
+use crate::layout::state::Layout;
+use crate::typeset::Piece;
 
 /// 線の引ける字の並び。
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +51,7 @@ impl<'a> Lined<'a> {
 }
 
 /// 置いたレイアウト `composed` に現れる書体。
-pub(crate) fn looks(composed: &Composed) -> Vec<Look> {
+pub(in crate::drawing) fn looks(composed: &Composed) -> Vec<Look> {
     let mut looks = Vec::new();
     for piece in &composed.pieces {
         if !looks.contains(&piece.look) {
@@ -89,14 +90,14 @@ fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
 }
 
 /// レイアウト `layout` を `origin` に描く、全ての行の字の並び、下線、取り消し線の順の呼び出し。`faces` は [`looks`] の書体の実体。
-pub(crate) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, End> {
+pub(in crate::drawing) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, Halt> {
     let shifted = is_shifted(layout, composed);
     let marks = marks(layout, composed, origin, shifted)?;
     let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
     let mut ink = Ink::default();
     let text = ink.units(&layout.text)?;
     for run in &runs {
-        let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or(state("描く字の書体の実体"))?.1;
+        let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or_else(|| Halt::Refused(DwriteCase::Unmeasured.into()))?.1;
         glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
     }
     objects(&mut ink, &marks);

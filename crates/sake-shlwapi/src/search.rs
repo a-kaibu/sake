@@ -6,4 +6,4 @@ use sake_shlwapi_core::search::sh_search_map_int;
 use crate::needs::guest;
 
 /// 対応表を引く関数。
-pub static APIS: [Api; 1] = [api!(Shlwapi, "SHSearchMapInt", narrow pure(guest) sh_search_map_int)];
+pub static APIS: [Api; 1] = [api!(Shlwapi, "SHSearchMapInt", pure(guest) sh_search_map_int)];

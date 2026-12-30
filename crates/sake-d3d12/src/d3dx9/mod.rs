@@ -41,7 +41,7 @@ pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
     assembled: bool,
     /// 作った ID3DXMatrixStack。
-    stacks: Counted<math::api::stack::Stack>,
+    stacks: sake_d3dx9_core::calls::Stacks,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
     names: u32,
     /// 画像のファイルの読み込みと、答えを書く先。

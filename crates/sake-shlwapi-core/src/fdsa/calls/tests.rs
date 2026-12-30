@@ -6,6 +6,7 @@ use sake_winapi::args::{DataLength, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
+use sake_winapi::portable::FdsaAt;
 use super::{Destroy, InsertItem, fdsa_delete_item, fdsa_initialize};
 use crate::heap::Heap;
 use crate::fdsa::{Array, ON_HEAP};
@@ -32,14 +33,14 @@ fn initialized(count: u32) -> (BTreeMap<u32, u8>, Option<Answer>) {
     place(&mut memory, Va::new(AT), &[0xCC; 16]);
     place(&mut memory, Va::new(ITEMS), &[0xCC; 16]);
     place(&mut memory, Va::new(ITEM), &[0]);
-    let answer = fdsa_initialize(guest(&mut memory), (DataLength(1), DataLength(2), Va::new(AT), Va::new(ITEMS), DataLength(count))).ok();
+    let answer = fdsa_initialize(guest(&mut memory), (DataLength(1), DataLength(2), FdsaAt::narrow(Va::new(AT)), Va::new(ITEMS), DataLength(count))).ok();
     (memory, answer)
 }
 
 /// 要素 `value` を番号 `index` に入れる。ヒープは、呼ぶたびに新しい所を返す模型。
 fn insert(memory: &mut BTreeMap<u32, u8>, blocks: &mut u32, index: u32, value: u8) -> Option<Answer> {
     place(memory, Va::new(ITEM), &[value]);
-    let mut step = InsertItem::start(guest(memory), (Va::new(AT), Index(index), Va::new(ITEM))).ok()?;
+    let mut step = InsertItem::start(guest(memory), (FdsaAt::narrow(Va::new(AT)), Index(index), Va::new(ITEM))).ok()?;
     loop {
         match step {
             Step::Done(answer) => return Some(answer),
@@ -82,7 +83,7 @@ proptest! {
         if held {
             model.remove(place);
         }
-        prop_assert_eq!(fdsa_delete_item(guest(&mut memory), (Va::new(AT), Index(index))), Ok(Answer::new(u32::from(held))));
+        prop_assert_eq!(fdsa_delete_item(guest(&mut memory), (FdsaAt::narrow(Va::new(AT)), Index(index))), Ok(Answer::new(u32::from(held))));
         prop_assert_eq!(items(&mut memory), model);
     }
 
@@ -102,7 +103,7 @@ proptest! {
         let mut memory = BTreeMap::new();
         let array = Array { count: 0, items: block, capacity: 0, grow: 1, size: 1, flags: if flags { ON_HEAP } else { 0 }, rest: 0 };
         place(&mut memory, Va::new(AT), &array.bytes());
-        let step = Destroy::start(guest(&mut memory), (Va::new(AT),));
+        let step = Destroy::start(guest(&mut memory), (FdsaAt::narrow(Va::new(AT)),));
         let expected = if flags { Step::Ask(Heap::Free(block), ()) } else { Step::Done(Answer::new(1)) };
         prop_assert_eq!(step, Ok(expected));
     }

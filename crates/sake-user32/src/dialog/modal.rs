@@ -5,7 +5,6 @@
 //! その値を返す。
 
 use crate::seq::Words;
-use sake_num::{Absent, OrAbsent};
 use kome::ThreadId;
 
 use sake::end::End;
@@ -13,18 +12,19 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::input::WM_LBUTTONDOWN;
-use crate::control::{Control, Kind, WM_GETDLGCODE};
 use crate::User;
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
-use crate::seq::{self, Done, Effect, Send, Step};
-use crate::{Filter, Hwnd, Message, Role, Target, TickCount, WM_QUIT, family};
+use crate::seq::{self, Done, Send, Step};
+use crate::{Filter, Hwnd, Message, Target, TickCount, WM_QUIT};
 use sake_user32_core::changes::MessageRange;
 use sake_user32_core::template::Template;
 use sake::win::Reply;
 
-use super::{DM_GETDEFID, child_by_id, modal};
+use sake_user32_core::dialog::modal as plan;
+
+use super::modal;
 
 /// WM_KEYFIRST から WM_KEYLAST まで。
 const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
@@ -114,7 +114,9 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     }
     let target = Hwnd(message.hwnd);
     if message.message == WM_LBUTTONDOWN && ctx.dll().root(target) == Some(hwnd) {
-        let steps = press(ctx.dll(), hwnd, target, message)?;
+        let acts = plan::press(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
+        let mut steps: Vec<Step> = acts.into_iter().map(super::end::step).collect();
+        steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
     dispatch_to(ctx, thread, hwnd, message)
@@ -146,49 +148,4 @@ pub(crate) fn dispatch_to(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
         Reply::Return(_) => next(ctx, thread, hwnd),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
     }
-}
-
-/// ダイアログ `hwnd` の中の `target` の上で左ボタンを押した `message` を渡す段。
-///
-/// # 契約
-/// - 拒む: ダイアログそのものなら `DialogBackgroundPress`、DM_GETDEFID のボタンが既定でない間の、押しボタンでない子なら `PushButtonDefaultChange`
-/// - 後: 押しボタンなら他の押しボタンの既定を外して `target` を既定にする段 (替わるものは描き直しの要るものになる)、他の子なら DM_GETDEFID、その後で子への `message` @test(sake::guests dxmenu::the_default_host_matches_windows)
-fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<Step>, End> {
-    if target == hwnd {
-        return Err(unsupported(API, User32Case::DialogBackgroundPress));
-    }
-    let default_of = |button: Hwnd| match user.window(button.0).map(|_| user.roles.of(button)) {
-        Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
-        Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
-    };
-    let mut steps = Vec::new();
-    let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
-    if let Some(already) = default_of(target) {
-        for child in user.windows.descendants(hwnd) {
-            if child != target && default_of(child) == Some(true) {
-                steps.extend(become_default(child, false));
-            }
-        }
-        // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
-        for child in user.window(hwnd.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
-            if user.window(child.0).is_some() && *user.roles.of(*child) == Role::Guest {
-                steps.push(Step::Send(Send::values(*child, Words { message: WM_GETDLGCODE, wparam: 0, lparam: 0 })));
-            }
-        }
-        // 既に既定のボタンは、外してから DM_GETDEFID の答えの既定として付け直す。
-        if already {
-            steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
-        }
-        steps.extend(become_default(target, true));
-    } else if family::has_shown_guest_child(user, hwnd) {
-        return Err(unsupported(API, User32Case::PushButtonDefaultChange));
-    } else {
-        let id = modal(user, hwnd).map(|modal| modal.def_id).absent(Absent::NotFound, 0);
-        if child_by_id(&user.windows, hwnd, id).and_then(default_of) == Some(false) {
-            return Err(unsupported(API, User32Case::PushButtonDefaultChange));
-        }
-        steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
-    }
-    steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
-    Ok(steps)
 }

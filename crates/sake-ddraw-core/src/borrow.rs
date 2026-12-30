@@ -23,6 +23,30 @@ pub struct Surfaces<'a> {
 }
 
 impl Surfaces<'_> {
+    /// ゲストの `N` 個の 32 ビットの語 (小さい端)。
+    ///
+    /// # Errors
+    ///
+    /// 読めなければ扱わない使い方。
+    pub fn words<const N: usize>(&mut self, at: Va) -> Result<[u32; N], Halt> {
+        let bytes = self.read(at, N.saturating_mul(4))?;
+        let mut out = [0; N];
+        for (word, chunk) in out.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *word = u32::from_le_bytes(*chunk);
+        }
+        Ok(out)
+    }
+
+    /// 語の列を `at` へ書く。
+    ///
+    /// # Errors
+    ///
+    /// 書けなければ扱わない使い方。
+    pub fn put_words(&mut self, at: Va, words: &[u32]) -> Result<(), Halt> {
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        self.put(at, &bytes)
+    }
+
     /// 既にあるオブジェクト `object` をゲストへ渡す: 参照を一つ増やしてから番地を `out` へ書く (受け取った側が Release する COM の決まり)。
     ///
     /// # Errors

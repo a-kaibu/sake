@@ -62,7 +62,6 @@ mod child;
 pub(super) mod children;
 use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
-use sake_user32_core::dialog::calls::child_by_id;
 use sake_user32_core::dialog::window::{DS_ABSALIGN, DS_CENTER, TemplateStyle, created, frame_bits, kept_frame};
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
@@ -104,7 +103,6 @@ pub use sake_user32_core::dialog::state::{Modal, Mode};
 use sake_user32_core::dialog::state::Dialogs;
 use sake_user32_core::dialog::end::EndDialog;
 use sake_user32_core::dialog::open::{CreateDialogIndirectParamA, CreateDialogIndirectParamW, CreateDialogParamA, CreateDialogParamW, DialogBoxIndirectParamA, DialogBoxIndirectParamW, DialogBoxParamA, DialogBoxParamW, Opening};
-use sake_user32_core::dialog::keyboard::DM_GETDEFID;
 /// 覚えた基準の単位 (横, 縦)。
 const fn base((across, down): (i32, i32)) -> Base {
     Base { across, down }

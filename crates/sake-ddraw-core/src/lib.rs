@@ -18,6 +18,7 @@ pub mod codes;
 pub mod cover;
 pub mod creation;
 pub mod depth;
+pub mod device7;
 pub mod devices;
 pub mod display;
 pub mod drivers;

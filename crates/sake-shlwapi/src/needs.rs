@@ -17,7 +17,8 @@ use sake_winapi::guest::Guest;
 use super::Shlwapi;
 use sake_shlwapi_core::view::Texts;
 use sake_shlwapi_core::blocks::calls::Sharing;
-use sake_shlwapi_core::identity::Asked;
+use sake_shlwapi_core::identity::Caller;
+use sake_winapi::word::Word;
 use sake_shlwapi_core::memstream::calls::Streams;
 
 /// 呼んだプロセスのメモリの口。
@@ -89,8 +90,9 @@ pub(super) fn load_streams(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) ->
 }
 
 /// IsOS に問うた種類。
-pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> &'a mut Asked {
-    &mut ctx.dll_mut().asked
+pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Caller<'a> {
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    Caller { asked: &mut ctx.dll_mut().asked, word }
 }
 
 /// 文字列を読む関数の借りるもの。

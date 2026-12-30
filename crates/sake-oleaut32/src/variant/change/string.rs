@@ -12,7 +12,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use crate::answer::{E_INVALIDARG, S_OK, Stop, put, settled};
 use crate::bstr;
 

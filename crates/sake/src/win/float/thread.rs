@@ -14,11 +14,11 @@ pub fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Result<&'a mut sake_
     Ok(&mut core.threads.get_mut(&thread).ok_or(state("計算の関数を呼んだスレッドの状態が無い"))?.cpu)
 }
 
-/// ゲストのメモリと、呼んだスレッドの CPU の状態 (スレッドの状態が無ければ `None`) を同時に貸す。
-pub fn with_memory<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> (Guest<'a>, Option<&'a mut sake_cpu::Cpu>) {
+/// DLL の状態とゲストのメモリと、呼んだスレッドの CPU の状態 (スレッドの状態が無ければ `None`) を同時に貸す。
+pub fn with_memory<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> (&'a mut D, Guest<'a>, Option<&'a mut sake_cpu::Cpu>) {
     let (thread, process) = (ctx.thread(), ctx.process());
-    let (_, core, env) = ctx.parts();
-    (Guest::new(env, process), core.threads.get_mut(&thread).map(|thread| &mut thread.cpu))
+    let (dll, core, env) = ctx.parts();
+    (dll, Guest::new(env, process), core.threads.get_mut(&thread).map(|thread| &mut thread.cpu))
 }
 
 /// 呼んだスレッドの計算の環境 (MXCSR の丸め方と x87 の制御語)。

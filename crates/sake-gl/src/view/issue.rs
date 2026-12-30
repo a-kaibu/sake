@@ -2,6 +2,7 @@
 
 use super::View;
 use crate::command::Command;
+use crate::context::Context;
 use crate::error::GlError;
 use crate::maps::{MapName, Table};
 use crate::order::Order;
@@ -45,18 +46,23 @@ impl View<'_> {
     }
 
     /// 値を読む前に引数を `check` で確かめる。リストを作っている間の誤りは、リストに取っておく。
-    pub(crate) fn taken<T>(&mut self, check: impl FnOnce() -> Result<T, GlError>) -> Option<T> {
+    pub(crate) fn taken<T>(&mut self, check: impl FnOnce(&Context) -> Result<T, GlError>) -> Option<T> {
         let (context, _) = self.current.as_mut()?;
         if context.draft.is_none() {
-            return self.act(|_, _| check());
+            return self.act(|context, _| check(context));
         }
-        match check() {
+        match check(context) {
             Ok(value) => Some(value),
             Err(error) => {
                 self.raise(error);
                 None
             }
         }
+    }
+
+    /// リストを呼ぶ引数の誤り。
+    pub(crate) fn bad_calls(&mut self, error: GlError) {
+        self.issue(Order::Calls(Err(error)));
     }
 
     fn issue(&mut self, order: Order) {

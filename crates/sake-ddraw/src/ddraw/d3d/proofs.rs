@@ -35,16 +35,6 @@ fn ddraw_state_defaults() {
     }
 }
 
-/// シーンの出入り: 四つの組で、答えが DD_OK なのは中と外が変わるときだけで、断っても状態は変わらない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_scenes_open_and_close() {
-    let (inside, begin): (bool, bool) = kani::any();
-    let (after, answer) = super::device::scene(inside, begin);
-    assert_eq!(after, begin);
-    assert_eq!(answer, if inside != begin { 0 } else if begin { 0x8876_02f8 } else { 0x8876_02f9 });
-}
-
 /// テクスチャのステージの書き込み: 任意のステートで自らを必ず書き、他を書くのは ADDRESS (12) の両軸だけ。
 #[kani::proof]
 #[kani::unwind(1)]
