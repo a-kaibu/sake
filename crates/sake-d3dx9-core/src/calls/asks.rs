@@ -1,7 +1,7 @@
 //! d3dx9 の COM の物の処理が外に頼むこと。
 
 use sake_winapi::guest::Va;
-use sake_winapi::invoke::{Invoke, Returned};
+use sake_winapi::invoke::{Invoke, Reporting, Returned};
 use sake_winapi::step::Ask;
 
 /// 区画を作る物の種類。
@@ -26,6 +26,8 @@ pub enum Need {
     Discard(u32),
     /// ゲストの関数を呼ぶ。答えは戻り値と、読み戻した中身。
     Call(Invoke),
+    /// 最後のエラーを置いてから、ゲストの関数を呼ぶ。答えは [`Need::Call`] と同じ。
+    Report(Reporting),
     /// 中身を書いていないこのバイト数の ID3DXBuffer を作る。答えは番地で、ヒープに入らなければ 0。
     Blob(u32),
     /// 中身が `bytes` の ID3DXBuffer を作って `out` へ書く。`out` が NULL なら作らない。答えは使わない。

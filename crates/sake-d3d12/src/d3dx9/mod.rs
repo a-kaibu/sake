@@ -119,14 +119,12 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::Texture(job) => job.held(),
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
-            profile::Asked::Fill(job) => job.held(),
             profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
             profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
-            profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
         }?;
