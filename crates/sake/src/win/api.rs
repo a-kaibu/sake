@@ -174,12 +174,8 @@ macro_rules! api {
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };
-    ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr) => {
-        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
-    };
-    ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty) => {
-        $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view) $operation) }
-    };
+    ($dll:ident, $name:literal, narrow pure($view:expr) $handler:expr) => { $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, pure($view) $handler) } };
+    ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty) => { $crate::win::api::Api { widths: $crate::win::api::Widths::Narrow, classes: ::std::vec::Vec::new, ..$crate::win::api::api!($dll, $name, step($view) $operation) } };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
