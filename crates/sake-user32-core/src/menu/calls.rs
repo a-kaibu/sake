@@ -7,16 +7,21 @@
 mod tests;
 
 pub(super) mod edit;
+pub mod flagged;
+pub mod items;
 pub(super) mod query;
 
 pub use self::edit::{create_menu, destroy_menu, get_menu_check_mark_dimensions, is_menu, set_menu_item_bitmaps};
 pub use self::query::{check_menu_item, check_menu_radio_item, enable_menu_item, get_menu_default_item, get_menu_item_count, get_menu_item_id, get_menu_state, get_sub_menu, set_menu_default_item};
 
 use sake_core::end::Case;
+use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
 use super::Menus;
 use crate::cases::User32Case;
+use crate::text::Text;
 use crate::windowmenu::WindowMenus;
 
 /// メニューの関数の借りる状態。
@@ -25,6 +30,28 @@ pub struct Menuing<'a> {
     pub menus: &'a mut Menus,
     /// ウィンドウのメニューの行。
     pub bars: &'a WindowMenus,
+}
+
+/// 項目を足し替えるメニューの関数の借りる状態。
+pub struct Editing<'a> {
+    /// メニューの表。
+    pub menus: &'a mut Menus,
+    /// ウィンドウのメニューの行。
+    pub bars: &'a WindowMenus,
+    /// 呼んだプログラムのメモリ。
+    pub guest: Guest<'a>,
+    /// 既定の ANSI コードページ。
+    pub code_page: CodePage,
+}
+
+impl Editing<'_> {
+    /// A の関数の文字列の単位。
+    ///
+    /// # 契約
+    /// - 後: 既定のコードページの [`Text::Ansi`] @test(flagged_items_are_added_and_changed)
+    const fn ansi(&self) -> Text {
+        Text::Ansi(self.code_page)
+    }
 }
 
 /// 項目が無いときと、番号を答えないときの答え。
