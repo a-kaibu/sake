@@ -15,11 +15,13 @@ use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{given, put, refused, words};
 use crate::made::{Factories, S_OK};
 
+mod child;
 mod creating;
 mod methods;
 #[cfg(test)]
 mod tests;
 
+pub use child::CreateCompatibleRenderTarget;
 pub use creating::{CreateDcRenderTarget, CreateHwndRenderTarget};
 pub use methods::{BindDc, CheckWindowState, Resize};
 
@@ -71,6 +73,21 @@ pub struct Plan {
     pub dots: [Real; 2],
 }
 
+/// 作る、合わせた描画先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Child {
+    /// 親の描画先。
+    pub parent: u32,
+    /// 画素の幅と高さ。
+    pub pixels: [u32; 2],
+    /// 1/96 インチあたりの画素の数。
+    pub scale: [Real; 2],
+    /// 一インチの点の数。
+    pub dots: [Real; 2],
+    /// 画素の形式。
+    pub format: Format,
+}
+
 /// ホストへの頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wanted {
@@ -82,6 +99,8 @@ pub enum Wanted {
     IsDc(u32),
     /// 装置と描画先を作り、描画先のポインタを答える。
     Make(Plan),
+    /// 描画先 `parent` と同じ装置に、新しいビットマップに描く描画先を作り、描画先のポインタを答える。
+    Child(Child),
     /// 描画先に、大きさ `pixels` の新しい描く画素を持たせる。
     Renew {
         /// 描画先。
@@ -139,4 +158,17 @@ fn target<'a>(hosted: &'a mut Hosted<'_>, this: u32) -> Result<&'a mut Target, H
 /// HRESULT `code` を答える。
 const fn done(code: u32) -> Stepped {
     Ok(Step::Done(Answer::new(code)))
+}
+
+/// NULL を書いて `code` を答える。
+fn failed(hosted: &mut Hosted<'_>, out: u32, code: u32) -> Stepped {
+    put(&mut hosted.guest, Va::new(out), &[0])?;
+    done(code)
+}
+
+/// 作った描画先 `address` を書いて S_OK。
+fn made(hosted: &mut Hosted<'_>, next: Resumed, address: u32) -> Stepped {
+    let Resumed::Made { out } = next else { return Err(refused(D2d1Case::NotObject)) };
+    put(&mut hosted.guest, Va::new(out), &[address])?;
+    done(S_OK)
 }

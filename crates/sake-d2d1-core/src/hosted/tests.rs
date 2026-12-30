@@ -1,6 +1,8 @@
 use sake_ordered::BTreeMap;
 use sake_vector::form::PREMULTIPLIED;
 
+use sake_winapi::args::Flags;
+
 use super::*;
 use crate::tests::{put, words};
 
@@ -76,4 +78,16 @@ fn a_dc_is_bound() {
     let renew = BindDc::resume(hosted(&mut world, &mut memory), next, 1);
     assert_eq!(renew, Ok(Step::Ask(Wanted::Renew { target: 2, pixels: [8, 4] }, Resumed::Renewed)));
     assert!(matches!(world.0.place, Place::Dc { dc: 6, origin: [1, 1], .. }));
+}
+
+#[test]
+fn a_child_takes_its_parents_shape() {
+    let (mut world, mut memory) = world(Place::Context);
+    let args = (ComObject(2), Va::new(0), Va::new(0), Va::new(0), Flags(0), Va::new(0x180));
+    let Ok(Step::Ask(Wanted::Child(child), next)) = CreateCompatibleRenderTarget::start(hosted(&mut world, &mut memory), args) else { panic!("描画先を作る") };
+    assert_eq!((child.pixels, child.dots), ([4, 4], [DPI; 2]));
+    assert_eq!(CreateCompatibleRenderTarget::resume(hosted(&mut world, &mut memory), next, 0x2000), done(S_OK));
+    let other = (ComObject(2), Va::new(0), Va::new(0), Va::new(0), Flags(2), Va::new(0x180));
+    assert_eq!(CreateCompatibleRenderTarget::start(hosted(&mut world, &mut memory), other), done(E_INVALIDARG));
+    assert_eq!(words(&mut memory, 0x180, 1), [0]);
 }
