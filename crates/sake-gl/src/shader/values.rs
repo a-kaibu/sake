@@ -1,6 +1,7 @@
 //! 一様変数の値の読み出し (glGetUniform{f,i}v)。
 
 use sake_glsl::{Kind, Uniform};
+use sake_num::{Absent, OrAbsent as _};
 
 use super::Shaders;
 use super::places::targeted;
@@ -11,7 +12,8 @@ use crate::value::Value;
 /// レジスタ `values` の `register` から始まる、型 `kind` の一つの要素の成分。行列は列ごとに一つのレジスタを持つ。
 fn element(values: &[[u32; 4]], register: usize, kind: Kind) -> Vec<Value> {
     let columns = usize::from(kind.registers());
-    let rows = usize::from(kind.components()) / columns.max(1);
+    // 行列の一つの列は辺の長さ、他は全ての成分。
+    let rows = usize::from(kind.order().absent(Absent::Unset, kind.components()));
     let held = |word: u32| match kind {
         Kind::Int | Kind::Bool | Kind::Sampler2D => Value::Int(word.cast_signed()),
         Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 | Kind::Mat2 | Kind::Mat3 | Kind::Mat4 => Value::Wrapped(f32::from_bits(word)),

@@ -3,8 +3,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent as _};
-
 /// 倍精度の指数の、単精度の最も小さい正規の数の値。
 const SMALLEST: u64 = 897;
 
@@ -74,7 +72,10 @@ pub fn wrapped(value: f32) -> i32 {
     // 単精度の有限の値は 2 の 55 乗から下位 32 ビットが 0 なので、64 ビットで足りない大きさも 0。
     let whole = f64::from(value).abs().round();
     let low = if whole < 1.8e19 { wide(whole) & u64::from(u32::MAX) } else { 0 };
-    let size = u32::try_from(low).ok().absent(Absent::OutOfRange, 0).cast_signed();
+    let size = match u32::try_from(low) {
+        Ok(size) => size.cast_signed(),
+        Err(_) => 0,
+    };
     if value.is_sign_negative() { size.wrapping_neg() } else { size }
 }
 
