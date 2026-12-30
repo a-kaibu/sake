@@ -6,37 +6,20 @@
 //!
 //! 行への割り付けと線は `layout`、描く図形は `figure`、字の位置と送り幅は `spacing` に置く。
 
-use sake_gdiplus_rules::page::Shift;
-use sake_ordered::BTreeMap;
-
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
-use crate::cases::GdiplusCase;
-use sake::win::ctx::Ctx;
 use sake_gdi32_core::letter::{Depth, FINE, POINT, Row as Strip, Sized, Stamp};
-use crate::Gdiplus;
-use crate::brush::Brush;
-use crate::objects::{self};
-use crate::paint::print;
-use sake_gdiplus_core::paint::print::Print;
-use crate::status::{Answer, Status};
-use sake_gdiplus_rules::text::fit::{self, clipped};
-use crate::text::{Hint, NO_CLIP, Order, Sign, MARK, Text, order_of, set_text};
-use sake_vector::real::Real;
-use sake_gdiplus_rules::bounds::PerUnit;
-use sake_gdiplus_rules::paint::mix::Compose;
-use sake_gdiplus_rules::text::copied::misread;
 use sake_gdiplus_rules::ranges::Row;
+use sake_gdiplus_rules::text::copied::misread;
+use sake_gdiplus_rules::text::fit;
+use sake_ordered::BTreeMap;
+use sake_vector::real::Real;
+
+use crate::cases::GdiplusCase;
+use crate::text::{Hint, Text};
 
 mod figure;
 mod layout;
 mod spacing;
 
-/// 文章を描く関数。
-pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
 
 /// 白黒の字の画素を描いて測った em の画素の数の最大。
 const LARGEST: u32 = 300;
@@ -222,57 +205,4 @@ impl Molds<'_> {
         })?;
         Ok(stamp)
     }
-}
-
-/// `GdipDrawString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 筆)`。
-///
-/// # 契約
-/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
-///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆で描く先に変換があれば `TransformedDrawing`
-/// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
-///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End>)]
-fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, brush): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End> {
-    const API: &str = "GdipDrawString";
-    if let Some(status) = objects::refused_pointers(ctx, &[text, rect]) {
-        return Ok(status.reply());
-    }
-    let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush.0)? else { return Ok(Status::InvalidParameter.reply()) };
-    let (graphics, mut order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
-    // SourceCopy の下では、システムの決める字と ClearType は描けない (guest/gdipmodeb.golden)
-    let compose = Compose::of(graphics.mode);
-    if compose == Compose::Copy && matches!(graphics.hint, 0 | 5) {
-        return Ok(Status::InvalidParameter.reply());
-    }
-    // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
-    if let Some((zoom, shift)) = graphics.placing().uniform() {
-        let shift = Shift { zoom, by: shift };
-        if !shift.whole_pixels(graphics.page.dots()) {
-            return Err(unsupported(API, GdiplusCase::TransformedDrawing));
-        }
-        order.rect = shift.moved(order.rect);
-    }
-    let Order { dots, rect, .. } = order;
-    let (hotkey, flags, align) = (order.format.hotkey, order.format.flags, order.format.align);
-    let drawn = set_text(ctx, API, &order, |text, size, setting| {
-        // 送り幅の一定でない書体、手前に寄せない文章、`&&` のある文章の下線は、Windows と合っていない
-        if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) && (!text.is_fixed() || align != 0 || text.signs.windows(2).any(|pair| pair == [Sign::Mark, Sign::Plain(MARK)])) {
-            return Err(GdiplusCase::UnderlinedHotkey);
-        }
-        text.drawn(size, setting, dots, compose)
-    })?;
-    let figure = match drawn {
-        Ok(Some(figure)) => figure,
-        Ok(None) => return Ok(Status::Ok.reply()),
-        Err(status) => return Ok(status.reply()),
-    };
-    // 一色でない筆の下地は変換に従う。塗りと同じに、変換のある描く先では断る
-    if !graphics.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
-        return Err(unsupported(API, GdiplusCase::TransformedDrawing));
-    }
-    let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
-    print(ctx, API, &graphics, &Print { figure, brush, clip })
 }
