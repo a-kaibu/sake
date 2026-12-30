@@ -1,10 +1,10 @@
 //! ゲストの作った源を尋ねながら向きの変換を初期化する。
 
-use sake_image::Size;
 use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::*;
+use crate::guestly::{alone, size_in};
 
 const fn failed(result: u32) -> bool {
     result & 0x8000_0000 != 0
@@ -57,11 +57,6 @@ fn returned_refs(state: &mut State<'_>, asking: Asking, kept: bool, code: u32) -
 }
 
 /// [`sized`] の答え。
-fn size_in(returned: &Returned) -> Result<Size, Halt> {
-    let word = |at: usize| returned.blocks.get(at).and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).ok_or_else(foreign);
-    Ok(Size { width: word(0)?, height: word(1)? })
-}
-
 /// まだ初期化していない向きの変換を `turned` にする。初期化した後なら偽。
 fn became(state: &mut State<'_>, this: u32, turned: Object) -> Result<bool, Halt> {
     let held = state.objects.kind_mut(this).ok_or_else(foreign)?;
@@ -131,7 +126,7 @@ pub(super) fn answered(mut state: State<'_>, next: Rotating, returned: &Returned
                 return returned_refs(&mut state, asking, false, result);
             }
             let size = asking.turn.size(size_in(returned)?);
-            let outside = Outside { source: asking.source, turn: asking.turn, format, size };
+            let outside = Guested { source: asking.source, turn: asking.turn, format, size };
             if !became(&mut state, asking.this, Object::GuestTurner(outside))? {
                 return refused(Refusal::WrongState);
             }
@@ -139,10 +134,5 @@ pub(super) fn answered(mut state: State<'_>, next: Rotating, returned: &Returned
         }
         Rotating::Releasing { rest, code } => series(&mut state, rest, code),
     }
-}
-
-/// 源がほかのインターフェイスに答えないこと。
-fn alone(result: u32) -> Result<(), Halt> {
-    if failed(result) { Ok(()) } else { Err(Halt::Refused(WindowscodecsCase::ForeignInterface.into())) }
 }
 

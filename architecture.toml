@@ -1446,7 +1446,7 @@ trusted = 1
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered"]
+dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []

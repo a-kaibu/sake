@@ -35,7 +35,7 @@ use sake_windowscodecs_core::refusal::Refusal;
 mod copying;
 mod steps;
 
-pub(super) use copying::{dropped};
+pub(crate) use copying::dropped;
 use copying::{copy, finished, resolution_in};
 pub use steps::{Chosen, Copying, Part, Start, Step};
 
