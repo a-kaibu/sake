@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 
 use sake_user32_core::listview::act::Press;
 use sake_user32_core::listview::act::Act;
-use super::{state_of, then, API};
+use super::{act::steps, state_of, then, API};
 use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
@@ -60,13 +60,15 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
             let Some(pressing) = list.pressing.take() else {
                 return Ok(Reply::Return(0));
             };
-            uncapture(ctx, thread, hwnd, pressing.rest)
+            let rest = steps(list, hwnd, pressing.rest);
+            uncapture(ctx, thread, hwnd, rest)
         }
         Waiting::Drag => {
-            let Some(steps) = list.pressing.take().and_then(|pressing| pressing.drag) else {
+            let Some(todos) = list.pressing.take().and_then(|pressing| pressing.drag) else {
                 return Ok(Reply::Return(0));
             };
-            uncapture(ctx, thread, hwnd, steps)
+            let dragged = steps(list, hwnd, todos);
+            uncapture(ctx, thread, hwnd, dragged)
         }
         Waiting::Stay => awaiting(ctx, thread, hwnd),
         Waiting::Dispatch => {

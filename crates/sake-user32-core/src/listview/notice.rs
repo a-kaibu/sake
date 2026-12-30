@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::keys::Held;
-use super::rows::Row;
+use super::rows::{Row, row_at};
 use super::{Change, FOCUSED, mouse, next};
 
 #[cfg(test)]
@@ -162,12 +162,6 @@ pub struct Sender<'a> {
     pub rows: &'a [Row],
 }
 
-impl Sender<'_> {
-    fn row(&self, item: u32) -> Option<&Row> {
-        usize::try_from(item).ok().and_then(|at| self.rows.get(at))
-    }
-}
-
 /// 語を並べたバイト。
 fn words(words: &[u32]) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -184,7 +178,7 @@ fn words(words: &[u32]) -> Vec<u8> {
 #[must_use]
 pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
     let (hwnd, id) = (list.hwnd, list.id);
-    let param = |item| list.row(item).map(|row| row.param);
+    let param = |item| row_at(list.rows, item).map(|row| row.param);
     let item_view = |code, item, (new, old, changed): (u32, u32, u32), param| words(&[hwnd, id, code, item, 0, new, old, changed, 0, 0, param]);
     Some(match note {
         Note::Key(vk) => {
@@ -227,7 +221,7 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
             words(&[hwnd, id, LVN_ITEMACTIVATE, focused, 0, 0, 0, 0, NONE, NONE, 0, mouse::key_flags(held)])
         }
         Note::Changing(change) => {
-            let row = list.row(change.item)?;
+            let row = row_at(list.rows, change.item)?;
             item_view(LVN_ITEMCHANGING, change.item, (change.bits, change.current(row.state), LVIF_STATE), row.param)
         }
         Note::Changed { change, was } => item_view(LVN_ITEMCHANGED, change.item, (change.bits, was, LVIF_STATE), param(change.item)?),
@@ -244,7 +238,7 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
 /// - 後: 文字を問う欄と呼び出し側の入れ物 @test(a_text_question_names_the_item_and_the_buffer) @test(sake::guests listview::the_default_host_matches_windows)
 #[must_use]
 pub fn ask_bytes(list: &Sender<'_>, ask: Ask) -> Option<Vec<u8>> {
-    let param = list.row(ask.item)?.param;
+    let param = row_at(list.rows, ask.item)?.param;
     let code = if list.unicode { LVN_GETDISPINFOW } else { LVN_GETDISPINFOA };
     let mut head = vec![list.hwnd, list.id, code, LVIF_TEXT, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, param];
     head.extend_from_slice(&[0; ITEM_REST]);

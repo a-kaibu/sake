@@ -2,8 +2,12 @@
 
 use crate::cases::User32Case;
 
+mod clicked;
+
 #[cfg(test)]
 mod tests;
+
+pub use clicked::{Spot, clicked};
 
 const WM_LBUTTONDBLCLK: u32 = 0x0203;
 const WM_RBUTTONDOWN: u32 = 0x0204;

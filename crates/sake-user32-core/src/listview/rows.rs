@@ -25,6 +25,12 @@ pub struct Row {
     pub param: u32,
 }
 
+/// 番号 `item` の項目。
+#[must_use]
+pub(crate) fn row_at(rows: &[Row], item: u32) -> Option<&Row> {
+    usize::try_from(item).ok().and_then(|at| rows.get(at))
+}
+
 impl Row {
     /// 文字も値も状態も無い項目 `count` 個。
     #[cfg(test)]
