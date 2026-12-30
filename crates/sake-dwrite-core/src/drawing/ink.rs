@@ -5,27 +5,26 @@
 //! - 下線は、行の左から並べた字の並びのうち、効果・地域・並ぶ向きの同じ下線の続くものごとに一つで、太さと位置は幅で重みを付けた平均。
 //!   取り消し線は字の並びごと。どちらも、行の後ろの空白と幅の無い並びには引かない (guest/dwunder.golden)。
 
-use sake::end::End;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
+use sake_winapi::step::Halt;
 
-use super::compose::{Composed, Placed};
-use sake_dwrite_core::ink::{Cell, Run as Glyphed, Start, Step, Under, Width, glyph_run, is_bare, settled_scripts, spots, starts, stepped, tops};
-use sake_dwrite_core::place::parts;
-use sake_dwrite_core::trim::inked;
-use super::fonts::Look;
-use sake_dwrite_core::scripts::Script;
-use super::layout::shelf::{Place, Shelf, Word};
-use super::layout::state::{Layout, Style};
-use super::text::measured;
-use sake_dwrite_core::typeset::Piece;
+use crate::compose::{Composed, Placed};
+use crate::fonts::Look;
+use crate::ink::{Cell, Run as Glyphed, Start, Step, Under, Width, glyph_run, is_bare, settled_scripts, spots, starts, stepped, tops};
+use crate::layout::state::{Layout, Style};
+use crate::place::parts;
+use crate::scripts::Script;
+use crate::shelf::{Place, Shelf, Word};
+use crate::trim::inked;
+use crate::typeset::{Piece, narrow};
 
 mod strokes;
 
 pub(super) use strokes::{looks, strokes};
 
 /// 引数の中身が 32 ビットの番地に収まらない。
-const FULL: End = End::Limit(kome::Resource::BackingBytes);
+const FULL: Halt = Halt::Exhausted(kome::Resource::BackingBytes);
 
 /// 字の並びの、区画の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -152,7 +151,7 @@ fn shown<'a>(own: &'a [Piece], placed: &'a Placed, turned: &[bool], firsts: &[us
 }
 
 /// 置いたレイアウトの、行の順の描くまとまり。`shifted` はグリフごとのずらしを持つ文字列か。
-fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shifted: bool) -> Result<Vec<Mark<'a>>, End> {
+fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shifted: bool) -> Result<Vec<Mark<'a>>, Halt> {
     let mut marks = Vec::with_capacity(composed.pieces.len());
     let points: Vec<u32> = composed.pieces.iter().map(|piece| piece.point).collect();
     let scripts = settled_scripts(&points);
@@ -170,7 +169,7 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
             let end = inked(own.iter().map(|piece| &piece.cluster));
             for (one, left) in listed.iter().zip(spots(&widths, placed.across.left, !composed.turned.is_empty())) {
                 let Shown { piece, turned, first: at, sign, after } = *one;
-                let span = layout.styles.at(measured(at)?);
+                let span = layout.styles.at(narrow(at)?);
                 let script = if sign { None } else { held.get(position(own, piece)).copied().flatten() };
                 let tail = !sign && position(own, piece) >= end;
                 let seam = Seam { line, span: span.first, look: piece.look, tail, turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted), object: piece.object, sign, after };
@@ -214,42 +213,42 @@ const fn level(backward: bool, turned: bool) -> u32 {
 
 impl Ink {
     /// 区画に語の並び `words` を置いた位置。
-    fn words(&mut self, words: &[Word]) -> Result<Place, End> {
+    fn words(&mut self, words: &[Word]) -> Result<Place, Halt> {
         self.shelf.put(words).ok_or(FULL)
     }
 
     /// 区画に単位の並び `units` を置いた位置。
-    fn units(&mut self, units: &[u16]) -> Result<Place, End> {
+    fn units(&mut self, units: &[u16]) -> Result<Place, Halt> {
         self.shelf.put_units(units).ok_or(FULL)
     }
 }
 
 /// 字の並び `run` を描く呼び出し。`text` は区画に置いた文字列、`face` は書体の実体。
-#[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), End>)]
-fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), Halt>)]
+fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), Halt> {
     let Some(head) = run.first().filter(|head| head.seam.object == 0) else { return Ok(()) };
     let cells: Vec<Cell<'_>> = run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect();
     let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells, head.seam.bare).ok_or(FULL)?;
     let advances: Vec<Word> = advances.into_iter().map(|advance| Word::Value(advance.to_bits())).collect();
     let offsets: Vec<Word> = offsets.into_iter().flat_map(|offset| [Word::Value(offset.to_bits()), Word::Value(0)]).collect();
-    let count = measured(numbers.len())?;
+    let count = narrow(numbers.len())?;
     let numbers = Word::Place(ink.units(&numbers)?);
     let advances = Word::Place(ink.words(&advances)?);
     let offsets = if shifted { Word::Place(ink.words(&offsets)?) } else { Word::Value(0) };
-    let length = measured(clusters.len())?;
+    let length = narrow(clusters.len())?;
     let clusters = Word::Place(ink.units(&clusters)?);
     let locale = Word::Place(locale(ink, head.style)?);
     let level = level(backward, head.seam.turned);
     let string = Word::Place(text.unit(head.first).ok_or(FULL)?);
     let run = ink.words(&[Word::Value(face), Word::Value(head.piece.size.to_bits()), Word::Value(count), numbers, advances, offsets, Word::Value(0), Word::Value(level)])?;
-    let about = ink.words(&[locale, string, Word::Value(length), clusters, Word::Value(measured(head.first)?)])?;
+    let about = ink.words(&[locale, string, Word::Value(length), clusters, Word::Value(narrow(head.first)?)])?;
     ink.paints.push(Paint { stroke: Stroke::Glyphs(Glyphs { run, about }), at: head.at, effect: head.style.effect });
     Ok(())
 }
 
 /// 書式 `style` の地域の名前を、終わりの 0 を付けて区画に置く。
-#[flux_rs::spec(fn(&mut Ink, &Style) -> Result<Place, End>)]
-fn locale(ink: &mut Ink, style: &Style) -> Result<Place, End> {
+#[flux_rs::spec(fn(&mut Ink, &Style) -> Result<Place, Halt>)]
+fn locale(ink: &mut Ink, style: &Style) -> Result<Place, Halt> {
     let name: Vec<u16> = style.locale.iter().copied().chain([0]).collect();
     ink.units(&name)
 }

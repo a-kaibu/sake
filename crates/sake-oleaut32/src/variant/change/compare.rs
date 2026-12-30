@@ -29,7 +29,7 @@ use sake_variant::math::order;
 use crate::Oleaut32;
 use crate::answer::{E_INVALIDARG, Stop, failed, settled};
 use crate::bstr;
-use crate::cases::Oleaut32Case;
+use sake_oleaut32_core::cases::Oleaut32Case;
 use crate::needs;
 
 use sake_oleaut32_core::kind::{Sides, Together, hard, seen, together};

@@ -2774,10 +2774,13 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-geom",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-variant",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -3395,6 +3398,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-geom",
  "sake-isa",
  "sake-mem",
  "sake-ordered",
