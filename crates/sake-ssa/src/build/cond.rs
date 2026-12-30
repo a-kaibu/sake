@@ -133,10 +133,10 @@ pub(crate) fn cond_lazy<M: Isa, B: crate::build::Breadth>(b: &mut Builder<M>, co
     };
     let of = |b: &mut Builder<M>| match lazy.op.kind {
         LazyKind::Logic => zero,
-        LazyKind::Add | LazyKind::Sub => {
+        LazyKind::Add | LazyKind::Sub | LazyKind::Adc | LazyKind::Sbb => {
             let (a, bb) = (truncated::<M, B>(b, width, lazy.a), truncated::<M, B>(b, width, lazy.b));
             let r = lazy_result::<M, B>(b, lazy);
-            let (first, second) = if lazy.op.kind == LazyKind::Add {
+            let (first, second) = if matches!(lazy.op.kind, LazyKind::Add | LazyKind::Adc) {
                 (b.bin(Bin::Xor, a, r), b.bin(Bin::Xor, bb, r))
             } else {
                 (b.bin(Bin::Xor, a, bb), b.bin(Bin::Xor, a, r))

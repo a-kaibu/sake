@@ -50,6 +50,10 @@ impl Form {
             (Self::Bits, LazyKind::Sub) => String::from("(bvsub fa fb)"),
             (Self::Integers, LazyKind::Add) => format!("(mod (+ fa fb) {})", 1u128.wrapping_shl(bits)),
             (Self::Integers, LazyKind::Sub) => format!("(mod (- fa fb) {})", 1u128.wrapping_shl(bits)),
+            (Self::Bits, LazyKind::Adc) => format!("(bvadd (bvadd fa fb) (ite {} {} {}))", self.bit("fp", 0), self.number(1, bits), self.number(0, bits)),
+            (Self::Bits, LazyKind::Sbb) => format!("(bvsub (bvsub fa fb) (ite {} {} {}))", self.bit("fp", 0), self.number(1, bits), self.number(0, bits)),
+            (Self::Integers, LazyKind::Adc) => format!("(mod (+ (+ fa fb) (ite {} 1 0)) {})", self.bit("fp", 0), 1u128.wrapping_shl(bits)),
+            (Self::Integers, LazyKind::Sbb) => format!("(mod (- (- fa fb) (ite {} 1 0)) {})", self.bit("fp", 0), 1u128.wrapping_shl(bits)),
         }
     }
 
@@ -82,6 +86,14 @@ impl Form {
     }
 }
 
+/// adc/sbb の繰り込み入力: fp (前のフラグ) のビット 0。
+fn self_bit0_cin(form: Form) -> String {
+    match form {
+        Form::Bits => String::from("(= (bvand fp #x00000001) #x00000001)"),
+        Form::Integers => form.bit("fp", 0),
+    }
+}
+
 fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, String)> {
     let sign = bits.saturating_sub(1);
     let sa = form.bit("fa", sign);
@@ -93,10 +105,23 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
         LazyKind::Sub if arm => format!("(not {})", form.less("fa", "fb")),
         LazyKind::Sub => form.less("fa", "fb"),
         LazyKind::Logic => String::from("false"),
+        LazyKind::Adc => {
+            let cin = self_bit0_cin(form);
+            let sum = match form {
+                Form::Bits => String::from("(bvadd fa fb)"),
+                Form::Integers => format!("(mod (+ fa fb) {})", 1u128.wrapping_shl(bits)),
+            };
+            let mask = if bits >= 32 { u32::MAX } else { 1u32.wrapping_shl(bits).wrapping_sub(1) };
+            format!("(or {} (and {cin} (= {sum} {})))", form.less(&sum, "fa"), form.number(mask, bits))
+        }
+        LazyKind::Sbb => {
+            let cin = self_bit0_cin(form);
+            format!("(or {} (and {cin} (= fa fb)))", form.less("fa", "fb"))
+        }
     };
     let overflow = match kind {
-        LazyKind::Add => format!("(and (= {sa} {sb}) (distinct {sa} {sr}))"),
-        LazyKind::Sub => format!("(and (distinct {sa} {sb}) (distinct {sa} {sr}))"),
+        LazyKind::Add | LazyKind::Adc => format!("(and (= {sa} {sb}) (distinct {sa} {sr}))"),
+        LazyKind::Sub | LazyKind::Sbb => format!("(and (distinct {sa} {sb}) (distinct {sa} {sr}))"),
         LazyKind::Logic => String::from("false"),
     };
     if arm {
@@ -105,7 +130,7 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
     let parity = (0..8).fold(String::from("false"), |out, bit| format!("(xor {out} {})", form.bit("fr", bit)));
     // Logic の AF は未定義だが、この参照実行器は 0 を書く。
     let adjust = match kind {
-        LazyKind::Add | LazyKind::Sub => format!("(xor (xor {} {}) {})", form.bit("fa", 4), form.bit("fb", 4), form.bit("fr", 4)),
+        LazyKind::Add | LazyKind::Sub | LazyKind::Adc | LazyKind::Sbb => format!("(xor (xor {} {}) {})", form.bit("fa", 4), form.bit("fb", 4), form.bit("fr", 4)),
         LazyKind::Logic => String::from("false"),
     };
     alloc::vec![(sake_cpu::Flags::CF, carry), (sake_cpu::Flags::PF, format!("(not {parity})")), (sake_cpu::Flags::AF, adjust), (sake_cpu::Flags::ZF, zero), (sake_cpu::Flags::SF, sr), (sake_cpu::Flags::OF, overflow)]

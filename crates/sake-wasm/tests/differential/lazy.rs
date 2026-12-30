@@ -43,7 +43,7 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
         }
     }
     // 0 (遅延していない) と知らない番号は前の EFLAGS のまま。
-    for code in [0u32, 19, 20, 0xFFFF_FFFF] {
+    for code in [0u32, 31, 32, 0xFFFF_FFFF] {
         for prior in PRIORS {
             assert_eq!(flags.call(&mut store, (code.cast_signed(), 1, 2, prior.cast_signed())).unwrap().cast_unsigned(), prior, "{code}");
         }
@@ -66,7 +66,7 @@ fn every_lazy_formula_fits_the_flags_locals() {
 
 proptest! {
     #[test]
-    fn the_flags_function_matches_lazy_apply_on_random_values(index in 0usize..18, a: u32, b: u32, prior: u32) {
+    fn the_flags_function_matches_lazy_apply_on_random_values(index in 0usize..30, a: u32, b: u32, prior: u32) {
         let (mut store, flags) = flags_function();
         let op = LazyOp::ALL[index];
         let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
@@ -74,7 +74,7 @@ proptest! {
     }
 
     #[test]
-    fn lazy_flags_in_the_state_decode_to_the_reference_flags(index in 0usize..19, a: u32, b: u32, prior: u32) {
+    fn lazy_flags_in_the_state_decode_to_the_reference_flags(index in 0usize..31, a: u32, b: u32, prior: u32) {
         let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
         cpu.flags = sake_cpu::Flags::from_bits(prior);
         let mut bytes = sake_wasm::abi::encode(&cpu, sake_wasm::abi::Bases { tlb: 0, region: 0 });
@@ -88,7 +88,7 @@ proptest! {
         let expected = LazyOp::from_code(code).map_or(cpu.flags.bits(), |op| op.apply(Operands { a, b }, cpu.flags.bits()));
         prop_assert_eq!(decoded.flags.bits(), expected);
         // 知らない番号は読めない状態として拒む。
-        bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&19u32.to_le_bytes());
+        bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&31u32.to_le_bytes());
         prop_assert!(sake_wasm::abi::decode(&bytes, &mut decoded).is_none());
     }
 

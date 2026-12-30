@@ -259,7 +259,7 @@ proptest! {
     #[test]
     fn a_lazy_operation_becomes_its_formula(op in prop::sample::select(&LazyOp::ALL[..]), code in 0..40u32, a in any::<u32>(), b in any::<u32>(), prior in any::<u32>().prop_map(|bits| bits & !Flags::TF)) {
         prop_assert_eq!(LazyOp::from_code(op.code()), Some(op));
-        prop_assert_eq!(LazyOp::from_code(code).map(LazyOp::code), (1..=18).contains(&code).then_some(code));
+        prop_assert_eq!(LazyOp::from_code(code).map(LazyOp::code), (1..=30).contains(&code).then_some(code));
         prop_assert_eq!(op.defines() & Flags::CF == 0, op.keeps_carry);
         let mut cpu = sake_cpu::Cpu::new(0);
         cpu.set_reg(sake_ssa::lazy::A, a);

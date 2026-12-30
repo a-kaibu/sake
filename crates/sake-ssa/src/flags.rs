@@ -57,6 +57,18 @@ pub(crate) fn lazy_result<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<Laz
             let diff = b.bin(Bin::Sub, lazy.a, lazy.b);
             truncated::<M, B>(b, width, diff)
         }
+        LazyKind::Adc => {
+            let cin = b.flag(lazy.prior, Flags::CF);
+            let sum = b.bin(Bin::Add, lazy.a, lazy.b);
+            let sum = b.bin(Bin::Add, sum, cin);
+            truncated::<M, B>(b, width, sum)
+        }
+        LazyKind::Sbb => {
+            let cin = b.flag(lazy.prior, Flags::CF);
+            let diff = b.bin(Bin::Sub, lazy.a, lazy.b);
+            let diff = b.bin(Bin::Sub, diff, cin);
+            truncated::<M, B>(b, width, diff)
+        }
     }
 }
 
@@ -65,19 +77,42 @@ pub(crate) fn carry_bit<M: Isa, B: Breadth>(b: &mut Builder<M>, carry: Carry<B>,
     match carry {
         Carry::Value(value) => b.flag(value, Flags::CF),
         Carry::Op(_) if current.op.keeps_carry => b.flag(current.prior, Flags::CF),
-        Carry::Op(op) => match op.op.kind {
-            LazyKind::Logic => b.c(M::Word::from(0)),
-            LazyKind::Sub => {
-                let a = truncated::<M, B>(b, op.op.width, op.a);
-                let bb = truncated::<M, B>(b, op.op.width, op.b);
-                b.bin(Bin::Ult, a, bb)
+        Carry::Op(op) => {
+            // 幅に切った引数の対 (Logic と Add は両方は要らないので、要る腕で呼ぶ)。
+            let pair = |b: &mut Builder<M>| (truncated::<M, B>(b, op.op.width, op.a), truncated::<M, B>(b, op.op.width, op.b));
+            match op.op.kind {
+                LazyKind::Logic => b.c(M::Word::from(0)),
+                LazyKind::Sub => {
+                    let (a, bb) = pair(b);
+                    b.bin(Bin::Ult, a, bb)
+                }
+                LazyKind::Add => {
+                    let a = truncated::<M, B>(b, op.op.width, op.a);
+                    let r = lazy_result::<M, B>(b, op);
+                    b.bin(Bin::Ult, r, a)
+                }
+                LazyKind::Adc => {
+                    // a + b + cin の桁上がり: a + b だけの桁上がりか、和が幅の最大値で cin が 1。
+                    let (a, bb) = pair(b);
+                    let sum = b.bin(Bin::Add, a, bb);
+                    let sum = truncated::<M, B>(b, op.op.width, sum);
+                    let overflowed = b.bin(Bin::Ult, sum, a);
+                    let cin = b.flag(op.prior, Flags::CF);
+                    let top = b.bin_c(Bin::Eq, sum, op.op.width.cover());
+                    let crept = b.bin(Bin::And, cin, top);
+                    b.bin(Bin::Or, overflowed, crept)
+                }
+                LazyKind::Sbb => {
+                    // a - b - cin の借り: a < b か、a == b で cin が 1。
+                    let (a, bb) = pair(b);
+                    let borrowed = b.bin(Bin::Ult, a, bb);
+                    let cin = b.flag(op.prior, Flags::CF);
+                    let even = b.bin(Bin::Eq, a, bb);
+                    let crept = b.bin(Bin::And, cin, even);
+                    b.bin(Bin::Or, borrowed, crept)
+                }
             }
-            LazyKind::Add => {
-                let a = truncated::<M, B>(b, op.op.width, op.a);
-                let r = lazy_result::<M, B>(b, op);
-                b.bin(Bin::Ult, r, a)
-            }
-        },
+        }
     }
 }
 
@@ -88,6 +123,14 @@ pub(crate) fn materialize_lazy<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Laz
         LazyKind::Add => b.add(lazy.op.width, lazy.a, lazy.b, zero),
         LazyKind::Sub => b.sub(lazy.op.width, lazy.a, lazy.b, zero),
         LazyKind::Logic => b.logic(lazy.op.width, lazy.a),
+        LazyKind::Adc => {
+            let cin = b.flag(lazy.prior, Flags::CF);
+            b.add(lazy.op.width, lazy.a, lazy.b, cin)
+        }
+        LazyKind::Sbb => {
+            let cin = b.flag(lazy.prior, Flags::CF);
+            b.sub(lazy.op.width, lazy.a, lazy.b, cin)
+        }
     };
     let base = lazy.prior;
     b.with(base, M::Word::from(lazy.op.defines()), status)
@@ -172,9 +215,10 @@ impl<B: Breadth> Status<B> {
     /// - 後: 命令の後の状態は遅延した形 `op` (引数 x・y) @test(lazy_flags_describe_the_statepoints)
     fn set_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: LazyOp<B>, (x, y): (Value, Value)) {
         let env = self.env;
-        // 前の値: 演算が決めないビットが正しい値。CF を残す演算は CF のビットを由来から取り出して合わせる。
+        // 前の値: 演算が決めないビットが正しい値。CF を残す演算は CF のビットを、CF を読む演算 (ADC・SBB) も
+        // 入力として正しい値が要るので、由来から取り出して合わせる。
         let masked = b.bin_c(Bin::And, env, !M::Word::from(op.defines()));
-        let prior = if op.keeps_carry {
+        let prior = if op.keeps_carry || matches!(op.kind, LazyKind::Adc | LazyKind::Sbb) {
             let cf = self.carry_in::<M>(b);
             let cleared = b.bin_c(Bin::And, masked, !M::Word::from(Flags::CF));
             b.bin(Bin::Or, cleared, cf)
@@ -230,8 +274,10 @@ impl<B: Breadth> Status<B> {
             Alu::Sub | Alu::Cmp => self.compare(b, width, x, y),
             Alu::Adc | Alu::Sbb => {
                 let carry = self.carry_in::<M>(b);
-                let (result, flags) = if op == Alu::Adc { b.add(width, x, y, carry) } else { b.sub(width, x, y, carry) };
-                self.set(b, Flags::STATUS, flags);
+                let bin = if op == Alu::Adc { Bin::Add } else { Bin::Sub };
+                let (_, _, result) = b.carried(bin, width, x, y, carry);
+                let kind = if op == Alu::Adc { LazyKind::Adc } else { LazyKind::Sbb };
+                self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: false }, (x, y));
                 result
             }
             Alu::And => self.logic(b, Bin::And, width, x, y),

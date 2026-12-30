@@ -32,13 +32,13 @@ fn lazy_codes_round_trip() {
         assert_eq!(op.code() % 2 == 0, op.keeps_carry, "{op:?}");
     }
     assert_eq!(LazyOp::from_code(0), None);
-    assert_eq!(LazyOp::from_code(19), None);
+    assert_eq!(LazyOp::from_code(31), None);
     let distinct: sake_ordered::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
     assert_eq!(distinct.len(), LazyOp::ALL.len());
     // 翻訳器が CPU の種類によらずに使う番号も一対一で、32 ビットでは上の番号と同じ。
     let known = every_code::<LazyOp>();
     assert_eq!(known, LazyOp::ALL.to_vec());
-    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 24);
+    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 40);
 }
 
 /// 遅延したフラグを作るブロックの値は、参照実行器の alu (inc・dec・neg・add・sub・logic) と同じ。
@@ -62,10 +62,13 @@ fn lazy_flags_match_the_reference_alu() {
             assert_eq!(ran.cpu.flags.bits(), expected, "{op:?} a={a:#x} b={b:#x} prior={prior:#x} ({round})");
             // 参照実行器の alu の演算の、決めるビットだけを適用したものと同じ。
             let width = op.width;
+            let carry = prior & Flags::CF != 0;
             let update = match op.kind {
                 LazyKind::Add => sake_cpu::alu::add(width, Operands { a, b }, false).1,
                 LazyKind::Sub => sake_cpu::alu::sub(width, Operands { a, b }, false).1,
                 LazyKind::Logic => sake_cpu::alu::logic(width, a).1,
+                LazyKind::Adc => sake_cpu::alu::add(width, Operands { a, b }, carry).1,
+                LazyKind::Sbb => sake_cpu::alu::sub(width, Operands { a, b }, carry).1,
             };
             assert_eq!(update.within(op.defines()).apply(Flags::from_bits(prior)).bits(), expected, "{op:?}");
             // CF を残す足し算・引き算は INC・DEC (b = 1) と同じ。
@@ -73,7 +76,7 @@ fn lazy_flags_match_the_reference_alu() {
                 let named = match op.kind {
                     LazyKind::Add => Some(sake_cpu::alu::inc(width, a).1),
                     LazyKind::Sub => Some(sake_cpu::alu::dec(width, a).1),
-                    LazyKind::Logic => None,
+                    LazyKind::Logic | LazyKind::Adc | LazyKind::Sbb => None,
                 };
                 if let Some(named) = named {
                     assert_eq!(named.apply(Flags::from_bits(prior)).bits(), expected, "{op:?} は INC・DEC と同じ");
@@ -211,7 +214,10 @@ pub(super) fn demand_covers(seed: u64, rng: &mut Rng) -> ([usize; 3], bool) {
         // 前の EFLAGS を書かない遅延した形は、全ての状態フラグを決め、他のビットは入口の EFLAGS のまま。入口の EFLAGS そのものが
         // 前の値なら、全ての状態フラグを決める演算は必ず書かない。
         for lazy in block.steps.iter().filter_map(|step| step.lazy) {
-            let same = (one[lazy.prior.index()] ^ flags) & !lazy.op.defines() == 0;
+            // 再構成が読むビット: 演算の決めないビットと、CF を入力とする演算 (ADC・SBB) は CF。
+            let input_cf = matches!(lazy.op.kind, LazyKind::Adc | LazyKind::Sbb);
+            let needs = !lazy.op.defines() | if input_cf { Flags::CF } else { 0 };
+            let same = (one[lazy.prior.index()] ^ flags) & needs == 0;
             assert!(writes_prior(&block, lazy) || (same && lazy.op.defines() == Flags::STATUS), "種 {seed}: {lazy:?}");
             assert!(!writes_prior(&block, lazy) || lazy.op.keeps_carry || entry != Some(lazy.prior.index()), "種 {seed}: {lazy:?}");
         }

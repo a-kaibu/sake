@@ -32,6 +32,14 @@ pub fn materialize(op: LazyOp) -> Block {
         LazyKind::Add => b.add(op.width, a, bb, zero),
         LazyKind::Sub => b.sub(op.width, a, bb, zero),
         LazyKind::Logic => b.logic(op.width, a),
+        LazyKind::Adc => {
+            let cin = b.flag(prior, sake_cpu::Flags::CF);
+            b.add(op.width, a, bb, cin)
+        }
+        LazyKind::Sbb => {
+            let cin = b.flag(prior, sake_cpu::Flags::CF);
+            b.sub(op.width, a, bb, cin)
+        }
     };
     let flags = b.with(prior, op.defines(), status);
     let eip = b.c(0);

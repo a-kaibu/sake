@@ -12,6 +12,10 @@ pub enum LazyKind {
     Sub,
     /// ビットごとの演算の結果 `a` (AND・OR・XOR・TEST)。
     Logic,
+    /// `a + b + CF` (ADC)。CF は `prior` のビット 0 から読む。
+    Adc,
+    /// `a - b - CF` (SBB)。CF は `prior` のビット 0 から読む。
+    Sbb,
 }
 
 /// 遅延したフラグの演算: 種類・幅 (`B` は CPU の幅の型、既定は 32 ビットの x86) と、CF を前の値のまま残すか (INC・DEC)。
@@ -38,7 +42,7 @@ impl<B: Copy> LazyOp<B> {
 
 impl LazyOp {
     /// 全ての演算 ([`LazyOp::code`] の順)。
-    pub const ALL: [LazyOp; 18] = [
+    pub const ALL: [LazyOp; 30] = [
         LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: false },
         LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: true },
         LazyOp { kind: LazyKind::Add, width: Width::W16, keeps_carry: false },
@@ -57,19 +61,33 @@ impl LazyOp {
         LazyOp { kind: LazyKind::Logic, width: Width::W16, keeps_carry: true },
         LazyOp { kind: LazyKind::Logic, width: Width::W32, keeps_carry: false },
         LazyOp { kind: LazyKind::Logic, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Adc, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Adc, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Adc, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Adc, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Adc, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Adc, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sbb, width: Width::W32, keeps_carry: true },
     ];
 
-    /// 状態の記憶に置く番号 (1 から 18、0 は「遅延していない」)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
+    /// 状態の記憶に置く番号 (1 から 30、0 は「遅延していない」。ADC・SBB は CF を残さないので偶数だけ)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
     ///
     /// # 契約
-    /// - 後: 1 から 18 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
+    /// - 後: 1 から 30 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
     #[must_use]
-    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 18})]
+    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 30})]
     pub const fn code(self) -> u32 {
         let kind: u32 = match self.kind {
             LazyKind::Add => 1,
             LazyKind::Sub => 7,
             LazyKind::Logic => 13,
+            LazyKind::Adc => 19,
+            LazyKind::Sbb => 25,
         };
         let width: u32 = match self.width {
             Width::W8 => 0,
@@ -83,7 +101,7 @@ impl LazyOp {
     /// 番号 `code` の演算。
     ///
     /// # 契約
-    /// - 拒む: 1 から 18 でなければ `None`
+    /// - 拒む: 1 から 30 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
     #[must_use]
     pub fn from_code(code: u32) -> Option<LazyOp> {
@@ -96,10 +114,13 @@ impl LazyOp {
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
     #[must_use]
     pub const fn apply(self, sake_isa::Operands { a, b }: sake_isa::Operands<u32>, prior: u32) -> u32 {
+        let carry = prior & sake_cpu::Flags::CF != 0;
         let update = match self.kind {
             LazyKind::Add => sake_cpu::alu::add(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Sub => sake_cpu::alu::sub(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Logic => sake_cpu::alu::logic(self.width, a).1,
+            LazyKind::Adc => sake_cpu::alu::add(self.width, sake_isa::Operands { a, b }, carry).1,
+            LazyKind::Sbb => sake_cpu::alu::sub(self.width, sake_isa::Operands { a, b }, carry).1,
         };
         let defined = update.within(self.defines()).apply(sake_cpu::Flags::from_bits(prior)).bits();
         (prior & !self.defines()) | (defined & self.defines())

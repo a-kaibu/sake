@@ -142,10 +142,13 @@ impl LazyOp<Width> {
     /// - 後: `prior` の defines の外のビットと、sake-x64 の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub const fn apply(self, sake_isa::Operands { a, b }: sake_isa::Operands<u64>, prior: u32) -> u32 {
+        let carry = prior & Flags::CF != 0;
         let update = match self.kind {
             LazyKind::Add => alu::add(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Sub => alu::sub(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Logic => alu::logic(self.width, a).1,
+            LazyKind::Adc => alu::add(self.width, sake_isa::Operands { a, b }, carry).1,
+            LazyKind::Sbb => alu::sub(self.width, sake_isa::Operands { a, b }, carry).1,
         };
         let defined = update.within(self.defines()).apply(Flags::from_bits(prior)).bits();
         (prior & !self.defines()) | (defined & self.defines())
@@ -166,6 +169,8 @@ impl LazyFlags for LazyOp<Width> {
             LazyKind::Add => 1,
             LazyKind::Sub => 9,
             LazyKind::Logic => 17,
+            LazyKind::Adc => 25,
+            LazyKind::Sbb => 33,
         };
         let width: u32 = match (self.width, self.keeps_carry) {
             (Width::W8, false) => 0,
@@ -181,7 +186,7 @@ impl LazyFlags for LazyOp<Width> {
     }
 
     fn from_code(code: u32) -> Option<Self> {
-        [LazyKind::Add, LazyKind::Sub, LazyKind::Logic]
+        [LazyKind::Add, LazyKind::Sub, LazyKind::Logic, LazyKind::Adc, LazyKind::Sbb]
             .into_iter()
             .flat_map(|kind| WIDTHS.into_iter().flat_map(move |width| [false, true].into_iter().map(move |keeps_carry| LazyOp { kind, width, keeps_carry })))
             .find(|op| op.code() == code)
