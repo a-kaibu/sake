@@ -13,7 +13,6 @@ pub use sake_gdi32_core::dc::{Attributes, Hgdi};
 pub use sake_gdi32_core::tools::Brush;
 pub use sake_gdi32_core::colorref;
 pub mod api;
-mod colortable;
 pub mod buffer;
 pub use sake_gdi32_core::dc::Lent;
 mod charset;
