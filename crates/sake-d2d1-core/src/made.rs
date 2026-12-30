@@ -2,6 +2,7 @@
 
 use sake_save::Save;
 use sake_vector::brush::Look;
+use sake_vector::image::Image;
 use sake_vector::real::Real;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
@@ -13,12 +14,14 @@ use crate::drawing::{given, refused, words};
 use crate::stops;
 
 mod others;
+mod pixels;
 mod collections;
 mod shapes;
 #[cfg(test)]
 mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
+pub use pixels::CreateBitmap;
 pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
@@ -64,6 +67,13 @@ pub enum Kept {
     },
     /// ビットマップのブラシ。
     Bitmap(BitmapBrush),
+    /// 画素を持つビットマップ。
+    Pixels {
+        /// 画素。
+        image: Image,
+        /// 横と縦の一インチの点の数。
+        dots: [Real; 2],
+    },
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),
     /// 色の並び。
@@ -92,6 +102,8 @@ pub trait Resources {
     fn device_factory(&self, at: u32) -> Option<u32>;
     /// 番地 `at` が色の並びか。
     fn collection(&self, at: u32) -> bool;
+    /// 番地 `at` の描画先の一インチの点の数。
+    fn target_dots(&self, at: u32) -> Option<[Real; 2]>;
 }
 
 /// 物を作る方法の借りる状態。

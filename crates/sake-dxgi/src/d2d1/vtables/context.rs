@@ -5,7 +5,6 @@ use sake_d2d1_core::settings as setting_calls;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
 use crate::d2d1::wic::{create_from_wic, create_in_context};
-use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, restore_drawing_state, save_drawing_state};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
@@ -17,7 +16,7 @@ use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
-use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
+use sake_d2d1_core::made::{CreateBitmap, CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
 use crate::d2d1::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
@@ -32,7 +31,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", narrow pure(held) held_calls::get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", create_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", step(maker) CreateBitmapBrush)),

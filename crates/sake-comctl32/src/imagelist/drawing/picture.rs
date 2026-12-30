@@ -19,9 +19,10 @@ pub(super) fn kept(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: H
 /// - 後: [`Bench::grown`] なら大きさを覚えて真 @test(sake::guests imagework::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (i32, i32)) -> bool)]
 pub(super) fn benched(ctx: &mut Ctx<'_, '_, Comctl32>, size: (i32, i32)) -> bool {
-    let grown = Bench(sized(ctx.dll().bench)).grown(sized(size));
+    let [wide, high] = ctx.dll().bench;
+    let grown = Bench(sized((wide, high))).grown(sized(size));
     if let Some(Size { width, height }) = grown {
-        ctx.dll_mut().bench = (width, height);
+        ctx.dll_mut().bench = [width, height];
     }
     grown.is_some()
 }

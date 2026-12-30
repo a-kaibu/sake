@@ -5,7 +5,8 @@
 
 use super::modes::get_display_mode_list;
 use crate::d3d11::device::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, trim};
-use crate::d3d11::resource::{get_usage, set_eviction_priority, write_eviction_priority};
+use crate::dxgi::views::{described, objects};
+use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
 use crate::d3d11::surface::{describe_surface, get_resource, map_surface, unmap_surface};
 use super::adapter::{check_interface_support, enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, get_desc2, output_desc};
 use super::status::{create_software_adapter, is_current, register_occlusion_event, register_occlusion_window, register_stereo_event, register_stereo_window, shared_resource_adapter_luid, unregister_occlusion, unregister_stereo};
@@ -204,9 +205,9 @@ pub static IDXGIRESOURCE1: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetDevice", get_owner)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetSharedHandle", get_shared_handle)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::GetUsage", get_usage)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", set_eviction_priority)),
-        Slot::Api(api!(Dxgi, "IDXGIResource1::GetEvictionPriority", write_eviction_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetUsage", narrow pure(described) get_usage)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::GetEvictionPriority", narrow pure(described) write_eviction_priority)),
         Slot::Missing("IDXGIResource1::CreateSubresourceSurface"),
         Slot::Missing("IDXGIResource1::CreateSharedHandle"),
     ],

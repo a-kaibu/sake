@@ -82,7 +82,7 @@ mod words;
 pub(crate) mod wintext;
 pub mod syscolor;
 mod syscommand;
-pub(crate) mod text;
+pub(crate) use sake_user32_core::text;
 mod then;
 pub use then::LEAF;
 pub(crate) mod printf;

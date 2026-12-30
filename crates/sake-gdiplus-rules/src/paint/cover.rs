@@ -9,7 +9,7 @@ use std::ops::Range;
 use sake_num::{host_len, len64};
 use crate::paint::area::Area;
 use crate::paint::shape::Shape;
-use crate::paint::mix::low_word;
+use sake_num::low_word;
 
 /// 絵の一行。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
