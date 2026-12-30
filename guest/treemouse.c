@@ -8,6 +8,7 @@ IMPORT HWND WINAPI GetCapture(void);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT BOOL WINAPI GetCursorPos(POINT *point);
 
 /* 親が知らせに返す答え (NM_CLICK・NM_DBLCLK・NM_RCLICK)。 */
 static LRESULT clicked;
@@ -269,6 +270,11 @@ static void cursor(int x, int y) {
     at.y = y;
     ClientToScreen(tree, &at);
     SetCursorPos(at.x, at.y);
+    {
+        POINT got = {0, 0};
+        GetCursorPos(&got);
+        line("  cursor.at", got.x == at.x && got.y == at.y);
+    }
 }
 
 /* 押した点からの動きの幅と、引きずりの前の Esc。 */
@@ -307,6 +313,24 @@ static void reach(HWND parent) {
     PostMessageA(tree, 0x0204u, 2, point(45, 8));
     PostMessageA(tree, 0x0200u, 3, point(90, 40));
     press_queued("other.button", 0x0201u, 0x0202u, 1, 45, 8);
+    close_tree(parent);
+}
+
+/* カーソルを置いて投函した移動の MSG.pt が、置いた点になるか。 */
+static void posted_point(HWND parent) {
+    MSG msg;
+    POINT at;
+    open(parent, 0x0007u);
+    pump();
+    put("posted.point:\r\n");
+    at.x = 45;
+    at.y = 8;
+    cursor(at.x, at.y);
+    PostMessageA(tree, 0x0200u, 1, point(at.x, at.y));
+    ClientToScreen(tree, &at);
+    if (PeekMessageA(&msg, NULL, 0x0200u, 0x0200u, 1)) {
+        line("  at.cursor", msg.pt.x == at.x && msg.pt.y == at.y);
+    }
     close_tree(parent);
 }
 
@@ -392,6 +416,7 @@ void entry(void) {
     put("== unfocused\r\n");
     unfocused(parent);
     put("== reach\r\n");
+    posted_point(parent);
     reach(parent);
     put("== tall\r\n");
     tall(parent);
