@@ -22,8 +22,8 @@ pub(super) use sake_gdi32_core::blt::{Mix, Placing};
 ///   測っていない)、`blit` の拒むものは `End`
 /// - 後: 矩形の画素を転送先の形式にして書く @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `blit` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
-pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Point<i32>, Hgdi) -> Result<(), End>)]
+pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, Point { x, y }: Point<i32>, bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(bitmap) else {
         return Err(unsupported(api, Gdi32Case::PictureNotDib));
