@@ -32,13 +32,13 @@ fn lazy_codes_round_trip() {
         assert_eq!(op.code() % 2 == 0, op.keeps_carry, "{op:?}");
     }
     assert_eq!(LazyOp::from_code(0), None);
-    assert_eq!(LazyOp::from_code(31), None);
+    assert_eq!(LazyOp::from_code(49), None);
     let distinct: sake_ordered::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
     assert_eq!(distinct.len(), LazyOp::ALL.len());
     // 翻訳器が CPU の種類によらずに使う番号も一対一で、32 ビットでは上の番号と同じ。
     let known = every_code::<LazyOp>();
     assert_eq!(known, LazyOp::ALL.to_vec());
-    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 40);
+    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 64);
 }
 
 /// Arm64 の遅延演算の番号は、演算・幅の六通りに一対一。
@@ -71,6 +71,11 @@ fn lazy_flags_match_the_reference_alu() {
             let edges = [0u32, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, u32::MAX];
             let pick = |rng: &mut Rng| if rng.chance() { edges[usize::try_from(rng.below(11)).unwrap()] } else { rng.word() };
             let (a, b) = (pick(&mut rng), pick(&mut rng));
+            // シフトの回数は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。1 から 31 に写す。
+            let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
+            let b = if shift { b % 31 + 1 } else { b };
+            // シフトの引数は幅に収まる契約 (幅の外のビットはキャリーに影響するので、足し算と違ってごまかせない)。
+            let a = if shift { a & op.width.mask() } else { a };
             let prior = Flags::from_bits(rng.word() & (Flags::STATUS | Flags::DF | Flags::IF)).bits();
             let mut cpu = Cpu::new(0);
             cpu.set_reg(A, a);
@@ -88,6 +93,9 @@ fn lazy_flags_match_the_reference_alu() {
                 LazyKind::Logic => sake_cpu::alu::logic(width, a).1,
                 LazyKind::Adc => sake_cpu::alu::add(width, Operands { a, b }, carry).1,
                 LazyKind::Sbb => sake_cpu::alu::sub(width, Operands { a, b }, carry).1,
+                LazyKind::Shl => sake_cpu::alu::shift(sake_cpu::alu::Shift::Shl, width, a, sake_cpu::alu::Turns(b), Flags::from_bits(prior)).1,
+                LazyKind::Shr => sake_cpu::alu::shift(sake_cpu::alu::Shift::Shr, width, a, sake_cpu::alu::Turns(b), Flags::from_bits(prior)).1,
+                LazyKind::Sar => sake_cpu::alu::shift(sake_cpu::alu::Shift::Sar, width, a, sake_cpu::alu::Turns(b), Flags::from_bits(prior)).1,
             };
             assert_eq!(update.within(op.defines()).apply(Flags::from_bits(prior)).bits(), expected, "{op:?}");
             // CF を残す足し算・引き算は INC・DEC (b = 1) と同じ。
@@ -95,7 +103,7 @@ fn lazy_flags_match_the_reference_alu() {
                 let named = match op.kind {
                     LazyKind::Add => Some(sake_cpu::alu::inc(width, a).1),
                     LazyKind::Sub => Some(sake_cpu::alu::dec(width, a).1),
-                    LazyKind::Logic | LazyKind::Adc | LazyKind::Sbb => None,
+                    LazyKind::Logic | LazyKind::Adc | LazyKind::Sbb | LazyKind::Shl | LazyKind::Shr | LazyKind::Sar => None,
                 };
                 if let Some(named) = named {
                     assert_eq!(named.apply(Flags::from_bits(prior)).bits(), expected, "{op:?} は INC・DEC と同じ");

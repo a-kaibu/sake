@@ -149,6 +149,10 @@ impl LazyOp<Width> {
             LazyKind::Logic => alu::logic(self.width, a).1,
             LazyKind::Adc => alu::add(self.width, sake_isa::Operands { a, b }, carry).1,
             LazyKind::Sbb => alu::sub(self.width, sake_isa::Operands { a, b }, carry).1,
+            // シフトの回数 b は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。
+            LazyKind::Shl => alu::shift(alu::Shift::Shl, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
+            LazyKind::Shr => alu::shift(alu::Shift::Shr, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
+            LazyKind::Sar => alu::shift(alu::Shift::Sar, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
         };
         let defined = update.within(self.defines()).apply(Flags::from_bits(prior)).bits();
         (prior & !self.defines()) | (defined & self.defines())
@@ -171,6 +175,9 @@ impl LazyFlags for LazyOp<Width> {
             LazyKind::Logic => 17,
             LazyKind::Adc => 25,
             LazyKind::Sbb => 33,
+            LazyKind::Shl => 41,
+            LazyKind::Shr => 49,
+            LazyKind::Sar => 57,
         };
         let width: u32 = match (self.width, self.keeps_carry) {
             (Width::W8, false) => 0,
@@ -186,7 +193,7 @@ impl LazyFlags for LazyOp<Width> {
     }
 
     fn from_code(code: u32) -> Option<Self> {
-        [LazyKind::Add, LazyKind::Sub, LazyKind::Logic, LazyKind::Adc, LazyKind::Sbb]
+        [LazyKind::Add, LazyKind::Sub, LazyKind::Logic, LazyKind::Adc, LazyKind::Sbb, LazyKind::Shl, LazyKind::Shr, LazyKind::Sar]
             .into_iter()
             .flat_map(|kind| WIDTHS.into_iter().flat_map(move |width| [false, true].into_iter().map(move |keeps_carry| LazyOp { kind, width, keeps_carry })))
             .find(|op| op.code() == code)

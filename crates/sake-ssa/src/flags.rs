@@ -9,7 +9,7 @@ use sake_cpu::Flags;
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::{Alu, Unary};
 
-use crate::build::{Breadth, Builder};
+use crate::build::{Breadth, Builder, Shift3};
 use crate::ir::{Bin, Lazy, LazyKind, LazyOp, Value};
 use crate::isa::{Isa, Word};
 
@@ -69,6 +69,20 @@ pub(crate) fn lazy_result<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Lazy<Laz
             let diff = b.bin(Bin::Sub, diff, cin);
             truncated::<M, B>(b, width, diff)
         }
+        // シフトの結果はフラグを読まない (回数は引数)。下位のビットは幅を越える上位に寄らない。
+        LazyKind::Shl => {
+            let shifted = b.bin(Bin::Shl, lazy.a, lazy.b);
+            truncated::<M, B>(b, width, shifted)
+        }
+        LazyKind::Shr => {
+            let shifted = b.bin(Bin::Shr, lazy.a, lazy.b);
+            truncated::<M, B>(b, width, shifted)
+        }
+        LazyKind::Sar => {
+            let wide = b.sign_extend(width, lazy.a);
+            let shifted = b.bin(Bin::Sar, wide, lazy.b);
+            truncated::<M, B>(b, width, shifted)
+        }
     }
 }
 
@@ -111,6 +125,31 @@ pub(crate) fn carry_bit<M: Isa, B: Breadth>(b: &mut Builder<M>, carry: Carry<B>,
                     let crept = b.bin(Bin::And, cin, even);
                     b.bin(Bin::Or, borrowed, crept)
                 }
+                LazyKind::Shl => {
+                    // 押し出されたビットは a のビット (幅 - 回数)。回数が幅を超えれば 0。
+                    let a = truncated::<M, B>(b, op.op.width, op.a);
+                    let bits = b.c(M::Word::from(op.op.width.bits()));
+                    let at = b.bin(Bin::Sub, bits, op.b);
+                    let out = b.bin(Bin::Shr, a, at);
+                    let out = b.bin_n(Bin::And, out, 1);
+                    let beyond = b.bin(Bin::Ult, bits, op.b);
+                    let zero = b.c(M::Word::from(0));
+                    b.select(beyond, zero, out)
+                }
+                LazyKind::Shr => {
+                    // 最後に押し出されたビットは a のビット (回数 - 1)。
+                    let a = truncated::<M, B>(b, op.op.width, op.a);
+                    let less = b.bin_n(Bin::Sub, op.b, 1);
+                    let out = b.bin(Bin::Shr, a, less);
+                    b.bin_n(Bin::And, out, 1)
+                }
+                LazyKind::Sar => {
+                    // 符号で広げた値のビット (回数 - 1)。回数が幅を超えれば符号のビット。
+                    let wide = b.sign_extend(op.op.width, op.a);
+                    let less = b.bin_n(Bin::Sub, op.b, 1);
+                    let out = b.bin(Bin::Sar, wide, less);
+                    b.bin_n(Bin::And, out, 1)
+                }
             }
         }
     }
@@ -131,6 +170,9 @@ pub(crate) fn materialize_lazy<M: Isa, B: Breadth>(b: &mut Builder<M>, lazy: Laz
             let cin = b.flag(lazy.prior, Flags::CF);
             b.sub(lazy.op.width, lazy.a, lazy.b, cin)
         }
+        LazyKind::Shl => b.shift(Shift3::Shl, lazy.op.width, lazy.a, lazy.b),
+        LazyKind::Shr => b.shift(Shift3::Shr, lazy.op.width, lazy.a, lazy.b),
+        LazyKind::Sar => b.shift(Shift3::Sar, lazy.op.width, lazy.a, lazy.b),
     };
     let base = lazy.prior;
     b.with(base, M::Word::from(lazy.op.defines()), status)
@@ -326,6 +368,31 @@ impl<B: Breadth> Status<B> {
             Unary::Dec => (LazyKind::Sub, b.carried(Bin::Sub, width, x, one, zero).2),
         };
         self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: true }, (x, one));
+        result
+    }
+
+    /// シフト `op` の結果を作り、フラグを遅延した形で入れる。
+    ///
+    /// # 契約
+    /// - 前: `x` は幅に収まり、回数 `count` は 0 でない (0 ならフラグを変えないので遅延の形にできない) @caller
+    /// - 後: 参照実行器と同じ結果とフラグ @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    pub(crate) fn shift_lazy<M: Isa>(&mut self, b: &mut Builder<M>, op: Shift3, width: B, x: Value, count: Value) -> Value {
+        let (kind, result) = match op {
+            Shift3::Shl => {
+                let shifted = b.bin(Bin::Shl, x, count);
+                (LazyKind::Shl, truncated::<M, B>(b, width, shifted))
+            }
+            Shift3::Shr => {
+                let shifted = b.bin(Bin::Shr, x, count);
+                (LazyKind::Shr, truncated::<M, B>(b, width, shifted))
+            }
+            Shift3::Sar => {
+                let wide = b.sign_extend(width, x);
+                let shifted = b.bin(Bin::Sar, wide, count);
+                (LazyKind::Sar, truncated::<M, B>(b, width, shifted))
+            }
+        };
+        self.set_lazy::<M>(b, LazyOp { kind, width, keeps_carry: false }, (x, count));
         result
     }
 }

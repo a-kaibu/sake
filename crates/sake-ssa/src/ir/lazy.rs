@@ -16,6 +16,12 @@ pub enum LazyKind {
     Adc,
     /// `a - b - CF` (SBB)。CF は `prior` のビット 0 から読む。
     Sbb,
+    /// `a << b` (SHL)。`b` は回数で、0 でないこと (0 ならフラグを変えないので遅延の形にできない) が契約。
+    Shl,
+    /// `a >> b` (SHR・論理)。`b` は回数で、0 でないことが契約。
+    Shr,
+    /// `a >> b` (SAR・算術)。`b` は回数で、0 でないことが契約。
+    Sar,
 }
 
 /// 遅延したフラグの演算: 種類・幅 (`B` は CPU の幅の型、既定は 32 ビットの x86) と、CF を前の値のまま残すか (INC・DEC)。
@@ -42,7 +48,7 @@ impl<B: Copy> LazyOp<B> {
 
 impl LazyOp {
     /// 全ての演算 ([`LazyOp::code`] の順)。
-    pub const ALL: [LazyOp; 30] = [
+    pub const ALL: [LazyOp; 48] = [
         LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: false },
         LazyOp { kind: LazyKind::Add, width: Width::W8, keeps_carry: true },
         LazyOp { kind: LazyKind::Add, width: Width::W16, keeps_carry: false },
@@ -73,14 +79,32 @@ impl LazyOp {
         LazyOp { kind: LazyKind::Sbb, width: Width::W16, keeps_carry: true },
         LazyOp { kind: LazyKind::Sbb, width: Width::W32, keeps_carry: false },
         LazyOp { kind: LazyKind::Sbb, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shl, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shl, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shl, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shl, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shl, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shl, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shr, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shr, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shr, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shr, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Shr, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Shr, width: Width::W32, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sar, width: Width::W8, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sar, width: Width::W8, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sar, width: Width::W16, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sar, width: Width::W16, keeps_carry: true },
+        LazyOp { kind: LazyKind::Sar, width: Width::W32, keeps_carry: false },
+        LazyOp { kind: LazyKind::Sar, width: Width::W32, keeps_carry: true },
     ];
 
-    /// 状態の記憶に置く番号 (1 から 30、0 は「遅延していない」。ADC・SBB は CF を残さないので偶数だけ)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
+    /// 状態の記憶に置く番号 (1 から 48、0 は「遅延していない」。ADC・SBB・シフトは CF を残さないので偶数だけ)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
     ///
     /// # 契約
-    /// - 後: 1 から 30 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
+    /// - 後: 1 から 48 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
     #[must_use]
-    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 30})]
+    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 48})]
     pub const fn code(self) -> u32 {
         let kind: u32 = match self.kind {
             LazyKind::Add => 1,
@@ -88,6 +112,9 @@ impl LazyOp {
             LazyKind::Logic => 13,
             LazyKind::Adc => 19,
             LazyKind::Sbb => 25,
+            LazyKind::Shl => 31,
+            LazyKind::Shr => 37,
+            LazyKind::Sar => 43,
         };
         let width: u32 = match self.width {
             Width::W8 => 0,
@@ -101,7 +128,7 @@ impl LazyOp {
     /// 番号 `code` の演算。
     ///
     /// # 契約
-    /// - 拒む: 1 から 30 でなければ `None`
+    /// - 拒む: 1 から 48 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
     #[must_use]
     pub fn from_code(code: u32) -> Option<LazyOp> {
@@ -121,6 +148,11 @@ impl LazyOp {
             LazyKind::Logic => sake_cpu::alu::logic(self.width, a).1,
             LazyKind::Adc => sake_cpu::alu::add(self.width, sake_isa::Operands { a, b }, carry).1,
             LazyKind::Sbb => sake_cpu::alu::sub(self.width, sake_isa::Operands { a, b }, carry).1,
+            // 参照実行器にそのまま委ねる (回数 0 は「変えない」と読む)。遅延の形に載るのは 0 でない
+            // 回数だけという契約は、最適化の段の式が回数 0 を織り込まないからで、ここでは気にしなくてよい。
+            LazyKind::Shl => sake_cpu::alu::shift(sake_cpu::alu::Shift::Shl, self.width, a, sake_cpu::alu::Turns(b), sake_cpu::Flags::from_bits(prior)).1,
+            LazyKind::Shr => sake_cpu::alu::shift(sake_cpu::alu::Shift::Shr, self.width, a, sake_cpu::alu::Turns(b), sake_cpu::Flags::from_bits(prior)).1,
+            LazyKind::Sar => sake_cpu::alu::shift(sake_cpu::alu::Shift::Sar, self.width, a, sake_cpu::alu::Turns(b), sake_cpu::Flags::from_bits(prior)).1,
         };
         let defined = update.within(self.defines()).apply(sake_cpu::Flags::from_bits(prior)).bits();
         (prior & !self.defines()) | (defined & self.defines())

@@ -45,7 +45,9 @@ impl Form {
 
     fn result(self, kind: LazyKind, bits: u32) -> String {
         match (self, kind) {
-            (_, LazyKind::Logic) => String::from("fa"),
+            // 整数の線形算術では変数の回数のシフトを書けない。linear_equivalence は遅延シフトを見ると
+            // 線形でないとして辞退するので、シフトの腕には来ない (Logic と同じ形に寄せる)。
+            (_, LazyKind::Logic) | (Self::Integers, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) => String::from("fa"),
             (Self::Bits, LazyKind::Add) => String::from("(bvadd fa fb)"),
             (Self::Bits, LazyKind::Sub) => String::from("(bvsub fa fb)"),
             (Self::Integers, LazyKind::Add) => format!("(mod (+ fa fb) {})", 1u128.wrapping_shl(bits)),
@@ -54,6 +56,11 @@ impl Form {
             (Self::Bits, LazyKind::Sbb) => format!("(bvsub (bvsub fa fb) (ite {} {} {}))", self.bit("fp", 0), self.number(1, bits), self.number(0, bits)),
             (Self::Integers, LazyKind::Adc) => format!("(mod (+ (+ fa fb) (ite {} 1 0)) {})", self.bit("fp", 0), 1u128.wrapping_shl(bits)),
             (Self::Integers, LazyKind::Sbb) => format!("(mod (- (- fa fb) (ite {} 1 0)) {})", self.bit("fp", 0), 1u128.wrapping_shl(bits)),
+            // ビット列では幅の中のシフト。回数が幅を超えれば 0 になるのはビット列のシフトの性質で、
+            // 一語で計算して幅に切る参照と同じ値 (左は幅以上ずらせば下位は皆 0、右は論理・算術とも幅の規則)。
+            (Self::Bits, LazyKind::Shl) => String::from("(bvshl fa fb)"),
+            (Self::Bits, LazyKind::Shr) => String::from("(bvlshr fa fb)"),
+            (Self::Bits, LazyKind::Sar) => String::from("(bvashr fa fb)"),
         }
     }
 
@@ -94,6 +101,30 @@ fn self_bit0_cin(form: Form) -> String {
     }
 }
 
+/// シフトの押し出されたキャリー (回数は 0 でない契約)。
+///
+/// SHL は fa のビット (幅 - 回数): 幅ちょうどならビット 0、幅を超えると引き算が回って大きくなり、
+/// ビット列の論理シフトは 0 を返すので select なしで 0 になる。SHR はビット (回数 - 1) で、幅を超えれば
+/// やはりシフトが 0 を返す。SAR は算術シフトなので、幅を超えると符号のビットが残る。
+fn shift_carry(form: Form, kind: LazyKind, bits: u32) -> String {
+    match form {
+        Form::Bits => {
+            let width = format!("(_ bv{bits} {bits})");
+            let one = format!("(_ bv1 {bits})");
+            let (at, shift) = if kind == LazyKind::Shl {
+                (format!("(bvsub {width} fb)"), "bvlshr")
+            } else if kind == LazyKind::Sar {
+                (format!("(bvsub fb {one})"), "bvashr")
+            } else {
+                (format!("(bvsub fb {one})"), "bvlshr")
+            };
+            format!("(= ((_ extract 0 0) ({shift} fa {at})) #b1)")
+        }
+        // 整数の線形算術では変数の回数のシフトを書けない (linear_equivalence は辞退する)。
+        Form::Integers => String::from("false"),
+    }
+}
+
 fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, String)> {
     let sign = bits.saturating_sub(1);
     let sa = form.bit("fa", sign);
@@ -118,11 +149,15 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
             let cin = self_bit0_cin(form);
             format!("(or {} (and {cin} (= fa fb)))", form.less("fa", "fb"))
         }
+        LazyKind::Shl | LazyKind::Shr | LazyKind::Sar => shift_carry(form, kind, bits),
     };
     let overflow = match kind {
         LazyKind::Add | LazyKind::Adc => format!("(and (= {sa} {sb}) (distinct {sa} {sr}))"),
         LazyKind::Sub | LazyKind::Sbb => format!("(and (distinct {sa} {sb}) (distinct {sa} {sr}))"),
-        LazyKind::Logic => String::from("false"),
+        // SHL は結果の最上位と押し出されたキャリーが違えば立つ。SHR は元の値の最上位。SAR は立たない。
+        LazyKind::Shl => format!("(xor {sr} {})", shift_carry(form, kind, bits)),
+        LazyKind::Shr => sa,
+        LazyKind::Logic | LazyKind::Sar => String::from("false"),
     };
     if arm {
         return alloc::vec![(0x8000_0000, sr), (0x4000_0000, zero), (0x2000_0000, carry), (0x1000_0000, overflow)];
@@ -131,7 +166,8 @@ fn conditions(form: Form, kind: LazyKind, bits: u32, arm: bool) -> Vec<(u32, Str
     // Logic の AF は未定義だが、この参照実行器は 0 を書く。
     let adjust = match kind {
         LazyKind::Add | LazyKind::Sub | LazyKind::Adc | LazyKind::Sbb => format!("(xor (xor {} {}) {})", form.bit("fa", 4), form.bit("fb", 4), form.bit("fr", 4)),
-        LazyKind::Logic => String::from("false"),
+        // シフトの AF は未定義だが、この参照実行器は 0 を書く。
+        LazyKind::Logic | LazyKind::Shl | LazyKind::Shr | LazyKind::Sar => String::from("false"),
     };
     alloc::vec![(sake_cpu::Flags::CF, carry), (sake_cpu::Flags::PF, format!("(not {parity})")), (sake_cpu::Flags::AF, adjust), (sake_cpu::Flags::ZF, zero), (sake_cpu::Flags::SF, sr), (sake_cpu::Flags::OF, overflow)]
 }
