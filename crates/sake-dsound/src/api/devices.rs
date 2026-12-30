@@ -1,8 +1,5 @@
-//! 装置の CoCreateInstance と数え上げ。
+//! 装置の CoCreateInstance。
 
-use sake_num::{Absent, OrAbsent as _};
-use sake::win::series::{self, OnZero};
-use sake::win::args::Param;
 use super::super::{Kind, Object, Version};
 use sake::end::End;
 use sake::win::ctx::Ctx;
@@ -10,11 +7,6 @@ use super::super::Dsound;
 use sake_dsound_core::com::{IID_IUNKNOWN, device_answers};
 use sake_dsound_core::creation::fresh_device;
 use sake_dsound_core::object::Stage;
-use sake_dsound_core::endpoint::{ENUM_DEVICES, EnumDevice};
-use sake::guest::Va;
-use sake::win::callback::Arg;
-use sake::win::Reply;
-use super::*;
 
 /// CoCreateInstance の作り手: 作ったままの装置を作り、`iid` のポインタを引く。
 ///
@@ -50,30 +42,4 @@ pub(super) fn new_device(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, stage:
     let address = ctx.com_object(table)?;
     ctx.dll_mut().objects.insert(address, fresh_device(version, stage));
     Ok(address)
-}
-
-/// 終端の 0 を足したバイト列。
-pub(super) fn nulstr(bytes: &[u8]) -> Vec<u8> {
-    let mut out = bytes.to_vec();
-    out.push(0);
-    out
-}
-
-/// 列挙の呼び返しに渡す、音の出力装置 `device` の引数。
-pub(super) fn device_args(device: &EnumDevice, context: u32) -> Vec<Arg> {
-    let guid = device.guid.map(|bytes| Arg::Block(bytes.to_vec())).absent(Absent::Omitted, Arg::Value(0));
-    vec![guid, Arg::Block(nulstr(device.desc)), Arg::Block(nulstr(device.module)), Arg::Value(context)]
-}
-
-/// DirectSoundEnumerateA — callback が NULL なら E_INVALIDARG。さもなければ実機の装置を順に返す。
-///
-/// # 契約
-/// - 拒む: 列挙の表が壊れていれば `End`
-/// - 後: callback が NULL なら E_INVALIDARG。最初の装置で呼び返しを呼ぶ @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, (Va, Param)) -> Result<Reply, End>)]
-pub(super) fn direct_sound_enumerate_a(_: &mut Ctx<'_, '_, Dsound>, (callback, context): (Va, Param)) -> Result<Reply, End> {
-    if callback.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    Ok(series::each(callback, ENUM_DEVICES.iter().map(|device| device_args(device, context.0)).collect(), OnZero::Stop, DS_OK))
 }

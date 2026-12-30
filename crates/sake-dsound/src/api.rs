@@ -1,9 +1,7 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、CoCreateInstance と、通知と出力が引くオブジェクト。仮想関数の表は [`super::vtables`]。
 
 mod devices;
-use self::devices::direct_sound_enumerate_a;
 pub(super) use self::devices::activate;
-pub(super) use sake_dsound_core::result::{DS_OK, E_INVALIDARG};
 
 use super::Kind;
 use super::Dsound;
@@ -15,12 +13,13 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake_dsound_core::creation::device as creation;
+use sake_dsound_core::endpoint::enumerate;
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 3] = [
     api!(Dsound, "DirectSoundCreate", narrow step(view) creation::DirectSoundCreate<false>, loads SoundDevice),
     api!(Dsound, "DirectSoundCreate8", narrow step(view) creation::DirectSoundCreate<true>, loads SoundDevice),
-    api!(Dsound, "DirectSoundEnumerateA", direct_sound_enumerate_a, loads Unmeasured),
+    api!(Dsound, "DirectSoundEnumerateA", narrow step(view) enumerate::Enumerate, loads Unmeasured),
 ];
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
