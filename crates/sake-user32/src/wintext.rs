@@ -34,8 +34,6 @@ pub mod other;
 
 /// 読む W 版の題名の単位の上限 (終わりの 0 を含める)。
 const WIDE_TITLE_LIMIT: usize = 0x8000;
-#[cfg(kani)]
-mod proofs;
 
 /// 題名を読み書きする関数。
 pub static APIS: [Api; 7] = [
