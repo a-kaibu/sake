@@ -5,15 +5,12 @@
 //! メモリに、できない面の中身はホストのメモリに置く ([`image`])。
 
 mod adapter;
-mod bind;
-mod block;
 mod buffer;
 pub use sake_d3d9_core::d3d9::cases;
 mod chain;
 mod clear;
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use sake_shader::validate as code;
 mod copy;
 mod cube;
 mod depth;

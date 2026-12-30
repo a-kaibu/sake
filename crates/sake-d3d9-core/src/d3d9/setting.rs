@@ -14,8 +14,11 @@ use crate::common::lives::{Cleanup, pin, unpin};
 use crate::common::table::Table;
 use crate::common::{D3D_OK, INVALIDCALL};
 
+pub mod bind;
+pub mod blocks;
 pub mod constants;
 pub mod numbered;
+pub mod shaders;
 pub mod vertex;
 
 #[cfg(test)]
@@ -32,6 +35,18 @@ pub fn set_value(objects: &mut Table<Kind, Private>, device: u32, key: Key, word
         pin(objects, object).map_err(stopped)?;
     }
     match device_mut(objects, device)?.state.put(key, words) {
+        Some(object) => unpin(objects, object).map_err(stopped),
+        None => Ok(Cleanup::default()),
+    }
+}
+
+/// 装置 `device` の状態 `key` を最初の値に戻す。
+///
+/// # 契約
+/// - 拒む: 装置でないか、前の値の持つオブジェクトを消せなければ止まる
+/// - 後: 据えた値が無く、前の値の持つオブジェクトの留めを外し、消えた物を返す @test(tests::a_bound_object_is_held_until_replaced)
+pub(crate) fn clear_value(objects: &mut Table<Kind, Private>, device: u32, key: Key) -> Result<Cleanup<Va>, Halt> {
+    match device_mut(objects, device)?.state.clear(key) {
         Some(object) => unpin(objects, object).map_err(stopped),
         None => Ok(Cleanup::default()),
     }

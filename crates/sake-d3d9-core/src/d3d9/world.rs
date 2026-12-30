@@ -3,12 +3,12 @@
 
 use sake_ordered::BTreeMap;
 use sake_raster::geom::Size;
-use sake_winapi::guest::Guest;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::calling::Calling;
 use super::device::Device;
-use super::object::{Kind, Private};
+use super::object::{Buffer, Kind, Private};
 use super::state::State;
 use crate::common::table::{Object, Table};
 
@@ -37,6 +37,11 @@ impl World {
         World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
     }
 
+    /// 装置と、番地 `at` のインデックスのバッファを持つ表。
+    pub(super) fn indexed(at: u32) -> World {
+        World::with([(at, Kind::IndexBuffer(buffer(0)))])
+    }
+
     pub(super) fn lent(&mut self) -> Calling<'_> {
         Calling { objects: &mut self.objects, guest: Guest::sole(&mut self.env) }
     }
@@ -52,6 +57,11 @@ impl World {
     pub(super) fn refs(&self, at: u32) -> Option<u32> {
         self.objects.get(&at).map(|object| object.refs)
     }
+}
+
+/// 装置の、置き場所 `pool` の 16 バイトのバッファ。
+pub(super) fn buffer(pool: u32) -> Buffer {
+    Buffer { device: DEVICE, length: 16, usage: 0, form: 0, pool, base: Va::new(0x9000) }
 }
 
 pub(super) fn answer(value: u32) -> Result<Answer, Halt> {
