@@ -3,6 +3,7 @@
 //! 表の引数の数は 0 (戻るときに何も捨てない) なので、引数は呼び出しのスタックから読む。
 
 use sake_save::Save;
+use sake_winapi::portable::stacked_bytes;
 use sake_winapi::step::Operation;
 
 use super::super::portable::PortableArgs;
@@ -28,7 +29,7 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
     alone(
         |ctx: &mut Ctx<'_, '_, D>, ()| {
             let first = ctx.stack_args()?;
-            let bytes = match ctx.read_vec_or_raise(first, usize::from(<O::Args as PortableArgs>::ARGS).wrapping_mul(4))? {
+            let bytes = match ctx.read_vec_or_raise(first, stacked_bytes(<O::Args as PortableArgs>::ARGS))? {
                 Ok(bytes) => bytes,
                 Err(raised) => return Ok(raised),
             };

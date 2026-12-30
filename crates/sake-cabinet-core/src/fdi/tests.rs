@@ -33,7 +33,7 @@ fn word(memory: &mut BTreeMap<u32, u8>, at: u32) -> u32 {
 }
 
 fn erf(memory: &mut BTreeMap<u32, u8>) -> [u32; 3] {
-    [ERF, ERF + 4, ERF + 8].map(|at| word(memory, at))
+    [ERF, ERF.wrapping_add(4), ERF.wrapping_add(8)].map(|at| word(memory, at))
 }
 
 fn returned(value: u32, blocks: Vec<Vec<u8>>) -> Returned {
@@ -128,10 +128,10 @@ proptest! {
         mapped(&mut memory, 0x500, 0x804);
         created(&mut cabinets, &mut memory, [1, 2, 3, 4, 5, 6, 7], 0x500);
         let (path, name) = (0x3000, 0x4000);
-        mapped(&mut memory, path, len + 1);
-        memory.insert(path + len, 0);
+        mapped(&mut memory, path, len.wrapping_add(1));
+        memory.insert(path.wrapping_add(len), 0);
         memory.insert(name, 0);
-        for at in path..path + len {
+        for at in path..path.wrapping_add(len) {
             memory.insert(at, b'a');
         }
         let args = (Handle(0x500), Va::new(name), Va::new(path), Flags(0), Va::new(8), Va::new(0), Va::new(0));
