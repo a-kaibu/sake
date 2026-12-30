@@ -1,6 +1,7 @@
 //! `SHFileOperation` の機能と旗の読み取り、元と行き先の組み合わせ方、同じ名前が在るときの新しい名前。
 //! 規則は guest/shfileop.golden。
 
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _};
 
 /// `*`。
@@ -189,3 +190,55 @@ pub fn copy_name(name: &[u16], attempt: u32) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests;
+
+/// SHFILEOPSTRUCT の欄の位置。32 ビットは詰めて並び、64 ビットは番地の幅に揃う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Layout {
+    /// 読む大きさ (fFlags の終わりまでより後ろの欄を含む)。
+    pub size: usize,
+    /// wFunc の位置。
+    pub function: usize,
+    /// pFrom の位置。
+    pub from: usize,
+    /// pTo の位置。
+    pub to: usize,
+    /// fFlags の位置。
+    pub flags: usize,
+    /// fAnyOperationsAborted の位置。
+    pub aborted: u32,
+    /// hNameMappings の位置。
+    pub mappings: u32,
+}
+
+impl Layout {
+    /// 番地 `base` の構造体の、fAnyOperationsAborted と hNameMappings の番地。
+    #[must_use]
+    pub const fn written(self, base: u32) -> [u32; 2] {
+        [base.wrapping_add(self.aborted), base.wrapping_add(self.mappings)]
+    }
+}
+
+/// 幅 `word` の SHFILEOPSTRUCT の欄の位置。
+#[must_use]
+pub const fn layout(word: Word) -> Layout {
+    match word {
+        Word::Narrow => Layout { size: 30, function: 4, from: 8, to: 12, flags: 16, aborted: 18, mappings: 22 },
+        Word::Wide => Layout { size: 56, function: 8, from: 16, to: 24, flags: 32, aborted: 36, mappings: 40 },
+    }
+}
+
+/// 構造体の `at` の 4 バイトの欄。欄が中身の後ろにあれば 0。
+#[must_use]
+pub fn field(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(bytes.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; 4]))
+}
+
+/// 構造体の `at` の番地の欄。4 GiB を超える番地は、読めない番地 (すべて 1) にする。
+#[must_use]
+pub fn pointer(bytes: &[u8], at: usize, word: Word) -> u32 {
+    match word {
+        Word::Narrow => field(bytes, at),
+        Word::Wide if field(bytes, at.saturating_add(4)) == 0 => field(bytes, at),
+        Word::Wide => u32::MAX,
+    }
+}

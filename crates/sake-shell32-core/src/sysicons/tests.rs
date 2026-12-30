@@ -1,3 +1,4 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 use sake_comctl32_core::sysart::Art;
 use sake_winapi::guest::Va;
@@ -61,7 +62,7 @@ proptest! {
     /// 書き込みは SHFILEINFOW の中で重ならず、番号を二番目の欄に書く。
     #[test]
     fn writes_stay_inside_the_structure(info in 0u32..0x8000_0000, index: u32) {
-        let [(head, bytes), (name, first), (kind, second)] = writes(Va::new(info), index);
+        let [(head, bytes), (name, first), (kind, second)] = writes(Va::new(info), index, Word::Narrow);
         let (head, name, kind) = (head.get(), name.get(), kind.get());
         prop_assert_eq!(&bytes[4..8], &index.to_le_bytes()[..]);
         prop_assert!(head == info && name == head.saturating_add(12) && kind == name.saturating_add(520));
