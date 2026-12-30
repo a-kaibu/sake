@@ -5,8 +5,9 @@
  */
 #include "out.h"
 #include "user.h"
+#include "mciparams.h"
 
-IMPORT DWORD WINAPI mciSendCommandA(DWORD id, UINT msg, DWORD flags, DWORD param);
+IMPORT DWORD WINAPI mciSendCommandA(UINT id, UINT msg, WORD_PTR flags, void *params);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HANDLE WINAPI FindResourceA(HINSTANCE module, LPCSTR name, LPCSTR type);
 IMPORT HANDLE WINAPI LoadResource(HINSTANCE module, HANDLE info);
@@ -19,12 +20,13 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define CLIP "mciset.mpg"
 #define MM_MCINOTIFY 0x03B9u
 
+/* MCI_OPEN_PARMS の欄を、番地の幅の語の並びで持つ。 */
 typedef struct {
-    DWORD callback;
-    DWORD device;
-    LPCSTR type;
-    LPCSTR element;
-    LPCSTR alias;
+    WORD_PTR callback;
+    WORD_PTR device;
+    WORD_PTR type;
+    WORD_PTR element;
+    WORD_PTR alias;
 } OPEN;
 
 static HWND top;
@@ -60,11 +62,11 @@ static void drain(const char *name, DWORD span) {
     } while (GetTickCount() - start < span);
 }
 
-static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *param) {
+static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, WORD_PTR *param) {
     DWORD result;
     DWORD error;
     SetLastError(MARK);
-    result = mciSendCommandA(id, msg, flags, (DWORD)param);
+    result = mci_call(mciSendCommandA, id, msg, flags, param);
     put(name);
     put("=");
     put_hex(result);
@@ -81,29 +83,29 @@ static DWORD send_to(const char *name, DWORD id, UINT msg, DWORD flags, void *pa
 
 static DWORD open_as(const char *name, LPCSTR element) {
     OPEN open;
-    open.callback = (DWORD)child;
+    open.callback = (WORD_PTR)child;
     open.device = 0;
-    open.type = "mpegvideo";
-    open.element = element;
-    open.alias = NULL;
-    send_to(name, 0, 0x803, 0x2200, &open);
+    open.type = (WORD_PTR)"mpegvideo";
+    open.element = (WORD_PTR)element;
+    open.alias = 0;
+    send_to(name, 0, 0x803, 0x2200, &open.callback);
     put(name);
-    line(".device", open.device);
-    return open.device;
+    line(".device", (DWORD)open.device);
+    return (DWORD)open.device;
 }
 
 static void aim(const char *name, DWORD id) {
-    DWORD window[4];
-    window[0] = (DWORD)child;
-    window[1] = (DWORD)child;
+    WORD_PTR window[4];
+    window[0] = (WORD_PTR)child;
+    window[1] = (WORD_PTR)child;
     window[2] = 0;
     window[3] = 0;
     send_to(name, id, 0x841, 0x150000, window);
 }
 
 static void play(const char *name, DWORD id, DWORD flags, DWORD from) {
-    DWORD param[3];
-    param[0] = (DWORD)child;
+    WORD_PTR param[3];
+    param[0] = (WORD_PTR)child;
     param[1] = from;
     param[2] = 0;
     send_to(name, id, 0x806, flags, param);
@@ -113,13 +115,13 @@ static void play(const char *name, DWORD id, DWORD flags, DWORD from) {
 /* 位置は時刻で揺れるので、初め・途中・終わりのどれかを書く。 */
 
 static void item(const char *name, DWORD id, DWORD what) {
-    DWORD param[4];
+    WORD_PTR param[4];
     param[0] = 0;
     param[1] = 0x55555555u;
     param[2] = what;
     param[3] = 0;
     send_to(name, id, 0x814, 0x100, param);
-    line(" value", param[1]);
+    line(" value", (DWORD)param[1]);
 }
 
 static void items(DWORD id) {
@@ -130,25 +132,25 @@ static void items(DWORD id) {
 }
 
 static void format(const char *name, DWORD id, DWORD flags, DWORD value) {
-    DWORD param[3];
-    param[0] = (DWORD)child;
+    WORD_PTR param[3];
+    param[0] = (WORD_PTR)child;
     param[1] = value;
     param[2] = 0;
     send_to(name, id, 0x80D, flags, param);
 }
 
 static void caps(DWORD id, DWORD what) {
-    DWORD param[3];
+    WORD_PTR param[3];
     param[0] = 0;
     param[1] = 0x55555555u;
     param[2] = what;
     line("caps.item", what);
     send_to("caps", id, 0x80B, 0x100, param);
-    line(" value", param[1]);
+    line(" value", (DWORD)param[1]);
 }
 
 static void where(const char *name, DWORD id, DWORD flags) {
-    DWORD param[5];
+    WORD_PTR param[5];
     DWORD i;
     param[0] = 0;
     for (i = 1; i < 5; i++) {
@@ -156,7 +158,7 @@ static void where(const char *name, DWORD id, DWORD flags) {
     }
     send_to(name, id, 0x843, flags, param);
     for (i = 1; i < 5; i++) {
-        line(" rect", param[i]);
+        line(" rect", (DWORD)param[i]);
     }
 }
 
@@ -230,12 +232,15 @@ void entry(void) {
     item("mode", device, 4);
     format("set.frames", device, 0x400, 3);
     item("frames.end", device, 2);
-    send_to("close", device, 0x804, 2, &device);
+    {
+        WORD_PTR slot = device;
+        send_to("close", device, 0x804, 2, &slot);
+    }
     {
         static const LPCSTR names[] = {"video.mpg", "sound.mpg", "pictures.mpg"};
         DWORD c;
         for (c = 0; c < 3; c++) {
-            info = FindResourceA(module, (LPCSTR)(c + 2), (LPCSTR)10);
+            info = FindResourceA(module, (LPCSTR)(WORD_PTR)(c + 2), (LPCSTR)10);
             file = CreateFileA(names[c], 0x40000000u, 0, NULL, 2, 0x80, NULL);
             WriteFile(file, LockResource(LoadResource(module, info)), SizeofResource(module, info), &written, NULL);
             CloseHandle(file);
@@ -251,7 +256,10 @@ void entry(void) {
             item("mode", device, 4);
             format("set.frames", device, 0x400, 3);
             item("frames.end", device, 2);
-            send_to("close", device, 0x804, 2, &device);
+            {
+                WORD_PTR slot = device;
+                send_to("close", device, 0x804, 2, &slot);
+            }
         }
     }
     put("mciset: done\r\n");

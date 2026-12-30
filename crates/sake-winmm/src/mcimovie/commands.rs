@@ -14,7 +14,9 @@ use sake::win::{Reply, state};
 use super::super::needs::{self};
 use super::super::Winmm;
 use sake_winmm_core::code::Code;
-use super::super::{mcicommand, mciwave};
+use super::super::{mciparams, mciwave};
+use sake_winapi::portable::MciParamsAt;
+use sake_winmm_core::mciparams::{GENERIC, PLAY, RECTANGLE, WINDOW};
 use super::*;
 
 /// 開いているか閉じた動画の装置 `id` への構造体の命令 (mciSendCommandA)。
@@ -24,8 +26,7 @@ use super::*;
 /// - 拒む: 測っていない命令・旗と、各々の命令の拒むものは `End`
 /// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32, u32) -> Result<Reply, End>)]
-pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags: u32, param: u32) -> Result<Reply, End> {
+pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, (command, flags): (u32, u32), param: MciParamsAt) -> Result<Reply, End> {
     if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
         return match command {
             MCI_STOP => Ok(Reply::Return(CLOSED_DEVICE)),
@@ -64,9 +65,8 @@ pub(super) fn player(movies: &mut Movies) -> Result<&mut Player, End> {
 /// - 拒む: 測っていない旗か見せ方、二度目の指定、動画と違う大きさのウィンドウは `Unsupported`。スレッドかウィンドウを作れなければ `Limit`
 /// - 後: 渡されたウィンドウのクライアントを覆う子が出来て、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — スレッドを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [_, target, show, _] = mcicommand::words::<4>(ctx, API, param)?;
+pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
+    let [_, target, show, _] = mciparams::read::<4>(ctx, API, param, &WINDOW)?;
     let target = Hwnd(target);
     if flags != WINDOW_FLAGS || show != 0 {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
@@ -90,9 +90,8 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resul
 /// # 契約
 /// - 拒む: 測っていない旗、映すウィンドウの無い装置、動画の大きさと違う長方形は `Unsupported`
 /// - 後: 映すウィンドウの全体なら、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [_, left, top, width, height] = mcicommand::words::<5>(ctx, API, param)?;
+pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
+    let [_, left, top, width, height] = mciparams::read::<5>(ctx, API, param, &RECTANGLE)?;
     if flags != PUT_FLAGS {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -109,9 +108,8 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resul
 /// # 契約
 /// - 拒む: 測っていない旗か 0 でない始まり、映すウィンドウの無い装置は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、今から再生が進む。MCI_NOTIFY なら終わりに知らせる。最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback, from, _] = mcicommand::words::<3>(ctx, API, param)?;
+pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
+    let [callback, from, _] = mciparams::read::<3>(ctx, API, param, &PLAY)?;
     if flags & !(MCI_NOTIFY | MCI_FROM) != 0 || (flags & MCI_FROM != 0 && from != 0) {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -159,8 +157,8 @@ fn proceed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Stage, End> {
 ///
 /// # 契約
 /// - 拒む: 測っていない旗は `Unsupported`
-fn transport(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<u32, End> {
-    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
+fn transport(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<u32, End> {
+    let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
     if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -183,8 +181,7 @@ pub(super) fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callbac
 /// # 契約
 /// - 拒む: 測っていない旗は `Unsupported`
 /// - 後: どの状態からでも一時停止になり、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
+pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let callback = transport(ctx, flags, param)?;
     let now = ctx.now();
     let (winmm, _, env) = ctx.parts();
@@ -200,8 +197,7 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Res
 /// # 契約
 /// - 拒む: 測っていない旗、映すウィンドウの無い装置は `Unsupported`
 /// - 後: 今の所から再生が進み、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
+pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let callback = transport(ctx, flags, param)?;
     let stage = proceed(ctx)?;
     answered_at_once(ctx, flags, callback)?;
@@ -213,9 +209,8 @@ pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Re
 /// # 契約
 /// - 拒む: 測っていない旗は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、MCI_NOTIFY ならその後で終わりを知らせる。最後のエラーは、進んでいたなら ERROR_SXS_KEY_NOT_FOUND、止まっていたなら 0 で、0 @test(sake::guests mcistop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
+pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
+    let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
     if flags != MCI_NOTIFY && flags != MCI_WAIT {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }

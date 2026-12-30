@@ -18,6 +18,7 @@ pub mod errortext;
 pub mod joystick;
 pub mod mci;
 mod mcicommand;
+mod mciparams;
 pub mod mcimovie;
 mod mcistring;
 pub(crate) mod mciwave;
