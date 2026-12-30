@@ -21,6 +21,12 @@ impl Table {
     pub(crate) fn early_of(&self, this: u32) -> Result<&Early, Halt> {
         self.any_device7(self.core_of(this))?.early.as_ref().ok_or(Halt::Refused(DdrawCase::OtherDirectDrawKind.into()))
     }
+
+    /// [`Table::early_of`] の書き換える形。
+    pub(crate) fn early_of_mut(&mut self, this: u32) -> Result<&mut Early, Halt> {
+        let core = self.core_of(this);
+        self.any_device7_mut(core)?.early.as_mut().ok_or(Halt::Refused(DdrawCase::OtherDirectDrawKind.into()))
+    }
 }
 
 /// IDirect3DDevice2・3::GetRenderState。0 は E_INVALIDARG、256 からは止まる。
