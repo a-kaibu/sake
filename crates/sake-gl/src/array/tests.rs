@@ -2,7 +2,7 @@
 
 use crate::buffer::{Source, Target};
 use sake_geom::Size;
-use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
+use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Pointing, Shape, Woven};
 use crate::command::Command;
 use crate::context::Context;
 use crate::error::GlError;
@@ -221,4 +221,25 @@ proptest::proptest! {
         // 単位 1 の配列は、単位 0 の入り切りと別。
         proptest::prop_assert_eq!(arrays.get(Array::Coord).enabled, on && word != 0x84c1);
     }
+}
+
+/// 番号 0 の属性の配列は位置の配列の代わりになり、他の番号は位置の前に渡る。
+#[test]
+fn attributes_replace_the_position() {
+    let mut arrays = Arrays::START;
+    let pair = Shape { size: 2, kind: 0x1406, stride: 0 };
+    arrays.point(Array::Vertex, pair, 0x100).unwrap();
+    arrays.enable(Array::Vertex, true);
+    for index in [0, 3] {
+        arrays.point_attribute(Pointing { index, shape: pair, normalized: false }, 0x200).unwrap();
+        arrays.enable_attribute(index, true).unwrap();
+    }
+    assert_eq!(arrays.point_attribute(Pointing { index: 16, shape: pair, normalized: false }, 0), Err(GlError::InvalidValue));
+    assert_eq!(arrays.enable_attribute(16, true), Err(GlError::InvalidValue));
+    let mut made = Vec::new();
+    arrays.element(0, &mut |_, out: &mut [u8]| {
+        out.fill(0);
+        Ok::<(), ()>(())
+    }, &mut made).unwrap();
+    assert_eq!(made, [Command::VertexAttrib(3, [0.0, 0.0, 0.0, 1.0]), Command::VertexAttrib(0, [0.0, 0.0, 0.0, 1.0])]);
 }
