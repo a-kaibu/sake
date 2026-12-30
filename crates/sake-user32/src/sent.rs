@@ -15,13 +15,10 @@
 //! ときに投函より先に手続きへ渡る。その手続きの中の `InSendMessage` は TRUE、`InSendMessageEx` は ISMEX_NOTIFY (2)。どちらも
 //! 最後のエラーを変えない。
 
-#[cfg(kani)]
-mod proofs;
-
 pub use sake_user32_core::queue::{Sender, SenderKind};
 use crate::seq::Words;
 use sake_save::Save;
-use sake::win::args::{Lresult, Reserved};
+use sake::win::args::Lresult;
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use super::api::WM_USER;
@@ -37,16 +34,10 @@ use sake::win::{Env, Reply, state};
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
     row!(User32, "InSendMessage", pure(replying) sake_user32_core::queue::calls::in_send_message),
-    row!(User32, "InSendMessageEx", in_send_message_ex),
+    row!(User32, "InSendMessageEx", narrow pure(innermost) sake_user32_core::queue::calls::in_send_message_ex, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReplyMessage", reply_message),
 ];
 
-/// ISMEX_SEND (SendMessageA で送られた)。
-const ISMEX_SEND: u32 = 1;
-/// ISMEX_REPLIED (ReplyMessage で先に答えた)。
-const ISMEX_REPLIED: u32 = 8;
-/// ISMEX_NOTIFY (SendNotifyMessageA で送られた)。
-const ISMEX_NOTIFY: u32 = 2;
 
 /// 答えを待っている送り手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -208,6 +199,21 @@ fn replying(ctx: &Ctx<'_, '_, User>) -> bool {
     ctx.dll().queues.get(&thread).is_some_and(|queue| queue.replying.active())
 }
 
+/// InSendMessageEx の見る、一番内側の送り手の種類と先に答えたか。
+fn innermost(ctx: &mut Ctx<'_, '_, User>) -> Option<(SenderKind, bool)> {
+    let thread = ctx.thread();
+    let (user, _, _, env) = ctx.layers();
+    let innermost = user.queues.get(&thread).and_then(|queue| queue.replying.innermost());
+    innermost.map(|(sender, replied)| {
+        let kind = match sender {
+            // 終わったスレッドの番号は kome が使い回さないので、状態を引けなければ終わっている。
+            Sender::Waiting(waiting) if env.kernel.thread_phase(waiting).is_err() => SenderKind::Exited,
+            Sender::Waiting(_) | Sender::Notify => sender.kind(),
+        };
+        (kind, replied)
+    })
+}
+
 /// 別のスレッド `receiver` のウィンドウ `hwnd` へ、答えを待たずに送る (SendNotifyMessageA)。
 ///
 /// # 契約
@@ -223,45 +229,6 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
     let (user, _, env) = ctx.parts();
     super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
     Ok(Reply::Return(TRUE))
-}
-
-/// InSendMessageEx の答え: 一番内側の送り手 `innermost` の種類と、ReplyMessage で先に答えたか。
-///
-/// # 契約
-/// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled)。先に答えた送り手が終わっていれば、ISMEX_SEND でなく ISMEX_NOTIFY になる (guest/queuestat.golden の gone.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
-    match innermost {
-        None => 0,
-        Some((SenderKind::Notify, _)) => ISMEX_NOTIFY,
-        Some((SenderKind::Waiting | SenderKind::Exited, false)) => ISMEX_SEND,
-        Some((SenderKind::Waiting, true)) => ISMEX_SEND | ISMEX_REPLIED,
-        Some((SenderKind::Exited, true)) => ISMEX_NOTIFY | ISMEX_REPLIED,
-    }
-}
-
-/// `InSendMessageEx(reserved)`。
-///
-/// # 契約
-/// - 拒む: NULL でない予約は `Unsupported`
-/// - 後: [`in_send_ex`] の答え。最後のエラーは変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むだけで、何も書かずに抜ける
-#[flux_rs::spec(fn(&mut Ctx<User>, (Reserved,)) -> Result<Reply, End>)]
-fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> Result<Reply, End> {
-    const API: &str = "InSendMessageEx";
-    if reserved.0 != 0 {
-        return Err(unsupported(API, User32Case::InSendMessageExReserved));
-    }
-    let thread = ctx.thread();
-    let innermost = ctx.dll().queues.get(&thread).and_then(|queue| queue.replying.innermost());
-    let innermost = innermost.map(|(sender, replied)| {
-        let kind = match sender {
-            // 終わったスレッドの番号は kome が使い回さないので、状態を引けなければ終わっている。
-            Sender::Waiting(waiting) if ctx.env().kernel.thread_phase(waiting).is_err() => SenderKind::Exited,
-            Sender::Waiting(_) | Sender::Notify => sender.kind(),
-        };
-        (kind, replied)
-    });
-    Ok(Reply::Return(in_send_ex(innermost)))
 }
 
 /// `ReplyMessage(result)`: 別のスレッドから送られたメッセージの手続きの中で、返る前に送り手へ答える。

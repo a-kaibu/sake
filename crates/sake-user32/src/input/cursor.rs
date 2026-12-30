@@ -99,24 +99,5 @@ pub(crate) fn get_cursor_info(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Re
     }
 }
 
-/// カーソルの囲いを解く ClipCursor (NULL) の答え。
-///
-/// # 契約
-/// - 拒む: 矩形があれば `None`
-/// - 後: TRUE @kani(user_clip_release)
-const fn unclipped(rect: u32) -> Option<u32> {
-    if rect == 0 { Some(TRUE) } else { None }
-}
-
-/// ClipCursor: カーソルの動ける範囲。範囲を狭める長方形は受けないので、いつも画面の全体。
-///
-/// # 契約
-/// - 拒む: NULL でない長方形なら `Unsupported`
-/// - 後: NULL は範囲を画面の全体にして TRUE。最後のエラーは変えない @test(sake::guests dxutwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(crate) fn clip_cursor(_: &mut Ctx<'_, '_, User>, (rect,): (Va,)) -> Result<Reply, End> {
-    Ok(Reply::Return(unclipped(rect.get()).ok_or(unsupported("ClipCursor", User32Case::ClipCursorRect))?))
-}
-
 #[cfg(kani)]
 mod proofs;

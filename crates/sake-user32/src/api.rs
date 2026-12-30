@@ -17,7 +17,7 @@ use super::input::focus::{keyboard, set_focus};
 use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
-use super::input::cursor::{clip_cursor, get_cursor_info, set_cursor_pos};
+use super::input::cursor::{get_cursor_info, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
@@ -75,7 +75,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetFocus", pure(keyboard) sake_user32_core::focus::get_focus),
     row!(User32, "GetActiveWindow", pure(inputask::active) ask::get_active_window),
     row!(User32, "SetCursorPos", set_cursor_pos, crate::frame::FirstUse::CALLED),
-    row!(User32, "ClipCursor", clip_cursor),
+    row!(User32, "ClipCursor", narrow pure(crate::desktop::nothing) sake_user32_core::cursorcalls::clip_cursor, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetCursorPos", pure(inputask::cursor) ask::get_cursor_pos),
     row!(User32, "GetCursorInfo", get_cursor_info),
     row!(User32, "SendInput", send_input, crate::frame::FirstUse::CALLED),
