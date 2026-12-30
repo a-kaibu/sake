@@ -17,6 +17,7 @@ use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, u
 use super::texture::{Reach, Sampler, Octets, Texels, Texture};
 use crate::fixed3d::Block;
 mod compute;
+mod wave;
 
 /// 全ての要素を書く引数の印。
 const ALL: u32 = 0xF;
