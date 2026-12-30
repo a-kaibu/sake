@@ -6,6 +6,7 @@ use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 use crate::abi::{Code, trap_from};
 use crate::cache::Heat;
+use crate::emit::{COLD_RUNS, WARM_RUNS, Tiering};
 use sake_guestmem::backing::Backing;
 use super::coverage::Stage;
 use sake_meter::jit::Fallback;
@@ -61,6 +62,7 @@ impl<E, M> Translator<E, M> {
         // 失敗した実行は封じない (`?` で返り、次の実行はつなぎを外してから始める)。
         let mut steps = 0u64;
         let heat = Heat { translate_after: self.profile.translate_after, batch_after: self.profile.batch_after, most: self.shelf.blocks.limits().blocks };
+        let mut recent = [None; 2];
         let bounds = Bounds { gate, budget, limit: self.profile.block_limit, why: Fallback::Cold };
         let ran = loop {
             if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
@@ -72,7 +74,15 @@ impl<E, M> Translator<E, M> {
             let eip = cpu.eip;
             if !self.shelf.blocks.current(bus, eip, gate) {
                 self.shelf.remove(eip);
-                if self.shelf.cold.entered(eip, heat) {
+                // 一つか二つの冷たい入口を回る周のほか、境界へ戻らずに計算が続く所も早く訳す。
+                // 一部だけを訳している間、訳していない続きへ移るたびに実行器を呼び直すため。
+                let threshold = if self.profile.tiering == Tiering::Adaptive && (steps >= 256 || recent.contains(&Some(eip))) {
+                    Heat { translate_after: heat.translate_after.min(COLD_RUNS), batch_after: heat.batch_after.min(WARM_RUNS), ..heat }
+                } else {
+                    heat
+                };
+                if self.shelf.cold.entered(eip, threshold) {
+                    recent = [recent[1], Some(eip)];
                     if let Some(ran) = interpret_block(cpu, bus, bounds, &mut steps, &mut self.shelf.stats, &mut self.coverage, meter) {
                         break ran;
                     }
