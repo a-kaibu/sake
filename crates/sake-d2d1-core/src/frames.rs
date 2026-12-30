@@ -18,11 +18,13 @@ use crate::handing::Counted;
 use crate::wictarget::{self, Beginning, Held};
 
 mod beginning;
+mod copying;
 mod ending;
 #[cfg(test)]
 mod tests;
 
 pub use beginning::BeginDraw;
+pub use copying::{CopyFromRenderTarget, Snapshot, Snapshots, Taking};
 pub use ending::{EndDraw, Flush};
 
 /// D2DERR_RECREATE_TARGET。

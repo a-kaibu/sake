@@ -1,27 +1,19 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
 use sake_d2d1_core::surface::CANNOT_DRAW;
-use sake_d2d1_core::bitmaps::{Held, copy};
 use sake_d2d1_core::places::per_dip;
 use sake_save::Save;
 use super::D2d1;
 use super::image::Image;
 use super::object::{Object, Thing, owned, stranger};
-use super::target::{RECREATE_TARGET, target};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::step::{Guest, halted};
 use sake::win::api::unsupported;
-use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
 
 pub(super) mod view;
 
-/// D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。
-const CLIPPED: u32 = 0x8899_0017;
 
 /// ビットマップ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -81,35 +73,5 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
         Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Ok(bitmap),
         Some(Object::Owned(_, Thing::Shared(_))) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         _ => Err(stranger(api)),
-    }
-}
-
-
-/// ID2D1Bitmap::CopyFromRenderTarget。
-///
-/// # 契約
-/// - 拒む: ビットマップか描画先のポインタでなければ `End`
-/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。描く先の無い文脈からは D2DERR_RECREATE_TARGET (誤りとしては覚えない)。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::CopyFromRenderTarget";
-    bitmap(ctx.dll(), API, this.0)?;
-    let scene = &target(ctx.dll(), API, from.0)?.scene;
-    let (fault, depth) = (scene.fault(), scene.depth());
-    if fault.is_none() && depth != 0 {
-        return Ok(Reply::Return(CLIPPED));
-    }
-    super::draw::settle(ctx, API, from.0)?;
-    if let Some(fault) = fault {
-        return Ok(Reply::Return(fault.code));
-    }
-    let Some(drawn) = super::target::target(ctx.dll(), API, from.0)?.place.bitmap() else { return Ok(Reply::Return(RECREATE_TARGET)) };
-    let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
-    let (process, at) = (ctx.process(), ctx.at());
-    let (dll, _, _, env) = ctx.layers();
-    match copy(Held { bitmaps: dll, guest: Guest::new(env, process) }, (this, point), &image, source) {
-        Ok(answer) => Ok(Reply::Return(answer.value)),
-        Err(halt) => halted(API, at, halt),
     }
 }
