@@ -19,6 +19,7 @@ pub mod describing;
 pub mod factory;
 pub mod lookup;
 pub mod linking;
+pub mod machine;
 pub mod making;
 pub mod device;
 pub mod parts;

@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11output.golden): 裏の面か、それを見る見え方をゲストが持っていれば大きさは
 //! 変わらない。文脈に結び付いただけの見え方は外れる。
 
+use sake_d3d11_core::object::machine::shows;
+use sake::win::step::ended;
 use sake::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
 use super::spec::MODE_SWITCH;
 use super::{DISPLAY, answer, back, order};
@@ -18,7 +20,6 @@ use crate::d3d11::Kind as Child;
 use crate::d3d11::bind::unbind;
 use sake_d3d11_core::formats::support;
 use crate::d3d11::store::contents;
-use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
 use crate::dxgi::object::{Kind, exchange, make, put};
 use sake_d3d11_core::lives::{Id, Object};
@@ -179,7 +180,7 @@ pub(in crate::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
 fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
     let (id, _) = dxgi.chain(api, this)?;
     let owner = dxgi.parent(dxgi.device_of(id)?)?;
-    Ok(if adapter::shows(dxgi, owner)? { Some(owner) } else { None })
+    Ok(if shows(&dxgi.objects, owner).map_err(|halt| ended(api, halt))? { Some(owner) } else { None })
 }
 
 /// IDXGISwapChain::GetContainingOutput。

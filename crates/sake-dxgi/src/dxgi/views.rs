@@ -8,6 +8,11 @@ use sake_d3d11_core::object::binding::Binding;
 use sake_d3d11_core::object::creating::Creating;
 use sake_d3d11_core::object::linking::Linking;
 use sake::win::ctx::Ctx;
+use sake_d3d11_core::object::machine::Machine;
+use sake_gdi32::windowed::refresh::FREQUENCY;
+use sake_kernel32::memstatus::PHYSICAL_LIMIT;
+use sake_user32::display::SIZES;
+use sake_user32::monitors::PRIMARY;
 use sake_d3d11_core::lives::Objects;
 use sake_d3d11_core::object::Kind;
 use sake_d3d11_core::object::context::Contexts;
@@ -75,4 +80,14 @@ pub(crate) fn polling<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Polling<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Polling { objects: &dll.objects, frequency: PERFORMANCE_FREQUENCY, guest: Guest::new(env, process) }
+}
+
+/// アダプタと出力の方法の、オブジェクトの表と機械の画面と物理のメモリ。
+///
+/// 共有のメモリは物理のメモリの半分 (物理のメモリの半分は 32 ビットに収まらないので、上限の値)。
+pub(crate) fn machine<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Machine<'a> {
+    let screen = super::needs::screen(ctx);
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Machine { objects: &dll.objects, guest: Guest::new(env, process), screen: [screen.left, screen.top, screen.right, screen.bottom], sizes: &SIZES, refresh: FREQUENCY, primary: PRIMARY, shared: PHYSICAL_LIMIT }
 }
