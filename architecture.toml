@@ -653,16 +653,27 @@ real_time = []
 thread_locals = []
 process_globals = []
 
-[component.sake-input]
-about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-num", "sake-ordered"]
+[component.sake-imm32-core]
+about = "imm32 の入力文脈の処理。ゲストの実行には触れない"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
+optional = ["proptest", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 7
+
+[component.sake-input]
+about = "入力の装置の葉の DLL"
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-num", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+calculations = 6
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
