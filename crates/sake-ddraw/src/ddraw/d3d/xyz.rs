@@ -1,18 +1,13 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
-mod lighting;
-pub(in crate::ddraw) use lighting::compute_sphere_visibility;
 
-use sake_ddraw_core::buffers::{Row, Run};
+use sake_ddraw_core::buffers::Run;
 use sake_num::by_byte;
 use sake_num::{Absent, OrAbsent as _};
-use sake_ddraw_core::spheres::{Volume, frustum, visibility6, visibility7};
 use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use crate::ddraw::Kind;
-use sake::guest::Va;
-use sake::win::args::{ComObject, DataLength, Flags};
 use crate::ddraw::cases::DdrawCase;
-use super::super::api::{DD_OK, read_in, write_out};
+use super::super::api::{DD_OK, read_in};
 use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::light::{Camera, Light, Material, OtherKind, Rig};
@@ -108,12 +103,6 @@ pub(super) const fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16]
     (world, view, projection)
 }
 
-/// world (1) × view (2) × projection (3) の合成行列を読む。
-fn combined_transform(dev: &Device7State) -> [u32; 16] {
-    let (world, view, proj) = read_transforms(dev);
-    mat_mul(&mat_mul(&world, &view), &proj)
-}
-
 
 /// 正規化した装置の座標 (-1 から 1) を、左下が 0、右上が 1 の座標へ写す行列。
 #[rustfmt::skip]
@@ -123,15 +112,6 @@ const UNIT: [f32; 16] = [
     0.0, 0.0, 1.0, 0.0,
     0.5, 0.5, 0.0, 1.0,
 ];
-
-/// 選んだビューポートの箱を写す行列。箱の無い装置は実機の答えを測っていない。
-fn viewport_box(ddraw: &Ddraw, api: &'static str, dev: &Device7State) -> Result<[f32; 16], End> {
-    let current = dev.early.as_ref().and_then(|early| early.current).ok_or(unsupported(api, DdrawCase::OtherEarlyState))?;
-    match ddraw.objects.get(&current).map(|object| &object.kind) {
-        Some(Kind::Viewport(viewport)) => Ok(viewport.window.ok_or(unsupported(api, DdrawCase::OtherEarlyState))?.unit()),
-        Some(_) | None => Err(unsupported(api, DdrawCase::OtherEarlyState)),
-    }
-}
 
 /// 切り取る座標を画面の前の座標にする行列。Direct3D 5・6 の装置は、選んだビューポートの箱から作る。
 fn unit_of(ddraw: &Ddraw, dev: &Device7State) -> [f32; 16] {

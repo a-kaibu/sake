@@ -26,6 +26,7 @@ pub mod querying;
 pub mod resources;
 pub mod shading;
 pub mod offering;
+pub mod polling;
 pub mod settings;
 pub mod shaping;
 pub mod unknown;

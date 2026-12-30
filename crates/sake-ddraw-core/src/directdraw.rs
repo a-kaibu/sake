@@ -6,6 +6,7 @@ use crate::held::Device;
 use crate::objects::{Kind, Table};
 use sake_winapi::step::Halt;
 
+pub mod abilities;
 pub mod calls;
 pub mod mode;
 #[cfg(test)]

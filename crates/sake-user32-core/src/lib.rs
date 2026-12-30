@@ -115,6 +115,7 @@ pub mod imedesk; pub mod input;
 pub mod imestatus;
 pub mod keyboard;
 pub mod keys;
+pub mod cursorcalls;
 pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;

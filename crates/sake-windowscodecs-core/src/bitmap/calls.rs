@@ -13,6 +13,7 @@ use crate::answering::{Stop, foreign, given, settled};
 use crate::object::Object;
 use crate::source::Objects;
 
+pub mod locking;
 #[cfg(test)]
 mod tests;
 

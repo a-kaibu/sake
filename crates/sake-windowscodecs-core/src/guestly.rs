@@ -19,6 +19,11 @@ pub(crate) fn method(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argu
     Ok(Invoke { target, args })
 }
 
+/// HRESULT が失敗か。
+pub(crate) const fn failed(result: u32) -> bool {
+    result & 0x8000_0000 != 0
+}
+
 /// 番地 `rect` の WICRect の四つの語。読めなければ access violation。
 pub(crate) fn words_at(guest: &mut Guest<'_>, rect: Va) -> Result<Words, Halt> {
     let bytes = guest.read::<16>(rect)?;

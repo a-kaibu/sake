@@ -5,6 +5,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::borrow::Surfaces;
+use crate::cases::DdrawCase;
+use crate::objects::Kind;
 use crate::codes::{DD_OK, DDERR_ALREADYINITIALIZED, E_INVALIDARG, E_NOTIMPL};
 use crate::handles::Swap;
 
@@ -93,5 +95,18 @@ pub const fn optimize_execute_buffer(_: Surfaces<'_>, (_, dummy): (ComObject, Nu
 ///
 /// 無い。
 pub const fn evict_third(_: Surfaces<'_>, (_,): (ComObject,)) -> Result<Answer, Halt> {
+    Ok(Answer::new(DD_OK))
+}
+
+/// IDirect3D7::EvictManagedTextures。sake は管理テクスチャを追い出さないので DD_OK だけを返す。
+///
+/// # Errors
+///
+/// IDirect3D7 のオブジェクトでなければ扱わない使い方。
+pub fn evict_managed_textures(state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    let Some(object) = state.table.objects.get(&this.0) else { return Err(Halt::Refused(DdrawCase::NotDirectDrawObject.into())) };
+    if !matches!(object.kind, Kind::Direct3d { .. }) {
+        return Err(Halt::Refused(DdrawCase::NotDirect3d7.into()))
+    }
     Ok(Answer::new(DD_OK))
 }

@@ -1,6 +1,8 @@
 //! Windows 実機のミキサーの装置・線・コントロールの表と、ゲストへ書くバイト。
 
-use super::LINE_SOURCE;
+use sake_winapi::word::Word;
+
+use super::{LINE_SOURCE, layout};
 
 /// Windows 実機の MIXERCAPSA。
 pub(super) struct Caps {
@@ -66,9 +68,26 @@ impl Line {
     /// MIXERLINEA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
     ///
     /// # 契約
-    /// - 後: 数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136) @test(sake::guests mixer::the_default_host_matches_windows)
-    pub(super) fn parts(&self) -> Vec<(u32, Vec<u8>)> {
-        vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
+    /// - 後: 32 ビットでは数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136)。x64 では dwUser が 8 バイトで後ろが 4 ずれ、cbStruct は 172 @test(prop_a_wide_line_shifts_past_the_user_value) @test(sake::guests mixer::the_default_host_matches_windows)
+    pub(super) fn parts(&self, width: Word) -> Vec<(u32, Vec<u8>)> {
+        let [_, destination, source, id, flags, user, component, channels, connections, controls] = self.words;
+        let head = [layout::sizes(width).line, destination, source, id, flags, user];
+        let tail = [component, channels, connections, controls];
+        let grown = match width {
+            Word::Narrow => 0,
+            Word::Wide => 4,
+        };
+        let mut numbers = bytes(&head);
+        numbers.resize(numbers.len().saturating_add(sake_num::host_len(grown)), 0);
+        numbers.extend(bytes(&tail));
+        let shifted = |at: u32| at.saturating_add(grown);
+        vec![
+            (0, numbers),
+            (shifted(40), named(self.short)),
+            (shifted(56), named(self.name)),
+            (shifted(120), bytes(&self.target)),
+            (shifted(136), named(self.pname)),
+        ]
     }
 }
 

@@ -226,39 +226,3 @@ pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComO
     }
     Ok(Reply::Return(0))
 }
-
-/// ID3D11DeviceContext1::DiscardResource — 中身を使わないという知らせ。
-///
-/// # 契約
-/// - 拒む: 文脈と資源でなければ `End`
-/// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn discard_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext1::DiscardResource";
-    ctx.dll().context(API, this.0)?;
-    ctx.dll().resource(API, resource.0)?;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext1::DiscardView — 見える中身を使わないという知らせ。
-///
-/// # 契約
-/// - 拒む: 文脈と見え方でなければ `End`
-/// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
-pub(super) fn discard_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "ID3D11DeviceContext1::DiscardView";
-    ctx.dll().context(API, this.0)?;
-    ctx.dll().any_view(API, view.0)?;
-    Ok(Reply::Return(0))
-}
-
-/// ID3D11DeviceContext1::DiscardView1 — 見える中身の四角を使わないという知らせ。
-///
-/// # 契約
-/// - 拒む: 文脈と見え方でなければ `End`
-/// - 後: 中身は残る @test(sake::guests d3d11copies::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Number)) -> Result<Reply, End>)]
-pub(super) fn discard_view1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, _rects, _count): (ComObject, ComObject, Va, Number)) -> Result<Reply, End> {
-    discard_view(ctx, (this, view))
-}

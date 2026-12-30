@@ -1,25 +1,28 @@
-//! 名前の属性を変える (kernel32 の `SetFileAttributesA`・`SetFileAttributesW`)。
+//! 名前の属性を変える処理 ([`sake_winfiles::marking`]) の触る所と、ハンドルから属性と時刻を変える ntdll の関数。
 //!
 //! sake の記憶域は属性を持たないので、変えた属性は実行の間だけ道筋ごとに覚え ([`crate::svc::files::Files::mark`])、
 //! GetFileAttributesA・FindFirstFileA が答え、CreateFileA・DeleteFileA・RemoveDirectoryA・CopyFileA・MoveFileExA が
 //! 読み取り専用・隠し・システムの印で拒む。どの立つ所が残るかは CI の Windows で測った (guest/fileattr.golden の attr.*・bit.*)。
 
-use sake_num::{Absent, OrAbsent as _};
-
-use crate::host::FoldedPath;
-use crate::win::kernel32::look::marks_of_name;
 use crate::guest::Va;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::unsupported;
 use crate::win::kernel32::look::Kind;
 use crate::win::Reply;
 use crate::end::End;
-use crate::svc::attributes::{Attributes, Marks, TEMPORARY};
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::{Kernel32, needs, notify};
+use crate::host::{Create, FoldedPath, HostPath, OpenHow};
+use crate::svc::attributes::Marks;
+use crate::svc::watches::Kinds;
+use crate::win::kernel32::look::marks_of_name;
+use crate::win::kernel32::notify;
+use crate::win::step::{Halt, stopped};
+use sake_winfiles::marking::Marking;
+use crate::win::kernel32::{Kernel32, needs};
 use crate::win::kernel32::notify::refuse_watched;
 use crate::win::kernel32::stat::file_time;
 use sake_winfiles::info::wish;
+use sake_winfiles::marking::{marks_of, remember};
 use crate::svc::stamps::{Wish, Wishes};
 use crate::win::abi::{self, Guest};
 use crate::win::handles::{Handle, Object};
@@ -27,18 +30,6 @@ use crate::win::report::Report;
 use crate::win::word::Word;
 use crate::win::state;
 use sake_cpu::exec::Access;
-use crate::svc::watches::Kinds;
-
-/// 種類 `kind` の名前 `path` の印を `marks` にし、変われば属性の変化を知らせる。
-///
-/// # 契約
-/// - 後: 印を覚え、前と違えば見張りに属性の変化を知らせる @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests ntbasic::the_default_host_matches_windows)
-pub fn remember(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, kind: Kind, marks: Marks) -> Result<(), End> {
-    let before = marks_of_name(ctx, path).absent(Absent::Unset, fresh(kind));
-    let (_, core, env) = ctx.parts();
-    core.files.mark(path.clone(), marks);
-    notify::changed(core, env, path, Kinds::ATTRIBUTES.when(before != marks))
-}
 
 /// FILE_BASIC_INFORMATION の大きさ (作った・触れた・書いた・変えた時刻と属性、8 の揃え)。
 const BASIC_SIZE: u32 = 40;
@@ -111,7 +102,7 @@ pub(in crate::win) fn nt_set_basic(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
         Kind::Directory => ctx.parts().1.files.set_directory_times(key, wishes, now),
     }
     if let Some(marks) = marks {
-        remember(ctx, &path, kind, marks)?;
+        remember(ctx, &path, kind, marks).map_err(|halt| crate::win::step::ended(api, halt))?;
     }
     if let Some((at, done)) = report.written(0)
         && let Err(reply) = ctx.write_or_raise(at, &done)?
@@ -121,30 +112,42 @@ pub(in crate::win) fn nt_set_basic(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
     Ok(Reply::Return(report.finished(0)))
 }
 
-/// 種類 `kind` の、覚えていない名前の印 (作った直後の印)。
-///
-/// # 契約
-/// - 後: ファイルなら `FRESH_FILE`、ディレクトリなら `FRESH_DIRECTORY` の印 @kani(set_attributes_by_kind)
-const fn fresh(kind: Kind) -> Marks {
-    match kind {
-        Kind::File => Marks::File(Attributes::FRESH_FILE),
-        Kind::Directory => Marks::Directory(Attributes::FRESH_DIRECTORY),
-    }
-}
-
-/// 種類 `kind` の名前へ SetFileAttributesA で `bits` を渡したときに覚える印。
-///
-/// # 契約
-/// - 拒む: ディレクトリへ TEMPORARY を渡せば `None` (bit.b08 の dir)
-/// - 後: 種類の印の [`Attributes::set`] @test(sake::guests fileattr::the_default_host_matches_windows) @kani(set_attributes_by_kind)
+/// 属性を変える関数の触る所。
 #[must_use]
-pub const fn marks_of(kind: Kind, bits: u32) -> Option<Marks> {
-    match kind {
-        Kind::File => Some(Marks::File(Attributes::set(bits))),
-        Kind::Directory if bits & TEMPORARY != 0 => None,
-        Kind::Directory => Some(Marks::Directory(Attributes::set(bits))),
-    }
+pub fn marking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Marking {
+    ctx
 }
 
-#[cfg(kani)]
-mod proofs;
+impl Marking for Ctx<'_, '_, Kernel32> {
+    fn remembered(&mut self, path: &FoldedPath) -> Option<Marks> {
+        marks_of_name(self, path)
+    }
+
+    fn keep(&mut self, path: FoldedPath, marks: Marks) {
+        self.parts().1.files.mark(path, marks);
+    }
+
+    fn adopt(&mut self, path: &HostPath) {
+        let linked = self.env().host.identify(path).is_ok_and(|found| found.is_some_and(|identity| identity.links > 1));
+        if !linked {
+            return;
+        }
+        let folded = path.folded();
+        let len = match self.core().files.known_length(&folded) {
+            Some(len) => Ok(len),
+            None => self.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }).map(|opened| {
+                self.env().host.close(opened.file);
+                opened.len
+            }),
+        };
+        if let Ok(len) = len {
+            let (_, core, env) = self.parts();
+            core.files.linked_file(&folded, len, &mut *env.host);
+        }
+    }
+
+    fn changed(&mut self, path: &FoldedPath, kinds: Kinds) -> Result<(), Halt> {
+        let (_, core, env) = self.parts();
+        notify::changed(core, env, path, kinds).map_err(stopped)
+    }
+}

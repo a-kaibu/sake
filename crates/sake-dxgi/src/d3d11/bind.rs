@@ -5,17 +5,11 @@
 
 use crate::dxgi::object::ended;
 use sake_d3d11_core::object::lookup;
-use sake_d3d11_core::address;
 use sake_d3d11_core::pipeline::{Exchange, Pipeline, Slot};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
-use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{face, let_go, put};
-use sake_d3d11_core::faces::Face;
+use crate::dxgi::object::let_go;
 use sake_d3d11_core::lives::Id;
 
 impl Dxgi {
@@ -73,41 +67,4 @@ pub(super) fn attach(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, slot: Slot, new: 
         let_go(ctx, released)?;
     }
     Ok(())
-}
-
-/// 口 `slot` の物の主な面を `out` へ書き、参照を一つ増やす。
-///
-/// # 契約
-/// - 拒む: 文脈が無いか、書けない出力先なら `End`
-/// - 後: 口が空なら NULL を書く。`out` が NULL なら何もしない @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Slot, u32) -> Result<(), End>)]
-pub(super) fn hand(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, slot: Slot, out: u32) -> Result<(), End> {
-    if out == 0 {
-        return Ok(());
-    }
-    let addr = match ctx.dll().pipeline(context)?.at(slot) {
-        Some(id) => {
-            ctx.dll_mut().retain(id)?;
-            face(ctx, id, Face::Main)?
-        }
-        None => 0,
-    };
-    put(ctx, api, out, &addr.to_le_bytes())
-}
-
-/// ゲストの `count` 個のポインタの並び。
-///
-/// # 契約
-/// - 拒む: 読めない番地なら `End`
-/// - 後: 並びの順のポインタ @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<u32>, End>)]
-pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32, count: u32) -> Result<Vec<u32>, End> {
-    let len = address::words(count).ok_or(unsupported(api, D3d11Case::BadPointer))?;
-    if len == 0 {
-        return Ok(Vec::new());
-    }
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(list), len).or_unsupported(api, D3d11Case::BadPointer)?;
-    Ok(bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect())
 }

@@ -24,6 +24,7 @@ use crate::buffer::scaled;
 use crate::cases::WindowscodecsCase;
 use crate::foreign::{Direct, Links, Scaled};
 use crate::format::format_of;
+use crate::guestly::failed;
 use crate::guestly::{alone, method, size_in};
 use crate::object::Object;
 use crate::refusal::{Refusal, code};
@@ -174,10 +175,6 @@ pub enum Asked {
         /// 答え。
         code: u32,
     },
-}
-
-const fn failed(result: u32) -> bool {
-    result & 0x8000_0000 != 0
 }
 
 /// 源の `slot` 番目の方法を呼ぶ。`args` は this の後の引数。

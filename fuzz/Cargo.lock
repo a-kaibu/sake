@@ -1256,6 +1256,7 @@ dependencies = [
  "kome",
  "libm",
  "sake-core",
+ "sake-cpu",
  "sake-gdi32-core",
  "sake-geom",
  "sake-glsl",
