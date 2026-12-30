@@ -1,6 +1,5 @@
 //! DirectWrite の値の範囲・準備の順・地域の名前の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use super::color::uncolored;
 use sake_dwrite_core::units::character;
 use super::fallback::{Bond, Group, Language, Link, Opening};
 use sake_dwrite_core::groups::{group_at, within};
@@ -118,13 +117,4 @@ fn dwrite_fallback_characters() {
     assert_eq!(character(&units), Some(expected));
     assert_eq!(character(&units[..1]), Some((u32::from(first), 1)));
     assert_eq!(character(&[]), None);
-}
-
-/// 色の表をどれも持たない書体だけが、色の字は無いと答える。
-#[kani::proof]
-#[kani::unwind(5)]
-fn dwrite_color_tables() {
-    let held: [bool; 4] = kani::any();
-    let colored = held.iter().any(|held| *held);
-    assert_eq!(uncolored(held), if colored { None } else { Some(0x8898_500C) });
 }

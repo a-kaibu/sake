@@ -7,15 +7,13 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Built, Placed, placed};
+use crate::cases::WRONG_FACTORY;
 use crate::arguments::known_fill;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
-/// D2DERR_WRONG_FACTORY。
-const WRONG_FACTORY: u32 = 0x8899_0012;
-
 /// 工場が作る物の値。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shape {

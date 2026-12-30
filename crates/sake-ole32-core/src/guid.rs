@@ -5,6 +5,8 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod calls;
+pub mod classes;
 #[cfg(test)]
 mod tests;
 

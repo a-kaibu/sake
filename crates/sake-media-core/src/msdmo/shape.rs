@@ -1,12 +1,13 @@
 //! DMO_MEDIA_TYPE の欄の番地。幅ごとに欄の位置が違う。
 
-use sake::guest::host_len;
-use sake::win::portable::MediaTypeAt;
-use sake::win::word::Word;
+use sake_num::host_len;
+use sake_save::Save;
+use sake_winapi::portable::MediaTypeAt;
+use sake_winapi::word::Word;
 
 /// 一つの型: 番地と、プログラムの番地の幅。
-#[derive(Clone, Copy)]
-pub(super) struct Type {
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Type {
     /// 型の先頭の番地。
     pub(super) at: u32,
     /// 持ち主と書式の番地の欄の幅。

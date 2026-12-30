@@ -33,7 +33,8 @@ use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor};
 use super::reset::{reset, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
-use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
+use super::factory::adapters;
+use sake_d3d9_core::d3d9::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::indexed::{draw_indexed_primitive, draw_indexed_primitive_up};
 use super::present::{get_chain_raster_status, get_raster_status, present, present_chain};
 use super::made::{calling, issuing};
@@ -89,18 +90,18 @@ pub static IDIRECT3D9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3D9::AddRef", pure(calling) add_ref)),
         Slot::Api(api!(D3d9, "IDirect3D9::Release", step(calling) Releasing<LetGo>)),
         Slot::Missing("IDirect3D9::RegisterSoftwareDevice"),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterCount", get_adapter_count)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterIdentifier", get_adapter_identifier)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterModeCount", get_adapter_mode_count)),
-        Slot::Api(api!(D3d9, "IDirect3D9::EnumAdapterModes", enum_adapter_modes)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterDisplayMode", get_adapter_display_mode)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceType", check_device_type)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormat", check_device_format)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceMultiSampleType", check_device_multi_sample_type)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDepthStencilMatch", check_depth_stencil_match)),
-        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", check_device_format_conversion)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", get_adapter_caps)),
-        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", get_adapter_monitor)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterCount", pure(adapters) get_adapter_count)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterIdentifier", pure(adapters) get_adapter_identifier)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterModeCount", pure(adapters) get_adapter_mode_count)),
+        Slot::Api(api!(D3d9, "IDirect3D9::EnumAdapterModes", pure(adapters) enum_adapter_modes)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterDisplayMode", pure(adapters) get_adapter_display_mode)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceType", pure(adapters) check_device_type)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormat", pure(adapters) check_device_format)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceMultiSampleType", pure(adapters) check_device_multi_sample_type)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDepthStencilMatch", pure(adapters) check_depth_stencil_match)),
+        Slot::Api(api!(D3d9, "IDirect3D9::CheckDeviceFormatConversion", pure(adapters) check_device_format_conversion)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetDeviceCaps", pure(adapters) get_adapter_caps)),
+        Slot::Api(api!(D3d9, "IDirect3D9::GetAdapterMonitor", pure(adapters) get_adapter_monitor)),
         Slot::Api(api!(D3d9, "IDirect3D9::CreateDevice", create_device)),
     ],
 };

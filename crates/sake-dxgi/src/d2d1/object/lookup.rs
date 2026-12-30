@@ -29,12 +29,22 @@ pub(in crate::d2d1) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> 
     }
 }
 
-/// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
-pub(in crate::d2d1) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
+/// 番地 `this` の装置の物と、その装置。
+///
+/// # 契約
+/// - 拒む: 装置の物でなければ `NotObject`
+/// - 後: その番地の物 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&D2d1, u32) -> Result<(u32, &Thing), D2d1Case>)]
+pub(in crate::d2d1) fn owned(dll: &D2d1, this: u32) -> Result<(u32, &Thing), D2d1Case> {
     match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, thing)) => Ok((*device, thing)),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Renderer(_)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Renderer(_)) | None => Err(D2d1Case::NotObject),
     }
+}
+
+/// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
+pub(in crate::d2d1) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
+    owned(dll, this).map_err(|case| unsupported(api, case))
 }
 
 /// 参照 1 の新しいオブジェクト `object` を作り、それが持つ参照を増やす。
