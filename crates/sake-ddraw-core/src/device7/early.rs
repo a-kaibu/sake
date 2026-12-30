@@ -1,13 +1,15 @@
 //! IDirect3DDevice 2 と 3 の状態の問い合わせと、光の状態。
 
-use sake_num::Clamped;
+use sake_num::{Clamped, host_len};
 use sake_winapi::args::{ComObject, Number, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::borrow::Surfaces;
+use crate::caps::{hardware, record, software};
 use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, E_INVALIDARG, E_NOTIMPL};
+use super::broken;
 use crate::devices::Edition;
 use crate::held::Early;
 use crate::legacy::{LATER, has_light_state};
@@ -16,7 +18,7 @@ use crate::tracking::STATS_BYTES;
 
 impl Table {
     /// インターフェイス `this` の装置の、Direct3D 6 までの状態。
-    fn early_of(&self, this: u32) -> Result<&Early, Halt> {
+    pub(crate) fn early_of(&self, this: u32) -> Result<&Early, Halt> {
         self.any_device7(self.core_of(this))?.early.as_ref().ok_or(Halt::Refused(DdrawCase::OtherDirectDrawKind.into()))
     }
 }
@@ -109,5 +111,25 @@ pub fn get_texture_handle(mut state: Surfaces<'_>, (this, device, out): (ComObje
     state.table.early_of(device.0)?;
     let handle = state.table.handles.handle_of(core);
     state.put_words(out, &[handle])?;
+    Ok(Answer::new(DD_OK))
+}
+
+/// IDirect3DDevice2・3::GetCaps。渡した大きさの分だけ書くが、先頭の大きさの語はいつも Direct3D 6 の 252 になる (guest/d3d6state.golden)。
+/// D3DDEVICEDESC のどの版の大きさでもなければ E_INVALIDARG。
+///
+/// # Errors
+///
+/// 版の古い装置でないか、読み書きできない引数なら扱わない使い方。
+pub fn get_caps_early(mut state: Surfaces<'_>, (this, hal, hel): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+    let rasterizer = state.table.any_device7(state.table.core_of(this.0))?.rasterizer;
+    let edition = state.table.early_of(this.0)?.edition;
+    let sizes = [state.word(hal)?, state.word(hel)?];
+    if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
+        return Ok(Answer::new(E_INVALIDARG));
+    }
+    let records = [record(hardware(rasterizer)), record(software(rasterizer, edition))];
+    for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
+        state.put(out, bytes.get(..host_len(size)).ok_or(broken("能力の大きさ"))?)?;
+    }
     Ok(Answer::new(DD_OK))
 }
