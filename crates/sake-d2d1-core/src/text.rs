@@ -6,6 +6,7 @@
 //! - 字の置き場所は、送り幅を丸めずに足してから、字ごとに画素へ丸める (半分は大きい方)。
 //! - 右から左の並びは、送り幅を引いてから字を置き、横のずらしも向きが逆になる。縦のずらしは上が正。
 
+use sake_num::Clamped as _;
 use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
@@ -110,6 +111,8 @@ pub struct Advanced {
 pub struct Designed {
     /// 送り幅。
     pub units: u16,
+    /// 模した太字が送り幅に足す長さ (em の単位)。太字でなければ 0。
+    pub wider: u16,
     /// em の単位の数。
     pub per_em: u16,
 }
@@ -117,10 +120,10 @@ pub struct Designed {
 /// 設計の単位の送り幅の、大きさ `em` の字の送り幅 (DIP)。
 ///
 /// # 契約
-/// - 後: `units` × `em` ÷ `per_em` @test(sake-d2d1-core text::tests)
+/// - 後: (`units` + `wider`) × `em` ÷ `per_em` @test(sake-d2d1-core text::tests)
 #[must_use]
-pub fn designed(Designed { units, per_em }: Designed, em: Real) -> Real {
-    Real::from_int(i32::from(units)) * em / Real::from_int(i32::from(per_em))
+pub fn designed(Designed { units, wider, per_em }: Designed, em: Real) -> Real {
+    Real::from_int(i32::from(units.saturating_add(wider))) * em / Real::from_int(i32::from(per_em))
 }
 
 /// 基線の原点 `origin` から並べた字の、それぞれの置き場所の画素。
@@ -153,6 +156,20 @@ pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> V
             [across, y - glyph.up]
         })
         .collect()
+}
+
+/// 模した太字の字を平滑化せずに描くとき、点の長方形を右へ重ねる画素の数だけ広げる。em が `ppem` 画素の字は
+/// `ppem` / 50 に最も近い数 (1 以上) だけ重ねる (CI の Windows の guest/d2dbold.golden で測った)。
+///
+/// # 契約
+/// - 後: どの長方形も右の端だけが同じ数だけ右へ動く @test(sake_d2d1_core::text::tests::bold_dots_widen_to_the_right)
+#[must_use]
+pub fn emboldened(mut dots: Vec<[i32; 4]>, ppem: u32) -> Vec<[i32; 4]> {
+    let wider = i32::clamped(ppem.saturating_add(25).wrapping_div(50).max(1));
+    for [_, _, right, _] in &mut dots {
+        *right = right.saturating_add(wider);
+    }
+    dots
 }
 
 /// 大きさ `size` の点の像の、横に続く点の長方形を、左上が `corner` の画素に置く。

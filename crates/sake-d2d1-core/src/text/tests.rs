@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
-use super::{Advanced, Designed, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
+use super::{Advanced, Designed, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name, emboldened};
 use crate::{Refused, Unmeasured};
 
 /// 4 分の 1 画素の数 `quarters` の数。単精度で正確。
@@ -35,7 +35,7 @@ fn the_measured_places() {
     let origin = |x: f32| [Real::of(x), Real::of(12.0)];
     assert_eq!(pens(grid, origin(2.0), false, &[half; 2]), [[2, 12], [9, 12]]);
     assert_eq!(pens(grid, origin(18.0), true, &[half; 2]), [[12, 12], [5, 12]]);
-    assert_eq!(designed(Designed { units: 128, per_em: 256 }, Real::of(13.0)), Real::of(6.5));
+    assert_eq!(designed(Designed { units: 128, wider: 0, per_em: 256 }, Real::of(13.0)), Real::of(6.5));
 }
 
 #[test]
@@ -153,7 +153,7 @@ proptest! {
 
     #[test]
     fn a_designed_advance_is_the_share_of_the_em(units in 0..4096_u16, em in 0..64_i32) {
-        prop_assert_eq!(designed(Designed { units, per_em: 1024 }, Real::from_int(em)), Real::from_int(i32::from(units).strict_mul(em)) * Real::of(1.0 / 1024.0));
+        prop_assert_eq!(designed(Designed { units, wider: 0, per_em: 1024 }, Real::from_int(em)), Real::from_int(i32::from(units).strict_mul(em)) * Real::of(1.0 / 1024.0));
     }
 
     #[test]
@@ -164,5 +164,16 @@ proptest! {
         for ([_, y], up) in found.into_iter().zip(ups) {
             prop_assert_eq!(y, quarter(origin[1].strict_sub(up)));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn bold_dots_widen_to_the_right(left in -100..100_i32, ppem in 1..300_u32) {
+        let dot = [left, 0, left.wrapping_add(1), 1];
+        let [now_left, top, right, bottom] = emboldened(vec![dot], ppem)[0];
+        prop_assert_eq!([now_left, top, bottom], [left, 0, 1]);
+        prop_assert!(right > dot[2]);
+        prop_assert!(emboldened(vec![dot], ppem.wrapping_add(50))[0][2] >= right);
     }
 }
