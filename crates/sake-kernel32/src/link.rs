@@ -12,7 +12,6 @@ use crate::look::{kind_of, length_of};
 use sake::win::kernel32::stat::file_time;
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::{HostPath, StorageError};
 use sake::win::{Reply, abi};
 use sake::win::abi::Guest;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -35,25 +34,6 @@ pub static APIS: [Api; 4] = [
 
 /// `UNICODE_STRING` に入る単位の上限。
 const MAX_UNICODE_UNITS: usize = 32_767;
-
-/// `left` と `right` が同じファイルを指すか (同じ名前か、ハードリンクの二つの名前)。
-///
-/// # 契約
-/// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 大文字と小文字を除いて同じ道筋か、どちらも在るファイルで中身が同じなら真 @test(sake::guests hardlink::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-pub(super) fn same_file(ctx: &mut Ctx<'_, '_, Kernel32>, left: &HostPath, right: &HostPath) -> Result<bool, End> {
-    if left.folded() == right.folded() {
-        return Ok(true);
-    }
-    let node = |ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath| match ctx.env().host.identify(path) {
-        Ok(found) => Ok(found.map(|identity| identity.node)),
-        Err(StorageError::NotFound | StorageError::PathNotFound) => Ok(None),
-        Err(error) => Err(End::Host(error)),
-    };
-    let Some(left) = node(ctx, left)? else { return Ok(false) };
-    Ok(node(ctx, right)? == Some(left))
-}
 
 /// 文字の形 `chars` の名前 `existing` のファイルに、名前 `name` を足す。
 ///

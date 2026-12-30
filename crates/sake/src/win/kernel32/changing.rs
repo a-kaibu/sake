@@ -36,10 +36,10 @@ impl Changing for Ctx<'_, '_, Kernel32> {
         self.env().host.change(path, change)
     }
 
-    fn probe(&mut self, path: &HostPath) -> Result<(), StorageError> {
+    fn stored_length(&mut self, path: &HostPath) -> Result<u64, StorageError> {
         let opened = self.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false })?;
         self.env().host.close(opened.file);
-        Ok(())
+        Ok(opened.len)
     }
 
     fn created(&mut self, path: &FoldedPath, kind: Kind) -> Result<(), Halt> {

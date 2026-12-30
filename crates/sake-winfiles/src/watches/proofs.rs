@@ -1,5 +1,6 @@
 //! 変化の通知の種類の組と、要求の数の性質。Windows との照合は guest/chgkinds.c・guest/chgnotif.c の縦断試験。
 
+use super::emptied;
 use super::{Kinds, Requests};
 
 /// フィルタは知っている種類の空でない組だけを通し、和・条件・重なりはビットの演算と同じ。
@@ -39,4 +40,15 @@ fn watch_requests() {
     // 要求の無いあいだの変化は、次の要求をすぐ終える。
     let idle = Requests { waiting: 0, missed: false };
     assert!(idle.hear().0.ask().1);
+}
+
+/// 置き換えたファイルの変化は属性と書いた時刻を必ず、大きさを前の長さが 0 でないときだけ含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn replaced_file_kinds() {
+    let before: u64 = kani::any();
+    let kinds = emptied(before);
+    assert!(kinds.meets(Kinds::ATTRIBUTES) && kinds.meets(Kinds::LAST_WRITE));
+    assert_eq!(kinds.meets(Kinds::SIZE), before > 0);
+    assert!(!kinds.meets(Kinds::FILE_NAME) && !kinds.meets(Kinds::DIR_NAME));
 }
