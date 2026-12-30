@@ -63,21 +63,99 @@ fn built_node(wasm: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 増えた数を報告だけにする旗。比べる範囲に、増えるのを認めるラベル perf-increase を付けた PR が入っていれば立てる (ジョブを再実行すれば
-/// 読み直す)。
+/// 性能の増加を認めるのは、比較した範囲の全体が一つの squash merge である場合だけ。
+/// 複数の変更のどれかのラベルで、別の変更の増加まで許してはいけない。
+fn sole_commit(commits: &str) -> Option<&str> {
+    let mut lines = commits.lines();
+    let commit = lines.next()?;
+    (lines.next().is_none() && commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(commit)
+}
+
+#[derive(serde::Deserialize)]
+struct AssociatedPull {
+    merge_commit_sha: Option<String>,
+    merged_at: Option<String>,
+    base: PullBase,
+    labels: Vec<PullLabel>,
+}
+
+#[derive(serde::Deserialize)]
+struct PullBase {
+    r#ref: String,
+}
+
+#[derive(serde::Deserialize)]
+struct PullLabel {
+    name: String,
+}
+
+fn labelled_merge(commit: &str, pulls: &[AssociatedPull]) -> bool {
+    // GitHub の一頁の上限まで来たら全てを調べたとは限らないので、許さない。
+    if pulls.len() >= 100 {
+        return false;
+    }
+    let mut exact = pulls.iter().filter(|pull| pull.merged_at.is_some() && pull.base.r#ref == "main" && pull.merge_commit_sha.as_deref() == Some(commit));
+    let Some(pull) = exact.next() else { return false };
+    exact.next().is_none() && pull.labels.iter().any(|label| label.name == "perf-increase")
+}
+
+/// 増えた数を報告だけにする旗。比較範囲が一つの main への squash merge で、その PR が perf-increase を持つ場合だけ立てる。
 fn allowed() -> Result<Option<&'static str>, String> {
     let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_default();
     if repo.is_empty() {
         return Ok(None);
     }
     let base = git(&["-C", BEFORE, "rev-parse", "HEAD"])?;
-    for commit in git(&["rev-list", &format!("{base}..HEAD")])?.lines() {
-        let names = output(Command::new("gh").args(["api", &format!("repos/{repo}/commits/{commit}/pulls"), "--jq", ".[].labels[].name"]))?;
-        if names.split(|byte| *byte == b'\n').any(|name| name == b"perf-increase") {
-            return Ok(Some("--allow-increase"));
+    let commits = git(&["rev-list", &format!("{base}..HEAD")])?;
+    let Some(commit) = sole_commit(&commits) else { return Ok(None) };
+    let body = output(Command::new("gh").args(["api", &format!("repos/{repo}/commits/{commit}/pulls?per_page=100")]))?;
+    let pulls: Vec<AssociatedPull> = serde_json::from_slice(&body).map_err(|error| format!("比較範囲の PR: {error}"))?;
+    Ok(labelled_merge(commit, &pulls).then_some("--allow-increase"))
+}
+
+#[cfg(test)]
+mod waiver_tests {
+    use super::*;
+
+    const ONE: &str = "1111111111111111111111111111111111111111";
+    const TWO: &str = "2222222222222222222222222222222222222222";
+
+    fn pull(commit: &str, branch: &str, merged: bool, labelled: bool) -> AssociatedPull {
+        AssociatedPull {
+            merge_commit_sha: Some(commit.to_owned()),
+            merged_at: merged.then(|| "2026-12-30T00:00:00Z".to_owned()),
+            base: PullBase { r#ref: branch.to_owned() },
+            labels: labelled.then(|| PullLabel { name: "perf-increase".to_owned() }).into_iter().collect(),
         }
     }
-    Ok(None)
+
+    #[test]
+    fn more_than_one_commit_never_waives_the_range() {
+        assert_eq!(sole_commit(ONE), Some(ONE));
+        assert_eq!(sole_commit(&format!("{ONE}\n{TWO}")), None);
+        assert_eq!(sole_commit(""), None);
+        assert_eq!(sole_commit("not-a-commit"), None);
+    }
+
+    #[test]
+    fn only_the_one_exact_labelled_main_merge_waives_an_increase() {
+        assert!(labelled_merge(ONE, &[pull(ONE, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, false), pull(TWO, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", false, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "other", true, true)]));
+        assert!(!labelled_merge(ONE, &[pull(ONE, "main", true, true), pull(ONE, "main", true, true)]));
+        assert!(!labelled_merge(ONE, &[]));
+        let truncated: Vec<_> = std::iter::once(pull(ONE, "main", true, true)).chain((0..99).map(|_| pull(TWO, "main", true, true))).collect();
+        assert!(!labelled_merge(ONE, &truncated));
+    }
+
+    #[test]
+    fn github_response_identifies_the_merge_not_a_related_pr() {
+        let response = format!(r#"[{{"merge_commit_sha":"{ONE}","merged_at":"2026-12-30T00:00:00Z","base":{{"ref":"main"}},"labels":[{{"name":"perf-increase"}}]}}]"#);
+        let pulls: Vec<AssociatedPull> = serde_json::from_str(&response).unwrap();
+        assert!(labelled_merge(ONE, &pulls));
+        assert!(!labelled_merge(TWO, &pulls));
+    }
 }
 
 /// 計測に使う本体を Chrome の Worker にも読み込み、3 OS の翻訳実行と参照実行を照合する。
