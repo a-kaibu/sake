@@ -8,11 +8,12 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
+use sake::win::portable::WordOut;
 use sake::win::error::WinError;
 use sake_usp10_core::string::{Span, char_at, place};
 
 use super::{BREAKS_AT, CHARS_AT, E_FAIL, Run, StringHandle, Usp10};
-use super::super::memory::{read_word, write_steps, write_words};
+use super::super::memory::{read_slot, write_slot, write_steps};
 use super::super::position::{CharIndex, Offset, Trailing, stops_of};
 use super::super::script::{E_INVALIDARG, S_OK};
 use crate::usp10::cases::Usp10Case;
@@ -44,14 +45,13 @@ impl Run {
 /// # 契約
 /// - 拒む: 読めない場所、作っていない結果、書けない場所なら `Unsupported`
 /// - 後: NULL の場所と NULL の結果は E_INVALIDARG。他は手放して場所を 0 にし、S_OK (ScriptStringXtoCP の断った結果なら E_FAIL)。最後のエラーは変えない @test(sake::guests uspstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn script_string_free(ctx: &mut Ctx<'_, '_, Usp10>, (at,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (WordOut,)) -> Result<Reply, End>)]
+pub(super) fn script_string_free(ctx: &mut Ctx<'_, '_, Usp10>, (at,): (WordOut,)) -> Result<Reply, End> {
     const API: &str = "ScriptStringFree";
-    let place = at.get();
-    if place == 0 {
+    if at.at().get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let string = read_word(ctx, API, place)?;
+    let string = read_slot(ctx, API, at)?;
     if string == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -59,7 +59,7 @@ pub(super) fn script_string_free(ctx: &mut Ctx<'_, '_, Usp10>, (at,): (Va,)) -> 
     if !ctx.heap_free(string) {
         return Err(unsupported(API, Usp10Case::UnknownString));
     }
-    write_words(ctx, API, place, &[0])?;
+    write_slot(ctx, API, at, 0)?;
     Ok(Reply::Return(if found.refused { E_FAIL } else { S_OK }))
 }
 

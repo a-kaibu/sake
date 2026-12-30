@@ -14,6 +14,7 @@ use super::strings::{E_FAIL, Run, StringHandle, run_of};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
+use sake::win::portable::WordOut;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Bool32, Coord, Flags, Hdc, Number};
 use sake::win::ctx::Ctx;
@@ -30,11 +31,12 @@ sake::word_args! {
     /// ScriptStringOut の選ぶ範囲の端の文字の番号。
     Selection,
 }
+sake::portable_low!(Selection);
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
-    api!(Usp10, "ScriptStringOut", script_string_out),
-    api!(Usp10, "ScriptTextOut", script_text_out),
+    api!(Usp10, "ScriptStringOut", portable script_string_out),
+    api!(Usp10, "ScriptTextOut", portable script_text_out),
 ];
 
 /// ETO_OPAQUE: 矩形を背景の色で塗る。
@@ -79,20 +81,20 @@ fn frame_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, options: u32, rect:
 /// - 拒む: 読めない引数、[`cached_font`] と [`frame_of`] と [`analysis_of`] の拒むもの、文字のまま扱う部分、SCRIPT_CACHE と違うフォントの DC、0 でないずらし、描けないグリフなら `End`
 /// - 後: NULL の DC・SCRIPT_CACHE・SCRIPT_ANALYSIS・グリフ・進みは E_INVALIDARG で最後のエラーを変えない。他は最後のエラーを 0 にして、0 個のグリフは E_FAIL、他は進み (割り振った進みがあればそれ) で描いて S_OK @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描きかけで止まることがある
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Coord, Coord, Flags, Va, Va, Va, Number, Va, GlyphRoom, Va, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, WordOut, Coord, Coord, Flags, Va, Va, Va, Number, Va, GlyphRoom, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_text_out(
     ctx: &mut Ctx<'_, '_, Usp10>,
-    (dc, cache, x, y, Flags(options), rect, analysis, _reserved, _zero, glyphs, GlyphRoom(count), steps, justified, offsets): (Hdc, Va, Coord, Coord, Flags, Va, Va, Va, Number, Va, GlyphRoom, Va, Va, Va),
+    (dc, cache, x, y, Flags(options), rect, analysis, _reserved, _zero, glyphs, GlyphRoom(count), steps, justified, offsets): (Hdc, WordOut, Coord, Coord, Flags, Va, Va, Va, Number, Va, GlyphRoom, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "ScriptTextOut";
-    if dc.0 == 0 || [cache, analysis, glyphs, steps].iter().any(|at| at.get() == 0) || count < 0 {
+    if dc.0 == 0 || [cache.at(), analysis, glyphs, steps].iter().any(|at| at.get() == 0) || count < 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if count == 0 {
         return ctx.fail(WinError::SUCCESS, E_FAIL);
     }
     let count = count.cast_unsigned();
-    let held = cached_font(ctx, API, dc.0, cache.get())?;
+    let held = cached_font(ctx, API, dc.0, cache)?;
     if held.is_none() || held.map(|held| held.font) != ctx.under().shaping_font(dc.0) {
         return Err(unsupported(API, Usp10Case::OtherCacheFont));
     }
