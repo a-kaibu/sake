@@ -5,7 +5,7 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake::win::state;
-use sake_d2d1_core::hosted::{Canvas, Hosted, Plan, Wanted};
+use sake_d2d1_core::hosted::{Canvas, Child, Hosted, Plan, Wanted};
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 
@@ -16,7 +16,7 @@ use super::device::Device;
 use super::form;
 use super::image::Image;
 use super::needs;
-use super::object::{Object, Thing, create, release};
+use super::object::{Object, Thing, create, release, thing};
 use super::target::{Place, Target, renew, target};
 
 /// 描画先を作る頼みの方法の名前。
@@ -56,6 +56,19 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, Plan { factory, canvas, format, dots }: Pla
     Ok(addr)
 }
 
+/// 親と同じ装置の、新しいビットマップに描く描画先を作る。
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Child) -> Result<u32, End>)]
+fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format }: Child) -> Result<u32, End> {
+    let factory = target(ctx.dll(), CREATE, parent)?.factory;
+    let image = Image::new(pixels, format).ok_or(unsupported(CREATE, D2d1Case::HugeImage))?;
+    let device = thing(ctx.dll(), CREATE, parent)?.0;
+    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: None })))?;
+    let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
+    let addr = create(ctx, CREATE, Object::Owned(device, Thing::Target(Box::new(made))))?;
+    release(ctx, (ComObject(bitmap),))?;
+    Ok(addr)
+}
+
 impl Carry<D2d1> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let answer = match self {
@@ -63,6 +76,7 @@ impl Carry<D2d1> for Wanted {
             Self::Shown(hwnd) => u32::from(needs::window_shown(ctx, hwnd)),
             Self::IsDc(dc) => u32::from(needs::is_dc(ctx, dc)),
             Self::Make(plan) => make(ctx, plan)?,
+            Self::Child(plan) => child(ctx, plan)?,
             Self::Renew { target: this, pixels } => {
                 let held = target(ctx.dll(), RENEW, this)?;
                 // 透けを見ない DC の描画先も、描く画素の透けは DC の画素の透けに掛けて重ねる (guest/d2ddc.golden の filled)。

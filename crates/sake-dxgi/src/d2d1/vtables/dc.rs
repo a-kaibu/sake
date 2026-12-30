@@ -1,7 +1,7 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
 use crate::d2d1::window::hosted;
-use sake_d2d1_core::hosted::{BindDc};
+use sake_d2d1_core::hosted::{BindDc, CreateCompatibleRenderTarget};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -11,7 +11,6 @@ use sake_d2d1_core::unknown::add_ref;
 use crate::d2d1::handing::handing;
 use sake_d2d1_core::handing::{GetTextRenderingParams, RestoreDrawingState, SaveDrawingState, SetTextRenderingParams};
 use crate::d2d1::layout::{draw_text, draw_text_layout};
-use crate::d2d1::target::create_compatible_render_target;
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
 use crate::d2d1::text::draw_glyph_run;
@@ -46,7 +45,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateRadialGradientBrush", step(maker) CreateRadialGradientBrush)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateCompatibleRenderTarget", narrow step(hosted) CreateCompatibleRenderTarget)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLayer", step(maker) CreateLayer)),
         Slot::Missing("ID2D1DCRenderTarget::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawLine", narrow pure(painter) paint_calls::draw_line)),

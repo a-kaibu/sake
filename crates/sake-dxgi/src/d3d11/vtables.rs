@@ -20,8 +20,7 @@ pub use ten_device::*;
 use super::context_state::create_context_state;
 use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 use crate::d3d11::command::{create_deferred_context, get_list_flags};
-use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_constant_buffers, ps_set_samplers, vs_set_constant_buffers, vs_set_samplers};
-use crate::d3d11::bind::{clear_state, flush, gs_set_shader_resources, om_set_render_targets, ps_set_shader_resources, vs_set_shader_resources};
+use crate::d3d11::bind::{clear_state, flush, om_set_render_targets};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
 use crate::d3d11::shader::ia_set_input_layout;
 use super::linkage::{instance_linkage};
@@ -32,7 +31,7 @@ use crate::d3d11::copy::{copy_resource, copy_subresource_region, update_subresou
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
 use crate::d3d11::shrink::generate_mips;
 use crate::d3d11::resolve::resolve_subresource;
-use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, gs_get_constant_buffers10, gs_get_samplers10, gs_get_shader10, gs_get_shader_resources10, gs_set_shader10, ia_get_index_buffer10, ia_get_input_layout10, ia_get_vertex_buffers10, ia_set_vertex_buffers10, om_get_blend_state10, om_get_depth_stencil_state10, om_get_render_targets10, ps_get_constant_buffers10, ps_get_samplers10, ps_get_shader10, ps_get_shader_resources10, ps_set_shader10, rs_get_state10, set_text_filter_size10, so_get_targets10, vs_get_constant_buffers10, vs_get_samplers10, vs_get_shader10, vs_get_shader_resources10, vs_set_shader10};
+use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, gs_get_shader10, gs_set_shader10, ia_get_index_buffer10, ia_get_input_layout10, ia_get_vertex_buffers10, ia_set_vertex_buffers10, om_get_blend_state10, om_get_depth_stencil_state10, om_get_render_targets10, ps_get_shader10, ps_set_shader10, rs_get_state10, set_text_filter_size10, so_get_targets10, vs_get_shader10, vs_set_shader10};
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::get_device;
 use super::sharing::open_shared_resource;

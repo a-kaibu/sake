@@ -24,5 +24,8 @@ sake_core::cases! {
         ViewportCount = "16 より多い描く範囲か切り抜き",
         FarViewport = "32769 より大きい描く範囲",
         BadPointer = "読み書きできない番地",
+        OutsideSlots = "段の持つ口の外の番号",
+        HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
+        BufferBind = "口の種類の旗の無いバッファ",
     }
 }

@@ -19,6 +19,7 @@ pub(crate) mod iid;
 pub(crate) mod needs;
 pub(crate) mod object;
 pub(crate) mod private;
+mod dropping;
 mod making;
 mod modes;
 #[cfg(kani)]

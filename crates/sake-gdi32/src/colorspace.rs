@@ -9,8 +9,7 @@ use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::step::{Guest, concluded};
-use sake::win::Reply;
+use sake::win::step::{Guest};
 
 /// 色空間の関数。
 pub static APIS: [Api; 7] = [
@@ -28,16 +27,6 @@ fn colors<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Colors<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     Colors { spaces: gdi, guest: Guest::new(env, process) }
-}
-
-/// SelectObject の色空間。
-///
-/// # 契約
-/// - 拒む: DC でないハンドル (Windows で測っていない) なら `End`
-/// - 後: [`calls::choose`] の答え @test(sake::guests colorsp::the_default_host_matches_windows)
-pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, space: u32) -> Result<Reply, End> {
-    let answer = calls::choose(ctx.dll_mut(), Selection { dc: Hgdi(dc), space: Hgdi(space) });
-    concluded(ctx, api, answer)
 }
 
 /// sRGB のプロファイルの名前を求める。

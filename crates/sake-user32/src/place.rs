@@ -26,6 +26,7 @@
 
 pub(crate) mod asked;
 pub(super) mod fit;
+pub(crate) mod states;
 mod reorder;
 mod framed;
 pub(crate) mod hidden;
@@ -36,6 +37,7 @@ pub(crate) mod visible;
 
 pub use self::fit::fit_client;
 
+use sake_user32_core::windowstate;
 use sake_user32_core::insets;
 use crate::input::front::Call;
 use sake_user32_core::fronting::To;
@@ -68,10 +70,10 @@ pub static APIS: [Api; 7] = [
     row!(User32, "SetWindowPos", portable set_window_pos),
     row!(User32, "BringWindowToTop", portable bring_window_to_top),
     row!(User32, "MoveWindow", portable move_window),
-    row!(User32, "IsWindowVisible", portable is_window_visible, crate::frame::FirstUse::SIZED),
-    row!(User32, "IsZoomed", portable is_zoomed),
-    row!(User32, "IsIconic", portable is_iconic),
-    row!(User32, "GetParent", portable crate::family::ids::get_parent, crate::frame::FirstUse::SIZED),
+    row!(User32, "IsWindowVisible", pure(states::window_state) windowstate::is_window_visible, crate::frame::FirstUse::SIZED),
+    row!(User32, "IsZoomed", pure(states::window_state) windowstate::is_zoomed),
+    row!(User32, "IsIconic", pure(states::window_state) windowstate::is_iconic),
+    row!(User32, "GetParent", pure(states::window_state) windowstate::get_parent, crate::frame::FirstUse::SIZED),
 ];
 
 /// WS_EX_TOPMOST。
@@ -661,43 +663,4 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
     }
     let thread = ctx.at().thread;
     seq::run(ctx, thread, steps, Done::Value(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 無いウィンドウなら `End`
-/// - 後: 自分と親から上の全てが見えれば TRUE、他 (IME のウィンドウも) は FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
-        return Ok(Reply::Return(FALSE));
-    }
-    ctx.dll().window(hwnd.0).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(ctx.dll().windows.shown(hwnd))))
-}
-
-/// 様式に WS_MAXIMIZE があれば TRUE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(window.style & super::frame::WS_MAXIMIZE != 0)))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: [`iconic_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
-        Ok(window) => Ok(Reply::Return(iconic_answer(window.style))),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// IsIconic の答え。
-///
-/// # 契約
-/// - 後: 様式に WS_MINIMIZE が立てば TRUE、無ければ FALSE (Windows 実機 guest/ownedpop.golden の iconic.popup・iconic.owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_iconic_style)
-#[must_use]
-pub(super) const fn iconic_answer(style: u32) -> u32 {
-    if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
 }

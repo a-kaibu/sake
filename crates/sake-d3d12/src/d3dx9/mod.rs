@@ -18,7 +18,6 @@ mod asks;
 mod image;
 mod constants;
 mod effect;
-mod from_surface;
 mod load;
 mod file;
 mod fill;
@@ -47,8 +46,6 @@ pub struct D3dx9 {
     reads: BTreeMap<IoId, reading::Parked>,
     /// テクスチャにする画像のファイルの読み込み。
     texture_reads: BTreeMap<IoId, file::Reading>,
-    /// 面に読み込む画像のファイルの読み込み。
-    surface_reads: BTreeMap<IoId, load::Reading>,
     /// 作った ID3DXConstantTable。
     constant_tables: sake_d3dx9_core::calls::ConstantTables,
     /// 作った ID3DXSprite。
@@ -68,8 +65,6 @@ const READS: Reads = Reads {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
         if ctx.dll().texture_reads.contains_key(&read.io) {
             file::settled(&mut ctx, read)
-        } else if ctx.dll().surface_reads.contains_key(&read.io) {
-            load::settled(&mut ctx, read)
         } else {
             reading::settled(&mut ctx, read)
         }
@@ -80,16 +75,12 @@ const READS: Reads = Reads {
             return sake::win::step::arrived(resume, loans, process, at, &[bytes]).map(Some);
         }
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        match file::resumed(&mut ctx, io)? {
-            Some(reply) => Ok(Some(reply)),
-            None => load::resumed(&mut ctx, io),
-        }
+        file::resumed(&mut ctx, io)
     }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
             d3dx9.reads.remove(&io);
             d3dx9.texture_reads.remove(&io);
-            d3dx9.surface_reads.remove(&io);
         }
         Ok(())
     },
@@ -108,7 +99,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::APIS,
     &load::APIS,
     &constants::APIS,
-    &from_surface::APIS,
     &file::APIS,
     &fill::APIS,
     &save::APIS,
@@ -122,13 +112,10 @@ impl sake::win::leaf::Continues for D3dx9 {
         let held = match &next {
             profile::Asked::Texture(job) => job.held(),
             profile::Asked::File(job) => job.held(),
-            profile::Asked::Load(job) => job.held(),
-            profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
+            profile::Asked::Save(_) => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
-            profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
-            profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
         }?;
