@@ -3,7 +3,8 @@
 
 use sake::win::api::{Api, api};
 
-use crate::comboex::comboex_proc;
+use crate::comboex::combos;
+use sake_comctl32_core::comboex::calls::ComboExProc;
 use crate::propsheet::sheet_dialog_proc;
 use crate::rebar::rebars;
 use sake_comctl32_core::rebar::calls::RebarProc;
@@ -21,4 +22,4 @@ sake::win::leaf::leaf!(Sakecomctl32);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// comctl32 の手続き。
-static APIS: [Api; 7] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc), api!(Sakecomctl32, "ToolbarProc", toolbar_proc), api!(Sakecomctl32, "RebarProc", narrow step(rebars) RebarProc), api!(Sakecomctl32, "StatusProc", narrow step(bars) StatusProc), api!(Sakecomctl32, "ComboExProc", comboex_proc), api!(Sakecomctl32, "ToolTipProc", narrow step(tips) TipProc), api!(Sakecomctl32, "TreeProc", narrow step(tree_view) TreeProc)];
+static APIS: [Api; 7] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc), api!(Sakecomctl32, "ToolbarProc", toolbar_proc), api!(Sakecomctl32, "RebarProc", narrow step(rebars) RebarProc), api!(Sakecomctl32, "StatusProc", narrow step(bars) StatusProc), api!(Sakecomctl32, "ComboExProc", narrow step(combos) ComboExProc), api!(Sakecomctl32, "ToolTipProc", narrow step(tips) TipProc), api!(Sakecomctl32, "TreeProc", narrow step(tree_view) TreeProc)];

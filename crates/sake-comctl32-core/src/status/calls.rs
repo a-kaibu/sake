@@ -14,6 +14,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::paint::Draw;
 use super::{STYLE, Status, extent, placing, seat};
 use crate::cases::Comctl32Case;
+pub use crate::user32::Function;
 
 mod creating;
 mod drawing;
@@ -33,25 +34,6 @@ pub struct Bars<'a> {
     pub guest: Guest<'a>,
     /// ウィンドウごとの帯の状態。
     pub bars: &'a mut BTreeMap<u32, Status>,
-}
-
-/// user32 の関数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Function {
-    /// CreateWindowExW。
-    CreateWindow,
-    /// DefWindowProcW。
-    DefaultProcedure,
-    /// SendMessageW。
-    Send,
-    /// SetWindowPos。
-    SetPos,
-    /// InvalidateRect。
-    Invalidate,
-    /// BeginPaint。
-    BeginPaint,
-    /// EndPaint。
-    EndPaint,
 }
 
 /// 親の様子。
