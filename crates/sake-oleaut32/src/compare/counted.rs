@@ -14,8 +14,9 @@ use crate::bstr;
 use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind};
 use sake_variant::decimal::Precise;
-use crate::variant::change::{Asked, Content, Stops, Stored, TEXT, TRUTH, amount, plain, spelled};
-use crate::variant::change::default_locale;
+use crate::compare::values::{Stops, default_locale, plain};
+use sake_oleaut32_core::change::{Asked, Content, TEXT, TRUTH, amount, spelled};
+use sake_oleaut32_core::variant::Stored;
 use super::{ALPHABOOL, E_FAIL, LONG, numbering, operand, ordering, units};
 
 /// VARIANT の片側: 数。

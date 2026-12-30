@@ -5,12 +5,15 @@ use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::leaf::Continues;
 use sake::win::api::api;
 use sake::guest::Va;
+use needs::guest;
 use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
 use sake::win::step::{Blocks, concluded};
-use sake_oleaut32_core::safearray::make;
+use sake_oleaut32_core::errand::Calling;
+use sake_oleaut32_core::holding::{self, retype};
+use sake_oleaut32_core::safearray::{access, calls, copy, destroy, make, redim};
+use sake::win::word::Word;
 use sake_oleaut32_core::strings;
 use sake_oleaut32_core::arithmetic;
 use sake_oleaut32_core::variant::Speaking;
@@ -22,10 +25,8 @@ mod answer;
 mod bstr;
 mod errinfo;
 mod needs;
+mod compare;
 mod picture;
-mod safearray;
-mod variant;
-mod work;
 
 /// oleaut32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -33,14 +34,7 @@ pub struct Oleaut32 {
     pub(crate) pictures: picture::Pictures,
 }
 
-impl Continues for Oleaut32 {
-    #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, work::Errand, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-    fn returned(ctx: &mut Ctx<'_, '_, Self>, next: work::Errand, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        work::returned(ctx, next, result, contents)
-    }
-}
-
-sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand, over Gdi, interfaces &picture::INTERFACES);
+sake::win::leaf::leaf!(Oleaut32, Oleaut32, over Gdi, interfaces &picture::INTERFACES);
 
 /// SAFEARRAY を作る関数。処理は sake-oleaut32-core。
 static MAKERS: [sake::win::api::Api; 6] = [
@@ -67,7 +61,7 @@ static STRINGS: [sake::win::api::Api; 4] = [
 
 /// 文字列を扱う関数が借りる、メモリとヒープと既定のロケール。
 fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Speaking<'a> {
-    let default = variant::change::default_locale(ctx);
+    let default = compare::values::default_locale(ctx);
     Speaking { machine: ctx, default }
 }
 
@@ -93,21 +87,56 @@ static ARITHMETIC: [sake::win::api::Api; 7] = [
     api!(Oleaut32, "VarSub", narrow pure(speaking) arithmetic::var_sub),
 ];
 
+/// VARIANT と SAFEARRAY の、途中でゲストのオブジェクトを呼びうる関数と、次元・範囲・錠の関数。処理は sake-oleaut32-core。
+static HOLDING: [sake::win::api::Api; 12] = [
+    api!(Oleaut32, "VariantClear", step(calling) holding::VariantClear),
+    api!(Oleaut32, "VariantCopy", step(calling) holding::VariantCopy),
+    api!(Oleaut32, "VariantCopyInd", narrow step(calling) holding::VariantCopyInd),
+    api!(Oleaut32, "VariantInit", narrow pure(calling) holding::variant_init),
+    api!(Oleaut32, "VariantChangeType", narrow step(calling) retype::VariantChangeType),
+    api!(Oleaut32, "VariantChangeTypeEx", narrow step(calling) retype::VariantChangeTypeEx),
+    api!(Oleaut32, "SafeArrayDestroy", narrow step(calling) destroy::SafeArrayDestroy),
+    api!(Oleaut32, "SafeArrayDestroyData", narrow step(calling) destroy::SafeArrayDestroyData),
+    api!(Oleaut32, "SafeArrayDestroyDescriptor", narrow pure(blocks) destroy::safe_array_destroy_descriptor),
+    api!(Oleaut32, "SafeArrayRedim", narrow step(calling) redim::SafeArrayRedim),
+    api!(Oleaut32, "SafeArrayCopy", narrow step(calling) copy::SafeArrayCopy),
+    api!(Oleaut32, "SafeArrayCopyData", narrow step(calling) copy::SafeArrayCopyData),
+];
+
+/// SAFEARRAY の範囲・錠・要素の関数。
+static ACCESS: [sake::win::api::Api; 12] = [
+    api!(Oleaut32, "SafeArrayAccessData", narrow pure(guest) calls::safe_array_access_data),
+    api!(Oleaut32, "SafeArrayGetDim", narrow pure(guest) calls::safe_array_get_dim),
+    api!(Oleaut32, "SafeArrayGetElement", narrow step(calling) access::SafeArrayGetElement),
+    api!(Oleaut32, "SafeArrayGetElemsize", narrow pure(guest) calls::safe_array_get_elemsize),
+    api!(Oleaut32, "SafeArrayGetLBound", narrow pure(guest) calls::safe_array_get_lbound),
+    api!(Oleaut32, "SafeArrayGetUBound", narrow pure(guest) calls::safe_array_get_ubound),
+    api!(Oleaut32, "SafeArrayGetVartype", narrow pure(guest) calls::safe_array_get_vartype),
+    api!(Oleaut32, "SafeArrayLock", narrow pure(guest) calls::safe_array_lock),
+    api!(Oleaut32, "SafeArrayPtrOfIndex", narrow pure(guest) calls::safe_array_ptr_of_index),
+    api!(Oleaut32, "SafeArrayPutElement", narrow step(calling) access::SafeArrayPutElement),
+    api!(Oleaut32, "SafeArrayUnaccessData", narrow pure(guest) calls::safe_array_unlock),
+    api!(Oleaut32, "SafeArrayUnlock", narrow pure(guest) calls::safe_array_unlock),
+];
+
+/// オブジェクトを呼びうる関数が借りる、メモリとヒープと日付と、ロケールと番地の幅。
+fn calling<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Calling<'a> {
+    let default = compare::values::default_locale(ctx);
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    Calling { machine: ctx, default, word }
+}
+
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &bstr::APIS,
     &errinfo::APIS,
     &picture::APIS,
-    &safearray::access::APIS,
-    &safearray::copy::APIS,
     &MAKERS,
     &STRINGS,
     &ARITHMETIC,
-    &safearray::redim::APIS,
-    &safearray::release::APIS,
-    &variant::APIS,
-    &variant::change::APIS,
-    &variant::change::compare::APIS,
+    &compare::APIS,
+    &HOLDING,
+    &ACCESS,
 ];
 
 impl sake::win::ctx::SetsLastError for Oleaut32 {}

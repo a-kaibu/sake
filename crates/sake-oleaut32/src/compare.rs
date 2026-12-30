@@ -27,7 +27,9 @@ use sake_variant::math::grade::Grade;
 use sake_variant::math::order;
 
 use crate::Oleaut32;
-use crate::variant::change::{default_locale, stored};
+use crate::compare::values::{Stops, default_locale, stored};
+use sake_oleaut32_core::change::{DISPATCH, EMPTY, NULL, TEXT, amount};
+use sake_oleaut32_core::variant::Stored;
 use crate::answer::{E_INVALIDARG, Stop, failed, settled};
 use crate::bstr;
 use sake_oleaut32_core::cases::Oleaut32Case;
@@ -37,10 +39,10 @@ use sake_oleaut32_core::kind::{Sides, Together, hard, seen, together};
 use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind, Whole};
 use sake_variant::decimal::Decimal;
-use super::{DISPATCH, EMPTY, NULL, Stops, Stored, TEXT, amount};
 use sake_variant::locale::Locale;
 
 mod counted;
+pub(crate) mod values;
 use counted::{Counted, mixed};
 
 /// 値を比べる関数。

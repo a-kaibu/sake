@@ -12,9 +12,14 @@ use crate::cases::Oleaut32Case;
 use crate::descriptor::{Data, HEAD, bounds_len, indices_len};
 use crate::layout::{self, Bound, Owned, place};
 
+pub mod access;
 pub mod bytes;
 pub mod calls;
+pub mod copy;
+pub mod destroy;
+pub(crate) mod elements;
 pub mod make;
+pub mod redim;
 
 /// S_OK。
 pub const S_OK: u32 = 0;

@@ -1,12 +1,13 @@
-//! 走る仕事の種類と、呼び出し元の API。
+//! 走る仕事の種類。
 
 use sake_save::Save;
+use crate::descriptor::Elements;
 use crate::safearray::{Array, redim};
-use crate::variant;
+use crate::variant::Reference;
 
 /// 処理の一つの手順。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(crate) enum Op {
+pub enum Op {
     /// オブジェクトの AddRef (0 は何もしない)。
     Keep(u32),
     /// オブジェクトの Release (0 は何もしない)。
@@ -46,7 +47,7 @@ pub(crate) enum Op {
         /// 行き先の VARIANT の番地。
         to: u32,
         /// 参照の種類と番地。
-        from: variant::Reference,
+        from: Reference,
         /// VARIANT の参照の先か (もう一度は辿らない)。
         nested: bool,
     },
@@ -69,7 +70,7 @@ pub(crate) enum Op {
         to: u32,
     },
     /// 配列の要素を順に進める。
-    Elements(sake_oleaut32_core::descriptor::Elements),
+    Elements(Elements),
     /// 要素を放し終えた配列のデータを放し、`whole` なら記述も放す。
     Finish {
         /// 配列。
@@ -104,8 +105,9 @@ impl Op {
     ///
     /// # 契約
     /// - 拒む: 後始末の要らない手順なら `None`
-    /// - 後: 錠は外し、作りかけの配列は放す @kani(oleaut_work_failure)
-    pub(super) const fn on_failure(self) -> Option<Op> {
+    /// - 後: 錠は外し、作りかけの配列は放す @kani(oleaut_work_failure) @test(a_failure_keeps_only_the_cleanup)
+    #[must_use]
+    pub const fn on_failure(self) -> Option<Op> {
         match self {
             Op::Made { array, out } | Op::Discard { array, out } => Some(Op::Discard { array, out }),
             Op::Unlock(array) => Some(Op::Unlock(array)),
@@ -122,55 +124,6 @@ impl Op {
             | Op::Elements(_)
             | Op::Finish { .. }
             | Op::Resize(_) => None,
-        }
-    }
-}
-
-/// 途中でゲストを呼びうる API。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(crate) enum Called {
-    /// VariantClear。
-    VariantClear,
-    /// VariantCopy。
-    VariantCopy,
-    /// VariantCopyInd。
-    VariantCopyInd,
-    /// VariantChangeType。
-    VariantChangeType,
-    /// VariantChangeTypeEx。
-    VariantChangeTypeEx,
-    /// SafeArrayRedim。
-    SafeArrayRedim,
-    /// SafeArrayDestroy。
-    SafeArrayDestroy,
-    /// SafeArrayDestroyData。
-    SafeArrayDestroyData,
-    /// SafeArrayGetElement。
-    SafeArrayGetElement,
-    /// SafeArrayPutElement。
-    SafeArrayPutElement,
-    /// SafeArrayCopy。
-    SafeArrayCopy,
-    /// SafeArrayCopyData。
-    SafeArrayCopyData,
-}
-
-impl Called {
-    /// API の名前。
-    pub(super) const fn name(self) -> &'static str {
-        match self {
-            Called::VariantClear => "VariantClear",
-            Called::VariantCopy => "VariantCopy",
-            Called::VariantCopyInd => "VariantCopyInd",
-            Called::VariantChangeType => "VariantChangeType",
-            Called::VariantChangeTypeEx => "VariantChangeTypeEx",
-            Called::SafeArrayRedim => "SafeArrayRedim",
-            Called::SafeArrayDestroy => "SafeArrayDestroy",
-            Called::SafeArrayDestroyData => "SafeArrayDestroyData",
-            Called::SafeArrayGetElement => "SafeArrayGetElement",
-            Called::SafeArrayPutElement => "SafeArrayPutElement",
-            Called::SafeArrayCopy => "SafeArrayCopy",
-            Called::SafeArrayCopyData => "SafeArrayCopyData",
         }
     }
 }

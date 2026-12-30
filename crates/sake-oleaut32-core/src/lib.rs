@@ -14,6 +14,8 @@ pub mod bstr;
 pub mod cases;
 pub mod change;
 pub mod descriptor;
+pub mod errand;
+pub mod holding;
 pub mod jpeg;
 pub mod kind;
 pub mod layout;
