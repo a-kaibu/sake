@@ -8,6 +8,7 @@
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
 //! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_image::{Format, Palette, Rect, Size};
 
 pub use sake_windowscodecs_core::bitmap::Held;
@@ -20,7 +21,7 @@ use super::format::guid_of;
 use super::foreign::{lazy, view};
 use super::loads;
 use super::needs;
-use super::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, read_many, release, replied, retain, settled, write, counting};
+use super::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, read_many, releasing, replied, retain, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::{Lines, aligned};
 use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
@@ -53,7 +54,7 @@ pub static IWICBITMAP: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", step(sourced) Relay<sourcing::GetSize>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", step(sourced) Relay<sourcing::GetPixelFormat>)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", step(sourced) Relay<sourcing::GetResolution>)),

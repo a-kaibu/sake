@@ -5,8 +5,9 @@
 //! - IUnknown、IWICComponentInfo、IWICPixelFormatInfo と IWICPixelFormatInfo2 の三つのポインタを持つ。
 //! - 画素の形式でない部品 (デコーダーやメタデータの読み手など) の情報は測っていないので、作る前に止まる。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_windowscodecs_core::factory::components;
-use super::objects::{Object, release, counting};
+use super::objects::{Object, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::info::{self as calls, Info};
 use super::Windowscodecs;
@@ -24,7 +25,7 @@ macro_rules! info_slots {
         &[
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
             Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", pure(infos) calls::get_component_type)),
             Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", pure(infos) calls::get_guid)),
             Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", pure(infos) calls::get_signing_status)),

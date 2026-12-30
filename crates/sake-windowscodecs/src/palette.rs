@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/wicpalette.golden) で測った。失敗した初期化は前の中身を残し、最後のエラーはどの方法も変えない。
 
+use sake_windowscodecs_core::object::releasing;
 use sake_image::{Census, Conversion, Format, Palette};
 use sake_windowscodecs_core::palette as calls;
 
@@ -10,7 +11,7 @@ use super::foreign;
 use super::transform::guest_source;
 use super::converter::{refusal, source_palette};
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, palette_at, release, set_palette_at, settled, counting};
+use super::objects::{Halt, Object, palette_at, releasing, set_palette_at, settled, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -31,7 +32,7 @@ pub static IWICPALETTE: Interface = Interface {
     slots: &[
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", pure(palettes) calls::initialize_predefined)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", pure(palettes) calls::initialize_custom)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeFromBitmap", initialize_from_bitmap)),
