@@ -4,7 +4,7 @@ use sake_cpu::Flags;
 
 use crate::build::{Breadth, Builder};
 use crate::ir::{Bin, Lazy, LazyKind, LazyOp, Value};
-use crate::isa::{Isa, Word};
+use crate::isa::Isa;
 
 use super::{Carry, lazy_result, truncated};
 
