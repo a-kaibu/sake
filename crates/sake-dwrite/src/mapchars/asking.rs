@@ -7,7 +7,7 @@ use super::super::cases::DwriteCase;
 use super::super::collection::{families, family_made, font_made, system_collection};
 use super::super::factory::string;
 use sake_dwrite_core::units::Origin;
-use super::super::fallback::Halt;
+use sake_dwrite_core::fallback::Halt;
 use super::super::first::Work;
 use super::super::fonts::{FamilyRow, family_named};
 use super::super::format::Design;
@@ -25,7 +25,8 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
-use super::{API, ASKED_SOURCE, Asking, Spoken, Base, Mapping, Wish, Cover, covering, tongue_of};
+use sake::win::step::halted;
+use super::{API, ASKED_SOURCE, Asking, Spoken, Base, Mapping, Wish, Cover, covering, tongue_of, user_tongue};
 
 /// 渡す側の、`asking` の方法を呼ぶ。
 ///
@@ -68,14 +69,14 @@ impl Mapping {
 /// - 後: 覆った長さと、新しい書体 (無ければ NULL のまま) を書いて S_OK。プロセスで初めて私用の文字に書体が無ければ、最後のエラーは ERROR_FILE_NOT_FOUND @test(sake::guests dwfall::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Mapping) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Dwrite>, mapping: Mapping) -> Result<Reply, End> {
-    let wish = Wish { factory: mapping.factory, base: mapping.base.map(|base| base.row), wanted: mapping.wanted, tongue: mapping.tongue, length: mapping.length, answers: &mapping.answers };
-    let (to, cover) = match covering(ctx, wish) {
+    let wish = Wish { base: mapping.base.map(|base| base.row), wanted: mapping.wanted, tongue: mapping.tongue, length: mapping.length, answers: &mapping.answers };
+    let (to, cover) = match covering(ctx, mapping.factory, wish) {
         Ok(Some(done)) => done,
         Ok(None) => return Ok(Reply::Return(S_OK)),
         Err(Halt::Text(at)) => return ask(ctx, mapping, Asking::Text(at)),
         Err(Halt::Locale) if mapping.queried => return ask(ctx, mapping, Asking::Locale),
         Err(Halt::Locale) => return ask(ctx, mapping, Asking::Query),
-        Err(Halt::End(end)) => return Err(end),
+        Err(Halt::Stop(halt)) => return halted(API, ctx.at(), halt),
     };
     let (covered, font) = (mapping.covered, mapping.font);
     if let Err(reply) = ctx.write_or_raise(covered, &measured(to)?.to_le_bytes())? {
@@ -137,7 +138,7 @@ pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mappin
         if first == 0 {
             return Err(unsupported(API, DwriteCase::StrangeSource));
         }
-        mapping.tongue = tongue_of(ctx.core().code_page, name).map(|tongue| Spoken { tongue, reach: host_len(first) });
+        mapping.tongue = tongue_of(user_tongue(ctx.core().code_page), name).map(|tongue| Spoken { tongue, reach: host_len(first) });
         return if mapping.tongue.is_some() { advance(ctx, mapping) } else { Ok(Reply::Return(E_INVALIDARG)) };
     }
     let most = measured(mapping.length)?;

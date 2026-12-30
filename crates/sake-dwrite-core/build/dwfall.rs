@@ -1,4 +1,4 @@
-//! 書体に無い文字の代わりの書体の表 (win/dwrite/fallback.rs) を、全ての文字を測った Windows 実機の出力 (guest/dwfallmap.golden と
+//! 書体に無い文字の代わりの書体の表 (src/fallback.rs) を、全ての文字を測った Windows 実機の出力 (guest/dwfallmap.golden と
 //! .ja-golden) から作る。
 //!
 //! 文字の範囲は `OUT_DIR` の .bin に書く (4 バイトの語の並び)。Rust の配列の字句にすると、要素の数だけ検査の時間とメモリが要る。
@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sake_tablegen::Lines;
 
-/// 測った言語の地域。並びは win/dwrite/fallback.rs の `Tongue` の順。
+/// 測った言語の地域。並びは src/fallback.rs の `Tongue` の順。
 const LOCALES: [&str; 6] = ["en-us", "ja-JP", "zh-CN", "zh-TW", "ko-KR", "zh-HK"];
 
 /// 文字の数。
@@ -265,6 +265,6 @@ pub fn generate(machine: &str, golden: &str) -> Result<(String, Files), String> 
         rows.push(format!("Stand {{ name: {family:?}, lacks: &[{}] }}", fonts.join(", ")));
     }
     let mut out = String::new();
-    out.item("測った機械の、代わりの書体の表。", format_args!("pub(super) static {machine}_FALLBACK: Fallbacks = Fallbacks {{ languages: [{}], stands: &[{}] }};", tongues.join(", "), rows.join(", ")));
+    out.item("測った機械の、代わりの書体の表。", format_args!("pub static {machine}_FALLBACK: Fallbacks = Fallbacks {{ languages: [{}], stands: &[{}] }};", tongues.join(", "), rows.join(", ")));
     Ok((out, files))
 }

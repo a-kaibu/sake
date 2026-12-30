@@ -1,39 +1,27 @@
 use proptest::collection::vec;
 use proptest::prelude::{prop_assert, prop_assert_eq, proptest};
-use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Described, blend_desc, blend_desc1, blend_desc10, blend_desc101, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
-use crate::faces::Face;
 use crate::lives::Objects;
 use crate::object::Kind;
 use crate::object::child::Child;
 use crate::object::parts::State;
+use crate::object::testing::{OUT, THIS, memory, table, words};
 use crate::states::{Class, described10, described101};
-
-const THIS: u32 = 0x1000;
-const OUT: u32 = 0x2000;
 
 type Handler = fn(Described<'_>, (ComObject, Va)) -> Result<Answer, Halt>;
 
 /// `class` の状態 `desc` を一つ持つ表に `handler` を呼び、書かれた語を返す。
 fn asked(handler: Handler, class: Class, desc: &[u32]) -> Result<Vec<u32>, Halt> {
-    let mut objects = Objects::default();
-    let device = objects.place(Kind::Output, Vec::new(), Vec::new()).expect("装置の代わり");
-    let state = Kind::Child(Child::State(State { class, device, desc: desc.to_vec() }));
-    let id = objects.place(state, Vec::new(), Vec::new()).expect("状態");
-    objects.show(id, Face::Main, THIS).expect("面");
-    // 0xAA は、書かれなかった所の印。
-    let mut memory: BTreeMap<u32, u8> = (0..400).map(|at| (OUT.checked_add(at).expect("番地"), 0xAA)).collect();
+    let mut placed = Objects::default();
+    let device = placed.place(Kind::Output, Vec::new(), Vec::new()).expect("装置の代わり");
+    let objects = table(Kind::Child(Child::State(State { class, device, desc: desc.to_vec() })));
+    let mut memory = memory(0);
     handler(Described { objects: &objects, guest: Guest::sole(&mut memory) }, (ComObject(THIS), Va::new(OUT)))?;
-    let bytes: Vec<u8> = memory.values().copied().collect();
-    let mut words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    while words.last() == Some(&0xAAAA_AAAA) {
-        words.pop();
-    }
-    Ok(words)
+    Ok(words(&memory))
 }
 
 proptest! {

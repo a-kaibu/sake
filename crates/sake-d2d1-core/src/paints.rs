@@ -15,14 +15,17 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::canvases::Target;
 use crate::canvases::clips::{Targets, drawable};
+use crate::References;
 use crate::cases::{D2d1Case, WRONG_DOMAIN, WRONG_FACTORY};
 use crate::drawing::{given, refused, words};
 
+mod layers;
 mod lines;
 mod pictures;
 #[cfg(test)]
 mod tests;
 
+pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
 
@@ -30,7 +33,7 @@ pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer,
 const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;
 
 /// 描画先と、描くのに使う物を引く。
-pub trait Painting: Targets {
+pub trait Painting: Targets + References {
     /// 番地 `at` の装置の物が属する装置。
     fn device_of(&self, at: u32) -> Option<u32>;
     /// ブラシ `brush` で描けない訳の HRESULT。描けるブラシとブラシでない物は `None`。
@@ -63,6 +66,18 @@ pub trait Painting: Targets {
     ///
     /// ビットマップでないか、測っていない使い方。
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case>;
+    /// 番地 `at` がレイヤーであること。
+    ///
+    /// # Errors
+    ///
+    /// レイヤーでない。
+    fn layer(&self, at: u32) -> Result<(), D2d1Case>;
+    /// 単色のブラシ `brush` の色の透けと濃さ。
+    ///
+    /// # Errors
+    ///
+    /// 単色でないブラシは測っていない。
+    fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case>;
 }
 
 /// 描く方法の借りる状態。

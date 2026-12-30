@@ -8,11 +8,14 @@ use crate::faces::Shape;
 use crate::lives::{self, Id};
 use crate::watches::Watches;
 
+pub mod asking;
 pub mod child;
 pub mod commands;
 pub mod describing;
 pub mod device;
 pub mod parts;
+#[cfg(test)]
+mod testing;
 
 use child::Child;
 use device::Device;

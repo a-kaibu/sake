@@ -158,6 +158,7 @@ close=0x00000001
 monitor=0x00000001
 same_monitor=0x00000001
 monitor_info=0x00000001
+monitor_info_a=0x00000001
 primary=0x00000001
 face=0x00f0f0f0
 caption=0x00000001

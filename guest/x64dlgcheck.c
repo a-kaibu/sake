@@ -3,7 +3,8 @@
  * IsDlgButtonChecked)、単位を問い矩形を画素にする (GetDialogBaseUnits・MapDialogRect)、
  * 無いウィンドウのダイアログを終える (EndDialog)、無い番号の
  * 項目の文字列を置いて読む (SetDlgItemTextW・GetDlgItemTextW)、
- * 番号の項目へメッセージを送る (SendDlgItemMessageA・W) 縦断シナリオ。
+ * 番号の項目へメッセージを送り (SendDlgItemMessageA・W)、
+ * メッセージをダイアログの扱いに渡す (IsDialogMessageA・W) 縦断シナリオ。
  * 項目はダイアログでない、ゲストのクラスの親の子のチェックボックス。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。出力には、実行のたびに変わる値 (ハンドル) を含めない。
@@ -38,6 +39,18 @@ IMPORT unsigned int WINAPI GetDlgItemTextW(HWND dialog, int id, unsigned short *
 IMPORT long long WINAPI SendDlgItemMessageA(HWND dialog, int id, unsigned int msg, unsigned long long wparam, long long lparam);
 IMPORT long long WINAPI SendDlgItemMessageW(HWND dialog, int id, unsigned int msg, unsigned long long wparam, long long lparam);
 
+IMPORT BOOL WINAPI IsDialogMessageA(HWND dialog, const void *msg);
+IMPORT BOOL WINAPI IsDialogMessageW(HWND dialog, const void *msg);
+
+typedef struct {
+    HWND hwnd;
+    unsigned int message;
+    unsigned long long wparam;
+    long long lparam;
+    DWORD time;
+    int x, y;
+} MSG;
+
 enum { FIRST = 21, SECOND = 22, THIRD = 23, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, BS_AUTOCHECKBOX = 3, WS_TABSTOP = 0x00010000, BM_GETCHECK = 0xF0 };
 
 /* 戻り値と、呼んだ後の最後のエラー。 */
@@ -65,6 +78,20 @@ static void tabs(HWND top) {
     told("next.first", number(top, GetNextDlgTabItem(top, GetDlgItem(top, FIRST), 0)));
     told("previous.first", number(top, GetNextDlgTabItem(top, GetDlgItem(top, FIRST), 1)));
     told("item.missing", GetDlgItem(top, 99) != NULL);
+}
+
+/* 宛先 to の WM_NULL をダイアログの扱いに渡す。 */
+static void handled(const char *name, HWND top, HWND to) {
+    MSG msg;
+    msg.hwnd = to;
+    msg.message = 0;
+    msg.wparam = 0;
+    msg.lparam = 0;
+    msg.time = 0;
+    msg.x = 0;
+    msg.y = 0;
+    told(name, (DWORD)IsDialogMessageA(top, &msg));
+    told("  w", (DWORD)IsDialogMessageW(top, &msg));
 }
 
 static void states(HWND top) {
@@ -115,5 +142,7 @@ void entry(void) {
     told("send.a.missing", (DWORD)SendDlgItemMessageA(top, 99, BM_GETCHECK, 0, 0));
     told("send.w", (DWORD)SendDlgItemMessageW(top, SECOND, BM_GETCHECK, 0, 0));
     told("send.w.missing", (DWORD)SendDlgItemMessageW(top, 99, BM_GETCHECK, 0, 0));
+    handled("dialog.none", top, NULL);
+    handled("dialog.self", top, top);
     ExitProcess(42);
 }

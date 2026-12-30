@@ -6,7 +6,8 @@ use super::Tongue;
 ///
 /// # 契約
 /// - 後: 言語か、中国語なら言語と字か地域までが、名前の終わりか `-` か `_` で終わるもの。`zh-hk_` は繁体字 @test(locale_names_choose_the_measured_tables)
-pub(crate) fn tongue(name: &[u16]) -> Tongue {
+#[must_use]
+pub fn tongue(name: &[u16]) -> Tongue {
     const NAMES: [(&str, Tongue); 8] = [
         ("ja", Tongue::Japanese),
         ("ko", Tongue::Korean),
