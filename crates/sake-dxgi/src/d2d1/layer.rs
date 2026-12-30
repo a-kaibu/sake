@@ -20,7 +20,6 @@ use super::factory::E_INVALIDARG;
 use super::factory::reals;
 use super::draw::{drawable_shape, ready};
 use super::object::{Object, Thing, release, stranger, thing};
-use super::state::structure;
 use super::target::{change, keep, optional, target};
 
 /// ID2D1RenderTarget::CreateLayer。
@@ -37,26 +36,6 @@ pub(super) fn create_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, out): (ComO
         Err(raised) => return Ok(raised),
     };
     keep(ctx, API, this.0, Thing::Layer(size), out)
-}
-
-/// ID2D1Layer::GetSize。
-///
-/// # 契約
-/// - 拒む: レイヤーのポインタでないか、NULL の番地なら `End`
-/// - 後: 大きさを書いて、書いた番地 @test(sake::guests d2dlayer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Layer::GetSize";
-    let size = held(ctx.dll(), API, this.0)?;
-    structure(ctx, API, out, &size.map(Real::bits))
-}
-
-/// レイヤー `this` の大きさ。
-fn held(dll: &D2d1, api: &'static str, this: u32) -> Result<[Real; 2], End> {
-    match thing(dll, api, this)?.1 {
-        Thing::Layer(size) => Ok(*size),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(super::object::stranger(api)),
-    }
 }
 
 /// ID2D1RenderTarget::PushLayer と ID2D1DeviceContext::PushLayer (D2D1_LAYER_PARAMETERS1 は同じ並び)。
@@ -178,4 +157,12 @@ pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
         release(ctx, (ComObject(layer),))?;
     }
     Ok(())
+}
+
+/// レイヤー `this` の大きさ。
+fn held(dll: &D2d1, api: &'static str, this: u32) -> Result<[Real; 2], End> {
+    match thing(dll, api, this)?.1 {
+        Thing::Layer(size) => Ok(*size),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(super::object::stranger(api)),
+    }
 }

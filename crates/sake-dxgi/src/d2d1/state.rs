@@ -5,29 +5,17 @@
 
 use super::D2d1;
 use sake_d2d1_core::state::State;
-use super::object::{Body, given, made, stranger};
+use super::object::{Body, made, stranger};
 use super::target::{change, target};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::args::ComObject;
-use sake_vector::real::Real;
 use sake::win::ctx::Ctx;
 
 mod lettering;
 pub(super) mod view;
 pub(super) use lettering::{set_text_rendering_params, Exchange, exchanged, handed_params, get_text_rendering_params};
-
-/// 構造体を返す方法の答え: 番地 `out` へ語の並び `values` を書き、書いた番地を返す。
-///
-/// # 契約
-/// - 拒む: NULL の番地は `NullPointer`
-/// - 後: 書ければ `out`、触れられなければ access violation @test(sake::guests d2dpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
-pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
-    given(api, &[out])?;
-    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(values))?, Reply::Return(out.get())))
-}
 
 /// ID2D1RenderTarget::SaveDrawingState。
 ///
@@ -78,20 +66,4 @@ pub(super) fn write_tags(ctx: &mut Ctx<'_, '_, D2d1>, [first, second]: [Va; 2], 
         }
     }
     Ok(Ok(()))
-}
-
-/// 一インチの点の数 `dots` (横、縦) を、二つの出力先 `outs` に書く。
-///
-/// # 契約
-/// - 拒む: NULL の番地なら `NullPointer`
-/// - 後: 書ければ戻り、触れられなければ access violation @test(sake::guests d2dtarget::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, [Va; 2], [Real; 2]) -> Result<Reply, End>)]
-pub(super) fn write_dots(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, outs: [Va; 2], dots: [Real; 2]) -> Result<Reply, End> {
-    given(api, &outs)?;
-    for (out, dots) in outs.into_iter().zip(dots) {
-        if let Err(raised) = ctx.write_or_raise(out, &dots.bits().to_le_bytes())? {
-            return Ok(raised);
-        }
-    }
-    Ok(Reply::Return(0))
 }

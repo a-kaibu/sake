@@ -1,6 +1,6 @@
 //! 装置の規則の Kani の証明。
 
-use super::{Answer, Method, Next, Reach, Step, enableable, increment, reach};
+use super::{Heard, Method, Next, Reach, Inquiry, enableable, increment, reach};
 
 /// 装置を作れる水準は六つで、届かない水準は 12_2 だけ。
 #[kani::proof]
@@ -34,20 +34,20 @@ fn d3d12_one_feature_is_enableable() {
 #[kani::unwind(10)]
 fn d3d12_adapter_references_are_given_back() {
     let adapter: u32 = kani::any();
-    let (mut step, mut held, mut count) = (Step::Adapter, [0u32; 2], 0usize);
+    let (mut step, mut held, mut count) = (Inquiry::Adapter, [0u32; 2], 0usize);
     for turn in 0..7 {
         let (object, method) = step.call(adapter);
-        let answer: Answer<u8> = kani::any();
+        let answer: Heard<u8> = kani::any();
         match (method, answer) {
-            (Method::Query(_), Answer::Pointer(pointer)) => {
+            (Method::Query(_), Heard::Pointer(pointer)) => {
                 assert!(object == adapter);
                 assert!(count < 2);
                 held[count] = pointer;
                 count += 1;
             }
-            (Method::Query(_), Answer::Failed) => assert!(object == adapter),
-            (Method::Describe, Answer::Described(_) | Answer::Failed) => assert!(count == 2 && object == held[1]),
-            (Method::Release, Answer::Released) => {
+            (Method::Query(_), Heard::Failed) => assert!(object == adapter),
+            (Method::Describe, Heard::Described(_) | Heard::Failed) => assert!(count == 2 && object == held[1]),
+            (Method::Release, Heard::Released) => {
                 assert!(count > 0 && object == held[count - 1]);
                 count -= 1;
             }

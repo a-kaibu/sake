@@ -43,7 +43,7 @@ const fn extended(tag: Tag) -> (bool, bool) {
 /// 画素シェーダーの、決まった意味の番号が 0 で入っている要素の、名前 `text` からの番号 (D3D_NAME)。
 ///
 /// # 契約
-/// - 後: 大文字と小文字を分けずに比べた、決まった名前の番号。他の名前は 0 @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_pixel_names)
+/// - 後: 大文字と小文字を分けずに比べた、決まった名前の番号。他の名前は 0 @test(sake::guests d3dreflectsign::the_default_host_matches_windows) @kani(d3dcompiler_pixel_names)
 #[must_use]
 pub fn pixel_system(text: &[u8]) -> u32 {
     const NAMES: [(&[u8], u32); 7] = [
@@ -78,7 +78,7 @@ const fn stride(tag: Tag) -> u32 {
 /// 中身の先頭から入れ物の終わりまで `room` バイトある、印 `tag` の区画に、要素 `count` 個の署名が入るか。
 ///
 /// # 契約
-/// - 後: 先頭の 2 語と要素が入れ物の終わりを越えなければ真。Windows は区画の終わりは見ない @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+/// - 後: 先頭の 2 語と要素が入れ物の終わりを越えなければ真。Windows は区画の終わりは見ない @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectsign::the_default_host_matches_windows)
 #[must_use]
 pub fn holds(count: u32, tag: Tag, room: usize) -> bool {
     u64::from(count).saturating_mul(u64::from(stride(tag))).saturating_add(8) <= len64(room)
@@ -88,7 +88,7 @@ pub fn holds(count: u32, tag: Tag, room: usize) -> bool {
 ///
 /// # 契約
 /// - 拒む: 数が無いか、入れ物の外を指せば `None`
-/// - 後: 記録の順の要素。画素シェーダー (`pixel`) では、決まった意味の番号が 0 の要素の番号を名前から決める @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+/// - 後: 記録の順の要素。画素シェーダー (`pixel`) では、決まった意味の番号が 0 の要素の番号を名前から決める @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectsign::the_default_host_matches_windows)
 #[must_use]
 pub fn read_signature(body: &Body<'_>, tag: Tag, pixel: bool) -> Option<Vec<Parameter>> {
     let count = body.word(0)?;

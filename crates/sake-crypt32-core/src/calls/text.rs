@@ -16,7 +16,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 use sha1::{Digest, Sha1};
 
-use super::memory::{put_length, read, word};
+use super::memory::{put_length, word};
 use super::{CryptStringCase, Encoding, Strings, case};
 use crate::encode::{self, Refused};
 use crate::{HASH_DATA, PERCENT_ESCAPE};
@@ -58,7 +58,7 @@ fn binary_to_string(mut state: Strings<'_>, (data, size, flags, text, length): T
             return Ok(Answer::fail(error, FALSE));
         }
     };
-    let bytes = read(&mut state.guest, data, sake_num::host_len(size.0))?;
+    let bytes = state.guest.read_vec(data, sake_num::host_len(size.0))?;
     let made = if flags.0 & HASH_DATA == 0 { encode::pieces(&bytes, style) } else { encode::pieces(&Sha1::digest(&bytes), style) };
     let binary = style.is_binary();
     let needed = made.needed(style);

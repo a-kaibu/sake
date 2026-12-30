@@ -1,23 +1,37 @@
 //! Direct3D 12 のインターフェイスの仮想関数の表。並びは Agility SDK の d3d12.h と d3d12sdklayers.h の宣言の順。
 //!
-//! IUnknown の三つの方法はどのオブジェクトも同じ処理 ([`super::object`]) で、台帳の名前は ID3D12Object を使う。実装していない方法は、
+//! IUnknown の三つの方法はどのオブジェクトも同じ処理 ([`sake_d3d12_core::calls::unknown`]) で、台帳の名前は ID3D12Object を使う。実装していない方法は、
 //! 呼ばれたら実装していない import として止まる。
 
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
-use super::api::{get_root_signature_desc, get_root_signature_desc_at_version, get_unconverted_root_signature_desc};
-use super::device::{get_adapter_luid, get_descriptor_handle_increment_size, get_device_removed_reason, get_node_count};
-use super::object::{add_ref, query_interface, release};
+use super::views::{calls, runtime};
+use sake_d3d12_core::calls::device::{get_adapter_luid, get_descriptor_handle_increment_size, get_device_removed_reason, get_node_count};
+use sake_d3d12_core::calls::reader::{get_root_signature_desc, get_root_signature_desc_at_version, get_unconverted_root_signature_desc};
+use sake_d3d12_core::calls::unknown::{Release, add_ref, query_interface};
+use sake_d3d12_core::object::Face;
 
-/// ID3D12Debug6 (と古い版の ID3D12Debug・3・4・5)。
-pub static ID3D12DEBUG: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12Debug6",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+/// IUnknown の三つの方法で始まる仮想関数の表。
+macro_rules! interface {
+    ($(#[$doc:meta])* $id:ident = $name:literal { $($slot:expr,)* }) => {
+        $(#[$doc])*
+        pub static $id: Interface = Interface {
+            module: sake::win::api::Dll::D3d12,
+            name: $name,
+            slots: &[
+                Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", narrow pure(calls) query_interface)),
+                Slot::Api(api!(D3d12, "ID3D12Object::AddRef", narrow pure(runtime) add_ref)),
+                Slot::Api(api!(D3d12, "ID3D12Object::Release", narrow step(runtime) Release)),
+                $($slot,)*
+            ],
+        };
+    };
+}
+
+interface! {
+    /// ID3D12Debug6 (と古い版の ID3D12Debug・3・4・5)。
+    ID3D12DEBUG = "ID3D12Debug6" {
         Slot::Missing("ID3D12Debug6::EnableDebugLayer"),
         Slot::Missing("ID3D12Debug6::SetEnableGPUBasedValidation"),
         Slot::Missing("ID3D12Debug6::SetEnableSynchronizedCommandQueueValidation"),
@@ -25,86 +39,56 @@ pub static ID3D12DEBUG: Interface = Interface {
         Slot::Missing("ID3D12Debug6::DisableDebugLayer"),
         Slot::Missing("ID3D12Debug6::SetEnableAutoName"),
         Slot::Missing("ID3D12Debug6::SetForceLegacyBarrierValidation"),
-    ],
-};
+    }
+}
 
-/// ID3D12Debug1。
-pub static ID3D12DEBUG1: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12Debug1",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12Debug1。
+    ID3D12DEBUG1 = "ID3D12Debug1" {
         Slot::Missing("ID3D12Debug1::EnableDebugLayer"),
         Slot::Missing("ID3D12Debug1::SetEnableGPUBasedValidation"),
         Slot::Missing("ID3D12Debug1::SetEnableSynchronizedCommandQueueValidation"),
-    ],
-};
+    }
+}
 
-/// ID3D12Debug2。
-pub static ID3D12DEBUG2: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12Debug2",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12Debug2。
+    ID3D12DEBUG2 = "ID3D12Debug2" {
         Slot::Missing("ID3D12Debug2::SetGPUBasedValidationFlags"),
-    ],
-};
+    }
+}
 
-/// ID3D12Tools。
-pub static ID3D12TOOLS: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12Tools",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12Tools。
+    ID3D12TOOLS = "ID3D12Tools" {
         Slot::Missing("ID3D12Tools::EnableShaderInstrumentation"),
         Slot::Missing("ID3D12Tools::ShaderInstrumentationEnabled"),
-    ],
-};
+    }
+}
 
-/// ID3D12DeviceRemovedExtendedDataSettings2 (と古い版)。
-pub static ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12DeviceRemovedExtendedDataSettings2",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12DeviceRemovedExtendedDataSettings2 (と古い版)。
+    ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS = "ID3D12DeviceRemovedExtendedDataSettings2" {
         Slot::Missing("ID3D12DeviceRemovedExtendedDataSettings2::SetAutoBreadcrumbsEnablement"),
         Slot::Missing("ID3D12DeviceRemovedExtendedDataSettings2::SetPageFaultEnablement"),
         Slot::Missing("ID3D12DeviceRemovedExtendedDataSettings2::SetWatsonDumpEnablement"),
         Slot::Missing("ID3D12DeviceRemovedExtendedDataSettings2::SetBreadcrumbContextEnablement"),
         Slot::Missing("ID3D12DeviceRemovedExtendedDataSettings2::UseMarkersOnlyAutoBreadcrumbs"),
-    ],
-};
+    }
+}
 
-/// ID3D12SDKConfiguration1 (と ID3D12SDKConfiguration)。
-pub static ID3D12SDKCONFIGURATION: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12SDKConfiguration1",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12SDKConfiguration1 (と ID3D12SDKConfiguration)。
+    ID3D12SDKCONFIGURATION = "ID3D12SDKConfiguration1" {
         Slot::Missing("ID3D12SDKConfiguration1::SetSDKVersion"),
         Slot::Missing("ID3D12SDKConfiguration1::CreateDeviceFactory"),
         Slot::Missing("ID3D12SDKConfiguration1::FreeUnusedSDKs"),
-    ],
-};
+    }
+}
 
-/// ID3D12DeviceFactory。
-pub static ID3D12DEVICEFACTORY: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12DeviceFactory",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12DeviceFactory。
+    ID3D12DEVICEFACTORY = "ID3D12DeviceFactory" {
         Slot::Missing("ID3D12DeviceFactory::InitializeFromGlobalState"),
         Slot::Missing("ID3D12DeviceFactory::ApplyToGlobalState"),
         Slot::Missing("ID3D12DeviceFactory::SetFlags"),
@@ -112,48 +96,33 @@ pub static ID3D12DEVICEFACTORY: Interface = Interface {
         Slot::Missing("ID3D12DeviceFactory::GetConfigurationInterface"),
         Slot::Missing("ID3D12DeviceFactory::EnableExperimentalFeatures"),
         Slot::Missing("ID3D12DeviceFactory::CreateDevice"),
-    ],
-};
+    }
+}
 
-/// ID3D12DeviceConfiguration (工場の IUnknown も)。
-pub static ID3D12DEVICECONFIGURATION: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12DeviceConfiguration",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12DeviceConfiguration (工場の IUnknown も)。
+    ID3D12DEVICECONFIGURATION = "ID3D12DeviceConfiguration" {
         Slot::Missing("ID3D12DeviceConfiguration::GetDesc"),
         Slot::Missing("ID3D12DeviceConfiguration::GetEnabledExperimentalFeatures"),
         Slot::Missing("ID3D12DeviceConfiguration::SerializeVersionedRootSignature"),
         Slot::Missing("ID3D12DeviceConfiguration::CreateVersionedRootSignatureDeserializer"),
-    ],
-};
+    }
+}
 
-/// 装置の IUnknown。
-pub static ID3D12DEVICE_UNKNOWN: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12DeviceUnknown",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
-    ],
-};
+interface! {
+    /// 装置の IUnknown。
+    ID3D12DEVICE_UNKNOWN = "ID3D12DeviceUnknown" {
+    }
+}
 
-/// ID3D12Device14 (と古い版の全て)。
-pub static ID3D12DEVICE: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12Device",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
+interface! {
+    /// ID3D12Device14 (と古い版の全て)。
+    ID3D12DEVICE = "ID3D12Device" {
         Slot::Missing("ID3D12Device::GetPrivateData"),
         Slot::Missing("ID3D12Device::SetPrivateData"),
         Slot::Missing("ID3D12Device::SetPrivateDataInterface"),
         Slot::Missing("ID3D12Device::SetName"),
-        Slot::Api(api!(D3d12, "ID3D12Device::GetNodeCount", get_node_count)),
+        Slot::Api(api!(D3d12, "ID3D12Device::GetNodeCount", narrow pure(runtime) get_node_count)),
         Slot::Missing("ID3D12Device::CreateCommandQueue"),
         Slot::Missing("ID3D12Device::CreateCommandAllocator"),
         Slot::Missing("ID3D12Device::CreateGraphicsPipelineState"),
@@ -161,7 +130,7 @@ pub static ID3D12DEVICE: Interface = Interface {
         Slot::Missing("ID3D12Device::CreateCommandList"),
         Slot::Missing("ID3D12Device::CheckFeatureSupport"),
         Slot::Missing("ID3D12Device::CreateDescriptorHeap"),
-        Slot::Api(api!(D3d12, "ID3D12Device::GetDescriptorHandleIncrementSize", get_descriptor_handle_increment_size)),
+        Slot::Api(api!(D3d12, "ID3D12Device::GetDescriptorHandleIncrementSize", narrow pure(runtime) get_descriptor_handle_increment_size)),
         Slot::Missing("ID3D12Device::CreateRootSignature"),
         Slot::Missing("ID3D12Device::CreateConstantBufferView"),
         Slot::Missing("ID3D12Device::CreateShaderResourceView"),
@@ -183,13 +152,13 @@ pub static ID3D12DEVICE: Interface = Interface {
         Slot::Missing("ID3D12Device::MakeResident"),
         Slot::Missing("ID3D12Device::Evict"),
         Slot::Missing("ID3D12Device::CreateFence"),
-        Slot::Api(api!(D3d12, "ID3D12Device::GetDeviceRemovedReason", get_device_removed_reason)),
+        Slot::Api(api!(D3d12, "ID3D12Device::GetDeviceRemovedReason", narrow pure(runtime) get_device_removed_reason)),
         Slot::Missing("ID3D12Device::GetCopyableFootprints"),
         Slot::Missing("ID3D12Device::CreateQueryHeap"),
         Slot::Missing("ID3D12Device::SetStablePowerState"),
         Slot::Missing("ID3D12Device::CreateCommandSignature"),
         Slot::Missing("ID3D12Device::GetResourceTiling"),
-        Slot::Api(api!(D3d12, "ID3D12Device::GetAdapterLuid", get_adapter_luid)),
+        Slot::Api(api!(D3d12, "ID3D12Device::GetAdapterLuid", narrow pure(calls) get_adapter_luid)),
         Slot::Missing("ID3D12Device::CreatePipelineLibrary"),
         Slot::Missing("ID3D12Device::SetEventOnMultipleFenceCompletion"),
         Slot::Missing("ID3D12Device::SetResidencyPriority"),
@@ -229,33 +198,23 @@ pub static ID3D12DEVICE: Interface = Interface {
         Slot::Missing("ID3D12Device::GetResourceAllocationInfo3"),
         Slot::Missing("ID3D12Device::OpenExistingHeapFromAddress1"),
         Slot::Missing("ID3D12Device::CreateRootSignatureFromSubobjectInLibrary"),
-    ],
-};
+    }
+}
 
-/// ID3D12RootSignatureDeserializer。
-pub static ID3D12ROOTSIGNATUREDESERIALIZER: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12RootSignatureDeserializer",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
-        Slot::Api(api!(D3d12, "ID3D12RootSignatureDeserializer::GetRootSignatureDesc", get_root_signature_desc)),
-    ],
-};
+interface! {
+    /// ID3D12RootSignatureDeserializer。
+    ID3D12ROOTSIGNATUREDESERIALIZER = "ID3D12RootSignatureDeserializer" {
+        Slot::Api(api!(D3d12, "ID3D12RootSignatureDeserializer::GetRootSignatureDesc", narrow pure(runtime) get_root_signature_desc)),
+    }
+}
 
-/// ID3D12VersionedRootSignatureDeserializer。
-pub static ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER: Interface = Interface {
-    module: sake::win::api::Dll::D3d12,
-    name: "ID3D12VersionedRootSignatureDeserializer",
-    slots: &[
-        Slot::Api(api!(D3d12, "ID3D12Object::QueryInterface", query_interface)),
-        Slot::Api(api!(D3d12, "ID3D12Object::AddRef", add_ref)),
-        Slot::Api(api!(D3d12, "ID3D12Object::Release", release)),
-        Slot::Api(api!(D3d12, "ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", get_root_signature_desc_at_version)),
-        Slot::Api(api!(D3d12, "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc", get_unconverted_root_signature_desc)),
-    ],
-};
+interface! {
+    /// ID3D12VersionedRootSignatureDeserializer。
+    ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER = "ID3D12VersionedRootSignatureDeserializer" {
+        Slot::Api(api!(D3d12, "ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", narrow pure(calls) get_root_signature_desc_at_version)),
+        Slot::Api(api!(D3d12, "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc", narrow pure(runtime) get_unconverted_root_signature_desc)),
+    }
+}
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
 pub static INTERFACES: [&Interface; 12] = [
@@ -272,3 +231,21 @@ pub static INTERFACES: [&Interface; 12] = [
     &ID3D12ROOTSIGNATUREDESERIALIZER,
     &ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
 ];
+
+/// ポインタ `face` の仮想関数の表。
+pub(super) const fn interface_of(face: Face) -> &'static Interface {
+    match face {
+        Face::Debug => &ID3D12DEBUG,
+        Face::Debug1 => &ID3D12DEBUG1,
+        Face::Debug2 => &ID3D12DEBUG2,
+        Face::Tools => &ID3D12TOOLS,
+        Face::Removed => &ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+        Face::Sdk => &ID3D12SDKCONFIGURATION,
+        Face::Factory => &ID3D12DEVICEFACTORY,
+        Face::Configuration => &ID3D12DEVICECONFIGURATION,
+        Face::DeviceUnknown => &ID3D12DEVICE_UNKNOWN,
+        Face::Device => &ID3D12DEVICE,
+        Face::Reader => &ID3D12ROOTSIGNATUREDESERIALIZER,
+        Face::VersionedReader => &ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
+    }
+}

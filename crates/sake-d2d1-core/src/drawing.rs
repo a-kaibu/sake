@@ -51,7 +51,7 @@ pub struct Drawing<'a> {
 }
 
 /// 扱わない使い方 `case` で止まる。
-fn refused(case: D2d1Case) -> Halt {
+pub(crate) fn refused(case: D2d1Case) -> Halt {
     Halt::Refused(case.into())
 }
 
@@ -74,12 +74,12 @@ fn state<'b>(drawing: &'b mut Drawing<'_>, this: ComObject) -> Result<&'b mut St
 }
 
 /// 番地の並び `pointers` のどれかが NULL なら止まる。
-fn given(pointers: &[Va]) -> Result<(), Halt> {
+pub(crate) fn given(pointers: &[Va]) -> Result<(), Halt> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(refused(D2d1Case::NullPointer)) } else { Ok(()) }
 }
 
 /// 番地 `from` の `WORDS` 語。
-fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WORDS], Halt> {
+pub(crate) fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WORDS], Halt> {
     let mut read = [0; WORDS];
     let mut at = from.get();
     for word in &mut read {
@@ -94,10 +94,23 @@ fn words<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<[u32; WO
 /// # 契約
 /// - 拒む: NULL の番地は `NullPointer`
 /// - 後: 全て書くか、触れられなければ何も書かずに止まる @test(sake_d2d1_core::drawing::tests::answers_are_written_whole)
-fn put(guest: &mut Guest<'_>, out: Va, values: &[u32]) -> Result<(), Halt> {
+pub(crate) fn put(guest: &mut Guest<'_>, out: Va, values: &[u32]) -> Result<(), Halt> {
     given(&[out])?;
     let bytes: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()).collect();
     guest.write(out, &bytes)
+}
+
+/// 一インチの点の数 `dots` (横、縦) を、二つの番地 `outs` に順に書いて 0 を答える。
+///
+/// # 契約
+/// - 拒む: どちらかが NULL の番地は `NullPointer`
+/// - 後: 横、縦の順に書く @test(sake_d2d1_core::drawing::tests::facts_are_answered)
+pub(crate) fn put_dots(guest: &mut Guest<'_>, outs: [Va; 2], dots: [Real; 2]) -> Result<Answer, Halt> {
+    given(&outs)?;
+    for (out, dots) in outs.into_iter().zip(dots) {
+        guest.write(out, &dots.bits().to_le_bytes())?;
+    }
+    Ok(Answer::new(0))
 }
 
 /// ID2D1RenderTarget::SetTransform。
@@ -218,11 +231,7 @@ pub fn set_dpi(drawing: Drawing<'_>, (this, across, down): (ComObject, Real, Rea
 /// - 後: 横、縦の順に一インチの点の数を書いて 0 @test(sake_d2d1_core::drawing::tests::facts_are_answered) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 pub fn get_dpi(mut drawing: Drawing<'_>, (this, across, down): (ComObject, Va, Va)) -> Result<Answer, Halt> {
     let dots = facts(&drawing, this)?.dots;
-    given(&[across, down])?;
-    for (out, dots) in [across, down].into_iter().zip(dots) {
-        drawing.guest.write(out, &dots.bits().to_le_bytes())?;
-    }
-    Ok(Answer::new(0))
+    put_dots(&mut drawing.guest, [across, down], dots)
 }
 
 /// ID2D1RenderTarget::GetSize。
