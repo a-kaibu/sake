@@ -150,17 +150,15 @@ mod host {
     }
 }
 
-#[test]
-fn a_filled_payload_holds_what_was_written() {
-    let filled = sake_host::Payload::filled(4, |bytes| {
-        bytes.copy_from_slice(b"sake");
-        Ok::<(), ()>(())
-    });
-    assert_eq!(filled.map(|payload| payload.bytes().to_vec()), Ok(b"sake".to_vec()));
-    let large = sake_host::Payload::filled(1 << 13, |bytes| {
-        bytes.fill(7);
-        Ok::<(), ()>(())
-    });
-    assert_eq!(large.map(|payload| payload.bytes().to_vec()), Ok(vec![7; 1 << 13]));
-    assert!(sake_host::Payload::filled(2, |_| Err("refused")).is_err_and(|why| why == "refused"));
+proptest! {
+    /// 一度の確保で作る長さと `Vec` で受ける長さのどちらも、書いたものを内容とし、断れば断った値を返す。
+    #[test]
+    fn a_filled_payload_holds_what_was_written(bytes in prop::collection::vec(any::<u8>(), 0..9000)) {
+        let filled = sake_host::Payload::filled(bytes.len(), |room| {
+            room.copy_from_slice(&bytes);
+            Ok::<(), ()>(())
+        });
+        prop_assert_eq!(filled.map(|payload| payload.bytes().to_vec()), Ok(bytes.clone()));
+        prop_assert!(sake_host::Payload::filled(bytes.len(), |_| Err("refused")).is_err_and(|why| why == "refused"));
+    }
 }
