@@ -76,4 +76,11 @@ proptest! {
         let older = asked(CreateCustom::<Grid>::start(makers(&mut table, &mut memory), fitted));
         prop_assert_eq!(older.is_ok(), all.accepted(Modes::Old));
     }
+
+    #[test]
+    fn the_fallback_is_wanted_of_a_factory(this in 0_u32..3) {
+        let (mut table, mut memory) = (Held(Found::Exact), memory());
+        let step = GetSystemFontFallback::start(makers(&mut table, &mut memory), (ComObject(this), out()));
+        prop_assert_eq!(matches!(step, Ok(Step::Ask(Wanted::Fallback(_), _))), this == 1);
+    }
 }
