@@ -102,14 +102,14 @@ fn x64_accesses_take_the_fast_path() {
 /// 番号と演算は一対一で、知らない番号は拒む。
 #[test]
 fn far_codes_round_trip() {
-    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=40).map(Far::Flags)).collect();
+    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=64).map(Far::Flags)).collect();
     let codes: sake_ordered::BTreeSet<u32> = known.iter().map(|far| far.code()).collect();
     assert_eq!(codes.len(), known.len());
     for far in known {
         assert_eq!(Far::from_code(far.code()), Some(far));
         assert!(answer::<X64>(far.code(), [1, 2, 3]).is_some(), "{far:?}");
     }
-    for unknown in [8, 63, 64, 64 + 41, u32::MAX] {
+    for unknown in [8, 63, 64, 64 + 65, u32::MAX] {
         assert_eq!(answer::<X64>(unknown, [1, 2, 3]), None, "{unknown}");
     }
 }
@@ -157,7 +157,7 @@ fn an_unknown_lazy_code_changes_nothing() {
     let mut cpu = Cpu::new(CODE);
     let mut bytes = X64::encode(&cpu, Bases { tlb: 0, region: REGION });
     bytes[usize::try_from(abi::NEXT).unwrap()] = 0x55;
-    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 41;
+    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 65;
     assert_eq!(X64::decode_state(&bytes, &mut cpu), None);
     assert_eq!(cpu, Cpu::new(CODE));
     bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 24;

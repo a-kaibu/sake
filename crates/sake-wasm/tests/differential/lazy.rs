@@ -38,12 +38,16 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
     let (mut store, flags) = flags_function();
     for op in LazyOp::ALL {
         for (a, b, prior) in EDGES.iter().flat_map(|&a| EDGES.iter().flat_map(move |&b| PRIORS.map(|prior| (a, b, prior)))) {
+            // シフトは回数が 1 から 31 で引数が幅に収まるのが契約 (0 ならフラグを変えないので遅延の形にならない)。
+            let shift = matches!(op.kind, sake_ssa::ir::LazyKind::Shl | sake_ssa::ir::LazyKind::Shr | sake_ssa::ir::LazyKind::Sar);
+            let b = if shift { b % 31 + 1 } else { b };
+            let a = if shift { a & op.width.mask() } else { a };
             let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
             assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
         }
     }
     // 0 (遅延していない) と知らない番号は前の EFLAGS のまま。
-    for code in [0u32, 31, 32, 0xFFFF_FFFF] {
+    for code in [0u32, 49, 50, 0xFFFF_FFFF] {
         for prior in PRIORS {
             assert_eq!(flags.call(&mut store, (code.cast_signed(), 1, 2, prior.cast_signed())).unwrap().cast_unsigned(), prior, "{code}");
         }
@@ -66,15 +70,19 @@ fn every_lazy_formula_fits_the_flags_locals() {
 
 proptest! {
     #[test]
-    fn the_flags_function_matches_lazy_apply_on_random_values(index in 0usize..30, a: u32, b: u32, prior: u32) {
+    fn the_flags_function_matches_lazy_apply_on_random_values(index in 0usize..48, a: u32, b: u32, prior: u32) {
         let (mut store, flags) = flags_function();
         let op = LazyOp::ALL[index];
+        // シフトは回数が 1 から 31 で引数が幅に収まるのが契約 (0 ならフラグを変えないので遅延の形にならない)。
+        let shift = matches!(op.kind, sake_ssa::ir::LazyKind::Shl | sake_ssa::ir::LazyKind::Shr | sake_ssa::ir::LazyKind::Sar);
+        let b = if shift { b % 31 + 1 } else { b };
+        let a = if shift { a & op.width.mask() } else { a };
         let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
         prop_assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior));
     }
 
     #[test]
-    fn lazy_flags_in_the_state_decode_to_the_reference_flags(index in 0usize..31, a: u32, b: u32, prior: u32) {
+    fn lazy_flags_in_the_state_decode_to_the_reference_flags(index in 0usize..49, a: u32, b: u32, prior: u32) {
         let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
         cpu.flags = sake_cpu::Flags::from_bits(prior);
         let mut bytes = sake_wasm::abi::encode(&cpu, sake_wasm::abi::Bases { tlb: 0, region: 0 });
@@ -88,7 +96,7 @@ proptest! {
         let expected = LazyOp::from_code(code).map_or(cpu.flags.bits(), |op| op.apply(Operands { a, b }, cpu.flags.bits()));
         prop_assert_eq!(decoded.flags.bits(), expected);
         // 知らない番号は読めない状態として拒む。
-        bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&31u32.to_le_bytes());
+        bytes[usize::try_from(sake_wasm::abi::LAZY_OP).unwrap()..][..4].copy_from_slice(&49u32.to_le_bytes());
         prop_assert!(sake_wasm::abi::decode(&bytes, &mut decoded).is_none());
     }
 

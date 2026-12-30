@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use sake_cpu::Reg;
 use sake_cpu::inst::Atomicity;
 
-use crate::build::Builder;
+use crate::build::{Builder, Shift3};
 use crate::ir::{Block, LazyKind, LazyOp, State, Step, Stop};
 
 /// 引数 `a` を置くレジスタ。
@@ -40,6 +40,9 @@ pub fn materialize(op: LazyOp) -> Block {
             let cin = b.flag(prior, sake_cpu::Flags::CF);
             b.sub(op.width, a, bb, cin)
         }
+        LazyKind::Shl => b.shift(Shift3::Shl, op.width, a, bb),
+        LazyKind::Shr => b.shift(Shift3::Shr, op.width, a, bb),
+        LazyKind::Sar => b.shift(Shift3::Sar, op.width, a, bb),
     };
     let flags = b.with(prior, op.defines(), status);
     let eip = b.c(0);

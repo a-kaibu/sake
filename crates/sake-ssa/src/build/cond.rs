@@ -132,7 +132,8 @@ pub(crate) fn cond_lazy<M: Isa, B: crate::build::Breadth>(b: &mut Builder<M>, co
         b.not1(odd)
     };
     let of = |b: &mut Builder<M>| match lazy.op.kind {
-        LazyKind::Logic => zero,
+        // 論理演算と SAR は OF が 0 (SAR では未定義だが、この参照実行器は 0 を書く)。
+        LazyKind::Logic | LazyKind::Sar => zero,
         LazyKind::Add | LazyKind::Sub | LazyKind::Adc | LazyKind::Sbb => {
             let (a, bb) = (truncated::<M, B>(b, width, lazy.a), truncated::<M, B>(b, width, lazy.b));
             let r = lazy_result::<M, B>(b, lazy);
@@ -143,6 +144,18 @@ pub(crate) fn cond_lazy<M: Isa, B: crate::build::Breadth>(b: &mut Builder<M>, co
             };
             let both = b.bin(Bin::And, first, second);
             b.msb(width, both)
+        }
+        LazyKind::Shl => {
+            // 結果の最上位と押し出されたキャリーが違えば立つ。
+            let r = lazy_result::<M, B>(b, lazy);
+            let top = b.msb(width, r);
+            let carry = carry_bit::<M, B>(b, Carry::Op(lazy), lazy);
+            b.bin(Bin::Xor, top, carry)
+        }
+        LazyKind::Shr => {
+            // 元の値の最上位。
+            let a = truncated::<M, B>(b, width, lazy.a);
+            b.msb(width, a)
         }
     };
     let value = match cond {
