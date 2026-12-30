@@ -141,7 +141,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         children: Vec::new(),
     };
     user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
-    user.open(surfaces, list, window, crate::roles::Birth { role: Role::Derived(Box::new(Derived::DropList)), extra: 0, cues_hidden: user.marks.cues_hidden(hwnd), size_pending: false });
+    user.open(surfaces, list, window, crate::roles::Birth { role: Role::Derived(Box::new(Derived::DropList)), extra: 0, cues: user.marks.cues(hwnd), size_pending: false });
     Ok(list)
 }
 

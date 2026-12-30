@@ -6,9 +6,6 @@ use super::{Declared, EXPANDED, ItemId, Tree};
 
 const VK_BACK: u32 = 0x08;
 const VK_RETURN: u32 = 0x0D;
-const VK_ESCAPE: u32 = 0x1B;
-const VK_TAB: u32 = 0x09;
-const VK_SPACE: u32 = 0x20;
 const VK_PRIOR: u32 = 0x21;
 const VK_NEXT: u32 = 0x22;
 const VK_END: u32 = 0x23;
@@ -17,11 +14,9 @@ const VK_LEFT: u32 = 0x25;
 const VK_UP: u32 = 0x26;
 const VK_RIGHT: u32 = 0x27;
 const VK_DOWN: u32 = 0x28;
-const VK_DELETE: u32 = 0x2E;
 const VK_MULTIPLY: u32 = 0x6A;
 const VK_ADD: u32 = 0x6B;
 const VK_SUBTRACT: u32 = 0x6D;
-const VK_F2: u32 = 0x71;
 
 /// 押したキーと修飾キー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

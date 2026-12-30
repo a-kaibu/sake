@@ -24,6 +24,7 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::text::Wide;
 use sake::win::ctx::Ctx;
+use sake_user32_core::marks::Cues;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Region, Rgb};
@@ -212,7 +213,7 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let face::Button { parent, id, text, .. } = face::measured_button(ctx.dll(), API, hwnd)?;
-    ctx.dll_mut().marks.set_cues_hidden(hwnd, false);
+    ctx.dll_mut().marks.set_cues(hwnd, Cues::default());
     let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::window_dc(ctx, hwnd, Some(whole))?;
     let stage = |stage| Step::Derived { hwnd, dc, stage };
@@ -313,7 +314,20 @@ pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Resu
     let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
     let (width, height) = window.client().size();
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, user.marks.cues_hidden(hwnd)), 0]))
+    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, hidden(user, hwnd, "DefWindowProcA")?), 0]))
+}
+
+/// ボタン `hwnd` が点線と下線を隠しているか。
+///
+/// # 契約
+/// - 拒む: 片方だけを隠す状態のボタンの描き方は測っていないので `End`
+/// - 後: 両方を隠していれば真 @test(sake::guests japan::wizcues::the_japanese_host_matches_windows)
+fn hidden(user: &User, hwnd: Hwnd, api: &'static str) -> Result<bool, End> {
+    let cues = user.marks.cues(hwnd);
+    if cues.focus != cues.accel {
+        return Err(unsupported(api, User32Case::UnmeasuredUiState));
+    }
+    Ok(cues.focus)
 }
 
 /// NM_CUSTOMDRAW の項目の状態。
@@ -415,7 +429,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;
     let mut label = super::super::control::paint::label(ctx, dc, &words, true, (width, height))?;
     let mut ops = Vec::new();
-    if ctx.dll().marks.cues_hidden(hwnd) {
+    if hidden(ctx.dll(), hwnd, API)? {
         label.underline = None;
     } else if focused {
         ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));

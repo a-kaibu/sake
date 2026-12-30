@@ -8,6 +8,9 @@ use super::{After, Call, Forward, Control, Facts, Message, Next, Running, Steppe
 use crate::cases::Comctl32Case;
 
 /// ウィンドウのメッセージ。
+const VK_MENU: u32 = 0x12;
+const VK_F10: u32 = 0x79;
+
 mod wm {
     pub const CREATE: u32 = 0x0001;
     pub const DESTROY: u32 = 0x0002;
@@ -118,8 +121,15 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
     let Message { hwnd, message: number, wparam, lparam, .. } = message;
     match number {
         wm::CREATE => return create(state, message, facts),
-        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::SYS_KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY | wm::SET_CURSOR | wm::MOUSE_ACTIVATE | wm::NC_HIT_TEST | wm::CONTEXT_MENU | wm::MOUSE_MOVE | wm::LEFT_UP | wm::RIGHT_UP | wm::MIDDLE_DOWN | wm::MIDDLE_UP | wm::CAPTURE_CHANGED | wm::UPDATE_UI_STATE | wm::QUERY_UI_STATE => {
+        wm::NC_CREATE | wm::NC_CALC_SIZE | wm::NC_PAINT | wm::MOVE | wm::SHOW_WINDOW | wm::WINDOW_POS_CHANGING | wm::WINDOW_POS_CHANGED | wm::STYLE_CHANGING | wm::STYLE_CHANGED | wm::UAH_DESTROY_WINDOW | wm::KEY_UP | wm::IME_SET_CONTEXT | wm::IME_NOTIFY | wm::SET_CURSOR | wm::MOUSE_ACTIVATE | wm::NC_HIT_TEST | wm::CONTEXT_MENU | wm::MOUSE_MOVE | wm::LEFT_UP | wm::RIGHT_UP | wm::MIDDLE_DOWN | wm::MIDDLE_UP | wm::CAPTURE_CHANGED | wm::UPDATE_UI_STATE | wm::QUERY_UI_STATE => {
             return Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned));
+        }
+        // Alt と F10 の離しは親のメニューを開くので既定の手続きへ、他のキーは 0 (guest/treemouse.golden の cue.other)。
+        wm::SYS_KEY_UP => {
+            return match wparam {
+                VK_MENU | VK_F10 => Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned)),
+                _ => done(0),
+            };
         }
         wm::NC_DESTROY => {
             let Some(control) = state.trees.controls.remove(&hwnd) else {

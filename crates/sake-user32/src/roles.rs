@@ -20,14 +20,14 @@ pub(crate) struct Birth {
     /// クラスが決めた追加のバイトの数。
     pub extra: usize,
     /// 親から受け継いで UI の状態を隠す。
-    pub cues_hidden: bool,
+    pub cues: sake_user32_core::marks::Cues,
     /// WM_SIZE と WM_MOVE を見せるときに送る。
     pub size_pending: bool,
 }
 
 impl From<Role> for Birth {
     fn from(role: Role) -> Self {
-        Self { role, extra: 0, cues_hidden: false, size_pending: false }
+        Self { role, extra: 0, cues: sake_user32_core::marks::Cues::default(), size_pending: false }
     }
 }
 
