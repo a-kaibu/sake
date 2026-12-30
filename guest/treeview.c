@@ -354,6 +354,8 @@ static void callbacks(HWND parent) {
     got.text_max = 32;
     send("get", TVM_GETITEMA, 0, (LPARAM)&got);
     line("  children", (DWORD)got.children);
+    line("  samebuffer", (DWORD)(got.text == text));
+    line("  firstbyte", (DWORD)text[0]);
     line("  image", (DWORD)got.image);
     put("  text=");
     put(got.text);
