@@ -4,18 +4,17 @@ use sake::win::args::FromArg;
 use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, FALSE, unsupported};
 use sake::win::args::{DataLength, Lparam, MessageNumber, Number, Wparam};
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
 use sake::win::Reply;
-use super::super::{Hwnd, Rect};
-use super::checks::dialog_items;
-use super::{Units, base, child_by_id, modal, to_pixels};
+use super::super::Hwnd;
+use super::checks::{dialog_items, dialog_mapping};
+use super::child_by_id;
 pub(super) use sake_user32_core::dialog::tab::Hidden;
-use sake_user32_core::dialog::tab;
+use sake_user32_core::dialog::{state, tab};
 
 /// ダイアログの項目と単位の関数。
 pub static APIS: [Api; 10] = [
@@ -27,7 +26,7 @@ pub static APIS: [Api; 10] = [
     row!(User32, "SetDlgItemTextW", set_dlg_item_text_w),
     row!(User32, "GetDlgItemTextW", get_dlg_item_text_w),
     row!(User32, "SendDlgItemMessageW", send_dlg_item_message_w),
-    row!(User32, "MapDialogRect", map_dialog_rect),
+    row!(User32, "MapDialogRect", pure(dialog_mapping) state::map_dialog_rect),
     row!(User32, "GetDialogBaseUnits", pure(dialog_items) tab::get_dialog_base_units, crate::frame::FirstUse::BOTH),
 ];
 
@@ -136,25 +135,4 @@ fn send_dlg_item_message_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
         Ok(child) => super::super::msgw::send_message_w(ctx, (child, message, MessageWparam::from_arg(wparam.0), ProcedureLparam::from_arg(lparam.0))),
         Err(reply) => Ok(reply),
     }
-}
-
-/// # 契約
-/// - 拒む: ダイアログでないウィンドウなら `End`
-/// - 後: RECT の四つを基準の単位で画素にして書き ([`to_pixels`] の左右と上下)、TRUE。読み書きできなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
-    if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
-        return Ok(reply);
-    }
-    let units = modal(ctx.dll(), hwnd).map(|modal| modal.units).ok_or(unsupported("MapDialogRect", User32Case::MapNonDialog))?;
-    let given = match ctx.read_or_raise::<Rect>(rect)? {
-        Ok(given) => given,
-        Err(reply) => return Ok(reply),
-    };
-    let [left, top, right, bottom] = to_pixels(Units { x: given.left, y: given.top, cx: given.right, cy: given.bottom }, base(units));
-    let mapped = Rect { left, top, right, bottom };
-    if let Err(reply) = ctx.write_or_raise(rect, &mapped.bytes())? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
 }
