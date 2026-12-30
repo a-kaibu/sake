@@ -10,6 +10,7 @@ use super::{Borrowed, Buffers, Layers, Multiple, Surfaced, Surfacing, Swap, Turn
 use crate::driver::Driver;
 use crate::driver::calls::Wgl;
 use crate::driver::tests::{thread, window};
+use crate::frame::cells::Cells;
 use crate::format::{self, Number};
 use crate::held::ContextHandle;
 use crate::hint::HintRect;
@@ -51,6 +52,7 @@ where
                         Surfaced::Written
                     }
                     Surfacing::Fail(_) => Surfaced::Written,
+                    Surfacing::Cells { format, .. } => Surfaced::Cells(Cells::new(format, false, &[])),
                 };
                 step = T::resume(wgl(driver, memory, loaded), next, reply).unwrap();
             }
