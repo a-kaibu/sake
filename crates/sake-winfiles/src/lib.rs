@@ -15,6 +15,7 @@ pub mod pipes;
 pub mod relocating;
 pub mod seek;
 pub mod stamps;
+pub mod tempnaming;
 #[cfg(test)]
 mod testing;
 pub mod volume;
