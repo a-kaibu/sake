@@ -16,6 +16,7 @@
 use sake_save::Save;
 pub mod column;
 pub mod drag;
+pub mod edits;
 pub mod ex;
 pub mod keys;
 pub mod label;
@@ -27,6 +28,8 @@ pub mod rows;
 pub mod scroll;
 pub mod search;
 pub mod spot;
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;
 pub use mark::{Removed, mark_deleted, mark_inserted};

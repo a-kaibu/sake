@@ -2,11 +2,7 @@ use proptest::prelude::*;
 
 use super::{Move, asked, commit, released, start};
 use crate::listview::{Change, FOCUSED, Plan, SELECTED};
-use crate::listview::rows::Row;
-
-fn rows(count: usize) -> Vec<Row> {
-    (0..count).map(|_| Row { cells: Vec::new(), state: 0, param: 0 }).collect()
-}
+use crate::listview::testing::rows;
 
 fn plan(item: u32, release: Option<u32>) -> Plan {
     let change = |item| Change { item, mask: FOCUSED | SELECTED, bits: FOCUSED | SELECTED };

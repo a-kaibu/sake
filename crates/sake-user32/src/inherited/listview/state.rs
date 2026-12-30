@@ -74,10 +74,6 @@ impl ListView {
     pub(super) fn row(&self, item: u32) -> Option<&Row> {
         self.rows.get(sake::guest::host_len(item))
     }
-
-    pub(super) fn row_mut(&mut self, item: u32) -> Option<&mut Row> {
-        self.rows.get_mut(sake::guest::host_len(item))
-    }
 }
 
 /// 一覧 `hwnd` の状態。

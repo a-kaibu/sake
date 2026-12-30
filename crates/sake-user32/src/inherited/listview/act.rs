@@ -3,8 +3,6 @@
 use crate::User;
 use crate::cases::User32Case;
 use crate::Encoding;
-use super::messages::NFR_UNICODE;
-use crate::defproc::NFR_ANSI;
 use crate::seq::Check;
 use crate::seq::Step;
 use sake::end::End;
@@ -20,9 +18,9 @@ use sake_user32_core::listview::Wanted;
 use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
-use sake_user32_core::listview::protocol;
+use sake_user32_core::listview::{edits, protocol};
 use super::note::Note;
-use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, state::ListView, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
+use super::{API, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, state::ListView, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
 
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -142,23 +140,17 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
             let cell = if mask & LVIF_TEXT != 0 {
                 match cell_at(ctx, text, encoding_of(wide))? {
-                    Ok(cell) => Some(cell),
+                    Ok(cell) => edits::Cell::Set(cell),
                     Err(_) => return Err(unsupported(API, User32Case::UnreadableWritableMemory)),
                 }
             } else {
-                None
+                edits::Cell::Keep
             };
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            let Some(row) = list.row_mut(item) else { return Ok(Vec::new()) };
-            // 文字を替えた知らせはいつも LVIF_TEXT を持ち、利用者の値は違うときだけ。
-            let changed = model::edited(mask, row.param != param);
-            if let Some(cell) = cell {
-                row.set_cell(subitem, cell);
+            match edits::apply(&mut list.rows, edits::Edit { item, mask, subitem, cell, param }) {
+                Some(changed) => vec![notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)],
+                None => Vec::new(),
             }
-            if mask & LVIF_PARAM != 0 {
-                row.param = param;
-            }
-            if subitem == 0 && changed != 0 { vec![notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)] } else { Vec::new() }
         }
         Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
         Act::DeleteAll => vec![notify(list, hwnd, Note::DeletingAll, Check::Answer), then(hwnd, Act::Cleared)],
@@ -178,10 +170,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
         }
         Act::Remove(item) => {
-            if list.row(item).is_some() {
-                list.rows.remove(sake::guest::host_len(item));
-                list.mark = model::mark_deleted(list.mark, model::Removed { at: item, left: list.count()? });
-            }
+            edits::remove(&mut list.rows, &mut list.mark, item);
             Vec::new()
         }
         Act::Resize { column, width } => {
@@ -193,11 +182,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             vec![notify_from_header(list, hwnd, HDN_ITEMCHANGED, column, width, Check::Nothing)]
         }
         Act::Format => {
-            list.unicode = match answer {
-                NFR_ANSI => false,
-                NFR_UNICODE => true,
-                _ => return Err(unsupported(API, User32Case::NonDefaultAnswer)),
-            };
+            list.unicode = edits::wants_wide(answer).map_err(|case| unsupported(API, case))?;
             Vec::new()
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
