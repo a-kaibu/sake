@@ -6,7 +6,6 @@
 //! - VarParseNumFromStr の読み方は [`sake_variant::parse`]。
 
 use sake_variant::decimal::Precise;
-use sake_variant::locale::Locale;
 use sake_variant::parse::{Limits, Parsed, parse};
 use sake_variant::{Halves, Refused, figure, show};
 use sake_winapi::alloc::Blocks;
@@ -19,6 +18,7 @@ use crate::bstr::shared::{contents, made};
 use crate::cases::Oleaut32Case;
 use crate::kind::DISP_E_TYPEMISMATCH;
 use crate::safearray::make::guest;
+use crate::variant::{Speaking, locale};
 use crate::safearray::{DISP_E_OVERFLOW, E_INVALIDARG, Fail, S_OK, settled};
 
 #[cfg(test)]
@@ -26,27 +26,6 @@ mod tests;
 
 /// LOCALE_RETURN_GENITIVE_NAMES。
 const GENITIVE: u32 = 0x1000_0000;
-
-/// 文字列を扱う関数が借りる、メモリとヒープと、プロセスのコードページのロケール。
-pub struct Speaking<'a> {
-    /// メモリとヒープ。
-    pub machine: &'a mut dyn Blocks,
-    /// 既定のロケール。
-    pub default: Locale,
-}
-
-/// 変換に使うロケール。
-///
-/// # 契約
-/// - 拒む: 測っていないロケールは `Refused`
-/// - 後: 既定の番号は `default` @test(unmeasured_locales_are_refused)
-///
-/// # Errors
-///
-/// 上の拒むもの。
-pub fn locale(default: Locale, LocaleNumber(id): LocaleNumber) -> Result<Locale, Halt> {
-    Locale::of(id, default).ok_or(Halt::Refused(Oleaut32Case::ChangeLocale.into()))
-}
 
 /// 綴り `text` の新しい BSTR を、置き場所 `to` へ置く。
 fn place(machine: &mut dyn Blocks, text: &str, to: Va) -> Result<u32, Fail> {

@@ -18,10 +18,6 @@ pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// E_UNEXPECTED (錠の数の端)。
 pub(super) const E_UNEXPECTED: u32 = 0x8000_FFFF;
-/// DISP_E_OVERFLOW。
-pub(super) const DISP_E_OVERFLOW: u32 = 0x8002_000A;
-/// DISP_E_DIVBYZERO。
-pub(super) const DISP_E_DIVBYZERO: u32 = 0x8002_0012;
 /// DISP_E_ARRAYISLOCKED。
 pub(super) const DISP_E_ARRAYISLOCKED: u32 = 0x8002_000D;
 

@@ -11,7 +11,9 @@ use sake::guest::Va;
 use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
 use sake::win::step::{Blocks, concluded};
 use sake_oleaut32_core::safearray::make;
-use sake_oleaut32_core::strings::{self, Speaking};
+use sake_oleaut32_core::strings;
+use sake_oleaut32_core::arithmetic;
+use sake_oleaut32_core::variant::Speaking;
 
 #[cfg(flux)]
 extern crate flux_core;
@@ -80,6 +82,17 @@ fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (LowHalf, HighHalf, L
     concluded(ctx, "VarBstrFromR8", done)
 }
 
+/// VARIANT の計算の関数。処理は sake-oleaut32-core。
+static ARITHMETIC: [sake::win::api::Api; 7] = [
+    api!(Oleaut32, "VarAdd", narrow pure(speaking) arithmetic::var_add),
+    api!(Oleaut32, "VarDiv", narrow pure(speaking) arithmetic::var_div),
+    api!(Oleaut32, "VarIdiv", narrow pure(speaking) arithmetic::var_idiv),
+    api!(Oleaut32, "VarMod", narrow pure(speaking) arithmetic::var_mod),
+    api!(Oleaut32, "VarMul", narrow pure(speaking) arithmetic::var_mul),
+    api!(Oleaut32, "VarNeg", narrow pure(speaking) arithmetic::var_neg),
+    api!(Oleaut32, "VarSub", narrow pure(speaking) arithmetic::var_sub),
+];
+
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &bstr::APIS,
@@ -89,12 +102,12 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &safearray::copy::APIS,
     &MAKERS,
     &STRINGS,
+    &ARITHMETIC,
     &safearray::redim::APIS,
     &safearray::release::APIS,
     &variant::APIS,
     &variant::change::APIS,
     &variant::change::compare::APIS,
-    &variant::change::math::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Oleaut32 {}

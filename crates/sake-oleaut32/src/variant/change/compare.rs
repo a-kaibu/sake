@@ -27,7 +27,7 @@ use sake_variant::math::grade::Grade;
 use sake_variant::math::order;
 
 use crate::Oleaut32;
-use crate::variant::change::default_locale;
+use crate::variant::change::{default_locale, stored};
 use crate::answer::{E_INVALIDARG, Stop, failed, settled};
 use crate::bstr;
 use sake_oleaut32_core::cases::Oleaut32Case;
@@ -182,7 +182,7 @@ fn numbering(ctx: &Ctx<'_, '_, Oleaut32>, locale: u32) -> Result<Option<Locale>,
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va), (u32, u32)) -> Result<u32, Stop>)]
 fn compared(ctx: &mut Ctx<'_, '_, Oleaut32>, (left, right): (Va, Va), settings: (u32, u32)) -> Result<u32, Stop> {
     const API: &str = "VarCmp";
-    let (first, second) = (Stored::read(ctx, left.get())?, Stored::read(ctx, right.get())?);
+    let (first, second) = (stored(ctx, left.get())?, stored(ctx, right.get())?);
     let kinds = (seen(first.kind), seen(second.kind));
     let ([low, _], [other, _]) = (first.data, second.data);
     if (kinds.0 == DISPATCH && low != 0) || (kinds.1 == DISPATCH && other != 0) {

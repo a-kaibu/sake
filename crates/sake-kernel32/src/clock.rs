@@ -19,8 +19,7 @@ use sake::win::ticks::{TICK_PHASE_NANOS, tick_count_millis};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use kome::Instant;
-use sake_variant::calendar::{DAY_SECONDS, civil};
-use sake_kernel32_core::clock::{SECOND, calendar, to_local};
+use sake_kernel32_core::clock::{calendar, to_local};
 pub use sake_kernel32_core::clock::calls::PERFORMANCE_FREQUENCY;
 use sake_kernel32_core::clock::calls::{
     Clocked, Counting, Wall, compare_file_time, file_time_to_local_file_time, file_time_to_system_time, get_local_time,
@@ -81,7 +80,7 @@ pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
 #[flux_rs::spec(fn(&mut Env) -> (u64, u64, u64))]
 pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     let wall = env.host.wall();
-    civil(Per { value: Per { value: to_local(wall.utc, wall.bias), unit: SECOND }.whole(), unit: DAY_SECONDS }.whole())
+    sake_kernel32_core::clock::today(wall.utc, wall.bias)
 }
 
 /// x64 のプログラムの GetTickCount: [`get_tick_count64`] の下の 32 ビット。32 ビットのプログラムのものは kernelbase.dll のコードが持つ。
