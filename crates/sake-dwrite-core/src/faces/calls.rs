@@ -3,7 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use sake_font::sysface::FontFile;
 use sake_num::{Absent, OrAbsent as _};
@@ -14,6 +14,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::cases::DwriteCase;
 use crate::collections;
+use crate::file::calls as file;
 use crate::first::Work;
 use crate::fonts::Look;
 use crate::measure::{Asked, Sizing, Unsnapped, design_metrics, gdi_metrics, recommended, stretched};
@@ -31,7 +32,7 @@ const GLYPH_BYTES: usize = 28;
 const FULL: Halt = Halt::Exhausted(kome::Resource::BackingBytes);
 
 /// オブジェクトの表の、書体の実体と描画の設定の引き方。
-pub trait Table: collections::Table + rendering::Table {}
+pub trait Table: collections::Table + rendering::Table + file::Table {}
 
 /// 方法が借りる、オブジェクトの表と機械の書体のファイルと呼び出し元のメモリ。
 pub struct Glyphs<'a> {
@@ -77,11 +78,11 @@ fn look_of(table: &dyn Table, this: ComObject) -> Result<Look, Halt> {
     table.face(this).ok_or_else(|| Halt::Refused(DwriteCase::NotObject.into()))
 }
 
-fn file_of(files: &[FontFile], look: Look) -> Result<(&FontFile, usize), Halt> {
+pub(crate) fn file_of(files: &[FontFile], look: Look) -> Result<(&FontFile, usize), Halt> {
     machine_face(files, look).ok_or_else(|| Halt::Refused(DwriteCase::AbsentFontFile.into()))
 }
 
-fn broken() -> Halt {
+pub(crate) fn broken() -> Halt {
     Halt::Refused(DwriteCase::BrokenFontFile.into())
 }
 
