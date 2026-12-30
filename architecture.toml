@@ -255,7 +255,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-geom", "sake-d3dx9-core", "sake-num", "sake-ordered", "sake-gdi32", "sake-user32"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-geom", "sake-d3dx9-core", "sake-num", "sake-ordered", "sake-gdi32", "sake-user32", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
