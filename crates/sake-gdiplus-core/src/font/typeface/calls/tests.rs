@@ -26,6 +26,10 @@ impl DeviceContexts for Dcs {
             _ => None,
         }
     }
+
+    fn program_clip(&self, _: u32) -> Option<Vec<[i64; 4]>> {
+        None
+    }
 }
 
 /// フォントの関数が借りる表の持ち主。
