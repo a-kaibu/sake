@@ -7,6 +7,8 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d2d1_core::made::{Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
 use sake_save::Save;
 
+use super::bitmap::Bitmap;
+use sake_vector::real::Real;
 use super::D2d1;
 use super::brush::radial::RadialBrush;
 use super::brush::{Linear, Solid, Stops};
@@ -39,6 +41,13 @@ impl Resources for D2d1 {
         }
     }
 
+    fn target_dots(&self, at: u32) -> Option<[Real; 2]> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Target(target))) => Some(target.dots),
+            _ => None,
+        }
+    }
+
     fn collection(&self, at: u32) -> bool {
         matches!(self.objects.kind_ref(at), Some(Object::Owned(_, Thing::Stops(_))))
     }
@@ -51,6 +60,7 @@ fn thing(kept: Kept) -> Thing {
         Kept::Linear { look, start, end, stops } => Thing::Linear(Linear { look, start, end, stops }),
         Kept::Radial { look, center, offset, radius, stops } => Thing::Radial(RadialBrush { look, center, offset, radius, stops }),
         Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
+        Kept::Pixels { image, dots } => Thing::Bitmap(Bitmap::plain(image, dots)),
         Kept::Layer(size) => Thing::Layer(size),
         Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
         Kept::Context { factory } => {
