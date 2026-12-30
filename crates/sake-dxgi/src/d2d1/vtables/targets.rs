@@ -1,5 +1,7 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::window::hosted;
+use sake_d2d1_core::hosted::{CheckWindowState, Resize};
 use crate::d2d1::object::querying;
 use sake_d2d1_core::unknown::QueryInterface;
 use crate::d2d1::object::droppings;
@@ -20,7 +22,6 @@ use crate::d2d1::surface::get_surface;
 use crate::d2d1::target::create_compatible_render_target;
 use crate::d2d1::frames::framing;
 use sake_d2d1_core::frames::{BeginDraw, EndDraw, Flush};
-use crate::d2d1::window::{check_window_state, resize};
 use crate::d2d1::state::view::drawing;
 use crate::d2d1::brush::view::values;
 use sake::win::api::api;
@@ -98,8 +99,8 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetPixelSize", narrow pure(drawing) drawings::get_pixel_size)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetMaximumBitmapSize", narrow pure(drawing) drawings::get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::IsSupported", narrow pure(drawing) drawings::is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CheckWindowState", check_window_state)),
-        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Resize", resize)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CheckWindowState", narrow step(hosted) CheckWindowState)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Resize", narrow step(hosted) Resize)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetHwnd", narrow pure(held) held_calls::get_hwnd)),
     ],
 };

@@ -87,6 +87,7 @@ impl World {
             Need::Blob(size) => size,
             Need::Report(reporting) => reporting.invoke.target,
             Need::Fill { out, .. } => out.get(),
+            Need::Read(_) | Need::Resource { .. } => panic!("定数の表はファイルも資源も読まない"),
         }
     }
 

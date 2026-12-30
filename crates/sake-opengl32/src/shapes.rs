@@ -123,7 +123,7 @@ fn rectangle<T: Component>(from: [T; 2], to: [T; 2]) -> Order {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f32; 4]) -> Reply)]
 pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Reply {
     let thread = ctx.thread();
-    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().stage(thread) {
+    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().driver.stage(thread) {
         let (_, height) = match framebuffer::blank(context, shared) {
             Some(offscreen) => offscreen.size(),
             None => frame.size(),

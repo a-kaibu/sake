@@ -2,45 +2,19 @@
 
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
+use sake::win::step::ended;
+use sake_gl::driver::calls::{unmeasured, win_error};
 use sake::win::ctx::{Ctx, SetsLastError};
-use sake::win::error::WinError;
-use sake_gl::surface::{Refused, Unmeasured};
-
-use crate::cases::Opengl32Case;
+use sake_gl::surface::Unmeasured;
 
 pub(crate) use sake_gl::surface::{Aim, Answer, Seen, Target};
-
-/// 失敗の理由にする最後のエラー。
-///
-/// # 契約
-/// - 後: Windows の番号 @test(sake::guests wglctx::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-pub(crate) const fn win_error(refused: Refused) -> WinError {
-    match refused {
-        Refused::InvalidHandle => WinError::INVALID_HANDLE,
-        Refused::NotSupported => WinError::NOT_SUPPORTED,
-        Refused::InvalidParameter => WinError::INVALID_PARAMETER,
-        Refused::InvalidPixelFormat => WinError::code::<2000>(),
-        Refused::InvalidFlags => WinError::INVALID_FLAGS,
-        Refused::InvalidFunction => WinError::INVALID_FUNCTION,
-        Refused::Busy => WinError::code::<170>(),
-        Refused::EndedDc => WinError::code::<2004>(),
-    }
-}
 
 /// 測っていない使い方の `api` の呼び出しを止める。
 ///
 /// # 契約
-/// - 後: 使い方ごとの [`Opengl32Case`] @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: 使い方ごとの [`sake_gl::cases::GlCase`] @test(sake::guests wglctx::the_default_host_matches_windows)
 pub(crate) fn halted(api: &'static str) -> impl FnOnce(Unmeasured) -> End {
-    move |what| {
-        let case = match what {
-            Unmeasured::EndedDc => Opengl32Case::EndedDc,
-            Unmeasured::CopyFromOtherThread => Opengl32Case::CopyFromOtherThread,
-            Unmeasured::ShareWithItself => Opengl32Case::ShareWithItself,
-        };
-        unsupported(api, case)
-    }
+    move |what| ended(api, unmeasured(what))
 }
 
 /// 答えを呼び出したスレッドに返す。

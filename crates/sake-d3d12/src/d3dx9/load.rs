@@ -30,7 +30,7 @@ use sake_save::Save;
 
 use super::file::{self, ResourceName};
 use super::from_surface;
-use super::image as reading;
+use super::reading;
 use super::{D3dx9, cases::D3dx9Case, needs, profile::Asked, resource};
 
 mod types;

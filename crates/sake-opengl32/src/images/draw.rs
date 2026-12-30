@@ -97,7 +97,7 @@ pub(crate) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &
         }
     })?;
     let thread = ctx.thread();
-    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
+    if let Some((context, _)) = ctx.dll_mut().driver.current_state(thread) {
         context.groups.current.raster.advance(step);
     }
     done

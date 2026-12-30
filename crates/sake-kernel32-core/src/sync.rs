@@ -4,6 +4,7 @@ use kome::Prot;
 use sake_save::Save;
 
 mod mutexes;
+pub mod creators;
 pub mod named;
 mod objects;
 

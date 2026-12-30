@@ -2,6 +2,8 @@
 
 use core::ops::Range;
 
+use sake_geom::Size;
+
 use sake_gl::framebuffer::{self, Way};
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
@@ -14,7 +16,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, Extent, GlBits, GlEnum};
-use crate::cases::Opengl32Case;
+use sake_gl::cases::GlCase;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
@@ -73,14 +75,14 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
 /// - 後: 今の文脈を付けた DC と描く先。大きさは変わりうるので、面を使う前に毎回合わせる @test(sake::guests glshare::the_default_host_matches_windows)
 pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> {
     let thread = ctx.thread();
-    let (dc, target, number) = ctx.dll().aimed(thread)?;
+    let (dc, target, number) = ctx.dll().driver.aimed(thread)?;
     // ウィンドウの全体の DC は文脈に付けられない (wglMakeCurrent が止める) ので、大きさを合わせる先にならない。
     match needs::target(ctx, dc) {
-        Ok(Aim::Live { size, .. }) => ctx.dll_mut().fit(target, number, size),
+        Ok(Aim::Live { size, .. }) => ctx.dll_mut().driver.fit(target, number, Size { width: size.0, height: size.1 }),
         Ok(Aim::Ended | Aim::NotDc) | Err(needs::WholeWindow) => {}
     }
     let cells = needs::cells(ctx, dc, number.format());
-    ctx.dll_mut().stage(thread)?.frame.dress(cells);
+    ctx.dll_mut().driver.stage(thread)?.frame.dress(cells);
     Some((dc, target))
 }
 
@@ -92,7 +94,7 @@ pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> 
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), &Range<u32>) -> Result<(), End>)]
 fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), rows: &Range<u32>) -> Result<(), End> {
     let held = if rows.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, rows.clone())? };
-    let Some(frame) = ctx.dll_mut().surface_mut(target) else { return Ok(()) };
+    let Some(frame) = ctx.dll_mut().driver.surface_mut(target) else { return Ok(()) };
     for (y, row) in rows.clone().zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
         let line = frame.line_mut(Plane::Front, y);
         match row {
@@ -111,15 +113,15 @@ fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi,
 pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(Stage<'_>) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
-    let Some((context, shared)) = ctx.dll_mut().current_state(thread) else { return Ok(None) };
+    let Some((context, shared)) = ctx.dll_mut().driver.current_state(thread) else { return Ok(None) };
     let way = if touch == Touch::Read { Way::Read } else { Way::Draw };
     if context.framebuffers.current(way).is_some() {
         return Ok(framebuffer::render(context, shared, way, |context, shared, frame| draw(Stage { context, shared, frame })));
     }
-    let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) else { return Ok(None) };
+    let Some(Stage { context, frame, .. }) = ctx.dll_mut().driver.stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     load(ctx, api, (dc, target), &read)?;
-    let Some(stage) = ctx.dll_mut().stage(thread) else { return Ok(None) };
+    let Some(stage) = ctx.dll_mut().driver.stage(thread) else { return Ok(None) };
     let done = draw(stage);
     show(ctx, api, (dc, target, Plane::Front), &written)?;
     Ok(Some(done))
@@ -132,7 +134,7 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
 /// - 後: 描く先の行が面の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target, Plane), &Range<u32>) -> Result<(), End>)]
 fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane): (Hgdi, Target, Plane), rows: &Range<u32>) -> Result<(), End> {
-    let Some(frame) = ctx.dll().surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
+    let Some(frame) = ctx.dll().driver.surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
     let lines: Vec<_> = rows.clone().map(|y| frame.line(plane, y).to_vec()).collect();
     needs::put_target_rows(ctx, api, dc, rows.start, &lines)
 }
@@ -145,10 +147,10 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
 pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, api, dc)?;
-    let seen = ctx.dll().seen(aim);
-    let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
+    let seen = ctx.dll().driver.seen(aim);
+    let answer = answer(seen, planes).ok_or(unsupported(api, GlCase::EndedDc))?;
     if let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size, .. }) = (seen.turned(planes), seen, aim) {
-        ctx.dll_mut().fit(target, number, size);
+        ctx.dll_mut().driver.fit(target, number, Size { width: size.0, height: size.1 });
         swap(ctx, api, (dc, target), size.1)?;
     }
     Ok(answer)
@@ -161,10 +163,10 @@ pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, plan
 /// - 後: 知らせが無いか、どれも窓に掛からなければ全面、あれば四角の中だけが裏の面の画素になる。知らせは残らない @test(sake::guests wglext::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target), u32) -> Result<(), End>)]
 fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi, Target), height: u32) -> Result<(), End> {
-    let hints = ctx.dll_mut().take_hints(target);
+    let hints = ctx.dll_mut().driver.take_hints(target);
     if !hints.is_empty() {
         load(ctx, api, (dc, target), &(0..height))?;
-        if let Some(rows) = ctx.dll_mut().surface_mut(target).and_then(|frame| frame.present(&hints)) {
+        if let Some(rows) = ctx.dll_mut().driver.surface_mut(target).and_then(|frame| frame.present(&hints)) {
             return show(ctx, api, (dc, target, Plane::Front), &rows);
         }
     }
