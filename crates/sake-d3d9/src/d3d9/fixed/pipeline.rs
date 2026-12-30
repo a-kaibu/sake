@@ -135,7 +135,7 @@ pub(in crate::d3d9) fn get_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (C
 /// - 後: 0 なら D3D_OK、他は INVALIDCALL @test(sake::guests d3d9param::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn set_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this, software): (ComObject, Bool32)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::SetSoftwareVertexProcessing", this.0)?.hardware_vertices("IDirect3DDevice9::SetSoftwareVertexProcessing")?;
+    require_hardware_vertices(ctx.dll(), "IDirect3DDevice9::SetSoftwareVertexProcessing", this.0)?;
     Ok(Reply::Return(if software.0 == 0 { D3D_OK } else { INVALIDCALL }))
 }
 
@@ -147,7 +147,7 @@ pub(in crate::d3d9) fn set_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn get_software_vertex_processing(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetSoftwareVertexProcessing";
-    ctx.dll().device(API, this.0)?.hardware_vertices(API)?;
+    require_hardware_vertices(ctx.dll(), API, this.0)?;
     Ok(Reply::Return(0))
 }
 
@@ -206,4 +206,13 @@ pub(in crate::d3d9) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, 
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn get_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     show(ctx, "IDirect3DDevice9::GetCurrentTexturePalette", this.0, Key::Palette, out.get())
+}
+
+/// 装置 `this` の頂点の計算が GPU だけであることを確かめる。
+///
+/// # 契約
+/// - 拒む: 装置でないか、D3DCREATE_HARDWARE_VERTEXPROCESSING の無い振る舞いの旗なら `api` の `End`
+/// - 後: 頂点の計算を CPU へ替えられない装置 @test(sake::guests d3d9param::the_default_host_matches_windows)
+fn require_hardware_vertices(d3d: &D3d9, api: &'static str, this: u32) -> Result<(), End> {
+    if d3d.device(api, this)?.hardware_vertices() { Ok(()) } else { Err(unsupported(api, D3d9Case::DeviceBehavior)) }
 }
