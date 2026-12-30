@@ -44,7 +44,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use shapes::{BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
 pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
@@ -165,7 +165,7 @@ crate::portable_low! {
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PropertyPage,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
-    GlBits, DxgiFormat, DeviceNotify,
+    GlBits, DxgiFormat, DeviceNotify, VariantBool,
 }
 // HDRAWDIB と HPAINTBUFFER は型の表でポインタの幅の符号付きの整数なので、64 ビットの全部を読み、下の 32 ビットの符号を広げた値だけを受ける。
 macro_rules! signed_handles {

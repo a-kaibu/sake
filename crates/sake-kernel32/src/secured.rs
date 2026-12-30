@@ -1,7 +1,6 @@
 //! ファイルとフォルダーの DACL: 名前で引く対象を探し、開くのを断る。
 
-use sake_advapi32_core::access::Desired;
-use sake_advapi32_core::inherit::{ADD_FILE, Above, DELETE_CHILD, LIST, Node, Opened};
+use sake_advapi32_core::inherit::Node;
 use sake::end::End;
 use sake_winfiles::changing::rules::permits;
 use sake::host::FoldedPath;
@@ -80,29 +79,6 @@ pub fn held(core: &Core, handle: Handle) -> Held {
     }
 }
 
-/// DACL が `path` を `opened` のように開くのを断るか。`node` は有る対象の種類で、`None` は作る。
-///
-/// # 契約
-/// - 拒む: 判定や受け継ぐ中身を測っていない DACL と、DACL がファイルを足させないフォルダーへ作ることは `None`
-/// - 後: CreateFile はいつも SYNCHRONIZE と属性を読む権利を足して求める。属性を読む権利は親を一覧でき、消す権利は親が子を
-///   消せれば持つ (guest/namedsec.golden の empty.*・read.*)
-pub(super) fn refuses(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath, node: Option<Node>, opened: Opened) -> Option<bool> {
-    let elevated = ctx.core().start.elevated;
-    let files = &ctx.core().files;
-    // ゲストが DACL を置いていないフォルダーと対象は、断らない。
-    let of_parent = |right: u32| match path.parent() {
-        Some(parent) if files.governed(&parent) => files.security(&parent, Node::Folder).and_then(|record| record.grants(Desired(right), elevated)),
-        Some(_) | None => Some(true),
-    };
-    let Some(node) = node else {
-        return of_parent(ADD_FILE)?.then_some(false);
-    };
-    if !files.governed(path) {
-        return Some(false);
-    }
-    let wanted = opened.wanted(Above { lists: of_parent(LIST)?, deletes: of_parent(DELETE_CHILD)? });
-    Some(!files.security(path, node)?.grants(Desired(wanted), elevated)?)
-}
 
 pub(super) use sake_winfiles::changing::rules::Doing;
 

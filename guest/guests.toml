@@ -8306,6 +8306,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64imageshape"
+about = "x64 の guest/imageshape.c。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64mmiowide"
 about = "x64 の guest/mmiowide.c (winmm の mmio の関数)。"
 golden = true
@@ -12973,6 +12981,12 @@ about = "uxtheme の描画のバッファを、見えるウィンドウの DC �
 golden = true
 
 [[guest]]
+name = "imageshape"
+about = "comctl32 の画像の並びの、番地の幅で呼び方か構造体の形が変わる関数を問うゲスト (`guest/imageshape.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "imageops"
 about = "comctl32 の画像の並びを作り、足し、消し、描く関数を問うゲスト (`guest/imageops.c`)。"
 golden = true
@@ -15955,6 +15969,12 @@ compat = true
 [[guest]]
 name = "gl2flow"
 about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2intuniform"
+about = "整数と真偽の一様変数のゲスト (`guest/gl2intuniform.c`)。"
 golden = true
 compat = true
 
