@@ -8,7 +8,7 @@ use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Array, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, Fail, S_OK, after, bounds_at};
+use super::{settled, Array, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, Fail, S_OK, after, bounds_at};
 use crate::descriptor::bound_at;
 use crate::layout::vartype;
 
@@ -19,14 +19,6 @@ mod tests;
 pub const MOST_LOCKS: u32 = 0xFFFF;
 /// 32 ビットに収まらない上限の代わりに書く値。
 const NO_UPPER: i32 = -1;
-
-/// 途中の答え `done` を関数の答えにする。
-const fn settled(done: Result<u32, Fail>) -> Result<Answer, Halt> {
-    match done {
-        Ok(value) | Err(Fail::Code(value)) => Ok(Answer::new(value)),
-        Err(Fail::Halt(halt)) => Err(halt),
-    }
-}
 
 /// `dim` 番目 (左から 1) の次元の範囲の端を `out` へ書く。
 fn edge(guest: &mut Guest<'_>, (array, dim, out): (Va, Number, Va), upper: bool) -> Result<u32, Fail> {

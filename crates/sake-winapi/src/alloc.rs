@@ -1,7 +1,55 @@
 //! プロセスのヒープのブロックを取り、放す頼みと、ページの領域を返す頼み。
 
-use crate::guest::Va;
-use crate::step::Ask;
+use kome::ProcessId;
+
+use crate::error::WinError;
+use crate::guest::{Memory, Va};
+use crate::step::{Ask, Halt};
+
+/// 呼んだプロセスのメモリとヒープ。関数の途中で、頼んで戻るのを待たずにブロックを取り、放す。
+pub trait Blocks: Memory {
+    /// 呼んだプロセス。
+    fn process(&self) -> ProcessId;
+
+    /// `size` バイトのブロックを取る。`zeroed` なら 0 で埋める。取れなければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// ヒープの覚えの失敗。
+    fn take(&mut self, size: u32, zeroed: bool) -> Result<Option<u32>, Halt>;
+
+    /// `start` のブロックを放す。ヒープのブロックでなければ偽。
+    ///
+    /// # Errors
+    ///
+    /// ヒープの覚えの失敗。
+    fn give(&mut self, start: u32) -> Result<bool, Halt>;
+
+    /// 呼んだスレッドの最後のエラーを `error` にする。
+    ///
+    /// # Errors
+    ///
+    /// 書けないスレッド環境。
+    fn keep_error(&mut self, error: WinError) -> Result<(), Halt>;
+}
+
+impl<M: Blocks + ?Sized> Blocks for &mut M {
+    fn process(&self) -> ProcessId {
+        (**self).process()
+    }
+
+    fn take(&mut self, size: u32, zeroed: bool) -> Result<Option<u32>, Halt> {
+        (**self).take(size, zeroed)
+    }
+
+    fn give(&mut self, start: u32) -> Result<bool, Halt> {
+        (**self).give(start)
+    }
+
+    fn keep_error(&mut self, error: WinError) -> Result<(), Halt> {
+        (**self).keep_error(error)
+    }
+}
 
 /// この大きさ (バイト) のブロックを順に取る。0 で埋めて渡し、一つでも取れなければ取った分を返して `None`。呼んだプログラムは
 /// それぞれをヒープのブロックとして返せる。
