@@ -9,6 +9,8 @@ IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
+IMPORT BOOL WINAPI SetKeyboardState(unsigned char *state);
 IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT message, WPARAM wparam, LPARAM lparam);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
@@ -564,8 +566,12 @@ static void answered_keys(HWND parent) {
 
 /* 全ての仮想キーの動き: 選びと開き、最初の行、続く字の答えが変わるものだけを書く。 */
 static void all_keys(HWND parent) {
-    UINT key;
-    for (key = 0; key < 256; key++) {
+    static unsigned char state[256];
+    UINT code;
+    /* 何も押さない・Shift・Ctrl の三回。 */
+    for (code = 0; code < 768; code++) {
+        UINT key = code & 0xFFu;
+        UINT held = code >> 8;
         DWORD answer;
         DWORD caret;
         DWORD top;
@@ -575,6 +581,10 @@ static void all_keys(HWND parent) {
         SendMessageA(tree, 0x1102u, 2, (LPARAM)next(4u, next(0u, NULL)));
         SendMessageA(tree, 0x1102u, 2, (LPARAM)next(0u, NULL));
         SendMessageA(tree, 0x110Bu, 9, (LPARAM)next(1u, next(4u, next(0u, NULL))));
+        GetKeyboardState(state);
+        state[0x10] = held == 1 ? 0x80 : 0;
+        state[0x11] = held == 2 ? 0x80 : 0;
+        SetKeyboardState(state);
         answer = (DWORD)SendMessageA(tree, 0x0100u, key, 1);
         caret = number(next(9u, NULL));
         top = number(next(5u, NULL));
@@ -586,8 +596,12 @@ static void all_keys(HWND parent) {
             }
         }
         swallowed = (DWORD)SendMessageA(tree, 0x0102u, 0x71u, 1);
+        state[0x10] = 0;
+        state[0x11] = 0;
+        SetKeyboardState(state);
         if (answer != 0 || swallowed != 0 || caret != 5 || top != 1 || opened != 6) {
             put("vk:");
+            field("held", held);
             field("key", key);
             field("answer", answer);
             field("caret", caret);

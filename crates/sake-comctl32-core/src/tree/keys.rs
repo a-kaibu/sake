@@ -67,11 +67,13 @@ impl Tree {
             (VK_END, _) => rows.last().copied(),
             (VK_NEXT, Some(at)) => last.and_then(|last| rows.get(at.saturating_add(page).min(last)).copied()),
             (VK_PRIOR, Some(at)) => rows.get(at.saturating_sub(page)).copied(),
-            (VK_SPACE | VK_TAB | VK_F2 | VK_DELETE | VK_ESCAPE, _) => None,
             (VK_RETURN, _) => return Ok(Tree::entered()),
             (VK_BACK, _) => caret.and_then(|caret| self.node(caret)?.parent()),
             (VK_LEFT | VK_RIGHT | VK_ADD | VK_SUBTRACT | VK_MULTIPLY, Some(_)) => return self.branch_key(stroke.key),
-            _ => return Err(Unmeasured::Key),
+            // 選びが無いときの枝のキーと送りのキーは測っていない。
+            (VK_LEFT | VK_RIGHT | VK_ADD | VK_SUBTRACT | VK_MULTIPLY | VK_NEXT | VK_PRIOR, None) => return Err(Unmeasured::Key),
+            // 他のキーは何も変えない (guest/treemouse.golden の keys)。
+            _ => None,
         };
         match target {
             Some(target) => self.select(Some(target), Action::Keyboard),
