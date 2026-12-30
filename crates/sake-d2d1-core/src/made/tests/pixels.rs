@@ -1,4 +1,3 @@
-use proptest::prelude::*;
 use sake_winapi::args::{DataLength, Span};
 
 use super::*;
