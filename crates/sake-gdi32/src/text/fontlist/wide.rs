@@ -8,6 +8,7 @@
 //! NEWTEXTMETRICW (TrueType でなければ TEXTMETRICW)、FontType、lParam)。名前のある列挙と空の名前は二つの関数で同じで、名前 NULL は
 //! EnumFontsW だけが、可変の書体 (Cascadia Code・Cascadia Mono) の形ごとの行も渡す。DC でないハンドルは ERROR_INVALID_HANDLE で 0。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Hdc, Param};
 use sake::win::portable::{CodeAt, LongPtr};
 use super::super::widths::is_no_dc;
@@ -127,10 +128,10 @@ pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, pro
     let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(font)? else {
         return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
     };
-    let charset = bytes.get(super::CHARSET_AT).copied().unwrap_or_default();
-    let units: Vec<u16> = bytes.get(super::FACE_AT..).unwrap_or_default().as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+    let charset = bytes.get(super::CHARSET_AT).copied().absent_default(Absent::PastEnd);
+    let units: Vec<u16> = bytes.get(super::FACE_AT..).absent_default(Absent::PastEnd).as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
     let end = units.iter().position(|unit| *unit == 0).ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
-    let face = units.get(..end).unwrap_or_default();
+    let face = units.get(..end).absent_default(Absent::PastEnd);
     let (list, count) = measured(ctx.core().code_page, charset, face).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
     let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.at().get(), data.0), Table::Wide(list), 0..count);

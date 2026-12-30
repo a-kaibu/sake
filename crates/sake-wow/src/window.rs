@@ -47,7 +47,7 @@ pub(crate) fn far_procedure(ctx: &mut Ctx<'_, '_, Win16>, proc_addr: u32) -> Res
 /// - 拒む: 入口が尽きれば `End`
 /// - 後: 0 は 0、[`far_procedure`] の作った入口は元の手続き、他は 16 ビットの手続きを呼ぶ入口 @test(sake::win16gui a_subclassed_window_keeps_its_procedure)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, u32) -> Result<u32, End>)]
-fn flat_procedure(ctx: &mut Ctx<'_, '_, Win16>, far: u32) -> Result<u32, End> {
+pub(crate) fn flat_procedure(ctx: &mut Ctx<'_, '_, Win16>, far: u32) -> Result<u32, End> {
     if far == 0 {
         return Ok(0);
     }
@@ -91,7 +91,7 @@ pub(crate) fn get_window_long(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Re
     let back = match longs::field(index_of(index)?) {
         Field::Procedure => AfterFlat::Procedure,
         Field::Instance => AfterFlat::Instance,
-        Field::Parent => AfterFlat::Window,
+        Field::Parent => AfterFlat::Handle,
         Field::Id | Field::Plain => AfterFlat::Plain,
     };
     Ok(flat("GetWindowLongA", vec![guest::wide(ctx, hwnd)?, signed(index_of(index)?)], back))
@@ -122,7 +122,7 @@ pub(crate) fn get_window_word(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Re
     let [hwnd, index] = call.args[..] else { return Err(state("引数の数")) };
     let (name, back) = match longs::field(index_of(index)?) {
         Field::Instance => ("GetWindowLongA", AfterFlat::Instance),
-        Field::Parent => ("GetWindowLongA", AfterFlat::Window),
+        Field::Parent => ("GetWindowLongA", AfterFlat::Handle),
         Field::Id => ("GetWindowLongA", AfterFlat::Plain),
         Field::Procedure | Field::Plain => ("GetWindowWord", AfterFlat::Plain),
     };
@@ -138,10 +138,14 @@ pub(crate) fn get_window_word(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Win16>, &str, Vec<Arg>, [u32; 3]) -> Result<Flat, End>)]
 pub(crate) fn carried(ctx: &mut Ctx<'_, '_, Win16>, name: &'static str, head: Vec<Arg>, [number, word, far]: [u32; 3]) -> Result<Flat, End> {
     let half = |value: u32| u16::try_from(value).map_err(|_| state("16 ビットの引数"));
-    let Widened { args: [message, wide, last], back } = message::widen_call(ctx, Thin { message: half(number)?, word: half(word)?, long: far })?;
+    let Widened { args: [message, wide, last], back, answers_handle } = message::widen_call(ctx, Thin { message: half(number)?, word: half(word)?, long: far })?;
     let mut args = head;
     args.extend([message, wide, last]);
-    let (back, keep) = if back.is_some() { (AfterFlat::Defaulted, vec![number, word, far]) } else { (AfterFlat::Plain, Vec::new()) };
+    let (back, keep) = match back {
+        Some(_) => (AfterFlat::Defaulted, vec![number, word, far]),
+        None if answers_handle => (AfterFlat::Handle, Vec::new()),
+        None => (AfterFlat::Plain, Vec::new()),
+    };
     Ok(Flat { dll: User32, name, args, back, keep })
 }
 
@@ -198,7 +202,9 @@ pub(crate) fn send_dlg_item_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16)
 /// - 後: PostMessageA の答え @test(sake::win16gui a_subclassed_window_keeps_its_procedure)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
 pub(crate) fn post_message(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
-    let flat = addressed(ctx, call, "PostMessageA")?;
+    let mut flat = addressed(ctx, call, "PostMessageA")?;
+    // 答えは積めたかどうかで、メッセージの答えではない。
+    flat.back = AfterFlat::Plain;
     if flat.args.iter().any(|arg| !matches!(arg, Arg::Value(_))) {
         return Err(unsupported("PostMessage", Win16Case::MessageShape));
     }

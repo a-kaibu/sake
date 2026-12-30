@@ -1,22 +1,12 @@
 //! Direct3D 9 のオブジェクトの種類と、番地から引くこと。参照の数は [`counts`]。
 
 use sake_d3d9_core::d3d9::sizes::total;
-use sake_save::Save;
 
 use super::D3d9;
-use super::block::Block;
-use super::chain::Chain;
-use super::code::Stage;
-use super::declaration::Declaration;
-use super::device::{Device, USAGE_RENDERTARGET};
+use super::device::USAGE_RENDERTARGET;
 use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
-use super::query::Query;
-use super::shader::Shader;
-use super::texture::{Form, Place, Texture};
-use super::validator::Validator;
-use super::vtables;
+use super::texture::{Place, Texture};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
@@ -24,20 +14,21 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::lives;
 use sake_d3d9_core::d3d9::reset::Held;
-use sake::win::ole32::com::Interface;
 use sake::win::state;
 use self::counts::retain;
 
 pub(super) mod counts;
 mod lookup;
-#[cfg(kani)]
-mod proofs;
-
-mod types;
 mod kinds;
 
-pub(in crate::d3d9) use types::*;
-pub(in crate::d3d9) use kinds::*;
+pub(in crate::d3d9) use sake_d3d9_core::d3d9::object::{Buffer, Class, ComKind, Kind, Object, Private, Surface, VolumeLevel};
+pub(in crate::d3d9) use kinds::interface;
+use sake_d3d9_core::d3d9::chain::Chain;
+use sake_d3d9_core::d3d9::device::Device;
+use sake_d3d9_core::d3d9::declaration::Declaration;
+use sake_d3d9_core::d3d9::shader::Shader;
+use sake_d3d9_core::d3d9::validator::Validator;
+use sake_d3d9_core::d3d9::block::Block;
 
 impl D3d9 {
     /// 装置 `device` の DEFAULT の資源のバイト数の和。
@@ -120,7 +111,7 @@ impl D3d9 {
 /// `kind` の新しいオブジェクトを、見せる参照 `refs` で作る。
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> Result<u32, End> {
-    let addr = ctx.com_object(kind.com_kind().interface())?;
+    let addr = ctx.com_object(interface(kind.com_kind()))?;
     ctx.dll_mut().adopt(addr, refs, kind);
     Ok(addr)
 }

@@ -75,24 +75,6 @@ fn user_measured_system_menu_style() {
     assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
 }
 
-/// IsChar* の種類: 任意の CT_CTYPE1・CT_CTYPE3 の印と求める印で、仮名でない字は求める印のどれかがあれば真、仮名の字は
-/// C1_ALPHA の他の求める印のどれかがあれば真。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_char_kinds() {
-    use super::chartype::counts;
-    let [kind, script, wanted]: [u16; 3] = kani::any();
-    let kana = script & 0x30 != 0;
-    let bit: u16 = kani::any();
-    kani::assume(bit < 16);
-    let one = 1u16 << bit;
-    let single = counts(kind, script, one);
-    assert_eq!(single, kind & one != 0 && !(kana && one == 0x100));
-    assert!(!(single && wanted & one != 0) || counts(kind, script, wanted));
-    assert!(wanted != 0 || !counts(kind, script, wanted));
-    assert!(!counts(kind, script, wanted) || kind & wanted != 0);
-}
-
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
 /// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
 /// 組のあるウィンドウの HWND_TOP と 0x33 だけが最後のエラーを 0 にする。SWP_NOZORDER は、動かさない HWND_NOTOPMOST と、動かしても先頭の
@@ -130,21 +112,6 @@ fn user_frame_request() {
     }
 }
 
-/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字) は、日本語版 Windows 実機の規則と同じ。任意の写し方と
-/// バイト。
-#[kani::proof]
-#[kani::unwind(16)]
-fn user_japanese_byte_maps() {
-    use super::bytemap::{Letter, Mapping};
-    let mapping = match kani::any::<u8>() {
-        0 => Mapping::ToChar,
-        1 => Mapping::ToOem,
-        2 => Mapping::Letter(Letter::Lower),
-        _ => Mapping::Letter(Letter::Upper),
-    };
-    super::bytemap::japanese_byte_maps_hold(mapping, kani::any(), kani::any());
-}
-
 /// GetWindowLongA・SetWindowLongA: 名前のある番号は決して追加のバイトとして断らず、コントロールの他の番号だけを断る。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -155,18 +122,6 @@ fn user_control_extra_bytes() {
     let is_named = index == named[0].cast_unsigned() || index == named[1].cast_unsigned() || index == named[2].cast_unsigned()
         || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
     assert_eq!(super::longs::control_extra_bytes(index, control), control && !is_named);
-}
-
-/// CharLowerW・CharUpperW の一つの単位の写し (`Letter::apply`) は LCMAP_LOWERCASE・LCMAP_UPPERCASE の写しで、ASCII の
-/// 単位は ASCII の小文字・大文字になる。任意の ASCII の単位。
-#[kani::proof]
-#[kani::unwind(16)]
-fn user_letter_units() {
-    let byte: u8 = kani::any();
-    kani::assume(byte.is_ascii());
-    let unit = u16::from(byte);
-    assert_eq!(super::bytemap::Letter::Upper.apply(unit), u16::from(byte.to_ascii_uppercase()));
-    assert_eq!(super::bytemap::Letter::Lower.apply(unit), u16::from(byte.to_ascii_lowercase()));
 }
 
 /// SetMenu の子のウィンドウ: 任意の様式とメニューの正しさで、WS_POPUP の無い WS_CHILD だけが最後のエラーを持ち、
@@ -285,4 +240,11 @@ fn user_removed_char() {
     let removed: bool = kani::any();
     let got = crate::retrieve::clears_error(message, removed);
     assert_eq!(got, removed && (message == 0x102 || message >> 14 == 3));
+}
+
+/// CharNextA・IsDBCSLeadByteEx の日本語の設定の一字の幅は、CP932 の先頭のバイトの規則と同じ。任意の二バイト。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_japanese_char_steps() {
+    super::charstep::japanese_steps_hold(kani::any(), kani::any());
 }

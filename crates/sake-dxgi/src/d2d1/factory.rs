@@ -50,14 +50,6 @@ pub(super) fn reals<const N: usize>(words: [u32; N]) -> [Real; N] {
     words.map(Real::from_bits)
 }
 
-/// 数の並びの語。
-///
-/// # 契約
-/// - 後: [`reals`] の逆 @kani(d2d_values_are_kept)
-pub(super) fn raw<const N: usize>(values: [Real; N]) -> [u32; N] {
-    values.map(Real::bits)
-}
-
 /// 並びの長さ `len` の語。
 pub(super) fn length(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| End::Broken(Broken::State("Direct2D の並びが 32 ビットの数より長い")))

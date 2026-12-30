@@ -56,6 +56,8 @@ fn wild(name: &[u16], pattern: &[u16]) -> bool {
     reached.last() == Some(&true)
 }
 
+pub mod calls;
+
 #[cfg(test)]
 mod tests {
     use super::{DOT, EVERY, QUESTION, SEMICOLON, SPACE, STAR, matches};

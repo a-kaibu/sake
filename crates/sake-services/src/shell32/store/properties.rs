@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake_shell32_core::store::{Answered, Key, Kind, Target, Value};
 
-use super::put;
+use crate::shell32::com::{put, text_block};
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
 
@@ -32,7 +32,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Shell32>, answered: Answered) -> Result<Reply, E
 /// ポインタ `this` の保管所と、そのウィンドウが在るか。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Target, End>)]
 fn target(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<Target, End> {
-    let object = super::object(ctx, api, this)?;
+    let object = super::CLASS.object(ctx, api, this)?;
     let window = ctx.dll().stores.window_of(object).ok_or(unsupported(api, Shell32Case::NotPropertyStore))?;
     Ok(Target { object, alive: crate::shell32::needs::window_exists(ctx, window) })
 }
@@ -104,13 +104,7 @@ pub(super) fn get_value(ctx: &mut Ctx<'_, '_, Shell32>, (this, key, out): (ComOb
     let bytes = match value {
         None => variant(VT_EMPTY, 0),
         Some(Value::Flag(flag)) => variant(VT_BOOL, u32::from(flag)),
-        Some(Value::Text(text)) => {
-            let bytes: Vec<u8> = text.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect();
-            let length = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Shell32Case::HeapExhausted))?;
-            let block = ctx.heap_alloc(length)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-            ctx.write_or_raise(Va::new(block), &bytes)?.map_err(|_| unsupported(API, Shell32Case::HeapExhausted))?;
-            variant(VT_LPWSTR, block)
-        }
+        Some(Value::Text(text)) => variant(VT_LPWSTR, text_block(ctx, API, &text)?),
     };
     let reply = answer(ctx, answered)?;
     put(ctx, out, &bytes, reply)

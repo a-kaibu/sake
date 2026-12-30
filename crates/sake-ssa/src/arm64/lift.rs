@@ -41,9 +41,8 @@ const fn inside(lifted: bool) -> Reach {
 pub const fn reach(inst: Inst) -> Reach {
     match inst {
         Inst::Branch(_) => Reach::Last,
-        Inst::Data(Data::Crc { .. })
-        | Inst::System(
-            System::ZeroBlock(_) | System::InvalidateCode(_) | System::Write { reg: WritableRegister::FloatControl, .. },
+        Inst::System(
+            System::InvalidateCode(_) | System::Write { reg: WritableRegister::FloatControl, .. },
         )
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
@@ -74,7 +73,8 @@ pub const fn reach(inst: Inst) -> Reach {
             | Data::MultiplyAddLong { .. }
             | Data::MultiplyHigh { .. }
             | Data::Select { .. }
-            | Data::Compare { .. },
+            | Data::Compare { .. }
+            | Data::Crc { .. },
         )
         | Inst::Memory(_)
         | Inst::Arrange(_)
@@ -83,6 +83,7 @@ pub const fn reach(inst: Inst) -> Reach {
             | System::Barrier(_)
             | System::ClearExclusive
             | System::DataCache { .. }
+            | System::ZeroBlock(_)
             | System::Write { reg: WritableRegister::Nzcv | WritableRegister::Tpidr | WritableRegister::FloatStatus, .. },
         ) => Reach::Inside,
     }

@@ -195,3 +195,29 @@ proptest! {
         }
     }
 }
+
+/// CRC-32 の、ビットを上から割る定義。値の下位のビットから順に入れ、反転した表し方の多項式は元の向きに戻して使う。
+fn divided(poly: u32, crc: u32, value: u64, bytes: u32) -> u32 {
+    let mut remainder = crc.reverse_bits();
+    for at in 0..bytes.strict_mul(8) {
+        let top = (remainder >> 31) ^ u32::from(value >> at & 1 == 1);
+        remainder <<= 1;
+        if top == 1 {
+            remainder ^= poly;
+        }
+    }
+    remainder.reverse_bits()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn crc32_is_the_remainder_of_the_reflected_division(crc in any::<u32>(), value in any::<u64>()) {
+        for (poly, normal) in [(CrcPoly::Ieee, 0x04C1_1DB7), (CrcPoly::Castagnoli, 0x1EDC_6F41)] {
+            for (width, bytes) in [(MemSize::B1, 1), (MemSize::B2, 2), (MemSize::B4, 4), (MemSize::B8, 8)] {
+                prop_assert_eq!(crc32(poly, width, crc, value), divided(normal, crc, value, bytes));
+            }
+        }
+    }
+}

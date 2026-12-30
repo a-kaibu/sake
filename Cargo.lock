@@ -1693,10 +1693,14 @@ name = "sake-d3d12-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-shader",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1729,10 +1733,12 @@ dependencies = [
  "libm",
  "proptest",
  "sake-core",
+ "sake-gdi32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shader",
  "sake-tablegen",
  "sake-winapi",
 ]
@@ -1820,6 +1826,7 @@ dependencies = [
  "sake-user32",
  "sake-usp10-core",
  "sake-uxtheme-core",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2061,6 +2068,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-core",
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-kernel32",
@@ -2073,6 +2081,20 @@ dependencies = [
  "sake-tablegen",
  "sake-user32",
  "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-gdiplus-rules",
+ "sake-ordered",
+ "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2251,17 +2273,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-imm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-mem",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-user32-core",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-input"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-imm32-core",
  "sake-input-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-user32",
+ "sake-user32-core",
 ]
 
 [[package]]
@@ -2445,6 +2486,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-scene",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -2981,6 +3023,7 @@ dependencies = [
  "sake-save",
  "sake-shlwapi-core",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2988,11 +3031,15 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -3145,8 +3192,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-core",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

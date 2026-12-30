@@ -184,7 +184,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         return Err(unsupported(API, User32Case::PushButtonDefaultChange));
     } else {
         let id = modal(user, hwnd).map(|modal| modal.def_id).absent(Absent::NotFound, 0);
-        if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
+        if child_by_id(&user.windows, hwnd, id).and_then(default_of) == Some(false) {
             return Err(unsupported(API, User32Case::PushButtonDefaultChange));
         }
         steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));

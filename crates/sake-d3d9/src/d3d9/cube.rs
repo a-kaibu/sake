@@ -1,7 +1,7 @@
 //! IDirect3DCubeTexture9 の、面の番号を取る方法。中身と規則は [`super::texture`]。
 
 use super::D3d9;
-use super::texture::{Place, give_level, lock_level, unlock_level};
+use super::texture::{Numbers, Place, give_level, lock_level, unlock_level};
 use super::update::soil_rect;
 use sake::end::End;
 use sake::guest::Va;
@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_cube_map_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, level, out): (ComObject, ValueType, Index, Va)) -> Result<Reply, End> {
-    give_level(ctx, "IDirect3DCubeTexture9::GetCubeMapSurface", this.0, Place::of(face.0, level.0), out.get())
+    give_level(ctx, "IDirect3DCubeTexture9::GetCubeMapSurface", this.0, Place::of(Numbers { face: face.0, level: level.0 }), out.get())
 }
 
 /// IDirect3DCubeTexture9::LockRect。
@@ -27,7 +27,7 @@ pub(super) fn get_cube_map_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, lev
 /// - 後: 面 `face` の段 `level` の [`lock_level`] @test(sake::guests d3d9cube::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_cube(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, level, out, rect, flags): (ComObject, ValueType, Index, Va, Va, Flags)) -> Result<Reply, End> {
-    lock_level(ctx, "IDirect3DCubeTexture9::LockRect", this.0, Place::of(face.0, level.0), (out.get(), rect.get(), flags.0))
+    lock_level(ctx, "IDirect3DCubeTexture9::LockRect", this.0, Place::of(Numbers { face: face.0, level: level.0 }), (out.get(), rect.get(), flags.0))
 }
 
 /// IDirect3DCubeTexture9::UnlockRect。
@@ -37,7 +37,7 @@ pub(super) fn lock_cube(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, level, out, re
 /// - 後: 面 `face` の段 `level` の [`unlock_level`] @test(sake::guests d3d9cube::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index)) -> Result<Reply, End>)]
 pub(super) fn unlock_cube(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, level): (ComObject, ValueType, Index)) -> Result<Reply, End> {
-    unlock_level(ctx, "IDirect3DCubeTexture9::UnlockRect", this.0, Place::of(face.0, level.0))
+    unlock_level(ctx, "IDirect3DCubeTexture9::UnlockRect", this.0, Place::of(Numbers { face: face.0, level: level.0 }))
 }
 
 /// IDirect3DCubeTexture9::AddDirtyRect。
@@ -48,5 +48,5 @@ pub(super) fn unlock_cube(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, level): (Com
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn add_dirty_cube_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, face, rect): (ComObject, ValueType, Va)) -> Result<Reply, End> {
-    soil_rect(ctx, "IDirect3DCubeTexture9::AddDirtyRect", this.0, Place::of(face.0, 0), rect)
+    soil_rect(ctx, "IDirect3DCubeTexture9::AddDirtyRect", this.0, Place::of(Numbers { face: face.0, level: 0 }), rect)
 }

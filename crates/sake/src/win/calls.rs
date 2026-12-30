@@ -206,7 +206,7 @@ impl Windows {
                 let reply = super::step::woken(loans, (&mut *self, &mut *env), entered, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
+            Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
                 let reply = (self.kernel32_steps()?.waited)(&mut ctx::Ctx::new(self, env, at), pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
@@ -399,9 +399,7 @@ impl Windows {
         if let Some((Pending::Leaf(dll), _)) = entry.pending {
             (self.leaf_waits(dll)?.forget)(loans, self, thread)?;
         }
-        if let Some((Pending::Section { cs }, _)) = entry.pending {
-            super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
-        }
+        self.own.kernel32.critical.thread_ended(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         self.own.kernel32.apcs.forget(thread);
         self.own.kernel32.waitables.thread_ended(&mut self.core.cycles, env.kernel, thread, (self.core.process, alive))?;
@@ -556,7 +554,7 @@ impl Windows {
         self.own.kernel32.profile_reads.clear();
         self.own.kernel32.profile_writes.clear();
         self.own.kernel32.launches.clear();
-        self.own.kernel32.sections.clear();
+        self.own.kernel32.critical.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

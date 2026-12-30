@@ -92,7 +92,31 @@ IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
 IMPORT void * WINAPI GetKeyboardLayout(DWORD thread);
 IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
+IMPORT BOOL WINAPI OemToCharA(const char *from, char *to);
+IMPORT BOOL WINAPI CharToOemA(const char *from, char *to);
+IMPORT BOOL WINAPI OemToCharBuffA(const char *from, char *to, DWORD length);
+IMPORT BOOL WINAPI CharToOemBuffA(const char *from, char *to, DWORD length);
+IMPORT char *WINAPI CharLowerA(char *text);
+IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharLowerW(WCHAR *text);
+IMPORT DWORD WINAPI CharLowerBuffW(WCHAR *text, DWORD length);
+IMPORT char *WINAPI CharUpperA(char *text);
+IMPORT DWORD WINAPI CharUpperBuffA(char *text, DWORD length);
+IMPORT WCHAR *WINAPI CharUpperW(WCHAR *text);
+IMPORT DWORD WINAPI CharUpperBuffW(WCHAR *text, DWORD length);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
+IMPORT BOOL WINAPI IsCharAlphaA(char c);
+IMPORT BOOL WINAPI IsCharAlphaNumericA(char c);
+IMPORT BOOL WINAPI IsCharAlphaNumericW(WCHAR c);
+IMPORT BOOL WINAPI IsCharUpperW(WCHAR c);
+IMPORT BOOL WINAPI IsCharLowerW(WCHAR c);
+IMPORT BOOL WINAPI IsCharUpperA(char c);
+IMPORT BOOL WINAPI IsCharLowerA(char c);
+IMPORT BOOL WINAPI SetRect(RECT *rect, int left, int top, int right, int bottom);
+IMPORT BOOL WINAPI CopyRect(RECT *to, const RECT *from);
+IMPORT BOOL WINAPI IsRectEmpty(const RECT *rect);
+IMPORT BOOL WINAPI UnionRect(RECT *to, const RECT *first, const RECT *second);
+IMPORT BOOL WINAPI SubtractRect(RECT *to, const RECT *first, const RECT *second);
 IMPORT UINT WINAPI GetDoubleClickTime(void);
 IMPORT UINT WINAPI GetCaretBlinkTime(void);
 IMPORT LONG WINAPI GetMessageTime(void);
@@ -329,6 +353,19 @@ static void keys(void) {
     line("to_ascii", (DWORD)ToAscii(0x41, 0x1e, state_table, chars, 0));
     line("char", chars[0]);
     line("alpha", IsCharAlphaW('a') * 2 + IsCharAlphaW('1'));
+    line("alpha_a", IsCharAlphaA('a') * 2 + IsCharAlphaA('1'));
+    line("alnum", IsCharAlphaNumericA('1') * 2 + IsCharAlphaNumericW('_'));
+    line("upper", IsCharUpperA('A') * 8 + IsCharUpperW('a') * 4 + IsCharLowerA('a') * 2 + IsCharLowerW('A'));
+    RECT first, second, out;
+    line("set_rect", SetRect(&first, 1, 2, 30, 40));
+    line("copy_rect", CopyRect(&second, &first));
+    line("copied_bottom", second.bottom);
+    SetRect(&second, 10, 0, 50, 20);
+    line("union_rect", UnionRect(&out, &first, &second));
+    line("union_right", out.right);
+    line("subtract_rect", SubtractRect(&out, &first, &second));
+    line("subtract_bottom", out.bottom);
+    line("rect_empty", IsRectEmpty(&out));
     line("double_click", GetDoubleClickTime());
     line("caret_blink", GetCaretBlinkTime());
 }
@@ -457,6 +494,25 @@ static void monitors(void) {
 }
 
 /* ほかの三つの登録の関数も、64 ビットの構造体を読む。 */
+/* 一バイトの写し (大文字と小文字、OEM と ANSI)。 */
+static void copies(void) {
+    char text[4] = {'a', 'B', 'c', 0};
+    char other[4] = {0, 0, 0, 0};
+    WCHAR wide[4] = {'a', 'B', 'c', 0};
+    line("char_upper_a", CharUpperA(text) == text && text[0] == 'A' && text[2] == 'C');
+    line("char_lower_a", CharLowerA(text) == text && text[0] == 'a' && text[1] == 'b');
+    line("char_upper_buff_a", CharUpperBuffA(text, 3));
+    line("char_lower_buff_a", CharLowerBuffA(text, 3));
+    line("char_upper_w", CharUpperW(wide) == wide && wide[0] == 'A' && wide[2] == 'C');
+    line("char_lower_w", CharLowerW(wide) == wide && wide[0] == 'a' && wide[1] == 'b');
+    line("char_upper_buff_w", CharUpperBuffW(wide, 3));
+    line("char_lower_buff_w", CharLowerBuffW(wide, 3));
+    line("oem_to_char", OemToCharA(text, other) && other[0] == 'a' && other[2] == 'c');
+    line("char_to_oem", CharToOemA(text, other) && other[1] == 'b');
+    line("oem_to_char_buff", OemToCharBuffA(text, other, 3) && other[2] == 'c');
+    line("char_to_oem_buff", CharToOemBuffA(text, other, 3) && other[0] == 'a');
+}
+
 static void classes(HINSTANCE instance) {
     static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
     WNDCLASSW w = {0};
@@ -493,6 +549,7 @@ void entry(void) {
     menus();
     clipboard();
     monitors();
+    copies();
     DestroyWindow(window);
     ExitProcess(42);
 }

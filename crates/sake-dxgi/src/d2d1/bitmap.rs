@@ -1,28 +1,26 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
 use sake_d2d1_core::surface::CANNOT_DRAW;
-use sake_geom::Point;
-use sake_d2d1_core::places::{First, Line, Pixels, Table, per_dip};
-use sake_num::{Absent, OrAbsent as _};
-use sake_raster::geom::Size;
+use sake_d2d1_core::bitmaps::{Held, copy, fill_rows};
+use sake_d2d1_core::places::per_dip;
 use sake_save::Save;
 use super::D2d1;
-use super::factory::{E_INVALIDARG, raw, reals, refuse};
-use super::form::{self, Format, LARGEST, count};
+use super::factory::{E_INVALIDARG, reals, refuse};
+use super::form::{self, LARGEST};
 use super::image::{Area, Image};
 use super::object::{Object, Thing, given, stranger, thing};
-use super::state::structure;
-use super::target::{RECREATE_TARGET, keep, optional, target};
+use super::target::{RECREATE_TARGET, keep, target};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
+use sake::win::step::{Guest, halted};
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
+
+pub(super) mod view;
 
 /// D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。
 const CLIPPED: u32 = 0x8899_0017;
@@ -75,26 +73,6 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
     }
 }
 
-/// ビットマップの答える大きさと形式と点の数。面のビットマップにもある。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Look {
-    pixels: [u32; 2],
-    format: Format,
-    /// 1/96 インチあたりの画素の数。合わせた描画先のビットマップでは、点の数から出した値と違うことがある。
-    scale: [Real; 2],
-    dots: [Real; 2],
-}
-
-/// 方法 `api` を呼んだビットマップ `this` の大きさと形式と点の数。
-fn look(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
-    Ok(if let Thing::Shared(shared) = thing(dll, api, this)?.1 {
-        Look { pixels: shared.pixels, format: shared.format, scale: per_dip(shared.dots), dots: shared.dots }
-    } else {
-        let held = bitmap(dll, api, this)?;
-        Look { pixels: held.image.pixels(), format: held.image.format(), scale: held.scale, dots: held.dots }
-    })
-}
-
 /// ID2D1RenderTarget::CreateBitmap。
 ///
 /// # 契約
@@ -121,135 +99,13 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let mut image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    if from.get() != 0
-        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels.into()), (from, pitch.0))?
-    {
-        return Ok(raised);
+    if from.get() != 0 {
+        let (process, at) = (ctx.process(), ctx.at());
+        if let Err(halt) = fill_rows(&mut Guest::new(ctx.env(), process), &mut image, Area::whole(pixels.into()), (from, pitch.0)) {
+            return halted(API, at, halt);
+        }
     }
     keep(ctx, API, this.0, Thing::Bitmap(Bitmap::plain(image, dots)), out)
-}
-
-/// 一行 `pitch` バイトで番地 `from` から並ぶ画素を、`image` の範囲 `area` に写す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 範囲と画素の重なる所だけを行ごとに読んで写す。触れられなければ access violation の答え @test(sake::guests d2dpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &mut Image, Area, (Va, u32)) -> Result<Result<(), Reply>, End>)]
-fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, pitch): (Va, u32)) -> Result<Result<(), Reply>, End> {
-    let area = area.intersect(Area::whole(image.pixels().into()));
-    let Size { width: across, height: down } = area.sides();
-    if across == 0 {
-        return Ok(Ok(()));
-    }
-    let mut bytes = vec![0; Line { across: host_len(across), each: image.format().bytes() }.bytes()];
-    for row in 0..down {
-        let (process, at) = (ctx.process(), ctx.at());
-        if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: from.get(), stride: pitch }.at(row)), &mut bytes).or_raise(at)? {
-            return Ok(Err(raised));
-        }
-        image.put_row(Point { x: area.left, y: First(area.top).row(row) }, &bytes);
-    }
-    Ok(Ok(()))
-}
-
-/// NULL でもよい範囲 (D2D1_RECT_U) の番地 `from` を読む。NULL なら `pixels` の全て。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば範囲、触れられなければ access violation の答え @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [u32; 2]) -> Result<Result<Area, Reply>, End>)]
-fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Result<Area, Reply>, End> {
-    Ok(optional::<4>(ctx, from)?.map(|area| area.map(|[left, top, right, bottom]| Area { left, top, right, bottom }).absent(Absent::Omitted, Area::whole(pixels.into()))))
-}
-
-/// ID2D1Bitmap::GetSize。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
-/// - 後: 1/96 インチの幅と高さを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetSize";
-    let held = look(ctx.dll(), API, this.0)?;
-    structure(ctx, API, out, &raw(Pixels(held.pixels.map(count)).dips(held.scale)))
-}
-
-/// ID2D1Bitmap::GetPixelSize。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
-/// - 後: 画素の幅と高さを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetPixelSize";
-    let pixels = look(ctx.dll(), API, this.0)?.pixels;
-    structure(ctx, API, out, &pixels)
-}
-
-/// ID2D1Bitmap::GetPixelFormat。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
-/// - 後: 形式と透けの扱いを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetPixelFormat";
-    let format = look(ctx.dll(), API, this.0)?.format;
-    structure(ctx, API, out, &[format.code, format.alpha])
-}
-
-/// ID2D1Bitmap::GetDpi。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
-/// - 後: 横と縦の一インチの点の数を書く @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::GetDpi";
-    let dots = look(ctx.dll(), API, this.0)?.dots;
-    super::state::write_dots(ctx, API, [across, down], dots)
-}
-
-/// ID2D1Bitmap::CopyFromBitmap。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `End`
-/// - 後: 元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn copy_from_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::CopyFromBitmap";
-    bitmap(ctx.dll(), API, this.0)?;
-    let image = bitmap(ctx.dll(), API, from.0)?.image.clone();
-    if this == from {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    copy(ctx, API, (this.0, point), &image, source)
-}
-
-/// 画素 `image` の範囲 `source` を、ビットマップ `this` の位置 `point` へ写す。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでなければ `End`
-/// - 後: 重なる所だけを写して S_OK。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, Va), &Image, Va) -> Result<Reply, End>)]
-fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va), image: &Image, source: Va) -> Result<Reply, End> {
-    let point = match optional::<2>(ctx, point)? {
-        Ok(point) => point.absent(Absent::Omitted, [0, 0]),
-        Err(raised) => return Ok(raised),
-    };
-    let area = match area(ctx, source, image.pixels())? {
-        Ok(area) => area,
-        Err(raised) => return Ok(raised),
-    };
-    let held = change(ctx, api, this)?;
-    if held.image.format() != image.format() {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    held.image.copy(point.into(), image, area);
-    Ok(Reply::Return(S_OK))
 }
 
 /// ID2D1Bitmap::CopyFromRenderTarget。
@@ -273,25 +129,10 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     }
     let Some(drawn) = super::target::target(ctx.dll(), API, from.0)?.place.bitmap() else { return Ok(Reply::Return(RECREATE_TARGET)) };
     let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
-    copy(ctx, API, (this.0, point), &image, source)
-}
-
-/// ID2D1Bitmap::CopyFromMemory。
-///
-/// # 契約
-/// - 拒む: ビットマップのポインタでないか、NULL の画素なら `End`
-/// - 後: 番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, pitch): (ComObject, Va, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Bitmap::CopyFromMemory";
-    given(API, &[from])?;
-    let pixels = bitmap(ctx.dll(), API, this.0)?.image.pixels();
-    let area = match area(ctx, place, pixels)? {
-        Ok(area) => area,
-        Err(raised) => return Ok(raised),
-    };
-    let mut image = change(ctx, API, this.0)?.image.take();
-    let loaded = fill_rows(ctx, &mut image, area, (from, pitch.0));
-    change(ctx, API, this.0)?.image = image;
-    Ok(Reply::after(loaded?, Reply::Return(S_OK)))
+    let (process, at) = (ctx.process(), ctx.at());
+    let (dll, _, _, env) = ctx.layers();
+    match copy(Held { bitmaps: dll, guest: Guest::new(env, process) }, (this, point), &image, source) {
+        Ok(answer) => Ok(Reply::Return(answer.value)),
+        Err(halt) => halted(API, at, halt),
+    }
 }

@@ -3,6 +3,7 @@
 //! 列挙は [`FontWalk::begin`] だけが始める。測った一覧の書体は、機械に有るフォント ([`sake::run::FontList`]) に絞ってから渡すので、
 //! 絞らない一覧を呼び戻しへ渡す道は無い。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use super::{FAMILY_ROWS_932, Table, WIDE_FAMILY_ROWS, rows_of, wide};
 use sake::run::CodePage;
@@ -43,7 +44,7 @@ fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
 /// - 後: 名前を [`held`] で選べれば真 @test(the_supplied_list_shows_only_faces_with_files) @test(every_listed_face_is_found_by_its_name)
 fn has_file(gdi: &Gdi, page: CodePage, table: Table, index: u16) -> bool {
     face(page, table, index).is_some_and(|name| {
-        let want: Vec<u16> = name.strip_prefix(&[u16::from(b'@')]).unwrap_or(&name).iter().copied().map(upper).collect();
+        let want: Vec<u16> = name.strip_prefix(&[u16::from(b'@')]).absent(Absent::Omitted, &name).iter().copied().map(upper).collect();
         held(&gdi.system, &want, page).is_some()
     })
 }

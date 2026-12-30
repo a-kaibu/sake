@@ -1,6 +1,3 @@
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_kernel32_core::sessions::{Clock, Server};
 use sake_ordered::BTreeMap;
@@ -20,16 +17,12 @@ fn memory() -> BTreeMap<u32, u8> {
 
 const BLOCK: u32 = 8192;
 
-fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
-    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
-}
-
 fn word(memory: &BTreeMap<u32, u8>, at: u32) -> u32 {
     u32::from_le_bytes(core::array::from_fn(|index| memory.get(&at.saturating_add(u32::try_from(index).unwrap_or(0))).copied().unwrap_or(0)))
 }
 
 fn querying<'a>(memory: &'a mut BTreeMap<u32, u8>, servers: &'a Servers) -> Querying<'a> {
-    Querying { guest: guest(memory), servers, clock: Clock { started: 1, now: 2 } }
+    Querying { guest: Guest::sole(memory), servers, clock: Clock { started: 1, now: 2 } }
 }
 
 fn done<A, N>(step: Result<Step<A, N>, Halt>) -> Option<Answer> {
@@ -40,8 +33,8 @@ fn done<A, N>(step: Result<Step<A, N>, Halt>) -> Option<Answer> {
 }
 
 fn open(memory: &mut BTreeMap<u32, u8>, servers: &mut Servers, name: u32, handle: u32) -> Option<Answer> {
-    let Ok(Step::Ask(Block { size: 4 }, next)) = Open::<false>::start(Serving { guest: guest(memory), servers }, (Va::new(name),)) else { return None };
-    done(Open::<false>::resume(Serving { guest: guest(memory), servers }, next, Some(handle)))
+    let Ok(Step::Ask(Block { size: 4 }, next)) = Open::<false>::start(Serving { guest: Guest::sole(memory), servers }, (Va::new(name),)) else { return None };
+    done(Open::<false>::resume(Serving { guest: Guest::sole(memory), servers }, next, Some(handle)))
 }
 
 proptest! {
@@ -55,25 +48,25 @@ proptest! {
         prop_assert_eq!(open(&mut memory, &mut servers, 4200, handle), Some(Answer::fail(WinError::SUCCESS, handle)));
         prop_assert_eq!(servers.of(Va::new(handle)), Ok(Server::named(&units, "SAKE")));
         prop_assert!(servers.of(Va::new(other)).is_err());
-        let unopened = Close::start(Serving { guest: guest(&mut memory), servers: &mut servers }, (Va::new(other),));
+        let unopened = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(other),));
         prop_assert!(unopened.is_err());
-        let Ok(Step::Ask(Release { block }, next)) = Close::start(Serving { guest: guest(&mut memory), servers: &mut servers }, (Va::new(handle),)) else {
+        let Ok(Step::Ask(Release { block }, next)) = Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(handle),)) else {
             return Err(TestCaseError::fail("閉じられない"));
         };
         prop_assert_eq!(block, handle);
-        prop_assert_eq!(done(Close::resume(Serving { guest: guest(&mut memory), servers: &mut servers }, next, true)), Some(Answer::new(0)));
+        prop_assert_eq!(done(Close::resume(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, next, true)), Some(Answer::new(0)));
         prop_assert!(servers.of(Va::new(handle)).is_err());
-        prop_assert_eq!(done(Close::start(Serving { guest: guest(&mut memory), servers: &mut servers }, (Va::new(0),))), Some(Answer::new(0)));
+        prop_assert_eq!(done(Close::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(0),))), Some(Answer::new(0)));
     }
 
     #[test]
     fn freeing_memory(address in any::<u32>(), freed in any::<bool>()) {
         let (mut memory, mut servers) = (memory(), Servers::default());
-        let first = Free::start(Serving { guest: guest(&mut memory), servers: &mut servers }, (Va::new(address),));
+        let first = Free::start(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, (Va::new(address),));
         match first {
             Ok(Step::Ask(Release { block }, next)) => {
                 prop_assert_eq!(block, address);
-                let answer = done(Free::resume(Serving { guest: guest(&mut memory), servers: &mut servers }, next, freed));
+                let answer = done(Free::resume(Serving { guest: Guest::sole(&mut memory), servers: &mut servers }, next, freed));
                 prop_assert_eq!(answer, freed.then(|| Answer::new(0)));
             }
             other => prop_assert!(address == 0 && done(other) == Some(Answer::new(0))),

@@ -1,4 +1,4 @@
-//! スレッドの IME の入り切り (user32 の WINNLSEnableIME) と、入力文脈の変化の知らせ (既定の IME のウィンドウは [`super::imewnd`])。
+//! スレッドの IME の入り切り (user32 の WINNLSEnableIME)。既定の IME のウィンドウは [`super::imewnd`]、入力文脈の変化の知らせは imm32。
 //!
 //! 1252 の Windows (CI、guest/winnls.golden) の WINNLSEnableIME は、いつも FALSE と ERROR_CALL_NOT_IMPLEMENTED で何も送らない。
 //!
@@ -20,12 +20,12 @@ use sake::win::args::Bool32;
 use sake::end::End;
 use sake::win::Reply;
 use sake::run::CodePage;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, FALSE, unsupported};
 use crate::cases::User32Case;
 use sake_user32_core::ask::AskCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT};
+use crate::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_SETCONTEXT};
 use crate::{Hwnd, User};
 
 /// IME の入り切りの関数。
@@ -133,23 +133,6 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
         Switch::Silent => ctx.fail(WinError::SUCCESS, u32::from(was)),
         Switch::Untouched => Ok(Reply::Return(u32::from(was))),
     }
-}
-
-/// 入力文脈の変化を、フォーカスのあるウィンドウ `target` へ WM_IME_NOTIFY で知らせ、TRUE と最後のエラー 0 で終える (imm32)。
-///
-/// # 契約
-/// - 拒む: 列を始められなければ `End`
-/// - 後: `notices` の順に WM_IME_NOTIFY (lParam は 0) を送ってから TRUE。最後のエラーは送る度の前と終わりに 0 @test(sake::guests imewnd_matches_japanese_windows) @test(sake::guests imestatus_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
-pub fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let mut steps = Vec::new();
-    for code in notices.into_iter().flatten() {
-        steps.push(Step::Succeed);
-        steps.push(Step::tell(target, Words { message: WM_IME_NOTIFY, wparam: code, lparam: 0 }));
-    }
-    steps.push(Step::Succeed);
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
 impl User {
