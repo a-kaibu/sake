@@ -13,7 +13,9 @@ mod interop;
 mod radial;
 mod targets;
 
-pub use self::dc::ID2D1DCRENDERTARGET;
+use crate::d2d1::handing::handing;
+use sake_d2d1_core::handing::{GetBlockParams, SetBlockParams};
+use self::dc::ID2D1DCRENDERTARGET;
 pub use self::factory::ID2D1FACTORY2;
 pub use self::geometry::{ID2D1RECTANGLEGEOMETRY, ID2D1ROUNDEDRECTANGLEGEOMETRY, ID2D1ELLIPSEGEOMETRY, ID2D1GEOMETRYGROUP, ID2D1TRANSFORMEDGEOMETRY, ID2D1PATHGEOMETRY1, ID2D1GEOMETRYSINK, ID2D1STROKESTYLE1};
 pub use self::layer::ID2D1LAYER;
@@ -30,7 +32,6 @@ use super::layout::{query_renderer, renderer_glyph_run};
 use super::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
 use super::object::{add_ref, query_interface, release};
-use super::style::{get_text_rendering_params, set_block_params};
 use super::figures::figures;
 use sake_d2d1_core::figures::{get_description, set_description};
 use sake::win::api::api;
@@ -82,8 +83,8 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", narrow pure(figures) get_description)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", narrow pure(figures) set_description)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", set_block_params)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", get_text_rendering_params)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", narrow step(handing) SetBlockParams)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", narrow step(handing) GetBlockParams)),
         Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),
         Slot::Missing("ID2D1DrawingStateBlock1::SetDescription1"),
     ],

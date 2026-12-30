@@ -8,7 +8,7 @@ use sake::guest::Va;
 use sake::win::api::unsupported;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use super::{Body, Object, Thing};
+use super::{Object, Thing};
 use super::unknown::SHARED_DEVICE_REFS;
 
 /// 方法 `api` を、その方法を持つオブジェクトでないポインタで呼んだ終わり。
@@ -19,14 +19,6 @@ pub(in crate::d2d1) fn stranger(api: &'static str) -> End {
 /// 方法 `api` のポインタの引数 `pointers` に NULL が無いことを確かめる。
 pub(in crate::d2d1) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
     if pointers.iter().any(|pointer| pointer.get() == 0) { Err(unsupported(api, D2d1Case::NullPointer)) } else { Ok(()) }
-}
-
-/// 方法 `api` を呼んだ `this` の、工場の作った物の状態。
-pub(in crate::d2d1) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
-    match dll.objects.kind_ref(this) {
-        Some(Object::Made(factory, body)) => Ok((*factory, body)),
-        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
-    }
 }
 
 /// 番地 `this` の装置の物と、その装置。
