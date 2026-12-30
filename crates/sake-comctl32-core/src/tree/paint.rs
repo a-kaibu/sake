@@ -1,6 +1,7 @@
 //! 木の絵 (Windows 実機 guest/treepaint.golden)。
 //!
 //! - 親の WM_CTLCOLOREDIT のブラシで塗ったクライアントに、見える行を上から描く。行は左端から名前の右端までを窓の地の色で塗る。
+//!   線があるときの木の最初の根の項目だけは、名前の左側の一番上の 1 行を塗らずに残す。
 //! - 線 (TVS_HASLINES) は、座標が偶数の画素の点線。縦の線は項目の段の列を通り、横の線は列から名前の左端まで。
 //! - 開くボタン (TVS_HASBUTTONS) は列を中心にした一辺 9 の枠で、横の棒と、畳んでいれば縦の棒。
 //! - 行の中の列の中心は上の端から 10。線があるときの木の最初の根の項目だけは 8。
@@ -210,8 +211,15 @@ impl Tree {
             if top >= look.client.height {
                 break;
             }
-            let right = self.text_left(item).saturating_add(self.text_width(item));
-            out.push(Draw::Fill(Rect { left: 0, top, right, bottom: top.saturating_add(self.metrics.height) }, Ink::Window));
+            let left = self.text_left(item);
+            let whole = Rect { left: 0, top, right: left.saturating_add(self.text_width(item)), bottom: top.saturating_add(self.metrics.height) };
+            if look.lines && left > 0 && self.roots.first() == Some(&item) {
+                // 線がある木の最初の根の項目は、名前の左側の上の端の 1 行を塗らない (guest/treepaint.golden の tinted)。
+                out.push(Draw::Fill(Rect { left, ..whole }, Ink::Window));
+                out.push(Draw::Fill(Rect { top: top.saturating_add(1), right: left, ..whole }, Ink::Window));
+            } else {
+                out.push(Draw::Fill(whole, Ink::Window));
+            }
             self.branches(&mut out, item, top, look.lines);
             self.label(&mut out, item, top, look)?;
             top = top.saturating_add(self.metrics.height);

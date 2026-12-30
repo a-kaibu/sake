@@ -33,6 +33,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         field("msg", msg);
         put("\r\n");
     }
+    /* 既定の手続きの WM_CONTEXTMENU は、点が見出しの上ならシステムメニューを開いて待つ。 */
+    if (msg == 0x007Bu) {
+        return 0;
+    }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
