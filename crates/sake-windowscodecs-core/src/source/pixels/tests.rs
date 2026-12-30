@@ -1,5 +1,7 @@
 use proptest::prelude::*;
-use sake_image::{Format, Size};
+use sake_image::{Format, Size, Turn};
+use sake_ordered::BTreeMap;
+
 
 use super::*;
 use crate::bitmap::{Bitmap, Held, Pixels};
@@ -8,6 +10,7 @@ use crate::object::{Face, Object};
 use crate::refusal::{Refusal, code};
 use crate::source::Objects;
 use crate::testing::{blank_word, holding};
+use crate::turned::Plan;
 
 const THIS: u32 = 0x1000;
 const OUT: u32 = 0x4000;
@@ -42,5 +45,30 @@ proptest! {
         } else {
             prop_assert!(copied);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn turned_rows_change_only_their_pixels(width in 1_u32..5, height in 1_u32..5) {
+        let turn = Turn::of_options(1);
+        let under = Size { width, height };
+        let plan = Plan::new(turn, Format::Bgra32, [0, 0, height.cast_signed(), width.cast_signed()], under);
+        let (mut objects, mut memory) = (Objects::default(), BTreeMap::default());
+        memory.extend((0x1000_u32..0x1200).map(|at| (at, 1_u8)));
+        memory.extend((OUT..OUT + 0x200).map(|at| (at, 0xcc_u8)));
+        let copying = Copying { source: THIS, plan, out: OUT, stride: 32, block: 0x1000, done: 0 };
+        let written = turned_out(&mut holding(&mut objects, &mut memory).guest, copying);
+        prop_assert!(written.is_ok());
+        let past = memory.iter().filter(|&(&at, _)| at >= OUT && at.wrapping_sub(OUT) % 32 >= height.saturating_mul(4)).all(|(_, &byte)| byte == 0xcc);
+        prop_assert!(past);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_row_is_rounded_up_to_bytes(width in 0_u32..1000) {
+        prop_assert_eq!(row_len(Format::BlackWhite, width), usize::try_from(width.div_ceil(8)).map_err(|_| Refusal::ValueOverflow));
+        prop_assert_eq!(row_len(Format::Bgr24, width), usize::try_from(width.saturating_mul(3)).map_err(|_| Refusal::ValueOverflow));
     }
 }

@@ -1,6 +1,7 @@
 //! 源の行を作る。
 
 use super::*;
+pub(crate) use sake_windowscodecs_core::source::pixels::row_len;
 
 /// 詰めた行の画素。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -9,15 +10,6 @@ pub(crate) struct Rows {
     pub bytes: Vec<u8>,
     /// 行の終わりのバイトの、画素の無いビットも写したものか。偽なら、写し先のそのビットは変えない。
     pub whole: bool,
-}
-
-/// 一行のバイト数。
-///
-/// # 契約
-/// - 拒む: 番目に収まらなければ VALUEOVERFLOW
-/// - 後: 詰めた一行のバイト数 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-pub(crate) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
-    usize::try_from(format.row_bytes(width)).map_err(|_| Refusal::ValueOverflow)
 }
 
 /// 源の矩形の画素を読む。
