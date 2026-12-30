@@ -46,6 +46,7 @@ pub mod mapping;
 pub mod marks;
 pub mod window;
 pub mod windows;
+pub mod wintext;
 pub mod border;
 pub mod paints;
 pub mod update;

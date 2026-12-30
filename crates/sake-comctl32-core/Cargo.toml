@@ -12,6 +12,7 @@ description = "comctl32 の、ゲストにも実行にも触れない計算"
 flux-rs.workspace = true
 sake-geom.workspace = true
 sake-num.workspace = true
+sake-ordered.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-winapi.workspace = true
