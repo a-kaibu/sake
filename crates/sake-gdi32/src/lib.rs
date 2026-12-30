@@ -15,6 +15,7 @@ pub use sake_gdi32_core::colorref;
 pub mod api;
 pub mod buffer;
 pub use sake_gdi32_core::dc::Lent;
+mod asked;
 mod charset;
 mod colorspace;
 mod dc;
@@ -248,7 +249,6 @@ impl Default for Gdi {
         Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
-
 
 impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。

@@ -485,7 +485,7 @@ process_globals = []
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
-dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered", "sake-shape"]
+dependencies = ["sake-winapi", "sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered", "sake-shape"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -516,7 +516,7 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-font", "sake-geom", "sake-gdiplus-rules", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-vector", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-font", "sake-geom", "sake-gdiplus-rules", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-vector", "sake-winapi", "sake-winfiles"]
 optional = ["proptest", "kome", "sake-testkit"]
 unsafe = false
 host_io = []

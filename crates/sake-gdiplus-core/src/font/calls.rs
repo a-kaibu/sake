@@ -15,7 +15,7 @@ use crate::objects::{answer, give_nothing, held, refused};
 
 mod collection;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use collection::{get_family_count, get_family_list, new_installed_collection, new_private_collection};
 

@@ -2068,6 +2068,7 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2136,6 +2137,7 @@ dependencies = [
  "sake-testkit",
  "sake-vector",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

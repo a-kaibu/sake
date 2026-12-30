@@ -20,6 +20,7 @@ sake-ordered.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true
 sake-winapi.workspace = true
+sake-winfiles.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

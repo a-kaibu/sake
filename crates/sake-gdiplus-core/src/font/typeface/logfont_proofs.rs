@@ -1,6 +1,7 @@
 //! LOGFONT の高さと太さの、全ての値についての性質。
 
-use super::{Selected, em_of, is_bold};
+use super::logfont::{em_of, is_bold};
+use crate::font::machine::Selected;
 
 /// 太字の境は 550 で、400 より 2^31 以上小さい太さは、符号が替わって太字になる。
 #[kani::proof]

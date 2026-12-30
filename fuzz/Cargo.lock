@@ -1157,6 +1157,7 @@ dependencies = [
  "sake-shape",
  "sake-tablegen",
  "sake-win16",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1220,6 +1221,7 @@ dependencies = [
  "sake-tablegen",
  "sake-vector",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
