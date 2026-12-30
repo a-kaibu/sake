@@ -17,6 +17,7 @@ pub mod frames;
 pub mod factory;
 pub mod figures;
 pub mod handing;
+pub mod hosted;
 pub mod held;
 pub mod image;
 pub mod interfaces;
