@@ -129,7 +129,7 @@ impl Pieces {
     /// 部分 `text` を足す。
     ///
     /// # 契約
-    /// - 後: 空でなければ文字列の後ろに足し、切れ方を覚えた @test(sake::guests cryptenc::the_default_host_matches_windows)
+    /// - 後: 空でなければ文字列の後ろに足し、切れ方を覚えた @test(sake::guests cryptroom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &[u8], Cut))]
     fn push(&mut self, text: &[u8], cut: Cut) {
         if !text.is_empty() {
@@ -141,7 +141,7 @@ impl Pieces {
     /// 足りない大きさ `capacity` の入れ物に書く字 (終わりの 0 も) と、返す長さ。
     ///
     /// # 契約
-    /// - 後: 字は `capacity` 個まで。長さは `capacity` か、切れて良い部分が全て入っていれば終わりの 0 を含む長さ @kani(crypt_short_pieces) @test(short_text_fits_the_buffer) @test(sake::guests cryptenc::the_default_host_matches_windows)
+    /// - 後: 字は `capacity` 個まで。長さは `capacity` か、切れて良い部分が全て入っていれば終わりの 0 を含む長さ @kani(crypt_short_pieces) @test(short_text_fits_the_buffer) @test(sake::guests cryptroom::the_default_host_matches_windows)
     #[must_use]
     pub fn short(&self, capacity: usize) -> (Vec<u8>, usize) {
         let mut placed = 0usize;
@@ -191,7 +191,7 @@ fn percent_escaped(text: &[u8]) -> Vec<u8> {
 /// `data` を書式 `style` で書いた文字列 (終わりの 0 を含まない)。
 ///
 /// # 契約
-/// - 後: 書式の文字列と、足りない入れ物での切れ方 @test(written_text_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows)
+/// - 後: 書式の文字列と、足りない入れ物での切れ方 @test(written_text_reads_back) @test(sake::guests cryptenc::the_default_host_matches_windows) @test(sake::guests cryptroom::the_default_host_matches_windows)
 #[must_use]
 pub fn pieces(data: &[u8], style: Style) -> Pieces {
     let mut out = Pieces::default();

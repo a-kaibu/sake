@@ -12,18 +12,10 @@ use super::Smoothing;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;
-use sake_gdi32_core::typeset::{self, Bitmap, Blend, Setting, Solid, Spacing};
+use sake_gdi32_core::typeset::{self, Bitmap, Blend, Setting, Solid};
 use sake_geom::Point;
 
 pub(super) use sake_gdi32_core::typeset::{Laid, Marks, Pace};
-
-/// 幅 `width` の文字を、文字の間隔 `extra` で描く時の進み。
-///
-/// # 契約
-/// - 後: [`typeset::spaced`] @test(sake::guests textpace::the_default_host_matches_windows)
-pub(in crate::text) const fn spaced(width: i64, extra: i64) -> i64 {
-    typeset::spaced(Spacing { width, extra })
-}
 
 /// メモリのフォントのグリフの列 `glyphs` を並べる。
 ///

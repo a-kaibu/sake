@@ -63,6 +63,46 @@ fn a_run_on_main_leaves_runners_for_pull_requests() {
     assert_eq!(crowding(&format!("{capped}{free}")), 1);
 }
 
+/// ci.yml のジョブ `job` の打ち切りの分。
+fn minutes(job: &str) -> Option<u64> {
+    let ci = include_str!("../../../../.github/workflows/ci.yml");
+    let (_, body) = ci.split_once(&format!("\n  {job}:\n"))?;
+    body.split_once("timeout-minutes: ")?.1.lines().next()?.parse().ok()
+}
+
+/// 全件の run の実測は、試験の一組も Windows の照合も 50 分あまり。打ち切りがそれより短いと、毎朝の run が終わらない。
+#[test]
+fn a_full_run_has_time_to_finish() {
+    for job in ["test", "windows"] {
+        assert!(minutes(job).is_some_and(|minutes| minutes >= 75), "{job}");
+    }
+}
+
+/// `workflow` のジョブのうち、Rust か Kani を用意するのに、ゲストを作る LLVM を用意しないもの。
+fn without_llvm(workflow: &str) -> Vec<&str> {
+    let jobs = workflow.split_once("\njobs:\n").map_or("", |(_, jobs)| jobs);
+    let mut bodies: Vec<(&str, bool, bool)> = Vec::new();
+    for line in jobs.lines() {
+        if let Some(name) = line.strip_prefix("  ").filter(|name| !name.starts_with([' ', '#'])).and_then(|name| name.strip_suffix(':')) {
+            bodies.push((name, false, false));
+        }
+        let Some((_, action)) = line.split_once("uses: ./.github/actions/") else { continue };
+        let Some((_, builds, llvm)) = bodies.last_mut() else { continue };
+        *builds |= matches!(action, "rust" | "kani");
+        *llvm |= matches!(action, "llvm" | "test-tools");
+    }
+    bodies.into_iter().filter(|&(_, builds, llvm)| builds && !llvm).map(|(name, ..)| name).collect()
+}
+
+/// sake を作るジョブは sake-crt の build script が llvm-dlltool を呼ぶ。入れ忘れると、そのジョブが走る PR がすべて落ちる
+/// (Kani は #2388、Flux は #2400 で直した)。
+#[test]
+fn every_job_that_builds_rust_has_llvm() {
+    assert_eq!(without_llvm(include_str!("../../../../.github/workflows/ci.yml")), Vec::<&str>::new());
+    let broken = "on: x\njobs:\n  flux:\n      - uses: ./.github/actions/rust\n  ok:\n      - uses: ./.github/actions/kani\n      - uses: ./.github/actions/llvm\n";
+    assert_eq!(without_llvm(broken), ["flux"]);
+}
+
 const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
 /// ワークスペースの外の crate は本体の crate に依存し、本体の依存を変えると lock が古くなる。変えたディレクトリだけを調べると、古い lock が

@@ -1,8 +1,5 @@
 //! DPI を指定する寸法の関数の性質。
 
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Bool32, Flags, Index, Number};
@@ -12,10 +9,6 @@ use super::{is_nonclient, known_index, shares_nonclient, Framing, System, Templa
 
 /// RECT と構造の番地。
 const AT: u32 = 0x5000;
-
-fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
-    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
-}
 
 fn memory(words: &[u32]) -> BTreeMap<u32, u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).zip(AT..).map(|(byte, at)| (at, byte)).collect()
@@ -38,7 +31,7 @@ proptest! {
     fn the_window_holds_the_client_at_every_dpi(dpi in 1u32..480, menu in any::<bool>()) {
         let mut bytes = memory(&[100, 100, 300, 200]);
         let arguments = (Va::new(AT), Flags(0x00CF_0000), Bool32(u32::from(menu)), Flags(0), Number(dpi));
-        let answer = adjust(Framing { subsystem_major: 6, guest: guest(&mut bytes) }, arguments).expect("測った様式");
+        let answer = adjust(Framing { subsystem_major: 6, guest: Guest::sole(&mut bytes) }, arguments).expect("測った様式");
         prop_assert_eq!(answer.value, 1);
         let (left, top) = (word(&bytes, 0).cast_signed(), word(&bytes, 1).cast_signed());
         let (right, bottom) = (word(&bytes, 2).cast_signed(), word(&bytes, 3).cast_signed());
@@ -52,7 +45,7 @@ proptest! {
         let template = [0u32; 23];
         let templates = Templates { nonclient: &template, icon_title: &template, icon: &template };
         let mut bytes = memory(&template);
-        let answer = parameters(templates, guest(&mut bytes), (Flags(0x1F), Number(92), Va::new(AT), Number(dpi))).expect("測った大きさ");
+        let answer = parameters(templates, Guest::sole(&mut bytes), (Flags(0x1F), Number(92), Va::new(AT), Number(dpi))).expect("測った大きさ");
         prop_assert_eq!(answer.value, 1);
         let height = word(&bytes, 0).cast_signed();
         prop_assert!((-60..=0).contains(&height));

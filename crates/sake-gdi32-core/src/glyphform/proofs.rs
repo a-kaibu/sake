@@ -138,3 +138,14 @@ fn gdi_form_gray_sizes() {
     let plain = smoothing == Smoothing::Plain;
     assert_eq!(is_gray_measured(size, bold, smoothing), !bold && !plain && size.wide == size.tall && size.tall >= 9 && size.tall <= 72);
 }
+
+/// 任意の形と行の数と長さで、1 行はその形のバイト数、全体は行の数倍であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_shade_need() {
+    let (shade, count, width) = (shade(), kani::any::<u8>(), kani::any::<u8>());
+    let rows = core::iter::repeat_n(usize::from(width), usize::from(count));
+    let (stride, total) = shade.need(rows);
+    assert_eq!(stride, shade.stride(if count == 0 { 0 } else { usize::from(width) }));
+    assert_eq!(total, stride * usize::from(count));
+}

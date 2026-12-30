@@ -164,7 +164,7 @@ impl Sized<'_> {
         if self.bold {
             rows = rows.iter().map(Row::struck).collect();
         }
-        let right = rows.first().map_or(0, Row::right);
+        let right = rows.first().map(Row::right).absent(Absent::Empty, 0);
         Some(Stamp { step: self.step(glyph, (None, self.plain(glyph, 1)?))?, edge: letters::in_points(right), near: letters::in_points(rows.first().map(|row| row.left).absent(Absent::Empty, 0)), rows })
     }
 
@@ -195,7 +195,7 @@ impl Sized<'_> {
     /// - 拒む: 命令を実行した輪郭が無ければ `None`
     /// - 後: [`sixteenths`] の行 @test(sake::guests gdipstr::the_default_host_matches_windows)
     #[must_use]
-    pub fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
+    pub fn fine(&self, glyph: u16, at: sake_geom::Point<i64>) -> Option<Vec<Row>> {
         sixteenths(&self.outline(glyph)?, at)
     }
 
@@ -205,7 +205,7 @@ impl Sized<'_> {
     /// - 拒む: 命令を実行した輪郭が無いか、走査できなければ `None`
     /// - 後: 埋め込みのビットマップがある大きさでも輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     #[must_use]
-    pub fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
+    pub fn gray(&self, glyph: u16, at: sake_geom::Point<i64>) -> Option<Stamp> {
         let hinted = self.outline(glyph)?;
         Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), near: near(&hinted), rows: sixteenths(&hinted, at)? })
     }
@@ -245,7 +245,7 @@ fn drawn(hinted: &Hinted, samples: sake_geom::Size<i64>) -> Result<Option<Raster
 /// # 契約
 /// - 拒む: [`sampled`] の拒む輪郭なら `None`
 /// - 後: 画素ごとの、塗る標本の数 @test(sake::guests gdipstr::the_default_host_matches_windows)
-fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
+fn sixteenths(hinted: &Hinted, sake_geom::Point { x: right, y: down }: sake_geom::Point<i64>) -> Option<Vec<Row>> {
     let side = i64::from(FINE);
     let Some(raster) = drawn(hinted, sake_geom::Size { width: side, height: side }).ok()? else { return Some(Vec::new()) };
     raster.sixteenths(Spot { x: right, y: down })
@@ -256,7 +256,7 @@ fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
 /// # 契約
 /// - 後: 最も右の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
 fn edge(hinted: &Hinted) -> i64 {
-    hinted.contours.iter().flatten().map(|point| point.x).max().unwrap_or(0)
+    hinted.contours.iter().flatten().map(|point| point.x).max().absent(Absent::Empty, 0)
 }
 
 /// 命令を実行した輪郭 `hinted` の左の端の、画素の 1/64 の数。

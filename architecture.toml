@@ -264,8 +264,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-d3d12-core]
-about = "Direct3D 12 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-num", "sake-save", "sake-shader"]
+about = "Direct3D 12 の処理の関数と状態。実行の文脈を知らない"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-shader", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -286,7 +286,7 @@ process_globals = []
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -488,14 +488,11 @@ process_globals = []
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered", "sake-shape"]
 unsafe = false
-unexplained = 30
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-calculations = 60
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

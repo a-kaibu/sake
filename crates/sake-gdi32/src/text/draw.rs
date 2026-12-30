@@ -31,7 +31,6 @@ use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
-pub(super) use self::laid::spaced;
 use crate::{Brush, Hgdi, SYSTEM_FONT, mapping::Mapped as _};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};

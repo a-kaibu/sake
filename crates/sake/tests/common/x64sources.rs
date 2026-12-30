@@ -69,7 +69,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64stack.c"),
     include_str!("../../../../guest/userenv.c"),
     include_str!("../../../../guest/cryptdec.c"),
-    include_str!("../../../../guest/cryptenc.c"),
+    include_str!("../../../../guest/cryptenc.h"),
     include_str!("../../../../guest/threadname.c"),
     include_str!("../../../../guest/prng.c"),
     include_str!("../../../../guest/largepage.c"),
