@@ -12,7 +12,6 @@ use crate::letters::{Raster, pixels};
 
 #[cfg(test)]
 mod tests;
-
 mod lines;
 #[cfg(kani)]
 mod proofs;
