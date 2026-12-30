@@ -2,6 +2,8 @@
 //! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
 
+use sake::win::step;
+use sake_kernel32_core::pipe::naming as pipes;
 use sake::win::ctx::Ctx;
 use sake::end::End;
 use sake::guest::Va;
@@ -97,7 +99,11 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
 /// - 後: パイプの名前は [`crate::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(sake::guests japan::sjispath::the_japanese_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    if let Some(answer) = crate::pipe::named::look(ctx, api, Va::new(name), chars)? {
+    let pipe = match pipes::open::look(ctx, Va::new(name), chars) {
+        Ok(pipe) => pipe,
+        Err(halt) => return step::halted(api, ctx.at(), halt),
+    };
+    if let Some(answer) = pipe {
         return match answer {
             Ok(attributes) => Ok(Reply::Return(attributes)),
             Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),

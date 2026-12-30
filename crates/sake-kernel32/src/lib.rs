@@ -36,6 +36,7 @@ pub mod mapping;
 pub mod marks;
 pub mod memcounters;
 pub mod mutex;
+pub mod named_pipes;
 pub mod names;
 pub mod notice;
 pub mod notify;
@@ -191,7 +192,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &overlapped::APIS,
     &pipe::APIS,
     &pipe::ops::APIS,
-    &pipe::named::APIS,
+    &named_pipes::APIS,
     &pipe::waits::APIS,
     &pointer::APIS,
     &ports::APIS,

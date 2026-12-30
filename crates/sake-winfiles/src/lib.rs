@@ -6,6 +6,7 @@ pub mod files;
 pub mod locking;
 pub mod longname;
 pub mod path;
+pub mod pipes;
 pub mod stamps;
 pub mod volume;
 pub mod watches;

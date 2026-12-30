@@ -1,20 +1,33 @@
 use super::*;
-use sake::host::HostPath;
-use sake::text::Wtf8;
+
+fn units(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+fn lowered(parts: Parts) -> Parts {
+    parts.into_iter().map(|part| part.into_iter().map(|unit| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()))).collect()).collect()
+}
 
 fn at(text: &str) -> Place {
-    place(&text.encode_utf16().collect::<Vec<u16>>()).unwrap()
+    match place(&units(text)).unwrap() {
+        Place::Pipe(parts) => Place::Pipe(lowered(parts)),
+        Place::Host(parts) => Place::Host(lowered(parts)),
+        other @ (Place::Root(_) | Place::Device(_) | Place::Elsewhere) => other,
+    }
 }
 
 fn pipe(parts: &[&str]) -> Place {
-    Place::Pipe(HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect()).folded())
+    Place::Pipe(parts.iter().map(|part| units(part)).collect())
 }
 
 #[test]
 fn waited_names_read_as_written() {
-    let read = |text: &str| waited(&text.encode_utf16().collect::<Vec<u16>>());
+    let read = |text: &str| match waited(&units(text)) {
+        Waited::Pipe(parts) => Waited::Pipe(lowered(parts)),
+        other @ (Waited::Nameless | Waited::Elsewhere) => other,
+    };
     let text = [r"\\.\pipe\SaKe", "//./pipe/sake", r"\\localhost\pipe\sake", r"\\.\pipe\x\..\sake", r"\\.\pipe\sake. ", r"\\.\pipe\a/b", r"\\.\pipe\", r"\\localhost\pipe\", r"\\?\pipe\sake", r"\\.\pipe", r"\\.\sake\two", r"C:\pipe\sake", ""];
-    let named = |joined: &str| Waited::Pipe(HostPath::new(joined.split('|').map(Wtf8::from).collect()).folded());
+    let named = |joined: &str| Waited::Pipe(joined.split('|').map(units).collect());
     let expected = [named("sake"), named("sake"), named("sake"), named("x|..|sake"), named("sake. "), named("a|b"), Waited::Nameless, Waited::Nameless, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere];
     assert_eq!(text.map(read), expected);
 }
