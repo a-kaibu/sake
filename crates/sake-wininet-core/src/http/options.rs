@@ -3,12 +3,13 @@
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::query::Asking;
-use super::strings::{Kind, Output, deliver, deliver_word, put, shaped, word};
+use super::strings::{Kind, Output, deliver, deliver_bytes, deliver_word, put, shaped, word};
 use super::url::Target;
-use super::{Node, Timeouts, Wire, case, done, refuse};
+use super::{Hinternet, Node, Timeouts, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// INTERNET_OPTION_CONNECT_TIMEOUT。
@@ -37,6 +38,8 @@ const CONTEXT: u32 = 45;
 /// 答える値。
 enum Value {
     Word(u32),
+    /// 番地の幅の値 (ハンドルと呼び出し側の値)。
+    Long(u64),
     Text(Vec<u8>),
 }
 
@@ -57,6 +60,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
     let wrong = Ok(Err(WinError::code::<12018>()));
     let text = |bytes: &[u8]| Ok(Ok(Value::Text(bytes.to_vec())));
     let number = |value: u32| Ok(Ok(Value::Word(value)));
+    let long = |value: u64| Ok(Ok(Value::Long(value)));
     match (id, &entry.node) {
         (CONNECT_TIMEOUT, _) => number(entry.timeouts.connect),
         (SEND_TIMEOUT, _) => number(entry.timeouts.send),
@@ -64,8 +68,8 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (HANDLE_TYPE, Node::Internet { .. }) => number(1),
         (HANDLE_TYPE, Node::Connect { .. }) => number(4),
         (HANDLE_TYPE, Node::Request { .. }) => number(13),
-        (PARENT, _) => number(entry.parent),
-        (CONTEXT, _) => number(entry.context),
+        (PARENT, _) => long(u64::from(entry.parent)),
+        (CONTEXT, _) => long(entry.context),
         (SECURITY_FLAGS, Node::Request { .. }) => number(0),
         (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { user, .. }) => text(user),
@@ -102,7 +106,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
 /// - 後: 知らないハンドルは ERROR_INVALID_HANDLE、そのハンドルの種類に無いオプションは ERROR_INTERNET_INCORRECT_HANDLE_TYPE (失敗は大きさに 0 を書く)。数は 4 バイトで書く。文字列は
 ///   入れ物が終わりの 0 を含むバイト数に足りなければその大きさを書いて ERROR_INSUFFICIENT_BUFFER、足りれば文字列と終わりの 0 と、文字の数を書く
 ///   @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn query(mut state: Asking<'_>, (handle, id, buffer, size): (Number, Number, Va, Va), kind: Kind) -> Result<Answer, Halt> {
+fn query(mut state: Asking<'_>, (handle, id, output, size): (Hinternet, Number, WordOut, Va), kind: Kind) -> Result<Answer, Halt> {
     if size.get() == 0 {
         return Err(case(WininetCase::UnmeasuredOption));
     }
@@ -113,11 +117,19 @@ fn query(mut state: Asking<'_>, (handle, id, buffer, size): (Number, Number, Va,
             return Ok(refuse(error));
         }
     };
+    let buffer = output.at();
     let room = word(&mut state.wire.guest, size)?;
     let guest = &mut state.wire.guest;
     match value {
         Value::Word(word) => {
             if !deliver_word(guest, Output { buffer, size, room }, word)? {
+                return Ok(refuse(WinError::INSUFFICIENT_BUFFER));
+            }
+        }
+        Value::Long(long) => {
+            // 32 ビットの呼び出しが得る値は 4 GiB より下なので、幅の違う書き戻し先へ収まらない値は無い
+            let bytes = output.encoded_long(long).map_err(|_| case(WininetCase::UnmeasuredOption))?;
+            if !deliver_bytes(guest, Output { buffer, size, room }, &bytes)? {
                 return Ok(refuse(WinError::INSUFFICIENT_BUFFER));
             }
         }
@@ -136,12 +148,12 @@ fn query(mut state: Asking<'_>, (handle, id, buffer, size): (Number, Number, Va,
 }
 
 /// `InternetQueryOptionA`。
-pub fn query_a(state: Asking<'_>, args: (Number, Number, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_a(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Result<Answer, Halt> {
     query(state, args, Kind::Ansi)
 }
 
 /// `InternetQueryOptionW`。
-pub fn query_w(state: Asking<'_>, args: (Number, Number, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Result<Answer, Halt> {
     query(state, args, Kind::Wide)
 }
 
@@ -151,7 +163,7 @@ pub fn query_w(state: Asking<'_>, args: (Number, Number, Va, Va)) -> Result<Answ
 /// - 拒む: 時間切れの他の番号は `Refused`
 /// - 後: NULL の値は ERROR_INVALID_PARAMETER、大きさが 4 でなければ ERROR_INTERNET_BAD_OPTION_LENGTH。ハンドルが NULL なら後で開くハンドルが写す値を、
 ///   他はそのハンドルの値を変える @test(sake::guests wininethandles::the_default_host_matches_windows)
-pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Number, Number, Va, Number)) -> Result<Answer, Halt> {
+pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
     if !matches!(id.0, CONNECT_TIMEOUT | SEND_TIMEOUT | RECEIVE_TIMEOUT) {
         return Err(case(WininetCase::UnmeasuredOption));
     }

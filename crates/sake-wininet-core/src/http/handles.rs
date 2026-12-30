@@ -4,10 +4,11 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::{SizeT, StringListAt};
 use sake_winapi::step::{Answer, Halt};
 
-use super::strings::{Kind, read, word};
-use super::{Entry, FALSE, Header, Node, Wire, case, refuse};
+use super::strings::{Kind, pointer, read};
+use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, refuse};
 use crate::WininetCase;
 
 /// INTERNET_FLAG_SECURE。
@@ -54,7 +55,7 @@ pub fn open_w(state: Wire<'_>, (agent, kind, proxy, _, flags): (Va, Number, Va, 
 }
 
 /// `InternetConnect` の引数。
-pub type ConnectArgs = (Number, Va, Number, Va, Va, Number, Flags, Number);
+pub type ConnectArgs = (Hinternet, Va, Number, Va, Va, Number, Flags, SizeT);
 
 /// `InternetConnect(親, 相手, ポート, 利用者, 合言葉, サービス, フラグ, 呼び出し側の値)`。
 ///
@@ -98,7 +99,7 @@ pub fn connect_w(state: Wire<'_>, args: ConnectArgs) -> Result<Answer, Halt> {
 }
 
 /// `HttpOpenRequest` の引数。
-pub type RequestArgs = (Number, Va, Va, Va, Va, Va, Flags, Number);
+pub type RequestArgs = (Hinternet, Va, Va, Va, Va, StringListAt, Flags, SizeT);
 
 /// 前後の空白を除いた列。
 fn trimmed(bytes: &[u8]) -> &[u8] {
@@ -108,14 +109,15 @@ fn trimmed(bytes: &[u8]) -> &[u8] {
 }
 
 /// 受け付ける型の並びを `", "` でつなぐ。空の文字列は飛ばす。
-fn accepted(state: &mut Wire<'_>, list: Va, strings: Kind) -> Result<Vec<u8>, Halt> {
+fn accepted(state: &mut Wire<'_>, list: StringListAt, strings: Kind) -> Result<Vec<u8>, Halt> {
     let mut joined: Vec<u8> = Vec::new();
+    let (list, width) = (list.at(), list.width());
     if list.get() == 0 {
         return Ok(joined);
     }
     for index in 0..ACCEPT_LIMIT {
-        let at = Va::new(list.get().wrapping_add(index.wrapping_mul(4)));
-        let pointer = word(&mut state.guest, at)?;
+        let at = Va::new(list.get().wrapping_add(index.wrapping_mul(width.size())));
+        let pointer = pointer(&mut state.guest, at, width)?;
         let Some(text) = read(&mut state.guest, Va::new(pointer), strings)? else { return Ok(joined) };
         if !text.is_empty() {
             if !joined.is_empty() {

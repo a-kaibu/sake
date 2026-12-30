@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_num::{Absent, OrAbsent as _};
 
 use super::api::{Call, crack_url, scratch_size};
+use sake_winapi::word::Word;
 use super::{Mode, Parsed, crack, file_name, in_place, lenient, strict};
 
 /// URL らしい並び: 区切りの字と `%` を多く含む。
@@ -143,7 +144,7 @@ proptest! {
         flags in prop_oneof![Just(0_u32), Just(0x1000_0000), Just(0x8000_0000)],
     ) {
         let mut memory = guest_with(&url, rooms);
-        let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS) };
+        let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow };
         let needed = scratch_size(&mut Guest::sole(&mut memory), call, false);
         let pointed = rooms.contains(&1) && rooms.iter().any(|&room| room >= 2) && flags != 0;
         let size = u32::try_from(url.len()).map_err(|error| TestCaseError::fail(error.to_string()))?;
@@ -164,7 +165,7 @@ proptest! {
     #[test]
     fn null_and_wide_calls_need_no_scratch(flags in any::<u32>(), wide in any::<bool>()) {
         let mut memory = guest_with("http://h/", [1, 9, 9, 9, 9, 9]);
-        let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS) };
+        let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow };
         prop_assert_eq!(scratch_size(&mut Guest::sole(&mut memory), call, wide), Ok(None));
         let answer = crack_url(Guest::sole(&mut memory), call, wide, None);
         prop_assert_eq!(answer.map(|answer| answer.error), Ok(Some(WinError::INVALID_PARAMETER)));

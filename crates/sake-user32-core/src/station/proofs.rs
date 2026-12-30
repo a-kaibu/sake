@@ -1,7 +1,7 @@
 //! デスクトップとウィンドウステーションの名前の答え方の検査。Windows 実機との照合は guest/deskname.c の縦断試験。
 
 use super::{NAME, Named, TYPE, sized};
-use sake_kernel32::folders::Chars;
+use sake_kernel32_core::encoding::Encoding;
 
 /// 名前と種類だけに答え、どれも終わりの 0 を含めて 14 文字に収まる ASCII。
 #[kani::proof]
@@ -28,9 +28,9 @@ fn user_object_sizes() {
     let len: u32 = kani::any();
     kani::assume(len < 1 << 30);
     let length: u32 = kani::any();
-    let chars = if kani::any() { Chars::Ansi } else { Chars::Wide };
-    let own = if chars == Chars::Ansi { len + 1 } else { 2 * len + 2 };
-    match sized(len, chars, length) {
+    let encoding = if kani::any() { Encoding::Ansi } else { Encoding::Wide };
+    let own = if encoding == Encoding::Ansi { len + 1 } else { 2 * len + 2 };
+    match sized(len, encoding, length) {
         Ok(size) => assert!(length >= size && size == own),
         Err(size) => assert!(length < own && size == 2 * len + 2),
     }

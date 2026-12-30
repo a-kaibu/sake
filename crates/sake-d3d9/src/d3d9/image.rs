@@ -18,7 +18,7 @@ use sake_raster::geom::Size;
 use sake::win::state;
 pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 pub(super) use sake_d3d9_core::d3d9::locking::spot::Spot;
-pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels};
+pub(super) use sake_d3d9_core::d3d9::image::{Hold, Image, POOL_DEFAULT, POOL_MANAGED, Pixels};
 
 mod types;
 
