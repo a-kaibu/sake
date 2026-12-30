@@ -6,7 +6,6 @@
 //! - 字の置き場所は、送り幅を丸めずに足してから、字ごとに画素へ丸める (半分は大きい方)。
 //! - 右から左の並びは、送り幅を引いてから字を置き、横のずらしも向きが逆になる。縦のずらしは上が正。
 
-use sake_num::Clamped as _;
 use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
@@ -158,16 +157,17 @@ pub fn origins([x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> V
         .collect()
 }
 
-/// 模した太字の字を平滑化せずに描くとき、点の長方形を右へ重ねる画素の数だけ広げる。em が `ppem` 画素の字は
-/// `ppem` / 50 に最も近い数 (1 以上) だけ重ねる (CI の Windows の guest/d2dbold.golden で測った)。
+/// 模した太字の重ね方を測った、字の大きさ (画素) の上限。これより大きい字は右へ 1 画素重ねる形と合わない。
+pub const MOST_EMBOLDENED: u32 = 48;
+
+/// 模した太字の字を平滑化せずに描くとき、点の長方形を右へ 1 画素重ねる (CI の Windows の guest/d2dbold.golden で測った)。
 ///
 /// # 契約
-/// - 後: どの長方形も右の端だけが同じ数だけ右へ動く @test(sake_d2d1_core::text::tests::bold_dots_widen_to_the_right)
+/// - 後: どの長方形も右の端だけが 1 右へ動く @test(sake_d2d1_core::text::tests::bold_dots_widen_to_the_right)
 #[must_use]
-pub fn emboldened(mut dots: Vec<[i32; 4]>, ppem: u32) -> Vec<[i32; 4]> {
-    let wider = i32::clamped(ppem.saturating_add(25).wrapping_div(50).max(1));
+pub fn emboldened(mut dots: Vec<[i32; 4]>) -> Vec<[i32; 4]> {
     for [_, _, right, _] in &mut dots {
-        *right = right.saturating_add(wider);
+        *right = right.saturating_add(1);
     }
     dots
 }

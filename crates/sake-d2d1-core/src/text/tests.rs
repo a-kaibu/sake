@@ -169,11 +169,8 @@ proptest! {
 
 proptest! {
     #[test]
-    fn bold_dots_widen_to_the_right(left in -100..100_i32, ppem in 1..300_u32) {
-        let dot = [left, 0, left.wrapping_add(1), 1];
-        let [now_left, top, right, bottom] = emboldened(vec![dot], ppem)[0];
-        prop_assert_eq!([now_left, top, bottom], [left, 0, 1]);
-        prop_assert!(right > dot[2]);
-        prop_assert!(emboldened(vec![dot], ppem.wrapping_add(50))[0][2] >= right);
+    fn bold_dots_widen_to_the_right(left in -100..100_i32) {
+        let right = left.wrapping_add(1);
+        prop_assert_eq!(emboldened(vec![[left, 0, right, 1]]), vec![[left, 0, right.wrapping_add(1), 1]]);
     }
 }

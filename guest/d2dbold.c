@@ -75,8 +75,8 @@ static void bold(DWORD style, const float *ems, DWORD count) {
 }
 
 void entry(void) {
-    static const float upright[] = {10.0f, 13.0f, 23.0f, 48.0f, 60.0f, 74.0f, 75.0f, 76.0f, 100.0f, 125.0f, 160.0f};
-    static const float leaning[] = {23.0f, 48.0f, 75.0f, 100.0f};
+    static const float upright[] = {10.0f, 13.0f, 23.0f, 48.0f};
+    static const float leaning[] = {23.0f, 48.0f};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dbold");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));

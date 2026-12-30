@@ -21,7 +21,7 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use super::raster::{Smoothing, dots, gradient, hard, outlined, set};
 use super::{ALIASED, API, BOLD, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, unmeasured};
-use sake_d2d1_core::text::emboldened;
+use sake_d2d1_core::text::{MOST_EMBOLDENED, emboldened};
 use sake_d2d1_core::glyphs::Run;
 
 /// 面の番号まで分かった字の並びを、描く命令にする。
@@ -47,10 +47,10 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let Rendering { tuning, order, mode, strength } = Rendering::read(&run.read).ok_or(unmeasured())?;
     // GDI の測り方は、埋め込みのビットマップのある大きさでは、滑らかにせずビットマップの点を塗る。
     let outlines = run.measuring == MEASURED_NATURAL && set.face.draws_plain_outlines(set.ppem);
-    // 模倣は、描画の設定を持たない描画先の一色のブラシで、丸めない送り幅でだけ測った。太字は平滑化しない字だけ、斜体だけの模倣は
+    // 模倣は、描画の設定を持たない描画先の一色のブラシで、丸めない送り幅でだけ測った。太字は平滑化しない 48 画素までの字だけ、斜体だけの模倣は
     // 輪郭で描く大きさだけを測った。
     let bold = run.simulations & BOLD != 0;
-    let measured = if bold { held.state.text == ALIASED && (outlines || run.simulations == BOLD) } else { outlines };
+    let measured = if bold { held.state.text == ALIASED && set.ppem <= MOST_EMBOLDENED && (outlines || run.simulations == BOLD) } else { outlines };
     if run.simulations != 0 && (!measured || solid.is_none() || run.params != 0 || run.measuring != MEASURED_NATURAL) {
         return Err(unmeasured());
     }
@@ -80,7 +80,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
         };
         if held.state.text == ALIASED && run.params == 0 {
             let rects = hard(&set, run)?;
-            return filled(ctx, run, if bold { emboldened(rects, set.ppem) } else { rects });
+            return filled(ctx, run, if bold { emboldened(rects) } else { rects });
         }
         let [red, green, blue, alpha] = solid.color;
         let smoothing = match held.state.text {
@@ -102,7 +102,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     }
     let mut rects = dots(&set, run)?;
     if bold {
-        rects = emboldened(rects, set.ppem);
+        rects = emboldened(rects);
     }
     let Some(_) = solid else {
         // 埋め込みのビットマップの点は、濃さ 255 の字の画素と同じ色になる (塗りの歩きとは丸めが違う)。
