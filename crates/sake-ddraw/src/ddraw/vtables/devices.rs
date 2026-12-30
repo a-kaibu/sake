@@ -1,5 +1,7 @@
 //! IDirect3DDevice の表。
 
+use sake_ddraw_core::device7::early as early_calls;
+use sake_ddraw_core::device7::shading as shading_calls;
 use sake_ddraw_core::device7::blocks as block_calls;
 use sake_ddraw_core::device7::clip as clip_status_calls;
 use sake_ddraw_core::device7::matrices as matrix_calls;
@@ -9,13 +11,13 @@ use super::super::d3d::first::swap_texture_handles;
 use super::super::ask::query_interface_child;
 use super::super::refs::add_ref;
 use super::super::cover::release;
-use super::super::d3d::{clear, compute_sphere_visibility, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, get_texture_early, get_stats_early, enum_texture_formats, get_device_caps, set_render_target, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable};
+use super::super::d3d::{clear, compute_sphere_visibility, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, get_texture_early, enum_texture_formats, get_device_caps, set_render_target, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
 use super::super::d3d::view::{add_viewport, delete_viewport, get_current_viewport, next_viewport, set_current_viewport};
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
-use super::super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::super::tex::{set_texture};
 use super::super::d3d::execute::{create_execute_buffer, execute};
 use super::super::d3d::pick::{get_pick_records, pick};
-use super::super::d3d::early::{get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
+use super::super::d3d::early::{get_caps_early, get_direct3d_early, query_interface_device, set_render_state_early};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -40,10 +42,10 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetViewport", narrow pure(surfaces) device_calls::set_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::MultiplyTransform", narrow pure(surfaces) device_calls::multiply_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetViewport", narrow pure(surfaces) device_calls::get_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetMaterial", set_material)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetMaterial", get_material)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetLight", set_light)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetLight", get_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetMaterial", narrow pure(surfaces) shading_calls::set_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetMaterial", narrow pure(surfaces) shading_calls::get_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetLight", narrow pure(surfaces) shading_calls::set_light)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetLight", narrow pure(surfaces) shading_calls::get_light)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetRenderState", narrow pure(surfaces) device_calls::set_render_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetRenderState", narrow pure(surfaces) device_calls::get_render_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::BeginStateBlock", narrow pure(surfaces) block_calls::begin_state_block)),
@@ -58,18 +60,18 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DrawPrimitiveVB", draw_primitive_vb)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::ComputeSphereVisibility", compute_sphere_visibility)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTexture", get_texture)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTexture", narrow pure(surfaces) shading_calls::get_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetTexture", set_texture)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTextureStageState", get_texture_stage_state)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetTextureStageState", set_texture_stage_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTextureStageState", narrow pure(surfaces) shading_calls::get_texture_stage_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetTextureStageState", narrow pure(surfaces) shading_calls::set_texture_stage_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::ValidateDevice", narrow pure(surfaces) device_calls::validate_device)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::ApplyStateBlock", narrow pure(surfaces) block_calls::apply_state_block)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::CaptureStateBlock", narrow pure(surfaces) block_calls::capture_state_block)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::DeleteStateBlock", narrow pure(surfaces) block_calls::delete_state_block)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::CreateStateBlock", narrow pure(surfaces) block_calls::create_state_block)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::Load", load)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::LightEnable", light_enable)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetLightEnable", get_light_enable)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::LightEnable", narrow pure(surfaces) shading_calls::light_enable)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetLightEnable", narrow pure(surfaces) shading_calls::get_light_enable)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetClipPlane", narrow pure(surfaces) clip_status_calls::set_clip_plane)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetClipPlane", narrow pure(surfaces) clip_status_calls::get_clip_plane)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetInfo", narrow pure(surfaces) clip_status_calls::get_info)),
@@ -88,7 +90,7 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::GetCaps", get_caps_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::SwapTextureHandles", swap_texture_handles)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateExecuteBuffer", create_execute_buffer)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetStats", get_stats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetStats", narrow pure(surfaces) early_calls::get_stats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Execute", execute)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteViewport", delete_viewport)),
@@ -116,7 +118,7 @@ pub static IDIRECT3DDEVICE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetCaps", get_caps_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::SwapTextureHandles", swap_texture_handles)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetStats", get_stats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetStats", narrow pure(surfaces) early_calls::get_stats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::DeleteViewport", delete_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::NextViewport", next_viewport)),
@@ -133,10 +135,10 @@ pub static IDIRECT3DDEVICE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::Vertex", vertex)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::Index", index)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::End", end)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetRenderState", get_render_state_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetRenderState", narrow pure(surfaces) early_calls::get_render_state_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::SetRenderState", set_render_state_early)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetLightState", get_light_state)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::SetLightState", set_light_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetLightState", narrow pure(surfaces) early_calls::get_light_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::SetLightState", narrow pure(surfaces) early_calls::set_light_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::SetTransform", narrow pure(surfaces) device_calls::set_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetTransform", narrow pure(surfaces) device_calls::get_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::MultiplyTransform", narrow pure(surfaces) device_calls::multiply_transform)),
@@ -156,7 +158,7 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetCaps", get_caps_early)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetStats", get_stats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetStats", narrow pure(surfaces) early_calls::get_stats_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::AddViewport", add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DeleteViewport", delete_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::NextViewport", next_viewport)),
@@ -173,10 +175,10 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::Vertex", vertex)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::Index", index)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::End", end)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetRenderState", get_render_state_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetRenderState", narrow pure(surfaces) early_calls::get_render_state_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetRenderState", set_render_state_early)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetLightState", get_light_state)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetLightState", set_light_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetLightState", narrow pure(surfaces) early_calls::get_light_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetLightState", narrow pure(surfaces) early_calls::set_light_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTransform", narrow pure(surfaces) device_calls::set_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTransform", narrow pure(surfaces) device_calls::get_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::MultiplyTransform", narrow pure(surfaces) device_calls::multiply_transform)),
@@ -191,8 +193,8 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::ComputeSphereVisibility", compute_sphere_visibility)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTexture", get_texture_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", set_texture)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", get_texture_stage_state)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTextureStageState", set_texture_stage_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", narrow pure(surfaces) shading_calls::get_texture_stage_state)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTextureStageState", narrow pure(surfaces) shading_calls::set_texture_stage_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::ValidateDevice", narrow pure(surfaces) device_calls::validate_device)),
     ],
 };

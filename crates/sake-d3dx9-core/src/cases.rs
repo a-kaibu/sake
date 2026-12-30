@@ -33,3 +33,12 @@ sake_core::cases! {
         UnmeasuredSurfaceCopy = "D3DXLoadSurfaceFromSurface の、測っていない置き場の組み合わせか装置の失敗",
     }
 }
+
+impl From<sake_shader::assemble::Refusal> for D3dx9Case {
+    fn from(refusal: sake_shader::assemble::Refusal) -> Self {
+        match refusal {
+            sake_shader::assemble::Refusal::UnmeasuredErrors => Self::UnmeasuredErrors,
+            sake_shader::assemble::Refusal::UnmeasuredSource => Self::UnmeasuredSource,
+        }
+    }
+}

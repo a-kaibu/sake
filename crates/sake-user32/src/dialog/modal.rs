@@ -4,30 +4,26 @@
 //! 他ならダイアログへ DM_GETDEFID を送ってから、子へ渡す (DM_GETDEFID の番号は替わらない)。手続きから戻る度に、EndDialog が済んでいればダイアログを壊して
 //! その値を返す。
 
-use crate::seq::Words;
 use kome::ThreadId;
 
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::input::WM_LBUTTONDOWN;
 use crate::User;
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
 use crate::seq::{self, Done, Send, Step};
-use crate::{Filter, Hwnd, Message, Target, TickCount, WM_QUIT};
+use crate::{Filter, Hwnd, Message, Target, TickCount};
 use sake_user32_core::changes::MessageRange;
 use sake_user32_core::template::Template;
 use sake::win::Reply;
 
-use sake_user32_core::dialog::modal as plan;
+use sake_user32_core::dialog::modal::{self as plan, Route, Where};
 
 use super::modal;
 
-/// WM_KEYFIRST から WM_KEYLAST まで。
-const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "DialogBoxParamA";
 
@@ -102,28 +98,21 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
 /// - 後: 子の上の左ボタンはモジュールの説明の順で渡し、他は宛先の手続きへ送る。戻れば [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 送り始めた後で止まる
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
-    if message.message == WM_QUIT {
-        return Err(unsupported(API, User32Case::ModalQuit));
-    }
-    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
-    if KEYS.contains(&message.message) && ctx.dll().message_boxes.contains_key(&hwnd) {
-        return crate::msgbox::key(ctx, thread, hwnd, message);
-    }
-    if KEYS.contains(&message.message) {
-        return Err(unsupported(API, User32Case::ModalKeyboard));
-    }
     let target = Hwnd(message.hwnd);
-    if message.message == WM_LBUTTONDOWN && ctx.dll().root(target) == Some(hwnd) {
-        let acts = plan::press(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
-        let mut steps: Vec<Step> = acts.into_iter().map(super::end::step).collect();
-        steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
-        return seq::run(ctx, thread, steps, Done::Modal(hwnd));
+    let boxed = ctx.dll().message_boxes.contains_key(&hwnd);
+    let route = plan::route(&message, Where { boxed, inside: ctx.dll().root(target) == Some(hwnd) }).map_err(|case| unsupported(API, case))?;
+    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
+    match route {
+        Route::Box => crate::msgbox::key(ctx, thread, hwnd, message),
+        Route::Press => {
+            let acts = plan::press(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
+            let mut steps: Vec<Step> = acts.into_iter().map(super::end::step).collect();
+            steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
+            seq::run(ctx, thread, steps, Done::Modal(hwnd))
+        }
+        Route::Dispatch => dispatch_to(ctx, thread, hwnd, message),
     }
-    dispatch_to(ctx, thread, hwnd, message)
 }
-
-/// WM_ENTERIDLE (wParam は MSGF_DIALOGBOX の 0、lParam はダイアログ)。
-pub(crate) const WM_ENTERIDLE: u32 = 0x0121;
 
 /// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る列。送り済みか、持ち主が無ければ `None` (そのまま待つ)。
 /// DS_NOIDLEMSG のあるダイアログは、作るときに扱わない様式として拒んでいる。
@@ -135,10 +124,9 @@ pub(crate) fn idle(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     if ctx.dll().message_boxes.contains_key(&hwnd) {
         return Ok(None);
     }
-    let Some(state_now) = modal(ctx.dll(), hwnd) else { return Ok(None) };
-    let (Some(owner), false) = (state_now.owner, state_now.idle_told) else { return Ok(None) };
+    let Some(act) = modal(ctx.dll(), hwnd).and_then(|state_now| plan::idle(state_now, hwnd)) else { return Ok(None) };
     super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = true;
-    let steps = vec![Step::Send(Send::values(owner, Words { message: WM_ENTERIDLE, wparam: 0, lparam: hwnd.0 }))];
+    let steps = vec![super::end::step(act)];
     seq::run(ctx, thread, steps, Done::Modal(hwnd)).map(Some)
 }
 

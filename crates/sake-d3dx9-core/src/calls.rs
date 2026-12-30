@@ -15,11 +15,13 @@ use crate::matrix::{self, Matrix};
 use crate::vector::{self, Route};
 
 mod asks;
+mod assemble;
 mod cameras;
 mod constants;
 mod counted;
 mod matrices;
 mod planes;
+mod profile;
 mod shader;
 mod stack;
 mod target;
@@ -28,11 +30,13 @@ mod tests;
 mod vectors;
 
 pub use asks::{Face, Need};
+pub use assemble::*;
 pub use cameras::*;
 pub use constants::*;
 pub use counted::{Counted, Table};
 pub use matrices::*;
 pub use planes::*;
+pub use profile::*;
 pub use shader::*;
 pub use stack::*;
 pub use target::Target;

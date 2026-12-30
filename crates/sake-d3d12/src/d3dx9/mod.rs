@@ -26,7 +26,6 @@ mod fill;
 mod font;
 mod save;
 mod sprite;
-use sake_shader::assemble as asm;
 pub use sake_d3dx9_core::cases;
 mod math;
 mod needs;
@@ -121,7 +120,7 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
             profile::Asked::Fill(job) => job.held(),
-            profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
+            profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
@@ -130,18 +129,9 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
-            profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
         }?;
         file::released(ctx, held, reply)
     }
 }
 
 impl sake::win::ctx::SetsLastError for D3dx9 {}
-
-/// 組み立ての拒みの、扱わない使い方。
-const fn refusal_case(refusal: sake_shader::assemble::Refusal) -> cases::D3dx9Case {
-    match refusal {
-        sake_shader::assemble::Refusal::UnmeasuredErrors => cases::D3dx9Case::UnmeasuredErrors,
-        sake_shader::assemble::Refusal::UnmeasuredSource => cases::D3dx9Case::UnmeasuredSource,
-    }
-}
