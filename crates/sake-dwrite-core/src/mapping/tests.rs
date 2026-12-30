@@ -7,8 +7,11 @@ use sake_winapi::portable::Portable as _;
 use sake_winapi::word::Word;
 
 use super::*;
+use crate::collections;
 use crate::collections::Model;
-use crate::fallback::WESTERN_FALLBACK;
+use crate::fallback::{Tongue, WESTERN_FALLBACK};
+use crate::fonts::Look;
+use sake_winapi::guest::Guest;
 use crate::factory::makers::tests::{OUT, memory};
 
 /// 代わりの書体の決まりは 1 で、その工場は 2。

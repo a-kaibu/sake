@@ -11,16 +11,16 @@ pub use types::{Mapper, Seek, Sought, Table};
 
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength, EnumNumber, Index};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::DwriteCase;
-use crate::collections::{self, rows};
+use crate::collections::rows;
 use crate::factory::system::Asked;
 use crate::fallback::covering::{Cover, Lookup, Spoken, Wish, covering, tongue_of};
-use crate::fallback::{self, Fallbacks, Tongue};
-use crate::fonts::{Collections, FamilyRow, Look, family_named};
+use crate::fallback;
+use crate::fonts::{FamilyRow, family_named};
 use crate::format::Design;
 use crate::matching::Shape;
 use crate::strings::STRING_LIMIT;
