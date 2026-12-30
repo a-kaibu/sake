@@ -50,7 +50,7 @@ impl Listing<'_> {
     /// 英語の名前が `name` の族を並べるか。
     ///
     /// # 契約
-    /// - 後: [`Listing::unheld`] か、ファイルに同じ英語の名前の面があれば真 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: [`Listing::unheld`] か、ファイルに同じ英語の名前の面があれば真 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     #[must_use]
     pub fn shows(&self, name: &[u16]) -> bool {
         self.unheld || self.files.iter().any(|file| file.faces.iter().any(|face| face.english == name))
@@ -61,7 +61,7 @@ impl Listing<'_> {
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
-/// - 後: まだ渡していないポインタ @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: まだ渡していないポインタ @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 fn adopt<T>(made: &mut u32, table: &mut BTreeMap<u32, T>, object: T) -> Result<u32, Halt> {
     let Some((handle, next)) = upcoming(*made) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     *made = next;
@@ -73,7 +73,7 @@ impl Tables<'_> {
     /// この機械の書体の表。
     ///
     /// # 契約
-    /// - 後: 既定のコードページの Windows で測った表 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 既定のコードページの Windows で測った表 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     #[must_use]
     pub const fn machine(&self) -> &'static Machine {
         Machine::of(self.code_page)
@@ -83,7 +83,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 番号が尽きれば `ObjectsRunOut`
-    /// - 後: いつも同じポインタ。初めて使うときだけ、その機械で測った値を最後のエラーにする @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: いつも同じポインタ。初めて使うときだけ、その機械で測った値を最後のエラーにする @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn installed_collection(&mut self) -> Result<(u32, Option<WinError>), Halt> {
         if let Some(handle) = *self.installed {
             return Ok((handle, None));
@@ -97,7 +97,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 表に無い番号なら `UnlistedFont`、番号が尽きれば `ObjectsRunOut`
-    /// - 後: 同じ族ならいつも同じポインタ @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 同じ族ならいつも同じポインタ @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn machine_family(&mut self, index: usize) -> Result<u32, Halt> {
         if let Some(handle) = self.lent.get(&index) {
             return Ok(*handle);
@@ -111,7 +111,7 @@ impl Tables<'_> {
     /// 集まりの、渡した書体の族のうち、名前が `name` の族のポインタ。
     ///
     /// # 契約
-    /// - 後: 加えた順で初めの族。無ければ `None` @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 加えた順で初めの族。無ければ `None` @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     fn given_named(&self, given: &[u32], name: &[u16]) -> Option<u32> {
         given.iter().copied().find(|handle| matches!(self.families.get(handle), Some(Family::Given(family)) if family.is_called(name)))
     }
@@ -120,7 +120,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 知らないポインタは `UnknownObject`、借りの数があふれれば `ObjectsRunOut`
-    /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ増え、機械の族は変わらない @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ増え、機械の族は変わらない @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn borrow(&mut self, handle: u32) -> Result<Result<(), Status>, Halt> {
         match held_mut(self.families, handle)? {
             Ok(Family::Given(given)) => {
@@ -137,7 +137,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 知らないポインタは `UnknownObject`
-    /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ減り、0 になれば族は無い。機械の族は変わらない @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: NULL なら InvalidParameter。渡した書体の族の借りは一つ減り、0 になれば族は無い。機械の族は変わらない @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn give_back(&mut self, handle: u32) -> Result<Result<(), Status>, Halt> {
         let last = match held_mut(self.families, handle)? {
             Ok(Family::Given(given)) => {
@@ -157,7 +157,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 知らないポインタは `UnknownObject`
-    /// - 後: NULL なら InvalidParameter、他は族の寸法。ファイルから加えた族を初めて使うなら、最後のエラーを 0 にする @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: NULL なら InvalidParameter、他は族の寸法。ファイルから加えた族を初めて使うなら、最後のエラーを 0 にする @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn use_cells(&mut self, handle: u32) -> Result<Result<(Cells, Option<WinError>), Status>, Halt> {
         Ok(match held_mut(self.families, handle)? {
             Ok(Family::Given(given)) => {
@@ -173,7 +173,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 測った一覧から決まらない名前なら `UnlistedFont`、[`Tables::machine_family`] の拒むもの
-    /// - 後: 族のポインタ。無ければ `None` @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 族のポインタ。無ければ `None` @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub fn find(&mut self, collection: &Collection, name: &[u16]) -> Result<Option<u32>, Halt> {
         if let Some(handle) = self.given_named(&collection.given, name) {
             return Ok(self.borrow(handle)?.ok().map(|()| handle));
@@ -220,7 +220,7 @@ impl Tables<'_> {
     /// 機械の集まりが並べる族の番号と、言語を決めない名前。
     ///
     /// # 契約
-    /// - 後: 測った族のうち、`listing` が並べる族を、測った順に。GDI の列挙と同じ決め方 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
+    /// - 後: 測った族のうち、`listing` が並べる族を、測った順に。GDI の列挙と同じ決め方 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests listed::the_supplied_fonts_are_the_installed_families)
     fn shown(&self, listing: Listing<'_>) -> Vec<(usize, &'static [u16])> {
         let listed = self.machine().families.iter().enumerate();
         listed.filter(|(_, family)| listing.shows(family.titled(ENGLISH))).map(|(index, family)| (index, family.titled(0))).collect()
@@ -229,7 +229,7 @@ impl Tables<'_> {
     /// 集まり `collection` の族の数。
     ///
     /// # 契約
-    /// - 後: 渡した書体の族と、持っていれば機械の族の数 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 渡した書体の族と、持っていれば機械の族の数 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     #[must_use]
     pub fn count(&self, collection: &Collection, listing: Listing<'_>) -> usize {
         let machine = if collection.installed { self.shown(listing).len() } else { 0 };
@@ -240,7 +240,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: [`Tables::machine_family`] の拒むもの
-    /// - 後: 大文字にした、言語を決めない名前の順の、族のポインタ @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 大文字にした、言語を決めない名前の順の、族のポインタ @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     /// - 失敗: 変えうる self — 前の族のポインタを作った後で止まる
     pub fn listed(&mut self, collection: &Collection, listing: Listing<'_>) -> Result<Vec<u32>, Halt> {
         let mut named: Vec<(Vec<u16>, u32)> = Vec::new();
@@ -263,7 +263,7 @@ impl Tables<'_> {
     ///
     /// # 契約
     /// - 拒む: 知らないポインタは `UnknownObject`、機械の書体の集まりなら `InstalledCollection`、集まりの族のポインタが NULL なら `UnknownObject`
-    /// - 後: 集まりは無く、他に借りられていない族も無い。NULL なら何もしない @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 集まりは無く、他に借りられていない族も無い。NULL なら何もしない @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     /// - 失敗: 変えうる self — 前の族を返した後で止まる
     pub fn drop_collection(&mut self, handle: u32) -> Result<(), Halt> {
         let Ok(collection) = held(self.collections, handle)? else { return Ok(()) };

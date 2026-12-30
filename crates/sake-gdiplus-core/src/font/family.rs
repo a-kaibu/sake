@@ -76,7 +76,7 @@ pub(crate) enum Parsed {
 /// 渡した中身 `bytes` を書体として読む。
 ///
 /// # 契約
-/// - 後: TrueType・OpenType・その集まりの印が頭に無ければ `Nothing`、あって表を読めれば `Font`、他は `Unreadable` @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: TrueType・OpenType・その集まりの印が頭に無ければ `Nothing`、あって表を読めれば `Font`、他は `Unreadable` @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub(crate) fn parsed(bytes: &[u8]) -> Parsed {
     match bytes.first_chunk::<4>() {
         Some([0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") => FontFile::parse(bytes).map(Parsed::Font).absent(Absent::Declined, Parsed::Unreadable),
@@ -89,7 +89,7 @@ impl Given {
     ///
     /// # 契約
     /// - 拒む: 面が無いか、em が 0 か、族の名前が無ければ `None`
-    /// - 後: 借りが一つの族 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 借りが一つの族 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub(crate) fn of(font: &Rc<FontFile>, index: usize, unread: bool) -> Option<Given> {
         let face = font.faces.get(index)?;
         let outline = &face.outline;
@@ -108,7 +108,7 @@ impl Given {
     ///
     /// # 契約
     /// - 拒む: その言語の名前が無ければ `None`
-    /// - 後: 名前表で初めのその言語の名前 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 名前表で初めのその言語の名前 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     fn titled(&self, language: u16) -> Option<&Title> {
         self.titles.iter().find(|title| title.language == language)
     }
@@ -116,7 +116,7 @@ impl Given {
     /// 言語を決めない名前。
     ///
     /// # 契約
-    /// - 後: 英語の名前、無ければ名前表で初めの名前 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 英語の名前、無ければ名前表で初めの名前 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub(crate) fn plain(&self) -> &[u16] {
         self.titled(ENGLISH).or(self.titles.first()).map(|title| title.units.as_slice()).absent_default(Absent::Empty)
     }
@@ -124,7 +124,7 @@ impl Given {
     /// どれかの言語の名前が `name` か。
     ///
     /// # 契約
-    /// - 後: 大文字と小文字の違いの他は同じ名前があれば真 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 大文字と小文字の違いの他は同じ名前があれば真 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     pub(crate) fn is_called(&self, name: &[u16]) -> bool {
         self.titles.iter().any(|title| same_name(&title.units, name))
     }
@@ -135,7 +135,7 @@ impl Family {
     ///
     /// # 契約
     /// - 拒む: 渡した書体に、測っていない言語の名前があって、その言語を聞かれれば `None`
-    /// - 後: その言語の名前。無ければ言語を決めない名前 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
+    /// - 後: その言語の名前。無ければ言語を決めない名前 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
     #[must_use]
     pub fn called(&self, language: u16) -> Option<&[u16]> {
         match self {
@@ -151,7 +151,7 @@ impl Family {
     /// LOGFONT に書く名前と文字集合。
     ///
     /// # 契約
-    /// - 後: 機械の族は測った名前と文字集合、渡した書体は言語を決めない名前と DEFAULT_CHARSET @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+    /// - 後: 機械の族は測った名前と文字集合、渡した書体は言語を決めない名前と DEFAULT_CHARSET @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
     #[must_use]
     pub fn face(&self) -> (&[u16], u8) {
         match self {
@@ -164,7 +164,7 @@ impl Family {
 /// 並びの順を決める、大文字にした名前。
 ///
 /// # 契約
-/// - 後: 各々の単位の大文字 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 各々の単位の大文字 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub(crate) fn raised_name(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| sake_kernel32_core::ctype::upper(*unit)).collect()
 }

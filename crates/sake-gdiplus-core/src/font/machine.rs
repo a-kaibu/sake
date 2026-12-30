@@ -130,7 +130,7 @@ pub enum Found {
 /// 名前 `one` と `other` は、大文字と小文字の違いの他は同じか。
 ///
 /// # 契約
-/// - 後: 長さが同じで、各々の単位の大文字が同じなら真 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 長さが同じで、各々の単位の大文字が同じなら真 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 #[must_use]
 pub fn same_name(one: &[u16], other: &[u16]) -> bool {
     one.len() == other.len() && one.iter().zip(other).all(|(a, b)| ctype::upper(*a) == ctype::upper(*b))

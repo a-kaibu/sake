@@ -75,7 +75,7 @@ fn shared_family(mut state: State<'_>, out: Va, which: fn([usize; 3]) -> usize) 
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は族の借りを一つ増やし、同じポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は族の借りを一つ増やし、同じポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn clone_family(mut state: State<'_>, (family, out): (GpFamily, Va)) -> Result<Answer, Halt> {
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
@@ -91,7 +91,7 @@ pub fn clone_family(mut state: State<'_>, (family, out): (GpFamily, Va)) -> Resu
 /// # 契約
 /// - 拒む: 長すぎる名前か、測った一覧から決まらない名前なら `UnlistedFont`、知らないポインタは `UnknownObject`
 /// - 後: 起きていなければ GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter で出力先に触れない。集まり (NULL なら機械の書体) に
-///   どれかの言語の名前の同じ族があればポインタを書いて Ok、無ければ NULL を書いて FontFamilyNotFound @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
+///   どれかの言語の名前の同じ族があればポインタを書いて Ok、無ければ NULL を書いて FontFamilyNotFound @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
 pub fn create_family(mut state: State<'_>, (name, collection, out): (Va, GpCollection, Va)) -> Result<Answer, Halt> {
     if let Some(status) = refused(state.running, &[out, name]) {
         return Ok(answer(status));
@@ -115,7 +115,7 @@ pub fn create_family(mut state: State<'_>, (name, collection, out): (Va, GpColle
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`
-/// - 後: 族が NULL なら InvalidParameter、他は借りを一つ減らして Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族が NULL なら InvalidParameter、他は借りを一つ減らして Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn delete_family(mut state: State<'_>, (family,): (GpFamily,)) -> Result<Answer, Halt> {
     Ok(answer(match state.tables.give_back(family.0)? {
         Ok(()) => Status::Ok,
@@ -127,7 +127,7 @@ pub fn delete_family(mut state: State<'_>, (family,): (GpFamily,)) -> Result<Ans
 ///
 /// # 契約
 /// - 拒む: [`Tables::drop_collection`] の拒むもの、触れられなければ access violation
-/// - 後: 番地が NULL なら InvalidParameter。他は、そこにある集まり (NULL ならどれも) を消し、NULL を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 番地が NULL なら InvalidParameter。他は、そこにある集まり (NULL ならどれも) を消し、NULL を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn delete_collection(mut state: State<'_>, (held_at,): (Va,)) -> Result<Answer, Halt> {
     if held_at.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
@@ -141,7 +141,7 @@ pub fn delete_collection(mut state: State<'_>, (held_at,): (Va,)) -> Result<Answ
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない上の高さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない上の高さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_cell_ascent(state: State<'_>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Answer, Halt> {
     tell_cells(state, (family, out), |cells| cells.ascent.to_le_bytes())
 }
@@ -150,7 +150,7 @@ pub fn get_cell_ascent(state: State<'_>, (family, _style, out): (GpFamily, Flags
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない下の深さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない下の深さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_cell_descent(state: State<'_>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Answer, Halt> {
     tell_cells(state, (family, out), |cells| cells.descent.to_le_bytes())
 }
@@ -159,7 +159,7 @@ pub fn get_cell_descent(state: State<'_>, (family, _style, out): (GpFamily, Flag
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない em (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない em (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_em_height(state: State<'_>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Answer, Halt> {
     tell_cells(state, (family, out), |cells| cells.em.to_le_bytes())
 }
@@ -168,7 +168,7 @@ pub fn get_em_height(state: State<'_>, (family, _style, out): (GpFamily, Flags, 
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない行の高さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない行の高さ (16 ビット) を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_line_spacing(state: State<'_>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Answer, Halt> {
     tell_cells(state, (family, out), |cells| cells.line.to_le_bytes())
 }
@@ -177,7 +177,7 @@ pub fn get_line_spacing(state: State<'_>, (family, _style, out): (GpFamily, Flag
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
-/// - 後: 族か出力先が NULL なら InvalidParameter、他は、無い書式も作って描くので、いつも TRUE を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 族か出力先が NULL なら InvalidParameter、他は、無い書式も作って描くので、いつも TRUE を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn is_style_available(state: State<'_>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Answer, Halt> {
     tell_cells(state, (family, out), |_| TRUE.to_le_bytes())
 }
@@ -186,7 +186,7 @@ pub fn is_style_available(state: State<'_>, (family, _style, out): (GpFamily, Fl
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、測っていない言語の名前なら `UnmeasuredNameLanguage`
-/// - 後: 族が NULL なら InvalidParameter、出力先が NULL なら Ok。他は言語 (下の 16 ビット) の名前を 31 単位まで NUL 終わりで書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 族が NULL なら InvalidParameter、出力先が NULL なら Ok。他は言語 (下の 16 ビット) の名前を 31 単位まで NUL 終わりで書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
 pub fn get_family_name(mut state: State<'_>, (family, out, language): (GpFamily, Va, LocaleNumber)) -> Result<Answer, Halt> {
     let family = match held(state.tables.families, family.0)? {
         Ok(family) => family,
@@ -214,7 +214,7 @@ fn collection_for(state: &State<'_>, handle: u32, out: Va) -> Result<Result<Coll
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、数が 32 ビットを超えれば `ObjectsRunOut`
-/// - 後: 集まりか出力先が NULL なら InvalidParameter、他は族の数を書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 集まりか出力先が NULL なら InvalidParameter、他は族の数を書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
 pub fn get_family_count(mut state: State<'_>, (collection, out): (GpCollection, Va)) -> Result<Answer, Halt> {
     let collection = match collection_for(&state, collection.0, out)? {
         Ok(collection) => collection,
@@ -228,7 +228,7 @@ pub fn get_family_count(mut state: State<'_>, (collection, out): (GpCollection, 
 ///
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、触れられなければ access violation
-/// - 後: 集まりか並びか出力先が NULL なら InvalidParameter。他は大文字にした名前の順の族のポインタを、求める数まで並びに書き、書いた数を出力先に書いて Ok。求める数が負なら 0 個 @test(sake_gdiplus_core::font::calls::tests::families_match_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 集まりか並びか出力先が NULL なら InvalidParameter。他は大文字にした名前の順の族のポインタを、求める数まで並びに書き、書いた数を出力先に書いて Ok。求める数が負なら 0 個 @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table) @test(sake::guests gdiplist::the_default_host_matches_windows)
 /// - 失敗: 変えうる state — 並びを書いた後で止まる
 pub fn get_family_list(mut state: State<'_>, (collection, sought, list, found): (GpCollection, DataLength, Va, Va)) -> Result<Answer, Halt> {
     if list.get() == 0 {
@@ -250,7 +250,7 @@ pub fn get_family_list(mut state: State<'_>, (collection, sought, list, found): 
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
-/// - 後: 出力先が NULL なら InvalidParameter、他は等幅の共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 出力先が NULL なら InvalidParameter、他は等幅の共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_generic_monospace(state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     shared_family(state, out, |[_, _, index]| index)
 }
@@ -259,7 +259,7 @@ pub fn get_generic_monospace(state: State<'_>, (out,): (Va,)) -> Result<Answer, 
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
-/// - 後: 出力先が NULL なら InvalidParameter、他はサンセリフの共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 出力先が NULL なら InvalidParameter、他はサンセリフの共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_generic_sans_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     shared_family(state, out, |[index, _, _]| index)
 }
@@ -268,7 +268,7 @@ pub fn get_generic_sans_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer,
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
-/// - 後: 出力先が NULL なら InvalidParameter、他はセリフの共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 出力先が NULL なら InvalidParameter、他はセリフの共通の族のポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn get_generic_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     shared_family(state, out, |[_, index, _]| index)
 }
@@ -277,7 +277,7 @@ pub fn get_generic_serif(state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
-/// - 後: 出力先が NULL なら InvalidParameter、他は機械の書体の集まりの、いつも同じポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 出力先が NULL なら InvalidParameter、他は機械の書体の集まりの、いつも同じポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn new_installed_collection(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     if let Some(status) = refused(state.running, &[out]) {
         return Ok(answer(status));
@@ -290,7 +290,7 @@ pub fn new_installed_collection(mut state: State<'_>, (out,): (Va,)) -> Result<A
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
-/// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。他は族の無い集まりのポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::families_match_the_table)
+/// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。他は族の無い集まりのポインタを書いて Ok @test(sake_gdiplus_core::font::calls::tests::a_machine_family_answers_from_the_table)
 pub fn new_private_collection(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     match refused(state.running, &[out]) {
         Some(status) => Ok(answer(status)),
