@@ -8,19 +8,16 @@ use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
 use sake_d3d11_core::pipeline::Slot;
 use super::bind::{attach, hand};
-use super::create::{failed, words};
-use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::query::{Data, Progress, Query, Ask, Asked, creatable, creatable10, known_counter10, predicable10, size, size10};
+use sake_d3d11_core::query::{Data, Progress, Query, Ask};
 use sake::end::End;
 use sake::win::state;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, face, make, make_shown, put};
-use sake_d3d11_core::faces::Face;
+use crate::dxgi::object::{Kind, put};
 use sake_d3d11_core::lives::Id;
-use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE, UNSUPPORTED};
+use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use sake_kernel32::clock::PERFORMANCE_FREQUENCY;
 use sake::win::ole32::com::S_OK;
 mod ten;
@@ -35,64 +32,6 @@ impl Dxgi {
         };
         Ok((id, query))
     }
-}
-
-/// 種類 `kind` と旗 `misc` の問い合わせを作り、`out` へ書く。
-///
-/// # 契約
-/// - 拒む: 装置を持てないか、書けない番地なら `End`
-/// - 後: 参照 1 の問い合わせで S_OK。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, [u32; _], (u32, Face)) -> Result<Reply, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc]: [u32; 2], (out, shown): (u32, Face)) -> Result<Reply, End> {
-    if out == 0 {
-        return Ok(Reply::Return(S_FALSE));
-    }
-    let made = make_shown(ctx, Kind::Child(Child::Query(Query::new(Asked { kind, misc }))), vec![device], Vec::new(), shown)?;
-    put(ctx, api, out, &made.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// ID3D11Device::CreateQuery。
-///
-/// # 契約
-/// - 拒む: 装置でない、測っていない旗、読み書きできない番地なら `End`
-/// - 後: 受ける種類なら参照 1 の問い合わせで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::CreateQuery";
-    let device = ctx.dll().device(API, this.0)?.0;
-    let Some([kind, misc]) = words::<2>(ctx, API, desc.get())?.filter(|[kind, _]| size(*kind).is_some()) else {
-        return failed(ctx, API, out.get(), Refused::Bad);
-    };
-    if misc != 0 {
-        return Err(unsupported(API, D3d11Case::QueryFlags));
-    }
-    asked(ctx, API, device, [kind, misc], (out.get(), Face::Main))
-}
-
-/// ID3D11Device3::CreateQuery1。
-///
-/// # 契約
-/// - 拒む: 装置でないか、読み書きできない番地なら `End`
-/// - 後: 作れる説明なら参照 1 の問い合わせ (条件にも使える種類は ID3D11Query1 の面) で S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら E_INVALIDARG @test(sake::guests d3d11later::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device3::CreateQuery1";
-    let device = ctx.dll().device(API, this.0)?.0;
-    let desc = words::<3>(ctx, API, desc.get())?.filter(|[kind, misc, context]| creatable(Asked { kind: *kind, misc: *misc }, *context));
-    let Some([kind, misc, context]) = desc.filter(|_| out.get() != 0) else {
-        return failed(ctx, API, out.get(), Refused::Bad);
-    };
-    let query = Query::new(Asked { kind, misc }).on(context);
-    let face_kind = if query.predicate() { Face::Query1 } else { Face::Main };
-    let made = make(ctx, Kind::Child(Child::Query(query)), vec![device], Vec::new())?;
-    let id = ctx.dll().id(API, made)?;
-    let address = face(ctx, id, face_kind)?;
-    put(ctx, API, out.get(), &address.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
 }
 
 /// 問い合わせ `id` の進み方を、直ちの文脈 `context` で変える。

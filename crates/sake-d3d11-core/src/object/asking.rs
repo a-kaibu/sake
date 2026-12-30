@@ -23,7 +23,7 @@ const S_OK: u32 = 0;
 
 impl<'a> Described<'a> {
     /// 面 `this` の問い合わせ。
-    fn query(&self, this: ComObject) -> Result<&'a Query, Halt> {
+    pub(super) fn query(&self, this: ComObject) -> Result<&'a Query, Halt> {
         let Kind::Child(Child::Query(query)) = self.object(this)? else {
             return Err(Halt::Refused(D3d11CoreCase::NotQuery.into()));
         };

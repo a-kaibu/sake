@@ -1,6 +1,7 @@
 //! 形式と揺らしとパレットの選び方。
 
 use super::*;
+pub(crate) use sake_windowscodecs_core::converting::refusal;
 
 /// ディザを決め、CMYK と他の間なら最後のエラーを [`inked`] にする。
 ///
@@ -61,17 +62,6 @@ pub(crate) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str
     };
     let order = Order { source: read, target: write.as_ref(), ..order };
     Ok((Rc::new(Converting::new(order).map_err(refusal)?), palette))
-}
-
-/// 変換を作れない訳の、失敗の答え。
-///
-/// # 契約
-/// - 後: 源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットと並べるディザは E_INVALIDARG @kani(wic_scaler_refusals_stop) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicdither::the_default_host_matches_windows)
-pub(crate) const fn refusal(refused: Refused) -> Refusal {
-    match refused {
-        Refused::SourcePalette => Refusal::PaletteUnavailable,
-        Refused::TargetPalette | Refused::Pattern => Refusal::InvalidArgument,
-    }
 }
 
 /// 索引の源を色にするパレット。索引でない源は `None`。

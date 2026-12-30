@@ -1,6 +1,7 @@
 //! 縮尺を変えた画素の写し。
 
 use super::*;
+use sake_windowscodecs_core::scaling::native;
 
 /// 物を消すときに参照を返すポインタを、返す順に。
 ///

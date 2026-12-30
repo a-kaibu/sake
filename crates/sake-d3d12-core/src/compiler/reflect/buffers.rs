@@ -9,7 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::super::container::E_FAIL;
 use super::objects::{Lookup, Missing, named};
-use super::queries::{describe, read_label};
+use super::queries::read_label;
 use super::{Reflections, State};
 
 /// 語 `words` を `out` へ書いて S_OK を返す。無いもの (`None`) と NULL の出力先は E_FAIL。
@@ -18,7 +18,7 @@ use super::{Reflections, State};
 /// 書けない。
 pub(crate) fn describe_piece(guest: &mut Guest<'_>, out: Va, words: Option<Vec<u32>>) -> Result<Answer, Halt> {
     match words {
-        Some(words) if out.get() != 0 => describe(guest, out, &words),
+        Some(words) if out.get() != 0 => guest.answer_words(out, &words),
         _ => Ok(Answer::new(E_FAIL)),
     }
 }

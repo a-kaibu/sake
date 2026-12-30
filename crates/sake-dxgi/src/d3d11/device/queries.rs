@@ -70,28 +70,6 @@ pub(in crate::d3d11) fn check_counter_info(ctx: &mut Ctx<'_, '_, Dxgi>, (this, o
     Ok(Reply::Return(0))
 }
 
-/// ID3D11Device::CheckCounter — ソフトウェアの描画器は、装置ごとの数え上げを持たない。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn check_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _type, _active, _name, _names, _units, _unit, _text, _texts): (ComObject, Va, Va, Va, Va, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CheckCounter", this.0)?;
-    Ok(Reply::Return(E_INVALIDARG))
-}
-
-/// ID3D11Device::CreateCounter — ソフトウェアの描画器は、装置ごとの数え上げを持たない。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: どの種類でも出力先に触らず E_INVALIDARG @test(sake::guests d3d11tags::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::d3d11) fn create_counter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _desc, _out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    ctx.dll().device("ID3D11Device::CreateCounter", this.0)?;
-    Ok(Reply::Return(E_INVALIDARG))
-}
-
 /// ID3D11Device::GetImmediateContext と、版 1・2 の装置の同じ方法 (文脈の面は一つ)。
 ///
 /// # 契約

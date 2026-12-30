@@ -2,8 +2,8 @@
 
 use sake_image::{Interpolation, Refused, ScaleRefused};
 
-use super::{interpolation, scaler_case};
-use crate::objects::Halt;
+use super::{interpolation, scaler_refused};
+use crate::answering::Stop;
 
 /// 全ての値で: 0 から 4 は互いに違う補間、0x7ffffffd からは面積の平均、間は断る。
 #[kani::proof]
@@ -28,7 +28,7 @@ fn wic_scaler_refusals_stop() {
         0 => ScaleRefused::FloatAnswer,
         _ => ScaleRefused::Extent,
     };
-    assert!(matches!(scaler_case("", refused), Halt::End(_)));
+    assert!(matches!(scaler_refused(refused), Stop::Halted(_)));
     let refused = if kani::any() { Refused::SourcePalette } else { Refused::TargetPalette };
-    assert!(matches!(scaler_case("", ScaleRefused::Conversion(refused)), Halt::Answer(_)));
+    assert!(matches!(scaler_refused(ScaleRefused::Conversion(refused)), Stop::Refused(_)));
 }

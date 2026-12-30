@@ -7,6 +7,7 @@ use sake_save::Save;
 
 use crate::holds::Kind;
 use crate::refusal::Refusal;
+use sake_image::Refused;
 
 pub mod calls;
 #[cfg(test)]
@@ -133,5 +134,17 @@ impl Converter {
                 held
             }
         }
+    }
+}
+
+/// 変換を作れない訳の、失敗の答え。
+///
+/// # 契約
+/// - 後: 源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットと並べるディザは E_INVALIDARG @kani(wic_scaler_refusals_stop) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicdither::the_default_host_matches_windows)
+#[must_use]
+pub const fn refusal(refused: Refused) -> Refusal {
+    match refused {
+        Refused::SourcePalette => Refusal::PaletteUnavailable,
+        Refused::TargetPalette | Refused::Pattern => Refusal::InvalidArgument,
     }
 }

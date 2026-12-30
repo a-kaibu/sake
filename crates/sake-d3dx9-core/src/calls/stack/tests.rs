@@ -50,7 +50,8 @@ impl World {
                 self.returned.push(*block);
                 0
             }
-            Need::Face => FACE,
+            Need::Face(_) => FACE,
+            Need::Call(invoke) => invoke.target,
         }
     }
 

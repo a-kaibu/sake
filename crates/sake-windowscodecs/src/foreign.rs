@@ -50,8 +50,6 @@ pub(super) use answers::{Call, answered, held};
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
-/// IUnknown の AddRef。
-const ADD_REF: u32 = 1;
 /// IUnknown の Release。
 const RELEASE: u32 = 2;
 /// GetSize。
@@ -65,8 +63,6 @@ const COPY_PALETTE: u32 = 6;
 /// CopyPixels。
 const COPY_PIXELS: u32 = 7;
 
-/// 向きの変換が源に尋ねる、向きを変えた写しのインターフェイス (IWICPlanarBitmapSourceTransform)。
-const IID_PLANAR: [u8; 16] = guid(0x3AFF9CCE_BE95_4303_B927_E7D16FF4A613);
 /// IWICBitmapSourceTransform。
 const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
 

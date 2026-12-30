@@ -6,7 +6,9 @@
 use sake_image::{Container, Format, Picture, Size};
 use sake_ole32_core::shared::SharedObjects;
 
+use crate::answering::Stop;
 use crate::bitmap::Pixels;
+use crate::listed::Listed;
 use crate::converting::Converter;
 use crate::decoder::state::{Decoding, Tap};
 use crate::object::{Face, Object};
@@ -51,6 +53,31 @@ impl From<Refusal> for Unread {
     fn from(refusal: Refusal) -> Self {
         Self::Refused(refusal)
     }
+}
+
+/// ゲストが源として渡したポインタの大きさと形式が分からない訳。
+pub(crate) struct Outside {
+    /// 止まり方。
+    pub(crate) stop: Stop,
+    /// 部品の表を初めて引いた。
+    pub(crate) first: bool,
+}
+
+/// ゲストが源として渡したポインタの大きさ・形式・解像度。初期化していない大きさの変換は部品の表を引いて断る。
+pub(crate) fn looked_up(objects: &Objects, listed: &mut Listed, at: u32) -> Result<Facts, Outside> {
+    if matches!(objects.kind_ref(at), Some(Object::Scaler(State::New))) {
+        let first = listed.reach(Listed::Everything);
+        return Err(Outside { stop: Stop::Refused(Refusal::ComponentNotFound), first });
+    }
+    let outside = match objects.kind_ref(at) {
+        None => true,
+        Some(Object::Bitmap(bitmap)) => bitmap.guest().is_some(),
+        Some(_) => false,
+    };
+    if outside {
+        return Err(Outside { stop: Stop::from(Unread::Foreign), first: false });
+    }
+    facts(objects, at).map_err(|unread| Outside { stop: Stop::from(unread), first: false })
 }
 
 /// 読んだ絵の大きさ・形式・解像度。

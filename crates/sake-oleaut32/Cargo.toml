@@ -16,6 +16,7 @@ flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-ole32.workspace = true
+sake-ole32-core.workspace = true
 sake-gdi32.workspace = true
 sake-cpu.workspace = true
 sake-image.workspace = true

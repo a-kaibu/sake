@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::calls::{S_OK, Streams, contents, put_optional, store, take_bytes};
+use super::calls::{S_OK, Streams, contents, store, take_bytes};
 use super::streams::Now;
 use super::want::{Got, Want};
 use super::{Asked, Cursor, Grown, grown};
@@ -133,10 +133,10 @@ fn write_at(view: &mut Streams<'_>, to: u32, bytes: &[u8], report: Report) -> Re
     }
     view.streams.seek_to(to, after.position)?;
     match report {
-        Report::Written(done) => put_optional(&mut view.guest, done, &[count])?,
+        Report::Written(done) => view.guest.write_optional_words(done, &[count])?,
         Report::Copied { read, written } => {
-            put_optional(&mut view.guest, read, &[count, 0])?;
-            put_optional(&mut view.guest, written, &[count, 0])?;
+            view.guest.write_optional_words(read, &[count, 0])?;
+            view.guest.write_optional_words(written, &[count, 0])?;
         }
     }
     Ok(Step::Done(Answer::new(S_OK)))
