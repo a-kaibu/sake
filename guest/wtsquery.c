@@ -16,7 +16,7 @@ IMPORT DWORD WINAPI WTSGetActiveConsoleSessionId(void);
 IMPORT BOOL WINAPI ProcessIdToSessionId(DWORD process, DWORD *session);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT BOOL WINAPI GetUserNameA(char *name, DWORD *size);
-IMPORT BOOL WINAPI GetComputerNameA(char *name, DWORD *size);
+IMPORT BOOL WINAPI GetComputerNameExW(int format, unsigned short *name, DWORD *size);
 IMPORT void WINAPI GetSystemTimeAsFileTime(ULONGLONG *time);
 
 #define MARK 1234u
@@ -40,6 +40,7 @@ static QUERY query_a, query_w;
 static RELEASE release;
 static DWORD own = 0x5a5a5a5a;
 static char user[64], computer[64];
+static unsigned short netbios[64];
 
 static void answer(DWORD result) {
     DWORD error = GetLastError();
@@ -310,14 +311,18 @@ static void session_line(const char *form, DWORD process) {
 void entry(void) {
     HANDLE module;
     OPEN open_a, open_w;
-    DWORD kind, result, size;
+    DWORD kind, result, size, i;
     BYTE *buffer;
     SESSION *sessions;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     size = sizeof user;
     GetUserNameA(user, &size);
     size = sizeof computer;
-    GetComputerNameA(computer, &size);
+    /* ComputerNameNetBIOS (0)。名前は ASCII。 */
+    GetComputerNameExW(0, netbios, &size);
+    for (i = 0; netbios[i] != 0 && i < sizeof computer - 1; i++)
+        computer[i] = (char)netbios[i];
+    computer[i] = 0;
 
     SetLastError(MARK);
     result = (DWORD)ProcessIdToSessionId(GetCurrentProcessId(), &own);

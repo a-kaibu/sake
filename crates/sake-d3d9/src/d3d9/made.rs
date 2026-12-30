@@ -15,7 +15,8 @@ use sake_save::Save;
 use super::D3d9;
 use crate::counts::clean;
 use sake_d3d9_core::common::reclaim::Reclaim;
-use super::object::new_child;
+use super::object::{new_child, new_object};
+use sake_d3d9_core::d3d9::setting::vertex::NewImplied;
 
 impl Carry<D3d9> for NewChild {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
@@ -36,6 +37,16 @@ impl Carry<D3d9> for Reclaim {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Err(state("その場で済む返す頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl Carry<D3d9> for NewImplied {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3d9>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(new_object(ctx, 0, self.0)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む作る頼みに、後からの知らせが届いた"))
     }
 }
 

@@ -54,12 +54,17 @@ static DWORD lit(void) {
     return on;
 }
 
-/* キャレットの点滅のメッセージ (WM_SYSTIMER) を取り出す。`turn` が 1 なら配らない。 */
+/* キャレットの点滅のメッセージ (WM_SYSTIMER) を取り出す。`turn` が 1 なら配らない。点いているかは、始めた時刻で決まり実行ごとに違うので、
+   届くまで変わらないか (kept) と、配る前と後で変わったか (flipped) を書く。待つ間に取り出すのは、覗いたのと同じ番号のメッセージだけ:
+   番号を絞らずに取り出すと、覗いた後に届いた点滅まで取り出して配り、書かない所でキャレットが変わる。 */
 static void blink(DWORD turn) {
     MSG msg;
     DWORD i;
+    DWORD before = lit();
     for (i = 0; i < 400; i++) {
-        if (PeekMessageA(&msg, NULL, 0, 0, 0) && msg.message == WM_SYSTIMER) {
+        if (!PeekMessageA(&msg, NULL, 0, 0, 0)) {
+            Sleep(10);
+        } else if (msg.message == WM_SYSTIMER) {
             line("blink.only_timer", (DWORD)PeekMessageA(&msg, NULL, WM_TIMER, WM_TIMER, 0));
             line("blink.other_window", (DWORD)PeekMessageA(&msg, GetDlgItem(dialog, 1), 0, 0, 0));
             line("blink.again", (DWORD)PeekMessageA(&msg, rich, WM_SYSTIMER, WM_SYSTIMER, 0));
@@ -72,21 +77,18 @@ static void blink(DWORD turn) {
             put_hex((DWORD)msg.wparam);
             put(" lparam=");
             put_hex((DWORD)(msg.lparam != 0));
-            put(" lit=");
-            put_hex(lit());
+            put(" kept=");
+            put_hex((DWORD)(lit() == before));
             put("\r\n");
             line("blink.gone", (DWORD)PeekMessageA(&msg, NULL, WM_SYSTIMER, WM_SYSTIMER, 0));
             line("blink.translated", (DWORD)TranslateMessage(&msg));
             if (turn != 1) {
                 line("blink.answer", (DWORD)DispatchMessageA(&msg));
             }
-            line("blink.lit", lit());
+            line("blink.flipped", (DWORD)(lit() != before));
             return;
-        }
-        if (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+        } else if (PeekMessageA(&msg, NULL, msg.message, msg.message, 1)) {
             DispatchMessageA(&msg);
-        } else {
-            Sleep(10);
         }
     }
     put("blink none\r\n");

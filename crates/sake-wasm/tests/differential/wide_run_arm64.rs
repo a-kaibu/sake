@@ -91,13 +91,14 @@ fn program(words: &[u32], after: u32) -> Pair<Arm64> {
 /// 関数を呼んで戻る周は、ブロックがつながって一度の呼び出しで続き、表に載った頁へのアクセスは遅い経路へ来ない。
 #[test]
 fn arm64_blocks_chain_without_returning_to_the_host() {
-    // 0: bl 4; subs x1,x1,#1; b.ne 0; udf    4: stp x29,x30,[sp,#-16]!; ldp x29,x30,[sp],#16; ret
-    let mut pair = program(&[0x9400_0004, 0xF100_0421, 0x54FF_FFC1, 0, 0xA9BF_7BFD, 0xA8C1_7BFD, 0xD65F_03C0], 0);
+    // 0: b 4    1: stp x29,x30,[sp,#-16]!; ldp x29,x30,[sp],#16; ret    4: bl 1; subs x1,x1,#1; b.ne 4; udf
+    // 呼び出し先が呼び出し元より低い番地なので、呼び出し・呼び出し先・戻り先は別の module になる。
+    let mut pair = program(&[0x1400_0004, 0xA9BF_7BFD, 0xA8C1_7BFD, 0xD65F_03C0, 0x97FF_FFFD, 0xF100_0421, 0x54FF_FFC1, 0], 0);
     pair.cpu.set(x(1), Size::X, 1000);
     let ran = pair.run("つなぎ", None, 100_000);
-    assert_eq!((ran.steps, matches!(ran.exit, Exit::Trap(_))), (6000, true));
+    assert_eq!((ran.steps, matches!(ran.exit, Exit::Trap(_))), (6001, true));
     let stats = pair.jit.stats();
-    assert!(stats.calls < 20 && stats.links == 3 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
+    assert!(stats.calls < 20 && stats.links == 4 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
 }
 
 /// 誤差の無い和のループは、不正確の印が立つ前も翻訳したコードの中で終わり、割り算が印を立てた後のループも、印の仮定を替えて続く。

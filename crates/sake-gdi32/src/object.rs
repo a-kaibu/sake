@@ -190,7 +190,7 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
     }
     let (length, error) = match gone {
         Family::Bitmap => (BITMAP_LEN, None),
-        Family::Palette => (palette::OBJECT_LEN, None),
+        Family::Palette => (sake_gdi32_core::palette::calls::OBJECT_LEN, None),
         Family::Brush => (LOGBRUSH_LEN, Some(WinError::INVALID_PARAMETER)),
         Family::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Family::Dc if ctx.dll().is_dead_dc(object) => return ctx.fail(WinError::INVALID_HANDLE, 0),
@@ -227,7 +227,7 @@ fn get_object_w(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLeng
 ///
 /// # 契約
 /// - 拒む: GDI が作ったことのある値でオブジェクトでないもの ([`gone_object`] の答える消したものを除く)、種類ごとの測っていない大きさ (ブラシは 1 から 7、4・8 ビットの DIB の 84 以上、パレットは 124 より大きい、色空間は 0・124・A か W の大きさでない)、書けない出力先なら `End`
-/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、何も書かず、出力先が NULL なら LOGFONT の大きさ、他は 0 (guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette::object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、何も書かず、出力先が NULL なら LOGFONT の大きさ、他は 0 (guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Form, Hgdi, u32, u32) -> Result<Reply, End>)]
 fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, out: u32) -> Result<Reply, End> {
     let api = form.api();
@@ -242,7 +242,7 @@ fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, o
         Shape::Dc | Shape::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Shape::Pen(pen) => return pen::pen_object(ctx, api, pen, size, out),
         Shape::Font(font) => return font::font_object(ctx, form, &font, size, out),
-        Shape::Palette(entries) => return palette::palette_object(ctx, api, &entries, size, out),
+        Shape::Palette(entries) => return palette::object(ctx, api, &entries, size, out),
         Shape::Brush(brush) => return brush_object(ctx, api, brush, size, out),
         Shape::ColorSpace(space) => return color_space_object(ctx, form, &space, size, out),
         Shape::DefaultBitmap => return bitmap_object(ctx, api, &super::DEFAULT_BITMAP_OBJECT, None, size, out),

@@ -3,7 +3,6 @@
 //! 装置は工場の参照を一つと、元にした Direct3D 11 の装置の参照を持つ (guest/d2ddevice.golden の device.dxgi.held と released.dxgi.refs)。
 //! 描画先が自分で作る装置は、Direct3D 11 の装置を持たない。
 
-use sake_d2d1_core::places::Halves;
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, factory, refuse};
@@ -13,7 +12,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{ComObject, HighHalf, LowHalf, Millis};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
@@ -41,7 +40,7 @@ pub(super) struct Device {
     /// 元にした Direct3D 11 の装置。描画先が自分で作った装置には無い。
     pub(super) source: Option<Id>,
     /// テクスチャのメモリの上限 (バイト)。
-    memory: u64,
+    pub(super) memory: u64,
     /// SetRenderingPriority の数。
     pub(super) priority: u32,
     /// 色付きの文字を蓄えるメモリの上限 (バイト)。
@@ -52,19 +51,6 @@ impl Device {
     /// 工場 `factory` の、`source` を元にした装置。
     pub(super) const fn new(factory: u32, source: Option<Id>) -> Self {
         Device { factory, source, memory: TEXTURE_MEMORY, priority: 0, glyph_memory: GLYPH_MEMORY }
-    }
-
-    /// テクスチャのメモリの上限を、二つの語 `low`・`high` の 64 ビットの数にする。
-    ///
-    /// # 契約
-    /// - 後: 上限の下の語は `low`、上の語は `high` @kani(d2d_device_texture_memory) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-    pub(super) fn limit(&mut self, low: u32, high: u32) {
-        self.memory = Halves { low, high }.joined();
-    }
-
-    /// テクスチャのメモリの上限。
-    pub(super) const fn limited(&self) -> u64 {
-        self.memory
     }
 }
 
@@ -146,36 +132,4 @@ pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Res
         Some(Object::Device(device)) => Ok(device),
         Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
-}
-
-/// ID2D1Device::SetMaximumTextureMemory。
-///
-/// # 契約
-/// - 拒む: 装置のポインタでなければ `End`
-/// - 後: 上限は渡した 64 ビットの数 (0 も断らない) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, LowHalf, HighHalf)) -> Result<Reply, End>)]
-pub(super) fn set_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, low, high): (ComObject, LowHalf, HighHalf)) -> Result<Reply, End> {
-    device(ctx.dll_mut(), "ID2D1Device::SetMaximumTextureMemory", this.0)?.limit(low.0, high.0);
-    Ok(Reply::Return(0))
-}
-
-/// ID2D1Device::GetMaximumTextureMemory。
-///
-/// # 契約
-/// - 拒む: 装置のポインタでなければ `End`
-/// - 後: 上限の 64 ビットの数。初めは 128 MiB @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn get_maximum_texture_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return64(device(ctx.dll_mut(), "ID2D1Device::GetMaximumTextureMemory", this.0)?.limited()))
-}
-
-/// ID2D1Device::ClearResources。
-///
-/// # 契約
-/// - 拒む: 装置のポインタでなければ `End`
-/// - 後: ゲストに見える状態は何も変わらない (捨てるのは、使い回すために残した GPU の資源だけで、装置はそれを持たない) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Millis)) -> Result<Reply, End>)]
-pub(super) fn clear_resources(ctx: &mut Ctx<'_, '_, D2d1>, (this, _idle): (ComObject, Millis)) -> Result<Reply, End> {
-    device(ctx.dll_mut(), "ID2D1Device::ClearResources", this.0)?;
-    Ok(Reply::Return(0))
 }

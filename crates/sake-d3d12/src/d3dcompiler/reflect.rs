@@ -20,7 +20,7 @@ use sake::win::ole32::com::{Counted, IID_IUNKNOWN, S_OK, guid};
 use sake::win::state;
 
 use super::api::E_FAIL;
-use super::container::open;
+use super::blob::open;
 use super::pieces::{Nothing, Owned, Piece};
 use super::program::Level;
 use super::reflection::{Reflection, Unread, address};
@@ -118,7 +118,7 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 /// - 後: 壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違いは E_FAIL、知らない IID と要る区画の無い入れ物は E_INVALIDARG、NULL の出力先は E_FAIL (この順に確かめる) で、出力先は元のまま。他は参照 1 の反映と S_OK。最後のエラーは変えない @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
-    let container = match open(ctx, data, size.0)? {
+    let container = match open(ctx, "D3DReflect", data, size.0)? {
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };

@@ -10,6 +10,7 @@ use sake::win::handles::Handle as KernelHandle;
 use sake::win::ctx::Capacity;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::WordOut;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -19,7 +20,7 @@ use sake::win::error::WinError;
 
 /// モジュールの一覧の関数。
 pub static APIS: [Api; 1] = [
-    api!(Psapi, "EnumProcessModules", enum_process_modules),
+    api!(Psapi, "EnumProcessModules", portable enum_process_modules),
 ];
 
 /// GetCurrentProcess の疑似ハンドル。
@@ -30,8 +31,8 @@ const CURRENT_PROCESS: u32 = u32::MAX;
 /// # 契約
 /// - 拒む: 自分の疑似ハンドルと NULL の他のプロセス、書けない受け取り先 (どちらも Windows で測っていない)、[`sake::win::Windows::module_bases`] の拒むもの
 /// - 後: NULL は ERROR_INVALID_HANDLE で FALSE。他は収まるだけの基底と、全ての分の大きさを書いて TRUE @test(sake::guests procmods::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Psapi>, (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End>)]
-fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, needed): (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Psapi>, (KernelHandle, WordOut, Capacity, Va)) -> Result<Reply, End>)]
+fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, needed): (KernelHandle, WordOut, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "EnumProcessModules";
     if process.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
@@ -41,10 +42,11 @@ fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, neede
     }
     let bases = needs::module_bases(ctx, API)?;
     let many = u32::try_from(bases.len()).map_err(|_| sake::win::state("モジュールの数が 32 ビットを超える"))?;
-    let listing = listing(Room(size.0), many);
+    let listing = listing(Room(size.0), many, out.width());
     let kept = usize::try_from(listing.kept).map_err(|_| sake::win::state("モジュールの数"))?;
     let words: Vec<u32> = bases.into_iter().take(kept).collect();
-    abi::write_bytes(ctx.process(), ctx.env(), out, &sake::guest::le_bytes(&words)).or_unsupported(API, PsapiCase::UnwritableModules)?;
+    let bytes: Vec<u8> = words.into_iter().flat_map(|base| out.encoded(base).to_vec()).collect();
+    abi::write_bytes(ctx.process(), ctx.env(), out.at(), &bytes).or_unsupported(API, PsapiCase::UnwritableModules)?;
     abi::write_u32(ctx.process(), ctx.env(), needed, listing.needed).or_unsupported(API, PsapiCase::UnwritableModules)?;
     Ok(Reply::Return(TRUE))
 }
