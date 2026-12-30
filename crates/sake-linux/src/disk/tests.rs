@@ -65,11 +65,12 @@ fn a_program_is_at_the_name_it_was_called_by() {
 
 #[test]
 fn files_keep_the_time_of_the_last_tick() {
-    let at = |nanos: u64| {
-        let time = stamp(WallClock { utc: WallClock::EPOCH_1970 + nanos / WALL_UNIT, bias: -540 });
-        (time.seconds, time.nanos)
-    };
-    assert_eq!([0, TICK - WALL_UNIT, TICK, 1_000_000_000 + 2 * TICK + WALL_UNIT].map(at), [(0, 0), (0, 0), (0, 4_000_000), (1, 8_000_000)]);
+    let at = |nanos| stamp(WallClock::from_unix_time(core::time::Duration::from_nanos(nanos), -540));
+    assert_eq!(at(0), Time::default());
+    assert_eq!(at(3_999_900), Time::default());
+    assert_eq!(at(4_000_000), Time { seconds: 0, nanos: 4_000_000 });
+    assert_eq!(at(1_008_000_100), Time { seconds: 1, nanos: 8_000_000 });
+    assert_eq!(stamp(WallClock { utc: 0, bias: 60 }), Time::default());
 }
 
 #[test]

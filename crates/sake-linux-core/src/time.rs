@@ -1,9 +1,12 @@
 //! ゲストの渡す時刻と待ち時間の判断と換算。
 
+use core::time::Duration;
 use crate::errno::Errno;
 
 /// 1 秒のナノ秒。
 pub const SECOND: u64 = 1_000_000_000;
+/// カーネルの粗い時計の一刻み (CONFIG_HZ = 250) のナノ秒。
+pub const TICK: u64 = SECOND / 250;
 /// 今の時刻にする、ナノ秒の値 (UTIME_NOW)。
 pub const NOW: u64 = 0x3FFF_FFFF;
 /// 変えない、ナノ秒の値 (UTIME_OMIT)。
@@ -16,6 +19,32 @@ pub struct Moment {
     pub seconds: u64,
     /// 1 秒に満たないナノ秒。
     pub nanos: u64,
+}
+
+impl From<Duration> for Moment {
+    fn from(elapsed: Duration) -> Self {
+        Moment { seconds: elapsed.as_secs(), nanos: u64::from(elapsed.subsec_nanos()) }
+    }
+}
+
+impl Moment {
+    /// 待ち時間とタイマーの期限に使うナノ秒の数。
+    ///
+    /// # 契約
+    /// - 後: 秒と端数の和。u64 を超えるときは最大の値 @test(deadlines_saturate_when_the_sum_exceeds_u64)
+    #[must_use]
+    pub const fn total_nanos(self) -> u64 {
+        self.seconds.saturating_mul(SECOND).saturating_add(self.nanos)
+    }
+
+    /// 粗い時計とファイルが共通で使う、直前の刻みの時刻。
+    ///
+    /// # 契約
+    /// - 後: 秒はそのまま、ナノ秒だけを刻みの境まで切り捨てる @test(coarse_clocks_show_the_last_kernel_tick)
+    #[must_use]
+    pub const fn coarse(self) -> Moment {
+        Moment { seconds: self.seconds, nanos: self.nanos.saturating_sub(self.nanos % TICK) }
+    }
 }
 
 /// 始まりからのナノ秒の数の時刻。
@@ -51,7 +80,7 @@ pub fn wait((seconds, nanos): (i64, u64)) -> Result<(u64, u64), Errno> {
 /// 正しくない時間なら [`Errno::Invalid`]。
 pub fn span(pair: (i64, u64)) -> Result<u64, Errno> {
     let (seconds, nanos) = wait(pair)?;
-    Ok(seconds.saturating_mul(SECOND).saturating_add(nanos))
+    Ok(Moment { seconds, nanos }.total_nanos())
 }
 
 /// ファイルの時刻を変える頼み一つ。
