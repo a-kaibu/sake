@@ -11,8 +11,6 @@ extern crate flux_core;
 pub mod api;
 pub use sake_dwrite_core::cases;
 mod collection;
-mod compose;
-pub mod drawing;
 mod face;
 mod factory;
 mod family;
@@ -22,7 +20,6 @@ mod font;
 pub mod fontvtables;
 pub mod grips;
 mod held;
-mod ink;
 mod layout;
 pub mod layoutvtables;
 mod mapchars;
@@ -46,10 +43,6 @@ pub mod vtables;
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
-use sake::win::leaf::Continues;
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::end::End;
 use sake::win::ole32::shared::SharedObjects;
 
 /// dwrite.dll の状態。
@@ -67,23 +60,7 @@ pub struct Dwrite {
     names: sake_dwrite_core::locales::names::Names,
 }
 
-/// 呼んだゲストの方法の続き。
-#[derive(Debug, Save)]
-pub enum Next {
-    /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
-    Drawing(Box<drawing::Drawing>),
-}
-
-sake::win::leaf::leaf!(Dwrite, Dwrite, continues Next, over Gdi, interfaces &vtables::INTERFACES);
-
-impl Continues for Dwrite {
-    #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        match next {
-            Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
-        }
-    }
-}
+sake::win::leaf::leaf!(Dwrite, Dwrite, over Gdi, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/dwrite/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
