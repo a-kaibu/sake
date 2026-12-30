@@ -10,7 +10,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::dialog::calls::child_by_id;
-use crate::stray::missing;
+use crate::stray::{Strays, missing};
+use crate::windows::Windows;
 use crate::wintext::TitleAsk;
 use crate::wintext::calls::{Titles, Turn, get_window_text_a, get_window_text_w, set_window_text_a, set_window_text_w};
 
@@ -23,11 +24,11 @@ impl Ask for Cleared {
 }
 
 /// 親 `hwnd` の番号 `id` の子。無い親や子は、`value` を返して最後のエラーを書く答え。
-fn item(state: &Titles<'_>, hwnd: Hwnd, id: Number, value: u32) -> Result<Result<Hwnd, Answer>, Halt> {
-    if !state.windows.contains_key(&hwnd) {
-        return Ok(Err(missing(&state.strays, hwnd, value)?));
+pub(crate) fn item(windows: &Windows, strays: &Strays<'_>, hwnd: Hwnd, id: Number, value: u32) -> Result<Result<Hwnd, Answer>, Halt> {
+    if !windows.contains_key(&hwnd) {
+        return Ok(Err(missing(strays, hwnd, value)?));
     }
-    Ok(match child_by_id(state.windows, hwnd, id.0) {
+    Ok(match child_by_id(windows, hwnd, id.0) {
         Some(child) => Ok(child),
         None => Err(Answer::fail(WinError::CONTROL_ID_NOT_FOUND, value)),
     })
@@ -47,7 +48,7 @@ impl Operation for SetDlgItemTextA {
     /// - 後: 子があれば最後のエラーを 0 にして WM_SETTEXT を送り、その答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE
     ///   @test(the_child_with_the_number_is_the_one_asked) @test(sake::guests dialog::the_default_host_matches_windows)
     fn start(state: Titles<'_>, (hwnd, id, text): (Hwnd, Number, Va)) -> Result<Step<Cleared, ()>, Halt> {
-        let child = match item(&state, hwnd, id, 0)? {
+        let child = match item(state.windows, &state.strays, hwnd, id, 0)? {
             Ok(child) => child,
             Err(answer) => return Ok(Step::Done(answer)),
         };
@@ -64,7 +65,7 @@ impl Operation for SetDlgItemTextA {
 
 /// GetDlgItemText の A 版か W 版。無い子は入れ物の先頭の一単位を 0 にする。
 fn get_text(mut state: Titles<'_>, encoding: Encoding, (hwnd, id, buffer, size): (Hwnd, Number, Va, DataLength)) -> Turn {
-    match item(&state, hwnd, id, 0)? {
+    match item(state.windows, &state.strays, hwnd, id, 0)? {
         Ok(child) => match encoding {
             Encoding::Ansi => get_window_text_a(state, (child, buffer, size)),
             Encoding::Wide => get_window_text_w(state, (child, buffer, size)),
@@ -92,7 +93,7 @@ impl Operation for SetDlgItemTextW {
     /// - 後: 子があれば WM_SETTEXT を送り、その答え。無い子は ERROR_CONTROL_ID_NOT_FOUND で FALSE
     ///   @test(the_child_with_the_number_is_the_one_asked) @test(sake::guests dlgtextw::the_default_host_matches_windows)
     fn start(state: Titles<'_>, (hwnd, id, text): (Hwnd, Number, Va)) -> Turn {
-        match item(&state, hwnd, id, 0)? {
+        match item(state.windows, &state.strays, hwnd, id, 0)? {
             Ok(child) => set_window_text_w(state, (child, text)),
             Err(answer) => Ok(Step::Done(answer)),
         }

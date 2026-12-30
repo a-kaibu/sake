@@ -1,11 +1,10 @@
-//! `SendMessageA`・`SendMessageW` ([`super`])。32 ビットと x64 で同じ処理。
+//! `SendMessageA`・`SendMessageW` の引数の写しと送り。送り先の決め方は [`sake_user32_core::sending`]。
 //!
 //! x64 の手続きには WPARAM と LPARAM をそのまま渡す。32 ビットの手続きと user32 の中の処理には下の 32 ビットに収まる値だけを渡し、
 //! LPARAM の指す構造体の形が幅で変わるメッセージは、32 ビットの形の中身を作って渡す。
 
 use sake::end::{End, Unsupported};
-use sake::win::api::unsupported;
-use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
+use sake::win::args::{Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Then};
 use sake::win::ctx::Ctx;
 use sake::win::portable::{MessageWparam, ProcedureLparam};
@@ -16,12 +15,15 @@ use sake_user32_core::message::passing::{Pointee, Raw, Shape, pointee, read_by_u
 use sake_save::Save;
 use sake::win::abi::{self, Guest};
 
-use super::{HWND_BROADCAST, send, window_or_fail};
-use crate::cases::User32Case;
-use crate::{Encoding, User};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::args::Lresult as LResultReply;
+use sake_user32_core::sending::SendAsk;
+use sake_user32_core::sending::calls::Sending;
+use sake_user32_core::stray::Strays;
+use core::fmt::Debug;
 
-/// SendMessage の引数。
-pub(crate) type SendArgs = (Hwnd, MessageNumber, MessageWparam, ProcedureLparam);
+use super::send;
+use crate::User;
 
 /// 手続きへ渡す引数と、32 ビットの処理が読む語。
 pub struct Passing {
@@ -112,45 +114,43 @@ fn narrowed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u64, shape: Shap
     }
 }
 
-/// 既定の IME のウィンドウは [`crate::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End>)]
-pub(crate) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: SendArgs) -> Result<Reply, End> {
-    send_message(ctx, Encoding::Ansi, args)
+/// SendMessage の借りる状態。
+pub(crate) fn sending<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Sending<'a> {
+    let thread = ctx.thread();
+    let (user, _, _, _) = ctx.layers();
+    let user: &User = user;
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    Sending { thread, windows: &user.windows, roles: user, strays, ime: &user.ime_windows }
 }
 
-/// SendMessageA と SendMessageW の共通。
-///
-/// # 契約
-/// - 拒む: HWND_BROADCAST、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージ、既定の IME のウィンドウへの測っていないメッセージ、32 ビットの処理へ渡せない 64 ビットの値なら `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。既定の IME のウィンドウは [`crate::imewnd::sent`]。そうでなければ手続きを呼び、その値を返す @test(sake::guests msgwide::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End>)]
-pub(crate) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): SendArgs) -> Result<Reply, End> {
-    let api = encoding.pick("SendMessageA", "SendMessageW");
-    if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(api, User32Case::Broadcast));
-    }
-    if crate::imewnd::is_own(ctx, hwnd.0)? {
-        let words = match procedure_words(ctx, api, message, wparam, lparam)? {
-            Ok(words) => words,
-            Err(reply) => return Ok(reply),
-        };
-        let (wparam, lparam) = words.narrow?;
-        return crate::imewnd::sent(ctx, (message, wparam, lparam));
-    }
-    let thread = ctx.thread();
-    let window = match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
+/// 頼み `ask` を果たす。引数を手続きの幅へ写して送り、手続きの答えを関数の答えにする (64 ビットの答えもそのまま返る)。
+fn deliver(ctx: &mut Ctx<'_, '_, User>, ask: SendAsk) -> Result<Reply, End> {
+    let (api, letter) = match ask {
+        SendAsk::Ime { api, letter } | SendAsk::Window { api, letter, .. } => (api, letter),
     };
-    let owner = window.thread;
-    crate::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
-    let words = match procedure_words(ctx, api, message, wparam, lparam)? {
+    let words = match procedure_words(ctx, api, letter.message, letter.wparam, letter.lparam)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if owner != thread {
-        let (wparam, lparam) = words.narrow?;
-        return crate::sent::send_to_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
+    match ask {
+        SendAsk::Ime { .. } => {
+            let (wparam, lparam) = words.narrow?;
+            crate::imewnd::sent(ctx, (letter.message, wparam, lparam))
+        }
+        SendAsk::Window { owner, hwnd, .. } if owner != ctx.thread() => {
+            let (wparam, lparam) = words.narrow?;
+            crate::sent::send_to_other_thread(ctx, api, owner, hwnd, letter.message.0, wparam.0, lparam.0)
+        }
+        SendAsk::Window { hwnd, .. } => send(ctx, hwnd, letter.message.0, words.wparam, words.lparam, Then::Result),
     }
-    send(ctx, hwnd, message.0, words.wparam, words.lparam, Then::Result)
+}
+
+impl Carry<User> for SendAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
+        deliver(ctx, self).map(Carried::Later)
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
+        arrived.result().map(LResultReply)
+    }
 }
