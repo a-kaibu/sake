@@ -19,6 +19,7 @@ use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, query, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
+use sake_user32_core::listview::images::Images;
 use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -228,7 +229,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
     let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
-    let images = images::Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..images::Images::default() };
+    let images = Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..Images::default() };
     let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
     let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));

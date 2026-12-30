@@ -12,6 +12,7 @@ use crate::end::End;
 use crate::host::FoldedPath;
 use crate::svc::files::Written;
 use crate::svc::watches::{Kinds, Raised};
+pub use sake_winfiles::watches::emptied;
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -111,6 +112,20 @@ pub fn renamed(core: &mut Core, env: &mut Env<'_>, (from, to): (&FoldedPath, &Fo
     }
     core.watches.renamed(from, to);
     Ok(())
+}
+
+/// ファイル `to` へ `len` バイトを写した。`before` は在った先の長さ (無かったなら `None`)。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 作ったか空にした変化、長さが 0 でなければ書いた変化、書いた時刻を元に合わせた変化を順に伝える (guest/chgkinds.golden の copy・copy.*) @test(sake::guests chgkinds::the_default_host_matches_windows)
+pub fn copied(core: &mut Core, env: &mut Env<'_>, to: &FoldedPath, before: Option<u64>, len: u64) -> Result<(), End> {
+    match before {
+        None => created(core, env, to, Kinds::FILE_NAME, Kinds::NONE)?,
+        Some(before) => changed(core, env, to, emptied(before))?,
+    }
+    changed(core, env, to, Kinds::SIZE.with(Kinds::LAST_WRITE).when(len > 0))?;
+    changed(core, env, to, Kinds::LAST_WRITE)
 }
 
 /// 書いたファイルを閉じたか、長さを変えた (`written` が `None` なら変わっていない)。

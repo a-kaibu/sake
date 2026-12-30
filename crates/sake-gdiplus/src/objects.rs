@@ -51,6 +51,20 @@ pub(super) struct Drawn<'a> {
     pub(super) regions: &'a mut BTreeMap<u32, Region>,
 }
 
+/// 文章の関数が借りる表。
+pub(super) struct Lettering<'a> {
+    pub(super) made: &'a mut u32,
+    pub(super) images: &'a mut BTreeMap<u32, Image>,
+    pub(super) graphics: &'a BTreeMap<u32, Graphics>,
+    pub(super) brushes: &'a BTreeMap<u32, Brush>,
+    pub(super) pens: &'a BTreeMap<u32, Pen>,
+    pub(super) attributes: &'a BTreeMap<u32, Attributes>,
+    pub(super) fonts: &'a BTreeMap<u32, Font>,
+    pub(super) formats: &'a BTreeMap<u32, Format>,
+    pub(super) families: &'a mut BTreeMap<u32, Family>,
+    pub(super) regions: &'a mut BTreeMap<u32, Region>,
+}
+
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
 pub(super) struct Objects {
@@ -133,6 +147,11 @@ impl Objects {
         let painted = Painted { made: &mut self.made, images: &mut self.images, graphics: &self.graphics };
         let drawn = Drawn { brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions };
         (painted, drawn)
+    }
+
+    /// 文章の関数が使う表。
+    pub(super) const fn text_shelf(&mut self) -> Lettering<'_> {
+        Lettering { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions }
     }
 
     /// 切り抜きの関数が使う描く先の表。

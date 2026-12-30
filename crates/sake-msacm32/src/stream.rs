@@ -8,13 +8,12 @@ use self::opening::{touch, acm_stream_open};
 pub(super) use self::opening::{converts, OpenArgs, open_built_in};
 mod headers;
 use self::headers::{acm_stream_prepare_header, acm_stream_unprepare_header, acm_stream_convert};
-use sake_msacm32_core::host::Object;
 use sake::win::args::{AcmHandle, DataLength, Flags};
 
 use super::Msacm32;
 use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, put};
 pub(super) use sake_msacm32_core::state::{Buffers, Stream};
-use super::own::{self, OwnFlow};
+use super::own;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -52,46 +51,6 @@ const CONVERT_BLOCKALIGN: u32 = 4;
 /// ACM_STREAMCONVERTF_START。
 const CONVERT_START: u32 = 0x10;
 const CONVERT_FLAGS: u32 = 0x34;
-impl Msacm32 {
-    /// 流れ `handle` が開いているか。
-    ///
-    /// # 契約
-    /// - 後: Windows の駆動部か足した駆動部の流れなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    fn streaming(&self, handle: u32) -> bool {
-        self.streams.contains_key(&handle) || self.flows.contains_key(&handle)
-    }
-
-    /// 流れ `handle` に、用意したままの頭があるか。
-    ///
-    /// # 契約
-    /// - 後: 一つでも残っていれば真 @test(sake::guests acmmode::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
-    fn holds_header(&self, handle: u32) -> bool {
-        self.streams.get(&handle).is_some_and(|stream| !stream.prepared.is_empty()) || self.flows.get(&handle).is_some_and(OwnFlow::holds)
-    }
-
-    /// 流れ `handle` で頭 `addr` を用意したときの元と先。
-    ///
-    /// # 契約
-    /// - 拒む: 用意していなければ `None`
-    /// - 後: 用意したときの値 @test(sake::guests acmstream::the_default_host_matches_windows)
-    fn prepared(&self, handle: u32, addr: u32) -> Option<Buffers> {
-        let built_in = self.streams.get(&handle).and_then(|stream| stream.prepared.get(&addr).copied());
-        built_in.or_else(|| self.flows.get(&handle).and_then(|flow| flow.head(addr)))
-    }
-
-    /// 次に開く流れの HACMSTREAM。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットで表せなければ `None`
-    /// - 後: まだ渡していないハンドル @test(sake::guests acmstream::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
-    pub(super) fn issue_stream(&mut self) -> Option<u32> {
-        let handle = Object::Stream.handle(self.streamed)?;
-        self.streamed = self.streamed.saturating_add(1);
-        Some(handle)
-    }
-}
-
 /// acmStreamClose。
 ///
 /// # 契約
@@ -100,17 +59,17 @@ impl Msacm32 {
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
 fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
-    let answer = plain(ctx.dll().streaming(handle.0), flags.0);
+    let answer = plain(ctx.dll().handles.streaming(handle.0), flags.0);
     if answer != NOERROR {
         return Ok(Reply::Return(answer));
     }
-    if ctx.dll().holds_header(handle.0) {
+    if ctx.dll().handles.holds_header(handle.0) {
         return Ok(Reply::Return(INVALPARAM));
     }
     if let Some(reply) = own::end(ctx, handle.0)? {
         return Ok(reply);
     }
-    if let Some(stream) = ctx.dll_mut().streams.remove(&handle.0) {
+    if let Some(stream) = ctx.dll_mut().handles.streams.remove(&handle.0) {
         touch(ctx, &stream.conversion)?;
     }
     Ok(Reply::Return(NOERROR))
@@ -136,7 +95,7 @@ const fn plain(standing: bool, flags: u32) -> u32 {
 /// - 後: [`plain`] の答え @test(sake::guests acmstream::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
 fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
-    Ok(Reply::Return(plain(ctx.dll().streaming(handle.0), flags.0)))
+    Ok(Reply::Return(plain(ctx.dll().handles.streaming(handle.0), flags.0)))
 }
 
 /// acmStreamSize。
@@ -152,7 +111,7 @@ fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): 
         return Ok(Reply::Return(INVALPARAM));
     }
     put(ctx, API, out.get(), 0, 0)?;
-    if !ctx.dll().streaming(handle.0) {
+    if !ctx.dll().handles.streaming(handle.0) {
         return Ok(Reply::Return(INVALHANDLE));
     }
     if flags.0 > 1 {
@@ -164,7 +123,7 @@ fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): 
     if let Some(reply) = own::size(ctx, handle.0, bytes.0, flags.0 == 1, out.get())? {
         return Ok(reply);
     }
-    let Some(conversion) = ctx.dll().streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let Some(conversion) = ctx.dll().handles.streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(Reply::Return(INVALHANDLE)) };
     let size = if flags.0 == 0 { conversion.forward(bytes.0) } else { conversion.backward(bytes.0) };
     touch(ctx, &conversion)?;
     let Some(size) = size else { return Ok(Reply::Return(NOTPOSSIBLE)) };

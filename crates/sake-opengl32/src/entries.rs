@@ -26,7 +26,7 @@ use sake_gl::driver::calls::{self as wgl_calls, Aimed};
 use sake_gl::driver::pixel::{self, Borrowed};
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 216] = [
+pub static ENTRIES: [Api; 218] = [
     api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
@@ -200,6 +200,8 @@ pub static ENTRIES: [Api; 216] = [
     api!(Opengl32, "glCompileShader", narrow pure(glsl) shaders::compile_shader),
     api!(Opengl32, "glBindAttribLocation", narrow pure(glsl) shaders::bind_attribute),
     api!(Opengl32, "glGetAttribLocation", narrow pure(glsl) shaders::attribute_location),
+    api!(Opengl32, "glGetActiveUniform", narrow pure(glsl) shaders::active_uniform),
+    api!(Opengl32, "glGetActiveAttrib", narrow pure(glsl) shaders::active_attribute),
     api!(Opengl32, "glVertexAttrib1f", Do(attributes::given::<f32, 1>)),
     api!(Opengl32, "glVertexAttrib1fv", narrow pure(view) attribute::vertex_attrib::<f32, 1>),
     api!(Opengl32, "glVertexAttrib1d", Do(attributes::given::<f64, 1>)),

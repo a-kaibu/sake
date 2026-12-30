@@ -23,7 +23,7 @@ const FALSE: u32 = 0;
 /// 無い・途中が無い・ディレクトリである以外の記憶域の失敗。
 pub fn move_to(state: &mut dyn Changing, path: HostPath) -> Result<Answer, Halt> {
     if !path.parts().is_empty() {
-        match state.probe(&path) {
+        match state.stored_length(&path).map(drop) {
             Err(StorageError::IsDirectory) => {}
             Ok(()) => return Ok(Answer::fail(WinError::DIRECTORY, FALSE)),
             Err(StorageError::NotFound) => return Ok(Answer::fail(WinError::FILE_NOT_FOUND, FALSE)),

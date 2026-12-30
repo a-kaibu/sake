@@ -1,5 +1,6 @@
 //! 頂点属性の場所 (glBindAttribLocation)。
 
+use sake_glsl::Active;
 use sake_ordered::BTreeMap;
 
 use super::{Object, Program, Shaders};
@@ -11,8 +12,9 @@ use crate::state::MOST_ATTRIBUTES;
 ///
 /// # 契約
 /// - 後: 決めた名前はその場所、他は決めた場所と重ならない別々の場所 @test(free_names_get_different_places)
-pub(super) fn located(names: &[Vec<u8>], bindings: &BTreeMap<Vec<u8>, u32>, positioned: bool) -> Option<Vec<Option<u32>>> {
-    let builtin = |name: &[u8]| name.starts_with(b"gl_");
+pub(super) fn located(names: &[Vec<u8>], bindings: &BTreeMap<Vec<u8>, u32>, positioned: bool, active: Option<&Active>) -> Option<Vec<Option<u32>>> {
+    // 組み込みの入力と、有効でない属性は場所が無い。
+    let builtin = |name: &[u8]| name.starts_with(b"gl_") || active.is_some_and(|active| !active.attributes.iter().any(|listed| listed.name == name));
     let mut taken = Vec::new();
     for name in names {
         if !builtin(name)
@@ -87,7 +89,7 @@ mod tests {
         fn free_names_get_different_places(count in 0_usize..20, bound in proptest::collection::vec((0_usize..20, 0_u32..16), 0..4), positioned in any::<bool>()) {
             let names: Vec<Vec<u8>> = core::iter::once(b"gl_Vertex".to_vec()).chain((0..count).map(|at| format!("a{at}").into_bytes())).collect();
             let bindings: BTreeMap<Vec<u8>, u32> = bound.into_iter().map(|(at, place)| (format!("a{at}").into_bytes(), place)).collect();
-            if let Some(made) = located(&names, &bindings, positioned) {
+            if let Some(made) = located(&names, &bindings, positioned, None) {
                 prop_assert_eq!(made.len(), names.len());
                 prop_assert_eq!(made.first(), Some(&None));
                 let mut unbound = Vec::new();

@@ -3,7 +3,6 @@
 use proptest::prelude::*;
 use sake_host::{Change, FileToken, FoldedPath, HostPath, StorageError};
 use sake_kernel32_core::files::chars::Chars;
-use sake_text::Wtf8;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
@@ -15,7 +14,7 @@ use super::{Changing, change_name, change_path, create_directory_w, delete_file_
 use crate::directories::Directories;
 use crate::files::{Access, Files, Obstacle, Opening, Share, obstacle_error};
 use crate::volume::Kind;
-use crate::volume::tests::{NAME, World};
+use crate::volume::tests::{NAME, World, path};
 
 impl Changing for World {
     fn table(&mut self) -> &mut Files {
@@ -34,8 +33,8 @@ impl Changing for World {
         self.storage
     }
 
-    fn probe(&mut self, _: &HostPath) -> Result<(), StorageError> {
-        self.storage
+    fn stored_length(&mut self, _: &HostPath) -> Result<u64, StorageError> {
+        self.storage.map(|()| 5)
     }
 
     fn created(&mut self, _: &FoldedPath, _: Kind) -> Result<(), Halt> {
@@ -51,10 +50,6 @@ impl Changing for World {
     fn enter(&mut self, path: HostPath) {
         self.current = path;
     }
-}
-
-fn path(parts: &[&str]) -> HostPath {
-    HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect())
 }
 
 fn world() -> World {
