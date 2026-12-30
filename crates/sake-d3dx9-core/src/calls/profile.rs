@@ -11,7 +11,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::Need;
+use super::{Need, method};
 use crate::address::Stride;
 use crate::profile::{self as rules, CAPS_WORDS, Kind, Profile, Versions};
 
@@ -64,8 +64,7 @@ fn ask(state: &mut Naming<'_>, device: ComObject, vertex: bool) -> Result<Step<N
     if device.0 == 0 {
         return Ok(Step::Done(Answer::new(0)));
     }
-    let [table] = state.guest.words(Va::new(device.0))?;
-    let [target] = state.guest.words(Va::new(Stride { base: table, step: 4 }.at(GET_DEVICE_CAPS)))?;
+    let target = method(&mut state.guest, device.0, GET_DEVICE_CAPS)?;
     let args = vec![Argument::Value(device.0), Argument::Block(vec![0; CAPS_BYTES])];
     Ok(Step::Ask(Need::Call(Invoke { target, args }), Named::Caps { vertex }))
 }

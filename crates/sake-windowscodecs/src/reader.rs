@@ -16,6 +16,7 @@ use super::Windowscodecs;
 pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
 use sake::win::step::Guest;
 use sake_windowscodecs_core::metadata::calls;
+pub(super) use sake_windowscodecs_core::metadata::listing::Stir;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
 use super::frame;
@@ -62,21 +63,6 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", step(creating) creations::GetEnumerator)),
     ],
 };
-
-/// 一つの問い合わせの間にしたこと。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Stir {
-    /// 数か ANSI の文字列を読み替えた。
-    pub(super) cleared: bool,
-    /// 塊の名前を、登録されている名前から探した。
-    pub(super) named: bool,
-    /// 全体の並びから探したなら、読んだ塊の数。
-    pub(super) reached: Option<usize>,
-    /// 中を開いた塊。
-    pub(super) opened: Vec<Place>,
-    /// 名前を並べただけか。
-    pub(super) listing: bool,
-}
 
 /// `source` の並びから、これまでに読んだところ。
 ///

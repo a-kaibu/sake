@@ -1,9 +1,9 @@
-//! ヒープのブロックを取る頼み ([`Allocate`]) と放す頼み ([`Release`]) の運び方。その場で済む。
+//! ヒープのブロックを取る頼み ([`Allocate`]) と放す頼み ([`Release`])、ページの領域を返す頼み ([`Unmap`]) の運び方。その場で済む。
 
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::alloc::{Allocate, Heap, Heaped, Release};
+use sake_winapi::alloc::{Allocate, Heap, Heaped, Release, Unmap};
 
 use super::{Arrived, Carried, Carry, Keep};
 use crate::end::End;
@@ -40,6 +40,19 @@ impl<D: DllState> Carry<D> for Release {
 
     fn received(_: Arrived<'_>) -> Result<bool, End> {
         Err(state("その場で済むブロックの頼みに、後からの知らせが届いた"))
+    }
+}
+
+impl<D: DllState> Carry<D> for Unmap {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        for base in self.0 {
+            ctx.free_pages(base)?;
+        }
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む領域の頼みに、後からの知らせが届いた"))
     }
 }
 

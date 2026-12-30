@@ -7,6 +7,8 @@ use sake::win::args::{Coord, Hdc, Number, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use super::api::dc_ref_of;
+use super::deletion::freeing;
+use sake_gdi32_core::freeing as freed;
 use super::{object, pen};
 use sake_gdi32_core::objects;
 use sake_gdi32_core::tools::calls as brushes;
@@ -49,8 +51,8 @@ pub static APIS: [Api; 26] = [
     api!(Gdi32, "SetTextCharacterExtra", pure(dcs) calls::set_text_character_extra),
     api!(Gdi32, "GetTextCharacterExtra", pure(dcs) calls::get_text_character_extra),
     api!(Gdi32, "SetArcDirection", pure(arcs) calls::set_arc_direction),
-    api!(Gdi32, "SaveDC", portable save_dc),
-    api!(Gdi32, "RestoreDC", portable restore_dc),
+    api!(Gdi32, "SaveDC", pure(freeing) freed::save_dc),
+    api!(Gdi32, "RestoreDC", step(freeing) freed::Freeing<freed::RestoreDc>),
     api!(Gdi32, "GetArcDirection", pure(dcs) calls::get_arc_direction),
 ];
 
@@ -152,50 +154,4 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc,
         current.ask_position();
     }
     get_position(ctx, "GetCurrentPositionEx", [dc.0, out.get()])
-}
-
-/// GDI の SaveDC: DC の状態 (面と選んだオブジェクト・clip・属性、全部) をその DC の積み場に写して積み、深さ (1 始まり) を返す。
-///
-/// 実機で測った規則 (guest/gditext.golden): 最初は 1、続けて積むと 2。NULL の DC は 0。
-///
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC なら状態を積んで深さを返す。NULL と DeleteDC で消した DC は 0。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — なし (unsupported は変えない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    const API: &str = "SaveDC";
-    if dc.0 == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
-        return Ok(Reply::Return(0));
-    }
-    let depth = ctx.dll_mut().save_dc(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
-    Ok(Reply::Return(depth))
-}
-
-/// GDI の RestoreDC: 積んだ状態に戻す。負の数は今の深さからさかのぼる数、正の数は絶対の深さ。
-/// 戻すと、戻した深さとその上は捨てる (だから全部戻すと次の SaveDC はまた 1)。
-///
-/// 実機で測った規則 (guest/gditext.golden): -1 で一つ戻る。絶対の深さ 1 で最初に戻る。
-/// 無い深さ (99) と 0 は FALSE。NULL の DC は FALSE。
-///
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL と DeleteDC で消した DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — なし (unsupported は変えない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<Reply, End> {
-    const API: &str = "RestoreDC";
-    if dc.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
-        return Ok(Reply::Return(FALSE));
-    }
-    let level = i32::from_le_bytes(level.0.to_le_bytes());
-    let restored = ctx.dll_mut().restore_dc(Hgdi(dc.0), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
-    super::api::release_orphans(ctx)?;
-    Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }
