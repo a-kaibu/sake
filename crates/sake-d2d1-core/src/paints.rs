@@ -107,7 +107,7 @@ fn target<T: Targets + ?Sized>(targets: &mut T, this: u32) -> Result<&mut Target
 /// 描画先 `this` が、装置の物 `used` を使って描いてよいか。
 ///
 /// # 契約
-/// - 拒む: 描画先でないか、`used` が装置の物でなければ `NotObject`、混ぜ方か長さの単位を変えていれば `UnmeasuredModes`
+/// - 拒む: 描画先でないか、`used` が装置の物でなければ `NotObject`、[`drawable`] の拒む描画先
 /// - 後: 描いている間でないか、描く先が無ければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN、描けないブラシはその誤りを覚えて `false` @test(sake_d2d1_core::paints::tests::drawing_outside_a_frame_or_with_foreign_things_is_recorded) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 pub fn ready<T: Painting + ?Sized>(painting: &mut T, this: u32, used: Option<u32>) -> Result<bool, D2d1Case> {
     let device = painting.device_of(this).ok_or(D2d1Case::NotObject)?;
@@ -141,12 +141,12 @@ pub fn canvas_of<T: Targets + ?Sized>(targets: &mut T, this: u32) -> Result<Canv
 /// 描画先 `this` に、描く命令を順に足す。
 ///
 /// # 契約
-/// - 拒む: 描画先でなければ `NotObject`
+/// - 拒む: 描画先でなければ `NotObject`、[`Target::add`] の拒む命令
 /// - 後: `steps` が、溜めた命令の終わりにある @test(sake_d2d1_core::paints::tests::clearing_and_filling_queue_steps)
 pub fn queued<T: Targets + ?Sized>(targets: &mut T, this: u32, steps: impl IntoIterator<Item = Step>) -> Result<(), D2d1Case> {
-    let queue = &mut target(targets, this)?.queue;
+    let held = target(targets, this)?;
     for step in steps {
-        queue.add(step);
+        held.add(step)?;
     }
     Ok(())
 }

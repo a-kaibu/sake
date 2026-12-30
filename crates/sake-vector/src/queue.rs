@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
+use super::blend::Blend;
 use super::blit::Blit;
 use super::image::{Area, Image, Pixel};
 use super::form::PREMULTIPLIED;
@@ -22,6 +23,8 @@ pub enum Step {
     Clear(Pixel, Area),
     /// 長方形を塗る。
     Fill(Placed, Box<Source>),
+    /// 長方形や図形を、重ねる代わりの混ぜ方で塗る。
+    Mixed(Blend, Placed, Box<Source>),
     /// 切り抜きを積む。
     Push(Clip),
     /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
@@ -122,7 +125,7 @@ impl Queue {
             Step::Pop => drop(self.clips.pop()),
             Step::PushLayer(_) => self.layers = self.layers.saturating_add(1),
             Step::PopLayer => self.layers = self.layers.saturating_sub(1),
-            Step::Clear(..) | Step::Fill(..) | Step::Letters(_) | Step::Stamps(_) | Step::Blit(_) => {}
+            Step::Clear(..) | Step::Fill(..) | Step::Mixed(..) | Step::Letters(_) | Step::Stamps(_) | Step::Blit(_) => {}
         }
         self.steps.push(step);
     }
@@ -140,6 +143,7 @@ impl Queue {
             match step {
                 Step::Clear(color, area) => wash(image, area, color),
                 Step::Fill(placed, source) => placed.fill(image, &source),
+                Step::Mixed(blend, placed, source) => placed.mix(image, &source, blend),
                 Step::Letters(letters) => letters.lay(image),
                 Step::Stamps(stamps) => stamps.lay(image),
                 Step::Blit(blit) => blit.lay(image),

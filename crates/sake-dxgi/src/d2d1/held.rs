@@ -64,7 +64,7 @@ impl Owners for D2d1 {
     fn painted(&self, at: u32) -> Option<Painted> {
         let Some(Object::Renderer(painter)) = self.objects.kind_ref(at) else { return None };
         let target = self.held_target(painter.target)?;
-        Some(Painted { unsnapped: painter.unsnapped, matrix: target.state.matrix, dots: target.dots })
+        Some(Painted { unsnapped: painter.unsnapped, matrix: target.state.matrix, dots: target.drawing_dots() })
     }
 }
 

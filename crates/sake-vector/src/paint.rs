@@ -3,7 +3,7 @@
 use sake_geom::Point;
 use sake_raster::geom::Size;
 use sake_save::Save;
-use super::blend::{laid, over, scaled, softened};
+use super::blend::{Blend, blended, laid, over, scaled, softened};
 use super::cover::{Cover, Edges, bounds, moved, raised, upright};
 use super::figure::{Contour, Figure, GUARD, Kind, Outline};
 use super::flat::Mark;
@@ -233,11 +233,7 @@ impl Placed {
     /// # 契約
     /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方。円形のグラデーションは 256 で割る掛け方で覆う割合を掛け、最も近いバイトで重ねる @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub fn fill(&self, image: &mut Image, source: &Source) {
-        let area = match &self.form {
-            Form::Upright(cover) => cover.area(),
-            Form::Shape(mask) => mask.area(),
-        };
-        for (x, y) in area.intersect(self.area).places() {
+        for (x, y) in self.span().intersect(self.area).places() {
             let level = self.level(x, y);
             if let Some(below) = image.color(Point { x, y }).filter(|_| level != 0) {
                 let color = source.at(x, y);
@@ -249,6 +245,29 @@ impl Placed {
                     laid(softened(color, level), below)
                 });
             }
+        }
+    }
+}
+
+impl Placed {
+    /// 置いた形を、`image` の画素に `source` の色を `blend` で混ぜて塗る。
+    ///
+    /// # 契約
+    /// - 後: 覆う割合のある画素だけが [`blended`] の画素になる @test(sake::guests d2dmodes::the_default_host_matches_windows)
+    pub fn mix(&self, image: &mut Image, source: &Source, blend: Blend) {
+        for (x, y) in self.span().intersect(self.area).places() {
+            let level = self.level(x, y);
+            if let Some(below) = image.color(Point { x, y }).filter(|_| level != 0) {
+                image.paint(Point { x, y }, blended(blend, (source.at(x, y), level), below));
+            }
+        }
+    }
+
+    /// 形の入る範囲。
+    fn span(&self) -> Area {
+        match &self.form {
+            Form::Upright(cover) => cover.area(),
+            Form::Shape(mask) => mask.area(),
         }
     }
 }
