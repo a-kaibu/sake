@@ -22,3 +22,4 @@ pub mod security;
 pub mod sequential;
 pub mod serial;
 pub mod shared;
+pub mod stat;
