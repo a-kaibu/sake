@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod code;
 pub mod errortext;
 pub mod joystick;
+pub mod mixer;
 pub mod flags;
 pub mod layout;
 pub mod mmio;

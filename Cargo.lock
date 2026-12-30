@@ -1696,6 +1696,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -3487,7 +3488,6 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-testkit",
  "sake-user32",
  "sake-winmm-core",
@@ -3506,6 +3506,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-winapi",
 ]
 
