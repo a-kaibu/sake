@@ -31,7 +31,7 @@ impl<E, M> Translator<E, M> {
             return Ok(false);
         }
         let remembered = self.remembered(eip, shape);
-        let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, remembered, meter));
+        let built = matches!(self.profile.tiering, Tiering::Direct | Tiering::Adaptive).then(|| self.build(bus, eip, gate, remembered, meter));
         let profile = self.profile;
         let (head, empty) = (&self.heads.get_or_insert_with(|| Heads::new(profile)).baseline, self.empty);
         // もうすぐ翻訳する入口を一緒に読み込むのは、いまの精度の形で作ったブロックだけ (80 ビットの形の module にまとめると、
@@ -69,7 +69,7 @@ impl<E, M> Translator<E, M> {
     {
         let threshold = match self.profile.tiering {
             Tiering::After(threshold) => threshold,
-            Tiering::Baseline | Tiering::Direct => return Ok(()),
+            Tiering::Baseline | Tiering::Direct | Tiering::Adaptive => return Ok(()),
         };
         let Some(entry) = self.shelf.blocks.get_mut(eip).map(|entry| &mut entry.content) else { return Ok(()) };
         let Tier::Baseline(runs) = entry.tier else { return Ok(()) };

@@ -68,7 +68,7 @@ static void region(const char *name, const void *address) {
 #endif
 }
 
-static LOADED_IMAGE *load(const char *name, const char *path, int details) {
+static LOADED_IMAGE *load(const char *name, const char *path, DWORD copied) {
     LOADED_IMAGE *image;
     put("load ");
     /* ドライブから書いた道筋は機械ごとに違う。 */
@@ -84,7 +84,7 @@ static LOADED_IMAGE *load(const char *name, const char *path, int details) {
         return NULL;
     }
     tail(" module", image->module_name);
-    if (details) {
+    if (copied != 0) {
         line(" file", image->file == (HANDLE)-1 ? 0xFFFFFFFF : image->file == NULL ? 0 : 1);
         line(" mapped low", (DWORD)(SIZE_T)image->mapped & 0xFFFF);
         line(" headers", (DWORD)(image->headers - image->mapped));
@@ -99,7 +99,9 @@ static LOADED_IMAGE *load(const char *name, const char *path, int details) {
         line(" links next self", image->links.next == &image->links);
         line(" links previous self", image->links.previous == &image->links);
         line(" links next null", image->links.next == NULL);
-        line(" size of image", image->size_of_image);
+        /* コンパイラで自分のファイルの長さが変わる。実際に写した長さと、
+         * PE ヘッダーの SizeOfImage のどちらに等しいかを別々に確かめる。 */
+        line(" size matches copy", image->size_of_image == copied);
         line(" size matches", image->size_of_image == *(DWORD *)(image->headers + 24 + 56));
     }
     return image;
@@ -226,16 +228,21 @@ static void held(void) {
     delete_file("ilplug.dll");
 }
 
-static void copy(const char *from, const char *to) {
+static DWORD copy(const char *from, const char *to) {
     static char bytes[0x20000];
-    DWORD count = 0, written = 0;
+    DWORD count = 0, written = 0, total = 0;
     HANDLE source = CreateFileA(from, 0x80000000, 1, NULL, 3, 0x80, NULL);
     HANDLE target = CreateFileA(to, 0x40000000, 0, NULL, 2, 0x80, NULL);
     while (ReadFile(source, bytes, sizeof bytes, &count, NULL) && count != 0) {
-        WriteFile(target, bytes, count, &written, NULL);
+        if (!WriteFile(target, bytes, count, &written, NULL) || written != count) {
+            total = 0;
+            break;
+        }
+        total += written;
     }
     CloseHandle(source);
     CloseHandle(target);
+    return total;
 }
 
 static void save(const char *name, const char *bytes, DWORD count) {
@@ -249,9 +256,10 @@ void entry(void) {
     static char self[260], mz[2] = {'M', 'Z'};
     LOADED_IMAGE *image, *second;
     unsigned char *mapped;
+    DWORD copied;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     GetModuleFileNameA(NULL, self, sizeof self);
-    copy(self, "ilplug.dll");
+    copied = copy(self, "ilplug.dll");
     CreateDirectoryA("ildir", NULL);
     copy(self, "ildir\\ildeep.dll");
     copy(self, "ildir\\ilbare");
@@ -260,7 +268,7 @@ void entry(void) {
     save("ilempty.dll", "", 0);
     save("ilmz.dll", mz, 2);
 
-    image = load("ilplug.dll", NULL, 1);
+    image = load("ilplug.dll", NULL, copied);
     if (image != NULL) {
         mapped = image->mapped;
         region(" view", mapped);

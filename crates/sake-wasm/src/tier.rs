@@ -33,6 +33,7 @@ pub(crate) use crate::ops::operands;
 
 mod effect;
 mod entry;
+mod inverse;
 mod lazy;
 mod layout;
 mod region;
@@ -48,7 +49,7 @@ mod prepare;
 pub use self::prepare::{Prepared, prepare};
 pub(crate) use self::prepare::{wide, prepare_recycling, optimize};
 
-/// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
+/// 局所変数: 0 は引数 `budget`、1 は完了した周の命令数の合計 (i64)、2 から周の入口の
 /// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
 const ENTRY: u32 = 2;
 const ENTRY_FLAGS: u32 = 10;
@@ -112,6 +113,8 @@ struct Tier<'a> {
     /// 周を繰り返した後の、周の入口の遅延したフラグの引数 a・b の局所変数 (loop_flags が Lazy のとき)。
     loop_a: u32,
     loop_b: u32,
+    /// 出口を共用する直接分岐の周だけ、残りが 0 以外で一周分に足りないことを示す局所変数。
+    partial: Option<u32>,
     /// 速い経路の表の先頭と領域の先頭の読み方 (読み書きが二つ以上あれば入口で局所変数へ読む)。
     bases: crate::fast::Bases,
     /// SSE の計算の作業用の f64 の局所変数の最初の番号 (f32 はその [`crate::emit::FLOAT_LOCALS`] 個後)。浮動小数点の
@@ -246,24 +249,33 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     if loops {
         tier.xmm_dirty = tier.xmm.written;
     }
-    // $short: 周の入口へ戻して返る (Code::Short)。関数の一番外のブロック。
-    tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
-    if loops {
-        tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+    if tier.partial.is_some() {
+        // 最初の一周の実行量だけを入口で確かめる。反復中は周の終わりで次の一周分を確かめる。
+        crate::plan::short_of(&mut tier, count, false);
+        tier.leave_before_start(Code::Short);
+        tier.op(Instruction::Loop(wasm_encoder::BlockType::Result(wasm_encoder::ValType::I32)));
+    } else {
+        // $short: 周の入口で実行量が足りなければ、入口の状態を書き戻して返る。
+        tier.op(Instruction::Block(wasm_encoder::BlockType::Empty));
+        if loops {
+            tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+        }
+        crate::plan::short_of(&mut tier, count, loops);
+        tier.short_if();
     }
-    // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
-    crate::plan::short_of(&mut tier, count, loops);
-    tier.short_if();
     tier.steps(&times)?;
     if loops {
         tier.again(last, count);
-    }
-    tier.exit(Some(last), count, Code::Next);
-    if loops {
+        // 最後の周の分も、繰り返すかを決める前に DONE へ足してある。
+        tier.exit(Some(last), 0, Code::Next);
         tier.op(Instruction::End);
+    } else {
+        tier.exit(Some(last), count, Code::Next);
     }
-    tier.op(Instruction::End);
-    tier.exit(None, 0, Code::Short);
+    if tier.partial.is_none() {
+        tier.op(Instruction::End);
+        tier.exit(None, 0, Code::Short);
+    }
     tier.op(Instruction::End);
     Some(size.wrap(head, &tier.code))
 }

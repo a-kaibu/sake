@@ -146,10 +146,15 @@ pub fn write() -> Result<bool, String> {
         suite::filler(change, &repo)?;
     }
     let every = proof::proofs(&repo).len();
+    let tests = match &change {
+        None => Choice::All,
+        Some(change) => again.tests_added(suite::select(change, run::map()?.as_ref(), &repo)?),
+    };
+    let node = run::node::needed(&tests);
     let selected = match &change {
         None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All } },
         Some(change) => Selected {
-            tests: match again.tests_added(suite::select(change, run::map()?.as_ref(), &repo)?) {
+            tests: match tests {
                 Choice::All => Choice::All,
                 Choice::Some(picked) => Choice::Some(picked.len()),
             },
@@ -165,7 +170,9 @@ pub fn write() -> Result<bool, String> {
             },
         },
     };
-    let mut text = format!("base={}\nready={heavy}\nchecked={light}\nagain={}\n", base.unwrap_or_default(), again.written());
+    let mut text = format!("base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), again.written());
+    let windows = sake_ci::guests::windows::matrix(&selected.guests.native, &repo, event == "pull_request")?;
+    text.push_str(&format!("windows-groups={windows}\n"));
     for (name, value) in plan(change.as_ref(), &selected, &read(std::path::Path::new(CI))?) {
         text.push_str(&format!("{name}={value}\n"));
     }

@@ -32,7 +32,6 @@ typedef int(WINAPI *Send)(SOCKET socket, const char *data, int length, int flags
 typedef int(WINAPI *Recv)(SOCKET socket, char *data, int length, int flags);
 typedef int(WINAPI *Shutdown)(SOCKET socket, int how);
 typedef int(WINAPI *Control)(SOCKET socket, long command, DWORD *argument);
-typedef int(WINAPI *Option)(SOCKET socket, int level, int name, void *value, int *length);
 typedef WORD(WINAPI *Order)(WORD value);
 
 static Error last_error;
@@ -45,7 +44,6 @@ static Name sock_name;
 static Send send_data;
 static Recv recv_data;
 static Control control;
-static Option option;
 static Order swap;
 
 static void report(const char *label, int value, int error) {
@@ -229,7 +227,7 @@ void entry(void) {
     LOAD(send_to, SendTo, "sendto");
     LOAD(recv_from, RecvFrom, "recvfrom");
     LOAD(control, Control, "ioctlsocket");
-    LOAD(option, Option, "getsockopt");
+    (void)GetProcAddress(ws2, "getsockopt");
     LOAD(swap, Order, "htons");
     static unsigned char data[512];
     startup(0x0202, data);

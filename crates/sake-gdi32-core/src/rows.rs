@@ -12,8 +12,13 @@ use std::ops::Range;
 /// 転送先の矩形の行ごとの、転送先の形式の画素。
 pub struct Rows<'a> {
     pixels: Cow<'a, [u32]>,
-    /// 上の行から、行の画素の `pixels` の中の範囲 (同じ転送元の行を何度使ってもよい)。
-    rows: Vec<Range<usize>>,
+    rows: Lines,
+}
+
+/// 上から順に読む範囲。等倍なら、先頭行の範囲と行の間隔だけで残りが分かる。
+enum Lines {
+    Consecutive { first: Range<usize>, stride: usize, count: usize },
+    Selected(Vec<Range<usize>>),
 }
 
 impl<'a> Rows<'a> {
@@ -21,7 +26,7 @@ impl<'a> Rows<'a> {
     #[must_use]
     pub fn packed(pixels: &'a [u32], width: usize) -> Rows<'a> {
         let count = pixels.len().checked_div(width).absent(Absent::DividedByZero, 0);
-        let rows = (0..count).map(|at| at.saturating_mul(width)..at.saturating_add(1).saturating_mul(width)).collect();
+        let rows = Lines::Consecutive { first: 0..width, stride: width, count };
         Rows { pixels: Cow::Borrowed(pixels), rows }
     }
 
@@ -35,6 +40,17 @@ impl<'a> Rows<'a> {
         if pixels.len() != width.checked_mul(height)? {
             return None;
         }
+        if stretch.source == stretch.target && part.left < part.right && part.top < part.bottom {
+            // 両端が転送元の内側なら、その間は一つずつ進む。切り抜きの外の行・列を含めない。
+            let left = stretch.column(part.left)?;
+            let right = stretch.column(part.right.checked_sub(1)?)?.checked_add(1)?;
+            let top = stretch.line(part.top)?;
+            let bottom = stretch.line(part.bottom.checked_sub(1)?)?.checked_add(1)?;
+            let start = top.checked_mul(width)?;
+            let first = start.checked_add(left)?..start.checked_add(right)?;
+            let rows = Lines::Consecutive { first, stride: width, count: bottom.checked_sub(top)? };
+            return Some(Rows { pixels: Cow::Borrowed(pixels), rows });
+        }
         let columns = (part.left..part.right).map(|x| stretch.column(x)).collect::<Option<Vec<_>>>()?;
         let lines = (part.top..part.bottom).map(|y| stretch.line(y)).collect::<Option<Vec<_>>>()?;
         let first = columns.first().copied().absent(Absent::Empty, 0);
@@ -43,7 +59,7 @@ impl<'a> Rows<'a> {
                 let start = line.checked_mul(width)?.checked_add(first)?;
                 Some(start..start.checked_add(columns.len())?)
             });
-            return Some(Rows { pixels: Cow::Borrowed(pixels), rows: rows.collect::<Option<_>>()? });
+            return Some(Rows { pixels: Cow::Borrowed(pixels), rows: Lines::Selected(rows.collect::<Option<_>>()?) });
         }
         let mut built = Vec::new();
         let mut rows: Vec<Range<usize>> = Vec::with_capacity(lines.len());
@@ -59,13 +75,23 @@ impl<'a> Rows<'a> {
             }
             rows.push(built.len().saturating_sub(columns.len())..built.len());
         }
-        Some(Rows { pixels: Cow::Owned(built), rows })
+        Some(Rows { pixels: Cow::Owned(built), rows: Lines::Selected(rows) })
     }
 
     /// 上から `at` 番目の行。行が無ければ `None`。
     #[must_use]
     pub fn row(&self, at: usize) -> Option<&[u32]> {
-        self.pixels.get(self.rows.get(at)?.clone())
+        let range = match &self.rows {
+            Lines::Consecutive { first, stride, count } => {
+                if at >= *count {
+                    return None;
+                }
+                let offset = at.checked_mul(*stride)?;
+                first.start.checked_add(offset)?..first.end.checked_add(offset)?
+            }
+            Lines::Selected(rows) => rows.get(at)?.clone(),
+        };
+        self.pixels.get(range)
     }
 
     /// 組み立てた画素の数 (転送元をそのまま使うなら 0)。

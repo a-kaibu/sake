@@ -143,7 +143,8 @@ fn set_output_bytes(bytes: &[u8]) {
 /// - 後: 受け口の module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_adapter() -> usize {
-    set_output_bytes(&adapter::module());
+    let Ok(scratch) = u32::try_from(SCRATCH.with(RefCell::as_ptr).addr()) else { return 0 };
+    set_output_bytes(&adapter::module(scratch));
     sake_output_len()
 }
 
@@ -237,16 +238,7 @@ pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) 
     store_word(addr, len, value, running)
 }
 
-/// メモリの import の受け渡しの領域。
-///
-/// # 契約
-/// - 後: メモリの import の受け渡しの領域の先頭 (SCRATCH_LEN バイト) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
-#[unsafe(no_mangle)]
-pub extern "C" fn sake_jit_scratch() -> *mut u8 {
-    SCRATCH.with(|scratch| scratch.as_ptr().cast::<u8>())
-}
-
-/// 受け口の `load_block`・`store_block` (1・2・4 でない長さ。受け渡しの領域を使う)。
+/// 受け口の `jit_memory` (1・2・4 でない長さ。受け渡しの領域を使う)。
 /// `load` が 0 でなければ読み、でなければ先頭が `running` のブロックの書き込みとして書く。
 ///
 /// # 契約
@@ -416,7 +408,7 @@ fn options(step_limit: u64, speakers: u32, code_page: u32) -> Result<Options, St
 fn target(translate: u32) -> Result<Option<TargetProfile>, String> {
     match translate {
         0 => Ok(None),
-        1 => Ok(Some(TargetProfile::OPTIMIZING)),
+        1 => Ok(Some(TargetProfile::V8)),
         2 => Ok(Some(TargetProfile::BASELINE)),
         _ => Err(format!("error translate {translate}\n")),
     }
@@ -598,7 +590,7 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
     }
     let program = Program::exe(exe).with_libraries(&libraries).with_fonts(&fonts).named(name);
     let mut host = JsHost::with_scenes(scenes);
-    let mut translator = translator(TargetProfile::OPTIMIZING)?;
+    let mut translator = translator(TargetProfile::V8)?;
     let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
     host.scenes().map(|scenes| scenes.report(outcome.end.stopped(), outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
 }

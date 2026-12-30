@@ -1,5 +1,5 @@
 //! Node (V8) のホストで Mac のコマンド (静的リンクの x86-64) を動かす試験: 64 ビットのブロックと、その受け口・つなぎの module・
-//! 幅ごとの組 (node/sake.mjs の makeSide) を、本物の macOS の答えと参照実行器に照らす。
+//! 幅ごとの組 (node/runtime/jit.mjs の makeSide) を、本物の macOS の答えと参照実行器に照らす。
 
 #[cfg(test)]
 mod command;

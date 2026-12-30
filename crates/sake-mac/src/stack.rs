@@ -5,6 +5,7 @@
 
 /// 引数と環境と、その番地の列のバイト数の上限 (ARG_MAX)。
 const LIMIT: usize = 1024 * 1024;
+const PATH: &[u8] = b"executable_path=";
 
 /// プログラムに渡すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +51,18 @@ fn align(area: &mut Vec<u8>) {
     area.resize(area.len().next_multiple_of(8), 0);
 }
 
+/// 文字列と番地の列を確保する前に、道の末尾の詰め物と各文字列の終端も含めて ARG_MAX を確かめる。
+fn fits(contents: Contents<'_>) -> Option<()> {
+    let path = PATH.len().checked_add(contents.path.len())?.checked_add(1)?.checked_next_multiple_of(8)?;
+    let count = contents.arguments.len().checked_add(contents.environment.len())?;
+    // 一語につき、番地の 8 バイトと終端の 1 バイトを先に引く。
+    let mut left = LIMIT.checked_sub(path)?.checked_sub(count.checked_mul(9)?)?;
+    for text in contents.arguments.iter().chain(contents.environment) {
+        left = left.checked_sub(text.len())?;
+    }
+    Some(())
+}
+
 /// 上端が `top` のスタックへ、`contents` を並べる。`taken` はカーネルが取ったスタック (ファイルが上端を決めたら `None`)。
 ///
 /// # 契約
@@ -57,18 +70,13 @@ fn align(area: &mut Vec<u8>) {
 /// - 後: 始めの RSP と、そこから `top` までの内容 @test(the_stack_reads_back_as_given)
 #[must_use]
 pub fn initial(top: u64, taken: Option<Taken>, contents: Contents<'_>) -> Option<Stack> {
-    let mut area = Vec::new();
-    let mut path = b"executable_path=".to_vec();
-    path.extend_from_slice(contents.path);
-    let path = add(&mut area, &path);
+    fits(contents)?;
+    let mut area = PATH.to_vec();
+    add(&mut area, contents.path);
     align(&mut area);
     let arguments: Vec<usize> = contents.arguments.iter().map(|text| add(&mut area, text)).collect();
     let environment: Vec<usize> = contents.environment.iter().map(|text| add(&mut area, text)).collect();
-    let used = arguments.len().checked_add(environment.len())?.checked_mul(8)?.checked_add(area.len())?;
-    if used > LIMIT {
-        return None;
-    }
-    let mut apple = vec![path];
+    let mut apple = vec![0];
     if let Some(taken) = taken {
         let Taken { size, start } = taken;
         let all = top.checked_sub(start)?;
@@ -87,3 +95,6 @@ pub fn initial(top: u64, taken: Option<Taken>, contents: Contents<'_>) -> Option
     let pointer = top.checked_sub(u64::try_from(bytes.len()).ok()?)?;
     Some(Stack { pointer, bytes })
 }
+
+#[cfg(test)]
+mod tests;

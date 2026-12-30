@@ -41,8 +41,8 @@ fn differing<'a>(checks: &[&'a str], target: &str, headers: &str, place: &Path) 
     let head = [SETTINGS, &includes.concat(), MACROS].concat();
     let source = place.join(format!("{target}.c"));
     write(&source, &format!("{head}{}\n", checks.join("\n")))?;
-    let mut clang = Command::new("clang");
-    clang.args([&format!("--target={target}"), "-fsyntax-only", "-ferror-limit=0", "-w", &format!("-I/usr/{target}/include")]).arg(&source);
+    let mut clang = Command::new(sake_guestbuild::tool("clang"));
+    clang.args([&format!("--target={target}"), "-fsyntax-only", "-ferror-limit=0", "-w", &format!("--sysroot=/usr/{target}")]).arg(&source);
     let said = clang.output().map_err(|error| format!("clang: {error}"))?.stderr;
     let mut found = BTreeMap::new();
     let own = format!("{}:", source.display());

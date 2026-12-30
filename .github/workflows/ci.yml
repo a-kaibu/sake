@@ -36,8 +36,6 @@ env:
   SAKE_HOURLY: ${{ github.event_name == 'push' || github.event.schedule == '7 * * * *' }}
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-guestbuild)。
-  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
   scope:
@@ -57,6 +55,7 @@ jobs:
       ready: ${{ steps.jobs.outputs.ready }}
       checked: ${{ steps.jobs.outputs.checked }}
       test: ${{ steps.jobs.outputs.test }}
+      test-node: ${{ steps.jobs.outputs.test-node }}
       windows: ${{ steps.jobs.outputs.windows }}
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
@@ -69,6 +68,7 @@ jobs:
       oracle-cpu: ${{ steps.jobs.outputs.oracle-cpu }}
       oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
+      bench-parts: ${{ steps.jobs.outputs.bench-parts }}
       kani: ${{ steps.jobs.outputs.kani }}
       kani-shares: ${{ steps.jobs.outputs.kani-shares }}
       test-shares: ${{ steps.jobs.outputs.test-shares }}
@@ -76,7 +76,7 @@ jobs:
       wasm: ${{ steps.jobs.outputs.wasm }}
       shipped: ${{ steps.jobs.outputs.shipped }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
-      native-guests: ${{ steps.jobs.outputs.native-guests }}
+      windows-groups: ${{ steps.jobs.outputs.windows-groups }}
       hosted-guests: ${{ steps.jobs.outputs.hosted-guests }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -107,7 +107,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -135,7 +135,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -161,11 +161,45 @@ jobs:
           name: clippy
           host: true
 
+  test-wasm:
+    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/test-tools
+        with:
+          llvm-only: true
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
+        with:
+          name: wasm
+          base: ${{ needs.scope.outputs.base }}
+          shipped: true
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-node-${{ github.sha }}
+          path: target/wasm32-unknown-unknown/release/sake_node.wasm
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   test:
     # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
     # runner に分ける (crates/sake-ci/src/jobs.rs の TESTS_PER_JOB)。組の付いた名前 (`test (1)`) は GitHub が付ける。
-    needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true'
+    needs: [scope, test-wasm]
+    if: >-
+      !cancelled() && needs.scope.result == 'success' && github.event.action != 'closed' &&
+      needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' &&
+      (needs.test-wasm.result == 'success' || needs.test-wasm.result == 'skipped')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -193,13 +227,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: sake-ci fetch-maps
-      - name: Node と wasm32
-        run: node --version && rustup target add wasm32-unknown-unknown
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        id: wasm
+        if: needs.test-wasm.result == 'success'
+        # 保存期間が過ぎてから試験だけをやり直すときは、手元と同じく cargo で作る。
+        continue-on-error: true
+        with:
+          name: test-node-${{ github.sha }}
+          path: ${{ runner.temp }}/test-node
+      - if: steps.wasm.outcome != 'success'
+        run: rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
         env:
+          SAKE_TEST_WASM_DIR: ${{ steps.wasm.outcome == 'success' && steps.wasm.outputs.download-path || '' }}
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - name: 変更した GPU 照合を実行
+        if: github.event_name == 'pull_request' && matrix.share == 1
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # checkout の depth=2 は PR の合流コミットと両親を取る。別の木を黙って照合しない。
+          test "$(git rev-parse HEAD^1)" = "$PR_BASE"
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          if git diff --quiet "$PR_BASE" HEAD -- crates/sake-raster/src/shading/wgsl/tests/differential.rs node/gpu.mjs; then
+            exit 0
+          else
+            code=$?
+            test "$code" = 1
+          fi
+          sake-ci gpu
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
         with:
@@ -213,7 +272,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [node, counts]
+        part: ${{ fromJSON(needs.scope.outputs.bench-parts || '["node","counts"]') }}
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.bench == 'true'
     runs-on: ubuntu-24.04
@@ -229,16 +288,25 @@ jobs:
           # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: matrix.part == 'counts'
         with:
           key: bench-${{ matrix.part }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/tools
+      - uses: ./.github/actions/restore
+        if: matrix.part == 'node'
+        with:
+          name: wasm
+          base: ${{ needs.scope.outputs.base }}
+          shipped: true
       - name: Node と wasm32
+        if: matrix.part == 'node'
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
+        if: matrix.part == 'counts'
         uses: ./.github/actions/apt
         with:
           has: valgrind
@@ -248,7 +316,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          node node/bench.mjs --test
+          if [ "${{ matrix.part }}" = node ]; then node node/bench.mjs --test; fi
           sake-ci bench ${{ matrix.part }}
 
   trials:
@@ -272,7 +340,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -291,11 +359,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
       - name: x86 の Windows ゲスト用ツール
-        # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
         uses: ./.github/actions/apt
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
-          packages: clang lld mingw-w64-i686-dev
+          packages: mingw-w64-i686-dev
       - run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - name: 機械のフォント
         run: sake-ci fonts
@@ -383,12 +450,14 @@ jobs:
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+      - uses: ./.github/actions/llvm
+        if: needs.scope.outputs.oracle-types == 'true'
       - name: mingw-w64 のヘッダ
         if: needs.scope.outputs.oracle-types == 'true'
         uses: ./.github/actions/apt
         with:
           has: /usr/x86_64-w64-mingw32/include/windows.h
-          packages: clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+          packages: mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
         if: needs.scope.outputs.oracle-types == 'true'
         run: cargo run -q --release --locked --manifest-path checks/win32-types/Cargo.toml -- check
@@ -409,7 +478,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -531,7 +600,7 @@ jobs:
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -552,17 +621,20 @@ jobs:
   windows:
     # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (native-guest) は main の run の残したものを使い、変えた
     # ゲストだけを作るので、Rust のツールチェーンは道具の源を変えたときだけ入る。
-    name: windows
+    name: windows${{ matrix.suffix }}
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.windows == 'true'
     permissions:
       contents: read
       actions: read
     runs-on: windows-2025
-    # 全ての記録 (約 2200) を比べると 30 分ほどかかる。時間切れの run は通らないので変更の起点が進まず、次の run もまた全てになる。
+    # PR は実測時間で区切り、一台の中では一覧の順を守る。毎朝と main は同じデスクトップで全てを通して測る。
+    strategy:
+      fail-fast: false
+      max-parallel: 13
+      matrix:
+        include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
     timeout-minutes: 50
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -589,6 +661,7 @@ jobs:
             echo "TMP=$root\\tmp"
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:
@@ -605,8 +678,14 @@ jobs:
           Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
       - name: 実機の比較 (guest/*.golden)
         env:
-          CHOSEN: ${{ needs.scope.outputs.native-guests }}
-        run: read -ra chosen <<< "$CHOSEN" && native-guest windows windows-2025 "${chosen[@]}"
+          CHOSEN: ${{ matrix.chosen }}
+        run: |
+          read -ra chosen <<< "$CHOSEN"
+          # 組の名前の列は引数だけで渡す。ゲストの環境ブロックの大きさを組ごとに変えず、分割前の全件照合と揃える。
+          if [[ ${chosen[0]:-} == --part ]]; then
+            export CHOSEN=ALL
+          fi
+          native-guest windows windows-2025 "${chosen[@]}"
       - uses: ./.github/actions/keep
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         with:
@@ -623,8 +702,6 @@ jobs:
       actions: read
     runs-on: windows-2025
     timeout-minutes: 30
-    env:
-      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
     defaults:
       run:
         shell: bash
@@ -652,6 +729,7 @@ jobs:
           } >> "$GITHUB_ENV"
           RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/restore
         with:

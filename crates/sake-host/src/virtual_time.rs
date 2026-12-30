@@ -38,7 +38,7 @@ impl VirtualTime {
     /// - 後: [`WallClock::FIXED`] に時刻を 100 ナノ秒の単位で足した壁時計 (u64 の上限で止まる) @test(virtual_time_moves_only_with_work_and_sleeps)
     #[must_use]
     pub const fn wall(self) -> WallClock {
-        WallClock { utc: WallClock::FIXED.utc.saturating_add(self.0.nanos() / 100), bias: WallClock::FIXED.bias }
+        WallClock::FIXED.at_virtual_time(self.0)
     }
 
     /// `at` まで眠った後の時刻。

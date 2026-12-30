@@ -52,6 +52,7 @@ jobs:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/windows-machine
       - name: 台本を動かす
@@ -59,7 +60,6 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SAKE_LLVM_BIN: C:/Program Files/LLVM/bin
         run: |
           cargo build --locked -p sake-trials
           target/debug/sake-trials machine

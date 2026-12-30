@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 
-use sake_core::host::{StorageError, WallClock};
+use sake_core::host::{Clock as _, StorageError, WallClock};
 use sake_core::exec::Reference;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::disk::{Executable, home};
@@ -20,20 +20,25 @@ use sake_testkit::linux;
 mod pieces;
 use self::pieces::Pieces;
 
+#[path = "run/clock.rs"]
+mod clock;
 #[path = "run/watched.rs"]
 mod watched;
 
 /// 試験で実行するプロセス。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
-/// 既定のホストの上で、引数の無い `exe` を実行した結果と標準出力。
+/// 指定したホストの時刻でディスクを作り、`exe` を実行した結果と標準出力。
 #[cfg(test)]
-fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
-    let mut host = FakeHost::new(Behavior::default());
-    let identity = IDENTITY;
-    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
-    let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
+fn start_with(mut host: FakeHost, exe: &[u8], arguments: &[&CStr], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
+    let contents = Contents { path: c"guest", arguments, environment: &[], identity: IDENTITY };
+    let mut disk = home(IDENTITY, host.wall(), Executable { name: c"guest", contents: exe }).unwrap();
+    let outcome = run(&mut host, input, &mut disk, I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
+}
+
+fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
+    start_with(FakeHost::new(Behavior::default()), exe, &[c"guest"], input, options)
 }
 
 #[test]
@@ -205,13 +210,10 @@ fn image(code: &[u8]) -> Vec<u8> {
 
 #[test]
 fn a_datagram_queue_holds_eleven_by_default() {
-    let mut host = FakeHost::new(Behavior::default());
-    let contents = Contents { path: c"guest", arguments: &[c"guest", c"queues"], environment: &[], identity: IDENTITY };
-    let mut disk = home(IDENTITY, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
-    let outcome = run(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, Options::default());
+    let (outcome, out) = start_with(FakeHost::new(Behavior::default()), linux::PROCESS, &[c"guest", c"queues"], &mut Whole(b""), Options::default());
     assert_eq!(outcome.end, End::Exited(0));
     let wanted = "bind 0\nconnect 0\nqueue 11\nfull -11\nconnected while full -11\npolled full 0\nafter the read 1\nwaited 1\nstatus 0\ndone 0\n";
-    assert_eq!(String::from_utf8_lossy(host.stdout()), wanted);
+    assert_eq!(String::from_utf8_lossy(&out), wanted);
 }
 
 #[test]

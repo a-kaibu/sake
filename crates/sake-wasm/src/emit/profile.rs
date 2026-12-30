@@ -23,6 +23,9 @@ pub enum Tiering {
     /// 数えてから翻訳するので、baseline で数える段は要らない (baseline の翻訳と V8 の読み込みが二度に
     /// ならない。docs/measurements.md「baseline を経ずに最適化の段で翻訳する」)。
     Direct,
+    /// [`Tiering::Direct`] と同じく初めから最適化する。直近二つの冷たい入口へ戻るか、一回の実行で
+    /// 256 命令以上進んだら [`COLD_RUNS`]・[`WARM_RUNS`] を上限にして、計算が続く所を早く翻訳する。
+    Adaptive,
 }
 
 /// 翻訳の形。
@@ -36,7 +39,7 @@ pub struct TargetProfile {
     /// 数回しか走らないコードは、翻訳と実行器の読み込み (V8 の `WebAssembly.Instance`) の方が
     /// 参照実行器で走らせるより重い。
     pub translate_after: u32,
-    /// [`Tiering::Direct`] で入口を翻訳するとき、参照実行器でこの回数以上入った (もうすぐ翻訳する) 冷たい入口も
+    /// [`Tiering::Direct`]・[`Tiering::Adaptive`] で入口を翻訳するとき、参照実行器でこの回数以上入った (もうすぐ翻訳する) 冷たい入口も
     /// 一緒に翻訳し、一つの module にまとめて読み込む ([`crate::batch`])。V8 の module ごとの固定費を分け合う。
     /// `translate_after` 以上ならまとめない。
     pub batch_after: u32,
@@ -52,6 +55,10 @@ impl TargetProfile {
 
     /// 入口へ `COLD_RUNS` 回入るまで参照実行器で走らせ、それを超えた入口を最適化の段で翻訳する。
     pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: BlockLimit::MAX, tiering: Tiering::Direct, translate_after: COLD_RUNS, batch_after: WARM_RUNS, regions: Regions::Joined };
+
+    /// V8 上の 32 ビット Windows。起動中に広く通る入口は翻訳・読み込みの費用を回収しにくいので、
+    /// 短い周よりも長く参照実行器で走らせる。まとめるのは同じく四分の三まで届いた入口。
+    pub const V8: TargetProfile = TargetProfile { tiering: Tiering::Adaptive, translate_after: 64, batch_after: 48, ..Self::OPTIMIZING };
 
     /// 初めて入るときから最適化の段で翻訳する (意味の差分の試験で、最適化の段を必ず通すため。持ち上げない・
     /// 作れないブロックは [`Tiering::Direct`] のとおり baseline になる)。
