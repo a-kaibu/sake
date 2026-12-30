@@ -22,9 +22,6 @@ pub(super) use compatible::{render_properties, create_compatible_render_target};
 /// D2DERR_RECREATE_TARGET。
 pub(super) const RECREATE_TARGET: u32 = 0x8899_000C;
 
-/// D2DERR_WRONG_RESOURCE_DOMAIN。
-pub(super) const WRONG_DOMAIN: u32 = 0x8899_0015;
-
 /// 描画先が持つ描画の設定の参照を返す呼び出し。
 ///
 /// # 契約

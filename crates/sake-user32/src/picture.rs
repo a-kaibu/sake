@@ -167,7 +167,7 @@ fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 次の奇数のハンドル @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
 pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Folder)
 }
@@ -177,7 +177,7 @@ pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 次の奇数のハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut User, u32, sake::pe::Key) -> Option<Hcursor>)]
 pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Resource(module, name))

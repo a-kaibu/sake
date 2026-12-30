@@ -1,4 +1,4 @@
-//! 翻訳した実行を参照実行器と比べる道具 (translated.rs・translated_api.rs が使う)。
+//! 翻訳した実行を参照実行器と比べる道具 (translated.rs が使う)。
 
 use sake_host_fake::{Behavior, FakeHost, Seen};
 use sake::run::{Options, Outcome, Program, Reference};

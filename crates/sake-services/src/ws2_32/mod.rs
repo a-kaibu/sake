@@ -32,11 +32,11 @@ pub struct Ws2_32 {
     texts: Texts,
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     bells: BTreeMap<ThreadId, ObjectId>,
-    /// 名前の答えを呼ぶ側に待っているスレッドの `getaddrinfo`。
-    looking: BTreeMap<ThreadId, resolve::Looking>,
+    /// 名前の答えを呼ぶ側に待っているスレッドの、問いの番号。
+    looking: BTreeMap<ThreadId, u64>,
 }
 
-sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), waits: Some(waits::WAITS), ..sake::win::leaf::Hooks::NONE });
+sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

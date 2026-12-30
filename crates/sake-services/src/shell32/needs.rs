@@ -116,7 +116,7 @@ pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name:
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 新しいアイコンのハンドル @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+/// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
 pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
     sake_user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)

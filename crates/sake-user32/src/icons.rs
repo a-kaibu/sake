@@ -60,7 +60,7 @@ impl Kind {
     /// 関数の名前。
     ///
     /// # 契約
-    /// - 後: 種類と文字種の関数の名前 @test(the_icons_scenario_translated_matches_windows) @test(sake::guests loadiconw::the_default_host_matches_windows)
+    /// - 後: 種類と文字種の関数の名前 @test(sake::translated guest::icons::the_translated_run_matches_windows) @test(sake::guests loadiconw::the_default_host_matches_windows)
     const fn api(self, encoding: Encoding) -> &'static str {
         match self {
             Kind::Icon => encoding.pick("LoadIconA", "LoadIconW"),
@@ -72,7 +72,7 @@ impl Kind {
 /// 共有のハンドルの並び (アイコンの表の在る番号、続いてカーソルの表の在る番号)。
 ///
 /// # 契約
-/// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
+/// - 後: (種類、番号) の並び @test(sake::translated guest::icons::the_translated_run_matches_windows)
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
     for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
@@ -89,7 +89,7 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 ///
 /// # 契約
 /// - 拒む: 共有のハンドルの無い番号なら `None`
-/// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
+/// - 後: 並びの位置から決まる奇数のハンドル @test(sake::translated guest::icons::the_translated_run_matches_windows)
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     let mut handle = FIRST_SHARED;
     for entry in shared_handles() {
@@ -113,7 +113,7 @@ pub(super) fn system_cursor(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 共有のハンドルでなければ `None`
-/// - 後: そのハンドルを返す種類 @test(the_icons_scenario_translated_matches_windows)
+/// - 後: そのハンドルを返す種類 @test(sake::translated guest::icons::the_translated_run_matches_windows)
 fn shared_kind(handle: Hcursor) -> Option<Kind> {
     let mut next = FIRST_SHARED;
     for (kind, _) in shared_handles() {
@@ -137,7 +137,7 @@ pub(super) fn is_shared(handle: Hcursor) -> bool {
 /// 共有のカーソル (LoadCursorA(NULL, ..) のハンドル) か。
 ///
 /// # 契約
-/// - 後: LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(the_icons_scenario_translated_matches_windows)
+/// - 後: LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(sake::translated guest::icons::the_translated_run_matches_windows)
 #[must_use]
 pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
@@ -156,7 +156,7 @@ pub fn application_icon() -> u32 {
 ///
 /// # 契約
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
-/// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
+/// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(sake::translated guest::icons::the_translated_run_matches_windows) @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Kind, u32, u32) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     let api = kind.api(encoding);
@@ -191,7 +191,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
 
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
+/// - 後: `load` のアイコン @test(sake::translated guest::icons::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Ansi, Kind::Icon, module.0, name.get())
@@ -207,7 +207,7 @@ fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> 
 
 /// # 契約
 /// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
+/// - 後: `load` のカーソル @test(sake::translated guest::icons::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
     load(ctx, Encoding::Ansi, Kind::Cursor, module.0, name.get())
@@ -390,7 +390,7 @@ pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool,
 
 /// # 契約
 /// - 拒む: 始めの今のカーソルか選んでいる今のカーソルと、大きいアイコンから作った小さいアイコンのハンドル、[`super::class::icon::icon_usage`] の拒むもの、クラスが使ううちに壊してからウィンドウを作っていないアイコンなら `End`
-/// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE、CreateIcon のアイコンは消して TRUE (どちらも最後のエラーは変えない)。クラスの大きいアイコンなら、消して FALSE (最後のエラーは変えない)。ただしクラスが小さいアイコンを作った後なら、次のウィンドウを作った後の DestroyIcon がもう一度 TRUE @test(sake::guests iconclass::the_default_host_matches_windows)。作ったカーソルは消して TRUE @test(sake::guests iconmade::the_default_host_matches_windows)。NULL とハンドルでない値は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconown::the_default_host_matches_windows) @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
+/// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE、CreateIcon のアイコンは消して TRUE (どちらも最後のエラーは変えない)。クラスの大きいアイコンなら、消して FALSE (最後のエラーは変えない)。ただしクラスが小さいアイコンを作った後なら、次のウィンドウを作った後の DestroyIcon がもう一度 TRUE @test(sake::guests iconclass::the_default_host_matches_windows)。作ったカーソルは消して TRUE @test(sake::guests iconmade::the_default_host_matches_windows)。NULL とハンドルでない値は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconown::the_default_host_matches_windows) @test(sake::translated guest::icons::the_translated_run_matches_windows) @test(sake::translated guest::resicon::the_translated_run_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
     const API: &str = "DestroyIcon";

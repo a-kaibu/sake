@@ -186,7 +186,7 @@ fn raised_name(name: &[u16]) -> Vec<u16> {
 /// この機械の書体の表。
 ///
 /// # 契約
-/// - 後: 既定のコードページの Windows で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests gdiplist_matches_japanese_windows)
+/// - 後: 既定のコードページの Windows で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests japan::gdiplist::the_japanese_host_matches_windows)
 pub(super) const fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>) -> &'static Machine {
     let code_page: CodePage = ctx.core().code_page;
     Machine::of(code_page)

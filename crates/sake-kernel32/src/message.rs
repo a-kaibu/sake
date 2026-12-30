@@ -48,7 +48,7 @@ pub static APIS: [Api; 2] = [
 ///
 /// # 契約
 /// - 拒む: [`message`] と同じ
-/// - 後: [`message`] (バイトの文。日本語は 932 のバイト) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::nls nls::the_japanese_messages_match_japanese_windows)
+/// - 後: [`message`] (バイトの文。日本語は 932 のバイト) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::guests japan::formatmsg::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
@@ -59,7 +59,7 @@ fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, langua
 ///
 /// # 契約
 /// - 拒む: [`message`] と同じ
-/// - 後: [`message`] (UTF-16 の文) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::nls nls::the_japanese_messages_match_japanese_windows)
+/// - 後: [`message`] (UTF-16 の文) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::guests japan::formatmsg::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`message`] と同じ
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, WordOut, DataLength, WordOut)) -> Result<Reply, End>)]
 fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (Flags, Va, Number, Number, WordOut, DataLength, WordOut)) -> Result<Reply, End> {

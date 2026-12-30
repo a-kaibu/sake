@@ -189,7 +189,7 @@ impl Solid {
     /// 基準の線からの行が下向きの点 `dot` を、ペン `pen` で灯す。
     ///
     /// # 契約
-    /// - 後: 行の高さの中の点だけを灯す @test(dots_outside_the_line_are_not_drawn) @test(sake::guests widefont_matches_japanese_windows)
+    /// - 後: 行の高さの中の点だけを灯す @test(dots_outside_the_line_are_not_drawn) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
     pub fn lit(&mut self, pen: Point<i64>, dot: Point<i64>) {
         let down = dot.y.saturating_add(self.setting.ascent);
         if (0..self.setting.height).contains(&down) {

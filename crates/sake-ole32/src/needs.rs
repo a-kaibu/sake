@@ -4,6 +4,7 @@
 use sake::end::End;
 use sake::win::args::Hglobal;
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 use sake_kernel32::global;
 
 use sake::win::ole32::Ole32;
@@ -78,4 +79,10 @@ pub(crate) fn web_browser_maker(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End
 pub(crate) fn quartz_export(ctx: &mut Ctx<'_, '_, Ole32>, name: &str) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     win.runtime_export(env, "quartz.dll", name)
+}
+
+/// 呼んだプロセスのメモリ。
+pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
 }

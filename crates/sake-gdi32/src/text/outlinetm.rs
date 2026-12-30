@@ -67,7 +67,7 @@ struct Strings {
 ///
 /// # 契約
 /// - 拒む: その名前が無ければ `Unmeasured`
-/// - 後: 名前表の順で初めの綴り @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 名前表の順で初めの綴り @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 fn named(face: &Face, id: u16, code_page: CodePage) -> Result<&[u16], SystemError> {
     let found = face.spellings.iter().find(|spelling| spelling.id == id && spelling.language == language(code_page));
     Ok(&found.ok_or(SystemError::Unmeasured)?.units)
@@ -77,7 +77,7 @@ fn named(face: &Face, id: u16, code_page: CodePage) -> Result<&[u16], SystemErro
 ///
 /// # 契約
 /// - 拒む: 既定のコードページの言語の名前が無いか、ANSI にできなければ `Unmeasured`、大きさが収まらなければ `Unsized`
-/// - 後: 4 つの NUL で終わるバイトの列と、UTF-16 で並べた構造体の大きさ @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: 4 つの NUL で終わるバイトの列と、UTF-16 で並べた構造体の大きさ @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 fn strings(face: &Face, code_page: CodePage) -> Result<Strings, SystemError> {
     let mut found = Strings { ansi: Vec::new(), wide_total: WIDE_FIXED_LEN };
     for id in NAME_ORDER {
@@ -105,7 +105,7 @@ struct Outline {
 ///
 /// # 契約
 /// - 拒む: 傾いた面と、太さの印が REGULAR でない面は `Unmeasured`、32 ビットに収まらなければ `Unsized`
-/// - 後: 124 バイトの DWORD の並び @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: 124 バイトの DWORD の並び @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError> {
     let OutlineUnits { panose: _, embedding, selection, slope, italic_angle, typo, bounds, mac, lowest_ppem, subscript, superscript, strikeout, underline } = face.outline;
     if selection != SELECTION_REGULAR || italic_angle != 0 {
@@ -148,7 +148,7 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
 ///
 /// # 契約
 /// - 拒む: [`system::metrics`] と [`system::chars`] の拒むもの、[`dimensions`] と [`strings`] の拒むもの
-/// - 後: otmSize は全体の大きさ、寸法は大きさの画素、文字列は 212 バイトの後ろ、広い形の大きさ @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: otmSize は全体の大きさ、寸法は大きさの画素、文字列は 212 バイトの後ろ、広い形の大きさ @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Outline, SystemError> {
     let metrics = system::metrics(&gdi.system, face, logical)?;
     let system::Sized { file: _, face: found, code_page: _, size, bold, shell } = system::sized(&gdi.system, face, logical)?;
@@ -181,7 +181,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
 ///
 /// # 契約
 /// - 拒む: [`dimensions`] と [`named`] の拒むもの、大きさが収まらなければ `Unsized`
-/// - 後: 固定の 216 バイトと、NUL で終わる [`NAME_ORDER`] の順の四つの名前。名前の欄は構造の頭からの位置、頭の語は全体の大きさ @test(sake::guests widefont_matches_japanese_windows)
+/// - 後: 固定の 216 バイトと、NUL で終わる [`NAME_ORDER`] の順の四つの名前。名前の欄は構造の頭からの位置、頭の語は全体の大きさ @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
 pub(super) fn wide_whole(face: &Face, ppem: u32, bold: bool, text: &[u8], code_page: CodePage) -> Result<Vec<u8>, SystemError> {
     let size = |len: usize| sake::guest::len32(len).ok_or(SystemError::Unsized);
     let mut names = Vec::new();
@@ -227,7 +227,7 @@ enum Fit {
 /// 全体の大きさ `total` を大きさ `room` の出力先へどう書くか。
 ///
 /// # 契約
-/// - 後: `total` 以上なら全体、3 以下なら `Sliver`、212 以下なら初めの `room` バイト、その間は `Short` @kani(gdi_outline_fits) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: `total` 以上なら全体、3 以下なら `Sliver`、212 以下なら初めの `room` バイト、その間は `Short` @kani(gdi_outline_fits) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 const fn fit(total: usize, room: usize) -> Fit {
     if room >= total {
         Fit::Whole
@@ -244,7 +244,7 @@ const fn fit(total: usize, room: usize) -> Fit {
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、機械のフォントでないフォント、[`whole`] の拒むもの、書けない出力先なら `End`
-/// - 後: NULL の DC は 0 と ERROR_INVALID_HANDLE。他は出力先が NULL なら全体の大きさ、[`fit`] の部分を書いてその大きさ。文字列だけが入らなければ otmSize と文字列の位置を 0 にした構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE。他は最後のエラーを変えない @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: NULL の DC は 0 と ERROR_INVALID_HANDLE。他は出力先が NULL なら全体の大きさ、[`fit`] の部分を書いてその大きさ。文字列だけが入らなければ otmSize と文字列の位置を 0 にした構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE。他は最後のエラーを変えない @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsA";
@@ -280,7 +280,7 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc,
 /// 文字列の位置を 0 にした構造体の初めの `len` バイト (otmSize は `size`)。
 ///
 /// # 契約
-/// - 後: 212 バイトまでの `len` バイト @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: 212 バイトまでの `len` バイト @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 fn head(mut bytes: Vec<u8>, size: u32, len: usize) -> Vec<u8> {
     bytes.truncate(FIXED_LEN);
     for byte in bytes.iter_mut().skip(OFFSETS_AT) {

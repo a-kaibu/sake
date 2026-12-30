@@ -293,7 +293,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u3
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
-/// - 後: [`receive`] の答え @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
+/// - 後: [`receive`] の答え @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests japan::rtfja::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -304,7 +304,7 @@ pub(crate) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
-/// - 後: [`receive`] の答え @test(sake::guests rich20::the_default_host_matches_windows) @test(sake::wizard rich20ja_matches_japanese_windows)
+/// - 後: [`receive`] の答え @test(sake::guests rich20::the_default_host_matches_windows) @test(sake::guests japan::rich20ja::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn rich_edit_20_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -348,7 +348,7 @@ pub(crate) fn static_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, l
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
-/// - 後: [`receive`] の答え @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: [`receive`] の答え @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -359,7 +359,7 @@ pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpa
 ///
 /// # 契約
 /// - 拒む: [`receive`] か [`super::inherited::combo::combo_proc`] の拒むもの
-/// - 後: ダイアログのものか、Common-Controls 6 の manifest のあるプロセスでゲストのクラスの子として作るか作ったものは [`receive`]、他は [`super::inherited::combo::combo_proc`] の答え @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: ダイアログのものか、Common-Controls 6 の manifest のあるプロセスでゲストのクラスの子として作るか作ったものは [`receive`]、他は [`super::inherited::combo::combo_proc`] の答え @test(sake::guests japan::wizrun::the_japanese_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 選んだ処理の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -382,7 +382,7 @@ pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
-/// - 後: [`receive`] の答え @test(sake::wizard wizprog_matches_japanese_windows)
+/// - 後: [`receive`] の答え @test(sake::guests japan::wizprog::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`receive`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
@@ -393,7 +393,7 @@ pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウと、親の無いものは内部の不変条件の違反
-/// - 後: 大きさがウィンドウの長方形と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 大きさがウィンドウの長方形と同じ @test(sake::guests japan::wizrich::the_japanese_host_matches_windows) @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 pub(crate) fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let window = user.window(hwnd.0).ok_or(state("枠を描くコントロールが無い"))?;
@@ -406,7 +406,7 @@ pub(crate) fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
 ///
 /// # 契約
 /// - 拒む: gdi32 の測れない書体か文字なら `End`
-/// - 後: 高さと、文字と同じ数の幅 (0x20 より小さい制御の文字は 0) @test(sake::wizard wizlines_matches_japanese_windows) @test(sake::wizard wizedit_matches_japanese_windows)
+/// - 後: 高さと、文字と同じ数の幅 (0x20 より小さい制御の文字は 0) @test(sake::guests japan::wizlines::the_japanese_host_matches_windows) @test(sake::guests japan::wizedit::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u16]) -> Result<(i32, Vec<i32>), End>)]
 fn widths(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32, letters: &[u16]) -> Result<(i32, Vec<i32>), End> {

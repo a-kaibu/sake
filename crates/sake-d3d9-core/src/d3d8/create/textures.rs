@@ -5,7 +5,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::{Made, Requested, Verdict};
-use crate::d3d8::adapter::{Tables, Wanted};
+use crate::d3d8::adapter::Tables;
+use crate::common::queries::Wanted;
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::held::Queried;
 use crate::d3d8::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Shape, USAGE_RENDERTARGET, packing};

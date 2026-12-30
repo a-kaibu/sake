@@ -40,7 +40,7 @@ impl StandIn {
 ///
 /// # 契約
 /// - 拒む: 測っていない lfPitchAndFamily は `None`
-/// - 後: 等幅 (1) か、幅を決めない (0) FF_MODERN なら ＭＳ ゴシック、FF_ROMAN でない他の家族の 0 と、可変 (2) なら ＭＳ Ｐゴシック @kani(gdi_font_stand_in) @test(sake::guests facefall_matches_japanese_windows)
+/// - 後: 等幅 (1) か、幅を決めない (0) FF_MODERN なら ＭＳ ゴシック、FF_ROMAN でない他の家族の 0 と、可変 (2) なら ＭＳ Ｐゴシック @kani(gdi_font_stand_in) @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
 pub(super) const fn stand_in(pitch_and_family: u8) -> Option<StandIn> {
     match pitch_and_family {
         0x00 | 0x02 | 0x20 | 0x22 | 0x32 | 0x40 | 0x42 | 0x50 | 0x52 => Some(StandIn::Proportional),

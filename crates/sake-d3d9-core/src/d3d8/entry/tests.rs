@@ -2,7 +2,15 @@
 
 use proptest::prelude::*;
 
+use sake_winapi::error::WinError;
+use sake_winapi::step::Answer;
+
 use super::*;
+use crate::common::entry::NewFactory;
+
+fn answer(first: bool, value: u32) -> Answer {
+    if first { Answer::fail(WinError::SUCCESS, value) } else { Answer::new(value) }
+}
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(128))]
@@ -17,7 +25,11 @@ proptest! {
                 return Err(TestCaseError::fail("作る頼みが要る"));
             };
             let done = Direct3dCreate8::resume(&mut created, made, factory);
-            prop_assert_eq!(done, Ok(Step::Done(answer(!called, factory))));
+            let done = done.map(|step| match step {
+                Step::Done(answer) => Some(answer),
+                Step::Ask(..) => None,
+            });
+            prop_assert_eq!(done, Ok(Some(answer(!called, factory))));
         } else {
             prop_assert_eq!(step, Ok(Step::Done(answer(!called, 0))));
         }

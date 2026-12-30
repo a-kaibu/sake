@@ -7,7 +7,7 @@
 //!   工場、鎖の裏の面は鎖を持つ。
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
-use sake_save::Save;
+pub(crate) use sake_d3d11_core::object::Kind;
 use sake::win::args::ComObject;
 
 use kome::Resource;
@@ -15,9 +15,7 @@ use kome::Resource;
 use super::iid;
 use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
-use sake_d3d11_core::lives::{self, Cleanup, Id, Object, Refused, Remains};
-use sake_d3d11_core::watches::Watches;
-use super::swap::Chain;
+use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;
 use super::{Dxgi, E_NOINTERFACE};
 use sake::end::End;
@@ -35,100 +33,6 @@ use sake::win::state;
 mod table;
 mod methods;
 pub(crate) use methods::*;
-
-/// オブジェクトの種類と状態。
-#[derive(Debug, Save)]
-pub(crate) enum Kind {
-    /// IDXGIFactory2。
-    Factory {
-        /// CreateDXGIFactory1 の工場か (CreateDXGIFactory の工場は IDXGIFactory1 に答えない)。
-        first: bool,
-        /// 画面の状態の知らせの登録。
-        watches: Watches,
-    },
-    /// IDXGIAdapter2。
-    Adapter {
-        /// 列挙の番号。
-        index: usize,
-    },
-    /// IDXGIOutput。
-    Output,
-    /// IDXGISwapChain3。
-    SwapChain(Box<Chain>),
-    /// ID3D11Device3。
-    Device(Box<Device>),
-    /// ID3D11DeviceChild。
-    Child(Child),
-}
-
-impl lives::Kind for Kind {
-    fn holding(&self) -> Vec<Id> {
-        match self {
-            Kind::Child(child) => child.holding(),
-            Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Vec::new(),
-        }
-    }
-}
-
-impl Kind {
-    /// QueryInterface の答えを決める形。
-    ///
-    /// # 契約
-    /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows)
-    const fn shape(&self, multithread: bool) -> Shape {
-        match self {
-            Kind::Factory { first: false, .. } => Shape::Factory,
-            Kind::Factory { first: true, .. } => Shape::Factory1,
-            Kind::Adapter { .. } => Shape::Adapter,
-            Kind::Output => Shape::Output,
-            Kind::SwapChain(_) => Shape::SwapChain,
-            Kind::Device(device) => device.shape(),
-            Kind::Child(child) => child.shape(multithread),
-        }
-    }
-
-    /// 面 `face` の仮想関数の表。
-    ///
-    /// # 契約
-    /// - 後: 主な面は種類の、他は面の表 @test(sake::guests d3d11device::the_default_host_matches_windows)
-    const fn interface(&self, face: Face) -> &'static Interface {
-        match face {
-            Face::Unknown => &d3d11::IUNKNOWN,
-            Face::DxgiDevice => &vtables::IDXGIDEVICE3,
-            Face::DxgiResource => &vtables::IDXGIRESOURCE1,
-            Face::KeyedMutex => &vtables::IDXGIKEYEDMUTEX,
-            Face::DxgiSurface => &vtables::IDXGISURFACE2,
-            Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
-            Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
-            Face::D3d10Line => &d3d11::ID3D10TEXTURE1D,
-            Face::D3d10Plane => &d3d11::ID3D10TEXTURE2D,
-            Face::D3d10Volume => &d3d11::ID3D10TEXTURE3D,
-            Face::D3d10ShaderView => &d3d11::ID3D10SHADERRESOURCEVIEW1,
-            Face::D3d10TargetView => &d3d11::ID3D10RENDERTARGETVIEW,
-            Face::D3d10DepthView => &d3d11::ID3D10DEPTHSTENCILVIEW,
-            Face::D3d10Blend => &d3d11::ID3D10BLENDSTATE1,
-            Face::D3d10Depth => &d3d11::ID3D10DEPTHSTENCILSTATE,
-            Face::D3d10Raster => &d3d11::ID3D10RASTERIZERSTATE,
-            Face::D3d10Sampler => &d3d11::ID3D10SAMPLERSTATE,
-            Face::D3d10VertexShader => &d3d11::ID3D10VERTEXSHADER,
-            Face::D3d10GeometryShader => &d3d11::ID3D10GEOMETRYSHADER,
-            Face::D3d10PixelShader => &d3d11::ID3D10PIXELSHADER,
-            Face::D3d10Layout => &d3d11::ID3D10INPUTLAYOUT,
-            Face::D3d10Query => &d3d11::ID3D10QUERY,
-            Face::Query1 => &d3d11::ID3D11QUERY1,
-            Face::Device10 => &d3d11::ID3D10DEVICE1,
-            Face::Multithread => &d3d11::ID3D10MULTITHREAD,
-            Face::Main => match self {
-                Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
-                Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
-                Kind::Output => &vtables::IDXGIOUTPUT,
-                Kind::SwapChain(_) => &vtables::IDXGISWAPCHAIN3,
-                Kind::Device(_) => &d3d11::ID3D11DEVICE3,
-                Kind::Child(child) => child.interface(),
-            },
-        }
-    }
-}
 
 /// `kind` のオブジェクトを、見せる参照 1 で作り、主な面の番地を返す。
 ///
@@ -170,7 +74,7 @@ pub(crate) fn face(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, face: Face) -> Result<u3
     if let Some(addr) = object.shown(face) {
         return Ok(addr);
     }
-    let addr = ctx.com_object(object.kind.interface(face))?;
+    let addr = ctx.com_object(interface(&object.kind, face))?;
     ctx.dll_mut().objects.show(id, face, addr).map_err(refused)?;
     Ok(addr)
 }
@@ -287,4 +191,46 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, byt
 pub(crate) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: I) -> Result<(), End> {
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     put(ctx, api, out.get(), &bytes)
+}
+
+/// 面 `face` の仮想関数の表。
+///
+/// # 契約
+/// - 後: 主な面は種類の、他は面の表 @test(sake::guests d3d11device::the_default_host_matches_windows)
+const fn interface(kind: &Kind, face: Face) -> &'static Interface {
+    match face {
+        Face::Unknown => &d3d11::IUNKNOWN,
+        Face::DxgiDevice => &vtables::IDXGIDEVICE3,
+        Face::DxgiResource => &vtables::IDXGIRESOURCE1,
+        Face::KeyedMutex => &vtables::IDXGIKEYEDMUTEX,
+        Face::DxgiSurface => &vtables::IDXGISURFACE2,
+        Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
+        Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
+        Face::D3d10Line => &d3d11::ID3D10TEXTURE1D,
+        Face::D3d10Plane => &d3d11::ID3D10TEXTURE2D,
+        Face::D3d10Volume => &d3d11::ID3D10TEXTURE3D,
+        Face::D3d10ShaderView => &d3d11::ID3D10SHADERRESOURCEVIEW1,
+        Face::D3d10TargetView => &d3d11::ID3D10RENDERTARGETVIEW,
+        Face::D3d10DepthView => &d3d11::ID3D10DEPTHSTENCILVIEW,
+        Face::D3d10Blend => &d3d11::ID3D10BLENDSTATE1,
+        Face::D3d10Depth => &d3d11::ID3D10DEPTHSTENCILSTATE,
+        Face::D3d10Raster => &d3d11::ID3D10RASTERIZERSTATE,
+        Face::D3d10Sampler => &d3d11::ID3D10SAMPLERSTATE,
+        Face::D3d10VertexShader => &d3d11::ID3D10VERTEXSHADER,
+        Face::D3d10GeometryShader => &d3d11::ID3D10GEOMETRYSHADER,
+        Face::D3d10PixelShader => &d3d11::ID3D10PIXELSHADER,
+        Face::D3d10Layout => &d3d11::ID3D10INPUTLAYOUT,
+        Face::D3d10Query => &d3d11::ID3D10QUERY,
+        Face::Query1 => &d3d11::ID3D11QUERY1,
+        Face::Device10 => &d3d11::ID3D10DEVICE1,
+        Face::Multithread => &d3d11::ID3D10MULTITHREAD,
+        Face::Main => match kind {
+            Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
+            Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
+            Kind::Output => &vtables::IDXGIOUTPUT,
+            Kind::SwapChain(_) => &vtables::IDXGISWAPCHAIN3,
+            Kind::Device(_) => &d3d11::ID3D11DEVICE3,
+            Kind::Child(child) => crate::d3d11::child_interface(child),
+        },
+    }
 }

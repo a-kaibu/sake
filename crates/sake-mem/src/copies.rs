@@ -159,7 +159,7 @@ impl Copies {
     /// 実体 `backing` の `offset` から `len` バイトへ書いた。
     ///
     /// # 契約
-    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::guests imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
+    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::guests imgwrite::the_default_host_matches_windows) @test(sake::translated guest::imgwrite::the_translated_run_matches_windows)
     #[flux_rs::spec(fn(&mut Self, BackingId, u64, usize))]
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
         let Some(image) = self.images.iter_mut().find(|image| image.backing == backing) else { return };

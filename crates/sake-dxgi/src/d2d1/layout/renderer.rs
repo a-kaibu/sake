@@ -14,6 +14,7 @@ use sake_vector::real::Real;
 use crate::d2d1::D2d1;
 use crate::d2d1::cases::D2d1Case;
 use crate::d2d1::draw::{inked, paint};
+use sake::win::api::unsupported;
 use crate::d2d1::factory::reals;
 use crate::d2d1::object::{given, stranger, wanted_iid};
 use crate::d2d1::text::glyph_run;
@@ -92,7 +93,8 @@ fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y
             Some(snapped) => (Canvas { matrix: IDENTITY, smooth, ..canvas }, snapped),
             None => (Canvas { smooth, ..canvas }, rect),
         };
-        inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from)))
+        let placed = canvas.place(rect).map_err(D2d1Case::from);
+        placed.and_then(|placed| inked(dll, painter.brush, (&canvas, placed))).map_err(|case| unsupported(api, case))
     })?;
     Ok(Reply::Return(S_OK))
 }
