@@ -11,7 +11,7 @@ use sake_gdiplus_core::matrix::calls;
 
 use crate::Gdiplus;
 
-pub(crate) use sake_gdiplus_rules::matrix::{Matrix, Order};
+pub(crate) use sake_gdiplus_rules::matrix::Matrix;
 
 /// 行列の関数が借りる状態。
 fn matrices<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
