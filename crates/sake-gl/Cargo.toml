@@ -22,6 +22,8 @@ sake-winapi.workspace = true
 sake-gdi32-core.workspace = true
 kome.workspace = true
 sake-core.workspace = true
+# x87 の三角関数 (glu32)。
+sake-cpu.workspace = true
 flux-rs.workspace = true
 # 正弦と余弦 (どの目標でも同じビット)。
 libm.workspace = true

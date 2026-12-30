@@ -17,13 +17,6 @@ pub(in crate::ddraw) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>,
     }
 }
 
-/// ゲストのメモリへ 32 ビットの語 `words` を小さい端で並べて書く。書けなければ扱わない使い方。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
-pub(in crate::ddraw) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {
-    let bytes: Vec<u8> = sake::guest::le_bytes(words);
-    write_out(ctx, api, addr, &bytes)
-}
-
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::ddraw) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {

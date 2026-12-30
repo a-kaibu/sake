@@ -18,7 +18,7 @@ pub mod early;
 pub mod shading;
 pub mod state;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 測っていない仕組みの装置を断る。
 fn other_hardware() -> Halt {

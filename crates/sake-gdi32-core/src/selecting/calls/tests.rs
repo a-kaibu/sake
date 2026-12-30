@@ -34,6 +34,14 @@ impl freeing::Table for Fake {
         None
     }
 
+    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool> {
+        match dc.0 {
+            WINDOW_DC => Some(false),
+            MEMORY_DC => Some(true),
+            _ => None,
+        }
+    }
+
     fn is_dead_dc(&self, _: Hgdi) -> bool {
         false
     }
@@ -96,14 +104,6 @@ impl Table for Fake {
 
     fn is_deleted(&self, _: Hgdi) -> bool {
         false
-    }
-
-    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool> {
-        match dc.0 {
-            WINDOW_DC => Some(false),
-            MEMORY_DC => Some(true),
-            _ => None,
-        }
     }
 
     fn pick(&mut self, _: Hgdi, _: Hgdi) -> Option<Hgdi> {

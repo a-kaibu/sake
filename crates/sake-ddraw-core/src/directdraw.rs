@@ -6,6 +6,7 @@ use crate::held::Device;
 use crate::objects::{Kind, Table};
 use sake_winapi::step::Halt;
 
+pub mod abilities;
 pub mod calls;
 pub mod mode;
 #[cfg(test)]
@@ -20,6 +21,20 @@ impl Table {
     /// [`Table::uninitialized`] で先に答える。
     pub fn directdraw(&self, this: u32) -> Result<&Device, Halt> {
         match self.kind(self.core_of(this))? {
+            Kind::Device(device) if device.pending => Err(Halt::Refused(DdrawCase::Uninitialized.into())),
+            Kind::Device(device) => Ok(device),
+            Kind::Surface(_) | Kind::DrawFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::ExecuteBuffer(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::SurfaceFace { .. } => Err(Halt::Refused(DdrawCase::OtherDirectDrawKind.into())),
+        }
+    }
+
+    /// [`Table::directdraw`] の書き換える形。
+    ///
+    /// # Errors
+    ///
+    /// DirectDraw の本体でないか、Initialize の前なら扱わない使い方。
+    pub fn directdraw_mut(&mut self, this: u32) -> Result<&mut Device, Halt> {
+        let core = self.core_of(this);
+        match self.kind_mut(core)? {
             Kind::Device(device) if device.pending => Err(Halt::Refused(DdrawCase::Uninitialized.into())),
             Kind::Device(device) => Ok(device),
             Kind::Surface(_) | Kind::DrawFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::ExecuteBuffer(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::SurfaceFace { .. } => Err(Halt::Refused(DdrawCase::OtherDirectDrawKind.into())),

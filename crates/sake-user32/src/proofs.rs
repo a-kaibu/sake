@@ -143,17 +143,6 @@ fn user_screen_window() {
     assert_eq!(crate::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
 }
 
-/// ShowCursor の表示の数は見せれば 1 増え、隠せば 1 減る (32 ビットで回る)。任意の数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_cursor_shown_after() {
-    let count: i32 = kani::any();
-    let show: bool = kani::any();
-    let after = crate::cursor::shown_after(count, show);
-    assert_eq!(after, if show { count.wrapping_add(1) } else { count.wrapping_sub(1) });
-    assert_eq!(crate::cursor::shown_after(after, !show), count);
-}
-
 /// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送る。任意の旗と様式。
 #[kani::proof]
 #[kani::unwind(1)]

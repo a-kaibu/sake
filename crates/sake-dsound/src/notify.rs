@@ -7,8 +7,6 @@ use sake_dsound_core::notify::{STOP, Watching};
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
 use crate::cases::DsoundCase;
-use sake::win::ole32::com::IID_IUNKNOWN;
-use super::api::{DS_OK, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, dobject, dnew_object, dread, dretain, dwrite};
 use super::Kind;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::end::End;
@@ -19,42 +17,6 @@ use sake::win::api::{At, unsupported};
 use sake::win::{Env, Reply, Windows, state};
 
 const API: &str = "IDirectSoundNotify";
-
-/// QueryInterface — 実機: 自身は同じポインタ、IUnknown は別の facade。
-///
-/// # 契約
-/// - 拒む: 読めない IID・書けない出力先なら `End`
-/// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
-pub(super) fn query_interface_notify(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted = dread(ctx, API, iid, 16)?;
-    if matches!(dobject(ctx, API, this)?, Kind::Notify { .. }) {
-        if wanted == IID_IDIRECTSOUNDNOTIFY {
-            dretain(ctx, API, this)?;
-            dwrite(ctx, API, out, &this.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-        if wanted == IID_IUNKNOWN {
-            let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN, Kind::NotifyUnknown { notify: this })?;
-            dwrite(ctx, API, out, &addr.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-    } else if let Kind::NotifyUnknown { notify } = dobject(ctx, API, this)? {
-        let notify = *notify;
-        if wanted == IID_IUNKNOWN {
-            dretain(ctx, API, this)?;
-            dwrite(ctx, API, out, &this.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-        if wanted == IID_IDIRECTSOUNDNOTIFY {
-            dretain(ctx, API, notify)?;
-            dwrite(ctx, API, out, &notify.to_le_bytes())?;
-            return Ok(Reply::Return(DS_OK));
-        }
-    }
-    dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-    Ok(Reply::Return(E_NOINTERFACE))
-}
 
 impl Carry<Dsound> for Watching {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dsound>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {

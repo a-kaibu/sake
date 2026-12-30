@@ -13,6 +13,8 @@ pub mod bytes;
 pub mod caps;
 pub mod cases;
 pub mod clock;
+pub mod com;
+pub mod creation;
 pub mod cursor;
 pub mod device;
 pub mod endpoint;

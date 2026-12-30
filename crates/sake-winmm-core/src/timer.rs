@@ -45,8 +45,8 @@ pub struct Event {
     period: Option<Duration>,
     /// 知らせ方。
     notify: Notify,
-    /// 手続きへ渡す値。
-    user: u32,
+    /// 手続きへ渡す値 (dwUser は番地の幅)。
+    user: u64,
     /// 消すときに、呼んでいる手続きが戻るまで待つ (TIME_KILL_SYNCHRONOUS)。
     synchronous: bool,
 }
@@ -161,7 +161,7 @@ pub enum Turn {
         /// 時計の番号。
         id: u32,
         /// 手続きへ渡す値。
-        user: u32,
+        user: u64,
     },
     /// 次の期限まで (無ければ起こされるまで) 眠る。
     Sleep(Deadline),

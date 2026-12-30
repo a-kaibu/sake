@@ -1,5 +1,6 @@
 use proptest::prelude::*;
-use sake_winapi::args::{DeviceNumber, Flags, Param};
+use sake_winapi::args::{DeviceNumber, Flags};
+use sake_winapi::portable::{HandleOut, SizeT};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Operation, Step};
 
@@ -21,7 +22,7 @@ struct Call {
 /// 処理を終わりまで進めて、返した番号か、開く頼みの通知の仕方を答える。
 fn run(call: Call) -> Result<u32, (Route, Notify)> {
     let state = Devices { sounds: call.sounds };
-    let args = (Va::new(call.out), DeviceNumber(call.device), Va::new(0x1000), Param(call.callback), Param(7), Flags(call.flags));
+    let args = (HandleOut::narrow(Va::new(call.out)), DeviceNumber(call.device), Va::new(0x1000), SizeT(u64::from(call.callback)), SizeT(7), Flags(call.flags));
     let mut step = WaveOutOpen::start(state, args).expect("start");
     loop {
         match step {

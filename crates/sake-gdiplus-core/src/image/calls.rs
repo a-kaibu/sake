@@ -38,6 +38,14 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
+impl State<'_> {
+    /// 短い間の借り直し。
+    #[must_use]
+    pub fn reborrow(&mut self) -> State<'_> {
+        State { running: self.running, pixels: &mut *self.pixels, made: &mut *self.made, graphics: self.graphics, images: &mut *self.images, sheets: &mut *self.sheets, guest: self.guest.reborrow() }
+    }
+}
+
 /// ポインタ `handle` の絵の画素の番号と画素。
 ///
 /// # 契約

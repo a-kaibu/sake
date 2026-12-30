@@ -134,17 +134,6 @@ pub(in crate::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     Ok(series::each(target, args.collect(), OnZero::Stop, DD_OK))
 }
 
-/// # 契約
-/// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
-/// - 後: 管理テクスチャを持たない実装なので何もせず DD_OK (実機: d3d7load.golden の evict)
-///   @test(sake::guests d3d7load::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API_EVICT: &str = "IDirect3D7::EvictManagedTextures";
-    require_d3d7(ctx.dll(), API_EVICT, this.0)?;
-    Ok(Reply::Return(DD_OK))
-}
-
 
 /// IDirect3DDevice2・3::EnumTextureFormats。呼び返しが NULL なら E_INVALIDARG。0 が返れば止めて DD_OK。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]

@@ -38,12 +38,11 @@ fn spi_tables(guest: &Path, out: &Path) -> Done {
     write(out, "spi_table.rs", &table)
 }
 
-/// 番号で引く表: GetSystemMetrics・GetSysColor・システムのアイコン。
+/// 番号で引く表: GetSystemMetrics とシステムのアイコン。
 fn indexed_tables(guest: &Path, out: &Path) -> Done {
     let [metrics, first, every] = ["metrics.golden", "metricfirst.golden", "oncemetricall.golden"].map(|name| read(&guest.join(name)));
     write(out, "metrics_table.rs", &of("metrics.golden", indexed::metrics(&metrics?, &first?, &every?))?)?;
-    emit(out, &guest.join("icons.golden"), "icons_table.rs", indexed::system_icons)?;
-    emit(out, &guest.join("dcstate.golden"), "syscolor_table.rs", indexed::system_colors)
+    emit(out, &guest.join("icons.golden"), "icons_table.rs", indexed::system_icons)
 }
 
 fn main() -> Done {

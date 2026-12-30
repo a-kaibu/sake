@@ -1,4 +1,6 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use sake_d3d11_core::object::polling::{CreateDeferredContext};
+use crate::dxgi::views::creating;
 use sake_d3d11_core::object::capabilities::{check_feature_support, check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use sake_d3d11_core::object::settings::{check_counter_info, get_creation_flags, get_exception_mode, get_feature_level, get_list_flags, set_exception_mode, succeed_on_device};
 use sake_d3d11_core::object::unknown::{GetClassLinkage};
@@ -42,7 +44,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery", narrow step(creating) CreateQuery)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", narrow step(creating) CreatePredicate)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", narrow pure(described) create_counter)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", narrow step(creating) CreateDeferredContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource", open_shared_resource)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", narrow pure(described) check_format_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", narrow pure(described) check_multisample_quality_levels)),
@@ -59,14 +61,14 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::SetExceptionMode", narrow pure(objects) set_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", narrow pure(described) get_exception_mode)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext1", narrow step(unknown) GetImmediateContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", narrow step(creating) CreateDeferredContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", narrow step(creating) CreateBlendState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", narrow step(creating) CreateRasterizerState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", create_context_state)),
         Slot::Missing("ID3D11Device3::OpenSharedResource1"),
         Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", narrow step(unknown) GetImmediateContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", narrow step(creating) CreateDeferredContext)),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", narrow pure(described) check_multisample_quality_levels1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
@@ -77,7 +79,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", narrow step(creating) CreateRenderTargetView1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", narrow step(creating) CreateQuery1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", narrow step(unknown) GetImmediateContext)),
-        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", narrow step(creating) CreateDeferredContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::WriteToSubresource", write_to_subresource)),
         Slot::Api(api!(D3d11, "ID3D11Device3::ReadFromSubresource", read_from_subresource)),
     ],

@@ -2,14 +2,9 @@
 
 use super::*;
 
-/// 絵の源の方法の、ゲストの作った源の上の物の分。
+/// ゲストの作った源の上の物の CopyPixels の引数 (矩形、行の幅、大きさ、置き場)。
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Call {
-    /// CopyPixels (矩形、行の幅、大きさ、置き場)。
-    Pixels(Va, u32, u32, u32),
-    /// CopyPalette。
-    Palette(Va),
-}
+pub(crate) struct Call(pub Va, pub u32, pub u32, pub u32);
 
 /// `this` がゲストの作った源の上の物なら、方法 `call` の答え。他の物なら `None`。
 ///
@@ -29,43 +24,32 @@ pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
             return direct::answered(ctx, direct, call).map(Some);
         }
         Object::Bitmap(bitmap) => {
-            return match (bitmap.guest(), call) {
-                (Some(source), Call::Pixels(rect, stride, size, out)) => view::copy(ctx, source, [rect.get(), stride, size, out]).map(Some),
-                (Some(_), Call::Palette(_)) | (None, _) => Ok(None),
-            };
+            let Some(source) = bitmap.guest() else { return Ok(None) };
+            let Call(rect, stride, size, out) = call;
+            return view::copy(ctx, source, [rect.get(), stride, size, out]).map(Some);
         }
         Object::GuestScaler(_) => {
-            let reply = match call {
-                Call::Palette(palette) => {
-                    given(palette)?;
-                    return Err(Refusal::PaletteUnavailable.into());
-                }
-                Call::Pixels(rect, stride, bytes, out) => scale::copy(ctx, this, rect, Buffer { stride, size: bytes }, out)?,
-            };
-            return Ok(Some(reply));
+            let Call(rect, stride, bytes, out) = call;
+            return scale::copy(ctx, this, rect, Buffer { stride, size: bytes }, out).map(Some);
         }
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
     };
-    let reply = match call {
-        Call::Palette(palette) => passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette.get())])?,
-        Call::Pixels(asked_rect, stride, bytes, out) => {
-            let words = super::super::source::words_at(ctx, asked_rect, size)?;
-            if let Some(cut) = rect {
-                let part = clipped(words, size)?;
-                given(Va::new(out))?;
-                let shifted = cut.part(part).ok_or(Refusal::InvalidArgument)?;
-                copied_from(ctx, source, [shifted.x, shifted.y, shifted.size.width, shifted.size.height], (stride, bytes, out))?
-            } else {
-                let turner = turner.ok_or(state("向きの変換"))?;
-                let extent = rect::extent(words)?;
-                given(Va::new(out))?;
-                turned::holds(turner.format, extent, Space { stride, size: bytes })?;
-                if turner.turn.keeps() {
-                    copied_from(ctx, source, words.map(i32::cast_unsigned), (stride, bytes, out))?
-                } else {
-                    sized(ctx, source, Step::Sizing(Sizing { turner, words, out, stride }))?
-                }
-            }
+    let Call(asked_rect, stride, bytes, out) = call;
+    let words = super::super::source::words_at(ctx, asked_rect, size)?;
+    let reply = if let Some(cut) = rect {
+        let part = clipped(words, size)?;
+        given(Va::new(out))?;
+        let shifted = cut.part(part).ok_or(Refusal::InvalidArgument)?;
+        copied_from(ctx, source, [shifted.x, shifted.y, shifted.size.width, shifted.size.height], (stride, bytes, out))?
+    } else {
+        let turner = turner.ok_or(state("向きの変換"))?;
+        let extent = rect::extent(words)?;
+        given(Va::new(out))?;
+        turned::holds(turner.format, extent, Space { stride, size: bytes })?;
+        if turner.turn.keeps() {
+            copied_from(ctx, source, words.map(i32::cast_unsigned), (stride, bytes, out))?
+        } else {
+            sized(ctx, source, Step::Sizing(Sizing { turner, words, out, stride }))?
         }
     };
     Ok(Some(reply))

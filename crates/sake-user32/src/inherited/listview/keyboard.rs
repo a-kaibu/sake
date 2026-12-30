@@ -17,7 +17,7 @@ use sake_user32_core::listview::keys::Notified;
 use sake_user32_core::listview::keys::Listing;
 use sake_user32_core::listview::keys::Pressed;
 use sake_user32_core::listview::keys::Reaction;
-use super::note::Note;
+use sake_user32_core::listview::notice::Note;
 use super::{act::Act, state::ListView, commit, notify, state::state_of, step_of, then, view::viewed};
 
 /// LVN_KEYDOWN の答えを受けた後の段。

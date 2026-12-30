@@ -4,11 +4,8 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::*;
+use crate::guestly::failed;
 use crate::guestly::{alone, size_in};
-
-const fn failed(result: u32) -> bool {
-    result & 0x8000_0000 != 0
-}
 
 /// 参照を返す呼び出しを順に行い、終えたら `code` を返す。
 fn series(state: &mut State<'_>, mut rest: Vec<(u32, u32)>, code: u32) -> Stepped {

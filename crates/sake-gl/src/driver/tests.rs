@@ -14,17 +14,26 @@ use crate::held::ContextHandle;
 use crate::hint::HintRect;
 use crate::surface::{Aim, Refused, Target, Usage, WindowHandle};
 
-pub(super) fn thread(number: u32) -> ThreadId {
+pub(crate) fn thread(number: u32) -> ThreadId {
     ThreadId::saved(number, NonZeroU32::MIN, InstanceId::new(1))
 }
 
 /// 幅 `width`、高さ `height` のウィンドウの DC。
-pub(super) const fn window((width, height): (u32, u32)) -> Aim {
+pub(crate) const fn window((width, height): (u32, u32)) -> Aim {
     Aim::Live { target: Target::Window(WindowHandle(1)), depth: 32, size: (width, height) }
 }
 
+/// 単面の形式で、1 番のスレッドの今の文脈を持つウィンドウ。
+pub(crate) fn single(size: (u32, u32)) -> (Driver, Aim) {
+    let (mut driver, aim) = (Driver::default(), window(size));
+    driver.set(aim, 1).unwrap();
+    let context = ContextHandle(driver.create(aim).unwrap().value);
+    driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();
+    (driver, aim)
+}
+
 /// 1 番のスレッドが opengl32 を呼ぶときの状態。
-pub(super) fn wgl<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>) -> Wgl<'a> {
+pub(crate) fn wgl<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>) -> Wgl<'a> {
     Wgl { driver, thread: thread(1), exact: false, loaded: true, guest: Guest::sole(memory) }
 }
 

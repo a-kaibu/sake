@@ -28,7 +28,6 @@ pub(super) const LVM_GETSTRINGWIDTHA: u32 = 0x1011;
 
 pub(super) const LVM_GETISEARCHSTRINGA: u32 = 0x1034;
 
-pub(super) const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;
 pub(super) const NM_SETFOCUS: u32 = 0xFFFF_FFF9;
 pub(super) const NM_KILLFOCUS: u32 = 0xFFFF_FFF8;
 pub(super) const WM_SETFOCUS: u32 = 0x0007;

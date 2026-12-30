@@ -7,6 +7,7 @@ pub mod control;
 pub mod effects;
 pub mod header;
 pub mod headers;
+pub mod layout;
 pub mod open;
 pub mod opened;
 pub mod pcm;

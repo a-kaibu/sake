@@ -1,0 +1,101 @@
+//! ディレクトリを作る・消す関数の、エラーの写し方と属性の全ての入力についての性質。Windows 実機との照合は guest/folders.c の縦断試験。
+
+use sake_host::{Change, StorageError};
+use sake_kernel32_core::files::attributes::{Attributes, Marks};
+use sake_winapi::error::WinError;
+use sake_winapi::word::Word;
+
+use super::rules::{descriptor_field, guest_error, plain_descriptor, read_only, wide_directory_error};
+
+/// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は幅ごとの記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
+#[kani::proof]
+#[kani::unwind(9)]
+fn directory_security_fields() {
+    let security: u32 = kani::any();
+    let width: Word = kani::any();
+    match descriptor_field(security, width) {
+        None => assert_eq!(security, 0),
+        Some(field) => {
+            assert_ne!(security, 0);
+            match width {
+                Word::Narrow => assert_eq!(field, (security.wrapping_add(4), 4)),
+                Word::Wide => assert_eq!(field, (security.wrapping_add(8), 8)),
+            }
+        }
+    }
+    let bytes: [u8; 8] = kani::any();
+    assert_eq!(plain_descriptor(bytes), bytes == [0; 8]);
+}
+
+/// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
+/// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ
+/// DIR_NOT_EMPTY、ファイルなら DIRECTORY、拒まれれば ACCESS_DENIED で、起きない失敗は止める (guest/curdirw.golden)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn folders_wide_errors() {
+    let code: u32 = kani::any();
+    let mapped = wide_directory_error(WinError::any(code));
+    if code == WinError::PATH_NOT_FOUND.number() {
+        assert_eq!(mapped, WinError::INVALID_NAME);
+    } else {
+        assert_eq!(mapped, WinError::any(code));
+    }
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AccessDenied => Some(WinError::ACCESS_DENIED),
+        StorageError::NotEmpty => Some(WinError::DIR_NOT_EMPTY),
+        StorageError::NotDirectory => Some(WinError::DIRECTORY),
+        StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::Failed => None,
+    };
+    assert_eq!(guest_error(Change::RemoveDirectory, error), expected);
+}
+
+/// 読み取り専用で消すのを拒むのは、消す種類と印の種類が合い、READONLY を持つときだけ。作るのは拒まない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn read_only_refuses_removal() {
+    let bits: u32 = kani::any();
+    let marks = Attributes::set(bits);
+    let readonly = bits & 1 != 0;
+    assert_eq!(read_only(Some(Marks::File(marks)), Change::RemoveFile), readonly);
+    assert_eq!(read_only(Some(Marks::Directory(marks)), Change::RemoveDirectory), readonly);
+    assert!(!read_only(Some(Marks::File(marks)), Change::RemoveDirectory));
+    assert!(!read_only(Some(Marks::Directory(marks)), Change::RemoveFile));
+    assert!(!read_only(Some(Marks::File(marks)), Change::CreateDirectory));
+    assert!(!read_only(None, Change::RemoveFile));
+    assert!(!read_only(None, Change::RemoveDirectory));
+}
+
+/// DeleteFileW は A 版と同じ写し: 無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、拒まれるかディレクトリなら
+/// ACCESS_DENIED で、起きない失敗は止める (guest/namecase.golden・guest/folders.golden)。任意の記憶域の失敗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn folders_delete_file_errors() {
+    let error = any_storage_error();
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AccessDenied | StorageError::IsDirectory => Some(WinError::ACCESS_DENIED),
+        StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
+    };
+    assert_eq!(guest_error(Change::RemoveFile, error), expected);
+}
+
+/// 任意の記憶域の失敗 (どの種類も選びうる)。
+fn any_storage_error() -> StorageError {
+    let all = [
+        StorageError::NotFound,
+        StorageError::PathNotFound,
+        StorageError::AccessDenied,
+        StorageError::IsDirectory,
+        StorageError::AlreadyExists,
+        StorageError::NotEmpty,
+        StorageError::NotDirectory,
+        StorageError::Failed,
+    ];
+    let index: usize = kani::any();
+    kani::assume(index < all.len());
+    all[index]
+}

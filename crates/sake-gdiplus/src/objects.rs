@@ -27,18 +27,26 @@ use crate::image::Image;
 use crate::matrix::Matrix;
 use crate::path::Path;
 use crate::pen::Pen;
-use sake_vector::real::Real;
 use crate::region::Region;
 use crate::status::{Answer, Status};
 
 /// 平面の点。
 pub(super) use sake_gdiplus_rules::Point;
-pub(super) use sake_gdiplus_core::objects::whole;
 use sake_gdiplus_core::objects::MOST_POINTS;
 
 mod loans;
 
-pub(super) use loans::{give_object, give_nothing, held_mut, read_rows, read_points};
+pub(super) use loans::{give_object, give_nothing, held_mut, read_rows};
+
+/// 描く関数が借りる表。
+pub(super) struct Painting<'a> {
+    pub(super) made: &'a mut u32,
+    pub(super) images: &'a mut BTreeMap<u32, Image>,
+    pub(super) graphics: &'a BTreeMap<u32, Graphics>,
+    pub(super) brushes: &'a BTreeMap<u32, Brush>,
+    pub(super) pens: &'a BTreeMap<u32, Pen>,
+    pub(super) attributes: &'a BTreeMap<u32, Attributes>,
+}
 
 /// 渡した物の表。
 #[derive(Debug, Default, Save)]
@@ -115,6 +123,11 @@ impl Objects {
     /// 絵の関数が使う表: これまでに渡した物の数、絵の表。
     pub(super) const fn image_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Image>, &BTreeMap<u32, Graphics>) {
         (&mut self.made, &mut self.images, &self.graphics)
+    }
+
+    /// 描く関数が使う表。
+    pub(super) const fn painting_shelf(&mut self) -> Painting<'_> {
+        Painting { made: &mut self.made, images: &mut self.images, graphics: &self.graphics, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes }
     }
 
     /// 切り抜きの関数が使う描く先の表。

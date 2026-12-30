@@ -22,10 +22,14 @@ pub(crate) fn source_memory() -> BTreeMap<u32, u8> {
     object.chain(table).collect()
 }
 
+/// 試験のプロセスから見た `memory`。
+pub(crate) fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
+    Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)))
+}
+
 /// 初期化の方法に貸す状態。
 pub(crate) fn lent<'a>(objects: &'a mut Objects, listed: &'a mut Listed, memory: &'a mut BTreeMap<u32, u8>) -> Lent<'a> {
-    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
-    Lent { objects, listed, guest }
+    Lent { objects, listed, guest: guest(memory) }
 }
 
 /// `at` からの `len` バイト。

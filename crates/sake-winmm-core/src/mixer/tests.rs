@@ -1,11 +1,14 @@
 use proptest::prelude::*;
 
-use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
+use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer};
+use sake_winapi::portable::{HandleOut, MixerControlsAt, MixerDetailsAt, MixerLineAt, SizeT};
+use sake_winapi::word::Word;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 
 use super::table::{CONTROL_ID_AT, CONTROL_TYPE_AT, LINE_ID_AT, MIXER_LINES, caps_bytes};
 use super::{CONTROL_VOLUME, Mixers, Mixing, mixer_close, mixer_get_control_details_a, mixer_get_dev_caps_a, mixer_get_line_controls_a, mixer_get_line_info_a, mixer_get_num_devs, mixer_open, mixer_set_control_details};
+use super::layout::sizes;
 use crate::testing::Window;
 
 const OUT: u32 = Window::BASE;
@@ -16,7 +19,7 @@ fn view<'a>(memory: &'a mut Window, mixers: &'a mut Mixers, loudest: u16) -> Mix
 
 fn open(memory: &mut Window, mixers: &mut Mixers, window: u32) -> u32 {
     let flags = if window == 0 { 0 } else { 0x0001_0000 };
-    let args = (Va::new(OUT), DeviceNumber(0), Param(window), Param(0), Flags(flags));
+    let args = (HandleOut::narrow(Va::new(OUT)), DeviceNumber(0), SizeT(u64::from(window)), SizeT(0), Flags(flags));
     assert_eq!(mixer_open(view(memory, mixers, 0), args).map(|answer| answer.value), Ok(0));
     let mut bytes = [0; 4];
     Guest::sole(memory).read_into(Va::new(OUT), &mut bytes).unwrap();
@@ -24,12 +27,12 @@ fn open(memory: &mut Window, mixers: &mut Mixers, window: u32) -> u32 {
 }
 
 /// MIXERCONTROLDETAILS (値は `values` に) を `OUT` に置く。
-fn details(memory: &mut Window, control: u32, value: u32) -> Va {
+fn details(memory: &mut Window, control: u32, value: u32) -> MixerDetailsAt {
     let values = OUT.saturating_add(24);
     let words = [24, control, 1, 0, 4, values, value];
     let bytes: Vec<u8> = words.iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
     Guest::sole(memory).write(Va::new(OUT), &bytes).unwrap();
-    Va::new(OUT)
+    MixerDetailsAt::narrow(Va::new(OUT))
 }
 
 fn volume_controls() -> Vec<u32> {
@@ -60,7 +63,7 @@ proptest! {
         for call in 0..calls {
             let count = mixer_get_num_devs(view(&mut memory, &mut mixers, 0), ()).unwrap();
             prop_assert_eq!(count.error, (call == 0).then_some(WinError::SUCCESS));
-            let args = (Va::new(OUT), DeviceNumber(0), Param(0), Param(0), Flags(0));
+            let args = (HandleOut::narrow(Va::new(OUT)), DeviceNumber(0), SizeT(0), SizeT(0), Flags(0));
             let opened = mixer_open(view(&mut memory, &mut mixers, 0), args).unwrap();
             prop_assert_eq!(opened.error, (call == 0).then_some(WinError::SUCCESS));
         }
@@ -69,7 +72,7 @@ proptest! {
     #[test]
     fn prop_caps_are_cut_to_the_asked_size(size in prop_oneof![Just(4_u32), Just(48_u32)]) {
         let (mut memory, mut mixers) = (Window::default(), Mixers::default());
-        let args = (DeviceNumber(0), Va::new(OUT), DataLength(size));
+        let args = (SizeT(0), Va::new(OUT), DataLength(size));
         prop_assert_eq!(mixer_get_dev_caps_a(view(&mut memory, &mut mixers, 0), args).map(|answer| answer.value), Ok(0));
         let want: Vec<u8> = caps_bytes().into_iter().zip(0..size).map(|(byte, _)| byte).collect();
         prop_assert_eq!(memory.written(), want);
@@ -95,13 +98,29 @@ proptest! {
         let handle = open(&mut memory, &mut mixers, 0);
         let bytes: Vec<u8> = [168, 0, 0, id].iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
         Guest::sole(&mut memory).write(Va::new(OUT), &bytes).unwrap();
-        let answer = mixer_get_line_info_a(view(&mut memory, &mut mixers, 0), (Mixer(handle), Va::new(OUT), Flags(2)));
+        let answer = mixer_get_line_info_a(view(&mut memory, &mut mixers, 0), (Mixer(handle), MixerLineAt::narrow(Va::new(OUT)), Flags(2)));
         if let Some(line) = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id) {
             prop_assert_eq!(answer.map(|answer| answer.value), Ok(0));
             prop_assert_eq!(Guest::sole(&mut memory).words::<10>(Va::new(OUT)), Ok(line.words));
         } else {
             prop_assert_eq!(answer.map(|answer| answer.value), Ok(0x400));
         }
+    }
+
+    #[test]
+    fn prop_a_wide_line_shifts_past_the_user_value(line in prop::sample::select((0..MIXER_LINES.len()).collect::<Vec<_>>())) {
+        let line = &MIXER_LINES[line];
+        let narrow = line.parts(Word::Narrow);
+        let wide = line.parts(Word::Wide);
+        prop_assert_eq!(sizes(Word::Wide).line, sizes(Word::Narrow).line.saturating_add(4));
+        for ((at, data), (wide_at, wide_data)) in narrow.iter().zip(&wide).skip(1) {
+            prop_assert_eq!((at.saturating_add(4), data), (*wide_at, wide_data));
+        }
+        let numbers = |part: &[(u32, Vec<u8>)]| part.iter().take(1).flat_map(|(_, data)| data.iter().copied()).collect::<Vec<u8>>();
+        let (short, long) = (numbers(&narrow), numbers(&wide));
+        prop_assert_eq!(&short[4..24], &long[4..24]);
+        prop_assert_eq!(&long[24..28], &[0; 4][..]);
+        prop_assert_eq!(&short[24..], &long[28..]);
     }
 
     #[test]
@@ -113,7 +132,7 @@ proptest! {
         let array = OUT.saturating_add(24);
         let bytes: Vec<u8> = [24, line.words[LINE_ID_AT], 0, count, 148, array].iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
         Guest::sole(&mut memory).write(Va::new(OUT), &bytes).unwrap();
-        let answer = mixer_get_line_controls_a(view(&mut memory, &mut mixers, 0), (Mixer(handle), Va::new(OUT), Flags(0)));
+        let answer = mixer_get_line_controls_a(view(&mut memory, &mut mixers, 0), (Mixer(handle), MixerControlsAt::narrow(Va::new(OUT)), Flags(0)));
         if extra > 0 {
             prop_assert!(answer.is_err());
             return Ok(());

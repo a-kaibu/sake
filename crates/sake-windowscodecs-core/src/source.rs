@@ -18,6 +18,7 @@ use crate::turning::Turning;
 
 mod asking;
 pub mod calls;
+pub mod palettes;
 pub use asking::{Buffer, asked, placed};
 #[cfg(test)]
 mod tests;

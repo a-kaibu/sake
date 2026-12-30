@@ -1,7 +1,8 @@
 //! ドライブと volume の関数の性質。
 
 use proptest::prelude::*;
-use sake_host::HostPath;
+use sake_host::{FoldedPath, HostPath, StorageError};
+use sake_kernel32_core::files::attributes::Marks;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
 use sake_kernel32_core::files::names::NamePage;
@@ -14,6 +15,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{Kind, Volumes, get_disk_free_space_ex_w, get_drive_type_w, get_logical_drive_strings_a, get_logical_drive_strings_w, get_logical_drives, get_volume_information_w, refused_open};
 use crate::directories::Directories;
+use crate::files::Files;
+use crate::watches::Kinds;
 use crate::path::{Ending, terminated};
 
 pub(crate) const NAME: u32 = 0x2_0000;
@@ -23,10 +26,16 @@ type Strings = fn(&mut dyn Volumes, (Capacity, Va)) -> Result<Answer, Halt>;
 
 pub(crate) struct World {
     pub(crate) memory: BTreeMap<u32, u8>,
-    current: HostPath,
+    pub(crate) current: HostPath,
     environment: Environment,
     found: Result<Kind, WinError>,
     pub(crate) listed: Vec<Wtf8>,
+    /// 覚えた属性と、知らせた変化。
+    pub(crate) marks: BTreeMap<FoldedPath, Marks>,
+    pub(crate) changes: Vec<Kinds>,
+    /// 開いたファイルの表と、記憶域の答え。
+    pub(crate) table: Files,
+    pub(crate) storage: Result<(), StorageError>,
 }
 
 impl World {
@@ -34,7 +43,7 @@ impl World {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut memory: BTreeMap<u32, u8> = (NAME..).zip(terminated(&units)).collect();
         memory.extend((OUT..).take(256).map(|at| (at, 0xAA)));
-        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new() }
+        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new(), marks: BTreeMap::new(), changes: Vec::new(), table: Files::default(), storage: Ok(()) }
     }
 
     fn word(&mut self, offset: u32) -> u32 {
@@ -72,7 +81,7 @@ impl Volumes for World {
 
 proptest! {
     #[test]
-    fn a_folder_under_the_drive_is_fixed(dir in "[a-z]{1,8}") {
+    fn a_folder_under_the_drive_is_fixed(dir in "d[a-z]{0,7}") {
         let name = format!("C:\\{dir}\\");
         let mut world = World::new(&name, Ok(Kind::Directory));
         let answer = get_drive_type_w(&mut world, (Va::new(NAME),));

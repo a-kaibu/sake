@@ -77,7 +77,7 @@ fn control(state: Playing<'_>, handle: WaveOut, change: fn(&mut Device, Settled)
     let Some(wave) = opened(waves, handle) else { return Ok(Step::Done(Answer::new(INVALHANDLE))) };
     let (settled, mut effects) = advance(wave, &mut guest, Handle(handle.0), now)?;
     for header in change(&mut wave.device, settled) {
-        super::headers::mark_returned(&mut guest, header)?;
+        super::headers::mark_returned(&mut guest, header, wave.width)?;
         notify_done(wave, Handle(handle.0), header, &mut effects);
     }
     effects.push(Effect::Wake(wave.wake));

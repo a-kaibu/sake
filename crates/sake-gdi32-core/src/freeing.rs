@@ -3,6 +3,7 @@
 //!
 //! 選んだまま消した DIB は、選んでいる DC が無くなるまで残り、無くなった時に画素のメモリを返す。
 
+pub mod dc;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +39,9 @@ pub trait Table {
     /// 表から消し、DIB なら画素のメモリの番地を返す。
     #[must_use]
     fn discard(&mut self, handle: Hgdi) -> Option<Va>;
+
+    /// DC がビットマップを選んでいるか。ウィンドウと画面の DC は偽、DC でなければ `None`。
+    fn holds_bitmap(&self, dc: Hgdi) -> Option<bool>;
 
     /// `DeleteDC` で消した DC か。
     fn is_dead_dc(&self, dc: Hgdi) -> bool;

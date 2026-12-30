@@ -7,12 +7,12 @@ use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::execute::Step;
-use sake_ddraw_core::pick::{At, answer, hits};
+use sake_ddraw_core::pick::{At, hits};
 
-use super::early::{any_early, any_early_mut, set_render_state_early};
+use super::early::{any_early_mut, set_render_state_early};
 use super::execute::{Program, program};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, read_word, read_words, write_out, write_words};
+use crate::ddraw::api::{DD_OK, read_words};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::core_of;
 
@@ -48,20 +48,5 @@ pub(in crate::ddraw) fn pick(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view, f
     let early = any_early_mut(ctx.dll_mut(), API, core)?;
     early.executed.add(&done.made);
     early.picked = found;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DDevice::GetPickRecords。数を返し、呼び手の数が足りるときだけ記録を書く (実機: guest/d3d1pick.golden の given の行)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_pick_records(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, records): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice::GetPickRecords";
-    let core = core_of(ctx.dll(), this.0);
-    let found = any_early(ctx.dll(), API, core)?.picked.clone();
-    let room = read_word(ctx, API, count.get())?;
-    let (total, bytes) = answer(&found, room);
-    write_words(ctx, API, count.get(), &[total])?;
-    if records.get() != 0 && !bytes.is_empty() {
-        write_out(ctx, API, records.get(), &bytes)?;
-    }
     Ok(Reply::Return(DD_OK))
 }

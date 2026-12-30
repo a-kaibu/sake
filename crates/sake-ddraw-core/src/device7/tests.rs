@@ -27,7 +27,7 @@ fn early() -> Early {
 }
 
 /// 番地 [`THIS`] に `rasterizer` の装置を持ち、4×2 の描画先がある表。
-fn devices(rasterizer: Rasterizer, first: bool) -> Table {
+pub(crate) fn devices(rasterizer: Rasterizer, first: bool) -> Table {
     let device = Device7 { rasterizer, owner: Owner::borrowed(0), d3d: DIRECT3D, surface: TARGET, vertex_buffer: None, states: [0; 256], in_scene: false, viewport: [0; 6], transforms: [[0; 16]; 7], textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0, [0; 4]), clip_planes: Vec::new(), early: first.then(early) };
     let mut held = table(Kind::Device7(Box::new(device)));
     held.objects.insert(TARGET, Object { refs: 1, kind: Kind::Surface(Box::new(surface(0, SurfaceVersion::Seventh))), serial: 1 });

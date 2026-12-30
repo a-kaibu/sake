@@ -11,11 +11,18 @@ typedef void *HICON;
 typedef void *HCURSOR;
 typedef void *HBRUSH;
 typedef unsigned int UINT;
+#ifdef _WIN64
+typedef __SIZE_TYPE__ WPARAM;
+typedef __PTRDIFF_TYPE__ LPARAM;
+typedef __PTRDIFF_TYPE__ LRESULT;
+typedef __SIZE_TYPE__ UINT_PTR;
+#else
 typedef unsigned int WPARAM;
 typedef long LPARAM;
 typedef long LRESULT;
-typedef unsigned short ATOM;
 typedef unsigned int UINT_PTR;
+#endif
+typedef unsigned short ATOM;
 
 #define CALLBACK __stdcall
 

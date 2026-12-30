@@ -12,6 +12,7 @@ pub(super) use sake_ddraw_core::attach::{Link, Role};
 use sake::win::state;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -21,7 +22,7 @@ use sake::win::ctx::Ctx;
 use super::api::*;
 use super::desc::{Caps2, Layout};
 use super::faces::SurfaceVersion;
-use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
+use super::refs::{core_of, free, lend, retain, surface_face, surface_version};
 use super::search::{Walk, call_surface};
 use super::{Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Ddraw, Surface};
 
@@ -111,38 +112,6 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     Ok(Reply::Return(DD_OK))
 }
 
-/// 面 `this` に付けた、参照を持つつなぎ `link` を外す。輪なら、外した面の次の面を `this` の次の面にする。
-///
-/// # 契約
-/// - 拒む: 面でなければ `End`。互いに参照を持つ二つの面の輪は `End`
-/// - 後: `link` が無く、外した面の参照が一つ減る。輪の残りの面が `this` でなければ、`this` がその参照を持って付ける @test(sake::guests ddattach::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
-/// - 順序: つなぎ直してから参照を手放す
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Link) -> Result<(), End>)]
-pub(super) fn unhook(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, link: Link) -> Result<(), End> {
-    let after = match link.role {
-        Role::Ring => surface(ctx.dll(), api, link.to)?.links.latest(Role::Ring),
-        Role::Depth | Role::Apart => None,
-    };
-    let closed = after.is_some_and(|next| core_of(ctx.dll(), next.to) == core_of(ctx.dll(), this));
-    if closed && after.is_some_and(|next| next.counted) {
-        return Err(unsupported(api, DdrawCase::OtherAttachment));
-    }
-    surface_mut(ctx.dll_mut(), api, this)?.links.part(link.to);
-    if let Some(next) = after {
-        surface_mut(ctx.dll_mut(), api, link.to)?.links.part(next.to);
-        if !closed {
-            // 実機: 参照の無いつなぎも、つなぎ直すと参照を持つ (ddattach.golden の two の最後の refs)。
-            if !next.counted {
-                retain(ctx, api, next.to)?;
-            }
-            surface_mut(ctx.dll_mut(), api, this)?.links.join(Link { counted: true, ..next });
-        }
-    }
-    drop_ref(ctx, link.to)?;
-    Ok(())
-}
-
 /// # 契約
 /// - 拒む: 面でなければ `End`。参照の無いつなぎを名指しで外すか、ほかの付いた面と一緒に外すなら `End`。ほかは [`unhook`] に従う
 /// - 後: 0 でない旗は E_INVALIDARG。NULL なら付けた面を (無くても) 全て外して DD_OK で、輪で付けられただけの面なら DDERR_CANNOTDETACHSURFACE。付けたのと同じ番地 (版も同じ) なら外して DD_OK、違えば何もせず DDERR_SURFACENOTATTACHED。外した面の参照を一つ手放す @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
@@ -169,7 +138,9 @@ pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
     }
     for link in links {
         if attached.0 == 0 || link.to == attached.0 {
-            unhook(ctx, API, this.0, link)?;
+            let mut freed = Vec::new();
+            ctx.dll_mut().table.unhook(this, link, &mut freed).map_err(|halt| ended(API, halt))?;
+            free(ctx, freed)?;
         }
     }
     Ok(Reply::Return(DD_OK))

@@ -6,7 +6,6 @@ use sake_gdiplus_core::brush::calls::{make, sharing};
 
 use crate::brush::{sharing_view, view};
 
-pub(crate) use sake_gdiplus_rules::brush::Texture;
 
 /// 絵の筆の関数。
 pub static APIS: [Api; 15] = [
