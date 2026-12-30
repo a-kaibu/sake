@@ -18,7 +18,7 @@ use crate::imagehlp::Imagehlp;
 
 /// 検査和の関数。
 pub static APIS: [Api; 1] = [
-    api!(Imagehlp, "CheckSumMappedFile", check_sum_mapped_file),
+    api!(Imagehlp, "CheckSumMappedFile", portable check_sum_mapped_file),
 ];
 
 /// `CheckSumMappedFile(像, 長さ, 欄の検査和の出力先, 計算した検査和の出力先)`。
