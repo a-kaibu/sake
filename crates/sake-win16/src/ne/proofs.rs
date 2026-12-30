@@ -2,7 +2,8 @@
 
 use super::relocations::chain;
 use super::resources::span;
-use super::{MAX_SEGMENTS, SegmentNumber, Source, full, sector_at};
+use super::read::full;
+use super::{MAX_SEGMENTS, SegmentNumber, Source, sector_at};
 
 impl kani::Arbitrary for Source {
     fn any() -> Source {
