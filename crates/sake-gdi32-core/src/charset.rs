@@ -3,9 +3,6 @@
 //! 全て Windows 実機 (guest/charset.golden と guest/gdifault.golden) で測った。組の表は golden から build.rs が作る。
 //! 失敗は、組が無いだけなら最後のエラーを変えず、知らないロケールと他のフラグは ERROR_INVALID_PARAMETER を書く。
 
-#[cfg(kani)]
-mod proofs;
-
 pub mod calls;
 #[cfg(kani)]
 mod proofs;
