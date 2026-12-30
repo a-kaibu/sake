@@ -164,10 +164,7 @@ impl Job {
             Job::Whole(new, _) => whole(context, *new)?,
             Job::Part(old, _) => part(context, shared, *old)?,
         };
-        Ok(match passed {
-            Some(()) => Some(self),
-            None => None,
-        })
+        Ok(passed.map(|()| self))
     }
 
     /// 面に触れる関数の名前。
