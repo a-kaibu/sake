@@ -1,5 +1,6 @@
 //! IDirect3DDevice の表。
 
+use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::unlink::faces as unlink_faces;
 use sake_ddraw_core::unlink::viewports as unlink_viewports;
 use sake_ddraw_core::pick::calls as pick_calls;
@@ -16,7 +17,7 @@ use sake_ddraw_core::device7::state as device_calls;
 use super::super::surface::surfaces;
 use super::super::ask::query_interface_child;
 use super::super::cover::release;
-use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, get_texture_early, enum_texture_formats, get_device_caps, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
+use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, enum_texture_formats, get_device_caps, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::d3d::execute::{create_execute_buffer, execute};
 use super::super::d3d::pick::pick;
@@ -194,7 +195,7 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawPrimitiveVB", draw_primitive_vb_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::ComputeSphereVisibility", narrow pure(surfaces) sphere_calls::compute_sphere_visibility)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTexture", get_texture_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTexture", narrow step(surfaces) face_calls::GetTexture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", narrow step(surfaces) unlink_faces::SetTexture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", narrow pure(surfaces) shading_calls::get_texture_stage_state)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTextureStageState", narrow pure(surfaces) shading_calls::set_texture_stage_state)),

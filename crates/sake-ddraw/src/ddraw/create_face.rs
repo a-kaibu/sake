@@ -8,14 +8,20 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_ddraw_core::create::{Make, NewFace};
+use sake_ddraw_core::create::face::Face;
 use sake_ddraw_core::view::MaterialVersion;
+
+use super::faces::Interfaced as _;
 use sake_save::Save;
 
 use super::Ddraw;
 use super::vtables::{IDIRECT3DLIGHT, IDIRECT3DMATERIAL, IDIRECT3DMATERIAL3, IDIRECT3DVIEWPORT3, IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
 
-const fn interface(face: NewFace) -> &'static Interface {
+fn interface(face: NewFace) -> &'static Interface {
     match face {
+        NewFace::Of(Face::Surface { core: _, version }) => version.interface(),
+        NewFace::Of(Face::Texture { core: _, version }) => version.interface(),
+        NewFace::Of(Face::Material { core: _, version }) => interface(NewFace::Material(version)),
         NewFace::Viewport => &IDIRECT3DVIEWPORT3,
         NewFace::Material(MaterialVersion::First) => &IDIRECT3DMATERIAL,
         NewFace::Material(MaterialVersion::Second | MaterialVersion::Third) => &IDIRECT3DMATERIAL3,

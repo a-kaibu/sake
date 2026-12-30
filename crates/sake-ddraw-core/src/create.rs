@@ -13,6 +13,8 @@ use crate::view::MaterialVersion;
 
 pub mod direct3d;
 pub mod draw;
+pub mod face;
+pub mod lending;
 
 /// 区画を作るインターフェイス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +29,8 @@ pub enum NewFace {
     Clipper,
     /// IDirectDrawPalette。
     Palette,
+    /// 既にある本体の、版ごとのインターフェイス。
+    Of(face::Face),
 }
 
 /// 区画を一つ作る頼み。答えは区画の番地。

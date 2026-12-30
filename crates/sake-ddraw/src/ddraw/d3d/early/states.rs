@@ -27,19 +27,3 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 
-/// IDirect3DDevice3::GetTexture。段に据えた面の IDirect3DTexture2 を参照を一つ増やして書く。据えていない段は NULL (実機: d3d6more.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_texture_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice3::GetTexture";
-    let device = any_device7(ctx.dll(), API, this.0)?;
-    let held = device.textures.iter().find(|(at, _)| *at == stage.0).map(|(_, held)| *held);
-    match held {
-        Some(held) => {
-            let face = texture_face(ctx, API, held, TextureVersion::Second)?;
-            lend(ctx, API, out.get(), face)?;
-        }
-        None => write_out(ctx, API, out.get(), &0u32.to_le_bytes())?,
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
