@@ -1,5 +1,6 @@
 //! shlwapi の計算。ゲストのメモリも実行の文脈も知らない。
 
+pub mod autocomplete;
 pub mod cases;
 pub mod color;
 pub mod family;
