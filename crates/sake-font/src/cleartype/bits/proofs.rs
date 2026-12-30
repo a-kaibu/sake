@@ -1,6 +1,7 @@
 //! 標本の数え方と太字の縦の合成の証明: 任意の 6 標本。
 
-use super::{PAIRED, Six, apart, level, listed, nearer, shade};
+use super::{Six, level};
+use super::shades::{PAIRED, apart, listed, nearer, shade};
 
 /// 任意の 6 標本。
 fn any_six() -> Six {
