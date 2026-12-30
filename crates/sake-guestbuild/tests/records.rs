@@ -25,6 +25,16 @@ fn every_recorded_difference_applies_to_its_golden() {
         let measured = Measured { changes: &changes, two_ways: entry.two_ways, same: &entry.same };
         assert_eq!(matches(&golden, Some(measured), &native), Ok(true), "{name}");
         assert_eq!(matches(&golden, Some(measured), &golden), Ok(entry.two_ways), "{name}");
+        if entry.two_ways {
+            // 二通りは CI の Windows だけ。片方の前半と他方の後半をつなげた結果は通さない。
+            assert_eq!(matches(&golden, None, &native), Ok(false), "{name}");
+            let mut mixed = native.clone();
+            let at = golden.iter().zip(&native).position(|(a, b)| a != b).unwrap();
+            mixed[at] = golden[at];
+            if mixed != golden {
+                assert_eq!(matches(&golden, Some(measured), &mixed), Ok(false), "{name}");
+            }
+        }
         seen += 1;
     }
     assert!(seen > 80);

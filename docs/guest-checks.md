@@ -32,6 +32,18 @@ cargo test --locked -p sake --test guests loadbitmap::the_default_host_matches_w
 
 全件を動かすときは `windows ALL` を使う。親が登録一覧を検査し、実行順に合わせてファイルを置く。各ゲストは独立した子プロセスで起動する。実行ファイルが既定名で引数も標準入力の指定もなければ、子は親が置いたファイルを名前だけで起動する。別名・引数・標準入力の指定がある場合と、単独の `guest` コマンドでは、子も一覧を読む。親から起動したときは、いずれも親が出力と終了コードを照合する。
 
+### Windows 2025 で同じプログラムから二通りの記録を得たとき
+
+`two_ways` は `windows windows-2025` でだけ使う。共通の `.golden` か、それに `guest/windows-2025/<名前>.diff` を当てた記録のどちらか一方に全体が一致することを確かめる。二つの記録から行を取り混ぜた結果は通さない。実ホストと偽ホストは引き続き共通の記録と照合する。
+
+[変更前の夜間実行](https://github.com/a-kaibu/sake/actions/runs/52626878954/job/162856010813)、
+[子の起動を変える前](https://github.com/a-kaibu/sake/actions/runs/52639591297/job/162898341227)、
+[変えた後](https://github.com/a-kaibu/sake/actions/runs/52647896764/job/162926037132) の Windows で次を観測した。
+
+- `rawmsg` は3回とも共通の記録と全バイトが一致した。既存の差分はマウスの移動で通常のメッセージが届かなかった回で、キューの状態とメッセージの有無を一緒に照合する。
+- `radio` は夜間実行では共通の記録と一致し、その後の2回で518行目の WM_CTLCOLORSTATIC に入った時の最終エラーだけが1234から0に変わった。
+- `richja` は最初の2回が共通の記録と一致した。3回目はキャレットの初期の点灯状態が逆で、4回分の配達前後の点灯状態8つがすべて反転した。2回目だけメッセージを配らず、そこだけ点灯状態が変わらないことはどちらでも同じ。
+
 ## macOS
 
 `guest/mac/golden/` は kikizake の `mac/objc/golden/` の写し。同じ実行の `.stdout`（空でも残す）と `.exit`（十進の終了コード、SIGABRT なら 134）を組で扱う。Objective-C の例は clang と ld64.lld で作って sake 上で照合する。
