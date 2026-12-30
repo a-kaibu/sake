@@ -3,15 +3,12 @@
 
 use sake_gdi32::Gdi;
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::args::Reserved;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
 use sake_kernel32::compare;
-use sake_ole32::{errinfo, flow};
+use sake_ole32::flow;
 
 use super::Oleaut32;
 
@@ -66,26 +63,6 @@ pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bit
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc: u32, origin: (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     sake_gdi32::draw_bitmap(&mut ctx.on::<Gdi>(), api, dc, sake_geom::Point { x: origin.0, y: origin.1 }, bitmap)
-}
-
-/// ole32 の持つスレッドのエラーの情報を入れ替える。
-///
-/// # 契約
-/// - 拒む: ole32 の `set_error_info` の拒むもの
-/// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ole32 の `set_error_info` に従う
-pub(super) fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    errinfo::set_error_info(&mut ctx.base(), args)
-}
-
-/// ole32 の持つスレッドのエラーの情報を渡す。
-///
-/// # 契約
-/// - 拒む: ole32 の `get_error_info` の拒むもの
-/// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ole32 の `get_error_info` に従う
-pub(super) fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
-    errinfo::get_error_info(&mut ctx.base(), args)
 }
 
 /// 呼んだプロセスのメモリ。

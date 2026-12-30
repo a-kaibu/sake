@@ -3,12 +3,13 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Fourcc, MmioHandle};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::procs::{DISK, Installation, MEMORY, Request};
 use super::table::{Hmmio, Mmio};
 use super::{File, INFO_WORDS, MmioCase};
+use super::run::Handling;
 use super::want::DONE;
 
 #[cfg(test)]
@@ -16,14 +17,6 @@ mod tests;
 
 /// MMSYSERR_INVALHANDLE。
 pub const INVALID_HANDLE: u32 = 5;
-
-/// ゲストのメモリと mmio の状態を借りる状態。
-pub struct Handling<'a> {
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-    /// mmio の状態。
-    pub mmio: &'a mut Mmio,
-}
 
 /// 答え `value`。`first` ならプロセスで初めての呼び出しなので、最後のエラーを 0 にする。
 const fn used(first: bool, value: u32) -> Answer {

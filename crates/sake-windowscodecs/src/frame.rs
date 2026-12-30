@@ -98,14 +98,6 @@ pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if decoding.file.container == Container::Jpeg)
 }
 
-/// 番地 `this` が、絵を縮めながら読む物 (IWICBitmapSourceTransform) に答える絵か。
-///
-/// # 契約
-/// - 後: JPEG と PNG の絵なら真。縮めるのは JPEG だけで、PNG は元の大きさだけを渡す @test(sake::guests wicweave::the_default_host_matches_windows)
-pub(super) fn transforms(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if matches!(decoding.file.container, Container::Jpeg | Container::Png))
-}
-
 /// 絵の矩形の画素を読む。流れの位置と最後のエラーは Windows の読み手と同じに変わる。
 ///
 /// # 契約

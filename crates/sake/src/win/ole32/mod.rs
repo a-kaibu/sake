@@ -24,7 +24,7 @@ pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
     pub co_init: coinit::Com,
     /// スレッドごとのエラーの情報。
-    pub errors: errinfo::Errors,
+    pub errors: sake_ole32_core::errinfo::Errors,
     /// HGLOBAL の上の流れ。
     pub streams: flow::Streams,
     /// 作ったタスクバーの一覧。

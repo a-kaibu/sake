@@ -18,6 +18,7 @@ use crate::texture::Target;
 use crate::texture::upload::{Place, Rect, Size};
 
 mod apply;
+pub mod rect;
 pub mod perform;
 
 /// 読んである画像の一行。

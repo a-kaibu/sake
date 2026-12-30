@@ -15,6 +15,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Step as Progress};
 use super::paint::Fill;
 use super::{Band, Rebar, Step};
 use crate::cases::Comctl32Case;
+pub use crate::user32::Function;
 
 mod bands;
 mod proc;
@@ -30,17 +31,6 @@ pub struct Rebars<'a> {
     pub guest: Guest<'a>,
     /// ウィンドウごとの帯の状態。
     pub bars: &'a mut BTreeMap<u32, Rebar>,
-}
-
-/// user32 の関数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Function {
-    /// DefWindowProcW。
-    DefaultProcedure,
-    /// SendMessageW。
-    Send,
-    /// SetWindowPos。
-    SetPos,
 }
 
 /// 子のウィンドウの様子。

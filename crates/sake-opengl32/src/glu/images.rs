@@ -61,7 +61,7 @@ pub(super) fn scale_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(format), GlIn
     let Some(scaled) = read.scaled(size) else { return refused(Refusal::Memory) };
     for row in 0..target.height {
         let piece = row_piece(&target, &pack, row);
-        let start = place(to, &piece);
+        let start = piece.address(to);
         // 一画素が一ビットの画像は、他のビットを残すので、今のバイトを読む。
         let old = if target.packing == Packing::Bits {
             let (bytes, stopped) = bytes_of(ctx, &Pixels::Guest(pack, to), &piece, 1)?;

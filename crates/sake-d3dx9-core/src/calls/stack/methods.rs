@@ -47,7 +47,7 @@ pub fn add_ref(state: Stacked<'_>, (this,): (ComObject,)) -> Result<Answer, Halt
 /// - 拒む: スタックでないポインタなら止まる
 /// - 後: 段を一つ降ろして S_OK。場所は縮めない @test(tests::a_stack_lives_from_creation_to_release)
 pub fn pop(state: Stacked<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    let (_, stack) = state.stacks.counted(this)?;
+    let stack = state.stacks.value_mut(this)?;
     stack.depth = stack.levels().popped().depth;
     Ok(Answer::new(S_OK))
 }

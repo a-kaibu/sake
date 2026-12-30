@@ -1,10 +1,15 @@
 //! ゲストのメモリから方法の呼び先と矩形を読む。
 
+use sake_image::Size;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::Halt;
 
+use crate::answering::foreign;
+use crate::cases::WindowscodecsCase;
 use crate::grid::Grid;
+use crate::listed::Listed;
+use crate::source::Objects;
 use crate::rect::Words;
 
 /// 物 `this` の今の表の `slot` 番目の方法を、`args` で呼ぶ頼み。表を読めなければ access violation。
@@ -23,4 +28,32 @@ pub(crate) fn words_at(guest: &mut Guest<'_>, rect: Va) -> Result<Words, Halt> {
         *word = i32::from_le_bytes(*edge);
     }
     Ok(words)
+}
+
+/// 源に尋ねる初期化の方法の借りる状態。
+pub struct Lent<'a> {
+    /// WIC の物の表。
+    pub objects: &'a mut Objects,
+    /// 読んだ部品の表。
+    pub listed: &'a mut Listed,
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+}
+
+impl Lent<'_> {
+    /// 同じ状態を短い間だけ貸す。
+    pub(crate) fn reborrow(&mut self) -> Lent<'_> {
+        Lent { objects: &mut *self.objects, listed: &mut *self.listed, guest: self.guest.reborrow() }
+    }
+}
+
+/// GetSize の答え。
+pub(crate) fn size_in(returned: &Returned) -> Result<Size, Halt> {
+    let word = |at: usize| returned.blocks.get(at).and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).ok_or_else(foreign);
+    Ok(Size { width: word(0)?, height: word(1)? })
+}
+
+/// 源がほかのインターフェイスに答えないこと。
+pub(crate) fn alone(result: u32) -> Result<(), Halt> {
+    if result & 0x8000_0000 != 0 { Ok(()) } else { Err(Halt::Refused(WindowscodecsCase::ForeignInterface.into())) }
 }

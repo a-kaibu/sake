@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_mem::guest::Va;
 use sake_winapi::args::GlEnum;
 
-use super::{vertex_attrib, vertex_attrib_scaled};
+use super::{blend_func, clip_plane, multi_tex_coord, vertex_attrib, vertex_attrib_scaled};
 use super::{fog, light, light_model, material, tex_env, tex_gen, tex_parameter};
 use crate::component::Component;
 use crate::error::GlError;
@@ -64,5 +64,23 @@ proptest! {
         prop_assert_eq!(host.context.groups.current.generic.get(crate::number::index(number)).copied(), Some(values.map(f32::from)));
         vertex_attrib_scaled::<u8, 4>(host.view(), (GlEnum(number), Va::new(0x100))).unwrap();
         prop_assert_eq!(host.context.groups.current.generic.get(crate::number::index(number)).copied(), Some(values.map(Component::color)));
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+    /// 合わせ方は渡した語になり、切る面と座標は番地の値を読む。読めない番地は止まる。
+    #[test]
+    fn plain_state_is_read(source in 0u32..2, split in any::<bool>(), values in any::<[i16; 4]>()) {
+        let mut host = Host::new();
+        host.context.groups.exact = split;
+        blend_func(host.view(), (GlEnum(source), GlEnum(source))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), None);
+        host.place(Va::new(0x100), &values.map(|value| f64::from(value).to_le_bytes()).concat());
+        clip_plane(host.view(), (GlEnum(0x3000), Va::new(0x100))).unwrap();
+        prop_assert!(clip_plane(host.view(), (GlEnum(0x3000), Va::new(0x10))).is_err());
+        host.place(Va::new(0x200), &values.map(i16::to_le_bytes).concat());
+        multi_tex_coord::<i16, 4>(host.view(), (GlEnum(0x84c0), Va::new(0x200))).unwrap();
+        prop_assert!(multi_tex_coord::<i16, 4>(host.view(), (GlEnum(0x84c0), Va::new(0x10))).is_err());
     }
 }

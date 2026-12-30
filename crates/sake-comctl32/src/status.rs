@@ -7,7 +7,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_comctl32_core::status::calls::{Bars, CreateStatusWindow, Facts, Function, Parent, Request, Told};
+use sake_comctl32_core::status::calls::{Bars, CreateStatusWindow, Facts, Parent, Request, Told};
 use sake_comctl32_core::status::paint::{Draw, Shade};
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Rgb};
@@ -98,19 +98,6 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, dc: u32, font: Option<u32>, draws: Vec<
     Ok(())
 }
 
-/// user32 の関数の名前。
-const fn name(function: Function) -> &'static str {
-    match function {
-        Function::CreateWindow => "CreateWindowExW",
-        Function::DefaultProcedure => "DefWindowProcW",
-        Function::Send => "SendMessageW",
-        Function::SetPos => "SetWindowPos",
-        Function::Invalidate => "InvalidateRect",
-        Function::BeginPaint => "BeginPaint",
-        Function::EndPaint => "EndPaint",
-    }
-}
-
 impl Carry<Comctl32> for Request {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
         let reply = match self {
@@ -131,7 +118,7 @@ impl Carry<Comctl32> for Request {
                 Told::Done
             }
             Self::Call(function, args) => {
-                return needs::call_user32(ctx, name(function), args, keep);
+                return needs::call_user32(ctx, function.name(), args, keep);
             }
             Self::Allocate(bytes) => Told::Block(ctx.heap_alloc(bytes)?),
             Self::Release(block) => Told::Freed(ctx.heap_free(block)),

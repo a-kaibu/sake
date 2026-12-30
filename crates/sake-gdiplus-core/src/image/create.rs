@@ -8,7 +8,7 @@ use sake_gdiplus_rules::pixel::plane::{Given, Plane, given, packed_size};
 use sake_gdiplus_rules::status::Status;
 use sake_save::Save;
 use sake_winapi::alloc::Allocate;
-use sake_winapi::args::{DataLength, Extent, GpImage, Number};
+use sake_winapi::args::{DataLength, Extent, GpGraphics, GpImage, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -71,11 +71,7 @@ impl Operation for Create {
         let Some(format) = PixelFormat::of(code.0) else { return Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?)) };
         let size = Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() };
         if owned {
-            let Some((stride, bytes)) = owned_size(format, size) else {
-                return Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?));
-            };
-            let plane = Plane { format, width: size.width, height: size.height, stride, scan0: 0 };
-            return Ok(Step::Ask(Allocate(vec![bytes]), Making { plane, out: out.get() }));
+            return owned_image(state, format, size, out);
         }
         match given(Size { width: width.0, height: height.0 }, stride.0) {
             Given::Invalid => Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?)),
@@ -87,15 +83,57 @@ impl Operation for Create {
         }
     }
 
-    fn resume(mut state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
-        let out = Va::new(next.out);
-        let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
-            give_nothing(&mut state.guest, Status::InvalidParameter, out)?;
-            return Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::InvalidParameter.code())));
-        };
-        state.pixels.insert(block);
-        let plane = Plane { scan0: block, ..next.plane };
-        Ok(Step::Done(add_image(state, plane, true, out)?))
+    fn resume(state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
+        made(state, next, reply)
+    }
+}
+
+/// 確保した画素を使う絵を作る。確保できなければ NULL を書いて、最後のエラーは ERROR_NOT_ENOUGH_MEMORY の InvalidParameter。
+fn made(mut state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
+    let out = Va::new(next.out);
+    let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
+        give_nothing(&mut state.guest, Status::InvalidParameter, out)?;
+        return Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::InvalidParameter.code())));
+    };
+    state.pixels.insert(block);
+    let plane = Plane { scan0: block, ..next.plane };
+    Ok(Step::Done(add_image(state, plane, true, out)?))
+}
+
+/// 全て 0 の、GDI+ が画素を持つ絵を作るために、画素の確保を頼む。画素の大きさが決まらなければ NULL を `out` へ書く。
+fn owned_image(mut state: State<'_>, format: PixelFormat, size: Size<u32>, out: Va) -> Result<Step<Allocate, Making>, Halt> {
+    let Some((stride, bytes)) = owned_size(format, size) else {
+        return Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?));
+    };
+    let plane = Plane { format, width: size.width, height: size.height, stride, scan0: 0 };
+    Ok(Step::Ask(Allocate(vec![bytes]), Making { plane, out: out.get() }))
+}
+
+/// `GdipCreateBitmapFromGraphics(幅, 高さ, 描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
+/// - 後: 描く先か出力先が NULL なら InvalidParameter で出力先に触れない。画素の大きさが決まらなければ NULL を書いて InvalidParameter、他は、不透明度を掛けた 32 ビットの色の、全て 0 の絵のポインタを書いて Ok で、確保できなければ NULL を書いて最後のエラーは ERROR_NOT_ENOUGH_MEMORY の InvalidParameter @test(sake_gdiplus_core::image::calls::tests::a_bitmap_is_made_for_a_graphics)
+pub struct CreateFromGraphics;
+
+impl Operation for CreateFromGraphics {
+    type Args = (Extent, Extent, GpGraphics, Va);
+    type State<'a> = State<'a>;
+    type Ask = Allocate;
+    type Next = Making;
+
+    fn start(state: State<'_>, (width, height, graphics, out): Self::Args) -> Result<Step<Allocate, Making>, Halt> {
+        if out.get() == 0 {
+            return Ok(Step::Done(answer(Status::InvalidParameter)));
+        }
+        if let Err(status) = held(state.graphics, graphics.0)? {
+            return Ok(Step::Done(answer(status)));
+        }
+        owned_image(state, PixelFormat::Pargb32, Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() }, out)
+    }
+
+    fn resume(state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
+        made(state, next, reply)
     }
 }
 

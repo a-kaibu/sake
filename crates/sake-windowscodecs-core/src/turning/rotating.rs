@@ -11,21 +11,19 @@ use sake_num::guid;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, EnumNumber};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, foreign, settled};
 use crate::cases::WindowscodecsCase;
-use crate::foreign::{Direct, Turner as Outside};
+use crate::foreign::Direct;
+use crate::foreign::Turner as Guested;
 use crate::format::format_of;
 use crate::guestly::method;
-use crate::listed::Listed;
 use crate::holds::Kind;
 use crate::object::Object;
 use crate::refusal::Refusal;
-use crate::scaling::State as Scaling;
-use crate::source::{Objects, Unread, facts, reads_guest, streamed};
+use crate::source::{Outside, looked_up, reads_guest, streamed};
 use crate::turning::{Turner, Turning};
 
 mod asking;
@@ -55,15 +53,7 @@ const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
 /// IWICBitmap。
 const IID_BITMAP: [u8; 16] = guid(0x0000_0121_A8F2_4877_BA0A_FD2B_6645_FB94);
 
-/// 初期化の方法の借りる状態。
-pub struct State<'a> {
-    /// WIC の物の表。
-    pub objects: &'a mut Objects,
-    /// 読んだ部品の表。
-    pub listed: &'a mut Listed,
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-}
+pub use crate::guestly::Lent as State;
 
 /// ゲストの作った源を尋ねながら初期化する物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -128,9 +118,8 @@ impl State<'_> {
         if under == 0 {
             return refused(Refusal::InvalidArgument);
         }
-        let (stop, first) = match self.looked_up(under) {
-            Ok(()) => return self.ready(this, under, options),
-            Err(found) => found,
+        let Err(Outside { stop, first }) = looked_up(self.objects, self.listed, under) else {
+            return self.ready(this, under, options);
         };
         let Stop::Refused(refusal) = stop else {
             return settled(Err(stop)).map(Step::Done);
@@ -144,23 +133,6 @@ impl State<'_> {
         *self.objects.kind_mut(this).ok_or_else(foreign)? = Object::Turner(next);
         let answer = settled(Err(Stop::Refused(refusal)))?;
         Ok(Step::Done(if first { Answer::fail(WinError::SUCCESS, answer.value) } else { answer }))
-    }
-
-    /// 源の大きさと形式が分かること。初期化していない大きさの変換は部品の表を引いて断る。二つ目の値は表を初めて引いた。
-    fn looked_up(&mut self, under: u32) -> Result<(), (Stop, bool)> {
-        if matches!(self.objects.kind_ref(under), Some(Object::Scaler(Scaling::New))) {
-            let first = self.listed.reach(Listed::Everything);
-            return Err((Stop::Refused(Refusal::ComponentNotFound), first));
-        }
-        let outside = match self.objects.kind_ref(under) {
-            None => true,
-            Some(Object::Bitmap(bitmap)) => bitmap.guest().is_some(),
-            Some(_) => false,
-        };
-        if outside {
-            return Err((Stop::from(Unread::Foreign), false));
-        }
-        facts(self.objects, under).map(drop).map_err(|unread| (Stop::from(unread), false))
     }
 
     fn kind(&self, at: u32) -> Result<Kind, Halt> {

@@ -27,8 +27,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
-    let (made, images) = gdiplus.objects.image_shelf();
-    calls::State { running, pixels: &mut gdiplus.pixels, made, images, sheets: &mut gdiplus.sheets, guest: Guest::new(env, process) }
+    let (made, images, graphics) = gdiplus.objects.image_shelf();
+    calls::State { running, pixels: &mut gdiplus.pixels, made, images, graphics, sheets: &mut gdiplus.sheets, guest: Guest::new(env, process) }
 }
 
 /// 絵の関数。

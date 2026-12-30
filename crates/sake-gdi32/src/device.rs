@@ -73,12 +73,6 @@ include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));
 
 /// 32 ビットの画面の赤・緑・青のマスク。
 const MASKS: [u32; 3] = [0x00FF_0000, 0x0000_FF00, 0x0000_00FF];
-/// COLORREF・PALETTEINDEX・PALETTERGB の上位のバイト。
-const COLORREF: u8 = 0;
-const PALETTEINDEX: u8 = 1;
-const PALETTERGB: u8 = 2;
-/// 白黒のビットマップで白になる灰色の明るさの下限 (guest/devbitmap.golden の mono.gray と mono.dark)。
-const MONO_WHITE: u8 = 0x80;
 pub(super) use sake_gdi32_core::mono::{BLACK, WHITE};
 
 /// 装置のビットマップの BITMAP の 6 個の語 ([`mono::words`])。
@@ -88,33 +82,6 @@ pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32;
         Format::Mono => Cells::Mono,
     };
     mono::words(Size { width, height }, cells)
-}
-
-/// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
-///
-/// # 契約
-/// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
-/// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
-pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
-    let [red, green, blue, kind] = value.to_le_bytes();
-    match (format, kind) {
-        (Format::Screen, COLORREF | PALETTERGB) => Ok(Rgb { red, green, blue }),
-        (Format::Screen, PALETTEINDEX) => {
-            if blue != 0 {
-                return Err(unsupported(api, Gdi32Case::PaletteIndexHighWord));
-            }
-            let entry = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))).ok_or(unsupported(api, Gdi32Case::PaletteIndexBeyondStock))?;
-            let [red, green, blue, _] = entry.to_le_bytes();
-            Ok(Rgb { red, green, blue })
-        }
-        (Format::Mono, COLORREF) => {
-            if red != green || green != blue {
-                return Err(unsupported(api, Gdi32Case::NonGrayColorToMono));
-            }
-            Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
-        }
-        (Format::Screen | Format::Mono, _) => Err(unsupported(api, Gdi32Case::OtherColorForm)),
-    }
 }
 
 /// 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す。

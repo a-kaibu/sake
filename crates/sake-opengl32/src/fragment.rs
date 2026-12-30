@@ -1,25 +1,20 @@
 //! 画素を比べ、混ぜ、書く方法と、画像の画素の変え方の関数。
 
-use sake_gl::command::Command;
+use sake_gl::command::{Command, calls};
 use sake_gl::component::Component;
 use sake_gl::pixel::Amount;
 
-use sake::end::End;
-use sake::run::OpenGl;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::ctx::Ctx;
 use sake::win::args::{GlBits, GlEnum, GlInt};
 use sake::win::args::Scalar;
 
 use super::commands::Do;
-use super::orders::submit;
-use super::Opengl32;
+use super::view::view;
 
 /// 画素の書き方の関数。
 pub static APIS: [Api; 34] = [
     api!(Opengl32, "glAlphaFunc", Do(|(compare, reference): (GlEnum, f32)| Command::AlphaFunc(compare.0, reference))),
-    api!(Opengl32, "glBlendFunc", gl_blend_func),
+    api!(Opengl32, "glBlendFunc", narrow pure(view) calls::blend_func),
     api!(Opengl32, "glClearAccum", Do(Command::ClearAccum)),
     api!(Opengl32, "glClearColor", Do(Command::ClearColor)),
     api!(Opengl32, "glClearDepth", Do(|[depth]: [f64; 1]| Command::ClearDepth(depth))),
@@ -53,17 +48,3 @@ pub static APIS: [Api; 34] = [
     api!(Opengl32, "glStencilMask", Do(|(mask,): (GlBits,)| Command::StencilMask(mask.0))),
     api!(Opengl32, "glStencilOp", Do(|(fail, depth_fail, pass): (GlEnum, GlEnum, GlEnum)| Command::StencilOp([fail.0, depth_fail.0, pass.0]))),
 ];
-
-/// glBlendFunc。ドライバーのある機械の OpenGL は、両側で色の係数と定数の色の係数も使える。
-///
-/// # 契約
-/// - 後: 係数を覚える。GDI Generic が知らない係数は GL_INVALID_ENUM @test(sake::guests gl2blend::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 呼び出しを列に足す
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum)) -> Result<Reply, End>)]
-fn gl_blend_func(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(source), GlEnum(dest)): (GlEnum, GlEnum)) -> Result<Reply, End> {
-    let command = match ctx.core().opengl {
-        OpenGl::Generic => Command::BlendFunc(source, dest),
-        OpenGl::Driver => Command::BlendFuncSeparate([source, dest, source, dest]),
-    };
-    submit(ctx, command.into())
-}

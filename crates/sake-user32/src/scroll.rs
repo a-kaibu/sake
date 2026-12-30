@@ -29,6 +29,9 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
+use sake::win::step::Guest as Caller;
+use sake_user32_core::scrollread;
+use sake_user32_core::stray::Strays;
 use super::family::WS_CHILD;
 use super::Hwnd;
 mod memory;
@@ -47,11 +50,11 @@ use super::seq::{self, Done, Step};
 /// スクロールバーの範囲の関数。
 pub static APIS: [Api; 8] = [
     row!(User32, "SetScrollInfo", portable set_scroll_info),
-    row!(User32, "GetScrollInfo", portable get_scroll_info),
-    row!(User32, "GetScrollPos", portable get_scroll_pos),
+    row!(User32, "GetScrollInfo", pure(read) scrollread::get_scroll_info),
+    row!(User32, "GetScrollPos", pure(read) scrollread::get_scroll_pos),
     row!(User32, "SetScrollRange", portable set_scroll_range),
     row!(User32, "SetScrollPos", portable set_scroll_pos),
-    row!(User32, "GetScrollRange", portable get_scroll_range),
+    row!(User32, "GetScrollRange", pure(read) scrollread::get_scroll_range),
     row!(User32, "ShowScrollBar", portable show_scroll_bar),
     row!(User32, "EnableScrollBar", enable_scroll_bar),
 ];
@@ -328,90 +331,19 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, redraw): (Hwnd, 
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
 }
 
-/// GetScrollRange。
+fn read<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> scrollread::View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    scrollread::View { windows: &user.windows, strays, scrolls: &user.scrolls, controls: &user.roles, guest: Caller::new(env, process) }
+}
+
+/// GetScrollPos の処理を `api` の名で行う (comctl32 の FlatSB_GetScrollPos)。
 ///
 /// # 契約
-/// - 拒む: SB_CTL (Windows で測っていない) と、覚えを捨てた後なら `End`
-/// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER で、何も書かない。覚えが無ければ 0 と 0 を書いて TRUE と ERROR_NO_SCROLLBARS。有れば最小と最大を書いて TRUE @test(sake::guests scrollbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va, Va)) -> Result<Reply, End>)]
-fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, ScrollBar, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetScrollRange";
-    if bar.0 == SB_CTL {
-        return super::control::scrollbar::range(ctx, API, (hwnd, bar.0), (Va::new(min.get()), Va::new(max.get())));
-    }
-    let Some(_) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
-    let memory = ctx.dll().scrolls.of(hwnd).memory;
-    let Some(side) = Side::of(bar.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let (range, held) = match memory {
-        Memory::Absent => ((0, 0), false),
-        Memory::Erased => return Err(unsupported(API, User32Case::ScrollAfterErase)),
-        Memory::Held(ranges) => {
-            let range = ranges.get(side);
-            ((range.min, range.max), true)
-        }
-    };
-    for (at, value) in [(min, range.0), (max, range.1)] {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at.get()), &value.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    if !held {
-        ctx.set_last_error(WinError::NO_SCROLLBARS)?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: SB_CTL (Windows で測っていない) と、大きさが 28 でないか mask が SIF_ALL でない SCROLLINFO なら `End`
-/// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER @test(sake::guests scrollbar::the_default_host_matches_windows)。SCROLLINFO に触れられなければ access violation。覚えが無ければ何も書かずに FALSE と ERROR_NO_SCROLLBARS。有れば範囲・ページ・位置と、つまみの位置 (位置と同じ) を書いて TRUE、最後のエラーは変えない @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va)) -> Result<Reply, End>)]
-fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, ScrollBar, Va)) -> Result<Reply, End> {
-    const API: &str = "GetScrollInfo";
-    let (hwnd, bar, info) = (hwnd.0, bar.0, info.get());
-    if bar == SB_CTL {
-        return Err(unsupported(API, User32Case::ScrollOtherBar));
-    }
-    let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE)) };
-    let scroll = ctx.dll().scrolls.of(Hwnd(hwnd));
-    let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let words = match ctx.read_or_raise::<[u32; 2]>(Va::new(info))? {
-        Ok(words) => words,
-        Err(reply) => return Ok(reply),
-    };
-    if words != [SIZE, SIF_ALL] {
-        return Err(unsupported(API, User32Case::ScrollOtherCall));
-    }
-    let Some(ranges) = scroll.memory.shown() else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
-    let bytes = sake::guest::le_bytes(&ranges.get(side).words());
-    Ok(match ctx.write_or_raise(Va::new(info), &bytes)? {
-        Ok(()) => Reply::Return(TRUE),
-        Err(reply) => reply,
-    })
-}
-
-/// # 契約
-/// - 拒む: [`position`] の拒むもの
-/// - 後: [`position`] の答え @test(sake::guests wizpop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
-fn get_scroll_pos(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
-    position(ctx, "GetScrollPos", args)
-}
-
-/// GetScrollPos の処理 (`api` は呼ばれた関数の名前)。
-///
-/// # 契約
-/// - 拒む: SB_CTL (Windows で測っていない) なら `End`
-/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、無いバーは 0 と ERROR_INVALID_PARAMETER (guest/wizscroll.golden)、覚えが無いか捨てた後なら 0 と ERROR_NO_SCROLLBARS (guest/qlieform.golden の flat.pos も)。有れば位置を返し、最後のエラーは変えない @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
-pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
-    let (hwnd, bar) = (hwnd.0, bar.0);
-    if bar == SB_CTL {
-        return super::control::scrollbar::position(ctx, api, (Hwnd(hwnd), bar));
-    }
-    let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
-    let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    match ctx.dll().scrolls.of(Hwnd(hwnd)).memory {
-        Memory::Held(ranges) => Ok(Reply::Return(ranges.get(side).pos.cast_unsigned())),
-        Memory::Erased | Memory::Absent => ctx.fail(WinError::NO_SCROLLBARS, 0),
-    }
+/// - 拒む: [`scrollread::get_scroll_pos`] の拒むもの
+/// - 後: [`scrollread::get_scroll_pos`] の答えと最後のエラー @test(sake::guests qlieform::the_default_host_matches_windows)
+pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
+    let outcome = scrollread::get_scroll_pos(read(ctx), args);
+    sake::win::step::concluded(ctx, api, outcome)
 }

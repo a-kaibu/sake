@@ -28,7 +28,7 @@ use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::Do;
-use super::images::{Pixels, bytes_of, drafted, hurried_bytes, pixels_at, place, write_part};
+use super::images::{Pixels, bytes_of, drafted, hurried_bytes, pixels_at, write_part};
 use super::orders::submit;
 use super::paint::{Touch, checked, on_surface};
 use super::query::{ask, ask_both};
@@ -275,7 +275,7 @@ fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(leve
     });
     let Some(made) = made.absent_with(Absent::Unset, || Some(Vec::new())) else { return Err(unsupported("glGetTexImage", Opengl32Case::IndexPastTable)) };
     for (piece, bytes, unit) in made {
-        if let Some(reply) = write_part(ctx, place(out, &piece), &bytes, unit)? {
+        if let Some(reply) = write_part(ctx, piece.address(out), &bytes, unit)? {
             return Ok(reply);
         }
     }

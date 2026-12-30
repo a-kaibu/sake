@@ -1,24 +1,19 @@
 //! 行列・窓・切り取る面・状態の積み場と、図形の始めの関数。
 
-use sake_gl::command::Command;
+use sake_gl::command::{Command, calls};
 use sake_gl::component::Component;
 use sake_gl::matrix::{Matrix, Planes};
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{GlBits, GlEnum};
-use sake::win::ctx::Ctx;
 
-use super::Opengl32;
-use super::orders::submit;
-use super::commands::{Behind, Do, current};
+use super::commands::{Behind, Do};
+use super::view::view;
 
 /// 行列と窓の関数。
 pub static APIS: [Api; 24] = [
     api!(Opengl32, "glBegin", Do(|(mode,): (GlEnum,)| Command::Begin(mode.0))),
-    api!(Opengl32, "glClipPlane", clip_plane),
+    api!(Opengl32, "glClipPlane", narrow pure(view) calls::clip_plane),
     api!(Opengl32, "glDepthRange", Do(Command::DepthRange)),
     api!(Opengl32, "glFinish", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFlush", Do(|(): ()| Command::Flush)),
@@ -84,18 +79,4 @@ fn scale<T: Component>(factors: [T; 3]) -> Command {
 fn translation<T: Component>(shift: [T; 3]) -> Command {
     let [x, y, z] = shift.map(Component::number);
     Command::MultMatrix(Matrix::translation(x, y, z))
-}
-
-/// # 契約
-/// - 拒む: 読めない式は access violation
-/// - 後: 今の文脈の切り取る面を、番地の四つの数の式にする。文脈が無ければ何も読まない @test(sake::guests glset::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
-fn clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (GlEnum, Va)) -> Result<Reply, End> {
-    if !current(ctx) {
-        return Ok(Reply::Return(0));
-    }
-    match ctx.read_or_raise::<[f64; 4]>(at)? {
-        Ok(equation) => submit(ctx, Command::ClipPlane(plane.0, equation).into()),
-        Err(reply) => Ok(reply),
-    }
 }

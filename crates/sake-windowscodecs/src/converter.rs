@@ -7,7 +7,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Refused, Size, clear_below};
+use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Size, clear_below};
 
 use std::rc::Rc;
 

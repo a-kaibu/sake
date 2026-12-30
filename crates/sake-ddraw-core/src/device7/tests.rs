@@ -1,10 +1,13 @@
 //! 装置の状態の関数の性質。比べる相手は、渡した値と、ゲストに書かれたバイト。
 
 use proptest::prelude::*;
-use sake_winapi::args::{ComObject, DataLength, Index, Number, StateBlockNumber, ValueType};
+use sake_winapi::args::{Bool32, ComObject, DataLength, Index, Number, StateBlockNumber, ValueType};
 use sake_winapi::guest::Va;
 
-use super::{blocks, clip, matrices, state};
+use super::early as early_calls;
+use super::{blocks, clip, matrices, shading, state};
+use crate::scene::{Light, Material, calls};
+use crate::view::MaterialVersion;
 use crate::borrow::bench::{DATA, KEY, OUT, SIZE, THIS, memory, run, surface, table, word};
 use crate::codes::{D3DERR_INBEGINSTATEBLOCK, D3DERR_INVALIDSTATEBLOCK, D3DERR_NOTINBEGINSTATEBLOCK, DD_OK, DDERR_ALREADYINITIALIZED, E_INVALIDARG};
 use crate::devices::{Edition, Rasterizer};
@@ -170,4 +173,87 @@ proptest! {
         run(&mut held, &mut memory, |s| matrices::delete_matrix(s, (THIS, made))).unwrap();
         prop_assert!(run(&mut held, &mut memory, |s| matrices::delete_matrix(s, (THIS, Index(made.0.saturating_add(handle))))).is_err());
     }
+
+    #[test]
+    fn ddraw_materials_and_lamps_come_back(bits in any::<[u32; 17]>(), index in any::<u32>(), on in any::<bool>()) {
+        let (mut held, mut memory) = (devices(Rasterizer::Rgb, false), memory());
+        place(&mut memory, DATA, &bits);
+        run(&mut held, &mut memory, |s| shading::set_material(s, (THIS, DATA))).unwrap();
+        run(&mut held, &mut memory, |s| shading::get_material(s, (THIS, OUT))).unwrap();
+        prop_assert_eq!(word(&mut memory, OUT), bits[0]);
+        let mut lamp = [0_u32; 26];
+        lamp[0] = 1;
+        place(&mut memory, KEY, &lamp);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| shading::set_light(s, (THIS, Index(index), KEY))).unwrap().value, DD_OK);
+        run(&mut held, &mut memory, |s| shading::get_light(s, (THIS, Index(index), OUT))).unwrap();
+        prop_assert_eq!(word(&mut memory, OUT), 1);
+        run(&mut held, &mut memory, |s| shading::light_enable(s, (THIS, Index(index), Bool32(u32::from(on))))).unwrap();
+        run(&mut held, &mut memory, |s| shading::get_light_enable(s, (THIS, Index(index), OUT))).unwrap();
+        prop_assert_eq!(word(&mut memory, OUT), if on { 0x80 } else { 0 });
+        lamp[0] = 3;
+        place(&mut memory, KEY, &lamp);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| shading::set_light(s, (THIS, Index(index), KEY))).unwrap().value, E_INVALIDARG);
+    }
+
+    #[test]
+    fn ddraw_stage_states_come_back(stage in 0..4_u32, index in 0..24_u32, value in any::<u32>(), sixth in any::<bool>()) {
+        let (mut held, mut memory) = (devices(Rasterizer::Rgb, sixth), memory());
+        run(&mut held, &mut memory, |s| shading::set_texture_stage_state(s, (THIS, Index(stage), ValueType(index), Number(value)))).unwrap();
+        for at in shading::written(index).into_iter().flatten().filter(|at| !sixth || *at == index) {
+            run(&mut held, &mut memory, |s| shading::get_texture_stage_state(s, (THIS, Index(stage), ValueType(at), OUT))).unwrap();
+            prop_assert_eq!(word(&mut memory, OUT), value);
+        }
+        prop_assert!(run(&mut held, &mut memory, |s| shading::get_texture_stage_state(s, (THIS, Index(stage), ValueType(index), Va::new(0)))).is_err());
+        run(&mut held, &mut memory, |s| shading::get_texture(s, (THIS, Index(stage), DATA))).unwrap();
+        prop_assert_eq!(word(&mut memory, DATA), 0);
+        held.device7_mut(THIS.0).unwrap().textures.push((stage, TARGET));
+        run(&mut held, &mut memory, |s| shading::get_texture(s, (THIS, Index(stage), DATA))).unwrap();
+        prop_assert_eq!(word(&mut memory, DATA), TARGET);
+    }
+
+    #[test]
+    fn ddraw_early_states_come_back(index in 1..12_u32, value in any::<u32>()) {
+        let (mut held, mut memory) = (devices(Rasterizer::Rgb, true), memory());
+        run(&mut held, &mut memory, |s| early_calls::get_render_state_early(s, (THIS, ValueType(index), OUT))).unwrap();
+        prop_assert_eq!(word(&mut memory, OUT), 0);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| early_calls::get_render_state_early(s, (THIS, ValueType(0), OUT))).unwrap().value, E_INVALIDARG);
+        let known = (1..=8).contains(&index);
+        let material = if index == 1 { 0 } else { value };
+        let set = run(&mut held, &mut memory, |s| early_calls::set_light_state(s, (THIS, ValueType(index), Number(material))));
+        prop_assert_eq!(set.is_ok(), known);
+        let got = run(&mut held, &mut memory, |s| early_calls::get_light_state(s, (THIS, ValueType(index), OUT))).unwrap();
+        if got.value == DD_OK {
+            prop_assert_eq!(word(&mut memory, OUT), material);
+        }
+        place(&mut memory, DATA, &[crate::tracking::STATS_BYTES]);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| early_calls::get_stats_early(s, (THIS, DATA))).unwrap().value, DD_OK);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| early_calls::get_stats_early(s, (THIS, Va::new(0)))).unwrap().value, E_INVALIDARG);
+        run(&mut held, &mut memory, |s| early_calls::get_texture_handle(s, (ComObject(TARGET), THIS, OUT))).unwrap();
+        prop_assert_ne!(word(&mut memory, OUT), 0);
+    }
+
+    #[test]
+    fn ddraw_materials_and_lights_of_direct3d_come_back(color in any::<u32>()) {
+        let (mut held, mut memory) = (devices(Rasterizer::Rgb, true), memory());
+        let material = Material { owner: Owner::borrowed(0), words: [0; 20], version: MaterialVersion::Third, faces: Known::default() };
+        held.objects.insert(0x43, Object { refs: 1, kind: Kind::Material(Box::new(material)), serial: 3 });
+        held.objects.insert(0x44, Object { refs: 1, kind: Kind::Light(Light { owner: Owner::borrowed(0), words: Vec::new(), viewport: None }), serial: 4 });
+        let (material, light) = (ComObject(0x43), ComObject(0x44));
+        let mut words = [color; 20];
+        words[0] = 80;
+        place(&mut memory, DATA, &words);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| calls::set_d3d_material(s, (material, DATA))).unwrap().value, DD_OK);
+        place(&mut memory, OUT, &[80]);
+        run(&mut held, &mut memory, |s| calls::get_d3d_material(s, (material, OUT))).unwrap();
+        prop_assert_eq!(word(&mut memory, Va::new(OUT.get().saturating_add(4))), color);
+        run(&mut held, &mut memory, |s| calls::get_material_handle(s, (material, THIS, KEY))).unwrap();
+        prop_assert_eq!(word(&mut memory, KEY), 0x43);
+        prop_assert_eq!(held.material(0x43).unwrap().words[1], color);
+        prop_assert!(held.light_mut(0x44).is_ok());
+        place(&mut memory, DATA, &[0]);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| calls::set_d3d_light(s, (light, DATA))).unwrap().value, E_INVALIDARG);
+        place(&mut memory, OUT, &[0]);
+        prop_assert_eq!(run(&mut held, &mut memory, |s| calls::get_d3d_light(s, (light, OUT))).unwrap().value, E_INVALIDARG);
+    }
 }
+
