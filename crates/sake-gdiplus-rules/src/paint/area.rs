@@ -6,7 +6,7 @@ mod proofs;
 use sake_geom::Size;
 use std::ops::Range;
 
-use crate::paint::mix::low_word;
+use sake_num::low_word;
 
 use sake_raster::division::{ceil_div, floor_div};
 use crate::clip::Block;

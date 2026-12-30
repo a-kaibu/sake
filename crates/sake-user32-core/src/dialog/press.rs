@@ -23,7 +23,9 @@ use crate::dialog::keyboard::{Input, Keyboard, dispatch, refused};
 use crate::dialog::navigate::{clicked, pressed, typed};
 use crate::dialog::walk::{Route, route};
 use crate::message::Msg;
-use crate::wintext::carries_text;
+use crate::wintext::converts;
+use sake_winapi::args::MessageNumber;
+use sake_winapi::portable::MessageWparam;
 
 /// WM_TIMER。
 const WM_TIMER: u32 = 0x0113;
@@ -89,7 +91,7 @@ fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, MsgAt)) -
     if keyboard.blinks(&message) {
         return then(vec![Act::Blink(target)]);
     }
-    if keyboard.encoding(target).is_some_and(|own| own != encoding) && carries_text(message.message) {
+    if keyboard.encoding(target).is_some_and(|own| own != encoding) && converts(MessageNumber(message.message), MessageWparam(message.wparam)) {
         return Err(refused(User32Case::OtherEncodingText));
     }
     then(vec![dispatch(message)?])

@@ -1,6 +1,5 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
-use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::dc::bind_dc;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::object::{add_ref, query_interface, release};
@@ -15,7 +14,7 @@ use sake::win::ole32::com::{Interface, Slot};
 use crate::d2d1::held::held;
 use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
-use sake_d2d1_core::made::{CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
+use sake_d2d1_core::made::{CreateBitmap, CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateLayer, CreateStopCollection};
 use crate::d2d1::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
@@ -30,7 +29,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", portable add_ref)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", portable release)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", create_bitmap)),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),

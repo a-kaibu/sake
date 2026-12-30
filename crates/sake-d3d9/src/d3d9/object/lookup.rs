@@ -97,15 +97,6 @@ impl D3d9 {
         Ok(chain)
     }
 
-    /// 検査 `this` の書き換えられる状態。
-    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Validator, End>)]
-    pub(in crate::d3d9) fn validator_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Validator, End> {
-        let Kind::Validator(validator) = self.kind_mut(api, this)? else {
-            return Err(unsupported(api, D3d9Case::NotValidator));
-        };
-        Ok(validator)
-    }
-
     /// 面 `this` の中身。テクスチャの段の面はテクスチャの段の中身。
     pub(in crate::d3d9) fn image(&self, api: &'static str, this: u32) -> Result<&Image, End> {
         let Kind::Surface(surface) = self.kind(api, this)? else {

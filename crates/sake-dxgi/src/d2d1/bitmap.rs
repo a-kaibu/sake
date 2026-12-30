@@ -1,21 +1,19 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
 use sake_d2d1_core::surface::CANNOT_DRAW;
-use sake_d2d1_core::bitmaps::{Held, copy, fill_rows};
+use sake_d2d1_core::bitmaps::{Held, copy};
 use sake_d2d1_core::places::per_dip;
 use sake_save::Save;
 use super::D2d1;
-use super::factory::{E_INVALIDARG, reals, refuse};
-use super::form::{self, LARGEST};
-use super::image::{Area, Image};
-use super::object::{Object, Thing, given, owned, stranger};
-use super::target::{RECREATE_TARGET, keep, target};
+use super::image::Image;
+use super::object::{Object, Thing, owned, stranger};
+use super::target::{RECREATE_TARGET, target};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::step::{Guest, halted};
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, Span};
+use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
@@ -86,40 +84,6 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
     }
 }
 
-/// ID2D1RenderTarget::CreateBitmap。
-///
-/// # 契約
-/// - 拒む: 描画先のポインタでないか、NULL の記述か出力先か、測っていない形式か、画素を持てない大きさなら `End`
-/// - 後: ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り ([`form::bitmap_format`])、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く @kani(d2d_bitmap_formats) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1RenderTarget::CreateBitmap";
-    let default = target(ctx.dll(), API, this.0)?.dots;
-    given(API, &[properties, out])?;
-    let [code, alpha, across, down] = match ctx.read_or_raise::<[u32; 4]>(properties)? {
-        Ok(words) => words,
-        Err(raised) => return Ok(raised),
-    };
-    let pixels = [width.0, height.0];
-    let Some(dots) = form::dots(reals([across, down]), default) else {
-        return refuse(ctx, API, out, E_INVALIDARG);
-    };
-    let format = match form::bitmap_format(pixels, form::Requested { code, alpha }).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
-        Ok(format) => format,
-        Err(failure) => return refuse(ctx, API, out, failure),
-    };
-    if (from.get() != 0 && pitch.0 == 0) || pixels.iter().any(|side| *side > LARGEST) {
-        return refuse(ctx, API, out, E_INVALIDARG);
-    }
-    let mut image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    if from.get() != 0 {
-        let (process, at) = (ctx.process(), ctx.at());
-        if let Err(halt) = fill_rows(&mut Guest::new(ctx.env(), process), &mut image, Area::whole(pixels.into()), (from, pitch.0)) {
-            return halted(API, at, halt);
-        }
-    }
-    keep(ctx, API, this.0, Thing::Bitmap(Bitmap::plain(image, dots)), out)
-}
 
 /// ID2D1Bitmap::CopyFromRenderTarget。
 ///

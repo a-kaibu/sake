@@ -29,7 +29,7 @@ const SHADER: u32 = 6;
 const LIMIT: u32 = 0x1_0000;
 
 /// Begin に渡す、報告の関数と値。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub struct Reporter {
     /// 報告の関数 (0 は無し)。
     pub report: u32,
@@ -38,7 +38,7 @@ pub struct Reporter {
 }
 
 /// 命令を書いた場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Origin {
     /// ファイルの名前の番地 (0 は NULL)。
     pub file: u32,
@@ -85,7 +85,7 @@ pub struct Validator {
 }
 
 /// 報告の関数に渡す一つの報告。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Report {
     /// ファイルの名前と行。
     pub place: Origin,
@@ -133,16 +133,10 @@ impl Validator {
         (self.report, self.context) = (report, context);
     }
 
-    /// 報告の関数 (0 は無し)。
+    /// Begin の渡した報告の関数と値。
     #[must_use]
-    pub const fn report(&self) -> u32 {
-        self.report
-    }
-
-    /// 報告の関数に渡す値。
-    #[must_use]
-    pub const fn context(&self) -> u32 {
-        self.context
+    pub const fn reporter(&self) -> Reporter {
+        Reporter { report: self.report, context: self.context }
     }
 
     /// Begin の答えと次の段階。
@@ -245,5 +239,6 @@ impl Validator {
     }
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

@@ -5,6 +5,9 @@ use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::{Environment, Text};
+use sake_kernel32_core::files::names::NamePage;
+use sake_winapi::error::WinError;
+use sake_winapi::portable::WordOut;
 use sake_ordered::BTreeMap;
 use sake_text::Wtf8;
 use sake_winapi::args::DataLength;
@@ -13,7 +16,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::path::terminated;
 
-use super::{Directories, Out, get_current_directory_a, get_current_directory_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name};
+use super::{Directories, Out, full_name, full_units, get_full_path_name_a, get_full_path_name_w, get_current_directory_a, get_current_directory_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name};
 
 const BUFFER: u32 = 0x2_0000;
 const ROOM: u32 = 512;
@@ -50,6 +53,10 @@ impl Directories for World {
 
     fn code_page(&self) -> CodePage {
         CodePage::Western
+    }
+
+    fn name_page(&self) -> NamePage {
+        NamePage::ansi(CodePage::Western)
     }
 
     fn current_dir(&self) -> &HostPath {
@@ -147,5 +154,49 @@ proptest! {
         prop_assert_eq!(refused, Err(Halt::Refused(Kernel32Case::NullBufferNonzeroSize.into())));
         let empty = get_temp_path_w(&mut world, (DataLength(size), Va::new(0)));
         prop_assert_eq!(empty, Err(Halt::Refused(Kernel32Case::NullBufferNonzeroSize.into())));
+    }
+
+    #[test]
+    fn a_relative_name_is_joined_to_the_current_directory(dir in "[a-z]{1,8}", stem in "[a-z]{1,8}", size in 1_u32..48) {
+        let expected = format!("C:\\{dir}\\{stem}");
+        let length = u32::try_from(expected.len()).unwrap();
+        let asked = Va::new(BUFFER.saturating_add(128));
+        let part = Va::new(BUFFER.saturating_add(256));
+        for wide_name in [false, true] {
+            let mut world = World::new(&dir);
+            let name = if wide_name { wide(&stem) } else { ansi(&stem) };
+            world.guest().write(asked, &name).unwrap();
+            let args = (asked, DataLength(size), Va::new(BUFFER), WordOut::narrow(part));
+            let answer = if wide_name { get_full_path_name_w(&mut world, args) } else { get_full_path_name_a(&mut world, args) };
+            if length < size {
+                prop_assert_eq!(answer, Ok(Answer::new(length)));
+                let written = if wide_name { wide(&expected) } else { ansi(&expected) };
+                prop_assert_eq!(world.bytes(written.len()), written);
+                let unit = if wide_name { 2 } else { 1 };
+                let file = u32::try_from(expected.len().saturating_sub(stem.len())).unwrap().saturating_mul(unit);
+                prop_assert_eq!(world.guest().read::<4>(part).map(u32::from_le_bytes), Ok(BUFFER.saturating_add(file)));
+            } else {
+                prop_assert_eq!(answer, Ok(Answer::new(length.saturating_add(1))));
+            }
+        }
+    }
+
+    #[test]
+    fn a_null_name_is_invalid(size in 0_u32..64) {
+        let mut world = World::new("base");
+        let args = (Va::new(0), DataLength(size), Va::new(BUFFER), WordOut::narrow(Va::new(0)));
+        prop_assert_eq!(get_full_path_name_a(&mut world, args), Ok(Answer::fail(WinError::INVALID_NAME, 0)));
+        prop_assert_eq!(get_full_path_name_w(&mut world, args), Ok(Answer::fail(WinError::INVALID_NAME, 0)));
+    }
+
+    #[test]
+    fn the_ansi_full_name_is_the_folded_units(dir in "[a-z]{1,8}", stem in "[a-z]{1,8}") {
+        let current = HostPath::new(vec![Wtf8::from(dir.as_str())]);
+        let page = NamePage::ansi(CodePage::Western);
+        let units: Vec<u16> = stem.encode_utf16().collect();
+        let folded = full_units(&units, &current).unwrap();
+        let named = full_name(stem.as_bytes(), page, &current).unwrap().unwrap();
+        prop_assert_eq!(named.bytes, folded.bytes.iter().map(|unit| u8::try_from(*unit).unwrap()).collect::<Vec<u8>>());
+        prop_assert_eq!(named.part, folded.part);
     }
 }
