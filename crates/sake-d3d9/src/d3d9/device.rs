@@ -28,12 +28,9 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-/// D3DUSAGE_RENDERTARGET。
-pub(super) const USAGE_RENDERTARGET: u32 = 1;
+pub(super) use sake_d3d9_core::d3d9::image::{TARGETS, USAGE_RENDERTARGET};
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
-/// 一度に描ける先の数 (D3DCAPS9 の NumSimultaneousRTs)。
-pub(super) const TARGETS: u32 = 4;
 
 /// D3DPRESENT_INTERVAL_ONE。
 const INTERVAL_ONE: u32 = 1;

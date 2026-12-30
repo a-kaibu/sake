@@ -12,5 +12,6 @@ pub mod cases;
 pub mod format;
 pub mod matrix;
 pub mod objects;
+pub mod path;
 #[cfg(test)]
 mod testing;

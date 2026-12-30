@@ -26,6 +26,7 @@ use crate::contracts::evaluate;
 use crate::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
 use std::collections::BTreeSet;
 
+use crate::report::broken;
 use crate::table::{Comparison, EXTENSION, INSTRUCTIONS, Increase, Table, compare, read, write};
 use sake_harness::Scratch;
 mod files;
@@ -134,13 +135,7 @@ fn execute(args: &Args) -> Result<u8, String> {
         let lines: String = verdicts.iter().map(|verdict| verdict.json() + "\n").collect();
         std::fs::write(out, lines).map_err(|error| format!("{}: {error}", out.display()))?;
     }
-    let broken: Vec<_> = verdicts.iter().filter(|verdict| !verdict.holds()).collect();
-    if !broken.is_empty() {
-        eprintln!("sake-bench: {} の性能契約が破れた (診断は標準出力の JSON の行):", broken.len());
-        for verdict in &broken {
-            eprintln!("  {}/{}: {}", verdict.contract.rule, verdict.contract.case, verdict.contract.about);
-            println!("{}", verdict.json());
-        }
+    if broken(&verdicts, args.instructions) {
         return Ok(FAILED);
     }
     eprintln!("sake-bench: {} の性能契約を守った", verdicts.len());

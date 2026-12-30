@@ -5,6 +5,8 @@
 use sake_image::{Format, Size};
 
 use super::Windowscodecs;
+use super::info::greeting;
+use sake_windowscodecs_core::factory::components;
 use super::bitmap::{Bitmap, Held, Pixels};
 use super::converter::{self, Converter};
 use super::factory::format_at;
@@ -19,7 +21,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::{AccessMask, ComObject, DataLength, Offset, Revision, Span};
+use sake::win::args::{AccessMask, ComObject, DataLength, Offset, Span};
 use sake::win::handles::Handle;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -29,11 +31,9 @@ pub static APIS: [Api; 4] = [
     api!(Windowscodecs, "WICConvertBitmapSource", convert_bitmap_source),
     api!(Windowscodecs, "WICCreateBitmapFromSection", create_bitmap_from_section),
     api!(Windowscodecs, "WICCreateBitmapFromSectionEx", create_bitmap_from_section_ex),
-    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", create_imaging_factory),
+    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", narrow step(greeting) components::CreateImagingFactory),
 ];
 
-/// 工場の版 (WINCODEC_SDK_VERSION1・WINCODEC_SDK_VERSION2)。
-const VERSIONS: [u32; 2] = [0x236, 0x237];
 /// 96 dpi の横と縦の解像度 (double の小さい桁の語から)。
 const SCREEN: [u32; 4] = [0, 0x4058_0000, 0, 0x4058_0000];
 /// 共有メモリのビットマップの、受け取るアクセス (WICSectionAccessLevelRead)。
@@ -60,23 +60,6 @@ fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, o
         drop_reference(ctx, API, made)?;
     }
     settled(initialized.and_then(|()| write(ctx, out, &made.to_le_bytes())))
-}
-
-/// WICCreateImagingFactory_Proxy。
-///
-/// # 契約
-/// - 拒む: 書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、二つの版の番号でなければ WINCODEC_ERR_UNSUPPORTEDVERSION で出力先は触らない。他は参照 1 の新しい工場の IWICImagingFactory を書いて S_OK @test(sake::guests wicflat::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Revision, Va)) -> Result<Reply, End>)]
-fn create_imaging_factory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (version, out): (Revision, Va)) -> Result<Reply, End> {
-    settled(given(out).and_then(|()| {
-        if !VERSIONS.contains(&version.0) {
-            return Err(Refusal::UnsupportedVersion.into());
-        }
-        ctx.dll_mut().greeted = true;
-        hand_out(ctx, Object::Factory, out)
-    }))
 }
 
 /// WICCreateBitmapFromSection。

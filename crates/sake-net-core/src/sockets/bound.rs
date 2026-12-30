@@ -3,6 +3,7 @@
 //! 誰が番地と port を持つかの規則は [`crate::winsock`]。Windows 実機 (guest/winbind.golden) で測った断り方の順は、
 //! ソケットでない番号、短いか NULL の番地 (WSAEFAULT)、番地を持っている (WSAEINVAL)、家族の違い (WSAEAFNOSUPPORT)、番地と port。
 
+use sake_kernel32_core::handles::NetOwner;
 use sake_winapi::args::{DataLength, Number, SocketHandle};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -10,7 +11,9 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{AF_INET, Opened, Winsock, answered, failed, read_name, write_name};
 use crate::cases::Ws2_32Case;
+use crate::inet::Endpoint;
 use crate::socket::Family;
+use crate::winsock::Machine;
 
 /// sockaddr_in6 の大きさ。
 const NAME6: i32 = 28;
@@ -67,17 +70,39 @@ pub fn listen(mut winsock: Winsock<'_>, (socket, backlog): (SocketHandle, Number
     Ok(answered(winsock.machine.listen(owner, transport, backlog.0.cast_signed())))
 }
 
-/// `getsockname(ソケット, 番地, 長さの入れ物)`。番地が無ければ WSAEINVAL。
-///
-/// # Errors
-///
-/// 読めないか書けない引数は扱わない。
-pub fn getsockname(mut state: Naming<'_>, (socket, out, length): (SocketHandle, Va, Va)) -> Result<Answer, Halt> {
+/// 通信の表が覚える、ソケットの番地の一つ。
+struct Asked {
+    /// 表から番地を引く。
+    of: fn(&Machine<NetOwner>, NetOwner) -> Option<Endpoint>,
+    /// 番地が無いときのエラー。
+    missing: WinError,
+}
+
+/// ソケット `socket` の番地 `asked` を、番地と長さの入れ物へ書く。
+fn told_name(mut state: Naming<'_>, (socket, out, length): (SocketHandle, Va, Va), asked: Asked) -> Result<Answer, Halt> {
     let key = match state.winsock.find(socket.0)? {
         Ok(key) => key,
         Err(error) => return Ok(failed(error)),
     };
     let owner = state.winsock.owner(key);
-    let Some(name) = state.winsock.machine.name(owner) else { return Ok(failed(WinError::WSA_INVALID)) };
+    let Some(name) = (asked.of)(state.winsock.machine, owner) else { return Ok(failed(asked.missing)) };
     write_name(&mut state.guest, (out, length), name)
+}
+
+/// `getsockname(ソケット, 番地, 長さの入れ物)`。番地が無ければ WSAEINVAL。
+///
+/// # Errors
+///
+/// 読めないか書けない引数は扱わない。
+pub fn getsockname(state: Naming<'_>, args: (SocketHandle, Va, Va)) -> Result<Answer, Halt> {
+    told_name(state, args, Asked { of: |machine, owner| machine.name(owner), missing: WinError::WSA_INVALID })
+}
+
+/// `getpeername(ソケット, 番地, 長さの入れ物)`。つながっていなければ WSAENOTCONN。
+///
+/// # Errors
+///
+/// 読めないか書けない引数は扱わない。
+pub fn getpeername(state: Naming<'_>, args: (SocketHandle, Va, Va)) -> Result<Answer, Halt> {
+    told_name(state, args, Asked { of: |machine, owner| machine.remote(owner), missing: WinError::WSA_NOT_CONNECTED })
 }

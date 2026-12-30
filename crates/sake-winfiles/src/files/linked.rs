@@ -13,6 +13,13 @@ use sake_host::FoldedPath;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) struct Subject(FoldedPath);
 
+/// 鍵の表は道筋を借りたまま引ける (並びは中の道筋と同じ)。
+impl core::borrow::Borrow<FoldedPath> for Subject {
+    fn borrow(&self) -> &FoldedPath {
+        &self.0
+    }
+}
+
 impl Subject {
     /// 代表の道筋 (時刻の表は道筋で持つ)。
     pub(super) const fn path(&self) -> &FoldedPath {
@@ -42,7 +49,12 @@ pub(super) struct Linked(BTreeMap<FoldedPath, FoldedPath>);
 impl Linked {
     /// `name` の中身の鍵。
     pub(super) fn subject(&self, name: &FoldedPath) -> Subject {
-        Subject(self.0.get(name).absent(Absent::NotFound, name).clone())
+        Subject(self.head(name).clone())
+    }
+
+    /// `name` の中身の鍵の道筋を借りる。表を引くだけ・比べるだけの所は、写さないこちらを使う (読み書きのたびに通る)。
+    pub(super) fn head<'a>(&'a self, name: &'a FoldedPath) -> &'a FoldedPath {
+        self.0.get(name).absent(Absent::NotFound, name)
     }
 
     /// 組が一つも無いか。

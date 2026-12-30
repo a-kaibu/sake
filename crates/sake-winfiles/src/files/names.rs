@@ -18,7 +18,7 @@ impl Files {
     /// # 契約
     /// - 後: 同じ中身を指すどの名前でも同じ時刻と番号 @test(sake::guests linkshare::the_default_host_matches_windows)
     pub fn stamp(&mut self, path: &FoldedPath, now: u64) -> Stamp {
-        self.stamps.of(self.linked.subject(path).path(), now)
+        self.stamps.of(self.linked.head(path), now)
     }
 
     /// 名前 `path` の前のファイルの作った時刻を忘れる ([`Stamps::forget_vacated`])。
@@ -40,7 +40,7 @@ impl Files {
     /// # 契約
     /// - 後: 同じ中身を指すどの名前の時刻も動く @test(sake::guests linkshare::the_default_host_matches_windows)
     pub fn wrote(&mut self, path: &FoldedPath, now: u64, pinned: Pinned) {
-        self.stamps.wrote(self.linked.subject(path).path(), now, pinned);
+        self.stamps.wrote(self.linked.head(path), now, pinned);
     }
 
     /// `from` の中身を時刻 `now` に `to` へ写した ([`Stamps::wrote_copy`])。
@@ -48,8 +48,7 @@ impl Files {
     /// # 契約
     /// - 後: [`Stamps::wrote_copy`] を中身の鍵で行う @test(sake::guests filetimes::the_default_host_matches_windows)
     pub fn wrote_copy(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
-        let (from, to) = (self.linked.subject(from), self.linked.subject(to));
-        self.stamps.wrote_copy(from.path(), to.path(), over, now);
+        self.stamps.wrote_copy(self.linked.head(from), self.linked.head(to), over, now);
     }
 
     /// 名前 `existing` の中身を指す名前 `name` を足した (CreateHardLinkA)。`len` は中身の長さ。
