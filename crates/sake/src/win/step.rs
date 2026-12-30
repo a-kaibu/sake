@@ -25,7 +25,7 @@ use core::fmt::Debug;
 
 pub use sake_kept::Kept;
 use sake_save::{Input, LoadError, Save, Writer};
-pub use sake_winapi::guest::{Guest, Memory};
+pub use sake_winapi::{alloc::Blocks, guest::{Guest, Memory}};
 pub use self::columns::{args_of, classes_of, wide_args_of};
 pub use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
@@ -38,7 +38,7 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::{Called, arrived};
 pub use stacked::begin_stacked;
-pub use memory::{Calling, unfaulted};
+pub use memory::unfaulted;
 pub use ported::{Port, begin_ported, proceed_ported};
 pub(in crate::win) use memory::{stopped, touched};
 pub(in crate::win) use wait::{Parked, woken};

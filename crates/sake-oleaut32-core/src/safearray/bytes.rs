@@ -24,7 +24,7 @@ const BYTE: u16 = 0x11;
 /// # Errors
 ///
 /// 上の拒むものと、読めない番地の access violation。
-pub fn contents<M: Blocks>(machine: &mut M, array: Va) -> Result<Vec<u8>, Fail> {
+pub fn contents(machine: &mut dyn Blocks, array: Va) -> Result<Vec<u8>, Fail> {
     let odd = || Fail::Halt(Halt::Refused(Oleaut32Case::ByteArrayShape.into()));
     if array.get() == 0 {
         return Err(odd());
@@ -47,7 +47,7 @@ pub fn contents<M: Blocks>(machine: &mut M, array: Va) -> Result<Vec<u8>, Fail> 
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn make<M: Blocks>(machine: &mut M, contents: &[u8]) -> Result<u32, Fail> {
+pub fn make(machine: &mut dyn Blocks, contents: &[u8]) -> Result<u32, Fail> {
     let count = sake_num::len32(contents.len()).ok_or(Fail::Code(E_OUTOFMEMORY))?;
     let made = match apart(machine, BYTE, &[Bound { count, low: 0 }]) {
         Ok(0) | Err(Fail::Code(_)) => return Err(Fail::Code(E_OUTOFMEMORY)),

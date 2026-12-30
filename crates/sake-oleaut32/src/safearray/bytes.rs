@@ -14,7 +14,7 @@ use super::{Stop, lift};
 /// - 後: 全ての要素 @test(sake::guests varflag::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Vec<u8>, Stop>)]
 pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Vec<u8>, Stop> {
-    let done = bytes::contents(&mut ctx.calling(), Va::new(array));
+    let done = bytes::contents(ctx, Va::new(array));
     lift(ctx, done)
 }
 
@@ -25,6 +25,6 @@ pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Ve
 /// - 後: SafeArrayCreate と同じ配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &[u8]) -> Result<u32, Stop>)]
 pub(crate) fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, contents: &[u8]) -> Result<u32, Stop> {
-    let done = bytes::make(&mut ctx.calling(), contents);
+    let done = bytes::make(ctx, contents);
     lift(ctx, done)
 }

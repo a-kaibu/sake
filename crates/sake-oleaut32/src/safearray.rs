@@ -90,7 +90,7 @@ fn owned(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array) -> Result<Option<Owned>,
 /// - 後: ブロックの先頭 @test(sake::guests samake::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
 fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
-    core::make::block(&mut ctx.calling(), size).map_err(|halt| ended("SAFEARRAY", halt))
+    core::make::block(ctx, size).map_err(|halt| ended("SAFEARRAY", halt))
 }
 
 /// ブロック `start` を放す ([`core::make::release`])。
@@ -100,5 +100,5 @@ fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End>
 /// - 後: 放した @test(sake::guests sause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
 fn free(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, start: u32) -> Result<(), End> {
-    core::make::release(&mut ctx.calling(), start).map_err(|halt| ended(api, halt))
+    core::make::release(ctx, start).map_err(|halt| ended(api, halt))
 }

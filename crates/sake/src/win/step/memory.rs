@@ -10,7 +10,6 @@ use crate::end::{Broken, End};
 use crate::guest::Va;
 
 mod blocks;
-pub use blocks::Calling;
 
 impl Memory for Env<'_> {
     fn load(&mut self, process: kome::ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {

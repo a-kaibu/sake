@@ -7,7 +7,7 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::Continues;
 use sake::win::api::api;
-use sake::win::step::Calling;
+use sake::win::step::Blocks;
 use sake_oleaut32_core::safearray::make;
 
 #[cfg(flux)]
@@ -40,17 +40,17 @@ sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand, over Gdi, int
 
 /// SAFEARRAY を作る関数。処理は sake-oleaut32-core。
 static MAKERS: [sake::win::api::Api; 6] = [
-    api!(Oleaut32, "SafeArrayAllocData", narrow pure(calling) make::safe_array_alloc_data::<Calling<'_, '_>>),
-    api!(Oleaut32, "SafeArrayAllocDescriptor", narrow pure(calling) make::safe_array_alloc_descriptor::<Calling<'_, '_>>),
-    api!(Oleaut32, "SafeArrayAllocDescriptorEx", narrow pure(calling) make::safe_array_alloc_descriptor_ex::<Calling<'_, '_>>),
-    api!(Oleaut32, "SafeArrayCreate", narrow pure(calling) make::safe_array_create::<Calling<'_, '_>>),
-    api!(Oleaut32, "SafeArrayCreateEx", narrow pure(calling) make::safe_array_create_ex::<Calling<'_, '_>>),
-    api!(Oleaut32, "SafeArrayCreateVector", narrow pure(calling) make::safe_array_create_vector::<Calling<'_, '_>>),
+    api!(Oleaut32, "SafeArrayAllocData", narrow pure(blocks) make::safe_array_alloc_data),
+    api!(Oleaut32, "SafeArrayAllocDescriptor", narrow pure(blocks) make::safe_array_alloc_descriptor),
+    api!(Oleaut32, "SafeArrayAllocDescriptorEx", narrow pure(blocks) make::safe_array_alloc_descriptor_ex),
+    api!(Oleaut32, "SafeArrayCreate", narrow pure(blocks) make::safe_array_create),
+    api!(Oleaut32, "SafeArrayCreateEx", narrow pure(blocks) make::safe_array_create_ex),
+    api!(Oleaut32, "SafeArrayCreateVector", narrow pure(blocks) make::safe_array_create_vector),
 ];
 
 /// 作る関数が借りる、メモリとヒープ。
-const fn calling<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Oleaut32>) -> Calling<'a, 'e> {
-    ctx.calling()
+fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> &'a mut dyn Blocks {
+    ctx
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。

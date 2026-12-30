@@ -33,24 +33,6 @@ pub trait Blocks: Memory {
     fn keep_error(&mut self, error: WinError) -> Result<(), Halt>;
 }
 
-impl<M: Blocks + ?Sized> Blocks for &mut M {
-    fn process(&self) -> ProcessId {
-        (**self).process()
-    }
-
-    fn take(&mut self, size: u32, zeroed: bool) -> Result<Option<u32>, Halt> {
-        (**self).take(size, zeroed)
-    }
-
-    fn give(&mut self, start: u32) -> Result<bool, Halt> {
-        (**self).give(start)
-    }
-
-    fn keep_error(&mut self, error: WinError) -> Result<(), Halt> {
-        (**self).keep_error(error)
-    }
-}
-
 /// この大きさ (バイト) のブロックを順に取る。0 で埋めて渡し、一つでも取れなければ取った分を返して `None`。呼んだプログラムは
 /// それぞれをヒープのブロックとして返せる。
 #[derive(Clone, Debug, PartialEq, Eq)]
