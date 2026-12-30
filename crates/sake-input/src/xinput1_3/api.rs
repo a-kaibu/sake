@@ -12,12 +12,12 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Xinput>) -> Pads<'a> {
 
 /// 実装している xinput1_3 の関数。
 pub static APIS: [Api; 8] = [
-    api!(Xinput1_3, "XInputGetState", narrow pure(view) about_pad),
-    api!(Xinput1_3, "XInputSetState", narrow pure(view) about_pad),
-    api!(Xinput1_3, "XInputGetCapabilities", narrow pure(view) get_capabilities),
-    api!(Xinput1_3, "XInputEnable", narrow pure(view) enable),
-    api!(Xinput1_3, "XInputGetBatteryInformation", narrow pure(view) get_battery_information),
-    api!(Xinput1_3, "XInputGetKeystroke", narrow pure(view) get_keystroke),
-    api!(Xinput1_3, "XInputGetStateEx", narrow pure(view) about_pad),
-    api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", narrow pure(view) get_dsound_audio_device_guids),
+    api!(Xinput1_3, "XInputGetState", pure(view) about_pad),
+    api!(Xinput1_3, "XInputSetState", pure(view) about_pad),
+    api!(Xinput1_3, "XInputGetCapabilities", pure(view) get_capabilities),
+    api!(Xinput1_3, "XInputEnable", pure(view) enable),
+    api!(Xinput1_3, "XInputGetBatteryInformation", pure(view) get_battery_information),
+    api!(Xinput1_3, "XInputGetKeystroke", pure(view) get_keystroke),
+    api!(Xinput1_3, "XInputGetStateEx", pure(view) about_pad),
+    api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", pure(view) get_dsound_audio_device_guids),
 ];

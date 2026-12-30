@@ -17,6 +17,7 @@ pub mod devices;
 pub mod display;
 pub mod drivers;
 pub mod execute;
+pub mod faces;
 pub mod figures;
 pub mod fog;
 pub mod hal;

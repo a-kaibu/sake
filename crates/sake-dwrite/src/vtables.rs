@@ -4,9 +4,10 @@
 //! 表は最も新しい版の一つだけを置く。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{add_ref, query_interface, release};
-use super::collection::{get_system_font_collection, get_system_font_collection_3, get_system_font_collection_6, get_system_font_collection_7};
+use super::collection::system;
+use sake_dwrite_core::factory::system::{CreateTextFormat, GetSystemFontCollection, GetSystemFontCollection3, GetSystemFontCollectionByModel};
 use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
-use super::factory::{create_text_format, makers};
+use super::factory::makers;
 use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
 use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
 use super::mapchars::get_system_font_fallback;
@@ -27,7 +28,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", get_system_font_collection)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", step(system) GetSystemFontCollection)),
         Slot::Missing("IDWriteFactory::CreateCustomFontCollection"),
         Slot::Missing("IDWriteFactory::RegisterFontCollectionLoader"),
         Slot::Missing("IDWriteFactory::UnregisterFontCollectionLoader"),
@@ -39,7 +40,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateCustomRenderingParams", step(makers) CreateCustom<First>)),
         Slot::Missing("IDWriteFactory::RegisterFontFileLoader"),
         Slot::Missing("IDWriteFactory::UnregisterFontFileLoader"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", portable create_text_format)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", step(system) CreateTextFormat)),
         Slot::Missing("IDWriteFactory::CreateTypography"),
         Slot::Missing("IDWriteFactory::GetGdiInterop"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", portable create_text_layout)),
@@ -62,7 +63,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::GetSystemFontSet"),
         Slot::Missing("IDWriteFactory::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", get_system_font_collection_3)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", step(system) GetSystemFontCollection3)),
         Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
         Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", translate_color_glyph_run_4)),
         Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
@@ -75,12 +76,12 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory6::CreateFontFaceReference"),
         Slot::Missing("IDWriteFactory::CreateFontResource"),
         Slot::Missing("IDWriteFactory6::GetSystemFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", get_system_font_collection_6)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", step(system) GetSystemFontCollectionByModel)),
         Slot::Missing("IDWriteFactory6::CreateFontCollectionFromFontSet"),
         Slot::Missing("IDWriteFactory6::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory6::CreateTextFormat"),
         Slot::Missing("IDWriteFactory7::GetSystemFontSet"),
-        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", get_system_font_collection_7)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", step(system) GetSystemFontCollectionByModel)),
     ],
 };
 

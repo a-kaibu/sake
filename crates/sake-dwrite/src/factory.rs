@@ -1,23 +1,19 @@
-//! IDWriteFactory から IDWriteFactory3 の、テキストの形式を作る方法と、[`sake_dwrite_core::factory::makers`] に貸すもの。
+//! IDWriteFactory から IDWriteFactory3 の、[`sake_dwrite_core::factory::makers`] に貸すもの。
 
 use sake::win::portable::WordOut;
 use sake_dwrite_core::strings::STRING_LIMIT;
-use super::api::{E_INVALIDARG, created, made, works};
+use super::api::{created, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::collection::system_collection;
-use super::held::{kind_at, referenced};
-use super::format::{Design, Format};
-use sake_dwrite_core::tags::lower;
-use sake_dwrite_core::locales::tagged;
-use super::object::{Asked, Face, Kind};
+use super::held::kind_at;
+use super::object::{Face, Kind};
 use super::{Dwrite, needs};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest as _};
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, EnumNumber, SingleBits};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -51,48 +47,6 @@ pub(super) fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -
         Ok(None) => Err(unsupported(api, DwriteCase::LongString)),
         Err(reply) => Ok(Err(reply)),
     }
-}
-
-/// IDWriteFactory::CreateTextFormat。
-///
-/// # 契約
-/// - 拒む: 工場でないポインタ、ゲストの書体の一覧、終わらない文字列なら `End`。文字列を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ ([`Design::accepted`])、受けない地域の名前 ([`tagged`]) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、渡された集まりか、無ければ工場のいつもの集まり ([`Asked::USUAL`]) の参照を一つ持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, ComObject, EnumNumber, EnumNumber, EnumNumber, SingleBits, Va, WordOut)) -> Result<Reply, End>)]
-pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, collection, weight, style, stretch, size, locale, out): (ComObject, Va, ComObject, EnumNumber, EnumNumber, EnumNumber, SingleBits, Va, WordOut)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFactory::CreateTextFormat";
-    if let Err(reply) = begun(ctx, API, this.0, out)? {
-        return Ok(reply);
-    }
-    let design = Design { weight: weight.0, style: style.0, stretch: stretch.0, size: size.0 };
-    if family.get() == 0 || locale.get() == 0 || !design.accepted() {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if collection.0 != 0 && !matches!(ctx.dll().objects.kind_ref(collection.0), Some(Kind::Collection { .. })) {
-        return Err(unsupported(API, DwriteCase::GuestCollection));
-    }
-    let family = match string(ctx, API, family)? {
-        Ok(family) => family,
-        Err(reply) => return Ok(reply),
-    };
-    let mut locale = match string(ctx, API, locale)? {
-        Ok(locale) => locale,
-        Err(reply) => return Ok(reply),
-    };
-    works(ctx, Work::Format)?;
-    if !tagged(&locale) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    for unit in &mut locale {
-        *unit = lower(*unit);
-    }
-    let collection = if collection.0 == 0 {
-        system_collection(ctx, API, this.0, Asked::USUAL)?
-    } else {
-        referenced(ctx, API, collection.0)?;
-        collection.0
-    };
-    made(ctx, out, Kind::Format(Format::new(collection, family, locale, design)))
 }
 
 /// 工場の方法に貸すオブジェクトの表と呼び出し元のメモリ。
