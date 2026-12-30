@@ -27,7 +27,7 @@ use super::source::Buffer;
 use super::objects::{Halt, Object, given, object, object_mut, write};
 use sake_windowscodecs_core::rect::{self, clipped};
 use sake_windowscodecs_core::refusal::Refusal;
-use super::transform::{Clipper, Turning};
+use super::transform::Turning;
 use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
 use sake::win::Reply;
@@ -35,7 +35,6 @@ use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{S_OK, guid};
-use sake::win::series::{self, Method};
 use sake::win::state;
 
 mod steps;
@@ -77,19 +76,6 @@ const IID_BITMAP: [u8; 16] = guid(0x00000121_A8F2_4877_BA0A_FD2B6645FB94);
 /// 形式の変換器が、変換を決めた後で源に尋ねるインターフェイス (CI の windows-2025 で IID を測った)。
 const IID_CONVERTING: [u8; 16] = guid(0x7543696A_BC8D_46B0_5F81_8D95728972BE);
 
-/// ゲストの作った源の上の、切り抜きの初期化。
-///
-/// # 契約
-/// - 拒む: 矩形を読めないか源の表を読めなければ access violation
-/// - 後: 源の大きさを聞く @test(sake::guests wicguest::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 引数を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va) -> Result<Reply, Halt>)]
-pub(super) fn clip(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32, rect: Va) -> Result<Reply, Halt> {
-    // 矩形は NULL でないので、大きさを使わない。
-    let words = super::source::words_at(ctx, rect, Size { width: 0, height: 0 })?;
-    sized(ctx, source, Step::Clip { this, source, words })
-}
-
 /// ゲストの作った源の上の、向きの変換の初期化。
 ///
 /// # 契約
@@ -113,18 +99,6 @@ pub(super) fn turn(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32,
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     const API: &str = "IWICBitmapSource";
     match step {
-        Step::Clip { this, source, words } => {
-            if failed(result) {
-                return Ok(Reply::Return(result));
-            }
-            let rect = clipped(words, size_in(contents)?)?;
-            let held = object_mut(ctx, API, this)?;
-            if !matches!(held, Object::Clipper(None)) {
-                return Err(Refusal::WrongState.into());
-            }
-            *held = Object::GuestClipper(Clipper { source, rect });
-            Ok(series::methods(ctx, vec![Method::add_ref(source)], result)?)
-        }
         Step::Planar(start) => {
             alone(API, result)?;
             queried(ctx, start.source, IID_TRANSFORM, Step::Transform(start))
