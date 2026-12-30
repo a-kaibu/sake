@@ -2,6 +2,7 @@
 
 pub mod atoms;
 pub mod relocating;
+pub mod looking;
 pub mod opening;
 pub mod collation;
 pub mod directories;
