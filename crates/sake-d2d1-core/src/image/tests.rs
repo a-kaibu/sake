@@ -12,8 +12,6 @@ proptest! {
             prop_assert_eq!(answer, Asked::Invalid);
         } else if interpolation >= 2 {
             prop_assert_eq!(answer, Asked::Interpolation);
-        } else if composite >= 11 {
-            prop_assert_eq!(answer, Asked::Unmeasured);
         } else {
             prop_assert!(Composite::ALL.iter().any(|how| answer == Asked::Draw(*how)));
         }

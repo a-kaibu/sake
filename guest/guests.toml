@@ -9933,6 +9933,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dcomposite"
+about = "Direct2D の DrawImage の重ね方 BOUNDED_SOURCE_COPY と MASK_INVERT のゲスト (`guest/d2dcomposite.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dquery"
 about = "Direct2D の装置と装置の文脈に尋ねる値のゲスト (`guest/d2dquery.c`)。"
 golden = true
