@@ -16389,6 +16389,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2round"
+about = "固定機能の色と線形フィルターの丸めのゲスト (`guest/gl2round.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
