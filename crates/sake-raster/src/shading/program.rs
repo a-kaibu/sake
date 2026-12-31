@@ -4,9 +4,11 @@
 
 mod operations;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System};
+pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad};
 
 mod step;
+
+mod uses;
 
 pub(super) use self::step::{Exit, Step};
 
@@ -124,15 +126,6 @@ impl Recipe {
         Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, declared: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
     }
 
-    /// 出力のレジスタ `register` を書くか (画素の段では、その番号の描く先を書くか)。
-    ///
-    /// # 契約
-    /// - 後: 宣言した出力だけが真 @test(sake::guests d3d11mrt::the_default_host_matches_windows)
-    #[must_use]
-    pub fn writes(&self, register: usize) -> bool {
-        u32::try_from(register).ok().and_then(|at| self.declared.checked_shr(at)).is_some_and(|rest| rest & 1 != 0)
-    }
-
     /// 読む定数のバッファの口と、読む数。
     ///
     /// # 契約
@@ -179,7 +172,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {

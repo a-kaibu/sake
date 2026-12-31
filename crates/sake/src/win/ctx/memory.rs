@@ -1,6 +1,7 @@
 //! 呼んだプログラムのメモリの読み書き。
 
 use super::*;
+use sake_winapi::step::Halt;
 
 impl<'e, D: DllState> Ctx<'_, 'e, D> {
     /// オブジェクト `object` の仮想関数の表の `slot` 番目の関数の番地。表と番地はプログラムの番地の幅で読む。
@@ -120,6 +121,15 @@ impl<'e, D: DllState> Ctx<'_, 'e, D> {
     #[flux_rs::spec(fn(&mut Self, PageLen, Origin) -> Result<Va, End>)]
     pub fn pages(&mut self, len: PageLen, origin: Origin) -> Result<Va, End> {
         self.win.allocate(self.env, len, origin)?.map_err(End::Limit)
+    }
+
+    /// [`Ctx::pages`] と同じ領域を、処理の関数の借りる口から取る。
+    ///
+    /// # 契約
+    /// - 拒む: 確保できなければ `Halt` (尽きれば `Exhausted`)
+    /// - 後: 確保した領域の先頭 @test(sake::guests dxfont::the_default_host_matches_windows)
+    pub fn reserve(&mut self, len: PageLen, origin: Origin) -> Result<Va, Halt> {
+        self.pages(len, origin).map_err(super::super::step::stopped)
     }
 
     /// [`Ctx::pages`] か [`Ctx::surface_memory`] で確保した領域を返す。

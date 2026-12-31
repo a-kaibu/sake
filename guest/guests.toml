@@ -7783,6 +7783,13 @@ about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 
 golden = true
 
 [[guest]]
+name = "wrapa"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextA の DT_CALCRECT と DT_WORDBREAK、`guest/wrapa.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawtextex"
 about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
 golden = true
@@ -9872,6 +9879,12 @@ codepage = 1252
 [[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptaessig"
+about = "PROV_RSA_AES などの提供者で RSA の公開鍵を読み SHA-2 の署名を確かめるゲスト (`guest/cryptaessig.c`)。"
 golden = true
 codepage = 1252
 
@@ -17834,6 +17847,11 @@ about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲ�
 golden = true
 
 [[guest]]
+name = "d3d11fetch"
+about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダーの標本を調べるゲスト (`guest/d3d11fetch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -17969,6 +17987,13 @@ behaviors = "none"
 [[guest]]
 name = "gdipbezs"
 about = "GDI+ の続きのベジエの枠線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippo"
+about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗りと線"
 golden = true
 codepage = 1252
 behaviors = "none"

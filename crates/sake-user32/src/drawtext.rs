@@ -14,6 +14,7 @@ use sake_geom::{Point, Size};
 use sake_user32_core::extents::{box_at, lines_height, row_bottom, wide_bytes, width_between};
 use sake_user32_core::drawtext::{Advance, Measured, Measuring, Piece, Refusal, TabStep, pieces, wrap};
 use self::caption::draw_text_a;
+use self::ex::Width;
 use super::User;
 use super::needs::{self, text_cell, text_letter};
 use sake::end::End;
@@ -167,17 +168,35 @@ fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u
 /// `DrawTextW(DC, 文字列, 長さ, 長方形, 旗)`。大きさだけを測る旗。
 ///
 /// # 契約
-/// - 拒む: DT_CALCRECT と DT_EXPANDTABS に DT_NOCLIP・DT_NOPREFIX・DT_WORDBREAK を足したものの他の旗、[`read_text`] と [`measure`] と [`measure_wrapped`] の拒むもの、折り返す長さ -1 の空の文字列、読めないか書けない長方形
-/// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 か、折り返す幅が正でなければ 1 を返して長方形は変えない。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests japan::wiztext::the_japanese_host_matches_windows) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows) @test(sake::guests japan::wraptext::the_japanese_host_matches_windows)
+/// - 後: [`calculate`] @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests japan::wiztext::the_japanese_host_matches_windows) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows) @test(sake::guests japan::wraptext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
-fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
+fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
+    calculate(ctx, Width::Wide, args)
+}
+
+/// 大きさを測る旗か。
+///
+/// # 契約
+/// - 後: DT_CALCRECT と DT_EXPANDTABS に DT_NOCLIP・DT_NOPREFIX・DT_WORDBREAK を足したものの他の旗が無ければ真 @test(sake::guests wrapa::the_default_host_matches_windows)
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn measuring(flags: u32) -> bool {
+    flags & !(NO_PREFIX | WORD_BREAK | NO_CLIP) == MEASURE
+}
+
+/// 大きさだけを測る旗の DrawTextW と DrawTextA。
+///
+/// # 契約
+/// - 拒む: [`measuring`] でない旗、[`ex::units`] と [`measure`] と [`measure_wrapped`] の拒むもの、折り返す長さ -1 の空の文字列、読めないか書けない長方形
+/// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 なら DrawTextW は 1、DrawTextA は 0、折り返す幅が正でなければ 1 を返して長方形は変えない @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests wrapa::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Width, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
+fn calculate(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);
-    if flags & !(NO_PREFIX | WORD_BREAK | NO_CLIP) != MEASURE {
+    if !measuring(flags) {
         return Err(unsupported(API, User32Case::UnmeasuredDrawTextFlags));
     }
     if count == 0 {
         text_cell(ctx, API, dc)?;
-        return Ok(Reply::Return(1));
+        return Ok(Reply::Return(u32::from(width == Width::Wide)));
     }
     let at = ctx.at();
     let Ok([left, top, limit, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
@@ -186,7 +205,7 @@ fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc
         text_cell(ctx, API, dc)?;
         return Ok(Reply::Return(1));
     }
-    let units = read_text(ctx, text, count)?;
+    let units = ex::units(ctx, width, text, count)?;
     if room.is_some() && units.is_empty() {
         return Err(unsupported(API, User32Case::UnmeasuredDrawTextFlags));
     }
