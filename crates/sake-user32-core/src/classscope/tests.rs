@@ -1,6 +1,10 @@
 use proptest::prelude::*;
 
-use super::{Rank, Registration, found};
+use sake_kernel32_core::encoding::Encoding;
+use sake_ordered::BTreeMap;
+
+use super::{Rank, Registration, atomic, found, named};
+use crate::classes::{CS_GLOBALCLASS, Class, ClassIcons, Usage};
 
 fn any_registration() -> impl Strategy<Value = Registration> {
     (0u32..3, any::<bool>()).prop_map(|(instance, global)| Registration { instance, global })
@@ -43,5 +47,19 @@ proptest! {
             (false, false) => None,
         };
         prop_assert_eq!(registration.rank(asking), expected);
+    }
+
+    #[test]
+    fn a_named_class_is_found_for_its_module(instance in 1u32..3, asking in 1u32..3, global: bool) {
+        let class = Class {
+            encoding: Encoding::Ansi, key: b"ONE".to_vec().into_boxed_slice(), name: b"One".to_vec(), atom: 7, instance, proc_addr: 0,
+            style: if global { CS_GLOBALCLASS } else { 0 }, window_extra: 0, icons: ClassIcons::NONE, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
+        };
+        let classes = BTreeMap::from([(7, class)]);
+        let visible = (global || instance == asking).then_some(7);
+        prop_assert_eq!(named(&classes, b"ONE", asking), visible);
+        prop_assert_eq!(named(&classes, b"TWO", asking), None);
+        prop_assert_eq!(atomic(&classes, 7, asking), visible);
+        prop_assert_eq!(atomic(&classes, 8, asking), None);
     }
 }

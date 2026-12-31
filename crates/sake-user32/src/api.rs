@@ -7,7 +7,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding, get_class_info_w, register_class_w};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding, get_class_info_w, register_class_w};
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -28,7 +28,8 @@ use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a,
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, At, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, At, TRUE, unsupported};
+use sake_user32_core::unregister::unregister_class;
 use sake_gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::error::WinError;
@@ -39,8 +40,8 @@ use kome::ProcessId;
 pub static APIS: [Api; 59] = [
     row!(User32, "RegisterClassA", portable register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", portable register_class_ex_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "UnregisterClassA", portable unregister_class_a),
-    row!(User32, "UnregisterClassW", portable unregister_class_w),
+    row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<false>),
+    row!(User32, "UnregisterClassW", pure(unregistering) unregister_class::<true>),
     row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExA", portable create_window_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExW", portable create_window_ex_w, crate::frame::FirstUse::BOTH),
@@ -182,46 +183,6 @@ pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg)
     super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
 
-/// # 契約
-/// - 拒む: [`unregister_class`] の拒むもの
-/// - 後: [`unregister_class`] の A 版 @test(sake::guests wclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
-fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
-    unregister_class(ctx, "UnregisterClassA", Encoding::Ansi, args)
-}
-
-/// # 契約
-/// - 拒む: [`unregister_class`] の拒むもの
-/// - 後: [`unregister_class`] の W 版 @test(sake::guests wclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
-fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
-    unregister_class(ctx, "UnregisterClassW", Encoding::Wide, args)
-}
-
-/// 名前 (`encoding` の文字列) かアトムのクラスを消す。クラスを登録した文字種は問わない。
-///
-/// # 契約
-/// - 拒む: 名前を読めないか、CS_CLASSDC の DC を分け合うクラスなら `End`
-/// - 後: 名前が無ければ ERROR_CLASS_DOES_NOT_EXIST、アトムが無ければ ERROR_INVALID_HANDLE、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE @test(sake::guests wclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Hinstance)) -> Result<Reply, End>)]
-fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (asked, instance): (Va, Hinstance)) -> Result<Reply, End> {
-    let (found, missing) = match class_name(ctx, api, encoding, asked.get())? {
-        Ok(Ok(text)) => (ctx.dll().find_class(&class_key(text), instance.0), WinError::CLASS_DOES_NOT_EXIST),
-        Ok(Err(atom)) => (ctx.dll().atom_class(atom, instance.0), WinError::INVALID_HANDLE),
-        Err(reply) => return Ok(reply),
-    };
-    let Some(atom) = found else { return ctx.fail(missing, FALSE) };
-    let class = ctx.dll().local.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
-    if class.windows.alive() {
-        return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
-    }
-    if ctx.dll().dcs.shares(atom) {
-        return Err(unsupported(api, User32Case::ClassDcUnregister));
-    }
-    ctx.dll_mut().local.drop_class(atom);
-    Ok(Reply::Return(TRUE))
-}
-
 /// モジュール `instance` に登録した名前 `key` (大文字にした名前) のゲストのクラスのアトム。
 ///
 /// # 契約
@@ -295,3 +256,10 @@ fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply
     super::destroy::begin_destroy(ctx, hwnd.0, MessageAnswer::short(TRUE))
 }
 
+/// クラスを消す関数の借りる状態。
+fn unregistering<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> sake_user32_core::unregister::View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let User { local, dcs, .. } = user;
+    sake_user32_core::unregister::View { classes: &mut local.classes, extras: &mut local.class_bytes, dcs, guest: sake::win::step::Guest::new(env, process) }
+}
