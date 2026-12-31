@@ -68,12 +68,13 @@ impl Process {
     }
     let trampoline = linked.as_ref().map(crate::dynamic::Linked::trampoline).absent_with(Absent::Omitted, || 0);
     let abort = linked.as_ref().map(crate::dynamic::Linked::abort).absent_with(Absent::Omitted, || 0);
+    let crash = linked.as_ref().map(crate::dynamic::Linked::crash).absent_with(Absent::Omitted, || 0);
     let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals: Signals { trampoline, abort, ..Signals::default() }, turns: threads::Turns::default() })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals: Signals { trampoline, abort, crash, ..Signals::default() }, turns: threads::Turns::default() })
     }
 }

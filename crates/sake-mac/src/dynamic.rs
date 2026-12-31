@@ -40,6 +40,8 @@ pub(crate) struct Linked {
     trampoline: u64,
     /// libSystem の `abort`。
     abort: u64,
+    /// libdispatch がプロセスを止めるときの命令。
+    crash: u64,
     /// ずらした後の、スレッドごとの変数の始まりの値。
     thread_local: Option<Template>,
 }
@@ -77,6 +79,11 @@ impl Linked {
     /// libSystem の `abort` の番地。
     pub(crate) const fn abort(&self) -> u64 {
         self.abort
+    }
+
+    /// libdispatch がプロセスを止めるときの命令の番地。
+    pub(crate) const fn crash(&self) -> u64 {
+        self.crash
     }
 
     /// 標準入力の `FILE *` の値。
@@ -151,7 +158,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let thread_local = linking.thread_local.map(|template| Template { start: template.start.wrapping_add(image.slide), ..template });
     let trampoline = LIBRARY.saturating_add(len64(library.find(libsystem::TRAMPOLINE).ok_or_else(|| crate::end::state("libSystem に戻り先が無い"))?));
     let abort = LIBRARY.saturating_add(len64(library.find(b"_abort").ok_or_else(|| crate::end::state("libSystem に abort が無い"))?));
-    Ok(Linked { writes, library, objc, trampoline, abort, thread_local })
+    let crash = LIBRARY.saturating_add(len64(library.find(libsystem::CRASH).ok_or_else(|| crate::end::state("libSystem に停止の命令が無い"))?));
+    Ok(Linked { writes, library, objc, trampoline, abort, crash, thread_local })
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {
