@@ -7,7 +7,7 @@ mod streams;
 use std::fmt::Write;
 
 use super::inflate::{End, inflate};
-use super::{Container, Extras, Fault, File, Picture, Reads, Rows, Unread};
+use super::{Container, Extras, Fault, File, Picture, Profiles, Reads, Rows, Unread};
 use crate::Palette;
 
 /// 32 ビットの FNV-1a。
