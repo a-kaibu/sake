@@ -18,13 +18,13 @@ use crate::codes::{DD_OK, E_FAIL};
 use crate::execute::slots::Gathered;
 use crate::execute::{Data, Parts, vertex_count};
 use crate::figures::{Asked, Figures, Reading};
-use crate::pick::{At, hits};
+use crate::pick::{At, Hit, hits};
 use crate::states::fill_of;
 
 mod process;
 mod walk;
 
-use walk::{Drawn, Mode, Program, walk};
+use walk::{Drawn, Event, Mode, Program, Walk};
 
 /// D3DEXECUTE_CLIPPED と D3DEXECUTE_UNCLIPPED。
 const CLIPPED: u32 = 1;
@@ -75,6 +75,18 @@ fn draw(state: &mut Surfaces<'_>, core: u32, drawn: Drawn, shown: &mut Shown) ->
     Ok(())
 }
 
+/// 描く命令のうち、点 `at` を覆う三角形。
+fn covered(drawn: Drawn, at: At) -> Result<Vec<Hit>, Halt> {
+    if drawn.kind != TRIANGLES {
+        return Ok(Vec::new());
+    }
+    let Gathered::Screen(bytes) = drawn.gathered else { return Err(refused()) };
+    if drawn.partial {
+        return Err(refused());
+    }
+    hits(&bytes, drawn.offset, at).map_err(|_uneven| refused())
+}
+
 /// IDirect3DDevice::Execute。場面の中で、装置に付けたビューポートに描く。
 pub struct Execute;
 
@@ -90,10 +102,14 @@ impl Painting for Execute {
         let program = program(state, core, (given.0, view.0))?;
         let mode = Mode::Execute { clipped: flags.0 == CLIPPED };
         let area = program.area;
-        let failed = walk(state, core, (&program, mode), |state, drawn| draw(state, core, drawn, shown))?;
-        // MATRIXLOAD は写した後に実行を打ち切って E_FAIL を返し、dsStatus は書かない (guest/d3d1xf.golden の load)。
-        if failed {
-            return Ok(E_FAIL);
+        let mut walk = Walk::new(core, &program, mode);
+        loop {
+            match walk.next(state)? {
+                Event::Draw(drawn) => draw(state, core, drawn, shown)?,
+                Event::Exit => break,
+                // MATRIXLOAD は写した後に実行を打ち切って E_FAIL を返し、dsStatus は書かない (guest/d3d1xf.golden の load)。
+                Event::Failed => return Ok(E_FAIL),
+            }
         }
         let executed = state.table.early_of(core)?.executed;
         let [.., flag_word, status, left, top, right, bottom] = &mut state.table.execute_buffer_mut(given.0)?.data;
@@ -119,19 +135,13 @@ pub fn pick(mut state: Surfaces<'_>, (this, given, view, flags, rect): (ComObjec
     let program = program(&mut state, core, (given.0, view.0))?;
     let at = At { column: column.cast_signed(), row: row.cast_signed() };
     let mut found = Vec::new();
-    let failed = walk(&mut state, core, (&program, Mode::Pick), |_, drawn| {
-        if drawn.kind != TRIANGLES {
-            return Ok(());
+    let mut walk = Walk::new(core, &program, Mode::Pick);
+    loop {
+        match walk.next(&mut state)? {
+            Event::Draw(drawn) => found.extend(covered(drawn, at)?),
+            Event::Exit => break,
+            Event::Failed => return Err(refused()),
         }
-        let Gathered::Screen(bytes) = drawn.gathered else { return Err(refused()) };
-        if drawn.partial {
-            return Err(refused());
-        }
-        found.extend(hits(&bytes, drawn.offset, at).map_err(|_uneven| refused())?);
-        Ok(())
-    })?;
-    if failed {
-        return Err(refused());
     }
     state.table.early_mut(core)?.picked = found;
     Ok(Answer::new(DD_OK))

@@ -36,6 +36,16 @@ pub(super) enum Mode {
     Pick,
 }
 
+/// 呼び手の番が来た所。
+pub(super) enum Event {
+    /// 描く命令。
+    Draw(Drawn),
+    /// EXIT (か飛び先のない分岐) に着いた。
+    Exit,
+    /// MATRIXLOAD で打ち切った。
+    Failed,
+}
+
 /// 描く命令。
 pub(super) struct Drawn {
     pub(super) kind: u32,
@@ -52,6 +62,10 @@ pub(super) struct Walk<'a> {
     pub(super) program: &'a Program,
     pub(super) mode: Mode,
     pub(super) slots: Slots,
+    /// 次に読む命令の位置。
+    at: usize,
+    /// これまでに辿った命令の数。
+    steps: usize,
     /// 頂点を作る命令があった。
     made: bool,
     /// 頂点を作る前に置いた塗り方。この実行の終わりに効く (guest/d3d1tri.golden の order)。
@@ -75,13 +89,93 @@ fn set_light(state: &mut Surfaces<'_>, core: u32, (index, value): (u32, u32)) ->
     if answer.value == DD_OK { Ok(()) } else { Err(refused()) }
 }
 
-impl Walk<'_> {
-    /// 実行の終わり: 待たせた塗り方を置く。打ち切りでないので偽。
-    fn finish(&self, state: &mut Surfaces<'_>) -> Result<bool, Halt> {
+impl<'a> Walk<'a> {
+    /// 装置 `core` で `program` の始めから辿る。
+    pub(super) fn new(core: u32, program: &'a Program, mode: Mode) -> Self {
+        Self { core, program, mode, slots: Slots::new(program.count), at: 0, steps: 0, made: false, fill: None }
+    }
+
+    /// 実行の終わり: 待たせた塗り方を置く。
+    fn finish(&self, state: &mut Surfaces<'_>) -> Result<Event, Halt> {
         if let Some(fill) = self.fill {
             set_render(state, self.core, (FILL_MODE, fill))?;
         }
-        Ok(false)
+        Ok(Event::Exit)
+    }
+
+    /// 描く命令か終わりまで、命令を順に実行する。
+    pub(super) fn next(&mut self, state: &mut Surfaces<'_>) -> Result<Event, Halt> {
+        while self.steps < STEPS {
+            self.steps = self.steps.saturating_add(1);
+            let start = self.at;
+            let (op, next) = decode(&self.program.stream, start).map_err(|_refusal| refused())?;
+            self.at = next;
+            match op {
+                Op::Exit => return self.finish(state),
+                Op::Draw { kind, indices, partial } => {
+                    if let Some(drawn) = self.drawn((kind, &indices, partial), start)? {
+                        return Ok(Event::Draw(drawn));
+                    }
+                }
+                Op::Load(dest, source) => {
+                    self.load(state, dest, source)?;
+                    return Ok(Event::Failed);
+                }
+                Op::Branch(branch) => {
+                    if !branch.taken(state.table.early_of(self.core)?.executed.status) {
+                        continue;
+                    }
+                    if branch.offset == 0 {
+                        return self.finish(state);
+                    }
+                    self.at = start.checked_add(usize::clamped(branch.offset)).filter(|to| *to >= next).ok_or_else(refused)?;
+                }
+                other @ (Op::Multiply(..) | Op::Transforms(_) | Op::Lights(_) | Op::States(_) | Op::Process(_) | Op::Status(_)) => self.apply(state, other)?,
+            }
+        }
+        Err(refused())
+    }
+
+    /// 描く命令の頂点を集める。頂点が無ければ描かない。
+    fn drawn(&self, (kind, indices, partial): (u32, &[u16], bool), start: usize) -> Result<Option<Drawn>, Halt> {
+        if indices.is_empty() {
+            return Ok(None);
+        }
+        let gathered = self.slots.gathered(indices).map_err(|_refusal| refused())?;
+        // D3DEXECUTE_UNCLIPPED でビューポートの外の頂点を描く答えは測っていない。
+        if self.mode == (Mode::Execute { clipped: false }) && process::outside(&gathered) {
+            return Err(refused());
+        }
+        Ok(Some(Drawn { kind, gathered, partial, offset: u32::clamped(start.saturating_add(4)), view: self.program.view }))
+    }
+
+    fn load(&self, state: &mut Surfaces<'_>, dest: u32, source: u32) -> Result<(), Halt> {
+        let matrices = &mut state.table.early_mut(self.core)?.matrices;
+        let value = matrices.get(source).map_err(|_refusal| refused())?;
+        matrices.set(dest, value).map_err(|_refusal| refused())
+    }
+
+    fn multiply(&self, state: &mut Surfaces<'_>, dest: u32, left: u32, right: u32) -> Result<(), Halt> {
+        let matrices = &mut state.table.early_mut(self.core)?.matrices;
+        let left = matrices.get(left).map_err(|_refusal| refused())?;
+        let right = matrices.get(right).map_err(|_refusal| refused())?;
+        matrices.set(dest, sake_raster::fixed3d::mat_mul(&left, &right)).map_err(|_refusal| refused())
+    }
+
+    /// 装置の状態を変える命令。
+    fn apply(&mut self, state: &mut Surfaces<'_>, op: Op) -> Result<(), Halt> {
+        match op {
+            Op::Multiply(dest, left, right) => self.multiply(state, dest, left, right),
+            Op::Transforms(records) => self.bind(state, &records),
+            Op::Lights(records) => records.into_iter().try_for_each(|record| set_light(state, self.core, record)),
+            Op::States(records) => self.states(state, &records),
+            Op::Process(records) => {
+                self.made = true;
+                records.into_iter().try_for_each(|record| process::process(state, self, record))
+            }
+            Op::Status(status) => self.set_status(state, status),
+            Op::Draw { .. } | Op::Load(..) | Op::Branch(_) | Op::Exit => Err(refused()),
+        }
     }
 
     fn states(&mut self, state: &mut Surfaces<'_>, records: &[(u32, u32)]) -> Result<(), Halt> {
@@ -123,64 +217,4 @@ impl Walk<'_> {
         }
         Ok(())
     }
-}
-
-/// `program` の命令を EXIT まで実行し、描く命令を `on_draw` に渡す。MATRIXLOAD で打ち切れば真。
-pub(super) fn walk(state: &mut Surfaces<'_>, core: u32, (program, mode): (&Program, Mode), mut on_draw: impl FnMut(&mut Surfaces<'_>, Drawn) -> Result<(), Halt>) -> Result<bool, Halt> {
-    let mut walk = Walk { core, program, mode, slots: Slots::new(program.count), made: false, fill: None };
-    let mut at = 0usize;
-    for _ in 0..STEPS {
-        let (op, next) = decode(&program.stream, at).map_err(|_refusal| refused())?;
-        let start = at;
-        at = next;
-        match op {
-            Op::Exit => return walk.finish(state),
-            Op::Draw { kind, indices, partial } => {
-                if indices.is_empty() {
-                    continue;
-                }
-                let gathered = walk.slots.gathered(&indices).map_err(|_refusal| refused())?;
-                // D3DEXECUTE_UNCLIPPED でビューポートの外の頂点を描く答えは測っていない。
-                if mode == (Mode::Execute { clipped: false }) && process::outside(&gathered) {
-                    return Err(refused());
-                }
-                on_draw(state, Drawn { kind, gathered, partial, offset: u32::clamped(start.saturating_add(4)), view: program.view })?;
-            }
-            Op::Load(dest, source) => {
-                let matrices = &mut state.table.early_mut(core)?.matrices;
-                let value = matrices.get(source).map_err(|_refusal| refused())?;
-                matrices.set(dest, value).map_err(|_refusal| refused())?;
-                return Ok(true);
-            }
-            Op::Multiply(dest, left, right) => {
-                let matrices = &mut state.table.early_mut(core)?.matrices;
-                let left = matrices.get(left).map_err(|_refusal| refused())?;
-                let right = matrices.get(right).map_err(|_refusal| refused())?;
-                matrices.set(dest, sake_raster::fixed3d::mat_mul(&left, &right)).map_err(|_refusal| refused())?;
-            }
-            Op::Transforms(records) => walk.bind(state, &records)?,
-            Op::Lights(records) => {
-                for record in records {
-                    set_light(state, core, record)?;
-                }
-            }
-            Op::States(records) => walk.states(state, &records)?,
-            Op::Process(records) => {
-                walk.made = true;
-                for record in records {
-                    process::process(state, &mut walk, record)?;
-                }
-            }
-            Op::Status(status) => walk.set_status(state, status)?,
-            Op::Branch(branch) => {
-                if branch.taken(state.table.early_of(core)?.executed.status) {
-                    if branch.offset == 0 {
-                        return walk.finish(state);
-                    }
-                    at = start.checked_add(usize::clamped(branch.offset)).filter(|to| *to >= next).ok_or_else(refused)?;
-                }
-            }
-        }
-    }
-    Err(refused())
 }
