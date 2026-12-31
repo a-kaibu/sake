@@ -165,6 +165,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
         TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
+        // 見出しが無ければ行も無く、書体や自分で描く様式が無くてもよい (guest/tabown.golden の vacant)。
+        owner::TCM_GETROWCOUNT if wparam.0 == 0 && state_of(ctx.dll_mut(), holder)?.items.is_empty() => Ok(Reply::Return(0)),
         owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
