@@ -8,6 +8,7 @@ mod ink;
 pub mod picture;
 pub mod polygon;
 pub mod print;
+mod shaped;
 #[cfg(test)]
 pub(crate) mod tests;
 

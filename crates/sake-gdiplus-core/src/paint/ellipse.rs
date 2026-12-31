@@ -8,7 +8,7 @@ use sake_winapi::args::{Coord, Extent, GpBrush, GpGraphics};
 use sake_winapi::step::Halt;
 
 use crate::paint::calls::{Order, drawing};
-use crate::paint::polygon::{device, shaped};
+use crate::paint::shaped::{device, shaped};
 use crate::paint::{Drawn, State};
 
 /// 塗る楕円。

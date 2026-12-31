@@ -1,8 +1,6 @@
 //! `GdipFillPolygon`・`GdipFillPolygonI`・`GdipFillPolygon2`・`GdipFillPolygon2I`。
 
 use sake_gdiplus_rules::Point;
-use sake_gdiplus_rules::matrix::Matrix;
-use sake_gdiplus_rules::paint::area::Reach;
 use sake_gdiplus_rules::status::Status;
 use sake_gdiplus_rules::stroke::polygon;
 use sake_save::Save;
@@ -11,10 +9,10 @@ use sake_winapi::args::{DataLength, EnumNumber, GpBrush, GpGraphics};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use crate::cases::GdiplusCase;
 use crate::objects::rows;
-use crate::paint::calls::{Order, Prepared, drawing, prepared};
-use crate::paint::{Canvas, Drawn, State, cover_with};
+use crate::paint::calls::{Order, drawing};
+use crate::paint::shaped::{device, shaped};
+use crate::paint::{Drawn, State};
 
 /// 塗る多角形。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -62,24 +60,6 @@ impl Polygon {
             polygon(&corners, self.alternate, smoothing)
         })
     }
-}
-
-/// 点 `at` を変換 `world` で移して、長さ 1 が `dots` 画素の装置の点にする。
-pub(super) fn device(world: &Matrix, dots: Real, at: Point) -> Point {
-    let moved = world.point(at);
-    Point { x: moved.x * dots, y: moved.y * dots }
-}
-
-/// 筆 `brush` で、描く先 `graphics` に `place` の届く所を塗る。`place` は描くのに使う変換と画素の長さと縁の滑らかさから
-/// 届く所を作り、測っていない点なら `None`。
-pub(super) fn shaped(state: &mut State<'_>, (graphics, brush): (u32, u32), place: impl FnOnce(&Matrix, Real, u32) -> Option<Reach>) -> Result<Drawn, Halt> {
-    let Prepared { graphics: held_graphics, brush, canvas } = match prepared(state, (graphics, brush))? {
-        Ok(found) => found,
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let world = held_graphics.placing();
-    let Some(place) = place(&world, held_graphics.page.dots(), held_graphics.smoothing) else { return Err(Halt::Refused(GdiplusCase::OddCorner.into())) };
-    cover_with(state, &Canvas { gdi_fill: false, ..canvas }, &brush, place)
 }
 
 drawing! {

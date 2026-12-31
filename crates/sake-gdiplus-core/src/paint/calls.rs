@@ -22,6 +22,7 @@ use crate::image::sole::{self, Job, Waiting};
 use crate::objects::{answer, held};
 use crate::paint::picture::calls::Picture;
 use crate::paint::ellipse::Ellipse;
+use crate::paint::shaped::{Prepared, prepared};
 use crate::paint::polygon::Polygon;
 use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with, surface_of};
 
@@ -128,35 +129,6 @@ macro_rules! drawing {
     };
 }
 pub(super) use drawing;
-
-/// 塗りに使う描く先と筆と絵。
-pub(super) struct Prepared {
-    /// 描く先の設定。
-    pub graphics: Graphics,
-    /// 描くのに使う変換の下の筆。
-    pub brush: Brush,
-    /// 描く絵。
-    pub canvas: Canvas,
-}
-
-/// 描く先 `graphics` と筆 `brush` を引く。知らないものは状態の答え。
-pub(super) fn prepared(state: &State<'_>, (graphics, brush): (u32, u32)) -> Result<Result<Prepared, Status>, Halt> {
-    let graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let brush = match held(state.brushes, brush)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let canvas = match canvas_of(state, &graphics)? {
-        Ok(canvas) => canvas,
-        Err(status) => return Ok(Err(status)),
-    };
-    let world = graphics.placing();
-    let brush = if world.is_identity() { brush } else { brush.under(&world) };
-    Ok(Ok(Prepared { graphics, brush, canvas }))
-}
 
 /// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
 fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
