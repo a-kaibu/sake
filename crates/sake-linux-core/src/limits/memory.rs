@@ -22,7 +22,7 @@ impl Default for MemoryLimit {
 
 /// `limit` バイトの中に収まるページのバイト数。
 const fn whole_pages(limit: u64) -> u64 {
-    limit - limit % PAGE
+    (limit / PAGE).saturating_mul(PAGE)
 }
 
 impl MemoryLimit {

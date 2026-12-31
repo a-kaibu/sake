@@ -256,9 +256,6 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     Ok(Placed { cpu, process, thread })
 }
 
-impl<M: Machine> Processes<M> {
-}
-
 /// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。
 fn hear(handlers: &mut ProcessSignals, signals: &mut Signals, cause: Cause) {
     if handlers.hears_stops() {
