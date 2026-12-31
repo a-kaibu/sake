@@ -15,7 +15,7 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, raise, sort, to_errno, wrapper};
+use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, wrapper};
 use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED};
 pub use symbols::WRAPPERS;
 
@@ -76,6 +76,11 @@ impl Library {
         self.symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
     }
 }
+
+/// ハンドラから戻る所の名前 (ゲストには見せない)。
+pub const TRAMPOLINE: &[u8] = b"__sigtramp";
+/// libdispatch がプロセスを止めるときに実行する命令 (`ud2`) の名前 (ゲストには見せない)。
+pub const CRASH: &[u8] = b"__dispatch_crash";
 
 /// libSystem を作る。
 ///
@@ -155,6 +160,12 @@ pub fn library(base: u64) -> Library {
     threads::once(&mut code);
     symbols.push((b"_pthread_create", begin(&mut code)));
     threads::create(&mut code);
+    symbols.push((b"_pipe", begin(&mut code)));
+    pipe(&mut code);
+    symbols.push((TRAMPOLINE, begin(&mut code)));
+    trampoline(&mut code);
+    symbols.push((CRASH, begin(&mut code)));
+    code.extend_from_slice(&[0x0F, 0x0B]);
     symbols.push((b"__tlv_bootstrap", begin(&mut code)));
     threads::variable(&mut code);
     symbols.push((SORT, begin(&mut code)));

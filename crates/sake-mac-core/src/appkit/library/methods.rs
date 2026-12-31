@@ -107,6 +107,8 @@ pub enum Application {
     Stop,
     /// `-isRunning`
     IsRunning,
+    /// `-delegate`
+    Delegate,
 }
 
 /// `NSWindow` のメソッド。

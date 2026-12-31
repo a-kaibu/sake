@@ -130,7 +130,7 @@ impl Guest {
         }
 
         pub(crate) fn once(&mut self, cpu: &mut Cpu) -> Result<sake_mac::calls::Outcome, End> {
-            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending }.call(cpu)
+            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut sake_mac::calls::Signals::default() }.call(cpu)
         }
 
         pub(crate) fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {
@@ -144,7 +144,7 @@ impl Guest {
                     sake_mac::calls::Outcome::Wait => {
                         self.input.wait(None).unwrap();
                     }
-                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Signaled(_) | sake_mac::calls::Outcome::Spawn(_) | sake_mac::calls::Outcome::Blocked | sake_mac::calls::Outcome::Over | sake_mac::calls::Outcome::Yield) => {
+                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Sigreturn | sake_mac::calls::Outcome::Spawn(_) | sake_mac::calls::Outcome::Blocked | sake_mac::calls::Outcome::Sleeping(_) | sake_mac::calls::Outcome::Over | sake_mac::calls::Outcome::Yield) => {
                         assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
                         break;
                     }

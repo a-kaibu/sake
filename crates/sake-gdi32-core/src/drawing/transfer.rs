@@ -170,7 +170,7 @@ pub fn stretch_blt(lent: Blitting<'_>, (dc, x, y, width, height, source_dc, sx, 
     let Some((code, input)) = entry(lent.table, &mut guest, (lent.bits, rop), (dc, Placed { x, y, width, height }), (source_dc, sx, sy))? else {
         return Ok(Answer::new(TRUE));
     };
-    let mode = input.target.dc.attributes.stretch();
+    let mode = input.target.dc.attributes.drawing_stretch().map_err(refused)?;
     if mode > 4 {
         return Err(refused(Gdi32Case::StretchModeAbove4));
     }

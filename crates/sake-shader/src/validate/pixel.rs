@@ -145,7 +145,7 @@ impl Pixel20 {
             File::Address => &mut self.coordinates,
             File::Input => &mut self.colors,
             File::Sampler => &mut self.samplers,
-            File::Temp | File::Constant | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Boolean => &mut [],
+            File::Temp | File::Constant | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Boolean | File::Misc => &mut [],
         }
     }
 
@@ -214,7 +214,7 @@ impl Pixel20 {
             File::Constant => ((index < 32).then_some(15), 31),
             File::Address => (Some(*self.coordinates.get(at)?), 7),
             File::Pixel => return Some(vec![Fault::new(0xC7, format!("{} Invalid source register type for instruction.", position?))]),
-            File::Raster | File::Color | File::Texcoord | File::Integer | File::Depth | File::Sampler | File::Boolean => return None,
+            File::Raster | File::Color | File::Texcoord | File::Integer | File::Depth | File::Sampler | File::Boolean | File::Misc => return None,
         };
         let Some(held) = held else {
             return Some(vec![Fault::new(0xC8, format!("{} Invalid register number: {index}. Max allowed for this type is {most}.", position?))]);
@@ -232,7 +232,7 @@ impl Pixel20 {
                 let name = if source.register.file == File::Address { 't' } else { 'v' };
                 Fault::new(0x222, format!("Component{plural} of register {name}{index} being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component{plural}(*) being read: {list}"))
             }
-            File::Temp | File::Constant | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => Fault::new(0xCC, format!("Read of uninitialized component{plural}(*) in r{index}: {list}")),
+            File::Temp | File::Constant | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => Fault::new(0xCC, format!("Read of uninitialized component{plural}(*) in r{index}: {list}")),
         }])
     }
 

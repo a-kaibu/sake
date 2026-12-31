@@ -12,7 +12,7 @@ impl<C> Table<C> {
     /// 番号 `first` の実行待ちの、スレッドが一つのプロセス `task` だけの表。
     pub(in crate::run) fn of(first: u32, state: ProcessState, strand: Strand<C>) -> Table<C> {
         let threads = BTreeMap::from([(first, Entry { strand, run: Run::Ready })]);
-        Table(BTreeMap::from([(first, Slot::Live(Process { state, threads }))]))
+        Table(BTreeMap::from([(first, Slot::Live(Box::new(Process { state, threads })))]))
     }
 
     /// プロセス `pid` のスレッドの数。順番の来ているスレッドは呼ぶ側が足す。先に終わった長は数える。
@@ -71,10 +71,13 @@ impl<C> Table<C> {
 
     /// 止まったか続いた子 `pid` の、頼まれた変化と、長のスレッドの利用者と使った量。`kept` でなければ知らせたことにする。知らせる変化が無ければ `None`。
     pub(in crate::run) fn waited(&mut self, pid: u32, wanted: Await, kept: bool) -> Option<Waited> {
+        if let Some(found) = self.traced_stop(pid, kept) {
+            return Some(found);
+        }
         let leader = self.leader(pid)?;
         let (held, entry) = self.thread(leader)?;
         let change = held.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues })?;
-        let found = Waited { change, user: held.identity(&entry.strand.own).user, usage: held.account.whole() };
+        let found = Waited { word: change.word(), child: change.child(), user: held.identity(&entry.strand.own).user, usage: held.account.whole() };
         if !kept {
             self.job(pid)?.reported();
         }
@@ -110,14 +113,14 @@ impl<C> Table<C> {
         let pid = process.number();
         let mut threads = self.take_siblings(pid);
         threads.insert(thread, Entry { strand: Strand { placed, own, signals, lease }, run });
-        self.0.insert(pid, Slot::Live(Process { state: process, threads }));
+        self.0.insert(pid, Slot::Live(Box::new(Process { state: process, threads })));
     }
 
     /// 呼んだスレッドが終わり、残りのスレッドがあるプロセス `state` を表に戻す。
     pub(in crate::run) fn rejoin(&mut self, state: ProcessState) {
         let pid = state.number();
         let threads = self.take_siblings(pid);
-        self.0.insert(pid, Slot::Live(Process { state, threads }));
+        self.0.insert(pid, Slot::Live(Box::new(Process { state, threads })));
     }
 
     /// 表の外にプロセスの持つものがある、番号 `pid` のプロセスの残りのスレッドを取り出して、プロセスを表から外す。

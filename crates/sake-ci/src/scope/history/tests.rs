@@ -19,7 +19,7 @@ fn rank_64_failure_is_not_hidden_by_63_cancelled_or_pending_runs() {
     unfiltered.push(run(52_156_887_104,NEW,"failure",100,1));
     assert!(unfiltered.iter().take(50).all(|row|row.contains("\tcancelled\t")));
     let mut calls=vec![];
-    let (base,again)=checked(999,|_|true,|path,_|{
+    let (base,_,again)=checked(999,|_|true,|path,_|{
         calls.push(path.to_owned());
         Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",20,1)])}
             else if path.contains("status=failure"){page(&[unfiltered[63].clone()])}
@@ -32,7 +32,7 @@ fn rank_64_failure_is_not_hidden_by_63_cancelled_or_pending_runs() {
 #[test]
 fn newest_by_creation_then_id_not_status_query_order() {
     for (success_id,success_at,failure_id,failure_at,wanted) in [(20,11,11,10,OLD),(20,10,11,11,NEW),(20,10,11,10,OLD),(11,10,20,10,NEW)] {
-        let (base,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(success_id,OLD,"success",success_at,1)])}
+        let (base,_,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(success_id,OLD,"success",success_at,1)])}
           else if path.contains("status=failure"){page(&[run(failure_id,NEW,"failure",failure_at,1)])}
           else if path.contains(&format!("/runs/{failure_id}/")){jobs(&[(1,"success","scope"),(2,"failure","windows")])}
           else {jobs(&[(1,"success","scope")])}),windows_log).unwrap();
@@ -42,7 +42,7 @@ fn newest_by_creation_then_id_not_status_query_order() {
 #[test]
 fn unrecoverable_newest_failure_falls_back_to_success_not_older_failure() {
     for bad in [jobs(&[(1,"failure","scope")]),jobs(&[(1,"success","scope"),(2,"failure","clippy")]),jobs(&[(1,"success","scope"),(2,"cancelled","windows")]),jobs(&[(1,"success","scope"),(2,"failure","windows")])] {
-        let (base,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
+        let (base,_,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
           else if path.contains("status=failure"){page(&[run(3,NEW,"failure",30,1),run(2,NEW,"failure",20,1)])}
           else if path.contains("/runs/3/"){bad.clone()}
           else if path.contains("/runs/1/"){jobs(&[(1,"success","scope")])}
@@ -52,7 +52,7 @@ fn unrecoverable_newest_failure_falls_back_to_success_not_older_failure() {
 }
 #[test]
 fn partial_rerun_uses_attempt_order_keeps_scope_and_unrerun_failure() {
-    let (base,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[])}
+    let (base,_,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[])}
        else if path.contains("status=failure"){page(&[run(3,NEW,"failure",30,2)])}
        else if path.contains("/attempts/2/"){jobs(&[(4,"success","test (1)")])}
        else if path.contains("/attempts/1/"){jobs(&[(1,"success","scope"),(2,"failure","windows"),(3,"failure","test (1)")])}
@@ -62,27 +62,27 @@ fn partial_rerun_uses_attempt_order_keeps_scope_and_unrerun_failure() {
 #[test]
 fn missing_scope_ambiguous_attempt_and_skipped_old_failure_do_not_advance() {
     for second in [jobs(&[(4,"success","test (1)"),(5,"success","test (1)")]),jobs(&[(4,"skipped","test (1)")])] {
-        let (base,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[])}
+        let (base,_,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[])}
            else if path.contains("status=failure"){page(&[run(3,NEW,"failure",30,2)])}
            else if path.contains("/attempts/2/"){second.clone()}
            else {jobs(&[(1,"success","scope"),(2,"failure","test (1)")])}),windows_log).unwrap();
         assert_eq!(base,None);
     }
-    let (base,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
+    let (base,_,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
         else if path.contains("status=failure"){page(&[])}
         else {jobs(&[(1,"success","test (1)")])}),windows_log).unwrap();
     assert_eq!(base,None);
 }
 #[test]
 fn wrong_branch_trigger_self_and_ancestry_are_not_bases() {
-    let (base,_)=checked(999,|sha|sha==OLD,|path,_|Ok(if path.contains("status=failure"){page(&[])}
+    let (base,_,_)=checked(999,|sha|sha==OLD,|path,_|Ok(if path.contains("status=failure"){page(&[])}
         else if path.contains("status=success"){page(&[run(999,OLD,"success",50,1),run(8,OLD,"success",40,1).replace("\tmain\t","\tfeature\t"),run(7,OLD,"success",30,1).replace("\tpush\t","\tpull_request\t"),run(6,NEW,"success",20,1),run(1,OLD,"success",10,1)])}
         else {assert!(path.contains("/runs/1/"));jobs(&[(1,"success","scope")])}),windows_log).unwrap();
     assert_eq!(base.as_deref(),Some(OLD));
 }
 #[test]
 fn filtered_page_boundaries_and_truncation() {
-    let (base,_)=checked(999,|sha|sha==OLD,|path,_|Ok(if path.contains("status=failure"){page(&[])}
+    let (base,_,_)=checked(999,|sha|sha==OLD,|path,_|Ok(if path.contains("status=failure"){page(&[])}
       else if path.contains("status=success") && path.ends_with("page=1"){format!("101\t100\n{}",(0..100).map(|i|run(200+i,NEW,"success",1000-i,1)).collect::<Vec<_>>().join("\n"))}
       else if path.contains("status=success"){format!("101\t1\n{}",run(1,OLD,"success",12,1))}
       else {jobs(&[(1,"success","scope")])}),windows_log).unwrap();
@@ -93,7 +93,7 @@ fn filtered_page_boundaries_and_truncation() {
 
 #[test]
 fn partial_log_with_a_valid_guest_name_does_not_advance() {
-    let (base,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
+    let (base,_,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
       else if path.contains("status=failure"){page(&[run(2,NEW,"failure",20,1)])}
       else if path.contains("/runs/2/"){jobs(&[(1,"success","scope"),(2,"failure","windows")])}
       else {jobs(&[(1,"success","scope")])}),|_|Ok(Some("Windows 実機 の dlgspy が記録と違う".into()))).unwrap();
@@ -102,7 +102,7 @@ fn partial_log_with_a_valid_guest_name_does_not_advance() {
 
 #[test]
 fn successful_scope_only_noop_is_a_valid_ancestral_base() {
-    let (base,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
+    let (base,_,again)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
       else if path.contains("status=failure"){page(&[])}
       else {jobs(&[(1,"success","scope"),(2,"skipped","test (1)"),(3,"skipped","windows")])}),|_|panic!("success has no failure log")).unwrap();
     assert_eq!(base.as_deref(),Some(OLD));assert!(again.is_empty());
@@ -130,7 +130,7 @@ fn colored_log_recovers_but_control_bytes_in_names_do_not_advance() {
         ("Z \u{1b}[31;1m FAIL\u{1b}[0m [0.1s] \u{1b}[35;1msake::guests\u{1b}[0m x64shmkdir::the_default_host_matches_windows\nCleaning up orphan processes", Some(NEW)),
         ("Windows 実機 の bad\u{7}name が記録と違う\nCleaning up orphan processes", Some(OLD)),
     ] {
-        let (base, again) = checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
+        let (base,_,again)=checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
             else if path.contains("status=failure") { page(&[run(2, NEW, "failure", 20, 1)]) }
             else if path.contains("/runs/2/") { jobs(&[(1, "success", "scope"), (2, "failure", if wanted == Some(NEW) { "test (1)" } else { "windows" })]) }
             else { jobs(&[(1, "success", "scope")]) }), |_| Ok(Some(log.to_owned()))).unwrap();
@@ -170,7 +170,7 @@ fn actual_failed_scope_with_all_other_jobs_skipped_leaves_prior_failed_base() {
     const SCOPE_FAILED: &str = "80eb86a0535c1f661b6c693cf5059e31eafe32e3";
     const RECOVERABLE: &str = "5a289e3a09e597f045a9f8507783caeb39ef524b";
     let mut requested = Vec::new();
-    let (base,again) = checked(52_192_971_702, |_| true, |path,_| {
+    let (base,_,again)=checked(52_192_971_702, |_| true, |path,_| {
         requested.push(path.to_owned());
         Ok(if path.contains("status=success") { page(&[run(52_011_645_166,OLD,"success",10,1)]) }
             else if path.contains("status=failure") { page(&[run(52_182_155_459,SCOPE_FAILED,"failure",40,1),run(52_174_204_275,RECOVERABLE,"failure",30,1),run(52_156_887_104,NEW,"failure",20,1)]) }
@@ -200,7 +200,7 @@ fn failed_scope_with_selected_or_incomplete_jobs_never_skips_back() {
         jobs(&[(2,"skipped","windows")]),
         page(&[]),
     ] {
-        let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
+        let (base,_,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
             else if path.contains("status=failure") {page(&[run(3,NEW,"failure",30,1),run(2,NEW,"failure",20,1)])}
             else if path.contains("/runs/3/") {newest.clone()}
             else if path.contains("/runs/1/") {jobs(&[(1,"success","scope")])}
@@ -213,7 +213,7 @@ fn failed_scope_with_selected_or_incomplete_jobs_never_skips_back() {
 #[test]
 fn no_admission_is_not_proven_through_a_rerun_or_missing_attempt() {
     for first in [page(&[]), jobs(&[(1,"failure","scope"),(2,"skipped","windows")]),jobs(&[(1,"success","scope"),(2,"failure","windows")])] {
-        let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
+        let (base,_,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
             else if path.contains("status=failure") {page(&[run(3,NEW,"failure",30,2),run(2,NEW,"failure",20,1)])}
             else if path.contains("/attempts/2/") {jobs(&[(3,"failure","scope"),(4,"skipped","windows")])}
             else if path.contains("/attempts/1/") {first.clone()}
@@ -227,7 +227,7 @@ fn no_admission_is_not_proven_through_a_rerun_or_missing_attempt() {
 #[test]
 fn three_unadmitted_failures_fall_back_without_querying_a_fourth() {
     let mut calls = 0_usize;
-    let (base,again)=checked(999,|_|true,|path,_| {
+    let (base,_,again)=checked(999,|_|true,|path,_| {
         calls = calls.saturating_add(1);
         Ok(if path.contains("status=success") {page(&[run(1,OLD,"success",10,1)])}
             else if path.contains("status=failure") {page(&[run(5,NEW,"failure",40,1),run(4,NEW,"failure",30,1),run(3,NEW,"failure",20,1),run(2,NEW,"failure",15,1)])}
@@ -242,7 +242,7 @@ fn three_unadmitted_failures_fall_back_without_querying_a_fourth() {
 
 #[test]
 fn older_failures_are_not_recovered_past_the_latest_success_or_same_second_id() {
-    let (base,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(3,OLD,"success",20,1)])}
+    let (base,_,again)=checked(999,|_|true,|path,_| Ok(if path.contains("status=success") {page(&[run(3,OLD,"success",20,1)])}
         else if path.contains("status=failure") {page(&[run(4,NEW,"failure",20,1),run(2,NEW,"failure",20,1),run(1,NEW,"failure",10,1)])}
         else if path.contains("/runs/4/") {jobs(&[(1,"failure","scope"),(2,"skipped","windows")])}
         else if path.contains("/runs/3/") {jobs(&[(1,"success","scope")])}
@@ -257,10 +257,24 @@ fn a_failed_job_without_a_log_falls_back_to_the_last_success() {
     let gone = read_log_with(|allow| log_result(allow, false, 1, Vec::new(), b"gh: HTTP 404\n")).unwrap();
     assert_eq!(gone, None);
     assert!(matches!(log_result(true, false, 1, Vec::new(), b"gh: HTTP 502\n"), Err(LogError::Failed(_))));
-    let (base, again) = checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
+    let (base,_,again)=checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
         else if path.contains("status=failure") { page(&[run(3, NEW, "failure", 30, 1)]) }
         else if path.contains("/runs/3/") { jobs(&[(1, "success", "scope"), (2, "failure", "flux")]) }
         else { jobs(&[(1, "success", "scope")]) }), |_| Ok(None)).unwrap();
     assert_eq!(base.as_deref(), Some(OLD));
     assert!(again.is_empty());
+}
+
+/// 性能のゲートだけが落ちた run からは、試験と照合の起点を進め、性能の起点は最後の成功のままにする。
+#[test]
+fn a_failed_bench_holds_only_the_bench_base() {
+    let start = |success: &[String]| checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(success) }
+        else if path.contains("status=failure") { page(&[run(3, NEW, "failure", 30, 1)]) }
+        else if path.contains("/runs/3/") { jobs(&[(1, "success", "scope"), (2, "failure", "bench (counts)")]) }
+        else { jobs(&[(1, "success", "scope")]) }), |_| panic!("bench has no log to read")).unwrap();
+    let (base, bench, again) = start(&[run(1, OLD, "success", 10, 1)]);
+    assert_eq!((base.as_deref(), bench.as_deref()), (Some(NEW), Some(OLD)));
+    assert!(again.is_empty());
+    let (base, bench, _) = start(&[]);
+    assert_eq!((base, bench), (None, None));
 }

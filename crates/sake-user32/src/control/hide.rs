@@ -72,17 +72,18 @@ pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: b
 /// 見える親の中の押しボタンか文字の Static を、フォーカスを持たないときに出し入れする段と、前の WS_VISIBLE。
 ///
 /// # 契約
-/// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、フォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
-/// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows)
+/// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、見え方の変わるフォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
+/// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
 #[must_use]
 pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, user.roles.of(hwnd)) else { return None };
     let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
-    if !repainted(&control.kind) || focused || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
+    let was = window.style & WS_VISIBLE != 0;
+    // 見え方が変わらなければ、焦点があっても何も送らない。
+    if !repainted(&control.kind) || (focused && was != show) || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
         return None;
     }
-    let was = window.style & WS_VISIBLE != 0;
     let steps = if was == show { Vec::new() } else { repaint_under(hwnd, parent, window.window, show) };
     Some((was, steps))
 }

@@ -2430,6 +2430,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "paneshown"
+about = "見える、縦のバーだけのある子の SetScrollRange と SetScrollPos のゲスト (`guest/paneshown.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showbar"
 about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
 golden = true
@@ -6401,6 +6407,11 @@ about = "立方体の面の境目に補間した向きが乗る画素を測る D
 golden = true
 
 [[guest]]
+name = "d3d8bumpcube"
+about = "凹凸の段の次の立方体と体積のテクスチャを測る Direct3D 8 のゲスト (`guest/d3d8bumpcube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6798,6 +6809,11 @@ golden = true
 [[guest]]
 name = "d3d9sm3flow"
 about = "3.0 の頂点シェーダーの分岐と繰り返しと述語を、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3flow.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9ps3"
+about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に渡すゲスト (`guest/d3d9ps3.c`)。"
 golden = true
 
 [[guest]]
@@ -7652,6 +7668,19 @@ exit = 42
 [[guest]]
 name = "x64dcex"
 about = "guest/dcex.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "drawframe"
+about = "DrawFrameControl の押しボタンと矢印のゲスト (`guest/drawframe.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64drawframe"
+about = "guest/drawframe.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -9899,6 +9928,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "regansi"
+about = "A の版のレジストリの関数の、ASCII でない名前と文字列のゲスト (`guest/regansi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptaessig"
 about = "PROV_RSA_AES などの提供者で RSA の公開鍵を読み SHA-2 の署名を確かめるゲスト (`guest/cryptaessig.c`)。"
 golden = true
@@ -10567,6 +10602,12 @@ exit = 42
 [[guest]]
 name = "d2dtile"
 about = "Direct2D の Tile と Border のエフェクトを DrawImage するゲスト (`guest/d2dtile.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dkernel"
+about = "Direct2D の膨張と収縮、畳み込みのエフェクトを DrawImage するゲスト (`guest/d2dkernel.c`)。"
 golden = true
 exit = 42
 
@@ -14615,6 +14656,29 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "wicvariant"
+about = "IWICMetadataQueryReader に渡す PROPVARIANT の呼ぶ前の種類ごとの答えのゲスト (`guest/wicvariant.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64wicvariant"
+about = "wicvariant の x64 版 (`guest/x64wicvariant.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wicmeta"
+about = "x64 の IWICMetadataQueryReader の値の PROPVARIANT のゲスト (`guest/x64wicmeta.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64wicproxy"
 about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
 golden = true
@@ -16115,6 +16179,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwizard"
+about = "comctl32 の PropertySheetA の、ウィザード形式のシートを問うゲスト (`guest/sheetwizard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
@@ -17098,6 +17168,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2ends"
+about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17393,6 +17469,20 @@ codepage = 1252
 [[guest]]
 name = "x64canonurl"
 about = "x64 の wininet: InternetCanonicalizeUrlA・W (`guest/x64canonurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
+name = "undname"
+about = "imagehlp: UnDecorateSymbolName の修飾名の戻し方 (`guest/undname.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64undname"
+about = "x64 の imagehlp: UnDecorateSymbolName (`guest/x64undname.c`)。"
 golden = true
 exit = 0
 machine = "x64"
@@ -17880,6 +17970,11 @@ about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダー�
 golden = true
 
 [[guest]]
+name = "d3d11nanmix"
+about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を調べるゲスト (`guest/d3d11nanmix.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -17970,6 +18065,11 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "smalldc"
+about = "DC の小さな関数の答え (`guest/smalldc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "shellmask"
 about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
 golden = true
@@ -18047,3 +18147,25 @@ about = "GDI+ の画素の中心をずらした絵の拡大縮小"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippr"
+about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipfrg"
+about = "GDI+ の領域の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "dwabs"
+about = "DirectWrite: 集まりに無い家族の名前を指定したレイアウト"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false

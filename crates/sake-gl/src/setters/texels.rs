@@ -1,4 +1,4 @@
-//! テクスチャの値を一つ置く関数 (glTexEnv・glTexGen・glTexParameter)。
+//! テクスチャの値を一つ置く関数 (glTexEnv・glTexGen・glTexParameter) と、使うテクスチャを替える関数。
 
 use sake_winapi::args::{GlEnum, GlInt, SingleBits};
 use sake_winapi::portable::DoubleBits;
@@ -76,4 +76,13 @@ pub fn tex_parameter_single(state: View<'_>, (GlEnum(target), GlEnum(name), valu
 /// 無い。
 pub fn tex_parameter_integer(state: View<'_>, (GlEnum(target), GlEnum(name), GlInt(value)): (GlEnum, GlEnum, GlInt)) -> Result<Answer, Halt> {
     set(state, Command::TexParameter(target, name, one(Shape::of_texture(name), value)))
+}
+
+/// `glBindTexture(target, texture)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn bind_texture(state: View<'_>, (GlEnum(target), GlEnum(name)): (GlEnum, GlEnum)) -> Result<Answer, Halt> {
+    set(state, Command::BindTexture(target, name))
 }

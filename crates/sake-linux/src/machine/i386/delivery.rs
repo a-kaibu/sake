@@ -6,12 +6,14 @@ use sake_cpu::segmented::SegReg;
 use sake_guestmem::region::Region;
 use crate::end::{End, Unsupported, state};
 use crate::mman::ProcessMemory;
-use crate::signals::{Caught, Cause};
+use crate::signals::{AltStack, Caught, Cause, Record};
+use crate::abi::Abi;
+use crate::machine::{Restored, Resumed, Return};
 use crate::segments::Refused;
-use super::{State, frame, CLEARED_ON_ENTRY, RESUMING};
+use super::{State, debugger, frame, CLEARED_ON_ENTRY, RESTORED_FLAGS, RESUMING};
 
 /// `at` から `len` バイト読む。全部は読めなければ `None`。
-pub(super) fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u32, len: usize) -> Result<Option<Vec<u8>>, End> {
+fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u32, len: usize) -> Result<Option<Vec<u8>>, End> {
     let mut out = vec![0; len];
     Ok((memory.copy_in(at.into(), &mut out)? == len).then_some(out))
 }
@@ -99,7 +101,7 @@ pub(super) fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory
 
 /// 枠の sigcontext `words` のセグメントと、x87・SSE の状態を戻す。戻せなければ偽。
 #[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &[u32; _]) -> Result<bool, End>)]
-pub(super) fn reload<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, words: &[u32; frame::WORDS]) -> Result<bool, End> {
+fn reload<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, words: &[u32; frame::WORDS]) -> Result<bool, End> {
     use frame::word;
     let selector = |value: u32| low32(u64::from(value)).to_le_bytes();
     let [code, ..] = selector(words[word::CS]);
@@ -141,4 +143,56 @@ pub(super) fn reload<R: Region>(registers: &mut State, memory: &mut ProcessMemor
 /// i386 の番地。
 pub(super) fn narrow(at: u64) -> Result<u32, End> {
     u32::try_from(at).map_err(|_| state("32 ビットに収まらない番地"))
+}
+
+/// `sigreturn` と `rt_sigreturn`: 枠に残した状態へ戻る。
+pub(super) fn resumed<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, form: Return) -> Result<Resumed, End> {
+    use frame::word;
+    let pointer = registers.cpu.reg(Reg::Esp);
+    // (戻る関数は、戻り先の番地 (と、sigreturn は番号の引数) を降ろした後で呼ぶ)
+    let (context_at, mask_at, stack_at) = match form {
+        Return::Plain => {
+            let base = pointer.wrapping_sub(8);
+            (base.wrapping_add(8), None, base)
+        }
+        Return::Detailed => {
+            let (_, ucontext) = frame::Shape::Detailed.info_and_context(pointer.wrapping_sub(4));
+            (ucontext.wrapping_add(20), Some(ucontext.wrapping_add(108)), ucontext.wrapping_add(8))
+        }
+    };
+    let Some(bytes) = read(memory, context_at, frame::CONTEXT)? else { return Ok(Resumed::Broken) };
+    let mut words = [0; frame::WORDS];
+    for (word, four) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*four);
+    }
+    let blocked = match mask_at {
+        Some(mask_at) => match read(memory, mask_at, 8)?.as_deref().and_then(<[u8]>::as_array) {
+            Some(mask) => u64::from_le_bytes(*mask),
+            None => return Ok(Resumed::Broken),
+        },
+        // (sigframe の上の 32 個のビットは、sigcontext の外にある)
+        None => match read(memory, stack_at.wrapping_add(720), 4)?.as_deref().and_then(<[u8]>::as_array) {
+            Some(high) => u64::from(words[word::OLD_MASK]) | u64::from(u32::from_le_bytes(*high)) << 32,
+            None => return Ok(Resumed::Broken),
+        },
+    };
+    let stack = match form {
+        Return::Plain => None,
+        Return::Detailed => match read(memory, stack_at, 12)? {
+            Some(bytes) => AltStack::read(Abi::I386, &bytes),
+            None => return Ok(Resumed::Broken),
+        },
+    };
+    if !reload(registers, memory, &words)? {
+        return Ok(Resumed::Broken);
+    }
+    let cpu = &mut registers.cpu;
+    for (reg, value) in [(Reg::Edi, words[word::DI]), (Reg::Esi, words[word::SI]), (Reg::Ebp, words[word::BP]), (Reg::Esp, words[word::SP]), (Reg::Ebx, words[word::BX]), (Reg::Edx, words[word::DX]), (Reg::Ecx, words[word::CX]), (Reg::Eax, words[word::AX])] {
+        cpu.set_reg(reg, value);
+    }
+    cpu.eip = words[word::IP];
+    cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: RESTORED_FLAGS & !RESUMING, value: words[word::FLAGS] });
+    // (sigreturn の後は、呼び出しの外)
+    registers.original = debugger::NO_CALL;
+    Ok(Resumed::Whole(Restored { blocked, stack, pointer: words[word::SP].into() }))
 }

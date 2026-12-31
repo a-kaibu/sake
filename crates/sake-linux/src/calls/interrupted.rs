@@ -24,6 +24,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
+        // (追う側が居なければ、下の二つはどちらも EINTR)
+        let (unhandled, sleeping) = (Interruption::Unhandled, Interruption::Sleeping);
         let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0 });
         let left = waits.until.map(|until| until.nanos().saturating_sub(self.host.now().nanos())).absent(Absent::Omitted, 0);
         let pair = [left / SECOND, left % SECOND];
@@ -38,12 +40,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (System V IPC の呼び出しは、動作が何であってもやり直さない)
         if matches!(call, Call::Message(_) | Call::Semaphore(_)) {
             self.ipc.forget(self.number);
-            return Ok(interrupted);
+            // (伝文の列の待ちはハンドラが無ければやり直すが、セマフォの待ちは EINTR)
+            return Ok(if matches!(call, Call::Message(_)) { unhandled } else { interrupted });
         }
         // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
         if matches!(call, Call::Futex(_)) {
             self.futexes.waiters.leave(self.number);
-            return Ok(if waits.until.is_some() { interrupted } else { rest });
+            return Ok(if waits.until.is_some() { sleeping } else { rest });
         }
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
@@ -67,7 +70,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause | Call::EpollWait | Call::EpollPwait) {
             return Ok(rest);
         }
-        Ok(interrupted)
+        let relative = matches!(call, Call::SleepClock | Call::SleepClock64) && low32(second) & sleep::UNTIL == 0;
+        Ok(if relative || matches!(call, Call::Sleep | Call::Poll) {
+            sleeping
+        } else if matches!(call, Call::EpollWait | Call::EpollPwait) {
+            interrupted
+        } else {
+            unhandled
+        })
     }
 
     /// 残りの時間の並び `bytes` を `at` へ書く (`at` が 0 なら書かない)。

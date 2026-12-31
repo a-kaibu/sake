@@ -34,6 +34,8 @@ pub(in crate::tier) struct State {
     pub(in crate::tier) single_checked: bool,
     /// pe を確かめたか。
     pub(in crate::tier) pe_checked: bool,
+    /// 今の命令が読んだ値は、次の x87 の命令がそのまま m64 へ書いて下ろすだけ (64 ビットの整数をまとめて写す書き方)。
+    pub(in crate::tier) copied: bool,
     /// 次の新しい f64 の局所変数。
     pub(in crate::tier) next_value: u32,
     /// 次の RC の局所変数。
@@ -45,7 +47,7 @@ pub(in crate::tier) struct State {
 impl State {
     /// 周の入口の状態で、新しい局所変数を最初から使う。
     pub(in crate::tier) const fn new(plan: Plan, locals: Locals) -> State {
-        State { plan, locals, track: Track::START, checked: false, arith_checked: false, single_checked: false, pe_checked: false, next_value: locals.value_first, next_rc: locals.rc_first, singles: Vec::new() }
+        State { plan, locals, track: Track::START, checked: false, arith_checked: false, single_checked: false, pe_checked: false, copied: false, next_value: locals.value_first, next_rc: locals.rc_first, singles: Vec::new() }
     }
 }
 

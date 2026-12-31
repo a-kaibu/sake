@@ -13,6 +13,7 @@ mod table;
 pub use lent::Lent;
 pub use table::Dcs;
 mod miter;
+pub mod small;
 
 pub use miter::MiterLimit;
 
@@ -81,6 +82,7 @@ pub struct Attributes {
     icm: u32,
     miter: MiterLimit,
     color_space: Hgdi,
+    small: small::Small,
 }
 
 impl Attributes {
@@ -105,6 +107,7 @@ impl Attributes {
             icm: 1,
             miter: MiterLimit::INITIAL,
             color_space,
+            small: small::Small::INITIAL,
         }
     }
 
@@ -157,12 +160,6 @@ impl Attributes {
     #[must_use]
     pub const fn text(&self) -> ColorRef {
         self.text
-    }
-
-    /// 伸縮の形。
-    #[must_use]
-    pub const fn stretch(&self) -> u32 {
-        self.stretch
     }
 
     /// 多角形の塗りの形。

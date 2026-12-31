@@ -5,7 +5,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
 use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::format::{EXTRA_LEN, PLAIN_LEN, Shape, Verdict, mix};
 use crate::wasapi::objects::Thing;
@@ -13,11 +14,11 @@ use crate::wasapi::objects::Thing;
 /// S_FALSE。
 pub(super) const S_FALSE: u32 = 1;
 /// AUDCLNT_E_UNSUPPORTED_FORMAT。
-const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
+pub(super) const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
 /// AUDCLNT_SHAREMODE_SHARED。
 const SHARED: u32 = 0;
 /// AUDCLNT_SHAREMODE_EXCLUSIVE。
-const EXCLUSIVE: u32 = 1;
+pub(super) const EXCLUSIVE: u32 = 1;
 /// 装置の周期 (100 ナノ秒の数)。
 const PERIOD: u64 = 100_000;
 

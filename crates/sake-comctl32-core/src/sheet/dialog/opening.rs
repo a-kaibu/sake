@@ -173,6 +173,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 /// - 拒む: 読めない題名
 /// - 後: SetWindowText か題名のブロック @test(sake::guests sheethelp::the_default_host_matches_windows)
 pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
+    // ウィザードはひな形のタブを持ち、題名はページを見せる時に置く。
+    if sheet.wizard() {
+        return paging::insert_tab(state, Vec::new(), sheet, hwnd, 0);
+    }
     if sheet.options & PSH_PROPTITLE == 0 {
         return call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
     }
@@ -256,9 +260,10 @@ fn allow(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
 /// - 後: 欄のブロックを取る @test(sake::guests sheetinit::the_default_host_matches_windows)
 /// - 失敗: 変えうる メモリ — ひな形を書いた後で止まる
 fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
-    let length = sake_num::host_len(u32::try_from(template::frame(true).len()).map_err(|_| refused(Comctl32Case::OutOfHeap))?);
-    let found = state.guest.read_vec(Va::new(block), length).map_err(|_| refused(Comctl32Case::SheetShape))?;
-    let dialog = template::without_tab(&found).ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
+    let whole = if sheet.wizard() { template::wizard() } else { template::frame(true) };
+    let found = state.guest.read_vec(Va::new(block), whole.len()).map_err(|_| refused(Comctl32Case::SheetShape))?;
+    let dialog = if sheet.wizard() { template::kept(&found) } else { template::without_tab(&found) };
+    let dialog = dialog.ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
     let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help)]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })

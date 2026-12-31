@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::codepage::{self, CodePage};
 use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{Capacity, Hkey, Reserved, ValueType};
 use sake_winapi::error::WinError;
@@ -94,7 +95,7 @@ fn query(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va), to: Receive
         keys.put_absent(to)?;
         return Err(Stop::Told(WinError::FILE_NOT_FOUND));
     };
-    let Reading { kind, bytes, under } = read_as(chars, &value.data)?;
+    let Reading { kind, bytes, under } = read_as(chars, keys.code_page, &value.data)?;
     keys.put(to.kind, kind)?;
     let needed = len32(bytes.len())?;
     let buffer = keys.buffer(to.data, to.size)?;
@@ -111,10 +112,9 @@ fn query(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va), to: Receive
 }
 
 /// 版 `chars` で書く文字列の UTF-16 の単位 (終わりの 0 も含めたまま)。
-fn text_units(chars: Chars, bytes: &[u8]) -> Result<Vec<u16>, Halt> {
+fn text_units(chars: Chars, code_page: CodePage, bytes: &[u8]) -> Result<Vec<u16>, Halt> {
     match chars {
-        Chars::Ansi if bytes.is_ascii() => Ok(bytes.iter().map(|byte| u16::from(*byte)).collect()),
-        Chars::Ansi => Err(refused(RegistryCase::NonAsciiString)),
+        Chars::Ansi => codepage::wide(bytes, code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString)),
         Chars::Wide => match bytes.as_chunks::<2>() {
             (pairs, []) => Ok(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()),
             _ => Err(refused(RegistryCase::OddStringBytes)),
@@ -123,14 +123,14 @@ fn text_units(chars: Chars, bytes: &[u8]) -> Result<Vec<u16>, Halt> {
 }
 
 /// 版 `chars` で種類 `kind` の値に書く中身。
-fn stored_of(chars: Chars, ValueType(kind): ValueType, bytes: Vec<u8>) -> Result<Data, Halt> {
+fn stored_of(chars: Chars, code_page: CodePage, ValueType(kind): ValueType, bytes: Vec<u8>) -> Result<Data, Halt> {
     let text = match kind {
         REG_SZ => TextKind::Plain,
         REG_EXPAND_SZ => TextKind::Expand,
         REG_MULTI_SZ => TextKind::Multi,
         _ => return Ok(Data::Bytes(kind, bytes)),
     };
-    Ok(Data::Text(text, text_units(chars, &bytes)?))
+    Ok(Data::Text(text, text_units(chars, code_page, &bytes)?))
 }
 
 /// `key` の値を書き換えるために借りる。
@@ -150,7 +150,7 @@ fn writable<'a>(keys: &'a mut Keys<'_>, key: Hkey) -> Result<(&'a mut Node, Open
 /// `RegSetValueEx(キー, 名前, reserved, 種類, 中身, 大きさ)`。
 ///
 /// # 契約
-/// - 拒む: reserved、読めない引数、A 版の ASCII でない文字列、W 版の奇数のバイトの文字列、Windows の持つキー
+/// - 拒む: reserved、読めない引数、A 版の変換できない文字列、W 版の奇数のバイトの文字列、Windows の持つキー
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。KEY_SET_VALUE の無いハンドルは何も書かずに ERROR_ACCESS_DENIED (guest/regw.golden の
 ///   set.readonly)、キーでないハンドルは ERROR_INVALID_HANDLE @test(what_is_set_is_queried) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
 ///
@@ -168,7 +168,7 @@ fn set(keys: &mut Keys<'_>, chars: Chars, (key, name, reserved, kind, data, size
     }
     let name = keys.name(chars, name)?;
     let bytes = keys.bytes(data, size.0)?;
-    let stored = stored_of(chars, kind, bytes)?;
+    let stored = stored_of(chars, keys.code_page, kind, bytes)?;
     let (node, Opened { id, .. }) = writable(keys, key)?;
     node.store(name, stored);
     keys.registry.touch(id, keys.now);
