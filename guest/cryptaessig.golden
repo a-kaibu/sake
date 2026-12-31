@@ -1,0 +1,76 @@
+cryptaessig: start
+aes.default answer=0x00000001 error=0x00000000
+ import answer=0x00000001 error=0x00000000 key=0x00000001
+  md5 answer=0x00000001 error=0x000004d2
+  sha1 answer=0x00000001 error=0x000004d2
+  sha256 answer=0x00000001 error=0x000004d2
+  sha384 answer=0x00000001 error=0x000004d2
+  sha512 answer=0x00000001 error=0x000004d2
+  sha256.wrong answer=0x00000000 error=0x80090006
+  sha256.changed answer=0x00000000 error=0x80090006
+  sha256.short answer=0x00000000 error=0x80090006
+  sha256.long answer=0x00000000 error=0x80090006
+  sha256.big answer=0x00000000 error=0x00000057
+  sha256.nooid answer=0x00000000 error=0x80090006
+ export answer=0x00000001 error=0x000004d2 size=0x00000114 same=0x00000114
+ algid answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x0000a400
+ keylen answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x00000800
+ destroy answer=0x00000001 error=0x000004d2
+ release answer=0x00000001 error=0x000004d2
+aes.enhanced answer=0x00000001 error=0x00000000
+ import answer=0x00000001 error=0x000004d2 key=0x00000001
+  md5 answer=0x00000001 error=0x000004d2
+  sha1 answer=0x00000001 error=0x000004d2
+  sha256 answer=0x00000001 error=0x000004d2
+  sha384 answer=0x00000001 error=0x000004d2
+  sha512 answer=0x00000001 error=0x000004d2
+  sha256.wrong answer=0x00000000 error=0x80090006
+  sha256.changed answer=0x00000000 error=0x80090006
+  sha256.short answer=0x00000000 error=0x80090006
+  sha256.long answer=0x00000000 error=0x80090006
+  sha256.big answer=0x00000000 error=0x00000057
+  sha256.nooid answer=0x00000000 error=0x80090006
+ export answer=0x00000001 error=0x000004d2 size=0x00000114 same=0x00000114
+ algid answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x0000a400
+ keylen answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x00000800
+ destroy answer=0x00000001 error=0x000004d2
+ release answer=0x00000001 error=0x000004d2
+full.default answer=0x00000001 error=0x00000000
+ import answer=0x00000001 error=0x000004d2 key=0x00000001
+  md5 answer=0x00000001 error=0x000004d2
+  sha1 answer=0x00000001 error=0x000004d2
+  sha256 answer=0x00000000 error=0x80090008 nohash
+  sha384 answer=0x00000000 error=0x80090008 nohash
+  sha512 answer=0x00000000 error=0x80090008 nohash
+  sha256.wrong answer=0x00000000 error=0x80090008 nohash
+  sha256.changed answer=0x00000000 error=0x80090008 nohash
+  sha256.short answer=0x00000000 error=0x80090008 nohash
+  sha256.long answer=0x00000000 error=0x80090008 nohash
+  sha256.big answer=0x00000000 error=0x80090008 nohash
+  sha256.nooid answer=0x00000000 error=0x80090008 nohash
+ export answer=0x00000001 error=0x000004d2 size=0x00000114 same=0x00000114
+ algid answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x0000a400
+ keylen answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x00000800
+ destroy answer=0x00000001 error=0x000004d2
+ release answer=0x00000001 error=0x000004d2
+full.base answer=0x00000001 error=0x00000000
+ import answer=0x00000000 error=0x80090004 key=0x00000002
+full.enhanced answer=0x00000001 error=0x00000000
+ import answer=0x00000001 error=0x000004d2 key=0x00000001
+  md5 answer=0x00000001 error=0x000004d2
+  sha1 answer=0x00000001 error=0x000004d2
+  sha256 answer=0x00000000 error=0x80090008 nohash
+  sha384 answer=0x00000000 error=0x80090008 nohash
+  sha512 answer=0x00000000 error=0x80090008 nohash
+  sha256.wrong answer=0x00000000 error=0x80090008 nohash
+  sha256.changed answer=0x00000000 error=0x80090008 nohash
+  sha256.short answer=0x00000000 error=0x80090008 nohash
+  sha256.long answer=0x00000000 error=0x80090008 nohash
+  sha256.big answer=0x00000000 error=0x80090008 nohash
+  sha256.nooid answer=0x00000000 error=0x80090008 nohash
+ export answer=0x00000001 error=0x000004d2 size=0x00000114 same=0x00000114
+ algid answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x0000a400
+ keylen answer=0x00000001 error=0x000004d2 size=0x00000004 value=0x00000800
+ destroy answer=0x00000001 error=0x000004d2
+ release answer=0x00000001 error=0x000004d2
+cryptaessig: end

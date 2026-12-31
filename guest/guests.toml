@@ -9883,6 +9883,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptaessig"
+about = "PROV_RSA_AES などの提供者で RSA の公開鍵を読み SHA-2 の署名を確かめるゲスト (`guest/cryptaessig.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptsha2"
 about = "暗号のサービスの SHA-256・SHA-384・SHA-512 と名前のある提供者を確かめるゲスト (`guest/cryptsha2.c`)。"
 golden = true
