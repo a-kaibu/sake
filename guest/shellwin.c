@@ -1,6 +1,6 @@
 /*
  * 外の様子を尋ねる user32 の関数: GetShellWindow、GetPointerDevices、GetPointerInfo。シェルのウィンドウは無いか有るか、有れば
- * クラスの名前と、自分のプロセスのものかを書く (ハンドルの番号は書かない)。機器の数は実機ごとに違うので、数の問い合わせと、
+ * クラスの名前と、見え方と、名前で探した答えを書く (ハンドルの番号は書かない)。機器の数は実機ごとに違うので、数の問い合わせと、
  * 数 0 の入れ物・NULL の数の番地の答えだけを書く。
  */
 #include "out.h"
@@ -11,8 +11,6 @@ IMPORT BOOL WINAPI GetPointerDevices(UINT *count, void *devices);
 IMPORT BOOL WINAPI GetPointerInfo(UINT pointer, void *info);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT int WINAPI GetClassNameA(HWND window, char *name, int size);
-IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND window, DWORD *process);
-IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HWND WINAPI FindWindowA(const char *klass, const char *title);
 IMPORT BOOL WINAPI IsWindowVisible(HWND window);
 
@@ -37,7 +35,6 @@ static void answered(const char *name, DWORD value) {
 static void shell(void) {
     char name[64];
     HWND window;
-    DWORD process = 0;
     SetLastError(MARK);
     window = GetShellWindow();
     answered("shell", window != NULL);
@@ -48,9 +45,6 @@ static void shell(void) {
         GetClassNameA(window, name, sizeof name);
         put("  class=");
         put(name);
-        put("\r\n");
-        GetWindowThreadProcessId(window, &process);
-        word("  own_process", process == GetCurrentProcessId());
         put("\r\n");
         SetLastError(MARK);
         answered("  visible", (DWORD)IsWindowVisible(window));

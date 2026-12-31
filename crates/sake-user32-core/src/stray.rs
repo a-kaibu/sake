@@ -10,6 +10,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::User32Case;
+use crate::window::SHELL;
 
 /// ウィンドウの表に無くても、Windows では本当のウィンドウである番号。
 pub trait Handles {
@@ -75,11 +76,13 @@ pub fn missing(handles: &(impl Handles + ?Sized), hwnd: Hwnd, value: u32) -> Res
 /// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の最後のエラー。ERROR_INVALID_WINDOW_HANDLE を作るのはここだけ。
 ///
 /// # 契約
-/// - 拒む: コンボボックスの開く一覧と既定の IME のウィンドウ (その API で使うのを測っていない)
+/// - 拒む: コンボボックスの開く一覧、シェルのウィンドウ、既定の IME のウィンドウ (その API で使うのを測っていない)
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(only_unknown_handles_are_missing) @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 pub fn absent(handles: &(impl Handles + ?Sized), hwnd: Hwnd) -> Result<WinError, User32Case> {
     if handles.combo_list(hwnd) {
         Err(User32Case::ComboListWindow)
+    } else if hwnd.0 == SHELL {
+        Err(User32Case::ShellWindowOtherUse)
     } else if handles.ime_window(hwnd) {
         Err(User32Case::ImeWindowOtherUse)
     } else {
