@@ -3894,6 +3894,124 @@ static const DWORD ps_p_texld_r_after_if[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
+/* pow の書く先が底の元。 */
+static const DWORD ps_pow_same_base[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000020u, 0x800F0000u, 0x80000000u, 0x80000001u, /* op 0x20 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* lrp の書く先が二つ目の元。 */
+static const DWORD ps_lrp_second_same[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000012u, 0x800F0001u, 0x80E40000u, 0x80E40001u, 0xA0E40000u, /* op 0x12 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40001u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m4x4 の違う書く先。 */
+static const DWORD ps_m4x4_wrong_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000014u, 0x80070002u, 0x80E40000u, 0xA0E40000u, /* op 0x14 */
+    3, 0x02000001u, 0x80070800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x80080800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m4x3 の違う書く先。 */
+static const DWORD ps_m4x3_wrong_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000015u, 0x80030002u, 0x80E40000u, 0xA0E40000u, /* op 0x15 */
+    3, 0x02000001u, 0x80030800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x80080800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x4 の違う書く先。 */
+static const DWORD ps_m3x4_wrong_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000016u, 0x80070002u, 0x80E40000u, 0xA0E40000u, /* op 0x16 */
+    3, 0x02000001u, 0x80070800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x80080800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x3 の違う書く先。 */
+static const DWORD ps_m3x3_wrong_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000017u, 0x80030002u, 0x80E40000u, 0xA0E40000u, /* op 0x17 */
+    3, 0x02000001u, 0x80030800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x80080800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x2 の違う書く先。 */
+static const DWORD ps_m3x2_wrong_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000018u, 0x80010002u, 0x80E40000u, 0xA0E40000u, /* op 0x18 */
+    3, 0x02000001u, 0x80010800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x80080800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* setp の書く先が r0。 */
+static const DWORD ps_setp_temp_dest[] = {
+    1, 0xFFFF0300u, /* 版 */
+    4, 0x0301005Eu, 0x800F0000u, 0xA0E40000u, 0x80E40001u, /* setp r0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* oC0 へ log。 */
+static const DWORD ps_log_mixed_out[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x0200000Fu, 0x800F0800u, 0x80E40000u, /* op 0x0F */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* oC[aL]。 */
+static const DWORD ps_relative_output[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Bu, 0xF0E40800u, 0xF0E40000u, /* loop aL, i0 */
+    4, 0x03000001u, 0x800F2800u, 0xF0E40800u, 0xA0E40000u, /* mov oC[aL], c0 */
+    1, 0x0000001Du, /* endloop */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 符号を逆にした入力。 */
+static const DWORD ps_input_neg[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0800u, 0x91E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
 static const DWORD ps_long_add[] = {
     4, 0x03000002u, 0x800F0800u, 0xA0E40000u, 0x80E40000u, /* op 0x02 */
     1, 0x0000FFFFu, /* end */
@@ -4289,5 +4407,16 @@ static const PS3SHADER SHADERS[] = {
     {"ps_dyn_p_texld_plain", ps_dyn_p_texld_plain},
     {"ps_dyn_p_dsx_input", ps_dyn_p_dsx_input},
     {"ps_p_texld_r_after_if", ps_p_texld_r_after_if},
+    {"ps_pow_same_base", ps_pow_same_base},
+    {"ps_lrp_second_same", ps_lrp_second_same},
+    {"ps_m4x4_wrong_mask", ps_m4x4_wrong_mask},
+    {"ps_m4x3_wrong_mask", ps_m4x3_wrong_mask},
+    {"ps_m3x4_wrong_mask", ps_m3x4_wrong_mask},
+    {"ps_m3x3_wrong_mask", ps_m3x3_wrong_mask},
+    {"ps_m3x2_wrong_mask", ps_m3x2_wrong_mask},
+    {"ps_setp_temp_dest", ps_setp_temp_dest},
+    {"ps_log_mixed_out", ps_log_mixed_out},
+    {"ps_relative_output", ps_relative_output},
+    {"ps_input_neg", ps_input_neg},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
