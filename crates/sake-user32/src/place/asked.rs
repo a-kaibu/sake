@@ -86,8 +86,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
             return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
         }
         crate::child::shift::covers_old(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
-        // 左上か大きさの片方だけを替える子は、親を描き直す列 (guest/movetree.golden)。
-        alone = ctx.dll().parent_of(hwnd).filter(|_| (now.left, now.top) == (left, top) || now.size() == target.size());
+        alone = crate::child::shift::shown::repaints(ctx.dll(), hwnd, now, target);
     }
     ctx.dll_mut().placing.insert(hwnd, target);
     // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。
@@ -106,10 +105,15 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
             let copied = if discards(ctx.dll(), hwnd) { SWP_NOCOPYBITS } else { 0 };
             let (calc, flags) = (calc | copied, flags | copied);
             let after = sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after: HWND_TOP, flags, since: client }, Check::Nothing);
-            let check = if shown && alone.is_none() { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
+            // 子の枠と中を描き直す列は、前の画素を運んで描き直す所を求める ([`Check::Resize`])。
+            let paints = match alone {
+                Some(parent) => crate::child::shift::shown::repaints_child(ctx.dll(), hwnd, parent, (now, target))?,
+                None => shown,
+            };
+            let check = if paints { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
             let calculate = sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check);
             if let Some(parent) = alone {
-                crate::child::shift::shown::resized(ctx, (hwnd, parent), (now, target), [calculate, after])?
+                crate::child::shift::shown::resized(ctx.dll(), (hwnd, parent), (now, target), [calculate, after])?
             } else {
                 let mut steps = vec![calculate];
                 if shown {
