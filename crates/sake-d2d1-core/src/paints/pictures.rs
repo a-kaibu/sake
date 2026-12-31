@@ -154,6 +154,12 @@ pub fn draw_image(mut painter: Painter<'_>, (this, image, offset, rectangle, int
     if !ready(painting, this.0, Some(image.0)).map_err(refused)? {
         return DONE;
     }
+    if painting.output(image.0).is_some() {
+        if rectangle.is_some() || composite.0 != 0 || interpolation.0 > LAST_SAMPLING {
+            return Err(refused(D2d1Case::UnmeasuredEffect));
+        }
+        return super::effects::draw(painting, (this.0, image.0), offset);
+    }
     if painting.list(image.0).is_some() {
         // 記録は、元の所を渡さない SOURCE_OVER と、最も近い画素か線形の引き方を測った (guest/d2dlist.golden)。
         if rectangle.is_some() || composite.0 != 0 || interpolation.0 > LAST_SAMPLING {

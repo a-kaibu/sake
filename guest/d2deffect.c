@@ -6,9 +6,6 @@
 #include "d2dtarget.h"
 
 #define CONTEXT_DRAW_IMAGE 83
-#define EFFECT_SET_VALUE 9
-#define EFFECT_SET_INPUT 14
-#define EFFECT_GET_OUTPUT 18
 
 static void *context, *texture, *shades, *many;
 
@@ -16,6 +13,15 @@ static void drawn(const char *name, void *image, const float *offset) {
     begin(context);
     clear(context, 0.25f, 0.5f, 0.75f, 1.0f);
     SLOT(CALL5, context, CONTEXT_DRAW_IMAGE)(context, (DWORD)image, (DWORD)offset, 0, 0, 0);
+    line(name, end(context));
+    texture_rows(name, texture, 8, 6, BGRA);
+}
+
+/* 補間を線形にして、画素のちょうど重なる置き方で描く。 */
+static void drawn_linear(const char *name, void *image, const float *offset) {
+    begin(context);
+    clear(context, 0.25f, 0.5f, 0.75f, 1.0f);
+    SLOT(CALL5, context, CONTEXT_DRAW_IMAGE)(context, (DWORD)image, (DWORD)offset, 0, 1, 0);
     line(name, end(context));
     texture_rows(name, texture, 8, 6, BGRA);
 }
@@ -130,7 +136,7 @@ static void measure(void) {
     static const DWORD matrix_id[4] = {0x921F03D6u, 0x47DF641Cu, 0xBBB42D85u, 0x11AE5361u};
     static const DWORD properties[4] = {BGRA, PREMULTIPLIED, 0, 0};
     static const float offset[2] = {2.0f, 1.0f};
-    static const float floods[][4] = {{1.0f, 0.0f, 0.0f, 1.0f}, {0.2f, 0.4f, 0.6f, 0.5f}, {1.5f, -0.5f, 0.3f, 0.7f}, {0.0f, 0.0f, 0.0f, 0.0f}};
+    static const float floods[][4] = {{1.0f, 0.0f, 0.0f, 1.0f}, {0.2f, 0.4f, 0.6f, 0.5f}, {1.5f, -0.5f, 0.3f, 0.7f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.5f, 0.25f, 0.0f, 0.0f}};
     static const float matrices[][20] = {
         {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
         {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0},
@@ -170,6 +176,7 @@ static void measure(void) {
             drawn("matrix", image, NULL);
         }
         drawn("matrix.shifted", image, offset);
+        drawn_linear("matrix.linear", image, offset);
         release_line("matrix.image.release", image);
         release_line("matrix.release", colored);
     }
