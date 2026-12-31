@@ -17,13 +17,13 @@ use super::vtables;
 use super::Dxgi;
 use sake::end::End;
 pub(crate) use sake::win::step::ended;
-use sake::guest::Va;
 use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::vtables as d3d11;
 use crate::d3d11::store::Memory;
-use crate::d3d11::{Kind as Child, device::Device};
+use crate::d3d11::Kind as Child;
+use sake_d3d11_core::object::device::Device;
 use sake::win::error::WinError;
 use sake::win::ole32::com::Interface;
 use sake::win::state;
@@ -120,13 +120,6 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
         }
     }
     Ok(())
-}
-
-/// ゲストの `addr` へ `bytes` を書く。
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, &[u8]) -> Result<(), End>)]
-pub(crate) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    use sake::win::abi::{self, Guest};
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported(api, DxgiCase::BadPointer)
 }
 
 /// 面 `face` の仮想関数の表。

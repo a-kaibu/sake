@@ -14,7 +14,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
 use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
-use super::transfer::{Exchanges, Goal, Journey, Line, Pumped};
+use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
 use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
 const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
@@ -189,7 +189,7 @@ proptest! {
         } else {
             [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat()
         };
-        let journey = Journey { session: 4, target: SERVER, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() };
+        let journey = Journey { session: 4, target: Destination { host: b"127.0.0.1".to_vec(), port: SERVER.port }, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() };
         let World { exchanges, net, .. } = &mut world;
         let started = exchanges.start(&mut Line { net, process: process(), now: 0, changed: false }, 8, journey);
         prop_assert!(started);
