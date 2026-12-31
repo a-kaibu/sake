@@ -7,7 +7,7 @@ use super::head::{Broken, Head};
 use super::response::Response;
 
 fn composed<'a>(verb: &'a [u8], path: &'a [u8], headers: &'a [Header], body: &'a [u8]) -> Composed<'a> {
-    Composed { verb, path, headers, agent: b"sake test", host: b"127.0.0.1", port: 38765, body, keep_connection: false, reload: true, leg: Leg::First, secure: false, resent: false, cookies: super::compose::Cookies::Caller, authorization: None }
+    Composed { verb, path, headers, agent: b"sake test", host: b"127.0.0.1", port: 38765, body, keep_connection: false, reload: true, leg: Leg::First, secure: false, resent: false, cookies: super::compose::Cookies::Caller, authorization: None , conditions: &[]}
 }
 
 #[test]

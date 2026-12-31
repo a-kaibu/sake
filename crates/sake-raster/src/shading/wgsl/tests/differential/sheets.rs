@@ -30,8 +30,8 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
     let reaches = proptest::array::uniform2(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
     let range = (-2.0f32..3.0, -1.0f32..6.0);
     let border = proptest::array::uniform4(-0.5f32..1.5);
-    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 4096)).prop_map(
-        |(texels, (width, height, count, stack), blends, reach, (bias, (least, most)), border, noise)| {
+    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 4096), any::<bool>()).prop_map(
+        |(texels, (width, height, count, stack), blends, reach, (bias, (least, most)), border, noise, truncates)| {
             let (mut layers, mut offset) = (Vec::new(), 0usize);
             for _ in 0..stack {
                 let mut levels = Vec::new();
@@ -50,7 +50,7 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
                 layers.push(levels);
             }
             let bytes = noise.iter().copied().take(offset).collect();
-            let texture = Texture { memory: Contents::of(Vec::new()), texels, layers };
+            let texture = Texture { memory: Contents::of(Vec::new()), texels, layers, truncates };
             Sheets { texture, bytes, sampler: Sampler { reduction: Reduction::Weighted, blends, reach, bias, range: [least, most], border, anisotropy: 1 } }
         },
     )

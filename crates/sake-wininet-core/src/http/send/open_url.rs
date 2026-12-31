@@ -99,7 +99,7 @@ fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strin
     let connection = state.wire.handles.insert(Entry { parent: net.0, timeouts, context: context.0, node })?;
     let node = Node::Request {
         verb: b"GET".to_vec(), path, secure: secure || flags.0 & SECURE != 0, headers: Vec::new(), flags: flags.0,
-        security: super::super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(),
+        security: super::super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(), report: None, revalidating: false,
     };
     Ok(Ok(state.wire.handles.insert(Entry { parent: connection, timeouts, context: context.0, node })?))
 }

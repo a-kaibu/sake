@@ -79,6 +79,8 @@ pub struct Texture {
     pub texels: Texels,
     /// 見える枚ごとの、見える段の面 (大きい順)。一枚のテクスチャは一枚の並び。どの枚も段の数は同じ。
     pub layers: Vec<Vec<Slab>>,
+    /// 8 ビットの線形の標本の端数を切り捨てるか ([`Recipe::passes_through`] のシェーダーが、混ぜずに 8 ビットの描く先へ書くとき)。
+    pub truncates: bool,
 }
 
 impl Texture {

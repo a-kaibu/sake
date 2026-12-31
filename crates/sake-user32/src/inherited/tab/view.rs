@@ -21,16 +21,15 @@ use crate::syscolor::system_color;
 /// TCM_ADJUSTRECT (wParam 0): 番地 `address` の長方形を中身の長方形にして 0。
 ///
 /// # 契約
-/// - 拒む: 見出しが無いか、寸法を決めていないか、長方形を読み書きできなければ `End`
+/// - 拒む: 寸法を決めていないか、長方形を読み書きできなければ `End`
 /// - 後: [`inner`] の長方形を書いて 0 @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests tabown::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読んだ後で書けずに止まる
 pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, address: u32) -> Result<Reply, End> {
     let tab = state_of(ctx.dll_mut(), holder)?;
-    if tab.items.is_empty() {
-        return Err(unsupported(API, User32Case::DerivedControlState));
-    }
-    let (owner, font, themed) = (tab.owner, tab.font, tab.themed);
+    let (owner, font, themed, vacant) = (tab.owner, tab.font, tab.themed, tab.items.is_empty());
     let (height, row) = match owner {
+        // 見出しが無ければ行の高さを取らず、四方を縁だけ縮める (guest/tabown.golden の vacant)。
+        _ if vacant => (0, sake_user32_core::shapes::TAB_EDGE),
         Some(owner) => (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, sake_user32_core::shapes::TAB_EDGE),
         None => (needs::font_height(ctx, API, font)?, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA }),
     };
@@ -79,18 +78,24 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
     Ok((items, font))
 }
 
-/// TCM_GETITEMRECT: `index` 番目の見出しの長方形を `out` に書いて TRUE。
+/// TCM_GETITEMRECT: `index` 番目の見出しの長方形を `out` に書いて TRUE。自分で描くタブの無い見出しは、下だけが行の高さの長方形を書いて
+/// FALSE (guest/tabown.golden の past end と vacant)。
 ///
 /// # 契約
-/// - 拒む: [`layout`] の拒むもの、範囲の外、書けない番地なら `End`
-/// - 後: 長方形を書いて TRUE @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 拒む: [`layout`] の拒むもの、自分で描かないタブの範囲の外、書けない番地なら `End`
+/// - 後: 上の長方形を書いて TRUE か FALSE @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 測った後で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
 pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) -> Result<Reply, End> {
     let (items, _) = layout(ctx, holder)?;
-    let &rect = items.get(sake::guest::host_len(index)).ok_or(unsupported(API, User32Case::TabItemForm))?;
+    let (rect, found) = if let Some(&rect) = items.get(sake::guest::host_len(index)) {
+        (rect, TRUE)
+    } else {
+        let height = state_of(ctx.dll_mut(), holder)?.owner.and_then(owner::Owner::height);
+        ([0, 0, 0, height.ok_or(unsupported(API, User32Case::TabItemForm))?], 0)
+    };
     write_rect_at(ctx, API, out, rect)?;
-    Ok(Reply::Return(TRUE))
+    Ok(Reply::Return(found))
 }
 
 /// WM_PAINT (wParam の DC): タブを描いて 0。

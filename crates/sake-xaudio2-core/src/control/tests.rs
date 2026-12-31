@@ -10,12 +10,17 @@ use super::effects::{GetParameters, SetParameters, Switch};
 use super::mixing::{SetChannelVolumes, SetFilter, SetOutputFilter, SetOutputMatrix, SetVolume};
 use super::playing::{Cut, ExitLoop, SetRate, SetRatio, Start, Stop, Submit};
 use super::*;
+use super::resting::{Resting, StopEngine as Halting, Unregister};
+use super::routing::{SetOutputVoices, sends_at};
+use crate::engine::Sender;
+use crate::format::Speakers;
 use super::engine::{AddRef, Commit, DebugConfiguration, DeviceCount, DeviceDetails, Initialize, Performance, Register, StartEngine, any_owner, owner};
 use crate::args::{CreateFlags, DeviceIndex, EngineRef, ListenerRef, Processor};
 use crate::args::{ByteCount, ChannelCount, EffectIndex, OperationArg, PlayFlags, SampleRate, VoiceRef};
 use crate::engine::{Engine, Idling};
 use crate::quantum::Quantum;
 use crate::state::Generation;
+use crate::units::Channels;
 use crate::voice::tests::pcm_source;
 
 const VOICE: u32 = 100;
@@ -96,5 +101,35 @@ proptest! {
         for answer in answers {
             prop_assert!(answer.is_ok() || matches!(answer, Err(Halt::Refused(_))));
         }
+    }
+
+    #[test]
+    fn prop_output_voices_answer(count in 0u32..4, to: u32, flags in 0u32..3) {
+        let mut engines = BTreeMap::new();
+        engines.insert(ENGINE, instance());
+        let mut memory: BTreeMap<u32, u8> = (DATA..DATA + 64).map(|at| (at, 0)).collect();
+        Guest::sole(&mut memory).write_words(Va::new(DATA), &[count, DATA + 8, flags, to]).expect("mapped");
+        let sender = Sender { stage: None, channels: Channels::new(2).expect("two"), speakers: Speakers::Usual, fixed: None };
+        let engine = &engines.get(&ENGINE).expect("engine").engine;
+        let read = sends_at(&mut Guest::sole(&mut memory), engine, Va::new(DATA), sender);
+        prop_assert!(read.is_ok() || matches!(read, Err(Halt::Refused(_) | Halt::Fault(_))));
+        let mut state = (engines, memory);
+        let answer = run::<SetOutputVoices>(&mut state, (VoiceRef(VOICE), Va::new(0)));
+        prop_assert!(answer.is_ok() || matches!(answer, Err(Halt::Refused(_))));
+    }
+
+    #[test]
+    fn prop_resting_waits_only_during_a_pass(listener: u32) {
+        let mut engines = BTreeMap::new();
+        engines.insert(ENGINE, instance());
+        let mut memory: BTreeMap<u32, u8> = BTreeMap::new();
+        let (unknowns, voices, services) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let thread = ThreadId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1));
+        let view = Controlling { guest: Guest::sole(&mut memory), engines: &mut engines, unknowns: &unknowns, voices: &voices, services: &services, now: Time(0), thread };
+        let stopped = Resting::<Halting>::start(view, (EngineRef(ENGINE),));
+        prop_assert!(matches!(stopped, Ok(Step::Done(_))));
+        let view = Controlling { guest: Guest::sole(&mut memory), engines: &mut engines, unknowns: &unknowns, voices: &voices, services: &services, now: Time(0), thread };
+        let removed = Resting::<Unregister>::start(view, (EngineRef(ENGINE), ListenerRef(listener)));
+        prop_assert!(matches!(removed, Ok(Step::Done(_))));
     }
 }

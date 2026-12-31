@@ -7,6 +7,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
+use super::head::Head;
 use super::strings::{Kind, Output, deliver, deliver_word, put, read, shaped, word};
 use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, done, refuse};
 use crate::WininetCase;
@@ -95,7 +96,8 @@ fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32,
     }
     let Some(Entry { node: Node::Request { verb, path, headers, sent, response, .. }, .. }) = state.wire.handles.get(request) else { return Ok(Err(WinError::INVALID_HANDLE)) };
     let fixed = |value: &[u8]| Ok(Ok(Found { value: value.to_vec(), header: false }));
-    if let Some(head) = response.as_ref().filter(|_| !request_side) {
+    let answered: Option<&Head> = response.as_deref();
+    if let Some(head) = answered.filter(|_| !request_side) {
         return match code {
             VERSION => fixed(&head.version),
             STATUS_CODE => fixed(head.status.to_string().as_bytes()),

@@ -64,7 +64,7 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 前: `blocks` の最初が入口 @caller
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
-pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>) -> Option<Vec<u8>> {
+pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, path: super::MemoryPath) -> Option<Vec<u8>> {
     // 継続先のブロックの番号。
     let resume_at = continuation.and_then(|plan| blocks.iter().position(|block| block.start().long() == plan.target.get())).filter(|at| *at != 0);
     let returns = |block: &Block<M>| continuation.is_some_and(|plan| plan.returns.iter().any(|start| start.get() == block.start().long()));
@@ -97,7 +97,7 @@ pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], w
         let index = order.original(emitted, blocks.len());
         let (way, (_, full)) = (ways.get(index)?, through.get(index)?);
         let (block, count) = (sketch.block, sketch.count);
-        let mut writer = sketch.draw(&room, code, Some(&shared))?;
+        let mut writer = sketch.draw(&room, code, Some(&shared), path)?;
         if emitted == 0 {
             writer.begin(memory, &entries);
             writer.region_entry(&shared, reads_flags);

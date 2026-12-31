@@ -140,11 +140,12 @@ proptest! {
 
     /// 標本・流れ・描画の状態の、装置に無い番号は知らない番号。
     #[test]
-    fn known_numbers_end_where_the_hardware_ends(number in any::<u32>(), state in 0..14u32) {
-        prop_assert_eq!(Key::Texture(number).known(), number < SAMPLERS);
+    fn known_numbers_end_where_the_hardware_ends(number in prop_oneof![0..300u32, any::<u32>()], state in 0..14u32) {
+        let sampled = number < SAMPLERS || (256..261).contains(&number);
+        prop_assert_eq!(Key::Texture(number).known(), sampled);
         prop_assert_eq!(Key::Stream(number).known(), number < STREAMS);
-        prop_assert!(!Key::Sampler(number, state).known() || number < SAMPLERS);
-        prop_assert!(!Key::Render(number).known() || number < 210);
+        prop_assert!(!Key::Sampler(number, state).known() || sampled);
+        prop_assert_eq!(Key::Render(number).known(), sake_num::host_len(number) < super::RENDER_STATES.len());
     }
 
     /// 頂点の並びは、状態に据えて読むと同じもので返る。

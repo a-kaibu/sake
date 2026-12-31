@@ -75,7 +75,7 @@ fn cached_reach_matches_recursive_walk() {
     fn reference(table: &Table<u32, Input, NoVector>, a: Value) -> Option<u32> {
         match table.node(a)? {
             Node::Const(k) => Some(k),
-            Node::Bin(Bin::And, x, y) => table.constant(x).or_else(|| table.constant(y)),
+            Node::Bin(Bin::And, x, y) => Some(reference(table, x).unwrap_or(u32::MAX) & reference(table, y).unwrap_or(u32::MAX)),
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => Some(1),
             Node::Un(..) => Some(63),
             Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => Some(reference(table, x)? | reference(table, y)?),
@@ -201,7 +201,6 @@ fn roots_marked_during_remap_match_the_independent_root_walk() {
     check(broken);
 }
 
-
 /// 同じ値の定数マスクだけを一つにまとめる。異なる入力の値は共有しない。
 #[test]
 fn masks_of_one_value_merge_without_merging_distinct_values() {
@@ -277,4 +276,36 @@ fn masks_of_one_value_merge_without_merging_distinct_values() {
         crate::x64::Input::Reg(sake_x64::Reg::Rax),
         crate::x64::Input::Reg(sake_x64::Reg::Rcx),
     ]);
+}
+
+/// 定数でない積でも、引数の立てうるビットの共通部分だけが立つ。
+#[test]
+fn intersection_of_nonliteral_bounds_removes_redundant_masks() {
+    use crate::ir::{Bin, Kind};
+    use crate::isa::{Entry, Isa, Word};
+
+    fn check<M: Isa>() {
+        let mut table: Table<M::Word, M::Input, M::Lanes> = Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(0), zero: None, one: None, full: false };
+        let mut inputs = M::Input::all().filter(|input| input.kind() == Kind::Word);
+        let x = table.add(Node::Input(inputs.next().unwrap()));
+        let y = table.add(Node::Input(inputs.next().unwrap()));
+        let mask = table.constant_value(0xff);
+        let other_mask = table.constant_value(0xff00);
+        let low = table.bin(Bin::And, x, mask);
+        let high = table.bin(Bin::And, y, other_mask);
+        let joined = table.bin(Bin::And, low, y);
+        assert_eq!(table.reach(joined), M::Word::from(0xff));
+        assert_eq!(table.bin(Bin::And, joined, mask), joined);
+        let disjoint = table.bin(Bin::And, low, high);
+        assert_eq!(table.reach(disjoint), M::Word::from(0));
+        assert_eq!(table.bin(Bin::And, disjoint, mask), disjoint);
+        let masked = table.bin(Bin::And, joined, other_mask);
+        assert_eq!(table.constant(masked), Some(M::Word::from(0)));
+        let unknown = table.bin(Bin::And, x, y);
+        assert_eq!(table.reach(unknown), M::Word::MAX);
+        assert_ne!(table.bin(Bin::And, unknown, mask), unknown);
+    }
+    check::<crate::isa::X86>();
+    check::<crate::x64::X64>();
+    check::<crate::arm64::Arm64>();
 }

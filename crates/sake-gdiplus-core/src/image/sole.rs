@@ -112,12 +112,12 @@ pub(crate) fn finish(mut state: State<'_>, next: Waiting, reply: Option<Vec<u32>
         Err(status) => return Ok(Step::Done(answer(status))),
     };
     let Some(sheet) = state.sheets.held.get(&shared) else { return Err(Halt::Broken(lost())) };
-    let (from, palette, resolution) = (sheet.plane, sheet.palette.clone(), sheet.resolution);
+    let (from, palette, resolution, flags) = (sheet.plane, sheet.palette.clone(), sheet.resolution, sheet.flags);
     let plane = Plane { scan0: block, ..next.plane };
     copy(&mut state, &from, &plane)?;
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        sheet.resolution = resolution;
+        (sheet.resolution, sheet.flags) = (resolution, flags);
     }
     if leave(state.sheets, state.pixels, shared).map_err(Halt::Broken)?.is_some() {
         return Err(Halt::Broken(lost()));

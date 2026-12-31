@@ -216,12 +216,15 @@ struct Shape {
     limit: BlockLimit,
     rounding: Rounding,
     regions: Regions,
+    memory_path: super::MemoryPath,
 }
 
 /// 翻訳したブロックの置き場と、実行器。
 pub struct WideTranslator<I, E, M> {
     shelf: Shelf<E, M, Addr64, WidePage, Content>,
     profile: Profile,
+    /// 新しく翻訳するブロックのメモリへの経路。置いてあるブロックを全て捨てる時だけ変える。
+    memory_path: super::MemoryPath,
     /// 新しく翻訳するブロックが、不正確の印について仮定すること。一度立ったら、印の立った形だけを作る。
     rounding: Rounding,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
@@ -235,7 +238,7 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、翻訳の形 `profile` と上限 `limits` の、何も置いていない統括 @test(x64_runs_match_the_reference_at_every_budget)
     pub const fn new(engine: E, profile: Profile, limits: Limits) -> WideTranslator<I, E, M> {
-        WideTranslator { shelf: Shelf::new(engine, limits), profile, rounding: Rounding::Exact, head: None, isa: PhantomData }
+        WideTranslator { shelf: Shelf::new(engine, limits), profile, memory_path: super::MemoryPath::Guarded, rounding: Rounding::Exact, head: None, isa: PhantomData }
     }
 
     /// 実行した命令の内訳。
