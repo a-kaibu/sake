@@ -6,7 +6,7 @@ use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::{Pending, device, done, operation, resumed};
 use super::values::{ACTIVE, ID, Property};
-use super::{AudioCase, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::objects::Thing;
 
 /// eRender。
@@ -52,7 +52,7 @@ fn get_id(state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<Step<Wan
     if out.get() == 0 {
         return Ok(done(E_POINTER));
     }
-    Ok(Step::Ask(Wanting::Text { bytes: ID.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), value: false }, Pending::Id { out: out.get() }))
+    Ok(Step::Ask(Wanting::Block { bytes: ID.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), of: Block::Id }, Pending::Id { out: out.get() }))
 }
 
 /// 終端 `this` の変わらない語 `word` を `out` へ書く。
@@ -80,5 +80,5 @@ fn get_value(mut state: Endpoints<'_>, (this, key, out): (ComObject, Va, Va)) ->
     let set = refuse_fault(state.guest.read::<16>(key), AudioCase::UnreadableArgument)?;
     let number = refuse_fault(state.guest.read::<4>(key.wrapping_add(16)), AudioCase::UnreadableArgument)?;
     let property = Property::of(&set, u32::from_le_bytes(number)).ok_or(Halt::Refused(AudioCase::Property.into()))?;
-    Ok(Step::Ask(Wanting::Text { bytes: property.text().encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), value: true }, Pending::Value { out: out.get(), clears: property.error().is_some() }))
+    Ok(Step::Ask(Wanting::Block { bytes: property.text().encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), of: Block::Value }, Pending::Value { out: out.get(), clears: property.error().is_some() }))
 }
