@@ -120,7 +120,7 @@ fn expected(plan: &Plan) -> Linking<'static> {
         let value = Value::Bind { import: number, addend: bind.addend.cast_unsigned() };
         fixups.extend(slots(bind.run).map(|slot| Fixup { at: address(slot), value }));
     }
-    Linking { libraries: vec![Library { name: b"/a", weak: false }, Library { name: b"/b", weak: false }], imports, fixups }
+    Linking { libraries: vec![Library { name: b"/a", weak: false }, Library { name: b"/b", weak: false }], imports, fixups, thread_local: None }
 }
 
 fn tables(plan: &Plan) -> [Vec<u8>; 4] {
