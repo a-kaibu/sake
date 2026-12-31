@@ -7,7 +7,7 @@ mod pixel;
 mod pixel11;
 mod registers;
 mod vertex;
-mod vertex3;
+mod sm3;
 
 #[cfg(kani)]
 mod proofs;
@@ -33,6 +33,30 @@ pub enum Stage {
 }
 
 impl Stage {
+    /// 元の番号 `index` が `most` を超えた誤り。頂点は二つ、ピクセルは一つの番号で報告する。
+    ///
+    /// # 契約
+    /// - 後: 段ごとの誤り @test(sake::guests d3d9ps3::the_default_host_matches_windows)
+    fn out_of_range(self, index: u32, place: &str, most: u32) -> Vec<Fault> {
+        let text = format!("Invalid reg num: {index} for {place} source param. Max allowed for this type is {most}.");
+        match self {
+            Stage::Vertex => vec![Fault::new(0x2AB, text.clone()), Fault::new(0x2AF, text)],
+            Stage::Pixel => vec![Fault::new(0x167, text)],
+        }
+    }
+
+    /// 段ごとの値。頂点なら `vertex`、ピクセルなら `pixel`。
+    ///
+    /// # 契約
+    /// - 後: 段に合う方 @test(sake::guests d3d9ps3::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn pick<T: Copy>(self, vertex: T, pixel: T) -> T {
+        match self {
+            Stage::Vertex => vertex,
+            Stage::Pixel => pixel,
+        }
+    }
+
     /// 版の語 `word` の段。
     ///
     /// # 契約
@@ -57,6 +81,8 @@ pub enum Model {
     Vertex20,
     /// vs_3_0。
     Vertex30,
+    /// ps_3_0。
+    Pixel30,
     /// ps_1_1。
     Pixel11,
     /// ps_2_0。
@@ -88,6 +114,7 @@ pub const fn version(word: u32) -> Option<Version> {
         0xFFFE_0101 => Some(Version::Known(Model::Vertex11)),
         0xFFFE_0200 => Some(Version::Known(Model::Vertex20)),
         0xFFFE_0300 => Some(Version::Known(Model::Vertex30)),
+        0xFFFF_0300 => Some(Version::Known(Model::Pixel30)),
         0xFFFF_0101 => Some(Version::Known(Model::Pixel11)),
         0xFFFF_0200 => Some(Version::Known(Model::Pixel20)),
         _ if word >> 16 == 0xFFFF && word >> 8 & 0xFF > 3 => Some(Version::AbsentPixel { major: word >> 8 & 0xFF, minor: word & 0xFF }),
@@ -107,8 +134,9 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
     match model {
         Model::Vertex20 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
-        Model::Vertex30 if head & reserved(head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => None,
+        Model::Vertex30 if head & reserved(Stage::Vertex, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Pixel30 if head & reserved(Stage::Pixel, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 | Model::Pixel30 => None,
         Model::Vertex11 => match head {
             DEF | DEFI => Some(5),
             DCL | 0x01 | 0x06 | 0x07 | 0x0E | 0x0F => Some(2),
@@ -126,9 +154,11 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
 }
 
-/// vs_3_0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
-const fn reserved(opcode: u32) -> u32 {
+/// 3.0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
+const fn reserved(stage: Stage, opcode: u32) -> u32 {
     match opcode {
+        // ピクセルの texld は投影と偏りを持てる。
+        0x42 if matches!(stage, Stage::Pixel) => 0xE0FC_0000,
         0x29 | 0x2D | 0x5E => 0xF0F8_0000,
         0x19..=0x1F | 0x26..=0x28 | 0x2A..=0x2C | 0x2F | 0x30 | 0x51 | 0x60 => 0xF0FF_0000,
         _ => 0xE0FF_0000,
