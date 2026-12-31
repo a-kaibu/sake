@@ -52,6 +52,11 @@ impl<S: Store> Files<S> {
 }
 
 impl Table {
+    /// 最後の記述子の閉じた相手 `id` を忘れる。
+    pub(crate) fn unwatch(&mut self, id: u64) {
+        self.watched_processes.remove(&id);
+    }
+
     /// 相手 `id` の、待たずにできること。
     pub(crate) fn watched_ready(&self, id: u64) -> Answer<Ready> {
         let read = self.watched_processes.get(&id).ok_or(Failure::Broken("指すプロセスが無い"))?.ended;

@@ -201,7 +201,7 @@ impl Table {
                 self.watchers.remove(&id);
                 return;
             }
-            Target::Process(id) => return drop(self.watched_processes.remove(&id)),
+            Target::Process(id) => return self.unwatch(id),
             Target::Route(id) => {
                 self.routes.remove(&id);
                 self.datagrams.close(id);
