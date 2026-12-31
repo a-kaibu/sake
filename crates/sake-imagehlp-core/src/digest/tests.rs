@@ -4,7 +4,7 @@ use super::headers::Headers;
 use super::{Cut, pieces, plan};
 
 /// 節の中身の位置を持つ、小さな像。
-fn image(sections: &[(&[u8], u32, u32, u32)], directories: &[(usize, u32, u32)], length: usize) -> Vec<u8> {
+pub(super) fn image(sections: &[(&[u8], u32, u32, u32)], directories: &[(usize, u32, u32)], length: usize) -> Vec<u8> {
     let mut file = vec![0; length];
     let put = |file: &mut [u8], at: usize, value: u32| file.get_mut(at..at.saturating_add(4)).unwrap().copy_from_slice(&value.to_le_bytes());
     file.get_mut(..2).unwrap().copy_from_slice(b"MZ");
