@@ -21,6 +21,7 @@ static const char SOURCE[] =
     "float4 shifted_(float4 p : SV_Position) : SV_Target { uint i = uint(p.x) + 4 * uint(p.y); return t.Load(AT[i], int2(1, -1)); }\n"
     "float4 layers_(float4 p : SV_Position) : SV_Target { uint i = uint(p.x) + 4 * uint(p.y); return a.Load(int4(AT[i].xy, int(i % 4) - 1, AT[i].z)); }\n"
     "float4 volume_(float4 p : SV_Position) : SV_Target { uint i = uint(p.x) + 4 * uint(p.y); return v.Load(int4(AT[i].xy, int(i % 5) - 1, AT[i].z)); }\n"
+    "float4 taken_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, float2(p.x * 0.23 - 0.1, p.y * 0.31 - 0.2), p.x * 0.3); }\n"
     "struct OUT { float4 place : SV_Position; float4 color : COLOR; };\n"
     "OUT level_(float4 p : POSITION, float4 uv : TEXCOORD0) { OUT o; o.place = p; o.color = t.SampleLevel(s, uv.xy, uv.z); return o; }\n"
     "OUT loaded_(float4 p : POSITION, float4 uv : TEXCOORD0) { OUT o; o.place = p; o.color = t.Load(int3(uv.xy * 8.0, uv.z)); return o; }\n"
@@ -100,7 +101,7 @@ void entry(void) {
     static const char *const VERTEX_NAMES[] = {"level_", "loaded_"};
     static DWORD SAMPLER[13] = {0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0x7f7fffff};
     static const DWORD FILTERS[] = {0, 0x15};
-    void *pixels[5], *flat, *vertex_shaders[2], *samplers[2];
+    void *pixels[5], *flat, *vertex_shaders[2], *samplers[2], *taken;
     TARGET to;
     HANDLE module;
     const void *code;
@@ -115,6 +116,11 @@ void entry(void) {
         code = build(ENTRIES[which], "ps_4_0", &size);
         pixels[which] = shader(code, size);
     }
+    code = build("taken_", "ps_4_0", &size);
+    taken = shader(code, size);
+    SAMPLER[0] = 0x15;
+    must("sampler", DEV(MAKE, DEVICE3_CREATE_SAMPLER_STATE)(device, SAMPLER, &samplers[1]));
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &samplers[1]);
     to = target(4, 4, 2);
     for (format = 0; format < MANY(FORMATS); format++) {
         resources(filled(FORMATS[format], 1), NULL, NULL);
@@ -126,6 +132,10 @@ void entry(void) {
             whole(0.5f, 0, 0, 1, 1, 0, 0);
             show(PLANE[which], &to, 1);
         }
+        clear(&to, 7, 7, 7, 7);
+        use(taken);
+        whole(0.5f, 0, 0, 1, 1, 0, 0);
+        show("taken", &to, 1);
     }
     resources(NULL, NULL, NULL);
     clear(&to, 7, 7, 7, 7);
