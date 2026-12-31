@@ -21,30 +21,21 @@ fn popup(id: u32, sub: u32) -> Item {
     Item { sub: Some(sub), ..plain(id) }
 }
 
-/// 覚えた長方形の数が項目と違うか、題名の欄のあるウィンドウで計っていない項目がある行は並べ直す (Windows 実機
-/// guest/menulazy.golden)。
-#[test]
-fn a_bar_is_stale_when_its_row_differs_from_the_menu() {
-    let item = |measured| Item { measured, ..plain(1) };
-    for captioned in [false, true] {
-        for measured in [[false, false], [true, false], [false, true], [true, true]] {
-            for laid in 0..4 {
-                let menu = Menu { items: measured.iter().map(|&m| item(m)).collect(), ..Menu::default() };
-                let want = laid != 2 || (captioned && measured != [true, true]);
-                assert_eq!(menu.stale(laid, captioned), want, "laid={laid} captioned={captioned} measured={measured:?}");
-            }
-        }
+proptest! {
+    /// 覚えた長方形の数が項目と違うか、題名の欄のあるウィンドウで計っていない項目がある行は並べ直す (Windows 実機
+    /// guest/menulazy.golden)。
+    #[test]
+    fn a_bar_is_stale_when_its_row_differs_from_the_menu(measured in proptest::collection::vec(any::<bool>(), 0..5), laid in 0..6usize, captioned: bool) {
+        let menu = Menu { items: measured.iter().map(|&m| Item { measured: m, ..plain(1) }).collect(), ..Menu::default() };
+        let want = laid != measured.len() || (captioned && measured.contains(&false));
+        prop_assert_eq!(menu.stale(laid, captioned), want);
     }
-}
 
-/// 長方形を問う並べ直しの旗は、並べた印と非活性の印だけ (Windows 実機 guest/menulazy.golden)。
-#[test]
-fn a_rect_query_flags_the_bar_without_the_frame_bit() {
-    for laid_out in [false, true] {
-        for inactive in [false, true] {
-            let want = if laid_out { 0x800 } else { 0 } | if inactive { 0x10 } else { 0 };
-            assert_eq!(Bar { laid_out, inactive }.bare_flags(), want, "laid_out={laid_out} inactive={inactive}");
-        }
+    /// 長方形を問う並べ直しの旗は、並べた印と非活性の印だけ (Windows 実機 guest/menulazy.golden)。
+    #[test]
+    fn a_rect_query_flags_the_bar_without_the_frame_bit(laid_out: bool, inactive: bool) {
+        let want = if laid_out { 0x800 } else { 0 } | if inactive { 0x10 } else { 0 };
+        prop_assert_eq!(Bar { laid_out, inactive }.bare_flags(), want);
     }
 }
 
