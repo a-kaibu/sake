@@ -27,8 +27,9 @@ impl Discipline {
     /// 元側が一字 `byte` を書いた。従属側の前面のプロセスグループに送るシグナルがあれば返す。
     ///
     /// # 契約
-    /// - 後: Linux の端末の行の扱いと同じ @test(sake-linux-core tty::tests::input_is_handled_like_linux)
+    /// - 後: Linux の端末の行の扱いと同じ @test(sake-tty-core tests::input_is_handled_like_linux)
     pub fn receive(&mut self, termios: &Termios, byte: u8) -> Option<Signaled> {
+        self.release();
         let mut byte = byte;
         if termios.input_has(termios::ISTRIP) {
             byte &= 0x7F;
@@ -43,7 +44,7 @@ impl Discipline {
         let is = |which| byte != 0 && byte == termios.character(which);
         if termios.input_has(termios::IXON) {
             if is(Control::Start) {
-                self.stopped = false;
+                self.resume();
                 return None;
             }
             if is(Control::Stop) {
@@ -51,7 +52,7 @@ impl Discipline {
                 return None;
             }
             if termios.input_has(termios::IXANY) {
-                self.stopped = false;
+                self.resume();
             }
         }
         if termios.local(Local::SIGNALS) {
@@ -89,12 +90,10 @@ impl Discipline {
     /// シグナルの字。`NOFLSH` でなければ、読んでいない入力と出力を捨てる。
     fn interrupt(&mut self, termios: &Termios, byte: u8) {
         if !termios.local(Local::NO_FLUSH) {
-            self.line.clear();
-            self.ready.clear();
-            self.output.clear();
-            self.erasing = false;
+            self.discard_input();
+            self.discard_output();
         }
-        self.stopped = false;
+        self.resume();
         if termios.local(Local::ECHO) {
             self.finish_erasing(termios);
             self.echo(termios, byte);

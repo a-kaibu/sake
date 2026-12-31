@@ -1,5 +1,6 @@
 mod buffered;
 mod enumerating;
+mod forcing;
 mod making;
 
 use sake_ordered::BTreeMap;
@@ -90,8 +91,8 @@ impl Desk for &mut FakeDesk {
         Some(Read { overflowed: self.queued > want, items })
     }
 
-    fn image_base(&self, at: u32) -> bool {
-        at == 0x40_0000
+    fn image_of(&self, at: u32) -> Option<u32> {
+        (0x40_0000..0x50_0000).contains(&at).then_some(0x40_0000)
     }
 
     fn event(&self, handle: Handle) -> Option<ObjectId> {
