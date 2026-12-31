@@ -4,23 +4,25 @@
 //! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
 
 mod open_url;
+mod reading;
 mod request;
 
 pub use open_url::{Opening, OpenUrlA, OpenUrlW};
+pub use reading::{QueryDataAvailable, ReadFile, Reading, Waiting};
 
 use sake_save::Save;
-use sake_winapi::args::{Flags, Number};
+use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
-use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::strings::{Kind, put};
+use super::cache::Cache;
+use super::strings::Kind;
 use super::transfer::{Exchanges, Goal, Line, Pumped};
 use crate::auth::Vault;
 use crate::cookie::Jar;
 use request::Verdict;
-use super::{Entry, FALSE, Hinternet, Node, TRUE, Wire, case, done, refuse};
+use super::{FALSE, Hinternet, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// 通信の頼み。
@@ -48,6 +50,8 @@ pub struct Sending<'a> {
     pub jar: &'a mut Jar,
     /// 認証の覚え。
     pub vault: &'a mut Vault,
+    /// URL キャッシュ。
+    pub cache: &'a mut Cache,
     /// 今 (FILETIME)。
     pub wall: u64,
 }
@@ -61,6 +65,7 @@ impl Sending<'_> {
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
             jar: self.jar,
             vault: self.vault,
+            cache: self.cache,
             wall: self.wall,
         }
     }
@@ -143,11 +148,15 @@ impl Operation for SendRequestA {
                         return Ok(Step::Done(Answer::fail(error, FALSE)));
                     }
                     Some(After::Follow) => {
-                        request::follow(&mut state, next.request)?;
+                        if let Some(error) = request::follow(&mut state, next.request)? {
+                            return Ok(Step::Done(Answer::fail(error, FALSE)));
+                        }
                         next = Sent { after: None, ..next };
                     }
                     Some(After::Answer) => {
-                        request::again(&mut state, next.request, next.body, next.length)?;
+                        if let Some(error) = request::again(&mut state, next.request, next.body, next.length)? {
+                            return Ok(Step::Done(Answer::fail(error, FALSE)));
+                        }
                         next = Sent { after: None, ..next };
                     }
                     None => match request::received(&mut state, next.request, next.hops, next.answers == 0)? {
@@ -158,105 +167,6 @@ impl Operation for SendRequestA {
                         Verdict::Answer => next = Sent { answers: next.answers.saturating_add(1), after: Some(After::Answer), ..next },
                     },
                 },
-            }
-        }
-    }
-}
-
-/// 要求のハンドルで、送った後でなければ、最後のエラー。
-fn sent(state: &Sending<'_>, request: u32) -> Result<Option<WinError>, Halt> {
-    match state.wire.handles.get(request) {
-        None => Ok(Some(WinError::INVALID_HANDLE)),
-        Some(Entry { node: Node::Request { response: Some(_), .. }, .. }) => Ok(None),
-        Some(Entry { node: Node::Request { .. }, .. }) => Err(case(WininetCase::UnmeasuredSend)),
-        Some(_) => Ok(Some(WinError::code::<12018>())),
-    }
-}
-
-/// `InternetReadFile(要求, 入れ物, 大きさ, 読んだ数)`。
-pub struct ReadFile;
-
-/// [`ReadFile`] の続き。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Reading {
-    request: u32,
-    buffer: Va,
-    length: u32,
-    count: Va,
-}
-
-impl Operation for ReadFile {
-    type Args = (Hinternet, Va, Number, Va);
-    type State<'a> = Sending<'a>;
-    type Ask = NetAsk;
-    type Next = Reading;
-
-    fn start(mut state: Sending<'_>, (request, buffer, length, count): Self::Args) -> Result<Step<NetAsk, Reading>, Halt> {
-        if count.get() == 0 {
-            return Ok(Step::Done(refuse(WinError::INVALID_PARAMETER)));
-        }
-        // 要求でないハンドルでは数の置き場所に触らない
-        if let Some(error) = sent(&state, request.0)? {
-            return Ok(Step::Done(Answer::fail(error, FALSE)));
-        }
-        put(&mut state.wire.guest, count, &[0; 4])?;
-        Self::resume(state, Reading { request: request.0, buffer, length: length.0, count }, ())
-    }
-
-    fn resume(mut state: Sending<'_>, next: Reading, (): ()) -> Result<Step<NetAsk, Reading>, Halt> {
-        let length = sake_num::host_len(next.length);
-        match driven(&mut state, next.request, Goal::Body(length), next)? {
-            Err(step) => Ok(step),
-            Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
-            Ok(_) => {
-                let flight = state.exchanges.flight(next.request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
-                let bytes = flight.response.take(length);
-                state.wire.guest.write(next.buffer, &bytes)?;
-                let count = sake_num::len32(bytes.len()).ok_or_else(|| case(WininetCase::LongText))?;
-                put(&mut state.wire.guest, next.count, &count.to_le_bytes())?;
-                Ok(Step::Done(done()))
-            }
-        }
-    }
-}
-
-/// `InternetQueryDataAvailable(要求, 数, 旗, 呼び出し側の値)`。
-pub struct QueryDataAvailable;
-
-/// [`QueryDataAvailable`] の続き。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Waiting {
-    request: u32,
-    count: Va,
-}
-
-impl Operation for QueryDataAvailable {
-    type Args = (Hinternet, Va, Flags, SizeT);
-    type State<'a> = Sending<'a>;
-    type Ask = NetAsk;
-    type Next = Waiting;
-
-    fn start(state: Sending<'_>, (request, count, _, _): Self::Args) -> Result<Step<NetAsk, Waiting>, Halt> {
-        if let Some(error) = sent(&state, request.0)? {
-            return Ok(Step::Done(Answer::fail(error, FALSE)));
-        }
-        Self::resume(state, Waiting { request: request.0, count }, ())
-    }
-
-    fn resume(mut state: Sending<'_>, next: Waiting, (): ()) -> Result<Step<NetAsk, Waiting>, Halt> {
-        match driven(&mut state, next.request, Goal::Some, next)? {
-            Err(step) => Ok(step),
-            Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
-            Ok(_) => {
-                let flight = state.exchanges.flight(next.request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
-                let there = sake_num::len32(flight.response.available()).ok_or_else(|| case(WininetCase::LongText))?;
-                // チャンクの返事の初めの問いだけは、最後のエラーを 0 にする。
-                let first = !flight.asked && flight.response.chunked();
-                flight.asked = true;
-                if next.count.get() != 0 {
-                    put(&mut state.wire.guest, next.count, &there.to_le_bytes())?;
-                }
-                Ok(Step::Done(if first { done() } else { Answer::new(TRUE) }))
             }
         }
     }

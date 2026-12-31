@@ -31,7 +31,6 @@ sake_core::cases! {
         UnmeasuredSend = "測っていない形の HTTP の送受信",
         FileTransferUrl = "InternetOpenUrl の ftp: と file:",
         UnmeasuredResponse = "測っていない形の HTTP の返事",
-        CachedResponse = "キャッシュから返る要求",
         Redirects = "たどる先のある返事",
         Authentication = "認証を求める返事",
         AsynchronousSession = "INTERNET_FLAG_ASYNC の送受信",
