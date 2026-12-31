@@ -6,6 +6,8 @@
 //! 引き伸ばしが 1 なら真ん中の一点、2 以下なら真ん中から (引き伸ばし - 1) / 2 だけ前後の二点、それより大きければ
 //! 引き伸ばし / (使う上限 + 1) ごとに使う上限の数の点。二つ目より後の点は、前の点の座標 (テクスチャ全体を 1 とする単位) に
 //! 一歩を単精度で足して置く (座標が大きいと丸めが積もる。guest/d3d11anisofar.golden)。段ごとに点を同じ重みで足してから、段を混ぜる。
+//! 渡した傾き (sample_d) では跡が画素ごとに違うので、2×2 の組に引き伸ばしが 2 より大きい画素があれば、組の全ての画素が
+//! 使う上限の数の点を使う (guest/d3d11grad.golden の skew_ と mix_)。
 
 use super::*;
 use super::mixing::across;
@@ -23,6 +25,8 @@ pub(super) struct Footprint {
     ratio: f32,
     /// 引き伸ばしが 2 より大きいときの点の数。
     most: u16,
+    /// 同じ 2×2 の組に引き伸ばしが 2 より大きい画素があるか。あれば組の全ての画素が同じ数の点を使う。
+    crowded: bool,
 }
 
 /// 取り方の上限 `limit` 以下の一番大きい 2 の冪。
@@ -43,7 +47,7 @@ const fn power_below(limit: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の段と引き伸ばし @test(footprints_follow_the_longer_step)
-fn footprint(across: [f32; 2], down: [f32; 2], limit: u8) -> Footprint {
+pub(super) fn footprint(across: [f32; 2], down: [f32; 2], limit: u8) -> Footprint {
     let square = |[x, y]: [f32; 2]| x * x + y * y;
     let [first, second] = [square(across), square(down)];
     let ([x, y], length) = if second >= first { (down, second) } else { (across, first) };
@@ -51,9 +55,13 @@ fn footprint(across: [f32; 2], down: [f32; 2], limit: u8) -> Footprint {
     let [dx, dy] = down;
     let area = (ax * dy - ay * dx).abs();
     let most = power_below(limit);
+    // 傾きが無い (長さが 0 に潰れる) か、長さと面積がどちらも無限になる跡は、0 番の段を一点で読む (guest/d3d11grad.golden の still_)。
+    if length <= 0.0 || (length / area).is_nan() {
+        return Footprint { lod: math::level(0.0), direction: [0.0, 0.0], ratio: 1.0, most, crowded: false };
+    }
     let along = length.sqrt();
     let ratio = (length / area).min(along).min(f32::from(most)).max(1.0);
-    Footprint { lod: math::level(length / (ratio * ratio)), direction: [x / along, y / along], ratio, most }
+    Footprint { lod: math::level(length / (ratio * ratio)), direction: [x / along, y / along], ratio, most, crowded: ratio > 2.0 }
 }
 
 impl Footprint {
@@ -62,7 +70,9 @@ impl Footprint {
     /// # 契約
     /// - 後: 冒頭の規則の数 @test(footprints_follow_the_longer_step)
     pub(super) fn count(&self) -> u16 {
-        if self.ratio <= 1.0 {
+        if self.crowded {
+            self.most
+        } else if self.ratio <= 1.0 {
             1
         } else if self.ratio <= 2.0 {
             2
@@ -158,6 +168,22 @@ pub(super) fn footprints(at: &Register, size: [f32; 2], limit: u8) -> [Footprint
         }
     }
     made
+}
+
+/// 渡した傾きの跡の点の数を、2×2 の画素の組でそろえる。
+///
+/// # 契約
+/// - 後: 組のどれかが引き伸ばし 2 より大きければ、組の全てが上限の数の点を使う @test(sake::guests d3d11grad::the_default_host_matches_windows)
+pub(super) fn crowd(found: &mut [Footprint; LANES]) {
+    for left in (0..ACROSS).step_by(2) {
+        let quad = [left, left.saturating_add(1), left.saturating_add(ACROSS), left.saturating_add(ACROSS).saturating_add(1)];
+        let crowded = quad.iter().any(|&at| found.get(at).is_some_and(|own| own.ratio > 2.0));
+        for at in quad {
+            if let Some(own) = found.get_mut(at) {
+                own.crowded = crowded;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
