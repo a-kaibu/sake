@@ -11,14 +11,13 @@ pub(crate) use sake_d3d11_core::object::Kind;
 
 use kome::Resource;
 
-use sake_d3d11_core::faces::{Face, Iid, Shape};
+use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;
-use super::{Dxgi, E_NOINTERFACE};
+use super::Dxgi;
 use sake::end::End;
 pub(crate) use sake::win::step::ended;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
@@ -26,11 +25,10 @@ use crate::d3d11::vtables as d3d11;
 use crate::d3d11::store::Memory;
 use crate::d3d11::{Kind as Child, device::Device};
 use sake::win::error::WinError;
-use sake::win::ole32::com::{Interface, S_OK};
+use sake::win::ole32::com::Interface;
 use sake::win::state;
 mod table;
 mod methods;
-pub(crate) use methods::*;
 
 /// `kind` のオブジェクトを、見せる参照 0 で作る (内の参照だけで生きる物)。
 pub(crate) fn place(dxgi: &mut Dxgi, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<Id, End> {
@@ -122,31 +120,6 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
         }
     }
     Ok(())
-}
-
-/// オブジェクト `id` の、`iid` に答える面を `out` へ書き、参照を一つ増やす。
-///
-/// # 契約
-/// - 拒む: 測っていない IID、書けない出力先なら `End`
-/// - 後: 答えれば S_OK で面の番地、答えなければ E_NOINTERFACE で NULL を書く @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
-    let name = read_iid(ctx, api, iid.get())?;
-    let shape = ctx.dll().shape(id)?;
-    if name.is_some_and(|name| shape.unported(name)) {
-        return Err(unsupported(api, DxgiCase::Direct3d10Interface));
-    }
-    let answered = if name == Some(Iid::DxgiKeyedMutex) { ctx.dll().keyed(id).then_some(Face::KeyedMutex) } else { name.and_then(|name| shape.answer(name)) };
-    let addr = match answered {
-        Some(answered) => {
-            ctx.dll_mut().retain(id)?;
-            face(ctx, id, answered)?
-        }
-        None => 0,
-    };
-    put(ctx, api, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(if addr == 0 { E_NOINTERFACE } else { S_OK }))
 }
 
 /// ゲストの `addr` へ `bytes` を書く。
