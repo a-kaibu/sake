@@ -39,6 +39,13 @@ const SYSTEM: &str = "system32";
 pub trait Directories {
     /// 呼んだプログラムのメモリ。
     fn guest(&mut self) -> Guest<'_>;
+    /// 0 で終わる ANSI の道筋の名前を読む。`limit` バイトの中に 0 が無ければ `None`。
+    ///
+    /// # Errors
+    /// 終端か上限までに読めない番地があればその失敗。
+    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
+        self.guest().c_string(name, limit)
+    }
     /// 既定の ANSI コードページ。
     fn code_page(&self) -> CodePage;
     /// 現在のディレクトリ。

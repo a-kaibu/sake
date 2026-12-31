@@ -949,6 +949,20 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipexif"
+about = "密度と Exif の解像度を持つ JPEG を読んだ絵の、解像度の旗と大きさを省いた描画を測るゲスト (`guest/gdipexif.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipres"
+about = "画像の解像度の取得と指定の答え、写しと流れから読んだ絵の解像度を測るゲスト (`guest/gdipres.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipfile"
 about = "ファイルから絵を読む関数の、状態・最後のエラー・開いている間の共有の条件・読んだ絵の値を測るゲスト (`guest/gdipfile.c`)。"
 golden = true
@@ -2357,6 +2371,21 @@ codepage = 1252
 [[guest]]
 name = "x64setfont"
 about = "x64 の guest/setfont.c (`guest/x64setfont.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "childdef"
+about = "子ウィンドウの位置と大きさに CW_USEDEFAULT と負の値を渡すゲスト (`guest/childdef.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64childdef"
+about = "x64 の guest/childdef.c (`guest/x64childdef.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -7413,6 +7442,11 @@ about = "持ち主つきの道具のウィンドウとその隠れた子の番�
 golden = true
 
 [[guest]]
+name = "showtree"
+about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
+golden = true
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true
@@ -8331,6 +8365,18 @@ exit = 42
 [[guest]]
 name = "exticon"
 about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnumbers"
+about = "実行ファイルとアイコンのファイルの、番号ごとの ExtractIconA のゲスト (`guest/iconnumbers.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnone"
+about = "アイコンの組の無い資源を持つ実行ファイルの ExtractIconA のゲスト (`guest/iconnone.c`)。"
 golden = true
 exit = 42
 
@@ -10179,6 +10225,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlist"
+about = "Direct2D の描画命令の記録 (command list) を DrawImage で再生するゲスト (`guest/d2dlist.c`)。"
 golden = true
 exit = 42
 
@@ -15562,6 +15614,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetforms"
+about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetpage"
 about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
 golden = true
@@ -16962,6 +17020,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetcache"
+about = "wininet の URL キャッシュ: 覚える返事、返す時と問い直す時の条件、304 の重ね方、旗、覚えを捨てる要求と返事 (`guest/wininetcache.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -17164,4 +17229,9 @@ codepage = 1252
 [[guest]]
 name = "d3d11sheets"
 about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11filterfine"
+about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
 golden = true

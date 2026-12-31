@@ -7,7 +7,7 @@ use sake_winapi::step::Operation;
 use super::messages::{
     IDCANCEL, IDOK, PSBTN_APPLYNOW, PSBTN_CANCEL, PSBTN_OK, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_COMMAND, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, opening, placing, refused, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, opening, placing, refused, switching, words};
 use crate::cases::Comctl32Case;
 
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
@@ -24,8 +24,8 @@ impl Operation for SheetProc {
         let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number.0 {
             WM_INITDIALOG => {
-                let [instance, caption, callback, page, list, pages, wide, start, larger] = words::<9>(&mut state.guest, pointer)?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0 };
+                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned] = words::<11>(&mut state.guest, pointer)?;
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned };
                 call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
             }
             // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。
@@ -58,6 +58,7 @@ impl Operation for SheetProc {
 /// - 後: 次の呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows)
 pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedure {
     match next {
+        Next::Gathering(stage) => gathering::resumed(&mut state, stage, reply),
         Next::Opening(stage) => opening::resumed(&mut state, stage, reply),
         Next::Placing(stage) => placing::resumed(&mut state, stage, reply),
         Next::Activation(stage) => activation::resumed(&mut state, stage, reply),

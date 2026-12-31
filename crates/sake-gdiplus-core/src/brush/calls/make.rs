@@ -115,7 +115,7 @@ fn copy(guest: &mut sake_winapi::guest::Guest<'_>, sheets: &mut Sheets, (from, c
     let Some(key) = sheets.add(plane, Palette::default(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     let target = Side { plane, corner: (0, 0), palette: Palette::default() };
     turn_area(guest, Way::Read, (&source, &target), sake_geom::Size { width: plane.width, height: plane.height })?;
-    Ok(Image { sheet: key })
+    Ok(Image::of(key))
 }
 
 /// 絵の属性 `attributes` を通した絵は扱わない。

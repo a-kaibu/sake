@@ -105,7 +105,7 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 後: 子は番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
-    pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, end: End) -> Result<(), End> {
+    pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
         let leader = self.dismiss(memories, &mut task)?;
         // (先に終わったか、ここで終わらせた長のスレッドが、受け取られるまで残る)
         let own = match (leader, task.process.departed) {
@@ -113,6 +113,8 @@ impl<M: Machine> Processes<M> {
             (None, None) => task.own,
         };
         self.tasks.remove(pid);
+        // (終わるプロセスのセマフォの操作を戻す)
+        self.ipc.semaphores.exit(pid, now);
         let attached = self.attached_groups(Some(task.process.member()));
         // (終わるセッションの長は、制御端末を手放す)
         if pid == task.process.member().session {

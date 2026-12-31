@@ -46,7 +46,10 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
     let alone = seen.iter().any(|part| part.start == entry && part.targets().any(|target| target == entry));
     if starts.len() == 1 && continuation.is_none() && !alone {
         let mut finder = Finder::<A, P, F> { entry, page: P::holding(entry), gate, outline };
-        return finder.lower().unwrap_or_else(|| Selection { starts: finder.ahead(), continuation: None });
+        if let Some(selection) = finder.lower() {
+            return selection;
+        }
+        return Selection { starts: finder.ahead(), continuation: None };
     }
     Selection { starts, continuation }
 }

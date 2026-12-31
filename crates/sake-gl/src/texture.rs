@@ -8,6 +8,7 @@ mod mipmap;
 pub mod table;
 pub mod blend;
 pub mod cloth;
+pub mod direct;
 pub mod coords;
 pub mod level;
 pub mod library;

@@ -214,3 +214,26 @@ fn cold_x64_runs_enter_only_where_blocks_start() {
     let stats = pair.jit.stats();
     assert_eq!((stats.fallbacks.cold, stats.fallbacks.unplaced), (2, 2), "{stats:?}");
 }
+
+/// 共有しない実行では import だけの形を使い、実行を始め直せば前の形を残さない。
+#[test]
+fn wide_memory_path_changes_only_between_empty_caches() {
+    use sake_wasm::wide::MemoryPath;
+    let mut pair = program(jit(0, Limits::DEFAULT), &calling_loop(), false);
+    let start = pair.cpu;
+    let mut lengths = Vec::new();
+    for path in [MemoryPath::ImportOnly, MemoryPath::Guarded, MemoryPath::ImportOnly] {
+        match path {
+            MemoryPath::ImportOnly => pair.jit.forget_with_memory(path),
+            MemoryPath::Guarded => pair.jit.forget(),
+        }
+        assert_eq!((pair.jit.blocks(), pair.jit.bytes()), (0, 0));
+        pair.cpu = start;
+        pair.cpu.set_reg(Reg::Rcx, 50);
+        assert_eq!(pair.run("メモリへの経路", None, 10_000).steps, 350);
+        assert!(pair.jit.blocks() > 0);
+        lengths.push(pair.jit.bytes());
+    }
+    assert!(lengths[0] < lengths[1]);
+    assert_eq!(lengths[0], lengths[2]);
+}

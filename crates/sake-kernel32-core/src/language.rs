@@ -1,8 +1,8 @@
 //! `VerLanguageNameA`・`W` の言語の名前と、受け取り先に書くバイト。
 //!
-//! 名前は CI の Windows (windows-2025) が 65536 個の言語 ID に返した答えそのままである。英語の画面は guest/verlangids.golden、
-//! 日本語の画面は日本語の言語パックを入れてスレッドの画面の言語を日本語にして測った。表に無い ID は、画面の言語の「名前の無い言語」。
+//! 名前は CI の Windows が 65536 個の言語 ID に返した答え (英語は guest/verlangids.golden、日本語は言語パックを入れた画面)。表に無い ID は「名前の無い言語」。
 
+pub mod calls;
 mod japanese;
 
 use sake_num::{Absent, OrAbsent as _};

@@ -135,3 +135,25 @@ impl Operation for CreateLayer {
         placed(maker.guest, next, address)
     }
 }
+
+/// ID2D1DeviceContext::CreateCommandList。
+pub struct CreateCommandList;
+
+impl Operation for CreateCommandList {
+    type Args = (ComObject, Va);
+    type State<'a> = Maker<'a>;
+    type Ask = Keeping;
+    type Next = Placed;
+
+    /// # 契約
+    /// - 拒む: 描画先でない。NULL の出力先は物を作ってから書いて access violation
+    /// - 後: 空の記録を頼む @test(sake_d2d1_core::made::tests::lists::command_lists_start_empty) @test(sake::guests d2dlist::the_default_host_matches_windows)
+    fn start(maker: Maker<'_>, (this, out): Self::Args) -> Made {
+        let device = device(&maker, this)?;
+        ask(device, Kept::List, out)
+    }
+
+    fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
+        placed(maker.guest, next, address)
+    }
+}

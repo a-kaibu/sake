@@ -1,24 +1,23 @@
 //! 塗りと線の描き方 (Clear、Fill*、Draw*)。ブラシと図形を引くのは殻で、[`Painting`] で頼む。
 
-use sake_vector::blend;
-use sake_vector::figure::{Figure, Outline};
-use sake_vector::form::IGNORED;
-use sake_vector::image::Image;
+use sake_vector::figure::Figure;
+use sake_vector::image::{Image, Pixel};
 use sake_vector::paint::{Canvas, Placed};
 use sake_vector::queue::Step;
 use sake_vector::real::Real;
 use sake_vector::scene::WRONG_STATE;
 use sake_vector::stroke::Stroke;
-use sake_winapi::args::{ComObject, Hbitmap};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::canvases::Target;
 use crate::canvases::clips::{Targets, drawable};
 use crate::References;
+use crate::lists::Lists;
 use crate::cases::{D2d1Case, WRONG_DOMAIN, WRONG_FACTORY};
 use crate::drawing::{given, refused, words};
 
+mod fills;
 mod layers;
 mod lines;
 mod pictures;
@@ -26,6 +25,7 @@ mod rules;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub use fills::{clear, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
 pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 pub use rules::{Renderer, draw_strikethrough, draw_underline};
@@ -35,7 +35,7 @@ pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer,
 const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;
 
 /// 描画先と、描くのに使う物を引く。
-pub trait Painting: Targets + References {
+pub trait Painting: Targets + References + Lists {
     /// 番地 `at` の装置の物が属する装置。
     fn device_of(&self, at: u32) -> Option<u32>;
     /// ブラシ `brush` で描けない訳の HRESULT。描けるブラシとブラシでない物は `None`。
@@ -44,6 +44,12 @@ pub trait Painting: Targets + References {
     ///
     /// 装置の物でない。
     fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case>;
+    /// 単色のブラシ `brush` の、濃さを掛けた色。
+    ///
+    /// # Errors
+    ///
+    /// 単色でないブラシは記録できない。
+    fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case>;
     /// 番地 `at` の図形を作った工場と形。閉じていない道を含めば形は `None`。
     ///
     /// # Errors
@@ -159,14 +165,6 @@ fn paint(painting: &mut dyn Painting, this: u32, plan: impl FnOnce(&dyn Painting
     DONE
 }
 
-/// 図形 `figure` をブラシ `brush` で塗る。
-fn fill(painting: &mut dyn Painting, this: u32, brush: u32, figure: &Figure) -> Result<Answer, Halt> {
-    paint(painting, this, |painting, canvas| {
-        let placed = canvas.shape(figure).map_err(D2d1Case::from)?;
-        painting.inked(brush, canvas, placed.into_iter().collect())
-    })
-}
-
 /// 番地 `from` の `WORDS` 個の数を読んで、描けるなら `true` と数を返す。
 fn drawn<const WORDS: usize>(painter: &mut Painter<'_>, this: u32, from: Va, used: u32) -> Result<Option<[Real; WORDS]>, Halt> {
     given(&[from])?;
@@ -197,73 +195,4 @@ pub fn drawable_shape<T: Painting + ?Sized>(painting: &mut T, Shaped { target: t
         return Ok(None);
     }
     Ok(figure)
-}
-
-/// ID2D1RenderTarget::Clear。
-///
-/// # 契約
-/// - 拒む: 描画先でないか、描けない形式
-/// - 後: 切り抜きの中を色 (NULL なら全て 0) で塗る。透けを見ない描画先は、レイヤーの外では透けを 1 にする @test(sake_d2d1_core::paints::tests::clearing_and_filling_queue_steps) @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dlayer::the_default_host_matches_windows)
-pub fn clear(mut painter: Painter<'_>, (this, color): (ComObject, Va)) -> Result<Answer, Halt> {
-    let color = if color.get() == 0 { [0; 4] } else { words::<4>(&mut painter.guest, color)? };
-    let [red, green, blue, alpha] = color.map(Real::from_bits);
-    if !ready(painter.painting, this.0, None).map_err(refused)? {
-        return DONE;
-    }
-    let held = target(painter.painting, this.0).map_err(refused)?;
-    // レイヤーの中は透けを持つので、透けを見ない描画先でも色の透けのまま塗る (guest/d2dlayer.golden の layer.clear)。
-    let alpha = if held.format.alpha == IGNORED && !held.queue.layered() { Real::ONE } else { alpha };
-    paint(painter.painting, this.0, |_, canvas| Ok(vec![Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area)]))
-}
-
-/// ID2D1RenderTarget::FillRectangle。
-///
-/// # 契約
-/// - 拒む: 描画先かブラシでないか、NULL の長方形、測っていない使い方
-/// - 後: 長方形をブラシで塗る @test(sake_d2d1_core::paints::tests::clearing_and_filling_queue_steps) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-pub fn fill_rectangle(mut painter: Painter<'_>, (this, rect, brush): (ComObject, Va, ComObject)) -> Result<Answer, Halt> {
-    let Some(rect) = drawn::<4>(&mut painter, this.0, rect, brush.0)? else { return DONE };
-    paint(painter.painting, this.0, |painting, canvas| {
-        let placed = canvas.place(rect).map_err(D2d1Case::from)?;
-        painting.inked(brush.0, canvas, placed.into_iter().collect())
-    })
-}
-
-/// ID2D1RenderTarget::FillRoundedRectangle。
-///
-/// # 契約
-/// - 拒む: [`fill_rectangle`] と同じ
-/// - 後: 角の丸い長方形を塗る @test(sake_d2d1_core::paints::tests::clearing_and_filling_queue_steps) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-pub fn fill_rounded_rectangle(mut painter: Painter<'_>, (this, rect, brush): (ComObject, Va, ComObject)) -> Result<Answer, Halt> {
-    let Some(rounded) = drawn::<6>(&mut painter, this.0, rect, brush.0)? else { return DONE };
-    fill(painter.painting, this.0, brush.0, &Figure::of(Outline::rounded(rounded)))
-}
-
-/// ID2D1RenderTarget::FillEllipse。
-///
-/// # 契約
-/// - 拒む: [`fill_rectangle`] と同じ
-/// - 後: 楕円を塗る @test(sake_d2d1_core::paints::tests::clearing_and_filling_queue_steps) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-pub fn fill_ellipse(mut painter: Painter<'_>, (this, ellipse, brush): (ComObject, Va, ComObject)) -> Result<Answer, Halt> {
-    let Some(ellipse) = drawn::<4>(&mut painter, this.0, ellipse, brush.0)? else { return DONE };
-    fill(painter.painting, this.0, brush.0, &Figure::of(Outline::ellipse(ellipse)))
-}
-
-/// ID2D1RenderTarget::FillGeometry。
-///
-/// # 契約
-/// - 拒む: 描画先かブラシか図形でないか、測っていない使い方
-/// - 後: 不透明度のビットマップを渡せば D2DERR_INCOMPATIBLE_BRUSH_TYPES を覚える。他は図形を塗る @test(sake_d2d1_core::paints::tests::foreign_and_open_shapes_are_recorded) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-pub fn fill_geometry(painter: Painter<'_>, (this, geometry, brush, mask): (ComObject, ComObject, ComObject, Hbitmap)) -> Result<Answer, Halt> {
-    if !ready(painter.painting, this.0, Some(brush.0)).map_err(refused)? {
-        return DONE;
-    }
-    if mask.0 != 0 {
-        target(painter.painting, this.0).map_err(refused)?.record(INCOMPATIBLE_BRUSHES);
-        return DONE;
-    }
-    match drawable_shape(painter.painting, Shaped { target: this.0, geometry: geometry.0 }).map_err(refused)? {
-        Some(figure) => fill(painter.painting, this.0, brush.0, &figure),
-        None => DONE,
-    }
 }

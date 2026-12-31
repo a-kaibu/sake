@@ -57,6 +57,6 @@ pub(in crate::d2d1) struct Stops {
 pub(in crate::d2d1) fn held_stops(dll: &D2d1, this: u32) -> Result<&Stops, D2d1Case> {
     match owned(dll, this)?.1 {
         Thing::Stops(stops) => Ok(stops),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) | Thing::Layer(_) => Err(D2d1Case::NotObject),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Err(D2d1Case::NotObject),
     }
 }

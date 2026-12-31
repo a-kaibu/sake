@@ -6,10 +6,11 @@ use super::making::{create_mastering_voice_legacy, create_source_voice, create_s
 use sake_xaudio2_core::queries::{get_effect_state, get_channel_volumes, get_filter_parameters, get_frequency_ratio, get_legacy_state, get_legacy_voice_details, get_output_filter_parameters, get_output_matrix, get_volume};
 use super::state::{controlling, looking};
 use sake_xaudio2_core::control::Control;
+use sake_xaudio2_core::control::routing::SetOutputVoices;
 use sake_xaudio2_core::control::effects::{GetParameters, SetParameters, Switch};
 use sake_xaudio2_core::control::mixing::{SetChannelVolumes, SetFilter, SetOutputFilter, SetOutputMatrix, SetVolume};
 use sake_xaudio2_core::control::playing::{Cut, ExitLoop, SetRate, SetRatio, Start, Stop, Submit};
-use super::voice::{destroy_voice, set_output_voices};
+use super::voice::{destroy_voice};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -54,7 +55,7 @@ pub(crate) static IXAUDIO2SOURCEVOICE: Interface = Interface {
     name: "IXAudio2SourceVoice",
     slots: &[
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", narrow pure(looking) get_legacy_voice_details)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", narrow step(controlling) Control<SetOutputVoices>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", narrow step(controlling) Control<Switch<true>>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", narrow step(controlling) Control<Switch<false>>)),
@@ -91,7 +92,7 @@ pub(crate) static IXAUDIO2SUBMIXVOICE: Interface = Interface {
     name: "IXAudio2SubmixVoice",
     slots: &[
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", narrow pure(looking) get_legacy_voice_details)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", narrow step(controlling) Control<SetOutputVoices>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", narrow step(controlling) Control<Switch<true>>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", narrow step(controlling) Control<Switch<false>>)),
@@ -118,7 +119,7 @@ pub(crate) static IXAUDIO2MASTERINGVOICE: Interface = Interface {
     name: "IXAudio2MasteringVoice",
     slots: &[
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::GetVoiceDetails", narrow pure(looking) get_legacy_voice_details)),
-        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", set_output_voices)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetOutputVoices", narrow step(controlling) Control<SetOutputVoices>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::SetEffectChain", set_effect_chain)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::EnableEffect", narrow step(controlling) Control<Switch<true>>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2Voice::DisableEffect", narrow step(controlling) Control<Switch<false>>)),

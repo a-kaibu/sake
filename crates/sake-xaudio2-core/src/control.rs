@@ -21,6 +21,7 @@ pub mod effects;
 pub mod engine;
 pub mod mixing;
 pub mod playing;
+pub mod routing;
 #[cfg(test)]
 mod tests;
 

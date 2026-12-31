@@ -230,6 +230,9 @@ fn tell_logfont(mut state: State<'_>, (font, graphics, out): (GpFont, GpGraphics
         Ok(family) => family,
         Err(status) => return Ok(answer(status)),
     };
+    if !graphics.converts(font.unit) {
+        return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
+    }
     let em = font.length().em(graphics.page.dots());
     let (face, charset) = family.face();
     let Some(face) = write(face, state.tables.code_page) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredFaceName.into())) };

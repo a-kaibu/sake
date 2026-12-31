@@ -42,6 +42,7 @@ pub mod errno;
 pub mod futex;
 pub mod groups;
 pub mod inode;
+pub mod ipc;
 pub mod interface;
 pub mod ioctl;
 pub mod ioprio;

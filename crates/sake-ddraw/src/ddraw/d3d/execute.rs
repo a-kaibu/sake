@@ -5,28 +5,23 @@
 pub(crate) use sake_ddraw_core::scene::ExecuteBuffer;
 use sake::end::End;
 use sake::win::kernel32::vm::ended;
-use sake::guest::{PageLen, Va};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Flags};
 use sake::win::ctx::Ctx;
-use sake_ddraw_core::execute::calls::DESC_SIZE;
 use sake_ddraw_core::execute::{Data, Parts, Run, Step, run, vertex_count};
 use sake_ddraw_core::tracking::holds;
 
 use super::any_device7;
 use super::draw::draw_bytes;
-use super::early::{any_early, any_early_mut, set_state};
+use super::early::{any_early_mut, set_state};
 use super::early_draw::ready_with;
 use super::view::viewport;
-use crate::ddraw::api::{DD_OK, read_in, read_words, write_out};
+use crate::ddraw::api::{DD_OK, read_in};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::refs::{core_of, new_object};
-use crate::ddraw::vtables::IDIRECT3DEXECUTEBUFFER;
-use crate::ddraw::{Ddraw, Kind};
+use crate::ddraw::refs::core_of;
+use crate::ddraw::Ddraw;
 
-/// dwFlags の「dwBufferSize を指定した」。
-const BUFSIZE: u32 = 1;
 /// 実行の後の dsStatus.dwStatus (D3DSTATUS_ZNOTVISIBLE)。
 const AFTER_STATUS: u32 = 0x0100_0000;
 /// D3DEXECUTE_CLIPPED と D3DEXECUTE_UNCLIPPED。
@@ -43,23 +38,6 @@ fn buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Exec
 
 fn buffer_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut ExecuteBuffer, End> {
     ddraw.table.execute_buffer_mut(this).map_err(|halt| ended(api, halt))
-}
-
-/// IDirect3DDevice::CreateExecuteBuffer。大きさだけを指定した記述を受ける。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn create_execute_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice::CreateExecuteBuffer";
-    any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
-    let [length, flags, caps, size, data] = read_words(ctx, API, desc.get())?;
-    if [length, flags, caps, data, outer.0] != [DESC_SIZE, BUFSIZE, 0, 0, 0] || size == 0 {
-        return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
-    }
-    let reserved = PageLen::covering(size).ok_or(unsupported(API, DdrawCase::OtherExecuteBuffer))?;
-    let memory = super::super::needs::allocate_pixels(ctx, reserved)?.get();
-    let made = ExecuteBuffer { memory, size, locked: false, data: [0; 12] };
-    let at = new_object(ctx, &IDIRECT3DEXECUTEBUFFER, Kind::ExecuteBuffer(Box::new(made)))?;
-    write_out(ctx, API, out.get(), &at.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
 }
 
 /// 装置のビューポートで読んだ実行バッファの命令。

@@ -21,7 +21,7 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: 番号の指すずれは 0 で、四つは 2×2 の形 @test(quads_hold_their_pixel)
-    pub(super) fn quad(self, x: u32, y: u32) -> ([[f32; 2]; 4], usize) {
+    pub(crate) fn quad(self, x: u32, y: u32) -> ([[f32; 2]; 4], usize) {
         let column = x & 1;
         let (row, below) = match self {
             Rows::Flipped { height } => (height.saturating_sub(1).saturating_sub(y) & 1, -1.0),

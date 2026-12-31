@@ -1663,3 +1663,13 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - TPMPARAMS の cbSize が 20 でなければ、メニューを開かずに 0 と ERROR_INVALID_PARAMETER。
 - 避ける長方形を見ないで置いてから (右の端は画面に寄せ、下の端は作業の領域、指した点が作業の領域の下なら画面で、超えれば上に開く)、重なれば TPM_VERTICAL が無ければ横、あれば縦に動かす。左 (上) 揃えは長方形の右 (下) を先に、右 (下) 揃えは左 (上) を先に試し、入らなければ反対の側。
 - 開いた呼び出しの後の最後のエラーは 0。
+
+## CreateWindowExA の子のウィンドウの位置と大きさ (guest/childdef.c)
+
+- x が CW_USEDEFAULT なら x と y は 0、cx が CW_USEDEFAULT なら cx と cy は 0 になる (CREATESTRUCT にも見える)。
+- y だけが CW_USEDEFAULT なら、CREATESTRUCT の y は 0x80000000 のままで、ウィンドウの上は画面の -32768 になる。
+- 負の大きさ (x が指定された cy の CW_USEDEFAULT も) は CREATESTRUCT に渡したまま見え、ウィンドウの大きさは 0 になる。
+
+## 子と孫のあるウィンドウの ShowWindow (guest/showtree.golden、CI の Windows)
+
+- 見える子と孫のある隠れたウィンドウを ShowWindow で見せると、子と孫へは何も送らず、後の WM_PAINT の BeginPaint で WM_NCPAINT (1) と WM_ERASEBKGND を親から順に送る。

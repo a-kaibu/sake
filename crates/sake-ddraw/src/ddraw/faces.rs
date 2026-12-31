@@ -1,10 +1,8 @@
 //! 版ごとのインターフェイスの仮想関数の表。版の型と番地の記録は [`sake_ddraw_core::faces`]。
 
-pub(crate) use sake_ddraw_core::faces::{Direct3dVersion, DrawVersion, Known, Maker, SurfaceVersion, TextureVersion};
+pub(crate) use sake_ddraw_core::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
 
-use sake::end::End;
 use sake::win::ole32::com::Interface;
-use sake::win::state;
 
 use super::vtables::{IDIRECT3D, IDIRECT3D2, IDIRECT3D3, IDIRECT3D7, IDIRECT3DTEXTURE, IDIRECT3DTEXTURE2, IDIRECTDRAW, IDIRECTDRAW2, IDIRECTDRAW4, IDIRECTDRAW7, IDIRECTDRAWSURFACE1, IDIRECTDRAWSURFACE2, IDIRECTDRAWSURFACE3, IDIRECTDRAWSURFACE4, IDIRECTDRAWSURFACE7};
 
@@ -55,9 +53,4 @@ impl Interfaced for TextureVersion {
             Self::Second => &IDIRECT3DTEXTURE2,
         }
     }
-}
-
-/// [`Known::add`] の答え。覚える場所が無いのは内部の不変条件の違反。
-pub(crate) const fn kept(added: bool) -> Result<(), End> {
-    if added { Ok(()) } else { Err(state("一つの本体の版が多すぎる")) }
 }

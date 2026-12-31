@@ -116,7 +116,7 @@ proptest! {
         }
 
         let sheet = world.sheets.add(Plane { format, width: 1, height: 1, stride: 8, scan0: 0 }, Palette::of(format), true).unwrap();
-        world.images.insert(1, Image { sheet });
+        world.images.insert(1, Image::of(sheet));
         let from_image = get_image_graphics_context(world.state(&mut memory), (GpImage(1), OUT));
         if format.paints() {
             prop_assert_eq!(from_image, Ok(answer(Status::Ok)));

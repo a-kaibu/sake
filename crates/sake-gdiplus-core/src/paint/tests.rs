@@ -134,7 +134,7 @@ impl World {
             pixels: BTreeSet::new(),
             made: 0,
             graphics: BTreeMap::from([(1, Graphics::on(Target::Image(2)))]),
-            images: BTreeMap::from([(1, Image { sheet: source }), (2, Image { sheet: onto })]),
+            images: BTreeMap::from([(1, Image::of(source)), (2, Image::of(onto))]),
             sheets,
             brushes: BTreeMap::from([(1, Brush::Solid { color })]),
             pens: BTreeMap::from([(1, Pen::of(Spec { color, width: Real::ONE, unit: PIXEL }).expect("ペン"))]),

@@ -16,7 +16,7 @@ use crate::light::Scales;
 use crate::number::index_word;
 use crate::shape::corner::zip;
 use crate::state::Groups;
-use crate::texture::cloth::{Cloth, Worn};
+use crate::texture::cloth::{Cloth, Spot, Worn};
 
 mod write;
 pub(crate) mod programmed;
@@ -268,13 +268,14 @@ impl<'a> Pen<'a> {
             return;
         };
         let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
+        let spot = Spot { x: fragment.x, y: fragment.y, height: self.frame.size().1 };
         let color = match &self.over {
-            None => cloth.dressed(color, worn, fragment.figure),
+            None => cloth.dressed(color, worn, fragment.figure, spot),
             Some((over, plane)) => {
                 // 霧は色を変える最後の単位の後に掛ける。
                 let (first, last) = if over.leaves() { (worn.left, None) } else { (None, worn.left) };
-                let under = cloth.dressed(color, &Worn { left: first, ..*worn }, fragment.figure);
-                over.dressed(under, &Worn { coords: plane.at(Point { x: fragment.x, y: fragment.y }), left: last }, fragment.figure)
+                let under = cloth.dressed(color, &Worn { left: first, ..*worn }, fragment.figure, spot);
+                over.dressed(under, &Worn { coords: plane.at(Point { x: fragment.x, y: fragment.y }), left: last }, fragment.figure, spot)
             }
         };
         self.put(&Fragment { color, rounding: Rounding::Scaled, ..*fragment });
