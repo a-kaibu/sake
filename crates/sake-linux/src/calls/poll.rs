@@ -13,7 +13,7 @@ use crate::calls::Service;
 use crate::calls::time::Shape;
 use crate::calls::files::failure;
 use crate::calls::signal::SET;
-use crate::disk::{DESCRIPTORS, Port};
+use crate::disk::Port;
 use crate::end::{Case, End};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
@@ -93,7 +93,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `at` の `count` 個の pollfd の、起きたことの欄を 0 にする (シグナルが中断した poll の答え)。
     pub(super) fn forget_events(&mut self, at: u64, count: u32) -> Result<(), End> {
         let mut field = at.wrapping_add(RETURNED);
-        for _ in 0..count.min(DESCRIPTORS) {
+        for _ in 0..count.min(self.disk.files.descriptor_limit()) {
             self.memory.copy_out(field, &[0, 0])?;
             field = field.wrapping_add(RECORD);
         }
@@ -137,7 +137,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
     #[flux_rs::spec(fn(&mut Self, u64, u32, Wait) -> Result<u64, Failure>)]
     fn watch(&mut self, at: u64, count: u32, wait: Wait) -> Result<u64, Failure> {
-        if count > DESCRIPTORS {
+        if count > self.disk.files.descriptor_limit() {
             return Err(Errno::Invalid.into());
         }
         let mut table = vec![0u8; host_len(count).saturating_mul(8)];

@@ -144,6 +144,8 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// [`Pending::Step`] で待つスレッドの、合図と続き。
     parked: Option<step::Parked>,
+    /// [`Whole::Step`] で待つスレッドの、続きと読んだ中身。
+    reading: Option<step::whole::Reading>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
     /// SetThreadLocale で変えた地域 (変えていなければ実行の設定の地域)。

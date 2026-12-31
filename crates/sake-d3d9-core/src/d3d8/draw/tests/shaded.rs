@@ -27,6 +27,23 @@ proptest! {
         prop_assert_eq!(is_skipped(&state, used), used == 0 && software != 0);
     }
 
+    /// 番号の混ぜと、順に混ぜる重みが番号の語にかかる混ぜだけを止める。
+    #[test]
+    fn only_blends_that_differ_from_windows_are_refused(blend in prop_oneof![0..4u32, Just(255u32), Just(256u32)], indexed in any::<bool>(), (plain, betas) in proptest::sample::select(vec![(6u32, 1u32), (8, 2), (10, 3), (12, 4), (14, 5)]), numbered in any::<bool>()) {
+        let mut state = State::new(Values::new(), PLAIN);
+        change(&mut state, &[(Key::Render(151), vec![blend]), (Key::Render(167), vec![u32::from(indexed)])]);
+        let fvf = plain | if numbered { 0x1000 } else { 0 };
+        let layout = Layout::of(fvf).expect("重みのある形");
+        let expected = if blend == 0 {
+            None
+        } else if indexed {
+            Some(Refusal::IndexedBlend)
+        } else {
+            (numbered && (1..=3).contains(&blend) && blend >= betas).then_some(Refusal::PackedWeight)
+        };
+        prop_assert_eq!(refused_blend(&state, layout), expected);
+    }
+
     /// 頂点シェーダーの出力の変換は、切り取りの面が有効なら答えず、ほかは今のビューポートと D3DRS_CLIPPING を返す。
     #[test]
     fn a_shaded_view_refuses_clip_planes(planes in prop_oneof![Just(0u32), 1..64u32], clipping in any::<bool>(), (width, height) in (1..2000u32, 1..2000u32)) {

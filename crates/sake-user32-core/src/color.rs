@@ -7,7 +7,7 @@ mod tests;
 
 use sake_winapi::args::Index;
 use sake_winapi::error::WinError;
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
@@ -85,5 +85,34 @@ impl Color {
             Self::DarkShadow3d => 21,
             Self::Light3d => 22,
         }
+    }
+}
+
+/// GetSysColorBrush が作るか引く、システムの色の番号ごとに同じ消えないブラシ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SystemBrush(pub u8);
+
+impl Ask for SystemBrush {
+    type Reply = u32;
+}
+
+/// `GetSysColorBrush`。表の番号ならその色のブラシ、表の外 (負も) は NULL。最後のエラーは変えない。
+pub struct GetSysColorBrush;
+
+impl Operation for GetSysColorBrush {
+    type Args = (Index,);
+    type State<'a> = ();
+    type Ask = SystemBrush;
+    type Next = ();
+
+    fn start((): (), (index,): (Index,)) -> Result<Step<SystemBrush, ()>, Halt> {
+        Ok(match known(index.0) {
+            Some(index) => Step::Ask(SystemBrush(index), ()),
+            None => Step::Done(Answer::new(0)),
+        })
+    }
+
+    fn resume((): (), (): (), brush: u32) -> Result<Step<SystemBrush, ()>, Halt> {
+        Ok(Step::Done(Answer::new(brush)))
     }
 }

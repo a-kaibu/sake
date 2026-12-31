@@ -47,6 +47,10 @@ proptest! {
             prop_assert_eq!(args.get(1), Some(&Argument::LongPtr(7)));
             prop_assert!(matches!(args.get(3), Some(Argument::Block(block)) if block.len() == size));
         }
+        for (word, length) in [(Word::Narrow, 8), (Word::Wide, 16)] {
+            let args = told(&mut handles, wide, Event::Completed { result: 1, error: 997 }, word).ok_or_else(|| TestCaseError::fail("知らせ"))?;
+            prop_assert!(matches!(args.get(3), Some(Argument::Block(block)) if block.len() == length && block.iter().skip(length / 2).take(4).eq(&997u32.to_le_bytes())));
+        }
         let closing = told(&mut handles, wide, Event::Closed, Word::Narrow).ok_or_else(|| TestCaseError::fail("知らせ"))?;
         prop_assert_eq!(closing.get(3), Some(&Argument::Value(0)));
         prop_assert_eq!(closing.get(4), Some(&Argument::Value(0)));

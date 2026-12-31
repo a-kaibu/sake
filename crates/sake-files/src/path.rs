@@ -233,6 +233,9 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &Reached, u16) -> Result<(), Failure>)]
     pub(crate) fn change_mode(&mut self, reached: &Reached, mode: u16) -> Answer<()> {
         let id = reached.node;
+        if self.immutable(id)? {
+            return Err(Refusal::NotPermitted.into());
+        }
         self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
         if self.own.identity.user == 0 {

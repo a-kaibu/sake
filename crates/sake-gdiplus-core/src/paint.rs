@@ -1,6 +1,7 @@
 //! GDI+ の塗り・線・絵・文字を描く先の画素へ置く処理。どの関数も最後のエラーを変えない (guest/gdipfill.golden、guest/gdipdraw.golden)。
 
 pub mod calls;
+pub mod curves;
 pub mod filled;
 pub mod outlines;
 pub mod ellipse;

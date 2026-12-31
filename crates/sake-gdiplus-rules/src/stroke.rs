@@ -183,10 +183,10 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
 }
 
 mod under;
-pub use under::{cosmetic, stretches, under};
+pub use under::{cosmetic, placed_nib, stretches, under};
 
 mod figures;
-pub use figures::{figures, polygon};
+pub use figures::{figures, is_bezier, polygon, traced};
 
 #[cfg(test)]
 mod tests;

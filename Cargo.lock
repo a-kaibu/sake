@@ -1652,11 +1652,13 @@ dependencies = [
  "proptest",
  "sake-cng-core",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "sake-winfiles",
  "sha1",
  "sha2",
 ]
@@ -2362,10 +2364,13 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -2585,6 +2590,7 @@ dependencies = [
  "proptest",
  "sake-geom",
  "sake-macho",
+ "sake-nib",
  "sake-num",
  "sake-ordered",
  "sake-scene",
@@ -3093,6 +3099,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save-macros",
+ "smallvec",
 ]
 
 [[package]]
@@ -3138,6 +3145,7 @@ dependencies = [
  "sake-user32",
  "sake-version-core",
  "sake-winapi",
+ "sake-winfiles",
  "sake-wininet-core",
  "sake-wtsapi32-core",
  "sha1",
@@ -3254,6 +3262,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -3432,10 +3441,15 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
  "sake-ordered",
+ "sake-pe",
+ "sake-save",
  "sake-shell32-core",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -3455,6 +3469,7 @@ dependencies = [
  "sake-ssa",
  "sake-wasmi",
  "sake-x64",
+ "smallvec",
  "wasm-encoder",
  "wasmi",
  "wasmparser 0.263.0",
@@ -3629,6 +3644,7 @@ dependencies = [
  "sake-testkit",
  "sake-text",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]

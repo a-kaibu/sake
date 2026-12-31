@@ -2,6 +2,7 @@
 
 use sake_kernel32_core::word::Word;
 
+pub mod verify;
 #[cfg(test)]
 mod tests;
 

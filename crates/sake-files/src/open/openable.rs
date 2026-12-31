@@ -53,7 +53,7 @@ impl<S: Store> Files<S> {
         }
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
-            Body::Magic(_) | Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Err(Refusal::NoEntry.into()),
+            Body::Magic(_) | Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Err(Refusal::NoEntry.into()),
         }
     }
 }

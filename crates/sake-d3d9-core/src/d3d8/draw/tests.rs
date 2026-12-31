@@ -9,7 +9,7 @@ use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
 use sake_raster::shading::indices::Width;
 use crate::d3d8::update::Layout as Kind;
 use crate::d3d8::state::tests::{PLAIN, change, steps};
-use crate::d3d8::pipeline::{process, shaded_view, stages_on};
+use crate::d3d8::pipeline::{process, refused_blend, shaded_view, stages_on};
 use crate::d3d8::state::{Key, SOFTWARE_VERTICES, Setup, State, Values, full_view};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};

@@ -221,9 +221,9 @@ thread_locals = []
 process_globals = []
 
 [component.sake-crypt32-core]
-about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1", "sha2", "flux-rs"]
-optional = ["proptest"]
+about = "crypt32 と wintrust の計算と処理の関数。実行の文脈を知らず、ファイルの中身は土台に頼む"
+dependencies = ["kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sake-winfiles", "sha1", "sha2", "flux-rs"]
+optional = ["proptest", "sake-host"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -661,8 +661,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-imagehlp-core]
-about = "imagehlp の計算と、呼んだプロセスのメモリだけに触れる関数。実行の文脈は知らない"
-dependencies = ["sake-num", "flux-rs", "sake-pe", "sake-winapi", "sake-core"]
+about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-num", "sake-pe", "sake-text", "sake-winapi", "sake-winfiles"]
 optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
@@ -799,7 +799,7 @@ process_globals = []
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene", "sake-tablegen"]
+dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-nib", "sake-ordered", "sake-scene", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1148,7 +1148,7 @@ process_globals = []
 
 [component.sake-save]
 about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
-dependencies = ["sake-num", "sake-ordered", "sake-save-macros"]
+dependencies = ["smallvec", "sake-num", "sake-ordered", "sake-save-macros"]
 optional = ["kome"]
 unsafe = false
 host_io = []
@@ -1180,7 +1180,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cabinet-core", "sake-crypt32-core", "sake-dnsapi-core", "sake-imagehlp-core", "sake-kernel32", "sake-kernel32-core", "sake-mpr-core", "sake-net-core", "sake-num", "sake-ole32", "sake-ole32-core", "sake-ordered", "sake-rpcrt4-core", "sake-save", "sake-shell32-core", "sake-user32", "sake-version-core", "sake-winapi", "sake-wininet-core", "sake-wtsapi32-core", "sha1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cabinet-core", "sake-crypt32-core", "sake-dnsapi-core", "sake-imagehlp-core", "sake-kernel32", "sake-kernel32-core", "sake-mpr-core", "sake-net-core", "sake-num", "sake-ole32", "sake-ole32-core", "sake-ordered", "sake-rpcrt4-core", "sake-save", "sake-shell32-core", "sake-user32", "sake-version-core", "sake-winapi", "sake-winfiles", "sake-wininet-core", "sake-wtsapi32-core", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1277,7 +1277,7 @@ test_only = true
 
 [component.sake-text]
 about = "ゲストの UTF-16 の文字列と、ホストへ渡す WTF-8 の名前"
-dependencies = ["flux-rs", "sake-save"]
+dependencies = ["smallvec", "flux-rs", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1414,8 +1414,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-version-core]
-about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-core", "sake-kernel32-core", "sake-shell32-core", "sake-winapi", "flux-rs"]
+about = "version の版の情報の計算と処理の関数。実行の文脈を知らず、ファイルの中身は土台に頼む"
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-shell32-core", "sake-winapi", "sake-winfiles"]
 optional = ["kome", "proptest", "sake-ordered"]
 unsafe = false
 host_io = []
@@ -1426,7 +1426,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -1519,7 +1519,7 @@ process_globals = []
 
 [component.sake-winfiles]
 about = "Windows の開いているファイルの意味: 位置、共有の条件、錠、時刻、変化の知らせ"
-dependencies = ["flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
 optional = ["sake-testkit"]
 unsafe = false
 host_io = []

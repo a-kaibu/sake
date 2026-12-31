@@ -145,7 +145,6 @@ sake_core::cases! {
         SystemColorBrush = "システムの色の番号のブラシ",
         SystemTextDepth = "24 ビットと 32 ビットの他の画素への機械のフォントの描画 (測っていない)",
         TextInPath = "パスを記録している DC への文字の描画",
-        TextToScaledDevice = "拡大のある装置へのテキスト描画",
         TooManyPixels = "画素が多すぎる大きさ",
         TooManyVertices = "多すぎる頂点",
         TooWide = "大きすぎる幅",
