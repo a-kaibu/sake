@@ -1,6 +1,7 @@
 //! 状態の組ごとの答え。
 
 use super::*;
+use crate::state::unit_coords;
 use crate::framebuffer::{COLOR, Way};
 use crate::framebuffer::renderbuffer::MOST_SIDE;
 
@@ -76,7 +77,7 @@ impl Context {
             (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color, Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
-            (0xb06, _) => each(raster.coords_of(crate::number::index(self.groups.units.active)), Value::Float),
+            (0xb06, _) => each(unit_coords(&raster.coords, crate::number::index(self.groups.units.active)), Value::Float),
             (0xb07, _) => each(raster.shown(height), Value::Float),
             (0xb08, _) => vec![Value::Bool(raster.valid)],
             (0xb09, _) => vec![Value::Float(raster.eye)],

@@ -1,5 +1,6 @@
 //! 多角形の中と縁を塗る。
 
+use crate::state::unit_coords;
 use super::*;
 
 impl Painter<'_> {
@@ -79,7 +80,7 @@ impl Painter<'_> {
                 // 速い道は、NICEST でなければ割る数の変わり方を書かない。
                 if quick.is_some() && self.groups.hints.get(HintTarget::PerspectiveCorrection) != HintMode::Nicest {
                     let flat = Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| {
-                        let [s, t, ..] = corner.coords_of(self.first_unit());
+                        let [s, t, ..] = unit_coords(&corner.coords, self.first_unit());
                         [s, t, 1.0]
                     }));
                     if let Some(Slopes { across: [s, t, _], up: [u, v, _] }) = flat.map(|flat| flat.slopes()) {

@@ -1,5 +1,6 @@
 //! 縁を滑らかにした三角形を、標本で塗る。
 
+use crate::state::unit_coords;
 use super::*;
 
 impl Painter<'_> {
@@ -36,7 +37,7 @@ impl Painter<'_> {
         let one = a.color == b.color && b.color == c.color && self.is_flat();
         let fog = self.has(Cap::Fog).then(|| Level::new(places, corners.map(|corner| corner.fog)));
         let depth = self.has(Cap::DepthTest).then(|| Level::new(places, corners.map(|corner| self.deep(&corner))));
-        let coords = self.is_dressed().then(|| channels(corners.map(|corner| corner.coords_of(self.first_unit()))).map(|values| Level::new(places, values)));
+        let coords = self.is_dressed().then(|| channels(corners.map(|corner| unit_coords(&corner.coords, self.first_unit()))).map(|values| Level::new(places, values)));
         let (numbered, fog_color, fog_index) = (indexed(self.format), zip(self.groups.fog.color, scales, |color, scale| color * scale), self.groups.fog.index);
         let bounds = self.pen.bounds();
         let from_top = Bounds { bottom: high.saturating_sub(bounds.top), top: high.saturating_sub(bounds.bottom), ..bounds };

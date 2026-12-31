@@ -1,5 +1,6 @@
 //! テクスチャの単位ごとの固定機能の状態。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::Groups;
@@ -84,7 +85,7 @@ impl Groups {
             *slot = held;
         }
         let next = usize::try_from(unit).ok().and_then(|at| self.units.parked.get(at)).copied();
-        let Unit { enables, env, gens } = next.unwrap_or(Unit::START);
+        let Unit { enables, env, gens } = next.absent(Absent::PastEnd, Unit::START);
         self.enables.take_unit(enables);
         self.env = env;
         self.gens = gens;

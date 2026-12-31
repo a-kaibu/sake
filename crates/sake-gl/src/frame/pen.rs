@@ -19,6 +19,7 @@ use crate::state::Groups;
 use crate::texture::cloth::{Cloth, Spot, Worn};
 
 mod write;
+mod layers;
 pub(crate) mod programmed;
 
 /// 描く画素の奥行き。
@@ -231,32 +232,6 @@ impl<'a> Pen<'a> {
         self.cloth.as_ref()
     }
 
-    /// [`Pen::cloth`] の色に順に重ねるテクスチャを持たせる。
-    ///
-    /// # 契約
-    /// - 後: 平面は [`Pen::lay`] するまで (0, 0) @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn cover(&mut self, over: impl Iterator<Item = Cloth<'a>>) {
-        self.over = over.map(|cloth| (cloth, Sheeted::default())).collect();
-    }
-
-    /// 重ねるテクスチャの、次に描く形の座標の平面を決める。`plane` は単位の番号を受ける。
-    ///
-    /// # 契約
-    /// - 後: 持たせたテクスチャの平面だけが変わる @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn lay(&mut self, mut plane: impl FnMut(usize) -> Sheeted) {
-        for (cloth, held) in &mut self.over {
-            *held = plane(cloth.unit);
-        }
-    }
-
-    /// 重ねるテクスチャ。
-    ///
-    /// # 契約
-    /// - 後: 持たせたもの @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn over(&self) -> impl Iterator<Item = &Cloth<'a>> {
-        self.over.iter().map(|(cloth, _)| cloth)
-    }
-
     /// 画素 `fragment` に、`worn` の所のテクスチャを貼って書く。
     ///
     /// # 契約
@@ -272,7 +247,7 @@ impl<'a> Pen<'a> {
             cloth.dressed(color, worn, fragment.figure, spot)
         } else {
             // 霧は色を変える最後の単位の後に掛ける。
-            let last = self.over.iter().rposition(|(over, _)| !over.leaves()).map_or(0, |at| at.saturating_add(1));
+            let last = self.over.iter().rposition(|(over, _)| !over.leaves()).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
             let left = |at: usize| if at == last { worn.left } else { None };
             let mut color = cloth.dressed(color, &Worn { left: left(0), ..*worn }, fragment.figure, spot);
             for ((over, plane), at) in self.over.iter().zip(1..) {

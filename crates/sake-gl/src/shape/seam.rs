@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 
+use crate::state::unit_coords;
 use crate::number::{narrow, truncated};
 use crate::shape::corner::{Corner, zip};
 use crate::shape::grid::{Sub, Window, pixels};
@@ -50,7 +51,7 @@ impl Seam {
         let before = pixels(Sub::center(first).past(start)) * if length < 0.0 { -1.0 } else { 1.0 };
         // 始まりの座標は窓の w だけを掛け、傾きはテクスチャの割る数も掛ける。割る数はどちらも w と掛ける。
         let values = |corner: &Corner| {
-            let ([s, t, _, q], [.., w]) = (corner.coords_of(unit), corner.clip);
+            let ([s, t, _, q], [.., w]) = (unit_coords(&corner.coords, unit), corner.clip);
             let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
             let weight = inverse * q;
             ([inverse * s, inverse * t, weight, corner.fog], [weight * s, weight * t, weight, corner.fog])

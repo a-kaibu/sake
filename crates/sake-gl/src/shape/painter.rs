@@ -2,6 +2,7 @@
 
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
+use crate::state::unit_coords;
 use crate::shape::programmed::parts::{Part, parts};
 use crate::names::PolygonMode;
 use crate::enable::Cap;
@@ -77,7 +78,7 @@ impl<'a> Painter<'a> {
 
     /// 先に貼るテクスチャの単位。貼るものが無ければ 0。
     pub(super) fn first_unit(&self) -> usize {
-        self.pen.cloth().map_or(0, |cloth| cloth.unit)
+        self.pen.cloth().map(|cloth| cloth.unit).absent(Absent::Unset, 0)
     }
 
     /// 角 `corner` の、画素ごとに変わらない所。
@@ -85,7 +86,7 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 角の座標と、角の霧 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     pub(super) fn worn(&self, corner: &Corner) -> Worn {
-        Worn { coords: Coords::still(corner.coords_of(self.first_unit())), left: self.has(Cap::Fog).then_some(corner.fog) }
+        Worn { coords: Coords::still(unit_coords(&corner.coords, self.first_unit())), left: self.has(Cap::Fog).then_some(corner.fog) }
     }
 
     /// 平らに塗るか。
@@ -235,7 +236,7 @@ impl<'a> Painter<'a> {
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);
         let worn = self.worn(corner);
-        self.pen.lay(|unit| Sheeted::still(corner.coords_of(unit)));
+        self.pen.lay(|unit| Sheeted::still(unit_coords(&corner.coords, unit)));
         self.pen.weigh(|| {
             let [first, second, inverse] = corner.weights();
             Sheeted::still([first, second, 0.0, inverse])
@@ -244,7 +245,7 @@ impl<'a> Painter<'a> {
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {
             // 丸い点は、実機では割る数で割らずに拾う。
-            let worn = Worn { coords: Coords::undivided(corner.coords_of(self.first_unit())), ..worn };
+            let worn = Worn { coords: Coords::undivided(unit_coords(&corner.coords, self.first_unit())), ..worn };
             let disc = Disc::new(self.window.spot(corner.clip), size);
             let [columns, rows] = disc.reach();
             for y in held(rows.clone(), bounds.bottom..bounds.top) {

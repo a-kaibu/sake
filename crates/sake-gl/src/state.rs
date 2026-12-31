@@ -18,7 +18,7 @@ use crate::texture::coords::Gens;
 
 mod current;
 
-pub use current::{Current, FIRST_COORDS, Generic, MOST_ATTRIBUTES};
+pub use current::{Current, FIRST_COORDS, Generic, MOST_ATTRIBUTES, unit_coords};
 
 mod parts;
 mod unit;

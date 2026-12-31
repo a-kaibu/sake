@@ -1,6 +1,7 @@
 //! プログラム (GL 2.0 のシェーダー) で形を描く。頂点の段を通した頂点を三角形・線・点に分け、画素の段の値は
 //! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
 
+use crate::state::unit_coords;
 use crate::state::UNITS;
 use crate::shape::two_side::Setting;
 use sake_glsl::Built;
@@ -58,7 +59,7 @@ fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &
         (b"gl_Vertex", _) | (_, Some(0)) => vertex.corner.clip,
         (b"gl_Color", _) => vertex.corner.color,
         (b"gl_Normal", _) => generic.map(|held| held.normal).map(|[x, y, z]| [x, y, z, 1.0]).absent(Absent::PastEnd, FIRST_COORDS),
-        (&[b'g', b'l', b'_', b'M', b'u', b'l', b't', b'i', b'T', b'e', b'x', b'C', b'o', b'o', b'r', b'd', unit], _) => vertex.corner.coords_of(usize::from(unit.saturating_sub(b'0'))),
+        (&[b'g', b'l', b'_', b'M', b'u', b'l', b't', b'i', b'T', b'e', b'x', b'C', b'o', b'o', b'r', b'd', unit], _) => unit_coords(&vertex.corner.coords, usize::from(unit.saturating_sub(b'0'))),
         (_, Some(location)) => generic.and_then(|held| held.attributes.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
         (_, None) => FIRST_COORDS,
     };

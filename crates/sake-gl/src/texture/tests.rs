@@ -116,7 +116,7 @@ fn raster_positions_take_generated_coordinates() {
         context.apply(&mut Shared::default(), &command).unwrap();
     }
     context.move_raster([0.5, 0.0, 0.0, 1.0], 8);
-    assert_eq!(context.groups.current.raster.coords_of(0), [2.0, 1.5, 3.0, 4.0]);
+    assert_eq!(context.groups.current.raster.coords[0], [2.0, 1.5, 3.0, 4.0]);
 }
 
 #[test]

@@ -6,6 +6,7 @@ use crate::shared::Shared;
 use crate::state::{Groups, UNITS};
 use crate::texture::Textures;
 use crate::format::Format;
+use sake_num::{Absent, OrAbsent};
 use crate::error::GlError;
 use crate::query::Ask;
 use crate::value::Value;
@@ -110,6 +111,6 @@ impl Matrices {
         if let Some(slot) = self.parked.get_mut(from) {
             slot.clone_from(&self.texture);
         }
-        self.texture = self.parked.get(to).cloned().unwrap_or_default();
+        self.texture = self.parked.get(to).cloned().absent_default(Absent::PastEnd);
     }
 }

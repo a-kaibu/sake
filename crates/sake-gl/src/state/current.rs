@@ -1,5 +1,6 @@
 //! 今の値 (GL_CURRENT_BIT)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::{UNITS, coordinate_unit};
 use crate::raster::Raster;
@@ -38,6 +39,15 @@ impl Current {
             *slot = coords;
         }
     }
+}
+
+/// 単位ごとの座標 `all` の、単位 `unit` のもの。
+///
+/// # 契約
+/// - 後: 持たない単位は初めの座標 @test(sake-gl state::random::coords_are_read_by_unit)
+#[must_use]
+pub fn unit_coords(all: &[[f32; 4]; UNITS], unit: usize) -> [f32; 4] {
+    all.get(unit).copied().absent(Absent::PastEnd, FIRST_COORDS)
 }
 
 /// テクスチャの座標の初めの値。

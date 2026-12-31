@@ -28,14 +28,6 @@ pub struct Raster {
 }
 
 impl Raster {
-    /// 単位 `unit` のテクスチャの座標。
-    ///
-    /// # 契約
-    /// - 後: 持たない単位は初めの座標 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    #[must_use]
-    pub fn coords_of(&self, unit: usize) -> [f32; 4] {
-        self.coords.get(unit).copied().absent(Absent::PastEnd, FIRST_COORDS)
-    }
 
     /// 高さ `height` の面の、窓の座標 `window` と切り取りの w `clip` の位置。色は白、テクスチャの座標は原点。
     ///

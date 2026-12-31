@@ -75,7 +75,7 @@ impl Context {
     /// # 契約
     /// - 後: その単位の積み場の一番上 @test(sake-gl context::tests::units_keep_their_own_state)
     pub(crate) fn matrix_of(&self, unit: usize) -> Matrix {
-        if usize::try_from(self.groups.units.active) == Ok(unit) { self.matrices.texture.top() } else { self.matrices.parked.get(unit).map_or(Matrix::IDENTITY, Stack::top) }
+        if usize::try_from(self.groups.units.active) == Ok(unit) { self.matrices.texture.top() } else { self.matrices.parked.get(unit).map(Stack::top).absent(Absent::PastEnd, Matrix::IDENTITY) }
     }
 
     /// 球の写像で座標を作るか。
