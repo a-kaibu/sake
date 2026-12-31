@@ -9,8 +9,10 @@ use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
 use crate::shine::{Spot, unit};
-use crate::texture::coords::{Gens, Source};
-use crate::enable::Enables;
+use crate::texture::coords::Source;
+use crate::stack::Stack;
+use crate::state::{FIRST_COORDS, UNITS};
+use sake_num::{Absent, OrAbsent};
 
 /// 頂点。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -32,17 +34,15 @@ pub struct Camera {
     through: Matrix,
     /// 法線を目の座標へ (光を計算するときだけ使う)。
     normals: Matrix,
-    /// テクスチャの座標の行列。
-    texture: Matrix,
+    /// 単位ごとのテクスチャの座標の行列。
+    texture: [Matrix; UNITS],
     /// 法線をそのまま使う (GL_NORMALIZE も掛けない)。
     raw: bool,
-    /// 単位 1 のテクスチャの行列 (`texture` は単位 0)。
-    second: Matrix,
 }
 
 impl Camera {
     /// 動かさないもの。
-    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY, raw: false, second: Matrix::IDENTITY };
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: [Matrix::IDENTITY; UNITS], raw: false };
 }
 
 impl Context {
@@ -74,20 +74,19 @@ impl Context {
     ///
     /// # 契約
     /// - 後: その単位の積み場の一番上 @test(sake-gl context::tests::units_keep_their_own_state)
-    const fn matrices_of(&self, unit: u32) -> Matrix {
-        if self.groups.other.active == unit { self.matrices.texture.top() } else { self.matrices.other_texture.top() }
+    pub(crate) fn matrix_of(&self, unit: usize) -> Matrix {
+        if usize::try_from(self.groups.units.active) == Ok(unit) { self.matrices.texture.top() } else { self.matrices.parked.get(unit).map(Stack::top).absent(Absent::PastEnd, Matrix::IDENTITY) }
     }
 
     /// 球の写像で座標を作るか。
     fn sphere_mapped(&self) -> bool {
-        let spheres = |enables: Enables, gens: Gens| gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| enables.has(cap)));
-        spheres(self.groups.enables, self.groups.gens) || spheres(self.groups.other.enables, self.groups.other.gens)
+        (0..UNITS).filter_map(|unit| self.groups.unit(unit)).any(|own| own.gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| own.enables.has(cap))))
     }
 
     fn camera_with(&mut self, turned: bool, raw: bool) -> Camera {
         let modelview = self.matrices.modelview.top();
         let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
-        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices_of(0), raw, second: self.matrices_of(1) }
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: core::array::from_fn(|unit| self.matrix_of(unit)), raw }
     }
 
     /// 頂点の色 (番号の形式では初めの値が番号)。
@@ -140,12 +139,15 @@ impl Context {
         let both = groups.lighting.two_sided && groups.enables.has(Cap::Lighting);
         let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
         let source = Source { place, eye, normal: self.turned(camera) };
-        let [coords, second] = [(0, camera.texture, groups.current.coords), (1, camera.second, groups.current.second)].map(|(unit, matrix, current)| {
-            let (enables, gens) = if groups.other.active == unit { (groups.enables, groups.gens) } else { (groups.other.enables, groups.other.gens) };
-            let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| enables.has(cap));
-            matrix.apply(gens.made(current, on, &source))
+        // 単位行列で座標を作らない単位は、今の座標がそのまま出る。
+        let coords = core::array::from_fn(|unit| {
+            let current = groups.current.coords.get(unit).copied().absent(Absent::PastEnd, FIRST_COORDS);
+            let Some(own) = groups.unit(unit) else { return current };
+            let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| own.enables.has(cap));
+            let matrix = camera.texture.get(unit).copied().absent(Absent::PastEnd, Matrix::IDENTITY);
+            if matrix == Matrix::IDENTITY && on == [false; 4] { current } else { matrix.apply(own.gens.made(current, on, &source)) }
         });
-        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, second, inner: inner(groups.enables, &groups.planes, eye), edge };
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)), generic: 0 }
     }
 
@@ -221,7 +223,7 @@ mod tests {
         }
         let across = |context: &mut Context| {
             let camera = context.raster_camera();
-            context.vertex(&camera, [0.0, 0.0, 1.0, 1.0], Primitive::Points).corner.coords[0]
+            context.vertex(&camera, [0.0, 0.0, 1.0, 1.0], Primitive::Points).corner.coords[0][0]
         };
         let raw = across(&mut context);
         assert_ne!(context.camera(), super::Camera::START);

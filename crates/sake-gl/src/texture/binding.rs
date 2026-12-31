@@ -1,5 +1,6 @@
 //! テクスチャの名前を束ねる・消す・戻す。
 
+use sake_num::{Absent, OrAbsent};
 use super::{Held, Pair, Target, Textures};
 use crate::error::GlError;
 use crate::shared::Shared;
@@ -30,18 +31,16 @@ impl Textures {
     pub fn delete(&mut self, shared: &mut Shared, names: &[u32]) {
         for name in names {
             if shared.textures.remove(*name) {
-                for target in Target::ALL {
-                    if self.held.get(*target).name == *name {
-                        self.unbind(shared, *target);
+                let active = self.active;
+                for unit in (0u32..).take(self.used_units()) {
+                    self.switch_unit(unit);
+                    for target in Target::ALL {
+                        if self.held.get(*target).name == *name {
+                            self.unbind(shared, *target);
+                        }
                     }
                 }
-                self.switch_unit();
-                for target in Target::ALL {
-                    if self.held.get(*target).name == *name {
-                        self.unbind(shared, *target);
-                    }
-                }
-                self.switch_unit();
+                self.switch_unit(active);
             }
         }
     }
@@ -93,16 +92,51 @@ impl Textures {
         bound
     }
 
+    /// 単位の番号の順に積んだ値 `saved` に戻す。積んだ後に使った単位は、初めのテクスチャに戻る。
+    ///
+    /// # 契約
+    /// - 拒む: 別の種類のテクスチャになった名前は [`GlError::InvalidOperation`]
+    /// - 後: 単位ごとの名前と値が戻り、今の単位は同じ @test(sake-gl texture::tests::popped_attributes_bind_again)
+    /// - 失敗: 変えうる self, shared — 名前と値は戻り、今のテクスチャだけが替わらない @test(sake-gl texture::tests::popped_attributes_bind_again)
+    pub fn give_back_all(&mut self, shared: &mut Shared, saved: &[Pair<Held>]) -> Result<(), GlError> {
+        let active = self.active;
+        let used = saved.len().max(self.used_units());
+        let mut bound = Ok(());
+        for (unit, at) in (0u32..).zip(0..used) {
+            self.switch_unit(unit);
+            let held = saved.get(at).copied().absent_with(Absent::PastEnd, || Pair { line: Held { name: 0, params: self.defaults.line.params }, plane: Held { name: 0, params: self.defaults.plane.params } });
+            bound = bound.and(self.give_back(shared, &held));
+        }
+        self.switch_unit(active);
+        bound
+    }
+
+    /// 単位の番号の順の名前と値を、束ねるテクスチャを替えずに置く (wglCopyContext)。
+    ///
+    /// # 契約
+    /// - 後: 単位ごとの名前と値だけが `copied` になる @test(sake-gl held::tests::copies_are_placed_when_first_made_current)
+    pub fn place_held(&mut self, copied: &[Pair<Held>]) {
+        let active = self.active;
+        for (unit, held) in (0u32..).zip(copied) {
+            self.switch_unit(unit);
+            self.held = *held;
+        }
+        self.switch_unit(active);
+    }
+
     /// 文脈が無くなるので、今のテクスチャを手放す (wglDeleteContext)。
     ///
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
     pub(crate) fn release(&mut self, shared: &mut Shared) {
-        for _ in 0..2 {
+        let active = self.active;
+        for unit in (0u32..).take(self.used_units()) {
+            self.switch_unit(unit);
             for target in Target::ALL {
                 self.unbind(shared, *target);
             }
-            self.switch_unit();
         }
+        self.switch_unit(active);
     }
+
 }
