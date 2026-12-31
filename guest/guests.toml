@@ -6390,6 +6390,11 @@ about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8cubetie"
+about = "立方体の面の境目に補間した向きが乗る画素を測る Direct3D 8 のゲスト (`guest/d3d8cubetie.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
