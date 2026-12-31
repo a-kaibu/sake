@@ -1,10 +1,17 @@
 //! シートの置き場の性質。
 
-use super::{Area, Edges, Extent, Shown, area_of, framed, moves, sheet, Act, Target};
+use super::{Area, Edges, Extent, Shown, area_of, framed, moves, sheet, Act, Target, covering};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn covering_takes_each_larger_side(one in any::<u32>(), other in any::<u32>()) {
+        let found = covering(one, other);
+        prop_assert_eq!(found & 0xffff, (one & 0xffff).max(other & 0xffff));
+        prop_assert_eq!(found >> 16, (one >> 16).max(other >> 16));
+    }
 
     #[test]
     fn buttons_end_at_the_right_edge(width in 0i32..2000, height in 0i32..2000, apply in any::<bool>(), help in any::<bool>()) {

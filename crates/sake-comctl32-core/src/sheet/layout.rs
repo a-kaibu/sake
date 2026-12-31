@@ -91,6 +91,19 @@ pub fn sheet(template: Extent, shown: Shown) -> Sheet {
     }
 }
 
+/// ダイアログのひな形の cx (下の語) と cy (上の語) の二つの組の、幅と高さのそれぞれ大きい方。
+///
+/// # 契約
+/// - 後: 下の語も上の語も二つの大きい方 (@test(sake_comctl32_core::sheet::layout::tests::covering_takes_each_larger_side))
+#[must_use]
+pub const fn covering(one: u32, other: u32) -> u32 {
+    let (low, high) = (one & 0xffff, one >> 16);
+    let (second_low, second_high) = (other & 0xffff, other >> 16);
+    let width = if low > second_low { low } else { second_low };
+    let height = if high > second_high { high } else { second_high };
+    height << 16 | width
+}
+
 /// 辺の座標で表した長方形 (RECT)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Edges {

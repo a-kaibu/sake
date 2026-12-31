@@ -356,6 +356,17 @@ static UINT CALLBACK page_call(HWND hwnd, UINT message, const PAGE *page) {
     return 1;
 }
 
+#ifdef WATCH_SELECTION
+/* タブの今の見出し (TCM_GETCURSEL) */
+static void selection(void) {
+    DWORD now = GetLastError();
+    put("  selected ");
+    number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
+    put("\r\n");
+    SetLastError(now);
+}
+#endif
+
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
@@ -521,17 +532,6 @@ static void template_(const WORD *at) {
         put("\r\n");
     }
 }
-
-#ifdef WATCH_SELECTION
-/* タブの今の見出し (TCM_GETCURSEL) */
-static void selection(void) {
-    DWORD now = GetLastError();
-    put("  selected ");
-    number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
-    put("\r\n");
-    SetLastError(now);
-}
-#endif
 
 static int CALLBACK sheet_call(HWND hwnd, UINT message, LPARAM lparam) {
     DWORD now = GetLastError();
