@@ -36,20 +36,40 @@ static void lock_waits(const char *path) {
 }
 
 #ifndef __aarch64__
+// `caught` で SIGUSR1 を関数 (SA_RESTART なし) で受けるようにしてから、`ready` で知らせる。
+static void catch_interrupts(int ready) {
+    word action[5] = {(word)queue_caught, 0x04000000, (word)queue_restore, 0, 0};
+    call4(CALL_SIGACTION, 10, (word)action, 0, 8);
+    call3(CALL_WRITE, (word)ready, (word) "x", 1);
+}
+
+// 子の待ちが中断されて終わるまで、シグナルを送り続ける。待ち始める前に届いたシグナルは、何もせずに返る。
+static void interrupt_until_done(sword child, const int *ready) {
+    char byte;
+    call3(CALL_READ, (word)ready[0], (word)&byte, 1);
+    int status = 0;
+    do {
+        pause_for(20);
+        call3(CALL_KILL, (word)child, 10, 0);
+    } while (call5(CALL_WAIT4, (word)child, (word)&status, 1, 0, 0) != child);
+    number("status", status);
+    call3(CALL_CLOSE, (word)ready[0], 0, 0);
+    call3(CALL_CLOSE, (word)ready[1], 0, 0);
+}
+
 // 待っている間にシグナルを受けると、SA_RESTART が無ければ EINTR。
 static void lock_interrupted(const char *path) {
     sword held = opened_at(path, 0);
     flock_on(held, EXCLUSIVE_LOCK);
+    int ready[2];
+    call3(CALL_PIPE, (word)ready, 0, 0);
     sword child = fork_process();
     if (child == 0) {
-        word action[5] = {(word)queue_caught, 0x04000000, (word)queue_restore, 0, 0};
-        call4(CALL_SIGACTION, 10, (word)action, 0, 8);
+        catch_interrupts(ready[1]);
         number("interrupted", flock_on(opened_at(path, 0), SHARED_LOCK));
         leave(0);
     }
-    pause_for(50);
-    call3(CALL_KILL, (word)child, 10, 0);
-    reap(child);
+    interrupt_until_done(child, ready);
     call3(CALL_CLOSE, (word)held, 0, 0);
 }
 #endif
@@ -285,16 +305,15 @@ static void record_processes(const char *path) {
 static void record_interrupted(const char *path) {
     sword held = opened_at(path, 2);
     record(held, TRY_LOCK, WRITE_LOCK, 0, 0, 1);
+    int ready[2];
+    call3(CALL_PIPE, (word)ready, 0, 0);
     sword child = fork_process();
     if (child == 0) {
-        word action[5] = {(word)queue_caught, 0x04000000, (word)queue_restore, 0, 0};
-        call4(CALL_SIGACTION, 10, (word)action, 0, 8);
+        catch_interrupts(ready[1]);
         number("interrupted", record(held, WAIT_LOCK, WRITE_LOCK, 0, 0, 1));
         leave(0);
     }
-    pause_for(50);
-    call3(CALL_KILL, (word)child, 10, 0);
-    reap(child);
+    interrupt_until_done(child, ready);
     call3(CALL_CLOSE, (word)held, 0, 0);
 }
 #endif
