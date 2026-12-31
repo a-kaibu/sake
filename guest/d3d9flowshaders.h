@@ -279,15 +279,6 @@ static const DWORD if_ps20[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
-/* vs_1_1 の if。 */
-static const DWORD if_vs11[] = {
-    1, 0xFFFE0101u, /* 版 */
-    2, 0x00000028u, 0xE0E40800u, /* if b0 */
-    1, 0x0000002Bu, /* endif */
-    3, 0x00000001u, 0xC00F0000u, 0xA0E40000u, /* mov oPos, c0 */
-    1, 0x0000FFFFu, /* end */
-    0,
-};
 /* 16 段の入れ子。 */
 static const DWORD if_depth16[] = {
     1, 0xFFFE0200u, /* 版 */
@@ -432,7 +423,6 @@ static const FLOWSHADER SHADERS[] = {
     {"defb_range", defb_range},
     {"defb_value", defb_value},
     {"if_ps20", if_ps20},
-    {"if_vs11", if_vs11},
     {"if_depth16", if_depth16},
     {"if_depth17", if_depth17},
 };
