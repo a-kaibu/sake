@@ -16,6 +16,8 @@ IMPORT HANDLE WINAPI CreateDIBSection(HANDLE dc, const void *info, DWORD usage, 
 IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
 IMPORT BOOL WINAPI DrawIconEx(HANDLE dc, LONG x, LONG y, HANDLE icon, LONG width, LONG height, DWORD step, HANDLE brush, DWORD flags);
 
+typedef unsigned char BYTE;
+
 #define MARK 1234u
 
 /* アイコンを白い面に等倍で描いて、一番上の行の左の 8 画素を印の 8 ビットにして書く。 */
@@ -61,13 +63,13 @@ static void ask(const char *name, const char *path) {
 }
 
 /* 印 0x10 の 32x32 の 1 ビットの像 1 枚だけのアイコンのファイルを書く。 */
-static void write_icon_file(const char *path) {
+static void write_icon_file(const char *path, BYTE type) {
     static unsigned char file[6 + 16 + 40 + 8 + 128 + 128];
     DWORD written = 0;
     DWORD at = 22;
     DWORD i;
     HANDLE handle;
-    file[2] = 1;
+    file[2] = type;
     file[4] = 1;
     file[6] = 32;
     file[7] = 32;
@@ -93,6 +95,52 @@ static void write_icon_file(const char *path) {
     CloseHandle(handle);
 }
 
+/* 印 0x20 と 0x40 の 32x32 の 1 ビットの像 2 枚のアイコンのファイルを書く。 */
+static void write_two_icons(const char *path) {
+    static unsigned char file[6 + 2 * 16 + 2 * (40 + 8 + 128 + 128)];
+    DWORD written = 0;
+    DWORD each;
+    DWORD i;
+    HANDLE handle;
+    file[2] = 1;
+    file[4] = 2;
+    for (each = 0; each < 2; each++) {
+        DWORD entry = 6 + 16 * each;
+        DWORD at = 38 + each * (40 + 8 + 128 + 128);
+        file[entry] = 32;
+        file[entry + 1] = 32;
+        file[entry + 2] = 2;
+        file[entry + 4] = 1;
+        file[entry + 6] = 1;
+        file[entry + 8] = (unsigned char)(40 + 8 + 128 + 128);
+        file[entry + 9] = (unsigned char)((40 + 8 + 128 + 128) >> 8);
+        file[entry + 12] = (unsigned char)at;
+        file[entry + 13] = (unsigned char)(at >> 8);
+        file[at] = 40;
+        file[at + 4] = 32;
+        file[at + 8] = 64;
+        file[at + 12] = 1;
+        file[at + 14] = 1;
+        file[at + 44] = 0xff;
+        file[at + 45] = 0xff;
+        file[at + 46] = 0xff;
+        for (i = 0; i < 128; i++) {
+            file[at + 176 + i] = (unsigned char)(0x20u << each);
+        }
+    }
+    handle = CreateFileA(path, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(handle, file, sizeof file, &written, NULL);
+    CloseHandle(handle);
+}
+
+static void write_bitmap(const char *path) {
+    static const unsigned char file[58] = {'B', 'M', 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0};
+    DWORD written = 0;
+    HANDLE handle = CreateFileA(path, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(handle, file, sizeof file, &written, NULL);
+    CloseHandle(handle);
+}
+
 void entry(void) {
     static char self[260];
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -101,8 +149,14 @@ void entry(void) {
     ask("self", self);
     line("copied", (DWORD)CopyFileA(self, "copy.exe", 0));
     ask("copy", "copy.exe");
-    write_icon_file("one.ico");
+    write_icon_file("one.ico", 1);
     ask("ico", "one.ico");
+    write_two_icons("two.ico");
+    ask("two", "two.ico");
+    write_icon_file("one.cur", 2);
+    ask("cur", "one.cur");
+    write_bitmap("one.bmp");
+    ask("bmp", "one.bmp");
     put("iconnumbers: end\r\n");
     ExitProcess(42);
 }
