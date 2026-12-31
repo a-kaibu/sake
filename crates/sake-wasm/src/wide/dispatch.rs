@@ -23,6 +23,7 @@ use super::head::Head;
 use crate::abi::{Bases, Running, Span};
 use crate::cache::Limits;
 use crate::emit::{COLD_RUNS, WARM_RUNS};
+use crate::fusion::MultiplyAdd;
 use crate::links::Chain;
 use crate::region::Regions;
 use crate::shelf::{Loader, Placed, Shelf};
@@ -119,6 +120,12 @@ pub trait Engine<I: Arch>: Loader<Addr64> + RegionSource {
     /// ブロックの記憶 `env.guest` が、32 ビットの実行器 ([`crate::dispatch::Engine`]) と同じ記憶か。同じなら、32 ビットの
     /// 実行器が作った領域の内容を、64 ビットのブロックも直に読み書きできる。
     const SHARES_GUEST: bool;
+
+    /// この実行器の Wasm の積和の丸め方 ([`crate::fusion::module`] で確かめる)。既定の答えは無い: 実行器ごとに確かめる。
+    ///
+    /// # 契約
+    /// - 後: 一度だけ丸めると確かめられたときだけ [`MultiplyAdd::Once`] @test(wasmi_multiply_adds_fuse)
+    fn multiply_add(&mut self) -> MultiplyAdd;
 
     /// `run(budget)` を呼ぶ。状態の記憶は [`Arch::encode`] で作り、返った後に [`Arch::decode_state`] で `cpu` へ戻す。メモリの
     /// import は `bus` で答え、`store` の結果は、実行中のブロックの命令 (状態の記憶の [`super::abi::NEXT`] を `chain` で引いた
