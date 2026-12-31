@@ -2424,6 +2424,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollkid"
+about = "子のウィンドウの ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollkid.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showbar"
 about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
 golden = true
