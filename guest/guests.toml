@@ -12952,6 +12952,14 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "x64taskbar"
+about = "x64 の CoCreateInstance とタスクバーの一覧のゲスト (`guest/x64taskbar.c`、taskbar と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "dwfall"
 about = "DirectWrite の、書体に無い文字の代わりの書体と、色の字の分け方の決まりのゲスト (`guest/dwfall.c`)。"
 golden = true
