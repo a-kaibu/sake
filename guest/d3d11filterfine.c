@@ -52,6 +52,15 @@ static void looked_into(const char *name, TARGET *target_, void *shader_, void *
 
 static void looked(const char *name, void *shader_, void *srv, void *sampler) { looked_into(name, &into, shader_, srv, sampler); }
 
+/* 形 `format` (一画素 `bytes` バイト) の 4×4 の一段のテクスチャ。中身は `memory` の先頭から。 */
+static void *formed(DWORD format, DWORD bytes, const void *memory) {
+    TEXTURE2 desc = {4, 4, 1, 1, format, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL data = {memory, 4 * bytes, 0};
+    void *made = NULL;
+    must("formed", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture(&desc, &data), NULL, &made));
+    return made;
+}
+
 void entry(void) {
     static DWORD texels[32];
     TEXTURE2 desc = {4, 4, 3, 1, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
@@ -151,6 +160,28 @@ void entry(void) {
         }
         if (round == 2) {
             looked_into("wide_one", &wide, take_, one, samplers[round]);
+        }
+    }
+    {
+        static const DWORD FORMS[][2] = {{87, 4}, {88, 4}, {61, 1}, {65, 1}, {49, 2}, {29, 4}, {11, 8}, {10, 8}, {2, 16}};
+        static const char *const SHOWN[] = {"bgra8", "bgrx8", "r8", "a8", "r8g8", "srgb8", "rgba16", "rgba16f", "rgba32f"};
+        static float reals[64];
+        static DWORD halves[32];
+        for (x = 0; x < 64; x++) {
+            reals[x] = (float)(next() & 1023) / 1023.0f;
+        }
+        for (x = 0; x < 32; x++) {
+            halves[x] = (0x3800u + (next() & 0x7FF)) | ((0x3800u + (next() & 0x7FF)) << 16);
+        }
+        samplers[0] = sampler_of(0x15, 1);
+        for (round = 0; round < sizeof FORMS / sizeof FORMS[0]; round++) {
+            const void *memory = FORMS[round][0] == 2 ? (const void *)reals : FORMS[round][0] == 10 ? (const void *)halves : (const void *)texels;
+            looked(SHOWN[round], take_, formed(FORMS[round][0], FORMS[round][1], memory), samplers[0]);
+        }
+        {
+            TARGET deep = target(16, 4, 28);
+            clear(&deep, 0, 0, 0, 0);
+            looked_into("deep_one", &deep, take_, one, samplers[0]);
         }
     }
     put("d3d11filterfine: end\r\n");
