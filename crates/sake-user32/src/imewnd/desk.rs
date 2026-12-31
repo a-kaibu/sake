@@ -68,10 +68,12 @@ impl sake_winapi::device::Windowing for crate::User {
 
 /// 表に無い本当のウィンドウを拒むときの、終わりに書く API。
 pub(super) fn refused_as(case: User32Case) -> End {
-    let api = match case {
-        User32Case::ComboListWindow => "ComboLBox",
-        User32Case::ShellWindowOtherUse => "GetShellWindow",
-        _ => API,
+    let api = if case == User32Case::ComboListWindow {
+        "ComboLBox"
+    } else if case == User32Case::ShellWindowOtherUse {
+        "GetShellWindow"
+    } else {
+        API
     };
     unsupported(api, case)
 }

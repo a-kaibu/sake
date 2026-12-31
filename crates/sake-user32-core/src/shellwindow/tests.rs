@@ -20,9 +20,9 @@ struct Words {
 }
 
 impl Memory for Words {
-    fn load(&mut self, _: ProcessId, _: Va, into: &mut [u8]) -> Result<(), Halt> {
-        into.fill(0);
-        Ok(())
+    fn load(&mut self, _: ProcessId, _: Va, _: &mut [u8]) -> Result<(), Halt> {
+        // この二つの関数はゲストのメモリを読まない。
+        Err(Halt::Exhausted(kome::Resource::HostMemory))
     }
 
     fn store(&mut self, _: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
