@@ -147,8 +147,14 @@ pub fn judge(entry: &Entry) -> Verdict {
     }
     match operation::prepare(entry, fixed) {
         // (記述子は登録できないので、登録した記述子を指す要求の答えは EBADF。受け付けは続く)
-        Ok(Operation::Transfer { .. } | Operation::Sync { .. }) if fixed => Verdict::Done { completion: Completion { user_data: entry.user_data, result: Errno::BadDescriptor.number().cast_signed().wrapping_neg(), flags: 0 }, quiet: false },
-        Ok(operation) => Verdict::Perform { operation, user_data: entry.user_data, quiet },
+        Ok(operation) => {
+            if fixed {
+                let result = Errno::BadDescriptor.number().cast_signed().wrapping_neg();
+                Verdict::Done { completion: Completion { user_data: entry.user_data, result, flags: 0 }, quiet: false }
+            } else {
+                Verdict::Perform { operation, user_data: entry.user_data, quiet }
+            }
+        }
         Err(Unprepared::Invalid) => refused(Errno::Invalid),
         Err(Unprepared::BadDescriptor) => refused(Errno::BadDescriptor),
         Err(Unprepared::Unheld) => Verdict::Unheld(entry.opcode),
