@@ -79,6 +79,8 @@ pub enum Fixed {
     MostInstances,
     /// inotify の見張りの数の上限 (`max_user_watches`)。
     MostWatches,
+    /// 記憶の約束しすぎの方針 (`/proc/sys/vm/overcommit_memory`)。
+    Overcommit,
     /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
     Build,
     /// ブロック装置の区画の並び (`/proc/partitions`)。
