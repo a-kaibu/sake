@@ -39,7 +39,7 @@ static const char SOURCE[] =
     "float4 ps(V i) : COLOR { float4 c = tex2D(s1, i.t) + tex2D(s0, i.t * sin(s)) + i.c;\n"
     "  c += high; c.rgb += low; if (flag) c *= m; return c + arr[0].x + plain; }\n"
     "technique t { pass p0 { VertexShader = compile vs_3_0 vs(true); PixelShader = compile ps_3_0 ps(); }\n"
-    "  pass p1 { VertexShader = compile vs_2_0 vs(false); PixelShader = NULL; } }\n";
+    "  pass p1 { VertexShader = compile vs_3_0 vs(false); PixelShader = NULL; } }\n";
 
 static DWORD effect_data[8192];
 
