@@ -46,42 +46,72 @@ pub(super) struct Density {
     pub(super) resolution: Resolution,
 }
 
-/// 大きさを指定せずに描くときの、絵の解像度。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, sake_save::Save)]
-pub enum Resolution {
-    /// 画素の数のままの大きさになる。
-    #[default]
-    Screen,
-    /// 画面と違う、1 m の画素の数 (横と縦)。
-    Meters([u32; 2]),
-    /// 画面と違う、1 インチの画素の数 (横と縦の単精度のビット)。
-    Dots([u32; 2]),
-    /// 描く大きさを測っていない値。
-    Unmeasured,
-}
+/// 絵の解像度 (1 インチの画素の数。横と縦の単精度のビット)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub struct Resolution([u32; 2]);
 
-impl Resolution {
-    /// 大きさを指定せずに描くときの幅と高さ。`pixels` は絵の画素の数。測っていなければ `None`。
-    ///
-    /// # 契約
-    /// - 後: 画面と同じなら画素の数、1 m の画素の数なら 画素の数 × 96 / (数 × 0.0254)、1 インチの数なら 画素の数 × 96 / 数 を単精度で求めた値 @proptest(sake_gdiplus_rules::loaded::tests::a_drawn_size_scales_with_the_resolution)
-    #[must_use]
-    pub fn drawn_size(self, pixels: Size<u32>) -> Option<[Real; 2]> {
-        let [width, height] = [pixels.width, pixels.height].map(|side| Real::from_int(side.cast_signed()));
-        match self {
-            Resolution::Screen => Some([width, height]),
-            Resolution::Meters([across, down]) => {
-                let dots = |meter: u32| Real::from_int(meter.cast_signed()) * Real::of(254.0) / Real::of(10000.0);
-                Some([width * Real::of(96.0) / dots(across), height * Real::of(96.0) / dots(down)])
-            }
-            Resolution::Dots([across, down]) => Some([width * Real::of(96.0) / Real::from_bits(across), height * Real::of(96.0) / Real::from_bits(down)]),
-            Resolution::Unmeasured => None,
-        }
+impl Default for Resolution {
+    fn default() -> Resolution {
+        Resolution::SCREEN
     }
 }
 
-/// 大きさを省いて描く形を測った、1 m の画素の数の範囲 (guest/gdipdpr.golden)。
-const MEASURED_METER: std::ops::RangeInclusive<u32> = 900..=30000;
+impl Resolution {
+    /// 画面の 96 DPI。
+    pub const SCREEN: Resolution = Resolution([Real::of(96.0).bits(); 2]);
+
+    /// 1 インチの画素の数 `dots` (横と縦)。
+    #[must_use]
+    pub const fn of_dots([across, down]: [Real; 2]) -> Resolution {
+        Resolution([across.bits(), down.bits()])
+    }
+
+    /// 1 m の画素の数 (横と縦) の書き方。
+    ///
+    /// # 契約
+    /// - 後: 数 × 254 / 10000 を単精度で順に求めた値 (guest/gdipres.golden) @proptest(sake_gdiplus_rules::loaded::tests::a_meter_count_is_a_resolution)
+    #[must_use]
+    pub fn of_meters(meters: [u32; 2]) -> Resolution {
+        Resolution::of_dots(meters.map(|meter| Real::from_int(meter.cast_signed()) * Real::of(254.0) / Real::of(10000.0)))
+    }
+
+    /// 横と縦の 1 インチの画素の数。
+    #[must_use]
+    pub const fn dots(self) -> [Real; 2] {
+        let [across, down] = self.0;
+        [Real::from_bits(across), Real::from_bits(down)]
+    }
+
+    /// 画面と同じに扱う解像度か。
+    ///
+    /// # 契約
+    /// - 後: 横も縦も [`SCREEN_METER`] の解像度の範囲 (96 を含む) なら真 (guest/gdipdpi.golden) @proptest(sake_gdiplus_rules::loaded::tests::a_meter_count_is_a_resolution)
+    #[must_use]
+    pub fn is_screen(self) -> bool {
+        let [lowest, highest] = [*SCREEN_METER.start(), *SCREEN_METER.end()].map(|meter| Resolution::of_meters([meter; 2]).dots()[0]);
+        self.dots().into_iter().all(|dots| lowest.at_most(dots) && dots.at_most(highest))
+    }
+
+    /// 大きさを指定せずに描くときの幅と高さ。`pixels` は絵の画素の数。測っていなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 画面と同じなら画素の数、他は 画素の数 × 96 / dpi を単精度で求めた値。dpi が測った範囲の外なら `None` @proptest(sake_gdiplus_rules::loaded::tests::a_drawn_size_scales_with_the_resolution)
+    #[must_use]
+    pub fn drawn_size(self, pixels: Size<u32>) -> Option<[Real; 2]> {
+        let [width, height] = [pixels.width, pixels.height].map(|side| Real::from_int(side.cast_signed()));
+        if self.is_screen() {
+            return Some([width, height]);
+        }
+        let [across, down] = self.dots();
+        if ![across, down].into_iter().all(|dots| Real::ONE.at_most(dots) && dots.at_most(MOST_DOTS)) {
+            return None;
+        }
+        Some([width * Real::of(96.0) / across, height * Real::of(96.0) / down])
+    }
+}
+
+/// 大きさを省いて描く形を測った dpi の上限 (guest/gdipexif.golden)。
+const MOST_DOTS: Real = Real::of(65535.0);
 
 /// 画面の 96 DPI と同じに扱われる、1 m の画素の数。実機で確かめた範囲だけ (guest/gdipdpi.golden)。
 pub(super) const SCREEN_METER: std::ops::RangeInclusive<u32> = 3778..=3781;
@@ -94,25 +124,21 @@ fn meters(words: &[u8], read: fn([u8; 4]) -> u32) -> Option<[u32; 2]> {
 
 /// ファイルの解像度。
 pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refusal> {
-    let unstated = Density { stated: false, resolution: Resolution::Screen };
+    let unstated = Density { stated: false, resolution: Resolution::SCREEN };
     let by_meter = |[across, down]: [u32; 2]| {
-        let screen = SCREEN_METER.contains(&across) && SCREEN_METER.contains(&down);
-        // 大きさは 1 m の画素の数が測った範囲の中の時だけ分かっている。
-        let measured = |meter: u32| MEASURED_METER.contains(&meter);
-        let resolution = match (screen, measured(across) && measured(down)) {
-            (true, _) => Resolution::Screen,
-            (false, true) => Resolution::Meters([across, down]),
-            (false, false) => Resolution::Unmeasured,
-        };
-        Density { stated: across != 0 && down != 0, resolution }
+        // 0 か符号付きで負の数は、解像度が無いのと同じ (guest/gdipres.golden)。
+        if [across, down].into_iter().any(|meter| meter.cast_signed() <= 0) {
+            return unstated;
+        }
+        Density { stated: true, resolution: Resolution::of_meters([across, down]) }
     };
     Ok(match container {
-        Container::Gif => Density { stated: true, resolution: Resolution::Screen },
+        Container::Gif => Density { stated: true, resolution: Resolution::SCREEN },
         Container::Bmp => {
             let header = u32::from_le_bytes(*data.get(14..).and_then(|rest| rest.first_chunk()).ok_or(Refusal::Invalid)?);
             match data.get(38..).filter(|_| header >= 40).and_then(|words| meters(words, u32::from_le_bytes)) {
-                Some([0, 0]) | None => unstated,
                 Some(words) => by_meter(words),
+                None => unstated,
             }
         }
         Container::Png => match chunk(data, *b"pHYs") {

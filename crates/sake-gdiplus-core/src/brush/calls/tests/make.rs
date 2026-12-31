@@ -33,7 +33,7 @@ impl Held {
         world.memory.put_words(PIXELS, &[1, 2, 3, 4, 5, 6, 7, 8, 9])?;
         let mut sheets = Sheets::default();
         let key = sheets.add(Plane { format: PixelFormat::Argb32, width: 3, height: 3, stride: 12, scan0: PIXELS }, Palette::default(), false)?;
-        Some(Held { running, world, images: BTreeMap::from([(9, Image { sheet: key })]), sheets, pixels: BTreeSet::new() })
+        Some(Held { running, world, images: BTreeMap::from([(9, Image::of(key))]), sheets, pixels: BTreeSet::new() })
     }
 
     fn state(&mut self) -> Sharing<'_> {
@@ -116,7 +116,7 @@ proptest! {
         // GDI+ が画素を持てない大きさの長方形は、画素を読まずに OutOfMemory。
         let vast = Plane { format: PixelFormat::Argb32, width: 0x0200_0000, height: 1, stride: 4, scan0: PIXELS };
         let Some(key) = held.sheets.add(vast, Palette::default(), false) else { return Err(TestCaseError::fail("番号が無い")) };
-        held.images.insert(11, Image { sheet: key });
+        held.images.insert(11, Image::of(key));
         let step = <CreateTexture as Operation>::start(held.state(), (GpImage(11), EnumNumber(0), out));
         prop_assert_eq!(step, Ok(Step::Done(status(Status::OutOfMemory))));
         for (image, to) in [(GpImage(0), out), (GpImage(9), Va::new(0))] {
