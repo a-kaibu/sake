@@ -13,7 +13,6 @@ use sake_gdi32::Gdi;
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Rgb;
 use sake_save::Save;
-use sake_user32::controls::Adoption;
 use sake_user32::syscolor::system_color;
 use sake_user32::{Family, User};
 use sake_winapi::args::Hwnd;
@@ -84,11 +83,6 @@ impl Carry<Comctl32> for Request {
                 Some(Family::Child { parent, .. }) => Some(parent),
                 Some(Family::Top | Family::Owned { .. }) | None => None,
             }),
-            Self::ComboBox(hwnd) => Told::Yes(ctx.dll().comboexes.contains_key(&hwnd.0)),
-            Self::Adopt { child, parent } => {
-                sake_user32::controls::adopt(&mut ctx.on::<User>(), Adoption { child: sake::win::args::Hwnd(child.0), parent: sake::win::args::Hwnd(parent.0) })?;
-                Told::Done
-            }
             Self::Client(hwnd) => Told::Client(ctx.under().user.window(hwnd.0).map(|window| crate::status::extent(window.client()))),
             Self::Call(function, args) => {
                 return needs::call_user32(ctx, function.name(), args, keep);

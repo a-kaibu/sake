@@ -21,6 +21,8 @@ pub enum Function {
     GetParent,
     /// GetDlgCtrlID。
     GetControlId,
+    /// SetParent。
+    SetParent,
     /// MapWindowPoints。
     MapPoints,
     /// gdi32 の OffsetWindowOrgEx。
@@ -60,6 +62,7 @@ impl Function {
             Self::BeginPaint => "BeginPaint",
             Self::EndPaint => "EndPaint",
             Self::GetParent => "GetParent",
+            Self::SetParent => "SetParent",
             Self::GetControlId => "GetDlgCtrlID",
             Self::MapPoints => "MapWindowPoints",
             Self::OffsetOrigin => "OffsetWindowOrgEx",
@@ -77,7 +80,7 @@ impl Function {
         match self {
             Self::OffsetOrigin => Library::Gdi32,
             Self::BeginBuffered | Self::EndBuffered => Library::Uxtheme,
-            Self::CreateWindow | Self::DefaultProcedure | Self::Send | Self::SetPos | Self::Invalidate | Self::BeginPaint | Self::EndPaint | Self::GetParent | Self::GetControlId | Self::MapPoints => Library::User32,
+            Self::CreateWindow | Self::DefaultProcedure | Self::Send | Self::SetPos | Self::Invalidate | Self::BeginPaint | Self::EndPaint | Self::GetParent | Self::GetControlId | Self::SetParent | Self::MapPoints => Library::User32,
         }
     }
 }
