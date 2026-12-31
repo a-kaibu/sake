@@ -4,10 +4,11 @@ use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::identity;
+use super::{RAMP_LEN, identity};
 use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, E_INVALIDARG};
 use crate::creation::DDSCAPS_PRIMARYSURFACE;
+use crate::effects::{Effect, Effecting};
 use crate::objects::Table;
 
 impl Table {
@@ -37,4 +38,27 @@ pub fn get_gamma_ramp(mut state: Surfaces<'_>, (this, flags, out): (ComObject, F
     };
     state.put(out, &ramp)?;
     Ok(Answer::new(DD_OK))
+}
+
+/// IDirectDrawGammaControl::SetGammaRamp。表は主面に持つ。排他の協調レベルの主面の画素は、この表に通って画面に出る。
+///
+/// # 契約
+/// - 拒む: 面でないか、読めない表なら扱わない使い方
+/// - 後: 主面で旗が 0 なら DD_OK。NULL でなければ、その表を面に決めて画面を出し直す。主面でない、旗が 0 でないなら E_INVALIDARG @test(sake::guests ddramp::the_default_host_matches_windows)
+pub struct SetGammaRamp;
+
+impl Effecting for SetGammaRamp {
+    type Args = (ComObject, Flags, Va);
+
+    fn run(mut state: Surfaces<'_>, (this, flags, ramp): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+        if !state.table.gamma_adjustable(this, flags)? {
+            return Ok(E_INVALIDARG);
+        }
+        if ramp.get() != 0 {
+            let table = state.read(ramp, sake_num::host_len(RAMP_LEN))?;
+            state.table.surface_mut(this.0)?.gamma.ramp = Some(table);
+            effects.push(Effect::Present(this.0));
+        }
+        Ok(DD_OK)
+    }
 }
