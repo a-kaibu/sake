@@ -10377,6 +10377,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2daffine"
+about = "Direct2D の 2D アフィン変換と整数でない Crop のエフェクトを DrawImage するゲスト (`guest/d2daffine.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
