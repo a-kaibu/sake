@@ -200,7 +200,7 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 }
 
 /// 見える親 `parent` の中の見える子 `handle` を `given` に置く (MoveWindow の `api`)。見えるまま置く列は
-/// [`super::child::shown::steps`] で、SetWindowPos と同じ。
+/// [`super::child::shift::shown::steps`] で、SetWindowPos と同じ。
 ///
 /// # 契約
 /// - 拒む: 描き直しを求めない、大きさを変える CS_HREDRAW・CS_VREDRAW のクラスの子、押しボタンを動かすのでないフォーカスのある子は

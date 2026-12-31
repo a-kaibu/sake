@@ -17,6 +17,8 @@ use super::super::place::{MOVE_FLAGS, SWP_NOMOVE, asking};
 use super::super::seq::{self, Step};
 use super::super::{Hwnd, Rect};
 
+pub(crate) mod shown;
+
 /// WM_CHILDACTIVATE。
 pub(crate) const WM_CHILDACTIVATE: u32 = 0x0022;
 

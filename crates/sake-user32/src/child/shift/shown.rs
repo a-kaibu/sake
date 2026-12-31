@@ -23,10 +23,10 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     let mut steps = vec![Step::Effect(Effect::Slide(hwnd))];
     let shows = !user.iconics.minimized(parent);
     if shows {
-        steps.extend([Step::Effect(Effect::Slid { hwnd, old }), super::erase(parent)]);
+        steps.extend([Step::Effect(Effect::Slid { hwnd, old }), super::super::erase(parent)]);
         if exposure::outside(user, parent, old)? {
             let frame = Send { hwnd, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(hwnd) };
-            steps.extend([Step::Effect(Effect::Framed(hwnd)), Step::Send(frame), super::erase(hwnd)]);
+            steps.extend([Step::Effect(Effect::Framed(hwnd)), Step::Send(frame), super::super::erase(hwnd)]);
         }
     }
     steps.push(changed);
@@ -48,9 +48,9 @@ pub(crate) fn resized(ctx: &mut Ctx<'_, '_, User>, (hwnd, parent): (Hwnd, Hwnd),
     let shows = !ctx.dll().iconics.minimized(parent);
     let mut steps = vec![calculate, Step::Effect(Effect::Resized { hwnd, old })];
     if shows {
-        steps.push(super::erase(parent));
+        steps.push(super::super::erase(parent));
         let grown = combine_scanline(&[area(new)], &[area(old)], Mode::Diff);
-        if super::clips_children(ctx.dll(), parent) && !grown.is_empty() {
+        if super::super::clips_children(ctx.dll(), parent) && !grown.is_empty() {
             // 列の WM_NCPAINT が読む枠の領域は、広がった所。
             ctx.dll_mut().exposed.insert(hwnd, grown);
             let mut painted = crate::reshape::repaint(hwnd, false);

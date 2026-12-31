@@ -96,7 +96,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Moved { placed: flags } => {
             if let Some(parent) = alone {
-                crate::child::shown::slid(ctx.dll(), (hwnd, parent), now, placed(hwnd, flags))?
+                crate::child::shift::shown::slid(ctx.dll(), (hwnd, parent), now, placed(hwnd, flags))?
             } else {
                 vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)]
             }
@@ -108,7 +108,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
             let check = if shown && alone.is_none() { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
             let calculate = sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check);
             if let Some(parent) = alone {
-                crate::child::shown::resized(ctx, (hwnd, parent), (now, target), [calculate, after])?
+                crate::child::shift::shown::resized(ctx, (hwnd, parent), (now, target), [calculate, after])?
             } else {
                 let mut steps = vec![calculate];
                 if shown {
