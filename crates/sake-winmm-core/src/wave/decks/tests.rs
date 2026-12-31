@@ -25,6 +25,7 @@ proptest! {
         prop_assert_eq!(table.file(id), None);
         prop_assert_eq!(table.unit(id), Some(Unit::Millis));
         prop_assert_eq!(table.auto_opened(id), once);
+        prop_assert_eq!(table.decks_mut().map(|(id, _)| id).collect::<Vec<_>>(), vec![id]);
         table.wait(thread, Waited::Close(id));
         prop_assert_eq!(table.take_wait(thread), Some(Waited::Close(id)));
         prop_assert!(table.remove(id).is_some());
