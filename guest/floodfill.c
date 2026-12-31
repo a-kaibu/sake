@@ -77,6 +77,17 @@ static void picture(void) {
     put("\r\n");
 }
 
+/* 面の一行の画素の値。 */
+static void row(int y) {
+    DWORD colors[WIDE];
+    int x;
+    GdiFlush();
+    for (x = 0; x < WIDE; x++) {
+        colors[x] = GetPixel(dc, x, y);
+    }
+    words(" row", colors, WIDE);
+}
+
 static void flood(const char *name, int x, int y, COLORREF color, UINT type) {
     reset();
     ANSWER(name, ExtFloodFill(dc, x, y, color, type));
@@ -163,18 +174,34 @@ void entry(void) {
     SetBkColor(dc, GROUND);
     SelectObject(dc, paint);
 
-    /* 描き方と clip と座標の写し。 */
-    SetROP2(dc, 7);
-    flood("rop2.xor", 2, 2, EDGE, BORDER);
-    SetROP2(dc, 11);
-    flood("rop2.nop", 2, 2, EDGE, BORDER);
-    SetROP2(dc, 13);
-    IntersectClipRect(dc, 0, 0, 6, 5);
-    flood("clip.inside", 0, 0, GROUND, SURFACE);
-    flood("clip.outside", 7, 7, GROUND, SURFACE);
-    SelectClipRgn(dc, whole);
-    SetViewportOrgEx(dc, 1, 1, NULL);
+    /* 描き方 (ROP2) と clip と座標の写し。絵は描き方を戻してから置く。 */
+    for (i = 1; i <= 16; i++) {
+        SetROP2(dc, 13);
+        reset();
+        SetROP2(dc, i);
+        ANSWER("rop2", ExtFloodFill(dc, 2, 2, EDGE, BORDER));
+        SetROP2(dc, 13);
+        row(3);
+    }
     reset();
+    IntersectClipRect(dc, 0, 0, 6, 5);
+    ANSWER("clip.inside", ExtFloodFill(dc, 0, 0, GROUND, SURFACE));
+    SelectClipRgn(dc, whole);
+    picture();
+    reset();
+    IntersectClipRect(dc, 0, 0, 6, 5);
+    ANSWER("clip.outside", ExtFloodFill(dc, 7, 7, GROUND, SURFACE));
+    ANSWER("clip.outside.border", ExtFloodFill(dc, 7, 7, EDGE, BORDER));
+    ANSWER("clip.border", ExtFloodFill(dc, 0, 0, EDGE, BORDER));
+    SelectClipRgn(dc, whole);
+    picture();
+    reset();
+    IntersectClipRect(dc, 3, 3, 3, 3);
+    ANSWER("clip.empty", ExtFloodFill(dc, 0, 0, EDGE, BORDER));
+    SelectClipRgn(dc, whole);
+    picture();
+    reset();
+    SetViewportOrgEx(dc, 1, 1, NULL);
     ANSWER("moved", ExtFloodFill(dc, 1, 1, EDGE, BORDER));
     SetViewportOrgEx(dc, 0, 0, NULL);
     picture();
@@ -185,6 +212,21 @@ void entry(void) {
     ANSWER("scaled", ExtFloodFill(dc, 1, 1, EDGE, BORDER));
     SetMapMode(dc, 1);
     picture();
+
+    /* 塗らないブラシと、知らない種類の始めの点。 */
+    SelectObject(dc, GetStockObject(NULL_BRUSH));
+    flood("null.outside", -1, 0, EDGE, BORDER);
+    flood("null.mismatch", 0, 0, OTHER, SURFACE);
+    flood("null.type", 2, 2, EDGE, 2u);
+    ANSWER("null.dc", ExtFloodFill(NULL, 2, 2, EDGE, BORDER));
+    SelectObject(dc, paint);
+    flood("type.far", 0, 0, EDGE, 2u);
+    flood("type.island", 8, 2, EDGE, 2u);
+    flood("type.outside", -1, 0, EDGE, 2u);
+    SelectObject(dc, CreateSolidBrush(GROUND));
+    flood("same.surface", 0, 0, GROUND, SURFACE);
+    flood("same.border", 0, 0, EDGE, BORDER);
+    SelectObject(dc, paint);
 
     /* ほかの深さの面。 */
     section(24);
@@ -224,5 +266,9 @@ void entry(void) {
     ANSWER("default.bitmap", ExtFloodFill(dc, 0, 0, EDGE, BORDER));
     ANSWER("default.pixel", GetPixel(dc, 0, 0));
     ANSWER("default.outside", ExtFloodFill(dc, 1, 0, EDGE, BORDER));
+    ANSWER("default.far", ExtFloodFill(dc, -100, 100, GROUND, SURFACE));
+    ANSWER("default.surface", ExtFloodFill(dc, 0, 0, GROUND, SURFACE));
+    ANSWER("default.black", ExtFloodFill(dc, 0, 0, EDGE, SURFACE));
+    ANSWER("default.pixel", GetPixel(dc, 0, 0));
     ExitProcess(42);
 }
