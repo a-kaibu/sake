@@ -12,6 +12,8 @@ use core::cmp::Ordering;
 use crate::error::GlError;
 use crate::number::narrow;
 
+mod normal;
+
 /// 列優先の 4x4 の行列 (列ごとの 4 つの値)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Matrix(pub [[f32; 4]; 4]);

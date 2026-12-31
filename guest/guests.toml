@@ -16149,6 +16149,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2normal"
+about = "GLSL の gl_Normal と gl_NormalMatrix を確かめるゲスト (`guest/gl2normal.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2matrix"
 about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
 golden = true

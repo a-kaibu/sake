@@ -77,15 +77,19 @@ impl Parser {
                 let text = if vertex { "o.gl_TexCoord" } else { "i.gl_TexCoord" };
                 return Ok(Named { text: text.to_owned(), kind: Kind::Vec4, writable: vertex, length: Some(u16::from(self.shader.coords)) });
             }
+            b"gl_Normal" if vertex => {
+                self.shader.normal = true;
+                return found("i.gl_Normal", Kind::Vec3, false);
+            }
             b"gl_Color" if vertex => {
                 self.shader.colored = true;
                 return found("i.gl_Color", Kind::Vec4, false);
             }
             _ => {}
         }
-        if let Some((matrix, used)) = crate::MATRICES.iter().zip(&mut self.shader.matrices).find(|(matrix, _)| matrix.as_bytes() == name) {
+        if let Some((&(matrix, kind), used)) = crate::MATRICES.iter().zip(&mut self.shader.matrices).find(|((matrix, _), _)| matrix.as_bytes() == name) {
             *used = true;
-            return found(matrix, Kind::Mat4, false);
+            return found(matrix, kind, false);
         }
         if let Some((unit, held)) = fixed::UNITS.iter().zip(&mut self.shader.multi).find(|(unit, _)| vertex && unit.as_bytes() == name) {
             *held = true;
@@ -246,9 +250,9 @@ impl Parser {
         if self.shader.stage != Stage::Vertex {
             return Err(Refused::Name);
         }
-        let [product, ..] = &mut self.shader.matrices;
+        let [_, product, ..] = &mut self.shader.matrices;
         *product = true;
-        let [name, ..] = crate::MATRICES;
+        let [_, (name, _), ..] = crate::MATRICES;
         let matrix = Expr { node: Node::Name(name.to_owned()), kind: Kind::Mat4 };
         self.shader.positioned = true;
         let vertex = Expr { node: Node::Name("i.gl_Vertex".to_owned()), kind: Kind::Vec4 };

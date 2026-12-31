@@ -148,9 +148,9 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
 /// 両方の段の一様変数。同じ名前は同じ型と長さ。
 fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
     let mut all: Vec<Uniform> = Vec::new();
-    for ((name, first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
+    for ((&(name, kind), first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
         if first || second {
-            all.push(Uniform { name: name.as_bytes().to_vec(), kind: Kind::Mat4, length: None });
+            all.push(Uniform { name: name.as_bytes().to_vec(), kind, length: None });
         }
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
@@ -243,6 +243,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
+    let normal = vertex.normal.then(|| (b"gl_Normal".to_vec(), "gl_Normal".to_owned(), Kind::Vec3));
     let mut own = Vec::new();
     for variable in globals(vertex, Storage::Attribute) {
         if vertex.reads.contains(&variable.name) {
@@ -255,7 +256,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
         }
     }
-    for (name, text, kind) in colored.into_iter().chain(multi).chain(own) {
+    for (name, text, kind) in colored.into_iter().chain(normal).chain(multi).chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
     }

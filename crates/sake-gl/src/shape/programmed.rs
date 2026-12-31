@@ -16,7 +16,8 @@ use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::painter::Painter;
 use crate::state::Groups;
-use crate::state::{FIRST_COORDS, Generic};
+use super::Held;
+use crate::state::FIRST_COORDS;
 
 mod parts;
 mod pictures;
@@ -27,12 +28,12 @@ use self::parts::{Part, parts};
 const FRONT: usize = 1;
 
 /// 持っている値 `values` の固定の行列の所に、`fixed` ([`sake_glsl::MATRICES`] の順) の列を入れた定数のレジスタ。
-fn constants(built: &Built, values: &[[u32; 4]], fixed: &[Matrix; 3]) -> Vec<[u32; 4]> {
+fn constants(built: &Built, values: &[[u32; 4]], fixed: &[Matrix; 4]) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
     for uniform in &built.uniforms {
-        if let Some((_, matrix)) = sake_glsl::MATRICES.iter().zip(fixed).find(|(name, _)| name.as_bytes() == uniform.name.as_slice()) {
-            for (held, column) in made.iter_mut().skip(start).zip(matrix.0) {
+        if let Some((_, matrix)) = sake_glsl::MATRICES.iter().zip(fixed).find(|((name, _), _)| name.as_bytes() == uniform.name.as_slice()) {
+            for (held, column) in made.iter_mut().skip(start).zip(matrix.0).take(uniform.registers()) {
                 *held = column.map(f32::to_bits);
             }
         }
@@ -42,14 +43,15 @@ fn constants(built: &Built, values: &[[u32; 4]], fixed: &[Matrix; 3]) -> Vec<[u3
 }
 
 /// 頂点の段の入力。番号 0 の属性は頂点の位置と同じもの。
-fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &[Generic]) -> Vec<[f32; 4]> {
+fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &[Held]) -> Vec<[f32; 4]> {
     let generic = generics.get(crate::number::index(vertex.generic));
     let input = |(name, location): (&Vec<u8>, &Option<u32>)| match (name.as_slice(), *location) {
         (b"gl_Vertex", _) | (_, Some(0)) => vertex.corner.clip,
         (b"gl_Color", _) => vertex.corner.color,
+        (b"gl_Normal", _) => generic.map(|held| held.normal).map(|[x, y, z]| [x, y, z, 1.0]).absent(Absent::PastEnd, FIRST_COORDS),
         (b"gl_MultiTexCoord0", _) => vertex.corner.coords,
         (b"gl_MultiTexCoord1", _) => vertex.corner.second,
-        (_, Some(location)) => generic.and_then(|held| held.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
+        (_, Some(location)) => generic.and_then(|held| held.attributes.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
         (_, None) => FIRST_COORDS,
     };
     built.attributes.iter().zip(locations).map(input).collect()
@@ -69,10 +71,18 @@ impl Context {
     /// 形を描けるか。プログラムを使うなら、頂点と画素の両方の段を命令にできたプログラムだけ。
     ///
     /// # 契約
+    /// - 拒む: 逆の無いモデルビューの行列で `gl_NormalMatrix` を読むプログラムは偽 (実機の値を測っていない) @test(singular_normal_matrices_are_not_drawn)
     /// - 後: プログラムを使わないか、命令を持つプログラムなら真 @test(programs_without_both_stages_do_not_draw)
     #[must_use]
     pub fn draws_shapes(&self, shared: &crate::shared::Shared) -> bool {
-        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| self.pictures(shared, built, values).is_some())
+        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| self.normal_ready(built) && self.pictures(shared, built, values).is_some())
+    }
+
+    /// 法線の行列を読むなら、それが作れるか。
+    fn normal_ready(&self, built: &Built) -> bool {
+        let [(normal, _), ..] = sake_glsl::MATRICES;
+        let read = built.uniforms.iter().any(|uniform| uniform.name.as_slice() == normal.as_bytes());
+        !read || self.matrices.modelview.top().normal_matrix().is_some()
     }
 
     /// 頂点を段に渡す前の形で持つ (glVertex)。位置は物の座標、色は今の色。
@@ -92,7 +102,9 @@ impl Context {
     /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         let (projection, modelview) = (self.matrices.projection.top(), self.matrices.modelview.top());
-        let constants = vec![constants(built, values, &[projection.times(&modelview), projection, modelview])];
+        // 逆の無い行列で法線の行列を読むプログラムは、描く前に断る ([`Context::draws_shapes`])。
+        let normals = modelview.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
+        let constants = vec![constants(built, values, &[normals, projection.times(&modelview), projection, modelview])];
         let Some(pictures) = self.pictures(shared, built, values) else { return };
         let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
         let locations = shared.shaders.locations(self.program);
@@ -169,6 +181,17 @@ mod tests {
     use crate::format::Number;
     use crate::names::Primitive;
     use crate::shared::Shared;
+
+    #[test]
+    fn singular_normal_matrices_are_not_drawn() {
+        let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 4, height: 4 });
+        let vertex = sake_glsl::read(sake_glsl::Stage::Vertex, b"void main() { gl_Position = vec4(gl_NormalMatrix * gl_Normal, 1.0); }").unwrap();
+        let fragment = sake_glsl::read(sake_glsl::Stage::Fragment, b"void main() { gl_FragColor = vec4(1.0); }").unwrap();
+        let built = sake_glsl::link(&vertex, &fragment).unwrap().build().unwrap();
+        assert!(context.normal_ready(&built));
+        context.matrices.modelview.load(crate::matrix::Matrix([[0.0; 4]; 4]));
+        assert!(!context.normal_ready(&built));
+    }
 
     proptest! {
         #[test]

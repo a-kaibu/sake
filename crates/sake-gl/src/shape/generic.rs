@@ -1,19 +1,37 @@
 //! 頂点を渡すことと、汎用の頂点属性。
 
+use sake_save::Save;
+
 use crate::context::Context;
 use crate::error::GlError;
-use crate::state::MOST_ATTRIBUTES;
+use crate::state::{Generic, MOST_ATTRIBUTES};
+
+/// プログラムの頂点の段が読む、頂点ごとの今の値。
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+pub struct Held {
+    /// 汎用の属性の値。
+    pub attributes: Generic,
+    /// 法線 (`gl_Normal`)。
+    pub normal: [f32; 3],
+}
+
+impl Context {
+    /// 今の頂点ごとの値。
+    pub(super) const fn held(&self) -> Held {
+        Held { attributes: self.groups.current.generic, normal: self.groups.current.normal }
+    }
+}
 
 impl Context {
     /// glBegin と glEnd の間なら、位置 `place` の頂点を加える。
     ///
     /// # 契約
-    /// - 後: プログラムを使うなら、今の汎用の属性の値を頂点が指す @test(sake::guests gl2attrib::the_default_host_matches_windows)
+    /// - 後: プログラムを使うなら、今の汎用の属性の値と法線を頂点が指す @test(sake::guests gl2attrib::the_default_host_matches_windows)
     pub(crate) fn give(&mut self, place: [f32; 4]) {
         let Some(drawing) = self.drawing else { return };
         let mut vertex = self.vertex(&self.batch.camera, place, drawing);
         if self.program != 0 {
-            let current = self.groups.current.generic;
+            let current = self.held();
             if self.batch.generics.last() != Some(&current) {
                 self.batch.generics.push(current);
             }
