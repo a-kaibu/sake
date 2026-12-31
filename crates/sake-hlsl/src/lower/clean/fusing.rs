@@ -1,7 +1,11 @@
 //! 命令をまとめて短くする。
 use super::*;
+mod affine;
+mod ordering;
 mod products;
-pub(in crate::lower) use products::{fuse, gather};
+pub(in crate::lower) use affine::gather;
+pub(in crate::lower) use ordering::copies_first;
+pub(in crate::lower) use products::fuse;
 use products::maker;
 
 /// 作った値を外で使わない、外から見える働きの無い繰り返しを除く。
