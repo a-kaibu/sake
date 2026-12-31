@@ -11,6 +11,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::Hwnd;
 use sake_winapi::word::{FALSE, TRUE};
 
+use crate::dialog::state::Mode;
 use crate::cases::User32Case;
 use crate::dialog::end::Act;
 use crate::dialog::keyboard::{DM_GETDEFID, Input, Keyboard, WM_GETDLGCODE, dispatch, refused};
@@ -183,9 +184,12 @@ pub fn keys(state: &dyn Keyboard, dialog: Hwnd, message: Msg) -> Result<Option<V
 /// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る相手と段。送り済みか、持ち主が無ければ `None`。
 ///
 /// # 契約
-/// - 後: 持ち主があって送っていなければ、持ち主へ WM_ENTERIDLE (0、ダイアログ) @test(dialog::modal::tests::the_owner_hears_of_idleness_once) @test(sake::guests dlgfront::the_default_host_matches_windows)
+/// - 後: プロパティシートでない、持ち主があって送っていないダイアログは、持ち主へ WM_ENTERIDLE (0、ダイアログ) @test(dialog::modal::tests::the_owner_hears_of_idleness_once) @test(sake::guests dlgfront::the_default_host_matches_windows)
 #[must_use]
 pub const fn idle(modal: &Modal, hwnd: Hwnd) -> Option<Act> {
+    if matches!(modal.mode, Mode::Sheet) {
+        return None;
+    }
     match (modal.owner, modal.idle_told) {
         (Some(owner), false) => Some(send(owner, WM_ENTERIDLE, 0, hwnd.0)),
         (Some(_) | None, true) | (None, false) => None,

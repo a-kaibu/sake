@@ -211,5 +211,6 @@ fn skipped(path: &[u16]) -> usize {
     }
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

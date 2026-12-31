@@ -76,6 +76,10 @@ pub(super) const APPLY_ID: u32 = 0x3021;
 pub(super) const SWP_NOSIZE: u32 = 0x0001;
 /// SWP_NOMOVE。
 pub(super) const SWP_NOMOVE: u32 = 0x0002;
+/// WM_ACTIVATE。
+pub(super) const WM_ACTIVATE: u32 = 0x0006;
+/// WM_DESTROY。
+pub(super) const WM_DESTROY: u32 = 0x0002;
 /// BM_SETSTYLE。
 pub(super) const BM_SETSTYLE: u32 = 0x00F4;
 /// WM_ERASEBKGND。

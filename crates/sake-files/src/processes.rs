@@ -138,3 +138,19 @@ impl<S: Store> Files<S> {
         process == self.tree.process() || self.others.contains_key(&process)
     }
 }
+
+impl<S: Store> Files<S> {
+    /// 今のプロセスの記述子の番号の上限 (この番号は使えない)。
+    #[must_use]
+    pub fn descriptor_limit(&self) -> u32 {
+        self.table.descriptor_limit()
+    }
+
+    /// 今のプロセスの記述子の番号の上限を `limit` にする。開いている記述子は、上限より上でも使える。
+    ///
+    /// # 契約
+    /// - 後: この後に開く記述子の番号は `limit` より小さい。写した子が継ぐ @test(sake-linux::native processes_behave_like_linux)
+    pub fn set_descriptor_limit(&mut self, limit: u64) {
+        self.table.set_descriptor_limit(limit);
+    }
+}

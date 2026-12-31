@@ -16,6 +16,8 @@ mod tests;
 use sake_save::Save;
 use self::registers::{File, Register, Source, Target};
 mod macros;
+mod flow_words;
+use flow_words::{CALL, ENDIF, ENDLOOP, IF, LABEL, LOOP, LOOP_COUNTER, RET};
 use macros::{address_component, LRP, POW, CRS, NRM, MacroIds, macro_faults, distinct};
 mod program;
 pub use program::Program;
@@ -127,10 +129,6 @@ const DCL: u32 = 0x1F;
 const DEFI: u32 = 0x30;
 /// 定数を決める命令 def。
 const DEF: u32 = 0x51;
-/// 分岐の始まり if。
-const IF: u32 = 0x28;
-/// 分岐の終わり endif。
-const ENDIF: u32 = 0x2B;
 
 /// 報告の指す場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -278,7 +276,7 @@ fn parts(operands: &[u32], count: usize, addressed: bool) -> Option<(Target, Vec
         if source.relative && addressed {
             let (&by, left) = rest.split_first()?;
             rest = left;
-            if !address_component(by) {
+            if !address_component(by) && by != LOOP_COUNTER {
                 return None;
             }
         }

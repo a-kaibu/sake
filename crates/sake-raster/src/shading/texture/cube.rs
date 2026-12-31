@@ -105,25 +105,32 @@ pub(super) fn slopes(at: &Register, edge: f32) -> [f32; super::super::run::LANES
             change
         });
         for lane in [left, right, below, below.saturating_add(1)] {
-            let direction = toward(lane);
-            let face = Face::of(direction);
-            let [across, down, out] = face.turned(direction);
-            let size = out.abs();
-            let [sideways, downward] = steps.map(|change| {
-                let [change_across, change_down, change_out] = face.turned(change);
-                let mut length = 0.0;
-                for (part, moved) in [(across, change_across), (down, change_down)] {
-                    let step = (moved - part / size * change_out) / size * half;
-                    length += step * step;
-                }
-                length
-            });
             if let Some(made) = made.get_mut(lane) {
-                *made = math::level(sideways.max(downward));
+                *made = stepped(toward(lane), steps, half);
             }
         }
     }
     made
+}
+
+/// 向き `direction` の画素の、横と縦の向きの差 `steps` からの段。`half` は面の一辺の半分。
+///
+/// # 契約
+/// - 後: 差を画素の面の座標の差 (テクセルの単位) に直した長い方から [`math::level`] で決めた段 @test(sake::guests d3d11cube::the_default_host_matches_windows)
+pub(super) fn stepped(direction: [f32; 3], steps: [[f32; 3]; 2], half: f32) -> f32 {
+    let face = Face::of(direction);
+    let [across, down, out] = face.turned(direction);
+    let size = out.abs();
+    let [sideways, downward] = steps.map(|change| {
+        let [change_across, change_down, change_out] = face.turned(change);
+        let mut length = 0.0;
+        for (part, moved) in [(across, change_across), (down, change_down)] {
+            let step = (moved - part / size * change_out) / size * half;
+            length += step * step;
+        }
+        length
+    });
+    math::level(sideways.max(downward))
 }
 
 /// 面の外に出たテクセルの、隣の面と座標。`column`・`row` のどちらか一つだけが外にあること。

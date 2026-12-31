@@ -62,22 +62,19 @@ pub(in crate::drawing) fn looks(composed: &Composed) -> Vec<Look> {
 }
 
 /// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、字の間隔、両端揃え、右から読むレイアウトのどれかがある。
-fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
+pub(super) fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
     let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point);
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 
-/// 行の中のオブジェクトと印の呼び出し: 初めて現れる順のオブジェクトごとに、GetMetrics と、そのオブジェクトの全ての DrawInlineObject。
+/// 行の中のオブジェクトと印の呼び出し: 同じオブジェクトの続き (間の字は数えない) ごとに、GetMetrics と、続きの全ての DrawInlineObject。
 fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
-    let mut drawn: Vec<u32> = Vec::new();
-    for mark in marks {
-        let object = mark.piece.object;
-        if object == 0 || drawn.contains(&object) {
-            continue;
-        }
-        drawn.push(object);
-        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: mark.at, effect: mark.style.effect });
-        for one in marks.iter().filter(|one| one.piece.object == object) {
+    let held: Vec<&Mark<'_>> = marks.iter().filter(|mark| mark.piece.object != 0).collect();
+    for run in parted_runs(&held, |before, after| before.piece.object == after.piece.object) {
+        let Some(head) = run.first() else { continue };
+        let object = head.piece.object;
+        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: head.at, effect: head.style.effect });
+        for one in run {
             let stroke = Stroke::Inline(object, one.piece.rise.ascent);
             ink.paints.push(Paint { stroke, at: slid(one.at, one.piece.shift), effect: one.style.effect });
         }
@@ -85,7 +82,7 @@ fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
 }
 
 /// `items` を、隣り合う二つが `same` で真の続きごとに分けたもの。
-fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
+pub(super) fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
     items.chunk_by(|before, after| same(before, after)).collect()
 }
 
@@ -93,12 +90,14 @@ fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
 pub(in crate::drawing) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, Halt> {
     let shifted = is_shifted(layout, composed);
     let marks = marks(layout, composed, origin, shifted)?;
+    // 詰める組を持てるグリフのあるレイアウトは、位置ずれの配列を渡す。並びの分け方は変えない。
+    let listed = shifted || composed.pieces.iter().any(|piece| piece.paired);
     let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
     let mut ink = Ink::default();
     let text = ink.units(&layout.text)?;
     for run in &runs {
         let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or_else(|| Halt::Refused(DwriteCase::Unmeasured.into()))?.1;
-        glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
+        glyphs(&mut ink, run, (text, face), (listed, !composed.turned.is_empty()))?;
     }
     objects(&mut ink, &marks);
     let lined: Vec<Lined<'_>> = runs.iter().filter_map(|run| Lined::of(run)).collect();

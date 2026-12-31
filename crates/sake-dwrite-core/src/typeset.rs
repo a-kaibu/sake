@@ -50,10 +50,12 @@ fn refused(case: DwriteCase) -> Halt {
 
 mod fit;
 mod glyphs;
+mod kerning;
 mod objects;
 
 use fit::Fit;
 use glyphs::drawn;
+use kerning::{Run, kern};
 use objects::{object_piece, preceded};
 
 /// 一つのまとまりと、その字。
@@ -75,6 +77,8 @@ pub struct Piece {
     pub drawn: Vec<Drawn>,
     /// 行の中のオブジェクトか切り詰めの印 (字のまとまりは 0)。
     pub object: u32,
+    /// 書体の詰める組の初めになれるグリフの並びに含まれる。
+    pub paired: bool,
 }
 
 /// 一つの書体で書く、続く文字。
@@ -182,17 +186,16 @@ fn strips<'a>(setting: &Setting<'_>, layout: &'a Layout) -> Result<Vec<Strip<'a>
 /// # 契約
 /// - 拒む: [`drawn`] の `End`
 /// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
-fn joined(files: &[FontFile], (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, Halt> {
+fn joined((strip, rise, backward): (&Strip<'_>, Rise, bool), run: &Run<'_>, grains: &[Grain]) -> Vec<Piece> {
     let size = strip.style.size;
-    let run = if strip.bare { Vec::new() } else { drawn(files, strip, fit, grains)? };
-    let counts: Vec<usize> = run.iter().map(|(_, count)| *count).collect();
+    let counts: Vec<usize> = run.glyphs.iter().map(|(_, count)| *count).collect();
     let mut pieces: Vec<Piece> = Vec::new();
     for Gathered { grains: held, glyphs } in gathered(grains, &counts) {
         let held = grains.get(held).absent_default(Absent::PastEnd);
         let (Some(head), Some(last)) = (held.first(), held.last()) else { continue };
-        let drawn = run.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
+        let drawn = run.glyphs.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
         let cluster = Cluster { width: 0.0, length: units_in(held), role: head.role, wraps: last.wraps, forced: false };
-        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0 });
+        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0, paired: run.paired });
     }
     if !strip.bare {
         for piece in &mut pieces {
@@ -201,7 +204,7 @@ fn joined(files: &[FontFile], (strip, rise, backward): (&Strip<'_>, Rise, bool),
             (piece.cluster.width, piece.shift) = (spread.width, spread.shift);
         }
     }
-    Ok(pieces)
+    pieces
 }
 
 /// レイアウト `layout` の文字のまとまりと、文字の無い行の書体の寸法。
@@ -217,16 +220,22 @@ pub(crate) fn pieces(setting: &Setting<'_>, layout: &Layout) -> Result<(Vec<Piec
     let measured_objects = layout.measured.as_ref().absent(Absent::Omitted, &none);
     let parts: Vec<usize> = strips.iter().map(|strip| strip.first).collect();
     let grains = grains(&layout.text, &parts);
-    let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
+    let (mut runs, mut held, mut rest) = (Vec::new(), Vec::new(), grains.as_slice());
     for strip in &strips {
         let count = grains_within(rest, strip.first..strip.end);
         let (own, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
         rest = after;
-        if strip.object == 0 {
-            let (rise, fit) = risen(setting, layout.compatible, (strip.look, strip.style.size), gap)?;
-            pieces.extend(joined(setting.files, (strip, rise, backward), fit.as_ref(), own)?);
-        } else {
-            pieces.push(object_piece(measured_objects, (strip, backward), own)?);
+        let (rise, fit) = if strip.object == 0 { risen(setting, layout.compatible, (strip.look, strip.style.size), gap).map(|(rise, fit)| (Some(rise), fit))? } else { (None, None) };
+        let glyphs = if strip.bare || strip.object != 0 { Vec::new() } else { drawn(setting.files, strip, fit.as_ref(), own)? };
+        runs.push(Run { glyphs, fit, paired: false });
+        held.push((rise, own));
+    }
+    kern(setting.files, &strips, &mut runs)?;
+    let mut pieces = Vec::new();
+    for ((strip, run), (rise, own)) in strips.iter().zip(&runs).zip(held) {
+        match rise {
+            Some(rise) => pieces.extend(joined((strip, rise, backward), run, own)),
+            None => pieces.push(object_piece(measured_objects, (strip, backward), own)?),
         }
     }
     preceded(&mut pieces, measured_objects)?;

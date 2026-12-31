@@ -19,6 +19,7 @@ impl<S: Store> Files<S> {
         holds.extend(self.tree.running());
         holds.extend(self.tree.named_openings());
         holds.extend(self.store.watched());
+        holds.extend(self.tree.namespace_nodes());
         self.tree.audit(&holds)
     }
 }

@@ -44,10 +44,28 @@ fn word(words: &[u32], at: usize) -> u32 {
     words.get(at).copied().absent(Absent::PastEnd, 0)
 }
 
+/// 一つの描く先の混ぜ方の語の数。
+const EACH: usize = 10;
+
+/// 混ぜる状態の語のうち、描く先の口 `target` の混ぜ方を、0 番の口の位置に置いた語。状態は口ごとの混ぜ方を全て持つ。
+///
+/// # 契約
+/// - 後: 初めの二語と、口の混ぜ方の語 @test(sake::guests d3d11mrt::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[u32], usize) -> Vec<u32>)]
+#[must_use]
+pub fn for_target(words: &[u32], target: usize) -> Vec<u32> {
+    let from = target.saturating_mul(EACH).saturating_add(2);
+    let mut made = vec![word(words, 0), word(words, 1)];
+    for more in 0..EACH {
+        made.push(word(words, from.saturating_add(more)));
+    }
+    made
+}
+
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。
 ///
 /// # 契約
-/// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数と、浮動小数の描く先へ混ぜる状態なら `None`
+/// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数なら `None`
 /// - 後: 整数の描く先は混ぜず、論理の演算があればその演算 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 状態が無ければ混ぜずに全ての要素を書く。標本の覆いの 0 番が 0 なら何も書かない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Option<&[u32]>, [u32; _], u32, Pixels) -> Option<Merge>)]
@@ -69,9 +87,6 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
     } else {
         return None;
     };
-    if at(2) != 0 && matches!(pixels, Pixels::Singles | Pixels::Single | Pixels::Halves) {
-        return None;
-    }
     let mix = |first: usize| {
         Some(Mix { source: Weight::of(at(first))?, target: Weight::of(at(first.checked_add(1)?))?, join: Join::of(at(first.checked_add(2)?))? })
     };
@@ -275,5 +290,7 @@ pub const fn field(format: u32) -> Option<Field> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod blend_tests;
 #[cfg(test)]
 mod volume_tests;

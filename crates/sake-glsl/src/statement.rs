@@ -2,7 +2,8 @@
 
 use crate::Refused;
 use crate::expression::{DEPTH, spelled};
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::parse::{Local, Parser, RESERVED};
 use crate::tokens::Token;
 use crate::tree::{Expr, Global, Node, Stage, Statement, Storage, Variable};

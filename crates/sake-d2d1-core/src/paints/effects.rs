@@ -1,8 +1,14 @@
-//! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden)。
+//! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden、
+//! guest/d2daffine.golden、
+//! guest/d2dfilter.golden、
+//! guest/d2dtone.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
-use sake_vector::effect::{Above, composed, flood, overlap};
+use sake_vector::effect::blends::blended;
+use sake_vector::effect::colors::{Pair, arithmetic};
+use sake_vector::effect::shapes::{Choice, Sampling, Trim, cropped, warped};
+use sake_vector::effect::{Above, composed, flood};
 use sake_vector::form::{BGRA, PREMULTIPLIED};
 use sake_vector::image::{Area, Image};
 use sake_vector::matrix::IDENTITY;
@@ -50,12 +56,37 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
         Effect::ColorMatrix { matrix, input } => {
             let pixels = picture(painting, input)?;
             let placed = placed(canvas, pixels, offset)?;
-            Ok(Some(laid(canvas, matrix.recolored(pixels), placed, placed.part)))
+            Ok(Some(laid(canvas, matrix.recolored(pixels), placed)))
         }
-        Effect::Crop { area, input } => {
+        Effect::Crop { area, hard, input } => {
+            let image = cropped(picture(painting, input)?, Trim { area, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Affine { warp, nearest, hard, input } => {
+            let sampling = Sampling::of(Choice { nearest, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let (image, [left, top]) = warped(picture(painting, input)?, warp, sampling).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let mut placed = placed(canvas, &image, offset)?;
+            let [x, y] = placed.origin;
+            placed.origin = [x.saturating_add(left), y.saturating_add(top)];
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Arithmetic { coefficients, inputs: [first, second] } => {
+            let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
+            let image = arithmetic(pair, coefficients).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Tone { tone, input } => {
             let pixels = picture(painting, input)?;
             let placed = placed(canvas, pixels, offset)?;
-            Ok(Some(laid(canvas, pixels.clone(), placed, overlap(placed.part, area))))
+            Ok(Some(laid(canvas, tone.toned(pixels), placed)))
+        }
+        Effect::Blend { mode, inputs: [first, second] } => {
+            let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
+            let image = blended(mode, pair).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
         }
         Effect::Composite { mode, inputs: [first, second] } => {
             let under = picture(painting, first)?;
@@ -67,7 +98,7 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             };
             let image = composed(mode, under, above).ok_or(D2d1Case::UnmeasuredEffect)?;
             let placed = placed(canvas, &image, offset)?;
-            Ok(Some(laid(canvas, image, placed, placed.part)))
+            Ok(Some(laid(canvas, image, placed)))
         }
     }
 }
@@ -91,7 +122,7 @@ fn placed(canvas: &Canvas, pixels: &Image, offset: Option<[Real; 2]>) -> Result<
     aligned(placement).ok_or(D2d1Case::UnmeasuredEffect)
 }
 
-/// 画 `image` の範囲 `part` を重ねる命令。
-fn laid(canvas: &Canvas, image: Image, placed: Aligned, part: [i32; 4]) -> Step {
-    Step::Blit(Box::new(Blit { image, origin: placed.origin, part, composite: Composite::Over, area: canvas.area }))
+/// 画 `image` を重ねる命令。
+fn laid(canvas: &Canvas, image: Image, placed: Aligned) -> Step {
+    Step::Blit(Box::new(Blit { image, origin: placed.origin, part: placed.part, composite: Composite::Over, area: canvas.area }))
 }

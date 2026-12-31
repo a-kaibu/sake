@@ -10,6 +10,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::ticks::return_words_64;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -49,6 +50,37 @@ pub struct Counting<'a> {
     pub count: u64,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
+}
+
+/// 起動からの時計を返す関数の借りる状態。
+pub trait Uptime {
+    /// 時計の割り込みの格子の上の、起動からのミリ秒。
+    fn millis(&self) -> u64;
+}
+
+/// x64 のプログラムの `GetTickCount`: [`get_tick_count64`] の下の 32 ビット。32 ビットのプログラムのものは kernelbase.dll のコードが持つ。
+///
+/// # Errors
+///
+/// 止まらない。
+///
+/// # 契約
+/// - 後: 同じ時計のミリ秒の下の 32 ビットを返し、最後のエラーを変えない @test(the_tick_counts_share_one_clock) @test(sake::guests x64system::the_default_host_matches_windows)
+pub fn get_tick_count(state: &mut dyn Uptime, (): ()) -> Result<Answer, Halt> {
+    let (low, _) = return_words_64(state.millis());
+    Ok(Answer::wide(None, u64::from(low)))
+}
+
+/// `GetTickCount64`: `GetTickCount` (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らない。
+///
+/// # Errors
+///
+/// 止まらない。
+///
+/// # 契約
+/// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(the_tick_counts_share_one_clock) @test(sake::tickcount64 native_clock_invariants_match_windows)
+pub fn get_tick_count64(state: &mut dyn Uptime, (): ()) -> Result<Answer, Halt> {
+    Ok(Answer::wide(None, state.millis()))
 }
 
 /// ゲストの 8 バイトの時刻。

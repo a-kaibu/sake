@@ -13,16 +13,18 @@ pub struct Lay<'a> {
     pub colors: &'a [u32],
     /// 色の始まる画素の番号。
     pub first: u32,
+    /// `colors` の画素ごとの塗る標本の数。0 の画素は塗らない (透明な色を重ねると、半透明の画素は色が変わる)。
+    pub counts: &'a [u32],
 }
 
-/// 塗る標本の数が 0 の画素を書き換えずに、行 `row` の画素を色で置き換える。`row` と `lay` は [`lay_row`] と同じで、`counts` は `lay.colors` の画素ごとの塗る数。
+/// 塗る標本の数が 0 の画素を書き換えずに、行 `row` の画素を色で置き換える。`row` と `lay` は [`lay_row`] と同じ。
 ///
 /// # 契約
 /// - 拒む: [`lay_row`] の拒むもの
 /// - 後: 塗る数が 0 でない画素は [`Mixer::over`] にその色を渡した値、他は `None` を渡した値 @test(replacing_keeps_what_is_not_painted)
 /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
-#[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay, &[u32]) -> Option<()>)]
-pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first }: Lay<'_>, counts: &[u32]) -> Option<()> {
+#[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay) -> Option<()>)]
+pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first, counts }: Lay<'_>) -> Option<()> {
     for index in 0..count {
         let value = pixel(format, row, index)?;
         let at = index.checked_sub(first).and_then(|at| usize::try_from(at).ok());
@@ -37,13 +39,14 @@ pub fn replace_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, c
 ///
 /// # 契約
 /// - 拒む: [`Mixer::over`] の拒むパレットか、行が短ければ `None`
-/// - 後: 色のある画素には重ね、無い画素は [`Mixer::over`] に `None` を渡した値。行の端のバイトの残りは変えない @test(laying_keeps_what_lies_past_the_count)
+/// - 後: 色があって塗る数が 0 でない画素には重ね、他の画素は [`Mixer::over`] に `None` を渡した値。行の端のバイトの残りは変えない @test(laying_keeps_what_lies_past_the_count) @test(a_pixel_without_coverage_is_left_as_it_was)
 /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
 #[flux_rs::spec(fn(&mut Mixer, &mut [u8], Lay) -> Option<()>)]
-pub fn lay_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first }: Lay<'_>) -> Option<()> {
+pub fn lay_row(mixer: &mut Mixer<'_>, row: &mut [u8], Lay { format, count, colors, first, counts }: Lay<'_>) -> Option<()> {
     for index in 0..count {
         let value = pixel(format, row, index)?;
-        let color = index.checked_sub(first).and_then(|at| usize::try_from(at).ok().and_then(|at| colors.get(at))).copied();
+        let at = index.checked_sub(first).and_then(|at| usize::try_from(at).ok());
+        let color = at.filter(|at| counts.get(*at) != Some(&0)).and_then(|at| colors.get(at)).copied();
         set_pixel(format, row, index, mixer.over(color, value)?)?;
     }
     Some(())

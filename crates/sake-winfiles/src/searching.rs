@@ -24,6 +24,7 @@ pub mod finds;
 pub mod matching;
 #[cfg(kani)]
 mod proofs;
+pub mod sole;
 #[cfg(test)]
 mod tests;
 
@@ -95,7 +96,7 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
 fn write_found(state: &mut dyn Searching, chars: Chars, out: Va, found: &Found) -> Result<(), Halt> {
     let (name, alternate) = name_fields(&found.name, chars, state.code_page()).map_err(refused)?;
     let Halves32 { low, high } = Quad(found.len).halves();
-    let mut bytes = Vec::new();
+    let mut bytes = smallvec::SmallVec::<[u8; 0x200]>::new();
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
     for time in [found.stamp.created, found.stamp.accessed, found.stamp.written] {
         bytes.extend_from_slice(&time.to_le_bytes());
@@ -104,16 +105,20 @@ fn write_found(state: &mut dyn Searching, chars: Chars, out: Va, found: &Found) 
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     let at = |offset: u32| Va::new(Offset { base: out.get(), offset }.address());
-    let (parts, alternate_at) = match chars {
+    let alternate_at = match chars {
         Chars::Ansi => {
             bytes.extend_from_slice(&[0; 8]);
             bytes.extend_from_slice(&name);
-            (vec![(out, bytes)], ALTERNATE_AT_A)
+            ALTERNATE_AT_A
         }
-        Chars::Wide => (vec![(out, bytes), (at(NAMES_AT), name)], ALTERNATE_AT_W),
+        Chars::Wide => ALTERNATE_AT_W,
     };
-    for (to, part) in parts.into_iter().chain([(at(alternate_at), alternate.to_vec())]) {
-        refuse_fault(state.guest().write(to, &part), Kernel32Case::UnwritableOut)?;
+    let wide_name = match chars {
+        Chars::Ansi => None,
+        Chars::Wide => Some((at(NAMES_AT), name.as_slice())),
+    };
+    for (to, part) in core::iter::once((out, bytes.as_slice())).chain(wide_name).chain([(at(alternate_at), alternate)]) {
+        refuse_fault(state.guest().write(to, part), Kernel32Case::UnwritableOut)?;
     }
     Ok(())
 }

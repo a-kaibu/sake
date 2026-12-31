@@ -434,6 +434,113 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, w: f32, lod: f32) -> v
     return near;
 }
 
+// 渡した段か足す値を 1/256 の最も近い値にする。数でない値と無限大はそのまま。
+fn nearest_step(word: u32) -> u32 {
+    if (word & 0x7fffffffu) < 0x7f800000u {
+        return bitcast<u32>(floor(bitcast<f32>(word) * 256.0 + 0.5) / 256.0);
+    }
+    return word;
+}
+
+// 長さの二乗の大きい方。片方が数でなければもう片方。
+fn longer(first: f32, second: f32) -> u32 {
+    let x = bitcast<u32>(first);
+    let y = bitcast<u32>(second);
+    var larger = first;
+    if (x & 0x7fffffffu) > 0x7f800000u || second > first {
+        larger = second;
+    }
+    if (y & 0x7fffffffu) > 0x7f800000u {
+        larger = first;
+    }
+    return bitcast<u32>(larger);
+}
+
+// 2×2 の画素の組の座標の差からの段。
+fn implicit_levels(found: View, at: Reg) -> vec4<u32> {
+    if (found.format & 2048u) != 0u {
+        return cube_levels(found, at);
+    }
+    let width = f32(sheet_of(found, 0u).width);
+    let height = f32(sheet_of(found, 0u).height);
+    let u = bitcast<vec4<f32>>(at[0]);
+    let v = bitcast<vec4<f32>>(at[1]);
+    var squares = vec2<f32>();
+    for (var side = 1u; side <= 2u; side++) {
+        let across = u[side] * width - u[0] * width;
+        let down = v[side] * height - v[0] * height;
+        var through = 0.0;
+        if (found.format & 1024u) != 0u {
+            let w = bitcast<vec4<f32>>(at[2]);
+            through = w[side] * f32(found.depth) - w[0] * f32(found.depth);
+        }
+        squares[side - 1u] = across * across + down * down + through * through;
+    }
+    return vec4<u32>(level_of(longer(squares.x, squares.y)));
+}
+
+// 口 `view` の資源。無ければ段の数が 0。
+fn view_of(view: u32) -> View {
+    var view_place = 0u;
+    if view < 128u {
+        view_place = tables[VIEWS + view];
+    }
+    if view_place == 0u {
+        return View();
+    }
+    return view_at(view_place);
+}
+
+// sample_b の段: 座標の差からの段に、画素ごとの足す値を足す。
+fn biased_levels(view: u32, at: Reg, bias: vec4<u32>) -> vec4<u32> {
+    let found = view_of(view);
+    var lods = vec4<u32>();
+    if found.count == 0u {
+        return lods;
+    }
+    let own = implicit_levels(found, at);
+    for (var lane = 0u; lane < 4u; lane++) {
+        lods[lane] = bitcast<u32>(bitcast<f32>(own[lane]) + bitcast<f32>(nearest_step(bias[lane])));
+    }
+    return lods;
+}
+
+// sample_d の段: 画素ごとに、渡した横と縦の傾きの長い方。
+fn gradient_levels(view: u32, at: Reg, across: Reg, down: Reg) -> vec4<u32> {
+    let found = view_of(view);
+    var lods = vec4<u32>();
+    if found.count == 0u {
+        return lods;
+    }
+    if (found.format & 2048u) != 0u {
+        return cube_gradients(found, at, across, down);
+    }
+    var size = vec3<f32>(f32(sheet_of(found, 0u).width), f32(sheet_of(found, 0u).height), 0.0);
+    if (found.format & 1024u) != 0u {
+        size.z = f32(found.depth);
+    }
+    for (var lane = 0u; lane < 4u; lane++) {
+        var squares = vec2<f32>();
+        for (var side = 0u; side < 2u; side++) {
+            var length_squared = 0.0;
+            for (var part = 0u; part < 3u; part++) {
+                var word = down[part][lane];
+                if side == 0u {
+                    word = across[part][lane];
+                }
+                var moved = 0.0;
+                if size[part] != 0.0 {
+                    moved = bitcast<f32>(word) * size[part];
+                }
+                length_squared += moved * moved;
+            }
+            squares[side] = length_squared;
+        }
+        lods[lane] = level_of(longer(squares.x, squares.y));
+    }
+    return lods;
+}
+
 fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg {
     var made = Reg();
     var view_place = 0u;
@@ -461,42 +568,12 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
     if given {
         // 渡した段は 1/256 の最も近い値にする。数でない値と無限大はそのまま。
         for (var lane = 0u; lane < 4u; lane++) {
-            if (level[lane] & 0x7fffffffu) < 0x7f800000u {
-                lods[lane] = bitcast<u32>(floor(bitcast<f32>(level[lane]) * 256.0 + 0.5) / 256.0);
-            }
+            lods[lane] = nearest_step(level[lane]);
         }
+    } else {
+        lods = implicit_levels(found, at);
     }
     let cube = (found.format & 2048u) != 0u;
-    if !given && cube {
-        lods = cube_levels(found, at);
-    }
-    if !given && !cube {
-        let width = f32(sheet_of(found, 0u).width);
-        let height = f32(sheet_of(found, 0u).height);
-        let u = bitcast<vec4<f32>>(at[0]);
-        let v = bitcast<vec4<f32>>(at[1]);
-        var squares = vec2<f32>();
-        for (var side = 1u; side <= 2u; side++) {
-            let across = u[side] * width - u[0] * width;
-            let down = v[side] * height - v[0] * height;
-            var through = 0.0;
-            if deep {
-                let w = bitcast<vec4<f32>>(at[2]);
-                through = w[side] * f32(found.depth) - w[0] * f32(found.depth);
-            }
-            squares[side - 1u] = across * across + down * down + through * through;
-        }
-        let x = bitcast<u32>(squares.x);
-        let y = bitcast<u32>(squares.y);
-        var larger = squares.x;
-        if (x & 0x7fffffffu) > 0x7f800000u || squares.y > squares.x {
-            larger = squares.y;
-        }
-        if (y & 0x7fffffffu) > 0x7f800000u {
-            larger = squares.x;
-        }
-        lods = vec4<u32>(level_of(bitcast<u32>(larger)));
-    }
     for (var lane = 0u; lane < 4u; lane++) {
         // 枚の番号の座標を偶数丸めして枚の中に止め (NaN は 0)、その枚の段の表から読む。
         let w = bitcast<f32>(at[2][lane]);

@@ -53,24 +53,25 @@ fn bound(input: u32) -> Effect {
 proptest! {
     #[test]
     fn effects_start_with_their_defaults(clsid in any::<[u8; 16]>()) {
-        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes()];
+        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes(), AFFINE.to_le_bytes(), ARITHMETIC.to_le_bytes(), SATURATION.to_le_bytes(), OPACITY.to_le_bytes(), INVERT.to_le_bytes(), GRAYSCALE.to_le_bytes(), HUE.to_le_bytes(), BLEND.to_le_bytes()];
         prop_assert_eq!(Effect::of(clsid).is_some(), known.contains(&clsid));
         let whole = [i32::MIN, i32::MIN, i32::MAX, i32::MAX];
-        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, input: 0 }];
+        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, hard: false, input: 0 }, Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }, Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 0 }, Effect::Tone { tone: Tone::Opacity(Real::ONE), input: 0 }, Effect::Tone { tone: Tone::Invert, input: 0 }, Effect::Tone { tone: Tone::Grayscale, input: 0 }, Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }, Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }];
         prop_assert_eq!(known.map(Effect::of), defaults.map(Some));
     }
 
     #[test]
     fn only_bound_effects_hold_inputs(first in any::<u32>(), second in any::<u32>()) {
         prop_assert_eq!(bound(first).inputs(), (first, 0));
-        prop_assert_eq!(Effect::Crop { area: [0; 4], input: first }.inputs(), (first, 0));
+        prop_assert_eq!(Effect::Crop { area: [0; 4], hard: false, input: first }.inputs(), (first, 0));
+        prop_assert_eq!(Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: first }.inputs(), (first, 0));
         prop_assert_eq!(Effect::Composite { mode: Composite::Xor, inputs: [first, second] }.inputs(), (first, second));
         prop_assert_eq!(Effect::Flood([Real::ONE; 4]).inputs(), (0, 0));
     }
 
     #[test]
     fn each_effect_has_its_own_inputs(index in 0u32..4, held in 1u32..100) {
-        let effects = [(bound(0), 1), (Effect::Crop { area: [0; 4], input: 0 }, 1), (Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, 2), (Effect::Flood([Real::ONE; 4]), 0)];
+        let effects = [(bound(0), 1), (Effect::Crop { area: [0; 4], hard: false, input: 0 }, 1), (Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, 1), (Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, 2), (Effect::Flood([Real::ONE; 4]), 0)];
         for (mut effect, count) in effects {
             let slotted = effect.slot(index).map(|slot| *slot = held).is_some();
             prop_assert_eq!(slotted, index < count);
@@ -94,11 +95,11 @@ proptest! {
         let kept = Effect::Composite { mode: mode.absent(Absent::PastEnd, Composite::Over), inputs: [3, 4] };
         prop_assert_eq!(world.effect, kept);
         put(&mut memory, 0x100, &[4.0f32.to_bits(), 3.0f32.to_bits(), 1.0f32.to_bits(), 0]);
-        let mut world = World { effect: Effect::Crop { area: [0; 4], input: 5 }, shown: false, refs: 0 };
+        let mut world = World { effect: Effect::Crop { area: [0; 4], hard: false, input: 5 }, shown: false, refs: 0 };
         let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
         let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(size)));
         prop_assert_eq!(answer.is_ok(), size == 16);
-        let kept = Effect::Crop { area: if size == 16 { [1, 0, 4, 3] } else { [0; 4] }, input: 5 };
+        let kept = Effect::Crop { area: if size == 16 { [4, 0, 16, 12] } else { [0; 4] }, hard: false, input: 5 };
         prop_assert_eq!(world.effect, kept);
     }
 
@@ -137,5 +138,61 @@ proptest! {
         prop_assert_eq!(world.refs, 1);
         let other = GetOutput::start(Outputs { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(3), OUT));
         prop_assert!(other.is_err());
+    }
+
+    #[test]
+    fn affine_switches_are_checked(index in 0u32..4, value in 0u32..3) {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x150).map(|at| (at, 0)).collect();
+        put(&mut memory, 0x100, &[value]);
+        let fresh = Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 5 };
+        let mut world = World { effect: fresh, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(index), EnumNumber(0), DATA, Capacity(4)));
+        prop_assert_eq!(answer.is_ok(), index < 2 && value < 2);
+        let nearest = index == 0 && value == 0;
+        let hard = index == 1 && value == 1;
+        prop_assert_eq!(world.effect, Effect::Affine { warp: Warp::IDENTITY, nearest, hard, input: 5 });
+    }
+
+    #[test]
+    fn color_effect_values_are_checked(bits in any::<u32>(), index in 0u32..3) {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x150).map(|at| (at, 0)).collect();
+        put(&mut memory, 0x100, &[bits]);
+        let fresh = Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 5 };
+        let mut world = World { effect: fresh, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(index), EnumNumber(0), DATA, Capacity(4)));
+        let value = f32::from_bits(bits);
+        let fits = index == 0 && (0.0..=1.0).contains(&value);
+        prop_assert_eq!(answer.is_ok(), fits);
+        prop_assert_eq!(world.effect, if fits { Effect::Tone { tone: Tone::Saturation(Real::from_bits(bits)), input: 5 } } else { fresh });
+        let sum = Effect::Arithmetic { coefficients: [Real::ONE; 4], inputs: [3, 4] };
+        let mut world = World { effect: sum, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(1), EnumNumber(0), DATA, Capacity(4)));
+        prop_assert_eq!(answer.is_ok(), bits < 2);
+        prop_assert_eq!(world.effect, sum);
+    }
+
+    #[test]
+    fn tone_and_blend_values_are_checked(number in 0u32..40, degrees in -720.0f32..720.0) {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x150).map(|at| (at, 0)).collect();
+        put(&mut memory, 0x100, &[number]);
+        let fresh = Effect::Blend { mode: Blend::MULTIPLY, inputs: [3, 4] };
+        let mut world = World { effect: fresh, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(4)));
+        prop_assert_eq!(answer.is_ok(), Blend::of(number).is_some());
+        let kept = Effect::Blend { mode: Blend::of(number).absent(Absent::NotFound, Blend::MULTIPLY), inputs: [3, 4] };
+        prop_assert_eq!(world.effect, kept);
+        put(&mut memory, 0x100, &[degrees.to_bits()]);
+        let fresh = Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 5 };
+        let mut world = World { effect: fresh, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(4)));
+        let fits = (0.0..=360.0).contains(&degrees);
+        prop_assert_eq!(answer.is_ok(), fits);
+        let kept = if fits { Effect::Tone { tone: Tone::Hue(Real::of(degrees)), input: 5 } } else { fresh };
+        prop_assert_eq!(world.effect, kept);
     }
 }

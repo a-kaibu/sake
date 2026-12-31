@@ -13,6 +13,8 @@ use super::port::{Port, Protocol};
 pub(super) const ADDRESS: &std::ffi::CStr = c"AT_SPI_BUS_ADDRESS=unix:path=/tmp/at-spi/bus";
 /// 同じバスがセッションバスを兼ねる。Qt はセッションバスに聞いてから、部品の木を出し始める。
 pub(super) const SESSION: &std::ffi::CStr = c"DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/at-spi/bus";
+/// GTK 2 は、この部品を読み込むアプリだけが部品の木を出す (デスクトップでは at-spi2-core の起動の設定が入れる)。
+pub(super) const GTK2_MODULES: &std::ffi::CStr = c"GTK_MODULES=gail:atk-bridge";
 /// [`ADDRESS`] の値。
 const BUS: &str = "unix:path=/tmp/at-spi/bus";
 /// バスの番号。実行を同じにするために決めた値。

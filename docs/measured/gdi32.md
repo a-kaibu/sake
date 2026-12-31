@@ -752,3 +752,24 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 破線は PT_MOVETO で数え直し、閉じた後は続ける。
 - 閉じて終えた後、GetCurrentPositionEx と 1 画素の実線の LineTo は最後の点を使い、他の線とパスは閉じた輪郭の始まりから引く。写像を変えた後は、ArcTo 以外は最後の点を使う。ArcTo は測れていないので断る。
 - 不透明の背景の破線は、同じ描画で灯った画素を、後の消える画素が塗らない。
+
+## LineDDA (guest/linedda.golden、CI の Windows、2026-12-31)
+
+- 主な方向に 1 ずつ進み、従う方向はちょうど半分なら始点の側に丸める。どの向きでも同じで、終点は渡さない。
+- 呼び戻しが NULL なら FALSE、他は TRUE。最後のエラーは変えない。
+
+## EnumObjects (guest/enumobj.golden、CI の Windows、2026-12-31)
+
+- 画面の DC、メモリの DC、1・4・8・16・24・32 ビットの DIB、32 ビットの DDB のどれでも同じ列を渡す。
+- ペンは 100 個 (線の種類 0 から 4 ごとに 20 色、幅は 0)。ブラシは 140 個 (単色 20 色の後、網掛け 0 から 5 ごとに 20 色)。
+- 呼び戻しが 0 を返せば止めて 0、全部渡せば最後の答え。
+- 種類が 1 と 2 の他は ERROR_INVALID_PARAMETER で 0 (DC より先に見る)。DC でないハンドルは最後のエラーを変えずに 0。
+- NULL の呼び戻しは測っていないので断る。
+
+## meta 領域 (guest/metargn.golden、CI の Windows、2026-12-31)
+
+- 描く所、`GetClipBox`、`PtVisible` は meta 領域と clip の両方の中。`GetClipRgn`・`OffsetClipRgn` は meta を見ない。
+- `GetRandomRgn` の 1 は clip、2 は meta、3 はその重なり、4 はメモリ DC の面の全体。領域は装置の座標。無ければ 0、0・5・0x101 も 0。NULL の DC か領域は -1。最後のエラーは変えない。
+- `SetMetaRgn` は重なりを meta にして clip を外す。戻り値は新しい meta の複雑さで、面の外の所も数える。どちらも無ければ `SIMPLEREGION`。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。
+- meta があるときの `SelectClipRgn`・`ExtSelectClipRgn` の戻り値は、meta と clip と面の重なりの複雑さ。NULL を選ぶと `SIMPLEREGION`。
+- `SaveDC`・`RestoreDC` は meta も戻す。

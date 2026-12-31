@@ -8,7 +8,6 @@ use sake::win::error::WinError;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake::win::state;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_user32_core::send::{Lend, Lent, Send};
@@ -34,10 +33,7 @@ impl Carry<User> for Lend {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Lent, End> {
-        match arrived {
-            Arrived::Returned(result, blocks) => Ok(Lent { result: Lresult(result), block: blocks.first().cloned().absent(Absent::Empty, Vec::new()) }),
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        let (result, blocks) = arrived.returned()?;
+        Ok(Lent { result: Lresult(result), block: blocks.first().cloned().absent(Absent::Empty, Vec::new()) })
     }
 }

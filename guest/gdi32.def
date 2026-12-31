@@ -1,5 +1,8 @@
 LIBRARY gdi32.dll
 EXPORTS
+GetRandomRgn@12
+GetMetaRgn@8
+SetMetaRgn@4
 AbortPath@4
 AddFontMemResourceEx@16
 AddFontResourceA@4
@@ -53,6 +56,7 @@ CreateRectRgnIndirect@4
 CreateRoundRectRgn@24
 DPtoLP@12
 EndPath@4
+EnumObjects@16
 FillPath@4
 FlattenPath@4
 GetMiterLimit@8
@@ -183,6 +187,7 @@ GetTextMetricsW@8
 GetWindowOrgEx@8
 IntersectClipRect@20
 InvertRgn@8
+LineDDA@24
 LineTo@12
 MaskBlt@48
 MoveToEx@16
