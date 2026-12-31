@@ -37,6 +37,22 @@ impl Order {
         self.0.insert(at, column);
     }
 
+    /// 列の数と同じ長さの並べ替え `wanted` に置き換えて真。長さが違えば何も変えず偽。並べ替えでない並びは `None`。
+    ///
+    /// # 契約
+    /// - 後: 真なら並びは `wanted`、ほかは変わらない @test(only_a_permutation_of_the_same_length_is_set)
+    pub fn set(&mut self, wanted: &[u32]) -> Option<bool> {
+        if wanted.len() != self.0.len() {
+            return Some(false);
+        }
+        let mut sorted = wanted.to_vec();
+        sorted.sort_unstable();
+        sorted.iter().zip(0u32..).all(|(&column, at)| column == at).then(|| {
+            self.0 = wanted.to_vec();
+            true
+        })
+    }
+
     /// 列の番号の並び。
     #[must_use]
     pub fn columns(&self) -> &[u32] {
@@ -73,6 +89,21 @@ mod tests {
                 prop_assert_eq!(order.columns().get(at), Some(&column));
                 prop_assert!(order.leads_with_the_first() == (order.columns().first() == Some(&0)));
             }
+        }
+
+        /// 同じ長さの並べ替えだけが置かれる。
+        #[test]
+        fn only_a_permutation_of_the_same_length_is_set(wanted in prop::collection::vec(0u32..4, 0..5)) {
+            let mut order = Order::default();
+            for column in 0..3 {
+                order.add(Added { column, position: None });
+            }
+            let mut sorted = wanted.clone();
+            sorted.sort_unstable();
+            let answer = order.set(&wanted);
+            prop_assert_eq!(answer, if wanted.len() != 3 { Some(false) } else { (sorted == [0, 1, 2]).then_some(true) });
+            let kept = if answer == Some(true) { wanted } else { vec![0, 1, 2] };
+            prop_assert_eq!(order.columns(), kept);
         }
     }
 }

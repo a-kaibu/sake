@@ -15,6 +15,7 @@ IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
 
 #define LVM_DELETECOLUMN 0x101Cu
 #define LVM_GETCOLUMNWIDTH 0x101Du
+#define LVM_SETCOLUMNORDERARRAY 0x103Au
 #define LVM_GETCOLUMNORDERARRAY 0x103Bu
 #define LVM_INSERTCOLUMNW 0x1061u
 #define ICC_LISTVIEW_CLASSES 0x0001u
@@ -77,6 +78,19 @@ static void asked(const char *name, int count) {
         put_value(" o", (DWORD)order[at]);
     }
     put("\r\n");
+}
+
+/* 並び順を `first`・`second`・`third` の先頭 `count` 個で置く。 */
+static void placed(const char *name, int count, int first, int second, int third) {
+    static int order[4];
+    order[0] = first;
+    order[1] = second;
+    order[2] = third;
+    order[3] = 3;
+    put(name);
+    put_value(" answer", (DWORD)SendMessageW(list, LVM_SETCOLUMNORDERARRAY, (WPARAM)count, (LPARAM)order));
+    put("\r\n");
+    report();
 }
 
 static void insert(const char *name, int index, UINT mask, int width, int order) {
@@ -142,5 +156,14 @@ void entry(void) {
     insert("placed.end", 2, PLACED, 60, 0);
     insert("placed.middle", 1, PLACED, 70, 0);
     insert("ordered.front", 0, ORDERED, 80, 2);
+    fresh(parent, "set");
+    insert("first", 0, ORDERED, 40, 0);
+    insert("second", 1, ORDERED, 50, 1);
+    insert("third", 2, ORDERED, 60, 2);
+    placed("rotated", 3, 2, 0, 1);
+    placed("short", 2, 1, 0, 2);
+    placed("long", 4, 0, 1, 2);
+    placed("none", 0, 0, 1, 2);
+    insert("after", 1, ORDERED, 70, 1);
     ExitProcess(42);
 }
