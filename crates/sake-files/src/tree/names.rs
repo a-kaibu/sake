@@ -42,6 +42,7 @@ impl Tree {
     pub(crate) fn name(&mut self, parent: NodeId, name: Name, id: NodeId) -> Answer<()> {
         let node = self.node_mut(id)?;
         node.names = node.names.saturating_add(1);
+        node.adoptable = false;
         self.directory_mut(parent)?.insert(name, id, None);
         self.altered(id)?;
         self.written(parent)
