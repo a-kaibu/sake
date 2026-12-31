@@ -57,7 +57,7 @@ typedef struct { DWORD width, height, depth, mips, format, usage, bind, cpu, mis
 void entry(void) {
     static DWORD faces[6][64 + 16 + 4 + 1], solid[512 + 64 + 8 + 1];
     static const char *const SHADERS[] = {"cubebias_", "cubegrad_", "volbias_", "volgrad_"};
-    static const struct { const char *name; DWORD filter, anisotropy; } ROUNDS[] = {{"trilinear", 0x15, 1}, {"aniso4", 0x55, 4}};
+    static const struct { const char *name; DWORD filter, anisotropy; } ROUNDS[] = {{"trilinear", 0x15, 1}, {"point", 0, 1}};
     TEXTURE2 cube = {8, 8, 4, 6, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 4};
     TEXTURE3 volume = {8, 8, 8, 4, 28, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL sides[24], deep[4];
