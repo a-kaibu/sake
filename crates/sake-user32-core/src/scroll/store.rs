@@ -57,6 +57,15 @@ impl Scrolls {
         }
     }
 
+    /// `window` の覚えを捨てて、何も置いていないウィンドウと同じにする。RichEdit は自分で棒を扱うので、作るときに子の既定の
+    /// 範囲を持たない (guest/wizlines.ja-golden の lines の行は、行が欄に収まる間の GetScrollInfo が失敗する)。
+    ///
+    /// # 契約
+    /// - 後: `window` の覚えは何も置いていないものになり、他のウィンドウの覚えは変えない @test(discarding_forgets_only_that_window) @test(sake::guests wizlines::the_japanese_host_matches_windows)
+    pub fn discard(&mut self, window: Hwnd) {
+        self.0.remove(&window);
+    }
+
     /// スクロールバーのある子の縁の付け外しを覚える。プロセスの初めの一度なら真 (Windows はこの時だけ最後のエラーを 0 にする。
     /// guest/exedge.golden)。
     pub const fn edge_barred(&mut self) -> bool {

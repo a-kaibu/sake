@@ -137,11 +137,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         let sink = self.sink(descriptor)?;
         self.reach(pieces)?;
-        if let Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) = sink {
-            return self.terminal_write(descriptor.cast_signed(), pieces);
-        }
         if let Sink::Device(device) = sink {
-            return self.write_device(device, pieces);
+            return self.write_to_device(descriptor.cast_signed(), device, pieces);
         }
         if let Sink::Name(process) = sink {
             return self.write_name(process, pieces);

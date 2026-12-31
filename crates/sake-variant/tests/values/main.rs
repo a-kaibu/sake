@@ -9,7 +9,7 @@ use sake_variant::calendar::{Month, civil, month_length};
 use sake_variant::decimal::{Decimal, Precise};
 use sake_variant::figure::styled;
 use sake_variant::locale::Locale;
-use sake_variant::math::compute::{Operand, computed, negated};
+use sake_variant::math::compute::{Operand, computed, negated, wide_quotient};
 use sake_variant::math::grade::{Grade, Sum};
 use sake_variant::math::made::Made;
 use sake_variant::math::order::ordered;

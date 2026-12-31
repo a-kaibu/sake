@@ -1680,3 +1680,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 見える持ち主のある隠れた窓の子への SetFocus
 
 持ち主が活性のとき、持ち主が WM_NCACTIVATE と WM_ACTIVATE (0) を受け、持たれる窓だけが WM_WINDOWPOSCHANGING の後で活性になる。WM_ACTIVATEAPP と持ち主の WM_WINDOWPOSCHANGING は届かない (`guest/hidowner.golden`)。
+
+## 見える子の大きさと位置を替える
+
+親は WM_ERASEBKGND で消して描き直す。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の WM_NCPAINT と WM_ERASEBKGND も送る。他の親の中で広げた子は次の WM_PAINT で枠と中を描く。縮めた子と、大きさを変えずに動かした子は WM_PAINT を受けない。孫は何も受けない (`guest/movetree.golden`)。

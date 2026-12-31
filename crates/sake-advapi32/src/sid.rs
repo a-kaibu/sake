@@ -44,7 +44,7 @@ pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Guest<'a> {
 }
 
 /// 割り当てる関数が借りる、メモリとヒープ。
-fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
+pub(crate) fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
     ctx
 }
 

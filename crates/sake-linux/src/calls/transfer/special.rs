@@ -13,7 +13,7 @@ use crate::end::{End, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use super::{PIPE_PIECE, COUNT_LEN, Gathered, asked};
+use super::{PIPE_PIECE, COUNT_LEN, Gathered, Sink, asked};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 装置から読む。`/dev/null` は終わりで、他は頼まれた長さの全てを、0 か乱数で満たす。
@@ -188,5 +188,31 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         self.disk.files.add_count(fd, u64::from_le_bytes(value)).map_err(failure)
+    }
+
+    /// 装置か端末へ書き、書けたら書いたことをファイルの層に伝える。
+    pub(super) fn write_to_device(&mut self, fd: i32, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
+        let written = match device {
+            Device::Ptmx | Device::Tty | Device::Terminal(_) => self.terminal_write(fd, pieces)?,
+            Device::Null | Device::Zero | Device::Full | Device::Random | Device::Urandom => self.write_device(device, pieces)?,
+        };
+        if written > 0 {
+            self.disk.files.written_through(fd).map_err(failure)?;
+        }
+        Ok(written)
+    }
+
+    /// `source` から `to` へ `done` バイトを写したことを、ファイルの層に伝える。`read` なら読んだ時刻も残す。
+    pub(super) fn sent(&mut self, (source, read): (i32, bool), (to, sink): (u32, Sink), done: u64) -> Result<(), Failure> {
+        if read {
+            self.disk.files.notice(source).map_err(failure)?;
+        }
+        if done > 0 {
+            self.disk.files.read_through(source).map_err(failure)?;
+            if let Sink::Device(_) = sink {
+                self.disk.files.written_through(to.cast_signed()).map_err(failure)?;
+            }
+        }
+        Ok(())
     }
 }
