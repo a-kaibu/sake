@@ -1,6 +1,4 @@
 use super::*;
-
-mod measure;
 use sake_harness::wide::Guest;
 use sake_meter::Off;
 use crate::{compiler::Passes, wide::dispatch::Arch};
