@@ -1704,3 +1704,14 @@ CI の仮想機 (windows-2025、画面は一つ 1024x768、64 Hz) で測った (
 - DisplayConfigGetDeviceInfo: NULL は 31、大きさが違えば 87、知らない大きな種類は 87。元の名は LUID か番号が違えば 31、出力の名とアダプターの名は LUID が違えば 87。
   アダプターの名は番号を見ない。高度な色の照会は下の 4 ビットだけを 0 にする。
 - 測っていない旗の組・照会の種類・出力の番号は扱わない。
+
+## GetDCEx
+
+CI の Windows で測った (guest/dcex.c)。
+
+- DCX_CACHE が無ければ 0 (CS_OWNDC でも CS_CLASSDC でもないウィンドウには持つ DC が無い)。最後のエラーは変えない。
+- DCX_CACHE の DC はクライアント、DCX_WINDOW を足すと全体。DCX_CLIPCHILDREN は見える子の所を除く。
+- DCX_INTERSECTRGN と DCX_EXCLUDERGN の領域は画面の座標で、呼んだ後は呼び手の物でなくなる (DeleteObject が 0)。旗の無い呼び方の領域は見ず、残る。
+- DCX_LOCKWINDOWUPDATE・DCX_VALIDATE・DCX_NORESETATTRS・0x10000 は描ける所を変えない。隠れたウィンドウは何も描けない。
+- 無いウィンドウは 0 と 1400。NULL は画面の DC。
+- 測っていない旗、子の DCX_PARENTCLIP、重なる兄弟のある DCX_CLIPSIBLINGS、CS_OWNDC・CS_CLASSDC のウィンドウは扱わない。

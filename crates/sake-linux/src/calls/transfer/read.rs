@@ -55,7 +55,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let table = words.as_chunks::<2>().0;
         let negative = |len: u64| match self.abi {
             Abi::I386 => low32(len).cast_signed() < 0,
-            Abi::Arm64 => len.cast_signed() < 0,
+            Abi::Arm64 | Abi::X64 => len.cast_signed() < 0,
         };
         if table.iter().any(|[_, len]| negative(*len)) {
             return Err(Errno::Invalid.into());

@@ -50,4 +50,33 @@ proptest! {
         }
         prop_assert!(world.pens.is_empty());
     }
+
+    #[test]
+    fn a_pen_is_read_and_changed(color: u32, width: u32, unit in 0_u32..9, next: u32) {
+        let width = Real::from_bits(width);
+        let mut world = World { made: 0, pens: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
+        prop_assert_eq!(create_pen(world.state(true), (Color(1), Real::ONE, EnumNumber(0), Va::new(BASE))), Ok(status(Status::Ok)));
+        let pen = GpPen(world.memory.read(BASE).unwrap_or(0));
+        prop_assert_eq!(set_pen_color(world.state(true), (pen, Color(color))), Ok(status(Status::Ok)));
+        prop_assert_eq!(set_pen_width(world.state(true), (pen, width)), Ok(status(Status::Ok)));
+        let allowed = Pen::of(Spec { color, width, unit }).is_some();
+        let set = set_pen_unit(world.state(true), (pen, EnumNumber(unit)));
+        prop_assert_eq!(set, Ok(status(if allowed { Status::Ok } else { Status::InvalidParameter })));
+        let out = BASE + 4;
+        type Read = fn(State<'_>, (GpPen, Va)) -> Result<Answer, Halt>;
+        let reads: [(Read, u32); 4] = [(get_pen_color, color), (get_pen_width, width.bits()), (get_pen_unit, if allowed { unit } else { 0 }), (get_pen_fill_type, 0)];
+        for (read, expected) in reads {
+            prop_assert_eq!(read(world.state(true), (pen, Va::new(out))), Ok(status(Status::Ok)));
+            prop_assert_eq!(world.memory.read(out), Some(expected));
+            prop_assert_eq!(read(world.state(true), (GpPen(0), Va::new(out))), Ok(status(Status::InvalidParameter)));
+            prop_assert_eq!(read(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        }
+        prop_assert_eq!(clone_pen(world.state(true), (pen, Va::new(out))), Ok(status(Status::Ok)));
+        let copy = GpPen(world.memory.read(out).unwrap_or(0));
+        prop_assert_ne!(copy.0, pen.0);
+        prop_assert_eq!(set_pen_color(world.state(true), (pen, Color(next))), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.pens.get(&copy.0).map(Pen::color), Some(color));
+        prop_assert_eq!(clone_pen(world.state(true), (GpPen(0), Va::new(out))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_pen(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
+    }
 }

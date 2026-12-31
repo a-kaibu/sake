@@ -37,4 +37,11 @@ proptest! {
         prop_assert_eq!(made.color(Point { x: 1, y: 0 }), Some(Tone::Invert.applied(pixel)));
         prop_assert_eq!(made.pixels(), [2, 1]);
     }
+
+    #[test]
+    fn premultiplying_undoes_unpremultiplying(alpha in 1u8.., color in any::<[u8; 3]>()) {
+        let [blue, green, red] = color.map(|held| held.min(alpha));
+        let pixel = [blue, green, red, alpha];
+        prop_assert_eq!(Tone::Premultiply.applied(Tone::Unpremultiply.applied(pixel)), pixel);
+    }
 }
