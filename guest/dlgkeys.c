@@ -45,9 +45,9 @@ static void name(HWND hwnd) {
     }
 }
 
-/* キー・フォーカスのメッセージ。WM_GETDLGCODE は lParam の MSG の宛先と番号と wParam も書く。 */
+/* キー・フォーカス・BM_SETSTYLE のメッセージ。WM_GETDLGCODE は lParam の MSG の宛先と番号と wParam も書く。 */
 static void note(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message != 0x0007u && message != 0x0008u && message != 0x0087u && !(message >= 0x0100u && message <= 0x0102u)) {
+    if (message != 0x0007u && message != 0x0008u && message != 0x0087u && message != 0x00f4u && !(message >= 0x0100u && message <= 0x0102u)) {
         return;
     }
     put("  to ");

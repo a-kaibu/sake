@@ -72,6 +72,18 @@ fn command(state: &dyn Keyboard, dialog: Hwnd, id: u32) -> Result<Vec<Act>, Halt
     Ok(vec![tell(dialog, WM_COMMAND, id, child.map(|child| child.0).absent(Absent::NotFound, 0))])
 }
 
+/// DM_GETDEFID の答え `answer` の番号。下の語が番号で上の語が DC_HASDEFID。答えが 0 なら既定の番号が無い。
+fn default_id(answer: u32) -> Result<Option<u32>, Halt> {
+    match (answer >> 16, answer) {
+        (DC_HASDEFID, _) => Ok(Some(answer & 0xFFFF)),
+        (_, 0) => Ok(None),
+        _ => Err(refused(User32Case::DialogDefaultId)),
+    }
+}
+
+/// DM_GETDEFID の答えの上の語 (既定の番号がある)。
+const DC_HASDEFID: u32 = 0x534B;
+
 /// フォーカスを移す先の符号 `code` が、中の文字を選ばないものか。
 fn selectable(code: u32) -> Result<(), Halt> {
     if code & DLGC_HASSETSEL != 0 { Err(refused(User32Case::DialogFocusSelectsText)) } else { Ok(()) }
@@ -133,10 +145,10 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             Ok(asked(input.dialog, DM_GETDEFID, 0, 0, Follow::Chosen(input.dialog)).to_vec())
         }
         Follow::Chosen(dialog) => {
-            if answer != 0 {
-                return Err(refused(User32Case::DialogDefaultId));
+            match default_id(answer)? {
+                Some(id) => command(state, dialog, id),
+                None => command(state, dialog, IDOK),
             }
-            command(state, dialog, IDOK)
         }
         Follow::Tabbed(shift) => {
             selectable(answer)?;
