@@ -121,7 +121,7 @@ const fn framed_itself(window: &Window, role: &Role) -> bool {
 /// - 後: 上の形で親も見えるなら真 @test(sake::guests paneshown::the_default_host_matches_windows)
 pub(crate) fn barred(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_some_and(|window| {
-        framed_itself(window, user.roles.of(hwnd)) && window.style & WS_BARS != 0 && frame_style(user, window) == window.style && insets(window.style & !WS_VISIBLE, window.ex_style).is_ok()
+        framed_itself(window, user.roles.of(hwnd)) && window.style & WS_BARS != 0 && frame_style(user, window) == window.style && insets(sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style), window.ex_style).is_ok()
     })
 }
 
