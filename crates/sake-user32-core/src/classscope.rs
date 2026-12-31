@@ -5,6 +5,10 @@
 #[cfg(test)]
 mod tests;
 
+use sake_ordered::BTreeMap;
+
+use crate::classes::Class;
+
 /// 同じ名前の登録の一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Registration {
@@ -60,4 +64,30 @@ pub fn found(candidates: &[(Registration, u16)], asking: u32) -> Option<u16> {
         }
     }
     best.map(|(_, atom)| atom)
+}
+
+/// 登録したクラス `classes` (アトムの順) から、名前 `key` (大文字) をモジュール `asking` が引くもののアトム。
+///
+/// # 契約
+/// - 拒む: その名前とモジュールのクラスが無ければ `None`
+/// - 後: そのモジュールの全体でないクラス、無ければ全体のクラスのアトム @test(a_named_class_is_found_for_its_module)
+#[must_use]
+pub fn named(classes: &BTreeMap<u16, Class>, key: &[u8], asking: u32) -> Option<u16> {
+    let mut candidates = Vec::new();
+    for class in classes.values() {
+        if *class.key == *key {
+            candidates.push((class.registration(), class.atom));
+        }
+    }
+    found(&candidates, asking)
+}
+
+/// アトム `atom` のクラスがモジュール `asking` から引けるならそのアトム。
+///
+/// # 契約
+/// - 拒む: アトムのクラスが無いか引けなければ `None`
+/// - 後: クラスのアトム @test(a_named_class_is_found_for_its_module)
+#[must_use]
+pub fn atomic(classes: &BTreeMap<u16, Class>, atom: u16, asking: u32) -> Option<u16> {
+    classes.get(&atom).filter(|class| class.registration().rank(asking).is_some()).map(|class| class.atom)
 }

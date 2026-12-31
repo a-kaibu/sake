@@ -11,17 +11,15 @@ mod tests;
 use sake_core::end::{Broken, Case};
 use sake_host::fold_unit;
 use sake_kernel32_core::codepage::{CodePage, cp932::Invalid, widen};
-use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::User32Case;
+use crate::names::{self, NAME_LIMIT};
 use crate::window::{Family, Life, Window};
 use crate::windows::Windows;
-
-/// 名前の読み取りの、終わりの 0 を含めた上限。
-const NAME_LIMIT: usize = 256;
 
 /// システムのコントロールのクラスの名前 (大文字)。
 pub const SYSTEM_CLASSES: [&[u8]; 9] =
@@ -107,23 +105,9 @@ const fn search_start(after_at: Option<usize>) -> Option<usize> {
 }
 
 impl View<'_> {
-    /// 名前の引数: HIWORD が 0 ならアトムの `Err`、他は 0 の前までのバイト。
-    fn name(&mut self, at: Va) -> Result<Result<Vec<u8>, u16>, Halt> {
-        if at.get() >> 16 == 0 {
-            return Ok(Err(u16::clamped(at.get())));
-        }
-        self.guest.c_string(at, NAME_LIMIT)?.map(Ok).ok_or(refused(User32Case::NameOver256Bytes))
-    }
-
-    /// クラスの引数。W 版の名前は ASCII だけを扱う。
+    /// クラスの引数。
     fn class<const WIDE: bool>(&mut self, at: Va) -> Result<ClassWanted, Halt> {
-        let name = if WIDE && at.get() >> 16 != 0 {
-            let units = self.guest.wide_string(at, NAME_LIMIT)?.ok_or(refused(User32Case::ClassNameOver256Words))?;
-            let ascii = units.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect::<Option<Vec<u8>>>();
-            Ok(ascii.ok_or(refused(User32Case::NonAsciiClassName))?)
-        } else {
-            self.name(at)?
-        };
+        let name = names::class_name::<WIDE>(&mut self.guest, at)?;
         Ok(match name {
             Ok(mut text) => {
                 text.make_ascii_uppercase();
@@ -140,7 +124,7 @@ impl View<'_> {
             let units = self.guest.wide_string(at, NAME_LIMIT)?.ok_or(refused(User32Case::NameOver256Bytes))?;
             return Ok(Some(folded(&units)));
         }
-        match self.name(at)? {
+        match names::name(&mut self.guest, at)? {
             Ok(text) => Ok(Some(folded_title(&text, self.code_page).ok_or(refused(User32Case::FindTitleNonAsciiIn1252))?)),
             Err(0) => Ok(None),
             Err(_) => Err(refused(User32Case::NameOver256Bytes)),

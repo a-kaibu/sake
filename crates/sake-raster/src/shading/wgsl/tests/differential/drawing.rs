@@ -9,7 +9,7 @@ use proptest::test_runner::TestRunner;
 use super::super::super::super::contents::{Contents, Painter};
 use super::super::super::super::mesh::{Cull, Viewport};
 use super::super::super::super::output::Depths;
-use super::super::super::super::paint::{Draw, Element, Field, Pixels, Program, Slab, Stream};
+use super::super::super::super::paint::{Coloring, Draw, Element, Field, Pixels, Program, Slab, Stream};
 use super::super::super::super::program::{Binary, Lod, Place, Recipe, Sample, Stage, Step, System, Unary};
 use super::super::super::super::texture::Texture;
 use super::super::super::bindings::{Bindings, Viewed};
@@ -88,6 +88,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         let size = match test.depths {
             Depths::Single => 8,
             Depths::Short => 2,
+            Depths::Plain | Depths::Packed => 4,
         };
         (Slab { offset: 0, row: usize::from(width).saturating_mul(size), width, height }, test)
     });
@@ -119,8 +120,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         cull,
         counter,
         clips,
-        color: (surface, pixels),
-        merge,
+        color: Some(Coloring { surface, pixels, merge }),
         deep,
         numbering: crate::shading::paint::Numbering::default(),
     };
@@ -144,7 +144,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
     let floats = matches!(pixels, Pixels::Singles | Pixels::Single);
     let mut want = packed(&color);
     want.extend(spread(&deep));
-    let steps = format!("{shader} {pixels:?} {width}x{height} {:?}", draw.merge);
+    let steps = format!("{shader} {pixels:?} {width}x{height} {:?}", draw.color.as_ref().map(|color| &color.merge));
     format!(
         "{{\"code\":{:?},\"steps\":{steps:?},\"frame\":{:?},\"groups\":{},\"color\":{color_before:?},\"deep\":{deep_before:?},\"floats\":{floats},\"want\":{want:?}{textured}}}",
         module(&code), work.frame, work.groups

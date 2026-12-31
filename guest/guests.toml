@@ -16000,6 +16000,11 @@ about = "Direct3D 11 の比べる標本の取り方と、小さい値か大き�
 golden = true
 
 [[guest]]
+name = "d3d11shadow"
+about = "Direct3D 11 の深さのテクスチャを描いて読むゲスト (`guest/d3d11shadow.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11writes"
 about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
 golden = true
@@ -16187,6 +16192,12 @@ compat = true
 [[guest]]
 name = "gl2struct"
 about = "GLSL の構造体を確かめるゲスト (`guest/gl2struct.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2undef"
+about = "GLSL の初めの値の無い変数を確かめるゲスト (`guest/gl2undef.c`)。"
 golden = true
 compat = true
 

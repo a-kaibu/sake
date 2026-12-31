@@ -194,5 +194,6 @@ pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
     let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
     let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new() };
     parser.unit()?;
+    crate::flow::assigned(&parser.shader)?;
     Ok(parser.shader)
 }

@@ -266,23 +266,13 @@ impl super::Local {
     pub(super) fn class_extra(&self, atom: u16) -> u32 {
         self.class_bytes.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0)
     }
-
-    /// クラス `atom` を追加のバイトと共に消す。
-    ///
-    /// # 契約
-    /// - 後: クラスも追加のバイトも無い @test(sake::guests classlong::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u16))]
-    pub(super) fn drop_class(&mut self, atom: u16) {
-        self.classes.remove(&atom);
-        self.class_bytes.remove(&atom);
-    }
 }
 
 impl User {
     /// アトム `atom` のクラスがモジュール `instance` から引けるならそのアトム (全体のクラスはどのモジュールからも。guest/globalclass.golden)。
     #[must_use]
     pub fn atom_class(&self, atom: u16, instance: u32) -> Option<u16> {
-        self.local.classes.get(&atom).filter(|class| class.registration().rank(instance).is_some()).map(|class| class.atom)
+        sake_user32_core::classscope::atomic(&self.local.classes, atom, instance)
     }
 
     /// 名前とモジュールでクラスを探す。そのモジュールの全体でないクラスが先で、無ければ全体のクラス (guest/globalclass.golden)。
@@ -292,13 +282,7 @@ impl User {
     /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        let mut named = Vec::new();
-        for class in self.local.classes.values() {
-            if *class.key == *key {
-                named.push((class.registration(), class.atom));
-            }
-        }
-        sake_user32_core::classscope::found(&named, instance)
+        sake_user32_core::classscope::named(&self.local.classes, key, instance)
     }
 }
 
