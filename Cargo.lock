@@ -3718,6 +3718,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",
