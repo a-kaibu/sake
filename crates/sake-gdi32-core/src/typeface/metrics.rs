@@ -5,18 +5,18 @@
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
 
 use sake_num::{Absent, OrAbsent};
-use sake_gdi32_core::runs::{Linked, Pen, Plain, kept_advance, linked_width};
-use sake_gdi32_core::typeset::Spacing;
+use crate::runs::{Linked, Pen, Plain, kept_advance, linked_width};
+use crate::typeset::Spacing;
 use sake_num::Clamped;
 use super::encoding::{self, Unit};
-use sake::win::kernel32::codepage::cp932::is_lead;
+use sake_kernel32_core::codepage::cp932::is_lead;
 
 /// 空でない文字列の高さ。
-pub(super) const HEIGHT: u32 = 18;
+pub const HEIGHT: u32 = 18;
 /// 既定のフォントで測った高さと上がり・下がり・内外の行間・平均と最大の幅・太さ・overhang・digitized aspect (この順)。
-pub(super) const METRICS: [u32; 11] = [18, 16, 2, 0, 2, 8, 16, 400, 0, 96, 96];
+pub const METRICS: [u32; 11] = [18, 16, 2, 0, 2, 8, 16, 400, 0, 96, 96];
 /// 既定のフォントの TEXTMETRICA のバイト部: first, last, default, break, italic, underlined, struck out, pitch/family, charset。
-pub(super) const METRIC_BYTES: [u8; 9] = [0x20, 0xff, 0x80, 0x20, 0, 0, 0, 1, 0x80];
+pub const METRIC_BYTES: [u8; 9] = [0x20, 0xff, 0x80, 0x20, 0, 0, 0, 1, 0x80];
 
 /// 2 バイト文字の幅 (あ・亜・全角の Ａ・全角スペースなど測った全てで 16)。
 const DOUBLE: u32 = 16;
@@ -41,7 +41,7 @@ const WIDTHS: [u32; 95] = [
     8, 8, 6, 7, 5, 8, 7, 9, 7, 7, 7, 5, 3, 5, 5,
 ];
 /// 既定のフォントの文字列の計測。
-pub(super) struct SystemMeasure {
+pub struct SystemMeasure {
     /// 文字の幅の和 (文字の間隔は入れない)。
     pub width: u32,
     /// cp932 の文字の単位の数。
@@ -78,7 +78,8 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// # 契約
 /// - 拒む: 制御文字があれば `None`
 /// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::guests gditext::the_default_host_matches_windows)
-pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
+#[must_use]
+pub fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
     let mut plain = Plain { width: 0, chars: 0 };
     let mut cumulative_by_byte = Vec::new();
     let mut units = encoding::units(bytes);
@@ -97,7 +98,8 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 ///
 /// # 契約
 /// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
-pub(super) fn charcode_width(code: u32) -> Option<u32> {
+#[must_use]
+pub fn charcode_width(code: u32) -> Option<u32> {
     if code < 0x100 {
         return byte_width(u8::clamped(code));
     }
@@ -114,7 +116,7 @@ pub(super) fn charcode_width(code: u32) -> Option<u32> {
 
 /// メモリフォントの計測を止めた理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum MemfontError {
+pub enum MemfontError {
     /// ASCII (0x20-0x7E) でない文字。
     NonAscii,
     /// フォントの大きさが決まらない。
@@ -128,7 +130,7 @@ pub(super) enum MemfontError {
 }
 
 /// メモリフォントの文字列の計測。
-pub(super) struct MemfontMeasure {
+pub struct MemfontMeasure {
     /// 文字の幅の和 (文字の間隔を入れる)。
     pub width: i64,
     /// 各バイトまでの累積幅。
@@ -140,8 +142,8 @@ pub(super) struct MemfontMeasure {
 /// # 契約
 /// - 拒む: 制御文字なら `NonAscii`
 /// - 後: Unicode の番号 @test(sake::guests gdifont::the_default_host_matches_windows)
-fn memfont_unit_code(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
-    use sake::win::kernel32::codepage::cp932::{self, Invalid};
+fn memfont_unit_code(ttf: &sake_font::ttf::Ttf, logical: &crate::logfont::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
+    use sake_kernel32_core::codepage::cp932::{self, Invalid};
     let first = unit.first();
     if !logical.is_shiftjis() {
         if unit.is_double() || !(0x20..=0x7e).contains(&first) {
@@ -157,7 +159,7 @@ fn memfont_unit_code(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::F
         return Ok(None);
     };
     let cp = u32::from(decoded.first().copied().absent(Absent::Empty, 0));
-    if cp > 0x7f && crate::text::ttf::glyph_of(ttf, cp) == 0 {
+    if cp > 0x7f && sake_font::ttf::glyph_of(ttf, cp) == 0 {
         return Err(MemfontError::NonAscii);
     }
     Ok(Some(cp))
@@ -208,7 +210,7 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 ///
 /// 実機では置き換え文字の幅は埋め込んだフォントではなくリンク先のフォントの hinted な幅に
 /// なる。高さ 1 から 256 までを測った表を引く。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
-fn linked_invalid_width(logical: &crate::text::font::Font) -> Result<i64, MemfontError> {
+fn linked_invalid_width(logical: &crate::logfont::Font) -> Result<i64, MemfontError> {
     let height = logical.effective_height();
     let negative = height < 0;
     let table = if negative { &LINKED_INVALID_NEGATIVE } else { &LINKED_INVALID_POSITIVE };
@@ -223,13 +225,13 @@ fn linked_invalid_width(logical: &crate::text::font::Font) -> Result<i64, Memfon
 /// - 拒む: 制御文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
+pub fn measure_memfont(ttf: &sake_font::ttf::Ttf, logical: &crate::logfont::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut pen = Pen::default();
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
     let mut units = encoding::units(bytes);
     while let Some(unit) = units.read() {
         let base = match memfont_unit_code(ttf, logical, unit)? {
-            Some(cp) => crate::text::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
+            Some(cp) => crate::typeface::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
             None => linked_invalid_width(logical)?,
         };
         let w = kept_advance(Spacing { width: base, extra });

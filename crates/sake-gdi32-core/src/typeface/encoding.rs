@@ -4,7 +4,7 @@
 //! 範囲になくても 2 バイト目として消費する (実機プローブ)。ここでは幅やフォントの規則を持たず、
 //! バイト列を文字の単位に分けるだけにする。
 
-use sake::win::kernel32::codepage::cp932::is_lead;
+use sake_kernel32_core::codepage::cp932::is_lead;
 
 /// cp932 の文字の単位。1 バイトか、lead byte と続く 1 バイト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,7 @@ impl Unit {
 ///
 /// # 契約
 /// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::guests gditext::the_default_host_matches_windows)
+#[must_use]
 pub fn units(bytes: &[u8]) -> Units<'_> {
     Units { bytes: bytes.iter() }
 }

@@ -90,6 +90,7 @@ pub mod windowed;
 pub mod tile;
 pub mod transfer;
 pub mod tools;
+pub mod typeface;
 pub mod typeset;
 
 /// 進み具合の棒の上を流れる光の幅。

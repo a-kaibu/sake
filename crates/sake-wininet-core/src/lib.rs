@@ -8,8 +8,10 @@
 extern crate flux_core;
 
 pub mod proxy;
+pub mod cookie;
 pub mod crack;
 pub mod http;
+pub mod time;
 
 sake_core::cases! {
     /// wininet の、扱わない使い方。
@@ -29,7 +31,6 @@ sake_core::cases! {
         FileTransferUrl = "InternetOpenUrl の ftp: と file:",
         UnmeasuredResponse = "測っていない形の HTTP の返事",
         CachedResponse = "キャッシュから返る要求",
-        Cookies = "Cookie を覚える返事",
         Redirects = "たどる先のある返事",
         Authentication = "認証を求める返事",
         AsynchronousSession = "INTERNET_FLAG_ASYNC の送受信",

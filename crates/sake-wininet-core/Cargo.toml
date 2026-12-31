@@ -19,6 +19,7 @@ sake-core.workspace = true
 sake-kernel32-core.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
+psl.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

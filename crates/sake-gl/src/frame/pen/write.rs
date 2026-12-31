@@ -149,9 +149,8 @@ impl Storing {
         let one = |value: f32, bits: u8| {
             let most = f32::from(largest(bits));
             let scaled = value * most;
-            // プログラムの色は、丸める前の積を単精度に丸めない。積の丸めで半分に届いた値は、下に置く。
-            let short = matches!(self.rounding, Rounding::Program) && value.mul_add(most, -scaled) < 0.0;
-            byte(if short { scaled.next_down() } else { scaled } + self.added(bits))
+            // プログラムの色は、単精度の積を最も近い整数へ丸める。真ん中の値は偶数の側。ディザは足して切り捨てる。
+            byte(if matches!(self.rounding, Rounding::Program) && self.threshold.is_none() { scaled.round_ties_even() } else { scaled + self.added(bits) })
         };
         [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
     }

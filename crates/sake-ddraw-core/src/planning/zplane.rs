@@ -1,13 +1,19 @@
 //! 深度バッファの面を作る。
 
-use super::*;
+use sake_raster::surface::plane::{Cell, Format};
+
+use super::formats::VIDEO_ALIGN;
+use super::{Offer, given_format};
+use crate::codes::{DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT};
+use crate::creation::{DDPF_STENCILBUFFER, DDPF_ZBUFFER, DDSCAPS_OFFSCREENPLAIN, DDSD_ZBUFFERBITDEPTH, Request};
+use crate::wire::{FORMAT_LEN, PixelFormat, SurfaceDesc};
 
 /// 深度の面の形式。
 ///
 /// # 契約
 /// - 拒む: DDSURFACEDESC2 の版で、深度の形式でないかマスクの無い形式、前の版で 8 ビットに満たないか深さの分からない記述は DDERR_INVALIDPARAMS。15 ビットと、前の版で 8・16・24・32 のほかの深さは DDERR_INVALIDPIXELFORMAT @test(sake::guests dddepth::the_default_host_matches_windows)
 /// - 後: 記述が返す形式と、作れる場所。DDSCAPS_OFFSCREENPLAIN の面はどこにも作れない @test(sake::guests dddepth::the_default_host_matches_windows)
-pub(in crate::ddraw) fn depth(asked_for: &Request, desc: &SurfaceDesc) -> Result<Offer, u32> {
+pub(super) fn depth(asked_for: &Request, desc: &SurfaceDesc) -> Result<Offer, u32> {
     let offer = if asked_for.long {
         let Some(asked) = given_format(asked_for, desc) else { return Err(DDERR_INVALIDPARAMS) };
         let PixelFormat { size: _, flags, four_cc: _, bits, masks: [stencil_bits, depth, stencil, _] } = *asked;
