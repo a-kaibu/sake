@@ -16096,6 +16096,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2builtins"
+about = "GLSL の固定の行列を確かめるゲスト (`guest/gl2builtins.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2matrix"
 about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
 golden = true
