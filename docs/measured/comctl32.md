@@ -192,6 +192,8 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - CBEM_INSERTITEMW は CBEN_INSERTITEM を親に知らせる。知らせの番号は渡した番号 (-1) のまま。CB_RESETCONTENT は後ろの項目から順に CBEIF_LPARAM だけの CBEN_DELETEITEM を知らせて TRUE。Edit の文字は残る。
 - CB_SETCURSEL と Edit の文字の変化は、親に CBN_EDITCHANGE の WM_COMMAND を送る。
 - WM_SETTEXT (SetWindowTextW) は中の Edit の文字を置き換えて 1。NULL は空にする。選びは変わらない。
+- CBEM_SETITEMW の項目 -1 は選びの欄の文字・画像・字下げ・lParam を置く。文字を一度でも置くと、以後の呼び出しは置いた文字を Edit へ書き直し、渡していない画像は値の無い画像 (-1) に戻る。置いたことが無ければ Edit の文字は変えない。CB_SETCURSEL は欄を変えない。無い項目は FALSE。
+- CBEM_GETITEMW の項目 -1 の文字は Edit の今の文字。値の無い画像は CBEN_GETDISPINFOW (求めた画像の旗、番号 -1、呼び出し側の文字の場所と長さ) で親に尋ね、親の置いた値を返す。
 - ReBarWindow32 の帯に入れると親が帯に替わる。cx が cxMinChild より大きい帯は、版 6 でも行の余る幅を取る。RB_GETBANDINFOW の cx は渡した値、cxHeader は 0。
 
 ## SysTreeView32 (guest/treeview.c、CI の windows-2025、隠れた親の下の高さ 100 の木)
