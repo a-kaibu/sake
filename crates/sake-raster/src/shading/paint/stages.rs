@@ -147,10 +147,20 @@ impl<'a> Linkage<'a> {
         // 並びは上の行の [`ACROSS`] 個、下の行の [`ACROSS`] 個。足りない組は繰り返して埋める。
         let mut made = Vec::with_capacity(quads.len());
         for some in quads.chunks(ACROSS / 2) {
-            let row = |first: usize| some.iter().cycle().take(ACROSS / 2).flat_map(move |quad| quad.iter().skip(first).take(2).cloned());
-            let shaded = self.pixels(&row(0).chain(row(2)).collect::<Vec<_>>());
-            let (top, bottom) = shaded.split_at(shaded.len() / 2);
-            made.extend(top.as_chunks::<2>().0.iter().zip(bottom.as_chunks::<2>().0).take(some.len()).map(|(&[a, b], &[c, d])| [a, b, c, d]));
+            let mut row = Vec::with_capacity(ACROSS * 2);
+            for first in [0, 2] {
+                for quad in some.iter().cycle().take(ACROSS / 2) {
+                    let [a, b, c, d] = quad;
+                    let pair = if first == 0 { [a, b] } else { [c, d] };
+                    row.extend(pair.map(Clone::clone));
+                }
+            }
+            let shaded = self.pixels(&row);
+            // 二画素ずつの組の、前の半分が上の行。
+            let pairs = shaded.as_chunks::<2>().0;
+            for (&[a, b], &[c, d]) in pairs.iter().zip(pairs.iter().skip(ACROSS / 2)).take(some.len()) {
+                made.push([a, b, c, d]);
+            }
         }
         made
     }
