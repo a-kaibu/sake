@@ -17,6 +17,21 @@ use crate::abi::{self, Code, Import, Stored};
 use crate::emit::at;
 
 impl Tier<'_> {
+    /// 速い経路でアクセスを開く。周で変わらない番地なら項目の番地・頁・領域の番地は周の前に計算してあるので
+    /// 印を確かめるだけにし、直前のアクセスと同じ番地なら表の項目を探す命令を使い回す (広いアクセスは `wide` を
+    /// 使うので `entry` を書き換えない)。
+    #[flux_rs::spec(fn(&mut Self, crate::fast::Access, Value) -> ())]
+    pub(in crate::tier::effect) fn open_fast(&mut self, access: crate::fast::Access, addr: Value) {
+        if let Some(hoisted) = self.hoisted.iter().find(|hoisted| hoisted.addr == addr && hoisted.bytes == access.bytes()) {
+            // 項目の番地・頁・領域の番地は周の前に計算してあり、周の中では変わらない (項目の中身はアクセスごとに読み直す)。
+            crate::fast::open_known_reuse(&mut self.code, access, local(self.block, addr), hoisted.entry, self.wide, self.bases, crate::fast::Find::Ready(hoisted.page, hoisted.region));
+            return;
+        }
+        let reuse = self.located == Some(addr);
+        crate::fast::open_known_reuse(&mut self.code, access, local(self.block, addr), self.entry, self.wide, self.bases, if reuse { crate::fast::Find::Reuse(self.block.constant(addr)) } else { crate::fast::Find::Locate(self.block.constant(addr)) });
+        self.located = Some(addr);
+    }
+
     /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
     /// 状態で抜ける。
     #[flux_rs::spec(fn(&mut Self, u32, Effect, Option<Step>, u32, Step) -> ())]
@@ -26,7 +41,7 @@ impl Tier<'_> {
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();
-                crate::fast::open_known(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
+                self.open_fast(crate::fast::Access::Load(width), addr);
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(len);
                 self.op(Instruction::Call(Import::Load.index()));
@@ -42,7 +57,7 @@ impl Tier<'_> {
             }
             // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
             Effect::LoadWide { addr, span } => {
-                crate::fast::open_known(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
+                self.open_fast(crate::fast::Access::LoadWide(span), addr);
                 self.op(Instruction::LocalGet(local(self.block, addr)));
                 self.konst(span.bytes());
                 self.op(Instruction::Call(Import::Load.index()));
@@ -69,7 +84,7 @@ impl Tier<'_> {
                     }
                     crate::fast::Wide::Lanes(lanes)
                 };
-                crate::fast::open_known(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
+                self.open_fast(crate::fast::Access::StoreWide(span, wide), addr);
                 match halves {
                     Some(halves) => {
                         for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
@@ -101,13 +116,15 @@ impl Tier<'_> {
             // 待つ確かめは、すぐ後の命令の入口の確かめと同じ。
             Effect::X87Wait if self.mmx.plan.any => self.mmx_enter(before, step),
             Effect::X87Wait => self.x87_enter(before, step),
-            Effect::X87(x87) => match x87.op {
-                Unit::X87(op) => self.x87(k, op, x87, before, step, after),
-                Unit::Mmx(op) => self.mmx(k, op, x87, before, step, after),
-            },
+            Effect::X87(x87) => {
+                match x87.op {
+                    Unit::X87(op) => self.x87(k, op, x87, before, step, after),
+                    Unit::Mmx(op) => self.mmx(k, op, x87, before, step, after),
+                }
+            }
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
-                crate::fast::open_known(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases, self.block.constant(addr));
+                self.open_fast(crate::fast::Access::Store(width, local(self.block, value)), addr);
                 self.konst(0);
                 self.op(Instruction::LocalGet(local(self.block, value)));
                 self.op(match width {
@@ -119,12 +136,16 @@ impl Tier<'_> {
                 crate::fast::close(&mut self.code);
             }
             // 例外は命令の前の状態で抜け、種類と値を受け渡しの領域に書く (解釈器の例外と同じ形)。
+            // 条件が定数の 0 なら起きない (定数で割るときの #DE など、畳み込みで起きえないと決まっても
+            // 作用には残る): 検査も中身も書かない。
             Effect::Trap { when, trap } => {
-                self.value(when);
-                self.op(Instruction::If(wasm_encoder::BlockType::Empty));
-                crate::emit::store_trap(&mut self.code, trap);
-                self.exit(before, step, Code::Trap);
-                self.op(Instruction::End);
+                if self.block.constant(when) != Some(0) {
+                    self.value(when);
+                    self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+                    crate::emit::store_trap(&mut self.code, trap);
+                    self.exit(before, step, Code::Trap);
+                    self.op(Instruction::End);
+                }
             }
         }
     }

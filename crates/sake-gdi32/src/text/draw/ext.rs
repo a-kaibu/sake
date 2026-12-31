@@ -11,7 +11,7 @@ use crate::api::dc_ref_of;
 use crate::{Attributes, Hgdi};
 use super::{Behind, Opts, Text, draw_text, drawn_bytes, read_units};
 use super::laid::Pace;
-use super::super::widths::is_no_dc;
+use sake_gdi32_core::lettering::is_no_dc;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};

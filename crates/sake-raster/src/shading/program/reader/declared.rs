@@ -1,12 +1,12 @@
 //! 宣言の命令を読む。
 use super::*;
+use crate::shading::program::Form;
 
 /// 一つの宣言。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Declared {
-    /// 2D の資源の口。
-    /// 2D の資源の口と、枚の並びか。
-    View(usize, bool),
+    /// 資源の口と、その次元。
+    View(usize, Form),
     /// 定数のバッファの口と、読む数。
     Buffer(usize, usize),
     /// 取り方の口。
@@ -50,13 +50,18 @@ impl Declared {
     /// - 失敗: 変えうる words — 途中まで読む
     pub(super) fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
         Some(match token & 0x7FF {
-            // 資源は 2D (次元 3) かその枚の並び (次元 8) で、四つの要素とも標本は小数。
-            88 if matches!(bits(token, 11, 5), 3 | 8) && stage != Stage::Compute => {
+            // 資源は 2D (次元 3) か 3D (次元 5) か 2D の枚の並び (次元 8) で、四つの要素とも標本は小数。
+            88 if matches!(bits(token, 11, 5), 3 | 5 | 8) && stage != Stage::Compute => {
                 let slot = Operand::read(words)?.slot()?;
                 if words.next()? != 0x5555 {
                     return None;
                 }
-                Self::View(slot, bits(token, 11, 5) == 8)
+                let form = match bits(token, 11, 5) {
+                    5 => Form::Volume,
+                    8 => Form::Planes,
+                    _ => Form::Plane,
+                };
+                Self::View(slot, form)
             }
             // 計算の段の読む資源は、型のある符号の無い整数のバッファ (次元 1) と、構造の並びと、生の並び。
             88 if bits(token, 11, 5) == 1 && stage == Stage::Compute => {

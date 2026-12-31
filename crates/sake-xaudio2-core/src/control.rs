@@ -20,7 +20,9 @@ use crate::voice::{Voice, VoiceId};
 pub mod effects;
 pub mod engine;
 pub mod mixing;
+pub mod objects;
 pub mod playing;
+pub mod resting;
 pub mod routing;
 #[cfg(test)]
 mod tests;
@@ -48,7 +50,7 @@ pub struct Controlling<'a> {
     /// エンジンの番地ごとの IXAudio2。
     pub engines: &'a mut BTreeMap<u32, Instance>,
     /// IUnknown の番地から、そのエンジンの番地。
-    pub unknowns: &'a BTreeMap<u32, u32>,
+    pub unknowns: &'a mut BTreeMap<u32, u32>,
     /// 声の番地から、そのエンジンの番地。
     pub voices: &'a BTreeMap<u32, u32>,
     /// 鳴らすスレッドごとの控え。

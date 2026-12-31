@@ -66,6 +66,7 @@ impl Machine<'_> {
     pub(super) fn dependent(&self, phase: usize, stage: usize, held: Rgba, lookup: Lookup, inputs: &impl Inputs) -> Rgba {
         let [r, g, b, a] = held;
         let at = |u: f32, v: f32| inputs.sample(phase, stage, Place::At([f64::from(u), f64::from(v)]));
+        let toward = |direction: [f32; 3]| inputs.sample(phase, stage, Place::Toward(direction));
         let dot = |row: usize| {
             let [u, v, w] = inputs.coordinates(row);
             u * r + v * g + w * b
@@ -92,19 +93,16 @@ impl Machine<'_> {
             Lookup::DotAlong => at(dot(stage), 0.0),
             Lookup::Dot => [dot(stage); 4],
             Lookup::Rows2 => at(dot(stage.saturating_sub(1)), dot(stage)),
-            Lookup::Rows3 => {
-                let [u, v, _] = rows3();
-                at(u, v)
-            }
+            Lookup::Rows3 => toward(rows3()),
             Lookup::Product => {
                 let [u, v, w] = rows3();
                 [u, v, w, 1.0]
             }
             Lookup::Mirrored(constant) => {
                 let [ex, ey, ez, _] = self.constants.get(constant).copied().absent_default(Absent::PastEnd);
-                mirrored(rows3(), [ex, ey, ez], at)
+                mirrored(rows3(), [ex, ey, ez], toward)
             }
-            Lookup::Viewed => mirrored(rows3(), [1.0; 3], at),
+            Lookup::Viewed => mirrored(rows3(), [1.0; 3], toward),
         }
     }
 

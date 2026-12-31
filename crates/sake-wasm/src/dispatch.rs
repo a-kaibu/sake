@@ -147,6 +147,8 @@ pub struct Translator<E, M> {
     shapes: BTreeMap<u32, Shape>,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
     heads: Option<Heads>,
+    /// 持ち上げの節の領域 (翻訳ごとに使い回す。中身は常に空)。
+    recycle: Vec<sake_ssa::ir::Node>,
     /// どの命令をどの段が実行したかの記録 (取らなければ `None`)。
     coverage: Option<Coverage>,
     /// 呼び出しの前後に写す状態の範囲。ブロックの要る範囲 ([`crate::abi::Sync::of`]) を一度でも読み込んだら、その部分を写したまま
@@ -160,7 +162,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        Translator { shelf: Shelf::new(engine, limits), profile, empty: Selectors::WINDOWS.empty(), shapes: BTreeMap::new(), heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
+        Translator { shelf: Shelf::new(engine, limits), profile, empty: Selectors::WINDOWS.empty(), shapes: BTreeMap::new(), heads: None, recycle: Vec::new(), coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。

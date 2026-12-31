@@ -3,7 +3,8 @@
 //! 全て Windows 実機 (guest/wininethandles.golden) で測った。ハンドルは親を持つ木で、親を閉じると子も閉じる。時間切れの値は作るときに
 //! 親から写す。文字列は内では UTF-8 (A の引数のバイトはそのまま) で持つ。
 
-pub mod compose;
+pub mod cache;
+mod compose;
 #[cfg(test)]
 mod exchange_tests;
 pub mod handles;
@@ -111,13 +112,17 @@ pub enum Node {
         /// 送った見出し (送る前は `None`)。
         sent: Option<Vec<u8>>,
         /// 受け取った見出し。
-        response: Option<head::Head>,
+        response: Option<Box<head::Head>>,
         /// リダイレクトで移った先の相手 (道は `path`)。
         moved: Option<redirect::Server>,
         /// このハンドルに設定した利用者と合言葉。
         login: Login,
         /// 認証の状態。
         auth: Box<Auth>,
+        /// INTERNET_OPTION_REQUEST_FLAGS (送る前は `None`)。
+        report: Option<u32>,
+        /// 覚えた返事を確かめる条件を付けて送った。
+        revalidating: bool,
     },
 }
 

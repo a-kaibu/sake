@@ -105,6 +105,17 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
                 Bin::Add | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU => {}
             }
         }
+        // `(x & j) | (x & k)` は `x & (j | k)`: ビットごとに見れば同じ式。フラグの合成がこの形を作る
+        // (CF を残す演算の前の値は `(前のフラグ & 決めないビット) | (由来の CF)` で、由来が同じフラグなら
+        // 一つの `&` になる)。j・k は定数なので `j | k` は畳まれ、一つの `&` になる。
+        if op == Bin::Or
+            && let (Some(Node::Bin(Bin::And, x, j)), Some(Node::Bin(Bin::And, x2, k))) = (self.node(a), self.node(b))
+            && x == x2
+            && let (Some(jc), Some(kc)) = (self.constant(j), self.constant(k))
+        {
+            let merged = self.add(Node::Const(jc | kc));
+            return self.bin(Bin::And, x, merged);
+        }
         self.add(Node::Bin(op, a, b))
     }
 
@@ -233,7 +244,8 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     pub(super) fn reach_of(&self, node: Node<W, I, V>) -> W {
         match node {
             Node::Const(k) => k,
-            Node::Bin(Bin::And, x, y) => self.constant(x).or_else(|| self.constant(y)).absent(Absent::NotFound, W::MAX),
+            // 積のビットが立つなら、両方の引数でも立てる。
+            Node::Bin(Bin::And, x, y) => self.reach(x) & self.reach(y),
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => W::from(1),
             Node::Un(..) => W::from((W::BITS << 1).wrapping_sub(1)),
             Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => self.reach(x) | self.reach(y),

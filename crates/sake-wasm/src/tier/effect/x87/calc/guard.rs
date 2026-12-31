@@ -40,8 +40,11 @@ impl Tier<'_> {
             ZeroFrom::Any => {}
             ZeroFrom::Either(a, b) => {
                 self.x87_is_zero(a);
-                self.x87_is_zero(b);
-                self.op(Instruction::I32Or);
+                // 両方が同じ値 (ST(0) どうしの二乗など) なら、片方の確かめで十分。
+                if a != b {
+                    self.x87_is_zero(b);
+                    self.op(Instruction::I32Or);
+                }
                 self.op(Instruction::I32And);
             }
             ZeroFrom::First(a) => {

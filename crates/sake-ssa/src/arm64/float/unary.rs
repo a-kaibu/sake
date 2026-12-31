@@ -62,7 +62,7 @@ impl ArmExec<'_> {
                 match size {
                     Size::Single => self.each(VectorUn::Change(Change::ToInts(sign(to.signed), size)), whole),
                     Size::Double => self.by_word(form, whole, |exec, x| {
-                        let value = exec.b.push(Node::Packed(Packed::ToWord(sign(to.signed), size, x)));
+                        let value = exec.b.intern(Node::Packed(Packed::ToWord(sign(to.signed), size, x)));
                         exec.packed(Packed::Splat(sake_cpu::inst::sse::Lane::Q, value))
                     }),
                 }
@@ -98,7 +98,7 @@ impl ArmExec<'_> {
         let [n, m] = values.map(|value| self.source(form, value));
         self.plain();
         self.ordered(form, [n, m]);
-        let [less, equal] = [Order::Less, Order::Equal].map(|order| self.b.push(Node::Packed(Packed::Test(order, form.size, [n, m]))));
+        let [less, equal] = [Order::Less, Order::Equal].map(|order| self.b.intern(Node::Packed(Packed::Test(order, form.size, [n, m]))));
         self.now.flags.order(self.b, less, equal);
     }
 }

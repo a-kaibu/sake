@@ -20,6 +20,7 @@ use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
+mod replay;
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
@@ -47,6 +48,7 @@ struct World {
     pieces: Vec<usize>,
     jar: crate::cookie::Jar,
     vault: crate::auth::Vault,
+    cache: super::cache::Cache,
 }
 
 impl World {
@@ -55,7 +57,7 @@ impl World {
         net.bind(peer(0), Transport::Stream, SERVER).ok()?;
         net.listen(peer(0), Transport::Stream, 4).ok()?;
         let memory = (BUFFER..COUNT.wrapping_add(16)).map(|at| (at, 0)).collect();
-        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default(), vault: crate::auth::Vault::default() })
+        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default(), vault: crate::auth::Vault::default(), cache: super::cache::Cache::default() })
     }
 
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
@@ -67,7 +69,7 @@ impl World {
     }
 
     fn request(&mut self, connection: u32) -> Option<u32> {
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default() };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default(), report: None, revalidating: false };
         self.handles.insert(Entry { parent: connection, timeouts: Timeouts::default(), context: 0, node }).ok()
     }
 
@@ -153,6 +155,7 @@ impl Parts<'_> {
             line: Line { net: &mut world.net, process: process(), now: world.now, changed: false },
             jar: &mut world.jar,
             vault: &mut world.vault,
+            cache: &mut world.cache,
             wall: 0,
         }
     }

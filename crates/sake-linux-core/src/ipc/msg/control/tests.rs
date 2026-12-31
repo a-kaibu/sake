@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::ipc::Get;
+use crate::ipc::{Get, Ownership};
 
 const OWNER: Credentials = Credentials { user: 1000, group: 1000 };
 
@@ -31,10 +31,10 @@ fn commands_follow_the_way() {
     assert_eq!(queues.described(id, AnyByPlace(Narrow), other).map(|(found, record)| (found, record.len())), Ok((id, 88)));
     assert_eq!(queues.described(id, Stat(Wide), OWNER).map(|(found, record)| (found, record.len())), Ok((0, 120)));
     assert_eq!(queues.described(id, Remove, OWNER), Err(Errno::Invalid));
-    let settings = Settings { owner: OWNER, mode: 0o640, capacity: 10 };
+    let settings = Settings { ownership: Ownership { owner: OWNER, mode: 0o640 }, capacity: 10 };
     assert_eq!(queues.configure(id, settings, other, 4), Err(Errno::NotPermitted));
     assert_eq!(queues.configure(id, Settings { capacity: CAPACITY + 1, ..settings }, OWNER, 4), Err(Errno::NotPermitted));
-    assert_eq!(queues.configure(id, Settings { owner: Credentials { user: u32::MAX, group: 0 }, ..settings }, OWNER, 4), Err(Errno::Invalid));
+    assert_eq!(queues.configure(id, Settings { ownership: Ownership { owner: Credentials { user: u32::MAX, group: 0 }, mode: 0 }, ..settings }, OWNER, 4), Err(Errno::Invalid));
     assert_eq!(queues.configure(id, settings, OWNER, 4), Ok(()));
     let (highest, limits) = queues.limits(false);
     assert_eq!((highest, take::<4>(&limits, 0), take::<4>(&limits, 16)), (id, Ok(512_000_u32.to_le_bytes()), Ok(32_000_u32.to_le_bytes())));
@@ -50,17 +50,17 @@ proptest! {
         let mut queues = Queues::default();
         let caller = Credentials { user, group: user };
         let id = queues.open(Get { key: 0, flags: mode, most: 4 }, caller, 3).unwrap();
-        let settings = Settings { owner: caller, mode, capacity };
-        queues.configure(id, settings, caller, 4).unwrap();
+        let wanted = Settings { ownership: Ownership { owner: caller, mode }, capacity };
+        queues.configure(id, wanted, caller, 4).unwrap();
         let (highest, usage) = queues.limits(true);
         prop_assert_eq!((highest, take::<4>(&usage, 0)), (id, Ok(1_u32.to_le_bytes())));
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide] {
             let described = queues.described(id, Command::AnyByPlace(layout), caller);
-            prop_assert_eq!(described, Ok((id, layout.state(queues.table.get(id).unwrap()))));
-            let record = layout.state(queues.table.get(id).unwrap());
-            prop_assert_eq!(record.len(), layout.size());
-            prop_assert_eq!(layout.settings(&record), Ok(settings));
-            prop_assert_eq!(layout.settings(&record[..4]), Err(Errno::BadAddress));
+            prop_assert_eq!(described, Ok((id, state(layout, queues.table.get(id).unwrap()))));
+            let record = state(layout, queues.table.get(id).unwrap());
+            prop_assert_eq!(record.len(), size(layout));
+            prop_assert_eq!(settings(layout, &record), Ok(wanted));
+            prop_assert_eq!(settings(layout, &record[..4]), Err(Errno::BadAddress));
         }
     }
 }

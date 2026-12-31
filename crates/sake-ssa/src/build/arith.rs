@@ -111,9 +111,9 @@ impl<M: Isa> Builder<M> {
                 (sign, joined, by)
             }
         };
-        let quotient = self.push(Node::Wide(div, hi, lo, by));
-        let remainder = self.push(Node::Wide(rem, hi, lo, by));
-        let wide_over = self.push(Node::Wide(over, hi, lo, by));
+        let quotient = self.intern(Node::Wide(div, hi, lo, by));
+        let remainder = self.intern(Node::Wide(rem, hi, lo, by));
+        let wide_over = self.intern(Node::Wide(over, hi, lo, by));
         let over = match (width.fills::<M::Word>(), signed) {
             (true, _) => wide_over,
             // 符号なしの狭い幅は 32 ビットでは溢れない。商が幅の最大を超えれば収まらない。
@@ -164,12 +164,14 @@ impl<M: Isa> Builder<M> {
     }
 
     /// `width` に切った `a`・`b` と、`(a op b) op carry` を `width` に切った結果。
-    pub(super) fn carried(&mut self, op: Bin, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
-        let a = self.bin_c(Bin::And, a, width.cover());
-        let b = self.bin_c(Bin::And, b, width.cover());
+    /// 幅が一語なら切る必要はなく、carry が 0 の定数なら二度目の演算は要らない (畳まれる式を作らない)。
+    pub(crate) fn carried(&mut self, op: Bin, width: impl Breadth, a: Value, b: Value, carry: Value) -> (Value, Value, Value) {
+        let fills = width.fills::<M::Word>();
+        let (a, b) = if fills { (a, b) } else { (self.bin_c(Bin::And, a, width.cover()), self.bin_c(Bin::And, b, width.cover())) };
         let once = self.bin(op, a, b);
-        let twice = self.bin(op, once, carry);
-        (a, b, self.bin_c(Bin::And, twice, width.cover()))
+        let zero = matches!(self.nodes.get(carry.index()), Some(Node::Const(k)) if *k == M::Word::from(0));
+        let twice = if zero { once } else { self.bin(op, once, carry) };
+        (a, b, if fills { twice } else { self.bin_c(Bin::And, twice, width.cover()) })
     }
 
     /// `x < y`、または `x = y` で `carry` が 1 (足し算の繰り上がりと引き算の借り)。

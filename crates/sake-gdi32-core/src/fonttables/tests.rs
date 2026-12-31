@@ -3,20 +3,11 @@
 use proptest::prelude::*;
 use sake_font::sysface::FontFile;
 use sake_font::ttf::{Reader, tables_at};
-use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::args::{DataLength, Flags, Hdc, Number, Offset};
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::Halt;
+use sake_winapi::guest::Va;
 
-use super::{Answer, Lettered, get_font_data, get_font_unicode_ranges, get_glyph_indices_w, get_kerning_pairs, get_text_charset, get_text_charset_info, get_text_face_w, reshaped, script_tags};
-use crate::lettering::tests::Bare;
-use crate::testing::Placed;
-
-/// DC の無い表を借りた答え。
-fn asked(live: u32, call: impl FnOnce(Lettered<'_>) -> Result<Answer, Halt>) -> Option<u32> {
-    let (mut fonts, mut memory) = (Bare(live), Placed::default());
-    call(Lettered { fonts: &mut fonts, guest: Guest::sole(&mut memory), code_page: CodePage::Western }).ok().map(|answer| answer.value)
-}
+use super::{get_font_data, get_font_unicode_ranges, get_glyph_indices_w, get_kerning_pairs, get_text_charset, get_text_charset_info, get_text_face_w, reshaped, script_tags};
+use crate::lettering::tests::{Bare, asked};
 
 proptest! {
     /// DC でないハンドルは、書かずに関数ごとの失敗の値を答える。

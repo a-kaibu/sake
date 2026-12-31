@@ -13,16 +13,21 @@ pub(super) struct Target<'a> {
     pub(super) left: usize,
 }
 
+/// 一様変数の使う場所の数。固定の行列は場所を使わない (guest/gl2texmatrix)。
+fn seats(uniform: &Uniform) -> usize {
+    if fixed(&uniform.name) { 0 } else { uniform.places() }
+}
+
 /// 場所 `place` の要素。
 pub(super) fn targeted(uniforms: &[Uniform], place: usize) -> Option<Target<'_>> {
     let (mut first, mut register) = (0_usize, 0_usize);
     for uniform in uniforms {
         let element = place.checked_sub(first)?;
-        if element < uniform.places() {
+        if element < seats(uniform) {
             let register = register.saturating_add(element.saturating_mul(usize::from(uniform.kind.registers())));
-            return Some(Target { uniform, register, left: uniform.places().saturating_sub(element) });
+            return Some(Target { uniform, register, left: seats(uniform).saturating_sub(element) });
         }
-        first = first.saturating_add(uniform.places());
+        first = first.saturating_add(seats(uniform));
         register = register.saturating_add(uniform.registers());
     }
     None
@@ -50,7 +55,7 @@ pub(super) fn located(uniforms: &[Uniform], name: &[u8]) -> Option<usize> {
                 None => Some(first),
             };
         }
-        first = first.saturating_add(uniform.places());
+        first = first.saturating_add(seats(uniform));
     }
     None
 }

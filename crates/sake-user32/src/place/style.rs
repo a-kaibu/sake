@@ -2,6 +2,8 @@
 
 
 use sake_user32_core::longs::Reach;
+use sake_user32_core::tab::TabStyles;
+use crate::inherited::Inherited;
 use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -31,7 +33,11 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
     let window = ctx.dll().window(hwnd.0).ok_or(state("様式を書くウィンドウが無い"))?;
     let old = window.style;
     let kept = kept_style(value, old & WS_CHILD != 0);
-    let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().bars.has(hwnd), ctx.dll().caption_icons.of(hwnd), kept) {
+    // 隠れた親の中のタブは、後から TCS_BUTTONS を足せる。最後のエラーは ERROR_INVALID_HANDLE (guest/tabown.golden の restyled)。
+    let buttoned = TabStyles { old, new: kept }.becomes_buttons() && hidden_tab(ctx.dll(), hwnd, window);
+    let change = if buttoned {
+        Effect::Style { hwnd, value: kept }
+    } else if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().bars.has(hwnd), ctx.dll().caption_icons.of(hwnd), kept) {
         Effect::Reveal(hwnd)
     } else {
         match style_rewrite(Change { old, new: kept }, Standing { visible: window.visible(), menu: ctx.dll().bars.has(hwnd), children: !window.children.is_empty() }).ok_or(unsupported(api, User32Case::ChangeStyle))? {
@@ -45,11 +51,17 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
         steps.push(Step::Succeed);
         create::post_rendering(ctx, at.thread, hwnd, false)?;
     }
+    steps.extend(buttoned.then_some(Step::Error(WinError::INVALID_HANDLE)));
     let done = match reach {
         Reach::Long => Done::Value(old),
         Reach::LongPtr => Done::LongPtr(old),
     };
     seq::run(ctx, at.thread, steps, done)
+}
+
+/// 隠れた親の中の SysTabControl32 の子か。
+fn hidden_tab(user: &User, hwnd: Hwnd, window: &Window) -> bool {
+    matches!(window.family, crate::Family::Child { parent, .. } if !user.windows.shown(parent)) && matches!(user.inherited.get(&hwnd), Some(Inherited::Tab(_)))
 }
 
 /// ウィンドウの様式を `value` に替え、拡張の様式を合わせる ([`edge_kept`])。

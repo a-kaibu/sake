@@ -2,7 +2,7 @@
 //! XMM・x87・MMX の見通し。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, state_uses};
+use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, materialized_uses, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
@@ -90,7 +90,7 @@ fn fault_uses(block: &Block) -> Vec<u8> {
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
-    let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
+    let value = block.steps.last().filter(|_| full).into_iter().flat_map(|last| materialized_uses(block, last).into_iter().flatten());
     block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(Value::at)
         .map(|target| demand_at(block, effects.chain(exits).chain(value), target)).absent(Absent::Omitted, 0)
 }
@@ -133,7 +133,7 @@ impl<'a> Sketch<'a> {
         let roots = |terminal: Option<Value>| state.into_iter().flatten().filter_map(|(value, _)| (value != eip).then_some(value))
             .chain(last.after().regs.contains(&eip).then_some(eip))
             .chain(terminal)
-            .chain(full.then_some(last.after().flags));
+            .chain(if full { materialized_uses(block, &last).into_iter().flatten().map(|(value, _)| value).collect::<Vec<_>>() } else { Vec::new() });
         let mut main = alloc_flags(block.nodes.len());
         reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(roots(leaves)), &mut main);
         // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
@@ -169,7 +169,7 @@ impl<'a> Sketch<'a> {
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map(region::Shared::locals).absent(Absent::Omitted, 0), plans);
         code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
-        const { assert!(SCRATCH == 7, "作業用の局所変数は 7 つ") };
+        const { assert!(SCRATCH == 14, "作業用の局所変数は 14 個") };
         // 周の EIP を式のまま出口まで遅らせられるときだけ、実行量不足と通常の出口を共用。
         // 別々の出口を選んだ場合は、従来通り反復の判定も局所変数の番地を読む。
         let partial = if loops && let Some(slot) = inline.get_mut(last.after().eip.index()) {
@@ -193,6 +193,10 @@ impl<'a> Sketch<'a> {
             status: at(0),
             chain: head.chain(),
             entry: at(1),
+            wide: at(7),
+            entries: [at(8), at(9), at(10), at(11), at(12), at(13)],
+            hoisted: Vec::new(),
+            located: None,
             kept: style.region.map(|region| region.untouched.regs()).absent(Absent::Omitted, [false; 8]),
             flags: head.flags(),
             loop_full: full,

@@ -19,7 +19,7 @@ const VERTEX: [&[u8]; 10] = [
 ];
 
 /// 1.20 からの型と関数。
-const LATER: [&[u8]; 9] = [b"mat2x2", b"mat2x3", b"mat2x4", b"mat3x2", b"mat3x3", b"mat3x4", b"mat4x2", b"mat4x3", b"mat4x4"];
+const LATER: [&[u8]; 6] = [b"mat2x3", b"mat2x4", b"mat3x2", b"mat3x4", b"mat4x2", b"mat4x3"];
 
 impl Parser {
     /// 読む型でも組み込み関数でもない名前 `word` が、この版と段の言語にあるか。
