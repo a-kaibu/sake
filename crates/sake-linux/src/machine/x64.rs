@@ -18,7 +18,7 @@ use sake_x64::{Cpu, Reg};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Unsupported, state};
-use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{page_error, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
@@ -176,10 +176,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     fn faulted(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, at: u64, access: kome::Access) -> Result<(), End> {
         let (mapped, present) = memory.presence(at)?;
-        let write = if access == kome::Access::Write { 2 } else { 0 };
-        let fetch = if access == kome::Access::Execute { 0x10 } else { 0 };
-        // (利用者の例外の印 4。在るページと、プロセスの番地の上は 1)
-        let error = 4 | write | fetch | u64::from(present || at >= TASK_END);
+        // (プロセスの番地の上は、在るページと同じ)
+        let error = u64::from(page_error(present || at >= TASK_END, access));
         registers.exception = exception::Exception { trap: 14, error, address: at, code: if mapped { 2 } else { 1 }, at, faulting: true };
         Ok(())
     }

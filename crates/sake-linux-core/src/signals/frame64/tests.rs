@@ -6,20 +6,20 @@ proptest! {
     #[test]
     fn a_frame_is_aligned_and_stays_on_its_stack(pointer in 0x1_0000_u64..0x7fff_0000_0000, alternate: bool, start in 0x1_0000_u64..0x7fff_0000_0000, size in prop_oneof![Just(0_u64), 2048_u64..65536], inside: bool) {
         let stack = AltStack { start, flags: 0, size };
-        let pointer = if inside && size != 0 { start + size } else { pointer };
+        let pointer = if inside && size != 0 { start.wrapping_add(size) } else { pointer };
         let stacking = Stacking { pointer, alternate, stack };
         if let Some(place) = stacking.place() {
             prop_assert_eq!(place.math % 64, 0);
             prop_assert_eq!(place.frame % 16, 8);
-            prop_assert!(place.frame + FRAME <= place.math);
-            let entering = alternate && size != 0 && !stack.holds(pointer - REDZONE);
+            prop_assert!(place.frame.wrapping_add(FRAME) <= place.math);
+            let entering = alternate && size != 0 && !stack.holds(pointer.wrapping_sub(REDZONE));
             if entering || stack.holds(pointer) {
                 prop_assert!(stack.covers(place.frame));
             }
             if entering {
-                prop_assert!(place.math + MATH <= start + size);
+                prop_assert!(place.math.wrapping_add(MATH) <= start.wrapping_add(size));
             } else {
-                prop_assert!(place.math + MATH <= pointer - REDZONE);
+                prop_assert!(place.math.wrapping_add(MATH) <= pointer.wrapping_sub(REDZONE));
             }
         } else {
             prop_assert!(size != 0);
