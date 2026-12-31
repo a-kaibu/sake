@@ -242,43 +242,41 @@ fn nested(kind: Kind, items: Vec<Item>) -> Value {
 }
 
 /// 開くタグの、引用の外の部分。
-fn tag<'a>(text: &'a str, node: roxmltree::Node<'_, '_>) -> impl Iterator<Item = char> + use<'a> {
+fn tag(text: &str, node: roxmltree::Node<'_, '_>) -> String {
     let source = text.get(node.range()).absent(Absent::PastEnd, "");
+    let mut outside = String::new();
     let mut quote = None;
-    source
-        .chars()
-        .take_while(move |&letter| {
-            let open = quote.is_some() || letter != '>';
-            match quote {
-                Some(opened) if opened == letter => quote = None,
-                None if letter == '"' || letter == '\'' => quote = Some(letter),
-                Some(_) | None => {}
+    for letter in source.chars() {
+        if let Some(opened) = quote {
+            if opened == letter {
+                quote = None;
             }
-            open
-        })
+            continue;
+        }
+        if letter == '>' {
+            break;
+        }
+        if letter == '"' || letter == '\'' {
+            quote = Some(letter);
+        }
+        outside.push(letter);
+    }
+    outside
 }
 
 /// 開くタグに、接頭辞の無い名前が書かれているか。
 fn unprefixed(text: &str, node: roxmltree::Node<'_, '_>) -> bool {
-    !tag(text, node).take_while(|letter| !letter.is_whitespace() && *letter != '/').any(|letter| letter == ':')
+    let tag = tag(text, node);
+    let name = tag.split(|letter: char| letter.is_whitespace() || letter == '/').next().absent(Absent::Empty, "");
+    !name.contains(':')
 }
 
 /// 開くタグが既定の名前空間 (`xmlns=`) を宣言するか。
 fn declares_default(text: &str, node: roxmltree::Node<'_, '_>) -> bool {
-    let mut quote = None;
-    let outside: String = tag(text, node)
-        .filter(|&letter| {
-            if let Some(opened) = quote {
-                if opened == letter {
-                    quote = None;
-                }
-                return false;
-            }
-            if letter == '"' || letter == '\'' {
-                quote = Some(letter);
-            }
-            true
-        })
-        .collect();
-    outside.split_whitespace().any(|word| word == "xmlns" || word.starts_with("xmlns="))
+    for word in tag(text, node).split_whitespace() {
+        if word == "xmlns" || word.starts_with("xmlns=") {
+            return true;
+        }
+    }
+    false
 }
