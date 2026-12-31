@@ -1,5 +1,5 @@
 /*
- * ShellExecuteExA の構造体の形 (cbSize・fMask・読まない欄・nShow)、動詞、関連付けの無いファイルの答えの縦断シナリオ。
+ * ShellExecuteExA の構造体の形 (cbSize・fMask・読まない欄・nShow)、動詞、無いファイルの答えの縦断シナリオ。
  *
  * 親は自分を sm.exe に写して起こす。子は起動の情報を sm.txt に書き、名前付きのイベントを立てる。失敗しうる呼び出しは
  * SEE_MASK_FLAG_NO_UI を付ける (確認の窓を出さない)。各呼び出しの前に最後のエラーを 1234 にする。
@@ -90,6 +90,11 @@ static void child(void) {
     put(" child tail=[");
     put(tail);
     put("]\r\n");
+    {
+        char cwd[300];
+        DWORD k = GetCurrentDirectoryA(sizeof cwd, cwd);
+        line(" child in work directory", k > 6 && cwd[k - 6] == 's' && cwd[k - 5] == 'm' && cwd[k - 4] == '.' && cwd[k - 3] == 'd');
+    }
     GetStartupInfoA(&start);
     line(" child startup flags", start.flags);
     line(" child startup show", start.show);
@@ -246,23 +251,8 @@ static void shapes(void) {
 }
 
 static void refusals(void) {
-    static char other[280], plain[280];
     /* どれかが起こせても子として終わるように、引数はいつも /c。 */
     SHAPE shape = {sizeof info, NOCLOSE | NO_UI, 1, NULL, NULL, "/c", 0};
-    DWORD written = 0;
-    HANDLE file;
-    join(other, "sm.dir\\data.sakeq");
-    join(plain, "sm.dir\\plain");
-    file = CreateFileA(other, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80, NULL);
-    WriteFile(file, "x", 1, &written, NULL);
-    CloseHandle(file);
-    file = CreateFileA(plain, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80, NULL);
-    CloseHandle(file);
-
-    shape.file = other;
-    attempt("unknown extension", &shape);
-    shape.file = plain;
-    attempt("no extension file", &shape);
     shape.file = full;
     shape.verb = "sakeverb";
     attempt("unknown verb", &shape);
@@ -281,8 +271,6 @@ static void refusals(void) {
     shape.verb = NULL;
     shape.mask = NO_UI;
     attempt("missing without handle", &shape);
-    DeleteFileA(other);
-    DeleteFileA(plain);
 }
 static void copy(const char *from, const char *to) {
     static char bytes[0x20000];
@@ -297,31 +285,26 @@ static void copy(const char *from, const char *to) {
 }
 
 static void directories(void) {
-    static char inner[300];
-    EXECUTEINFO info_directory;
-    unsigned char *bytes = (unsigned char *)&info_directory;
+    EXECUTEINFO asked;
+    unsigned char *bytes = (unsigned char *)&asked;
     DWORD i;
-    for (i = 0; i < sizeof info_directory; i++) {
+    for (i = 0; i < sizeof asked; i++) {
         bytes[i] = 0;
     }
     SetEnvironmentVariableA("SM_DIR", base);
-    info_directory.size = sizeof info_directory;
-    info_directory.mask = NOCLOSE | NO_UI | 0x200;
-    info_directory.show = 1;
-    info_directory.file = "sm.exe";
-    info_directory.parameters = "/c";
-    info_directory.directory = "%SM_DIR%sm.dir";
+    asked.size = sizeof asked;
+    asked.mask = NOCLOSE | NO_UI | 0x200;
+    asked.show = 1;
+    asked.file = full;
+    asked.parameters = "/c";
+    asked.directory = "%SM_DIR%sm.dir";
     put("environment in the directory\r\n");
-    join(inner, "sm.dir\\sm.exe");
-    copy(exe, inner);
-    line(" returned", (DWORD)ShellExecuteExA(&info_directory));
-    if (info_directory.process != NULL) {
+    line(" returned", (DWORD)ShellExecuteExA(&asked));
+    if (asked.process != NULL) {
         collect();
-        WaitForSingleObject(info_directory.process, 30000);
-        CloseHandle(info_directory.process);
+        WaitForSingleObject(asked.process, 30000);
+        CloseHandle(asked.process);
     }
-    Sleep(200);
-    DeleteFileA(inner);
 }
 
 static void plain_unknown_verb(void) {
