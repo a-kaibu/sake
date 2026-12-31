@@ -4,6 +4,8 @@
 //! 倍精度の積や商は解けない)。簡約は浮動小数点の演算の中身を使わないので、これで足りる。関数の中身 (IEEE 754 の理論で書いた定義) は
 //! [`interpreted`] が与え、試験が評価の値と照合する。
 
+use alloc::vec::Vec;
+use alloc::vec;
 use alloc::format;
 use alloc::string::String;
 
@@ -49,6 +51,11 @@ pub(super) fn bin(op: FloatBin, size: Size) -> String {
         FloatBin::Compare(asked) => return order(asked, size),
     };
     format!("{PREFIX}{name}{}", bits(size))
+}
+
+/// 積和の関数の名前。
+pub(super) fn fused(size: Size) -> String {
+    format!("{PREFIX}fma{}", bits(size))
 }
 
 /// 丸めの向きの名前。
@@ -102,8 +109,8 @@ struct Function {
     name: String,
     /// 引数のビットの数。
     from: u32,
-    /// 引数が二つか。
-    two: bool,
+    /// 引数の数 (`x`・`y`・`z` の順)。
+    count: usize,
     /// 結果のビットの数。
     to: u32,
     /// 引数 `x`・`y` での中身。
@@ -142,27 +149,29 @@ fn functions() -> alloc::vec::Vec<Function> {
         let width = bits(size);
         let (x, y) = (read(size, "x"), read(size, "y"));
         for (op, name) in [(FloatBin::Add, "fp.add"), (FloatBin::Sub, "fp.sub"), (FloatBin::Mul, "fp.mul"), (FloatBin::Div, "fp.div")] {
-            all.push(Function { name: bin(op, size), from: width, two: true, to: width, body: written(size, &format!("({name} RNE {x} {y})")) });
+            all.push(Function { name: bin(op, size), from: width, count: 2, to: width, body: written(size, &format!("({name} RNE {x} {y})")) });
         }
         for (op, body) in [(FloatBin::Least, format!("(ite (fp.lt {y} {x}) y x)")), (FloatBin::Most, format!("(ite (fp.lt {x} {y}) y x)"))] {
-            all.push(Function { name: bin(op, size), from: width, two: true, to: width, body });
+            all.push(Function { name: bin(op, size), from: width, count: 2, to: width, body });
         }
         for (asked, holds) in [(Order::Equal, format!("(fp.eq {x} {y})")), (Order::NotEqual, format!("(not (fp.eq {x} {y}))")), (Order::Less, format!("(fp.lt {x} {y})")), (Order::LessEqual, format!("(fp.leq {x} {y})"))] {
-            all.push(Function { name: order(asked, size), from: width, two: true, to: 1, body: format!("(ite {holds} #b1 #b0)") });
+            all.push(Function { name: order(asked, size), from: width, count: 2, to: 1, body: format!("(ite {holds} #b1 #b0)") });
         }
+        let z = read(size, "z");
+        all.push(Function { name: fused(size), from: width, count: 3, to: width, body: written(size, &format!("(fp.fma RNE {x} {y} {z})")) });
         let top = width.saturating_sub(1);
         let sign = format!("(bvshl (_ bv1 {width}) (_ bv{top} {width}))");
         for (op, body) in [(FloatUn::Abs, format!("(bvand x (bvnot {sign}))")), (FloatUn::Neg, format!("(bvxor x {sign})")), (FloatUn::Sqrt, written(size, &format!("(fp.sqrt RNE {x})")))] {
-            all.push(Function { name: un(op, size), from: width, two: false, to: width, body });
+            all.push(Function { name: un(op, size), from: width, count: 1, to: width, body });
         }
         for toward in Toward::ALL {
-            all.push(Function { name: un(FloatUn::Round(toward), size), from: width, two: false, to: width, body: written(size, &format!("(fp.roundToIntegral {} {x})", rounding(toward))) });
+            all.push(Function { name: un(FloatUn::Round(toward), size), from: width, count: 1, to: width, body: written(size, &format!("(fp.roundToIntegral {} {x})", rounding(toward))) });
         }
-        all.push(Function { name: resize(size), from: width, two: false, to: bits(size.other()), body: written(size.other(), &format!("((_ to_fp {}) RNE {x})", shape(size.other()))) });
+        all.push(Function { name: resize(size), from: width, count: 1, to: bits(size.other()), body: written(size.other(), &format!("((_ to_fp {}) RNE {x})", shape(size.other()))) });
         for integer in [32u32, 64] {
             for (sign, from, to) in [(Sign::Signed, "to_fp", "fp.to_sbv"), (Sign::Unsigned, "to_fp_unsigned", "fp.to_ubv")] {
-                all.push(Function { name: whole(false, sign, integer, size), from: integer, two: false, to: width, body: written(size, &format!("((_ {from} {}) RNE x)", shape(size))) });
-                all.push(Function { name: whole(true, sign, integer, size), from: width, two: false, to: integer, body: saturated(sign, integer, size, to) });
+                all.push(Function { name: whole(false, sign, integer, size), from: integer, count: 1, to: width, body: written(size, &format!("((_ {from} {}) RNE x)", shape(size))) });
+                all.push(Function { name: whole(true, sign, integer, size), from: width, count: 1, to: integer, body: saturated(sign, integer, size, to) });
             }
         }
     }
@@ -190,13 +199,13 @@ fn saturated(sign: Sign, width: u32, size: Size, convert: &str) -> String {
 /// 問いの始めに置く、関数の宣言 (`defined` なら中身のある定義)。
 fn prelude(defined: bool) -> String {
     let mut out = String::new();
-    for Function { name, from, two, to, body } in functions() {
+    for Function { name, from, count, to, body } in functions() {
         let sort = format!("(_ BitVec {from})");
-        out.push_str(&match (defined, two) {
-            (true, true) => format!("(define-fun {name} ((x {sort}) (y {sort})) (_ BitVec {to}) {body})\n"),
-            (true, false) => format!("(define-fun {name} ((x {sort})) (_ BitVec {to}) {body})\n"),
-            (false, true) => format!("(declare-fun {name} ({sort} {sort}) (_ BitVec {to}))\n"),
-            (false, false) => format!("(declare-fun {name} ({sort}) (_ BitVec {to}))\n"),
+        out.push_str(&if defined {
+            let parameters: Vec<String> = ["x", "y", "z"].iter().take(count).map(|name| format!("({name} {sort})")).collect();
+            format!("(define-fun {name} ({}) (_ BitVec {to}) {body})\n", parameters.join(" "))
+        } else {
+            format!("(declare-fun {name} ({}) (_ BitVec {to}))\n", vec![sort.as_str(); count].join(" "))
         });
     }
     out
