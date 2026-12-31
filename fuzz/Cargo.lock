@@ -1493,6 +1493,7 @@ dependencies = [
  "sake-tablegen",
  "sake-variant",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
