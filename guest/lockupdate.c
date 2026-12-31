@@ -15,6 +15,8 @@ IMPORT COLORREF WINAPI GetPixel(HDC dc, int x, int y);
 IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
+IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
+IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
 IMPORT int WINAPI GetSystemMetrics(int index);
 
 static int paints;
@@ -52,6 +54,65 @@ static void call(const char *name, HWND window) {
     put(": ");
     line("answer", (DWORD)LockWindowUpdate(window));
     line("error", GetLastError());
+}
+
+static void clear(HWND top, HWND child) {
+    ValidateRect(top, NULL);
+    ValidateRect(child, NULL);
+    UpdateWindow(top);
+}
+
+static void drawn(const char *name, HWND locked, HWND target, int x, int y, int width, int height) {
+    HDC dc;
+    LockWindowUpdate(locked);
+    dc = GetDCEx(target, NULL, 2);
+    if (width != 0) {
+        PatBlt(dc, x, y, width, height, 0x00000042);
+    }
+    ReleaseDC(target, dc);
+    LockWindowUpdate(NULL);
+    put(name);
+    put(":\r\n");
+}
+
+static void more(HWND top, HWND child) {
+    HDC dc;
+    RECT area = { 20, 20, 40, 45 };
+    clear(top, child);
+    drawn("nothing", top, top, 0, 0, 0, 0);
+    update("nothing.top", top);
+    update("nothing.child", child);
+    clear(top, child);
+    drawn("one", top, top, 50, 40, 10, 12);
+    update("one.top", top);
+    update("one.child", child);
+    clear(top, child);
+    drawn("child", top, child, 3, 4, 10, 12);
+    update("child.top", top);
+    update("child.child", child);
+    clear(top, child);
+    drawn("outside", top, top, 500, 400, 10, 10);
+    update("outside.top", top);
+    clear(top, child);
+    drawn("child.lock", child, child, 3, 4, 10, 12);
+    update("child.lock.top", top);
+    update("child.lock.child", child);
+    clear(top, child);
+    drawn("child.lock.parent", child, top, 50, 40, 10, 12);
+    update("parent.drawn.top", top);
+    clear(top, child);
+    LockWindowUpdate(top);
+    dc = GetWindowDC(top);
+    clip("window.dc", dc);
+    ReleaseDC(top, dc);
+    InvalidateRect(top, &area, 0);
+    update("during.invalid", top);
+    paints = 0;
+    UpdateWindow(top);
+    line("during.paints", (DWORD)paints);
+    update("during.after", top);
+    LockWindowUpdate(NULL);
+    update("after.invalid", top);
 }
 
 void entry(void) {
@@ -118,6 +179,7 @@ void entry(void) {
     call("lock.silent", top);
     call("unlock.silent", NULL);
     update("silent.update", top);
+    more(top, child);
     call("lock.destroyed", other);
     DestroyWindow(other);
     call("lock.after.destroy", top);
