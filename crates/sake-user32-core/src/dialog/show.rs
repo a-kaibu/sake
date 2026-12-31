@@ -238,8 +238,8 @@ pub fn start(stage: &dyn Stage, thread: ThreadId, hwnd: Hwnd) -> Result<Start, U
     before.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let early = holder.is_some_and(shown_owner);
-    // Windows の輪は待っている WM_PAINT を渡し終えてから箱を見せる。持ち主とその子の描き残しはここで描く (guest/dlgdeep.golden)。
-    let mut after: Vec<Act> = holder.filter(|_| early).into_iter().flat_map(|owner| std::iter::once(owner).chain(windows.visible_descendants(owner))).map(Act::Flush).collect();
+    // 持ち主もダイアログなら、その子のボタンの描き残しを箱を見せる前に描く (guest/dlgdeep.golden)。
+    let mut after: Vec<Act> = holder.filter(|owner| early && stage.modal(*owner).is_some()).into_iter().flat_map(|owner| windows.visible_descendants(owner)).map(Act::Flush).collect();
     after.extend(showing(windows, stage.behind(), hwnd));
     Ok(Start::Show { before, early, after })
 }
