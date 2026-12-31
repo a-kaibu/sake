@@ -5,7 +5,7 @@ use sake_files::{Aim, Raise, Raised};
 use sake_linux_core::jobcontrol;
 
 use super::Processes;
-use super::table::{self, Run, Task};
+use super::table::{self, Task};
 use crate::disk::Disk;
 use crate::end::Signal;
 use crate::machine::Machine;
@@ -37,37 +37,51 @@ impl<M: Machine> Processes<M> {
                 Aim::Process(process) => vec![process],
                 Aim::Group(group) => {
                     let members = self.members_alive(caller.as_deref().map(|task| task.process.member()));
-                    members.iter().filter(|member| member.group == group && member.process != self.outer.process).map(|member| member.process).collect()
+                    let mut inside = Vec::new();
+                    for member in &members {
+                        if member.group == group && member.process != self.outer.process {
+                            inside.push(member.process);
+                        }
+                    }
+                    inside
                 }
             };
             for recipient in recipients {
-                self.deliver_to(caller.as_deref_mut(), recipient, signal);
+                let own = match &caller {
+                    Some(task) => task.process.number() == recipient,
+                    None => false,
+                };
+                match &mut caller {
+                    Some(task) if own => self.deliver_to_caller(task, signal),
+                    Some(_) | None => self.deliver_to(recipient, signal),
+                }
             }
         }
     }
 
-    fn deliver_to(&mut self, caller: Option<&mut Task<M::Cpu>>, recipient: u32, signal: Signal) {
+    /// 表から外れている呼んだプロセスに `signal` を残す。
+    fn deliver_to_caller(&mut self, task: &mut Task<M::Cpu>, signal: Signal) {
+        match task.signals.post(&mut task.process.handlers, signal, Cause::Kernel, Queue::Process) {
+            Sent::Ends | Sent::Passed | Sent::Full => {}
+        }
+        if signal == Signal::CONTINUE && task.process.job.resume() {
+            let number = task.process.number();
+            self.tell_parent(None, number, jobcontrol::Change::Continued);
+        }
+    }
+
+    /// 表にあるプロセス `recipient` に `signal` を残す。
+    fn deliver_to(&mut self, recipient: u32, signal: Signal) {
         let continues = signal == Signal::CONTINUE;
-        let resumed = match caller {
-            Some(task) if task.process.number() == recipient => {
-                match task.signals.post(&mut task.process.handlers, signal, Cause::Kernel, Queue::Process) {
-                    Sent::Ends | Sent::Passed | Sent::Full => {}
-                }
-                continues && task.process.job.resume()
-            }
-            Some(_) | None => {
-                let Some(leader) = self.tasks.leader(recipient) else { return };
-                let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(leader) else { return };
-                let suspended = entry.run == Run::Suspended;
-                // (子を待って止まっている親を終わらせるシグナルは、起きた後に届く)
-                if !suspended || continues {
-                    match entry.strand.signals.post(&mut held.handlers, signal, Cause::Kernel, Queue::Process) {
-                        Sent::Ends | Sent::Passed | Sent::Full => {}
-                    }
-                }
-                continues && held.job.resume()
-            }
-        };
+        let Some(leader) = self.tasks.leader(recipient) else { return };
+        let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(leader) else { return };
+        match entry.strand.signals.post(&mut held.handlers, signal, Cause::Kernel, Queue::Process) {
+            Sent::Ends | Sent::Passed | Sent::Full => {}
+        }
+        let mut resumed = false;
+        if continues {
+            resumed = held.job.resume();
+        }
         if resumed {
             self.tell_parent(None, recipient, jobcontrol::Change::Continued);
         }
