@@ -21,7 +21,7 @@ use super::status::{Access, Status};
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { raised: Vec::new(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -36,7 +36,7 @@ impl Table {
 
     /// 使っていない番号 (開いたものかパイプ)。
     #[flux_rs::spec(fn(&mut Self) -> Result<u64, Failure>)]
-    pub(super) fn fresh(&mut self) -> Answer<u64> {
+    pub(crate) fn fresh(&mut self) -> Answer<u64> {
         let id = self.next;
         self.next = id.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
         Ok(id)

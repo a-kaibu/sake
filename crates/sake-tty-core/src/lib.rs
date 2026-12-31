@@ -16,7 +16,7 @@ mod pseudo;
 mod termios;
 
 pub use self::input::Signaled;
-pub use self::pseudo::{End, Flow, Pseudo, Queue, Readiness, Stall, Urgency, Wait};
+pub use self::pseudo::{Access, Caller, Controlling, End, Flow, Opener, Pseudo, Refused, Queue, Readiness, Stall, Urgency, Verdict, Wait};
 pub use self::termios::{Control, Local, Termios, TERMIOS_SIZE};
 
 /// 行を一つ組み立てる置き場の上限。改行のために一つ空ける (`N_TTY_BUF_SIZE`)。

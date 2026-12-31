@@ -27,6 +27,8 @@ mod flags;
 pub mod home;
 pub use sake_process::input;
 pub mod mman;
+mod remembering;
+pub use remembering::Remembering;
 pub mod run;
 mod shares;
 mod stat;

@@ -4,12 +4,15 @@
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
+use std::rc::Rc;
+
 use sake_image::{Entry, Name, Place};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use super::fetching::{self, Delivered, Demand, Fetching, Progress};
 use super::state::{Listing, Source};
 use crate::answering::{Stop, foreign, settled};
 use crate::cases::WindowscodecsCase;
@@ -57,6 +60,8 @@ pub enum Wanted {
     },
     /// 中身を新しいブロックに置く。
     Place(Vec<u8>),
+    /// まだ読んでいない塊を読むための頼み。
+    Fetch(Demand),
 }
 
 /// [`Wanted`] の済み方。
@@ -68,6 +73,8 @@ pub enum Supplied {
     Stirred(Result<(), u32>),
     /// ブロックの番地。置けなければ失敗の HRESULT。
     Placed(Result<u32, u32>),
+    /// [`Wanted::Fetch`] の済み方。
+    Fetched(Delivered),
 }
 
 impl Ask for Wanted {
@@ -100,6 +107,8 @@ pub enum Turn {
 /// 頼みが済んだ後の続き。
 #[derive(Clone, Debug, Save)]
 pub enum Next {
+    /// まだ読んでいない塊を読んでいる。
+    Fetching(Fetching, Walk),
     /// 塊を開いたことがあるかを聞いた。
     Opened(Walk),
     /// 塊を読んだことを見せた。
@@ -143,11 +152,17 @@ fn spelled(listing: &Listing) -> Turn {
 }
 
 /// 次の名前を調べ始める。頼んだ数を並べ終えていれば答える。
-fn turn(state: State<'_>, walk: Walk) -> Stepped {
+fn turn(mut state: State<'_>, walk: Walk) -> Stepped {
     if walk.done >= walk.wanted {
         return finished(state, walk);
     }
+    refresh(&mut state, walk.this)?;
     let listing = listing_at(&state, walk.this)?;
+    if let Some(index) = listing.source.meta.block(listing.source.place).and_then(|block| block.unread) {
+        let owner = listing.source.owner;
+        let progress = fetching::start(state.objects, &mut state.guest, owner, index)?;
+        return fetched(state, progress, walk);
+    }
     let source = listing.source.clone();
     if source.place != Place::Whole {
         return Ok(Step::Ask(Wanted::Opened { place: source.place, source }, Next::Opened(walk)));
@@ -156,6 +171,25 @@ fn turn(state: State<'_>, walk: Walk) -> Stepped {
     let reached = Some(source.meta.entries.len().min(listing.at.saturating_add(1)));
     let stir = Stir { listing: true, reached, ..Stir::default() };
     Ok(Step::Ask(Wanted::Stir { source, stir }, Next::Stirred(walk, turn)))
+}
+
+/// 列挙の塊の並びを、デコーダーが今持つものにする。後から読んだ塊は組み直した並びにある。
+fn refresh(state: &mut State<'_>, this: u32) -> Result<(), Halt> {
+    let source = &listing_at(state, this)?.source;
+    let Some(Object::Decoder(decoding)) = state.objects.kind_ref(source.owner) else { return Ok(()) };
+    let Some(meta) = decoding.asked.get(&source.picture).map(|asked| Rc::clone(&asked.meta)) else { return Ok(()) };
+    let Some(Object::Names(listing)) = state.objects.kind_mut(this) else { return Err(foreign()) };
+    listing.source.meta = meta;
+    Ok(())
+}
+
+/// 塊を読む進みを並べる進みにする。
+fn fetched(state: State<'_>, progress: Progress, walk: Walk) -> Stepped {
+    match progress {
+        Progress::Ask(demand, next) => Ok(Step::Ask(Wanted::Fetch(demand), Next::Fetching(next, walk))),
+        Progress::Done => turn(state, walk),
+        Progress::Refused(stop) => Ok(Step::Done(settled(Err(stop))?)),
+    }
 }
 
 /// 開いたことがあるかを聞いた後: 初めて開く塊なら、開いたことを見せる。
@@ -218,6 +252,10 @@ impl Operation for NextNames {
     /// - 後: 名前を新しいブロックに置いて数を書く。一つでもあれば (頼んだ数が 0 でも) S_OK、一つも無ければ S_FALSE @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::listing::tests::every_block_is_named_in_order)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
+            (Next::Fetching(next, walk), Supplied::Fetched(delivered)) => {
+                let progress = fetching::resume(state.objects, &mut state.guest, next, delivered)?;
+                fetched(state, progress, walk)
+            }
             (Next::Opened(walk), Supplied::Opened(before)) => opened(&state, walk, before),
             (Next::Stirred(walk, turn), Supplied::Stirred(Ok(()))) => match turn {
                 Turn::End => finished(state, walk),

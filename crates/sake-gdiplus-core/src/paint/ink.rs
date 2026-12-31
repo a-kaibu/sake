@@ -18,6 +18,8 @@ use sake_winapi::guest::Guest;
 use sake_gdiplus_rules::brush::{Brush, Hatch, Texture};
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::matrix::Matrix;
+use sake_gdiplus_rules::paint::gouraud::Gouraud;
+use sake_gdiplus_rules::paint::radial::Radial;
 use sake_gdiplus_rules::ramp::Ramp;
 use sake_gdiplus_rules::warp::Warp;
 use sake_gdiplus_rules::paint::brush::{Hatching, Picture, Tiling, covering, mesh, mesh_level, whole_shift};
@@ -67,6 +69,10 @@ pub(super) enum Ink {
     Ramp(Ramp),
     /// 描く絵。
     Image(Placed),
+    /// 一色に囲まれた道のグラデーション。
+    Radial(Radial),
+    /// 点ごとに色の違う道のグラデーション。
+    Gouraud(Gouraud),
     /// 色を決められない筆。塗りは GenericError で終わる。
     Void,
 }
@@ -75,7 +81,7 @@ impl Ink {
     /// 筆 `brush` を、長さ 1 が `dots` 画素の面へ、原点 `origin` で塗る色。光の強さで混ぜるなら `gamma`。
     ///
     /// # 契約
-    /// - 拒む: 道のグラデーションの筆は `PathGradientFill`、[`Warp::of`] の拒む行列の絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
+    /// - 拒む: [`Radial::new`] の引けない道のグラデーションの筆は `PathGradientFill`、[`Warp::of`] の拒む行列の絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
     /// - 後: 筆の色。行列を裏返せない線のグラデーションの筆は [`Ink::Void`] @test(sake::guests gdipgrad::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows) @test(sake::guests gdipwarp::the_default_host_matches_windows)
     pub(super) fn of(sheets: &Sheets, brush: &Brush, (origin, gamma, dots): ([u32; 2], bool, Real)) -> Result<Ink, Halt> {
         match brush {
@@ -98,7 +104,13 @@ impl Ink {
                 Ok(Ink::Turned(Turned { plane, picture, warp }))
             }
             Brush::Line(line) => Ok(Ramp::of(line, dots).map(Ink::Ramp).absent(Absent::Declined, Ink::Void)),
-            Brush::PathGradient(_) => Err(Halt::Refused(GdiplusCase::PathGradientFill.into())),
+            Brush::PathGradient(gradient) => {
+                let found = Radial::new(gradient).map(Ink::Radial).or_else(|| Gouraud::new(gradient).map(Ink::Gouraud));
+                match found {
+                    Some(ink) if !gamma && dots.equals(Real::ONE) => Ok(ink),
+                    _ => Err(Halt::Refused(GdiplusCase::PathGradientFill.into())),
+                }
+            }
         }
     }
 
@@ -120,6 +132,8 @@ impl Ink {
             Ink::Turned(turned) => turned.line(memory, y, columns),
             Ink::Ramp(ramp) => Ok(ramp.line(y, columns)),
             Ink::Image(placed) => placed.line(memory, y, columns),
+            Ink::Radial(radial) => Ok(columns.map(|x| radial.at(Point { x, y })).collect()),
+            Ink::Gouraud(gouraud) => Ok(gouraud.row(y, columns)),
             Ink::Void => Ok(columns.map(|_| 0).collect()),
         }
     }

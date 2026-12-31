@@ -66,6 +66,8 @@ pub struct Linked {
     pub located: Option<usize>,
     /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
     pub sided: Option<usize>,
+    /// 画素の段が画面の差 (`dFdx` など) を読むなら、`gl_Turned` のレジスタ。
+    pub turned: Option<usize>,
     /// 有効な一様変数と属性。決めきれない式があれば無い。
     pub active: Option<Active>,
 }
@@ -215,8 +217,8 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         at = 1;
     }
     // 画素を作る側が画素ごとに入れる値。頂点の段は書かない。
-    let mut drawn = [None; 2];
-    for (made, (used, name)) in drawn.iter_mut().zip([(fragment.located, "float2 gl_FragCoord"), (fragment.sided, "float4 gl_FrontFacing")]) {
+    let mut drawn = [None; 3];
+    for (made, (used, name)) in drawn.iter_mut().zip([(fragment.located, "float2 gl_FragCoord"), (fragment.sided, "float4 gl_FrontFacing"), (fragment.sloped, "float4 gl_Turned")]) {
         if used {
             between.push_str(&format!("    {name} : VARY{at};\n"));
             // 位置の次が段の間の値の初めのレジスタ。
@@ -224,7 +226,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             at = at.saturating_add(1);
         }
     }
-    let [located, sided] = drawn;
+    let [located, sided, turned] = drawn;
     let coords = vertex.coords.max(fragment.coords);
     if coords != 0 {
         between.push_str(&format!("    float4 gl_TexCoord[{coords}] : VARY{at};\n"));
@@ -279,5 +281,5 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, turned, active })
 }

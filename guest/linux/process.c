@@ -4140,6 +4140,484 @@ static void envelopes(void) {
     number("done", 0);
 }
 
+// 疑似端末。
+#ifdef __aarch64__
+enum { CALL_PTY_POLL = CALL_PPOLL };
+#else
+enum { CALL_PTY_POLL = CALL_POLL };
+#endif
+
+enum { PTY_NONBLOCK = 04000, PTY_NOCTTY = 0400 };
+
+// 今の `poll` の様子。
+static sword terminal_events(int fd) {
+    struct { int fd; short events, revents; } entry = {fd, 0x3c7, 0};
+    sword zero[2] = {0, 0};
+    word timeout = sizeof(word) == 8 ? (word)zero : 0;
+    sword got = call5(CALL_PTY_POLL, (word)&entry, 1, timeout, 0, 8);
+    return got < 0 ? got : entry.revents;
+}
+
+// 読んだ長さと内容。
+static void terminal_reading(const char *name, int fd, word room) {
+    static char data[256];
+    sword got = call3(CALL_READ, (word)fd, (word)data, room);
+    number(name, got);
+    if (got > 0) put(data, (word)got), text("\n");
+}
+
+// 書いた後、本物が別の仕事として届けるのを待つ。
+static void terminal_writing(const char *name, int fd, const char *data) {
+    number(name, call3(CALL_WRITE, (word)fd, (word)data, length(data)));
+    sword pause[2] = {0, 20000000};
+    call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+}
+
+static sword terminal_command(const char *name, int fd, word command, word argument) {
+    sword got = call3(SYS_ioctl, (word)fd, command, argument);
+    number(name, got);
+    return got;
+}
+
+// 4 バイトの値を読む命令。
+static void terminal_asking(const char *name, int fd, word command) {
+    int value = -1;
+    terminal_command(name, fd, command, (word)&value);
+    number("value", value);
+}
+
+static char terminal_path[32];
+
+// `/dev/ptmx` を開き、従属側の名前を `terminal_path` に作る。
+static int terminal_master(void) {
+    int master = (int)call4(SYS_openat, (word)-100, (word)"/dev/ptmx", 2 | PTY_NOCTTY | PTY_NONBLOCK, 0);
+    number("master", master >= 0);
+    unsigned int index = 0;
+    call3(SYS_ioctl, (word)master, 0x80045430u, (word)&index);
+    const char *prefix = "/dev/pts/";
+    word used = 0;
+    while (prefix[used]) terminal_path[used] = prefix[used], used++;
+    char digits[12];
+    int count = 0;
+    do digits[count++] = (char)('0' + index % 10); while (index /= 10);
+    while (count) terminal_path[used++] = digits[--count];
+    terminal_path[used] = 0;
+    return master;
+}
+
+static int terminal_slave(word flags) { return (int)call4(SYS_openat, (word)-100, (word)terminal_path, 2 | PTY_NOCTTY | flags, 0); }
+
+// 行単位とこだまをやめて、`VMIN` と `VTIME` を決める。
+static void terminal_raw(int fd, unsigned char minimum, unsigned char time) {
+    static unsigned char settings[36];
+    call3(SYS_ioctl, (word)fd, 0x5401, (word)settings);
+    settings[12] &= (unsigned char)~(2 | 8);
+    settings[17 + 5] = time;
+    settings[17 + 6] = minimum;
+    number("set", call3(SYS_ioctl, (word)fd, 0x5402, (word)settings));
+}
+
+static void terminals(void) {
+    int master = terminal_master();
+    int zero = 0, one = 1;
+    number("locked slave", terminal_slave(0));
+    terminal_asking("lock", master, 0x80045439u);
+    number("unopened poll", terminal_events(master));
+    terminal_reading("unopened read", master, 16);
+    terminal_writing("unopened write", master, "ab");
+    terminal_command("unlock", master, 0x40045431u, (word)&zero);
+    int slave = terminal_slave(PTY_NONBLOCK);
+    number("slave", slave >= 0);
+    number("master poll", terminal_events(master));
+    number("slave poll", terminal_events(slave));
+    terminal_reading("echo", master, 16);
+    terminal_reading("partial", slave, 16);
+    terminal_asking("partial waiting", slave, 0x541b);
+    terminal_writing("line", master, "cd\nef\x7fg\n");
+    number("master poll", terminal_events(master));
+    number("slave poll", terminal_events(slave));
+    terminal_asking("waiting", slave, 0x541b);
+    terminal_asking("shown", master, 0x541b);
+    terminal_reading("first", slave, 3);
+    terminal_reading("rest", slave, 16);
+    terminal_reading("second", slave, 16);
+    terminal_reading("echo", master, 64);
+    terminal_writing("output", slave, "out\tx\n");
+    terminal_reading("cooked", master, 64);
+    number("lseek", call3(CALL_LSEEK, (word)master, 0, 0));
+    number("slave lseek", call3(CALL_LSEEK, (word)slave, 0, 0));
+
+    static unsigned char settings[44];
+    terminal_command("get", slave, 0x5401, (word)settings);
+    put(settings, 36), text("\n");
+    terminal_command("get2", master, 0x802c542au, (word)settings);
+    put(settings, 44), text("\n");
+    terminal_command("get old", slave, 0x5405, (word)settings);
+    put(settings, 17), text("\n");
+
+    static unsigned short window[4] = {25, 80, 1, 2}, seen[4];
+    terminal_command("set window", master, 0x5414, (word)window);
+    terminal_command("window", slave, 0x5413, (word)seen);
+    number("rows", seen[0]), number("columns", seen[1]);
+
+    terminal_asking("number on slave", slave, 0x80045430u);
+    terminal_command("foreground", slave, 0x540f, (word)&one);
+    terminal_asking("master foreground", master, 0x540f);
+    terminal_command("set foreground", slave, 0x5410, (word)&one);
+    terminal_command("not mine", slave, 0x5422, 0);
+    terminal_command("modem", slave, 0x5415, (word)&one);
+    terminal_command("break", slave, 0x5409, 1);
+    terminal_command("bad flush", slave, 0x540b, 3);
+    terminal_command("bad flow", slave, 0x540a, 9);
+    terminal_asking("carrier", slave, 0x5419);
+    terminal_command("set carrier", slave, 0x541a, (word)&one);
+    terminal_asking("carrier", master, 0x5419);
+    // (在りえない番号。1 は、ディストリビューションの設定で答えが違う)
+    static int missing = 100;
+    terminal_command("bad discipline", slave, 0x5423, (word)&missing);
+    terminal_asking("discipline", slave, 0x5424);
+    terminal_asking("unsent", slave, 0x5411);
+    terminal_command("fsync", slave, 0x5432, (word)settings);
+
+    terminal_command("exclusive", slave, 0x540c, 0);
+    number("excluded open", terminal_slave(0));
+    terminal_asking("exclusive is", master, 0x80045440u);
+    terminal_command("shared", slave, 0x540d, 0);
+    sword peer = call3(SYS_ioctl, (word)master, 0x5441, 2 | PTY_NOCTTY | PTY_NONBLOCK);
+    number("peer", peer >= 0);
+    terminal_writing("to peer", master, "p\n");
+    terminal_reading("peer read", (int)peer, 16);
+    terminal_reading("echo", master, 64);
+    call3(SYS_close, (word)peer, 0, 0);
+
+    // 捨てる、止める、パケットモード。
+    terminal_writing("typed", master, "gone\n");
+    terminal_command("flush input", slave, 0x540b, 0);
+    terminal_reading("flushed", slave, 16);
+    terminal_reading("echo stays", master, 64);
+    terminal_command("packet", master, 0x5420, (word)&one);
+    terminal_asking("packet is", master, 0x80045438u);
+    terminal_writing("data", slave, "hi");
+    terminal_reading("packet data", master, 16);
+    terminal_command("flush both", slave, 0x540b, 2);
+    number("urgent poll", terminal_events(master));
+    terminal_reading("flush status", master, 16);
+    terminal_command("stop", slave, 0x540a, 0);
+    terminal_reading("stop status", master, 16);
+    terminal_writing("stopped write", slave, "zz");
+    number("stopped poll", terminal_events(slave));
+    terminal_command("start", slave, 0x540a, 1);
+    terminal_reading("start status", master, 16);
+    terminal_writing("ctrl-s", master, "\x13");
+    terminal_reading("stop status", master, 16);
+    terminal_writing("ctrl-q", master, "\x11");
+    terminal_reading("start status", master, 16);
+    terminal_command("unpacket", master, 0x5420, (word)&zero);
+
+    // 非行単位の読み。
+    terminal_raw(slave, 1, 0);
+    terminal_reading("raw empty", slave, 16);
+    terminal_raw(slave, 0, 0);
+    terminal_reading("nothing", slave, 16);
+    terminal_raw(slave, 3, 0);
+    terminal_writing("two", master, "xy");
+    number("below minimum poll", terminal_events(slave));
+    terminal_reading("below minimum", slave, 16);
+    int waiting = terminal_slave(0);
+    terminal_raw(slave, 0, 1);
+    terminal_reading("timed out", waiting, 16);
+    terminal_raw(slave, 3, 1);
+    terminal_writing("two", master, "pq");
+    terminal_reading("between bytes", waiting, 16);
+    terminal_raw(slave, 1, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        sword pause[2] = {0, 20000000};
+        call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+        call3(CALL_WRITE, (word)master, (word)"late", 4);
+        leave(0);
+    }
+    terminal_reading("woken", waiting, 16);
+    reap(child);
+    call3(SYS_close, (word)waiting, 0, 0);
+
+    // 閉じる。
+    terminal_writing("last words", slave, "bye");
+    call3(SYS_close, (word)slave, 0, 0);
+    number("closed poll", terminal_events(master));
+    terminal_reading("remaining", master, 64);
+    number("drained poll", terminal_events(master));
+    terminal_reading("broken", master, 64);
+    terminal_writing("write closed", master, "k\n");
+    slave = terminal_slave(PTY_NONBLOCK);
+    number("reopened", slave >= 0);
+    number("reopened poll", terminal_events(master));
+    call3(SYS_close, (word)master, 0, 0);
+    number("hung poll", terminal_events(slave));
+    terminal_reading("hung read", slave, 16);
+    terminal_writing("hung write", slave, "q");
+    terminal_command("hung get", slave, 0x5401, (word)settings);
+    terminal_command("hung window", slave, 0x5413, (word)seen);
+    number("gone", terminal_slave(0));
+    call3(SYS_close, (word)slave, 0, 0);
+}
+
+// 制御端末とジョブ制御。
+#ifdef __aarch64__
+enum { CALL_SIGNALS_PENDING = 136, CALL_SETSID = 157, CALL_GETPGID = 155 };
+#else
+enum { CALL_SIGNALS_PENDING = 176, CALL_SETSID = 66, CALL_GETPGID = 132 };
+#endif
+
+// 止めて残っているシグナルを番号の順に書いて、捨てる (無視にすると捨てる)。
+static void terminal_signals(const char *name) {
+    unsigned long long pending = 0;
+    call3(CALL_SIGNALS_PENDING, (word)&pending, 8, 0);
+    static word action[8];
+    for (int signal = 1; signal <= 31; signal++) {
+        if (!(pending >> (signal - 1) & 1)) continue;
+        number(name, signal);
+        action[0] = 1;
+        call4(CALL_SIGACTION, (word)signal, (word)action, 0, 8);
+        action[0] = 0;
+        call4(CALL_SIGACTION, (word)signal, (word)action, 0, 8);
+    }
+}
+
+static void terminal_pause(void) {
+    sword pause[2] = {0, 30000000};
+    call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+}
+
+static sword terminal_open_own(void) {
+    sword fd = call4(SYS_openat, (word)-100, (word)"/dev/tty", 2, 0);
+    number("own terminal", fd < 0 ? fd : 0);
+    return fd;
+}
+
+// 子を自分のグループにする。`front` なら、そのグループを前面にする。
+static sword terminal_job(int slave, int front) {
+    sword child = fork_process();
+    if (child == 0) {
+        static unsigned long long none = 0;
+        call3(CALL_SETPGID, 0, 0, 0);
+        call4(CALL_SIGPROCMASK, 2, (word)&none, 0, 8);
+        // 前面になるはずなら、親が替え終えるのを待つ。
+        int group = 0;
+        while (front && group != (int)call3(CALL_GETPID, 0, 0, 0)) {
+            call3(SYS_ioctl, (word)slave, 0x540f, (word)&group);
+            terminal_pause();
+        }
+        return 0;
+    }
+    call3(CALL_SETPGID, (word)child, (word)child, 0);
+    if (front) {
+        int group = (int)child;
+        number("to front", call3(SYS_ioctl, (word)slave, 0x5410, (word)&group));
+    }
+    return child;
+}
+
+// 子が止まるか終わるのを待って、様子を書く。止まったものは終わらせる。
+static void terminal_ended(sword child) {
+    int status = -1;
+    wait_for(child, &status, 2);
+    number("child status", status);
+    if ((status & 0xff) == 0x7f) {
+        call3(CALL_KILL, (word)child, 9, 0);
+        wait_for(child, &status, 0);
+    }
+}
+
+static void terminal_front(int slave) {
+    int group = (int)call3(CALL_GETPID, 0, 0, 0);
+    // 後ろに居るときに前面を替えるので、SIGTTOU を止めている。
+    number("front", call3(SYS_ioctl, (word)slave, 0x5410, (word)&group));
+}
+
+// `/proc/self/stat` の制御端末の欄: `tty_nr` が端末のものか、`tpgid` が `front` か。
+static void terminal_stat(sword front) {
+    static char line[1024];
+    sword fd = call4(SYS_openat, (word)-100, (word)"/proc/self/stat", 0, 0);
+    sword got = call3(CALL_READ, (word)fd, (word)line, sizeof line);
+    call3(SYS_close, (word)fd, 0, 0);
+    sword at = got - 1;
+    while (at > 0 && line[at] != ')') at--;
+    // `)` の後の、状態、親、グループ、セッションを飛ばす。
+    for (int field = 0; field < 5; field++) {
+        while (at < got && line[at] != ' ') at++;
+        at++;
+    }
+    sword values[2] = {0, 0};
+    for (int index = 0; index < 2; index++) {
+        sword sign = 1;
+        if (line[at] == '-') sign = -1, at++;
+        while (at < got && line[at] != ' ') values[index] = values[index] * 10 + (line[at++] - '0');
+        values[index] *= sign;
+        at++;
+    }
+    number("stat terminal", values[0] >> 8);
+    number("stat front", values[1] < 0 ? values[1] : values[1] == front);
+}
+
+static void terminal_leader(void) {
+    // SIGHUP、SIGINT、SIGQUIT、SIGCONT、SIGTTOU、SIGWINCH を止めて、残ったものを読む。
+    static unsigned long long held = 1ull << 0 | 1ull << 1 | 1ull << 2 | 1ull << 17 | 1ull << 21 | 1ull << 27;
+    number("block", call4(CALL_SIGPROCMASK, 0, (word)&held, 0, 8));
+    number("session", call3(CALL_SETSID, 0, 0, 0) == call3(CALL_GETPID, 0, 0, 0));
+    int me = (int)call3(CALL_GETPID, 0, 0, 0);
+    terminal_open_own();
+    int master = terminal_master();
+    int zero = 0, value = -1;
+    terminal_command("unlock", master, 0x40045431u, (word)&zero);
+    int slave = terminal_slave(0);
+    terminal_asking("no foreground", slave, 0x540f);
+    terminal_asking("master foreground", master, 0x540f);
+    terminal_asking("no session", slave, 0x5429);
+    terminal_asking("master session", master, 0x5429);
+    terminal_command("claim", slave, 0x540e, 0);
+    terminal_command("claim again", slave, 0x540e, 0);
+    number("asked", call3(SYS_ioctl, (word)slave, 0x540f, (word)&value));
+    number("mine", value == me);
+    number("asked", call3(SYS_ioctl, (word)master, 0x540f, (word)&value));
+    number("mine", value == me);
+    number("asked", call3(SYS_ioctl, (word)slave, 0x5429, (word)&value));
+    number("mine", value == me);
+    number("asked", call3(SYS_ioctl, (word)master, 0x5429, (word)&value));
+    number("mine", value == me);
+    terminal_stat(me);
+    sword own = terminal_open_own();
+    static unsigned char room[256];
+    number("stat", call3(CALL_FSTAT, (word)own, (word)room, 0));
+    call3(SYS_close, (word)own, 0, 0);
+    int bad = 999999;
+    terminal_command("missing group", slave, 0x5410, (word)&bad);
+    bad = -1;
+    terminal_command("negative group", slave, 0x5410, (word)&bad);
+    bad = (int)call3(CALL_GETPGID, (word)call3(CALL_GETPPID, 0, 0, 0), 0, 0);
+    terminal_command("other session", slave, 0x5410, (word)&bad);
+
+    static unsigned short window[4] = {5, 6, 0, 0};
+    terminal_command("resize", master, 0x5414, (word)window);
+    terminal_signals("after resize");
+    terminal_command("resize same", slave, 0x5414, (word)window);
+    terminal_signals("after same");
+    terminal_writing("interrupt", master, "\x03");
+    terminal_signals("after ctrl-c");
+    terminal_writing("quit", master, "\x1c");
+    terminal_signals("after ctrl-backslash");
+
+    // 前面の子は、打たれた字のシグナルを受ける。
+    static const char *const keys[] = {"\x03", "\x1a"};
+    for (word at = 0; at < 2; at++) {
+        sword child = terminal_job(slave, 1);
+        if (child == 0) {
+            static char data[16];
+            call3(CALL_READ, (word)slave, (word)data, 16);
+            leave(9);
+        }
+        terminal_pause();
+        terminal_writing("key", master, keys[at]);
+        terminal_ended(child);
+        terminal_front(slave);
+    }
+
+    // 後ろの子は、読むと SIGTTIN、設定を替えると SIGTTOU で止まる。
+    for (word at = 0; at < 3; at++) {
+        sword child = terminal_job(slave, 0);
+        if (child == 0) {
+            static unsigned char settings[36];
+            if (at == 0) {
+                static char data[16];
+                call3(CALL_READ, (word)slave, (word)data, 16);
+            } else if (at == 1) {
+                call3(SYS_ioctl, (word)slave, 0x5401, (word)settings);
+                call3(SYS_ioctl, (word)slave, 0x5402, (word)settings);
+            } else {
+                // `TOSTOP`。
+                call3(SYS_ioctl, (word)slave, 0x5401, (word)settings);
+                settings[13] |= 1;
+                static unsigned long long output = 1ull << 21;
+                call4(CALL_SIGPROCMASK, 0, (word)&output, 0, 8);
+                call3(SYS_ioctl, (word)slave, 0x5402, (word)settings);
+                call4(CALL_SIGPROCMASK, 1, (word)&output, 0, 8);
+                call3(CALL_WRITE, (word)slave, (word)"x", 1);
+            }
+            leave(9);
+        }
+        terminal_ended(child);
+    }
+
+    // 受けられない子は、読みが EIO で、書きは通る。
+    sword child = terminal_job(slave, 0);
+    if (child == 0) {
+        static unsigned long long deaf = 1ull << 20 | 1ull << 21;
+        static char data[16];
+        call4(CALL_SIGPROCMASK, 0, (word)&deaf, 0, 8);
+        terminal_reading("deaf read", slave, 16);
+        number("deaf write", call3(CALL_WRITE, (word)slave, (word)data, 0));
+        terminal_command("deaf flush", slave, 0x540b, 0);
+        leave(9);
+    }
+    terminal_ended(child);
+    terminal_signals("before release");
+
+    terminal_command("release", slave, 0x5422, 0);
+    terminal_stat(me);
+    terminal_signals("after release");
+    terminal_open_own();
+    terminal_asking("released foreground", slave, 0x540f);
+    terminal_command("release again", slave, 0x5422, 0);
+    int again = (int)call4(SYS_openat, (word)-100, (word)terminal_path, 2, 0);
+    number("asked", call3(SYS_ioctl, (word)again, 0x5429, (word)&value));
+    number("taken by open", value == me);
+    call3(SYS_close, (word)master, 0, 0);
+    terminal_signals("after hangup");
+    terminal_reading("hung read", slave, 16);
+    terminal_open_own();
+    terminal_asking("hung foreground", slave, 0x540f);
+}
+
+// セッションの長が終わると、前面のグループに SIGHUP が届く。
+static void terminal_leaving(void) {
+    call3(CALL_SETSID, 0, 0, 0);
+    int master = terminal_master();
+    int zero = 0;
+    terminal_command("unlock", master, 0x40045431u, (word)&zero);
+    int slave = (int)call4(SYS_openat, (word)-100, (word)terminal_path, 2, 0);
+    static unsigned long long held = 1ull << 0 | 1ull << 17;
+    call4(CALL_SIGPROCMASK, 0, (word)&held, 0, 8);
+    sword child = fork_process();
+    if (child == 0) {
+        call3(CALL_SETPGID, 0, 0, 0);
+        sword pause[2] = {0, 100000000};
+        call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+        terminal_signals("orphan");
+        sword own = call4(SYS_openat, (word)-100, (word)"/dev/tty", 2, 0);
+        number("orphan terminal", own < 0 ? own : 0);
+        leave(0);
+    }
+    call3(CALL_SETPGID, (word)child, (word)child, 0);
+    int group = (int)child;
+    static unsigned long long output = 1ull << 21;
+    call4(CALL_SIGPROCMASK, 0, (word)&output, 0, 8);
+    number("to front", call3(SYS_ioctl, (word)slave, 0x5410, (word)&group));
+}
+
+static void terminal_jobs(void) {
+    void (*const parts[])(void) = {terminal_leader, terminal_leaving};
+    for (word at = 0; at < 2; at++) {
+        sword child = fork_process();
+        if (child == 0) {
+            parts[at]();
+            leave(0);
+        }
+        reap(child);
+        sword pause[2] = {0, 300000000};
+        call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+    }
+}
+
 // IPv6 の無い機械 (`ipv6.disable=1`) の AF_INET6。
 static void inet6(void) {
     static const word asked[][2] = {{1, 0}, {1, 6}, {2, 17}, {3, 58}, {4, 0}, {1, 999}, {1 | 04000, 0}, {11, 0}, {1 | 0x10, 0}};
@@ -4973,6 +5451,8 @@ int start(word *stack) {
     else if (same(scene, "pairs")) pairs();
     else if (same(scene, "nodes")) nodes();
     else if (same(scene, "inet6")) inet6();
+    else if (same(scene, "terminals")) terminals();
+    else if (same(scene, "terminal_jobs")) terminal_jobs();
     else if (same(scene, "naming")) naming();
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();

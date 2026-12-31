@@ -6,15 +6,19 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::super::compose::{Composed, Leg, compose};
+use super::super::compose::{Composed, Cookies, Leg, compose};
 use super::super::headers::{ADD_IF_NEW, add_lines};
 use super::super::security::Mask;
 use super::super::redirect::{MOST_HOPS, Place, Reject, Server, Target, followed, moving, resolve};
+use super::super::head::Head;
 use super::super::strings::{Kind, read, read_counted};
 use super::super::transfer::{Destination, Journey};
 use super::super::{Entry, Header, Hinternet, Node, case};
 use super::Sending;
 use crate::WininetCase;
+use crate::cookie::Caller;
+use crate::cookie::line::parse;
+use crate::cookie::site::{Site, directory};
 
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
@@ -82,15 +86,45 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
     Ok(Ok(Plan { session, agent, origin, place: Place { server, path, secure }, verb, headers, flags, security: held.opened(flags) }))
 }
 
+/// Cookie を選ぶ相手と道。
+fn site_of(place: &Place) -> Site {
+    Site { host: place.server.host.to_ascii_lowercase(), path: directory(&place.path), secure: place.secure }
+}
+
+/// HTTP の送受信は HttpOnly の Cookie も扱う。
+const fn browser(state: &Sending<'_>) -> Caller {
+    Caller { process: state.line.process, http_only: true }
+}
+
+/// 返事の `Set-Cookie` を順に保管庫へ書く。相手に合わないものは書かない。
+fn remember(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<(), Halt> {
+    let place = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?.place;
+    let site = site_of(&place);
+    let caller = browser(state);
+    for header in &head.headers {
+        if header.name.eq_ignore_ascii_case(b"set-cookie")
+            && let Ok(setting) = parse(&header.value).setting(&site, state.wall)
+        {
+            state.jar.store(setting, caller);
+        }
+    }
+    Ok(())
+}
+
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
     let resent = matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { sent: Some(_), .. }, .. }));
     let Plan { session, agent, place, verb, headers, flags, security: asked, .. } = plan;
     let secure = place.secure;
     let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port, secure, ignored: asked.ignored() };
+    let cookie = (flags & NO_COOKIES == 0).then(|| state.jar.header(&site_of(&place), browser(state), state.wall));
     let composed = Composed {
         verb: &verb, path: &place.path, headers: &headers, agent: &agent, host: &place.server.host, port: place.server.port, body,
         keep_connection: flags & KEEP_CONNECTION != 0, reload: flags & RELOAD != 0, leg, secure, resent,
+        cookies: match &cookie {
+            Some(value) => Cookies::Jar(value.as_deref()),
+            None => Cookies::Caller,
+        },
     };
     let bytes = compose(&composed).map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let scheme: &[u8] = if secure { b"https://" } else { b"http://" };
@@ -156,14 +190,16 @@ pub(super) enum Verdict {
 /// 受け取った見出しを要求に覚え、行き先があれば移す。`hops` はここまでにたどった回数。
 ///
 /// # 契約
-/// - 拒む: Cookie を覚える返事、認証を求める返事、測っていないたどり方は `Refused`
+/// - 拒む: 認証を求める返事、測っていないたどり方は `Refused`
 /// - 後: たどれば要求の道・方法・ヘッダー・相手を移す @test(a_redirect_is_followed)
 pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Result<Verdict, Halt> {
     let head = state.exchanges.flight(request).and_then(|flight| flight.response.head().cloned()).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
-    let Some(Entry { node: Node::Request { response, flags, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
-    if head.value(b"set-cookie").is_some() && *flags & NO_COOKIES == 0 {
-        return Err(case(WininetCase::Cookies));
+    if let Some(Entry { node: Node::Request { flags, .. }, .. }) = state.wire.handles.get(request)
+        && *flags & NO_COOKIES == 0
+    {
+        remember(state, request, &head)?;
     }
+    let Some(Entry { node: Node::Request { response, flags, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
     if matches!(head.status, 401 | 407) {
         return Err(case(WininetCase::Authentication));
     }

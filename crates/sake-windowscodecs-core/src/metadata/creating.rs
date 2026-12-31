@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Container, GifPart, Meta, Place};
+use sake_image::{Container, GifPart, Label, Meta, Place};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 use sake_save::Save;
@@ -15,7 +15,7 @@ use crate::answering::{Stop, foreign, given, settled};
 use crate::cases::WindowscodecsCase;
 use crate::decoder::state::{Decoding, Tap};
 use crate::incoming::gif::animation::Animation;
-use crate::incoming::gif::Listed;
+use crate::incoming::gif::{IMAGE, Listed};
 use crate::incoming::sniffing::Sniffing;
 use crate::metadata::state::{Asked, Listing, MetaReader, Source};
 use crate::object::calls::NewWicObject;
@@ -62,18 +62,21 @@ fn started(made: Result<(Object, Va), Stop>) -> Result<Making, Halt> {
 /// # 契約
 /// - 拒む: OnLoad で終わりまで読んだ GIF でなければ `ForeignStream` で止まる @test(sake_windowscodecs_core::metadata::creating::tests::only_loaded_streams_have_a_reader)
 /// - 後: 画面の見出しと読んだ区画からの塊 @test(sake::guests wicgifmeta::the_default_host_matches_windows)
-fn streamed(decoding: &Decoding, picture: Option<u32>) -> Result<Meta, Stop> {
+pub(super) fn streamed(decoding: &Decoding, picture: Option<u32>) -> Result<Meta, Stop> {
     let refused = || Stop::Halted(Halt::Refused(WindowscodecsCase::ForeignStream.into()));
-    let listed = decoding.animation.as_ref().and_then(Animation::listed).ok_or_else(refused)?;
+    let listed = decoding.animation.as_ref().and_then(Animation::parts).ok_or_else(refused)?;
     let head = decoding.data.first_chunk::<13>().ok_or(Stop::Halted(Halt::Broken(Broken::State("GIF の画面の見出し"))))?;
-    let parts = listed.iter().map(|part| match part {
+    let parts = (0_u32..).zip(listed).map(|(index, part)| match part {
         Listed::Control(control) => GifPart::Control(*control),
         Listed::Extension { label, raw } => {
             let body = raw.get(2..raw.len().saturating_sub(1)).absent(Absent::PastEnd, &[]);
             GifPart::Extension { label: *label, raw, body }
         }
         Listed::Shot(head) => GifPart::Shot(*head),
-        Listed::Unread => GifPart::Unread,
+        Listed::Pending { label: 0xfe, .. } => GifPart::Pending { label: Label::Comment, index },
+        Listed::Pending { label: 0xff, .. } => GifPart::Pending { label: Label::Application, index },
+        Listed::Pending { label: IMAGE, .. } => GifPart::Pending { label: Label::Image, index },
+        Listed::Unread | Listed::Pending { .. } => GifPart::Unread,
     });
     Ok(Meta::gif(*head, parts, picture))
 }

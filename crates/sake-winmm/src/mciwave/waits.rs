@@ -1,6 +1,5 @@
 //! 装置の終わりを待つ、待ちの作り方と起きた後の続き。
 
-use sake_save::Save;
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::win::api::Dll;
@@ -10,15 +9,6 @@ use sake_winmm_core::wave::play::Travel;
 use super::super::Winmm;
 use super::super::mci;
 use super::*;
-
-/// 再生の終わりを待つスレッドの、待った後にすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Waited {
-    /// 成功を答える。
-    Answer,
-    /// 鳴らすために開いた装置を閉じて成功を答える (最後のエラーは変えない)。
-    Close(u32),
-}
 
 /// 再生の終わりを待つスレッドを起こす。
 ///
@@ -57,7 +47,7 @@ pub(super) fn wait(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, then: Waited) -> Resul
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {
-            ctx.dll_mut().decks.waits.insert(thread, then);
+            ctx.dll_mut().decks.wait(thread, then);
             Ok(Reply::Block(Pending::Leaf(Dll::Winmm)))
         }
         Ok(WaitStart::Done(_)) => Err(state("立っていない印の待ちが直ちに解けた")),
@@ -104,7 +94,7 @@ pub(super) fn after_wait(ctx: &mut Ctx<'_, '_, Winmm>, then: Waited) -> Result<R
 /// - 失敗: 変えうる ctx — [`after_wait`] の失敗
 pub fn woken(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let then = ctx.dll_mut().decks.waits.remove(&thread).ok_or(state("覚えていない再生の終わりの待ち"))?;
+    let then = ctx.dll_mut().decks.take_wait(thread).ok_or(state("覚えていない再生の終わりの待ち"))?;
     after_wait(ctx, then)
 }
 

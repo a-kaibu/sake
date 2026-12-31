@@ -26,7 +26,7 @@ pub(super) fn utf8(units: &[u16]) -> Vec<u8> {
 }
 
 /// 番地 `at` の 0 で終わる文字列。NULL なら `None`。
-pub(super) fn read(guest: &mut Guest<'_>, at: Va, kind: Kind) -> Result<Option<Vec<u8>>, Halt> {
+pub(crate) fn read(guest: &mut Guest<'_>, at: Va, kind: Kind) -> Result<Option<Vec<u8>>, Halt> {
     if at.get() == 0 {
         return Ok(None);
     }
@@ -56,12 +56,12 @@ pub(super) fn read_counted(guest: &mut Guest<'_>, at: Va, length: usize, kind: K
 }
 
 /// 出力先 `at` に書く。
-pub(super) fn put(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+pub(crate) fn put(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
     guest.write(at, bytes).or_fault()?.map_err(|_| case(WininetCase::UnwritableOut))
 }
 
 /// 出力先 `at` の語を読む。
-pub(super) fn word(guest: &mut Guest<'_>, at: Va) -> Result<u32, Halt> {
+pub(crate) fn word(guest: &mut Guest<'_>, at: Va) -> Result<u32, Halt> {
     let bytes = guest.read::<4>(at).or_fault()?.map_err(|_| case(WininetCase::UnreadableText))?;
     Ok(u32::from_le_bytes(bytes))
 }

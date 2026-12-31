@@ -6,6 +6,7 @@ use crate::path::Path;
 use crate::program::Program;
 use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
+use crate::shown::Device;
 use crate::tree::{Body, End, Found, GROUP_RUN, Last, named, NewBody, NodeId, RIGHTS, SET_GROUP, SET_USER, STICKY};
 
 use super::{Create, LastLink, Open, stored};
@@ -94,7 +95,12 @@ impl<S: Store> Files<S> {
             }
             self.table.join(id, how.access, self.tree.now())?
         } else {
-            Target::Node(id)
+            match self.tree.node(id)?.body {
+                Body::Device(Device::Ptmx) if !named => self.new_terminal(id)?,
+                Body::Device(Device::Tty) if !named => self.join_controlling(id)?,
+                Body::Device(Device::Terminal(number)) if !named => self.join_terminal(id, number)?,
+                Body::File | Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Target::Node(id),
+            }
         };
         self.tree.hold(id);
         let description = self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
@@ -166,7 +172,7 @@ impl<S: Store> Files<S> {
         for freed in self.tree.closed(description)? {
             self.discard(Some(freed))?;
         }
-        if let Target::Node(id) | Target::Fifo { node: id, .. } = target {
+        if let Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } = target {
             self.tree.look(id)?;
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
@@ -174,8 +180,9 @@ impl<S: Store> Files<S> {
         self.discard_released()
     }
 
-    /// 閉じたソケットの名前の節を放す。
+    /// 閉じたソケットの名前の節と、元側を閉じた端末の名前を放す。
     pub(crate) fn discard_released(&mut self) -> Answer<()> {
+        self.discard_unplugged()?;
         for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;

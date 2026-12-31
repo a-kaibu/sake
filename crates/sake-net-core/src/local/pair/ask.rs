@@ -48,7 +48,7 @@ impl Pairs {
             return Err(Trouble::Unmeasured);
         }
         let shut = if end.hung { Shut { read: true, write: true } } else { end.shut };
-        Ok(Ready { read: !end.inbox.is_empty() || shut.read, write: true, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read })
+        Ok(Ready { read: !end.inbox.is_empty() || shut.read, write: true, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read, urgent: false })
     }
 
     /// `id` の相手の名前。組でなければ `None`。`live` は開いている相手の名前。

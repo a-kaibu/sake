@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use super::{Answered, EffectCase, Gone, Next, refused};
+use crate::effect::apply::calls::Call;
 use crate::effect::{Effect, Effects};
 use crate::sprite::operation::{Given, Method};
 use sake_winapi::step::Halt;
@@ -21,7 +22,7 @@ const GET_DEVICE: u32 = 3;
 const GET_FUNCTION: u32 = 4;
 
 /// 呼ぶもの一つ。番号は [`crate::effect::Table::shaders`] の中の場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Item {
     /// 装置の AddRef。
     AddRef,
@@ -41,6 +42,8 @@ pub enum Item {
     Hold(u32),
     /// 番地のオブジェクトの Release。
     Unhold(u32),
+    /// 状態を装置に渡す。
+    Apply(Call),
 }
 
 /// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを作り、作った順に読み戻して、そのたびに装置を一つ Release する。
@@ -80,11 +83,11 @@ pub struct Popped {
 }
 
 /// `item` の呼び出し。
-fn method(effect: &Effect, item: Item) -> Option<Method> {
+fn method(effect: &Effect, item: &Item) -> Option<Method> {
     let shader = |index: u32| effect.table.shaders.get(sake_num::host_len(index));
     let made = |index: u32| effect.created.get(sake_num::host_len(index)).copied();
     let call = |object, slot, args| Method { object, slot, args, frees: None };
-    Some(match item {
+    Some(match *item {
         Item::AddRef => call(effect.device, ADD_REF, Vec::new()),
         Item::Release => call(effect.device, RELEASE, Vec::new()),
         Item::Create(index) => {
@@ -102,6 +105,7 @@ fn method(effect: &Effect, item: Item) -> Option<Method> {
         Item::Drop(index) => call(made(index)?, RELEASE, Vec::new()),
         Item::Hold(object) => call(object, ADD_REF, Vec::new()),
         Item::Unhold(object) => call(object, RELEASE, Vec::new()),
+        Item::Apply(ref apply) => apply.method(effect.device),
     })
 }
 
@@ -111,12 +115,12 @@ fn method(effect: &Effect, item: Item) -> Option<Method> {
 pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
     let effect = effects.each.get_mut(&address)?;
     let item = effect.script.pop()?;
-    let mut method = method(effect, item)?;
+    let mut method = method(effect, &item)?;
     let over = effect.references == 0 && effect.script.is_empty();
     method.frees = over.then_some(address);
     let made = match item {
         Item::Create(index) => Some(index),
-        Item::AddRef | Item::Release | Item::FunctionSize(_) | Item::Device(_) | Item::Function(_) | Item::Drop(_) | Item::Hold(_) | Item::Unhold(_) => None,
+        Item::AddRef | Item::Release | Item::FunctionSize(_) | Item::Device(_) | Item::Function(_) | Item::Drop(_) | Item::Hold(_) | Item::Unhold(_) | Item::Apply(_) => None,
     };
     let gone = if over { effects.each.remove(&address).map(|effect| Gone { block: effect.block, handles: effect.handles, copies: effect.copies.into_values().collect() }) } else { None };
     Some(Popped { method, made, gone })

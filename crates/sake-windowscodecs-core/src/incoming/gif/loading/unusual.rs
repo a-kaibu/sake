@@ -9,7 +9,7 @@ const XMP: &[u8] = b"XMP DataXMP";
 /// XMP の中身の始まりの、塊の始まりからの位置。
 const XMP_DATA: u64 = 14;
 /// 中身を読む形を測っていないアプリの名前の始まり。
-const UNMEASURED_APPLICATION: &[u8] = b"XMP Data";
+pub(in crate::incoming::gif) const UNMEASURED_APPLICATION: &[u8] = b"XMP Data";
 
 impl Walk {
     /// アプリの拡張の名前 `name` を読んだ。XMP は名前の後から終わりの 0 の前までを一度に読む。

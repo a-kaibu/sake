@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use sake_mac_core::appkit::library::{AppKit, Class, Named};
 use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::fonts::{Font, Srgb};
-use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Screen, Target, Toggle};
+use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Rgb, Screen, Target, Toggle};
 use sake_mac_core::appkit::{Lifecycle, scene};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
@@ -19,6 +19,7 @@ use sake_x64::{Cpu, Reg};
 
 mod alert;
 mod notifications;
+mod panel;
 mod application;
 mod combo;
 mod decor;
@@ -41,6 +42,7 @@ use crate::end;
 use alert::Answering;
 use notifications::Notifying;
 use events::Pumping;
+use panel::Painting;
 
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
@@ -106,6 +108,8 @@ pub(super) struct App {
     notifying: Notifying,
     /// 自分で取り出すイベント。
     pumping: Pumping,
+    /// 色のパネルと窓の地の色。
+    painting: Painting,
 }
 
 /// 操作で送ることになったもの。
@@ -117,6 +121,8 @@ enum Queued {
     Chain { selector: u64, sender: u64 },
     /// 窓のシートのボタンの答え。
     Answer { window: u64, code: u64 },
+    /// 色のパネルで選んだ色。
+    Picked(Rgb),
 }
 
 /// 動作のセレクタの名前の長さの上限。
@@ -132,7 +138,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -170,6 +176,7 @@ impl App {
             }
             Pressed::Answer { window, code } => self.pressed.push_back(Queued::Answer { window, code }),
             Pressed::Chain { action: Action(selector), sender } => self.pressed.push_back(Queued::Chain { selector, sender }),
+            Pressed::Picked(color) => self.pressed.push_back(Queued::Picked(color)),
             Pressed::Focused | Pressed::Nothing => {}
         }
     }
@@ -216,6 +223,7 @@ impl App {
         self.screen.menus.menus.remove(&at);
         self.screen.menus.items.remove(&at);
         self.pumping.forget(at);
+        self.painting.backgrounds.remove(&at);
         Ok(())
     }
 }

@@ -19,7 +19,8 @@ pub(in crate::calls) const fn refused(refusal: Refusal) -> Errno {
     match refusal {
         Refusal::NotPermitted => Errno::NotPermitted,
         Refusal::NoEntry => Errno::NoEntry,
-        Refusal::NothingThere => Errno::NothingThere,
+        // (制御端末が無いのも `ENXIO`)
+        Refusal::NothingThere | Refusal::NoControllingTerminal => Errno::NothingThere,
         Refusal::BadDescriptor => Errno::BadDescriptor,
         Refusal::Denied => Errno::Access,
         Refusal::Exists => Errno::Exists,

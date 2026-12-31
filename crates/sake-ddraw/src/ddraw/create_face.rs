@@ -17,7 +17,7 @@ use sake_save::Save;
 use super::Ddraw;
 use super::vtables::{IDIRECT3DLIGHT, IDIRECT3DMATERIAL, IDIRECT3DMATERIAL3, IDIRECT3DVIEWPORT3, IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
 
-fn interface(face: NewFace) -> &'static Interface {
+pub(super) fn interface(face: NewFace) -> &'static Interface {
     match face {
         NewFace::Of(Face::Surface { core: _, version }) => version.interface(),
         NewFace::Of(Face::Texture { core: _, version }) => version.interface(),

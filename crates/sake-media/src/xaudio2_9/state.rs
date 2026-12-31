@@ -1,147 +1,61 @@
 //! プロセスの xaudio2_9 の状態。
 
+use sake_xaudio2_core::queries::VoiceCase;
 use sake_num::{Absent, OrAbsent as _};
-use sake_ordered::BTreeMap;
 
-use kome::{Instant, ObjectId, ThreadId};
 use sake::end::End;
-use sake::host::{SoundFormat, SoundSpeed};
 use sake::win::ctx::Ctx;
-use sake::win::state;
+use sake_xaudio2_core::engine::{Caller, Time};
+use sake_xaudio2_core::state;
+use sake::win::step::Guest;
+use sake_xaudio2_core::queries::Looking;
 use sake_save::Save;
-use sake_xaudio2_core::engine::{Caller, Engine, Time};
 use sake_xaudio2_core::voice::{Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
 use sake::win::api::unsupported;
 
-/// ソース声がホストへ渡した音の控え。
-#[derive(Debug, Save)]
-pub(super) struct Heard {
-    /// 開いた流れの形式。
-    pub(super) open: Option<SoundFormat>,
-    /// 流れの速さ。
-    pub(super) speed: SoundSpeed,
-}
-
-/// 一つの IXAudio2。
-#[derive(Debug, Save)]
-pub(super) struct Instance {
-    /// 参照の数 (IUnknown と共通)。
-    pub(super) refs: u32,
-    /// IUnknown の番地。初めて求められた時に作る。
-    pub(super) unknown: Option<u32>,
-    /// 声とエンジンの状態。
-    pub(super) engine: Engine,
-    /// 鳴らすスレッド。主の声を作った時に作る。
-    pub(super) service: Option<ThreadId>,
-    /// 拍の終わりを待つスレッドがあるか。
-    pub(super) awaited: bool,
-    /// GetPerformanceData を前に尋ねた時刻 (作った直後は作った時刻)。
-    pub(super) asked: Instant,
-    /// ソース声の流れ。
-    pub(super) heard: BTreeMap<u32, Heard>,
-    /// どの版の IXAudio2 か。
-    pub(super) generation: Generation,
-}
-
-/// IXAudio2 の版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Generation {
-    /// 2.8 と 2.9 (XAudio2Create で作る)。
-    Current,
-    /// 2.7 (CoCreateInstance で作り、Initialize を呼んでから使う)。
-    Legacy {
-        /// Initialize を呼んだか。
-        initialized: bool,
-    },
-}
-
-/// 鳴らすスレッドの控え。
-#[derive(Clone, Copy, Debug, Save)]
-pub(super) struct Service {
-    /// 鳴らすエンジン。片付けたエンジンなら `None`。
-    pub(super) engine: Option<u32>,
-    /// 起こす印。
-    pub(super) wake: ObjectId,
-    /// 拍の終わりの印。
-    pub(super) rested: ObjectId,
-}
-
-/// プロセスの全てのエンジン。
+/// プロセスの全てのエンジン ([`state::Xaudio2`])。効果の列を作る途中の控えは [`super::chain::Build`]。
 #[derive(Debug, Default, Save)]
-pub struct Xaudio2 {
-    /// IXAudio2 の番地ごとのエンジン。
-    pub(super) engines: BTreeMap<u32, Instance>,
-    /// IUnknown の番地から IXAudio2 の番地。
-    pub(super) unknowns: BTreeMap<u32, u32>,
-    /// 声の番地からエンジンの IXAudio2 の番地。
-    pub(super) voices: BTreeMap<u32, u32>,
-    /// 鳴らすスレッドごとの控え。
-    pub(super) services: BTreeMap<ThreadId, Service>,
-    /// 拍の終わりを待っているスレッドの、待った後で行うこと。
-    pub(super) resting: BTreeMap<ThreadId, Resting>,
-    /// 拍の終わりを待っている、作る途中の効果の列。
-    pub(super) building: BTreeMap<ThreadId, super::chain::Build>,
-    /// 音量メーター。
-    pub(super) meters: sake_xaudio2_core::volume_meter::Meters,
+pub struct Xaudio2(state::Xaudio2<super::chain::Build>);
+
+impl std::ops::Deref for Xaudio2 {
+    type Target = state::Xaudio2<super::chain::Build>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
-/// 拍の終わりを待った後で行うこと。
-#[derive(Clone, Copy, Debug, Save)]
-pub(super) enum Resting {
-    /// IXAudio2::Release。
-    Release {
-        /// エンジン。
-        engine: u32,
-    },
-    /// IXAudio2::UnregisterForCallbacks。
-    Unregister {
-        /// エンジン。
-        engine: u32,
-        /// 受け手。
-        listener: u32,
-    },
-    /// IXAudio2::StopEngine。
-    Stop {
-        /// エンジン。
-        engine: u32,
-    },
-    /// IXAudio2Voice::DestroyVoice。
-    Destroy {
-        /// エンジン。
-        engine: u32,
-        /// 声。
-        voice: u32,
-    },
-    /// 効果の列を外す。作る途中のものは [`Xaudio2::building`] にある。
-    Chain {
-        /// エンジン。
-        engine: u32,
-    },
+impl std::ops::DerefMut for Xaudio2 {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Xaudio2 {
+    /// エンジン `engine`。
+    pub(super) fn instance(&self, engine: u32) -> Result<&Instance, End> {
+        self.0.instance(engine).ok_or(sake::win::state("XAudio2 のエンジンが無い"))
+    }
+
+    /// エンジン `engine` を変えるために借りる。
+    pub(super) fn instance_mut(&mut self, engine: u32) -> Result<&mut Instance, End> {
+        self.0.instance_mut(engine).ok_or(sake::win::state("XAudio2 のエンジンが無い"))
+    }
+}
+pub(super) use sake_xaudio2_core::state::{Generation, Heard, Instance, Resting, Service};
+
+/// 声を尋ねる方法の借りるもの。
+pub(super) fn looking<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Looking<'a> {
+    let process = ctx.process();
+    let (dll, _, env) = ctx.parts();
+    Looking { guest: Guest::new(env, process), engines: &dll.0.engines, voices: &dll.0.voices }
 }
 
 /// 今の時刻。
 pub(super) const fn time(ctx: &Ctx<'_, '_, Xaudio2>) -> Time {
     Time(ctx.now().nanos())
-}
-
-impl Xaudio2 {
-    /// 終わったスレッドの、拍の終わりの待ちを忘れる。
-    pub(super) fn forget_wait(&mut self, thread: ThreadId) {
-        self.resting.remove(&thread);
-        self.building.remove(&thread);
-    }
-
-    /// エンジン `engine`。
-    pub(super) fn instance(&self, engine: u32) -> Result<&Instance, End> {
-        self.engines.get(&engine).ok_or(state("XAudio2 のエンジンが無い"))
-    }
-
-    /// エンジン `engine` を変えるために借りる。
-    pub(super) fn instance_mut(&mut self, engine: u32) -> Result<&mut Instance, End> {
-        self.engines.get_mut(&engine).ok_or(state("XAudio2 のエンジンが無い"))
-    }
 }
 
 /// `this` のエンジンの IXAudio2 の番地 (IUnknown ならその持ち主)。2.7 の Initialize 前のエンジンは、実機が落ちるので止める
@@ -164,8 +78,8 @@ pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32
 /// 声 `this` のエンジンの番地と声。
 pub(super) fn voice<'c>(ctx: &'c Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<(u32, &'c Voice), End> {
     let audio = ctx.dll();
-    let engine = audio.voices.get(&this).copied().ok_or(unsupported(api, Xaudio2Case::NotVoice))?;
-    let found = audio.instance(engine)?.engine.voice(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?;
+    let engine = audio.voices.get(&this).copied().ok_or(unsupported(api, VoiceCase::NotVoice))?;
+    let found = audio.instance(engine)?.engine.voice(VoiceId(this)).ok_or(sake::win::state("XAudio2 の声が無い"))?;
     Ok((engine, found))
 }
 

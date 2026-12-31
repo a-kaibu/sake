@@ -45,12 +45,14 @@ pub mod objects;
 pub mod palette;
 pub mod pick;
 pub mod planes;
+pub mod planning;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;
 pub mod release;
 pub mod sampling;
 pub mod scene;
+pub mod search;
 pub mod sizes;
 pub mod spheres;
 pub mod states;

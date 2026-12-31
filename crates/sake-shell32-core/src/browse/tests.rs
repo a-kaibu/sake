@@ -1,3 +1,4 @@
+use super::template::{STATUS_ID, TITLE_ID, template};
 use super::{Classic, Entry, Refused, Request, children, classic, controls, request};
 use proptest::prelude::*;
 
@@ -25,7 +26,25 @@ fn the_probed_folder_is_listed_as_windows_listed_it() {
     assert_eq!(texts, measured);
 }
 
+#[test]
+fn the_template_holds_four_children() {
+    let bytes = template(Classic { files: false, status: true }, &[u16::from(b'a')]);
+    let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+    assert_eq!(word(8), 4);
+    for id in [TITLE_ID, STATUS_ID, 1, 2] {
+        assert!(bytes.windows(2).any(|pair| pair == id.to_le_bytes()));
+    }
+}
+
 proptest! {
+    #[test]
+    fn the_template_keeps_the_title(title in proptest::collection::vec(1_u16..0x80, 0..16), files: bool, status: bool) {
+        let bytes = template(Classic { files, status }, &title);
+        let mut wanted: Vec<u8> = title.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+        wanted.extend([0, 0]);
+        prop_assert!(bytes.windows(wanted.len()).any(|found| found == wanted));
+    }
+
     #[test]
     fn folders_lead_and_names_rise(entries in prop::collection::vec(entry(), 0..12), files: bool) {
         let listed = children(&entries, files, upper).unwrap();

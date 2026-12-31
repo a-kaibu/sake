@@ -14,6 +14,7 @@
 
 mod coords;
 mod answers;
+mod calc;
 mod effect;
 mod focus;
 mod outgoing;
@@ -122,6 +123,8 @@ pub enum Check {
     MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
+    /// 親へ送った WM_SETCURSOR。親が 0 でなく答えれば残りの段を止めて TRUE (guest/rebarshow.golden の plain cursor)。
+    ParentHandles,
     /// 題名の欄のための WM_GETICON: 0 なら次の種類を尋ねる ([`super::caption::answered`])。
     Icon {
         /// ウィンドウ。
@@ -276,19 +279,6 @@ pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u3
     run(ctx, thread, steps, Done::Value(value))
 }
 
-/// WM_NCCALCSIZE の答え `first` から、ウィンドウ `hwnd` の移す先の長方形とクライアントの長方形。移す先は忘れる。
-///
-/// # 契約
-/// - 拒む: 移す先を覚えていない、答えの切れ端が短い、ウィンドウが無いなら内部の不変条件の違反
-/// - 後: 覚えた移す先と、画面の座標に直したクライアント @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 移す先を忘れた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<&[u8]>) -> Result<(super::Rect, super::Rect), End>)]
-fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> Result<(super::Rect, super::Rect), End> {
-    let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-    let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
-    Ok((rect, super::moving::heard(ctx.dll(), family, super::Rect::from_bytes(calc_client(first)?))?))
-}
-
 /// 送ったメッセージの手続きが戻った。
 ///
 /// # 契約
@@ -343,12 +333,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             let (user, surfaces, _) = super::needs::surfaces(ctx);
             user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::BatchCalc(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             let front = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|sequence| sequence.steps.front_mut());
             let Some(Step::Postpone(commit)) = front else {
                 return Err(state("束の大きさの答えを受ける段が無い"));
@@ -356,7 +346,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             commit.change = crate::defer::Change::Place { hwnd, rect, client };
         }
         Check::Resize(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             super::reshape::resize(ctx, hwnd, rect, client)?;
         }
         Check::ZeroUnsupported => {
@@ -384,6 +374,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             return next(ctx, thread);
         }
         Check::MenuInit(hwnd) => super::menu::init::check_init(ctx.dll(), hwnd, result)?,
+        Check::ParentHandles => if result != 0 {
+            (sequence.done, sequence.steps) = (Done::Value(sake::win::api::TRUE), VecDeque::new());
+        },
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
@@ -436,13 +429,13 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     next(ctx, thread)
 }
 
-/// WM_NCCALCSIZE の答えの、最初の長方形 (クライアント) の 16 バイト。
-///
-/// # 契約
-/// - 拒む: 中身が 16 バイトに足りなければ内部の不変条件の違反
-/// - 後: 始めの 16 バイト @test(sake::guests formmove::the_default_host_matches_windows)
-fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
-    contents.and_then(|bytes| bytes.first_chunk()).copied().ok_or(state("NCCALCSIZE_PARAMS"))
+/// クライアントに面積の無い子のウィンドウか。更新の領域ができないので、Windows は WM_ERASEBKGND を送らない
+/// (guest/rebarshow.golden の empty と、高さ 0 の帯の SetWindowPos)。
+fn bare(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| {
+        let client = window.client();
+        matches!(window.family, crate::Family::Child { .. }) && (client.right <= client.left || client.bottom <= client.top)
+    })
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
@@ -466,6 +459,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                         let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }
+                }
+                if let Check::Erase(erased) = send.check && bare(ctx.dll(), erased) {
+                    let paint = ctx.dll_mut().paints.get_mut(erased).ok_or(state("描くウィンドウが無い"))?;
+                    paint.erase = false;
+                    paint.unerased = false;
+                    continue;
                 }
                 let sender = send.check.sender();
                 if let Some(sender) = sender {
@@ -574,7 +573,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::ListText(..) | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::ParentHandles | Check::Answer | Check::ListText(..) | Check::Icon { .. } | Check::MenuInit(_) => {}
         Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::DefaultMinMax(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
