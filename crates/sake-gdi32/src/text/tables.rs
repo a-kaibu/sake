@@ -7,7 +7,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::ended;
 use sake_font::sysface::FontFile;
 use sake_gdi32_core::fonttables::{self, Lettered};
-use sake_gdi32_core::lettering::{self, Lettering};
+use sake_gdi32_core::lettering::Lettering;
 use sake_gdi32_core::memfonts::Registered;
 use sake_gdi32_core::state::DcState;
 use sake_winapi::guest::Guest;
@@ -17,7 +17,6 @@ use super::raster::Raster;
 use crate::{Bitmap, Gdi, Hgdi, Life, Object};
 
 pub use sake_gdi32_core::fonttables::Reshaped;
-pub(super) use sake_gdi32_core::lettering::Source;
 
 /// フォントの表の関数。
 pub static APIS: [Api; 8] = [
@@ -74,15 +73,6 @@ impl Lettering for Gdi {
     fn used(&mut self, dc: Hgdi) {
         self.font_used(dc.0);
     }
-}
-
-/// `dc` に選んだフォントの表。
-///
-/// # 契約
-/// - 拒む: [`lettering::source`] の拒むもの
-/// - 後: フォントの中身と論理フォント @test(sake::guests texttable::the_default_host_matches_windows)
-pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
-    lettering::source(ctx.dll(), dc).map_err(|halt| ended(api, halt))
 }
 
 impl Gdi {

@@ -187,6 +187,12 @@ pub(crate) fn written(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<()
     guest.write(out, bytes).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnwritableOut))
 }
 
+/// 出力先に `bytes` を書いて TRUE。
+pub(crate) fn written_true(lent: &mut Lettered<'_>, out: Va, bytes: &[u8]) -> Result<Answer, Halt> {
+    written(&mut lent.guest, out, bytes)?;
+    Ok(Answer::new(1))
+}
+
 /// 数の答え。
 pub(crate) fn count(len: usize) -> Result<Answer, Halt> {
     u32::try_from(len).map(Answer::new).map_err(|_| refused(Gdi32Case::TooWide))
