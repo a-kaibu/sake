@@ -4,7 +4,7 @@ use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 
 use super::line::parse;
-use super::site::{Refusal, Site, covers, directory, public, site};
+use super::site::{RULES, Refusal, Site, covers, directory, public, site};
 use super::{Caller, Expiry, Jar, Setting};
 
 fn process(number: u32) -> ProcessId {
@@ -145,5 +145,36 @@ proptest! {
         prop_assert_eq!(kept.len(), count.min(180));
         let oldest = format!("{}=", count.saturating_sub(180));
         prop_assert_eq!(kept.first().copied(), Some(oldest.as_bytes()));
+    }
+}
+
+/// `psl` のコードで同じ問いに答えたときと同じ。
+fn agrees_with_psl(domain: &[u8]) -> bool {
+    let whole = |name: &[u8]| psl::suffix(name).is_some_and(|suffix| suffix.as_bytes() == name);
+    let numeric = core::str::from_utf8(domain).is_ok_and(|text| text.parse::<core::net::Ipv4Addr>().is_ok());
+    public(domain) == (!numeric && (whole(domain) || whole(&[b"no-such-label.", domain].concat())))
+}
+
+#[test]
+fn every_rule_is_judged_as_psl_judges_it() {
+    // 例外と `*.` の規則は全部、ほかは 8 行に 1 行 (下のランダムな名前も同じ一覧の語を引く)。
+    let differing: Vec<String> = RULES
+        .lines()
+        .enumerate()
+        .filter(|(line, rule)| line % 8 == 0 || rule.starts_with(['*', '!']))
+        .flat_map(|(_, rule)| {
+            let name = rule.trim_start_matches('!').trim_start_matches("*.");
+            let parent = name.split_once('.').map_or(name, |(_, parent)| parent);
+            [name.to_owned(), format!("a.{name}"), format!("a.b.{name}"), format!("{name}."), parent.to_owned()]
+        })
+        .filter(|name| !agrees_with_psl(name.as_bytes()))
+        .collect();
+    assert!(differing.is_empty(), "{differing:?}");
+}
+
+proptest! {
+    #[test]
+    fn any_name_is_judged_as_psl_judges_it(name in "(([a-z]{1,3}|co|jp|uk|ck|kobe|city|www|github|io|)\\.){0,4}([a-z]{1,3}|jp|ck|uk|io|)\\.?") {
+        prop_assert!(agrees_with_psl(name.as_bytes()), "{}", name);
     }
 }

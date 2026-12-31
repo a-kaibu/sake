@@ -5,7 +5,7 @@ use sake_ssa::isa::{Entry, Statepoint};
 use wasm_encoder::{BlockType, Instruction};
 
 use super::places::Room;
-use super::{Sketch, Target, head};
+use super::{MemoryPath, Sketch, Target, head};
 use crate::abi::Code;
 use crate::body::Body;
 
@@ -14,7 +14,7 @@ use crate::body::Body;
 /// # 契約
 /// - 拒む: [`super::joined`] と同じ
 /// - 後: [`super::joined`] と同じ @test(x64_modules_run_the_same_as_the_reference)
-pub(super) fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>> {
+pub(super) fn module<M: Target>(head: &head::Head, block: &Block<M>, path: MemoryPath) -> Option<Vec<u8>> {
     let last = *block.steps.last()?;
     let mut changes = None;
     let sketch = Sketch::new(block, Some(last.after().next()), false, Some(&mut changes))?;
@@ -23,7 +23,7 @@ pub(super) fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<V
     let room = Room::new::<M>(needs).with(sketch.values);
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
     let count = sketch.count;
-    let mut writer = sketch.draw(&room, Body::with_capacity(block.nodes.len().saturating_mul(16)), None)?;
+    let mut writer = sketch.draw(&room, Body::with_capacity(block.nodes.len().saturating_mul(16)), None, path)?;
     writer.begin(!block.effects.is_empty(), &entries);
     if reads_flags {
         writer.materialize_flags();

@@ -13,6 +13,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Un, Value, Wide, position};
 use crate::isa::{Action, Entry, Isa, Seen, Statepoint, Word};
 
+mod flags;
 mod float;
 mod integer;
 mod outcome;
@@ -233,7 +234,12 @@ fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Res
     }
     for (x, y) in a.steps.iter().zip(&b.steps) {
         for (at, (xv, yv)) in x.after.values().zip(y.after.values()).enumerate() {
-            differ(out, xv, yv, Seen::Low(bits::<M::Word>(M::State::operand(at))))?;
+            if at == M::State::FLAG_INDEX && (x.lazy.is_some() || y.lazy.is_some()) {
+                let different = flags::difference(x, y, flags::Form::Bits);
+                write!(out, "\n  {different}")?;
+            } else {
+                differ(out, xv, yv, Seen::Low(bits::<M::Word>(M::State::operand(at))))?;
+            }
         }
     }
     out.push_str("))\n");

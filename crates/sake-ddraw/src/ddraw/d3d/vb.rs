@@ -9,97 +9,19 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
-use super::super::refs::{draw_version, new_object, owned};
-use super::super::Kind;
 use sake_ddraw_core::figures::{Asked, Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{any_device7, d3d3_owner, d3d7_owner, device7, vertex_buffer};
+use super::{any_device7, device7, vertex_buffer};
 use super::early::any_early;
 use crate::ddraw::refs::core_of;
 use super::early_draw::{counted, ready};
-use super::super::VertexBufferVersion;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::guest::PageLen;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
-
-/// 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 と、IDirectDraw・2 から求めた IDirect3D7 は E_INVALIDARG、FVF 0・大きすぎる desc も。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3D7::CreateVertexBuffer";
-    let maker = d3d7_owner(ctx, API, this.0)?;
-    // 実機: IDirectDraw・2 から求めた IDirect3D7 は頂点バッファを作れない (ddshare.golden の vertices)。
-    if !draw_version(ctx.dll(), API, maker)?.held() {
-        return Ok(Reply::Return(E_INVALIDARG_VB));
-    }
-    let form = read_form(ctx, API, desc)?;
-    if form.numverts == 0 {
-        return Ok(Reply::Return(E_INVALIDARG_VB));
-    }
-    let _ = unused;
-    make_buffer(ctx, API, maker, (VertexBufferVersion::Seventh, form), out)
-}
-
-/// IDirect3D3::CreateVertexBuffer。頂点の数 0 は E_INVALIDARG、FVF 0 は D3DERR_INVALIDVERTEXFORMAT で、どちらも NULL を書く。
-/// 実機は dwSize とフラグを確かめない (d3d6vb.golden の size・flags)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn create_vertex_buffer_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, flags, unused): (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3D3::CreateVertexBuffer";
-    let maker = d3d3_owner(ctx, API, this.0)?;
-    let form = read_form(ctx, API, desc)?;
-    let refused = if form.numverts == 0 {
-        Some(E_INVALIDARG_VB)
-    } else if form.fvf == 0 {
-        Some(D3DERR_INVALIDVERTEXFORMAT)
-    } else {
-        None
-    };
-    if let Some(answer) = refused {
-        write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(answer));
-    }
-    let _ = (flags, unused);
-    make_buffer(ctx, API, maker, (VertexBufferVersion::First, form), out)
-}
-
-/// D3DVERTEXBUFFERDESC の dwCaps・dwFVF・dwNumVertices。
-#[derive(Clone, Copy)]
-struct Form {
-    caps: u32,
-    fvf: u32,
-    numverts: u32,
-}
-
-fn read_form(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, desc: Va) -> Result<Form, End> {
-    let bytes = read_in(ctx, api, desc.get(), 16)?;
-    let word = |at| sake::win::api::le_i32_at(&bytes, at).cast_unsigned();
-    Ok(Form { caps: word(1), fvf: word(2), numverts: word(3) })
-}
-
-fn make_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, maker: u32, (version, form): (VertexBufferVersion, Form), out: Va) -> Result<Reply, End> {
-    let Form { caps, fvf, numverts } = form;
-    let size = Run { count: numverts, stride: fvf_stride(fvf) }.bytes().ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
-    let reserved = PageLen::covering(size).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
-    let base = super::super::needs::allocate_pixels(ctx, reserved)?;
-    // Direct3D 6 の頂点バッファは DirectDraw の参照を持たない (実機: d3d6vb.golden の root)。
-    let held = u32::from(matches!(version, VertexBufferVersion::Seventh));
-    let owner = owned(ctx, api, maker, held)?;
-    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { owner, fvf, numverts, memory: base.get(), caps, version, optimized: false });
-    let table = match version {
-        VertexBufferVersion::First => &super::super::vtables::IDIRECT3DVERTEXBUFFER,
-        VertexBufferVersion::Seventh => &super::super::vtables::IDIRECT3DVERTEXBUFFER7,
-    };
-    let addr = new_object(ctx, table, kind)?;
-    write_out(ctx, api, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
-const E_INVALIDARG_VB: u32 = 0x8007_0057;
-const D3DERR_INVALIDVERTEXFORMAT: u32 = 0x8876_0800;
 
 /// 頂点バッファのどの頂点を描くか。
 #[derive(Clone, Copy)]

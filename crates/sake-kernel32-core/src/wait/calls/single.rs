@@ -6,12 +6,17 @@ use sake_winapi::args::{Bool32, Handle, Millis};
 use sake_winapi::error::{WAIT_IO_COMPLETION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::wait::{Signals, Wait, Woken};
-use sake_winapi::word::FALSE;
+use sake_winapi::word::{FALSE, TRUE};
 
 use super::{Clock, Waiter, refused, taken};
+use crate::handles::Object;
+use crate::cases::Kernel32Case;
 use crate::sync::MutexKey;
 use crate::wait::handles::{Signalable, Waitable, broken, unwaitable};
 use crate::wait::mutex::{Gave, Refused};
+
+const CURRENT_PROCESS: Handle = Handle(0xFFFF_FFFF);
+const CURRENT_THREAD: Handle = Handle(0xFFFF_FFFE);
 
 /// 一つの待ちの続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -155,6 +160,25 @@ impl Signaler<'_> {
             Err(error) => Err(error.into()),
         }
     }
+}
+
+/// `ReleaseMutex(hMutex)`: mutex を一度放す。mutex でないハンドルは ERROR_INVALID_HANDLE、持っていなければ ERROR_NOT_OWNER で FALSE。
+///
+/// # 契約
+/// - 拒む: 疑似ハンドル
+/// - 後: 上の通り。最後に放せば合図を 1 にする @test(every_sequence_of_waits_follows_the_rule) @test(sake::guests mutex::the_default_host_matches_windows)
+///
+/// # Errors
+/// 扱わないハンドルと、kome の合図の失敗。
+pub fn release_mutex(mut state: Signaler<'_>, (handle,): (Handle,)) -> Result<Answer, Halt> {
+    if handle == CURRENT_PROCESS || handle == CURRENT_THREAD {
+        return Err(Halt::Refused(Kernel32Case::PseudoHandle.into()));
+    }
+    let Some(Object::Mutex(mutex)) = state.waiter.lookup.handles.get(handle) else { return Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE)) };
+    Ok(match state.hand(Signalable::Mutex(mutex.key))? {
+        Ok(()) => Answer::new(TRUE),
+        Err(error) => Answer::fail(error, FALSE),
+    })
 }
 
 /// `SignalObjectAndWait(合図するもの, 待つもの, ミリ秒, 警告可能)`。

@@ -11,7 +11,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::image::calls::keyed;
+use crate::image::calls::{keyed, resolution_of};
 use crate::image::sheets::Sheets;
 use crate::objects::{Shelf, answer, give, give_nothing, refused};
 
@@ -105,7 +105,14 @@ pub fn get_image_graphics_context(mut state: State<'_>, (image, out): (GpImage, 
         return Ok(answer(Status::InvalidParameter));
     }
     match keyed(state.images, state.sheets, image.0)? {
-        Ok((_, sheet)) if sheet.plane.format.paints() => hand(state, Graphics::on(Target::Image(image.0)), out),
+        Ok((_, sheet)) if sheet.plane.format.paints() => {
+            let mut graphics = Graphics::on(Target::Image(image.0));
+            graphics.skewed = match resolution_of(state.images, state.sheets, image.0)? {
+                Ok(resolution) => !resolution.is_screen(),
+                Err(status) => return Ok(answer(status)),
+            };
+            hand(state, graphics, out)
+        }
         Ok(_) => none(&mut state, out, None),
         Err(status) => Ok(answer(status)),
     }

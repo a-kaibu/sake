@@ -31,8 +31,8 @@ pub(super) fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: 
 /// 隠れた親の中の子 `hwnd` の範囲の、`mask` の指す欄を置く。
 ///
 /// # 契約
-/// - 拒む: SIF_ALL の外の旗を持つか範囲・ページ・位置のどれも指さない mask、枠を測っていないウィンドウ、最大が最小より小さいか長さが 31 ビットに収まらない範囲、[`Scroll::settle`] の拒むものなら `End`
-/// - 後: 指す欄を置いて収め ([`merged`]・[`Scroll::settle`])、様式が変われば枠を変える列を送り、収めた位置を返す @test(sake::guests scrollframe::the_default_host_matches_windows)
+/// - 拒む: SIF_ALL の外の旗を持つか範囲・ページ・位置のどれも指さない mask、枠を測っていないウィンドウ、長さが 31 ビットに収まらない範囲、[`Scroll::settle`] の拒むものなら `End`
+/// - 後: 指す欄を置き、最大が最小より小さければ最大を最小にして収め ([`merged`]・[`Range::upright`]・[`Scroll::settle`])、様式が変われば枠を変える列を送り、収めた位置を返す @test(sake::guests scrollframe::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range)) -> Result<Reply, End>)]
 pub(super) fn hidden_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range)) -> Result<Reply, End> {
     if mask & !SIF_ALL != 0 || mask & (SIF_RANGE | SIF_PAGE | SIF_POS) == 0 {
@@ -41,7 +41,7 @@ pub(super) fn hidden_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     let at = ctx.at();
     let style = crate::menu::set::own_frame(ctx, api, at, hwnd.0)?.style;
     let scroll = ctx.dll().scrolls.of(hwnd);
-    let range = merged(scroll.memory.ranges().get(side), mask, given).fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
+    let range = merged(scroll.memory.ranges().get(side), mask, given).upright().fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
     let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
     put(ctx, api, hwnd, &settled, false, Done::Value(range.pos.cast_unsigned()))
 }

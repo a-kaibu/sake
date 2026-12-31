@@ -49,7 +49,7 @@ proptest! {
     #[test]
     fn a_texture_brush_turns_and_wraps(wrap in 0_u32..8, x: i16, y: i16, angle: i16, append: bool) {
         let mut world = World::new();
-        let held = Texture { image: Image { sheet: 1 }, wrap: 0, matrix: Matrix::IDENTITY };
+        let held = Texture { image: Image::of(1), wrap: 0, matrix: Matrix::IDENTITY };
         world.brushes.insert(7, Brush::Texture(held.clone()));
         let brush = GpBrush(7);
         prop_assert_eq!(set_texture_wrap_mode(world.state(true), (brush, EnumNumber(wrap))), Ok(status(OK)));

@@ -57,6 +57,8 @@ impl State {
 }
 
 impl Statepoint for State {
+    const FLAG_INDEX: usize = 32;
+    const FLAG_LAYOUT: crate::isa::FlagLayout = crate::isa::FlagLayout::Arm64;
     type Values = Chain<Chain<IntoIter<Value, 31>, IntoIter<Value, 8>>, IntoIter<Value, 32>>;
 
     fn values(self) -> Self::Values {

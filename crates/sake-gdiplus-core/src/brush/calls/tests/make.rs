@@ -9,6 +9,8 @@ use sake_winapi::args::{Coord, Extent, GpAttributes, GpImage};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Operation, Step};
 
+use sake_gdiplus_rules::attributes::Attributes;
+
 use super::*;
 use crate::brush::calls::make::{CreateTexture, CreateTextureIa, CreateTextureIaI, CreateTexturePart, CreateTexturePartI};
 use crate::brush::calls::sharing::State as Sharing;
@@ -25,6 +27,7 @@ struct Held {
     images: BTreeMap<u32, Image>,
     sheets: Sheets,
     pixels: BTreeSet<u32>,
+    attributes: BTreeMap<u32, Attributes>,
 }
 
 impl Held {
@@ -33,12 +36,12 @@ impl Held {
         world.memory.put_words(PIXELS, &[1, 2, 3, 4, 5, 6, 7, 8, 9])?;
         let mut sheets = Sheets::default();
         let key = sheets.add(Plane { format: PixelFormat::Argb32, width: 3, height: 3, stride: 12, scan0: PIXELS }, Palette::default(), false)?;
-        Some(Held { running, world, images: BTreeMap::from([(9, Image { sheet: key })]), sheets, pixels: BTreeSet::new() })
+        Some(Held { running, world, images: BTreeMap::from([(9, Image::of(key))]), sheets, pixels: BTreeSet::new(), attributes: BTreeMap::new() })
     }
 
     fn state(&mut self) -> Sharing<'_> {
         let world = &mut self.world;
-        Sharing { running: self.running, made: &mut world.made, brushes: &mut world.brushes, images: &mut self.images, sheets: &mut self.sheets, pixels: &mut self.pixels, guest: world.memory.guest() }
+        Sharing { running: self.running, made: &mut world.made, brushes: &mut world.brushes, images: &mut self.images, attributes: &self.attributes, sheets: &mut self.sheets, pixels: &mut self.pixels, guest: world.memory.guest() }
     }
 
     fn texture(&self) -> Option<Texture> {
@@ -94,7 +97,7 @@ proptest! {
         let tiled = made!(held, CreateTextureIaI, (image, GpAttributes(0), Coord(left), Coord(top), Extent(1), Extent(1), out));
         prop_assert_eq!(tiled, vec![4]);
         let refused = <CreateTextureIaI as Operation>::start(held.state(), (image, GpAttributes(1), Coord(0), Coord(0), Extent(1), Extent(1), out));
-        prop_assert_eq!(refused, Err(Halt::Refused(GdiplusCase::TextureAttributes.into())));
+        prop_assert_eq!(refused, Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
     }
 
     #[test]
@@ -116,7 +119,7 @@ proptest! {
         // GDI+ が画素を持てない大きさの長方形は、画素を読まずに OutOfMemory。
         let vast = Plane { format: PixelFormat::Argb32, width: 0x0200_0000, height: 1, stride: 4, scan0: PIXELS };
         let Some(key) = held.sheets.add(vast, Palette::default(), false) else { return Err(TestCaseError::fail("番号が無い")) };
-        held.images.insert(11, Image { sheet: key });
+        held.images.insert(11, Image::of(key));
         let step = <CreateTexture as Operation>::start(held.state(), (GpImage(11), EnumNumber(0), out));
         prop_assert_eq!(step, Ok(Step::Done(status(Status::OutOfMemory))));
         for (image, to) in [(GpImage(0), out), (GpImage(9), Va::new(0))] {

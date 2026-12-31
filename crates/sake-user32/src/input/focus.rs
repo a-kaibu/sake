@@ -47,7 +47,10 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
         Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
         Way::Activate => match pair(ctx.dll(), top) {
             Some(pair) => take_over(ctx, pair, Done::Refocus(handle)),
-            None => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
+            None => match held_by_owner(ctx.dll(), top) {
+                Some(owner) => take_from_owner(ctx, Takeover { owner, popup: top }, Done::Refocus(handle)),
+                None => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
+            },
         },
     }
 }
@@ -119,6 +122,58 @@ fn raise_popup(popup: Hwnd, owner: Hwnd) -> Vec<Step> {
     ]
 }
 
+/// 隠れた `top` を活性にする手順と、その WM_NCACTIVATE の wparam。前面へ来るかは、測った二つの Windows で違う
+/// (guest/hidfocus.ja-golden・hidfocus.golden)。最後の入力を受けたプロセスは、どちらでも前面へ来る (guest/dlgstart.golden)。
+///
+/// # 契約
+/// - 後: 最後の入力を受けたプロセスでない西欧語の実行は前面へ来ないで 0、他は前面へ来て 1 @test(sake::guests hidowner::the_default_host_matches_windows)
+fn arrival(ctx: &Ctx<'_, '_, User>, top: Hwnd) -> (Effect, u32) {
+    let sent = ctx.dll().desktop.sender == Some(ctx.core().process);
+    match ctx.core().code_page {
+        CodePage::Western if !sent => (Effect::ActivateBehind(top), 0),
+        CodePage::Japanese | CodePage::Western => (Effect::Activate(top), 1),
+    }
+}
+
+/// 隠れた `top` の持ち主が活性で、見える最上位のウィンドウがその持ち主だけなら、持ち主。
+///
+/// # 契約
+/// - 後: 上の形なら持ち主、他は `None` @test(sake::guests hidowner::the_default_host_matches_windows)
+fn held_by_owner(user: &User, top: Hwnd) -> Option<Hwnd> {
+    let activation = &user.desktop.activation;
+    let active = activation.active().filter(|_| activation.focused() && activation.coming().is_none())?;
+    let popup = user.window(top.0).filter(|window| !window.visible())?;
+    let owner = crate::family::owner(popup.family).filter(|owner| *owner == active)?;
+    let alone = user.windows.iter().all(|(hwnd, window)| *hwnd == owner || !window.visible() || !crate::family::listed(window.family));
+    alone.then_some(owner)
+}
+
+/// 活性の持ち主 `owner` から、その持つ隠れたポップアップ `popup` へ活性を移す組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Takeover {
+    owner: Hwnd,
+    popup: Hwnd,
+}
+
+/// 持ち主を非活性にし、持たれるポップアップだけの WM_WINDOWPOSCHANGING の後で活性にする。WM_ACTIVATEAPP は届かない
+/// (Windows 実機 guest/hidowner.golden、comctl32 の持ち主のあるプロパティシートの記録)。
+///
+/// # 契約
+/// - 後: 上の列を始め、終われば `then` @test(sake::guests hidowner::the_default_host_matches_windows)
+fn take_from_owner(ctx: &mut Ctx<'_, '_, User>, Takeover { owner, popup }: Takeover, then: Done) -> Result<Reply, End> {
+    let (activate, front) = arrival(ctx, popup);
+    let mut steps = vec![Step::Succeed];
+    steps.extend(yield_steps(owner, popup));
+    steps.extend([
+        positioning(popup, OTHER_APP_WINDOW, input::SWP_ZORDER),
+        Step::Effect(activate),
+        Step::Send(Send::values(popup, Words { message: WM_NCACTIVATE, wparam: front, lparam: owner.0 })),
+        Step::Send(Send::values(popup, Words { message: WM_ACTIVATE, wparam: 1, lparam: owner.0 })),
+    ]);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, then)
+}
+
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。
 /// `owner` はダイアログの持ち主 (隠れた持ち主だけ)。
 ///
@@ -176,13 +231,7 @@ pub(crate) fn activation(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, (owner, behind)
     }
     let previous = take_activation(ctx, API, top)?;
     let after = behind.hwnd(ctx)?;
-    // 前面へ来るかは、測った二つの Windows で違う (guest/hidfocus.ja-golden・hidfocus.golden)。
-    // 最後の入力を受けたプロセスは、どちらでも前面へ来る (guest/dlgstart.golden)。
-    let sent = ctx.dll().desktop.sender == Some(ctx.core().process);
-    let (activate, front) = match ctx.core().code_page {
-        CodePage::Western if !sent => (Effect::ActivateBehind(top), 0),
-        CodePage::Japanese | CodePage::Western => (Effect::Activate(top), 1),
-    };
+    let (activate, front) = arrival(ctx, top);
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
     let mut steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after, rect: [0; 4], flags: input::SWP_ZORDER })),

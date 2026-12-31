@@ -6,6 +6,8 @@ use sake_winapi::args::{Coord, EnumNumber, GpGraphics, Number};
 use sake_winapi::step::{Answer, Halt};
 
 use super::State;
+use crate::cases::GdiplusCase;
+use crate::objects::held;
 
 /// `GdipSetCompositingMode(描く先, 合成の仕方)`。
 ///
@@ -55,6 +57,11 @@ pub fn set_page_scale(mut state: State<'_>, (graphics, value): (GpGraphics, Real
 /// - 拒む: [`set_compositing_mode`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。他は `Graphics::set_unit` の答え @test(sake_gdiplus_core::graphics::calls::tests::a_setting_written_is_read_back)
 pub fn set_page_unit(mut state: State<'_>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Answer, Halt> {
+    if let Ok(held) = held(state.graphics, graphics.0)?
+        && !held.converts(value.0)
+    {
+        return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
+    }
     state.adjust(graphics, |held| held.set_unit(value.0))
 }
 

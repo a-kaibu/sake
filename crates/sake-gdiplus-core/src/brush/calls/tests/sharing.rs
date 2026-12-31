@@ -14,8 +14,11 @@ use crate::image::create::Discarded;
 use crate::image::leave::Discard;
 use crate::image::sheets::Sheets;
 
+/// 絵の属性の無い表。
+static NONE: BTreeMap<u32, sake_gdiplus_rules::attributes::Attributes> = BTreeMap::new();
+
 fn state<'a>(world: &'a mut World, images: &'a mut BTreeMap<u32, Image>, sheets: &'a mut Sheets, pixels: &'a mut BTreeSet<u32>) -> sharing::State<'a> {
-    sharing::State { running: true, made: &mut world.made, brushes: &mut world.brushes, images, sheets, pixels, guest: world.memory.guest() }
+    sharing::State { running: true, made: &mut world.made, brushes: &mut world.brushes, images, attributes: &NONE, sheets, pixels, guest: world.memory.guest() }
 }
 
 proptest! {
@@ -27,7 +30,7 @@ proptest! {
         let (mut images, mut sheets, mut pixels) = (BTreeMap::new(), Sheets::default(), BTreeSet::from([block]));
         let plane = Plane { format: PixelFormat::Pargb32, width: 2, height: 2, stride: 8, scan0: block };
         let Some(sheet) = sheets.add(plane, Palette::default(), true) else { return Err(TestCaseError::fail("番号が無い")) };
-        let image = Image { sheet };
+        let image = Image::of(sheet);
         world.brushes.insert(900, Brush::Texture(Texture { image, wrap, matrix: Matrix::IDENTITY }));
         world.brushes.insert(901, Brush::Solid { color: solid });
         world.brushes.insert(902, Brush::Hatch { color: solid, hatch: Hatch { style: 1, fore: solid, back: 0 } });

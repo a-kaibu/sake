@@ -46,7 +46,8 @@ pub(super) fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<
     let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
-    let mut lifter = Lifter { b, now: Regs { regs }, flags, fs, gs, steps: Vec::new(), lazy: None };
+    let rep = crate::flags::Rep::Value(flags);
+    let mut lifter = Lifter { b, now: Regs { regs }, rep, env: flags, carry: crate::flags::Carry::Value(flags), fs, gs, steps: Vec::new() };
     let mut extent = Extent::default();
     let (end, stop) = walk(start, gate, limit, |eip| {
         let inst = fetch(eip).ok_or(Stop::Undecodable)?;

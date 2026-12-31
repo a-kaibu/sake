@@ -83,6 +83,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &meter::APIS,
 ];
 
+pub(crate) use state::controlling;
+
 /// CoCreateInstance (xaudio2_7.dll のクラス) で、Initialize 前の 2.7 の IXAudio2 を作る。IXAudio2 (2.7) と IUnknown の他の IID は `None`。
 pub(crate) fn create_legacy(ctx: &mut sake::win::ctx::Ctx<'_, '_, Xaudio2>, iid: [u8; 16]) -> Result<Option<u32>, sake::end::End> {
     create::legacy(ctx, iid)

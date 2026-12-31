@@ -75,15 +75,13 @@ impl Fields {
         let scale = match self.unit {
             Some(INCH) => 1.0,
             Some(CENTIMETER) => CENTIMETERS_PER_INCH,
-            _ => return Density { stated: false, resolution: Resolution::Screen },
+            _ => return Density { stated: false, resolution: Resolution::SCREEN },
         };
         let [across, down] = [self.across, self.down].map(|value| Real::from_int(value.absent(Absent::Unset, 1).cast_signed()) * Real::of(scale));
         if self.across == Some(0) || self.down == Some(0) {
-            return Density { stated: false, resolution: Resolution::Screen };
+            return Density { stated: false, resolution: Resolution::SCREEN };
         }
-        let screen = Real::of(96.0);
-        let resolution = if across == screen && down == screen { Resolution::Screen } else { Resolution::Dots([across.bits(), down.bits()]) };
-        Density { stated: true, resolution }
+        Density { stated: true, resolution: Resolution::of_dots([across, down]) }
     }
 }
 

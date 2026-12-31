@@ -1,18 +1,20 @@
 //! 64 ビットの x86 のブロックの module を wasmi で動かし、参照実行器 (sake-x64) と照合する。
 
 use sake_harness::Rng;
-use sake_harness::wide::{CODE, Case, DATA};
+use sake_harness::wide::{CODE, Case, DATA, END, READ_ONLY};
 use sake_ssa::ir::Wide;
 use sake_ssa::simplify::simplify;
 use sake_ssa::x64::X64;
 use sake_wasm::abi::{Bases, Code};
 use sake_wasm::wide::dispatch::Arch;
 use sake_wasm::wide::head::Head;
-use sake_wasm::wide::{Far, abi, answer};
+use sake_wasm::wide::{Far, MemoryPath, abi, answer, module, module_with_memory};
 use sake_x64::{Cpu, Reg};
 use wasmi::Engine;
 
 use super::wide_module::{Loaded, REGION, Table, case, compare, lifted, modules_match};
+
+mod sign_extension;
 
 /// 持ち上げる命令の場合。奇数の種では、最後に先頭へ戻る条件分岐を足す。
 fn looped_case(seed: u64) -> Case<Cpu> {
@@ -102,14 +104,14 @@ fn x64_accesses_take_the_fast_path() {
 /// 番号と演算は一対一で、知らない番号は拒む。
 #[test]
 fn far_codes_round_trip() {
-    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=24).map(Far::Flags)).collect();
+    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=64).map(Far::Flags)).collect();
     let codes: sake_ordered::BTreeSet<u32> = known.iter().map(|far| far.code()).collect();
     assert_eq!(codes.len(), known.len());
     for far in known {
         assert_eq!(Far::from_code(far.code()), Some(far));
         assert!(answer::<X64>(far.code(), [1, 2, 3]).is_some(), "{far:?}");
     }
-    for unknown in [8, 63, 64, 64 + 25, u32::MAX] {
+    for unknown in [8, 63, 64, 64 + 65, u32::MAX] {
         assert_eq!(answer::<X64>(unknown, [1, 2, 3]), None, "{unknown}");
     }
 }
@@ -157,7 +159,7 @@ fn an_unknown_lazy_code_changes_nothing() {
     let mut cpu = Cpu::new(CODE);
     let mut bytes = X64::encode(&cpu, Bases { tlb: 0, region: REGION });
     bytes[usize::try_from(abi::NEXT).unwrap()] = 0x55;
-    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 25;
+    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 65;
     assert_eq!(X64::decode_state(&bytes, &mut cpu), None);
     assert_eq!(cpu, Cpu::new(CODE));
     bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 24;
@@ -178,5 +180,77 @@ fn x64_zero_equality_uses_eqz_and_matches_the_reference() {
             case.cpu.set_reg(Reg::Rax, value);
             super::wide_module::check_zero_comparison::<X64>(&case, steps);
         }
+    }
+}
+
+fn operator_count(wasm: &[u8]) -> usize {
+    wasmparser::Parser::new(0).parse_all(wasm).filter_map(|payload| {
+        if let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() {
+            let mut reader = body.get_operators_reader().unwrap();
+            let mut count = 0usize;
+            while !reader.eof() {
+                let _op = reader.read().unwrap();
+                count = count.strict_add(1);
+            }
+            Some(count)
+        } else {
+            None
+        }
+    }).sum()
+}
+
+/// 表を利用しない形は、空の表を持つ形と同じ import・状態・停止で、表を確かめる命令を作らない。
+#[test]
+fn x64_import_only_accesses_match_the_empty_table() {
+    let (engine, head) = (Engine::default(), Head::new());
+    for (code, removed) in [
+        (&[0x8A, 0x06, 0x88, 0x46, 1][..], 61usize), // byte
+        (&[0x66, 0x8B, 0x06, 0x66, 0x89, 0x46, 2], 65),
+        (&[0x8B, 0x06, 0x89, 0x46, 4], 65),
+        (&[0x48, 0x8B, 0x06, 0x48, 0x89, 0x46, 8], 65),
+        (&[0xF3, 0x0F, 0x6F, 0x06, 0xF3, 0x0F, 0x7F, 0x46, 16], 65),
+    ] {
+        let case = program(code, 2);
+        let block = simplify(&lifted::<X64>(&case));
+        let blocks = core::slice::from_ref(&block);
+        let guarded = module(&head, blocks).unwrap();
+        assert_eq!(guarded, module_with_memory(&head, blocks, MemoryPath::Guarded).unwrap());
+        let imports = module_with_memory(&head, blocks, MemoryPath::ImportOnly).unwrap();
+        assert_eq!(operator_count(&guarded).checked_sub(operator_count(&imports)), Some(removed));
+        let mut looped = code.to_vec();
+        looped.extend_from_slice(&[0x48, 0xFF, 0xC9, 0x75]); // dec rcx; jne
+        let back = i8::try_from(looped.len().strict_add(1)).unwrap();
+        looped.push(back.wrapping_neg().cast_unsigned());
+        for bytes in [code, looped.as_slice()] {
+            for addr in [DATA, DATA + 1, DATA + 0xFFF, END - 1, READ_ONLY, CODE] {
+                let mut case = program(bytes, 2);
+                case.cpu.set_reg(Reg::Rsi, addr);
+                let block = simplify(&lifted::<X64>(&case));
+                let count = u64::try_from(block.steps.len()).unwrap();
+                for budget in [count.strict_sub(1), count, count.strict_mul(2)] {
+                    let mut guarded = Loaded::new(&engine, &head, &block, &case, Table::Empty);
+                    let mut imports = Loaded::with_memory(&engine, &head, &block, &case, Table::Empty, MemoryPath::ImportOnly);
+                    assert_eq!(compare("表が空", &mut guarded, &block, &case, budget), compare("import", &mut imports, &block, &case, budget));
+                    assert_eq!(guarded.store.data().calls, imports.store.data().calls);
+                }
+            }
+        }
+    }
+}
+
+/// 32 ビットの積の結果は両方の引数の幅に収まり、書き戻す前にもう一度幅を切らない。
+#[test]
+fn x64_dword_and_needs_no_result_mask() {
+    use sake_ssa::ir::{Bin, Node};
+    // and eax,ecx; jmp +0
+    let bytes = [0x21, 0xc8, 0xeb, 0];
+    for (a, b) in [(0, u64::MAX), (u64::MAX, 0xFFFF_FFFF_8000_0001), (0xA5A5_A5A5_FF00_FF00, 0x5A5A_5A5A_00FF_00FF)] {
+        let mut case = program(&bytes, b);
+        case.cpu.set_reg(Reg::Rax, a);
+        let block = simplify(&lifted::<X64>(&case));
+        let result = block.steps[0].after.regs[0];
+        let Some(Node::Bin(Bin::And, left, right)) = block.node(result) else { panic!("結果は積である") };
+        assert!(block.constant(left).is_none() && block.constant(right).is_none());
+        super::wide_module::check_standalone_budget::<X64>(&case);
     }
 }
