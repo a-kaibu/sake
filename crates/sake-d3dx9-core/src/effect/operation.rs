@@ -19,6 +19,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::image;
 use super::parse::{self, Refusal};
 use super::values::Sort;
+use super::written;
 use super::{Effect, Effects};
 use crate::sprite::operation::{Answered, INVALIDCALL, Method};
 use script::Popped;
@@ -235,7 +236,7 @@ impl Operation for Create {
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
         let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, created, script, values: Vec::new(), technique: 0, copies: BTreeMap::new() };
+        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new() };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }

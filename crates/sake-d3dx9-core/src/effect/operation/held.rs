@@ -18,7 +18,8 @@ impl Effect {
         let mut held = Vec::new();
         for (index, parameter) in (0..).zip(&self.table.parameters) {
             if self.table.sort(index) == Sort::Texture {
-                held.extend(self.values.get(sake_num::host_len(parameter.at)).copied().filter(|object| *object != 0));
+                let at = sake_num::host_len(parameter.at);
+                held.extend(self.values.all().get(at).copied().filter(|object| *object != 0));
             }
         }
         held
@@ -30,7 +31,8 @@ impl Effect {
     ///
     /// @test(effect::tests::a_new_copy_hands_back_the_old_one)
     pub fn keep_copy(&mut self, Kept { at, address }: Kept) -> Option<u32> {
-        if let Some(value) = self.values.get_mut(sake_num::host_len(at)) {
+        let start = sake_num::host_len(at);
+        if let Some([value]) = self.values.write(start..start.saturating_add(1)) {
             *value = address;
         }
         self.copies.insert(at, address)

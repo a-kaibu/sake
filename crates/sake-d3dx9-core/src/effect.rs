@@ -8,6 +8,7 @@ pub mod lookup;
 pub mod operation;
 pub mod parse;
 pub mod values;
+pub mod written;
 #[cfg(test)]
 mod tests;
 
@@ -164,7 +165,7 @@ pub struct Effect {
     /// 装置が作ったシェーダー ([`Table::shaders`] の順)。
     pub created: Vec<u32>,
     /// 引数の今の値の語 ([`Table::values`] の並び)。
-    pub values: Vec<u32>,
+    pub values: written::Values,
     /// 選んでいるテクニックの番号。
     pub technique: u32,
     /// SetString の写しを置いた番地 (値の語の場所ごと)。

@@ -72,8 +72,13 @@ pub(super) fn target(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> R
 }
 
 /// `target` の値の語。
-pub(super) fn stored<'a>(effect: &'a mut Effect, target: &Target) -> Result<&'a mut [u32], Halt> {
-    effect.values.get_mut(target.words()).ok_or(refused(EffectCase::BrokenEffect))
+pub(super) fn stored<'a>(effect: &'a Effect, target: &Target) -> Result<&'a [u32], Halt> {
+    effect.values.get(target.words()).ok_or(refused(EffectCase::BrokenEffect))
+}
+
+/// `target` の値の語を書く。
+pub(super) fn storing<'a>(effect: &'a mut Effect, target: &Target) -> Result<&'a mut [u32], Halt> {
+    effect.values.write(target.words()).ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// 呼び出し側の語の場所。NULL は測っていない。
@@ -110,7 +115,7 @@ pub(super) fn kind(target: &Target) -> Option<(Target, Kind)> {
 
 /// 値の場所 `target` の語に、呼び出し側の (引数の中の場所, `from` の型の語) を引数の型にして置く。
 pub(super) fn assign(screen: &mut Screen<'_>, this: ComObject, (target, to): (&Target, Kind), given: Vec<(u32, u32)>, from: Kind) -> Result<Begun, Halt> {
-    let values = stored(screen.effect(this)?, target)?;
+    let values = storing(screen.effect(this)?, target)?;
     for (index, word) in given {
         if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
             *slot = convert(word, from, to);
