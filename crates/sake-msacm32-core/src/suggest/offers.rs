@@ -1,11 +1,11 @@
 //! ドライバの作法ごとの提案。
 
-use sake_msacm32_core::host::{GSM_SAMPLES, gsm_fields, law_fields};
+use crate::host::{GSM_SAMPLES, gsm_fields, law_fields};
 use sake_num::{Absent, OrAbsent as _};
-use super::super::driver::{NOTPOSSIBLE, NOTSUPPORTED};
-use sake_msacm32_core::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_MPEG, TAG_ULAW, bits, channels};
-use sake_msacm32_core::pcm::{Bits, Pcm};
-use super::*;
+use crate::answers::{NOTPOSSIBLE, NOTSUPPORTED};
+use crate::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_MPEG, TAG_ULAW, bits, channels};
+use crate::pcm::{Bits, Pcm};
+use super::{Filled, Refusal, Style, Wish, compare};
 
 /// 勧め方 `style` の駆動部が、元の形式 `source` と求め `wish` に勧める形式のバイト。`wish` の種類はその駆動部の扱うもの。
 ///

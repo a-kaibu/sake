@@ -95,6 +95,8 @@ pub enum Operation {
         asked: Beginning,
         /// acmStreamOpen の引数。
         args: OpenArgs,
+        /// 駆動部の一覧を初めて使うので、試す前に最後のエラーを 0 にするか。
+        quiet: bool,
     },
     /// acmStreamSize。
     Size {

@@ -2,31 +2,28 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
-mod searching;
-use self::searching::{wish, Source, search, asked};
-mod offers;
-use self::offers::offer;
-use sake_msacm32_core::host::{Block, Offset};
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{AcmHandle, DataLength, Flags};
-use super::{Msacm32, own};
-use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, Place, every, load};
-use sake_msacm32_core::format::{Codec, Fields, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM};
-use super::own::Asked;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::env::abi::{self, Guest};
-use sake::win::api::{Api, api};
-use sake_msacm32_core::cases::Msacm32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
+use sake_winapi::args::{AcmHandle, DataLength, Flags};
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt, Step};
 
+use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE};
+use crate::builtin::{AcmDriver, Place, every};
+use crate::driven::{Call, Drive, Driven, Turn, View, answered, put};
+use crate::drivers::{self, Suggestion};
+use crate::format::{Codec, Fields, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM};
+use crate::host::{Block, Offset};
+use crate::reading::{shape, short};
+use crate::script::Whom;
+use crate::state::handles::{Handles, Pair, Pick};
+
+mod offers;
+mod searching;
+use self::searching::{Source, asked, search, wish};
 #[cfg(kani)]
 mod proofs;
-
-/// 勧めの関数。
-pub static APIS: [Api; 1] = [api!(Msacm32, "acmFormatSuggest", acm_format_suggest, loads Unmeasured)];
+#[cfg(test)]
+mod tests;
 
 /// ACM_FORMATSUGGESTF_WFORMATTAG・NCHANNELS・NSAMPLESPERSEC・WBITSPERSAMPLE。
 const SUGGEST_TAG: u32 = 0x0001_0000;
@@ -207,20 +204,28 @@ fn written(answer: Result<Vec<u8>, Refusal>) -> Written {
     }
 }
 
-/// アプリが足した駆動部と並んで聞かれる、Windows に入っている駆動部の答え。
-///
-/// # 契約
-/// - 拒む: 読めない形式は `End`。Windows の駆動部も扱う元が、扱わない形式なら `End`
-/// - 後: 元の種類 `source` と求めた種類 `wished` の両方を扱う駆動部が無ければ `None`、他は [`search`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Asked, u32, Option<u32>) -> Result<Option<_>, End>)]
-pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: Asked, source: u32, wished: Option<u32>) -> Result<Option<Written>, End> {
+/// acmFormatSuggest の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Question {
+    /// HACMDRIVER。
+    handle: u32,
+    /// 元の形式。
+    from: u32,
+    /// 写す先とバイト数。
+    to: u32,
+    room: u32,
+    /// fdwSuggest。
+    flags: u32,
+}
+
+/// アプリが足した駆動部と並んで聞かれる、Windows に入っている駆動部の答え。元の種類 `source` と求めた種類 `wished` の両方を扱う駆動部が無ければ `None`。
+fn beside(guest: &mut Guest<'_>, question: Question, source: u32, wished: Option<u32>) -> Result<Option<Written>, Halt> {
     let both = every().into_iter().any(|(_, driver)| driver.size(Some(source)).is_some() && (wished.is_none() || driver.size(wished).is_some()));
     if !both {
         return Ok(None);
     }
-    let source = Source::read(ctx, api, asked.from)?;
-    let mut wish = wish(ctx, asked.to, asked.room, asked.flags)?;
+    let source = Source::read(guest, Va::new(question.from))?;
+    let mut wish = wish(guest, Va::new(question.to), question.room, question.flags)?;
     wish.tag = wished.and_then(|tag| u16::try_from(tag).ok());
     Ok(Some(written(search(&source, &wish))))
 }
@@ -228,47 +233,101 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
 /// acmFormatSuggest。
 ///
 /// # 契約
-/// - 拒む: 扱わない元の形式、読めないか書けない形式なら `End`
-/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は [`asked`] か [`search`] の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
-fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, flags): (AcmHandle, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "acmFormatSuggest";
-    if flags.0 & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
-        return Ok(Reply::Return(INVALFLAG));
+/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。足した駆動部が関われば聞く手順を頼み、他は勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。扱わない元の形式と、読めないか書けない形式は扱わない @test(prop_the_suggestion_answers_for_any_arguments) @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
+pub type Suggest = Driven<SuggestCall>;
+
+/// [`Suggest`] の中身。
+pub enum SuggestCall {}
+
+impl Call for SuggestCall {
+    type State<'a> = View<'a>;
+    type Args = (AcmHandle, Va, Va, DataLength, Flags);
+
+    fn start(mut view: View<'_>, (handle, from, to, room, flags): Self::Args) -> Result<Turn, Halt> {
+        if flags.0 & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
+            return Ok(Step::Done(Answer::new(INVALFLAG)));
+        }
+        if from.get() == 0 || to.get() == 0 {
+            return Ok(Step::Done(Answer::new(INVALPARAM)));
+        }
+        let driver = view.handles.opened(handle.0);
+        if driver.is_none() && handle.0 != 0 && !view.handles.opened_own.contains_key(&handle.0) {
+            return Ok(Step::Done(Answer::new(INVALHANDLE)));
+        }
+        let question = Question { handle: handle.0, from: from.get(), to: to.get(), room: room.0, flags: flags.0 };
+        if driver.is_none()
+            && let Some(turn) = own(&mut view.guest, view.handles, question)?
+        {
+            return Ok(turn);
+        }
+        built_in(view, driver, question)
     }
-    if from.get() == 0 || to.get() == 0 {
-        return Ok(Reply::Return(INVALPARAM));
-    }
-    let state = &ctx.dll().handles;
-    let driver = state.opened(handle.0);
-    if driver.is_none() && handle.0 != 0 && !state.opened_own.contains_key(&handle.0) {
-        return Ok(Reply::Return(INVALHANDLE));
-    }
-    if driver.is_none()
-        && let Some(reply) = own::suggest(ctx, API, Asked { handle: handle.0, from: from.get(), to: to.get(), room: room.0, flags: flags.0 })?
-    {
-        return Ok(reply);
-    }
+}
+
+/// 足した駆動部が関わらないときの答え。
+fn built_in(mut view: View<'_>, driver: Option<&AcmDriver>, Question { from, to, room, flags, .. }: Question) -> Result<Turn, Halt> {
+    let (from, to) = (Va::new(from), Va::new(to));
     // 求めた種類が 0 なら、管理は駆動部にも元の形式にも聞かずに断る。
-    if flags.0 & SUGGEST_TAG != 0 && own::short(ctx, API, to.get())? == 0 {
-        return Ok(Reply::Return(INVALPARAM));
+    if flags & SUGGEST_TAG != 0 && short(&mut view.guest, to)? == 0 {
+        return Ok(Step::Done(Answer::new(INVALPARAM)));
     }
-    let source = Source::read(ctx, API, from.get())?;
-    load(ctx)?;
-    let wish = wish(ctx, to.get(), room.0, flags.0)?;
+    let source = Source::read(&mut view.guest, from)?;
+    let mut clears = !std::mem::replace(&mut view.handles.loaded, true);
+    let wish = wish(&mut view.guest, to, room, flags)?;
     let answer = if let Some(driver) = driver {
-        asked(ctx, driver, &source, &wish)?
+        let (answer, used) = asked(driver, &source, &wish);
+        clears |= used;
+        answer
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().handles.own_largest(None)).absent_default(Absent::Empty) {
-            return Ok(Reply::Return(INVALPARAM));
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room < Place::largest(None).max(view.handles.own_largest(None)).absent_default(Absent::Empty) {
+            return Ok(Step::Done(answered(clears, INVALPARAM)));
         }
-        ctx.set_last_error(WinError::SUCCESS)?;
+        clears = true;
         search(&source, &wish)
     };
     let (answer, writes) = written(answer);
     for (at, bytes) in writes {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(Block(to.get()).field(Offset(at))), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
+        put(&mut view.guest, Va::new(Block(to.get()).field(Offset(at))), &bytes)?;
     }
-    Ok(Reply::Return(answer))
+    Ok(Step::Done(answered(clears, answer)))
+}
+
+/// 足した駆動部が関わるときの一手。開いた駆動部を決めず、扱う足した駆動部も無ければ `None`。
+///
+/// PCM の元の種類を決めない問いは PCM を求めるものとして始める。
+fn own(guest: &mut Guest<'_>, handles: &Handles, question: Question) -> Result<Option<Turn>, Halt> {
+    let Question { handle, from, to, room, flags } = question;
+    if handles.added.is_empty() {
+        return Ok(None);
+    }
+    let (source, given) = shape(guest, Va::new(from))?;
+    let wished = if flags & SUGGEST_TAG == 0 { None } else { Some(short(guest, Va::new(to))?) };
+    let ask = |asked: Suggestion| Some(Step::Ask(Drive(drivers::Operation::Suggest(asked)), ()));
+    if handle != 0 {
+        let Some(whom) = handles.own_opened(handle) else { return Ok(None) };
+        let open = handles.opened_own.get(&handle).map(|open| open.whom).absent(Absent::NotFound, whom);
+        let Some(size) = handles.own_named(handle).and_then(|added| added.size(wished)) else { return Ok(Some(Step::Done(Answer::new(NOTPOSSIBLE)))) };
+        if wished.is_none() && room < size {
+            return Ok(Some(Step::Done(Answer::new(INVALPARAM))));
+        }
+        let sizer = wished.map(|tag| (whom, tag));
+        return Ok(ask(Suggestion { from, given, to, room, flags, sizer, before: vec![open], built_in: None, after: Vec::new(), searching: false, implied: false }));
+    }
+    let implied = wished.is_none() && source == u32::from(TAG_PCM);
+    let (wished, flags) = if implied { (Some(source), flags | SUGGEST_TAG) } else { (wished, flags) };
+    let whoms = |global: bool| -> Vec<Whom> { handles.both(global, Pair { from: source, to: wished }).into_iter().map(|(_, whom)| whom).collect() };
+    let (before, after) = (whoms(false), whoms(true));
+    if before.is_empty() && after.is_empty() {
+        return Ok(None);
+    }
+    let sizer = wished.and_then(|tag| match handles.describer(tag) {
+        Pick::Own(whom) => Some((whom, tag)),
+        Pick::Other => None,
+    });
+    if wished.is_none() && room < Place::largest(None).max(handles.own_largest(None)).absent_default(Absent::Empty) {
+        return Ok(Some(Step::Done(Answer::new(INVALPARAM))));
+    }
+    let built_in = beside(guest, Question { handle, from, to, room, flags }, source, wished)?;
+    Ok(ask(Suggestion { from, given, to, room, flags, sizer, before, built_in, after, searching: true, implied }))
 }

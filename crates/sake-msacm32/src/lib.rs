@@ -4,11 +4,9 @@
 extern crate flux_core;
 
 pub mod driver;
-mod format;
 mod needs;
 pub mod own;
 pub mod stream;
-pub mod suggest;
 mod view;
 
 use sake_save::Save;
@@ -54,7 +52,6 @@ const DEPARTING: Departing = Departing {
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &driver::APIS,
     &stream::APIS,
-    &suggest::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Msacm32 {}
