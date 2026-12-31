@@ -2,7 +2,9 @@
 
 mod mastering;
 pub(super) use self::mastering::{create_mastering_voice, create_mastering_voice_legacy, mastered};
-use super::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
+use sake_xaudio2_core::queries::VoiceCase;
+pub(super) use sake_xaudio2_core::voice::{NO_PITCH, NO_SRC};
+use sake_xaudio2_core::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
 use sake::guest::{Item, Va};
 use sake::win::Reply;
@@ -23,10 +25,6 @@ use super::state::{Generation, Xaudio2, caller, owner, time};
 use super::{REFUSED, S_OK, vtables};
 use sake_xaudio2_core::engine::Caller;
 
-/// XAUDIO2_VOICE_NOPITCH。
-pub(super) const NO_PITCH: u32 = 2;
-/// XAUDIO2_VOICE_NOSRC。
-pub(super) const NO_SRC: u32 = 4;
 /// XAUDIO2_VOICE_USEFILTER。
 pub(super) const USE_FILTER: u32 = 8;
 /// XAUDIO2_SEND_USEFILTER。
@@ -139,7 +137,7 @@ pub(super) fn sends_at(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: 
     match ctx.dll().instance(engine)?.engine.sends(sender, asked) {
         Ok(sends) => Ok(Ok(sends)),
         Err(SendsError::Refused) => refused,
-        Err(SendsError::NotVoice) => Err(unsupported(api, Xaudio2Case::NotVoice)),
+        Err(SendsError::NotVoice) => Err(unsupported(api, VoiceCase::NotVoice)),
     }
 }
 

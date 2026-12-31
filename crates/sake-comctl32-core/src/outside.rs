@@ -31,6 +31,10 @@ pub enum Function {
     BeginBuffered,
     /// uxtheme の EndBufferedPaint。
     EndBuffered,
+    /// LoadCursorW。
+    LoadCursor,
+    /// SetCursor。
+    SetCursor,
 }
 
 /// 関数のある DLL。
@@ -68,6 +72,8 @@ impl Function {
             Self::OffsetOrigin => "OffsetWindowOrgEx",
             Self::BeginBuffered => "BeginBufferedPaint",
             Self::EndBuffered => "EndBufferedPaint",
+            Self::LoadCursor => "LoadCursorW",
+            Self::SetCursor => "SetCursor",
         }
     }
 
@@ -80,7 +86,7 @@ impl Function {
         match self {
             Self::OffsetOrigin => Library::Gdi32,
             Self::BeginBuffered | Self::EndBuffered => Library::Uxtheme,
-            Self::CreateWindow | Self::DefaultProcedure | Self::Send | Self::SetPos | Self::Invalidate | Self::BeginPaint | Self::EndPaint | Self::GetParent | Self::GetControlId | Self::SetParent | Self::MapPoints => Library::User32,
+            Self::CreateWindow | Self::DefaultProcedure | Self::Send | Self::SetPos | Self::Invalidate | Self::BeginPaint | Self::EndPaint | Self::GetParent | Self::GetControlId | Self::SetParent | Self::MapPoints | Self::LoadCursor | Self::SetCursor => Library::User32,
         }
     }
 }

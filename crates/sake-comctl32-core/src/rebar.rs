@@ -10,13 +10,15 @@ use sake_save::Save;
 
 pub mod calls;
 mod frame;
+mod hit;
 mod notices;
 pub mod paint;
 #[cfg(test)]
 mod tests;
 
-pub use frame::{client_width, framed, outer_height, outer_size};
-pub use notices::{Notice, auto_break, child_size, height_change, information, placing};
+pub use hit::{Hit, hit};
+pub use frame::{client_width, etched, framed, outer_height, outer_size};
+pub use notices::{Drawing, Notice, PREERASE, PREPAINT, auto_break, child_size, custom_draw, height_change, information, mouse, placing, released_capture};
 
 /// 帯の幅に足す画素。
 const BAND_EXTRA: i32 = 4;

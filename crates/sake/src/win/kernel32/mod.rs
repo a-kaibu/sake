@@ -71,6 +71,7 @@ pub use sake_kernel32_core::thread::settings;
 pub mod stat;
 pub(in crate::win) mod slots;
 pub mod fiber;
+pub mod fiber_slots;
 pub mod fls;
 pub mod sync;
 pub mod lockex;

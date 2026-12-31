@@ -1,6 +1,6 @@
 //! 声の効果 (XAPO) の方法。
 
-use super::args::{ByteCount, EffectIndex, OperationArg, VoiceRef};
+use sake_xaudio2_core::args::{ByteCount, EffectIndex, OperationArg, VoiceRef};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
