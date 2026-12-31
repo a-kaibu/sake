@@ -3,6 +3,8 @@
 use sake_geom::Point;
 use sake_geom::Size;
 
+use super::crossing::{Crossing, Mode};
+use super::grab::Held;
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use crate::keyboard::{SHIFT, Stroke};
@@ -43,11 +45,13 @@ impl Server {
         if at != self.pointer.at {
             self.pointer.at = at;
             self.retarget(Mode::Normal);
-            if let Some((event, child)) = self.receiver(target, mask::MOTION) {
-                for client in self.listeners(event, mask::MOTION) {
-                    self.pointer_event(client, (6, 0), Delivery { event, child, state: 0 });
-                }
-            }
+            self.grabbable(self.grabs.pointer, target, mask::MOTION, (6, 0), 0);
+        }
+        // 掴んでいる間は、押しても新しく掴まない。
+        if self.grabs.pointer.is_some() {
+            self.grabbable(self.grabs.pointer, target, mask::BUTTON_PRESS, (4, 1), 0);
+            self.grabbable(self.grabs.pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
+            return Ok(());
         }
         let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS) else { return Ok(()) };
         // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
@@ -63,8 +67,8 @@ impl Server {
         Ok(())
     }
 
-    /// `stroke` のキーを打つ。入力の焦点は PointerRoot なので、ポインタのある所のウィンドウが受ける。`time` は出来事の時刻
-    /// (ミリ秒)。
+    /// `stroke` のキーを打つ。入力の焦点は PointerRoot なので、ポインタのある所のウィンドウが受ける (キーボードを掴んでいれば
+    /// 掴みの決まりで受ける)。`time` は出来事の時刻 (ミリ秒)。
     pub fn type_stroke(&mut self, stroke: Stroke, time: u32) {
         self.time = time;
         if stroke.shifted() {
@@ -83,82 +87,24 @@ impl Server {
             Key::Down => (2, mask::KEY_PRESS),
             Key::Up => (3, mask::KEY_RELEASE),
         };
-        let Some((event, child)) = self.receiver(self.windows.at(self.pointer.at), events) else { return };
-        for client in self.listeners(event, events) {
-            self.pointer_event(client, (number, code), Delivery { event, child, state });
-        }
+        self.grabbable(self.grabs.keyboard, self.windows.at(self.pointer.at), events, (number, code), state);
     }
 
-    /// ポインタのある一番深いウィンドウを調べ直し、変わっていれば出入りを知らせる。
-    pub(super) fn retarget(&mut self, mode: Mode) {
-        let now = self.windows.at(self.pointer.at);
-        let before = self.pointer.within;
-        self.pointer.within = now;
-        self.cross(before, now, Crossing { mode, state: 0 });
-    }
-
-    /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events)。
-    fn cross(&mut self, from: WindowId, to: WindowId, crossing: Crossing) {
-        if from == to {
+    /// `source` のあるところで起きた入力の出来事 `code` を届ける。`grab` があれば、掴みの決まりで掴んだ接続にだけ届ける
+    /// (Xorg の `DeliverGrabbedEvent`)。
+    fn grabbable(&mut self, grab: Option<Held>, source: WindowId, events: EventMask, code: (u8, u8), state: u16) {
+        let Some(grab) = grab else {
+            if let Some((event, child)) = self.receiver(source, events) {
+                for client in self.listeners(event, events) {
+                    self.pointer_event(client, code, Delivery { event, child, state });
+                }
+            }
             return;
-        }
-        let up = self.windows.lineage(from);
-        let down = self.windows.lineage(to);
-        // 共通の先祖より下の、`from` の側 (下から) と `to` の側 (下から)。
-        let mut left = Vec::new();
-        for &id in &up {
-            if down.contains(&id) {
-                break;
-            }
-            left.push(id);
-        }
-        let mut entered = Vec::new();
-        for &id in &down {
-            if up.contains(&id) {
-                break;
-            }
-            entered.push(id);
-        }
-        // detail: Ancestor 0、Virtual 1、Inferior 2、Nonlinear 3、NonlinearVirtual 4。
-        let linear = left.is_empty() || entered.is_empty();
-        if left.is_empty() {
-            self.crossing(from, Edge { code: 8, detail: 2, child: None }, crossing);
-        }
-        for (at, &id) in left.iter().enumerate() {
-            self.crossing(id, Edge::along(&left, at, linear, 8), crossing);
-        }
-        for (at, &id) in entered.iter().enumerate().rev() {
-            self.crossing(id, Edge::along(&entered, at, linear, 7), crossing);
-        }
-        if entered.is_empty() {
-            self.crossing(to, Edge { code: 7, detail: 2, child: None }, crossing);
-        }
-    }
-
-    fn crossing(&mut self, window: WindowId, edge: Edge, crossing: Crossing) {
-        let events = if edge.code == 7 { mask::ENTER } else { mask::LEAVE };
-        let at = self.pointer.at;
-        let origin = self.windows.origin(window);
-        let time = self.time;
-        for client in self.listeners(window, events) {
-            self.event(client, edge.code, edge.detail, |out| {
-                out.u32(time)
-                    .u32(ROOT.0)
-                    .u32(window.0)
-                    .u32(WindowId::or_none(edge.child))
-                    .i16(at.x)
-                    .i16(at.y)
-                    .i16(at.x.saturating_sub(origin.x))
-                    .i16(at.y.saturating_sub(origin.y))
-                    .u16(crossing.state)
-                    .u8(match crossing.mode {
-                        Mode::Normal => 0,
-                        Mode::Grab => 1,
-                        Mode::Ungrab => 2,
-                    })
-                    // 入力の焦点は PointerRoot なので、どのウィンドウも焦点の中。同じ画面の旗と合わせて 3。
-                    .u8(3)
-            });
+        };
+        let own = self.receiver(source, events).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
+        let chosen = grab.events.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
+        if let Some((event, child)) = own.or(chosen) {
+            self.pointer_event(grab.client, code, Delivery { event, child, state });
         }
     }
 
@@ -203,42 +149,6 @@ impl Server {
 enum Key {
     Down,
     Up,
-}
-
-/// 出入りの理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mode {
-    Normal,
-    Grab,
-    Ungrab,
-}
-
-#[derive(Clone, Copy)]
-struct Crossing {
-    mode: Mode,
-    state: u16,
-}
-
-/// 出入りの出来事の、ウィンドウごとに違う欄。
-#[derive(Clone, Copy)]
-struct Edge {
-    code: u8,
-    detail: u8,
-    child: Option<WindowId>,
-}
-
-impl Edge {
-    /// ポインタの側から数えて `at` 番目のウィンドウの出入り。`path` は共通の先祖より下の道で、下から。`linear` は片方が他方の
-    /// 子孫であること。
-    fn along(path: &[WindowId], at: usize, linear: bool, code: u8) -> Edge {
-        let detail = match (at, linear) {
-            (0, true) => 0,
-            (_, true) => 1,
-            (0, false) => 3,
-            (_, false) => 4,
-        };
-        Edge { code, detail, child: at.checked_sub(1).and_then(|below| path.get(below)).copied() }
-    }
 }
 
 /// ボタンとキーの出来事の届け先。

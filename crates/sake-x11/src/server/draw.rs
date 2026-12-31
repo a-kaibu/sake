@@ -6,7 +6,7 @@ use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, PixmapId, WindowId};
 use super::resource::Context;
-use super::input::Mode;
+use super::crossing::Mode;
 use super::window::mask;
 use super::{Code, Fail, Server};
 use crate::font;
@@ -193,6 +193,7 @@ impl Server {
             })
             .collect();
         let preserved = change(self);
+        self.release_unviewable();
         // Xorg は、覆われ方を全て知らせてから `Expose` を送る。
         for id in self.windows.subtree(super::ROOT) {
             self.notice_visibility(id);

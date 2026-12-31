@@ -3,7 +3,7 @@
 use sake_ordered::BTreeMap as Map;
 
 use super::id::WindowId;
-use super::{Client, Fail, Server};
+use super::{Client, Code, Fail, Server};
 use crate::atom::Atom;
 use crate::wire::Fields;
 
@@ -11,7 +11,7 @@ use crate::wire::Fields;
 const HALF: u32 = 0x8000_0000;
 
 /// `time` が `than` より後か。時刻は 32 ビットを巡る。
-const fn later(time: u32, than: u32) -> bool {
+pub(super) const fn later(time: u32, than: u32) -> bool {
     let ahead = time.wrapping_sub(than);
     ahead != 0 && ahead <= HALF
 }
@@ -83,6 +83,28 @@ impl Server {
         self.atom(atom)?;
         let owner = self.selections.0.get(&atom).and_then(|selection| selection.owner).map(|(window, _)| window);
         self.reply(client, 0, |out| out.u32(WindowId::or_none(owner)));
+        Ok(())
+    }
+
+    /// ConvertSelection: 選択の持ち主へ SelectionRequest (30) を届ける。持ち主が無ければ、頼んだ接続へ property が None の
+    /// SelectionNotify (31) を返す。どちらも、出来事の印を問わずに届き、時刻は要求のまま。
+    pub(super) fn convert_selection(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let requestor = WindowId(fields.u32()?);
+        let [selection, target, property] = [Atom(fields.u32()?), Atom(fields.u32()?), Atom(fields.u32()?)];
+        let time = fields.u32()?;
+        fields.done()?;
+        self.window(requestor)?;
+        // Xorg は、どのアトムが正しくなくても、誤りの値に property を載せる。
+        let named = |atom| self.atom(atom).map(|_| ()).map_err(|_| Fail::Error(Code::Atom, property.0));
+        named(selection)?;
+        named(target)?;
+        if property.0 != 0 {
+            named(property)?;
+        }
+        match self.selections.0.get(&selection).and_then(|selection| selection.owner) {
+            Some((owner, holder)) => self.event(holder, 30, 0, |out| out.u32(time).u32(owner.0).u32(requestor.0).u32(selection.0).u32(target.0).u32(property.0)),
+            None => self.event(client, 31, 0, |out| out.u32(time).u32(requestor.0).u32(selection.0).u32(target.0).u32(0)),
+        }
         Ok(())
     }
 }
