@@ -1,41 +1,44 @@
 //! 作れる画素の形式の表と、記述の形式との照合。規則は Windows 実機の出力 (guest/ddformat.golden) で確かめる。
 
-use super::desc::{FORMAT_LEN, PixelFormat};
+use crate::wire::{FORMAT_LEN, PixelFormat};
 use sake_raster::surface::plane::{Cell, Format};
 use sake_raster::pixels::Masks;
 
-pub(super) const DDPF_RGB: u32 = 0x40;
+/// DDPF_RGB。
+pub const DDPF_RGB: u32 = 0x40;
 const DDPF_ALPHA: u32 = 0x2;
-pub(super) const DDPF_FOURCC: u32 = 0x4;
+/// DDPF_FOURCC。
+pub const DDPF_FOURCC: u32 = 0x4;
 /// ビデオメモリの行の幅の単位。
-pub(super) const VIDEO_ALIGN: u32 = 128;
+pub const VIDEO_ALIGN: u32 = 128;
 
 /// 画素の形式を作れる場所と種類。
 #[derive(Clone, Copy)]
-pub(super) struct Offers {
+pub struct Offers {
     /// システムメモリの DDSCAPS_OFFSCREENPLAIN。
-    pub(super) plain: bool,
+    pub plain: bool,
     /// システムメモリの DDSCAPS_TEXTURE。
-    pub(super) texture: bool,
+    pub texture: bool,
     /// ビデオメモリの DDSCAPS_OFFSCREENPLAIN の行の幅の単位。
-    pub(super) video_plain: Option<u32>,
+    pub video_plain: Option<u32>,
     /// ビデオメモリの DDSCAPS_TEXTURE。
-    pub(super) video_texture: bool,
+    pub video_texture: bool,
     /// ビデオメモリの DDSCAPS_3DDEVICE。
-    pub(super) target: bool,
+    pub target: bool,
 }
 
 /// 画素の形式一つ。
 #[derive(Clone, Copy)]
-pub(super) struct Known {
+pub struct Known {
     /// DDPF_* の旗。
     flags: u32,
     four_cc: u32,
     bits: u32,
     masks: [u32; 4],
     /// 画素のメモリに置く形式。
-    pub(super) format: Format,
-    pub(super) offers: Offers,
+    pub format: Format,
+    /// 作れる場所。
+    pub offers: Offers,
 }
 
 const NOWHERE: Offers = Offers { plain: false, texture: false, video_plain: None, video_texture: false, target: false };
@@ -51,7 +54,8 @@ const MOST: Offers = Offers { video_plain: Some(VIDEO_ALIGN), video_texture: tru
 const ALL: Offers = Offers { target: true, ..MOST };
 
 /// 赤・緑・青・α のマスク。
-pub(super) const fn colors(masks: Masks, alpha: u32) -> [u32; 4] {
+#[must_use]
+pub const fn colors(masks: Masks, alpha: u32) -> [u32; 4] {
     let [red, green, blue] = masks.words();
     [red, green, blue, alpha]
 }
@@ -108,7 +112,7 @@ const KNOWN: [Known; 34] = [
 const NV12: Known = four(*b"NV12", Cell::Planar, Offers { video_plain: Some(256), ..NOWHERE });
 
 /// 形式を指定しない面の形式 (表示の形式)。
-pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: DDPF_RGB, four_cc: 0, bits: 32, masks: colors(Masks::RGB888, 0) };
+pub const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: DDPF_RGB, four_cc: 0, bits: 32, masks: colors(Masks::RGB888, 0) };
 
 /// 記述の求める画素の形式。
 ///
@@ -117,7 +121,8 @@ pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: D
 /// # 契約
 /// - 拒む: どの行とも違えば `None`
 /// - 後: 同じ形式の行 @test(sake::guests ddformat::the_default_host_matches_windows)
-pub(super) fn known(asked: &PixelFormat) -> Option<Known> {
+#[must_use]
+pub fn known(asked: &PixelFormat) -> Option<Known> {
     let PixelFormat { size: _, flags, four_cc, bits, masks: [red, green, blue, alpha] } = *asked;
     let coded = flags & DDPF_FOURCC != 0;
     let alpha = if flags & !DDPF_RGB == 0 || flags == DDPF_ALPHA { 0 } else { alpha };
