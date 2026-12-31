@@ -1,7 +1,7 @@
-//! SID のバイトの並び (`sid_bytes`・`sid_len`) とトークンの所属 (`token_member`) の性質。ゲストのメモリの読み書きとヒープ、
+//! SID のバイトの並び (`sid_bytes`・`len`) とトークンの所属 (`token_member`) の性質。ゲストのメモリの読み書きとヒープ、
 //! Windows 実機との照合は guest/sidcheck.c の縦断試験。
 
-use super::{sid_bytes, sid_len, token_member};
+use super::{len, sid_bytes, token_member};
 
 /// どの権限・数・部分でも、8 以下なら頭と部分を並べ、9 以上は断る。
 #[kani::proof]
@@ -14,7 +14,7 @@ fn advapi_sid_layout() {
         None => assert!(count > 8),
         Some(bytes) => {
             assert!(count <= 8);
-            assert_eq!(sid_len(count), 8 + 4 * usize::from(count));
+            assert_eq!(len(count), 8 + 4 * usize::from(count));
             assert_eq!(bytes[0], 1);
             assert_eq!(bytes[1], count);
             assert_eq!(&bytes[2..8], &authority);

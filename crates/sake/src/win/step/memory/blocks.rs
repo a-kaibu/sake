@@ -42,6 +42,10 @@ impl<D: DllState> Blocks for Ctx<'_, '_, D> {
         Ok(self.whole().0.free_process_block(start))
     }
 
+    fn size(&mut self, start: u32) -> Result<Option<u32>, Halt> {
+        Ok(self.heap_size(start))
+    }
+
     fn keep_error(&mut self, error: WinError) -> Result<(), Halt> {
         let thread = self.thread();
         let (win, env) = self.whole();
