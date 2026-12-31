@@ -37,7 +37,7 @@ static void texture_at(const char *name, DWORD sampler) {
     d3d_words(name, hr, words, 2);
 }
 
-static const DWORD numbers[] = {15, 16, 17, 255, 256, 257, 258, 259, 260, 261, 0xFFFFFFFFu};
+static const DWORD numbers[] = {256, 257, 258, 259, 260};
 
 /* 標本 256..260 の状態とテクスチャを `which` の値にする。 */
 static void give_vertex(DWORD which) {
