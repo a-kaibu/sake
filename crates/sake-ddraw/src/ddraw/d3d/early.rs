@@ -4,7 +4,7 @@
 //! 参照は面が数える (guest/d3d6make.golden)。
 
 mod states;
-pub(in crate::ddraw) use states::set_render_state_early;
+pub(in crate::ddraw) use states::set_state;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
@@ -18,8 +18,6 @@ use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::matrices::Matrices;
 use sake_ddraw_core::tracking::{Counts, Executed};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state};
-use sake_num::Clamped;
-use sake::win::args::{Number, ValueType};
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};

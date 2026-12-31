@@ -15,15 +15,15 @@ mod classes;
 pub mod api;
 mod ask;
 mod attach;
-mod clippers; mod cover; mod effects; mod lock; mod screen;
+mod cover; mod effects; mod lock; mod screen;
 pub(crate) mod drivers;
+mod hosted;
 mod make;
 pub(crate) mod faces;
 mod lineup;
 pub(crate) 
 mod needs;
 pub mod d3d;
-pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
 mod refs;

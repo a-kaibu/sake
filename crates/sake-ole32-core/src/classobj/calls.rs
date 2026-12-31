@@ -20,6 +20,7 @@ use crate::activate::class::Context;
 use crate::cases::Ole32Case;
 use crate::classes::{Check, Clsid, Terms, check};
 use crate::guid::calls::{E_INVALIDARG, S_OK, read_guid};
+use crate::out::give_pointer;
 use crate::registry::Registry;
 use crate::request::{Request, Told};
 
@@ -129,13 +130,13 @@ fn unregister(state: &mut Registry<'_>, (cookie,): (Number,)) -> Result<Flow, Ha
     }
 }
 
-fn obtain(state: &mut Registry<'_>, (clsid, context, server, iid, out): (Va, ValueType, Va, Va, Va)) -> Result<Flow, Halt> {
+fn obtain(state: &mut Registry<'_>, (clsid, context, server, iid, out): (Va, ValueType, Va, Va, WordOut)) -> Result<Flow, Halt> {
     let initialized = state.com.initialized(state.thread);
     let first = state.com.first_activation();
-    if server.get() != 0 || out.get() == 0 {
+    if server.get() != 0 || out.at().get() == 0 {
         return Err(refused(Ole32Case::ClassArguments));
     }
-    give(&mut state.guest, out, 0)?;
+    give_pointer(&mut state.guest, out, 0)?;
     if !initialized {
         return Ok(Step::Done(if first { Answer::fail(WinError::SUCCESS, CO_E_NOTINITIALIZED) } else { Answer::new(CO_E_NOTINITIALIZED) }));
     }
@@ -147,7 +148,7 @@ fn obtain(state: &mut Registry<'_>, (clsid, context, server, iid, out): (Va, Val
             WinError::INVALID_PARAMETER
         }
         Context::InProcess => {
-            if let Some(flow) = take(state, &class, Wanted::Object(Instance { iid, out: WordOut::narrow(out) }))? {
+            if let Some(flow) = take(state, &class, Wanted::Object(Instance { iid, out }))? {
                 return Ok(flow);
             }
             refuse_proxy(state, &class, context)?;
@@ -195,5 +196,5 @@ class_operation!(
 
 class_operation!(
     /// `CoGetClassObject(クラス, 文脈, サーバ, IID, 出力先)`。
-    CoGetClassObject, (Va, ValueType, Va, Va, Va), obtain
+    CoGetClassObject, (Va, ValueType, Va, Va, WordOut), obtain
 );

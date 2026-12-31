@@ -20,7 +20,7 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::device::{create_device, load, get_device_caps};
+pub(super) use self::device::{create_device, load};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
 

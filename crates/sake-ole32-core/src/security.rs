@@ -8,7 +8,8 @@
 //! - 最後のエラーは、COM の初期化ごとの一回目の呼び出しと、口の数 0 の成功で 0、0x8 (APPID) の成功で ERROR_MOD_NOT_FOUND。
 
 use sake_save::Save;
-use sake_winapi::args::Number;
+use sake_winapi::args::{Number, Psd};
+use sake_winapi::portable::AuthServicesAt;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer as Told, Halt};
@@ -153,18 +154,18 @@ pub struct Securing<'a> {
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn co_initialize_security(state: Securing<'_>, (descriptor, count, services, reserved, level, impersonation, _list, capabilities, reserved_last): (Va, Number, Va, Number, Number, Number, Va, Number, Number)) -> Result<Told, Halt> {
+pub fn co_initialize_security(state: Securing<'_>, (descriptor, count, services, reserved, level, impersonation, _list, capabilities, reserved_last): (Psd, Number, AuthServicesAt, Va, Number, Number, Va, Number, Va)) -> Result<Told, Halt> {
     if !state.initialized {
         return Ok(Told::new(CO_E_NOTINITIALIZED));
     }
-    if descriptor.get() != 0 {
+    if descriptor.0 != 0 {
         return Err(Halt::Refused(Ole32Case::SecurityDescriptor.into()));
     }
     let count = count.0.cast_signed();
-    if count > 0 && services.get() != 0 {
+    if count > 0 && services.at().get() != 0 {
         return Err(Halt::Refused(Ole32Case::SecurityServices.into()));
     }
-    let request = Request { count, level: level.0, impersonation: impersonation.0, capabilities: capabilities.0, reserved: reserved.0 != 0 || reserved_last.0 != 0 };
+    let request = Request { count, level: level.0, impersonation: impersonation.0, capabilities: capabilities.0, reserved: reserved.get() != 0 || reserved_last.get() != 0 };
     let answer = state.security.initialize(request);
     Ok(match answer.last_error {
         None => Told::new(answer.result),

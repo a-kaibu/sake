@@ -17,7 +17,6 @@ use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
 use super::super::ask::query_interface_surface;
 use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, process_vertices, process_vertices_strided};
-use super::super::d3d::backdrop::{set_background_depth, set_background_depth2};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::load_texture;
 use super::super::d3d::early::{create_device_second, create_device_third};
@@ -190,7 +189,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", narrow pure(surfaces) transform_calls::light_elements)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", narrow pure(surfaces) viewport_calls::set_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", narrow pure(surfaces) viewport_calls::get_background)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", narrow step(surfaces) sake_ddraw_core::hosted::SetBackgroundDepth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", narrow pure(surfaces) backdrop_calls::get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", narrow pure(surfaces) unlink_viewports::add_light)),
@@ -198,7 +197,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", narrow pure(surfaces) viewport_calls::next_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", narrow pure(surfaces) viewport_calls::get_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", set_background_depth2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", narrow step(surfaces) sake_ddraw_core::hosted::SetBackgroundDepth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", narrow step(surfaces) face_calls::GetBackgroundDepth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
     ],
