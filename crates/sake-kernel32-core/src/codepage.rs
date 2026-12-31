@@ -276,7 +276,7 @@ pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 #[must_use]
 pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;
-    encode_into(units, CodePage::Japanese, true, default, None).bytes.into_vec()
+    encode_into(units, CodePage::Japanese, true, default, None).bytes.to_vec()
 }
 
 /// 932 の ANSI の性質: どの文字も一バイトか二バイトになり (変換できなければ既定の文字 `?`)、ASCII はそのまま。
