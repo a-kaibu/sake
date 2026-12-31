@@ -25,6 +25,9 @@ pub(in crate::shading) use self::kinds::Stack;
 
 mod volume;
 
+mod cube;
+pub(in crate::shading) use self::cube::Face;
+
 use sake_save::Save;
 use super::contents::Contents;
 use super::math;
@@ -133,6 +136,8 @@ impl Texture {
         // 2D の三つ目の座標は枚の番号で、段の選び方に入れない。
         let deep = self.surfaces.depth().map(|depth| f32::from(u16::clamped(depth))).absent(Absent::Omitted, 0.0);
         let lods = match level {
+            // 立方体の暗黙の段は向きの差から決める。
+            Level::Slopes if matches!(self.surfaces, Surfaces::Cube(..)) => cube::slopes(at, f32::from(first.width)),
             Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height), deep]),
             // 渡した段は、足す値を足す前に 1/256 の最も近い値にする (guest/d3d11volume.golden の flat_。足す値は切り捨て)。
             Level::Given(lods) => lods.map(|lod| (f32::from_bits(lod) * 256.0 + 0.5).floor() / 256.0),
@@ -146,13 +151,13 @@ impl Texture {
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
         for (lane, ((((u, v), w), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(w).zip(lods).zip(into).enumerate() {
-            let at = [*u, *v].map(f32::from_bits);
+            let (stack, at) = self.surfaces.spot([*u, *v, *w].map(f32::from_bits));
             let found = footprints.and_then(|found| found.get(lane).copied());
             let chosen = sampler.choose(match found {
                 Some(found) => found.lod,
                 None => lod,
             }, count);
-            let spot = Spot { stack: self.surfaces.stack(f32::from_bits(*w)), at, found };
+            let spot = Spot { stack, at, found };
             let value = match (sampler.reduction, reference.and_then(|reference| reference.get(lane).copied())) {
                 (Reduction::Compare(compare), Some(word)) => self.compared(bytes, sampler, spot, chosen, Against { compare, reference: f32::from_bits(word) }),
                 _ => self.lane(bytes, sampler, spot, chosen),
@@ -168,7 +173,9 @@ impl Texture {
     /// - 後: [`Texture::sample`] に同じ座標と段を渡した一つの画素の値 @test(chains_are_sampled_by_their_levels)
     pub(in crate::shading) fn point(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], lod: f32) -> Four<f32> {
         let count = u16::clamped(self.surfaces.count());
-        self.lane(bytes, sampler, Spot { stack: self.surfaces.stack(0.0), at, found: None }, sampler.choose(lod, count))
+        let [u, v] = at;
+        let (stack, at) = self.surfaces.spot([u, v, 0.0]);
+        self.lane(bytes, sampler, Spot { stack, at, found: None }, sampler.choose(lod, count))
     }
 
     /// 一つの座標の標本。
@@ -177,6 +184,9 @@ impl Texture {
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen) -> Four<f32> {
         let cut = self.truncates;
+        if let Stack::Cube(kind, faces, face) = at.stack {
+            return cube::sample(bytes, (kind, faces, face), at.at, sampler, chosen, cut);
+        }
         let edge = wide::filled(self.texels.present(), sampler.border);
         // 小さい値か大きい値を選ぶ取り方は、8 ビットの形でも単精度の値で選び、縁の色を 8 ビットに丸めない (guest/d3d11compare.golden)。
         let picked = matches!(sampler.reduction, Reduction::Minimum | Reduction::Maximum);
@@ -249,6 +259,8 @@ impl Texture {
             let levels = match stack {
                 Stack::Flat(levels) => levels,
                 Stack::Deep(levels, depth) => return volume::sample(bytes, levels.get(level).or(levels.last()).map(Vec::as_slice).absent(Absent::PastEnd, &[]), depth, at, blends, sampler, &load),
+                // 立方体は `lane` が先に分ける。
+                Stack::Cube(_, faces, face) => faces.get(face.index()).map(Vec::as_slice).absent(Absent::PastEnd, &[]),
             };
             let sheet = flat(levels.get(level).or(levels.last()).copied());
             match &found {
