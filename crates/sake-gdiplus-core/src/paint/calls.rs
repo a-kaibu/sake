@@ -18,7 +18,7 @@ use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
-use crate::objects::{answer, held, rows};
+use crate::objects::{Listed, answer, held, rows};
 use crate::paint::picture::calls::Picture;
 use crate::paint::ellipse::Ellipse;
 use crate::paint::filled;
@@ -215,10 +215,10 @@ drawing! {
 /// # 契約
 /// - 後: 描く先か筆か並びが NULL か、数が 1 より少なければ InvalidParameter @test(sake::guests gdipoutc::the_default_host_matches_windows)
 fn parse_fills(state: &mut State<'_>, (graphics, brush): (u32, u32), (at, count): (Va, i32), real: fn(u32) -> Real) -> Result<Result<Order, Status>, Halt> {
-    let Ok(count) = usize::try_from(count) else { return Ok(Err(Status::InvalidParameter)) };
-    if graphics == 0 || brush == 0 || at.get() == 0 || count == 0 {
-        return Ok(Err(Status::InvalidParameter));
-    }
+    let count = match (Listed { graphics, tool: brush, at, count }).items() {
+        Ok(count) => count,
+        Err(status) => return Ok(Err(status)),
+    };
     let rects = rows(&mut state.image.guest, at, count)?.into_iter().map(|rect: [u32; 4]| rect.map(real)).collect();
     Ok(Ok(Order::Rects { graphics, brush, rects }))
 }

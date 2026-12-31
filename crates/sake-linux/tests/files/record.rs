@@ -87,7 +87,7 @@ mod native {
         let mut record = String::new();
         let mut wrong = Vec::new();
         for lines in recorded() {
-            let (seen, identity) = bench.native(&lines).unwrap();
+            let (seen, identity) = bench.native(Abi::Arm64, &lines).unwrap();
             let kept = reading().unwrap();
             if record.is_empty() {
                 record = format!("identity {} {} reading {}\n", identity.user, identity.group, if kept == Reading::Relative { "relative" } else { "always" });

@@ -43,7 +43,7 @@ pub fn crypt_import_key(crypto: Crypto<'_>, args: (Hcrypt, Va, Capacity, Hcrypt,
 
 /// [`crypt_import_key`] の中身。
 fn import(mut crypto: Crypto<'_>, (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut)) -> Result<Answer, Stop> {
-    crypto.state.provider(provider)?;
+    crypto.state.keyed_provider(provider)?;
     if data.get() == 0 || size.0 == 0 || out.at().get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
@@ -138,7 +138,7 @@ pub fn crypt_verify_signature(crypto: Crypto<'_>, args: Verify) -> Result<Answer
 
 /// [`crypt_verify_signature`] の中身。
 fn verify(mut crypto: Crypto<'_>, (hash, signature, size, key, description, flags): Verify) -> Result<Answer, Stop> {
-    let named = crypto.state.hash(hash)?.1.algorithm().hash();
+    let named = crypto.state.keyed_hash(hash)?.1.algorithm().hash();
     let public = match crypto.state.key(key)? {
         AnyKey::Public(public) => public.clone(),
         AnyKey::Private(private) => private.public().ok_or_else(other)?,

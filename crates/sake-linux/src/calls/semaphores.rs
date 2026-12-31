@@ -68,6 +68,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let way = match self.abi {
                     Abi::I386 => Way::Direct,
                     Abi::Arm64 => Way::Wide,
+                    Abi::X64 => Way::Padded,
                 };
                 self.semaphore_control(ControlSet { set: low32(first), number: low32(second), command: low32(third), argument: fourth, way })
             }

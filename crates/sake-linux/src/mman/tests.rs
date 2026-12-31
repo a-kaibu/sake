@@ -229,13 +229,12 @@ fn a_static_pie_is_placed_by_its_own_length_and_then_aligned() {
 
 proptest! {
     #[test]
-    fn the_stack_limit_at_execution_bounds_new_mappings(soft in prop_oneof![0_u64..1 << 34, Just(UNLIMITED), any::<u64>()], arm64 in any::<bool>()) {
-        let abi = if arm64 { Abi::Arm64 } else { Abi::I386 };
+    fn the_stack_limit_at_execution_bounds_new_mappings(soft in prop_oneof![0_u64..1 << 34, Just(UNLIMITED), any::<u64>()], abi in prop_oneof![Just(Abi::I386), Just(Abi::Arm64), Just(Abi::X64)]) {
         let mut limits = sake_linux_core::limits::Limits::default();
         limits.set(STACK, Limit { soft, hard: UNLIMITED }, false).unwrap();
         let top = abi.mmap_base(limits.stack());
         prop_assert!(top <= abi.task_end().saturating_sub(128 << 20));
-        prop_assert_eq!(top == 0, arm64 && soft == UNLIMITED);
+        prop_assert_eq!(top == 0, abi == Abi::Arm64 && soft == UNLIMITED);
         prop_assert!(abi.mmap_base(StackLimit::default()) == abi.task_end().saturating_sub(128 << 20));
     }
 }

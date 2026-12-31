@@ -269,4 +269,9 @@ height=0x00000016
  band=0x00000001 left=0x00000002 top=0x00000000 right=0x0000001e bottom=0x00000016
  band=0x00000001 left=0x00000022 top=0x00000000 right=0x0000005a bottom=0x00000016
  info=0x00000001 cxmin=0x0000001e cymin=0x00000015 cx=0x000003e8 header=0x00000000
+== painted
+ncpaint.whole=0x00000000
+ncpaint.region=0x00000000
+erase=0x00000001 pixel=0x00ffffff
+paint=0x00000000
 comboex6: end

@@ -264,7 +264,7 @@ const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
 pub(crate) const fn read_executes(abi: Abi, mark: StackMark) -> bool {
     match (abi, mark) {
         (Abi::I386, StackMark::Absent) => true,
-        (Abi::I386, StackMark::Executable | StackMark::Data) | (Abi::Arm64, StackMark::Absent | StackMark::Executable | StackMark::Data) => false,
+        (Abi::I386, StackMark::Executable | StackMark::Data) | (Abi::Arm64 | Abi::X64, StackMark::Absent | StackMark::Executable | StackMark::Data) => false,
     }
 }
 

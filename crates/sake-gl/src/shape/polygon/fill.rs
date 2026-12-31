@@ -1,5 +1,6 @@
 //! 多角形の中と縁を塗る。
 
+use crate::state::unit_coords;
 use super::*;
 
 impl Painter<'_> {
@@ -67,19 +68,19 @@ impl Painter<'_> {
         let seen = if dressed { cut(&scaled(corners, self.scales())) } else { cut(corners) };
         let Some((first, rest)) = seen.corners.split_first().filter(|_| seen.crossings <= 2) else { return };
         let rounding = if dressed { Rounding::Scaled } else if mixed { Rounding::Span } else { self.span() };
-        let quick = self.pen.cloth().filter(|_| self.pen.over().is_none()).and_then(|cloth| cloth.quick(self.format, self.groups));
+        let quick = self.pen.cloth().filter(|_| self.pen.over().next().is_none()).and_then(|cloth| cloth.quick(self.format, self.groups));
         let (plain, bounds, fogged, ties) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog), self.ties);
         for [second, third] in rest.array_windows() {
             self.lay_across([first, second, third]);
             let posts = [first, second, third].map(|corner| self.post(corner));
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
-            let mut loom = dressed.then(|| Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(crate::shape::corner::Corner::woven))).flatten();
+            let mut loom = dressed.then(|| Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| corner.woven(self.first_unit())))).flatten();
             if let Some(loom) = &loom {
                 // 速い道は、NICEST でなければ割る数の変わり方を書かない。
                 if quick.is_some() && self.groups.hints.get(HintTarget::PerspectiveCorrection) != HintMode::Nicest {
                     let flat = Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| {
-                        let [s, t, ..] = corner.coords;
+                        let [s, t, ..] = unit_coords(&corner.coords, self.first_unit());
                         [s, t, 1.0]
                     }));
                     if let Some(Slopes { across: [s, t, _], up: [u, v, _] }) = flat.map(|flat| flat.slopes()) {

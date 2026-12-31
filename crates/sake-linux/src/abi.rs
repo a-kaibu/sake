@@ -1,10 +1,10 @@
 //! 動かせる実行ファイルの種類ごとの、Linux の決まり: 語の幅、番地の範囲、CPU の名前。
 //!
 //! 値は、番地の無作為化を切った Linux (`setarch -R`) のもの。i386 は x86-64 のカーネルの 32 ビットのプロセス、Arm64 は 4 KiB の
-//! ページと 48 ビットの番地のカーネルのプロセス。
+//! ページと 48 ビットの番地のカーネルのプロセス。x86-64 は 47 ビットの番地のプロセス。
 
 use sake_linux_core::limits::{StackLimit, Unlimited};
-use sake_linux_core::robust;
+use sake_linux_core::{epoll, robust};
 use std::ffi::CStr;
 
 use kome::AddrWidth;
@@ -21,18 +21,20 @@ pub enum Abi {
     I386,
     /// Arm64 (AArch64)。
     Arm64,
+    /// x86-64。
+    X64,
 }
 
 impl Abi {
     /// 番地と、C の `long`・`size_t` の幅。
     ///
     /// # 契約
-    /// - 後: i386 は 32 ビット、Arm64 は 64 ビット @test(sake-linux stack::tests::the_stack_reads_back_what_was_given)
+    /// - 後: i386 は 32 ビット、Arm64 と x86-64 は 64 ビット @test(sake-linux stack::tests::the_stack_reads_back_what_was_given)
     #[must_use]
     pub const fn width(self) -> AddrWidth {
         match self {
             Abi::I386 => AddrWidth::Bits32,
-            Abi::Arm64 => AddrWidth::Bits64,
+            Abi::Arm64 | Abi::X64 => AddrWidth::Bits64,
         }
     }
 
@@ -46,6 +48,7 @@ impl Abi {
         match self {
             Abi::I386 => 0xFFFF_E000,
             Abi::Arm64 => 0x1_0000_0000_0000,
+            Abi::X64 => 0x7FFF_FFFF_F000,
         }
     }
 
@@ -56,7 +59,7 @@ impl Abi {
     #[must_use]
     pub fn mmap_base(self, stack: StackLimit) -> u64 {
         stack.mappings_top(self.task_end(), match self {
-            Abi::I386 => Unlimited::TopDown,
+            Abi::I386 | Abi::X64 => Unlimited::TopDown,
             Abi::Arm64 => Unlimited::BottomUp,
         })
     }
@@ -71,10 +74,11 @@ impl Abi {
         match self {
             Abi::I386 => 0x5555_5000,
             Abi::Arm64 => 0x4000_0000_0000,
+            Abi::X64 => 0x2AAA_AAAA_B000,
         }
     }
 
-    /// ELF_ET_DYN_BASE。番地の決まっていない実行ファイルを動的リンカと使うときは、これを区画の揃えへ下げた所に置く。
+    /// ELF_ET_DYN_BASE (x86-64 はページへ下げる前の値)。番地の決まっていない実行ファイルを動的リンカと使うときは、これを区画の揃えへ下げた所に置く。
     /// 動的リンカを使わないものは、これをページの境へ上げた所から brk を始める。
     ///
     /// # 契約
@@ -85,18 +89,19 @@ impl Abi {
         match self {
             Abi::I386 => 0x5655_5000,
             Abi::Arm64 => 0xAAAA_AAAA_AAAA,
+            Abi::X64 => 0x5555_5555_4AAA,
         }
     }
 
     /// プロセスが置ける最も低い番地 (vm.mmap_min_addr) の既定。プロセスは、これを越える特権 (CAP_SYS_RAWIO) を持たない。
     ///
     /// # 契約
-    /// - 後: i386 は 64 KiB、Arm64 は 32 KiB @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
+    /// - 後: i386 と x86-64 は 64 KiB、Arm64 は 32 KiB @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u64{v: v <= 0x1_0000})]
     pub const fn lowest(self) -> u64 {
         match self {
-            Abi::I386 => 0x1_0000,
+            Abi::I386 | Abi::X64 => 0x1_0000,
             Abi::Arm64 => 0x8000,
         }
     }
@@ -111,7 +116,7 @@ impl Abi {
     pub const fn huge_page(self) -> Option<u64> {
         match self {
             Abi::I386 => None,
-            Abi::Arm64 => Some(0x20_0000),
+            Abi::Arm64 | Abi::X64 => Some(0x20_0000),
         }
     }
 
@@ -122,7 +127,7 @@ impl Abi {
     #[must_use]
     pub const fn untagged(self, at: u64) -> u64 {
         match self {
-            Abi::I386 => at,
+            Abi::I386 | Abi::X64 => at,
             Abi::Arm64 => if at & 1 << 55 == 0 { at & 0x00FF_FFFF_FFFF_FFFF } else { at },
         }
     }
@@ -135,7 +140,7 @@ impl Abi {
     pub(crate) const fn reaches(self, at: u64, len: u64) -> bool {
         match self {
             Abi::I386 => true,
-            Abi::Arm64 => match at.checked_add(len) {
+            Abi::Arm64 | Abi::X64 => match at.checked_add(len) {
                 Some(end) => end <= self.task_end(),
                 None => false,
             },
@@ -145,11 +150,11 @@ impl Abi {
     /// 番地を見る前に断られない、最も長いマッピングのバイト数。`lowest` は置ける最も低い番地。
     ///
     /// # 契約
-    /// - 後: i386 は利用者の番地の全て、Arm64 はそのうち `lowest` より上の長さ @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
+    /// - 後: i386 と x86-64 は利用者の番地の全て、Arm64 はそのうち `lowest` より上の長さ @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
     #[must_use]
     pub const fn longest(self, lowest: u64) -> u64 {
         match self {
-            Abi::I386 => self.task_end(),
+            Abi::I386 | Abi::X64 => self.task_end(),
             Abi::Arm64 => self.task_end().saturating_sub(lowest),
         }
     }
@@ -161,7 +166,7 @@ impl Abi {
     #[must_use]
     pub const fn open_flags(self, flags: u32) -> u32 {
         match self {
-            Abi::I386 => flags,
+            Abi::I386 | Abi::X64 => flags,
             Abi::Arm64 => flags & !0o740_000 | flags >> 2 & 0o140_000 | (flags & 0o140_000) << 2,
         }
     }
@@ -220,11 +225,19 @@ impl Abi {
         }
     }
 
+    /// `struct epoll_event` の形。
+    pub(crate) const fn events(self) -> epoll::Shape {
+        match self {
+            Abi::I386 | Abi::X64 => epoll::Shape::Packed,
+            Abi::Arm64 => epoll::Shape::Aligned,
+        }
+    }
+
     /// robust futex の並びの読み方の、`long` の幅。
     pub(crate) const fn longs(self) -> robust::Width {
         match self {
             Abi::I386 => robust::Width::Narrow,
-            Abi::Arm64 => robust::Width::Long,
+            Abi::Arm64 | Abi::X64 => robust::Width::Long,
         }
     }
 
@@ -261,6 +274,7 @@ impl Abi {
         match self {
             Abi::I386 => c"i686",
             Abi::Arm64 => c"aarch64",
+            Abi::X64 => c"x86_64",
         }
     }
 }

@@ -20,7 +20,7 @@ pub(super) fn step(path: &[u16], whole: bool) -> (Result<Step<'_>, Miss>, bool) 
 /// - 失敗: 変えうる cleared — 誤りより前の数を読んだ
 #[flux_rs::spec(fn(&[u16], bool, &mut bool) -> Result<Step, Miss>)]
 pub(super) fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> Result<Step<'p>, Miss> {
-    let mut read = Step { index: None, star: false, word: Word::Nothing, junk: false, next: None };
+    let mut read = Step { index: None, star: false, word: Word::Nothing, junk: false, braced: false, tail: None, next: None };
     let mut path = path;
     while let Some((&unit, rest)) = path.split_first() {
         match unit {
@@ -61,6 +61,7 @@ pub(super) fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> R
                         return Err(Miss::Unmeasured);
                     }
                     read.word = word;
+                    read.braced = true;
                 }
             }
             _ if read.word == Word::Nothing => {
@@ -69,6 +70,7 @@ pub(super) fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> R
                 path = after;
             }
             _ => {
+                read.tail = read.tail.or(Some(path));
                 read.junk = true;
                 path = if unit == ESCAPE { rest.split_first().ok_or(Miss::Word)?.1 } else { rest };
             }

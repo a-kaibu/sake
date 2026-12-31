@@ -1,4 +1,4 @@
-//! Node (V8) のホストで Linux のコマンド (静的リンクの i386 と Arm64) を動かす試験: 翻訳したブロックの答えを参照実行器に照らす。参照実行器の
+//! Node (V8) のホストで Linux のコマンド (静的リンクの i386・Arm64・x86-64) を動かす試験: 翻訳したブロックの答えを参照実行器に照らす。参照実行器の
 //! 答えは、本物の Linux と sake-linux の試験で照らしてある。
 
 #[cfg(test)]
@@ -10,7 +10,7 @@ mod common;
 mod linux {
     use std::process::{Command, Stdio};
 
-    use sake_testkit::linux::{self as i386, arm64};
+    use sake_testkit::linux::{self as i386, arm64, x64};
 
     use super::command::{empty, script as script_output};
     use super::common::{WESTERN, number, repository, run_args, wasm};
@@ -20,29 +20,29 @@ mod linux {
         (0..3000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n")
     }
 
-    /// 二つの CPU のコマンドを、全てを訳した V8 と、冷たい所を参照実行器に任せる製品の形の V8 で動かすと、終わり方・命令の数・出力は
+    /// 三つの CPU のコマンドを、全てを訳した V8 と、冷たい所を参照実行器に任せる製品の形の V8 で動かすと、終わり方・命令の数・出力は
     /// 参照実行器と同じになる。
     #[test]
     fn every_linux_program_on_node_ends_as_the_reference() {
         let dir = empty("linux");
         let programs = [
-            ("echo", [i386::ECHO, arm64::ECHO], "hello||sake  linux|日本語"),
-            ("cat", [i386::CAT, arm64::CAT], ""),
-            ("sort", [i386::SORT, arm64::SORT], ""),
-            ("stack", [i386::STACK, arm64::STACK], "one||three"),
-            ("startup", [i386::STARTUP, arm64::STARTUP], ""),
-            ("fault", [i386::FAULT, arm64::FAULT], "read-null"),
-            ("fault", [i386::FAULT, arm64::FAULT], "undefined"),
-            ("fault", [i386::FAULT, arm64::FAULT], "divide"),
-            ("fault", [i386::FAULT, arm64::FAULT], "deep"),
-            ("fault", [i386::FAULT, arm64::FAULT], "exit"),
-            ("transfer", [i386::TRANSFER, arm64::TRANSFER], "writev-over-end"),
-            ("transfer", [i386::TRANSFER, arm64::TRANSFER], "read-to-end"),
+            ("echo", [i386::ECHO, arm64::ECHO, x64::ECHO], "hello||sake  linux|日本語"),
+            ("cat", [i386::CAT, arm64::CAT, x64::CAT], ""),
+            ("sort", [i386::SORT, arm64::SORT, x64::SORT], ""),
+            ("stack", [i386::STACK, arm64::STACK, x64::STACK], "one||three"),
+            ("startup", [i386::STARTUP, arm64::STARTUP, x64::STARTUP], ""),
+            ("fault", [i386::FAULT, arm64::FAULT, x64::FAULT], "read-null"),
+            ("fault", [i386::FAULT, arm64::FAULT, x64::FAULT], "undefined"),
+            ("fault", [i386::FAULT, arm64::FAULT, x64::FAULT], "divide"),
+            ("fault", [i386::FAULT, arm64::FAULT, x64::FAULT], "deep"),
+            ("fault", [i386::FAULT, arm64::FAULT, x64::FAULT], "exit"),
+            ("transfer", [i386::TRANSFER, arm64::TRANSFER, x64::TRANSFER], "writev-over-end"),
+            ("transfer", [i386::TRANSFER, arm64::TRANSFER, x64::TRANSFER], "read-to-end"),
         ];
         std::fs::write(dir.join("input"), numbers()).unwrap();
         let mut rows = String::new();
         for (name, exes, arguments) in programs {
-            for (cpu, exe) in ["i386", "arm64"].into_iter().zip(exes) {
+            for (cpu, exe) in ["i386", "arm64", "x64"].into_iter().zip(exes) {
                 std::fs::write(dir.join(format!("{cpu}-{name}")), exe).unwrap();
                 rows += &format!("{cpu}-{name}\t{arguments}\n");
             }
@@ -80,7 +80,7 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         let answers: Vec<&str> = text.lines().collect();
         assert_eq!(answers.last(), Some(&"true 0 0"), "翻訳した・残ったブロック・残ったつなぎ: {text}");
         assert_eq!(answers.len(), rows.lines().count() + 1);
-        for (at, wanted) in [("arm64-fault read-null", "139 Signaled"), ("i386-fault undefined", "132 Signaled"), ("arm64-echo ", "0 Exited(0)")] {
+        for (at, wanted) in [("arm64-fault read-null", "139 Signaled"), ("i386-fault undefined", "132 Signaled"), ("arm64-echo ", "0 Exited(0)"), ("x64-fault undefined", "132 Signaled")] {
             assert!(answers.iter().any(|line| line.starts_with(at) && line.contains(wanted)), "{at}: {text}");
         }
     }
@@ -92,7 +92,7 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         let mut sorted: Vec<String> = numbers().lines().map(str::to_owned).collect();
         sorted.sort();
         let wanted = sorted.join("\n") + "\n";
-        for (name, exe) in [("i386", i386::SORT), ("arm64", arm64::SORT)] {
+        for (name, exe) in [("i386", i386::SORT), ("arm64", arm64::SORT), ("x64", x64::SORT)] {
             std::fs::write(dir.join(name), exe).unwrap();
             std::fs::write(dir.join("input"), numbers()).unwrap();
             let metrics = dir.join(format!("{name}.json"));
@@ -155,12 +155,12 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         assert_ne!(first.stdout, second.stdout);
     }
 
-    /// 一つの Sake で、32 ビットの Windows、Linux の i386 と Arm64、Mac の x86-64 を交互に動かしても、どれも単独の実行と同じ命令の数で終わる
+    /// 一つの Sake で、32 ビットの Windows、Linux の i386・Arm64・x86-64、Mac の x86-64 を交互に動かしても、どれも単独の実行と同じ命令の数で終わる
     /// (CPU ごとの状態の記憶・つなぎの表・受け口が混ざらない)。
     #[test]
     fn every_processor_shares_one_host() {
         let dir = empty("linux-shared");
-        let files = [("compute.exe", sake_testkit::COMPUTE.to_vec()), ("i386", i386::SORT.to_vec()), ("arm64", arm64::SORT.to_vec()), ("mac", sake_testkit::mac::float_loop().unwrap())];
+        let files = [("compute.exe", sake_testkit::COMPUTE.to_vec()), ("i386", i386::SORT.to_vec()), ("arm64", arm64::SORT.to_vec()), ("x64", x64::SORT.to_vec()), ("mac", sake_testkit::mac::float_loop().unwrap())];
         for (name, bytes) in &files {
             std::fs::write(dir.join(name), bytes).unwrap();
         }
@@ -170,14 +170,14 @@ const [url, wasm, dir] = process.argv.slice(1);
 const { Sake } = await import(url);
 const sake = new Sake(dir, { quiet: true });
 await sake.load(wasm);
-const [windows, i386, arm64, mac] = ["compute.exe", "i386", "arm64", "mac"].map((name) => fs.readFileSync(`${dir}/${name}`));
+const [windows, i386, arm64, x64, mac] = ["compute.exe", "i386", "arm64", "x64", "mac"].map((name) => fs.readFileSync(`${dir}/${name}`));
 for (let round = 0; round < 3; round++) {
-  const ran = [sake.run(windows, { codepage: 1252 }), sake.runLinux(i386, [`${dir}/i386`]), sake.runLinux(arm64, [`${dir}/arm64`]), sake.runMac(mac, [`${dir}/mac`])];
+  const ran = [sake.run(windows, { codepage: 1252 }), sake.runLinux(i386, [`${dir}/i386`]), sake.runLinux(arm64, [`${dir}/arm64`]), sake.runLinux(x64, [`${dir}/x64`]), sake.runMac(mac, [`${dir}/mac`])];
   process.stdout.write(`${ran.map((one) => `${one.code} ${one.report.steps}`).join(" ")} ${sake.liveBlocks()} ${sake.linkedSlots()}\n`);
 }
 "#;
         let text = script_output(script, &[dir.as_os_str()]);
-        let alone = [("compute.exe", &WESTERN[..]), ("i386", &["--linux"]), ("arm64", &["--linux"]), ("mac", &["--mac"])].map(|(name, args)| {
+        let alone = [("compute.exe", &WESTERN[..]), ("i386", &["--linux"]), ("arm64", &["--linux"]), ("x64", &["--linux"]), ("mac", &["--mac"])].map(|(name, args)| {
             let ran = run_args(&dir, name, true, args);
             format!("{} {}", ran.code.unwrap(), number(&ran.metrics, "steps"))
         });
@@ -188,9 +188,10 @@ for (let round = 0; round < 3; round++) {
     #[test]
     fn other_files_on_node_are_refused() {
         let dir = empty("linux-refused");
+        // (0xF3 は RISC-V)
         let mut other = arm64::ECHO.to_vec();
-        other[18] = 0x3E;
-        for (name, bytes) in [("text", b"#!/bin/sh\n".to_vec()), ("x64", other)] {
+        other[18] = 0xF3;
+        for (name, bytes) in [("text", b"#!/bin/sh\n".to_vec()), ("riscv", other)] {
             std::fs::write(dir.join(name), bytes).unwrap();
             let output = Command::new("node").arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(name)).arg(&dir).arg("--linux").output().unwrap();
             assert_eq!((output.status.code(), output.stdout.is_empty()), (Some(1), true), "{name}");

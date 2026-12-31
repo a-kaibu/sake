@@ -83,7 +83,7 @@ impl Painter<'_> {
         let Some(cut) = within_planes(ends) else { return };
         if self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
-            let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), &self.window, None, self.has(Cap::Fog), self.slopes.up));
+            let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), (&self.window, self.first_unit()), None, self.has(Cap::Fog), self.slopes.up));
             self.keep(seam.as_ref());
             // テクスチャを貼る平らな線は、終わりの端の色。
             let ends = cut.map(|corner| End::new(&if self.is_flat() { Corner { color: last.color, ..corner } } else { corner }, scales));
@@ -161,7 +161,7 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let begun = stroke.run(0).at;
-        let seam = self.is_dressed().then(|| Seam::new(&[from, to], &self.window, (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
+        let seam = self.is_dressed().then(|| Seam::new(&[from, to], (&self.window, self.first_unit()), (level && depth == end).then_some(begun), self.has(Cap::Fog), self.slopes.up));
         self.keep(seam.as_ref());
         for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
             let run = stroke.run(at);

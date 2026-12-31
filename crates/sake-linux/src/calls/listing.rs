@@ -2,17 +2,30 @@
 
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
+use kome::AddrWidth;
 use sake_files::store::Store;
 use sake_files::{Kind, Listed};
 use sake_linux_core::dirent::{self, Entry, Record};
 pub(super) use sake_linux_core::dirent::Layout;
 use sake_guestmem::region::Region;
 
+use crate::abi::Abi;
 use crate::calls::files::failure;
 use crate::calls::{Address, Service};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
+
+/// getdents の並び (欄が `long`)。
+///
+/// # 契約
+/// - 後: 32 ビットのプロセスは狭い形、64 ビットのプロセスは 64 ビットの形 @test(listing_matches_linux)
+pub(super) const fn old(abi: Abi) -> Layout {
+    match abi.width() {
+        AddrWidth::Bits32 => Layout::Narrow,
+        AddrWidth::Bits64 => Layout::Long,
+    }
+}
 
 /// ファイルの層の名前を、並びにする形にする。番号は置き場所の番号に 1 を足したもの (0 は使わない)。
 ///

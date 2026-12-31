@@ -11,6 +11,8 @@ use sake_geom::Size;
 
 /// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
 pub(super) const CLASS_STYLES: u32 = 0xFFFF;
+/// WS_EX_CONTROLPARENT。
+const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
 pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
 
@@ -58,8 +60,8 @@ pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> 
 /// ポップアップの様式 `style` と渡した拡張の様式 `ex_style` の、作ったウィンドウの拡張の様式と、WM_GETMINMAXINFO を送るか。
 ///
 /// # 契約
-/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW の他なら `ExtendedStyle`
-/// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @kani(user_popup_frame)
+/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW、大きさを変える枠のある道具のウィンドウの WS_EX_CONTROLPARENT の他なら `ExtendedStyle`
+/// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests restylechild::the_default_host_matches_windows) @kani(user_popup_frame)
 pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool), User32Case> {
     let body = Bit { mask: WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, on: false }.applied(style);
     let sized = body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY;
@@ -79,7 +81,9 @@ pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool)
         return Err(User32Case::OtherThanHiddenPopup);
     }
     let on_taskbar = body == CAPTIONED_POPUP_BODY && ex_style == WS_EX_APPWINDOW;
-    if ex_style & !WS_EX_WINDOWEDGE != 0 && !on_taskbar && !tool && !modal_window(Styles { style, ex_style }) {
+    // 大きさを変えられる道具のウィンドウは WS_EX_CONTROLPARENT も持てる (guest/restylechild.golden の made)。
+    let grouped = resizable && ex_style & !WS_EX_WINDOWEDGE == WS_EX_TOOLWINDOW | WS_EX_CONTROLPARENT;
+    if ex_style & !WS_EX_WINDOWEDGE != 0 && !on_taskbar && !tool && !grouped && !modal_window(Styles { style, ex_style }) {
         return Err(User32Case::ExtendedStyle);
     }
     Ok((ex_style | WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0))

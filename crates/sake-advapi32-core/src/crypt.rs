@@ -177,7 +177,7 @@ impl Crypto<'_> {
 
     /// 提供者 `provider` にハンドルを作らせる関数の初めの確かめ。
     fn maker(&self, provider: Hcrypt, out: WordOut) -> Result<(), Stop> {
-        self.state.provider(provider)?;
+        self.state.keyed_provider(provider)?;
         if out.at().get() == 0 { Err(Stop::Told(WinError::INVALID_PARAMETER)) } else { Ok(()) }
     }
 

@@ -81,6 +81,8 @@ const POINTER_COST: u64 = 8;
 const CLOCK_TICKS: u64 = 100;
 /// 浮動小数点と SIMD のレジスタだけを積む Arm64 のシグナルの処理に要る、スタックのバイト数 (AT_MINSIGSTKSZ)。
 const ARM64_SIGNAL_STACK: u64 = 4720;
+/// FXSAVE の像だけを持つ x86-64 の CPU のシグナルの処理に要る、スタックのバイト数 (AT_MINSIGSTKSZ)。
+const X64_SIGNAL_STACK: u64 = 1040;
 
 /// auxv の番号。
 #[derive(Clone, Copy)]
@@ -233,6 +235,7 @@ pub fn initial(abi: Abi, start: Start, contents: Contents<'_>, features: u64, ra
     let arch: &[(Aux, u64)] = match abi {
         Abi::I386 => &[],
         Abi::Arm64 => &[(Aux::Minsigstksz, ARM64_SIGNAL_STACK)],
+        Abi::X64 => &[(Aux::Minsigstksz, X64_SIGNAL_STACK)],
     };
     let common = [
         (Aux::Hwcap, features),
