@@ -105,7 +105,7 @@ void entry(void) {
             looked(SHADERS[which], shaders[which], view, sampler);
         }
         if (round == 1) {
-            for (which = 0; which < 7; which++) {
+            for (which = 0; which < 11; which++) {
                 looked_into(SHADERS[which], &wide, shaders[which], view, sampler);
             }
         }
