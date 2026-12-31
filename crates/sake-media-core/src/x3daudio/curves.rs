@@ -54,6 +54,22 @@ impl<M: Memory> Work<'_, M> {
         self.value(point(count).wrapping_sub(4))
     }
 
+    /// 低音へ回す値を書く前に、その行が書ける所にあるかを確かめる。
+    ///
+    /// x64 の DLL は、低音の話者の無い配置の行の番号 0xFFFFFFFF を 64 ビットで行列の番地に足すので、行列の遠く外に書こうとして
+    /// 落ちる (32 ビットは 32 ビットで回って行列の前に書く)。
+    ///
+    /// # 契約
+    /// - 拒む: x64 で低音の話者の無い配置なら `Stop::Outside`
+    /// - 後: 他は何もしない @test(prop_the_wide_redirect_without_a_low_speaker_writes_far)
+    #[flux_rs::spec(fn(&mut Self, &Handle, &Settings) -> Step<M, ()>)]
+    const fn low_row(&mut self, handle: &Handle, settings: &Settings) -> Step<M, ()> {
+        match self.width {
+            Word::Wide if handle.lfe == u32::MAX => Err(Stop::Outside(settings.matrix)),
+            Word::Wide | Word::Narrow => Ok(()),
+        }
+    }
+
     /// 減衰と残響の曲線の値を設定の欄へ、音量の曲線の値を行列へ書く。
     ///
     /// # 契約
@@ -86,6 +102,7 @@ impl<M: Memory> Work<'_, M> {
             }
             if redirect {
                 let low = self.along(low, Standard::Inverse, at)?;
+                self.low_row(handle, settings)?;
                 self.write(settings.matrix.wrapping_add(handle.lfe.wrapping_mul(4)), low)?;
             }
             return Ok(());
@@ -105,13 +122,9 @@ impl<M: Memory> Work<'_, M> {
                 routed = true;
             }
         }
-        // x64 の DLL は、低音の話者の無い配置の低音の欄の番号 0xFFFFFFFF を 64 ビットで行列の番地に足すので、行列の遠く外に
-        // 書こうとして落ちる (32 ビットは 32 ビットで回って行列の前に書く)。
-        if redirect && !routed && handle.lfe == u32::MAX && self.width == Word::Wide {
-            return Err(Stop::Outside(settings.matrix));
-        }
         if redirect && !routed {
             let low = self.along(low, Standard::Inverse, at)? / self.floats.count(settings.from);
+            self.low_row(handle, settings)?;
             for channel in 0..settings.from {
                 self.write(settings.cell(Cell { row: handle.lfe, column: channel }), low)?;
             }

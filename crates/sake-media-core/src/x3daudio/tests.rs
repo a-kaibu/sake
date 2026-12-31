@@ -6,6 +6,7 @@ use sake_float::Floats;
 use sake_winapi::word::Word;
 
 use super::build::Build;
+use super::shape::{Shape, shape};
 use super::{Arguments, Memory, Setup, Stop, calculate};
 
 const HANDLE: u32 = 0x100;
@@ -49,22 +50,40 @@ impl Memory for Words {
     }
 }
 
-/// ステレオの聴き手と、一つのチャンネルの音源。
-fn scene(position: [f32; 3], channels: u32) -> Words {
+/// 幅 `width` の構造体で置いた、ステレオの聴き手と一つの音源。x64 は番地の欄が 8 バイトで、後ろの欄はその分だけ後ろ。
+fn placed(width: Word, position: [f32; 3], channels: u32) -> Words {
     let mut words = BTreeMap::new();
     let mut put = |at: u32, values: &[u32]| words.extend((at..).step_by(4).zip(values.iter().copied()));
+    let (shape, one) = (shape(width), 1.0_f32.to_bits());
+    let pointer = |value: u32| match width {
+        Word::Narrow => vec![value],
+        Word::Wide => vec![value, 0],
+    };
     put(HANDLE, &Setup { mask: 3, speed: 343.5_f32.to_bits() }.handle());
-    let one = 1.0_f32.to_bits();
-    put(LISTENER, &[0, 0, one, 0, one, 0, 0, 0, 0, 0, 0, 0, 0]);
-    put(EMITTER, &[0, 0, 0, one, 0, one, 0]);
-    put(EMITTER + 28, &position.map(f32::to_bits));
-    put(EMITTER + 40, &[0, 0, 0]);
-    put(EMITTER + 0x34, &[0, 0, channels, 0, DELAYS, 0, 0, 0, 0, 0, one, one]);
-    put(SETTINGS, &[MATRIX, DELAYS, channels, 2]);
-    put(SETTINGS + 16, &[0; 9]);
+    put(LISTENER, &[0, 0, one, 0, one, 0, 0, 0, 0, 0, 0, 0]);
+    put(LISTENER + Shape::listener_cone(), &pointer(0));
+    let vectors = EMITTER + shape.emitter_vectors();
+    put(EMITTER, &pointer(0));
+    put(vectors, &[0, 0, one, 0, one, 0]);
+    put(vectors + 24, &position.map(f32::to_bits));
+    put(vectors + 36, &[0, 0, 0]);
+    put(EMITTER + shape.emitter_values(), &[0, 0, channels, 0]);
+    for (index, value) in (0..).zip([DELAYS, 0, 0, 0, 0, 0]) {
+        put(EMITTER + shape.emitter_pointer(index), &pointer(value));
+    }
+    put(EMITTER + shape.emitter_scalers(), &[one, one]);
+    put(SETTINGS, &pointer(MATRIX));
+    put(SETTINGS + shape.pointer, &pointer(DELAYS));
+    put(SETTINGS + shape.settings_counts(), &[channels, 2]);
+    put(SETTINGS + shape.settings_counts() + 8, &[0; 9]);
     put(MATRIX, &[0; 16]);
     put(DELAYS, &[0; 8]);
     Words { words, written: Vec::new(), left: usize::MAX }
+}
+
+/// ステレオの聴き手と、一つのチャンネルの音源。
+fn scene(position: [f32; 3], channels: u32) -> Words {
+    placed(Word::Narrow, position, channels)
 }
 
 /// 旗 `flags` が書いてよい番地。
@@ -96,7 +115,7 @@ fn build(sse2: bool) -> Build {
 proptest! {
     #[test]
     fn prop_the_wide_redirect_without_a_low_speaker_writes_far(x in -100.0_f32..100.0, z in -100.0_f32..100.0) {
-        let mut memory = scene([x, 0.0, z], 1);
+        let mut memory = placed(Word::Wide, [x, 0.0, z], 1);
         let asked = Arguments { width: Word::Wide, ..arguments(0x20001) };
         let (done, _) = calculate(&mut memory, Build::Sse2, floats(), asked);
         prop_assert!(matches!(done, Err(Stop::Outside(_))));
