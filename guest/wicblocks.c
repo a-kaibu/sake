@@ -1,6 +1,7 @@
 /*
  * IWICMetadataQueryReader::GetMetadataByName が最後のエラーを 0 にするのは、どの塊を読んだ時か。塊を一つだけ持つ PNG ごとに、新しい
- * デコーダーで塊を問い、無い名前を問い、それぞれの呼び出しの前後の最後のエラーを出す。
+ * デコーダーで塊を問い、無い名前を問い、それぞれの呼び出しの前後の最後のエラーを出す。COM を初期化しないまま一巡した後、初期化して
+ * もう一巡する。
  */
 #include "row.h"
 
@@ -12,6 +13,7 @@ IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 typedef HRESULT(WINAPI *CREATE)(DWORD, void **);
+typedef HRESULT(WINAPI *INITIALIZE)(void *);
 
 #define SLOT(object, index) ((*(void ***)(object))[index])
 typedef HRESULT(WINAPI *M1)(void *, Word);
@@ -139,7 +141,7 @@ void entry(void) {
     static const WCHAR *const missing = u"/iTXt/Keyword";
     void *factory = NULL, *reader = NULL;
     HANDLE module;
-    DWORD i;
+    DWORD i, pass;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wicblocks: start\r\n");
     module = LoadLibraryA("windowscodecs.dll");
@@ -147,21 +149,27 @@ void entry(void) {
     /* 読み手の DLL を読み込む呼び出しを先に済ませる。 */
     build(&chunks[0]);
     query(opened(factory), missing, "warm", 1);
-    for (i = 0; i < sizeof chunks / sizeof *chunks; i++) {
-        put(chunks[i].name ? chunks[i].name : "none");
-        put("\r\n");
-        build(&chunks[i]);
-        reader = opened(factory);
-        query(reader, chunks[i].found, "found", 1);
-        query(reader, chunks[i].found, "found", 1);
-        query(reader, missing, "missing", 1);
-        reader = opened(factory);
-        query(reader, missing, "missing", 1);
-        query(reader, missing, "missing", 1);
-        query(reader, chunks[i].found, "found", 1);
-        reader = opened(factory);
-        query(reader, chunks[i].found, "unasked", 0);
-        query(reader, missing, "missing", 1);
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 1) {
+            /* 同じ呼び出しを、COM を初期化したスレッドで繰り返す。 */
+            say("initialize", (DWORD)((INITIALIZE)GetProcAddress(LoadLibraryA("ole32.dll"), "CoInitialize"))(0));
+        }
+        for (i = 0; i < sizeof chunks / sizeof *chunks; i++) {
+            put(chunks[i].name ? chunks[i].name : "none");
+            put("\r\n");
+            build(&chunks[i]);
+            reader = opened(factory);
+            query(reader, chunks[i].found, "found", 1);
+            query(reader, chunks[i].found, "found", 1);
+            query(reader, missing, "missing", 1);
+            reader = opened(factory);
+            query(reader, missing, "missing", 1);
+            query(reader, missing, "missing", 1);
+            query(reader, chunks[i].found, "found", 1);
+            reader = opened(factory);
+            query(reader, chunks[i].found, "unasked", 0);
+            query(reader, missing, "missing", 1);
+        }
     }
     put("wicblocks: end\r\n");
     ExitProcess(42);
