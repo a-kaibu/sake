@@ -3,8 +3,8 @@
 use super::termios::{self, Termios};
 use super::Discipline;
 
-/// 元側が読むまで置ける出力の上限。
-const OUTPUT_LIMIT: usize = 65_536;
+/// 元側が読むまで置ける出力の上限 (実機で 1 バイトずつ書いて、待つようになるまでの長さ)。
+pub(super) const OUTPUT_LIMIT: usize = 20_480;
 
 /// 制御の字 (`iscntrl`)。
 pub(super) const fn control(byte: u8) -> bool {
@@ -20,11 +20,13 @@ impl Discipline {
     /// 従属側が `bytes` を書く。受け取った数を返す。出力を止めているか置き場が一杯なら 0。
     ///
     /// # 契約
-    /// - 後: 受け取った分は加工して元側が読める @test(sake-linux-core tty::tests::written_output_is_processed)
+    /// - 後: 受け取った分は加工して元側が読める @test(sake-tty-core tests::written_output_is_processed)
+    #[flux_rs::spec(fn(&mut Self, &Termios, &[u8][@length]) -> usize{taken: taken <= length})]
     pub fn write(&mut self, termios: &Termios, bytes: &[u8]) -> usize {
         if self.stopped {
             return 0;
         }
+        self.release();
         let mut taken = 0_usize;
         for &byte in bytes {
             if self.output.len() >= OUTPUT_LIMIT {
@@ -39,7 +41,7 @@ impl Discipline {
     /// 一字を出力へ加工して置く。
     pub(super) fn emit(&mut self, termios: &Termios, byte: u8) {
         if !termios.output_has(termios::OPOST) {
-            self.output.push_back(byte);
+            self.put(byte);
             return;
         }
         let mut byte = byte;
@@ -50,7 +52,7 @@ impl Discipline {
                 }
                 if termios.output_has(termios::ONLCR) {
                     (self.column, self.line_column) = (0, 0);
-                    self.output.push_back(b'\r');
+                    self.put(b'\r');
                 } else {
                     self.line_column = self.column;
                 }
@@ -73,7 +75,7 @@ impl Discipline {
                 self.column = self.column.saturating_add(spaces);
                 if termios.expands_tabs() {
                     for _ in 0..spaces {
-                        self.output.push_back(b' ');
+                        self.put(b' ');
                     }
                     return;
                 }
@@ -90,6 +92,15 @@ impl Discipline {
                 }
             }
         }
-        self.output.push_back(byte);
+        self.put(byte);
+    }
+
+    /// 加工した一字を置く。止めている間のもの (こだま) は、再開するまで分けて置く。
+    fn put(&mut self, byte: u8) {
+        if self.stopped {
+            self.held.push_back(byte);
+        } else {
+            self.output.push_back(byte);
+        }
     }
 }

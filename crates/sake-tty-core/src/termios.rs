@@ -141,7 +141,7 @@ impl Termios {
     /// `TCSETS` の 36 バイトから。
     ///
     /// # 契約
-    /// - 後: [`Termios::bytes`] の逆 @test(sake-linux-core tty::tests::the_structure_reads_back)
+    /// - 後: [`Termios::bytes`] の逆 @test(sake-tty-core tests::the_structure_reads_back)
     #[must_use]
     pub fn read(bytes: &[u8; TERMIOS_SIZE]) -> Termios {
         let word = |at: usize| {
