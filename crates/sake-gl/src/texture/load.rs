@@ -99,7 +99,7 @@ impl Context {
         let made = self.outside().and_then(|()| {
             // 画素の変え方は、引数を断る前に確かめる。
             self.settle_transfer();
-            Whole::given(target, Spot { word, level }, internal, size, kind.into())
+            Whole::given(target, Spot { word, level }, internal, size, kind.into(), self.groups.sides())
         });
         let Some((whole, image)) = self.noted(made) else { return Ok(()) };
         let mut lines = Vec::new();

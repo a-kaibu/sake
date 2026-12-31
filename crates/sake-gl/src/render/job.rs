@@ -189,7 +189,7 @@ impl Job {
 /// glCopyTexImage の引数の確かめ。番号の面の使い方は止める。
 fn whole(context: &mut Context, NewLevel { target, word, level, internal, size }: NewLevel) -> Result<Option<()>, Refusal> {
     let api = match target { Target::Line => "glCopyTexImage1D", Target::Plane => "glCopyTexImage2D" };
-    let Some(looks) = checked(context, |_| Whole::copied(target, Spot { word, level }, internal, size).map(|whole| whole.looks)) else { return Ok(None) };
+    let Some(looks) = checked(context, |context| Whole::copied(target, Spot { word, level }, internal, size, context.groups.sides()).map(|whole| whole.looks)) else { return Ok(None) };
     context.colored(None, Size { width: looks.width, height: looks.height }).map_err(|halt| refusal(api, halt))?;
     Ok(Some(()))
 }

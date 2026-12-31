@@ -120,33 +120,62 @@ static void filtered(int shrink, int grow, int wrap) {
 }
 
 static void drawn(int width, int height) {
-    static const int FILTERS[2] = {0x2600, 0x2601};
     static const int WRAPS[2] = {0x2901, 0x2900};
-    int filter, wrap, at;
+    int wrap, at;
     paint(width, height, 4, 21);
     image(0, 4, width, height, 0, 0x1908, texels);
     line("drawn", (DWORD)width);
     value("by", (DWORD)height);
-    for (filter = 0; filter < 2; filter++) {
-        for (wrap = 0; wrap < 2; wrap++) {
-            filtered(FILTERS[filter], FILTERS[filter], WRAPS[wrap]);
-            line("filter", (DWORD)FILTERS[filter]);
-            value("wrap", (DWORD)WRAPS[wrap]);
-            quad(-0.7f, 1.9f, 1.0f);
-            for (at = 1; at < 64; at += 3) {
-                pixel(at, 32);
-            }
-            for (at = 2; at < 64; at += 7) {
-                pixel(20, at);
-            }
+    /* 混ぜる見つけ方の間の値は実装ごとに丸めが違うので、画素を一つ選ぶ見つけ方だけを比べる。 */
+    for (wrap = 0; wrap < 2; wrap++) {
+        filtered(0x2600, 0x2600, WRAPS[wrap]);
+        line("wrap", (DWORD)WRAPS[wrap]);
+        put("\r\n");
+        quad(-0.7f, 1.9f, 1.0f);
+        for (at = 1; at < 64; at += 3) {
+            pixel(at, 32);
+        }
+        for (at = 2; at < 64; at += 7) {
+            pixel(20, at);
         }
     }
 }
 
+/* 縁のある画像。問い合わせる大きさと縁、読み戻し、部分の置き換え、端の外の色を確かめる。 */
+static void bordered(void) {
+    static const float EDGE[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    int border = -1, at;
+    paint(6, 4, 4, 33);
+    image(0, 4, 6, 4, 1, 0x1908, texels);
+    value("bordered", glGetError());
+    level_is("width", 0x0DE1, 0);
+    glGetTexLevelParameteriv(0x0DE1, 0, 0x1005, &border);
+    value("border", (DWORD)border);
+    readback("texel", 0, 24);
+    paint(1, 1, 4, 200);
+    glTexSubImage2D(0x0DE1, 0, -1, -1, 1, 1, 0x1908, 0x1401, texels);
+    value("corner part", glGetError());
+    glTexSubImage2D(0x0DE1, 0, 0, 0, 1, 1, 0x1908, 0x1401, texels);
+    value("inner part", glGetError());
+    readback("texel", 0, 24);
+    glTexParameterfv(0x0DE1, 0x1004, EDGE);
+    filtered(0x2600, 0x2600, 0x2900);
+    quad(-0.7f, 1.9f, 1.0f);
+    for (at = 1; at < 64; at += 3) {
+        pixel(at, 32);
+    }
+    glTexImage1D(0x0DE0, 0, 4, 5, 1, 0x1908, 0x1401, texels);
+    value("bordered line", glGetError());
+    level_is("width", 0x0DE0, 0);
+    glTexImage2D(0x8064, 0, 4, 10, 10, 1, 0x1908, 0x1401, NULL);
+    value("bordered proxy", glGetError());
+    level_is("width", 0x8064, 0);
+}
+
 /* 手で渡す段。二段目の大きさ `width`・`height` で揃いが決まる。 */
 static void chained(const char *name, int width, int height) {
-    static const int SHRINKS[3] = {0x2700, 0x2701, 0x2702};
-    int shrink, at;
+    
+    int at;
     paint(5, 3, 4, 40);
     image(0, 4, 5, 3, 0, 0x1908, texels);
     paint(width, height, 4, 90);
@@ -154,18 +183,14 @@ static void chained(const char *name, int width, int height) {
     paint(1, 1, 4, 160);
     image(2, 4, 1, 1, 0, 0x1908, texels);
     value(name, glGetError());
-    for (shrink = 0; shrink < 3; shrink++) {
-        filtered(SHRINKS[shrink], 0x2600, 0x2901);
-        line("shrink", (DWORD)SHRINKS[shrink]);
-        put("\r\n");
-        quad(0.0f, 1.0f, 0.0625f);
-        for (at = 0; at < 4; at++) {
-            pixel(at, at);
-        }
-        quad(0.0f, 2.0f, 0.0625f);
-        for (at = 0; at < 4; at++) {
-            pixel(at, at);
-        }
+    filtered(0x2700, 0x2600, 0x2901);
+    quad(0.0f, 1.0f, 0.0625f);
+    for (at = 0; at < 4; at++) {
+        pixel(at, at);
+    }
+    quad(0.0f, 2.0f, 0.0625f);
+    for (at = 0; at < 4; at++) {
+        pixel(at, at);
     }
 }
 
@@ -217,6 +242,7 @@ void entry(void) {
         drawn(3, 1);
         drawn(5, 3);
         drawn(6, 7);
+        bordered();
         chained("halved down", 2, 1);
         chained("halved up", 3, 2);
         glTexParameteri(0x0DE1, 0x2801, 0x2600);

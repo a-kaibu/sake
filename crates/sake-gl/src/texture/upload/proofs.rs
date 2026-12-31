@@ -22,15 +22,16 @@ fn gl_texture_levels() {
     assert!(numbered(level) == if 0 <= level && level <= 10 { Ok(level as usize) } else { Err(GlError::InvalidValue) });
 }
 
-/// 一辺は 2 の累乗と縁だけ。
+/// 一辺は縁より短くならず、2 の累乗だけを受けるときは 2 の累乗と縁だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gl_texture_sides() {
     let (side, border): (i32, bool) = kani::any();
     let border = u32::from(border);
-    let answer = inside(side, border);
+    let any: bool = kani::any();
+    let answer = inside(side, border, if any { Sides::Any } else { Sides::Powers });
     match answer {
-        Ok(inner) => assert!(i64::from(inner) + 2 * i64::from(border) == i64::from(side) && inner & inner.wrapping_sub(1) == 0),
+        Ok(inner) => assert!(i64::from(inner) + 2 * i64::from(border) == i64::from(side) && (any || inner & inner.wrapping_sub(1) == 0)),
         Err(error) => assert!(error == GlError::InvalidValue),
     }
 }

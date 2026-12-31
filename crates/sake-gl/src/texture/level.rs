@@ -41,6 +41,8 @@ pub struct Reading<'a> {
     pub absent: Option<[f32; 4]>,
     /// 番号の段の色の表。置いていなければ白が一つ。
     pub palette: Option<&'a Palette>,
+    /// RGB の段のアルファを 1 で読むか (ドライバーのある機械の文脈。guest/gl2npot.golden)。
+    pub opaque: bool,
 }
 
 /// 成分ごとに、`own` なら `kept`、違えば `absent` の値。
