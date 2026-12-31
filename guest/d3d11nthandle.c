@@ -16,6 +16,9 @@ typedef void(WINAPI *FLUSH)(void *context);
 typedef DWORD(WINAPI *MAKE_SHARED)(void *resource, const void *security, DWORD access, const unsigned short *name, HANDLE *out);
 typedef DWORD(WINAPI *OPEN_NAMED)(void *device, const unsigned short *name, DWORD access, const IID *iid, void **out);
 
+typedef DWORD(WINAPI *ACQUIRE)(void *mutex, unsigned long long key, DWORD milliseconds);
+typedef DWORD(WINAPI *RELEASE_SYNC)(void *mutex, unsigned long long key);
+
 IMPORT int WINAPI CloseHandle(HANDLE object);
 IMPORT int WINAPI DuplicateHandle(HANDLE from, HANDLE object, HANDLE into, HANDLE *made, DWORD access, int inherit, DWORD options);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
@@ -34,6 +37,8 @@ static const IID IID_MUTEX = {0x9d8e1289, 0xd7b3, 0x465f, {0x81, 0x26, 0x25, 0x0
 enum { RESOURCE_SHARED_HANDLE = 8, RESOURCE_CREATE_SHARED = 13, SHARED = 0x2, KEYED = 0x100, NT = 0x800 };
 enum { READ_ACCESS = 0x80000000u, WRITE_ACCESS = 1 };
 
+static const unsigned short GLOBAL[] = {'G', 'l', 'o', 'b', 'a', 'l', '\\', 's', 'a', 'k', 'e', '_', 'g', 0};
+static const unsigned short RIGHTS[] = {'s', 'a', 'k', 'e', '_', 'r', 'i', 'g', 'h', 't', 's', 0};
 static const unsigned short NAME[] = {'s', 'a', 'k', 'e', '_', 'n', 't', 0};
 static const unsigned short UPPER[] = {'S', 'A', 'K', 'E', '_', 'N', 'T', 0};
 static const unsigned short OTHER[] = {'s', 'a', 'k', 'e', '_', 'n', 'o', 0};
@@ -163,6 +168,92 @@ static void settle(void) {
     SLOT(CLEAR_STATE, second_context, CONTEXT2_CLEAR_STATE)(second_context);
     SLOT(FLUSH, first_context, CONTEXT2_FLUSH)(first_context);
     SLOT(FLUSH, second_context, CONTEXT2_FLUSH)(second_context);
+}
+
+static void closed(const char *name, HANDLE handle);
+
+/* `source` を権利 `access`・指定 `options` で写した物を開く。 */
+static void duplicated(const char *name, void *into, HANDLE source, DWORD access, DWORD options) {
+    HANDLE made = NULL;
+    int answer = DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &made, access, 0, options);
+    line(name, answer);
+    drop(open1(name, into, made, &IID_TEXTURE));
+    CloseHandle(made);
+}
+
+/* 権利と名前の細部。 */
+static void rights(void *device1, void *first1) {
+    void *resource = texture("rights", 0, 0x28, 0, NT | SHARED);
+    void *sharing = sharing_of("rights.query", resource);
+    void *opened, *again = NULL, *keyed, *keyed2, *mutex = NULL, *mutex2 = NULL;
+    HANDLE none, other, reading, writing, both, made;
+    static const DWORD asked[] = {READ_ACCESS, WRITE_ACCESS, READ_ACCESS | WRITE_ACCESS, 0x10, READ_ACCESS | 0x10, 0x10000000, 0xC0000000};
+    static const DWORD given[] = {READ_ACCESS, WRITE_ACCESS, 0, 0x10000000, 0x40000000};
+    DWORD i, j;
+    none = make("rights.none", sharing, NULL, 0, NULL);
+    other = make("rights.other", sharing, NULL, 0x10, NULL);
+    drop(open1("open.none", device1, none, &IID_TEXTURE));
+    drop(open1("open.other", device1, other, &IID_TEXTURE));
+    drop(open1("open.none.own", first1, none, &IID_TEXTURE));
+    for (i = 0; i < sizeof given / sizeof given[0]; i++) {
+        made = make("given", sharing, NULL, given[i], RIGHTS);
+        drop(open1("given.handle", device1, made, &IID_TEXTURE));
+        for (j = 0; j < sizeof asked / sizeof asked[0]; j++) {
+            drop(named("asked", device1, RIGHTS, asked[j], &IID_TEXTURE));
+        }
+        closed("given.close", made);
+    }
+    reading = make("source.read", sharing, NULL, READ_ACCESS, NULL);
+    writing = make("source.write", sharing, NULL, WRITE_ACCESS, NULL);
+    both = make("source.both", sharing, NULL, READ_ACCESS | WRITE_ACCESS, NULL);
+    duplicated("dup.same.write", device1, writing, 0, 2);
+    duplicated("dup.zero", device1, both, 0, 0);
+    duplicated("dup.read", device1, both, READ_ACCESS, 0);
+    duplicated("dup.write", device1, both, WRITE_ACCESS, 0);
+    duplicated("dup.widen", device1, writing, READ_ACCESS, 0);
+    closed("source.read.close", reading);
+    closed("source.write.close", writing);
+    made = make("global", sharing, NULL, READ_ACCESS | WRITE_ACCESS, GLOBAL);
+    drop(named("global.open", device1, GLOBAL, READ_ACCESS, &IID_TEXTURE));
+    drop(named("global.bare", device1, GLOBAL + 7, READ_ACCESS, &IID_TEXTURE));
+    CloseHandle(made);
+    made = make("reused", sharing, NULL, READ_ACCESS, NAME);
+    CloseHandle(made);
+    opened = open1("from", device1, both, &IID_TEXTURE);
+    if (opened != NULL) {
+        void *sharing2 = sharing_of("from.query", opened);
+        HANDLE legacy = (HANDLE)0x11;
+        DWORD answer;
+        made = make("from.make", sharing2, NULL, READ_ACCESS | WRITE_ACCESS, NULL);
+        drop(open1("from.open", first1, made, &IID_TEXTURE));
+        answer = SLOT(HANDLE_OF, sharing2, RESOURCE_SHARED_HANDLE)(sharing2, &legacy);
+        put("from.get");
+        put_value("hr", answer);
+        put_value("untouched", legacy == (HANDLE)0x11);
+        put("\r\n");
+        CloseHandle(made);
+        drop(sharing2);
+        drop(opened);
+    }
+    keyed = texture("mutex", 0, 0x28, 0, NT | KEYED);
+    sharing_of("mutex.sharing", keyed);
+    {
+        void *sharing2 = sharing_of("mutex.query", keyed);
+        made = make("mutex.make", sharing2, NULL, READ_ACCESS | WRITE_ACCESS, NULL);
+        keyed2 = open1("mutex.open", device1, made, &IID_TEXTURE);
+        drop(sharing2);
+    }
+    line("mutex.first", SLOT(QUERY, keyed, QUERY_INTERFACE)(keyed, &IID_MUTEX, &mutex));
+    line("mutex.second", SLOT(QUERY, keyed2, QUERY_INTERFACE)(keyed2, &IID_MUTEX, &mutex2));
+    line("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0));
+    line("acquire.other", SLOT(ACQUIRE, mutex2, 8)(mutex2, 0, 0));
+    line("release", SLOT(RELEASE_SYNC, mutex, 9)(mutex, 5));
+    line("acquire.key", SLOT(ACQUIRE, mutex2, 8)(mutex2, 5, 0));
+    line("release.other", SLOT(RELEASE_SYNC, mutex2, 9)(mutex2, 0));
+    CloseHandle(made);
+    CloseHandle(none);
+    CloseHandle(other);
+    CloseHandle(both);
 }
 
 static void closed(const char *name, HANDLE handle) {
@@ -366,6 +457,7 @@ void entry(void) {
     line("release.shared", SLOT(COUNT, shared, RELEASE)(shared));
     settle();
     drop(open1("last.handle", device1, handle, &IID_TEXTURE));
+    rights(device1, first1);
     put("d3d11nthandle: end\r\n");
     ExitProcess(42);
 }
