@@ -14,22 +14,17 @@ jobs:
         shell: bash
         run: |
           set +e
-          base64 -d <<'B64' | gunzip > listorder.exe
-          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
+          base64 -d <<'B64' | gunzip > listicon.exe
+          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
           B64
-          timeout 60 ./listorder.exe > listorder.txt; echo exit=$?
-          echo BEGIN-listorder; gzip -9nc listorder.txt | base64 -w 4000; echo END-listorder
+          timeout 60 ./listicon.exe > listicon.txt; echo exit=$?
+          echo BEGIN-listicon; gzip -9nc listicon.txt | base64 -w 4000; echo END-listicon
