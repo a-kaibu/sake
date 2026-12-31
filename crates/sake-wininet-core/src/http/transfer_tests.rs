@@ -21,7 +21,6 @@ const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
 mod replay;
-
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
