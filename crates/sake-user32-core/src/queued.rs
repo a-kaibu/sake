@@ -26,6 +26,8 @@ pub enum QueueAsk {
     Open(ThreadId),
     /// 列の合図を立てて、待っている取り出しを起こす。
     Wake(ThreadId, ObjectId),
+    /// 期限の来た、まだ積んでいないマウスの動きを積む。
+    Overdue,
 }
 
 impl Ask for QueueAsk {

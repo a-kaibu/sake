@@ -23,6 +23,10 @@ impl Carry<User> for QueueAsk {
                 let (_, _, env) = ctx.parts();
                 signal_from(env, thread, wake)?;
             }
+            Self::Overdue => {
+                let (user, _, env) = ctx.parts();
+                crate::input::late::overdue(user, env)?;
+            }
         }
         Ok(Carried::Now((), keep))
     }
