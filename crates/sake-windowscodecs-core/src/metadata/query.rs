@@ -9,8 +9,7 @@ use sake_core::end::Broken;
 use sake_image::{Found, Miss, Place, Value};
 use sake_save::Save;
 use super::fetching::{self, Delivered, Demand, Fetching, Progress};
-use sake_winapi::word::Word;
-use sake_winapi::args::ComObject;
+use sake_winapi::{args::ComObject, word::Word};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
