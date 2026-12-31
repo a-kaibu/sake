@@ -5,6 +5,13 @@ use super::cursor::{REMEMBERED, Reader};
 use super::flag::{NO_ALLOCATION_LANGUAGE, NO_CV_THISTYPE, NO_MS_THISTYPE};
 use super::types::{Cv, Place, Ty};
 
+/// 関数の書かれる段。NO_ALLOCATION_LANGUAGE は宣言する関数の規約だけを除き、型の中の関数の規約は残る。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Level {
+    Declared,
+    Inside,
+}
+
 /// 関数の宣言の部分。
 pub(super) struct Signature {
     pub(super) convention: Vec<u8>,
@@ -17,9 +24,9 @@ pub(super) struct Signature {
 
 impl Reader<'_> {
     /// `this` の修飾 (`this` があれば)、呼び出し規約、戻り値、引数。
-    pub(super) fn function_rest(&mut self, has_this: bool) -> Option<Signature> {
+    pub(super) fn function_rest(&mut self, has_this: bool, at: Level) -> Option<Signature> {
         let this = if has_this { self.this_qualifiers()? } else { Vec::new() };
-        let convention = self.convention()?;
+        let convention = self.convention(at)?;
         let (returns, returns_qualified) = if self.eat(b'@') {
             (None, false)
         } else {
@@ -44,10 +51,12 @@ impl Reader<'_> {
         let modifiers = self.modifiers();
         let cv = self.cv_letter()?;
         let mut out: Vec<u8> = Vec::new();
-        if !self.flag(NO_CV_THISTYPE) {
+        // どちらか一方の旗だけでは Windows は何も除かない
+        let stripped = self.flag(NO_MS_THISTYPE) && self.flag(NO_CV_THISTYPE);
+        if !stripped {
             out.extend_from_slice(cv.word().as_bytes());
         }
-        let ms = !self.flag(NO_MS_THISTYPE);
+        let ms = !stripped;
         if ms {
             for (on, word) in [(modifiers.unaligned, "__unaligned"), (modifiers.restrict, "__restrict")] {
                 let word = self.keyword(word);
@@ -68,7 +77,7 @@ impl Reader<'_> {
     }
 
     /// 呼び出し規約の語。
-    pub(super) fn convention(&mut self) -> Option<Vec<u8>> {
+    pub(super) fn convention(&mut self, at: Level) -> Option<Vec<u8>> {
         let word = match self.next()? {
             b'A' | b'B' => "__cdecl",
             b'C' | b'D' => "__pascal",
@@ -84,7 +93,8 @@ impl Reader<'_> {
             b'W' => "__swift_3",
             _ => return None,
         };
-        Some(if self.flag(NO_ALLOCATION_LANGUAGE) || word.is_empty() { Vec::new() } else { self.keyword(word) })
+        let hidden = at == Level::Declared && self.flag(NO_ALLOCATION_LANGUAGE);
+        Some(if hidden || word.is_empty() { Vec::new() } else { self.keyword(word) })
     }
 
     /// 例外の指定。

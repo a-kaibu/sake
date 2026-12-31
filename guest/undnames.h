@@ -87,4 +87,9 @@ static const char *const names[] = {
     "@f@4",
     "\?f@@YAXXZjunk",
     "\?f.g@@YAXXZ",
-    "\?f@@3H"};
+    "\?f@@3H",
+    "\?\?$f@$E\?x@@3HA@@YAXXZ",
+    "\?\?$f@$1\?g@@YAXXZ@@YAXXZ",
+    "\?\?$f@$$CCH@@YAXXZ",
+    "\?f@@",
+    "\?AVFoo@@"};

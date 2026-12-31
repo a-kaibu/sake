@@ -1,6 +1,7 @@
 //! 型の符号化。
 
 use super::cursor::Reader;
+use super::function::Level;
 use super::flag::NAME_ONLY;
 pub(super) use super::model::{Cv, Modifiers, Place, Ty, base};
 
@@ -66,7 +67,8 @@ impl Reader<'_> {
                 b'0'..=b'7' => self.named("enum "),
                 _ => None,
             },
-            b'Y' => self.array(Cv::default()),
+            // 配列は引数の型にならない (指す先か戻り値だけ)
+            b'Y' if place != Place::Argument => self.array(Cv::default()),
             b'A' => self.pointer(b"&", Cv::default(), place),
             b'B' => self.pointer(b"&", Cv::of(2)?, place),
             b'P' | b'Q' | b'R' | b'S' => self.pointer(b"*", Cv::of(code.checked_sub(b'P')?)?, place),
@@ -135,7 +137,7 @@ impl Reader<'_> {
 
     /// 関数の型 (`P6`・`$$A6`) かメンバー関数の型 (`P8 Class@@`)。
     fn function_type(&mut self, class: Option<Vec<u8>>) -> Option<Ty> {
-        let signature = self.function_rest(class.is_some())?;
+        let signature = self.function_rest(class.is_some(), Level::Inside)?;
         let super::function::Signature { convention, returns, arguments, this, .. } = signature;
         Some(Ty::Function { convention, returns, arguments, this, class })
     }

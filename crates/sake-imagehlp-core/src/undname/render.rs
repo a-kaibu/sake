@@ -67,7 +67,8 @@ impl Reader<'_> {
             Ty::Function { convention, .. } => {
                 let start = declarator.iter().take_while(|&&byte| byte == b' ').count();
                 let trimmed = declarator.get(start..).absent_default(Absent::PastEnd);
-                self.render_function(ty, &[then_space(convention).as_slice(), trimmed].concat())
+                let head = if trimmed.is_empty() { convention.clone() } else { then_space(convention) };
+                self.render_function(ty, &[head.as_slice(), trimmed].concat())
             }
             Ty::Array { dimensions, element, .. } => self.render(element, &[declarator, dimensions].concat()),
         }

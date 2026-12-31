@@ -52,7 +52,9 @@ static void narrow(const char *name, char *to, DWORD room, DWORD flags) {
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    static const DWORD flags[] = {0x1u, 0x2u, 0x4u, 0x10u, 0x20u, 0x40u, 0x60u, 0x80u, 0x100u, 0x200u, 0x800u, 0x1000u, 0x2000u, 0x2800u};
+    static const DWORD flags[] = {0x1u, 0x2u, 0x4u, 0x10u, 0x20u, 0x40u, 0x60u, 0x80u, 0x100u, 0x200u, 0x800u, 0x1000u};
+    /* 初めの呼び出しだけは最後の誤りが 0 になるので、先に一度呼んでおく。 */
+    UnDecorateSymbolName("H", answer, ROOM, 0);
     DWORD total = sizeof(names) / sizeof(names[0]);
     for (DWORD i = 0; i < total; i++) {
         number(i);
@@ -60,12 +62,19 @@ void entry(void) {
         narrow(names[i], answer, ROOM, 0);
         flush();
         for (DWORD f = 0; f < 3; f++) {
-            DWORD pick = flags[(i * 3 + f) % 14];
+            DWORD pick = flags[(i * 5 + f) % 12];
             number(pick);
             add(" ");
             narrow(names[i], answer, ROOM, pick);
             flush();
         }
+    }
+    static const char *const types[] = {"\?AVFoo@@", "\?AUBar@ns@@", "H", "PBD", "PAY02H", "P6AHH@Z", "V\?$A@H@@"};
+    for (DWORD i = 0; i < 7; i++) {
+        narrow(types[i], answer, ROOM, 0x2000u);
+        add(" ");
+        narrow(types[i], answer, ROOM, 0x2800u);
+        flush();
     }
     static const DWORD rooms[] = {0, 1, 2, 3, 8, 18, 19, 20};
     for (DWORD r = 0; r < 8; r++) {

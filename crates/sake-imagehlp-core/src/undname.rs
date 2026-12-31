@@ -43,7 +43,7 @@ pub mod flag {
     pub const NO_MEMBER_TYPE: u32 = 0x200;
     /// 名前だけ。
     pub const NAME_ONLY: u32 = 0x1000;
-    /// 引数を書かない。`?` で始まらない名前は型だけ (type_info::name)。
+    /// 全体を型の符号化として読む (type_info::name)。
     pub const TYPE_ONLY: u32 = 0x2000;
 }
 
@@ -57,11 +57,25 @@ pub(crate) const OUT_MAX: usize = 0x1_0000;
 #[must_use]
 pub fn undname(mangled: &[u8], flags: u32) -> Option<Vec<u8>> {
     let mut reader = Reader::new(mangled, flags);
-    let type_alone = flags & flag::TYPE_ONLY != 0
-        && !mangled.starts_with(b"??")
-        && !matches!(mangled, [b'?', next, ..] if !matches!(next, b'A'..=b'D'));
-    let out = if type_alone { reader.data_type() } else { reader.symbol() }?;
+    let out = if flags & flag::TYPE_ONLY != 0 {
+        reader.data_type()?
+    } else if let Some(cut) = cut_short(mangled) {
+        return Some(cut);
+    } else {
+        reader.symbol()?
+    };
     reader.done().then_some(out)
+}
+
+/// 名前の途中で終わる修飾名の答え (`??` と `?名前`)。
+fn cut_short(mangled: &[u8]) -> Option<Vec<u8>> {
+    if mangled == b"??" {
+        return Some(b" ?? ?? ".to_vec());
+    }
+    let name = mangled.strip_prefix(b"?")?;
+    let first = name.first()?;
+    let plain = !first.is_ascii_digit() && name.iter().all(|&byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    plain.then(|| [b" ?? ".as_slice(), name].concat())
 }
 
 /// 戻した名前。読めない名前はそのまま、空の名前は ` ?? `。

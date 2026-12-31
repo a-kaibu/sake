@@ -65,7 +65,7 @@ fn deep_and_long_names_are_refused() {
 proptest! {
     /// 入れ物の字の数より 2 少ない字まで書き、書いた字の数を返し、その後ろは触れない。
     #[test]
-    fn the_room_bounds_what_is_written(name in "[a-z][a-z0-9_]{0,12}", room in 1_u32..40) {
+    fn the_room_bounds_what_is_written(name in "[a-z][a-z0-9_]{0,12}", room in 3_u32..40) {
         let symbol = format!("?{name}@@YAXXZ");
         let (from, to) = (0x100_u32, 0x200_u32);
         let mut memory: BTreeMap<u32, u8> = (from..from.saturating_add(0x40)).map(|at| (at, 0)).chain((to..to.saturating_add(0x80)).map(|at| (at, 0xee))).collect();

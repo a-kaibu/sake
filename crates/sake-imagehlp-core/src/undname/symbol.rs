@@ -1,8 +1,8 @@
 //! 修飾名の全体: 名前と、その後の符号化。
 
 use super::cursor::Reader;
-use super::flag::{NAME_ONLY, NO_ACCESS_SPECIFIERS, NO_FUNCTION_RETURNS, NO_MEMBER_TYPE, TYPE_ONLY};
-use super::function::Signature;
+use super::flag::{NAME_ONLY, NO_ACCESS_SPECIFIERS, NO_FUNCTION_RETURNS, NO_MEMBER_TYPE};
+use super::function::{Level, Signature};
 use super::names::{Own, qualified};
 use super::render::then_space;
 use super::tables::{self, Access, Kind};
@@ -28,13 +28,16 @@ impl Reader<'_> {
             self.back();
         }
         let own = self.unqualified(false)?;
-        if alone && self.peek().is_none() {
-            return Some(qualified(&own, &[]));
-        }
         let scopes = self.scopes()?;
         let name = qualified(&own, &scopes);
-        let code = self.next()?;
-        match code {
+        // 符号化の前の印: `$$F` (managed の関数) は書かず、`$$J0` は extern "C"
+        self.eat_str(b"$$F");
+        let linkage: &[u8] = if self.eat_str(b"$$J0") { b"extern \"C\" " } else { b"" };
+        let Some(code) = self.next() else {
+            // 名前の後が欠けている
+            return Some([b" ?? ".as_slice(), &name].concat());
+        };
+        let declared = match code {
             b'0'..=b'4' => self.variable(code, name),
             b'6' | b'7' => self.table(name),
             b'8' => Some(name),
@@ -44,13 +47,19 @@ impl Reader<'_> {
             }
             b'$' => self.thunk(&name),
             _ => self.function(code, &own, &name),
-        }
+        }?;
+        Some([linkage, &declared].concat())
     }
 
     /// 変数 (`0` から `4`)。
     fn variable(&mut self, code: u8, name: Vec<u8>) -> Option<Vec<u8>> {
         let ty = self.ty(Place::Plain)?;
-        let ty = self.storage(ty)?;
+        // 記憶域が欠けていれば、名前の前に `??` を書く
+        let (ty, declarator) = if self.peek().is_none() {
+            (ty, [b" ?? ".as_slice(), &name].concat())
+        } else {
+            (self.storage(ty)?, [b" ".as_slice(), &name].concat())
+        };
         if self.flag(NAME_ONLY) {
             return Some(name);
         }
@@ -69,7 +78,7 @@ impl Reader<'_> {
                 out.extend_from_slice(b"static ");
             }
         }
-        out.extend_from_slice(&self.render(&ty, &[b" ".as_slice(), &name].concat()));
+        out.extend_from_slice(&self.render(&ty, &declarator));
         Some(out)
     }
 
@@ -96,7 +105,7 @@ impl Reader<'_> {
     fn function(&mut self, code: u8, own: &Own, name: &[u8]) -> Option<Vec<u8>> {
         let (access, kind, this) = tables::member(code)?;
         let adjust = if kind == Kind::Adjustor { Some(self.signed()?) } else { None };
-        let signature = self.function_rest(this)?;
+        let signature = self.function_rest(this, Level::Declared)?;
         if self.flag(NAME_ONLY) {
             return Some(match own {
                 Own::Conversion(_) => {
@@ -130,7 +139,7 @@ impl Reader<'_> {
         if code == b'B' {
             let offset = self.signed()?;
             self.expect(b'A')?;
-            let convention = self.convention()?;
+            let convention = self.convention(Level::Declared)?;
             if self.flag(NAME_ONLY) {
                 return Some([name, b"{", &offset, b"}'"].concat());
             }
@@ -153,7 +162,7 @@ impl Reader<'_> {
             }
             numbers.extend_from_slice(&self.unsigned()?);
         }
-        let signature = self.function_rest(true)?;
+        let signature = self.function_rest(true, Level::Declared)?;
         if self.flag(NAME_ONLY) {
             return Some(name.to_vec());
         }
@@ -177,7 +186,7 @@ impl Reader<'_> {
             let space: &[u8] = if signature.returns_qualified { b" " } else { b"" };
             name = [name.as_slice(), b" ", &self.render(returns, b""), space].concat();
         }
-        let arguments = if self.flag(TYPE_ONLY) { Vec::new() } else { [b"(".as_slice(), &signature.arguments, b")"].concat() };
+        let arguments = [b"(".as_slice(), &signature.arguments, b")"].concat();
         let declarator = [then_space(&signature.convention).as_slice(), &name, suffix, &arguments, &signature.this].concat();
         match &signature.returns {
             Some(returns) if !conversion && !self.flag(NO_FUNCTION_RETURNS) => self.render(returns, &declarator),

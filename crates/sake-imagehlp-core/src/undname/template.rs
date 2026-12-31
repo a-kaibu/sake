@@ -2,7 +2,6 @@
 
 use super::OUT_MAX;
 use super::cursor::Reader;
-use super::names::qualified;
 use super::types::Place;
 
 /// テンプレートの引数 1 つ。
@@ -70,8 +69,14 @@ impl Reader<'_> {
         if self.eat(b'X') {
             return Some(Argument::Text(b"void".to_vec()));
         }
+        // `$$C` で足した const と volatile の後には空白が残る
+        let qualified_here = self.rest().starts_with(b"$$C");
         let ty = self.ty(Place::Plain)?;
-        Some(Argument::Text(self.render(&ty, b"")))
+        let mut text = self.render(&ty, b"");
+        if qualified_here && (text.ends_with(b"const") || text.ends_with(b"volatile")) {
+            text.push(b' ');
+        }
+        Some(Argument::Text(text))
     }
 
     /// `$` の後の、型でない引数。
@@ -111,27 +116,8 @@ impl Reader<'_> {
         Some(out)
     }
 
-    /// テンプレートの引数に使う修飾名の全体。名前だけを答える。
+    /// テンプレートの引数などに使う修飾名の全体。宣言の形で答える。
     pub(super) fn nested_name(&mut self) -> Option<Vec<u8>> {
-        self.deeper(64, |reader| {
-            reader.expect(b'?')?;
-            let (own, scopes) = reader.full_name(false)?;
-            let name = qualified(&own, &scopes);
-            reader.skip_encoding()?;
-            Some(name)
-        })
-    }
-
-    /// テンプレートの引数の記号の、符号化を読み飛ばす。
-    fn skip_encoding(&mut self) -> Option<()> {
-        let code = self.next()?;
-        if let b'0'..=b'4' = code {
-            let ty = self.ty(Place::Plain)?;
-            self.storage(ty)?;
-        } else {
-            let (_, _, this) = super::tables::member(code)?;
-            self.function_rest(this)?;
-        }
-        Some(())
+        self.deeper(64, Self::symbol)
     }
 }
