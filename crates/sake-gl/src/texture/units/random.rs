@@ -1,6 +1,7 @@
 //! 乱数の入力で性質を確かめる。
 
 use proptest::prelude::*;
+use sake_num::{Absent, OrAbsent as _};
 
 use super::super::{Target, Textures};
 use crate::shared::Shared;
@@ -20,7 +21,7 @@ proptest! {
         let saved = textures.all_held();
         prop_assert_eq!(saved.len(), textures.used_units());
         for unit in 0..160 {
-            prop_assert_eq!(textures.bound_at(unit).held.plane.name, held.get(&unit).copied().unwrap_or_default());
+            prop_assert_eq!(textures.bound_at(unit).held.plane.name, held.get(&unit).copied().absent_default(Absent::NotFound));
         }
         let cleared = vec![textures.bound_at(159).held; saved.len()];
         textures.place_held(&cleared);
@@ -30,7 +31,7 @@ proptest! {
         textures.bind(&mut shared, Target::Plane, 9).map_err(|_| TestCaseError::fail("bind"))?;
         prop_assert!(textures.give_back_all(&mut shared, &saved).is_ok());
         for unit in 0..160 {
-            prop_assert_eq!(textures.bound_at(unit).held.plane.name, held.get(&unit).copied().unwrap_or_default());
+            prop_assert_eq!(textures.bound_at(unit).held.plane.name, held.get(&unit).copied().absent_default(Absent::NotFound));
         }
     }
 }
