@@ -200,3 +200,31 @@ proptest! {
         prop_assert_eq!(named.part, folded.part);
     }
 }
+
+#[test]
+fn ansi_path_names_stop_at_the_original_limit_and_fault() {
+    use sake_winapi::guest::Access;
+    use sake_kernel32_core::files::chars::Chars;
+    use crate::path::{MAX_PATH_CHARS, Ending, reading::read_path};
+
+    let mut world = World::new("base");
+    let at = Va::new(BUFFER);
+    let limit = MAX_PATH_CHARS.saturating_add(1);
+    world.memory.clear();
+    for (index, byte) in b"written.txt\0".iter().copied().enumerate() {
+        world.memory.insert(BUFFER.strict_add(u32::try_from(index).unwrap()), byte);
+    }
+    // The byte after the NUL is unmapped. Do not probe it.
+    assert_eq!(world.ansi_path_name(at, limit), Ok(Some(b"written.txt".to_vec())));
+    let expected = HostPath::new(vec![Wtf8::from("base"), Wtf8::from("written.txt")]);
+    assert_eq!(read_path(&mut world, at, Chars::Ansi), Ok(Ok((expected, Ending::Name))));
+    assert_eq!(world.ansi_path_name(at, 11), Ok(None));
+    world.memory.remove(&BUFFER.strict_add(11));
+    assert!(matches!(world.ansi_path_name(at, limit), Err(Halt::Fault(fault)) if fault.addr == BUFFER.strict_add(11) && fault.access == Access::Read));
+    world.memory.clear();
+    for index in 0..u32::try_from(limit).unwrap() {
+        world.memory.insert(BUFFER.strict_add(index), b'a');
+    }
+    assert_eq!(world.ansi_path_name(at, limit), Ok(None));
+    assert_eq!(read_path(&mut world, at, Chars::Ansi), Err(Halt::Refused(Kernel32Case::NameOverMaxPath.into())));
+}

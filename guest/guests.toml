@@ -7442,6 +7442,11 @@ about = "持ち主つきの道具のウィンドウとその隠れた子の番�
 golden = true
 
 [[guest]]
+name = "showtree"
+about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
+golden = true
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true
@@ -17217,4 +17222,9 @@ codepage = 1252
 [[guest]]
 name = "d3d11sheets"
 about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11filterfine"
+about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
 golden = true

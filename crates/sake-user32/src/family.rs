@@ -159,20 +159,6 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
     origin(user, family).map(|origin| mapping::relative(super::Point { x: rect.left, y: rect.top }, origin))
 }
 
-/// ウィンドウ `hwnd` の子に、WS_VISIBLE のゲストのクラスのウィンドウがあるか (コントロールの描き直しは [`super::control`] が扱う)。
-///
-/// # 契約
-/// - 後: 上の答え。無いウィンドウは偽 @test(sake::guests childdlg::the_default_host_matches_windows)
-pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
-    let Some(window) = user.windows.get(&hwnd) else { return false };
-    for child in &window.children {
-        if user.windows.get(child).is_some_and(super::Window::visible) && user.roles.of(*child).guest_class() {
-            return true;
-        }
-    }
-    false
-}
-
 /// `hwnd` が持ち主のウィンドウの一つと、その他にもあるか。
 ///
 /// # 契約

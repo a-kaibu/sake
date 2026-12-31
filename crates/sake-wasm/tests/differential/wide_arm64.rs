@@ -81,10 +81,14 @@ fn an_arm64_loop_runs_many_rounds_in_one_call() {
 
 /// X0 が `addr` を指す命令 `word` 一つの module を動かし、参照実行器と比べる。返った理由と、import を呼んだ数。
 fn once(word: u32, addr: u64, table: Table) -> (Code, usize) {
+    once_with_memory(word, addr, table, sake_wasm::wide::MemoryPath::Guarded)
+}
+
+fn once_with_memory(word: u32, addr: u64, table: Table, path: sake_wasm::wide::MemoryPath) -> (Code, usize) {
     let mut case = program(&[word], 0);
     case.cpu.set(x(0), Size::X, addr);
     let block = simplify(&lifted::<Arm64>(&case));
-    let mut loaded = Loaded::new(&Engine::default(), &Head::new(), &block, &case, table);
+    let mut loaded = Loaded::with_memory(&Engine::default(), &Head::new(), &block, &case, table, path);
     let (code, _) = compare("一つの命令", &mut loaded, &block, &case, 1);
     (code, loaded.store.data().calls)
 }
@@ -190,6 +194,17 @@ fn arm64_zero_equality_uses_eqz_and_matches_the_reference() {
         for value in [0, 1, 0x8000_0000_0000_0000, u64::MAX] {
             let case = program(&[0xF100_003F, word], value); // cmp x1,#0
             super::wide_module::check_zero_comparison::<Arm64>(&case, 2);
+        }
+    }
+}
+
+/// 組の書き込みと 64 バイトの 0 書き、札のある番地も同じ import で終わる。
+#[test]
+fn arm64_import_only_accesses_match_the_empty_table() {
+    for word in [0xF940_0002, 0xA900_0C02, 0x3DC0_0002, 0xAD00_0C02, 0xD50B_7420] {
+        for addr in [DATA, DATA + 0xFFF, READ_ONLY - 8, READ_ONLY + 8, CODE + 4, 0x5A00_0000_0000_0000 | DATA, (1 << 55) | DATA] {
+            let expected = once(word, addr, Table::Empty);
+            assert_eq!(once_with_memory(word, addr, Table::Empty, sake_wasm::wide::MemoryPath::ImportOnly), expected, "{word:#x} {addr:#x}");
         }
     }
 }

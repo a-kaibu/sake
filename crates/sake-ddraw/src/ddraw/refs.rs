@@ -4,18 +4,15 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 mod face;
-pub(super) use face::{new_object, core_of, counted, draw_version};
+pub(super) use face::{new_object, core_of, counted};
 
 use sake_ddraw_core::release::Free;
 use sake::win::args::ComObject;
 use super::VertexBufferVersion;
-use super::faces::DrawVersion;
-use super::{Kind, Object, Owner};
+use super::{Kind, Object};
 use sake::end::End;
 use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
-use sake::win::api::unsupported;
-use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::ole32::com::Interface;
@@ -61,17 +58,6 @@ pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this:
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<u32, End>)]
 pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, End> {
     drop_refs(ctx, this, 1)
-}
-
-/// 作った物に、作った DirectDraw のインターフェイス `face` の参照を `refs` 持たせる。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: `face` の参照が `refs` 増え、それを覚えた [`Owner`] @test(sake::guests ddshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Owner, End>)]
-pub(super) fn owned(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, face: u32, refs: u32) -> Result<Owner, End> {
-    retain_many(ctx, api, face, refs)?;
-    Ok(Owner { face, refs })
 }
 
 /// 参照を `count` 減らし、本体のどの版の参照も尽きたら本体を壊す。残りの数を返す。

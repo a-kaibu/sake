@@ -1669,3 +1669,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - x が CW_USEDEFAULT なら x と y は 0、cx が CW_USEDEFAULT なら cx と cy は 0 になる (CREATESTRUCT にも見える)。
 - y だけが CW_USEDEFAULT なら、CREATESTRUCT の y は 0x80000000 のままで、ウィンドウの上は画面の -32768 になる。
 - 負の大きさ (x が指定された cy の CW_USEDEFAULT も) は CREATESTRUCT に渡したまま見え、ウィンドウの大きさは 0 になる。
+
+## 子と孫のあるウィンドウの ShowWindow (guest/showtree.golden、CI の Windows)
+
+- 見える子と孫のある隠れたウィンドウを ShowWindow で見せると、子と孫へは何も送らず、後の WM_PAINT の BeginPaint で WM_NCPAINT (1) と WM_ERASEBKGND を親から順に送る。

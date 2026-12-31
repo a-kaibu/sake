@@ -61,7 +61,26 @@ pub use self::far::{Far, answer};
 #[must_use]
 #[flux_rs::spec(fn<M>(&head::Head, &[Block<M>]) -> Option<Vec<u8>>)]
 pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u8>> {
-    joined(head, blocks, None)
+    module_with_memory(head, blocks, MemoryPath::Guarded)
+}
+
+/// ゲストのメモリへの経路。領域を共に使わない実行では import だけで答える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemoryPath {
+    /// 表を確かめ、外れたら import。
+    Guarded,
+    /// 常に import。
+    ImportOnly,
+}
+
+/// メモリへの経路を決めた module。
+///
+/// # 契約
+/// - 拒む: [`module`] と同じ
+/// - 後: [`module`] と同じ実行を、指定したメモリへの経路で行う module @test(x64_import_only_accesses_match_the_empty_table)
+#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], MemoryPath) -> Option<Vec<u8>>)]
+pub fn module_with_memory<M: Target>(head: &head::Head, blocks: &[Block<M>], path: MemoryPath) -> Option<Vec<u8>> {
+    joined(head, blocks, None, path)
 }
 
 /// 先頭のアドレスの順に並んだブロック `blocks` (最初が入口) の module。一つだけで先頭へ戻らなければブロックの module、他は領域
@@ -72,8 +91,8 @@ pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
 #[must_use]
-#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>) -> Option<Vec<u8>>)]
-pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>) -> Option<Vec<u8>> {
+#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>, MemoryPath) -> Option<Vec<u8>>)]
+pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>, path: MemoryPath) -> Option<Vec<u8>> {
     const { assert!(<M::Word as Word>::BITS == 64, "値はどれも i64 の局所変数に置く") };
     let mut ways: Vec<Way<M::Word>> = Vec::with_capacity(blocks.len());
     for block in blocks {
@@ -83,9 +102,9 @@ pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continua
         && let (Some(block), Some(way)) = (blocks.first(), ways.first())
         && !goes_to(*way, block.start())
     {
-        return straight::module(head, block);
+        return straight::module(head, block, path);
     }
-    region::module(head, blocks, &ways, continuation)
+    region::module(head, blocks, &ways, continuation, path)
 }
 
 /// 終わり `way` が番地 `start` へ移りうるか。
@@ -174,12 +193,12 @@ impl<'a, M: Target> Sketch<'a, M> {
     /// - 前: `room` はこの見通しの値の数を含む @caller
     /// - 拒む: 局所変数の番号が 32 ビットに収まらなければ `None`
     /// - 後: まだ何も計算していない道具 @test(x64_modules_run_the_same_as_the_reference)
-    fn draw(self, room: &Room, code: Body, region: Option<&'a region::Shared<M>>) -> Option<Writer<'a, M>> {
+    fn draw(self, room: &Room, code: Body, region: Option<&'a region::Shared<M>>, path: MemoryPath) -> Option<Writer<'a, M>> {
         let Sketch { block, changes, times, order, inline, reached, .. } = self;
         let loaded = loaded_nodes(block);
         let used: Vec<bool> = reached.iter().zip(&inline).map(|(reached, inline)| *reached && !*inline).collect();
         let places = Places::new(block, &used, room)?;
-        Some(Writer { block, changes, places, code, done: alloc_flags(block.nodes.len()), times, order, next: 0, need: Vec::new(), pending: Vec::new(), inline, loaded, region })
+        Some(Writer { block, changes, places, code, done: alloc_flags(block.nodes.len()), times, order, next: 0, need: Vec::new(), pending: Vec::new(), inline, loaded, region, path })
     }
 }
 

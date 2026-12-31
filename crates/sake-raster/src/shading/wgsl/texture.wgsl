@@ -364,7 +364,11 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, lod: f32) -> vec4<u32>
         near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, blends, scaled), share, scaled);
     }
     if scaled {
-        let clamped_value = min(bitcast<vec4<i32>>(near), vec4<i32>(65535));
+        var mixed = bitcast<vec4<i32>>(near);
+        if (view.format & 512u) != 0u {
+            mixed = (mixed >> vec4<u32>(7u)) << vec4<u32>(7u);
+        }
+        let clamped_value = min(mixed, vec4<i32>(65535));
         let index = vec4<u32>(max(clamped_value, vec4<i32>()));
         return vec4<u32>(tables[SHARE + index.x], tables[SHARE + index.y], tables[SHARE + index.z], tables[SHARE + index.w]);
     }

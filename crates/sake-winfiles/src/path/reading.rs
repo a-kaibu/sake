@@ -25,7 +25,7 @@ pub(crate) fn spelled(state: &mut (impl Directories + ?Sized), name: Va, chars: 
     let limit = MAX_PATH_CHARS.saturating_add(1);
     Ok(match chars {
         Chars::Ansi => {
-            let text = state.guest().c_string(name, limit)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
+            let text = state.ansi_path_name(name, limit)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
             resolve_ending(&text, state.name_page(), state.current_dir())
         }
         Chars::Wide => {
