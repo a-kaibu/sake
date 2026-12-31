@@ -105,10 +105,12 @@ impl Context {
             varyings.push(made.varyings);
         }
         // `glShadeModel(GL_FLAT)` が平らにするのは固定の名前の色だけ。画素の段の入力のレジスタ 1 が、その色。
-        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT) } else { Vec::new() };
+        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).into_iter().map(|(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
-        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level));
+        let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
+        let (located, sided) = (filled(built.located), filled(built.sided));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).windowed(located, sided));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }
@@ -132,6 +134,8 @@ impl Painter<'_> {
                 Part::Point(index) => {
                     let Some(corner) = at(index).filter(Corner::seen) else { continue };
                     self.pen.hold(&[index]);
+                    // 大きさ 1 までの点は表。大きい点は、互換パックが四角形に直して描き、裏になる (guest/gl2coord)。
+                    self.pen.turned(self.groups.point_size <= 1.0);
                     self.point(&weighted(corner, 0, 1), 0.0);
                 }
                 Part::Line { ends: [from, to], fresh } => {
@@ -140,6 +144,8 @@ impl Painter<'_> {
                         self.counted = 0;
                     }
                     self.pen.hold(&[from, to]);
+                    // 線は表。
+                    self.pen.turned(true);
                     self.segment([weighted(first, 0, 2), weighted(second, 1, 2)], fresh, 0.0);
                 }
                 Part::Triangle { corners, boundary } => {

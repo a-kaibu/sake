@@ -1,6 +1,4 @@
-//! GDI の描画先の Kani ハーネス。
-
-use sake::win::Reply;
+//! 線の関数の Kani ハーネス。
 
 /// PolyPolyline の点の数: 任意の 3 つの数で、どれかが 2 より少ないときだけ断り、他は並びのまま。
 #[kani::proof]
@@ -8,7 +6,7 @@ use sake::win::Reply;
 fn gdi_point_counts() {
     let words: [[u8; 4]; 3] = kani::any();
     let counts = words.map(u32::from_le_bytes);
-    match super::line::point_counts(&words) {
+    match super::lines::point_counts(&words) {
         Some(found) => {
             let at: usize = kani::any();
             kani::assume(at < 3);
