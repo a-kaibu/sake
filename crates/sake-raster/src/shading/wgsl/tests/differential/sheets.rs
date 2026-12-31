@@ -30,8 +30,14 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
     let reaches = proptest::array::uniform3(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
     let range = (-2.0f32..3.0, -1.0f32..6.0);
     let border = proptest::array::uniform4(-0.5f32..1.5);
-    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 4096), any::<[bool; 2]>()).prop_map(
-        |(texels, (width, height, count, stack), blends, reach, (bias, (least, most)), border, noise, [truncates, deep])| {
+    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 4096), any::<[bool; 3]>()).prop_map(
+        |(texels, (width, height, count, stack), blends, reach, (bias, (least, most)), border, noise, [truncates, deep, cube])| {
+            // 立方体は 8 ビットの形の正方形の 6 面。
+            let cube = match texels {
+                Texels::Octets(kind) if cube => Some(kind),
+                Texels::Octets(_) | Texels::Packed(_) | Texels::Wide(_) => None,
+            };
+            let height = if cube.is_some() { width } else { height };
             // 塊に縮めた形は、奥行きを持たせない。
             let deep = deep && !matches!(texels, Texels::Packed(_));
             let mut offset = 0usize;
@@ -48,7 +54,9 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
                 offset = offset.saturating_add(row.saturating_mul(rows));
                 made
             };
-            let surfaces = if deep {
+            let surfaces = if let Some(kind) = cube {
+                Surfaces::Cube(kind, [(); 6].map(|()| (0..count).map(&mut slab).collect()))
+            } else if deep {
                 Surfaces::Volume((0..count).map(|level| (0..(stack >> level).max(1)).map(|_| slab(level)).collect()).collect())
             } else {
                 Surfaces::Layers((0..stack).map(|_| (0..count).map(&mut slab).collect()).collect())

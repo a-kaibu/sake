@@ -1,5 +1,7 @@
 //! 特権の名前と番号 (LUID)、トークンの持つ特権。
 
+pub mod calls;
+
 /// 番号 [`FIRST`] からの順の、特権の名前 (winnt.h の SE_*_NAME)。
 pub const NAMES: [&str; 35] = [
     "SeCreateTokenPrivilege",
@@ -95,6 +97,16 @@ pub struct Change {
     pub high: u32,
     /// 属性。
     pub attributes: u32,
+}
+
+impl Change {
+    /// LUID_AND_ATTRIBUTES の 12 バイトから。
+    ///
+    /// # 契約
+    /// - 後: 欄ごとの値 @test(only_held_privileges_are_all_assigned)
+    const fn read(&[a, b, c, d, e, f, g, h, i, j, k, l]: &[u8; 12]) -> Self {
+        Self { low: u32::from_le_bytes([a, b, c, d]), high: u32::from_le_bytes([e, f, g, h]), attributes: u32::from_le_bytes([i, j, k, l]) }
+    }
 }
 
 /// 変え方 `changes` を、上げたか `elevated` のトークンに当てたとき、全ての特権を持つか。

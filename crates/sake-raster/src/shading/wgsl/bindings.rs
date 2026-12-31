@@ -73,6 +73,8 @@ const TRUNCATES: u32 = 1 << 9;
 
 /// 3D テクスチャのしるし。
 const VOLUME: u32 = 1 << 10;
+/// 立方体テクスチャのしるし。
+const CUBE: u32 = 1 << 11;
 
 /// テクセルの形の語と、圧縮した塊の番号。
 ///
@@ -97,10 +99,11 @@ fn format(texels: Texels) -> (u32, u32) {
 /// - 後: `texture.wgsl` が CPU の標本と同じ値を読む並び @test(cases_run_on_the_cpu)
 fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
     let surfaces = match &texture.surfaces {
-        Surfaces::Layers(groups) | Surfaces::Volume(groups) => groups.iter().flatten().copied(),
+        Surfaces::Layers(groups) | Surfaces::Volume(groups) => groups.iter().flatten().copied().collect(),
+        Surfaces::Cube(_, faces) => faces.iter().flatten().copied().collect::<Vec<_>>(),
     };
     let size = match texture.texels {
-        Texels::Packed(_) => return (bytes.to_vec(), surfaces.collect()),
+        Texels::Packed(_) => return (bytes.to_vec(), surfaces),
         Texels::Octets(_) => 4,
         Texels::Wide(_) => 16,
     };
@@ -159,7 +162,11 @@ impl Bindings {
             let layers = match &texture.surfaces {
                 Surfaces::Layers(layers) => layers.len(),
                 Surfaces::Volume(of) => of.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0),
+                Surfaces::Cube(..) => 1,
             };
+            if matches!(texture.surfaces, Surfaces::Cube(..)) {
+                format |= CUBE;
+            }
             if let Surfaces::Volume(of) = &texture.surfaces {
                 let mut next = 0;
                 levels = of.iter().filter_map(|slices| {

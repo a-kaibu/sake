@@ -61,4 +61,16 @@ proptest! {
         prop_assert!(scrolls.of(Hwnd(1)).memory == expected);
         prop_assert!(scrolls.of(Hwnd(1)).trail == Trail::Clears);
     }
+
+    /// 捨てた覚えは何も置いていないものになり、他のウィンドウの覚えは残る。
+    #[test]
+    fn discarding_forgets_only_that_window(style in any::<u32>()) {
+        let mut scrolls = Scrolls::default();
+        scrolls.born_child(Hwnd(1), style);
+        scrolls.born_child(Hwnd(2), style);
+        let other = scrolls.of(Hwnd(2)).memory;
+        scrolls.discard(Hwnd(1));
+        prop_assert!(scrolls.of(Hwnd(1)).memory == Memory::Absent);
+        prop_assert!(scrolls.of(Hwnd(2)).memory == other);
+    }
 }

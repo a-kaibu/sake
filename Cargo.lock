@@ -1390,6 +1390,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winfiles",
  "sha1",
  "sha2",
 ]

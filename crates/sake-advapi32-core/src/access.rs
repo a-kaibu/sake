@@ -1,6 +1,7 @@
 //! アクセスの判定 (AccessCheck・MapGenericMask・AreAllAccessesGranted・AreAnyAccessesGranted) の決まり (guest/accesscheck.golden)。
-//! ゲストのメモリとハンドルの表は `sake-advapi32` が扱う。
+//! ゲストのメモリとハンドルの表は [`calls`] が扱う。
 
+pub mod calls;
 mod member;
 #[cfg(kani)]
 mod proofs;
@@ -44,6 +45,16 @@ pub struct Mapping {
 }
 
 impl Mapping {
+    /// 欄の順 (読む・書く・実行・全て) の語から。
+    ///
+    /// # 契約
+    /// - 後: 欄ごとの値 @test(a_mask_is_mapped_in_place)
+    #[must_use]
+    pub const fn of(words: [u32; 4]) -> Self {
+        let [read, write, execute, all] = words;
+        Self { read, write, execute, all }
+    }
+
     /// 旗 `mask` の総称の権利を読み替えた旗 (MapGenericMask)。
     ///
     /// # 契約

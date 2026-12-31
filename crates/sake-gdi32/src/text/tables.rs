@@ -13,6 +13,7 @@ use sake_gdi32_core::state::DcState;
 use sake_winapi::guest::Guest;
 
 use super::font::Font;
+use super::smooth::Trace;
 use super::raster::Raster;
 use crate::{Bitmap, Gdi, Hgdi, Life, Object};
 
@@ -68,6 +69,10 @@ impl Lettering for Gdi {
 
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         Gdi::bitmap(self, handle)
+    }
+
+    fn text_used(&mut self, dc: Hgdi, trace: Trace) {
+        Gdi::text_used(self, dc.0, trace);
     }
 
     fn used(&mut self, dc: Hgdi) {

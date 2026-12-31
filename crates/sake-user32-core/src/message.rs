@@ -96,7 +96,7 @@ impl Msg {
     /// # 契約
     /// - 後: [`Msg::from_bytes`] で読み戻せる (32 ビットの並びは引数の下の語) @test(messages_round_trip_their_bytes)
     #[must_use]
-    pub fn to_bytes(self, width: Word) -> Vec<u8> {
+    pub fn to_bytes(self, width: Word) -> sake_winapi::guest::Short<u8> {
         let hwnd = i64::from(self.hwnd.cast_signed()).cast_unsigned();
         let time = u64::from(self.time.get());
         let x = u64::from(self.pt.x.cast_unsigned());
@@ -105,7 +105,7 @@ impl Msg {
             Word::Narrow => ([(u64::from(self.hwnd), 4), (u64::from(self.message), 4), (self.wparam, 4), (self.lparam, 4), (time, 4), (x, 4), (y, 4), (0, 0)], Self::NARROW_LEN),
             Word::Wide => ([(hwnd, 8), (u64::from(self.message), 8), (self.wparam, 8), (self.lparam, 8), (time, 4), (x, 4), (y, 4), (0, 4)], Self::WIDE_LEN),
         };
-        let mut out = Vec::with_capacity(size);
+        let mut out = sake_winapi::guest::Short::with_capacity(size);
         for (value, bytes) in fields {
             out.extend(value.to_le_bytes().into_iter().take(bytes));
         }

@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{SafeArrayAt, WordOut};
+use sake_winapi::word::Word;
 
 use crate::layout::Bound;
 use crate::safearray::{Array, bounds_at};
@@ -40,7 +42,7 @@ proptest! {
     #[test]
     fn a_vector_answers_its_shape(count in 0_u32..100, low in -100_i32..100) {
         let mut memory = memory(0, count, low);
-        let array = Va::new(ARRAY);
+        let array = SafeArrayAt::narrow(Va::new(ARRAY));
         let out = Va::new(OUT);
         prop_assert_eq!(safe_array_get_dim(Guest::sole(&mut memory), (array,)).unwrap().value, 1);
         prop_assert_eq!(safe_array_get_elemsize(Guest::sole(&mut memory), (array,)).unwrap().value, 4);
@@ -59,10 +61,10 @@ proptest! {
         let mut memory = memory(start, 3, 0);
         let mut model = start;
         for turn in turns {
-            let array = Va::new(ARRAY);
+            let array = SafeArrayAt::narrow(Va::new(ARRAY));
             let answer = match turn {
                 0 => safe_array_lock(Guest::sole(&mut memory), (array,)),
-                1 => safe_array_access_data(Guest::sole(&mut memory), (array, Va::new(OUT))),
+                1 => safe_array_access_data(Guest::sole(&mut memory), (array, WordOut::narrow(Va::new(OUT)))),
                 _ => safe_array_unlock(Guest::sole(&mut memory), (array,)),
             };
             let expected = if turn == 2 { model.checked_sub(1) } else { model.checked_add(1).filter(|_| model < MOST_LOCKS) };
@@ -77,7 +79,7 @@ proptest! {
     fn an_index_inside_the_bounds_has_an_address(count in 0_u32..10, low in -5_i32..5, index in -20_i32..20) {
         let mut memory = memory(0, count, low);
         Guest::sole(&mut memory).write(Va::new(INDICES), &index.to_le_bytes()).unwrap();
-        let answer = safe_array_ptr_of_index(Guest::sole(&mut memory), (Va::new(ARRAY), Va::new(INDICES), Va::new(OUT))).unwrap();
+        let answer = safe_array_ptr_of_index(Guest::sole(&mut memory), (SafeArrayAt::narrow(Va::new(ARRAY)), Va::new(INDICES), WordOut::narrow(Va::new(OUT)))).unwrap();
         let inside = index >= low && i64::from(index) < i64::from(low).saturating_add(i64::from(count));
         prop_assert_eq!(answer.value, if inside { 0 } else { 0x8002_000B });
         if inside {
@@ -92,7 +94,7 @@ proptest! {
         let at = at.min(count.saturating_sub(1));
         let index = low.saturating_add(i32::try_from(at).unwrap());
         Guest::sole(&mut memory).write(Va::new(INDICES), &index.to_le_bytes()).unwrap();
-        let array = Array::read(&mut Guest::sole(&mut memory), Va::new(ARRAY), 0).unwrap();
+        let array = Array::read(&mut Guest::sole(&mut memory), (Va::new(ARRAY), Word::Narrow), 0).unwrap();
         prop_assert!(array.has(0x80) && !array.has(0x20));
         prop_assert_eq!(bounds_at(&mut Guest::sole(&mut memory), array.bounds(), array.dims).unwrap(), vec![Bound { count, low }]);
         let element = array.element_at(&mut Guest::sole(&mut memory), INDICES).unwrap();

@@ -14,7 +14,7 @@ use crate::dc::Hgdi;
 use crate::logfont::{Bound, Font, SystemFace};
 use crate::memfonts::Registered;
 use crate::runs::utf16_bytes;
-use crate::state::{Bitmap, DcState};
+use crate::state::{Bitmap, DcState, Trace};
 use crate::stockraster::Raster;
 use crate::typeface::system::{Choice, SystemError};
 
@@ -43,6 +43,9 @@ pub trait Lettering {
 
     /// DC に選んだビットマップ `handle`。
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap>;
+
+    /// DC `dc` のフォントで、機械のフォントなら跡 `trace` を残す文字列を描いたか、その寸法を読んだ。
+    fn text_used(&mut self, dc: Hgdi, trace: Trace);
 
     /// DC `dc` のフォントを、字の形を決める関数で使った。
     fn used(&mut self, dc: Hgdi);

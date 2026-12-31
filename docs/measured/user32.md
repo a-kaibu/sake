@@ -905,6 +905,8 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
 - 見せる前の最上位のウィンドウにも GetWindowPlacement は置き場を書く (guest/placehidden.golden)。
+- 子のウィンドウの GetWindowPlacement は showCmd が 1 で、rcNormalPosition は親のクライアント領域の左上からの座標。渡した length は見ない (guest/placechild.golden)。
+- 子を持つ、隠れたまま活性になったメニューのあるウィンドウへの SW_SHOWNORMAL は、活性化を送らず描いてから、WM_UAHINITMENU、WM_SIZE、WM_MOVE の順 (guest/showchildren.golden)。
 - 見えない最上位のウィンドウへの SetWindowPlacement は、SW_HIDE なら MoveWindow と同じメッセージで移すだけ、SW_SHOWNORMAL なら移した後に ShowWindow と同じに見せる。長さが 44 でなければ ERROR_INVALID_PARAMETER で FALSE (guest/placeset.golden)。
 - まだ WM_SIZE を送っていないメニューのある隠れたウィンドウへの SW_SHOWNORMAL は前面に出る (guest/showmenunormal.golden)。
 - WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
@@ -1680,3 +1682,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 見える持ち主のある隠れた窓の子への SetFocus
 
 持ち主が活性のとき、持ち主が WM_NCACTIVATE と WM_ACTIVATE (0) を受け、持たれる窓だけが WM_WINDOWPOSCHANGING の後で活性になる。WM_ACTIVATEAPP と持ち主の WM_WINDOWPOSCHANGING は届かない (`guest/hidowner.golden`)。
+
+## 見える子の大きさと位置を替える
+
+親は WM_ERASEBKGND で消して描き直す。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の WM_NCPAINT と WM_ERASEBKGND も送る。他の親の中で広げた子は次の WM_PAINT で枠と中を描く。縮めた子と、大きさを変えずに動かした子は WM_PAINT を受けない。孫は何も受けない (`guest/movetree.golden`)。
+
+## 見える一番外の窓の大きさと位置を替える
+
+MoveWindow と SetWindowPos は同じ列で、子と孫は何も受け取らずに共に動く。大きさを替えると WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND を送り、広げた窓だけが後で WM_PAINT を受ける。位置だけなら描かない (`guest/topsize.golden`)。

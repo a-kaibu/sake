@@ -1,10 +1,9 @@
 //! 文字列と写し合う、バイトの一次元の配列。
 
-use sake_winapi::alloc::Blocks;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::make::{E_OUTOFMEMORY, apart, guest};
+use super::make::{E_OUTOFMEMORY, Heap, apart, guest};
 use super::{Array, E_INVALIDARG, Fail, bounds_at};
 use crate::cases::Oleaut32Case;
 use crate::layout::{Bound, size};
@@ -24,12 +23,13 @@ const BYTE: u16 = 0x11;
 /// # Errors
 ///
 /// 上の拒むものと、読めない番地の access violation。
-pub fn contents(machine: &mut dyn Blocks, array: Va) -> Result<Vec<u8>, Fail> {
+pub fn contents(heap: Heap<'_>, array: Va) -> Result<Vec<u8>, Fail> {
+    let Heap { machine, word } = heap;
     let odd = || Fail::Halt(Halt::Refused(Oleaut32Case::ByteArrayShape.into()));
     if array.get() == 0 {
         return Err(odd());
     }
-    let array = Array::read(&mut guest(machine), array, E_INVALIDARG)?;
+    let array = Array::read(&mut guest(machine), (array, word), E_INVALIDARG)?;
     if array.dims != 1 {
         return Err(odd());
     }
@@ -47,13 +47,15 @@ pub fn contents(machine: &mut dyn Blocks, array: Va) -> Result<Vec<u8>, Fail> {
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn make(machine: &mut dyn Blocks, contents: &[u8]) -> Result<u32, Fail> {
+pub fn make(mut heap: Heap<'_>, contents: &[u8]) -> Result<u32, Fail> {
     let count = sake_num::len32(contents.len()).ok_or(Fail::Code(E_OUTOFMEMORY))?;
-    let made = match apart(machine, BYTE, &[Bound { count, low: 0 }]) {
+    let word = heap.word;
+    let made = match apart(&mut heap, BYTE, &[Bound { count, low: 0 }]) {
         Ok(0) | Err(Fail::Code(_)) => return Err(Fail::Code(E_OUTOFMEMORY)),
         made => made?,
     };
-    let array = Array::read(&mut guest(machine), Va::new(made), E_OUTOFMEMORY)?;
+    let machine = heap.machine;
+    let array = Array::read(&mut guest(machine), (Va::new(made), word), E_OUTOFMEMORY)?;
     guest(machine).write(Va::new(array.data), contents)?;
     Ok(made)
 }

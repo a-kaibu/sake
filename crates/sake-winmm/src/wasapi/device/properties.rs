@@ -1,7 +1,7 @@
 //! 装置の番号の文字列・状態・向きと、property store の値。
 
 use sake::win::args::{AccessMask, ComObject};
-use super::super::{E_INVALIDARG, E_POINTER, Thing, make, put, refuse, thing};
+use super::super::{on_table, E_INVALIDARG, E_POINTER, Thing, make, put, refuse, thing};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -32,9 +32,9 @@ pub fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, out): (C
     let store = if let Some(store) = known { store } else { make(ctx, Thing::Store)? };
     if known.is_none() {
         *kept = Some(store);
-        ctx.dll_mut().audio.things.counted_put(main, Thing::Device(held))?;
+        on_table("IMMDevice::OpenPropertyStore", ctx.dll_mut().audio.things.put(main, Thing::Device(held)))?;
     }
-    ctx.dll_mut().audio.things.counted_add(store)?;
+    on_table("IMMDevice::OpenPropertyStore", ctx.dll_mut().audio.things.add(store))?;
     put(ctx, API, out.get(), &store.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

@@ -49,7 +49,7 @@ pub mod priority;
 pub mod process;
 pub mod relocate;
 pub mod resupdate;
-pub mod secured;
+mod secured;
 pub mod seek;
 pub mod seh;
 pub mod settings;
