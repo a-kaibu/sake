@@ -263,11 +263,9 @@ pub static ENTRIES: [Api; CORE.len() + aliases::ALIASES.len()] = joined(&CORE, &
 /// `first` の後に `second` を並べた表。
 const fn joined<const N: usize>(first: &[Api], second: &[Api]) -> [Api; N] {
     let mut all = [CORE[0]; N];
-    let mut at = 0;
-    while at < N {
-        all[at] = if at < first.len() { first[at] } else { second[at - first.len()] };
-        at += 1;
-    }
+    let (head, tail) = all.split_at_mut(first.len());
+    head.copy_from_slice(first);
+    tail.copy_from_slice(second);
     all
 }
 

@@ -82,8 +82,26 @@ pub(super) fn shader_value(shaders: &mut Shaders, name: u32, pname: u32) -> Resu
     }
 }
 
-/// プログラム `name` の問い合わせ `pname` の値。有効な一覧を決めきれなければ `None`。
-pub(super) fn program_value(shaders: &mut Shaders, name: u32, pname: u32) -> Result<Option<u32>, GlError> {
+/// 問い合わせの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Told {
+    /// 値。
+    Value(u32),
+    /// 有効な一覧を決めきれない。
+    Unsettled,
+}
+
+impl From<Option<u32>> for Told {
+    fn from(value: Option<u32>) -> Told {
+        match value {
+            Some(value) => Told::Value(value),
+            None => Told::Unsettled,
+        }
+    }
+}
+
+/// プログラム `name` の問い合わせ `pname` の値。
+pub(super) fn program_value(shaders: &mut Shaders, name: u32, pname: u32) -> Result<Told, GlError> {
     let program = shaders.program(name)?;
     let held = match pname {
         0x8b80 => u32::from(program.doomed),
@@ -91,13 +109,13 @@ pub(super) fn program_value(shaders: &mut Shaders, name: u32, pname: u32) -> Res
         0x8b83 => u32::from(program.validated),
         0x8b84 => 0,
         0x8b85 => u32::try_from(program.attached.len()).map_err(|_| GlError::OutOfMemory)?,
-        0x8b86 => return counted(shaders, name, Which::Uniforms),
-        0x8b87 => return longest(shaders, name, Which::Uniforms),
-        0x8b89 => return counted(shaders, name, Which::Attributes),
-        0x8b8a => return longest(shaders, name, Which::Attributes),
+        0x8b86 => return counted(shaders, name, Which::Uniforms).map(Told::from),
+        0x8b87 => return longest(shaders, name, Which::Uniforms).map(Told::from),
+        0x8b89 => return counted(shaders, name, Which::Attributes).map(Told::from),
+        0x8b8a => return longest(shaders, name, Which::Attributes).map(Told::from),
         _ => return Err(GlError::InvalidEnum),
     };
-    Ok(Some(held))
+    Ok(Told::Value(held))
 }
 
 /// `glGetShaderiv(shader, pname, params)`。
@@ -121,10 +139,10 @@ pub fn get_program(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlE
 
 impl Glsl<'_> {
     /// 一覧を決めきれた値を `out` へ書く。
-    pub(super) fn write_value(&mut self, value: Option<Option<u32>>, out: Va) -> Result<Answer, Halt> {
+    pub(super) fn write_value(&mut self, value: Option<Told>, out: Va) -> Result<Answer, Halt> {
         match value {
-            Some(None) => Err(Halt::Refused(GlCase::UnsettledActive.into())),
-            Some(value) => self.put(out, value),
+            Some(Told::Unsettled) => Err(Halt::Refused(GlCase::UnsettledActive.into())),
+            Some(Told::Value(value)) => self.put(out, Some(value)),
             None => Ok(Answer::new(0)),
         }
     }
