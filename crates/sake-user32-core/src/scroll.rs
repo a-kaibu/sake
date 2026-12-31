@@ -20,6 +20,14 @@ pub const WS_HSCROLL: u32 = 0x0010_0000;
 pub const SIZE: u32 = 28;
 /// SIF_ALL (SIF_RANGE | SIF_PAGE | SIF_POS | SIF_TRACKPOS)。
 pub const SIF_ALL: u32 = 0x17;
+/// SIF_RANGE。
+pub const SIF_RANGE: u32 = 0x1;
+/// SIF_PAGE。
+pub const SIF_PAGE: u32 = 0x2;
+/// SIF_POS。
+pub const SIF_POS: u32 = 0x4;
+/// SIF_TRACKPOS。
+pub const SIF_TRACKPOS: u32 = 0x10;
 
 /// 範囲を置く呼び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,17 +176,6 @@ impl Range {
     #[must_use]
     pub const fn movable(self) -> bool {
         self.max != self.min && self.page <= self.max.abs_diff(self.min)
-    }
-
-    /// GetScrollInfo が書く SCROLLINFO の語。
-    ///
-    /// # 契約
-    /// - 後: 大きさ、SIF_ALL、最小、最大、ページ、位置、つまみの位置 (位置と同じ) の順 @kani(user_scroll_info_words) @test(sake::guests scrollbars::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> [u32; 7])]
-    #[must_use]
-    pub const fn words(self) -> [u32; 7] {
-        let Range { min, max, page, pos } = self;
-        [SIZE, SIF_ALL, min.cast_unsigned(), max.cast_unsigned(), page, pos.cast_unsigned(), pos.cast_unsigned()]
     }
 
     /// 0 から 0 までの、位置 0 の範囲か (子と、作る途中のウィンドウで測った範囲)。
