@@ -12,7 +12,7 @@ use super::State;
 use crate::objects::{answer, held_mut, whole};
 
 /// 道 `path` を `change` で変える。
-fn edit(state: State<'_>, path: GpPath, change: impl FnOnce(&mut Path) -> Status) -> Result<Answer, Halt> {
+pub(super) fn edit(state: State<'_>, path: GpPath, change: impl FnOnce(&mut Path) -> Status) -> Result<Answer, Halt> {
     match held_mut(state.paths, path.0)? {
         Ok(path) => Ok(answer(change(path))),
         Err(status) => Ok(answer(status)),
