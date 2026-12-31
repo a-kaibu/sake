@@ -1,6 +1,7 @@
 //! 一様変数の場所。配列は要素ごとに一つの場所を持つ。
 
-use sake_glsl::Uniform;
+use sake_glsl::{Active, Uniform};
+use sake_num::{Absent, OrAbsent as _};
 
 use super::uniforms::fixed;
 
@@ -13,28 +14,35 @@ pub(super) struct Target<'a> {
     pub(super) left: usize,
 }
 
-/// 一様変数の使う場所の数。固定の行列は場所を使わない (guest/gl2texmatrix)。
-fn seats(uniform: &Uniform) -> usize {
-    if fixed(&uniform.name) { 0 } else { uniform.places() }
+/// 一様変数の使う場所の数。固定の行列 (guest/gl2texmatrix) と、有効でない一様変数は場所を使わず、配列は有効な一覧の長さだけ
+/// (guest/gl2rect.golden)。一覧が無ければ、どれも有効とする。
+fn seats(uniform: &Uniform, active: Option<&Active>) -> usize {
+    if fixed(&uniform.name) {
+        return 0;
+    }
+    let Some(active) = active else { return uniform.places() };
+    let listed = active.uniforms.iter().find(|listed| listed.name == uniform.name);
+    listed.map(|listed| listed.size.map(usize::from).absent(Absent::Unset, 1)).absent(Absent::NotFound, 0)
 }
 
 /// 場所 `place` の要素。
-pub(super) fn targeted(uniforms: &[Uniform], place: usize) -> Option<Target<'_>> {
+pub(super) fn targeted<'a>(uniforms: &'a [Uniform], active: Option<&Active>, place: usize) -> Option<Target<'a>> {
     let (mut first, mut register) = (0_usize, 0_usize);
     for uniform in uniforms {
         let element = place.checked_sub(first)?;
-        if element < seats(uniform) {
+        let seats = seats(uniform, active);
+        if element < seats {
             let register = register.saturating_add(element.saturating_mul(usize::from(uniform.kind.registers())));
-            return Some(Target { uniform, register, left: seats(uniform).saturating_sub(element) });
+            return Some(Target { uniform, register, left: seats.saturating_sub(element) });
         }
-        first = first.saturating_add(seats(uniform));
+        first = first.saturating_add(seats);
         register = register.saturating_add(uniform.registers());
     }
     None
 }
 
 /// 名前 `name` の場所。配列の名前だけなら初めの要素。
-pub(super) fn located(uniforms: &[Uniform], name: &[u8]) -> Option<usize> {
+pub(super) fn located(uniforms: &[Uniform], active: Option<&Active>, name: &[u8]) -> Option<usize> {
     let (base, element) = match name.strip_suffix(b"]") {
         Some(open) => {
             let at = open.iter().rposition(|&byte| byte == b'[')?;
@@ -48,14 +56,13 @@ pub(super) fn located(uniforms: &[Uniform], name: &[u8]) -> Option<usize> {
     };
     let mut first = 0_usize;
     for uniform in uniforms {
-        if uniform.name.as_slice() == base && !fixed(base) {
-            return match element {
-                // 配列でない名前にも `[0]` は書ける。
-                Some(element) => (element < uniform.places()).then(|| first.saturating_add(element)),
-                None => Some(first),
-            };
+        let seats = seats(uniform, active);
+        if uniform.name.as_slice() == base {
+            // 配列でない名前にも `[0]` は書ける。
+            let element = element.absent(Absent::Omitted, 0);
+            return (element < seats).then(|| first.saturating_add(element));
         }
-        first = first.saturating_add(seats(uniform));
+        first = first.saturating_add(seats);
     }
     None
 }

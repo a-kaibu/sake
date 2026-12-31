@@ -37,7 +37,7 @@ impl Shaders {
         let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
         let built = linked.built.as_ref().ok_or(GlError::InvalidOperation)?;
         let place = usize::try_from(location).map_err(|_| GlError::InvalidOperation)?;
-        let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
+        let target = targeted(&built.uniforms, built.active.as_ref(), place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length: _ } = target.uniform;
         if fixed(name) {
             return Err(GlError::InvalidOperation);

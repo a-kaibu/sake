@@ -132,6 +132,23 @@ impl Machine<'_> {
         if let (Some(to), Some((columns, rows))) = (shaped(kind), parts.first().and_then(|part| shaped(part.kind)).filter(|_| name.starts_with("glsl_resized_"))) {
             return grid(to, |column, row| if column < columns && row < rows { at(&first, rows, column, row) } else { Cell::constant(Known::Float(if column == row { 1.0 } else { 0.0 })) });
         }
+        // 列・転置・直積は、成分の場所が同じでない。
+        let shape = |at: usize| parts.get(at).and_then(|part| shaped(part.kind));
+        if let (Some((_, rows)), Some(at)) = (shape(0), name.strip_prefix("glsl_column_").and_then(|rest| rest.rsplit_once('_')).and_then(|(_, at)| at.parse::<usize>().ok())) {
+            return (0..rows).map(|row| at_or(&first, at.saturating_mul(rows).saturating_add(row))).collect();
+        }
+        if let (Some(to), Some((_, rows)), true) = (shaped(kind), shape(0), name == "transpose") {
+            return grid(to, |column, row| at(&first, rows, row, column));
+        }
+        if let (Some(to), true) = (shaped(kind), name.starts_with("glsl_outer_")) {
+            let across = at_part(&values, 1);
+            return grid(to, |column, row| {
+                let mut cell = at_or(&first, row);
+                cell.absorb(&at_or(&across, column).sources);
+                cell.known = cell.known.filter(|_| at_or(&across, column).known.is_some()).map(|_| Known::Opaque);
+                cell
+            });
+        }
         // 定数の重みや指数は、翻訳器が他の引数を落とすことがある。
         let decides = |at: usize| values.get(at).is_some_and(|cells| cells.iter().any(|cell| cell.known.is_some()));
         let read = values.iter().any(|cells| !gathered(cells).is_empty());

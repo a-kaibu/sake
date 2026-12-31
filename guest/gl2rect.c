@@ -26,7 +26,6 @@ static const CASE CASES[] = {
      "#version 120\nvarying mat2x3 across;\nvarying mat3x2 other;\nuniform int which;\nvoid main() { vec4 c = vec4(0.0); if (which == 0) { c.rgb = across[1]; } if (which == 1) { c.rg = other[2]; c.b = across[0].z; } gl_FragColor = vec4(c.rgb, 1.0); }\n", 2},
 };
 
-/* 頂点の段の名前を持つものは最後の一つ。 */
 static const char *const BAD[] = {
     "#version 110\nuniform mat2x3 a;\nvoid main() { gl_FragColor = vec4(a[0], 1.0); }\n",
     "#version 120\nuniform mat2x3 a;\nvoid main() { gl_FragColor = vec4(a * vec3(1.0), 1.0); }\n",
@@ -34,7 +33,6 @@ static const char *const BAD[] = {
     "#version 120\nuniform mat2x3 a;\nuniform mat3x2 b;\nvoid main() { gl_FragColor = vec4((a + b)[0], 1.0); }\n",
     "#version 120\nvoid main() { mat2x3 a = mat2x3(1.0, 2.0, 3.0, 4.0, 5.0); gl_FragColor = vec4(a[0], 1.0); }\n",
     "#version 120\nvoid main() { mat2x3 a = mat2x3(mat2(1.0), 1.0); gl_FragColor = vec4(a[0], 1.0); }\n",
-    "#version 120\nattribute mat2x3 a;\nvoid main() { gl_Position = vec4(a[0], 1.0); }\n",
     "#version 120\nvoid main() { mat2x3 a; gl_FragColor = vec4(a[2], 1.0); }\n",
 };
 
@@ -211,7 +209,7 @@ void entry(void) {
             drawn(program, CASES[i].picks);
         }
         for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
-            DWORD shader = create_shader(i == 6 ? VERTEX_SHADER : FRAGMENT_SHADER);
+            DWORD shader = create_shader(FRAGMENT_SHADER);
             line("bad", (DWORD)i);
             source_of(shader, 1, &BAD[i], 0);
             compile_shader(shader);

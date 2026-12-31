@@ -3,7 +3,7 @@
 
 pub mod calls;
 
-use sake_glsl::{Built, Kind, Uniform};
+use sake_glsl::{Kind, Uniform};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -115,15 +115,6 @@ const fn truth(shape: Shape, word: u32) -> bool {
     }
 }
 
-/// 場所 `place` の要素が有効か。一覧が無ければ、どれも有効とする。
-fn read(built: &Built, place: usize) -> bool {
-    let Some(active) = &built.active else { return true };
-    targeted(&built.uniforms, place).is_some_and(|target| {
-        let element = target.uniform.places().saturating_sub(target.left);
-        active.uniforms.iter().any(|listed| listed.name == target.uniform.name && element < listed.size.map(usize::from).absent(Absent::NotFound, 1))
-    })
-}
-
 /// 行の順なら並べ替えた、`columns` 列 `rows` 行の行列の列。列の使わない成分は 0。
 fn laid(words: &[u32], (columns, rows): (u8, u8), by_rows: bool) -> Vec<[u32; 4]> {
     let (columns, rows) = (usize::from(columns), usize::from(rows));
@@ -142,7 +133,7 @@ impl Shaders {
     /// - 後: [`Shaders::place_uniform`] に渡せる番号 @test(uniforms_hold_what_was_put)
     pub(crate) fn uniform_location(&mut self, program: u32, name: &[u8]) -> Result<i32, GlError> {
         let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
-        let found = linked.built.as_ref().and_then(|built| located(&built.uniforms, name).filter(|&place| read(built, place)));
+        let found = linked.built.as_ref().and_then(|built| located(&built.uniforms, built.active.as_ref(), name));
         Ok(found.and_then(|at| i32::try_from(at).ok()).absent(Absent::NotFound, -1))
     }
 
@@ -163,7 +154,7 @@ impl Shaders {
         }
         let built = linked.built.as_ref().ok_or(GlError::InvalidOperation)?;
         let place = usize::try_from(put.location).map_err(|_| GlError::InvalidOperation)?;
-        let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
+        let target = targeted(&built.uniforms, built.active.as_ref(), place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
             // 整数には小数を置けない。真偽には置ける。
