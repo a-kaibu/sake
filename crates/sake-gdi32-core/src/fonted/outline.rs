@@ -2,12 +2,12 @@
 //!
 //! 欧文の書体 (Verdana・Segoe UI) は命令を実行して測る (Windows 実機 guest/abcwest.golden)。
 
-use super::super::bytecode::Ppem;
+use sake_font::bytecode::Ppem;
+use sake_font::cleartype;
 use sake_font::sysface::hinted::Run;
 
-use super::super::cleartype;
-use super::super::smooth::Smooth;
-use super::super::system::{Sized, SystemError};
+use crate::smooth::Smooth;
+use crate::typeface::system::{Sized, SystemError};
 
 /// 字の輪郭の左端と右端 (1/64 画素)。点の無いグリフはどちらも `None`。
 type Extent = (Option<i64>, Option<i64>);

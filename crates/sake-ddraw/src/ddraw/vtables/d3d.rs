@@ -1,5 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
+use sake_ddraw_core::draw::{Paint, clear};
 use sake_ddraw_core::create::buffers;
 use sake_ddraw_core::transfer::texture;
 use sake_ddraw_core::create::lending::interfaces;
@@ -21,7 +22,6 @@ use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
 use super::super::d3d::{process_vertices_early, process_vertices, process_vertices_strided};
-use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -193,7 +193,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", narrow pure(surfaces) viewport_calls::get_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", narrow step(surfaces) sake_ddraw_core::hosted::SetBackgroundDepth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", narrow pure(surfaces) backdrop_calls::get_background_depth)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", narrow step(surfaces) Paint<clear::ViewportClear>)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", narrow pure(surfaces) unlink_viewports::add_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", narrow step(surfaces) unlink_viewports::DeleteViewportLight)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", narrow pure(surfaces) viewport_calls::next_light)),
@@ -201,7 +201,7 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", narrow pure(surfaces) viewport_calls::set_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", narrow step(surfaces) sake_ddraw_core::hosted::SetBackgroundDepth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", narrow step(surfaces) face_calls::GetBackgroundDepth2)),
-        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", narrow step(surfaces) Paint<clear::ViewportClear2>)),
     ],
 };
 

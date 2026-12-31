@@ -91,6 +91,12 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     block
 }
 
+/// 最適化の段への持ち上げの途中に変える帳簿と領域。
+pub(super) struct Work<'a> {
+    pub(super) stats: &'a mut Stats,
+    pub(super) recycle: &'a mut Vec<sake_ssa::ir::Node>,
+}
+
 /// `selection` の先頭 (最初が入口) のブロックを持ち上げ、簡約と重複ロードの削減をして、最適化の段で `shape` の形で訳す (持ち上げたブロックに 80 ビットの形でしか
 /// 計算できない命令があれば、80 ビットの形で)。訳した形も返す。
 ///
@@ -99,19 +105,18 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// - 拒む: 入口に持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
 /// - 後: 入口から持ち上げて最適化の段で訳したブロックと、その形 (wide な命令を持つブロックなら Extended、他は `shape`) @test(blocks_with_wide_instructions_take_the_extended_form)。`selection` のブロックは全て同じ関数に入る (wide なブロックがあれば入口だけ) @test(joined_programs_match_the_reference)。段ごとに計測器の枠に入る。重複ロードを除いたブロックごとに `stats.deduped` を一つ足す
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
-#[flux_rs::spec(fn<B, R>(&mut B, &Selection, Option<Gate>, &Heads, Shape, &mut Stats, &mut R) -> Result<(Block, Shape), Error>)]
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, selection: &Selection, gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
+#[flux_rs::spec(fn<B, R>(&mut B, &Selection, Option<Gate>, &Heads, Shape, &mut Work, &mut R) -> Result<(Block, Shape), Error>)]
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, selection: &Selection, gate: Option<Gate>, heads: &Heads, shape: Shape, work: &mut Work, meter: &mut R) -> Result<(Block, Shape), Error> {
+    let Work { stats, recycle } = work;
     let compiler = &heads.native;
     let mut blocks: Vec<sake_ssa::ir::Block> = Vec::with_capacity(selection.starts.len());
-    let mut recycle = Vec::new();
     for start in selection.starts.iter().copied() {
-        let prepared = crate::tier::prepare_recycling(bus, start, gate, compiler.passes, compiler.limit, meter, &mut recycle);
+        let prepared = crate::tier::prepare_recycling(bus, start, gate, compiler.passes, compiler.limit, meter, recycle);
         if prepared.deduped {
             stats.deduped = stats.deduped.saturating_add(1);
         }
         blocks.push(prepared.block);
     }
-    drop(recycle);
     // 80 ビットの形でしか計算できないブロックがあれば、入口だけにする (他のブロックまで 80 ビットの形にしない)。
     if blocks.iter().any(crate::tier::wide) {
         blocks.truncate(1);

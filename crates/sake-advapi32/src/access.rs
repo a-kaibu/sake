@@ -21,7 +21,7 @@ use sake_cpu::exec::Access;
 use crate::Advapi32;
 use crate::acl::read_acl;
 use crate::cases::Advapi32Case;
-use crate::sid::memory::read_valid;
+use crate::sid::read_valid;
 
 pub static APIS: [Api; 4] = [
     api!(Advapi32, "AccessCheck", portable access_check),

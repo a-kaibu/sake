@@ -14,7 +14,9 @@ pub use super::tables::Reshaped;
 pub use super::draw::Behind;
 pub use super::draw::ext::{Frame, glyph_run};
 pub use super::smooth::Smooth;
-use super::widths::{Fonted, Shape, machine};
+use sake_gdi32_core::advances::Shape;
+use sake_gdi32_core::fonted::{Fonted, machine};
+use sake::win::step::ended;
 use crate::cases::Gdi32Case;
 use crate::{Gdi, Hgdi, Life, Object};
 
@@ -79,7 +81,7 @@ impl Gdi {
     /// - 後: フォントと大きさ @test(sake::guests uspshape::the_default_host_matches_windows)
     fn shaping_bound<'a>(&'a self, api: &'static str, logical: &'a Font) -> Result<Fonted<'a>, End> {
         match logical.bound {
-            Bound::System(face) if face.choice != super::system::Choice::Shell => machine(self, api, face, logical),
+            Bound::System(face) if face.choice != super::system::Choice::Shell => machine(&self.system, face, logical).map_err(|halt| ended(api, halt)),
             Bound::Memory(id) => self.registered(id).map(|ttf| Fonted::Memory(ttf, logical)).ok_or(unsupported(api, Gdi32Case::NonDefaultFont)),
             Bound::System(_) | Bound::Nothing | Bound::Raster => Err(unsupported(api, Gdi32Case::NonDefaultFont)),
         }
@@ -107,7 +109,7 @@ impl Gdi {
     /// - 後: 字を `smooth` で描く DC の GetCharABCWidthsI と同じ三つの幅 @test(sake::guests uspshape::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &str, &Font, u16, Smooth) -> Result<[i32; 3], End>)]
     pub fn shaping_sides(&self, api: &'static str, font: &Font, glyph: u16, smooth: Smooth) -> Result<[i32; 3], End> {
-        self.shaping_bound(api, font)?.glyph_values(api, glyph, (Shape::Sides, smooth))
+        self.shaping_bound(api, font)?.glyph_values(glyph, (Shape::Sides, smooth)).map_err(|halt| ended(api, halt))
     }
 
     /// 書体 `font` のグリフの並び `glyphs` で、ScriptPlace がグリフごとの進みへ足す詰め幅 (画素)。
@@ -154,7 +156,7 @@ impl Gdi {
     /// - 後: 書体の持つ文字の送り幅 @test(sake::guests uspshape::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &str, &Font, u16) -> Result<i32, End>)]
     pub fn shaping_width(&self, api: &'static str, font: &Font, unit: u16) -> Result<i32, End> {
-        self.shaping_bound(api, font)?.own_width(api, u32::from(unit))
+        self.shaping_bound(api, font)?.own_width(u32::from(unit)).map_err(|halt| ended(api, halt))
     }
 
     /// 書体 `font` の行の高さ。
@@ -164,7 +166,7 @@ impl Gdi {
     /// - 後: 文字の上と下の高さの和 @test(sake::guests uspshape::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &str, &Font) -> Result<i32, End>)]
     pub fn shaping_height(&self, api: &'static str, font: &Font) -> Result<i32, End> {
-        self.shaping_bound(api, font)?.height(api)
+        self.shaping_bound(api, font)?.height().map_err(|halt| ended(api, halt))
     }
 
     /// 論理フォント `font` の、測った SCRIPT_FONTPROPERTIES の cBytes の後の三語。

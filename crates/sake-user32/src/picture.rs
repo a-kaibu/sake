@@ -9,9 +9,9 @@
 //! フォルダーのアイコンの絵は Windows の版ごとに違うので、sake の絵 ([`folder_pixel`]) を持つ。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use super::User;
-use super::cursor::{Cursor, Hcursor, Mono};
+use super::cursor::{Hcursor, Mono};
+use sake_user32_core::cursors::Picture;
 use sake_user32_core::icon::mono_bit;
 use super::icons::{Standing, standing};
 use sake::end::End;
@@ -33,45 +33,10 @@ pub static APIS: [Api; 2] = [row!(User32, "DrawIconEx", portable draw_icon_ex), 
 
 /// 関数の名前。
 const API: &str = "DrawIconEx";
-/// ExtractIconA の取り出すアイコンの幅と高さ (SM_CXICON・SM_CYICON)。
-const FOLDER_SIDE: u32 = 32;
 /// 黒。
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 /// 白。
 const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
-
-/// 共有でないアイコンの絵。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Picture {
-    /// CreateIcon の白黒の面。
-    Mono(Mono),
-    /// シェルのフォルダーの絵。
-    Folder,
-    /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。描ける像 (32x32 の白黒) を ExtractIconA が読んでいればその面。
-    Resource(u32, sake::pe::Key, Option<Mono>),
-    /// ExtractIconA がファイルから取り出したアイコン。描ける像 (32x32 の白黒) ならその面。
-    Extracted(Option<Mono>),
-    /// CreateIconIndirect の面。
-    Indirect(Cursor),
-    /// 標準のアイコンの CopyIcon の写し (標準のアイコンの番号のハンドル)。絵を描くのを Windows で測っていない。
-    Stock(Hcursor),
-}
-
-impl Picture {
-    /// 幅と高さ。
-    ///
-    /// # 契約
-    /// - 拒む: 面を読んでいない資源やファイルのアイコンと CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
-    /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
-    const fn size(&self) -> Option<(u32, u32)> {
-        match self {
-            Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono)) => Some(mono.size),
-            Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
-            Picture::Resource(_, _, None) | Picture::Extracted(None) | Picture::Indirect(_) | Picture::Stock(_) => None,
-        }
-    }
-}
 
 /// 描く面 (DrawIconEx の旗 DI_*)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

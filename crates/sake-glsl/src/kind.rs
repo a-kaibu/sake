@@ -1,6 +1,7 @@
 //! 値の型と、二つの値の演算の型。
 
 use sake_save::Save;
+use crate::tokens::Version;
 
 /// 値の型。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -91,8 +92,12 @@ impl Sides {
 
 impl Kind {
     /// 型の名前から。
-    pub(crate) const fn named(text: &[u8]) -> Option<Self> {
+    pub(crate) const fn named(text: &[u8], version: Version) -> Option<Self> {
         match text {
+            // 1.20 からの、正方行列の別の名前 (guest/gl2texmatrix)。
+            b"mat2x2" if matches!(version, Version::V120) => Some(Self::Mat2),
+            b"mat3x3" if matches!(version, Version::V120) => Some(Self::Mat3),
+            b"mat4x4" if matches!(version, Version::V120) => Some(Self::Mat4),
             b"int" => Some(Self::Int),
             b"bool" => Some(Self::Bool),
             b"float" => Some(Self::Float),

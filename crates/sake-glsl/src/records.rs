@@ -116,7 +116,7 @@ impl Parser {
             Vec::new()
         } else {
             let name = self.word()?;
-            if RESERVED.contains(&name.as_slice()) || Kind::named(&name).is_some() || name.starts_with(b"gl_") || self.record_named(&name).is_some() {
+            if RESERVED.contains(&name.as_slice()) || Kind::named(&name, self.version).is_some() || name.starts_with(b"gl_") || self.record_named(&name).is_some() {
                 return Err(Refused::Invalid);
             }
             if self.shader.globals.iter().any(|global| global.variable.name == name) || self.shader.functions.iter().any(|function| function.name == name) {
@@ -128,7 +128,7 @@ impl Parser {
         let mut fields: Vec<Field> = Vec::new();
         while !self.eat(b"}") {
             let word = self.word()?;
-            let spec = match (Kind::named(&word), self.record_named(&word)) {
+            let spec = match (Kind::named(&word, self.version), self.record_named(&word)) {
                 (Some(kind), _) => Spec::Plain(kind),
                 (None, Some(id)) => Spec::Record(id),
                 (None, None) => return Err(self.no_type(&word)),

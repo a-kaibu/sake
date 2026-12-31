@@ -632,6 +632,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippx"
+about = "GDI+ の変換の下の一色でない筆の文章を測るゲスト (`guest/gdippx.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipptm"
 about = "GDI+ の一色でない筆の文章の下線と他の色の並びの画素"
 golden = true
@@ -6288,6 +6295,11 @@ golden = true
 [[guest]]
 name = "d3d8psdep"
 about = "画素シェーダーの三成分の座標と、依存する読み取りを測る Direct3D 8 のゲスト (`guest/d3d8psdep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8pscube"
+about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
 golden = true
 
 [[guest]]
@@ -16606,6 +16618,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texmatrix"
+about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
 golden = true
@@ -17294,4 +17312,9 @@ golden = true
 [[guest]]
 name = "d3d11filterfine"
 about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11volume"
+about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`guest/d3d11volume.c`)。"
 golden = true

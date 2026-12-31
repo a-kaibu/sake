@@ -52,7 +52,7 @@ impl Band {
 }
 
 /// 面 `id` の矩形の行の帯を読む。
-pub(super) fn read(state: &mut Surfaces<'_>, id: u32, rect: Rect) -> Result<Band, Halt> {
+pub(crate) fn read(state: &mut Surfaces<'_>, id: u32, rect: Rect) -> Result<Band, Halt> {
     let mut band = Band::locate((id, state.table.surface(id)?), rect)?;
     let length = usize::try_from(band.plane.bytes()).map_err(|_| broken("帯の長さ"))?;
     band.bytes = state.guest.read_vec(Va::new(band.addr), length).map_err(|_| broken("面の画素を読めない"))?;
@@ -60,7 +60,7 @@ pub(super) fn read(state: &mut Surfaces<'_>, id: u32, rect: Rect) -> Result<Band
 }
 
 /// 帯のバイト列をその番地へ書く。
-pub(super) fn write(state: &mut Surfaces<'_>, band: &Band) -> Result<(), Halt> {
+pub(crate) fn write(state: &mut Surfaces<'_>, band: &Band) -> Result<(), Halt> {
     state.guest.write(Va::new(band.addr), &band.bytes).map_err(|_| broken("面の画素へ書けない"))
 }
 

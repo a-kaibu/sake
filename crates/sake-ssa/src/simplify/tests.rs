@@ -6,6 +6,8 @@ use crate::ir::{Input, Node, NoVector, Value};
 
 use super::{Seen, Table};
 
+mod masks;
+
 fn empty_table(room: usize) -> Table<u32, Input, NoVector> {
     Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(room), zero: None, one: None, full: false }
 }
@@ -142,7 +144,9 @@ fn roots_marked_during_remap_match_the_independent_root_walk() {
             assert_eq!(simplify_owned(raw.clone()), raw);
             return;
         }
-        let (nodes, map) = fold(&raw).unwrap();
+        let folded_once = fold(&raw).unwrap();
+        let map = folded_once.map;
+        let nodes = folded_once.table.nodes;
         let mut live = alloc::vec![false; nodes.len()];
         let folded = rebuild(&raw, nodes, |value| mapped_root(&map, &mut live, value));
         let mut expected = alloc::vec![false; folded.nodes.len()];
@@ -197,36 +201,4 @@ fn roots_marked_during_remap_match_the_independent_root_walk() {
     broken.steps[0].after.eip = Value(u32::MAX);
     assert!(!broken.well_formed());
     check(broken);
-}
-
-/// 定数でない積でも、引数の立てうるビットの共通部分だけが立つ。
-#[test]
-fn intersection_of_nonliteral_bounds_removes_redundant_masks() {
-    use crate::ir::{Bin, Kind};
-    use crate::isa::{Entry, Isa, Word};
-
-    fn check<M: Isa>() {
-        let mut table: Table<M::Word, M::Input, M::Lanes> = Table { nodes: Vec::new(), reached: Vec::new(), seen: Seen::with_room(0), zero: None, one: None, full: false };
-        let mut inputs = M::Input::all().filter(|input| input.kind() == Kind::Word);
-        let x = table.add(Node::Input(inputs.next().unwrap()));
-        let y = table.add(Node::Input(inputs.next().unwrap()));
-        let mask = table.constant_value(0xff);
-        let other_mask = table.constant_value(0xff00);
-        let low = table.bin(Bin::And, x, mask);
-        let high = table.bin(Bin::And, y, other_mask);
-        let joined = table.bin(Bin::And, low, y);
-        assert_eq!(table.reach(joined), M::Word::from(0xff));
-        assert_eq!(table.bin(Bin::And, joined, mask), joined);
-        let disjoint = table.bin(Bin::And, low, high);
-        assert_eq!(table.reach(disjoint), M::Word::from(0));
-        assert_eq!(table.bin(Bin::And, disjoint, mask), disjoint);
-        let masked = table.bin(Bin::And, joined, other_mask);
-        assert_eq!(table.constant(masked), Some(M::Word::from(0)));
-        let unknown = table.bin(Bin::And, x, y);
-        assert_eq!(table.reach(unknown), M::Word::MAX);
-        assert_ne!(table.bin(Bin::And, unknown, mask), unknown);
-    }
-    check::<crate::isa::X86>();
-    check::<crate::x64::X64>();
-    check::<crate::arm64::Arm64>();
 }

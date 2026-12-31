@@ -134,7 +134,7 @@ static void many(void) {
 static void spin(void) {
     sword pid = fork_process();
     if (pid == 0) {
-        for (volatile u32 i = 0; i < 3000000; i++) {}
+        for (volatile u32 i = 0; i < 300000; i++) {}
         leave(9);
     }
     int status = 0;

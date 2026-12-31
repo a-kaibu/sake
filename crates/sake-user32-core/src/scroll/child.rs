@@ -13,3 +13,15 @@ pub const fn merged(current: Range, mask: u32, given: Range) -> Range {
     let pos = if mask & SIF_POS != 0 { given.pos } else { current.pos };
     Range { min, max, page, pos }
 }
+
+impl Range {
+    /// 最大が最小より小さければ、最大を最小にした範囲 (guest/scrollframe.golden の reversed)。
+    ///
+    /// # 契約
+    /// - 後: 上の通りで、他の欄は同じ @test(an_upright_range_never_ends_before_it_starts) @test(sake::guests scrollframe::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn upright(self) -> Self {
+        let max = if self.max < self.min { self.min } else { self.max };
+        Self { min: self.min, max, page: self.page, pos: self.pos }
+    }
+}

@@ -1,6 +1,7 @@
 //! 段が画素ごとに読む補間した値と、画素シェーダーへの渡し方。
 
 use super::*;
+use super::read::placed;
 
 /// 画素の値の元: 頂点の値を画素へ補間したもの。
 pub(in crate::fixed3d) trait Varied {
@@ -86,18 +87,12 @@ impl<V: Varied> Inputs for Pixel<'_, V> {
     }
 
     fn sample(&self, phase: usize, stage: usize, place: Place) -> Rgba {
-        let [u, v] = self.input.coordinates(stage);
-        let at = match place {
-            Place::Own => [u, v],
-            Place::Moved([du, dv]) => [u + du, v + dv],
-            Place::At(at) => at,
-        };
         let texture = self.stages.get(stage).and_then(|stage| stage.texture.as_ref());
         // テクスチャの無い段の標本。
         let kept = self.kept.get(phase).and_then(|phase| phase.get(stage)).copied().absent_default(Absent::PastEnd);
         texture
             .map(|texture| {
-                let sample = |sums| texture.sample(at, || self.input.footprint(stage), sums);
+                let sample = |sums| placed(texture, self.input, (stage, place), sums);
                 match kept {
                     0 => sample(self.sums),
                     0xF => sample(Sums::Kept),

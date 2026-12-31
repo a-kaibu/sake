@@ -223,8 +223,8 @@ impl Exec<'_> {
             }
             None => zero,
         };
-        // EFLAGS を読むのは FCMOVcc だけ: ほかの命令に入口の EFLAGS を渡すと、遅延したフラグを毎回作ることになる。
-        let flags = if matches!(op, X87::MoveIf { .. }) { self.flags.old() } else { zero };
+        // EFLAGS を読むのは FCMOVcc だけ: 命令の前の値を実体化して渡す (ほかの命令に渡すと、遅延したフラグを毎回作ることになる)。
+        let flags = if matches!(op, X87::MoveIf { .. }) { self.flags.materialize::<crate::isa::X86>(self.b) } else { zero };
         let step = X87Step { op: Unit::X87(lifted), at, len, src, offset, addr, flags };
         if step.yields() {
             let value = self.b.yielding(Effect::X87(step));

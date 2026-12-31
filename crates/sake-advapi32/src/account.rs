@@ -18,7 +18,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
-use crate::sid::sid_len;
+use sake_advapi32_core::sid::len as sid_len;
 use sake_advapi32_core::sid::{Head, valid};
 
 /// 名前と SID の引き合いの関数。
