@@ -177,7 +177,7 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: その配列だけが変わる @test(woven_arrays_follow_their_form)
-    pub fn enable(&mut self, array: Array, enabled: bool) {
+    pub const fn enable(&mut self, array: Array, enabled: bool) {
         self.track(array).enabled = enabled;
     }
 

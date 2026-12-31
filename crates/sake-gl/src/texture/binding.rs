@@ -31,13 +31,16 @@ impl Textures {
     pub fn delete(&mut self, shared: &mut Shared, names: &[u32]) {
         for name in names {
             if shared.textures.remove(*name) {
-                self.on_each_unit(|textures| {
+                let active = self.active;
+                for unit in (0u32..).take(self.used_units()) {
+                    self.switch_unit(unit);
                     for target in Target::ALL {
-                        if textures.held.get(*target).name == *name {
-                            textures.unbind(shared, *target);
+                        if self.held.get(*target).name == *name {
+                            self.unbind(shared, *target);
                         }
                     }
-                });
+                }
+                self.switch_unit(active);
             }
         }
     }
@@ -126,20 +129,14 @@ impl Textures {
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
     pub(crate) fn release(&mut self, shared: &mut Shared) {
-        self.on_each_unit(|textures| {
-            for target in Target::ALL {
-                textures.unbind(shared, *target);
-            }
-        });
-    }
-
-    /// 束ねを持つ単位を順に今の単位にして `each` を呼び、元の単位に戻す。
-    fn on_each_unit<F: FnMut(&mut Textures)>(&mut self, mut each: F) {
         let active = self.active;
         for unit in (0u32..).take(self.used_units()) {
             self.switch_unit(unit);
-            each(self);
+            for target in Target::ALL {
+                self.unbind(shared, *target);
+            }
         }
         self.switch_unit(active);
     }
+
 }
