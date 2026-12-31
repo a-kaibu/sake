@@ -258,11 +258,10 @@ static void probe(void) {
     filled("fill.short.modes", 2, 8, 1, NULL);
     filled("fill.no.modes", 2, 8, 0, NULL);
     filled("fill.aware.exact", 0x12, 1, 2, NULL);
-    put_value("null.paths answer", (DWORD)QueryDisplayConfig(2, NULL, path, &one, mode, NULL));
-    put_value(" null.path answer", (DWORD)QueryDisplayConfig(2, &one, NULL, &one, mode, NULL));
-    put_value(" null.modes answer", (DWORD)QueryDisplayConfig(2, &one, path, NULL, mode, NULL));
-    put_value(" null.mode answer", (DWORD)QueryDisplayConfig(2, &one, path, &one, NULL, NULL));
-    put("\r\n");
+    filled("fill.short.modes.again", 2, 8, 1, NULL);
+    dump("short.path", (const UINT32 *)path, 18);
+    filled("fill.no.modes.again", 2, 8, 0, NULL);
+    dump("none.path", (const UINT32 *)path, 18);
     asked("info.source", 1, 84, 0, 18, adapter);
     asked("info.source.long", 1, 100, 0, 22, adapter);
     asked("info.source.luid", 1, 84, 0, 2, other);
@@ -277,7 +276,16 @@ static void probe(void) {
     asked("info.base", 6, 24, path[0].target.id, 2, adapter);
     asked("info.color", 9, 32, path[0].target.id, 4, adapter);
     asked("info.white", 11, 24, path[0].target.id, 2, adapter);
+    put_value("null.path answer", (DWORD)QueryDisplayConfig(2, &one, NULL, &one, mode, NULL));
+    put("\r\n");
+    one = 8;
+    put_value("null.mode answer", (DWORD)QueryDisplayConfig(2, &one, path, &one, NULL, NULL));
+    put("\r\n");
     put_value("info.null answer", (DWORD)DisplayConfigGetDeviceInfo(NULL));
+    put("\r\n");
+    put_value("null.modes.count answer", (DWORD)QueryDisplayConfig(2, &one, path, NULL, mode, NULL));
+    put("\r\n");
+    put_value("null.paths.count answer", (DWORD)QueryDisplayConfig(2, NULL, path, &one, mode, NULL));
     put("\r\n");
 }
 
