@@ -143,6 +143,7 @@ pub mod hotkey;
 pub mod icon;
 pub mod iconinfo;
 pub mod iconload;
+pub mod iconmake;
 pub mod iconres;
 pub mod le;
 pub mod listview;
