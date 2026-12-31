@@ -116,7 +116,8 @@ static LRESULT __stdcall dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
     (void)hwnd;
     (void)wparam;
     (void)lparam;
-    if (logging) {
+    /* WM_GETICON は他のプロセス (シェル) も送り、実機の回ごとに数が変わるので書かない。 */
+    if (logging && msg != 0x007Fu) {
         number("dialog msg=", msg);
         put("\r\n");
     }
@@ -171,6 +172,25 @@ static void filled(HWND tab, HANDLE font) {
     rects(tab, 3);
     line("select", (DWORD)SendMessageW(tab, TCM_SETCURSEL, 2, 0));
     rects(tab, 3);
+}
+
+/* 書体と見出しより先に最小の幅を決め、後で書体を替えても残るかを書く。 */
+static void narrowed_first(HWND tab, HANDLE font, HANDLE large) {
+    static WCHAR NAMES[2][12] = {{'A', 'b', 0}, {'a', ' ', 'l', 'o', 'n', 'g', 'e', 'r', ' ', 'x', 0}};
+    int i;
+    line("minwidth first", (DWORD)SendMessageW(tab, TCM_SETMINTABWIDTH, 0, 20));
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    for (i = 0; i < 2; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT;
+        item.text = NAMES[i];
+        line("insert", (DWORD)SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item));
+    }
+    rects(tab, 2);
+    SendMessageW(tab, WM_SETFONT, (WPARAM)large, 0);
+    rects(tab, 2);
+    line("minwidth after", (DWORD)SendMessageW(tab, TCM_SETMINTABWIDTH, 0, -1));
+    rects(tab, 2);
 }
 
 /* 作ったタブの様式と長方形。 */
@@ -252,6 +272,9 @@ void entry(void) {
     logging = 0;
     described(tab, parent);
     filled(tab, font);
+    put("narrowed first\r\n");
+    tab = CreateWindowExW(0, TAB, EMPTY, BOTTOM_STYLE, 0, 0, 200, 100, parent, NULL, wc.instance, NULL);
+    narrowed_first(tab, font, CreateFontW(-20, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE));
     templated("template bottom", BOTTOM_STYLE, parent, wc.instance, font);
     templated("template top", 0x40002000u, parent, wc.instance, font);
     templated("template plain", 0x50000000u, parent, wc.instance, font);
