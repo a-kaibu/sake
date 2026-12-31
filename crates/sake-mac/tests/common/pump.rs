@@ -25,6 +25,17 @@ fn an_autorelease_pool_releases_as_on_macos() {
     as_recorded("pools", "appkit-pool");
 }
 
+/// 描く先の無いところの `set` と `NSRectFill` は何もせず戻る。
+#[test]
+fn drawing_outside_a_view_returns_as_on_macos() {
+    let (end, out) = execute(&build("drawing", false), b"/private/tmp/a", &[b"a"], &[]);
+    let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-draw.stdout");
+    let recorded = String::from_utf8(std::fs::read(golden).unwrap()).unwrap();
+    // (記録の初めの三行は色の説明で、sake は色の `description` を持たない)
+    let after: String = recorded.lines().skip(3).map(|line| format!("{line}\n")).collect();
+    assert_eq!((end, String::from_utf8_lossy(&out).into_owned()), (End::Exited(0), after));
+}
+
 /// 押すと左の押し下げと離しが順に返り、覗くだけの取り出しは操作を残し、離しを送ると動作が起きる。
 #[test]
 fn a_press_reaches_an_application_taking_its_events() {
