@@ -77,8 +77,10 @@ fn property(space: Option<&str>, local: &str) -> Result<Property, Refused> {
 
 /// 値の要素 `node` の値。`named` は、xml:lang が名前になった Alt の項目。
 fn value(text: &str, node: roxmltree::Node<'_, '_>, named: bool) -> Result<Value, Refused> {
-    if node.descendants().skip(1).any(|inner| inner.is_element() && declares_default(text, inner)) {
-        return Err(Refused::Unmeasured);
+    for inner in node.descendants().skip(1) {
+        if inner.is_element() && declares_default(text, inner) {
+            return Err(Refused::Unmeasured);
+        }
     }
     match node.attribute((RDF, "parseType")) {
         Some("Resource") => return Ok(nested(Kind::XmpStruct, properties(text, node)?)),
@@ -86,26 +88,23 @@ fn value(text: &str, node: roxmltree::Node<'_, '_>, named: bool) -> Result<Value
         Some(_) => return Err(Refused::Unmeasured),
         None => {}
     }
-    let mut elements = node.children().filter(roxmltree::Node::is_element);
-    let first = node.children().find(|child| child.is_element() || child.text().is_some_and(|run| !trimmed(run).is_empty()) || child.is_comment() || child.is_pi());
-    let Some(first) = first.filter(roxmltree::Node::is_element) else {
-        let empty = elements.next().is_none() && node.descendants().filter_map(|inner| inner.text()).all(|run| trimmed(run).is_empty());
+    let Some(first) = leading(node).filter(roxmltree::Node::is_element) else {
+        let empty = !has_elements(node) && !has_text(node);
         if !empty {
             return plain(text, node);
         }
         let language = node.attribute((XML, "lang")).is_some();
-        let other = node.attributes().any(|attribute| attribute.namespace() != Some(RDF) && attribute.namespace() != Some(XML));
-        if node.attributes().any(|attribute| attribute.namespace() == Some(XML) && attribute.name() != "lang") || named && language && other {
+        let Kinds { other, unknown } = kinds(node);
+        if unknown || named && language && other {
             return Err(Refused::Unmeasured);
         }
         return if other || language && !named { Ok(nested(Kind::XmpStruct, attributes(node)?)) } else { plain(text, node) };
     };
-    let arrays = [("Seq", Kind::XmpSeq), ("Bag", Kind::XmpBag), ("Alt", Kind::XmpAlt)];
-    if let Some(&(_, kind)) = arrays.iter().find(|(local, _)| first.has_tag_name((RDF, *local))) {
+    if let Some(kind) = array_kind(first) {
         return Ok(nested(kind, array(text, first, kind)?));
     }
     if first.has_tag_name((RDF, "Description")) {
-        if node.attributes().any(|attribute| attribute.namespace() != Some(XML) && attribute.namespace() != Some(RDF)) {
+        if kinds(node).other {
             return Err(Refused::Unmeasured);
         }
         return Ok(nested(Kind::XmpStruct, properties(text, first)?));
@@ -115,11 +114,20 @@ fn value(text: &str, node: roxmltree::Node<'_, '_>, named: bool) -> Result<Value
 
 /// 種類 `kind` の並び `node` の値。Alt は言語の付いた項目があれば言語の名前、ほかは番目の名前。
 fn array(text: &str, node: roxmltree::Node<'_, '_>, kind: Kind) -> Result<Vec<Item>, Refused> {
-    if node.children().filter(roxmltree::Node::is_text).filter_map(|child| child.text()).any(|run| !trimmed(run).is_empty()) {
-        return Err(Refused::Unmeasured);
+    for child in node.children() {
+        if child.is_text() && !trimmed(child.text().absent(Absent::NotFound, "")).is_empty() {
+            return Err(Refused::Unmeasured);
+        }
     }
-    let members: Vec<_> = node.children().filter(roxmltree::Node::is_element).collect();
-    let languages = kind == Kind::XmpAlt && members.iter().any(|member| member.attribute((XML, "lang")).is_some());
+    let mut members = Vec::new();
+    let mut spoken = false;
+    for member in node.children() {
+        if member.is_element() {
+            spoken |= member.attribute((XML, "lang")).is_some();
+            members.push(member);
+        }
+    }
+    let languages = kind == Kind::XmpAlt && spoken;
     let mut items = Vec::new();
     for (at, member) in (0_u32..).zip(members) {
         let name = match (languages, member.attribute((XML, "lang"))) {
@@ -135,13 +143,18 @@ fn array(text: &str, node: roxmltree::Node<'_, '_>, kind: Kind) -> Result<Vec<It
 
 /// 要素の中の文字を全て続けた文字列。初めと終わりの XML の空白は落とす。CDATA だけの中身は落とさない。
 fn plain(text: &str, node: roxmltree::Node<'_, '_>) -> Result<Value, Refused> {
-    let elements = node.descendants().skip(1).any(|inner| inner.is_element());
-    let runs: Vec<&str> = node.descendants().filter(roxmltree::Node::is_text).filter_map(|inner| inner.text()).collect();
-    // 要素の間に空白のある中身の続け方は測っていない。
-    if elements && runs.iter().any(|run| trimmed(run).is_empty()) {
-        return Err(Refused::Unmeasured);
+    let elements = has_elements(node);
+    let mut joined = String::new();
+    for inner in node.descendants() {
+        if inner.is_text() {
+            let run = inner.text().absent(Absent::NotFound, "");
+            // 要素の間に空白のある中身の続け方は測っていない。
+            if elements && trimmed(run).is_empty() {
+                return Err(Refused::Unmeasured);
+            }
+            joined.push_str(run);
+        }
     }
-    let joined = runs.concat();
     let source = text.get(node.range()).ok_or(Refused::Unmeasured)?;
     if !source.contains("<![CDATA[") {
         return Ok(wide(trimmed(&joined)));
@@ -149,6 +162,68 @@ fn plain(text: &str, node: roxmltree::Node<'_, '_>) -> Result<Value, Refused> {
     let inside = source.split_once('>').and_then(|(_, after)| after.rsplit_once('<')).map(|(inside, _)| inside).ok_or(Refused::Unmeasured)?;
     let only = inside.starts_with("<![CDATA[") && inside.ends_with("]]>") && inside.matches("<![CDATA[").count() == 1;
     if only || trimmed(&joined) == joined { Ok(wide(&joined)) } else { Err(Refused::Unmeasured) }
+}
+
+/// 値の形を決める初めの子: 要素・空白でない文字・注釈・処理命令。
+fn leading<'a, 'input>(node: roxmltree::Node<'a, 'input>) -> Option<roxmltree::Node<'a, 'input>> {
+    for child in node.children() {
+        let written = child.is_text() && !trimmed(child.text().absent(Absent::NotFound, "")).is_empty();
+        if child.is_element() || written || child.is_comment() || child.is_pi() {
+            return Some(child);
+        }
+    }
+    None
+}
+
+/// 中に要素があるか。
+fn has_elements(node: roxmltree::Node<'_, '_>) -> bool {
+    for inner in node.descendants().skip(1) {
+        if inner.is_element() {
+            return true;
+        }
+    }
+    false
+}
+
+/// 中に空白でない文字があるか。
+fn has_text(node: roxmltree::Node<'_, '_>) -> bool {
+    for inner in node.descendants() {
+        if inner.is_text() && !trimmed(inner.text().absent(Absent::NotFound, "")).is_empty() {
+            return true;
+        }
+    }
+    false
+}
+
+/// 要素の属性の種類。
+struct Kinds {
+    /// RDF と xml: のもの以外があるか。
+    other: bool,
+    /// xml:lang でない xml: のものがあるか。
+    unknown: bool,
+}
+
+/// 要素 `node` の属性の種類。
+fn kinds(node: roxmltree::Node<'_, '_>) -> Kinds {
+    let mut kinds = Kinds { other: false, unknown: false };
+    for attribute in node.attributes() {
+        match attribute.namespace() {
+            Some(RDF) => {}
+            Some(XML) => kinds.unknown |= attribute.name() != "lang",
+            Some(_) | None => kinds.other = true,
+        }
+    }
+    kinds
+}
+
+/// 要素が rdf:Seq・Bag・Alt なら、その並びの種類。
+fn array_kind(node: roxmltree::Node<'_, '_>) -> Option<Kind> {
+    for (local, kind) in [("Seq", Kind::XmpSeq), ("Bag", Kind::XmpBag), ("Alt", Kind::XmpAlt)] {
+        if node.has_tag_name((RDF, local)) {
+            return Some(kind);
+        }
+    }
+    None
 }
 
 /// 初めと終わりの XML の空白を落とした文字列。
