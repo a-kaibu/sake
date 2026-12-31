@@ -11,7 +11,7 @@ use sake_winfiles::looking::Looking;
 use sake_winfiles::looking::stating::Stating;
 
 use crate::host::HostPath;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::stat::file_time;
 
@@ -33,13 +33,13 @@ pub fn stating_view<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Stati
     ctx
 }
 
-impl Stating for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Stating for Ctx<'_, '_, D> {
     fn table(&mut self) -> &mut Files {
         &mut self.parts().1.files
     }
 
     fn clock(&mut self) -> u64 {
-        file_time(self)
+        file_time(&mut self.base())
     }
 
     fn stored_length(&mut self, path: &HostPath) -> Result<u64, StorageError> {

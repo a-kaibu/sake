@@ -16,7 +16,7 @@ fn memory() -> BTreeMap<u32, u8> {
     (DATA..DATA + 64).map(|at| (at, 0)).collect()
 }
 
-fn view<'a>(memory: &'a mut BTreeMap<u32, u8>, audio: &'a mut Audio) -> Endpoints<'a> {
+pub(super) fn view<'a>(memory: &'a mut BTreeMap<u32, u8>, audio: &'a mut Audio) -> Endpoints<'a> {
     Endpoints { guest: Guest::sole(memory), audio, speakers: true }
 }
 

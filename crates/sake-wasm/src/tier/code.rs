@@ -133,7 +133,7 @@ impl Tier<'_> {
     /// あわせて、周で変わらない番地への読み書きの表の項目の番地を周の前に計算する (項目の中身は読み書きごとに読み直す)。
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn hoist_invariants(&mut self) {
-        let mut invariant = crate::plan::alloc_flags(self.block.nodes.len());
+        let mut invariant: smallvec::SmallVec<[bool; 256]> = smallvec::smallvec![false; self.block.nodes.len()];
         for at in 0..self.block.nodes.len() {
             let Some(&node) = self.block.nodes.get(at) else { break };
             // 引き算の桁の演算は全て全域で計算できる。割り算 (Wide) は除数が 0 なら実行量不足の出口より先で
