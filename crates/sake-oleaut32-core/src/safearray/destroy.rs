@@ -6,11 +6,12 @@
 //! - SafeArrayDestroyDescriptor は、旗もデータも見ずに記述を放す。
 
 use sake_num::{Absent, OrAbsent};
-use sake_winapi::alloc::Blocks;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::portable::SafeArrayAt;
+use sake_winapi::word::Word;
 
-use super::make::{self, guest};
+use super::make::{self, Heap, guest};
 use super::{Array, E_INVALIDARG, Fail, S_OK, bounds_at, settled};
 use crate::descriptor::{Elements, HIDDEN, Job, detached};
 use crate::errand::{Calling, Errand, Op, errand};
@@ -23,28 +24,30 @@ mod tests;
 pub(crate) const DISP_E_ARRAYISLOCKED: u32 = 0x8002_000D;
 
 /// 番地 `array` の記述。
-fn read(memory: &mut Guest<'_>, array: u32) -> Result<Array, Fail> {
-    Array::read(memory, Va::new(array), E_INVALIDARG)
+fn read(memory: &mut Guest<'_>, (array, word): (u32, Word)) -> Result<Array, Fail> {
+    Array::read(memory, (Va::new(array), word), E_INVALIDARG)
 }
 
 /// 番地 `array` の、錠のかかっていない配列。NULL なら `None`。
-fn unlocked(memory: &mut Guest<'_>, array: u32) -> Result<Option<Array>, Fail> {
+fn unlocked(memory: &mut Guest<'_>, (array, word): (u32, Word)) -> Result<Option<Array>, Fail> {
     if array == 0 {
         return Ok(None);
     }
-    let array = read(memory, array)?;
+    let array = read(memory, (array, word))?;
     if array.locks == 0 { Ok(Some(array)) } else { Err(Fail::Code(DISP_E_ARRAYISLOCKED)) }
 }
 
 /// 番地 `array` の配列に錠がかかっているか。NULL は偽。
 pub(crate) fn locked(state: &mut Calling<'_>, array: u32) -> Result<bool, Fail> {
-    Ok(array != 0 && read(&mut state.memory(), array)?.locks != 0)
+    let word = state.word;
+    Ok(array != 0 && read(&mut state.memory(), (array, word))?.locks != 0)
 }
 
 /// 番地 `array` の配列のデータを、要素の持つものと共に放し、`whole` なら自分のものの記述も放す手順を積む。
 pub(crate) fn destroy(state: &mut Calling<'_>, work: &mut Errand, array: u32, whole: bool) -> Result<(), Fail> {
+    let word = state.word;
     let mut memory = state.memory();
-    let Some(array) = unlocked(&mut memory, array)? else { return Ok(()) };
+    let Some(array) = unlocked(&mut memory, (array, word))? else { return Ok(()) };
     let bounds = bounds_at(&mut memory, array.bounds(), array.dims)?;
     let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).absent(Absent::OutOfRange, u32::MAX) };
     work.next(&[Op::Finish { array, bytes, whole }]);
@@ -78,8 +81,9 @@ pub(crate) fn finish(state: &mut Calling<'_>, array: Array, bytes: u32, whole: b
 
 /// 番地 `array` の配列の錠を一つ外す (錠をかけた関数の後始末)。
 pub(crate) fn unlock(state: &mut Calling<'_>, array: u32) -> Result<(), Fail> {
+    let word = state.word;
     let mut memory = state.memory();
-    let array = read(&mut memory, array)?;
+    let array = read(&mut memory, (array, word))?;
     array.set_locks(&mut memory, array.locks.saturating_sub(1))?;
     Ok(())
 }
@@ -93,28 +97,29 @@ pub(crate) fn unlock(state: &mut Calling<'_>, array: u32) -> Result<(), Fail> {
 /// # Errors
 ///
 /// 触れられない番地と、ヒープのものでない記述。
-pub fn safe_array_destroy_descriptor(machine: &mut dyn Blocks, (array,): (Va,)) -> Result<Answer, Halt> {
+pub fn safe_array_destroy_descriptor(heap: Heap<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
+    let machine = heap.machine;
     let done = (|| {
-        let Some(array) = unlocked(&mut guest(machine), array.get())? else { return Ok(S_OK) };
+        let Some(array) = unlocked(&mut guest(machine), (array.at().get(), array.width()))? else { return Ok(S_OK) };
         make::release(machine, array.at.wrapping_sub(HIDDEN))?;
         Ok(S_OK)
     })();
     settled(done)
 }
 
-fn destroyed(state: &mut Calling<'_>, work: &mut Errand, (array,): (Va,)) -> Result<(), Fail> {
-    destroy(state, work, array.get(), true)
+fn destroyed(state: &mut Calling<'_>, work: &mut Errand, (array,): (SafeArrayAt,)) -> Result<(), Fail> {
+    destroy(state, work, array.at().get(), true)
 }
 
-fn emptied(state: &mut Calling<'_>, work: &mut Errand, (array,): (Va,)) -> Result<(), Fail> {
-    destroy(state, work, array.get(), false)
+fn emptied(state: &mut Calling<'_>, work: &mut Errand, (array,): (SafeArrayAt,)) -> Result<(), Fail> {
+    destroy(state, work, array.at().get(), false)
 }
 
 errand!(
     /// `SafeArrayDestroy(配列)`。記述も放す。
-    SafeArrayDestroy((Va,)) => destroyed
+    SafeArrayDestroy((SafeArrayAt,)) => destroyed
 );
 errand!(
     /// `SafeArrayDestroyData(配列)`。データだけを放す。
-    SafeArrayDestroyData((Va,)) => emptied
+    SafeArrayDestroyData((SafeArrayAt,)) => emptied
 );

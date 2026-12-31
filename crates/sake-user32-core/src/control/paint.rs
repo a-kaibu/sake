@@ -12,6 +12,8 @@ use crate::frames::painted;
 use crate::styles::WS_DISABLED;
 use crate::template::Styles;
 
+/// WM_CTLCOLORLISTBOX。
+pub const WM_CTLCOLORLISTBOX: u32 = 0x0134;
 /// WM_CTLCOLOREDIT。
 pub const WM_CTLCOLOREDIT: u32 = 0x0133;
 /// WM_CTLCOLORBTN。
@@ -62,6 +64,7 @@ pub const fn color_ask(kind: &Kind, styles: Styles) -> Result<ColorAsk, User32Ca
         Kind::OwnerButton => (WM_CTLCOLORBTN, NOTHING),
         Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } => (WM_CTLCOLORSTATIC, WHOLE),
         Kind::ComboBox { .. } => (field, WHOLE),
+        Kind::ListBox { .. } => (WM_CTLCOLORLISTBOX, WHOLE),
         Kind::Edit { in_combo, multiline, .. } => {
             if !((*in_combo && !*multiline) || plain_edit(kind, styles)) {
                 return Err(User32Case::UnmeasuredControlFace);
@@ -102,7 +105,7 @@ pub fn measured(kind: &Kind, styles: Styles, Seen { focused, units }: Seen) -> b
             (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(units) == Ok(to))),
         },
         Kind::ImageStatic { image } => *image != 0,
-        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } | Kind::IconStatic { .. } => true,
+        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } | Kind::IconStatic { .. } | Kind::ListBox { .. } => true,
         Kind::FrameStatic => painted(styles.style).is_some(),
         Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => false,
     }

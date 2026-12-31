@@ -36,10 +36,10 @@ fn reading(stage: Stage, waiting: Waiting) -> Fetch {
 fn only_pending_blocks_are_fetched() {
     let mut memory = BTreeMap::new();
     let objects = lent(Tap::Guest(1), vec![comment(), Listed::Control([0; 4])]);
-    assert!(matches!(start(&objects, &mut guest(&mut memory), THIS, 1), Err(Halt::Refused(_))));
-    assert!(matches!(start(&objects, &mut guest(&mut memory), THIS, 2), Err(Halt::Refused(_))));
+    assert!(matches!(start(&objects, (&mut guest(&mut memory), sake_winapi::word::Word::Narrow), THIS, 1), Err(Halt::Refused(_))));
+    assert!(matches!(start(&objects, (&mut guest(&mut memory), sake_winapi::word::Word::Narrow), THIS, 2), Err(Halt::Refused(_))));
     let inner = lent(Tap::Inner(0), vec![comment()]);
-    assert!(matches!(start(&inner, &mut guest(&mut memory), THIS, 0), Err(Halt::Refused(_))));
+    assert!(matches!(start(&inner, (&mut guest(&mut memory), sake_winapi::word::Word::Narrow), THIS, 0), Err(Halt::Refused(_))));
 }
 
 #[test]
@@ -59,9 +59,9 @@ proptest! {
         let mut memory = BTreeMap::new();
         let mut objects = lent(Tap::Guest(1), vec![comment()]);
         let returned = Delivered::Returned(Returned { value: code, blocks: Vec::new() });
-        let failed = resume(&mut objects, &mut guest(&mut memory), Fetching::Called(Box::new(reading(Stage::Seek, Waiting::Plain))), returned);
+        let failed = resume(&mut objects, (&mut guest(&mut memory), sake_winapi::word::Word::Narrow), Fetching::Called(Box::new(reading(Stage::Seek, Waiting::Plain))), returned);
         prop_assert!(matches!(failed, Err(Halt::Refused(_))));
-        let short = resume(&mut objects, &mut guest(&mut memory), Fetching::Taken(Box::new(reading(Stage::Read, Waiting::Plain)), 0), Delivered::Taken(vec![0x21]));
+        let short = resume(&mut objects, (&mut guest(&mut memory), sake_winapi::word::Word::Narrow), Fetching::Taken(Box::new(reading(Stage::Read, Waiting::Plain)), 0), Delivered::Taken(vec![0x21]));
         prop_assert!(matches!(short, Err(Halt::Refused(_))));
     }
 }

@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::paint::{State, calls, picture};
+use sake_gdiplus_core::paint::{State, calls, ellipse, filled, outlines, picture, polygon};
 
 use sake_gdi32::Gdi;
 use sake_gdiplus_core::text::Hint;
@@ -32,14 +32,30 @@ pub(super) fn lent<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> Lent<'a> {
 /// 描く関数が借りる状態。
 pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
     let Lent { image, tables, gdi, system_hint: _ } = lent(ctx);
-    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi }
+    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, paths: tables.paths, gdi }
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 14] = [
-    api!(Gdiplus, "GdipDrawLineI", narrow step(painting) calls::DrawLineI),
+pub static APIS: [Api; 30] = [
+    api!(Gdiplus, "GdipDrawLineI", narrow step(painting) outlines::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
+    api!(Gdiplus, "GdipFillEllipse", narrow step(painting) ellipse::FillEllipse),
+    api!(Gdiplus, "GdipFillEllipseI", narrow step(painting) ellipse::FillEllipseI),
+    api!(Gdiplus, "GdipDrawLine", narrow step(painting) outlines::DrawLine),
+    api!(Gdiplus, "GdipDrawLines", narrow step(painting) outlines::DrawLines),
+    api!(Gdiplus, "GdipDrawLinesI", narrow step(painting) outlines::DrawLinesI),
+    api!(Gdiplus, "GdipDrawPolygon", narrow step(painting) outlines::DrawPolygon),
+    api!(Gdiplus, "GdipDrawPolygonI", narrow step(painting) outlines::DrawPolygonI),
+    api!(Gdiplus, "GdipDrawRectangle", narrow step(painting) outlines::DrawRectangle),
+    api!(Gdiplus, "GdipDrawRectangleI", narrow step(painting) outlines::DrawRectangleI),
+    api!(Gdiplus, "GdipDrawRectangles", narrow step(painting) outlines::DrawRectangles),
+    api!(Gdiplus, "GdipDrawRectanglesI", narrow step(painting) outlines::DrawRectanglesI),
+    api!(Gdiplus, "GdipFillPath", narrow step(painting) filled::FillPath),
+    api!(Gdiplus, "GdipFillPolygon", narrow step(painting) polygon::FillPolygon),
+    api!(Gdiplus, "GdipFillPolygonI", narrow step(painting) polygon::FillPolygonI),
+    api!(Gdiplus, "GdipFillPolygon2", narrow step(painting) polygon::FillPolygon2),
+    api!(Gdiplus, "GdipFillPolygon2I", narrow step(painting) polygon::FillPolygon2I),
     api!(Gdiplus, "GdipFillRectangleI", narrow step(painting) calls::FillRectangleI),
     api!(Gdiplus, "GdipDrawImage", narrow step(painting) picture::calls::DrawImage),
     api!(Gdiplus, "GdipDrawImageI", narrow step(painting) picture::calls::DrawImageI),

@@ -82,6 +82,27 @@ pub(super) const NO_SIGNAL: u32 = 0x4000;
 /// MSG_MORE (AF_UNIX では何も変えない)。
 pub(super) const MORE: u32 = 0x8000;
 
+/// MSG_CMSG_CLOEXEC。
+const CONTROL_CLOSE_ON_EXEC: u32 = 0x4000_0000;
+
+/// `recvmsg` の旗のうち、受ける記述子の扱いを分けた答え。受け方は変えず、`msg_flags` にそのまま戻る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Receiving {
+    /// 受け方の旗。
+    pub flags: u32,
+    /// `msg_flags` に戻す旗。
+    pub returned: u32,
+}
+
+/// `recvmsg` の旗を分ける。
+///
+/// # 契約
+/// - 後: MSG_CMSG_CLOEXEC だけを戻す旗に分ける @test(sake-linux-core socket::tests::the_descriptor_flag_comes_back)
+#[must_use]
+pub const fn receiving(flags: u32) -> Receiving {
+    Receiving { flags: flags & !CONTROL_CLOSE_ON_EXEC, returned: flags & CONTROL_CLOSE_ON_EXEC }
+}
+
 /// `send`・`recv` の旗を読む。他の旗があれば `None`。
 ///
 /// # 契約

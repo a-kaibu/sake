@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use super::*;
 
 fn mount() -> impl Strategy<Value = Mount> {
-    prop_oneof![Just(Mount::Root), Just(Mount::Processes), Just(Mount::Devices), Just(Mount::Pipes), Just(Mount::Sockets), Just(Mount::Anonymous)]
+    prop_oneof![Just(Mount::Root), Just(Mount::Processes), Just(Mount::Devices), Just(Mount::Shared), Just(Mount::Pipes), Just(Mount::Sockets), Just(Mount::Anonymous)]
 }
 
 /// `bytes` の `at` からの `width` バイトの数。
@@ -49,7 +49,7 @@ proptest! {
 
 #[test]
 fn the_mounts_are_listed() {
-    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\ntmpfs /dev/shm tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
     let listed = b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
     assert_eq!(filesystems(), listed);
     let text = mounts(Room { blocks: 2, files: 3 });
@@ -64,8 +64,8 @@ proptest! {
     fn a_mounted_size_reads_back(blocks in 0_u64..1 << 40, files: u64) {
         let text = String::from_utf8(mounts(Room { blocks, files })).unwrap();
         let read = |name: &str| -> Vec<u64> { text.split([',', ' ']).filter_map(|word| word.strip_prefix(name)?.trim_end_matches('k').parse().ok()).collect() };
-        prop_assert_eq!(read("size="), vec![blocks.saturating_mul(4); 2]);
-        prop_assert_eq!(read("nr_inodes="), vec![files; 2]);
+        prop_assert_eq!(read("size="), vec![blocks.saturating_mul(4); 3]);
+        prop_assert_eq!(read("nr_inodes="), vec![files; 3]);
     }
 }
 
@@ -75,9 +75,10 @@ proptest! {
         let room = Room { blocks, files };
         let text = String::from_utf8(mount_info(room)).unwrap();
         let fields: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
-        let devices = [Mount::Root, Mount::Processes, Mount::Devices].map(|mount| format!("0:{}", mount.device()));
+        let devices = [Mount::Root, Mount::Processes, Mount::Devices, Mount::Shared].map(|mount| format!("0:{}", mount.device()));
         prop_assert_eq!(fields.iter().map(|line| line[2]).collect::<Vec<_>>(), devices.iter().map(String::as_str).collect::<Vec<_>>());
-        prop_assert!(fields.iter().skip(1).all(|line| line[1] == fields[0][0]));
+        // (`/proc` と `/dev` は根の下、`/dev/shm` は `/dev` の下)
+        prop_assert_eq!(fields.iter().skip(1).map(|line| line[1]).collect::<Vec<_>>(), vec![fields[0][0], fields[0][0], fields[2][0]]);
         // (同じ所と種類が `mounts` にも並ぶ)
         let short = String::from_utf8(mounts(room)).unwrap();
         for (line, listed) in fields.iter().zip(short.lines()) {

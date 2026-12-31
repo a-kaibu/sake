@@ -2,7 +2,7 @@
 //!
 //! 時刻の数え方は [`sake_winmm_core::wasapi::beat`]。
 
-use kome::{Deadline, ObjectId, SignalOp};
+use kome::{Deadline, SignalOp};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -11,10 +11,9 @@ use sake::win::ctx::Ctx;
 use sake::win::handles::{Handle as KernelHandle, Object};
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-use sake_save::Save;
 use sake_winmm_core::wasapi::beat::Beat;
 
-use super::advance;
+use super::{Pacer, advance};
 use super::client::{NOT_INITIALIZED, client};
 use crate::cases::WinmmCase;
 use crate::needs::{self, Service};
@@ -30,26 +29,6 @@ const E_UNEXPECTED: u32 = 0x8000_FFFF;
 const HANDLE_NOT_EXPECTED: u32 = 0x8889_0011;
 /// 知らせのスレッドが眠れずに回り続ける回数の限り。
 const RETRIES: u32 = 64;
-
-/// 一つのクライアントの知らせのスレッド。
-#[derive(Debug, Save)]
-pub struct Pacer {
-    /// クライアントの主なポインタ。手放した後は `None`。
-    client: Option<u32>,
-    /// アプリのイベント (参照を持つ)。
-    event: ObjectId,
-    /// スレッドを起こす印。
-    wake: ObjectId,
-    /// 知らせる時刻。
-    beat: Beat,
-}
-
-impl Pacer {
-    /// クライアント `client` の知らせか。
-    pub(super) fn serves(&self, client: u32) -> bool {
-        self.client == Some(client)
-    }
-}
 
 /// IAudioClient::SetEventHandle。
 ///
@@ -96,7 +75,6 @@ pub(super) fn turn(ctx: &mut Ctx<'_, '_, Winmm>, client: u32, turn: Turn) -> Res
     match turn {
         Turn::Start => pacer.beat.start(now),
         Turn::Stop => pacer.beat.stop(now),
-        Turn::Gone => pacer.client = None,
     }
     let wake = pacer.wake;
     env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
@@ -110,8 +88,6 @@ pub(super) enum Turn {
     Start,
     /// 止めた。
     Stop,
-    /// クライアントを手放した。
-    Gone,
 }
 
 /// 知らせのスレッドの一回分: 境を過ぎていれば流れを進めてイベントを立て、次の境まで待つ。手放したクライアントのスレッドは終える。

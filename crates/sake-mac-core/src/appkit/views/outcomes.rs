@@ -80,6 +80,10 @@ pub enum Refused {
     NotColor,
     /// 測っていない選び方。
     Unmeasured,
+    /// 走っているパネルの外の部品。
+    BehindModal,
+    /// 今は押せないボタンか、選べない項目。
+    Disabled,
     /// シートの付いた窓の部品。
     BehindSheet,
     /// 一覧が開いている間の、一覧の項目でない部品。

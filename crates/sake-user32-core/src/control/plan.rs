@@ -6,12 +6,13 @@ mod tests;
 use super::kind::{self, Kind};
 use super::list::List;
 use super::style::{
-    BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW, BS_PUSHBUTTON, CBS_AUTOHSCROLL, CBS_DROPDOWN, CBS_HASSTRINGS, CBS_SORT, COMMON, EDIT_STYLES, ES_MULTILINE, PBS_SMOOTH, SBS_VERT,
+    LBS_NOTIFY, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW, BS_PUSHBUTTON, CBS_AUTOHSCROLL, CBS_DROPDOWN, CBS_HASSTRINGS, CBS_SORT, COMMON, EDIT_STYLES, ES_MULTILINE, PBS_SMOOTH, SBS_VERT,
     SS_BITMAP, SS_BLACKFRAME, SS_BLACKRECT, SS_CENTER, SS_CENTERIMAGE, SS_ETCHEDFRAME, SS_ETCHEDHORZ, SS_ETCHEDVERT, SS_GRAYFRAME, SS_GRAYRECT, SS_ICON, SS_LEFT, SS_LEFTNOWORDWRAP,
     SS_REALSIZEIMAGE, SS_RIGHT, SS_SUNKEN, SS_TYPEMASK, SS_WHITEFRAME, SS_WHITERECT, STATIC_FLAGS, WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VSCROLL,
 };
 use super::{Plan, Surroundings, SystemClass};
 use crate::cases::User32Case;
+use crate::listbox::Standard;
 use crate::progress::Bar;
 use crate::scrollctl::press::Held;
 use crate::selection::Selection;
@@ -99,8 +100,22 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
         ItemClass::Named(_) if progress_class(&class) => progress(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
-        ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => scroll_bar(&class, Styles { style, ex_style }),
+        ItemClass::ListBox => list_box(Styles { style, ex_style }),
+        ItemClass::ScrollBar | ItemClass::Named(_) => scroll_bar(&class, Styles { style, ex_style }),
     }
+}
+
+/// テンプレートの ListBox の項目の形。作った一覧は WS_VSCROLL を外し、項目が溢れるまで棒を出さない。
+///
+/// # 契約
+/// - 拒む: LBS_NOTIFY の他の一覧の様式 (所有者描画・並べる・複数選ぶなど) は `UnmeasuredControlStyle`
+/// - 後: 空の一覧。行の高さは置くときに決まる @test(sake::guests listplain::the_default_host_matches_windows)
+fn list_box(Styles { style, ex_style }: Styles) -> Result<Plan, User32Case> {
+    if style & !(COMMON | WS_VSCROLL | LBS_NOTIFY) != 0 || style & LBS_NOTIFY == 0 {
+        return Err(User32Case::UnmeasuredControlStyle);
+    }
+    let state = Box::new(Standard::new(0, style & WS_VSCROLL != 0));
+    Ok(Plan { class: SystemClass::ListBox, style: style & !WS_VSCROLL, ex_style, kind: Kind::ListBox { state } })
 }
 
 /// 進み具合の棒の項目から作る形。

@@ -26,6 +26,8 @@ pub struct Item {
     pub metrics: Words,
     /// 前と後ろの折り返せる条件。
     pub conditions: [u32; 2],
+    /// GetOverhangMetrics の答え (左・上・右・下の単精度の語)。
+    pub overhang: Words,
 }
 
 /// レイアウトの全てのオブジェクトと印の測った値。
@@ -35,6 +37,10 @@ pub struct Measured {
     pub items: Vec<Item>,
     /// 切り詰めの印の寸法。
     pub sign: Option<Words>,
+    /// 切り詰めの印の GetOverhangMetrics の答え。
+    pub sign_overhang: Words,
+    /// 求めたはみ出し。性質を変えるまで使う。
+    pub overhang: Option<Words>,
 }
 
 impl Measured {

@@ -166,6 +166,8 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     match window.family {
         Family::Child { .. } => move_child(ctx, API, handle, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
+        // 長方形の変わる重なるウィンドウは、SetWindowPos と同じ列 (guest/topsize.golden)。
+        Family::Top | Family::Owned { .. } if repaint.0 != 0 && window.window != spanned(given) => super::reshape::reshape(ctx, hwnd.0, given, MOVE_FLAGS, true),
         Family::Top | Family::Owned { .. } => {
             stay_case(ctx.dll().bars.has(handle), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
             move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None)
@@ -206,17 +208,16 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 /// [`super::child::shift::shown::steps`] で、SetWindowPos と同じ。
 ///
 /// # 契約
-/// - 拒む: 描き直しを求めない、大きさを変える CS_HREDRAW・CS_VREDRAW のクラスの子、押しボタンを動かすのでないフォーカスのある子は
+/// - 拒む: 描き直しを求めない、大きさを変える CS_HREDRAW・CS_VREDRAW のクラスの子は
 ///   `MoveVisibleWindow`。[`move_hidden`] の拒む形なら `End`。無い子は内部の不変条件の違反
-/// - 後: [`move_hidden`] の列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows)
+/// - 後: [`move_hidden`] の列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
 fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
     let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("動かす子が無い"))?;
     let sized = window.window.size() != spanned(given).size();
     let class_style = user.local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
-    let held = super::family::holds_focus(user, handle) && (sized || !user.roles.of(handle).push_button());
-    if !repaint || held || sized && class_style & CS_REDRAW != 0 {
+    if !repaint || sized && class_style & CS_REDRAW != 0 {
         return Err(unsupported(api, User32Case::MoveVisibleWindow));
     }
     move_hidden(ctx, api, handle, given, MOVE_FLAGS, None)

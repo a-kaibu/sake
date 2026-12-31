@@ -12,7 +12,7 @@ use super::{
 };
 use crate::answering::foreign;
 use crate::cases::WindowscodecsCase;
-use crate::guestly::{ask_format, ask_size, called, failed, format_in, size_in};
+use crate::guestly::{queried_of, ask_format, ask_size, called, failed, format_in, size_in};
 use crate::object::Object;
 use crate::refusal::Refusal;
 use crate::source::locks;
@@ -20,7 +20,7 @@ use crate::source::locks;
 /// 解像度を聞く。
 pub(super) fn resolved(state: &mut State<'_>, asking: Asking) -> Stepped {
     let args = vec![Argument::Block(vec![0; 8]), Argument::Block(vec![0; 8])];
-    called(&mut state.guest, asking.start.source, GET_RESOLUTION, args, Next::Resolution(asking))
+    called(&mut state.guest, (asking.start.source, state.word), GET_RESOLUTION, args, Next::Resolution(asking))
 }
 
 /// インターフェイス `iid` を尋ねる。源が WIC の物なら、尋ねた後の続きをそのまま行う。
@@ -28,8 +28,8 @@ fn inquired(state: &mut State<'_>, source: u32, iid: [u8; 16], next: Next) -> St
     if state.objects.kind_ref(source).is_some() {
         return returned(state, next, &Returned { value: E_NOINTERFACE, blocks: Vec::new() });
     }
-    let args = vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])];
-    called(&mut state.guest, source, QUERY_INTERFACE, args, next)
+    let args = queried_of(state.word, iid);
+    called(&mut state.guest, (source, state.word), QUERY_INTERFACE, args, next)
 }
 
 /// 源のパレットの CopyPalette を呼ぶ。渡したことのある物はもう一度渡し、無ければ物を作る。
@@ -48,7 +48,7 @@ fn copy_palette(state: &mut State<'_>, asking: Asking, at: Colored) -> Stepped {
         Colored::Palette => Next::Palette(asking),
         Colored::Passed => Next::Passed(asking),
     };
-    called(&mut state.guest, asking.start.source, COPY_PALETTE, vec![Argument::Value(asking.palette)], next)
+    called(&mut state.guest, (asking.start.source, state.word), COPY_PALETTE, vec![Argument::Value(asking.palette)], next)
 }
 
 /// パレットの物を作った後: CopyPalette を呼ぶ。
@@ -75,12 +75,12 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
         Next::First(start) => first(state, start, returned),
         Next::Asked(start, direct) => {
             declined(returned)?;
-            ask_format(&mut state.guest, start.source, Next::Second(start, direct))
+            ask_format(&mut state.guest, (start.source, state.word), Next::Second(start, direct))
         }
         Next::Second(start, direct) => second(state, start, direct, returned),
         Next::Converting(asking) => {
             declined(returned)?;
-            ask_format(&mut state.guest, asking.start.source, Next::Third(asking))
+            ask_format(&mut state.guest, (asking.start.source, state.word), Next::Third(asking))
         }
         Next::Again(asking) => {
             declined(returned)?;
@@ -123,26 +123,26 @@ fn second(state: &mut State<'_>, start: Start, direct: bool, returned: &Returned
     if direct && matches!(format, Format::Index(_)) {
         return colored(state, asking, Colored::Early);
     }
-    ask_size(&mut state.guest, start.source, Next::Size(asking))
+    ask_size(&mut state.guest, (start.source, state.word), Next::Size(asking))
 }
 
 /// パレットを持つ前の呼び出しを終えた後の、成功の答えの続き。
 fn answered(state: &mut State<'_>, next: Next, asking: Asking, returned: &Returned) -> Stepped {
     let source = asking.start.source;
     match next {
-        Next::Early(_) => ask_size(&mut state.guest, source, Next::Size(asking)),
+        Next::Early(_) => ask_size(&mut state.guest, (source, state.word), Next::Size(asking)),
         Next::Size(_) => {
             let asking = Asking { size: size_in(returned)?, ..asking };
             match asking.path {
-                Path::Direct => ask_size(&mut state.guest, source, Next::Resized(asking)),
-                Path::Through | Path::Inked => ask_format(&mut state.guest, source, Next::Third(asking)),
+                Path::Direct => ask_size(&mut state.guest, (source, state.word), Next::Resized(asking)),
+                Path::Through | Path::Inked => ask_format(&mut state.guest, (source, state.word), Next::Third(asking)),
                 Path::Converted => inquired(state, source, IID_CONVERTING, Next::Converting(asking)),
             }
         }
         Next::Resized(_) => resized(state, asking, size_in(returned)?),
         Next::Third(_) => third(state, asking, format_in(returned)?),
         Next::Palette(_) => palette_told(state, asking),
-        Next::Passed(_) => ask_format(&mut state.guest, source, Next::Fourth(asking)),
+        Next::Passed(_) => ask_format(&mut state.guest, (source, state.word), Next::Fourth(asking)),
         Next::Fourth(_) => {
             let format = format_in(returned)?;
             fits(format, asking.size, asking.size.width)?;
@@ -157,7 +157,7 @@ fn answered(state: &mut State<'_>, next: Next, asking: Asking, returned: &Return
 fn resized(state: &mut State<'_>, asking: Asking, Size { width: wide, height: high }: Size) -> Stepped {
     let asking = Asking { wide, high, ..asking };
     match asking.path {
-        Path::Direct => ask_format(&mut state.guest, asking.start.source, Next::Third(asking)),
+        Path::Direct => ask_format(&mut state.guest, (asking.start.source, state.word), Next::Third(asking)),
         Path::Inked => inquired(state, asking.start.source, IID_TRANSFORM, Next::Again(asking)),
         Path::Converted => {
             fits(asking.format, asking.size, asking.wide)?;

@@ -13,7 +13,8 @@ use sake_geom::{Point, Rect, Size};
 use super::HeldFont;
 use crate::Gdi;
 use sake_gdi32_core::scaling::{Rows, Span};
-use crate::text::glyphform::{self, Form, LineBox, Shade};
+use sake_gdi32_core::glyphform::{self, Form, LineBox, Shade};
+use sake_gdi32_core::glyphoutline;
 use crate::text::shaping::machine_kerns;
 use crate::text::{TextDc, system, sysfont_of};
 
@@ -166,11 +167,11 @@ impl Gdi {
     /// 箱と濃さ。
     ///
     /// # 契約
-    /// - 拒む: DC が無いか機械のフォントでない、ANTIALIASED_QUALITY でない、[`system::metrics`]・[`system::sized`]・[`glyphform::grayed`] の拒むもの、太字、埋め込みのビットマップを引けない、なら `None`
+    /// - 拒む: DC が無いか機械のフォントでない、ANTIALIASED_QUALITY でない、[`system::metrics`]・[`system::sized`]・[`glyphoutline::grayed`] の拒むもの、太字、埋め込みのビットマップを引けない、なら `None`
     /// - 後: 埋め込みのビットマップを描く大きさ ([`system::draws_strike`]) は点が 255、他は灰色の形の濃さ @test(the_boxes_and_pixels_are_those_of_windows)
     fn shaped(&self, held: HeldFont, GlyphIndex(glyph): GlyphIndex) -> Option<Inked> {
         let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
-        if logical.quality() != glyphform::ANTIALIASED_QUALITY {
+        if logical.quality() != glyphoutline::ANTIALIASED_QUALITY {
             return None;
         }
         let metrics = system::metrics(&self.system, face, logical).ok()?;
@@ -194,7 +195,7 @@ impl Gdi {
             return inked(&glyphform::form(&hinted, Shade::Bit, false, lines)?, |covered| if covered == 0 { 0 } else { u8::MAX });
         }
         let lines = LineBox::from(Rows { ascent: metrics.ascent, descent: metrics.descent });
-        let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
+        let (form, _) = glyphoutline::grayed(&found, glyph, Shade::Of16, lines).ok()?;
         match form {
             Some(form) => inked(&form, gray),
             None => Some(Inked::blank()),

@@ -109,6 +109,11 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     if matches!(kind, Kind::RichEdit { .. } | Kind::ScrollBar { .. }) {
         return foreign::message(ctx, handle, &kind, (message.0, wparam.0, lparam.0));
     }
+    if matches!(kind, Kind::ListBox { .. }) {
+        // 16 ビットのプログラムの番地は far の番地。
+        let pointer = if sake_user32_core::wow::list_points(message.0) { ctx.view().flat_pointer(lparam.0).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))? } else { lparam.0 };
+        return listbox::message(ctx, handle, (message.0, wparam.0, pointer));
+    }
     // コンボボックスの文字は中の Edit の文字 (Windows 実機 guest/dialog.golden の settext・gettext)。
     let text_owner = match kind {
         Kind::ComboBox { .. } => {
@@ -118,7 +123,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => handle,
     };
     // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
     let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
@@ -222,6 +227,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             let parent = ctx.dll().parent_of(handle).ok_or(state("コンボボックスの親が無い"))?;
             super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
         }
+        // 文字の静的な欄はフォーカスを受けても何もしない (guest/toolframe.golden の dialog static first)。
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS if matches!(kind, Kind::Edit { multiline: false, .. }) => focus::edit(ctx, handle, message.0),
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | super::accel::WM_COMMAND | super::input::WM_LBUTTONUP | focus::CB_KILLCOMBOFOCUS if matches!(kind, Kind::ComboBox { .. }) => {
             focus::combo(ctx, handle, message.0, wparam.0, lparam.0)
@@ -237,6 +244,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     }
 }
 mod foreign;
+mod listbox;
 pub(super) mod iconstatic;
 pub(super) mod pressing;
 pub(super) mod scrollbar;

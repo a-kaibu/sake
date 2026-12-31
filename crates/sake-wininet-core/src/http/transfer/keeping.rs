@@ -24,7 +24,7 @@ impl Flight {
     pub(super) const fn replayed(session: u32, target: Destination, response: Response, timeouts: Timeouts) -> Self {
         Self {
             socket: 0, session, target, addresses: Vec::new(), request: Vec::new(), written: 0, stage: Stage::Released, response, headless: false,
-            reused: false, held: false, retried: false, deadline: None, timeouts, asked: false, keeping: None,
+            reused: false, held: false, retried: false, deadline: None, timeouts, asked: false, keeping: None, events: Vec::new(), announcing: false,
         }
     }
 

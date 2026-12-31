@@ -54,4 +54,8 @@ pub(super) enum Level<'a> {
     Slopes,
     /// 渡した段。
     Given(&'a Lane),
+    /// 隣との座標の差からの段に足す値。
+    Biased(&'a Lane),
+    /// 画素ごとの横と縦の傾き。
+    Gradients(&'a Register, &'a Register),
 }

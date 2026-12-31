@@ -8,11 +8,11 @@ use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::paint::area::{everywhere, reach};
 use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
+use sake_gdiplus_rules::stroke::turned;
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
-use sake_winapi::args::{Coord, Extent, GpBrush, GpGraphics, GpPen, Number};
+use sake_winapi::args::{Coord, Extent, GpBrush, GpGraphics, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
@@ -20,6 +20,11 @@ use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
 use crate::objects::{answer, held};
 use crate::paint::picture::calls::Picture;
+use crate::paint::ellipse::Ellipse;
+use crate::paint::filled;
+use crate::paint::outlines::Lines;
+use crate::paint::shaped::{Prepared, prepared};
+use crate::paint::polygon::Polygon;
 use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with, surface_of};
 
 /// 描くもの。
@@ -34,6 +39,19 @@ pub enum Order {
         /// x, y, 幅, 高さ。
         rect: [Real; 4],
     },
+    /// 多角形を筆で塗る。
+    Polygon(Polygon),
+    /// 楕円を筆で塗る。
+    Ellipse(Ellipse),
+    /// 道を筆で塗る。
+    Path {
+        /// 描く先。
+        graphics: u32,
+        /// 筆。
+        brush: u32,
+        /// 道。
+        path: u32,
+    },
     /// 全てを一色にする。
     Clear {
         /// 描く先。
@@ -42,14 +60,7 @@ pub enum Order {
         color: u32,
     },
     /// ペンで線を引く。
-    Line {
-        /// 描く先。
-        graphics: u32,
-        /// ペン。
-        pen: u32,
-        /// 始めの x, y と終わりの x, y。
-        ends: [i32; 4],
-    },
+    Lines(Lines),
     /// 絵を置く。
     Picture(Picture),
 }
@@ -65,8 +76,11 @@ impl Order {
     fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
         match self {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
+            Order::Polygon(polygon) => polygon.run(state),
+            Order::Ellipse(ellipse) => ellipse.run(state),
+            Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), *path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
-            Order::Line { graphics, pen, ends } => line(state, (*graphics, *pen), *ends),
+            Order::Lines(lines) => lines.run(state),
             Order::Picture(picture) => picture.run(state),
         }
     }
@@ -121,23 +135,14 @@ macro_rules! drawing {
 pub(super) use drawing;
 
 /// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
-fn fill(state: &mut State<'_>, (graphics, brush): (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
-    let held_graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let brush = match held(state.brushes, brush)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let canvas = match canvas_of(state, &held_graphics)? {
-        Ok(canvas) => canvas,
+fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
+    let Prepared { graphics: held_graphics, brush, canvas } = match prepared(state, ids)? {
+        Ok(found) => found,
         Err(status) => return Ok(Drawn::Done(status)),
     };
     let transformed = || Halt::Refused(GdiplusCase::TransformedDrawing.into());
     let dots = held_graphics.page.dots();
     let world = held_graphics.placing();
-    let brush = if world.is_identity() { brush } else { brush.under(&world) };
     let place = if let Some(placed) = Matrix::placed(rect, &world) {
         reach(PerUnit(dots).scaled(placed), held_graphics.smoothing, canvas.size)
     } else {
@@ -165,33 +170,6 @@ fn clear(state: &mut State<'_>, graphics: u32, color: u32) -> Result<Drawn, Halt
     cover_with(state, &Canvas { held: settings, ..canvas }, &Brush::Solid { color }, place)
 }
 
-/// ペン `pen` で線を引く。
-fn line(state: &mut State<'_>, (graphics, pen): (u32, u32), [x1, y1, x2, y2]: [i32; 4]) -> Result<Drawn, Halt> {
-    let held_graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let pen = match held(state.pens, pen)? {
-        Ok(found) => *found,
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let canvas = match canvas_of(state, &held_graphics)? {
-        Ok(canvas) => canvas,
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
-    let Some((scale, shift)) = held_graphics.placing().uniform() else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
-    let ends = moved_ends([(x1, y1), (x2, y2)], (scale, shift));
-    let dots = held_graphics.page.dots();
-    let nib = pen.nib(dots).magnified(scale);
-    // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
-    if !canvas.held.seen().leaves_whole(reached(ends, nib, dots)) {
-        return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into()));
-    }
-    let place = stroke(ends, nib, (dots, held_graphics.smoothing), canvas.size);
-    cover_with(state, &canvas, &Brush::Solid { color: pen.color() }, place)
-}
-
 drawing! {
     /// `GdipFillRectangle(描く先, 筆, 左, 上, 幅, 高さ)`。
     ///
@@ -214,14 +192,6 @@ drawing! {
     /// # 契約
     /// - 後: 描く先が NULL なら InvalidParameter。他は切り抜きの中の全ての画素を色で置き換える @test(sake::guests gdipmode::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_fill_colors_the_pixels_of_an_image)
     GraphicsClear((GpGraphics, Number)) = |_, (graphics, color)| Ok(Ok(Order::Clear { graphics: graphics.0, color: color.0 }))
-}
-
-drawing! {
-    /// `GdipDrawLineI(描く先, ペン, 始めの x, 始めの y, 終わりの x, 終わりの y)`。
-    ///
-    /// # 契約
-    /// - 後: 描く先かペンが NULL なら InvalidParameter。他はペンの色で線を引く @test(sake::guests gdipdraw::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_fill_colors_the_pixels_of_an_image)
-    DrawLineI((GpGraphics, GpPen, Coord, Coord, Coord, Coord)) = |_, (graphics, pen, x1, y1, x2, y2)| Ok(Ok(Order::Line { graphics: graphics.0, pen: pen.0, ends: [x1.0, y1.0, x2.0, y2.0] }))
 }
 
 /// 見える範囲 (切り抜きのうち絵の中の描いてよい画素) を含む長方形と、描く先の設定。

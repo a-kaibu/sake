@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_geom::{Point, Rect};
 
-use super::{Item, combo_edit, laid};
+use super::{Item, combo_edit, laid, Lines, whole_lines};
 use crate::control::kind::Kind;
 use crate::control::{Plan, SystemClass};
 use crate::control::list::List;
@@ -34,5 +34,18 @@ proptest! {
         let window = Rect { left: 0, top: 0, right: width, bottom: height };
         let edit = combo_edit(Styles { style: 0, ex_style: 0 }, window);
         prop_assert_eq!(edit.at, Rect { left: 3, top: 3, right: width.saturating_sub(20), bottom: height.saturating_sub(3) });
+    }
+
+    #[test]
+    fn a_list_box_holds_whole_lines(height in 0i32..600, edges in 0i32..8, line in 1i32..40) {
+        let out = whole_lines(height, Lines { edges, line });
+        let inside = out.saturating_sub(edges);
+        prop_assert!(out <= height);
+        prop_assert!(height.saturating_sub(out) < line);
+        if height.saturating_sub(edges) >= line {
+            prop_assert_eq!(inside.checked_rem(line), Some(0));
+        } else {
+            prop_assert_eq!(out, height);
+        }
     }
 }

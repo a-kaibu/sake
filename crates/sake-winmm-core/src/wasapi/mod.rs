@@ -1,6 +1,8 @@
 //! WASAPI の計算: 音の形式 ([`format`])、用意の受け方 ([`request`])、変換する流れの数え方 ([`convert`])、共有モードの出力の流れ ([`stream`]) と知らせの時計 ([`beat`])。
 
+pub mod audio;
 pub mod beat;
+pub mod calls;
 pub mod convert;
 pub mod format;
 pub mod objects;

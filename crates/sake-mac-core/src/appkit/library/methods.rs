@@ -132,6 +132,8 @@ pub enum Sending {
     Await,
     /// `-[NSApplication sendEvent:]`
     SendEvent,
+    /// 走っているパネルが、次に送るもの。送るものが無ければ、`runModal` の答え。
+    Modal,
 }
 
 /// `NSWindow` のメソッド。

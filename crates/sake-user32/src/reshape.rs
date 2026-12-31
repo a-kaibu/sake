@@ -32,6 +32,8 @@ use super::input::WM_WINDOWPOSCHANGED;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect, User, Window};
 
+/// SWP_NOSIZE を足した [`MOVE_FLAGS`] (位置だけを変える)。
+pub(super) const SPOT_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE;
 /// SWP_NOMOVE を足した [`MOVE_FLAGS`] (大きさだけを変える)。
 pub(super) const SIZE_FLAGS: u32 = MOVE_FLAGS | SWP_NOMOVE;
 /// 位置も大きさも変えない [`SIZE_FLAGS`] (SWP_NOSIZE を足す)。
@@ -99,16 +101,13 @@ pub(super) const fn style_case(foreground: bool, style: u32, menu: bool) -> Resu
     Ok(())
 }
 
-/// 見えるまま動かせると測った周りのウィンドウか (`children` は子があるか、`asked` は題名の欄のアイコンを尋ねたか、`covers` はこの
-/// プロセスの他の見えるウィンドウに重なるか)。
+/// 見えるまま動かせると測った周りのウィンドウか (`asked` は題名の欄のアイコンを尋ねたか、`covers` はこのプロセスの他の見える
+/// ウィンドウに重なるか)。子のあるウィンドウは、子が何も受け取らずに共に動く (guest/topsize.golden)。
 ///
 /// # 契約
-/// - 拒む: 子のある、アイコンをまだ尋ねていない、他の見えるウィンドウに重なるなら、その場合 @kani(user_reshape_around_case)
+/// - 拒む: アイコンをまだ尋ねていない、他の見えるウィンドウに重なるなら、その場合 @kani(user_reshape_around_case)
 /// - 後: 測った形なら `Ok(())`
-pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Result<(), User32Case> {
-    if children {
-        return Err(User32Case::ReshapeWithChildren);
-    }
+pub(super) const fn around_case(asked: bool, covers: bool) -> Result<(), User32Case> {
     if !asked {
         return Err(User32Case::ReshapeBeforeIcons);
     }
@@ -125,13 +124,13 @@ pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Re
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formmove::the_default_host_matches_windows)
 pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
     style_case(in_front(user, handle), window.style, user.bars.has(handle))?;
-    around_case(!window.children.is_empty(), user.caption_icons.of(handle).asked(), covers(user, handle, window))
+    around_case(user.caption_icons.of(handle).asked(), covers(user, handle, window))
 }
 
-/// 見えるウィンドウを `given` (左、上、幅、高さ) に置く (`flags` は [`MOVE_FLAGS`] か、左と上を見ない [`SIZE_FLAGS`] か、どれも見ない [`STAY_FLAGS`])。
+/// 見えるウィンドウを `given` (左、上、幅、高さ) に置く (`flags` は [`MOVE_FLAGS`] か、幅と高さを見ない [`SPOT_FLAGS`] か、左と上を見ない [`SIZE_FLAGS`] か、どれも見ない [`STAY_FLAGS`])。
 ///
 /// # 契約
-/// - 前: `flags` は [`MOVE_FLAGS`] か [`SIZE_FLAGS`] か [`STAY_FLAGS`] @caller
+/// - 前: `flags` は [`MOVE_FLAGS`] か [`SPOT_FLAGS`] か [`SIZE_FLAGS`] か [`STAY_FLAGS`] @caller
 /// - 拒む: 無いウィンドウ、`measured` で長方形を変えるときの [`reshape_case`] の拒む形 (DirectDraw の画面を覆う列は様式によらない。guest/ddwindow.golden)、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの始めに書いた列を始めて TRUE @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 順序: 移す先を覚えてから列を始める
@@ -222,7 +221,7 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
 ///
 /// # 契約
 /// - 後: 親の無いウィンドウなら `region`、子なら全ての先祖のクライアントとの重なり (Windows 実機 guest/formstay.golden の align: 縮んだ親の外の、子の前の枠は描かせない) @test(sake::guests formstay::the_default_host_matches_windows)
-fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
+pub(super) fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let parent = |hwnd: Hwnd| match user.window(hwnd.0)?.family {
         super::Family::Child { parent, .. } => Some(parent),
         super::Family::Top | super::Family::Owned { .. } => None,
@@ -258,11 +257,11 @@ fn children_case(user: &User, hwnd: Hwnd, update: &Region) -> Result<(), User32C
 /// 前面で活性の見えるウィンドウ `handle` の枠 (メニューの行) を、描き直して変えられるか。
 ///
 /// # 契約
-/// - 拒む: [`style_case`] (メニューの行は問わない) と [`around_case`] (子は問わない) の拒む形なら、その場合
+/// - 拒む: [`style_case`] (メニューの行は問わない) と [`around_case`] の拒む形なら、その場合
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formbare::the_default_host_matches_windows)
 pub(super) fn reframe_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
     style_case(in_front(user, handle), window.style, false)?;
-    around_case(false, user.caption_icons.of(handle).asked(), covers(user, handle, window))
+    around_case(user.caption_icons.of(handle).asked(), covers(user, handle, window))
 }
 
 /// ウィンドウ `handle` が前面で活性か。

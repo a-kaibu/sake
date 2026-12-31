@@ -6,7 +6,7 @@ use crate::stdio::Function;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 19] = [
+pub const WRAPPERS: [(&[u8], u16); 32] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -26,6 +26,19 @@ pub const WRAPPERS: [(&[u8], u16); 19] = [
     (b"_rmdir", 137),
     (b"_stat$INODE64", 338),
     (b"_fstat$INODE64", 339),
+    (b"_munmap", 73),
+    (b"_mprotect", 74),
+    (b"_fcntl", 92),
+    (b"_chdir", 12),
+    (b"_chmod", 15),
+    (b"_link", 9),
+    (b"_rename", 128),
+    (b"_access", 33),
+    (b"_fsync", 95),
+    (b"_readlink", 58),
+    (b"_close$NOCANCEL", 399),
+    (b"_pread", 153),
+    (b"_pwrite", 154),
 ];
 
 /// `lseek` は 64 ビットの位置を返す。
@@ -67,7 +80,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 75] = [
+pub(super) const HOSTED: [(&[u8], Function); 81] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -124,6 +137,12 @@ pub(super) const HOSTED: [(&[u8], Function); 75] = [
     (b"_mach_timebase_info", Function::MachTimebase),
     (b"_strptime", Function::Strptime),
     (b"__tlv_atexit", Function::TlvAtexit),
+    (b"_sysconf", Function::Sysconf),
+    (b"_getentropy", Function::Getentropy),
+    (b"_pthread_self", Function::PthreadSelf),
+    (b"_pthread_get_stackaddr_np", Function::StackAddress),
+    (b"_pthread_get_stacksize_np", Function::StackBytes),
+    (b"_pthread_setname_np", Function::SetName),
     (b"_pthread_join", Function::ThreadJoin),
     // (ゲストの地域は協定世界時なので、地方時は協定世界時)
     (b"_localtime_r", Function::Gmtime),

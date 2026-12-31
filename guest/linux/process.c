@@ -1631,6 +1631,9 @@ static sword polled(sword fd) {
     return got < 0 ? got : (unsigned short)one.returned;
 }
 #include "inotify.h"
+#include "listings.h"
+#include "locks.h"
+#include "ppoll.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -4088,6 +4091,53 @@ static void internet_udp(void) {
     number("child", status);
 }
 
+// `cmsghdr` と `struct ucred`。
+struct offer { word length; int level, type; int process, user, group; };
+
+// 一つの補助の内容を添えて送り、送れたら受けて、受け手に何が見えるかを出す。
+static void offering(const char *name, int from, int to, struct message_header *sent, void *control, word length) {
+    sent->control = control, sent->control_length = length;
+    sword got = call3(CALL_SENDMSG, (word)from, (word)sent, 0);
+    number(name, got);
+    sent->control = 0, sent->control_length = 0;
+    if (got < 0) return;
+    static char room[64];
+    static struct message_header header;
+    header = (struct message_header){0, 0, 0, 0, room, sizeof room, 0};
+    static struct { void *base; word length; } one[1];
+    static char data[16];
+    one[0].base = data, one[0].length = sizeof data;
+    header.pieces = one, header.count = 1;
+    message_in("offered", to, &header, 0x40);
+}
+
+// `sendmsg` に添える資格。
+static void offered(int from, int to, struct message_header *sent) {
+    static struct offer offer;
+    int process = (int)call3(SYS_getpid, 0, 0, 0), user = (int)call3(CALL_GETUID, 0, 0, 0), group = (int)call3(CALL_GETGID, 0, 0, 0);
+    word header = __builtin_offsetof(struct offer, process);
+    offer = (struct offer){header + 12, 1, 2, process, user, group};
+    offering("own credentials", from, to, sent, &offer, sizeof offer);
+    offer.process = 1;
+    offering("another process", from, to, sent, &offer, sizeof offer);
+    offer.process = process, offer.user = user + 1;
+    offering("another user", from, to, sent, &offer, sizeof offer);
+    offer.user = user, offer.group = group + 1;
+    offering("another group", from, to, sent, &offer, sizeof offer);
+    offer.group = group, offer.length = header - 1;
+    offering("short header", from, to, sent, &offer, sizeof offer);
+    offer.length = sizeof offer + 1;
+    offering("longer than the buffer", from, to, sent, &offer, sizeof offer);
+    offer.length = header + 8;
+    offering("short credentials", from, to, sent, &offer, sizeof offer);
+    offer.length = header, offer.type = 99;
+    offering("unknown type", from, to, sent, &offer, sizeof offer);
+    offer.level = 41;
+    offering("another level", from, to, sent, &offer, sizeof offer);
+    offering("no room for a header", from, to, sent, &offer, header - 1);
+    offering("unreadable control", from, to, sent, (void *)16, sizeof offer);
+}
+
 // `sendmsg` と `recvmsg`。
 static void envelopes(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -4106,6 +4156,8 @@ static void envelopes(void) {
         message_in("peek", ends[1], &got, 2);
         message_in("name", ends[1], &got, 0);
         message_in("none", ends[1], &got, 0x40);
+        number("send", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        message_in("close on exec", ends[1], &got, 0x40000000);
         got.name_length = (word)-1;
         number("negative", call3(CALL_RECVMSG, (word)ends[1], (word)&got, 0x40));
         sent.name_length = (word)-1;
@@ -4119,6 +4171,8 @@ static void envelopes(void) {
         number("unreadable pieces", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
         number("unreadable header", call3(CALL_SENDMSG, (word)ends[0], 16, 0));
         number("not a socket", call3(CALL_SENDMSG, 1, 16, 0));
+        sent.pieces = out;
+        offered(ends[0], ends[1], &sent);
         call3(CALL_CLOSE, (word)ends[0], 0, 0);
         call3(CALL_CLOSE, (word)ends[1], 0, 0);
     }
@@ -4968,7 +5022,7 @@ static void fixed_files(void) {
 
 // `mountinfo` の並ぶ所: 装置の番号が `statx` の答えと合う。所の数と番号は機械で違う。
 static void mount_table(void) {
-    static const char *const points[] = {"/", "/proc", "/dev"};
+    static const char *const points[] = {"/", "/proc", "/dev", "/dev/shm"};
     static char table[65536];
     static unsigned char answer[256];
     int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/mountinfo", 0, 0);
@@ -5428,6 +5482,12 @@ int start(word *stack) {
     else if (same(scene, "message_queues")) message_queues();
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
+    else if (same(scene, "listings")) listings();
+    else if (same(scene, "shared_volume")) shared_volume();
+    else if (same(scene, "file_locks")) file_locks();
+    else if (same(scene, "record_locks")) record_locks();
+    else if (same(scene, "timed_polls")) timed_polls();
+    else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
     else if (same(scene, "io_priorities")) io_priorities();

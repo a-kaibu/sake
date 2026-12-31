@@ -1,4 +1,4 @@
-//! 書体の列挙の呼び戻しの運び方と表。
+//! 列挙の呼び戻しの運び方と表: 書体の列挙と、[`callbacks`] の `LineDDA`・`EnumObjects`。
 
 use core::fmt::Debug;
 
@@ -8,6 +8,8 @@ use sake::win::api::{Api, api};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_gdi32_core::callbacks::dda::LineDda;
+use sake_gdi32_core::callbacks::objects::EnumObjects;
 use sake_gdi32_core::typeface::enumerating::{EnumFontFamiliesA, EnumFontFamiliesExA, EnumFontFamiliesExW, EnumFontFamiliesW, EnumFontsA, EnumFontsW, Enumerating, Enumeration, Listing, Visit};
 use sake_save::Save;
 use sake_winapi::guest::Guest;
@@ -16,14 +18,18 @@ use sake_winapi::invoke::Invoke;
 use crate::Gdi;
 use sake_gdi32_core::dc::Hgdi;
 
-/// 書体の列挙の関数。
-pub static APIS: [Api; 6] = [
+mod callbacks;
+
+/// 列挙の関数。
+pub static APIS: [Api; 8] = [
     api!(Gdi32, "EnumFontFamiliesA", narrow step(enumerating) Enumeration<EnumFontFamiliesA>),
     api!(Gdi32, "EnumFontFamiliesExA", narrow step(enumerating) Enumeration<EnumFontFamiliesExA>),
     api!(Gdi32, "EnumFontFamiliesExW", step(enumerating) Enumeration<EnumFontFamiliesExW>),
     api!(Gdi32, "EnumFontFamiliesW", narrow step(enumerating) Enumeration<EnumFontFamiliesW>),
     api!(Gdi32, "EnumFontsA", narrow step(enumerating) Enumeration<EnumFontsA>),
     api!(Gdi32, "EnumFontsW", narrow step(enumerating) Enumeration<EnumFontsW>),
+    api!(Gdi32, "EnumObjects", narrow step(callbacks::listing) EnumObjects),
+    api!(Gdi32, "LineDDA", narrow step(callbacks::nothing) LineDda),
 ];
 
 /// 列挙の借りるもの。

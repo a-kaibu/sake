@@ -5,7 +5,7 @@ mod queries;
 use sake_ordered::BTreeSet;
 use std::fmt::Write;
 
-use super::{Block, Entry, Found, GifPart, Kind, Meta, Miss, Name, Place, Value};
+use super::{Block, Entry, Found, GifPart, Item, Kind, Meta, Miss, Name, Place, Value};
 use crate::file::tests::{code, files, number, sections, text, value};
 use crate::{Container, File, Label, Unread};
 
@@ -153,7 +153,7 @@ fn kinds_have_their_own_names() {
 
 #[test]
 fn kinds_have_the_guids_of_windows() {
-    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"), include_str!("../../../../../guest/wicexthumb.golden"));
+    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"), include_str!("../../../../../guest/wicexthumb.golden"), include_str!("../../../../../guest/wicexnest.golden"));
     let mut seen = Vec::new();
     for line in golden.lines() {
         let Some((guid, place)) = line.trim().strip_prefix("container=0x00000000 ").and_then(|rest| rest.split_once(' ')) else { continue };
@@ -163,6 +163,7 @@ fn kinds_have_the_guids_of_windows() {
             "{ushort=34665}" => "exif",
             "{ushort=34853}" => "gps",
             "{ushort=1}" => "thumb",
+            "{ushort=40965}" => "interop",
             name => name,
         };
         if let Some(kind) = Kind::ALL.into_iter().find(|kind| kind.name() == name) {
@@ -192,7 +193,7 @@ fn a_broken_offset_is_unmeasured() {
     assert!(matches!(exif(&[274, 296], 0), Entry::Block(_)));
     // 次の IFD、番号の順でない項目、別の読み手が読む番号、外を指す位置。
     // 次の IFD が指す先が壊れているもの。
-    for entry in [exif(&[274], 9000), exif(&[296, 274], 0), exif(&[700], 0), super::exif::block(b"II*\0\xff\0\0\0"), super::exif::block(b"XX")] {
+    for entry in [exif(&[274], 9000), exif(&[700], 0), super::exif::block(b"II*\0\xff\0\0\0"), super::exif::block(b"XX")] {
         assert_eq!(entry, Entry::Unmeasured);
     }
 }
@@ -230,4 +231,12 @@ fn thumbnails_are_read() {
     let Entry::Block(app) = exif(&[274], 8) else { panic!("塊でない") };
     let thumb = app.items.iter().find(|item| item.name == Name::Number(1));
     assert!(matches!(thumb, Some(item) if matches!(&item.value, Value::Block(block) if block.kind == Kind::Thumb && block.items.len() == 1)));
+}
+
+#[test]
+fn entries_are_listed_by_number_without_repeats() {
+    let Entry::Block(app) = exif(&[296, 274, 296, 270], 0) else { panic!("塊でない") };
+    let Some(Item { value: Value::Block(image), .. }) = app.items.first() else { panic!("IFD が無い") };
+    let names: Vec<&Name> = image.items.iter().map(|item| &item.name).collect();
+    assert_eq!(names, [&Name::Number(270), &Name::Number(274), &Name::Number(296)]);
 }

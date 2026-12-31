@@ -6,6 +6,7 @@ use sake_winapi::step::Operation;
 
 use super::{Bars, Function, Next, Procedure, Request, Surface, Told, ask, creating, done, drawing, held, parts, refused, settle};
 use crate::cases::Comctl32Case;
+use super::super::{on_grip, point_of};
 
 const WM_CREATE: u32 = 0x0001;
 const WM_DESTROY: u32 = 0x0002;
@@ -23,6 +24,7 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
+const WM_NCHITTEST: u32 = 0x0084;
 const WM_NCPAINT: u32 = 0x0085;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 const SB_SETPARTS: u32 = 0x0404;
@@ -33,6 +35,8 @@ const SB_SETTEXTW: u32 = 0x040B;
 const SB_GETTEXTLENGTHW: u32 = 0x040C;
 const SB_GETTEXTW: u32 = 0x040D;
 const SB_ISSIMPLE: u32 = 0x040E;
+/// HTBOTTOMRIGHT。
+const HTBOTTOMRIGHT: u32 = 17;
 
 /// msctls_statusbar32 の手続き。
 pub struct StatusProc;
@@ -54,6 +58,10 @@ impl Operation for StatusProc {
             },
             WM_NCCREATE | WM_NCCALCSIZE | WM_NCPAINT | WM_DESTROY | WM_MOVE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, message, value, pointer]), Next::Defaulted)
+            }
+            WM_NCHITTEST => {
+                held(state.bars, hwnd)?;
+                ask(Request::Facts(hwnd), Next::Hitting(hwnd, value, pointer))
             }
             WM_SIZE => {
                 held(state.bars, hwnd)?;
@@ -94,7 +102,16 @@ impl Operation for StatusProc {
     fn resume(mut state: Bars<'_>, next: Next, reply: Told) -> Procedure {
         match (next, reply) {
             (Next::Defaulted, Told::Value(value)) | (Next::Answered(value), Told::Value(_) | Told::Done) => done(value),
-            (Next::Creating(hwnd, text), Told::Facts(facts)) => creating::faced(hwnd, text, facts),
+            (Next::Creating(creation), Told::Facts(facts)) => creating::faced(creation, facts),
+            (Next::Hitting(hwnd, value, pointer), Told::Facts(facts)) => {
+                let facts = facts.ok_or_else(|| refused(Comctl32Case::StatusWindow))?;
+                let parent = facts.parent.ok_or_else(|| refused(Comctl32Case::StatusWindow))?;
+                let grip = held(state.bars, hwnd)?.grip(parent.style).ok_or_else(|| refused(Comctl32Case::StatusMessage))?;
+                if on_grip(facts.window, point_of(pointer), grip) {
+                    return done(HTBOTTOMRIGHT);
+                }
+                ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, WM_NCHITTEST, value, pointer]), Next::Defaulted)
+            }
             (Next::Versioned(creation), Told::Version6(version6)) => ask(Request::CreateFont, Next::Fonted(creation, version6)),
             (Next::Fonted(creation, version6), Told::Value(font)) => ask(Request::Metrics(font), Next::Measured(creation, version6, font)),
             (Next::Measured(creation, version6, font), Told::Metrics { tall, leading }) => {

@@ -1,5 +1,6 @@
 //! 表示モードの記述。
 
+use sake_save::Save;
 use sake_winapi::step::Halt;
 
 use crate::device7::broken;
@@ -15,8 +16,23 @@ pub const DEFAULT_MODE: (u32, u32, u32) = (2560, 1440, 32);
 /// 表示の周波数 (GetDisplayMode の答え)。
 pub const NOW_RATE: u32 = 60;
 
+/// 参照機のどのモードも持つリフレッシュレート (ddrate.golden の旗 1 の並び)。
+pub const RATES: [u32; 3] = [60, 100, 75];
+
+/// SetDisplayMode のレートの指定で決まる周波数。並べないレートなら `None`。
+///
+/// # 契約
+/// - 後: 0 と 1 は既定の [`NOW_RATE`]、[`RATES`] はそのまま @test(sake::guests ddhertz::the_default_host_matches_windows)
+#[must_use]
+pub fn chosen_rate(asked: u32) -> Option<u32> {
+    match asked {
+        0 | 1 => Some(NOW_RATE),
+        _ => RATES.contains(&asked).then_some(asked),
+    }
+}
+
 /// 記述するモード。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub struct Shown {
     /// 幅・高さ・深さ。
     pub mode: (u32, u32, u32),

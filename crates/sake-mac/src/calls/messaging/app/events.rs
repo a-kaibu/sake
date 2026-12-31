@@ -72,7 +72,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         loop {
             let request = app(messaging)?.pumping.requests.last().copied().ok_or_else(receiver)?;
-            if self.launched(messaging, cpu)? || self.ring(messaging, cpu)? {
+            if self.launched(messaging, cpu)? || self.ring(messaging, cpu, false)? {
                 app(messaging)?.pumping.polling.delivered();
                 return Ok(());
             }

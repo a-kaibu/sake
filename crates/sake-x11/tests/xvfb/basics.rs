@@ -154,3 +154,93 @@ fn properties_match_xvfb() {
 fn button_events_match_xvfb() {
     compare(Order::Little, clicks);
 }
+
+/// 色の表を作り、ウィンドウに付けて、属性と知らせを見て、捨てる。
+fn colormaps(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    // ColormapChange を選んだ親と子。
+    create(talk, (1, 0, 0, 0, 20, 20, 0, 1 << 23));
+    create(talk, (2, 1, 0, 0, 10, 10, 0, 1 << 23));
+    let [window, child, map, other] = [1, 2, 3, 4].map(|number| talk.id(number));
+    // 見た目の番号は、接続の返事の根の窓の属性と同じもの。
+    on(talk, 3, 1);
+    let visual = 0x21;
+    let make = |talk: &mut Talk<'_>, alloc: u8, id: u32, window: u32, visual: u32| {
+        let request = talk.request(78, alloc).u32(id).u32(window).u32(visual);
+        talk.send(request);
+    };
+    make(talk, 0, map, root, visual);
+    // 誤り: 使っている番号、無いウィンドウ、違う見た目、全部の確保、知らない確保の仕方。
+    make(talk, 0, map, root, visual);
+    make(talk, 0, other, talk.id(9), visual);
+    make(talk, 0, other, root, 5);
+    make(talk, 1, other, root, visual);
+    make(talk, 2, other, root, visual);
+    let set = |talk: &mut Talk<'_>, window: u32, colormap: u32| {
+        let request = talk.request(2, 0).u32(window).u32(1 << 13).u32(colormap);
+        talk.send(request);
+    };
+    set(talk, window, map);
+    set(talk, window, map);
+    on(talk, 3, 1);
+    // 親から写す。根には写す元が無い。無い表。
+    set(talk, child, 0);
+    on(talk, 3, 2);
+    set(talk, root, 0);
+    set(talk, child, other);
+    let request = talk.request(79, 0).u32(map);
+    talk.send(request);
+    on(talk, 3, 1);
+    on(talk, 3, 2);
+    // 表の無い親からは写せない。
+    set(talk, child, 0);
+    let request = talk.request(1, 0).u32(talk.id(5)).u32(window).i16(0).i16(0).u16(5).u16(5).u16(0).u16(0).u32(0).u32(0);
+    talk.send(request);
+    let request = talk.request(79, 0).u32(map);
+    talk.send(request);
+    // 親と違う表を持つ子には知らせる。始めの表を捨てる要求は何もしない。
+    make(talk, 0, other, root, visual);
+    set(talk, window, 0);
+    set(talk, child, other);
+    let request = talk.request(79, 0).u32(other);
+    talk.send(request);
+    on(talk, 3, 2);
+    let request = talk.request(79, 0).u32(0x20);
+    talk.send(request);
+    on(talk, 3, 1);
+}
+
+#[test]
+fn colormaps_match_xvfb() {
+    compare(Order::Little, colormaps);
+    compare(Order::Big, colormaps);
+}
+
+/// BIG-REQUESTS を聞いて有効にし、長い形の要求を送る。
+fn long_requests(talk: &mut Talk<'_>) {
+    for name in [&b"BIG-REQUESTS"[..], b"BIG-REQUEST", b"NOT-THERE"] {
+        let request = talk.request(98, 0).u16(u16::try_from(name.len()).unwrap()).u16(0).padded(name);
+        talk.send(request);
+    }
+    let request = talk.request(133, 0);
+    talk.send(request);
+    create(talk, (1, 0, 0, 0, 20, 20, 0, 0));
+    let request = talk.request(3, 0).u32(talk.id(1));
+    talk.send_long(request, None);
+    // 長い形でなければ送れない大きさ (65536 単位より大きい)。
+    let root = talk.root;
+    pixmap(talk, 2, 24, root, (300, 300));
+    let request = talk.request(55, 0).u32(talk.id(3)).u32(talk.id(2)).u32(0);
+    talk.send(request);
+    let pixels = [0x11_u8, 0x22, 0x33, 0].repeat(90_000);
+    let request = talk.request(72, 2).u32(talk.id(2)).u32(talk.id(3)).u16(300).u16(300).i16(0).i16(0).u8(0).u8(24).u16(0).padded(&pixels);
+    let units = u32::try_from(request.bytes.len() / 4).unwrap().wrapping_add(1);
+    talk.send_long(request, Some(units));
+    crate::compared::pictures::ask_image(talk, talk.id(2), (297, 297), (3, 3), u32::MAX);
+}
+
+#[test]
+fn long_requests_match_xvfb() {
+    compare(Order::Little, long_requests);
+    compare(Order::Big, long_requests);
+}

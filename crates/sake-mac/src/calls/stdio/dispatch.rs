@@ -138,6 +138,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
             Function::Assert => Err(Stop::End(crate::end::state("assert の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
+            Function::Sysconf => self.configured(first),
+            Function::Getentropy => self.entropy(first, second),
+            Function::PthreadSelf => Ok(self.current_thread()),
+            Function::StackAddress => self.stack_top(first),
+            Function::StackBytes => self.stack_bytes(first),
+            Function::SetName => self.name_thread(first),
             Function::TlvAddress => return self.thread_variable(first),
             Function::TlvAtexit => {
                 self.libc.local.variables.later(Destructor { at: first, value: second });

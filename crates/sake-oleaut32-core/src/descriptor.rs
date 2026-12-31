@@ -1,6 +1,6 @@
 //! SAFEARRAY の記述のブロックの並びと、放すものを持つ要素の順の進み方。
 //!
-//! 記述は一つのブロックで、先頭の [`HIDDEN`] バイトに型 (記述のすぐ前の語) か IID を置き、その後ろに記述の [`HEAD`] バイトと、
+//! 記述は一つのブロックで、先頭の [`HIDDEN`] バイトに型 (記述のすぐ前の語) か IID を置き、その後ろに記述の [`head`] バイトと、
 //! 範囲 [`BOUND`] バイトずつを次元の逆の順に並べる。SafeArrayCreateVector だけは、データがその範囲のすぐ後ろに続く。
 //! 並びは Windows 実機 (guest/samake.golden・guest/sause.golden・guest/saown.golden) で測った。
 
@@ -8,6 +8,7 @@ use core::ops::Range;
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use sake_winapi::word::Word;
 
 use crate::layout::{self, Bound, CREATE_VECTOR, Owned, VT_DISPATCH};
 
@@ -18,13 +19,36 @@ mod tests;
 
 /// 記述の前の、型か IID の置き場所の大きさ。
 pub const HIDDEN: u32 = 16;
-/// 範囲の前までの記述の大きさ。
-pub const HEAD: u32 = 16;
+/// 範囲の前までの記述の大きさ。64 ビットは pvData の前に 4 バイトの詰め物があり、pvData が 8 バイト。
+///
+/// # 契約
+/// - 後: 32 ビットは 16、64 ビットは 24 @test(prop::the_lengths_add_up)
+#[must_use]
+pub const fn head(word: Word) -> u32 {
+    match word {
+        Word::Narrow => 16,
+        Word::Wide => 24,
+    }
+}
+
+/// 記述の番地から pvData の欄まで。
+///
+/// # 契約
+/// - 後: 欄は [`head`] の終わりで終わる @test(prop::the_lengths_add_up)
+#[must_use]
+pub const fn data_field(word: Word) -> u32 {
+    head(word).saturating_sub(word.size())
+}
 /// 範囲一つの大きさ。
 pub const BOUND: u32 = 8;
 /// SafeArrayCreateVector の配列の、記述の番地からデータまで (範囲は一つ)。
-pub const VECTOR_DATA: u32 = 24;
-const _: () = assert!(VECTOR_DATA == HEAD + BOUND);
+///
+/// # 契約
+/// - 後: 記述と範囲一つのすぐ後ろ @test(prop::the_lengths_add_up)
+#[must_use]
+pub const fn vector_data(word: Word) -> u32 {
+    head(word).saturating_add(BOUND)
+}
 /// 記述とデータを合わせた大きさの上限 (SafeArrayCreateVector)。
 const VECTOR_MOST: u32 = 0x7FFF_FFFF;
 /// 型か IID の置き場所と、記述の旗と要素の大きさまで。
@@ -55,10 +79,10 @@ pub fn indices_len(dims: u16) -> u32 {
 /// 次元の数 `dims` の、型か IID の置き場所から最後の範囲までのバイトの数。
 ///
 /// # 契約
-/// - 後: [`HIDDEN`] と [`HEAD`] と範囲 @test(prop::the_lengths_add_up)
+/// - 後: [`HIDDEN`] と [`head`] と範囲 @test(prop::the_lengths_add_up)
 #[must_use]
-pub fn whole_len(dims: u16) -> u32 {
-    bounds_len(dims).saturating_add(HIDDEN).saturating_add(HEAD)
+pub fn whole_len(dims: u16, word: Word) -> u32 {
+    bounds_len(dims).saturating_add(HIDDEN).saturating_add(head(word))
 }
 
 /// 次元の数 `dims` の記述の後ろに `room` バイトのデータを続けるブロックの大きさ。
@@ -66,8 +90,8 @@ pub fn whole_len(dims: u16) -> u32 {
 /// # 契約
 /// - 後: [`whole_len`] と `room` の和。32 ビットを超えれば一番大きい値 (ヒープが断る) @test(prop::the_lengths_add_up)
 #[must_use]
-pub fn block_len(dims: u16, room: u32) -> u32 {
-    whole_len(dims).saturating_add(room)
+pub fn block_len(dims: u16, room: u32, word: Word) -> u32 {
+    whole_len(dims, word).saturating_add(room)
 }
 
 /// 左から 1 で数えた次元 `dim` の範囲の、記述の番地からの位置。
@@ -76,9 +100,9 @@ pub fn block_len(dims: u16, room: u32) -> u32 {
 /// - 拒む: 0 か `dims` を超える次元は `None`
 /// - 後: 右の次元から順に並ぶ範囲の位置 @test(prop::the_bounds_are_stored_from_the_right)
 #[must_use]
-pub fn bound_at(dims: u16, dim: u32) -> Option<u32> {
+pub fn bound_at(dims: u16, dim: u32, word: Word) -> Option<u32> {
     let stored = u32::from(dims).checked_sub(dim).filter(|_| dim != 0)?;
-    Some(stored.saturating_mul(BOUND).saturating_add(HEAD))
+    Some(stored.saturating_mul(BOUND).saturating_add(head(word)))
 }
 
 /// 大きさ `element` の要素が範囲 `bound` だけ並ぶ、データが記述に続く配列の、データのバイトの数。
@@ -87,8 +111,8 @@ pub fn bound_at(dims: u16, dim: u32) -> Option<u32> {
 /// - 拒む: 記述と合わせて 0x7FFFFFFF を超えれば `None`
 /// - 後: 大きさと数の積 @test(prop::a_vector_fits_with_its_descriptor)
 #[must_use]
-pub fn vector_room(element: u32, bound: Bound) -> Option<u32> {
-    layout::size(element, &[bound]).filter(|room| *room <= VECTOR_MOST - VECTOR_DATA)
+pub fn vector_room(element: u32, bound: Bound, word: Word) -> Option<u32> {
+    layout::size(element, &[bound]).filter(|room| *room <= VECTOR_MOST.saturating_sub(vector_data(word)))
 }
 
 /// 記述に書く、範囲の前の欄。

@@ -1,6 +1,7 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
-use super::{Path, admits};
+use super::{Path, admits, ellipse_points};
+use proptest::prelude::*;
 use sake_vector::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../guest/gdippath.golden");
@@ -81,4 +82,12 @@ fn the_shapes_match_the_windows_grid() {
         rows += 1;
     }
     assert_eq!(rows, 2 * (66 + 8));
+}
+
+proptest! {
+    #[test]
+    fn an_ellipse_starts_and_ends_at_the_right_middle(x in -100i32..100, y in -100i32..100, width in 0i32..100, height in 0i32..100) {
+        let points = ellipse_points([x, y, width, height].map(Real::from_int));
+        prop_assert_eq!(points.first(), points.last());
+    }
 }

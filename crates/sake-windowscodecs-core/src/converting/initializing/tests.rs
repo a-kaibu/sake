@@ -44,7 +44,7 @@ proptest! {
     fn a_failed_conversion_drops_its_converter(refused in 1_u32.., null in any::<bool>()) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
         let under = if null { 0 } else { UNDER };
-        let args = (Va::new(8), ComObject(under), Va::new(OUT));
+        let args = (Va::new(8), ComObject(under), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let Ok(Step::Ask(Wanted::Greet, next)) = ConvertBitmapSource::start(holding(&mut objects, &mut memory), args) else { panic!("最後のエラーを扱わない") };
         let greeted = ConvertBitmapSource::resume(holding(&mut objects, &mut memory), next, Supplied::Done);
         if null {

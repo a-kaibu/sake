@@ -2,6 +2,7 @@
 //!
 //! 写し方は core の [`sake_windowscodecs_core::incoming::copying`] が決め、ここは流れを呼び、置き場を扱い、絵のポインタを作る。
 
+use sake_winapi::portable::WordOut;
 use core::ops::ControlFlow;
 
 use sake::end::End;
@@ -9,7 +10,6 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::step::Guest;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::Step as Outcome;
 use sake_windowscodecs_core::incoming::copying::{self, Goal, Look, Supplied, Wanted};
@@ -42,7 +42,7 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, call: Call) -> Resul
 /// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
 /// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
 pub(crate) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, out: Va) -> Result<Reply, End> {
-    looked(ctx, Look { this, goal: Goal::Count, out })
+    looked(ctx, Look { this, goal: Goal::Count, out: WordOut::narrow(out) })
 }
 
 /// IWICBitmapDecoder::GetFrame。
@@ -50,7 +50,7 @@ pub(crate) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, out: Va) 
 /// # 契約
 /// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
 /// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
-pub(crate) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, number: u32, out: Va) -> Result<Reply, End> {
+pub(crate) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, number: u32, out: WordOut) -> Result<Reply, End> {
     looked(ctx, Look { this, goal: Goal::Frame(number), out })
 }
 
@@ -84,9 +84,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: copying::Next
 /// - 後: WIC の物とゲストのメモリ @test(sake::guests wicpixels::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 借りる
 fn lending<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> copying::State<'a> {
-    let process = ctx.process();
-    let (dll, _, _, env) = ctx.layers();
-    copying::State { objects: &mut dll.objects, guest: Guest::new(env, process) }
+    let (dll, guest, word) = crate::reached(ctx);
+    copying::State { objects: &mut dll.objects, guest, word }
 }
 
 /// 頼みがゲストの呼び出しになるか、呼び出しが答えるまで進める。
@@ -113,7 +112,7 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Outcome<Wanted, 
             }
             Wanted::Show { decoder, number, out } => {
                 let addr = shown(ctx, decoder, Face::Frame(number))?;
-                write(ctx, out, &addr.to_le_bytes())?;
+                write(ctx, out.at(), &out.width().address(addr))?;
                 retain(ctx, API, addr)?;
                 Supplied::Done
             }

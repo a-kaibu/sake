@@ -15,6 +15,7 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_gdi32::surface::{Area, Region};
 use sake::win::state;
+use super::place::spanned;
 use super::seq::{self, Param};
 use sake_user32_core::paints::local;
 use super::{Hwnd, Rect, Role, User, Window};
@@ -114,19 +115,54 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
-/// 左上を変えずに大きさを `old` から変えた子 `hwnd` の、変わった所を描き直しの要るものにする。
+/// `old` の大きさで `new` の左上にある長方形: 左上も替える子で、前の画素が運ばれる所。
+///
+/// # 契約
+/// - 後: 左上は `new`、大きさは `old` @test(sake::guests movefocus::the_default_host_matches_windows)
+pub(crate) const fn carried(old: Rect, new: Rect) -> Rect {
+    let [_, _, width, height] = seq::position(old);
+    spanned([new.left, new.top, width, height])
+}
+
+/// 左上か大きさを `old` から変えた子 `hwnd` の、変わった所を描き直しの要るものにする。画素は左上をそろえて運ぶので、子に新しく要るのは
+/// 広がった分だけ (Windows 実機 guest/movefocus.golden の parent と moved)。前の長方形が親のクライアントの外だった子は、写す画素が無いので
+/// 全体を描き直す (guest/minimize.golden の child.shown・child.back、guest/movebutton.golden の enter・back)。
 ///
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
-/// - 後: 前か今だけの長方形の所が親の、今だけの長方形の所が子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows)
+/// - 後: 前だけの長方形の所が親と兄弟の更新の領域にあり、広がった所 (前の長方形が外なら全体) が親と子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
 pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;
-    let old = local(old, Point { x: 0, y: 0 });
-    let grown = Region::rect(new).without(old);
-    renew(user, parent, &Region::rect(old).without(new))?;
-    renew(user, parent, &grown)?;
-    renew_tree(user, hwnd, &grown)
+    let now = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.window;
+    let grown = Region::rect(new).without(local(carried(old, now), Point { x: 0, y: 0 }));
+    let uncovered = Region::rect(local(old, Point { x: 0, y: 0 })).without(new);
+    renew(user, parent, &uncovered)?;
+    // 子が下から外へ出た兄弟は、現れた所を描き直す (guest/movefocus.golden の under・over の other)。
+    let siblings = user.window(parent.0).ok_or(state("描き直す子の親が無い"))?.children.clone();
+    for sibling in siblings {
+        if sibling != hwnd && user.window(sibling.0).is_some_and(Window::visible) {
+            renew_tree(user, sibling, &uncovered)?;
+        }
+    }
+    let exposed = if outside(user, parent, old)? { Region::rect(new) } else { grown };
+    renew(user, parent, &exposed)?;
+    renew_tree(user, hwnd, &exposed)?;
+    clip(user, hwnd)
+}
+
+/// ウィンドウ `hwnd` の更新の領域を、今のクライアントの中だけにする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 更新の領域はクライアントの中だけ (縮んだ子の待つ領域は新しい大きさに収まる。Windows 実機 guest/movefocus.golden の waiting)
+///   @test(sake::guests movefocus::the_default_host_matches_windows)
+fn clip(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let (width, height) = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?.client().size();
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    let inside = paint.update.intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
+    paint.update.replace(inside);
+    Ok(())
 }
 
 /// 描き直す `hwnd` の WM_NCPAINT の wParam: 更新の領域 `update` がクライアントの全体なら 1、一部なら画面の座標の領域のハンドル。
@@ -136,31 +172,16 @@ pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End>
 /// - 後: 上のとおり (guest/childseen.golden の whole) @test(sake::guests childseen::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 資源の表を書き換えられる形で借りる。どの資源も変えない
 pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Region) -> Result<Param, End> {
-    let whole = seq::window_bounds(ctx, hwnd)?;
-    if Region::rect(whole).areas().iter().all(|area| update.areas().iter().fold(Region::rect(*area), |left, part| left.without(*part)).is_empty()) {
+    let bounds = seq::window_bounds(ctx, hwnd)?;
+    let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client();
+    let origin = Point { x: i64::from(client.left), y: i64::from(client.top) };
+    // 全体かは、先祖のクライアントに隠れない所で決める (Windows 実機 guest/movefocus.golden の waiting の other)。
+    let seen = super::reshape::on_ancestors(ctx.dll(), hwnd, Region::rect(bounds).offset(origin));
+    let region = update.offset(origin);
+    if seen.areas().iter().all(|area| region.areas().iter().fold(Region::rect(*area), |left, part| left.without(*part)).is_empty()) {
         return Ok(Param::Value(1));
     }
-    let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client();
-    let region = update.offset(Point { x: i64::from(client.left), y: i64::from(client.top) });
     super::needs::region_object(ctx, region).map(Param::Region)
-}
-
-/// 大きさを変えずに `old` から動かした子 `hwnd` の、親の前か今だけの長方形の所を描き直しの要るものにする。前の長方形が親のクライアントの外
-/// だった子は、写す画素が無いので子とその見える子孫も描き直す (Windows 実機 guest/minimize.golden の child.shown・child.back)。
-///
-/// # 契約
-/// - 拒む: 子か親が無ければ内部の不変条件の違反
-/// - 後: 上のとおり @test(sake::guests minimize::the_default_host_matches_windows)
-/// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
-pub(super) fn slid(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
-    let (new, parent) = place(user, hwnd)?;
-    let old_area = local(old, Point { x: 0, y: 0 });
-    renew(user, parent, &Region::rect(old_area).without(new))?;
-    renew(user, parent, &Region::rect(new).without(old_area))?;
-    if outside(user, parent, old)? {
-        renew_tree(user, hwnd, &Region::rect(new))?;
-    }
-    Ok(())
 }
 
 /// 画面の座標の長方形 `rect` が、ウィンドウ `parent` のクライアントに全く重ならないか。

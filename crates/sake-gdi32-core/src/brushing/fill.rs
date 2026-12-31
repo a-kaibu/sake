@@ -131,12 +131,13 @@ fn fill_device(canvas: &mut dyn Canvas, pixels: &Pixels, bitmap: Hgdi, area: Are
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_of(pixels, area)?.range().ok_or(broken("帯の長さ"))?;
     let cells = words(band);
-    let rows = runs(cells.clone(), host_len(pixels.layout().width()), area).ok_or(broken("帯の外の画素"))?;
+    let (rows, columns) = runs(cells.clone(), host_len(pixels.layout().width()), area).ok_or(broken("帯の外の画素"))?;
     if !matches!(canvas.bitmap(bitmap), Some(Bitmap::Device(device)) if device.pixels.get(cells.clone()).is_some()) {
         return Err(broken("装置のビットマップか、その中の帯が無い"));
     }
     let Some(device) = canvas.device_mut(bitmap) else { return Ok(()) };
-    for run in rows {
+    for row in rows {
+        let run = row.saturating_add(columns.start)..row.saturating_add(columns.end);
         if let Some(slots) = device.pixels.get_mut(run.clone()) {
             slots.fill(color);
         }

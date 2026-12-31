@@ -3,9 +3,14 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md)。通信は通信の表の上だけで行い、表を変えた後は鈴を鳴らすように頼み ([`NetAsk::Ring`])、
 //! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
 
+mod made;
 mod open_url;
 mod reading;
 mod request;
+mod told;
+
+pub use made::{ConnectA, ConnectW, Made, OpenRequestA, OpenRequestW};
+pub use told::{Request, Telling, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
 
 pub use open_url::{Opening, OpenUrlA, OpenUrlW};
 pub use reading::{QueryDataAvailable, ReadFile, Reading, Waiting};
@@ -15,6 +20,7 @@ use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::word::Word;
 
 use super::cache::Cache;
 use super::strings::Kind;
@@ -26,7 +32,7 @@ use super::{FALSE, Hinternet, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// 通信の頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum NetAsk {
     /// 通信の表を変えたので、待っている全てのスレッドを起こす。
     Ring,
@@ -54,6 +60,8 @@ pub struct Sending<'a> {
     pub cache: &'a mut Cache,
     /// 今 (FILETIME)。
     pub wall: u64,
+    /// プログラムの番地の幅。
+    pub word: Word,
 }
 
 impl Sending<'_> {
@@ -67,6 +75,16 @@ impl Sending<'_> {
             vault: self.vault,
             cache: self.cache,
             wall: self.wall,
+            word: self.word,
+        }
+    }
+}
+
+impl Sending<'_> {
+    /// 要求 `request` の接続で起きたことを知らせに溜める。
+    fn tell_events(&mut self, request: u32) {
+        for event in self.exchanges.take_events(request) {
+            self.wire.handles.tell(request, event);
         }
     }
 }
@@ -74,6 +92,7 @@ impl Sending<'_> {
 /// 要求の接続を進めて、頼みか答えにする。答えは表を変えていないときだけ出す。
 fn driven<N>(state: &mut Sending<'_>, request: u32, goal: Goal, next: N) -> Result<Result<Pumped, Step<NetAsk, N>>, Halt> {
     let pumped = state.exchanges.pump(&mut state.line, request, goal).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
+    state.tell_events(request);
     let pumped = pumped.map_err(|_| case(WininetCase::UnmeasuredResponse))?;
     Ok(match pumped {
         _ if state.line.changed => Err(Step::Ask(NetAsk::Ring, next)),

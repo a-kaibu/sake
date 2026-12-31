@@ -25,7 +25,7 @@ impl Carry<Windowscodecs> for Wanted {
                     Part::Whole(option) => making::Part::Whole(option),
                     Part::Cut { x, y, width, height } => making::Part::Cut { x, y, width, height },
                 };
-                let started = create::start(ctx, under, Va::new(out), part);
+                let started = create::start(ctx, under, out, part);
                 Ok(Carried::Later(replied(started)?))
             }
             Self::Copy { under, rect } => {
@@ -37,12 +37,12 @@ impl Carry<Windowscodecs> for Wanted {
                 carried(palette, keep)
             }
             Self::Object(object) => Ok(Carried::Now(Supplied::Made(made(ctx, *object)?), keep)),
-            Self::Stream { stream, out, on_load } => match decoder::from_stream(ctx, api, stream, Va::new(out), on_load) {
+            Self::Stream { stream, out, on_load } => match decoder::from_stream(ctx, api, stream, out, on_load) {
                 Ok(reply) => Ok(Carried::Later(reply)),
                 refused => Ok(Carried::Later(settled(refused.map(|_| ()))?)),
             },
             Self::Open { name, access, out, on_load } => {
-                let purpose = if on_load { Purpose::Loaded(Va::new(out)) } else { Purpose::Decoder(Va::new(out)) };
+                let purpose = if on_load { Purpose::Loaded(out) } else { Purpose::Decoder(out) };
                 Ok(Carried::Later(file::opened(ctx, Va::new(name), access, purpose)?))
             }
         }

@@ -1,6 +1,10 @@
 //! 命令をまとめて短くする。
 use super::*;
+mod affine;
+mod ordering;
 mod products;
+pub(in crate::lower) use affine::gather;
+pub(in crate::lower) use ordering::copies_first;
 pub(in crate::lower) use products::fuse;
 use products::maker;
 

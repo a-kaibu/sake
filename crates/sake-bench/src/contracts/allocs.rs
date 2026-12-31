@@ -8,7 +8,7 @@ use super::{Check, Contract, Expect, Verdict, nudge, value};
 use crate::synth::CALLS;
 
 /// 繰り返しの組 (一回と二回)。
-pub(super) const LOOPS: [(&str, &str); 10] = [
+pub(super) const LOOPS: [(&str, &str); 11] = [
     ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
     ("peekloop.1x.optimizing", "peekloop.2x.optimizing"),
     ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
@@ -19,10 +19,11 @@ pub(super) const LOOPS: [(&str, &str); 10] = [
     ("convertloop.1x.optimizing", "convertloop.2x.optimizing"),
     ("messageloop.1x.optimizing", "messageloop.2x.optimizing"),
     ("readloop.1x.optimizing", "readloop.2x.optimizing"),
+    ("blitloop.1x.optimizing", "blitloop.2x.optimizing"),
 ];
 
 /// [`LOOPS`] の同じ順の、繰り返し一回ごとの確保の回数。
-pub const PER_ITERATION: [u16; 10] = [
+pub const PER_ITERATION: [u16; 11] = [
     0,  // 状態を読むだけの API 二つ
     0,  // 空の列を覗く PeekMessageA 二つ
     0,  // 互換層を通る API
@@ -30,9 +31,10 @@ pub const PER_ITERATION: [u16; 10] = [
     2,  // VirtualAlloc と VirtualFree
     23, // CreateFileA と WriteFile と CloseHandle
     1,  // WriteFile (ホストへ渡す内容の置き場)
-    0,  // 文字コードの変換と比較
+    0,  // 文字コードの変換と比較と書式
     0,  // 入力とメッセージの処理
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
+    1,  // BitBlt と PatBlt (転送元の画素の置き場)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ
@@ -44,7 +46,7 @@ pub(super) const PER_ITERATION_ALLOCS: Contract = Contract {
     rule: "allocs-per-iteration",
     case: "loops",
     about: "繰り返し一回ごとの確保の回数は、書いた数 (contracts/allocs.rs の PER_ITERATION) と同じ。増えたら確保をなくし、減ったら数を下げる",
-    scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing", "rewriteloop.1x.optimizing", "rewriteloop.2x.optimizing", "convertloop.1x.optimizing", "convertloop.2x.optimizing", "messageloop.1x.optimizing", "messageloop.2x.optimizing", "readloop.1x.optimizing", "readloop.2x.optimizing"],
+    scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing", "rewriteloop.1x.optimizing", "rewriteloop.2x.optimizing", "convertloop.1x.optimizing", "convertloop.2x.optimizing", "messageloop.1x.optimizing", "messageloop.2x.optimizing", "readloop.1x.optimizing", "readloop.2x.optimizing", "blitloop.1x.optimizing", "blitloop.2x.optimizing"],
     check: |table| {
         LOOPS
             .iter()

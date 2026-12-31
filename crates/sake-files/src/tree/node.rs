@@ -74,6 +74,8 @@ pub(crate) enum Origin {
     Processes,
     /// カーネルが設定を見せるために作ったもの (`/proc/sys` の下)。知っている名前だけがあり、ディレクトリのリンク数は 1。
     Settings,
+    /// プログラムの作る `/dev/shm` の tmpfs。根の木とは別の所で、中に作るものも同じ所。
+    Shared,
     /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
     Descriptors(Process),
 }

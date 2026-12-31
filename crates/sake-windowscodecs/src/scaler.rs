@@ -24,7 +24,7 @@ use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
 
@@ -47,10 +47,9 @@ pub static IWICBITMAPSCALER: Interface = Interface {
 
 /// 初期化の行が借りる状態。
 fn initializing<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
+    let (windowscodecs, guest, word) = crate::reached(ctx);
     let Windowscodecs { objects, listed, .. } = windowscodecs;
-    calls::State { objects, listed, guest: Guest::new(env, process) }
+    calls::State { objects, listed, guest, word }
 }
 
 impl Carry<Windowscodecs> for Wanted {

@@ -11,6 +11,7 @@ pub mod by_sid;
 pub mod call;
 pub mod domains;
 pub mod names;
+pub mod policy;
 pub mod query;
 pub mod rights;
 pub mod sids;

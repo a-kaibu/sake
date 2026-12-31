@@ -47,7 +47,7 @@ proptest! {
         let fake = stopping(2)?;
         let init = failed(initial(&fake, DIALOG, 0, param))?;
         prop_assert_eq!((init.wparam, init.lparam), (child(0).0, param));
-        prop_assert_eq!(initial(&Fake::new(2), DIALOG, 0, param), Err(User32Case::DialogWithoutTabStop));
+        prop_assert_eq!(initial(&Fake::new(0), DIALOG, 0, param), Err(User32Case::DialogWithoutTabStop));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
+use crate::levels::level_of;
 use crate::compose::{Composed, Placed};
 use crate::fonts::Look;
 use crate::ink::{Cell, Run as Glyphed, Start, Step, Under, Width, glyph_run, is_bare, settled_scripts, spots, starts, stepped, tops};
@@ -19,8 +20,11 @@ use crate::shelf::{Place, Shelf, Word};
 use crate::trim::inked;
 use crate::typeset::{Piece, narrow};
 
+mod placed;
 mod strokes;
 
+pub use placed::{Placement, Stood};
+pub(crate) use placed::placements;
 pub(super) use strokes::{looks, strokes};
 
 /// 引数の中身が 32 ビットの番地に収まらない。
@@ -202,15 +206,6 @@ pub(super) struct Ink {
     pub(super) shelf: Shelf,
 }
 
-/// 字の並びの向きの深さ。
-const fn level(backward: bool, turned: bool) -> u32 {
-    match (backward, turned) {
-        (false, _) => 0,
-        (true, true) => 1,
-        (true, false) => 2,
-    }
-}
-
 impl Ink {
     /// 区画に語の並び `words` を置いた位置。
     fn words(&mut self, words: &[Word]) -> Result<Place, Halt> {
@@ -223,12 +218,16 @@ impl Ink {
     }
 }
 
+/// 字の並び `run` のまとまり。
+fn cells<'a>(run: &[Mark<'a>]) -> Vec<Cell<'a>> {
+    run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect()
+}
+
 /// 字の並び `run` を描く呼び出し。`text` は区画に置いた文字列、`face` は書体の実体。
 #[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), Halt>)]
 fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), Halt> {
     let Some(head) = run.first().filter(|head| head.seam.object == 0) else { return Ok(()) };
-    let cells: Vec<Cell<'_>> = run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect();
-    let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells, head.seam.bare).ok_or(FULL)?;
+    let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells(run), head.seam.bare).ok_or(FULL)?;
     let advances: Vec<Word> = advances.into_iter().map(|advance| Word::Value(advance.to_bits())).collect();
     let offsets: Vec<Word> = offsets.into_iter().flat_map(|offset| [Word::Value(offset.to_bits()), Word::Value(0)]).collect();
     let count = narrow(numbers.len())?;
@@ -238,7 +237,7 @@ fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted,
     let length = narrow(clusters.len())?;
     let clusters = Word::Place(ink.units(&clusters)?);
     let locale = Word::Place(locale(ink, head.style)?);
-    let level = level(backward, head.seam.turned);
+    let level = level_of(backward.then_some(head.seam.turned));
     let string = Word::Place(text.unit(head.first).ok_or(FULL)?);
     let run = ink.words(&[Word::Value(face), Word::Value(head.piece.size.to_bits()), Word::Value(count), numbers, advances, offsets, Word::Value(0), Word::Value(level)])?;
     let about = ink.words(&[locale, string, Word::Value(length), clusters, Word::Value(narrow(head.first)?)])?;

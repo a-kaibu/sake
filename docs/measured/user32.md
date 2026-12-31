@@ -905,6 +905,8 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
 - 見せる前の最上位のウィンドウにも GetWindowPlacement は置き場を書く (guest/placehidden.golden)。
+- 子のウィンドウの GetWindowPlacement は showCmd が 1 で、rcNormalPosition は親のクライアント領域の左上からの座標。渡した length は見ない (guest/placechild.golden)。
+- 子を持つ、隠れたまま活性になったメニューのあるウィンドウへの SW_SHOWNORMAL は、活性化を送らず描いてから、WM_UAHINITMENU、WM_SIZE、WM_MOVE の順 (guest/showchildren.golden)。
 - 見えない最上位のウィンドウへの SetWindowPlacement は、SW_HIDE なら MoveWindow と同じメッセージで移すだけ、SW_SHOWNORMAL なら移した後に ShowWindow と同じに見せる。長さが 44 でなければ ERROR_INVALID_PARAMETER で FALSE (guest/placeset.golden)。
 - まだ WM_SIZE を送っていないメニューのある隠れたウィンドウへの SW_SHOWNORMAL は前面に出る (guest/showmenunormal.golden)。
 - WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
@@ -1684,3 +1686,21 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 見える子の大きさと位置を替える
 
 親は WM_ERASEBKGND で消して描き直す。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の WM_NCPAINT と WM_ERASEBKGND も送る。他の親の中で広げた子は次の WM_PAINT で枠と中を描く。縮めた子と、大きさを変えずに動かした子は WM_PAINT を受けない。孫は何も受けない (`guest/movetree.golden`)。
+
+## 見える一番外の窓の大きさと位置を替える
+
+MoveWindow と SetWindowPos は同じ列で、子と孫は何も受け取らずに共に動く。大きさを替えると WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND を送り、広げた窓だけが後で WM_PAINT を受ける。位置だけなら描かない (`guest/topsize.golden`)。
+
+## 画面の構成を問う関数
+
+CI の仮想機 (windows-2025、画面は一つ 1024x768、64 Hz) で測った (guest/dispcfg.c)。
+アダプターの LUID は起動ごとに違うので、sake は DXGI と同じ画面のアダプターの LUID を使う。名前と装置の口は EnumDisplayDevices と同じ仮想機のもの。
+
+- 旗は下の三つのビット (全部 1・有効 2・データベース 4) がちょうど一つ。0x10 (仮想の形) と 0x20 は足せる。三つのビットが合わなければ 87。
+- GetDisplayConfigBufferSizes: 番地が NULL なら 87 で何も書かない。旗が悪ければ経路の数を 0 にする。仮想の形は形の数を 3 と答える (QueryDisplayConfig が書くのは二つ)。
+- QueryDisplayConfig: データベースの問いは種類の置き場所が要り、他の問いは置き場所があると 87。データベースで置き場所が NULL なら最後のエラーが 998。
+  形の入れ物が足りなければ 122 で、入る形と経路を書く。入らない形の番号の欄は書かず、経路の周波数は形のもの (-2/-2) のまま。
+- 元の形は大きさ・画素の形・位置の 5 語だけを書き、共用体の残りは書かない。
+- DisplayConfigGetDeviceInfo: NULL は 31、大きさが違えば 87、知らない大きな種類は 87。元の名は LUID か番号が違えば 31、出力の名とアダプターの名は LUID が違えば 87。
+  アダプターの名は番号を見ない。高度な色の照会は下の 4 ビットだけを 0 にする。
+- 測っていない旗の組・照会の種類・出力の番号は扱わない。

@@ -1,10 +1,14 @@
-//! エフェクトの出力を DrawImage する (guest/d2deffect.golden)。
+//! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden、
+//! guest/d2daffine.golden、
+//! guest/d2dfilter.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
-use sake_vector::effect::flood;
+use sake_vector::effect::colors::{Pair, arithmetic, saturated};
+use sake_vector::effect::shapes::{Choice, Sampling, Trim, cropped, warped};
+use sake_vector::effect::{Above, composed, flood};
 use sake_vector::form::{BGRA, PREMULTIPLIED};
-use sake_vector::image::Area;
+use sake_vector::image::{Area, Image};
 use sake_vector::matrix::IDENTITY;
 use sake_vector::paint::{Canvas, Source};
 use sake_vector::queue::Step;
@@ -15,19 +19,19 @@ use super::{Painting, paint, target};
 use crate::cases::D2d1Case;
 use crate::drawing::refused;
 use crate::effects::Effect;
-use crate::image::{Placement, aligned};
+use crate::image::{Aligned, Placement, aligned};
 use crate::lists::plain;
 
 /// 描画先 `this` に、エフェクトの出力 `image` をずれ `offset` で描く。
 ///
 /// # 契約
-/// - 拒む: 測った描画先 (96 点、BGRA の掛けた透け、レイヤー無し、変換無し) でないか、入力の無い ColorMatrix
+/// - 拒む: 測った描画先 (96 点、BGRA の掛けた透け、レイヤー無し、変換無し) でないか、入力の足りないエフェクト
 /// - 後: 出力の画素を重ねる命令を積む @test(sake_d2d1_core::paints::tests::effects::effects_queue_steps) @test(sake::guests d2deffect::the_default_host_matches_windows)
 pub(super) fn draw(painting: &mut dyn Painting, (this, image): (u32, u32), offset: Option<[Real; 2]>) -> Result<Answer, Halt> {
     let effect = painting.output(image).ok_or_else(|| refused(D2d1Case::NotObject))?;
     let held = target(painting, this).map_err(refused)?;
     plain(held).map_err(|_| refused(D2d1Case::UnmeasuredEffect))?;
-    if held.queue.layered() || held.format.code != BGRA || held.format.alpha != PREMULTIPLIED || effect.input().is_some_and(|input| held.place.bitmap() == Some(input)) {
+    if held.queue.layered() || held.format.code != BGRA || held.format.alpha != PREMULTIPLIED || held.place.bitmap().is_some_and(|bitmap| effect.inputs().0 == bitmap || effect.inputs().1 == bitmap) {
         return Err(refused(D2d1Case::UnmeasuredEffect));
     }
     paint(painting, this, |painting, canvas| {
@@ -48,18 +52,69 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             Ok(canvas.place(whole)?.map(|placed| Step::Fill(placed, Box::new(Source::Solid(flood(color))))))
         }
         Effect::ColorMatrix { matrix, input } => {
-            if input == 0 {
-                return Err(D2d1Case::UnmeasuredEffect);
-            }
-            let (pixels, scale) = painting.pictured(input)?;
-            if pixels.format().code != BGRA || pixels.format().alpha != PREMULTIPLIED || !scale.iter().all(|scale| scale.equals(Real::ONE)) {
-                return Err(D2d1Case::UnmeasuredEffect);
-            }
-            let offset = offset.absent(Absent::Omitted, [Real::ZERO; 2]);
-            let placement = Placement { matrix: canvas.matrix, scale, offset, rectangle: None, pixels: pixels.pixels() };
-            let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredEffect)?;
-            let image = matrix.recolored(pixels);
-            Ok(Some(Step::Blit(Box::new(Blit { image, origin: placed.origin, part: placed.part, composite: Composite::Over, area: canvas.area }))))
+            let pixels = picture(painting, input)?;
+            let placed = placed(canvas, pixels, offset)?;
+            Ok(Some(laid(canvas, matrix.recolored(pixels), placed)))
+        }
+        Effect::Crop { area, hard, input } => {
+            let image = cropped(picture(painting, input)?, Trim { area, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Affine { warp, nearest, hard, input } => {
+            let sampling = Sampling::of(Choice { nearest, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let (image, [left, top]) = warped(picture(painting, input)?, warp, sampling).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let mut placed = placed(canvas, &image, offset)?;
+            let [x, y] = placed.origin;
+            placed.origin = [x.saturating_add(left), y.saturating_add(top)];
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Arithmetic { coefficients, inputs: [first, second] } => {
+            let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
+            let image = arithmetic(pair, coefficients).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Saturation { amount, input } => {
+            let pixels = picture(painting, input)?;
+            let placed = placed(canvas, pixels, offset)?;
+            Ok(Some(laid(canvas, saturated(pixels, amount), placed)))
+        }
+        Effect::Composite { mode, inputs: [first, second] } => {
+            let under = picture(painting, first)?;
+            let above = match painting.output(second) {
+                None => Above::Picture(picture(painting, second)?),
+                // 限りなく広がる色は、下の画の中だけに結果が出る SOURCE_IN を測った。
+                Some(Effect::Flood(color)) if mode == Composite::SourceIn => Above::Solid(flood(color)),
+                Some(_) => return Err(D2d1Case::UnmeasuredEffect),
+            };
+            let image = composed(mode, under, above).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
         }
     }
+}
+
+/// 入力のビットマップ `input` の画素。96 点の BGRA の掛けた透けだけを測った。
+fn picture(painting: &dyn Painting, input: u32) -> Result<&Image, D2d1Case> {
+    if input == 0 {
+        return Err(D2d1Case::UnmeasuredEffect);
+    }
+    let (pixels, scale) = painting.pictured(input)?;
+    if pixels.format().code != BGRA || pixels.format().alpha != PREMULTIPLIED || !scale.iter().all(|scale| scale.equals(Real::ONE)) {
+        return Err(D2d1Case::UnmeasuredEffect);
+    }
+    Ok(pixels)
+}
+
+/// 大きさが `pixels` の画を、ずれ `offset` で置く所。
+fn placed(canvas: &Canvas, pixels: &Image, offset: Option<[Real; 2]>) -> Result<Aligned, D2d1Case> {
+    let offset = offset.absent(Absent::Omitted, [Real::ZERO; 2]);
+    let placement = Placement { matrix: canvas.matrix, scale: [Real::ONE; 2], offset, rectangle: None, pixels: pixels.pixels() };
+    aligned(placement).ok_or(D2d1Case::UnmeasuredEffect)
+}
+
+/// 画 `image` を重ねる命令。
+fn laid(canvas: &Canvas, image: Image, placed: Aligned) -> Step {
+    Step::Blit(Box::new(Blit { image, origin: placed.origin, part: placed.part, composite: Composite::Over, area: canvas.area }))
 }

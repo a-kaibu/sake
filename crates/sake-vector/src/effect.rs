@@ -1,13 +1,19 @@
 //! Direct2D のエフェクトの画素の計算。式は Windows 実機の画素 (guest/d2deffect.golden) の全てに合う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use crate::blend::{byte, share};
+use crate::blit::Composite;
+use sake_geom::Point;
 use crate::image::{Image, Pixel};
 use crate::real::Real;
 
 #[cfg(test)]
 mod tests;
+
+pub mod colors;
+pub mod shapes;
 
 /// 一バイトの最も大きい値。
 const FULL: Real = Real::of(255.0);
@@ -81,4 +87,56 @@ impl Recolor {
 pub fn flood(color: [Real; 4]) -> Pixel {
     let [red, green, blue, alpha] = color.map(|value| byte(share(value)));
     [blue, green, red, alpha]
+}
+
+/// Composite の上の入力。
+#[derive(Clone, Copy, Debug)]
+pub enum Above<'a> {
+    /// ビットマップ。外は透けた黒で、BOUNDED_SOURCE_COPY はそこを下のままにする。
+    Picture(&'a Image),
+    /// Flood の一色。限りなく広がる。
+    Solid(Pixel),
+}
+
+impl Above<'_> {
+    /// 画素 `at` の色。画の外は `None`。
+    fn color(self, at: Point<u32>) -> Option<Pixel> {
+        match self {
+            Above::Picture(image) => image.color(at),
+            Above::Solid(color) => Some(color),
+        }
+    }
+
+    /// 画の大きさ。限りなく広がる色は 0。
+    const fn pixels(self) -> [u32; 2] {
+        match self {
+            Above::Picture(image) => image.pixels(),
+            Above::Solid(_) => [0; 2],
+        }
+    }
+}
+
+/// `under` に `above` を重ね方 `mode` で重ねた画。二つを囲む大きさで、限りなく広がる `above` は `under` の大きさに切る
+/// (そこは SOURCE_IN の結果が透ける所)。
+///
+/// # 契約
+/// - 後: 画素ごとに [`Composite::mix`]。BOUNDED_SOURCE_COPY は `above` の外を `under` のままにする @test(sake_vector::effect::tests::composed_pixels_follow_the_mode) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+#[must_use]
+pub fn composed(mode: Composite, under: &Image, above: Above<'_>) -> Option<Image> {
+    let ([width, height], [wide, high]) = (under.pixels(), above.pixels());
+    let mut image = Image::new([width.max(wide), height.max(high)], under.format())?;
+    let [width, height] = image.pixels();
+    for y in 0..height {
+        for x in 0..width {
+            let at = Point { x, y };
+            let below = under.color(at).absent(Absent::PastEnd, [0; 4]);
+            let pixel = match above.color(at) {
+                Some(source) => mode.mix(source, below),
+                None if mode == Composite::BoundedCopy => below,
+                None => mode.mix([0; 4], below),
+            };
+            image.paint(at, pixel);
+        }
+    }
+    Some(image)
 }

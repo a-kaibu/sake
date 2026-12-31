@@ -1389,6 +1389,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-registry-core",
  "sake-save",
  "sake-winfiles",
  "sha1",
@@ -2128,6 +2129,7 @@ dependencies = [
  "sake-testkit",
  "sake-win16",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2741,6 +2743,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-nib"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
@@ -3008,6 +3017,21 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+]
+
+[[package]]
+name = "sake-registry-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

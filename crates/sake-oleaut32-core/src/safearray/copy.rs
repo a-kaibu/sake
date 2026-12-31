@@ -5,6 +5,7 @@
 //! - SafeArrayCopyData は、次元の数と各次元の数だけを確かめ、型も下限も見ない。前の要素の持つものは、一つずつ入れ替えながら放す。
 
 use sake_winapi::guest::Va;
+use sake_winapi::portable::{SafeArrayAt, WordOut};
 use sake_winapi::step::Halt;
 
 use super::make::{self, E_OUTOFMEMORY};
@@ -16,7 +17,8 @@ use crate::layout::{Owned, copied, size};
 
 /// 番地 `array` の配列の写しを作り、その番地を `out` へ書く手順を積む。NULL の配列は NULL を書く。
 pub(crate) fn duplicate(state: &mut Calling<'_>, work: &mut Errand, array: u32, out: Va) -> Result<(), Fail> {
-    state.memory().write(out, &[0; 4])?;
+    let empty = state.word.address(0);
+    state.memory().write(out, &empty)?;
     if array == 0 {
         return Ok(());
     }
@@ -31,7 +33,8 @@ pub(crate) fn plain(state: &mut Calling<'_>, array: u32) -> Result<u32, Fail> {
     if array == 0 {
         return Err(shape());
     }
-    let described = Array::read(&mut state.memory(), Va::new(array), E_INVALIDARG)?;
+    let word = state.word;
+    let described = Array::read(&mut state.memory(), (Va::new(array), word), E_INVALIDARG)?;
     if described.owned()?.is_some() {
         return Err(shape());
     }
@@ -55,12 +58,13 @@ struct Twin {
 
 /// 番地 `array` の配列と同じ形で、データが 0 の配列。
 fn twin(state: &mut Calling<'_>, array: u32) -> Result<Twin, Fail> {
+    let word = state.word;
     let mut memory = state.memory();
-    let from = Array::read(&mut memory, Va::new(array), E_INVALIDARG)?;
+    let from = Array::read(&mut memory, (Va::new(array), word), E_INVALIDARG)?;
     let owned = from.owned()?;
     let bounds = bounds_at(&mut memory, from.bounds(), from.dims)?;
     let bytes = size(from.element, &bounds).ok_or(Fail::Code(E_OUTOFMEMORY))?;
-    let room = whole_len(from.dims);
+    let room = whole_len(from.dims, from.word);
     let start = make::block(&mut *state.machine, room)?.ok_or(Fail::Code(E_OUTOFMEMORY))?;
     let Some(data) = make::block(&mut *state.machine, bytes)? else {
         make::release(&mut *state.machine, start)?;
@@ -96,15 +100,16 @@ fn fill(state: &mut Calling<'_>, work: &mut Errand, twin: Twin) -> Result<(), Fa
 
 /// 写しの途中で失敗した配列 `array` を放し、`out` へ NULL を書く手順を積む。写し終えた要素の持つものも放す。
 pub(crate) fn discard(state: &mut Calling<'_>, work: &mut Errand, array: u32, out: u32) -> Result<(), Fail> {
-    state.memory().write(Va::new(out), &[0; 4])?;
+    let empty = state.word.address(0);
+    state.memory().write(Va::new(out), &empty)?;
     destroy::destroy(state, work, array, true)
 }
 
 /// 番地 `from` の配列のデータを、番地 `to` の配列へ写す手順を積む。NULL と、次元の数か各次元の数の違う配列は E_INVALIDARG。
-fn copy_data(state: &mut Calling<'_>, work: &mut Errand, (from, to): (Va, Va)) -> Result<(), Fail> {
+fn copy_data(state: &mut Calling<'_>, work: &mut Errand, (from, to): (SafeArrayAt, SafeArrayAt)) -> Result<(), Fail> {
     let mut memory = state.memory();
-    let from = Array::read(&mut memory, from, E_INVALIDARG)?;
-    let to = Array::read(&mut memory, to, E_INVALIDARG)?;
+    let from = Array::read(&mut memory, (from.at(), from.width()), E_INVALIDARG)?;
+    let to = Array::read(&mut memory, (to.at(), to.width()), E_INVALIDARG)?;
     let (old, new) = (bounds_at(&mut memory, to.bounds(), to.dims)?, bounds_at(&mut memory, from.bounds(), from.dims)?);
     if old.len() != new.len() || old.iter().zip(&new).any(|(old, new)| old.count != new.count) {
         return Err(Fail::Code(E_INVALIDARG));
@@ -118,18 +123,18 @@ fn copy_data(state: &mut Calling<'_>, work: &mut Errand, (from, to): (Va, Va)) -
 }
 
 /// 出力が NULL なら E_INVALIDARG、他は [`duplicate`]。
-fn copied_array(state: &mut Calling<'_>, work: &mut Errand, (array, out): (Va, Va)) -> Result<(), Fail> {
-    if out.get() == 0 {
+fn copied_array(state: &mut Calling<'_>, work: &mut Errand, (array, out): (SafeArrayAt, WordOut)) -> Result<(), Fail> {
+    if out.at().get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
-    duplicate(state, work, array.get(), out)
+    duplicate(state, work, array.at().get(), out.at())
 }
 
 errand!(
     /// `SafeArrayCopy(配列, 出力)`。
-    SafeArrayCopy((Va, Va)) => copied_array
+    SafeArrayCopy((SafeArrayAt, WordOut)) => copied_array
 );
 errand!(
     /// `SafeArrayCopyData(元, 行き先)`。
-    SafeArrayCopyData((Va, Va)) => copy_data
+    SafeArrayCopyData((SafeArrayAt, SafeArrayAt)) => copy_data
 );
