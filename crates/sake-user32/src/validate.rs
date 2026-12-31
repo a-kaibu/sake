@@ -13,27 +13,26 @@
 //! - GetUpdateRgn の bErase は、送る印があれば WM_ERASEBKGND を一度送ってから、消す前の領域を返す。
 
 use sake_user32_core::invalidate::{self, Change};
+use sake_user32_core::invalidate::regions::{GetUpdateRgn, InvalidateRgn, RegionAreas, UpdateAsk, ValidateRgn};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use core::fmt::Debug;
 use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
-use sake::win::args::{Bool32, Hrgn};
-use crate::cases::User32Case;
+use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
-use sake_gdi32::regions::{Mode, combine_scanline, complexity};
-use sake_gdi32::surface::{Area, Region};
+use sake_gdi32::surface::Area;
 use crate::defproc::WM_ERASEBKGND;
-use crate::paint::own;
 use crate::seq::{self, Check, Done, Param, Send, Step};
-use crate::{Border, Hwnd, Role, User, needs};
+use crate::{Hwnd, User, needs};
 use sake::win::{Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    row!(User32, "GetUpdateRgn", portable get_update_rgn),
-    row!(User32, "InvalidateRgn", invalidate_rgn),
+    row!(User32, "GetUpdateRgn", step(crate::paint::update_view) GetUpdateRgn),
+    row!(User32, "InvalidateRgn", narrow step(crate::paint::update_view) InvalidateRgn, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ValidateRect", pure(crate::paint::update_view) invalidate::validate_rect),
-    row!(User32, "ValidateRgn", validate_rgn),
+    row!(User32, "ValidateRgn", narrow step(crate::paint::update_view) ValidateRgn, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// 呼んだスレッドのウィンドウ `hwnd` の更新の領域を `areas` で変える ([`invalidate::change`])。
@@ -58,101 +57,34 @@ pub(crate) fn erase_again(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Resu
     Ok(Reply::Return(0))
 }
 
-/// 呼んだスレッドのウィンドウ `hwnd` か、無いウィンドウの答え。
-///
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、既定の IME のウィンドウか、最後のエラーを書けなければ `End`
-/// - 後: ウィンドウがあればそのハンドル、無いか NULL なら ERROR_INVALID_WINDOW_HANDLE で 0 の答え @test(sake::guests validate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Hwnd, Reply>, End>)]
-fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<Hwnd, Reply>, End> {
-    if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE))?));
+impl Carry<User> for RegionAreas {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Vec<Area>>, N>, End> {
+        Ok(Carried::Now(needs::region_areas(ctx, self.0), keep))
     }
-    own(ctx, api, hwnd)?;
-    Ok(Ok(Hwnd(hwnd)))
+
+    fn received(_: Arrived<'_>) -> Result<Option<Vec<Area>>, End> {
+        Err(state("その場で済む領域の尋ねに、済んだ知らせが届いた"))
+    }
 }
 
-/// 領域の引数 `region` の矩形 (NULL はウィンドウ `hwnd` のクライアントの全体)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 領域の矩形。領域でなければ `None` @test(sake::guests validate::the_default_host_matches_windows)
-fn shape(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, region: u32) -> Result<Option<Vec<Area>>, End> {
-    if region == 0 {
-        let bounds = seq::window_bounds(ctx, hwnd)?;
-        return Ok(Some(vec![bounds]));
+impl Carry<User> for UpdateAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        match self {
+            Self::Store { region, update } => {
+                let region_object = needs::is_region(ctx, region);
+                if region_object {
+                    needs::set_region(ctx, Hgdi(region), update);
+                }
+                Ok(Carried::Now(region_object, keep))
+            }
+            Self::Erase { hwnd, kind } => {
+                let step = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
+                seq::run(ctx, ctx.at().thread, vec![step], Done::Value(kind)).map(Carried::Later)
+            }
+        }
     }
-    Ok(needs::region_areas(ctx, region))
-}
 
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
-/// - 後: 領域 (NULL はクライアントの全体) を更新の領域に足して TRUE。領域でなければ何も足さずに TRUE。動画を映すウィンドウは何も変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
-fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
-    const API: &str = "InvalidateRgn";
-    let hwnd = match target(ctx, API, hwnd.0)? {
-        Ok(hwnd) => hwnd,
-        Err(reply) => return Ok(reply),
-    };
-    if *ctx.dll().roles.of(hwnd) == Role::Screen {
-        return Ok(Reply::Return(TRUE));
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        Err(state("その場で済む更新の領域の尋ねに、済んだ知らせが届いた"))
     }
-    if let Some(areas) = shape(ctx, hwnd, region.0)? {
-        change(ctx, hwnd, &areas, Change::Add { erase: erase.0 != 0 })?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
-/// - 後: 領域 (NULL はクライアントの全体) を更新の領域から減らして TRUE。領域でなければ何も減らさず ERROR_INVALID_HANDLE で TRUE。無いウィンドウと NULL は ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests validate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn)) -> Result<Reply, End>)]
-fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (Hwnd, Hrgn)) -> Result<Reply, End> {
-    const API: &str = "ValidateRgn";
-    let hwnd = match target(ctx, API, hwnd.0)? {
-        Ok(hwnd) => hwnd,
-        Err(reply) => return Ok(reply),
-    };
-    let Some(areas) = shape(ctx, hwnd, region.0)? else {
-        return ctx.fail(WinError::INVALID_HANDLE, TRUE);
-    };
-    change(ctx, hwnd, &areas, Change::Cut)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、枠をまだ描いていない子の消去、kome の失敗なら `End`
-/// - 後: 領域のオブジェクトを更新の領域 (見えないウィンドウは空) にして、その種類を返す。`erase` で消去の印があれば、先に WM_ERASEBKGND を送る。領域でなければ NULLREGION、NULL は ERROR_INVALID_HANDLE で 0、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 領域を書いた後で、消去を送れずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
-fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
-    const API: &str = "GetUpdateRgn";
-    let hwnd = match target(ctx, API, hwnd.0)? {
-        Ok(hwnd) => hwnd,
-        Err(reply) => return Ok(reply),
-    };
-    if region.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let update = if ctx.dll().windows.shown(hwnd) {
-        let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
-        combine_scanline(paint.update.areas(), &[], Mode::Or)
-    } else {
-        Region::default()
-    };
-    if !needs::is_region(ctx, region.0) {
-        return Ok(Reply::Return(complexity(&Region::default())));
-    }
-    let (kind, empty) = (complexity(&update), update.is_empty());
-    needs::set_region(ctx, Hgdi(region.0), update);
-    let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
-    if erase.0 == 0 || empty || !paint.erase {
-        return Ok(Reply::Return(kind));
-    }
-    if paint.border == Border::Unpainted {
-        return Err(unsupported(API, User32Case::EraseBeforeFrame));
-    }
-    let step = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
-    seq::run(ctx, ctx.at().thread, vec![step], Done::Value(kind))
 }

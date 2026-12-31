@@ -214,7 +214,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     }
                 }
                 // (`/dev/null` は写す元にできない)
-                Kind::Device(Device::Null) | Kind::Fifo | Kind::Socket => return Err(Errno::Invalid.into()),
+                // (端末も写す元にできない)
+                Kind::Device(Device::Null | Device::Ptmx | Device::Terminal(_)) | Kind::Fifo | Kind::Socket => return Err(Errno::Invalid.into()),
                 Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
@@ -248,6 +249,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     piece.fill(0);
                     piece.len()
                 }
+                Source::Device(Device::Ptmx | Device::Terminal(_)) => return Err(state("端末から写した").into()),
                 Source::Device(Device::Random | Device::Urandom) => {
                     self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
                     piece.len()

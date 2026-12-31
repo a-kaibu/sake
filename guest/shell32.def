@@ -36,3 +36,5 @@ ShellExecuteExW@4
 SHCreateItemFromParsingName@16
 ILCreateFromPathW@4
 SHParseDisplayName@20
+    SHBrowseForFolderA@4
+    SHBrowseForFolderW@4

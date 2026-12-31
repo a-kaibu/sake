@@ -64,7 +64,7 @@ impl Counter {
 
     /// 待たずにできること。数があれば読め、1 を足せれば書ける。
     pub(crate) const fn ready(self) -> Ready {
-        Ready { read: self.count > 0, write: self.count < MOST, ended: false, unread: false, banded: false, shut: false }
+        Ready { read: self.count > 0, write: self.count < MOST, ended: false, unread: false, banded: false, shut: false, urgent: false }
     }
 }
 
@@ -111,7 +111,7 @@ impl<S: Store> Files<S> {
     fn counter_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Counter(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
         }
     }
 }

@@ -78,10 +78,10 @@ impl<S: Store> Files<S> {
     /// - 後: 指すものの種類で決まる @test(processes_behave_like_linux)
     pub fn watchable(&self, fd: i32) -> Answer<Watchable> {
         Ok(match self.table.description(fd)?.target {
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) => Watchable::Yes,
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) | Target::Terminal { .. } => Watchable::Yes,
             Target::Node(id) => match self.tree.node(id)?.body {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) => Watchable::Never,
-                Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
+                Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom | Device::Ptmx | Device::Terminal(_)) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
             Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
         })
@@ -173,7 +173,7 @@ impl<S: Store> Files<S> {
     fn epoll_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Watcher(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
         }
     }
 
@@ -194,6 +194,7 @@ impl<S: Store> Files<S> {
             } },
             Target::Counter(object) | Target::Socket(object) | Target::Inet(object) => Source { object, side: Side::Both },
             Target::Outside(outside) => beyond(outside),
+            Target::Terminal { number, .. } => Source { object: self.table.terminal_object(number)?, side: Side::Both },
             Target::Node(_) | Target::Route(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
         })
     }
