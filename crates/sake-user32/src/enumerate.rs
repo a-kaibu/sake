@@ -30,10 +30,7 @@
 //! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
 use sake_save::Save;
-use core::fmt::Debug;
-use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
-use sake_user32_core::stray::Strays;
-use sake_user32_core::windowthread::{self, GetWindowThreadProcessId, Ids, Numbers};
+use sake_user32_core::windowthread::GetWindowThreadProcessId;
 use sake::win::WinError;
 use sake::win::args::{Param, ThreadNumber};
 use crate::cases::User32Case;
@@ -51,6 +48,9 @@ use crate::then::UserThen;
 use sake_user32_core::findwindow;
 use sake::win::callback::{Arg, Callback};
 use sake::win::{Reply, state};
+
+mod owner;
+use owner::threads;
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 8] = [
@@ -247,24 +247,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     next(ctx, thread, enumeration, result)
 }
 
-/// `GetWindowThreadProcessId` の借りる状態。
-fn threads<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> windowthread::View<'a> {
-    let process = ctx.process();
-    let (user, _, _, env) = ctx.layers();
-    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
-    windowthread::View { windows: &user.windows, strays, ime: &user.ime_windows, guest: Caller::new(env, process) }
-}
-
-impl Carry<User> for Ids {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Numbers, N>, End> {
-        let (process, thread) = ctx.guest_ids(self.0)?;
-        Ok(Carried::Now(Numbers { process, thread }, keep))
-    }
-
-    fn received(_: Arrived<'_>) -> Result<Numbers, End> {
-        Err(state("その場で済むスレッドの番号の尋ねに、済んだ知らせが届いた"))
-    }
-}
 
 /// 名前でウィンドウを探す関数の借りる状態。
 fn finding<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> findwindow::View<'a> {
