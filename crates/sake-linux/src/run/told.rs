@@ -1,5 +1,6 @@
 //! `/proc` の内容を作る。
 
+use sake_linux_core::inotify;
 use super::table;
 use sake_mem::guest::len64;
 use sake_files::{SocketLink, Fixed, Told, Transport};
@@ -120,6 +121,9 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
             Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
+            Told::Fixed(Fixed::MostEvents) => Some(format!("{}\n", inotify::MOST_EVENTS).into_bytes()),
+            Told::Fixed(Fixed::MostInstances) => Some(format!("{}\n", inotify::MOST_INSTANCES).into_bytes()),
+            Told::Fixed(Fixed::MostWatches) => Some(format!("{}\n", inotify::MOST_WATCHES).into_bytes()),
             Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
             Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
             Told::Load => {

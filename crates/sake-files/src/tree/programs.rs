@@ -166,6 +166,14 @@ impl Tree {
         if self.node(id)?.origin == Origin::User { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
     }
 
+    /// 並びを答えるディレクトリか確かめる。`/proc` の下は、値を持つ名前だけを並べる。`/dev` は答えない。
+    pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
+        match self.node(id)?.origin {
+            Origin::User | Origin::Processes | Origin::Settings => Ok(()),
+            Origin::Devices | Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
+        }
+    }
+
     /// 今のプロセス。
     pub(crate) const fn process(&self) -> Process {
         self.process

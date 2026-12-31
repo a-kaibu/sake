@@ -1,6 +1,6 @@
 //! IDirect3D と頂点バッファ・テクスチャ・ビューポートなどの表。
 
-use sake_ddraw_core::draw::{Paint, clear};
+use sake_ddraw_core::draw::{Paint, clear, process};
 use sake_ddraw_core::create::buffers;
 use sake_ddraw_core::transfer::texture;
 use sake_ddraw_core::create::lending::interfaces;
@@ -21,7 +21,6 @@ use sake_ddraw_core::scene::viewports as viewport_calls;
 use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
-use super::super::d3d::{process_vertices_early, process_vertices, process_vertices_strided};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -51,7 +50,7 @@ pub static IDIRECT3DVERTEXBUFFER: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Unlock", narrow pure(surfaces) buffer_calls::vb_unlock)),
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::ProcessVertices", process_vertices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::ProcessVertices", narrow pure(surfaces) process::process_vertices_early)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::GetVertexBufferDesc", narrow pure(surfaces) buffer_calls::vb_get_desc)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Optimize", narrow pure(surfaces) buffer_calls::optimize)),
     ],
@@ -67,10 +66,10 @@ pub static IDIRECT3DVERTEXBUFFER7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Lock", narrow pure(surfaces) buffer_calls::vb_lock)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Unlock", narrow pure(surfaces) buffer_calls::vb_unlock)),
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVertices", process_vertices)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVertices", narrow pure(surfaces) process::process_vertices)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::GetVertexBufferDesc", narrow pure(surfaces) buffer_calls::vb_get_desc)),
         Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::Optimize", narrow pure(surfaces) buffer_calls::optimize)),
-        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVerticesStrided", process_vertices_strided)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer7::ProcessVerticesStrided", narrow pure(surfaces) process::process_vertices_strided)),
     ],
 };
 

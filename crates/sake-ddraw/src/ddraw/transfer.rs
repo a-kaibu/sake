@@ -1,8 +1,7 @@
-//! 転送の頼み [`BlitAsk`] の運び方と、まだ core に移していない描画が使う帯の読み書き。
+//! 転送の頼み [`BlitAsk`] の運び方と、画面に見せる面の帯の読み。
 
 mod band;
-pub(super) use band::{read_surface_band, write_band};
-pub(super) use sake_ddraw_core::transfer::band::Band;
+pub(super) use band::read_surface_band;
 
 use core::fmt::Debug;
 
