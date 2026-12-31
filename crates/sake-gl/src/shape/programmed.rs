@@ -1,6 +1,8 @@
 //! プログラム (GL 2.0 のシェーダー) で形を描く。頂点の段を通した頂点を三角形・線・点に分け、画素の段の値は
 //! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
 
+use crate::state::unit_coords;
+use crate::state::UNITS;
 use crate::shape::two_side::Setting;
 use sake_glsl::Built;
 use sake_num::{Absent, OrAbsent as _};
@@ -30,7 +32,7 @@ use self::parts::{Part, parts};
 const FRONT: usize = 1;
 
 /// 持っている値 `values` の固定の行列の所に、`fixed` ([`sake_glsl::MATRICES`] の順) の列を入れた定数のレジスタ。
-fn constants(built: &Built, values: &[[u32; 4]], (fixed, textures): (&[Matrix; 4], [Matrix; 2])) -> Vec<[u32; 4]> {
+fn constants(built: &Built, values: &[[u32; 4]], (fixed, textures): (&[Matrix; 4], [Matrix; UNITS])) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
     for uniform in &built.uniforms {
@@ -40,8 +42,7 @@ fn constants(built: &Built, values: &[[u32; 4]], (fixed, textures): (&[Matrix; 4
             }
         }
         if uniform.name.as_slice() == sake_glsl::TEXTURE_MATRIX.0.as_bytes() {
-            // 固定の機能で変えられない単位の行列は、初めの単位行列のまま。
-            let every = textures.into_iter().chain(core::iter::repeat(Matrix::IDENTITY)).flat_map(|matrix| matrix.0);
+            let every = textures.into_iter().flat_map(|matrix| matrix.0);
             for (held, column) in made.iter_mut().skip(start).zip(every).take(uniform.registers()) {
                 *held = column.map(f32::to_bits);
             }
@@ -58,8 +59,7 @@ fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &
         (b"gl_Vertex", _) | (_, Some(0)) => vertex.corner.clip,
         (b"gl_Color", _) => vertex.corner.color,
         (b"gl_Normal", _) => generic.map(|held| held.normal).map(|[x, y, z]| [x, y, z, 1.0]).absent(Absent::PastEnd, FIRST_COORDS),
-        (b"gl_MultiTexCoord0", _) => vertex.corner.coords,
-        (b"gl_MultiTexCoord1", _) => vertex.corner.second,
+        (&[b'g', b'l', b'_', b'M', b'u', b'l', b't', b'i', b'T', b'e', b'x', b'C', b'o', b'o', b'r', b'd', unit], _) => unit_coords(&vertex.corner.coords, usize::from(unit.saturating_sub(b'0'))),
         (_, Some(location)) => generic.and_then(|held| held.attributes.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
         (_, None) => FIRST_COORDS,
     };
@@ -109,7 +109,7 @@ impl Context {
     pub(crate) const fn unshaded(&self, place: [f32; 4], drawing: Primitive) -> Vertex {
         let current = &self.groups.current;
         let edge = current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
-        let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, second: current.second, inner: [0.0; 6], edge };
+        let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, inner: [0.0; 6], edge };
         Vertex { corner, back: None, generic: 0 }
     }
 
@@ -121,10 +121,7 @@ impl Context {
         let (projection, modelview) = (self.matrices.projection.top(), self.matrices.modelview.top());
         // 逆の無い行列で法線の行列を読むプログラムは、描く前に断る ([`Context::draws_shapes`])。
         let normals = modelview.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
-        let mut textures = [self.matrices.texture.top(), self.matrices.other_texture.top()];
-        if self.groups.other.active != 0 {
-            textures.reverse();
-        }
+        let textures = core::array::from_fn(|unit| self.matrix_of(unit));
         let constants = vec![constants(built, values, (&[normals, projection.times(&modelview), projection, modelview], textures))];
         let Some(pictures) = self.pictures(shared, built, values) else { return };
         let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
@@ -145,7 +142,7 @@ impl Context {
         let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).iter().chain(&back).map(|&(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let offscreen = self.framebuffers.current(Way::Draw).is_some();
-        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes).onto(offscreen);
+        let mut painter = Painter::new(frame, self.format, &groups, Vec::new(), &mut self.slopes).onto(offscreen);
         let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
         let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };
         painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).backed(picks).windowed(located, sided).sloped(turned, rows));

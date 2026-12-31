@@ -17,6 +17,8 @@ mod containers;
 mod decor;
 mod events;
 mod files;
+mod imports;
+mod nib;
 mod panels;
 mod fields;
 mod method;
@@ -26,6 +28,7 @@ mod methods;
 mod notifications;
 mod page;
 mod ranges;
+mod sending;
 mod styles;
 mod tabs;
 mod timers;
@@ -36,46 +39,24 @@ pub use decor::{DecorMethod, Named};
 pub use events::{DateMethod, EventMethod};
 pub use panels::PanelMethod;
 pub use files::FileMethod;
+pub use imports::{Bundle, Constant, Exit, Imports, Send};
+pub use nib::NibMethod;
 pub use menus::MenuMethod;
 use constants::Placed;
 pub use notifications::{CenterMethod, NoteMethod};
 use assembly::Assembly;
 pub use method::Method;
 pub use tabs::TabMethod;
-pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+pub use sending::Sending;
+pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::libsystem::PAGE;
-use crate::objc::Definition;
-use crate::objc::library::{Call, Code, Root, named};
+use crate::objc::{Definition, Extension};
+use crate::objc::library::{Call, Code, named};
 
 /// AppKit のインストール名。
 pub const APPKIT: &[u8] = b"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
-
-/// ほかのライブラリから使う番地。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Imports {
-    /// `NSObject` のクラス。
-    pub object: Root,
-    /// `objc_msgSend`。
-    pub send: Send,
-    /// C の `exit`。
-    pub exit: Exit,
-    /// 定数の文字列のクラス (Foundation)。実行ループのモードの名前に使う。
-    pub constant: Constant,
-}
-
-/// 定数の文字列のクラスの番地。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Constant(pub u64);
-
-/// `objc_msgSend` の番地。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Send(pub u64);
-
-/// C の `exit` の番地。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Exit(pub u64);
 
 /// AppKit の頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,6 +69,8 @@ pub struct AppKit {
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス。
     pub classes: Vec<Definition>,
+    /// ほかのライブラリのクラスに足すメソッド。
+    pub extensions: Vec<Extension>,
     /// `objc_msgSend` の番地。
     pub send: u64,
     /// 一つだけのアプリのオブジェクト。
@@ -272,12 +255,14 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     symbols.extend(filled.symbols);
     symbols.push((b"_NSRectFill", assembly.drawing()));
     symbols.push((b"_NSSearchPathForDirectoriesInDomains", filing.search));
+    let extensions = vec![nib::extension(&mut assembly, imports.bundle)];
     AppKit {
         send: imports.send.0,
         code: assembly.code.bytes,
         data,
         symbols,
         classes,
+        extensions,
         shared: place(page::SHARED),
         note: place(page::NOTE),
         manager: place(page::MANAGER),

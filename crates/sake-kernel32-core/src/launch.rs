@@ -24,15 +24,24 @@ pub struct Handover {
     pub streams: Option<[u32; 3]>,
 }
 
+/// `ShellExecuteEx` が子を起こせたときに呼んだ側へ残すもの (fMask の旗で決まる)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Given {
+    /// hProcess に子のハンドルを渡すか。
+    pub process: bool,
+    /// 最後のエラーを E_PENDING にするか。
+    pub pending: bool,
+}
+
 /// 子を起こし終えたときの、親への答え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Answer {
     /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
     Process(ProcessInformationOut),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    Shell(ShellExecuteAt),
+    Shell(ShellExecuteAt, Given),
     /// `ShellExecuteExW`: SHELLEXECUTEINFOW (この番地) の hInstApp と hProcess を書く。
-    ShellWide(ShellExecuteAt),
+    ShellWide(ShellExecuteAt, Given),
     /// `ShellExecuteA`: 0x2A を返し、子のハンドルは残さない。
     Instance,
     /// `ShellExecuteW`: 0x2A を返し、子のハンドルは残さない。
@@ -49,8 +58,8 @@ impl Answer {
     pub const fn api(self) -> &'static str {
         match self {
             Self::Process(_) => "CreateProcessA",
-            Self::Shell(_) => "ShellExecuteExA",
-            Self::ShellWide(_) => "ShellExecuteExW",
+            Self::Shell(..) => "ShellExecuteExA",
+            Self::ShellWide(..) => "ShellExecuteExW",
             Self::Instance => "ShellExecuteA",
             Self::InstanceWide => "ShellExecuteW",
             Self::Exec => "WinExec",

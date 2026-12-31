@@ -42,8 +42,8 @@ pub struct Matrices {
     pub projection: Stack<OTHER_DEPTH>,
     /// テクスチャの座標。
     pub texture: Stack<OTHER_DEPTH>,
-    /// 今の単位でない方の、テクスチャの座標。
-    pub other_texture: Stack<OTHER_DEPTH>,
+    /// 単位の番号ごとの仕舞ってある、テクスチャの座標の行列。今の単位の欄は使わず、並びの先の単位は初めの積み場。
+    pub parked: Vec<Stack<OTHER_DEPTH>>,
 }
 
 /// 積んだ状態 (glPushAttrib)。
@@ -53,10 +53,8 @@ struct Pushed {
     mask: Mask,
     /// 組ごとの状態。
     groups: Groups,
-    /// 今のテクスチャの名前と値。
-    held: Pair<Held>,
-    /// 今の単位でない方の、テクスチャの名前と値。
-    other: Pair<Held>,
+    /// 単位の番号の順の、テクスチャの名前と値。
+    held: Vec<Pair<Held>>,
 }
 
 /// 描画の文脈。

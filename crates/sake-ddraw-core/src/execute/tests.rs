@@ -124,6 +124,21 @@ fn transformed_extent_matches_windows() {
 }
 
 proptest! {
+    /// 置き直した範囲の後に頂点を作らずに変換すると、箱は一画素ずつ広がるだけ。作った頂点はビューポートの中に残る。
+    #[test]
+    fn transforming_grows_the_set_box(left in 2i32..100, size in 0i32..50, again in 1usize..4) {
+        let area = [0, 0, 200, 200];
+        let mut executed = Executed::default();
+        executed.set([left, left, left + size, left + size]);
+        let before = executed.rect(area);
+        for _ in 0..again {
+            executed.transformed(&[]);
+        }
+        let after = executed.rect(area);
+        let grown = u32::try_from(again).unwrap();
+        prop_assert_eq!(after, [before[0].saturating_sub(grown), before[1].saturating_sub(grown), before[2] + grown, before[3] + grown]);
+    }
+
     #[test]
     fn parts_stay_inside(bytes in prop::collection::vec(any::<u8>(), 0..64), [vertex_offset, instruction_offset, instruction_length] in [0..80u32, 0..80u32, 0..80u32], count in 0..70_000u32) {
         let parts = Data { vertex_offset, vertex_count: count, instruction_offset, instruction_length }.parts(&bytes);

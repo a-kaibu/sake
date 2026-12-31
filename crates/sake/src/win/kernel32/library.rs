@@ -5,6 +5,8 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use std::borrow::Cow;
+
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::win::cases::Kernel32Case;
@@ -19,10 +21,11 @@ use crate::end::End;
 /// # 契約
 /// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::guests modules::the_default_host_matches_windows)
 #[must_use]
-pub fn compared(name: &str) -> String {
+pub fn compared(name: &str) -> Cow<'_, str> {
     match name.strip_suffix('.') {
-        Some(bare) => bare.to_ascii_lowercase(),
-        None => file_name(name).into_owned(),
+        Some(bare) if bare.bytes().any(|byte| byte.is_ascii_uppercase()) => bare.to_ascii_lowercase().into(),
+        Some(bare) => bare.into(),
+        None => file_name(name),
     }
 }
 
@@ -39,7 +42,7 @@ impl Windows {
             return if settled_path(name) { Ok(self.module_at(&with_extension(name))) } else { Err(unsupported(api, Kernel32Case::NameWithPath)) };
         }
         let wanted = compared(name);
-        if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
+        if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == *wanted) {
             return Ok(Some(loaded.base));
         }
         if self.own.kernel32.class_dll_runtime(module_stem(&wanted)) {
@@ -48,32 +51,32 @@ impl Windows {
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
             return Ok(Some(self.core.image_base));
         }
-        let stem = module_stem(&wanted).to_owned();
+        let stem = module_stem(&wanted);
         // 他の DLL や動作と一緒に読み込まれた DLL (guest/procmods.golden の user32 の後の gdi32 など)。
         // C のランタイム (msvcrt.dll など) は、Windows では実行ファイルと同じ所でなく OS のディレクトリのものが一緒に読み込まれる。
         let system = runtime(&wanted).is_some() || !self.beside_exe(&wanted);
-        if system && !self.table_loaded(&stem) && self.companion(&stem) {
-            return self.present_handle(env, &stem).map(Some);
+        if system && !self.table_loaded(stem) && self.companion(stem) {
+            return self.present_handle(env, stem).map(Some);
         }
-        if !self.beside_exe(&wanted) && (served(&stem) || self.own.kernel32.table_modules.contains_key(&stem)) {
+        if !self.beside_exe(&wanted) && (served(stem) || self.own.kernel32.table_modules.contains_key(stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
-            if self.own.kernel32.table_modules.contains_key(&stem) {
-                return self.table_handle(env, &stem);
+            if self.own.kernel32.table_modules.contains_key(stem) {
+                return self.table_handle(env, stem);
             }
             // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけか、読み込まれている DLL の集まりが分かれば無い
             // (guest/loadexw.golden の start.user32.dll、guest/procmods.golden の start など)。
-            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules().is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
             };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules().is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
         }
-        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.class_dll_may_load(&stem) {
+        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.class_dll_may_load(stem) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         Ok(None)

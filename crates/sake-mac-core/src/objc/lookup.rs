@@ -67,6 +67,20 @@ impl Runtime {
         None
     }
 
+    /// 名前が `name` のクラスの番地。
+    ///
+    /// # 契約
+    /// - 後: 登録した名前のクラス @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
+    #[must_use]
+    pub fn named(&self, name: &[u8]) -> Option<u64> {
+        for (at, class) in &self.classes {
+            if class.name == name {
+                return Some(*at);
+            }
+        }
+        None
+    }
+
     /// クラス `from` から上の、インスタンスメソッド。
     fn own(&self, from: u64, selector: &[u8]) -> Option<u64> {
         let mut next = Some(from);
