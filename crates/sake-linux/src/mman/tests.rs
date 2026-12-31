@@ -5,6 +5,7 @@ use super::{Failure, MACHINE_MEMORY, Layout, ProcessMemory, read_executes};
 use crate::abi::Abi;
 use crate::elf::{Addressing, Image, Program, Segment, StackMark};
 use crate::errno::Errno;
+use sake_linux_core::limits::StackLimit;
 use kome::{InstanceId, Kernel, Limits, ProcessId};
 use proptest::prelude::*;
 use sake_process::space::{PAGE_BYTES, Spaces};
@@ -24,7 +25,7 @@ impl Empty {
         let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
         let mut spaces = Spaces::new(kernel, VecRegion::default()).unwrap();
         let process = spaces.create(abi.width()).unwrap();
-        let mut layout = Layout::new(abi, abi.lowest(), 0);
+        let mut layout = Layout::new(abi, abi.lowest(), 0, StackLimit::default());
         // (0x40_0000 で終わるプログラムがあった所)
         (layout.break_start, layout.break_now) = (0x40_0000, 0x40_0000);
         Empty { spaces, process, layout }

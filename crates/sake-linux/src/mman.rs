@@ -1,9 +1,10 @@
 //! メモリの管理のシステムコール (mmap・munmap・mprotect・brk) と、スタックの伸び。
 //!
-//! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
+//! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] (実行を始めた時のスタックの上限で決まる) から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::limits::StackLimit;
 use sake_linux_core::maps::Backings;
 use sake_linux_core::stat::Span;
 use kome::{Access, Prot, Resource};
@@ -39,8 +40,6 @@ pub use self::request::{Direction, Failure, FileMap, Mapping, Source, Waits};
 const SEARCH_LOWEST: u64 = PAGE_BYTES;
 /// 伸びるスタックの下に空ける幅 (256 ページ)。
 const GUARD_GAP: u64 = 256 * PAGE_BYTES;
-/// スタックの大きさの上限 (RLIMIT_STACK)。
-const STACK_LIMIT: u64 = 8 * 1024 * 1024;
 /// 最初のスタックに、文字列のページの下へ足す幅。
 const STACK_EXTRA: u64 = 128 * 1024;
 
@@ -115,6 +114,10 @@ pub struct Layout {
     /// 望む番地が低すぎるときに上げる先で、スタックが伸びられる最も低い番地。設定がカーネルの組み込みの値 ([`Abi::lowest`]) より低くても、
     /// 組み込みの値までは下がらない。
     raised: u64,
+    /// 新しい対応づけを下へ置き始める番地。実行を始めた時のスタックの上限で決まり、後で上限を替えても動かない。
+    top: u64,
+    /// このメモリを使うプロセスの、スタックの今の上限。
+    stack_limit: StackLimit,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
@@ -166,6 +169,8 @@ const fn highest_aligned(start: u64, unit: u64) -> u64 {
 struct Growing {
     /// 伸びられる最も低い番地。
     raised: u64,
+    /// スタックの大きさの上限。
+    limit: StackLimit,
 }
 
 impl Growth for Growing {
@@ -176,7 +181,7 @@ impl Growth for Growing {
     #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
     fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
         let crowded = areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
-        if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > STACK_LIMIT || crowded {
+        if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > self.limit.bytes() || crowded {
             return false;
         }
         areas.extend_down(&(to..area.start));
@@ -210,8 +215,8 @@ impl Layout {
         Layout { serial, largest: 0, most: 0, ..self.clone() }
     }
 
-    /// 何も置いていない番地。`serial` はこの空間の通し番号、`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
-    pub(crate) fn new(abi: Abi, lowest: u64, serial: u32) -> Layout {
+    /// 何も置いていない番地。`serial` はこの空間の通し番号、`lowest` は置ける最も低い番地、`stack_limit` はスタックの上限。プログラムは [`ProcessMemory::place_program`] で置く。
+    pub(crate) fn new(abi: Abi, lowest: u64, serial: u32, stack_limit: StackLimit) -> Layout {
         Layout {
             abi,
             areas: Areas::default(),
@@ -221,6 +226,8 @@ impl Layout {
             area_limit: AREA_LIMIT,
             lowest,
             raised: lowest.max(abi.lowest()),
+            top: abi.mmap_base(stack_limit),
+            stack_limit,
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),

@@ -3,6 +3,7 @@
 //! 値は、番地の無作為化を切った Linux (`setarch -R`) のもの。i386 は x86-64 のカーネルの 32 ビットのプロセス、Arm64 は 4 KiB の
 //! ページと 48 ビットの番地のカーネルのプロセス。
 
+use sake_linux_core::limits::{StackLimit, Unlimited};
 use sake_linux_core::robust;
 use std::ffi::CStr;
 
@@ -12,9 +13,6 @@ use sake_cpu::alu::low32;
 
 #[cfg(kani)]
 mod proofs;
-
-/// スタックのために空ける幅 (mmap の下端の決め方の MIN_GAP)。
-const STACK_ROOM: u64 = 128 * 1024 * 1024;
 
 /// 実行ファイルの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,14 +49,16 @@ impl Abi {
         }
     }
 
-    /// 新しいマッピングを上から下へ置く範囲の終わり。
+    /// スタックの上限が `stack` で実行を始めたプロセスの、新しいマッピングを上から下へ置く範囲の終わり。
     ///
     /// # 契約
-    /// - 後: 利用者の番地の終わりから、スタックのための 128 MiB を引いた所 @test(memory_calls_match_linux)
+    /// - 後: [`StackLimit::mappings_top`] の番地。上限の無いスタックでは、Arm64 は 0 (下から上へ置く) @test(sake-linux::native processes_behave_like_linux)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64{v: v <= 0x1_0000_0000_0000})]
-    pub const fn mmap_base(self) -> u64 {
-        self.task_end().saturating_sub(STACK_ROOM)
+    pub fn mmap_base(self, stack: StackLimit) -> u64 {
+        stack.mappings_top(self.task_end(), match self {
+            Abi::I386 => Unlimited::TopDown,
+            Abi::Arm64 => Unlimited::BottomUp,
+        })
     }
 
     /// 上から下へ置けないときに、下から上へ探す始まり (TASK_UNMAPPED_BASE)。
