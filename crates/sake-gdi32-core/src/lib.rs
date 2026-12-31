@@ -22,6 +22,7 @@ pub mod colorref;
 pub mod colorspace;
 pub mod dash;
 pub mod dc;
+pub mod describing;
 pub mod devcaps;
 pub mod dibits;
 pub mod dibsection;
