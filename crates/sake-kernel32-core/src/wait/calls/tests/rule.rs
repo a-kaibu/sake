@@ -128,6 +128,20 @@ pub fn single(things: &mut [Thing], handle: Option<u32>, Caller { me, alerted }:
     }
 }
 
+/// mutex を一度放す。
+pub fn release(things: &mut [Thing], handle: u32, me: u32) -> Said {
+    match thing(things, handle) {
+        mutex @ Thing::Mutex { .. } => match mutex.signaled(me) {
+            Ok(next) => {
+                put(things, handle, next);
+                (1, None)
+            }
+            Err(error) => (0, Some(error)),
+        },
+        Thing::Event { .. } | Thing::Semaphore { .. } | Thing::Section | Thing::Missing => (0, Some(WinError::INVALID_HANDLE)),
+    }
+}
+
 /// `signal` を合図してから `handle` を待つ。
 pub fn signal_and_wait(things: &mut [Thing], signal: Option<u32>, handle: Option<u32>, caller: Caller) -> Said {
     let signaled = match signal.map(|signal| thing(things, signal)) {
