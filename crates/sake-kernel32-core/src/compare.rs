@@ -16,6 +16,7 @@ use crate::sortkey::{Rules, sort_key};
 use crate::thread::frames::{Clear, Select};
 
 mod order;
+pub mod ordinal;
 #[cfg(test)]
 mod tests;
 
