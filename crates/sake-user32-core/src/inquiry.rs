@@ -23,7 +23,7 @@ use crate::cases::User32Case;
 use crate::mapping;
 use crate::stray::{Strays, missing};
 use crate::styles;
-use crate::window::{DESKTOP, Family};
+use crate::window::{DESKTOP, Family, SHELL};
 use crate::windows::Windows;
 
 /// 尋ねる関数が、ウィンドウの表の外の状態に聞くこと。
@@ -60,6 +60,8 @@ pub struct View<'a> {
 
 /// IME のウィンドウのクラスの名前。
 const IME_CLASS: &[u8] = b"IME";
+/// シェルのウィンドウのクラスの名前。
+const SHELL_CLASS: &[u8] = b"Progman";
 /// GetWindow の GW_HWNDFIRST。
 const GW_HWNDFIRST: u32 = 0;
 /// GW_HWNDLAST。
@@ -200,6 +202,8 @@ pub fn get_class_name_w(view: View<'_>, args: (Hwnd, Va, DataLength)) -> Result<
 fn class_name(mut view: View<'_>, encoding: Encoding, (hwnd, buffer, size): (Hwnd, Va, DataLength)) -> Result<Answer, Halt> {
     let full = if view.strays.ime.ime_window(hwnd) {
         IME_CLASS
+    } else if hwnd.0 == SHELL {
+        SHELL_CLASS
     } else {
         let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, 0) };
         if window.atom == 0 && view.facts.combo_list_window(hwnd) {

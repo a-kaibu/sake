@@ -242,4 +242,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/hookw.c"),
     include_str!("../../../../guest/rawinfo.c"),
     include_str!("../../../../guest/rawbuffer.c"),
+    include_str!("../../../../guest/shellwin.c"),
 ];
