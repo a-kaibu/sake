@@ -4,10 +4,8 @@ mod placement;
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, read_rect_16, unsupported};
 use sake::win::ctx::Ctx;
-use sake::win::{Reply, access_violation};
 use sake_user32_core::rects::calls;
 
 use super::Rect;
@@ -49,18 +47,4 @@ pub(super) fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr
         return Err(unsupported(api, User32Case::UnwritableRect));
     }
     Ok(())
-}
-
-/// 番地 `at` の RECT。読めなければ呼び出し元へ返す access violation の答え。
-///
-/// # 契約
-/// - 拒む: メモリの外の理由で読めなければ `End`
-/// - 後: RECT か答え @test(sake::guests drawedge::the_default_host_matches_windows) @test(sake::guests scrollwin::the_default_host_matches_windows)
-pub(super) fn rect_or_raise(ctx: &mut Ctx<'_, '_, User>, at: Va) -> Result<Result<Rect, Reply>, End> {
-    let eip = ctx.at().eip;
-    let mut bytes = [0u8; 16];
-    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()? {
-        return Ok(Err(Reply::Raise(access_violation(eip, fault))));
-    }
-    Ok(Ok(Rect::from_bytes(bytes)))
 }

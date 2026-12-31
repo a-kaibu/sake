@@ -143,6 +143,7 @@ pub mod cursors;
 pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;
+pub mod frompoint;
 pub mod icon;
 pub mod icondraw;
 pub mod iconinfo;

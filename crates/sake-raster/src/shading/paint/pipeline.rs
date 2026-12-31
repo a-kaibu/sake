@@ -13,6 +13,10 @@ pub struct Draw {
     pub textures: Vec<(u32, Texture)>,
     /// 取り方の口の番号と取り方。
     pub samplers: Vec<(u32, Sampler)>,
+    /// 頂点シェーダーの読む、資源の口の番号とテクスチャ。
+    pub vertex_textures: Vec<(u32, Texture)>,
+    /// 頂点シェーダーの取り方の口の番号と取り方。
+    pub vertex_samplers: Vec<(u32, Sampler)>,
     /// 頂点の要素。
     pub elements: Vec<Element>,
     /// 頂点のバイト。
@@ -50,6 +54,10 @@ impl Draw {
         let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
         let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len(), held: Vec::with_capacity(count.saturating_mul(holds.len())), held_width: holds.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
+        let sheets = Sheets {
+            textures: placed(self.vertex_textures.iter().map(|(slot, texture)| (*slot, Some((texture, texture.memory.bytes())))).collect()),
+            samplers: placed(self.vertex_samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
+        };
         let mut base = self.numbering.vertex;
         for start in (0..count).step_by(LANES) {
             for (register, system) in &self.vertex.code.systems {
@@ -76,7 +84,7 @@ impl Draw {
                     }
                 }
             }
-            machine.run(&Nothing);
+            machine.run(&sheets);
             base = base.wrapping_add(BATCH);
             let word = |register: usize, part: usize, lane: usize| {
                 let lanes = machine.outputs.get(register).and_then(|register| register.get(part));

@@ -7,6 +7,10 @@
 //!   外の一重は塗る。中は塗らず、矩形も返さない。
 //! - 縁の形があるのに辺も BF_MIDDLE も無ければ失敗する。
 
+mod draw;
+pub(crate) use self::draw::{read_sides, write_sides};
+pub use self::draw::{DrawEdge, Drawing, Fills, Rest};
+
 #[cfg(test)]
 mod tests;
 

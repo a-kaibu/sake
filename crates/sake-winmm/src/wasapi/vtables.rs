@@ -3,10 +3,10 @@
 //! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::client::{get_buffer, get_service, initialize, release_buffer, start, stop};
+use super::client::{get_service, initialize, start, stop};
 use super::pacer::set_event_handle;
 use super::outside::endpoints;
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -113,8 +113,8 @@ pub static IAUDIORENDERCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioRenderClient::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::GetBuffer", get_buffer)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::ReleaseBuffer", release_buffer)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::GetBuffer", narrow step(endpoints) render::GetBuffer)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::ReleaseBuffer", narrow step(endpoints) render::ReleaseBuffer)),
     ],
 };
 

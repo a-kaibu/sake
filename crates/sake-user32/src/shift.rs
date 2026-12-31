@@ -18,14 +18,13 @@ use sake_gdi32::regions::complexity;
 use sake_gdi32::surface::Area;
 use sake_user32_core::shift::{Scrolled, scrolled, Stride, copy_within};
 
-use crate::rects::rect_or_raise;
 use crate::cases::User32Case;
 use crate::desktop::desktop_rect;
 use crate::paint::own;
 use sake_user32_core::invalidate::update_sides;
 use crate::validate::change;
 use sake_user32_core::invalidate::Change;
-use crate::{Hwnd, User, family, imewnd, needs};
+use crate::{Hwnd, Rect, User, family, imewnd, needs};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -88,15 +87,17 @@ fn arguments(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, rects: 
         return Ok(Err(imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0))?));
     }
     own(ctx, api, hwnd.0)?;
+    let eip = ctx.at().eip;
     let mut found = [None; 2];
     for (slot, at) in found.iter_mut().zip(rects) {
         if at.get() == 0 {
             continue;
         }
-        let rect = match rect_or_raise(ctx, at)? {
-            Ok(rect) => rect,
-            Err(raise) => return Ok(Err(raise)),
-        };
+        let mut bytes = [0u8; 16];
+        if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()? {
+            return Ok(Err(Reply::Raise(access_violation(eip, fault))));
+        }
+        let rect = Rect::from_bytes(bytes);
         *slot = Some(Area { left: rect.left.into(), top: rect.top.into(), right: rect.right.into(), bottom: rect.bottom.into() });
     }
     Ok(Ok(found))

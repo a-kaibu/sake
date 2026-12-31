@@ -92,8 +92,7 @@ static void set(void) {
     shown(scene_number++, near_face, level);
     shown(scene_number++, near_face, deep);
     shown(scene_number++, near_face, side);
-    /* 正面の傾いた向きは、面の境目にちょうど乗る画素があるので描かない (docs/measured/d3d8.md)。 */
-    scene_number++;
+    shown(scene_number++, across, level);
     shown(scene_number++, across, deep);
     shown(scene_number++, small, level);
 }

@@ -9,6 +9,9 @@
 //!   DFCS_INACTIVE と DFCS_HOT で変わらない。
 //! - 縁の内側が空なら、塗ったうえで FALSE を返す。DFCS_ADJUSTRECT は内側の矩形を返す。
 
+mod draw;
+pub use self::draw::{DrawFrameControl, Picture};
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

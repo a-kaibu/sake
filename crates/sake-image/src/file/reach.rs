@@ -139,8 +139,6 @@ impl Scan {
 pub struct Extras {
     /// 色のプロファイル (JPEG の ICC と Exif、PNG の iCCP)。
     pub profile: bool,
-    /// 小さい絵 (JPEG の JFIF の見出しと Exif)。
-    pub thumbnail: bool,
 }
 
 impl Extras {
@@ -152,7 +150,7 @@ impl Extras {
         let mut rest = data.get(super::png::SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             match &[n0, n1, n2, n3] {
-                b"iCCP" | b"eXIf" => return Extras { profile: true, thumbnail: false },
+                b"iCCP" | b"eXIf" => return Extras { profile: true },
                 b"IDAT" | b"IEND" => break,
                 _ => {}
             }
@@ -182,9 +180,7 @@ impl Extras {
             let length = usize::from(u16::from_be_bytes([high, low])).max(2);
             let body = rest.get(4..length.saturating_add(2)).absent(Absent::PastEnd, &[]);
             match marker {
-                0xe0 if body.starts_with(b"JFIF\0") => found.thumbnail |= body.len() >= 14 && !body.iter().skip(12).take(2).any(|&side| side == 0),
-                0xe0 if body.starts_with(b"JFXX\0") => found.thumbnail = true,
-                0xe1 if body.starts_with(b"Exif\0") => found = Extras { profile: true, thumbnail: true },
+                0xe1 if body.starts_with(b"Exif\0") => found.profile = true,
                 0xe2 if body.starts_with(b"ICC_PROFILE\0") => found.profile = true,
                 _ => {}
             }

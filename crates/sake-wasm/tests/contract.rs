@@ -67,7 +67,7 @@ proptest! {
         prop_assert_eq!(Code::from_number(number), place.and_then(|at| Code::ALL.get(at)).copied());
     }
 
-    /// つなぎの表の欄は表の中で、相方は同じ組のもう一つ。上の 12 ビットだけが欄を決める。
+    /// つなぎの表の欄は表の中で、相方は同じ組のもう一つ。上の 14 ビットだけが欄を決める。
     #[test]
     fn a_link_slot_has_one_partner(eip in any::<u32>(), slot in any::<u32>()) {
         let place = link_slot(eip);
@@ -78,7 +78,7 @@ proptest! {
         // 乗算のハッシュを 16 ビットずつの筆算で。
         let (low, high) = (u64::from(eip & 0xFFFF), u64::from(eip >> 16));
         let product = low.saturating_mul(0x9E37_79B1).saturating_add((high.saturating_mul(0x79B1) & 0xFFFF) << 16) & 0xFFFF_FFFF;
-        prop_assert_eq!(u64::from(place), product >> 20);
+        prop_assert_eq!(u64::from(place), product >> 18);
     }
 
     /// 重なるのは、同じ番地が両方にあるときだけ (空の範囲はどれとも重ならない。番地は 32 ビットで回る)。
