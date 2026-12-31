@@ -1,5 +1,7 @@
 //! システムコールとスケジューラの呼び出し。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::userns::Global;
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
 use sake_files::store::Store;
@@ -42,7 +44,7 @@ impl<M: Machine> Processes<M> {
         self.load.advance(Passed { now, active });
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(memories, task, disk, told, clocks(host))?
         {
@@ -51,8 +53,9 @@ impl<M: Machine> Processes<M> {
         // (後ろのグループの端末の読み書きの判断に要る)
         task.process.orphaned = disk.files.controlling_terminal().is_some() && groups::orphaned(&self.members_alive(Some(task.process.member())), task.process.member().group);
         let mut memory = memories.of(task.placed.process)?;
+        let sole = self.tasks.population(task.process.number()) == 0;
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others, sole }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -65,7 +68,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Exit(code) => End::Exited(code),
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                self.replace(memories, task, input, *loaded, options)?;
+                self.replace(memories, task, (input, disk), *loaded, options)?;
                 return Ok(Step::Again);
             }
             calls::Outcome::Spawn(spawn) => {
@@ -116,13 +119,13 @@ impl<M: Machine> Processes<M> {
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Schedule(wanted) => {
-                let value = self.scheduler(memories, task, (wanted, request.number))?;
+                let value = self.scheduler(memories, task, disk, (wanted, request.number))?;
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others, sole }.interrupted(&request)?;
                 return Self::interrupted(memories, task, restarts, otherwise);
             }
         };
@@ -135,17 +138,17 @@ impl<M: Machine> Processes<M> {
     /// - 後: 実行の外のプロセス (番号 1 と始めの親) も指せる @test(processes_behave_like_linux)
     /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
-    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (wanted, call): (SchedulerCall, u32)) -> Result<u64, End> {
+    pub(super) fn scheduler<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &Disk<S>, (wanted, call): (SchedulerCall, u32)) -> Result<u64, End> {
         let caller = task.process.holder(task.thread, &task.own);
         Ok(match wanted {
-            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who }, &caller) {
+            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
                 Ok(which) => match priority::strongest(&self.holders(task), which) {
                     Ok(value) => value,
                     Err(errno) => failure(errno),
                 },
                 Err(errno) => failure(errno),
             },
-            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who }, &caller) {
+            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
                 Ok(which) => {
                     let niceness = Niceness::clamped(value);
                     let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
@@ -161,12 +164,12 @@ impl<M: Machine> Processes<M> {
                 }
                 Err(errno) => failure(errno),
             },
-            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
+            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
                 Ok(value) => value.into(),
                 Err(errno) => failure(errno),
             },
             // (値を確かめてから、相手を探す)
-            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who }, &caller)?))) {
+            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller)?))) {
                 Ok((wanted, which)) => {
                     let (changed, answer) = ioprio::assigned(&self.holders(task), caller.user, which);
                     for thread in changed {
@@ -231,4 +234,18 @@ impl<M: Machine> Processes<M> {
             }
         })
     }
+}
+
+/// `PRIO_USER`。
+const PRIO_USER: u32 = 2;
+/// `IOPRIO_WHO_USER`。
+const IOPRIO_WHO_USER: u32 = 3;
+
+/// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
+/// (対応の無い番号は、どの利用者も指さない)。
+fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
+    if !user || who == 0 {
+        return who;
+    }
+    disk.users.view(process).users.global(who).map(Global::number).absent(Absent::NotFound, u32::MAX)
 }

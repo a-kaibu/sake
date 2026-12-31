@@ -210,7 +210,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Command::Set(layout) => {
                 let record = self.read_all(at, msg::size(layout))?;
-                self.ipc.messages.configure(queue, msg::settings(layout, &record)?, by.caller, by.now.time)?;
+                self.ipc.messages.configure(queue, msg::settings(layout, &record)?, by.caller, self.view(), by.now.time)?;
                 Ok(0)
             }
             Command::Limits | Command::Usage => {
@@ -219,7 +219,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(highest.into())
             }
             Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) => {
-                let (answer, record) = self.ipc.messages.described(queue, command, by.caller)?;
+                let (answer, record) = self.ipc.messages.described(queue, command, by.caller, self.view())?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }

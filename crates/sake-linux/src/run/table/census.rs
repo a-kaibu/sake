@@ -1,5 +1,6 @@
 //! 表の全体を数え、並べる。
 
+use sake_linux_core::userns::Global;
 use sake_linux_core::groups::Waiter;
 use sake_linux_core::jobcontrol::Asked;
 use sake_linux_core::priority::{Holder, Niceness};
@@ -95,7 +96,7 @@ impl<C> Table<C> {
     }
 
     /// 利用者 `user` のスレッドに残っているシグナルの数。順番の来ているプロセスの、プロセスの列は呼ぶ側が数える。
-    pub(in crate::run) fn queued_by(&self, user: u32) -> u64 {
+    pub(in crate::run) fn queued_by(&self, user: Global) -> u64 {
         let mut queued = 0_u64;
         for slot in self.0.values() {
             for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {

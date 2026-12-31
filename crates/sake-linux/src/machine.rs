@@ -3,6 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
+use sake_linux_core::userns::Ids;
 use sake_linux_core::cpuinfo::Processor;
 use kome::ThreadId;
 use sake_core::host::Clock;
@@ -162,7 +163,7 @@ pub trait Machine {
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 置けたなら、CPU は Linux が関数へ入るときの状態 @test(handlers_run_like_linux)
     /// - 失敗: 変えうる cpu, memory — 枠の一部を書いた後で置けない
-    fn deliver(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End>;
+    fn deliver(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End>;
 
     /// システムコールの番号 `number` が関数から戻るものなら、その形。
     fn returning(number: u32) -> Option<Return>;

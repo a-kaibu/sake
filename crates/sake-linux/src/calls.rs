@@ -2,6 +2,8 @@
 //! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
 pub(crate) use self::signal::smallest_stack;
+use crate::thread::Living;
+use sake_linux_core::userns::View;
 use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
@@ -31,10 +33,10 @@ pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
-use crate::stack::Identity;
 use crate::thread::{ProcessState, Thread};
 
 mod call;
+mod userns;
 mod values;
 mod outcome;
 mod perform;
@@ -156,6 +158,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub notify: &'a mut Notifiers,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
+    /// 呼んだスレッドが、そのプロセスのただ一つのスレッドか。
+    pub(crate) sole: bool,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -187,13 +191,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
             return Err(Errno::BadAddress.into());
         }
-        let read = clone::arguments(&text, self.identity().user == 0).map_err(unmade)?;
+        let read = clone::arguments(&text, self.identity().user.number() == 0).map_err(unmade)?;
         Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at, read.tls))
     }
 
     /// 呼んだスレッドの識別。
-    pub(crate) const fn identity(&self) -> Identity {
+    pub(crate) const fn identity(&self) -> Living {
         self.process.identity(self.thread)
+    }
+
+    /// 呼んだプロセスから見た、利用者とグループの番号の対応。
+    pub(crate) fn view(&self) -> View {
+        self.disk.users.view(self.process.number())
     }
 
     /// 待つ前に写し終えた長さ。

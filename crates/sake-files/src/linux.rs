@@ -37,7 +37,7 @@ impl<S: Store> Files<S> {
         if found.slash {
             return Err(if directory { Refusal::IsDirectory } else { Refusal::NotDirectory }.into());
         }
-        self.tree.removable(found.parent, id, self.own.identity)?;
+        self.tree.removable(found.parent, id, self.own)?;
         if directory { Err(Refusal::IsDirectory.into()) } else { Ok((found.parent, name)) }
     }
 
@@ -53,7 +53,7 @@ impl<S: Store> Files<S> {
             Last::Program(_) | Last::Opened(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
-        self.tree.removable(found.parent, id, self.own.identity)?;
+        self.tree.removable(found.parent, id, self.own)?;
         if self.tree.is_mount_point(found.parent, id)? {
             return Err(Refusal::Busy.into());
         }
@@ -95,11 +95,11 @@ impl<S: Store> Files<S> {
         if target.node == Some(id) {
             return Ok(None);
         }
-        self.tree.removable(source.parent, id, self.own.identity)?;
+        self.tree.removable(source.parent, id, self.own)?;
         match target.node {
-            None => self.tree.enterable(target.parent, self.own.identity)?,
+            None => self.tree.enterable(target.parent, self.own)?,
             Some(over) => {
-                self.tree.removable(target.parent, over, self.own.identity)?;
+                self.tree.removable(target.parent, over, self.own)?;
                 match (directory, self.tree.is_directory(over)?) {
                     (true, false) => return Err(Refusal::NotDirectory.into()),
                     (false, true) => return Err(Refusal::IsDirectory.into()),
@@ -117,7 +117,7 @@ impl<S: Store> Files<S> {
         }
         if directory && source.parent != target.parent {
             // (`..` が変わる)
-            self.tree.permit(id, self.own.identity, WRITE)?;
+            self.tree.permit(id, self.own, WRITE)?;
         }
         Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node }))
     }

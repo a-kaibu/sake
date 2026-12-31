@@ -4,6 +4,7 @@ use sake_num::len64;
 
 use super::{Credentials, Found, Get, Ownership, Table};
 use crate::errno::Errno;
+use crate::userns::View;
 
 mod control;
 #[cfg(test)]
@@ -145,7 +146,7 @@ impl Segments {
                     return Err(Errno::Invalid);
                 }
                 if get.flags & HUGE != 0 {
-                    return Err(if caller.user == 0 { Errno::NoMemory } else { Errno::NotPermitted });
+                    return Err(if caller.user.number() == 0 { Errno::NoMemory } else { Errno::NotPermitted });
                 }
                 if get.flags & UNRESERVED == 0 && size > memory {
                     return Err(Errno::NoMemory);
@@ -255,7 +256,7 @@ impl Segments {
     pub fn lock(&mut self, id: u32, Locking { locked, lockable }: Locking, caller: Credentials) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
-        if locked && !lockable && caller.user != 0 {
+        if locked && !lockable && caller.user.number() != 0 {
             return Err(Errno::NotPermitted);
         }
         if locked {
@@ -271,10 +272,10 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限を替える @test(sake-linux-core ipc::shm::control::tests::states_round_trip_through_every_layout)
-    pub fn configure(&mut self, id: u32, to: Ownership, caller: Credentials, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, to: Ownership, caller: Credentials, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
-        entry.permission.hand_over(to)?;
+        entry.permission.hand_over(to, reader)?;
         entry.object.changed_time = now;
         Ok(())
     }

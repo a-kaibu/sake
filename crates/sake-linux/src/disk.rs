@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_linux_core::userns::table::Users;
 use sake_files::{HostListener, HostSocket, SocketName, Wire};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
@@ -59,6 +60,8 @@ pub struct Disk<S> {
     pub(crate) started: Time,
     /// 標準入力に届いた量の覚え。
     pub(crate) fed: Fed,
+    /// 利用者の名前空間。
+    pub(crate) users: Users,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -221,7 +224,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。
@@ -231,16 +234,6 @@ impl<S: Store> Disk<S> {
     /// - 後: ゲストが読める @test(sake-linux disk::tests::the_resolver_is_told)
     pub fn resolve_with(&mut self, contents: &[u8]) -> Answer<()> {
         self.files.supply(b"/etc/resolv.conf", SYSTEM, ACCOUNTS_MODE, contents)
-    }
-
-    /// 今のプロセスを写した、番号 `child` のプロセスのファイルを作り、`/proc` に見せる。
-    ///
-    /// # 契約
-    /// - 拒む: もう居る番号なら内部の食い違い
-    /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
-    pub(crate) fn fork(&mut self, child: Process) -> Answer<()> {
-        self.files.fork(child)?;
-        self.files.reveal(child, SYSTEM)
     }
 
     /// 記述子 `fd` の指す、外への口。
@@ -258,5 +251,6 @@ impl<S: Store> Disk<S> {
     }
 }
 
+mod users;
 #[cfg(test)]
 mod tests;

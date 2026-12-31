@@ -1,5 +1,6 @@
 //! プロセスの表: 番号ごとのプロセスの様子と、表を読むだけで決まる問い。
 
+use sake_linux_core::userns::Global;
 use sake_linux_core::jobcontrol::Change;
 use sake_ordered::BTreeMap;
 
@@ -169,7 +170,7 @@ pub(super) struct Held<'a, C> {
 /// 止まったか続いた子から受け取るもの。
 pub(super) struct Waited {
     pub(super) change: Change,
-    pub(super) user: u32,
+    pub(super) user: Global,
     pub(super) usage: Usage,
 }
 
@@ -220,13 +221,13 @@ fn defer<C>(threads: &BTreeMap<u32, Entry<C>>, pid: u32, thread: u32, signals: &
 }
 
 /// 利用者 `user` のスレッドなら、そのスレッドだけに残っているシグナルの数。
-const fn private_of(own: &Thread, signals: &Signals, user: u32) -> usize {
-    if own.user() == user { signals.private() } else { 0 }
+const fn private_of(own: &Thread, signals: &Signals, user: Global) -> usize {
+    if own.user().number() == user.number() { signals.private() } else { 0 }
 }
 
 /// 利用者 `user` のスレッドなら、残っているシグナルの数。
-const fn queued_of(own: &Thread, state: &ProcessState, signals: &Signals, user: u32) -> usize {
-    if own.user() == user { signals.queued(&state.handlers) } else { 0 }
+const fn queued_of(own: &Thread, state: &ProcessState, signals: &Signals, user: Global) -> usize {
+    if own.user().number() == user.number() { signals.queued(&state.handlers) } else { 0 }
 }
 
 /// プロセスの表。順番の来ているスレッドは、進める間は表から外れる。

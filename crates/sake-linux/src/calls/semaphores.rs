@@ -153,7 +153,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Command::Remove => self.ipc.semaphores.remove(set, by.caller)?,
             Command::Set(layout) => {
                 let record = self.read_all(argument, sem::size(layout))?;
-                self.ipc.semaphores.configure(set, layout.ownership(&record)?, by.caller, by.time)?;
+                self.ipc.semaphores.configure(set, layout.ownership(&record)?, by.caller, self.view(), by.time)?;
             }
             Command::Limits | Command::Usage => {
                 let (highest, record) = self.ipc.semaphores.limits(command == Command::Usage);
@@ -161,7 +161,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(highest.into());
             }
             Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) => {
-                let (answer, record) = self.ipc.semaphores.described(set, command, by.caller)?;
+                let (answer, record) = self.ipc.semaphores.described(set, command, by.caller, self.view())?;
                 self.write_all(argument, &record)?;
                 return Ok(answer.into());
             }

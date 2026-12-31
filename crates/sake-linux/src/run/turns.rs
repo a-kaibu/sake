@@ -1,5 +1,6 @@
 //! thread を一歩ずつ進め、止まった訳を処理する。
 
+use sake_linux_core::userns::Ids;
 use crate::mman::Layout;
 use super::broken;
 use super::ringing;
@@ -112,7 +113,7 @@ impl<M: Machine> Processes<M> {
                 }
                 Due::Catch(signal, cause) => {
                     let Some(cause) = ringing::delivered(&mut task.process, cause, host.now().nanos()) else { continue };
-                    if let Some(end) = Self::signalled(memories, task, signal, Some(cause))? {
+                    if let Some(end) = Self::signalled(memories, task, signal, Some(cause), disk.users.view(task.process.number()).users)? {
                         return Ok(Step::Over(end));
                     }
                 }
@@ -143,15 +144,15 @@ impl<M: Machine> Processes<M> {
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
                 let signal = if memory.past_file(at, access) { Signal::BUS } else { Signal::SEGMENTATION };
-                Self::failed(memories, task, signal)
+                Self::failed(memories, task, signal, disk.users.view(task.process.number()).users)
             }
-            Stop::Failed(signal) => Self::failed(memories, task, signal),
+            Stop::Failed(signal) => Self::failed(memories, task, signal, disk.users.view(task.process.number()).users),
         }
     }
 
     /// 命令の失敗のシグナル `signal` を配って、実行を続けるか終える。
-    pub(super) fn failed(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
-        match Self::signalled(memories, task, signal, None)? {
+    pub(super) fn failed(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal, users: Ids) -> Result<Step, End> {
+        match Self::signalled(memories, task, signal, None, users)? {
             Some(end) => Ok(Step::Over(end)),
             None => Self::resume(memories, task),
         }
@@ -163,11 +164,11 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: この CPU で移れない関数なら `Unsupported::Handler`
     /// - 後: ゲストの関数が受けるなら、次に実行するのは関数。受けないなら、シグナルでの終わり。枠を置けなければ SIGSEGV を配る @test(handlers_run_like_linux) @test(faults_end_with_the_same_signal_as_linux)
     /// - 失敗: 変えうる memories, task — 枠の一部を書いた後で終わる
-    pub(super) fn signalled(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>) -> Result<Option<End>, End> {
+    pub(super) fn signalled(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>, users: Ids) -> Result<Option<End>, End> {
         loop {
             let Some(caught) = task.signals.catch(&mut task.process.handlers, signal) else { return Ok(Some(End::Signaled(signal))) };
             let mut memory = memories.of(task.placed.process)?;
-            match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause)? {
+            match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause, users)? {
                 Delivered::Entered => {
                     task.signals.entered(&caught);
                     M::returned(&mut task.placed.cpu);

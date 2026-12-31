@@ -23,10 +23,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 成功するのは、名前空間を作らない `unshare` だけ @test(processes_behave_like_linux)
     pub(super) fn privileged(&mut self, wanted: Privileged, request: &super::Request) -> Result<u64, Failure> {
         let [first, second, third, _, fifth, _] = request.arguments;
-        if self.identity().user == 0 {
+        if self.identity().superuser() {
             return Err(Failure::Unsupported(Case::Administration));
         }
         match wanted {
+            // (名前空間の権限があれば根を替えられる。根の切り替えはまだ持たないので、扱わない使い方)
+            Privileged::ChangeRoot if self.capable() => return Err(Failure::Unsupported(Case::Administration)),
             Privileged::ChangeRoot => {
                 let name = self.name_at(first)?;
                 self.disk.files.searchable(Path::here(&name)).map_err(failure)?;
@@ -60,8 +62,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Privileged::Unshare => {
                 return match unshared(low32(first)) {
                     Unshared::Done => Ok(0),
+                    Unshared::Refused(Errno::NotPermitted) if self.capable() => Err(Failure::Unsupported(Case::Administration)),
                     Unshared::Refused(error) => Err(error.into()),
-                    Unshared::UserNamespace => Err(Failure::Unsupported(Case::Administration)),
+                    Unshared::UserNamespace { alone: false } => Err(Failure::Unsupported(Case::Administration)),
+                    Unshared::UserNamespace { alone: true } => self.unshare_user(),
                 };
             }
             Privileged::PivotRoot | Privileged::SwapOff | Privileged::Reboot | Privileged::HostName | Privileged::DomainName | Privileged::InitModule | Privileged::DeleteModule => {}

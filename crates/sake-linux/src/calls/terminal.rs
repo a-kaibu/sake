@@ -168,7 +168,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !connected {
             return Err(Errno::Io.into());
         }
-        let privileged = self.identity().user == 0;
+        let privileged = self.identity().superuser();
         match command {
             _ if job::about_jobs(command) => self.job_control(fd, terminal, command, at),
             // 特権があれば、TIOCCONS と TIOCVHANGUP は制御端末とコンソールを動かす。

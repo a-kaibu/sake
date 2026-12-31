@@ -1,5 +1,6 @@
 //! 子を待ち、終わりと停止を親へ知らせる。
 
+use sake_linux_core::userns::Global;
 use super::table;
 use super::ringing;
 use sake_files::store::Store;
@@ -10,7 +11,7 @@ use crate::groups::{self, Member};
 use sake_linux_core::jobcontrol;
 use sake_linux_core::waiting::{self, Found};
 use sake_linux_core::schedule::{self, Reap};
-use crate::stack::Identity;
+use crate::thread::Living;
 use crate::end::{End, Signal, state};
 use crate::machine::Machine;
 use crate::errno::Errno;
@@ -46,7 +47,7 @@ impl<M: Machine> Processes<M> {
                 if !kept {
                     self.tasks.remove(child);
                     task.process.account.children = task.process.account.children.joined(waited.3);
-                    disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+                    disk.forget(child).map_err(broken)?;
                 }
                 waited
             }
@@ -70,7 +71,7 @@ impl<M: Machine> Processes<M> {
             }
         }
         let Some(information) = wanted.information else { return Ok(Some(child.into())) };
-        let found = Found { code, process: child, user, status };
+        let found = Found { code, process: child, user: disk.users.view(task.process.number()).users.seen(user), status };
         Ok(Some(if Self::informed(memories, task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
     }
 
@@ -151,7 +152,7 @@ impl<M: Machine> Processes<M> {
         if kept {
             self.tasks.insert(pid, Slot::Zombie(Zombie { own, process: task.process, signals: task.signals, end }));
         } else if alive.is_some() {
-            disk.files.forget(sake_files::Process(pid)).map_err(broken)?;
+            disk.forget(pid).map_err(broken)?;
         }
         Ok(())
     }
@@ -165,7 +166,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 番号と利用者が `child` の子の変化 `change` を、その親に知らせる。
-    pub(super) fn notify(&mut self, caller: Option<&mut Task<M::Cpu>>, child: Identity, ticks: u32, change: jobcontrol::Change) {
+    pub(super) fn notify(&mut self, caller: Option<&mut Task<M::Cpu>>, child: Living, ticks: u32, change: jobcontrol::Change) {
         let (code, status) = change.child();
         let cause = Cause::Child { code, process: child.process, user: child.user, status, ticks };
         if let Some(task) = caller
@@ -267,7 +268,7 @@ impl<M: Machine> Processes<M> {
                 let Some(table::Held { state: held, entry: other }) = self.tasks.thread_mut(leader) else { continue };
                 // (カーネルが送るので、送ったプロセスは 0)
                 for signal in [Signal::HANG_UP, Signal::CONTINUE] {
-                    match other.strand.signals.post(&mut held.handlers, signal, Cause::Sent { process: 0, user: 0 }, Queue::Process) {
+                    match other.strand.signals.post(&mut held.handlers, signal, Cause::Sent { process: 0, user: Global::new(0) }, Queue::Process) {
                         Sent::Ends | Sent::Passed | Sent::Full => {}
                     }
                 }
@@ -291,7 +292,7 @@ impl<M: Machine> Processes<M> {
             };
             if ended == Some(pid) {
                 self.tasks.remove(child);
-                disk.files.forget(sake_files::Process(child)).map_err(broken)?;
+                disk.forget(child).map_err(broken)?;
             }
         }
         Ok(())

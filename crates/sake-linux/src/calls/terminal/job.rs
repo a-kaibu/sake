@@ -87,7 +87,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let controlling = self.disk.files.terminal_controlling(number);
         let value = match command {
             CLAIM => {
-                let privileged = identity.user == 0;
+                let privileged = identity.superuser();
                 let readable = self.disk.files.opened(fd).map_err(failure)?.access.reads();
                 if identity.process != identity.session || !readable && !privileged {
                     return Err(Errno::NotPermitted.into());

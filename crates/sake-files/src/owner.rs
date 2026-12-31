@@ -22,16 +22,24 @@ pub struct Ownership {
     pub group: Option<u32>,
 }
 
+impl Ownership {
+    /// 呼んだプロセスの利用者の名前空間に対応の無い番号を頼んだ欄の値。-1 は「変えない」なので、頼みには他に現れない。
+    pub const UNMAPPED: u32 = u32::MAX;
+}
+
 /// 特権の無い利用者 `caller` が、持ち主 `owner`・権限 `mode` のものへ `wanted` を頼んだ結果の、持ち主と権限。`directory` はディレクトリか。
 ///
 /// # 契約
-/// - 拒む: 持ち主を頼めば、持ち主が自分のものに今の持ち主を頼む他は `Refusal::NotPermitted`。グループを頼めば、持ち主が自分のグループか今のグループを頼む他も同じ
+/// - 拒む: 対応の無い番号は `Refusal::Invalid`。持ち主を頼めば、持ち主が自分のものに今の持ち主を頼む他は `Refusal::NotPermitted`。グループを頼めば、持ち主が自分のグループか今のグループを頼む他も同じ
 /// - 後: ディレクトリでなければ set-user-ID の印と、グループが実行できる set-group-ID の印 (持ち主のグループに属さなければ set-group-ID の印) を外す @test(sake-files owner::tests::only_the_owner_changes_ownership) @test(sake-linux processes_behave_like_linux)
 ///
 /// # Errors
 ///
 /// 許されなければ [`Refusal::NotPermitted`]。
 pub fn owned(owner: Identity, caller: Identity, mode: u16, directory: bool, wanted: Ownership) -> Result<(Identity, u16), Refusal> {
+    if wanted.user == Some(Ownership::UNMAPPED) || wanted.group == Some(Ownership::UNMAPPED) {
+        return Err(Refusal::Invalid);
+    }
     let own = owner.user == caller.user;
     if let Some(user) = wanted.user
         && !(own && user == owner.user)

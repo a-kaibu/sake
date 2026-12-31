@@ -73,7 +73,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     fn change_limit(&mut self, resource: u32, wanted: Limit) -> Result<(), Failure> {
-        let privileged = self.identity().user == 0;
+        let privileged = self.identity().superuser();
         match self.process.limits.set(resource, wanted, privileged) {
             Ok(()) => {}
             Err(Declined::Errno(errno)) => return Err(errno.into()),

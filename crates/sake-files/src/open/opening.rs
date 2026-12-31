@@ -159,7 +159,7 @@ impl<S: Store> Files<S> {
             Manner::Xnu => RIGHTS,
             Manner::Linux => RIGHTS | SET_USER | SET_GROUP | STICKY,
         };
-        let id = self.tree.create(&self.rules, self.own.identity, at, NewBody::File, mode & used & !self.own.mask)?;
+        let id = self.tree.create(&self.rules, self.own, at, NewBody::File, mode & used & !self.own.mask)?;
         if let Err(error) = self.store.create(id.get()) {
             self.tree.unname(parent, &named(last, Refusal::Exists)?, self.rules.reading)?;
             return Err(stored(error));

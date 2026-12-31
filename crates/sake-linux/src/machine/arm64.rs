@@ -1,5 +1,6 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use sake_linux_core::userns::Ids;
 use sake_linux_core::cpuinfo::{ARM_FEATURES, Processor};
 use kome::ThreadId;
 use sake_core::end::Broken;
@@ -146,7 +147,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok(())
     }
 
-    fn deliver(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: &Caught, _: Option<Cause>) -> Result<Delivered, End> {
+    fn deliver(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: &Caught, _: Option<Cause>, _: Ids) -> Result<Delivered, End> {
         Ok(Delivered::Refused)
     }
 

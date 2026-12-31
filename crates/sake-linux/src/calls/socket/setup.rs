@@ -22,7 +22,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.route_socket(asked);
         }
         if domain == socket::INTERNET {
-            let Some(made) = socket::internet(asked, self.identity().user == 0)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
+            let Some(made) = socket::internet(asked, self.identity().superuser())? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
             let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
             let opened = if made.kind == Kind::Datagram { self.disk.files.datagram_socket(status, made.close_on_exec) } else { self.disk.files.internet_socket(status, made.close_on_exec) };
             return opened.map(shown).map_err(failure);
@@ -60,7 +60,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if asked.domain == socket::INTERNET {
             // (組は作れない。作れないソケットの理由が先)
-            let made = socket::internet(asked, self.identity().user == 0)?;
+            let made = socket::internet(asked, self.identity().superuser())?;
             return Err(if made.is_some() { Errno::NotSupported.into() } else { Failure::Unsupported(Case::SocketFamily) });
         }
         let Some(made) = made? else { return Err(Failure::Unsupported(Case::SocketFamily)) };

@@ -10,11 +10,12 @@ use sake_linux_core::ioprio::IoPriority;
 
 use crate::errno::Errno;
 use crate::usage::Usage;
+use sake_linux_core::userns::{Global, Ids};
 use crate::stack::Identity;
 
 mod process;
 
-pub(crate) use self::process::ProcessState;
+pub(crate) use self::process::{Living, ProcessState};
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
 pub(crate) const NAME: usize = 16;
@@ -22,9 +23,6 @@ pub(crate) const NAME: usize = 16;
 const RECORD: u32 = 32;
 /// 届ける並びの番地の境。
 const ALIGNMENT: u64 = 32;
-/// 識別に使えない値 (-1)。
-const NOBODY: u32 = u32::MAX;
-
 /// やり直せる区間の届け。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Restartable {
@@ -36,10 +34,10 @@ struct Restartable {
 /// スレッドが自分について持つもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Thread {
-    /// ユーザー (実と実効は同じ)。
-    user: u32,
-    /// グループ (実と実効は同じ)。
-    group: u32,
+    /// ユーザー (実と実効は同じ)。始めの名前空間の番号。
+    user: Global,
+    /// グループ (実と実効は同じ)。始めの名前空間の番号。
+    group: Global,
     name: [u8; NAME],
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
@@ -68,15 +66,14 @@ fn field(text: &[u8]) -> [u8; NAME] {
     name
 }
 
-/// 使う人の番号を替えるときの、新しい番号。
+/// 使う人の番号を替えるときの、新しい番号。`wanted` は呼んだプロセスの名前空間の番号で、`ids` が始めの番号にする。
 ///
 /// # 契約
-/// - 拒む: 番号が -1 なら EINVAL、特権 (ユーザー 0) が無く、今と違う番号なら EPERM
-/// - 後: `wanted` @test(sake-linux thread::tests::only_the_superuser_changes_identity)
-const fn changed(now: u32, wanted: u32, privileged: bool) -> Result<u32, Errno> {
-    if wanted == NOBODY {
-        Err(Errno::Invalid)
-    } else if privileged || now == wanted {
+/// - 拒む: 対応の無い番号 (-1 を含む) なら EINVAL、特権が無く、今と違う番号なら EPERM
+/// - 後: `wanted` の指す始めの番号 @test(sake-linux thread::tests::only_the_superuser_changes_identity)
+const fn changed(now: Global, wanted: u32, ids: Ids, privileged: bool) -> Result<Global, Errno> {
+    let Some(wanted) = ids.global(wanted) else { return Err(Errno::Invalid) };
+    if privileged || now.number() == wanted.number() {
         Ok(wanted)
     } else {
         Err(Errno::NotPermitted)
@@ -90,7 +87,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default() }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -104,7 +101,7 @@ impl Thread {
     }
 
     /// ユーザーの番号。
-    pub(crate) const fn user(&self) -> u32 {
+    pub(crate) const fn user(&self) -> Global {
         self.user
     }
 
@@ -165,11 +162,10 @@ impl Thread {
     /// setuid(2)。実・実効・保存のユーザーはいつも同じ。
     ///
     /// # 契約
-    /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
+    /// - 拒む: 対応の無い番号なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
-    pub(crate) fn set_user(&mut self, user: u32) -> Result<u64, Errno> {
-        self.user = changed(self.user, user, self.user == 0)?;
+    pub(crate) fn set_user(&mut self, user: u32, ids: Ids, capable: bool) -> Result<u64, Errno> {
+        self.user = changed(self.user, user, ids, capable || self.user.number() == 0)?;
         Ok(0)
     }
 
@@ -178,9 +174,8 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
-    pub(crate) fn set_group(&mut self, group: u32) -> Result<u64, Errno> {
-        self.group = changed(self.group, group, self.user == 0)?;
+    pub(crate) fn set_group(&mut self, group: u32, ids: Ids, capable: bool) -> Result<u64, Errno> {
+        self.group = changed(self.group, group, ids, capable || self.user.number() == 0)?;
         Ok(0)
     }
 
@@ -242,14 +237,26 @@ mod tests {
         assert_eq!(&named(c"./0123456789abcdefgh"), b"0123456789abcde\0");
     }
 
+    fn user(thread: &mut Thread, wanted: u32) -> Result<u64, Errno> {
+        thread.set_user(wanted, Ids::Initial, false)
+    }
+
+    fn group(thread: &mut Thread, wanted: u32) -> Result<u64, Errno> {
+        thread.set_group(wanted, Ids::Initial, false)
+    }
+
+    fn numbers(living: Living) -> (u32, u32) {
+        (living.user.number(), living.group.number())
+    }
+
     #[test]
     fn only_the_superuser_changes_identity() {
         let mut thread = Thread::new(c"x", someone(5));
-        assert_eq!([thread.set_user(5), thread.set_user(0), thread.set_user(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
-        assert_eq!([thread.set_group(7), thread.set_group(0), thread.set_group(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
-        assert_eq!(ProcessState::new(someone(5)).identity(&thread), someone(5));
+        assert_eq!([user(&mut thread, 5), user(&mut thread, 0), user(&mut thread, u32::MAX)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
+        assert_eq!([group(&mut thread, 7), group(&mut thread, 0), group(&mut thread, u32::MAX)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
+        assert_eq!(numbers(ProcessState::new(someone(5)).identity(&thread)), (5, 7));
         let mut thread = Thread::new(c"x", someone(0));
-        assert_eq!([thread.set_group(9), thread.set_user(8), thread.set_user(0), thread.set_group(7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
-        assert_eq!(ProcessState::new(someone(0)).identity(&thread), Identity { user: 8, group: 9, process: 3, parent: 2, process_group: 2, session: 1 });
+        assert_eq!([group(&mut thread, 9), user(&mut thread, 8), user(&mut thread, 0), group(&mut thread, 7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
+        assert_eq!(numbers(ProcessState::new(someone(0)).identity(&thread)), (8, 9));
     }
 }

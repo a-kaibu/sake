@@ -1,0 +1,118 @@
+use proptest::prelude::*;
+
+use super::parse::extents;
+use super::table::{Credentials, Fork, Side, Touching, Users};
+use super::*;
+
+const OWN: Touching = Touching { actor: 10, target: 10 };
+const SOMEONE: Credentials = Credentials { user: Global::new(1000), group: Global::new(1000) };
+
+/// 利用者 1000 がプロセス 10 で作った名前空間。
+fn created() -> Users {
+    let mut users = Users::default();
+    assert_eq!(users.create(10, SOMEONE), Ok(()));
+    users
+}
+
+/// 名前空間を作って、番号 `inside` に利用者とグループを写したもの。
+fn mapped(inside: u32) -> Users {
+    let mut users = created();
+    let line = format!("{inside} 1000 1\n");
+    assert_eq!(users.write_setgroups(OWN, SOMEONE, b"deny"), Ok(()));
+    assert_eq!(users.write_map(OWN, SOMEONE, Side::User, line.as_bytes()), Ok(()));
+    assert_eq!(users.write_map(OWN, SOMEONE, Side::Group, line.as_bytes()), Ok(()));
+    users
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn accepted_extents_never_overlap(rows in proptest::collection::vec((0_u32..40, 0_u32..40, 1_u32..6), 1..5)) {
+        let lines: Vec<String> = rows.iter().map(|(first, lower, count)| format!("{first} {lower} {count}\n")).collect();
+        let text = lines.concat();
+        let disjoint = |pick: fn(&(u32, u32, u32)) -> u32| {
+            rows.iter().enumerate().all(|(index, one)| rows.iter().skip(index.saturating_add(1)).all(|other| pick(one).saturating_add(one.2) <= pick(other) || pick(other).saturating_add(other.2) <= pick(one)))
+        };
+        let apart = disjoint(|row| row.0) && disjoint(|row| row.1);
+        prop_assert_eq!(extents(text.as_bytes()).map(|found| found.len()), if apart { Ok(rows.len()) } else { Err(Errno::Invalid) });
+    }
+
+    #[test]
+    fn an_accepted_map_points_into_the_parent(first in 0_u32..5000, lower in 998_u32..1003, count in 1_u32..3) {
+        let mut users = created();
+        let line = format!("{first} {lower} {count}\n");
+        let answer = users.write_map(OWN, SOMEONE, Side::User, line.as_bytes());
+        let wanted = if lower == 1000 && count == 1 { Ok(()) } else { Err(Errno::NotPermitted) };
+        prop_assert_eq!(answer, wanted);
+        let seen = users.ids(10, Side::User).seen(SOMEONE.user);
+        prop_assert_eq!(seen, if wanted.is_ok() { first } else { OVERFLOW });
+        // (二度は書けない)
+        if wanted.is_ok() {
+            prop_assert_eq!(users.write_map(OWN, SOMEONE, Side::User, line.as_bytes()), Err(Errno::NotPermitted));
+        }
+    }
+
+    #[test]
+    fn setgroups_only_closes_before_the_group_map(now: bool, wanted: bool, written: bool) {
+        let answer = setgroups_change(Setgroups { allowed: now, groups_written: written }, wanted);
+        let allowed = if wanted { now } else { !written };
+        prop_assert_eq!(answer, if allowed { Ok(wanted) } else { Err(Errno::NotPermitted) });
+    }
+
+    #[test]
+    fn setgroups_words(allow: bool, tail in "[ \n]{0,2}") {
+        let word = if allow { "allow" } else { "deny" };
+        let text = format!("{word}{tail}");
+        let answer = setgroups_word(text.as_bytes());
+        prop_assert_eq!(answer, if text.len() < 8 { Ok(allow) } else { Err(Errno::Invalid) });
+        prop_assert_eq!(setgroups_word(b"x"), Err(Errno::Invalid));
+    }
+
+    #[test]
+    fn a_new_space_is_empty_and_capable(process in 2_u32..100) {
+        let mut users = Users::default();
+        prop_assert_eq!(users.create(process, SOMEONE), Ok(()));
+        prop_assert!(users.capable(process));
+        prop_assert_eq!(users.ids(process, Side::User), Ids::Mapped(None));
+        prop_assert_eq!(users.ids(process, Side::User).seen(SOMEONE.user), OVERFLOW);
+        // (対応の無い利用者は、さらに中へは作れない)
+        prop_assert_eq!(users.create(process, SOMEONE), Err(Errno::NotPermitted));
+        prop_assert_eq!(users.ids(process.saturating_add(1), Side::User), Ids::Initial);
+    }
+
+    #[test]
+    fn only_mapped_owners_are_overridden(inside in 0_u32..3) {
+        prop_assert_eq!(created().overridden(10), None);
+        prop_assert_eq!(mapped(inside).overridden(10), Some(SOMEONE));
+    }
+
+    #[test]
+    fn execution_keeps_capabilities_only_for_root(inside in 0_u32..3, child in 11_u32..20) {
+        let mut users = mapped(inside);
+        users.fork(Fork { parent: 10, child });
+        users.execute(child, SOMEONE.user);
+        prop_assert_eq!(users.capable(child), inside == 0);
+        prop_assert!(users.capable(10));
+    }
+
+    #[test]
+    fn a_map_is_read_from_the_parent_side(inside in 0_u32..100_000) {
+        let users = mapped(inside);
+        let line = format!("{inside:>10}       1000          1\n");
+        prop_assert_eq!(users.read_map(OWN, Side::User), line.clone().into_bytes());
+        prop_assert_eq!(users.read_map(Touching { actor: 1, target: 10 }, Side::User), line.into_bytes());
+        prop_assert_eq!(users.read_map(Touching { actor: 10, target: 1 }, Side::User), INITIAL_MAP.to_vec());
+    }
+
+    #[test]
+    fn a_number_comes_back_through_its_mapping(inside in 0_u32..100_000, asked in 0_u32..100_000) {
+        let ids = Ids::Mapped(Some(Mapping { inside, outside: SOMEONE.user }));
+        prop_assert_eq!(ids.global(asked), (asked == inside).then_some(SOMEONE.user));
+        prop_assert_eq!(ids.global(inside).map(|global| ids.seen(global)), Some(inside));
+        prop_assert_eq!(Ids::Initial.global(u32::MAX), None);
+        prop_assert_eq!(map_line(None, ids), Vec::<u8>::new());
+        let line = format!("{inside:>10} {inside:>10}          1\n");
+        prop_assert_eq!(map_line(Some(Mapping { inside, outside: SOMEONE.user }), ids), line.into_bytes());
+    }
+}

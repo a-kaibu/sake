@@ -4,6 +4,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Answer, Failure, Identity, NewGroup, Refusal, Rules};
 use crate::directory::Directory;
+use crate::processes::Own;
 use crate::name::Name;
 use crate::notice::{Change, Entry};
 use crate::times::Times;
@@ -14,7 +15,7 @@ use super::node::{Body, Found, Node, Origin};
 impl Tree {
     /// 名前の導いた、何も無い所に新しいものを置く。
     #[flux_rs::spec(fn(&mut Self, &Rules, Identity, Found, NewBody, u16) -> Result<NodeId, Failure>)]
-    pub(crate) fn create(&mut self, rules: &Rules, who: Identity, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
+    pub(crate) fn create(&mut self, rules: &Rules, who: Own, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
         let name = named(at.last, Refusal::Exists)?;
         let parent = self.node(at.parent)?;
         if parent.names == 0 {
@@ -22,16 +23,16 @@ impl Tree {
         }
         let (group, mode) = match rules.new_group {
             NewGroup::OfDirectory => (parent.owner.group, mode),
-            NewGroup::OfCreator if parent.mode & SET_GROUP == 0 => (who.group, mode),
+            NewGroup::OfCreator if parent.mode & SET_GROUP == 0 => (who.identity.group, mode),
             NewGroup::OfCreator => (parent.owner.group, match body {
                 NewBody::Directory => mode | SET_GROUP,
-                NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
+                NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.identity.group => mode & !SET_GROUP,
                 NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Fifo | NewBody::Socket | NewBody::Told(..) => mode,
             }),
         };
         self.permit(at.parent, who, WRITE)?;
         let (parent, directory) = (at.parent, matches!(body, NewBody::Directory));
-        let id = self.add((parent, name.clone()), body, Identity { user: who.user, group }, mode)?;
+        let id = self.add((parent, name.clone()), body, Identity { user: who.identity.user, group }, mode)?;
         self.tell_entry(parent, &name, directory, Entry::Created);
         Ok(id)
     }
@@ -76,7 +77,7 @@ impl Tree {
     }
 
     /// `parent` に新しい名前を入れてよいか (Linux の順)。
-    pub(crate) fn enterable(&self, parent: NodeId, who: Identity) -> Answer<()> {
+    pub(crate) fn enterable(&self, parent: NodeId, who: Own) -> Answer<()> {
         if self.node(parent)?.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
@@ -84,10 +85,10 @@ impl Tree {
     }
 
     /// `parent` の中の `id` の名前を外してよいか (Linux の順)。
-    pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Identity) -> Answer<()> {
+    pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Own) -> Answer<()> {
         self.permit(parent, who, WRITE)?;
         let parent = self.node(parent)?;
-        let own = who.user == parent.owner.user || who.user == self.node(id)?.owner.user;
+        let own = who.identity.user == parent.owner.user || who.identity.user == self.node(id)?.owner.user;
         if parent.mode & STICKY != 0 && !own { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
     }
 

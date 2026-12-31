@@ -105,20 +105,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(self.number.into())
             }
             Call::Parent => Ok(self.identity().parent.into()),
-            Call::User16 => Ok(narrow(self.identity().user).into()),
-            Call::Group16 => Ok(narrow(self.identity().group).into()),
-            Call::User => Ok(self.identity().user.into()),
-            Call::Group => Ok(self.identity().group.into()),
+            Call::User16 => Ok(narrow(self.view().users.seen(self.identity().user)).into()),
+            Call::Group16 => Ok(narrow(self.view().groups.seen(self.identity().group)).into()),
+            Call::User => Ok(self.view().users.seen(self.identity().user).into()),
+            Call::Group => Ok(self.view().groups.seen(self.identity().group).into()),
             Call::UserTriple16 => {
-                let [low, high, ..] = narrow(self.identity().user).to_le_bytes();
+                let [low, high, ..] = narrow(self.view().users.seen(self.identity().user)).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
             Call::GroupTriple16 => {
-                let [low, high, ..] = narrow(self.identity().group).to_le_bytes();
+                let [low, high, ..] = narrow(self.view().groups.seen(self.identity().group)).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
-            Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
-            Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
+            Call::UserTriple => self.triple([first, second, third], &self.view().users.seen(self.identity().user).to_le_bytes()),
+            Call::GroupTriple => self.triple([first, second, third], &self.view().groups.seen(self.identity().group).to_le_bytes()),
             Call::RobustList => robust::head(self.abi.longs(), second).map(|()| {
                 self.thread.guard(first);
                 0
@@ -149,10 +149,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::NewSession => return Ok(Outcome::Jobs(JobCall::Lead)),
             Call::ThreadKill => return thread_kill(None, first32, second32),
             Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
-            Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
-            Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
-            Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),
-            Call::SetGroup => self.thread.set_group(first32).map_err(Failure::from),
+            Call::SetUser16 => self.thread.set_user(widen(first32), self.view().users, self.disk.users.capable(self.process.number())).map_err(Failure::from),
+            Call::SetGroup16 => self.thread.set_group(widen(first32), self.view().groups, self.disk.users.capable(self.process.number())).map_err(Failure::from),
+            Call::SetUser => self.thread.set_user(first32, self.view().users, self.disk.users.capable(self.process.number())).map_err(Failure::from),
+            Call::SetGroup => self.thread.set_group(first32, self.view().groups, self.disk.users.capable(self.process.number())).map_err(Failure::from),
             Call::Random => self.random(first, second, third32),
             Call::OldLimit => self.limit(first32, second, i32::MAX.cast_unsigned().into()),
             Call::Limit => self.limit(first32, second, self.abi.width().last().get()),
@@ -174,6 +174,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Sleep => self.sleep(1, 0, first, Shape::Long),
             Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
+            // (対応を書けるのは自分の番号だけで、グループの対応の前に `setgroups` を禁じるので、許される名前空間は無い)
+            Call::SetGroups => if self.identity().superuser() { Err(Failure::Unsupported(Case::Administration)) } else { Err(Errno::NotPermitted.into()) },
             Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
             Call::Futex(shape) => self.futex(first, second32, third32, fourth, low32(sixth), shape),

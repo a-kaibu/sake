@@ -107,7 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Command::Set => {
                 let record = self.read_all(at, shm::size(layout))?;
-                self.ipc.segments.configure(segment, layout.ownership(&record)?, caller, by.time)?;
+                self.ipc.segments.configure(segment, layout.ownership(&record)?, caller, self.view(), by.time)?;
                 Ok(0)
             }
             Command::Lock | Command::Unlock => {
@@ -127,7 +127,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(highest.into())
             }
             Command::Stat | Command::ByPlace | Command::AnyByPlace => {
-                let (answer, record) = self.ipc.segments.described(segment, command, layout, caller)?;
+                let (answer, record) = self.ipc.segments.described(segment, command, layout, caller, self.view())?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }

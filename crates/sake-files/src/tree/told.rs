@@ -31,8 +31,21 @@ pub enum Told {
     Statistics,
     /// AF_UNIX のソケットの並び (`/proc/<番号>/net/unix`)。先頭から読むときに作る。
     LocalSockets,
+    /// 利用者の名前空間の番号の対応 (`/proc/<番号>/uid_map` など)。先頭から読むときに作り、書くと対応が決まる。
+    IdMap(Process, IdFile),
     /// 動いている間は変わらないもの。
     Fixed(Fixed),
+}
+
+/// 番号の対応のファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdFile {
+    /// `uid_map`。
+    Users,
+    /// `gid_map`。
+    Groups,
+    /// `setgroups`。
+    Setgroups,
 }
 
 /// 繋がっている所の並びの形。

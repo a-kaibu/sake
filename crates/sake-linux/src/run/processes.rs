@@ -100,7 +100,7 @@ impl<M: Machine> Processes<M> {
                     state.handlers.reset();
                 }
                 let child = Strand { placed, own, signals: parent.signals.forked(), lease };
-                disk.fork(sake_files::Process(pid)).map_err(broken)?;
+                disk.fork(parent.process.number(), pid).map_err(broken)?;
                 self.tasks.insert(pid, Slot::Live(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) }));
             }
         }

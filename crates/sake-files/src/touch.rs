@@ -73,7 +73,7 @@ impl<S: Store> Files<S> {
             if touch != Touch::NOW {
                 return Err(Refusal::NotPermitted.into());
             }
-            self.tree.permit(id, self.own.identity, WRITE)?;
+            self.tree.permit(id, self.own, WRITE)?;
         }
         self.tree.touch(reached, touch, self.rules.reading)
     }

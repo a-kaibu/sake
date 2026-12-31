@@ -74,8 +74,11 @@ pub enum Unshared {
     Done,
     /// 断る。
     Refused(Errno),
-    /// 利用者の名前空間を作る (識別と権限が変わる)。
-    UserNamespace,
+    /// 利用者の名前空間を作る (識別と権限が変わる)。`alone` は、他の種類の名前空間を頼んでいないか。
+    UserNamespace {
+        /// 他の種類を頼んでいないか。
+        alone: bool,
+    },
 }
 
 /// 一つのスレッドだけのプロセスが、特権なしに `unshare` した結果。
@@ -87,7 +90,7 @@ pub const fn unshared(flags: u32) -> Unshared {
     if flags & !(NEW_USER | NAMESPACES | SHARED) != 0 {
         Unshared::Refused(Errno::Invalid)
     } else if flags & NEW_USER != 0 {
-        Unshared::UserNamespace
+        Unshared::UserNamespace { alone: flags & NAMESPACES == 0 }
     } else if flags & NAMESPACES != 0 {
         Unshared::Refused(Errno::NotPermitted)
     } else {

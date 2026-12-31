@@ -8,6 +8,31 @@ use sake_linux_core::{posix_timer::Alarms, signals::ProcessSignals};
 use crate::usage::Account;
 use crate::stack::Identity;
 use super::Thread;
+use sake_linux_core::userns::Global;
+
+/// 動いているスレッドの識別。利用者とグループは始めの名前空間の番号で、ゲストへは名前空間の番号に言い換えて出す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Living {
+    /// ユーザー (実と実効は同じ)。
+    pub(crate) user: Global,
+    /// グループ (実と実効は同じ)。
+    pub(crate) group: Global,
+    /// プロセスの番号。
+    pub(crate) process: u32,
+    /// 親のプロセスの番号。
+    pub(crate) parent: u32,
+    /// プロセスグループ。
+    pub(crate) process_group: u32,
+    /// セッション。
+    pub(crate) session: u32,
+}
+
+impl Living {
+    /// 始めの名前空間の特権の利用者か (作った名前空間の中の権限は含まない)。
+    pub(crate) const fn superuser(&self) -> bool {
+        self.user.number() == 0
+    }
+}
 
 /// プロセスが持つもの。同じプロセスのスレッドは一つを分け合う。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,8 +78,8 @@ impl ProcessState {
     }
 
     /// スレッド `thread` の識別。
-    pub(crate) const fn identity(&self, thread: &Thread) -> Identity {
-        Identity { user: thread.user, group: thread.group, process: self.process, parent: self.parent, process_group: self.process_group, session: self.session }
+    pub(crate) const fn identity(&self, thread: &Thread) -> Living {
+        Living { user: thread.user, group: thread.group, process: self.process, parent: self.parent, process_group: self.process_group, session: self.session }
     }
 
     /// このプロセスの、グループの判断に要るもの。
@@ -64,7 +89,7 @@ impl ProcessState {
 
     /// このプロセスの番号 `number` のスレッド `thread` の、nice 値の判断に要るもの。`PRIO_PROCESS` は番号でスレッドを指す。
     pub(crate) const fn holder(&self, number: u32, thread: &Thread) -> Holder {
-        Holder { process: number, group: self.process_group, user: thread.user, niceness: thread.niceness, io: thread.io }
+        Holder { process: number, group: self.process_group, user: thread.user.number(), niceness: thread.niceness, io: thread.io }
     }
 
     /// 実行するファイルが入れ替わる。
