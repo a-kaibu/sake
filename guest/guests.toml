@@ -10466,6 +10466,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dtone"
+about = "Direct2D の色を変えるエフェクトと Blend を DrawImage するゲスト (`guest/d2dtone.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
