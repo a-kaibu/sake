@@ -87,7 +87,9 @@ impl LazyOp {
     /// - 後: code の逆 @test(lazy_codes_round_trip)
     #[must_use]
     pub fn from_code(code: u32) -> Option<LazyOp> {
-        LazyOp::ALL.into_iter().find(|op| op.code() == code)
+        // 番号は 1 からの並びの位置なので、探さずに引く。
+        let at = usize::try_from(code.checked_sub(1)?).ok()?;
+        LazyOp::ALL.get(at).copied()
     }
 
     /// 遅延したフラグを作った EFLAGS: `prior` の決めないビットはそのまま、決めるビットは参照実行器の alu の値。
