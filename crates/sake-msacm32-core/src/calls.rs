@@ -1,7 +1,8 @@
 //! 開いているものの表とゲストのメモリだけで答える関数。
 
 use sake_winapi::args::{AcmHandle, Flags};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR};
@@ -70,17 +71,17 @@ pub fn stream_reset(handles: &mut Handles, (handle, flags): (AcmHandle, Flags)) 
 /// # Errors
 ///
 /// 書けない出力先は、扱わない使い方。
-pub fn driver_id(mut view: Naming<'_>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Answer, Halt> {
+pub fn driver_id(mut view: Naming<'_>, (object, out, flags): (AcmHandle, HandleOut, Flags)) -> Result<Answer, Halt> {
     let handles = view.handles;
     let Some(id) = handles.own_id(object.0).or_else(|| handles.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else {
         return Ok(Answer::new(INVALHANDLE));
     };
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(Answer::new(INVALPARAM));
     }
     if flags.0 != 0 {
         return Ok(Answer::new(INVALFLAG));
     }
-    refuse_fault(view.guest.write(out, &id.to_le_bytes()), Msacm32Case::UnwritableOut)?;
+    refuse_fault(view.guest.write(out.at(), &out.encoded(id)), Msacm32Case::UnwritableOut)?;
     Ok(Answer::new(NOERROR))
 }
