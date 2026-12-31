@@ -95,6 +95,8 @@ static void picture(void) {
     HDC dc;
     int x, y, width, height;
     DWORD colors[8];
+    DWORD others[10];
+    int found = 0;
     int i;
     for (i = 0; i < 8; i++) {
         colors[i] = GetSysColor(INDICES[i]);
@@ -118,6 +120,16 @@ static void picture(void) {
                         break;
                     }
                 }
+                if (letter == '?') {
+                    for (i = 0; i < found && others[i] != color; i++) {
+                    }
+                    if (i == found && found < 10) {
+                        others[found++] = color;
+                    }
+                    if (i < found) {
+                        letter = (char)('A' + i);
+                    }
+                }
             }
             if (letter != last && run != 0) {
                 char text[8];
@@ -133,6 +145,13 @@ static void picture(void) {
             last = letter;
             run++;
         }
+        put("\r\n");
+    }
+    for (i = 0; i < found; i++) {
+        put("  color ");
+        put_hex((DWORD)('A' + i));
+        put("=");
+        put_hex(others[i]);
         put("\r\n");
     }
     ReleaseDC(list, dc);
@@ -271,6 +290,22 @@ static void advance(void) {
         break;
     case 16:
         picture();
+        /* 一文字の項目を続けて足して、どこで最後のエラーが 0 になるかを見る。 */
+        for (i = 0; i < 40; i++) {
+            add("x");
+        }
+        ask("resetcontent", 0x0184u, 0, 0);
+        for (i = 0; i < 4; i++) {
+            add("a long string which needs more room than the others do");
+        }
+        /* データの有る項目と無い項目の削除で、親に WM_DELETEITEM が届くか。 */
+        ask("setitemdata", 0x019au, 1, 55);
+        ask("deletestring", 0x0182u, 0, 0);
+        ask("deletestring", 0x0182u, 0, 0);
+        ask("deletestring", 0x0182u, 0, 0);
+        ask("resetcontent", 0x0184u, 0, 0);
+        break;
+    case 17:
         EndDialog(dialog, 7);
         break;
     default:
