@@ -71,8 +71,10 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Toolbar | SystemClass::Rebar => (crate::sysclass::TOOLBAR_STYLE, crate::sysclass::TOOLBAR_BACKGROUND),
         // CS_GLOBALCLASS | CS_DBLCLKS | CS_VREDRAW (guest/statusbar.golden)。
         SystemClass::StatusBar => (crate::sysclass::TOOLBAR_STYLE | 1, crate::sysclass::TOOLBAR_BACKGROUND),
-        // CS_GLOBALCLASS (guest/comboex.golden の class style。ツールチップは comctl32 のクラスはどのモジュールからも作れる)。
-        SystemClass::ComboBoxEx | SystemClass::ToolTip => (0x4000, 0),
+        // CS_GLOBALCLASS (guest/comboex.golden の class style と class brush、ブラシは COLOR_WINDOW + 1)。
+        SystemClass::ComboBoxEx => (0x4000, 6),
+        // CS_GLOBALCLASS (ツールチップは comctl32 のクラスはどのモジュールからも作れる)。
+        SystemClass::ToolTip => (0x4000, 0),
         // CS_GLOBALCLASS | CS_DBLCLKS (guest/treeview.golden の class style)。
         SystemClass::TreeView => (0x4008, 0),
         // CS_PARENTDC: これらの子の DC は親のクライアントで切り抜く (Windows 実機 docs/measured/user32.md)。
