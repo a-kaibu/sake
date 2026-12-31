@@ -12,8 +12,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 pub use arrays::{
-    GetArray, GetVectorArray, SetArray, SetVectorArray,
-};
+    GetArray, GetVectorArray, SetArray, SetVectorArray, Elements, ReadArray, Reading};
 pub use matrices::{
     GetMatrix, GetMatrixArray, GetMatrixPointerArray, SetMatrix, SetMatrixArray, SetMatrixPointerArray, Straight, Transposed,
 };

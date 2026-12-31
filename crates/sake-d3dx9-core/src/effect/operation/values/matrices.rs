@@ -7,7 +7,7 @@ use sake_winapi::args::{ComObject, Handle, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Target, assign, done, invalid, kind, pointed, read, stored, target, word_at, write};
+use super::{Elements, Reading, Target, assign, done, invalid, kind, pointed, read, stored, target, word_at, write};
 use crate::effect::operation::{Begun, Function, Screen};
 use crate::effect::values::{Kind, convert};
 
@@ -168,10 +168,8 @@ impl<W: Way> Function for GetMatrix<W> {
 #[derive(Debug)]
 pub struct GetMatrixArray<W>(PhantomData<W>);
 
-impl<W: Way> Function for GetMatrixArray<W> {
-    type Args = (ComObject, Handle, Va, Number);
-
-    fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Self::Args) -> Result<Begun, Halt> {
+impl<W: Way> Elements for GetMatrixArray<W> {
+    fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         match matrices(target(screen, this, handle)?, Some(count)) {
             Some(found) => get(screen, this, found, &Source::Array(out), count, W::TRANSPOSED),
             None => Ok(invalid()),
@@ -183,10 +181,8 @@ impl<W: Way> Function for GetMatrixArray<W> {
 #[derive(Debug)]
 pub struct GetMatrixPointerArray<W>(PhantomData<W>);
 
-impl<W: Way> Function for GetMatrixPointerArray<W> {
-    type Args = (ComObject, Handle, Va, Number);
-
-    fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Self::Args) -> Result<Begun, Halt> {
+impl<W: Way> Elements for GetMatrixPointerArray<W> {
+    fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         match matrices(target(screen, this, handle)?, Some(count)) {
             Some(found) => get(screen, this, found, &Source::Pointers(out), count, W::TRANSPOSED),
             None => Ok(invalid()),

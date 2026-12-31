@@ -1620,17 +1620,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -1654,17 +1654,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -1690,17 +1690,17 @@ SetIntArray 0 = 0x00000000
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -1724,17 +1724,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -1758,17 +1758,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -1793,17 +1793,17 @@ SetIntArray 0 = 0x00000000
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5101,17 +5101,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5135,17 +5135,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5169,17 +5169,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5208,13 +5208,13 @@ GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5241,7 +5241,7 @@ SetIntArray 0 = 0x00000000
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x00000000
   
@@ -5275,17 +5275,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5797,17 +5797,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5831,17 +5831,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5865,17 +5865,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5899,17 +5899,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5933,17 +5933,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   
@@ -5967,17 +5967,17 @@ SetIntArray 0 = 0x8876086c
   
 GetIntArray 0 = 0x00000000
   
-GetVectorArray 0 = 0x8876086c
+GetVectorArray 0 = 0x00000000
   
 SetMatrixArray 0 = 0x8876086c
   
-GetMatrixArray 0 = 0x8876086c
+GetMatrixArray 0 = 0x00000000
   
-GetMatrixPointerArray 0 = 0x8876086c
+GetMatrixPointerArray 0 = 0x00000000
   
-GetMatrixTransposeArray 0 = 0x8876086c
+GetMatrixTransposeArray 0 = 0x00000000
   
-GetMatrixTransposePointerArray 0 = 0x8876086c
+GetMatrixTransposePointerArray 0 = 0x00000000
   
 GetVectorArray 3 = 0x8876086c
   

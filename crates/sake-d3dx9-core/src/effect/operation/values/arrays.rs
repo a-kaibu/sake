@@ -28,19 +28,42 @@ impl<T: Typed> Function for SetArray<T> {
     }
 }
 
-/// ID3DXEffect::GetBoolArray、GetIntArray、GetFloatArray。
+/// 配列の読み出しの中身。`count` は 0 でない。
+pub trait Elements {
+    /// `handle` の値を `out` に `count` だけ書く。
+    ///
+    /// # Errors
+    ///
+    /// 呼び出し側の場所か効果が、測っていない形。
+    fn read(screen: &mut Screen<'_>, args: Reading) -> Result<Begun, Halt>;
+}
+
+/// 配列の読み出しの引数。効果、ハンドル、書き先、数。
+pub type Reading = (ComObject, Handle, Va, Number);
+
+/// ID3DXEffect の Get*Array。数が 0 なら、ハンドルが指すものを見ずに成功する (guest/d3dxfxset.c の edges)。
 #[derive(Debug)]
-pub struct GetArray<T>(PhantomData<T>);
+pub struct ReadArray<E>(PhantomData<E>);
 
-impl<T: Typed> Function for GetArray<T> {
-    type Args = (ComObject, Handle, Va, Number);
+impl<E: Elements> Function for ReadArray<E> {
+    type Args = Reading;
 
-    fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Self::Args) -> Result<Begun, Halt> {
-        // 0 語の読みは、ハンドルが指すものを見ずに成功する (guest/d3dxfxset.c の edges)。
+    fn begin(screen: &mut Screen<'_>, args: Self::Args) -> Result<Begun, Halt> {
+        let (this, _, _, Number(count)) = args;
         if count == 0 {
             screen.effect(this)?;
             return Ok(done());
         }
+        E::read(screen, args)
+    }
+}
+
+/// ID3DXEffect::GetBoolArray、GetIntArray、GetFloatArray。
+#[derive(Debug)]
+pub struct GetArray<T>(PhantomData<T>);
+
+impl<T: Typed> Elements for GetArray<T> {
+    fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         let Some((found, from)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
         let values = stored(screen.effect(this)?, &found)?.to_vec();
         for index in found.shape.visited(count) {
@@ -83,10 +106,8 @@ impl Function for SetVectorArray {
 #[derive(Debug)]
 pub struct GetVectorArray;
 
-impl Function for GetVectorArray {
-    type Args = (ComObject, Handle, Va, Number);
-
-    fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Self::Args) -> Result<Begun, Halt> {
+impl Elements for GetVectorArray {
+    fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         let Some((found, from)) = vectors(target(screen, this, handle)?, count) else { return Ok(invalid()) };
         let columns = found.shape.columns.min(4);
         let values = stored(screen.effect(this)?, &found)?.to_vec();
