@@ -29,6 +29,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use sake_kernel32_core::counts::Word as Halves;
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Flags, Hinstance};
@@ -533,12 +534,12 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
     let symbol = named_ordinal(&stem, symbol);
     let leaves = ctx.core().leaves;
     let (found, text, unmeasured) = match &symbol {
-        Symbol::Name(text) => (table_symbol(leaves, &stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Symbol::Ordinal(ordinal) => (nameless_symbol(leaves, &stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
+        Symbol::Name(text) => (table_symbol(leaves, &stem, &symbol, text), Cow::Borrowed(text.as_str()), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(leaves, &stem, *ordinal), Cow::Owned(format!("#{ordinal}")), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
     let target = match found {
         Lookup::Api(spec) => needs::Entry::Api(spec),
-        Lookup::Missing => needs::Entry::Missing { module: module_file(&stem), symbol: text },
+        Lookup::Missing => needs::Entry::Missing { module: module_file(&stem), symbol: text.into_owned() },
         // コモンコントロール版 6 は 5.82 に無い関数 (TaskDialogIndirect など) も export する。その表は測っていない。
         Lookup::Absent if stem == "comctl32" && crate::manifest::common_controls(ctx)?.version6 => return Err(unmeasured),
         Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
@@ -594,11 +595,10 @@ enum Lookup<S> {
 /// # 契約
 /// - 後: Windows が export し互換層の表に在れば `Api`、互換層に無ければ `Missing`、Windows が export しなければ `Absent`、
 ///   export を測っていない DLL は `Unmeasured` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-fn table_symbol(leaves: Shelf, stem: &str, name: &str) -> Lookup<&'static Api> {
-    let symbol = Symbol::Name(name.to_owned());
+fn table_symbol(leaves: Shelf, stem: &str, symbol: &Symbol, name: &str) -> Lookup<&'static Api> {
     let own = sake::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(sake::win::api::Dll::Kernel32) } else { own };
-    let spec = served.and_then(|dll| leaves.find_symbol(dll, &symbol));
+    let spec = served.and_then(|dll| leaves.find_symbol(dll, symbol));
     // 互換層だけの DLL は Windows に無く、互換層の表がそのまま export。
     let exported = match own {
         Some(dll) if dll.is_hosted() => Some(spec.is_some()),
