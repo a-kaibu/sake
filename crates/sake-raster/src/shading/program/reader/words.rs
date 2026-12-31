@@ -158,12 +158,10 @@ impl Recipe {
     /// - 後: 宣言をシェーダーに書いた @test(the_used_shaders_are_read)
     pub(super) fn declare(&mut self, declared: Declared) -> Option<()> {
         match declared {
-            Declared::View(slot, stacked) => {
+            Declared::View(slot, form) => {
                 let slot = u32::try_from(slot).ok()?;
                 self.views.push(slot);
-                if stacked {
-                    self.stacked.push(slot);
-                }
+                self.forms.push((slot, form));
             }
             Declared::Buffer(slot, count) => self.buffers.push((u32::try_from(slot).ok()?, u32::try_from(count).ok()?)),
             Declared::Picker(slot) => self.pickers.push(u32::try_from(slot).ok()?),

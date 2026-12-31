@@ -161,3 +161,15 @@ pub const fn unfit(compared: bool, reduction: Reduction, texels: Option<Texels>)
     }
     None
 }
+
+/// 3D テクスチャを標本できない組み合わせ。実機と答えを比べていない、塊に縮めた形と、重み付きの混ぜと異方性でない取り方だけでない取り方。
+///
+/// # 契約
+/// - 後: 塊に縮めた形は [`Unfit::Texture`]、重み付きの混ぜでないか異方性の取り方は [`Unfit::Sampler`]、他は `None` @test(volumes_take_only_the_measured_samplers)
+#[must_use]
+pub fn unfit_volume(texels: Texels, sampler: &Sampler) -> Option<Unfit> {
+    if matches!(texels, Texels::Packed(_)) {
+        return Some(Unfit::Texture);
+    }
+    (!matches!(sampler.reduction, Reduction::Weighted) || sampler.anisotropy > 1).then_some(Unfit::Sampler)
+}
