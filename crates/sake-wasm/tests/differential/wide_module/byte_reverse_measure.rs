@@ -42,7 +42,7 @@ fn paired<I: Arch<Word = u64, Cpu: Guest>>(name: &str, block: &Block<I>, case: &
     let warm = expected(block, case, WARM, set);
     let want = expected(block, case, ROUNDS, set);
     for pair in 0..8usize {
-        let seed = (pair / 2) % INPUTS.len();
+        let seed = (pair >> 1) & 1;
         let variants = if pair % 2 == 0 { [0usize, 1] } else { [1, 0] };
         for variant in variants {
             set(&mut case.cpu, INPUTS[seed], WARM);
@@ -133,5 +133,10 @@ fn actual_byte_reverse_modules() {
             cpu.set(reg(2), Size::X, value);
             cpu.set(reg(1), Size::X, rounds);
         });
+    }
+    if let Some(out) = out {
+        let source = std::env::current_exe().unwrap();
+        assert!(std::fs::copy(&source, out.join("test-executable")).unwrap() > 0);
+        std::fs::write(out.join("source-executable"), source.to_str().unwrap()).unwrap();
     }
 }

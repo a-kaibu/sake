@@ -6,7 +6,6 @@
 pub(super) mod early;
 pub(super) mod early_draw;
 pub(super) mod view;
-pub(crate) mod backdrop;
 mod draw;
 mod image;
 pub(super) mod execute;
@@ -19,7 +18,7 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
+pub(super) use self::draw::{draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::vb::{draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
 
 use super::Device7 as Device7State;
@@ -27,16 +26,9 @@ use sake::end::End;
 use sake::win::kernel32::vm::ended;
 use crate::ddraw::Ddraw;
 
-pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     ddraw.device7(this).map_err(|halt| ended(api, halt))
-}
-
-/// レンダーステートと DrawPrimitive を測った、RGB Emulation か MMX か HAL の IDirect3DDevice7 のオブジェクトを読む。
-pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
-    ddraw.measured7(this).map_err(|halt| ended(api, halt))
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。

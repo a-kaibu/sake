@@ -5,25 +5,17 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
-use sake::win::args::{Psid, SidKind};
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use crate::Advapi32;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake_winapi::args::{Psid, SidKind};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt};
+
+use super::memory::{place, read_valid};
+use super::{HEAD, MOST_SUB_AUTHORITIES, REVISION, len as sid_len};
 use crate::cases::Advapi32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-
-use super::{HEAD, REVISION, sid_len};
-use super::memory::{MOST_SUB_AUTHORITIES, place_sid, read_valid};
-
-/// 決まった SID の関数。
-pub static APIS: [Api; 2] = [
-    api!(Advapi32, "CreateWellKnownSid", portable create_well_known_sid),
-    api!(Advapi32, "IsWellKnownSid", portable is_well_known_sid),
-];
 
 /// 種類の SID の決まり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -236,56 +228,50 @@ fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
     }
 }
 
+/// `CreateWellKnownSid(種類, 領域の SID, SID, 大きさ)`。
+///
 /// # 契約
-/// - 拒む: 大きさの足りる NULL の入れ物は `Unsupported`。大きさと入れ物に触れなければ access violation の返事
-/// - 後: 領域が NULL でなく、読めないか正しくないか、[`made`] が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidKind, Psid, Psid, Va)) -> Result<Reply, End>)]
-fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (SidKind, Psid, Psid, Va)) -> Result<Reply, End> {
-    let domain = Va::new(domain.0);
-    let sid = Va::new(sid.0);
-    const API: &str = "CreateWellKnownSid";
-    let room = match ctx.read_or_raise::<u32>(size)? {
-        Ok(room) => room,
-        Err(reply) => return Ok(reply),
-    };
-    let base = if domain.get() == 0 {
+/// - 拒む: 大きさの足りる NULL の入れ物。触れられない大きさと入れ物は `Fault`
+/// - 後: 領域が NULL でなく、読めないか正しくないか、その種類の SID が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ
+///   要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない
+///   @test(a_made_sid_is_of_its_kind) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn create_well_known_sid(mut guest: Guest<'_>, (kind, domain, sid, size): (SidKind, Psid, Psid, Va)) -> Result<Answer, Halt> {
+    let [room] = guest.words(size)?;
+    let base = if domain.0 == 0 {
         None
     } else {
-        let Some(base) = read_valid(ctx, domain)? else {
-            return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-        };
+        let Some(base) = read_valid(&mut guest, domain)? else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)) };
         Some(base)
     };
-    let Some(bytes) = made(known(kind.0), base.as_deref()) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    let need = sake::guest::len32(bytes.len()).ok_or(unsupported(API, Advapi32Case::UnwritableReceiver))?;
+    let Some(bytes) = made(known(kind.0), base.as_deref()) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)) };
+    let need = u32::try_from(bytes.len()).map_err(|_| Halt::Refused(Advapi32Case::UnwritableReceiver.into()))?;
+    if room >= need && sid.0 == 0 {
+        return Err(Halt::Refused(Advapi32Case::UnwritableReceiver.into()));
+    }
+    guest.write_words(size, &[need])?;
     if room < need {
-        if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
-            return Ok(reply);
-        }
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    if sid.get() == 0 {
-        return Err(unsupported(API, Advapi32Case::UnwritableReceiver));
-    }
-    if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
-        return Ok(reply);
-    }
-    if let Err(reply) = place_sid(ctx, sid, &bytes)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
+    place(&mut guest, sid, &bytes)?;
+    Ok(Answer::new(1))
 }
 
+/// `IsWellKnownSid(SID, 種類)`。
+///
 /// # 契約
-/// - 拒む: kome の失敗は `End`
-/// - 後: 正しくない SID (NULL も読めないものも) は FALSE で最後のエラーを変えない。正しければ [`matches`] かを返して、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, SidKind)) -> Result<Reply, End>)]
-fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Psid, SidKind)) -> Result<Reply, End> {
-    let sid = Va::new(sid.0);
-    match read_valid(ctx, sid)? {
-        Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(known(kind.0), kind.0, &bytes) { TRUE } else { FALSE }),
-        None => Ok(Reply::Return(FALSE)),
-    }
+/// - 後: 正しくない SID (NULL も読めないものも) は FALSE で最後のエラーを変えない。正しければその種類に当てはまるかを返して、最後のエラーを
+///   0 にする @test(a_made_sid_is_of_its_kind) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 触れられないことの外の止まり方。
+pub fn is_well_known_sid(mut guest: Guest<'_>, (sid, kind): (Psid, SidKind)) -> Result<Answer, Halt> {
+    Ok(match read_valid(&mut guest, sid)? {
+        Some(bytes) => Answer::fail(WinError::SUCCESS, u32::from(matches(known(kind.0), kind.0, &bytes))),
+        None => Answer::new(0),
+    })
 }
