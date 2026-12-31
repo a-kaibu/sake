@@ -34,9 +34,9 @@ fn only_confirmed_operations_are_silent() {
 
 #[test]
 fn numbered_names_and_blocking_files() {
-    assert_eq!(numbered_name(&units("b.txt"), 2), units("b (2).txt"));
-    assert_eq!(numbered_name(&units("d"), 3), units("d (3)"));
-    assert_eq!([0, 1, 5].map(blocked), [0x7C, 0x03, 0x03]);
+    assert_eq!(numbered_name(&units("b.txt"), 1), units("b (2).txt"));
+    assert_eq!(numbered_name(&units("d"), 2), units("d (3)"));
+    assert_eq!([true, false].map(blocked), [0x7C, 0x03]);
 }
 
 #[test]
@@ -120,6 +120,46 @@ proptest! {
             Pairing::Pairs => prop_assert!(flags.many_destinations() && destinations == sources && !wildcard),
             Pairing::Zip => prop_assert!(flags.many_destinations() && destinations >= 2 && (destinations != sources || wildcard)),
         }
+    }
+
+    #[test]
+    fn numbered_names_grow_with_the_attempt(name in prop::collection::vec(prop::sample::select(vec![0x61u16, 0x2E]), 1..8), attempt in 1u32..50) {
+        let made = numbered_name(&name, attempt);
+        prop_assert!(made.len() > name.len());
+        prop_assert_ne!(numbered_name(&name, attempt), numbered_name(&name, attempt.saturating_add(1)));
+    }
+
+    #[test]
+    fn only_a_file_in_the_last_place_is_invalid(itself: bool) {
+        prop_assert_eq!(blocked(itself) == 0x7C, itself);
+    }
+
+    #[test]
+    fn errors_are_silent_only_with_the_flag(value in any::<u16>()) {
+        let flags = Flags::of(value);
+        prop_assert_eq!(flags.silent_about(Question::Failure), value & 0x400 != 0);
+        prop_assert_eq!(flags.silent_about(Question::Overwrite), value & 0x10 != 0);
+        prop_assert_eq!(flags.silent_about(Question::MakeDirectory), value & 0x200 != 0);
+        prop_assert_eq!(flags.silent_about(Question::Delete), value & 0x10 != 0 && (value & 0x4000 == 0 || value & 0x40 != 0));
+    }
+
+    /// 分けた二つを `\\` で繋ぐと元に戻る (`\\` が無ければ全体が後の側)。
+    #[test]
+    fn a_split_name_joins_back(name in "[a-z\\\\]{0,8}") {
+        let name = units(&name);
+        let (parent, last) = split_leaf(&name);
+        prop_assert!(!last.contains(&0x5C));
+        let joined = if name.contains(&0x5C) { [parent, &[0x5C], last].concat() } else { last.to_vec() };
+        prop_assert_eq!(joined, name);
+    }
+
+    #[test]
+    fn a_mapping_block_fills_its_size(wide: bool, names in prop::collection::vec(("[a-z]{0,5}", "[a-z]{0,5}"), 0..4)) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let renamed: Vec<Renamed> = names.iter().map(|(old, new)| Renamed { old: units(old), new: units(new) }).collect();
+        let block = mapping_block(word, 0x2000, &renamed);
+        prop_assert_eq!(block.len(), sake_num::host_len(mapping_size(word, &renamed)));
+        prop_assert_eq!(sake_num::host_len(field(&block, 0)), renamed.len());
     }
 
     #[test]

@@ -612,6 +612,41 @@ static void leftover(const char *name, const char *from, const char *to) {
     end();
 }
 
+/* 同じ名前への衝突が一回の呼び出しで続くときの番号。`present` は呼ぶ前に作るファイル。 */
+static void numbers(const char *name, const char *from, const char *to, const char *present) {
+    CreateDirectoryA("nb", NULL);
+    CreateDirectoryA("nb\\s1", NULL);
+    CreateDirectoryA("nb\\s2", NULL);
+    CreateDirectoryA("nb\\s3", NULL);
+    CreateDirectoryA("nb\\d", NULL);
+    make("nb\\a");
+    make("nb\\b");
+    make("nb\\c");
+    make("nb\\s1\\f");
+    make("nb\\s2\\f");
+    make("nb\\s3\\f");
+    if (present[0] != 0) {
+        make(present);
+    }
+    mapped(name, 2, from, to, 9);
+    tree("nb");
+    end();
+    operate("clean numbers", 3, "nb", NULL, 0);
+    end();
+}
+
+static void numbering(void) {
+    numbers("number three k", "nb\\a|nb\\b|nb\\c", "nb\\k|nb\\k|nb\\k", "");
+    numbers("number present", "nb\\a|nb\\b", "nb\\k|nb\\k", "nb\\k");
+    numbers("number both", "nb\\a|nb\\b", "nb\\k|nb\\k", "nb\\k - Copy");
+    numbers("number other", "nb\\a|nb\\b", "nb\\p|nb\\k", "nb\\k");
+    numbers("number two targets", "nb\\a|nb\\b", "nb\\k|nb\\c", "nb\\k");
+    numbers("number into", "nb\\s1\\f|nb\\s2\\f|nb\\s3\\f", "nb\\d", "nb\\d\\f");
+    numbers("number into fresh", "nb\\s1\\f|nb\\s2\\f|nb\\s3\\f", "nb\\d", "");
+    numbers("number into self", "nb\\a|nb\\s1", "nb\\k|nb\\s1\\sub", "nb\\k");
+    numbers("number self first", "nb\\s1|nb\\a", "nb\\s1\\sub|nb\\k", "nb\\k");
+}
+
 static void paired(void) {
     leftover("leftover three two", "lo\\lo1|lo\\lo2|lo\\lo3", "lo\\x|lo\\y");
     leftover("leftover four two", "lo\\lo1|lo\\lo2|lo\\lo3|lo\\lo4", "lo\\x|lo\\y");
@@ -690,6 +725,7 @@ void entry(void) {
     same_place();
     paired();
     renamed();
+    numbering();
     put("\r\nshfileop2: end\r\n");
     ExitProcess(42);
 }

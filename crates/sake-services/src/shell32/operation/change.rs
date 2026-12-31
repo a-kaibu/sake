@@ -19,7 +19,7 @@ pub(super) fn blocked(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<
     for length in 1..=parts.len() {
         let path = HostPath::new(parts.get(..length).absent_default(Absent::PastEnd).to_vec());
         if shellfile::look(&mut ctx.base(), &path)? == Some(Kind::File) {
-            return Ok(fileop::blocked(parts.len().saturating_sub(length)));
+            return Ok(fileop::blocked(length == parts.len()));
         }
     }
     Ok(0)

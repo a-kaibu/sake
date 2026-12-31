@@ -164,13 +164,14 @@ pub fn copy_name(name: &[u16], attempt: u32) -> Vec<u16> {
 }
 
 
-/// 名前を変える先が在るときの `number` 番目 (2 から) の新しい名前: 拡張子の前に ` (n)` を足す。
+/// 名前を変える先が在るときの `attempt` 番目 (1 から) の新しい名前: 拡張子の前に ` (attempt + 1)` を足す。
 ///
 /// # 契約
 /// - 後: 拡張子は [`copy_name`] と同じに残る
 #[must_use]
-pub fn numbered_name(name: &[u16], number: u32) -> Vec<u16> {
+pub fn numbered_name(name: &[u16], attempt: u32) -> Vec<u16> {
     let (stem, extension) = split_extension(name);
+    let number = attempt.saturating_add(1);
     let mut made = stem.to_vec();
     made.extend(format!(" ({number})").encode_utf16());
     made.extend_from_slice(extension);
@@ -183,13 +184,13 @@ fn split_extension(name: &[u16]) -> (&[u16], &[u16]) {
     name.split_at_checked(dot).absent(Absent::PastEnd, (name, &[]))
 }
 
-/// 道を塞ぐファイルが在るときに返す番号。`below` は、そのファイルから作るディレクトリまで下る段の数。
+/// 道を塞ぐファイルが在るときに返す番号。`itself` は、ファイルが作るディレクトリそのものの場所に在るか。
 ///
 /// # 契約
 /// - 後: 作るディレクトリそのものがファイルなら DE_INVALIDFILES (0x7C)、上の段なら ERROR_PATH_NOT_FOUND (3)
 #[must_use]
-pub const fn blocked(below: usize) -> u32 {
-    if below == 0 { 0x7C } else { 0x03 }
+pub const fn blocked(itself: bool) -> u32 {
+    if itself { 0x7C } else { 0x03 }
 }
 
 #[cfg(test)]

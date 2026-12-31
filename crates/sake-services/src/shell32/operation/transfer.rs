@@ -2,15 +2,16 @@
 
 use sake::end::End;
 use sake::host::HostPath;
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::look::Kind;
 use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::pairing::{Lists, Pairing, Situation, into_directory, split_leaf};
 use sake_shell32_core::fileop::{self, Function, Question};
 
-use super::change::blocked;
 use super::run::{Run, Source, leaf, parents};
 use super::{DIRECTORY_ONTO_FILE, INTO_ITSELF, INVALID_NAME, MISSING, MOVE_ONTO_FILE, NOT_A_DIRECTORY, SAME_DIRECTORY, SAME_FILE};
+use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
 
 /// 一つの元の名前の行き先。
@@ -56,6 +57,7 @@ impl Run {
                 Err(code) => return Ok(code),
             },
         };
+        // ワイルドカードの行き先より後ろの行き先のディレクトリは作らない。
         for destination in &destinations {
             let code = match destination {
                 Destination::Into(directory) | Destination::Wild(Some(directory)) => self.make(ctx, directory.parts())?,
@@ -63,6 +65,9 @@ impl Run {
             };
             if code != 0 {
                 return Ok(code);
+            }
+            if matches!(destination, Destination::Wild(_)) {
+                break;
             }
         }
         let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
@@ -88,7 +93,14 @@ impl Run {
                 Pairing::Single => to.first(),
                 Pairing::Pairs | Pairing::Zip => to.get(index),
             };
-            let Some(to_name) = to_name else { break };
+            let Some(to_name) = to_name else {
+                // 並びの終わりの空の名前は今のディレクトリ。その先は並びの後ろのメモリを読むことになる。
+                if index > to.len() {
+                    return Err(unsupported(api, Shell32Case::FileOperationShape));
+                }
+                destinations.push(Destination::Into(shellfile::current(&ctx.base())));
+                continue;
+            };
             let (parent, last) = split_leaf(to_name);
             if fileop::wild(parent) {
                 return Ok(Err(INVALID_NAME));
@@ -106,8 +118,8 @@ impl Run {
             let kind = shellfile::look(&mut ctx.base(), &destination)?;
             let trailing = fileop::ends_with_separator(to_name);
             if trailing && kind != Some(Kind::Directory) {
-                let blocked = blocked(ctx, parents(&destination))?;
-                return Ok(Err(if blocked == 0 { NOT_A_DIRECTORY } else { blocked }));
+                let made = self.make(ctx, parents(&destination))?;
+                return Ok(Err(if made == 0 { NOT_A_DIRECTORY } else { made }));
             }
             let into = into_directory(Situation {
                 destination_is_directory: kind == Some(Kind::Directory),
@@ -124,8 +136,14 @@ impl Run {
     fn place(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, source: &Source, mut target: HostPath) -> Result<u32, End> {
         let same = source.path.folded() == target.folded();
         let renaming = self.flags.rename_on_collision();
-        if same && !(renaming && function == Function::Copy) {
-            return Ok(if source.kind == Kind::Directory { SAME_DIRECTORY } else { SAME_FILE });
+        if same {
+            if !renaming {
+                return Ok(if source.kind == Kind::Directory { SAME_DIRECTORY } else { SAME_FILE });
+            }
+            // 名前を避ける旗があると、同じ場所へ移すのは何もせずに成功する。
+            if function == Function::Move {
+                return Ok(0);
+            }
         }
         if source.kind == Kind::Directory && !same {
             if target.folded().parts().starts_with(source.path.folded().parts()) {

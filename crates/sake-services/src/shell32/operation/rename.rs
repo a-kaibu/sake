@@ -1,5 +1,6 @@
 //! FO_RENAME: 名前を一つ、同じディレクトリの中で変える。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_kernel32::shellfile;
@@ -12,9 +13,9 @@ use crate::shell32::Shell32;
 
 impl Run {
     /// 名前を一つ変える。調べる順は、一つの元が無い、ワイルドカードの行き先、名前の数、ワイルドカードの元、
-    /// 行き先が無い、行き先の道をファイルが塞ぐ、別のディレクトリ (guest/shfileop2.golden)。
+    /// 行き先が無い、行き先の道をファイルが塞ぐ、別のディレクトリ (guest/shfileop2.golden)。行き先が二つ以上なら一つ目を使う。
     pub(super) fn rename(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: Option<&[Vec<u16>]>) -> Result<u32, End> {
-        let targets = to.unwrap_or_default();
+        let targets = to.absent_default(Absent::Omitted);
         let sources = match from {
             [source] if !fileop::wild(source) => match self.expand(ctx, source)? {
                 Some(sources) => sources,
@@ -26,7 +27,7 @@ impl Run {
             return Ok(INVALID_NAME);
         }
         let [name] = from else { return Ok(MANY_SOURCES) };
-        if targets.len() > 1 || fileop::wild(name) {
+        if fileop::wild(name) {
             return Ok(MANY_SOURCES);
         }
         let Some(target) = targets.first() else { return Ok(OTHER_DIRECTORY) };
@@ -34,7 +35,7 @@ impl Run {
         let target = shellfile::resolve(&mut ctx.base(), api, target)?;
         for source in sources {
             if source.path.folded() == target.folded() {
-                return Ok(SAME_FILE);
+                return Ok(if self.flags.rename_on_collision() { 0 } else { SAME_FILE });
             }
             let blocked = blocked(ctx, parents(&target))?;
             if blocked != 0 {
@@ -46,7 +47,7 @@ impl Run {
             let mut made = target.clone();
             if shellfile::look(&mut ctx.base(), &made)?.is_some() {
                 if self.flags.rename_on_collision() {
-                    made = self.free_name(ctx, made, |name, attempt| fileop::numbered_name(name, attempt.saturating_add(1)))?;
+                    made = self.free_name(ctx, made, fileop::numbered_name)?;
                     self.renamed.push((target.clone(), made.clone()));
                 } else {
                     self.ask(Question::Overwrite)?;
