@@ -1,7 +1,7 @@
 //! システムのフォントの純な関数の証明。
 
 use super::{Choice, doubles, ppem};
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
 
 /// 二つのコードページのどちらか。
 const fn code_page(japanese: bool) -> CodePage {
@@ -69,7 +69,7 @@ fn gdi_system_charset() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
-    let range = crate::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    let range = sake_font::sysface::CharRange { first: kani::any(), last: kani::any() };
     let page = any_code_page();
     let got = super::chars::chars(range, page);
     let japanese = matches!(page, CodePage::Japanese);
@@ -86,7 +86,7 @@ fn gdi_system_chars() {
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
-    let range = crate::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    let range = sake_font::sysface::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
     let code_page = code_page(kani::any());
     let got = super::wide_chars(range, charset, code_page);
@@ -153,7 +153,7 @@ fn gdi_dialog_pitch() {
     let extended: bool = kani::any();
     let named = extended && choice == Choice::Named && matches!(page, CodePage::Japanese);
     let want = if !named { 0 } else if fixed { 0x31 } else { 0x32 };
-    assert_eq!(super::dialog_pitch(choice, page, extended, fixed), want);
+    assert_eq!(super::dialog_pitch(choice, page, super::DialogFace { extended, fixed }), want);
 }
 
 /// 任意の 32 ビットの文字の引数と文字集合で、上の 16 ビットは答えを変えず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが
@@ -206,7 +206,7 @@ fn gdi_chars_of_a_measured_face() {
     let (measured, charset): ([u8; 4], u8) = kani::any();
     assert!(super::Chars::Measured(measured).ansi(code_page) == Some(measured));
     assert!(super::Chars::Measured(measured).wide(charset, code_page).is_none());
-    let range = crate::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    let range = sake_font::sysface::CharRange { first: kani::any(), last: kani::any() };
     assert!(super::Chars::Range(range).ansi(code_page) == super::chars::chars(range, code_page));
     assert!(super::Chars::Range(range).wide(charset, code_page) == super::wide_chars(range, charset, code_page));
 }

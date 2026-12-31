@@ -1,8 +1,8 @@
 //! 文字の寸法 (TEXTMETRICA・TEXTMETRICW) の、最初・最後・既定・区切りの文字。
 
 use super::{ANSI_CHARSET, SHIFTJIS_CHARSET};
-use sake::run::CodePage;
-use crate::text::sysface::CharRange;
+use sake_kernel32_core::codepage::CodePage;
+use sake_font::sysface::CharRange;
 
 /// 文字の寸法の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar の出所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,7 +19,8 @@ impl Chars {
     /// # 契約
     /// - 拒む: [`chars`] の拒む範囲は `None`
     /// - 後: 範囲なら [`chars`]、測ったものはそのまま @kani(gdi_chars_of_a_measured_face)
-    pub(crate) const fn ansi(self, code_page: CodePage) -> Option<[u8; 4]> {
+    #[must_use]
+    pub const fn ansi(self, code_page: CodePage) -> Option<[u8; 4]> {
         match self {
             Chars::Range(range) => chars(range, code_page),
             Chars::Measured(measured) => Some(measured),
@@ -31,7 +32,8 @@ impl Chars {
     /// # 契約
     /// - 拒む: [`wide_chars`] の拒む範囲と、TEXTMETRICA だけを測ったものは `None`
     /// - 後: 範囲なら [`wide_chars`] @kani(gdi_chars_of_a_measured_face)
-    pub(crate) const fn wide(self, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
+    #[must_use]
+    pub const fn wide(self, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
         match self {
             Chars::Range(range) => wide_chars(range, charset, code_page),
             Chars::Measured(_) => None,
@@ -44,7 +46,7 @@ impl Chars {
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でも (1252 の) 13 か 0x20 でもないか、usLastCharIndex が 0xFF より小さい面は測っていないので `None`
 /// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden)、0x20 なら 0x1E・0xFF・0x1F・0x20 @test(sake::guests shellsnap::the_default_host_matches_windows) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontsubst::the_japanese_host_matches_windows)
-pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
+pub const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
     if range.last < 0xFF {
         return None;
     }
@@ -68,7 +70,8 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 /// # 契約
 /// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 と (1252 の) 13 でない面は測っていないので `None`
 /// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows) @test(sake::guests verdana::the_default_host_matches_windows)
-pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
+#[must_use]
+pub const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return None;
     }

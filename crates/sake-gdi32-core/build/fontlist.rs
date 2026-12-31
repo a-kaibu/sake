@@ -276,7 +276,7 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
         let indices = numbered(&rows, &summaries, label, &mut unique)?;
         lists.push_str(&format!("    ({charset}, \"{face}\", &[{indices}]),\n"));
     }
-    let mut out = format!("/// 測った列挙の書体 (同じ行は一度だけ)。\npub(crate) static FONT_ROWS{suffix}: [Listed; {}] = [\n", unique.len());
+    let mut out = format!("/// 測った列挙の書体 (同じ行は一度だけ)。\npub static FONT_ROWS{suffix}: [Listed; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style, script] = &row.strings;
         let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some(&[{}])", list(words)));
@@ -292,7 +292,7 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
         ));
     }
     out.push_str("];\n\n");
-    out.push_str(&format!("/// 測った列挙: LOGFONTA の文字集合、名前、受ける書体の `FONT_ROWS` の番号の順。\npub(crate) static FONT_LISTS{suffix}: [(u8, &str, &[u16]); {}] = [\n{lists}];\n", MEASURED.len()));
+    out.push_str(&format!("/// 測った列挙: LOGFONTA の文字集合、名前、受ける書体の `FONT_ROWS` の番号の順。\npub static FONT_LISTS{suffix}: [(u8, &str, &[u16]); {}] = [\n{lists}];\n", MEASURED.len()));
     Ok(out)
 }
 
@@ -359,7 +359,7 @@ fn family_key(face: Option<&[u8]>) -> String {
 pub fn generate_families(output: &[u8]) -> Result<String, String> {
     let parsed = parse(output, "fontfam", 932, family_row)?;
     let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, face)| (label, family_key(face))))?;
-    let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub(crate) static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
+    let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style] = &row.strings;
         let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some(&[{}])", list(words)));
@@ -374,6 +374,6 @@ pub fn generate_families(output: &[u8]) -> Result<String, String> {
         ));
     }
     out.push_str("];\n\n");
-    out.push_str(&format!("/// 測った家族の列挙: 名前 (`None` は NULL)、受ける書体の `FAMILY_ROWS_932` の番号の順。\npub(crate) static FAMILY_LISTS_932: [(Option<&[u8]>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
+    out.push_str(&format!("/// 測った家族の列挙: 名前 (`None` は NULL)、受ける書体の `FAMILY_ROWS_932` の番号の順。\npub static FAMILY_LISTS_932: [(Option<&[u8]>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
     Ok(out)
 }

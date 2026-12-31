@@ -4,9 +4,9 @@
 //! 品質 PROOF の「ＭＳ ゴシック」の画素と一つも違わない。ClearType を使う設定でも、8 ビットの DIB の画素は文字の色と背景の色の二つだけになる。
 
 use super::{Letter, Letters, Line, Sized, SystemError, SystemFace, sized};
-use crate::text::cleartype;
-use crate::text::font::Font;
-use crate::text::sysface::{FontFile, Hinted};
+use sake_font::cleartype;
+use crate::logfont::Font;
+use sake_font::sysface::{FontFile, Hinted};
 
 /// 測った大きさ (em の画素の数)。
 const MEASURED: [u32; 3] = [64, 120, 140];
@@ -18,7 +18,7 @@ const PROOF: u8 = 2;
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの、太字か、下線か打ち消し線か、品質が PROOF でないか、em が [`MEASURED`] の大きさでなければ `Unmeasured`
 /// - 後: 面と大きさ @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-pub(in crate::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
+pub fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
     if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(|ppem| MEASURED.contains(&ppem)) {
         return Err(SystemError::Unmeasured);
@@ -45,11 +45,11 @@ impl Sized<'_> {
 /// # 契約
 /// - 拒む: [`measured`] の拒むもの、[`Sized::lettered`] の拒むもの、輪郭を合わせるか走査できなければ `Undrawable`
 /// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-pub(in crate::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
+pub fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
     let found = measured(files, face, logical)?;
     let rows = found.rows()?;
     let height = rows.height().ok_or(SystemError::Unsized)?;
-    let sake_gdi32_core::scaling::Rows { ascent, .. } = rows;
+    let crate::scaling::Rows { ascent, .. } = rows;
     let (mut steps, mut pixels) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
     for &letter in letters {
         let (glyph, step) = found.lettered(letter)?;

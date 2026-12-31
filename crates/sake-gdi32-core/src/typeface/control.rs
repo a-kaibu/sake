@@ -27,8 +27,9 @@ const fn slot(unit: u16) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: 測った普通の太さの 12 と太字の 16 の、タブ・CR・LF なら真 @kani(gdi_control_flat) @test(sake::guests japan::wraptext::the_japanese_host_matches_windows)
+#[must_use]
 #[flux_rs::spec(fn(u32, bool, u16) -> bool)]
-pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
+pub const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
     matches!((ppem, bold), (12, false) | (16, true)) && matches!(unit, 0x09 | 0x0A | 0x0D)
 }
 
@@ -38,7 +39,7 @@ pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
 /// - 拒む: 測っていない大きさと、[`slot`] の拒む文字は `None`
 /// - 後: 測った幅 @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(u32, bool, u16) -> Option<i32>)]
-pub(super) fn advance(ppem: u32, bold: bool, unit: u16) -> Option<i32> {
+pub fn advance(ppem: u32, bold: bool, unit: u16) -> Option<i32> {
     let at = slot(unit)?;
     let (_, _, widths) = CONTROL_ADVANCES.iter().find(|(size, thick, _)| (*size, *thick) == (ppem, bold))?;
     widths.get(usize::from(at)).copied().map(i32::from)

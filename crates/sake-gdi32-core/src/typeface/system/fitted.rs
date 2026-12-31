@@ -2,13 +2,13 @@
 //!
 //! CI の Windows の Microsoft Sans Serif の画素 (guest/shellglyphs.golden) と合う書体・大きさ・品質・字だけを答え、他は測っていない。
 
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
 use sake_font::bytecode::Ppem;
 use sake_font::cleartype::{Image, Smear, emboldening, fitted_image};
 use sake_font::sysface::hinted::Stroke;
 
 use super::{Face, FontFile, SystemError, SystemFace, sized};
-use crate::text::font::Font;
+use crate::logfont::Font;
 
 /// 測った書体の英語の名前。
 const FACE: &str = "Microsoft Sans Serif";
@@ -46,7 +46,8 @@ const fn unpainted_emboldened(ppem: u32) -> &'static [u32] {
 ///
 /// # 契約
 /// - 後: [`FACE`] の [`SIZES`] の大きさで、面に字のあるバイトならその符号位置 @test(sake::guests shellwest::the_default_host_matches_windows) @test(sake::guests shellmid::the_default_host_matches_windows)
-pub(super) fn western_code(face: &Face, ppem: u32, byte: u8) -> Option<u32> {
+#[must_use]
+pub(crate) fn western_code(face: &Face, ppem: u32, byte: u8) -> Option<u32> {
     if !SIZES.contains(&ppem) || !is_face(face) {
         return None;
     }
@@ -59,12 +60,17 @@ fn is_face(face: &Face) -> bool {
 }
 
 /// 描く字の書体・大きさ・品質・グリフ。
-pub(super) struct Drawn<'a> {
-    pub(super) face: &'a Face,
-    pub(super) ppem: u32,
-    pub(super) quality: u8,
-    pub(super) bold: bool,
-    pub(super) glyph: u16,
+pub struct Drawn<'a> {
+    /// 書体。
+    pub face: &'a Face,
+    /// em の画素の数。
+    pub ppem: u32,
+    /// lfQuality。
+    pub quality: u8,
+    /// 合成の太字か。
+    pub bold: bool,
+    /// グリフの番号。
+    pub glyph: u16,
 }
 
 /// 測った字 `drawn` を、大きさ `size` の命令の実行で描いた濃さの像。太字は合成の太さで実行して [`emboldening`] の大きさを重ねる。
@@ -72,7 +78,8 @@ pub(super) struct Drawn<'a> {
 /// # 契約
 /// - 拒む: 命令を実行できないか走査変換できなければ `None`
 /// - 後: 実行した輪郭の濃さの像 @test(sake::guests shellglyphs::the_default_host_matches_windows) @test(sake::guests shellbold::the_default_host_matches_windows)
-pub(super) fn image(file: &FontFile, size: Ppem, &Drawn { face, ppem, bold, glyph, .. }: &Drawn<'_>) -> Option<Image> {
+#[must_use]
+pub fn image(file: &FontFile, size: Ppem, &Drawn { face, ppem, bold, glyph, .. }: &Drawn<'_>) -> Option<Image> {
     let (stroke, smear) = if bold {
         let (right, up) = emboldening(ppem);
         (Stroke::Emboldened, Some(Smear { right: usize::try_from(right).ok()?, up: usize::try_from(up).ok()? }))
@@ -87,7 +94,8 @@ pub(super) fn image(file: &FontFile, size: Ppem, &Drawn { face, ppem, bold, glyp
 ///
 /// # 契約
 /// - 後: [`FACE`] の [`SIZES`] の大きさの [`QUALITIES`] の品質で、ASCII の字か 1252 の 0x80 以上の字のうち、[`unpainted`] でなく太字では [`unpainted_emboldened`] でもない字のグリフなら真 @test(sake::guests shellglyphs::the_default_host_matches_windows) @test(sake::guests shellwest::the_default_host_matches_windows) @test(sake::guests shellqualities::the_default_host_matches_windows) @test(sake::guests shellbold::the_default_host_matches_windows) @test(sake::guests shellboldqualities::the_default_host_matches_windows)
-pub(super) fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>) -> bool {
+#[must_use]
+pub fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>) -> bool {
     if !SIZES.contains(ppem) || !QUALITIES.contains(quality) || !is_face(face) {
         return false;
     }
@@ -112,7 +120,7 @@ pub(super) fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>
 /// # 契約
 /// - 拒む: [`sized`] の拒むもの
 /// - 後: 1252 の面の [`western_code`]、他は `None` @test(sake::guests shellwest::the_default_host_matches_windows)
-pub(in crate::text) fn byte_code(files: &[FontFile], face: SystemFace, logical: &Font, byte: u8) -> Result<Option<u32>, SystemError> {
+pub fn byte_code(files: &[FontFile], face: SystemFace, logical: &Font, byte: u8) -> Result<Option<u32>, SystemError> {
     if face.code_page != CodePage::Western {
         return Ok(None);
     }

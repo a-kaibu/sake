@@ -7299,6 +7299,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childscroll"
+about = "見える印のある題名の欄つきの子の SetScrollRange と SetScrollPos のゲスト (`guest/childscroll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -16891,6 +16897,14 @@ behaviors = "none"
 [[guest]]
 name = "d3dxfxset"
 about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
 golden = true
 behaviors = "none"
 codepage = 1252

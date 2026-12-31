@@ -35,7 +35,7 @@ pub(super) const fn named(state: &State) -> u32 {
 }
 
 impl Planner<'_> {
-    fn held(&self, parameter: &Parameter) -> Result<&[u32], Refusal> {
+    pub(super) fn held(&self, parameter: &Parameter) -> Result<&[u32], Refusal> {
         let start = sake_num::host_len(parameter.at);
         let end = start.checked_add(sake_num::host_len(parameter.bytes / 4)).ok_or(Refusal::Broken)?;
         self.values.get(start..end).ok_or(Refusal::Broken)
@@ -54,9 +54,8 @@ impl Planner<'_> {
         }
     }
 
-    /// 式の結果 (単精度の語)。
-    fn computed(&self, blob: &[u8]) -> Result<Computed, Refusal> {
-        let found = expression::parse(blob).map_err(refused)?;
+    /// 式 `found` の出力の表の (語の位置, 値)。
+    pub(super) fn outputs(&self, found: &expression::Expression) -> Result<sake_ordered::BTreeMap<u32, f64>, Refusal> {
         let mut inputs = sake_ordered::BTreeMap::new();
         if let Some(constants) = &found.inputs {
             let packing = Packing { table: self.table, values: self.values, constants };
@@ -73,7 +72,25 @@ impl Planner<'_> {
                 }
             }
         }
-        let outputs = found.evaluate(&inputs).map_err(refused)?;
+        found.evaluate(&inputs).map_err(refused)
+    }
+
+    /// 式 `found` の入力に引数 `written` があるか。
+    pub(super) fn reads(&self, found: &expression::Expression, written: u32) -> Result<bool, Refusal> {
+        let Some(constants) = &found.inputs else { return Ok(false) };
+        for &at in &constants.top {
+            let name = crate::constants::name(&found.names, constants.constants.get(at).ok_or(Refusal::Broken)?.name).ok_or(Refusal::Broken)?;
+            if self.table.by_name(None, name).ok_or(Refusal::Broken)? == written {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// 式の結果 (単精度の語)。
+    fn computed(&self, blob: &[u8]) -> Result<Computed, Refusal> {
+        let found = expression::parse(blob).map_err(refused)?;
+        let outputs = self.outputs(&found)?;
         let columns = found.inputs.as_ref().is_some_and(|constants| constants.constants.iter().any(|one| one.shape.class == COLUMN_MATRIX));
         Ok(Computed { words: outputs.values().map(|value| sake_raster::single::narrow(*value).to_bits()).collect(), columns })
     }
@@ -150,7 +167,7 @@ impl Planner<'_> {
     }
 }
 
-const fn refused(refusal: expression::Refusal) -> Refusal {
+pub(super) const fn refused(refusal: expression::Refusal) -> Refusal {
     match refusal {
         expression::Refusal::Broken => Refusal::Broken,
         expression::Refusal::Unmeasured => Refusal::Unmeasured,
