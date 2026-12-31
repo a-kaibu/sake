@@ -28,7 +28,7 @@ pub mod slot_owner;
 pub mod standard_handles;
 pub mod spent;
 pub mod namespace;
-mod memcounters;
+pub mod memcounters;
 pub(super) mod profile;
 pub use sake_kernel32_core::cases;
 pub mod needs;
