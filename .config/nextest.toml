@@ -37,3 +37,9 @@ path = "junit.xml"
 [profile.mutants]
 slow-timeout = { period = "10s", terminate-after = 3 }
 fail-fast = true
+
+# 一度だけ、x64 のメモリへの経路を同じランナーで対にして測る。
+[[profile.ci.overrides]]
+filter = 'binary_id(=sake::x64translated) & test(=translated::paired_import_only_on_real_guests)'
+success-output = "immediate"
+threads-required = "num-test-threads"
