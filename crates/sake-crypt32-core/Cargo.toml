@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "crypt32 の Base64 と 16 進の書き方と読み方。ゲストにも実行にも触れない"
 
-# 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
+# 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) を名指せない。
 [dependencies]
 kome.workspace = true
 md-5.workspace = true
@@ -18,12 +18,14 @@ sake-num.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
 sake-winapi.workspace = true
+sake-winfiles.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-host.workspace = true
 
 [lints]
 workspace = true

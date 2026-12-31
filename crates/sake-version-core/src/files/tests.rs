@@ -2,17 +2,14 @@
 
 use proptest::prelude::*;
 use sake_host::{FoldedPath, HostPath};
-use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::environ::Environment;
 use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
-use sake_kernel32_core::files::names::NamePage;
 use sake_ordered::BTreeMap;
 use sake_pe::{Data, Key, Resources};
 use sake_winapi::args::{Capacity, Reserved};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
-use sake_winfiles::directories::Directories;
+use sake_winfiles::directories::sole::SoleDirectories;
 use sake_winfiles::whole::{ReadWhole, Unread};
 
 use super::otherfile::{info_of, signed};
@@ -30,13 +27,11 @@ const BEFORE: u8 = 0xAA;
 
 struct World {
     memory: BTreeMap<u32, u8>,
-    current: HostPath,
-    environment: Environment,
 }
 
 impl World {
     fn new(name: &str, wide: bool) -> World {
-        let mut world = World { memory: BTreeMap::new(), current: HostPath::new(Vec::new()), environment: Environment::default() };
+        let mut world = World { memory: BTreeMap::new() };
         let mut spelled = Vec::new();
         for unit in name.encode_utf16().chain([0]) {
             let [low, high] = unit.to_le_bytes();
@@ -58,29 +53,7 @@ impl World {
     }
 
     fn files(&mut self, info: OwnInfo) -> Files<'_> {
-        Files { names: Box::new(self), own: Own { file: own_file(), info } }
-    }
-}
-
-impl Directories for &mut World {
-    fn guest(&mut self) -> Guest<'_> {
-        Guest::sole(&mut self.memory)
-    }
-
-    fn code_page(&self) -> CodePage {
-        CodePage::Western
-    }
-
-    fn name_page(&self) -> NamePage {
-        NamePage::ansi(CodePage::Western)
-    }
-
-    fn current_dir(&self) -> &HostPath {
-        &self.current
-    }
-
-    fn environment(&self) -> &Environment {
-        &self.environment
+        Files { names: Box::new(SoleDirectories::new(&mut self.memory)), own: Own { file: own_file(), info } }
     }
 }
 

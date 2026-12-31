@@ -49,6 +49,12 @@ macro_rules! out_types {
                 Self { at, width: Word::Narrow }
             }
 
+            /// 番地の幅が `width` のプログラムの構造体の、番地 `at` の欄。
+            #[must_use]
+            pub const fn field(width: Word, at: Va) -> Self {
+                Self { at, width }
+            }
+
             /// 書き戻し先の番地。
             #[must_use]
             pub const fn at(self) -> Va {

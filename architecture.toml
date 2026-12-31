@@ -221,9 +221,9 @@ thread_locals = []
 process_globals = []
 
 [component.sake-crypt32-core]
-about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1", "sha2", "flux-rs"]
-optional = ["proptest"]
+about = "crypt32 と wintrust の計算と処理の関数。実行の文脈を知らず、ファイルの中身は土台に頼む"
+dependencies = ["kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sake-winfiles", "sha1", "sha2", "flux-rs"]
+optional = ["proptest", "sake-host"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1170,7 +1170,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cabinet-core", "sake-crypt32-core", "sake-dnsapi-core", "sake-imagehlp-core", "sake-kernel32", "sake-kernel32-core", "sake-mpr-core", "sake-net-core", "sake-num", "sake-ole32", "sake-ole32-core", "sake-ordered", "sake-rpcrt4-core", "sake-save", "sake-shell32-core", "sake-user32", "sake-version-core", "sake-winapi", "sake-wininet-core", "sake-wtsapi32-core", "sha1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cabinet-core", "sake-crypt32-core", "sake-dnsapi-core", "sake-imagehlp-core", "sake-kernel32", "sake-kernel32-core", "sake-mpr-core", "sake-net-core", "sake-num", "sake-ole32", "sake-ole32-core", "sake-ordered", "sake-rpcrt4-core", "sake-save", "sake-shell32-core", "sake-user32", "sake-version-core", "sake-winapi", "sake-winfiles", "sake-wininet-core", "sake-wtsapi32-core", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []
