@@ -1,3 +1,6 @@
+use sake_vector::blend;
+use sake_vector::figure::Outline;
+use sake_winapi::args::{ComObject, Hbitmap};
 use crate::lists::{List, Lists};
 use sake_vector::image::Pixel;
 use proptest::prelude::*;
