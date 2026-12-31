@@ -13,7 +13,7 @@ use crate::wide::head::Head;
 use crate::abi::Code;
 use crate::cache::{Heat, Limits};
 use crate::dispatch::{BATCH_MOST, Broken};
-use super::{Arch, Bounds, Engine, Ran, Shape, WideTranslator, compile, interpret};
+use super::{Arch, Bounds, Engine, Ran, Shape, WideTranslator, compile, interpret, notice};
 
 impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// 置いているブロックを全て捨て、module を実行器へ返す。
@@ -30,6 +30,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// - 後: [`WideTranslator::forget`] と同じく置き場を空にし、次に翻訳する形を `path` にする @test(wide_memory_path_changes_only_between_empty_caches)
     pub fn forget_with_memory(&mut self, path: super::super::MemoryPath) {
         self.shelf.forget();
+        self.seen.clear();
         self.rounding = Rounding::Exact;
         self.memory_path = path;
     }
@@ -63,7 +64,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         }
         let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding, regions: self.profile.regions, memory_path: self.memory_path };
         let head = self.head.get_or_insert_with(Head::new);
-        let Some(first) = compile::<I, B, R>(bus, start, shape, head, &mut self.shelf.stats, meter) else { return Ok(false) };
+        let Some(first) = compile::<I, B, R>(bus, start, shape, head, &self.seen, &mut self.shelf.stats, meter) else { return Ok(false) };
         let mut bytes = first.wasm.len();
         if bytes > most {
             return Ok(false);
@@ -71,7 +72,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         let mut batch = vec![first];
         while batch.len() < BATCH_MOST {
             let Some(next) = self.shelf.cold.pop_warm() else { break };
-            let Some(block) = compile::<I, B, R>(bus, next, shape, head, &mut self.shelf.stats, meter) else { continue };
+            let Some(block) = compile::<I, B, R>(bus, next, shape, head, &self.seen, &mut self.shelf.stats, meter) else { continue };
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= most) else { continue };
             bytes = total;
             self.shelf.cold.forget(next);
@@ -149,10 +150,14 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                 }
             }
             let Some(bounds) = fallback else { continue };
-            let stopped = match I::decode(bus, I::pc(cpu)) {
+            let from = I::pc(cpu);
+            let stopped = match I::decode(bus, from) {
                 Ok(inst) => interpret::<I, B, R>(cpu, bus, inst, bounds, &mut steps, &mut self.shelf.stats, meter),
                 Err(exit) => Some(exit),
             };
+            if matches!(bounds.why, Fallback::Cold) && stopped.is_none() {
+                notice::<I, B>(bus, from, I::pc(cpu), bounds, &mut self.seen, heat.most);
+            }
             self.follow(cpu);
             if let Some(exit) = stopped {
                 break exit;

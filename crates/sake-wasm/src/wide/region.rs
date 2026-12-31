@@ -31,6 +31,7 @@ use crate::body::Body;
 use crate::divide::Stack;
 use crate::emit::at;
 use crate::plan::{count_steps, short_of};
+use self::guards::{guarded, stays};
 use crate::region::Continuation;
 use crate::ways::{self, Branches, Exit, Order, Resume, Way, flags_through, inside};
 
@@ -66,16 +67,16 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 前: `blocks` の最初が入口 @caller
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
-pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, path: super::MemoryPath) -> Option<Vec<u8>> {
-    module_with_need(head, blocks, ways, continuation, path, flags::need)
+pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: super::MemoryPath) -> Option<Vec<u8>> {
+    module_with_need(head, blocks, ways, continuation, guards, path, flags::need)
 }
 
-fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, path: super::MemoryPath, need: N) -> Option<Vec<u8>> {
+fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: super::MemoryPath, need: N) -> Option<Vec<u8>> {
     // 継続先のブロックの番号。
     let resume_at = continuation.and_then(|plan| blocks.iter().position(|block| block.start().long() == plan.target.get())).filter(|at| *at != 0);
     let returns = |block: &Block<M>| continuation.is_some_and(|plan| plan.returns.iter().any(|start| start.get() == block.start().long()));
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, need, |block| resume_at.filter(|_| returns(block)));
+    let through = flags_through(blocks, ways, 1, need, |block| resume_at.filter(|_| returns(block)).into_iter().chain(guarded(blocks, guards, block).into_iter().map(|(_, at)| at)).collect::<Vec<_>>());
     let shared = Shared::of(blocks);
     let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
     let reads_flags = through.first()?.0 != 0;
@@ -86,7 +87,7 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
     let mut code = Body::with_capacity(blocks.iter().map(|block| block.nodes.len()).sum::<usize>().saturating_mul(16));
     // 継続先から、入口の他の領域の中のブロックへの分岐が無ければ、末尾へ書いても全ての分岐を前への `br` で書ける。
     let order = Order {
-        tail: resume_at.filter(|at| ways.get(*at).is_some_and(|way| way.targets().all(|target| inside(blocks, *at, target).is_none_or(|to| to == 0)))),
+        tail: resume_at.filter(|at| stays(blocks, guards, *at)).filter(|at| ways.get(*at).is_some_and(|way| way.targets().all(|target| inside(blocks, *at, target).is_none_or(|to| to == 0)))),
     };
     if let Some(tail) = order.tail {
         if tail >= sketches.len() {
@@ -140,6 +141,9 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
         }
         writer.carry(block.steps.last()?, *full);
         count_steps(&mut writer, count);
+        if matches!(way, Way::Anywhere(_)) {
+            guards::compare(&mut writer, &guarded(blocks, guards, block), blocks.len(), order);
+        }
         ways::go(&mut writer, *way, branches, Exit { next: next::<M>(), status: STATUS, inverted: false, resume: resume.filter(|_| returns(block)) });
         if again.is_some() {
             writer.op(Instruction::End);
@@ -290,6 +294,7 @@ impl<M: Target> Writer<'_, M> {
 }
 
 mod flags;
+mod guards;
 
 #[cfg(test)]
 mod tests;
