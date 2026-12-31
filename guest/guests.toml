@@ -215,6 +215,11 @@ golden = true
 same = [["scanline=", "0x88760219", "0x00000000"]]
 
 [[guest]]
+name = "ddhertz"
+about = "DirectDraw の SetDisplayMode のリフレッシュレートのゲスト (`guest/ddhertz.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrate"
 about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
 golden = true

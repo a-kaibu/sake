@@ -489,6 +489,7 @@
 ## 全画面でのウィンドウと画面の大きさ (guest/ddwindow.golden)
 
 - SetDisplayMode は通常の協調レベルでも決まる。画面の大きさが変わり、カーソルは画面の中央へ移り、親の無いウィンドウに幅・高さ・深さの WM_DISPLAYCHANGE が届く。
+- SetDisplayMode の周波数は 0 と 1 が既定で、EnumDisplayModes が並べる周波数はそのまま決まる。並べない周波数は E_NOTIMPL で、モードは変わらない。決めた後の GetDisplayMode と GetMonitorFrequency はその周波数を返す (guest/ddhertz.golden、CI の Windows)。
 - 排他の協調レベルにすると、ウィンドウは左上 (0,0) の画面の大きさになり (SWP_NOZORDER | SWP_NOACTIVATE)、次に最前面になる (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。様式は変わらない。
 - 排他の協調レベルの SetDisplayMode と RestoreDisplayMode は、画面を替え、ウィンドウを覆い直して最前面にしてから知らせる。
 - 通常の協調レベルへ戻すと最前面でなくなる。大きさはそのまま残る。

@@ -13,13 +13,10 @@ use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, E_INVALIDARG};
 use crate::cover::calls::handlers::MODES;
 use crate::creation::SIZED;
-use crate::directdraw::mode::{Shown, mode_desc};
+use crate::directdraw::mode::{RATES, Shown, mode_desc};
 use crate::faces::{DescForm, DrawVersion};
 use crate::listing::{self, Nth};
 use crate::wire::DESC_LEN;
-
-/// 参照機のどのモードも持つリフレッシュレート (ddrate.golden の旗 1 の並び)。
-const RATES: [u32; 3] = [60, 100, 75];
 
 /// 呼び返し一回: スタックを `frame` だけ深くし、入口の下を消してから、記述と値を渡す。
 #[derive(Debug, PartialEq, Eq)]
