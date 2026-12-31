@@ -17759,3 +17759,17 @@ about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "shellmask"
+about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "shinfo"
+about = "SHGetFileInfoA の名前・型の名前・属性・番号のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
