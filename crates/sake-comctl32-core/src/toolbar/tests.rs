@@ -1,6 +1,6 @@
 //! 帯の並びと大きさの性質。
 
-use super::{Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
+use super::{ENABLED, Enabling, Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use super::notify::{Notice, custom_draw, divider, reversed, shift, slot};
 use sake_geom::{Rect, Size};
@@ -149,5 +149,19 @@ proptest! {
         let styles = Styles { window, own, created };
         prop_assert_eq!(told(styles) & 0x1000_0000, (window | created) & 0x1000_0000);
         prop_assert_eq!(told(styles) | 0x1000_0000, added(styles) | 0x1000_0000);
+    }
+}
+
+proptest! {
+    /// 有効の旗は、頼んだ番号の最初のボタンだけに替わる。
+    #[test]
+    fn enabling_only_touches_the_asked_button(command in 0u32..4, on in any::<bool>(), state in any::<u8>()) {
+        let button = |command| Button { bitmap: 0, command, state, style: 0, data: 0, label: None };
+        let mut bar = Toolbar { buttons: vec![button(1), button(2)], ..Toolbar::default() };
+        let found = bar.enable(Enabling { command, on });
+        prop_assert_eq!(found, command == 1 || command == 2);
+        prop_assert_eq!(bar.state_of(command).map(|state| state & ENABLED != 0), found.then_some(on));
+        let other = if command == 1 { 2 } else { 1 };
+        prop_assert_eq!(bar.state_of(other), Some(state));
     }
 }

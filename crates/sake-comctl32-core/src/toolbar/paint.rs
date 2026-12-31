@@ -8,10 +8,9 @@
 
 use sake_geom::{Point, Rect, Size};
 
+use super::ENABLED;
 use super::{BTNS_SEP, Button, Toolbar, flat};
 
-/// TBSTATE_ENABLED。
-const ENABLED: u8 = 4;
 /// 区切りの線の、区切りの左からの列 (版 5.82 と版 6)。
 const LINE: i32 = 3;
 const THEMED_LINE: i32 = 2;

@@ -630,4 +630,33 @@ none:
   next.focused=0xffffffff
   msg msg=0x00000210 wparam=0x00090002 lparam=0x00000000
   notify code=0xffffff98 own=0x00000001 item=0xffffffff subitem=0x00000000 new=0x00000000 old=0x00000000 changed=0x00000000 param=0x00000000
+== redraw
+  msg msg=0x00000055 wparam=0x00000000 lparam=0x00000003
+  msg msg=0x00000129 wparam=0x00000000 lparam=0x00000000
+  msg msg=0x00000210 wparam=0x000a0001 lparam=0x00000000
+column.0:
+  answer=0x00000000
+redraw.off:
+  answer=0x00000000
+style=0x50000001
+insert.one:
+  notify code=0xffffff9a own=0x00000001 item=0x00000000 subitem=0x00000000 new=0x00000000 old=0x00000000 changed=0x00000000 param=0x00000000
+  answer=0x00000000
+redraw.off.again:
+  answer=0x00000000
+redraw.on:
+  answer=0x00000000
+style=0x50000001
+redraw.on.again:
+  answer=0x00000000
+redrawn:
+  count=0x00000001
+  selected=0x00000000
+  next.selected=0xffffffff
+  next.focused=0xffffffff
+  row state=0x00000000 "one" length=0x00000003  notify code=0xffffff6a own=0x00000001 mask=0x00000001 item=0x00000000 subitem=0x00000001 max=0x00000020 param=0x00000001
+ "" length=0x00000000
+  msg msg=0x00000210 wparam=0x000a0002 lparam=0x00000000
+  notify code=0xffffff98 own=0x00000001 item=0xffffffff subitem=0x00000000 new=0x00000000 old=0x00000000 changed=0x00000000 param=0x00000000
+  notify code=0xffffff99 own=0x00000001 item=0x00000000 subitem=0x00000000 new=0x00000000 old=0x00000000 changed=0x00000000 param=0x00000001
 listview: end
