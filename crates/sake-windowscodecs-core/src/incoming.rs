@@ -22,7 +22,6 @@ pub mod photoshop;
 pub mod pixels;
 pub mod scan;
 pub mod sniffing;
-pub mod xmp;
 #[cfg(test)]
 mod tests;
 pub(crate) mod asking;
@@ -32,6 +31,7 @@ mod outcome;
 
 pub use calls::{Answer, Ask, Chunk};
 pub use opening::Opening;
+use sake_image::xmp;
 use opening::Stage;
 pub use outcome::{Next, Opened};
 

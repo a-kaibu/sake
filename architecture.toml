@@ -652,7 +652,7 @@ process_globals = []
 
 [component.sake-image]
 about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
-dependencies = ["sake-num", "flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered", "roxmltree"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1508,7 +1508,7 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "roxmltree", "sake-core", "sake-image", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-image", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
