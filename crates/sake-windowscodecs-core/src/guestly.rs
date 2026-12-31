@@ -67,6 +67,11 @@ pub(crate) fn words_at(guest: &mut Guest<'_>, rect: Va) -> Result<Words, Halt> {
     Ok(words)
 }
 
+/// 引数の WICRect の語。NULL なら大きさ `whole` の全体。
+pub(crate) fn words_of(guest: &mut Guest<'_>, rect: Va, whole: Size) -> Result<Words, Halt> {
+    if rect.get() == 0 { Ok([0, 0, whole.width.cast_signed(), whole.height.cast_signed()]) } else { words_at(guest, rect) }
+}
+
 /// 源に尋ねる初期化の方法の借りる状態。
 pub struct Lent<'a> {
     /// WIC の物の表。
