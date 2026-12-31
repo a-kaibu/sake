@@ -70,6 +70,8 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (HANDLE_TYPE, Node::Request { .. }) => number(13),
         (PARENT, _) => long(u64::from(entry.parent)),
         (CONTEXT, _) => long(entry.context),
+        // TLS の返事を受けた要求は SECURITY_FLAG_SECURE と 128 ビットの暗号の印、他は 0 (実測)
+        (SECURITY_FLAGS, Node::Request { secure: true, response: Some(_), .. }) => number(0x2000_0001),
         (SECURITY_FLAGS, Node::Request { .. }) => number(0),
         (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { user, .. }) => text(user),

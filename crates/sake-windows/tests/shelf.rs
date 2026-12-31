@@ -125,6 +125,9 @@ fn calls(line: &str, name: &str) -> bool {
     line.contains(&format!("{name}(")) || ((line.contains("GetProcAddress(") || line.contains("found(module,")) && line.contains(&format!("\"{name}\"")))
 }
 
+/// export しない入口と、それをウィンドウの手続きに置く関数。入口は名前で呼べないので、置く関数を呼ぶ x64 のゲストが通る。
+const INSTALLED_BY: [(Dll, &str, &str); 2] = [(Dll::Comctl32, "FlatProc", "InitializeFlatSB"), (Dll::Comctl32, "SubclassProc", "SetWindowSubclass")];
+
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
@@ -134,6 +137,7 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
     for (dll, name) in called {
+        let name = INSTALLED_BY.iter().find(|(owner, entry, _)| (*owner, *entry) == (dll, name)).map_or(name, |&(_, _, installer)| installer);
         let own = matches!(dll, Dll::Sake | Dll::Sakeuser32).then_some(&kernelbase);
         // 名前を export しない関数は、序数の番地を引いて呼ぶ。
         let numbered = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name)).map(|(_, ordinal, _)| format!("(LPCSTR){ordinal})"));

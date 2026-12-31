@@ -7,21 +7,23 @@
 //!
 //! 音楽を鳴らす方法は [`super::music`]。他の方法は、呼ばれたら実装していない import として止まる。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{api, unsupported};
 use sake::win::args::ComObject;
-use crate::cases::QuartzCase;
+use sake_quartz_core::cases::QuartzCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
 use sake::win::ole32::shared::Dropped;
 
 use super::{Quartz, music};
-use super::events::{get_event, set_notify_flags, set_notify_window};
-use super::music::{Graph, get_balance, get_state, get_volume, pause, put_balance, put_volume, render_file, run, stop, wait_for_completion};
+use super::events::{get_event, set_notify_window};
+use super::music::{pause, render_file, run, stop, wait_for_completion};
+use super::view::controls;
+use sake_quartz_core::controls as control;
+use sake_quartz_core::graph::{Face, Graph};
 
 #[cfg(kani)]
 mod proofs;
@@ -45,21 +47,6 @@ const IID_IBASICAUDIO: [u8; 16] = guid(0x56A868B3_0AD4_11CE_B03A_0020AF0BA770);
 const IID_IDISPATCH: [u8; 16] = guid(0x00020400_0000_0000_C000_000000000046);
 /// IID_IDirectSound (フィルタグラフが答えないと測った IID)。
 const IID_IDIRECTSOUND: [u8; 16] = guid(0x279AFA83_4981_11CE_A521_0020AF0BE560);
-
-/// フィルタグラフのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(super) enum Face {
-    /// IGraphBuilder (と、表の頭が同じ IFilterGraph)。
-    Builder,
-    /// IMediaControl。
-    Control,
-    /// IMediaEvent (と、表の頭が同じ IMediaEventEx)。
-    Event,
-    /// IBasicAudio。
-    Audio,
-    /// IUnknown。
-    Unknown,
-}
 
 /// IID への答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,17 +133,6 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, 
     })
 }
 
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests comgraph::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().graphs.add_ref(this.0, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
-    Ok(Reply::Return(refs))
-}
-
 /// IUnknown::Release。
 ///
 /// # 契約
@@ -186,7 +162,7 @@ pub static IGRAPHBUILDER: Interface = Interface {
     name: "IGraphBuilder",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", narrow pure(controls) control::add_ref)),
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
         Slot::Missing("IFilterGraph::AddFilter"),
         Slot::Missing("IFilterGraph::RemoveFilter"),
@@ -212,7 +188,7 @@ pub static IMEDIACONTROL: Interface = Interface {
     name: "IMediaControl",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", narrow pure(controls) control::add_ref)),
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
         Slot::Missing("IMediaControl::GetTypeInfoCount"),
         Slot::Missing("IMediaControl::GetTypeInfo"),
@@ -221,7 +197,7 @@ pub static IMEDIACONTROL: Interface = Interface {
         Slot::Api(api!(Quartz, "IMediaControl::Run", run)),
         Slot::Api(api!(Quartz, "IMediaControl::Pause", pause)),
         Slot::Api(api!(Quartz, "IMediaControl::Stop", stop)),
-        Slot::Api(api!(Quartz, "IMediaControl::GetState", get_state)),
+        Slot::Api(api!(Quartz, "IMediaControl::GetState", narrow pure(controls) control::get_state)),
         Slot::Missing("IMediaControl::RenderFile"),
         Slot::Missing("IMediaControl::AddSourceFilter"),
         Slot::Missing("IMediaControl::get_FilterCollection"),
@@ -236,7 +212,7 @@ pub static IMEDIAEVENT: Interface = Interface {
     name: "IMediaEvent",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", narrow pure(controls) control::add_ref)),
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
         Slot::Missing("IMediaEvent::GetTypeInfoCount"),
         Slot::Missing("IMediaEvent::GetTypeInfo"),
@@ -249,7 +225,7 @@ pub static IMEDIAEVENT: Interface = Interface {
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
         Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyWindow", set_notify_window)),
-        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyFlags", set_notify_flags)),
+        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyFlags", narrow pure(controls) control::set_notify_flags)),
         Slot::Missing("IMediaEvent::GetNotifyFlags"),
     ],
 };
@@ -260,16 +236,16 @@ pub static IBASICAUDIO: Interface = Interface {
     name: "IBasicAudio",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", narrow pure(controls) control::add_ref)),
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
         Slot::Missing("IBasicAudio::GetTypeInfoCount"),
         Slot::Missing("IBasicAudio::GetTypeInfo"),
         Slot::Missing("IBasicAudio::GetIDsOfNames"),
         Slot::Missing("IBasicAudio::Invoke"),
-        Slot::Api(api!(Quartz, "IBasicAudio::put_Volume", put_volume)),
-        Slot::Api(api!(Quartz, "IBasicAudio::get_Volume", get_volume)),
-        Slot::Api(api!(Quartz, "IBasicAudio::put_Balance", put_balance)),
-        Slot::Api(api!(Quartz, "IBasicAudio::get_Balance", get_balance)),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Volume", narrow pure(controls) control::put_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Volume", narrow pure(controls) control::get_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Balance", narrow pure(controls) control::put_balance)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Balance", narrow pure(controls) control::get_balance)),
     ],
 };
 
@@ -279,7 +255,7 @@ pub static FILTERGRAPH_UNKNOWN: Interface = Interface {
     name: "FilterGraphUnknown",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
-        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", narrow pure(controls) control::add_ref)),
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
     ],
 };

@@ -42,7 +42,11 @@ pub(crate) fn operating_system_roots() -> RootCertStore {
 
 /// rustls の失敗を、信じられない訳にする。
 fn distrust(error: &io::Error) -> Distrust {
-    let Some(rustls::Error::InvalidCertificate(certificate)) = error.get_ref().and_then(|inner| inner.downcast_ref::<rustls::Error>()) else { return Distrust::Handshake };
+    let certificate = match error.get_ref().and_then(|inner| inner.downcast_ref::<rustls::Error>()) {
+        Some(rustls::Error::InvalidCertificate(certificate)) => certificate,
+        Some(rustls::Error::InvalidMessage(_)) => return Distrust::Garbled,
+        _ => return Distrust::Handshake,
+    };
     if matches!(certificate, CertificateError::UnknownIssuer) {
         Distrust::Issuer
     } else if matches!(certificate, CertificateError::Expired | CertificateError::ExpiredContext { .. } | CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. }) {

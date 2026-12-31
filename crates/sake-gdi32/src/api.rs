@@ -4,8 +4,9 @@
 use crate::cases::Gdi32Case;
 use kome::Resource;
 
+use sake_gdi32_core::outline::{arcs, boxes, lines, polys};
 use sake_gdi32_core::drawing::{self, blend, dib, gradient, shaped, transfer};
-use super::draw::{blitting, line_to, rectangle, ellipse, round_rect, angle_arc, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, poly_polyline, pixelwise, clipping, drawing_lent};
+use super::draw::{blitting, recording, pixelwise, clipping, drawing_lent};
 use sake_gdi32_core::clipping;
 use sake_gdi32_core::dc::flushing;
 use sake_gdi32_core::dibsection::calls::{CreateDibSection, Sections};
@@ -40,7 +41,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", pure(drawing_lent) drawing::pat_blt),
-    api!(Gdi32, "PolyPolyline", poly_polyline),
+    api!(Gdi32, "PolyPolyline", narrow pure(drawing_lent) lines::poly_polyline),
     api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", pure(blitting) transfer::bit_blt),
     api!(Gdi32, "MaskBlt", narrow pure(blitting) shaped::mask_blt),
@@ -49,21 +50,21 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "StretchBlt", pure(blitting) transfer::stretch_blt),
     api!(Gdi32, "StretchDIBits", narrow pure(blitting) dib::stretch_di_bits),
     api!(Gdi32, "SetDIBitsToDevice", narrow pure(blitting) dib::set_di_bits_to_device),
-    api!(Gdi32, "LineTo", portable line_to),
-    api!(Gdi32, "Rectangle", portable rectangle),
-    api!(Gdi32, "Ellipse", portable ellipse),
-    api!(Gdi32, "Arc", arc),
-    api!(Gdi32, "ArcTo", arc_to),
-    api!(Gdi32, "AngleArc", angle_arc),
-    api!(Gdi32, "Chord", chord),
-    api!(Gdi32, "Pie", pie),
-    api!(Gdi32, "RoundRect", portable round_rect),
-    api!(Gdi32, "Polygon", portable polygon),
-    api!(Gdi32, "Polyline", portable polyline),
-    api!(Gdi32, "PolyBezier", poly_bezier),
-    api!(Gdi32, "PolyBezierTo", poly_bezier_to),
-    api!(Gdi32, "PolyPolygon", poly_polygon),
-    api!(Gdi32, "PolylineTo", polyline_to),
+    api!(Gdi32, "LineTo", pure(recording) lines::line_to),
+    api!(Gdi32, "Rectangle", pure(drawing_lent) boxes::rectangle),
+    api!(Gdi32, "Ellipse", pure(drawing_lent) boxes::ellipse),
+    api!(Gdi32, "Arc", narrow pure(drawing_lent) arcs::arc),
+    api!(Gdi32, "ArcTo", narrow pure(drawing_lent) arcs::arc_to),
+    api!(Gdi32, "AngleArc", narrow pure(drawing_lent) arcs::angle_arc),
+    api!(Gdi32, "Chord", narrow pure(drawing_lent) arcs::chord),
+    api!(Gdi32, "Pie", narrow pure(drawing_lent) arcs::pie),
+    api!(Gdi32, "RoundRect", pure(drawing_lent) boxes::round_rect),
+    api!(Gdi32, "Polygon", pure(drawing_lent) polys::polygon),
+    api!(Gdi32, "Polyline", pure(drawing_lent) lines::polyline),
+    api!(Gdi32, "PolyBezier", narrow pure(drawing_lent) polys::poly_bezier),
+    api!(Gdi32, "PolyBezierTo", narrow pure(drawing_lent) polys::poly_bezier_to),
+    api!(Gdi32, "PolyPolygon", narrow pure(drawing_lent) polys::poly_polygon),
+    api!(Gdi32, "PolylineTo", narrow pure(drawing_lent) lines::polyline_to),
     api!(Gdi32, "GdiAlphaBlend", pure(blitting) blend::alpha_blend),
     api!(Gdi32, "GdiTransparentBlt", pure(blitting) blend::transparent_blt),
     api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),

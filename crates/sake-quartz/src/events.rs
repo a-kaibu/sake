@@ -4,8 +4,10 @@
 //! kome のタイマで立てる ([`reflect`])。
 
 mod settings;
-pub(super) use self::settings::{get_event, set_notify_flags, set_notify_window};
-use kome::{Deadline, ExitCode, Instant, Interruptible, ObjectId, SignalOp, ThreadId, TimerId, WaitMode, WaitStart};
+pub(super) use self::settings::{get_event, set_notify_window};
+use sake_quartz_core::controls::NO_NOTIFY;
+use sake_quartz_core::graph::{Lamp, Window};
+use kome::{Deadline, ExitCode, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake_save::Save;
 
 use sake::end::{End, or_limit};
@@ -19,33 +21,14 @@ use sake::win::handles::Handle;
 use sake::win::ole32::com::S_OK;
 
 use super::Quartz;
-use super::cases::QuartzCase;
+use sake_quartz_core::cases::QuartzCase;
 use super::music::{Waiting, graph};
 use super::needs;
-use super::notices::{EC_CLOCK_CHANGED, EC_COMPLETE, EC_PAUSED, Notices};
-use super::playback::Completion;
+use sake_quartz_core::notices::{EC_CLOCK_CHANGED, EC_COMPLETE, EC_PAUSED, Notices};
+use sake_quartz_core::playback::Completion;
 
 /// E_ABORT (期限までに出来事が無い)。
 const E_ABORT: u32 = 0x8000_4004;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// AM_MEDIAEVENT_NONOTIFY。
-const NO_NOTIFY: u32 = 1;
-
-/// 出来事のイベント (ゲストの quartz.dll が GetEventHandle で返すもの) と、終わりの時刻にそれを立てるタイマ。
-#[derive(Clone, Copy, Debug, Save)]
-pub(super) struct Lamp {
-    object: ObjectId,
-    timer: TimerId,
-}
-
-/// SetNotifyWindow の宛先。
-#[derive(Clone, Copy, Debug, Save)]
-pub(super) struct Window {
-    hwnd: u32,
-    message: u32,
-    data: u32,
-}
 
 /// GetEvent の引数の書き先。
 #[derive(Clone, Copy, Debug, Save)]

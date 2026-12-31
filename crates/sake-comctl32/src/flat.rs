@@ -17,15 +17,15 @@ use crate::Comctl32;
 
 /// 平らなスクロールバーの関数。
 pub static APIS: [Api; 5] = [
-    api!(Comctl32, "FlatSB_GetScrollPos", narrow step(flats) GetScrollPos),
-    api!(Comctl32, "FlatSB_SetScrollInfo", narrow step(flats) SetScrollInfo),
-    api!(Comctl32, "FlatSB_SetScrollProp", narrow step(flats) SetScrollProp),
-    api!(Comctl32, "InitializeFlatSB", narrow step(flats) InitializeFlatSb),
-    api!(Comctl32, "UninitializeFlatSB", narrow step(flats) UninitializeFlatSb),
+    api!(Comctl32, "FlatSB_GetScrollPos", step(flats) GetScrollPos),
+    api!(Comctl32, "FlatSB_SetScrollInfo", step(flats) SetScrollInfo),
+    api!(Comctl32, "FlatSB_SetScrollProp", step(flats) SetScrollProp),
+    api!(Comctl32, "InitializeFlatSB", step(flats) InitializeFlatSb),
+    api!(Comctl32, "UninitializeFlatSB", step(flats) UninitializeFlatSb),
 ];
 
 /// ウィンドウの手続きに差し替える入口。
-pub static ENTRY: Api = api!(Comctl32, "FlatProc", narrow step(called) FlatProc);
+pub static ENTRY: Api = api!(Comctl32, "FlatProc", step(called) FlatProc);
 
 /// 平らなスクロールバーの関数の借りるもの。
 fn flats<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Flats<'a> {

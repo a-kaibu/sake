@@ -65,9 +65,6 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         }
         Some(_) => return Ok(Err(WinError::code::<12018>())),
     };
-    if secure {
-        return Err(case(WininetCase::SecureRequest));
-    }
     let (session, origin) = match state.wire.handles.get(connection) {
         Some(Entry { parent, node: Node::Connect { host, port, user, password }, .. }) if user.is_empty() && password.is_empty() => (*parent, Server { host: host.clone(), port: *port }),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
@@ -78,19 +75,22 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let server = moved.absent_with(Absent::Unset, || origin.clone());
-    Ok(Ok(Plan { session, agent, origin, place: Place { server, path }, verb, headers, flags }))
+    Ok(Ok(Plan { session, agent, origin, place: Place { server, path, secure }, verb, headers, flags }))
 }
 
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
+    let resent = matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { sent: Some(_), .. }, .. }));
     let Plan { session, agent, place, verb, headers, flags, .. } = plan;
-    let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port };
+    let secure = place.secure;
+    let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port, secure };
     let composed = Composed {
         verb: &verb, path: &place.path, headers: &headers, agent: &agent, host: &place.server.host, port: place.server.port, body,
-        keep_connection: flags & KEEP_CONNECTION != 0, reload: flags & RELOAD != 0, leg,
+        keep_connection: flags & KEEP_CONNECTION != 0, reload: flags & RELOAD != 0, leg, secure, resent,
     };
     let bytes = compose(&composed).map_err(|_| case(WininetCase::UnmeasuredSend))?;
-    let url = [place.server.host.as_slice(), b":", place.server.port.to_string().as_bytes(), &place.path].concat();
+    let scheme: &[u8] = if secure { b"https://" } else { b"http://" };
+    let url = [scheme, place.server.host.as_slice(), b":", place.server.port.to_string().as_bytes(), &place.path].concat();
     if flags & RELOAD == 0 && state.exchanges.cached(&url) {
         return Err(case(WininetCase::CachedResponse));
     }
@@ -114,16 +114,13 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
 /// 要求を組み立てて送り始める。断るなら最後のエラー。
 ///
 /// # 契約
-/// - 拒む: HTTPS、キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
+/// - 拒む: キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
 pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
         Err(error) => return Ok(Some(error)),
     };
-    if matches!(state.wire.handles.get(request.0), Some(Entry { node: Node::Request { moved: Some(_), .. }, .. })) {
-        return Err(case(WininetCase::Redirects));
-    }
     if headers.get() != 0 && headers_length.0 != 0 {
         let lines = match headers_length.0 {
             UNTERMINATED => read(&mut state.wire.guest, headers, Kind::Ansi)?.absent_default(Absent::Omitted),
@@ -132,7 +129,12 @@ pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, 
         add_lines(&mut plan.headers, &lines, ADD_IF_NEW).map_err(|_| case(WininetCase::UnmeasuredSend))?;
     }
     let body = body_of(state, body, body_length.0)?;
-    depart(state, request.0, plan, &body, Leg::First)?;
+    // 前の呼び出しでたどった要求は、行き先へ直に送る
+    let leg = match state.wire.handles.get(request.0) {
+        Some(Entry { node: Node::Request { moved: Some(_), .. }, .. }) => Leg::Followed { host_moved: plan.place.server != plan.origin },
+        _ => Leg::First,
+    };
+    depart(state, request.0, plan, &body, leg)?;
     Ok(None)
 }
 
@@ -176,7 +178,6 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
         Ok(Target::Move(next)) => next,
         Ok(Target::Stay) if get => return Ok(Verdict::Respond),
         Err(Reject::Port) if get => return Ok(Verdict::Fail(WinError::code::<12005>())),
-        Err(Reject::Secure) => return Err(case(WininetCase::SecureRequest)),
         Ok(Target::Stay) | Err(Reject::Port | Reject::Unmeasured) => return Err(case(WininetCase::Redirects)),
     };
     let verb = followed(status, &plan.verb).map_err(|_| case(WininetCase::Redirects))?;
@@ -186,10 +187,11 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
     if had_body || (hops > 0 && plan.place.server != plan.origin) {
         return Err(case(WininetCase::Redirects));
     }
-    let Some(Entry { node: Node::Request { verb: held, path, headers, moved, .. }, .. }) = state.wire.handles.get_mut(request) else {
+    let Some(Entry { node: Node::Request { verb: held, path, headers, moved, secure, .. }, .. }) = state.wire.handles.get_mut(request) else {
         return Err(case(WininetCase::UnmeasuredSend));
     };
     *path = next.path;
+    *secure = next.secure;
     *moved = other_host.then_some(next.server);
     let Some(verb) = verb else {
         *moved = Some(moved.take().absent(Absent::Unset, plan.origin));

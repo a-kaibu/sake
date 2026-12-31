@@ -7,6 +7,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod cases;
+pub mod controls;
+pub mod graph;
+pub mod notices;
+pub mod playback;
 pub mod rows;
 pub mod score;
 pub mod stream;

@@ -1,14 +1,13 @@
 //! 座標の写像の関数: マッピングモード・グラフィックスモード・伸幅・原点・世界の変換・LPtoDP・DPtoLP・CombineTransform
 //! (guest/gdixform.golden)。写像の計算は [`sake_raster::gdi::map`]。
 //!
-//! 描画の関数は、DC の写像が平行移動だけなら [`Shift`] で装置の座標にする。点を写すだけで写像の下の描画になる
-//! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
+//! この crate の描画は、DC の写像が平行移動だけなら [`Shift`] で装置の座標にする。写せない写像の描画は `Unsupported`。
+//! 線と図形は [`sake_gdi32_core::outline`]。
 
 use sake_gdi32_core::measures::displaced;
 use sake_gdi32_core::dc::mapping::{self, Maps, origin, transform};
-use sake_raster::gdi::plane::Plane;
 use sake_raster::geom::{Point, Size};
-use sake_raster::gdi::map::{Bits, Mapping};
+use sake_raster::gdi::map::Bits;
 
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
@@ -64,33 +63,6 @@ impl Shift {
     pub(crate) fn area(self, [left, top, right, bottom]: [i32; 4]) -> Area {
         let [(left, top), (right, bottom)] = self.points([(left, top), (right, bottom)]);
         Area { left, top, right, bottom }
-    }
-
-    /// 同じずれの、点と箱の写し方。
-    pub(crate) const fn plane(self) -> Plane {
-        Plane::Shift(self.0)
-    }
-}
-
-/// 点を写すだけで描ける描画の、論理の点の写し方。
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Lay {
-    /// 平行移動。
-    Shift(Shift),
-    /// 伸縮か裏返しのある写像。点ごとに LPtoDP と同じ丸めで写す。
-    Mapped(Mapping, Bits),
-}
-
-impl Lay {
-    /// 論理の点の装置の点。
-    pub(crate) fn point(&self, x: i32, y: i32) -> Point<i64> {
-        match self {
-            Lay::Shift(shift) => shift.point(x, y),
-            Lay::Mapped(map, bits) => {
-                let Point { x, y } = map.to_device(Point { x, y }, *bits);
-                Point { x: i64::from(x), y: i64::from(y) }
-            }
-        }
     }
 }
 

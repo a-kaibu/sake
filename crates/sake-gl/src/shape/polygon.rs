@@ -105,6 +105,7 @@ impl Painter<'_> {
     #[flux_rs::spec(fn(&mut Self, &[Vertex], usize))]
     pub(super) fn polygon(&mut self, vertices: &[Vertex], leading: usize) {
         let Some((mut corners, front)) = self.faced(vertices) else { return };
+        self.pen.turned(front);
         let mut fogged = corners.clone();
         for corner in &mut fogged {
             corner.color = self.fogged(corner);

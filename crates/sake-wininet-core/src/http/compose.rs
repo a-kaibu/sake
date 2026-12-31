@@ -7,8 +7,11 @@
 //!   `Cache-Control: no-cache` (INTERNET_FLAG_RELOAD) の順に足す。
 //! - 呼んだ側の `Connection: close` は `Connection: Close` にする。
 //! - リダイレクトでたどる要求は `Connection: Keep-Alive` を最後に足し、相手が変われば `Host` をその前に回す。
+//! - 同じ要求のハンドルで送り直す要求も、INTERNET_FLAG_KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
+//! - 形の既定のポート (80 か 443) は `Host` に書かない。
 
 use super::Header;
+use super::redirect::default_port;
 
 /// 送る要求の材料。
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +36,10 @@ pub struct Composed<'a> {
     pub reload: bool,
     /// 何本目の要求か。
     pub leg: Leg,
+    /// TLS の要求。
+    pub secure: bool,
+    /// 同じ要求のハンドルで前に送った。
+    pub resent: bool,
 }
 
 /// 何本目の要求か。
@@ -110,7 +117,7 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
         return Err(Unmeasured);
     }
     let moved = request.leg == Leg::Followed { host_moved: true };
-    let port = if request.port == 80 { String::new() } else { format!(":{}", request.port) };
+    let port = if request.port == default_port(request.secure) { String::new() } else { format!(":{}", request.port) };
     let name = [request.host, port.as_bytes()].concat();
     if !host && !moved {
         line(&mut out, b"Host", &name);
@@ -131,7 +138,8 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     if moved {
         line(&mut out, b"Host", &name);
     }
-    if followed {
+    let closes = request.headers.iter().any(|header| header.name.eq_ignore_ascii_case(b"connection"));
+    if followed || (request.resent && !request.keep_connection && !closes) {
         line(&mut out, b"Connection", b"Keep-Alive");
     }
     out.extend_from_slice(b"\r\n");

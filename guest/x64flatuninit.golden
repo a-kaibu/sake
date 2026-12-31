@@ -1,0 +1,17 @@
+flatuninit: start
+form=0x00000001
+null=0x00000001 error=0x000004d2
+never=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+initialize=0x00000001 error=0x000004d2
+  proc=0x00000003 style=0x06ca0000
+after=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+twice=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+prop.after=0x00000000 error=0x000004d2
+initialize.again=0x00000001 error=0x000004d2
+  proc=0x00000003 style=0x06ca0000
+prop.again=0x00000001 error=0x000004d2
+destroyed=0x00000001 error=0x000004d2
+flatuninit: exit
