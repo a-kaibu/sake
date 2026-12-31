@@ -8,6 +8,7 @@ pub mod information;
 pub mod keys;
 mod object;
 pub mod rights;
+pub mod standard;
 #[cfg(test)]
 mod tests;
 pub mod token;
