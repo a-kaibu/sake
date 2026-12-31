@@ -16589,3 +16589,11 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "d3dxfxset"
+about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
