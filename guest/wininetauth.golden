@@ -1,0 +1,178 @@
+bind=0 listen=0
+== first
+send=1!0 status=200 body=ok
+request=GET /b/dir/1?q=/z/ HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /b/dir/1?q=/z/ HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== below
+send=1!0 status=200 body=ok
+request=GET /b/dir/2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== deeper
+send=1!0 status=200 body=ok
+request=GET /b/dir/deep/3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== same realm
+send=1!0 status=200 body=ok
+request=GET /b/other/4 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /b/other/4 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== other realm
+send=1!0 status=401 body=denied
+request=GET /c/dir/5 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== used login
+send=1!0 status=401 body=denied
+request=GET /c/dir/6 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== wrong
+send=1!0 status=401 body=denied
+request=GET /c/x/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /c/x/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOmJhZA==\r\n\r\n
+== wrong again
+send=1!0 status=401 body=denied
+request=GET /c/x/2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /c/x/2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOmJhZA==\r\n\r\n
+== wrong cached
+send=1!0 status=401 body=denied
+request=GET /c/x/3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /c/x/3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOmJhZA==\r\n\r\n
+== override
+send=1!0 status=401 body=denied
+request=GET /b/dir/7 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic YWw6eHg=\r\n\r\n
+== overridden
+send=1!0 status=401 body=denied
+request=GET /b/dir/8 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic YWw6eHg=\r\n\r\n
+== restored
+send=1!0 status=200 body=ok
+request=GET /b/dir/9 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== user only
+send=1!0 status=401 body=denied
+request=GET /c/y/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /c/y/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOmJhZA==\r\n\r\n
+== not found
+send=1!0 status=404 body=no
+request=GET /nf/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /nf/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== after not found
+send=1!0 status=404 body=no
+request=GET /nf/a/2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== denied twice
+send=1!0 status=401 body=denied
+request=GET /again/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /again/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== after denial
+send=1!0 status=401 body=denied
+request=GET /again/a/2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== lazy
+send=1!0 status=401 body=denied
+request=GET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+set user=1!0
+== lazy user only
+send=1!0 status=401 body=denied
+request=GET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+set password=1!0
+request user=1!0 size=3 bob
+request password=1!0 size=2 pw
+connection user=1!0 size=0 
+== lazy both
+send=1!0 status=200 body=ok
+request=GET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+GET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+== lazy resent
+send=1!0 status=200 body=ok
+request=GET /l/a/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+connection set user=1!0
+connection set password=1!0
+inherited user=1!0 size=3 bob
+inherited password=1!0 size=2 pw
+== set on connection
+send=1!0 status=200 body=ok
+request=GET /l/b/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /l/b/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== post
+send=1!0 status=200 body=ok
+request=POST /b/post/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\nabcPOST /b/post/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nContent-Length: 3\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\nabc
+== post again
+send=1!0 status=200 body=ok
+request=POST /b/post/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nContent-Length: 3\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\nabc
+== own header
+send=1!0 status=200 body=ok
+request=GET /b/post/2 HTTP/1.1\r\nX-A: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== own header alone
+send=1!0 status=200 body=ok
+request=GET /own/1 HTTP/1.1\r\nAuthorization: Basic eDp5\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== no auth
+send=1!0 status=401 body=denied
+request=GET /b/post/3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== no auth again
+send=1!0 status=401 body=denied
+request=GET /b/post/3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+== cookie order
+send=1!0 status=200 body=ok
+request=GET /b/post/4 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nCookie: c=1\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== /d0/a
+send=1!0 status=200 body=ok
+request=GET /d0/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /d0/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="d0",nonce="abc123",uri="/d0/a",response="e3fa0b3759f6eafe5a9a0925a508124f"\r\n\r\n
+== /d0/b
+send=1!0 status=200 body=ok
+request=GET /d0/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="d0",nonce="abc123",uri="/d0/b",response="436a207b09fbf83812b93bf1e0f4ac8a"\r\n\r\n
+== /dm/a
+send=1!0 status=200 body=ok
+request=GET /dm/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /dm/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="dm",nonce="n4",uri="/dm/a",algorithm=MD5,response="6277343bdb62fcf3d8ae4e4c50dad3d0",opaque="op"\r\n\r\n
+== /dm/b
+send=1!0 status=200 body=ok
+request=GET /dm/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="dm",nonce="n4",uri="/dm/b",algorithm=MD5,response="81fb64cce60bd4f9ace08eb6da51f361",opaque="op"\r\n\r\n
+== /dq/a?x=1
+send=1!0 status=200 body=ok
+request=GET /dq/a?x=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /dq/a?x=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="dq",nonce="n1",uri="/dq/a?x=1",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000001,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /dq/b
+send=1!0 status=200 body=ok
+request=GET /dq/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="dq",nonce="n1",uri="/dq/b",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000002,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /ds/a
+send=1!0 status=200 body=ok
+request=GET /ds/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /ds/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="ds",nonce="n2",uri="/ds/a",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000001,algorithm=MD5-sess,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /ds/b
+send=1!0 status=200 body=ok
+request=GET /ds/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="ds",nonce="n2",uri="/ds/b",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000002,algorithm=MD5-sess,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /stale/a
+send=1!0 status=200 body=ok
+request=GET /stale/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /stale/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="st",nonce="s1",uri="/stale/a",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000001,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\nGET /stale/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="st",nonce="s2",uri="/stale/a",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000001,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /stale/b
+send=1!0 status=200 body=ok
+request=GET /stale/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="st",nonce="s2",uri="/stale/b",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000002,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /both/a
+send=1!0 status=200 body=ok
+request=GET /both/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /both/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Digest username="bob",realm="better",nonce="n5",uri="/both/a",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000001,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /both/b
+send=1!0 status=200 body=ok
+request=GET /both/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="better",nonce="n5",uri="/both/b",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000002,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
+== /sha/a
+send=1!0 status=401 body=denied
+request=GET /sha/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /sha/b
+send=1!0 status=401 body=denied
+request=GET /sha/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /foo/a
+send=1!0 status=401 body=denied
+request=GET /foo/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /foo/b
+send=1!0 status=401 body=denied
+request=GET /foo/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /comb/a
+send=1!0 status=401 body=denied
+request=GET /comb/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /comb/b
+send=1!0 status=401 body=denied
+request=GET /comb/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /lower/a
+send=1!0 status=200 body=ok
+request=GET /lower/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /lower/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== /lower/b
+send=1!0 status=200 body=ok
+request=GET /lower/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+== /proxy/a
+send=1!0 status=407 body=denied
+request=GET /proxy/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /proxy/b
+send=1!0 status=407 body=denied
+request=GET /proxy/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== /redir/a
+send=1!0 status=401 body=denied
+request=GET /redir/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /redir/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\nGET /after/x HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+== /after/y
+send=1!0 status=401 body=denied
+request=GET /after/y HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+== http://127.0.0.1:38885/u/none/b
+open=1
+request=GET /u/none/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+url user=1!0 size=0 
+== http://bob:pw@127.0.0.1:38885/b/url/1
+open=1
+request=GET /b/url/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /b/url/1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nAuthorization: Basic Ym9iOnB3\r\n\r\n
+url user=1!0 size=3 bob

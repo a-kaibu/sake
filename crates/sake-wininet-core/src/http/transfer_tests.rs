@@ -46,6 +46,7 @@ struct World {
     later: Vec<u8>,
     pieces: Vec<usize>,
     jar: crate::cookie::Jar,
+    vault: crate::auth::Vault,
 }
 
 impl World {
@@ -54,19 +55,19 @@ impl World {
         net.bind(peer(0), Transport::Stream, SERVER).ok()?;
         net.listen(peer(0), Transport::Stream, 4).ok()?;
         let memory = (BUFFER..COUNT.wrapping_add(16)).map(|at| (at, 0)).collect();
-        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default() })
+        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default(), vault: crate::auth::Vault::default() })
     }
 
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
     fn open(&mut self) -> Option<(u32, u32)> {
         let session = self.handles.insert(Entry { parent: 0, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }).ok()?;
-        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new(), owned: false };
+        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, login: crate::auth::Login::default(), owned: false };
         let connection = self.handles.insert(Entry { parent: session, timeouts: Timeouts::default(), context: 0, node }).ok()?;
         Some((session, connection))
     }
 
     fn request(&mut self, connection: u32) -> Option<u32> {
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, security: super::security::Mask::default(), sent: None, response: None, moved: None };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default() };
         self.handles.insert(Entry { parent: connection, timeouts: Timeouts::default(), context: 0, node }).ok()
     }
 
@@ -151,6 +152,7 @@ impl Parts<'_> {
             exchanges: &mut world.exchanges,
             line: Line { net: &mut world.net, process: process(), now: world.now, changed: false },
             jar: &mut world.jar,
+            vault: &mut world.vault,
             wall: 0,
         }
     }
@@ -160,6 +162,26 @@ fn send(world: &mut World, request: u32, body: &[u8], pieces: Vec<usize>) -> Opt
     world.reply = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), body].concat();
     world.pieces = pieces;
     world.drive::<SendRequestA>((Hinternet(request), Va::new(0), Number(0), Va::new(0), Number(0)))
+}
+
+#[test]
+fn a_challenge_is_answered() {
+    let mut world = World::new().expect("world");
+    let (_, connection) = world.open().expect("open");
+    let login = crate::auth::Login::given(crate::auth::Credentials { user: b"bob".to_vec(), password: b"pw".to_vec() });
+    if let Some(Entry { node: Node::Connect { login: held, .. }, .. }) = world.handles.get_mut(connection) {
+        *held = login;
+    }
+    let request = world.request(connection).expect("request");
+    world.reply = b"HTTP/1.1 401 Denied\r\nWWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 2\r\n\r\nno".to_vec();
+    world.later = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nyes".to_vec();
+    assert_eq!(world.drive::<SendRequestA>((Hinternet(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
+    assert_eq!(world.read_all(request), Some(b"yes".to_vec()));
+    let Some(Entry { node: Node::Request { auth, .. }, .. }) = world.handles.get(request) else { panic!("要求が無い") };
+    let sent = auth.sent.clone().expect("認証を付けた");
+    assert_eq!(sent.credentials.user, b"bob");
+    assert!(world.vault.known(&sent.space).is_some_and(|known| known.proven));
+    assert_eq!(world.vault.scope(&sent.space.authority, b"/below"), Some(sent.space));
 }
 
 proptest! {

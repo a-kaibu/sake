@@ -108,6 +108,11 @@ impl Exchanges {
         self.cached.contains_key(url)
     }
 
+    /// `url` の返事はキャッシュに無いことにする。
+    pub fn forget(&mut self, url: &[u8]) {
+        self.cached.remove(url);
+    }
+
     /// `url` の返事をキャッシュに入れたことにする。
     pub fn cache(&mut self, url: Vec<u8>) {
         self.cached.insert(url, ());
