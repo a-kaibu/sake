@@ -17,6 +17,21 @@ IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int
 #define WS_HSCROLL 0x00100000u
 #define WS_VSCROLL 0x00200000u
 
+typedef struct {
+    HWND hwnd;
+    HWND after;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    UINT flags;
+} WINPOS;
+
+typedef struct {
+    RECT rects[3];
+    const WINPOS *pos;
+} CALC;
+
 static HWND watched;
 static int logging;
 
@@ -42,6 +57,18 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             put_value(" top", (DWORD)rect->top);
             put_value(" right", (DWORD)rect->right);
             put_value(" bottom", (DWORD)rect->bottom);
+            if (wparam != 0) {
+                put_value(" flags", ((const CALC *)lparam)->pos->flags);
+                put_value(" after", (DWORD)(UINT_PTR)((const CALC *)lparam)->pos->after);
+            }
+        } else if (msg == 0x46u || msg == 0x47u) {
+            const WINPOS *pos = (const WINPOS *)lparam;
+            put_value(" flags", pos->flags);
+            put_value(" after", (DWORD)(UINT_PTR)pos->after);
+            put_value(" x", (DWORD)pos->x);
+            put_value(" y", (DWORD)pos->y);
+            put_value(" cx", (DWORD)pos->cx);
+            put_value(" cy", (DWORD)pos->cy);
         } else if (msg == 0x05u || msg == 0x03u) {
             put_value(" w", (DWORD)wparam);
             put_value(" l", (DWORD)lparam);
