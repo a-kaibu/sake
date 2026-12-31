@@ -7596,6 +7596,18 @@ about = "見える一番外のウィンドウの大きさと位置を替える�
 golden = true
 
 [[guest]]
+name = "dispcfg"
+about = "画面の構成を問うゲスト (`guest/dispcfg.c`)。"
+golden = true
+
+[[guest]]
+name = "x64dispcfg"
+about = "guest/dispcfg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
