@@ -27,12 +27,11 @@ fn user_child_rect() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_child_born() {
-    let origin = Point { x: kani::any(), y: kani::any() };
-    let (x, y, cx, cy): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let asked = defaulted(Asked { x, y, cx, cy });
-    assert_eq!((asked.x, asked.y), if x == 0x8000_0000 { (0, 0) } else { (x, y) });
-    assert_eq!((asked.cx, asked.cy), if cx == 0x8000_0000 { (0, 0) } else { (cx, cy) });
-    let rect = born(origin, asked);
+    let given = Asked { x: kani::any(), y: kani::any(), cx: kani::any(), cy: kani::any() };
+    let asked = defaulted(given);
+    assert_eq!((asked.x, asked.y), if given.x == 0x8000_0000 { (0, 0) } else { (given.x, given.y) });
+    assert_eq!((asked.cx, asked.cy), if given.cx == 0x8000_0000 { (0, 0) } else { (given.cx, given.cy) });
+    let rect = born(Point { x: kani::any(), y: kani::any() }, asked);
     assert_eq!(rect.right.wrapping_sub(rect.left), asked.cx.cast_signed().max(0));
     assert_eq!(rect.bottom.wrapping_sub(rect.top), asked.cy.cast_signed().max(0));
 }
