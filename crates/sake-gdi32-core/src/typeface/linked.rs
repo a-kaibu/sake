@@ -5,10 +5,10 @@
 //! - 記号・英数字・ギリシャ文字・キリル文字・罫線は文字によって違う書体から借りるので、測った幅の表を引く (かなも同じ行にある)。
 //!   表 (`OUT_DIR/linked_table.rs`) は build.rs が作る。
 
-use super::bytecode::Ppem;
-use super::sysface::FontFile;
+use sake_font::bytecode::Ppem;
+use sake_font::sysface::FontFile;
 use super::system::{Sized, SystemError};
-use sake::run::CodePage;
+use sake_kernel32_core::codepage::CodePage;
 
 include!(concat!(env!("OUT_DIR"), "/linked_table.rs"));
 
@@ -21,7 +21,7 @@ const LINKED: (&str, u32) = ("MS UI Gothic", 10);
 /// - 拒む: 表に無い文字で、ホストが結んだ面を渡していなければ `Linked`、面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
 /// - 後: 測った表の幅か、表に無ければ結んだ面の送り幅を大きさにした値 @test(sake::guests japan::linkdraw::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&[FontFile], u16) -> Result<i32, SystemError>)]
-pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError> {
+pub fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError> {
     if let Some((_, width)) = LINKED_ADVANCES.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| LINKED_ADVANCES.get(at)) {
         return Ok(i32::from(*width));
     }
