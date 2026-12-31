@@ -1,13 +1,13 @@
 //! vs_3_0 の繰り返しと分岐の入れ子、呼び出し先の覚え (Windows 実機 guest/d3d9sm3flow.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::super::{Fault, Place};
+use super::labels::Label;
 
 /// 繰り返し (rep と loop) の入れ子の限り。
 const MOST_LOOPS: usize = 4;
-/// 呼び出しの入れ子の限り。
-const MOST_CALLS: usize = 4;
 /// 静的な分岐と動的な分岐のそれぞれの入れ子の限り。
 const MOST_IFS: usize = 24;
 
@@ -30,35 +30,15 @@ pub enum Block {
     },
 }
 
-/// 一つの呼び出し先の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Label {
-    number: u32,
-    defined: bool,
-    called: bool,
-    /// 呼び出しの深さ。
-    depth: usize,
-    /// 呼び出した所の繰り返しの深さの一番深いもの。
-    loops: usize,
-    /// 呼び出した所の静的な分岐の深さの一番深いもの。
-    fixed: usize,
-    /// 呼び出した所の動的な分岐の深さの一番深いもの。
-    dynamic: usize,
-    /// loop の中からの呼び出しがあるか。
-    inside: bool,
-    /// loop の外からの呼び出しがあるか。
-    outside: bool,
-}
-
 /// 流れの覚え。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Blocks {
-    open: Vec<Block>,
-    labels: Vec<Label>,
+    pub(super) open: Vec<Block>,
+    pub(super) labels: Vec<Label>,
     /// 今の呼び出し先の番号 (本体なら無い)。
-    section: Option<u32>,
+    pub(super) section: Option<u32>,
     /// ret の直後か。
-    returned: bool,
+    pub(super) returned: bool,
 }
 
 /// 流れの命令の答え。
@@ -72,11 +52,11 @@ pub enum Moved {
     Unmeasured,
 }
 
-fn stop(id: u32, text: &str) -> Moved {
+pub(super) fn stop(id: u32, text: &str) -> Moved {
     Moved::Stop(Fault::new(id, text.to_owned()))
 }
 
-fn too_deep(id: u32, what: &str, most: usize) -> Moved {
+pub(super) fn too_deep(id: u32, what: &str, most: usize) -> Moved {
     let text = format!("Compiled code results in {what} depth that exceeds limit of {most} for target (vs_3_0). ");
     Moved::Stop(Fault::limit(Place::Instruction, id, text))
 }
@@ -95,13 +75,13 @@ impl Blocks {
         self.returned
     }
 
-    fn current(&self) -> Option<&Label> {
+    pub(super) fn current(&self) -> Option<&Label> {
         let number = self.section?;
         self.labels.iter().find(|label| label.number == number)
     }
 
-    fn loops(&self) -> usize {
-        let mut count = self.current().map_or(0, |label| label.loops);
+    pub(super) fn loops(&self) -> usize {
+        let mut count = self.current().map(|label| label.loops).absent(Absent::Omitted, 0);
         for block in &self.open {
             if matches!(block, Block::Repeat | Block::Counted) {
                 count = count.saturating_add(1);
@@ -111,8 +91,8 @@ impl Blocks {
     }
 
     /// 今の呼び出し先の呼び出した所の分岐の深さと、ここで開いた分岐の数。
-    fn ifs(&self, wanted: bool) -> (usize, usize) {
-        let held = self.current().map_or(0, |label| if wanted { label.dynamic } else { label.fixed });
+    pub(super) fn ifs(&self, wanted: bool) -> (usize, usize) {
+        let held = self.current().map(|label| if wanted { label.dynamic } else { label.fixed }).absent(Absent::Omitted, 0);
         let mut count = 0_usize;
         for block in &self.open {
             if matches!(block, Block::Branch { dynamic, .. } if *dynamic == wanted) {
@@ -213,76 +193,6 @@ impl Blocks {
             None => self.section.is_none().then_some(false),
             Some(label) => (label.inside && !label.outside).then_some(true),
         }
-    }
-
-    /// 番号 `number` を呼ぶ。
-    ///
-    /// # 契約
-    /// - 後: 前の番号を呼ぶか、四段を超えればやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) fn call(&mut self, number: u32) -> Moved {
-        let (depth, loops) = (self.current().map_or(0, |label| label.depth).saturating_add(1), self.loops());
-        let ((held, count), (moving, moved)) = (self.ifs(false), self.ifs(true));
-        let inside = self.open.contains(&Block::Counted) || self.current().is_some_and(|label| label.inside);
-        let outside = !self.open.contains(&Block::Counted) && self.current().is_none_or(|label| label.outside);
-        if self.labels.iter().any(|label| label.number == number && label.defined) {
-            let text = format!("Cannot call subroutine label defined earlier in shader (label #{number} in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. ");
-            return Moved::Stop(Fault::new(0x33A, text));
-        }
-        if depth > MOST_CALLS {
-            return too_deep(0x368, "subroutine call nesting", MOST_CALLS);
-        }
-        let label = self.label_of(number);
-        let Some(label) = label else {
-            return Moved::Unmeasured;
-        };
-        label.called = true;
-        label.depth = label.depth.max(depth);
-        label.loops = label.loops.max(loops);
-        label.fixed = label.fixed.max(held.saturating_add(count));
-        label.dynamic = label.dynamic.max(moving.saturating_add(moved));
-        label.inside |= inside;
-        label.outside |= outside;
-        Moved::Done
-    }
-
-    fn label_of(&mut self, number: u32) -> Option<&mut Label> {
-        if !self.labels.iter().any(|label| label.number == number) {
-            self.labels.push(Label { number, defined: false, called: false, depth: 0, loops: 0, fixed: 0, dynamic: 0, inside: false, outside: false });
-        }
-        self.labels.iter_mut().find(|label| label.number == number)
-    }
-
-    /// 呼び出し先 `number` を始める。
-    ///
-    /// # 契約
-    /// - 拒む: 二度目の番号なら (測っていないので) `Unmeasured`
-    /// - 後: ret の直後でなければやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) fn start(&mut self, number: u32) -> Moved {
-        if !self.returned {
-            return stop(0x330, "'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. ");
-        }
-        let Some(label) = self.label_of(number) else {
-            return Moved::Unmeasured;
-        };
-        if label.defined {
-            return Moved::Unmeasured;
-        }
-        label.defined = true;
-        self.section = Some(number);
-        self.returned = false;
-        Moved::Done
-    }
-
-    /// ret。
-    ///
-    /// # 契約
-    /// - 後: 繰り返しか分岐の中ならやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) fn ret(&mut self) -> Moved {
-        if !self.open.is_empty() {
-            return stop(0x343, "'ret' instruction not permitted from inside any flow control block. Aborting shader validation. ");
-        }
-        self.returned = true;
-        Moved::Done
     }
 
     /// 終わりの、閉じていないものと呼び出し先の誤りを、決まりごとに返す。

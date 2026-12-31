@@ -10,6 +10,8 @@ use super::{COMMENT, DCL, DEF, DEFI, Fault, Step};
 mod arithmetic;
 mod blocks;
 mod flow;
+mod labels;
+mod predicate;
 mod declare;
 mod operand;
 

@@ -1,7 +1,7 @@
 //! vs_3_0 の流れの命令と述語。
 
 use super::blocks::{self, Block, Moved};
-use super::operand::{Operand, sources};
+use super::operand::{Operand, ports, sources};
 use super::*;
 
 /// 条件の呼び出し callnz。
@@ -192,7 +192,7 @@ impl Vertex3 {
 
     /// 元の読みと、定数と入力の数の誤り。
     fn flow_reads(&mut self, found: &[Operand]) -> Option<Vec<Fault>> {
-        let mut rules = vec![super::arithmetic::ports(found)?];
+        let mut rules = vec![ports(found)?];
         for source in found {
             if source.relative {
                 return None;

@@ -1,48 +1,10 @@
 //! vs_3_0 の計算の命令。
 
 use super::*;
-use super::operand::{Operand, sources};
+use super::operand::{Operand, ports, sources};
 use super::super::registers::{Target, plural};
-use super::flow::COUNTER;
+use super::predicate::{Head, head_words, predicate_write};
 
-/// setp の書く先の語 `word`。p0 でなければ書く先の誤りを [`predicate_write`] が返すので、ここでは形だけを読む。
-///
-/// # 契約
-/// - 拒む: p0 でも一時レジスタでもなければ `None`
-/// - 後: 書く先 @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-fn predicate_target(word: u32) -> Option<Target> {
-    let mask = word >> 16 & 0xF;
-    if word & 0xFFF0_FFFF == PREDICATE && mask != 0 {
-        return Some(Target { register: Register { file: File::Temp, index: u32::MAX }, mask, saturate: false });
-    }
-    Target::from_word(word).filter(|target| target.register.file == File::Temp && !target.saturate)
-}
-
-/// setp の書く先の誤り。
-fn predicate_write(word: u32) -> Vec<Fault> {
-    if word & 0xFFF0_FFFF == PREDICATE {
-        return Vec::new();
-    }
-    vec![Fault::new(0x2D0, "The setp instruction must write to the predicate register.".to_owned())]
-}
-
-/// 命令の述語の語 `word` の誤り。
-///
-/// # 契約
-/// - 拒む: p0 でないか、そのままか ! の外の修飾なら `None`
-/// - 後: 入れ替えが一つの成分でも .xyzw でもなければその誤り @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-fn predicated(word: u32) -> Option<Vec<Fault>> {
-    if word & 0xF000_FFFF != PREDICATE || !matches!(word >> 24 & 0xF, 0 | 13) {
-        return None;
-    }
-    if matches!(word >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF | 0xE4) {
-        return Some(Vec::new());
-    }
-    Some(vec![Fault::new(0x2A5, "Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)".to_owned())])
-}
-
-/// p0 の語 (入れ替えと修飾を除く)。
-const PREDICATE: u32 = 0xB000_1000;
 /// 書く先を a0 にする mova。
 const MOVA: u32 = 0x2E;
 /// 標本化 texldl。
@@ -117,29 +79,8 @@ impl Vertex3 {
     pub(super) fn arithmetic(&mut self, head: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
         let opcode = head & 0xFFFF;
         let shape = shape(opcode)?;
-        let (&word, mut rest) = operands.split_first()?;
-        // o[aL] の書く先は、後に aL の語が続く。
-        let indexed = word & 0x2000 != 0;
-        let token = if indexed {
-            let (&by, left) = rest.split_first()?;
-            rest = left;
-            (by == COUNTER).then_some(())?;
-            word & !0x2000
-        } else {
-            word
-        };
-        let (target, predicate) = if opcode == SETP {
-            (predicate_target(token)?, None)
-        } else {
-            (Target::from_word(token).filter(|_| token & 0x0040_0000 == 0)?, None::<Vec<Fault>>)
-        };
-        let predicate = if head & PREDICATED == 0 {
-            predicate
-        } else {
-            let (&by, left) = rest.split_first()?;
-            rest = left;
-            Some(predicated(by)?)
-        };
+        let (&word, rest) = operands.split_first()?;
+        let Head { target, predicate, indexed, token, rest } = head_words(head, word, rest)?;
         let found = sources(rest, shape.sources)?;
         let file = target.register.file;
         if (opcode == SINCOS && target.mask > 3) || (target.saturate && !matches!(file, File::Temp | File::Texcoord)) || (opcode == MOVA && file != File::Address) {
@@ -239,40 +180,6 @@ impl Vertex3 {
             }
             File::Address | File::Raster | File::Color | File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => None,
         }
-    }
-}
-
-/// 一つの命令が読む定数と入力の数の決まり。
-///
-/// # 契約
-/// - 拒む: 定数と入力の両方が二つ以上なら `None`
-/// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-pub(super) fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
-    let distinct = |file: File| {
-        let mut seen: Vec<(u32, bool)> = Vec::new();
-        for source in sources {
-            let named = (source.register.index, source.relative);
-            if source.register.file == file && !seen.contains(&named) {
-                seen.push(named);
-            }
-        }
-        seen
-    };
-    let (constants, inputs) = (distinct(File::Constant), distinct(File::Input));
-    let mixed = constants.len() > 1 && constants.iter().any(|&(_, relative)| relative);
-    let (constants, inputs) = (constants.len(), inputs.len());
-    match (constants > 1, inputs > 1) {
-        (false, false) => Some(Vec::new()),
-        (true, false) => {
-            let count = Fault::new(0x2F0, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. "));
-            if mixed {
-                let together = Fault::new(0x2ED, "Absolute and relative addressing of constant registers cannot be combined in one instruction.".to_owned());
-                return Some(vec![together, count]);
-            }
-            Some(vec![count])
-        }
-        (false, true) => Some(vec![Fault::new(0x2EF, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
-        (true, true) => None,
     }
 }
 
