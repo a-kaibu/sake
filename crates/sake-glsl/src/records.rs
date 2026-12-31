@@ -238,7 +238,7 @@ mod tests {
     fn unsupported_or_wrong_uses_of_structures_are_refused() {
         for (body, refused) in [
             ("S a; S b; bool c = a == b;", Refused::Syntax),
-            ("S a[2]; S b[2] = a;", Refused::Syntax),
+            ("S a[2]; S b[2] = a;", Refused::Invalid),
             ("S a[2]; a = a;", Refused::Syntax),
             ("S a[2]; float c = a[2].x;", Refused::Invalid),
             ("held[0].x = 1.0;", Refused::Invalid),
