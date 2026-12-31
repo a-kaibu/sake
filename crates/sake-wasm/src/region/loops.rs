@@ -8,17 +8,18 @@ use sake_guestmem::PageOf;
 use sake_isa::Address;
 use sake_ssa::lift::{Ending, Outline};
 
-use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Selection, chosen};
+use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Selection, WIDE_FORWARD_MOST, chosen, joinable, reachable};
 
-/// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。
+/// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。周が無ければ
+/// 入口の先のブロックを少しまとめる ([`Finder::ahead`])。
 ///
-/// 戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが変える欄の全てを
-/// 書くので、ループの外へ出る所も遅くなる。
+/// ループがあるときに戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが
+/// 変える欄の全てを書くので、ループの外へ出る所も遅くなる。
 ///
 /// 呼び出し先が入口より低い番地にある周は、番地の順ではない並びで返す (呼び出し先の低い周)。
 ///
 /// # 契約
-/// - 後: `entry` から始まる。どれも領域の中の分岐か継続先への復帰で `entry` へ戻れる。継続先が残るのは、継続先が `entry` へ戻れるときだけ @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop) @test(a_wide_loop_with_a_call_is_one_module) @test(a_wide_loop_calling_lower_code_is_one_module)
+/// - 後: `entry` から始まる。周があれば、どれも領域の中の分岐か継続先への復帰で `entry` へ戻れる。周が無ければ入口の先のブロック。継続先が残るのは、継続先が `entry` へ戻れるときだけ @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop) @test(a_wide_loop_with_a_call_is_one_module) @test(a_wide_loop_calling_lower_code_is_one_module)
 pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Selection<A> {
     let mut seen: Vec<Outline<A>> = Vec::new();
     let Selection { mut starts, continuation } = chosen::<A, P, _>(entry, gate, |at| {
@@ -45,9 +46,7 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
     let alone = seen.iter().any(|part| part.start == entry && part.targets().any(|target| target == entry));
     if starts.len() == 1 && continuation.is_none() && !alone {
         let mut finder = Finder::<A, P, F> { entry, page: P::holding(entry), gate, outline };
-        if let Some(selection) = finder.lower() {
-            return selection;
-        }
+        return finder.lower().unwrap_or_else(|| Selection { starts: finder.ahead(), continuation: None });
     }
     Selection { starts, continuation }
 }
@@ -112,6 +111,17 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
         let starts: Vec<A> = order.iter().map(|part| part.start).filter(|start| back.contains(start)).collect();
         let returns: Vec<A> = returns.into_iter().filter(|start| starts.contains(start)).collect();
         (starts.len() <= BLOCKS_MOST && !returns.is_empty()).then_some(Selection { starts, continuation: Some(Continuation { target, returns }) })
+    }
+
+    /// 入口へ戻る周が無いときの領域: 入口に近いブロックを [`WIDE_FORWARD_MOST`] 命令まで (アドレスの順)。入口でない、呼び出しで
+    /// 終わるブロックは入れない。
+    fn ahead(&mut self) -> Vec<A> {
+        let mut near = joinable(self.forward(), self.entry);
+        // 呼び出しで終わるブロックは、呼び出しを含むループの先頭でありうる。入口でなければ入れず、そこを入口にした領域に任せる。
+        near.retain(|part| part.start == self.entry || !matches!(part.ending, Ending::Call(_)));
+        let mut starts = reachable(&near, self.entry, WIDE_FORWARD_MOST, |_| true);
+        starts.sort_unstable();
+        starts
     }
 
     /// 入口より低い番地を呼んで入口へ戻る周の領域。呼び出しは入口から近い順に探す。

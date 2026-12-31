@@ -110,6 +110,19 @@ fn a_wide_loop_of_many_blocks_is_one_module() {
     assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
 }
 
+/// 周の無い分岐の先のブロックは、一つの module にまとめ、中では表を引かない。
+#[test]
+fn a_wide_branch_without_a_loop_is_one_module() {
+    // test rcx,rcx; je 8; inc rax; inc rbx (8); hlt
+    let code = [0x48, 0x85, 0xC9, 0x74, 0x03, 0x48, 0xFF, 0xC0, 0x48, 0xFF, 0xC3, 0xF4];
+    for rcx in [0, 1] {
+        let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
+        pair.cpu.set_reg(Reg::Rcx, rcx);
+        pair.run("分岐", None, 100);
+        assert_eq!(pair.jit.blocks(), 1);
+    }
+}
+
 /// ループから出る先のブロックは、ループの module に入れず、別に置く。
 #[test]
 fn a_wide_region_leaves_out_blocks_off_the_loop() {
