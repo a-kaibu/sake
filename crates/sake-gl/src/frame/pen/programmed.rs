@@ -9,6 +9,10 @@ use sake_raster::shading::paint::{Linkage, Picture};
 
 use super::{Fragment, Keeps, Pen, Rounding};
 use crate::shape::loom::Sheeted;
+use crate::texture::cloth::Coords;
+
+mod quads;
+pub(crate) use self::quads::Rows;
 
 /// 窓の画素 `at` の中心。窓の画素は 16 ビットに収まる。
 fn centre(at: u32) -> f32 {
@@ -56,6 +60,12 @@ pub(crate) struct Programmed<'a> {
     /// `gl_FragCoord` と `gl_FrontFacing` を入れる値の位置と要素。
     located: Vec<(usize, usize)>,
     sided: Vec<(usize, usize)>,
+    /// 画面の差を読むなら `gl_Turned` を入れる値の位置と要素。空なら画素ごとに通し、他は 2×2 の組で通す。
+    turned: Vec<(usize, usize)>,
+    /// 組の行の切り方。
+    rows: Rows,
+    /// 組で通すときの、待っている画素が組の何番目か。
+    own: Vec<usize>,
     /// 今の図形が表か。
     front: bool,
     /// 今の図形の、角の重みを切り取りの座標の割る数で割った値と、割る数の逆数の平面。
@@ -72,7 +82,7 @@ impl<'a> Programmed<'a> {
     /// # 契約
     /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, pictures: Vec<Picture>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
-        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, located: Vec::new(), sided: Vec::new(), front: true, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, located: Vec::new(), sided: Vec::new(), turned: Vec::new(), rows: Rows::Ascending, own: Vec::new(), front: true, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
     }
 }
 
@@ -92,12 +102,41 @@ impl<'a> Programmed<'a> {
     pub(crate) fn windowed(self, located: Vec<(usize, usize)>, sided: Vec<(usize, usize)>) -> Programmed<'a> {
         Programmed { located, sided, ..self }
     }
+
+    /// 画面の差を読むプログラムを、行の切り方 `rows` の 2×2 の組で通すもの。`turned` は `gl_Turned` を入れる値の位置。
+    ///
+    /// # 契約
+    /// - 後: `turned` が空なら画素ごとに通す @test(sake::guests gl2deriv::the_default_host_matches_windows)
+    pub(crate) fn sloped(self, turned: Vec<(usize, usize)>, rows: Rows) -> Programmed<'a> {
+        Programmed { turned, rows, ..self }
+    }
 }
 
 impl Programmed<'_> {
     /// 画素を列に入れて、列が一度に通す数になったかを返す。
     fn wait(&mut self, fragment: &Fragment, keeps: Keeps) -> bool {
-        let [first, second, inverse] = self.plane.at(Point { x: fragment.x, y: fragment.y }).at;
+        let coords = self.plane.at(Point { x: fragment.x, y: fragment.y });
+        if self.turned.is_empty() {
+            let values = self.values_at(&coords, fragment, [0.0; 2]);
+            self.values.push(values);
+        } else {
+            let (offsets, own) = self.rows.quad(fragment.x, fragment.y);
+            for offset in offsets {
+                let values = self.values_at(&coords, fragment, offset);
+                self.values.push(values);
+            }
+            self.own.push(own);
+        }
+        self.waiting.push((*fragment, keeps));
+        self.waiting.len() >= BATCH
+    }
+
+    /// 画素 `fragment` から右へ `right`、上へ `above` 画素の所の、画素の段の読む値。`coords` はその画素の重みの平面。
+    fn values_at(&self, coords: &Coords, fragment: &Fragment, [right, above]: [f32; 2]) -> Vec<f32> {
+        let [first, second, inverse] = core::array::from_fn(|at| {
+            let part = |parts: &[f32; 3]| parts.get(at).copied().absent(Absent::PastEnd, 0.0);
+            part(&coords.at) + part(&coords.across) * right + part(&coords.up) * above
+        });
         let weights = [first / inverse, second / inverse];
         let varyings = &self.varyings;
         let corners = self.corners.iter().map(|&corner| varyings.get(corner).map(Vec::as_slice).absent(Absent::PastEnd, &[]));
@@ -109,7 +148,7 @@ impl Programmed<'_> {
             }
         }
         // `gl_FragCoord.xy` は画素の中心。
-        let window = [fragment.x, fragment.y].map(centre);
+        let window = [centre(fragment.x) + right, centre(fragment.y) + above];
         for &(at, part) in &self.located {
             if let (Some(value), Some(&made)) = (values.get_mut(at), window.get(part)) {
                 *value = made;
@@ -120,9 +159,12 @@ impl Programmed<'_> {
                 *value = if self.front { 1.0 } else { 0.0 };
             }
         }
-        self.values.push(values);
-        self.waiting.push((*fragment, keeps));
-        self.waiting.len() >= BATCH
+        for &(at, _) in &self.turned {
+            if let Some(value) = values.get_mut(at) {
+                *value = self.rows.turned();
+            }
+        }
+        values
     }
 
     /// 待っている画素を画素の段に通して、画素と色の組にする。
@@ -130,7 +172,13 @@ impl Programmed<'_> {
         let waiting = core::mem::take(&mut self.waiting);
         let values = core::mem::take(&mut self.values);
         let linkage = Linkage { vertex: &self.built.vertex, pixel: &self.built.pixel, constants: &self.constants, pictures: &self.pictures };
-        waiting.into_iter().zip(linkage.pixels(&values)).collect()
+        if self.turned.is_empty() {
+            return waiting.into_iter().zip(linkage.pixels(&values)).collect();
+        }
+        let grouped: Vec<[Vec<f32>; 4]> = values.as_chunks::<4>().0.to_vec();
+        let own = core::mem::take(&mut self.own);
+        let colors = linkage.quads(&grouped).into_iter().zip(own).map(|(quad, own)| quad.get(own).copied().absent(Absent::PastEnd, None));
+        waiting.into_iter().zip(colors).collect()
     }
 }
 
