@@ -94,7 +94,6 @@ pub fn mark_at(objects: &mut Objects, addr: u32, travel: Travel) {
 ///
 /// # 契約
 /// - 後: `addr` がマウスなら起点を `travel` にして、差を合計に足す。他は `None` @test(only_a_mouse_remembers_its_travel)
-#[must_use]
 pub fn read_to(objects: &mut Objects, addr: u32, travel: Travel) -> Option<(Travel, Travel)> {
     let kind = objects.kind_mut(addr)?;
     let Kind::Device(edition, Gear::Mouse(mark), mut device) = *kind else { return None };
