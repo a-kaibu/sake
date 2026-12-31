@@ -134,6 +134,28 @@ impl Tracee {
     }
 }
 
+/// 追う側と追われる側の資格。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Credentials {
+    /// ユーザー (実と実効と保存は同じ)。
+    pub user: u32,
+    /// グループ (実と実効と保存は同じ)。
+    pub group: u32,
+    /// 中身を読ませてよいか (PR_GET_DUMPABLE)。
+    pub dumpable: bool,
+}
+
+impl Credentials {
+    /// この資格のスレッドが、`target` を追い始められるか (Linux の `__ptrace_may_access`)。
+    ///
+    /// # 契約
+    /// - 後: 特権 (ユーザー 0) か、ユーザーとグループが同じで相手が読ませてよいときだけ真 @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
+    #[must_use]
+    pub const fn may_attach(self, target: Credentials) -> bool {
+        self.user == 0 || (self.user == target.user && self.group == target.group && target.dumpable)
+    }
+}
+
 /// 命令の並び `code` の始めの命令が、EFLAGS を丸ごと積み戻す (popf・iret) か。一命令ごとの実行で立てた TF は、その命令の後は
 /// プログラム自身のものになる (Linux の `is_setting_trap_flag`)。
 ///

@@ -212,6 +212,8 @@ pub enum Due {
     Reports(Signal, Cause),
     /// 止める。
     Stops(Signal),
+    /// 追われているスレッドが、このシグナルのグループの停止に加わる。
+    Traps(Signal),
 }
 
 /// 命令の失敗のシグナル。残っている中で最初に配る。
@@ -262,12 +264,14 @@ pub struct Signals {
     deferred: u64,
     /// 追われている (ptrace)。捨てるシグナルも残して、配る前に知らせる。
     traced: bool,
+    /// 追われている間に始まったグループの停止の、まだ加わっていないもの。配るシグナルより先に止まる。
+    trap: Option<Signal>,
 }
 
 impl Default for Signals {
     /// 何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0, traced: false }
+        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
     }
 }
 

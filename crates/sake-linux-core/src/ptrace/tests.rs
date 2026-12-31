@@ -21,6 +21,14 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn only_the_same_identity_attaches(mine in (0_u32..3, 0_u32..3, any::<bool>()), theirs in (0_u32..3, 0_u32..3, any::<bool>())) {
+        let tracer = Credentials { user: mine.0, group: mine.1, dumpable: mine.2 };
+        let target = Credentials { user: theirs.0, group: theirs.1, dumpable: theirs.2 };
+        let same = mine.0 == theirs.0 && mine.1 == theirs.1 && theirs.2;
+        prop_assert_eq!(tracer.may_attach(target), mine.0 == 0 || same);
+    }
+
+    #[test]
     fn a_stop_is_reported_once(stop in stop()) {
         let mut tracee = Tracee::new(3);
         prop_assert_eq!((tracee.tracer(), tracee.stopped(), tracee.unreported(), tracee.phase()), (3, None, None, Phase::Outside));
