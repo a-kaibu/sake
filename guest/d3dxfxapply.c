@@ -1,0 +1,151 @@
+/*
+ * ID3DXEffect の状態を保存しない Begin (D3DXFX_DONOTSAVESTATE) の後の、BeginPass と CommitChanges が装置に何を呼ぶか。
+ */
+#define D3DXFXAPPLY
+#include "d3dxfxpass.h"
+
+IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *, DWORD, const void *, void *, DWORD, void **, void **);
+
+typedef const void *(WINAPI *POINTER_OF)(void *);
+typedef DWORD(WINAPI *SIZE_OF)(void *);
+typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
+
+static const char MATERIAL_SOURCE[] =
+    "float4 color = {1,2,3,4}; float power = 2; float other = 1; int size = 3;"
+    "technique m { pass a { MaterialDiffuse = <color>; MaterialPower = <power>; LightType[0] = Point; LightDiffuse[2] = <color>;"
+    " PointSize = <size>; ZFunc = <power>; }"
+    " pass b { MaterialAmbient = <color>; LightSpecular[0] = <color>; } }";
+
+static DWORD material[4096];
+
+static void dump(const char *name, const DWORD *data, DWORD count) {
+    DWORD i;
+    put(name);
+    for (i = 0; i < count; i++) {
+        put(i % 8 == 0 ? "\r\n   " : " ");
+        put_hex(data[i]);
+    }
+    put("\r\n");
+}
+
+/* 実機の CompileEffect の中身。作れなければ 0。 */
+static DWORD compile(void) {
+    void *compiler = NULL, *errors = NULL, *made = NULL;
+    DWORD i, count;
+    const DWORD *from;
+    said("compiler", D3DXCreateEffectCompiler(MATERIAL_SOURCE, sizeof MATERIAL_SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
+    if (compiler == NULL) {
+        return 0;
+    }
+    errors = NULL;
+    said("compile", METHOD(compiler, 59, COMPILE)(compiler, 0, &made, &errors));
+    if (made == NULL) {
+        return 0;
+    }
+    count = METHOD(made, 4, SIZE_OF)(made) / 4;
+    from = METHOD(made, 3, POINTER_OF)(made);
+    for (i = 0; i < count && i < 4096; i++) {
+        material[i] = from[i];
+    }
+    dump("material effect", material, count);
+    return count * 4;
+}
+
+static int created(const char *name, const DWORD *data, DWORD bytes) {
+    void *errors = NULL;
+    DWORD i;
+    put(name);
+    put("\r\n");
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, bytes, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect == NULL) {
+        return 0;
+    }
+    for (i = 0; i < 2; i++) {
+        const char *const names[] = {"tex", "tex2"};
+        D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, names[i]);
+        if (at != NULL) {
+            METHOD(effect, 52, OBJECT_AT)(effect, at, &textures[i]);
+        }
+    }
+    return 1;
+}
+
+static void release(void) {
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+/* テクニックの全てのパスを順に通す。 */
+static void every_pass(void) {
+    UINT count = begin("Begin", 1), i;
+    for (i = 0; i < count; i++) {
+        pass(i);
+        plain("CommitChanges same", 65);
+        plain("EndPass", 66);
+    }
+    plain("End", 67);
+}
+
+/* パスの中で、同じ値、違う値、使っていない引数を書いての CommitChanges。 */
+static void commits(const char *changed, const char *unused) {
+    begin("Begin", 1);
+    pass(0);
+    set_float(changed, 0.5f);
+    plain("CommitChanges changed", 65);
+    set_float(changed, 0.5f);
+    plain("CommitChanges same value", 65);
+    if (unused != NULL) {
+        set_float(unused, 7.0f);
+        plain("CommitChanges unused", 65);
+    }
+    plain("EndPass", 66);
+    set_float(changed, 0.25f);
+    plain("CommitChanges outside", 65);
+    pass(0);
+    plain("CommitChanges after pass", 65);
+    plain("EndPass", 66);
+    plain("End", 67);
+}
+
+static void fixed_function(const char *name, const DWORD *data, DWORD bytes, const char *changed, const char *unused) {
+    if (!created(name, data, bytes)) {
+        return;
+    }
+    plain("End early", 67);
+    plain("EndPass early", 66);
+    plain("CommitChanges early", 65);
+    said("BeginPass early", METHOD(effect, 64, PASS)(effect, 0));
+    every_pass();
+    every_pass();
+    commits(changed, unused);
+    begin("Begin", 1);
+    begin("Begin twice", 1);
+    pass(0);
+    said("BeginPass twice", METHOD(effect, 64, PASS)(effect, 0));
+    said("BeginPass past", METHOD(effect, 64, PASS)(effect, 9));
+    plain("End inside", 67);
+    plain("EndPass after End", 66);
+    said("BeginPass after End", METHOD(effect, 64, PASS)(effect, 0));
+    begin("Begin null", 1);
+    said("BeginPass past", METHOD(effect, 64, PASS)(effect, 9));
+    plain("End", 67);
+    release();
+}
+
+void entry(void) {
+    DWORD bytes;
+    (void)plain_font;
+    (void)parameter;
+    (void)queried;
+    (void)scenes;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    page = 4;
+    bytes = compile();
+    if (bytes != 0) {
+        fixed_function("material", material, bytes, "power", "other");
+    }
+    fixed_function("states", PASS_STATES, sizeof PASS_STATES, "fog", "stencil");
+    fixed_function("fixed", PASS_FIXED, sizeof PASS_FIXED, "fog", NULL);
+    put("d3dxfxapply: end\r\n");
+    ExitProcess(42);
+}

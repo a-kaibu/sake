@@ -16711,8 +16711,8 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
-name = "d3dxfxpass"
-about = "ID3DXEffect の Begin と Pass が装置に何を呼ぶかを測るゲスト (`guest/d3dxfxpass.c`)。"
+name = "d3dxfxapply"
+about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
 behaviors = "none"
 codepage = 1252

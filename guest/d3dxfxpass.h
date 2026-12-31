@@ -201,6 +201,7 @@ static void scenes(const char *name, const DWORD *data, DWORD bytes, const char 
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
+#ifndef D3DXFXAPPLY
 void entry(void) {
     (void)plain_font;
     (void)queried;
@@ -212,3 +213,4 @@ void entry(void) {
     put("d3dxfxpass: end\r\n");
     ExitProcess(42);
 }
+#endif
