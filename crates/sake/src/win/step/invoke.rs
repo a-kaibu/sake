@@ -30,6 +30,15 @@ pub fn told(invoke: Invoke) -> Reply {
     called(invoke, Then::Value(0))
 }
 
+/// 裏のスレッドから呼ぶ頼み `invoke` の呼び出し。戻ったら裏のスレッドの次の一回分へ移る。
+///
+/// # 契約
+/// - 後: 引数はそのまま @test(sake::guests wininetasync::the_default_host_matches_windows)
+#[must_use]
+pub fn served(invoke: Invoke) -> Reply {
+    called(invoke, Then::Service)
+}
+
 impl<D: DllState> Carry<D> for Floating {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
         Ok(Carried::Later(called(self.0, Then::StepSingle(Called::Asked(keep.resume())))))

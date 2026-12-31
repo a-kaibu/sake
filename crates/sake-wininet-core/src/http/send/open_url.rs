@@ -17,6 +17,7 @@ use super::{NetAsk, SendRequestA, Sending, Sent, request};
 use crate::WininetCase;
 use crate::auth::{Credentials, Login};
 use crate::crack::Mode;
+use crate::http::status::Event;
 use crate::crack::parse::{Cracked, Piece, Refusal, crack};
 
 /// INTERNET_FLAG_SECURE。
@@ -107,8 +108,11 @@ fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strin
     Ok(Ok(request))
 }
 
-/// 要求 `request` と接続を閉じて、`error` で失敗する。
-fn failed(mut state: Sending<'_>, request: u32, error: WinError) -> Step<NetAsk, Opening> {
+/// 要求 `request` と接続を閉じて、`error` で失敗する。`completing` (裏のスレッドが進めている) なら、閉じる前に完了を知らせる。
+fn failed(mut state: Sending<'_>, request: u32, error: WinError, completing: bool) -> Step<NetAsk, Opening> {
+    if completing {
+        state.wire.handles.tell(request, Event::Completed { result: FALSE, error: error.number() });
+    }
     let root = state.wire.handles.closing(request);
     for handle in state.wire.handles.close(root).absent_default(Absent::NotFound) {
         state.exchanges.drop_flight(&mut state.line, handle);
@@ -118,10 +122,10 @@ fn failed(mut state: Sending<'_>, request: u32, error: WinError) -> Step<NetAsk,
 }
 
 /// 送受信を進めた結果を、`InternetOpenUrl` の答えにする。
-fn answered(state: Sending<'_>, step: Step<NetAsk, Sent>, request: u32) -> Step<NetAsk, Opening> {
+fn answered(state: Sending<'_>, step: Step<NetAsk, Sent>, request: u32, completing: bool) -> Step<NetAsk, Opening> {
     match step {
         Step::Ask(ask, next) => Step::Ask(ask, Opening::Sending(next)),
-        Step::Done(answer) if answer.value == FALSE => failed(state, request, answer.error.absent(Absent::Unset, WinError::SUCCESS)),
+        Step::Done(answer) if answer.value == FALSE => failed(state, request, answer.error.absent(Absent::Unset, WinError::SUCCESS), completing),
         Step::Done(_) => Step::Done(Answer::fail(WinError::SUCCESS, request)),
     }
 }
@@ -133,19 +137,20 @@ fn start(mut state: Sending<'_>, args: Args, strings: Kind) -> Result<Step<NetAs
     };
     let (_, _, headers, headers_length, _, _) = args;
     if let Some(error) = request::begin(&mut state, (Hinternet(request), headers, headers_length, Va::new(0), Number(0)), strings)? {
-        return Ok(failed(state, request, error));
+        return Ok(failed(state, request, error, false));
     }
-    resume(state, Opening::Sending(Sent::first(request, Va::new(0), 0)))
+    resume(state, Opening::Sending(Sent::first(request, Va::new(0), 0)), false)
 }
 
-fn resume(mut state: Sending<'_>, next: Opening) -> Result<Step<NetAsk, Opening>, Halt> {
+fn resume(mut state: Sending<'_>, next: Opening, deferred: bool) -> Result<Step<NetAsk, Opening>, Halt> {
     let sent = match next {
         Opening::Failed(error) => return Ok(Step::Done(Answer::fail(error, FALSE))),
         Opening::Sending(sent) => sent,
     };
     let request = sent.request;
     let step = SendRequestA::resume(state.reborrow(), sent, ())?;
-    Ok(answered(state, step, request))
+    let completing = deferred && state.wire.handles.asynchronous(request);
+    Ok(answered(state, step, request, completing))
 }
 
 impl<const WIDE: bool> Operation for OpenUrl<WIDE> {
@@ -159,6 +164,6 @@ impl<const WIDE: bool> Operation for OpenUrl<WIDE> {
     }
 
     fn resume(state: Sending<'_>, next: Opening, (): ()) -> Result<Step<NetAsk, Opening>, Halt> {
-        resume(state, next)
+        resume(state, next, true)
     }
 }

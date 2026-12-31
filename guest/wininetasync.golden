@@ -1,0 +1,131 @@
+bind=0 listen=0
+== open
+  cb=3c h1 context=11 length=4 h2 same
+  cb=3c h1 context=12 length=4 h3 same
+connect=1!0
+== send
+  cb=3c h3 context=22 length=4 h4 same
+  cb=50 h4 context=22 length=0 other
+  cb=a h4 context=22 length=a 127.0.0.1\0 other
+  cb=b h4 context=22 length=a 127.0.0.1\0 other
+  cb=14 h4 context=22 length=a 127.0.0.1\0 other
+  cb=15 h4 context=22 length=a 127.0.0.1\0 other
+  cb=1e h4 context=22 length=0 other
+  cb=1f h4 context=22 length=4 5b, other
+  cb=28 h4 context=22 length=0 other
+  cb=29 h4 context=22 length=4 2b, other
+  cb=64 h4 context=22 length=8 result=1 error=0 other
+send=0!3e5
+waited=0
+read=1!0
+count=5 hello
+eof=1!0
+count=0
+  cb=46 h4 context=22 length=4 h4 same
+== slow read
+  cb=3c h3 context=23 length=4 h4 same
+  cb=50 h4 context=23 length=0 other
+  cb=1e h4 context=23 length=0 other
+  cb=1f h4 context=23 length=4 5d, other
+  cb=28 h4 context=23 length=0 other
+  cb=29 h4 context=23 length=4 29, other
+  cb=64 h4 context=23 length=8 result=1 error=0 other
+send=0!3e5
+waited=0
+first=1!0
+count=3 abc
+  cb=28 h4 context=23 length=0 same
+  cb=29 h4 context=23 length=4 3, other
+  cb=64 h4 context=23 length=8 result=1 error=0 other
+second=0!3e5
+waited=0
+count=3 def
+eof=1!0
+count=0
+  cb=46 h4 context=23 length=4 h4 same
+== slow available
+  cb=3c h3 context=24 length=4 h4 same
+  cb=50 h4 context=24 length=0 other
+  cb=1e h4 context=24 length=0 other
+  cb=1f h4 context=24 length=4 5d, other
+  cb=28 h4 context=24 length=0 other
+  cb=29 h4 context=24 length=4 29, other
+  cb=64 h4 context=24 length=8 result=1 error=0 other
+send=0!3e5
+waited=0
+first=1!0
+count=3 abc
+  cb=28 h4 context=24 length=0 same
+  cb=29 h4 context=24 length=4 3, other
+  cb=64 h4 context=24 length=8 result=1 error=3 other
+available=0!3e5
+waited=0
+there=3
+again=1
+there=3
+rest=1!0
+count=3 def
+  cb=46 h4 context=24 length=4 h4 same
+== close during read
+  cb=3c h3 context=25 length=4 h4 same
+  cb=50 h4 context=25 length=0 other
+  cb=1e h4 context=25 length=0 other
+  cb=1f h4 context=25 length=4 5d, other
+  cb=28 h4 context=25 length=0 other
+  cb=29 h4 context=25 length=4 29, other
+  cb=64 h4 context=25 length=8 result=1 error=0 other
+send=0!3e5
+waited=0
+first=1!0
+count=3 abc
+  cb=28 h4 context=25 length=0 same
+  cb=64 h4 context=25 length=8 result=0 error=2ef1 other
+  cb=46 h4 context=25 length=4 h4 other
+close=1!0
+read=0!3e5
+waited=0
+== close during send
+  cb=3c h3 context=26 length=4 h4 same
+  cb=50 h4 context=26 length=0 other
+  cb=14 h4 context=26 length=a 127.0.0.1\0 other
+  cb=15 h4 context=26 length=a 127.0.0.1\0 other
+  cb=1e h4 context=26 length=0 other
+  cb=1f h4 context=26 length=4 5d, other
+  cb=28 h4 context=26 length=0 other
+  cb=64 h4 context=26 length=8 result=0 error=2ef1 other
+  cb=46 h4 context=26 length=4 h4 other
+close=1!0
+send=0!3e5
+waited=0
+== no context
+  cb=3c h3 context=12 length=4 h4 same
+send=0!3e5
+read=1!0
+count=5 hello
+== no callback
+send=0!3e5
+read=1!0
+count=5 hello
+== url
+  cb=3c h4 context=44 length=4 h5 same
+  cb=50 h5 context=44 length=0 other
+  cb=1e h5 context=44 length=0 other
+  cb=1f h5 context=44 length=4 5b, other
+  cb=28 h5 context=44 length=0 other
+  cb=29 h5 context=44 length=4 2b, other
+  cb=64 h5 context=44 length=8 result=h5 error=0 other
+open=0!3e5
+waited=0
+read=1!0
+count=5 hello
+  cb=46 h5 context=44 length=4 h5 same
+== url refused
+  cb=3c h4 context=45 length=4 h5 same
+  cb=50 h5 context=45 length=0 other
+  cb=a h5 context=45 length=a 127.0.0.2\0 other
+  cb=b h5 context=45 length=a 127.0.0.2\0 other
+  cb=14 h5 context=45 length=a 127.0.0.2\0 other
+  cb=64 h5 context=45 length=8 result=0 error=2efd other
+  cb=46 h5 context=45 length=4 h5 other
+open=0!3e5
+waited=0

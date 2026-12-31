@@ -2,14 +2,19 @@
 
 use core::fmt::Debug;
 
-use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
+use kome::{Deadline, Instant, Interruptible, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
+use sake::guest::Va;
+use sake::win::api::At;
+use sake::win::step::{self, served};
+use sake::win::{Pending, Reply};
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::{End, or_limit};
 use sake::win::ctx::{Ctx, DllState};
-use sake::win::leaf::Loans;
+use sake::win::leaf::{Loans, enter};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::{Env, Windows, state};
 use sake_save::Save;
-use sake_wininet_core::http::send::{NetAsk, Request};
+use sake_wininet_core::http::send::{NetAsk, Request, Turn, Worker, turn};
 
 use super::Wininet;
 use crate::sakenet::{park, rung};
@@ -46,6 +51,11 @@ impl Carry<Wininet> for NetAsk {
                 let bell = bell(ctx, thread)?;
                 park(ctx, (bell, deadline), keep)
             }
+            Self::Wake => {
+                worker(ctx)?;
+                ring(ctx)?;
+                Ok(Carried::Now((), keep))
+            }
         }
     }
 
@@ -73,6 +83,49 @@ fn bell(ctx: &mut Ctx<'_, '_, Wininet>, thread: ThreadId) -> Result<kome::Object
     let bell = or_limit(env.kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     wininet.bells.insert(thread, bell);
     Ok(bell)
+}
+
+/// 非同期の仕事の裏のスレッド。無ければ作り、通信の表が変わるたびに起こすものにする。
+fn worker(ctx: &mut Ctx<'_, '_, Wininet>) -> Result<(), End> {
+    if ctx.dll().jobs.worker.is_some() {
+        return Ok(());
+    }
+    let (win, env) = ctx.whole();
+    let (thread, wake) = win.start_service(env, Va::new(Windows::wave_service_gate()), 0)?;
+    let process = ctx.process();
+    let (wininet, net, _) = ctx.neighbours();
+    net.blocked.insert((process, thread), wake);
+    wininet.jobs.worker = Some(Worker { thread, wake });
+    Ok(())
+}
+
+/// 裏のスレッド `thread` の一回分。wininet のスレッドでなければ `None`。
+///
+/// # 契約
+/// - 拒む: 仕事の処理の拒むもの
+/// - 後: 知らせの手続きの呼び出しか、次の仕事までの眠り @test(sake::guests wininetasync::the_default_host_matches_windows)
+pub(super) fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<Option<Reply>, End> {
+    let Some((wininet, _, _)) = Wininet::lend(loans, win.process()) else { return Err(state("wininet の状態")) };
+    let Some(worker) = wininet.jobs.worker.filter(|worker| worker.thread == thread) else { return Ok(None) };
+    let ctx = &mut enter::<Wininet>(loans, (win, env), At { thread, eip: Windows::wave_service_gate() })?;
+    loop {
+        let at = ctx.at();
+        let turn = turn(&mut super::sending(ctx));
+        match turn {
+            Ok(Turn::Call(invoke)) => return Ok(Some(served(invoke))),
+            Ok(Turn::Ring) => ring(ctx)?,
+            Ok(Turn::Sleep(deadline)) => {
+                let deadline = deadline.map(|at| Deadline::At(Instant::from_nanos(at))).absent(Absent::Unset, Deadline::Never);
+                let (_, _, env) = ctx.parts();
+                match or_limit(env.kernel.wait(thread, &[worker.wake], WaitMode::Any, deadline, Interruptible::No))? {
+                    Ok(WaitStart::Blocked) => return Ok(Some(Reply::Block(Pending::Service))),
+                    Ok(WaitStart::Done(_)) => {}
+                    Err(resource) => return Err(End::Limit(resource)),
+                }
+            }
+            Err(halt) => return step::halted("wininet の非同期の仕事", at, halt).map(Some),
+        }
+    }
 }
 
 /// 終わったスレッドの鈴を返す。

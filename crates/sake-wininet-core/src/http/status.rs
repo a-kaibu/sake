@@ -11,7 +11,7 @@ use sake_winapi::invoke::{Argument, Invoke};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
-use super::{Handles, Hinternet, Wire, case};
+use super::{Handles, Hinternet, Node, Wire, case};
 use crate::WininetCase;
 
 /// INTERNET_INVALID_STATUS_CALLBACK。
@@ -68,6 +68,13 @@ pub enum Event {
     Redirect(Vec<u8>),
     /// 覚えた返事で答える。
     FromCache,
+    /// 非同期の操作を終えた (INTERNET_ASYNC_RESULT の戻り値と誤り)。
+    Completed {
+        /// 関数の戻り値。
+        result: u32,
+        /// 失敗の誤りか、InternetQueryDataAvailable の読めるバイト数。
+        error: u32,
+    },
 }
 
 /// 手続きに渡す中身。
@@ -80,6 +87,8 @@ enum Info {
     Text(Vec<u8>),
     Number(u32),
     Words(Vec<u32>),
+    /// INTERNET_ASYNC_RESULT。戻り値は番地の幅。
+    Completion { result: u32, error: u32 },
 }
 
 impl Event {
@@ -97,6 +106,7 @@ impl Event {
             Self::Closing => 50,
             Self::Closed => 51,
             Self::Created(_) => 60,
+            Self::Completed { .. } => 100,
             Self::HandleClosing(_) => 70,
             Self::Detecting => 80,
             Self::Redirect(_) => 110,
@@ -115,6 +125,7 @@ impl Event {
             Self::CookiesSent(count) => Info::Words(vec![*count, 0, 0]),
             Self::CookiesReceived { sessions, persistent } => Info::Words(vec![*sessions, *persistent, sessions.saturating_add(*persistent), 0, 0, 0, 0]),
             Self::FromCache => Info::Words(vec![1, 0, 0, 0]),
+            Self::Completed { result, error } => Info::Completion { result: *result, error: *error },
             Self::Sending | Self::Receiving | Self::Closing | Self::Closed | Self::Detecting => Info::None,
         }
     }
@@ -135,6 +146,11 @@ pub struct Notice {
 }
 
 impl Notice {
+    /// 何の知らせか。
+    pub(crate) const fn event(&self) -> &Event {
+        &self.event
+    }
+
     /// 番地の幅が `word` のプログラムの手続きの呼び出し `(ハンドル, 呼び出し側の値, 番号, 中身, 長さ)`。引く名前と移り先の URL は
     /// UTF-16 の手続きには UTF-16 にして、長さは終わりの 0 を除く文字の数。他の文字は終わりの 0 を含むバイト数の ANSI。
     ///
@@ -151,6 +167,14 @@ impl Notice {
             Info::Number(number) => (Some(number.to_le_bytes().to_vec()), 4),
             Info::Words(words) => {
                 let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+                let length = counted(bytes.len());
+                (Some(bytes), length)
+            }
+            Info::Completion { result, error } => {
+                // x64 の戻り値は 8 バイトで、誤りの後ろを 4 バイト詰める
+                let result = result.to_le_bytes().into_iter().chain(core::iter::repeat_n(0, sake_num::host_len(word.size().saturating_sub(4))));
+                let padding = core::iter::repeat_n(0, sake_num::host_len(word.size().saturating_sub(4)));
+                let bytes: Vec<u8> = result.chain(error.to_le_bytes()).chain(padding).collect();
                 let length = counted(bytes.len());
                 (Some(bytes), length)
             }
@@ -191,6 +215,19 @@ impl Handles {
         if let Some(context) = context {
             self.queue(handle, context, event);
         }
+    }
+
+    /// ハンドル `handle` のセッションが INTERNET_FLAG_ASYNC で開いたものか。
+    #[must_use]
+    pub(crate) fn asynchronous(&self, handle: u32) -> bool {
+        let mut at = handle;
+        while let Some(entry) = self.get(at) {
+            if let Node::Internet { asynchronous, .. } = entry.node {
+                return asynchronous;
+            }
+            at = entry.parent;
+        }
+        false
     }
 
     /// 親のハンドル `parent` に、作ったハンドル `made` を知らせる。呼び出し側の値は作ったハンドルのもの、0 なら親のもの。
