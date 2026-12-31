@@ -49,16 +49,6 @@ static void pixel(const char *name, int x, int y) {
     value(name, seen & 0x00FFFFFFu);
 }
 
-static void square(void) {
-    glClear(GL_COLOR_BUFFER_BIT);
-    glBegin(7);
-    glVertex2f(-0.5f, -0.5f);
-    glVertex2f(0.5f, -0.5f);
-    glVertex2f(0.5f, 0.5f);
-    glVertex2f(-0.5f, 0.5f);
-    glEnd();
-}
-
 static void shape(int backward) {
     int i;
     glClear(GL_COLOR_BUFFER_BIT);
