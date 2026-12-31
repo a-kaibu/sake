@@ -185,6 +185,7 @@ leaves! {
         Sake = sake_kernel32::sakecrt;
         Ole32 = sake_ole32;
         Ole32 = sake_user32::dragdrop;
+        Shcore = sake_user32::shcore;
         Uxtheme = sake_user32::theme;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;

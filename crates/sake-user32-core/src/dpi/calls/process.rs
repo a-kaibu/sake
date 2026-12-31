@@ -10,7 +10,7 @@ use crate::dpi::context::{Context, Level};
 use crate::dpi::metrics::SCREEN_DPI;
 
 /// 現在のプロセスの疑似ハンドル。
-const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
+pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 
 /// `SetProcessDpiAwarenessContext(文脈)`。決まっていれば ERROR_ACCESS_DENIED。
 ///

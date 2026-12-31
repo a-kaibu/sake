@@ -2,11 +2,11 @@
 
 use core::marker::PhantomData;
 
-use sake_winapi::args::{Handle, Hwnd};
+use sake_winapi::args::{Handle, Hwnd, Number};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{View, enable_scaling, get_thread, get_window, is_aware, set_aware, set_process, set_thread};
+use super::{View, enable_scaling, get_thread, get_window, is_aware, set_aware, set_awareness, set_process, set_thread};
 use crate::dpi::manifest;
 
 /// 実行ファイルの manifest の文を頼む。無ければ `None`。
@@ -118,4 +118,5 @@ one!(/** `GetWindowDpiAwarenessContext`。 */ GetWindow, get_window, Hwnd);
 one!(/** `SetProcessDpiAwarenessContext`。 */ SetProcess, set_process, Handle);
 nothing!(/** `SetProcessDPIAware`。 */ SetAware, set_aware);
 nothing!(/** `IsProcessDPIAware`。 */ IsAware, is_aware);
+one!(/** shcore の `SetProcessDpiAwareness`。 */ SetAwareness, set_awareness, Number);
 one!(/** `EnableNonClientDpiScaling`。 */ EnableScaling, enable_scaling, Hwnd);

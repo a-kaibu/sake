@@ -47,6 +47,7 @@ pub mod display;
 pub mod picture;
 pub mod desktop;
 pub mod dragdrop;
+pub mod shcore;
 pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;

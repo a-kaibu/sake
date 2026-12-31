@@ -34,6 +34,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/crackurl.h"),
     include_str!("../../../../guest/x64canonurl.c"),
     include_str!("../../../../guest/x64undname.c"),
+    include_str!("../../../../guest/x64shcoredpi.c"),
     include_str!("../../../../guest/x64wininet.c"),
     include_str!("../../../../guest/x64dns.c"),
     include_str!("../../../../guest/x64filetitle.c"),

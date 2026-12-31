@@ -46,7 +46,7 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// 意識の状態を借りる。
-fn awareness<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+pub(crate) fn awareness<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let thread = ctx.thread();
     let user = ctx.dll_mut();
     View {

@@ -1,0 +1,70 @@
+//! shcore の `SetProcessDpiAwareness`・`GetProcessDpiAwareness` の処理。意識は user32 の関数と同じ状態を使う。
+//!
+//! Windows 実機 (guest/shcoredpi.golden) で測った。どちらも HRESULT を返し、最後のエラーは変えない。
+
+use sake_winapi::args::{Handle, Number};
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt, refuse_fault};
+
+use super::process::CURRENT_PROCESS;
+use super::{DpiCase, View};
+use crate::dpi::context::{Context, Level};
+
+/// S_OK。
+const S_OK: u32 = 0;
+/// E_INVALIDARG。
+const E_INVALIDARG: u32 = 0x8007_0057;
+/// E_ACCESSDENIED。
+const E_ACCESSDENIED: u32 = 0x8007_0005;
+
+/// `SetProcessDpiAwareness(PROCESS_DPI_AWARENESS)`。
+///
+/// # 契約
+/// - 後: 0 から 2 でなければ E_INVALIDARG、意識が決まっていれば E_ACCESSDENIED、他は決めて S_OK
+///   @test(the_first_awareness_stays) @test(sake::guests shcoredpi::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 止まらない。
+pub const fn set_awareness(mut view: View<'_>, (value,): (Number,)) -> Result<Answer, Halt> {
+    let context = match value.0 {
+        0 => Context::UNAWARE,
+        1 => Context::SYSTEM,
+        2 => Context::PER_MONITOR,
+        _ => return Ok(Answer::new(E_INVALIDARG)),
+    };
+    if view.process().is_some() {
+        return Ok(Answer::new(E_ACCESSDENIED));
+    }
+    view.choose(context);
+    Ok(Answer::new(S_OK))
+}
+
+/// `GetProcessDpiAwareness` の借りる状態。
+pub struct Report<'a> {
+    /// 呼んだプロセスのメモリ。
+    pub guest: Guest<'a>,
+    /// 引数がプロセスのハンドルか。
+    pub process: bool,
+    /// プロセスの意識の段。
+    pub level: Level,
+}
+
+/// `GetProcessDpiAwareness(プロセス, 受け取り先)`。NULL は呼んだプロセス。
+///
+/// # 契約
+/// - 拒む: 書けない受け取り先
+/// - 後: プロセスでないハンドルと NULL の受け取り先は E_INVALIDARG、他は段を書いて S_OK
+///   @test(the_first_awareness_stays) @test(sake::guests shcoredpi::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 書けない受け取り先。
+pub fn get_awareness(report: Report<'_>, (process, out): (Handle, Va)) -> Result<Answer, Halt> {
+    let Report { mut guest, process: known, level } = report;
+    if out.get() == 0 || !(known || matches!(process.0, 0 | CURRENT_PROCESS)) {
+        return Ok(Answer::new(E_INVALIDARG));
+    }
+    refuse_fault(guest.write_words(out, &[level.value()]), DpiCase::UnwritableAwareness)?;
+    Ok(Answer::new(S_OK))
+}

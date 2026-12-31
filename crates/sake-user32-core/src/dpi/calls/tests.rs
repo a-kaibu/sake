@@ -5,9 +5,11 @@ use core::num::NonZeroU32;
 use kome::{InstanceId, ThreadId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Handle, Hwnd};
+use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::args::{Handle, Hwnd, Number};
+use sake_winapi::guest::{Guest, Va};
 
-use super::{Aware, Awareness, DeclaredManifest, IsAware, Handles, View, awareness_of, dpi_of, enable_scaling, equal, get_thread, get_window, is_aware, set_aware, set_process, set_thread, system_dpi_for_process, valid};
+use super::{Aware, Awareness, DeclaredManifest, IsAware, Handles, View, awareness_of, dpi_of, enable_scaling, equal, get_thread, get_window, is_aware, set_aware, set_awareness, get_awareness, Report, set_process, set_thread, system_dpi_for_process, valid};
 use sake_winapi::step::{Operation, Step};
 
 use crate::send::Windows;
@@ -107,5 +109,25 @@ proptest! {
         let process = system_dpi_for_process(Handles { process: false }, (Handle(raw),)).expect("止まらない");
         let own = raw == 0 || raw == u32::MAX;
         prop_assert_eq!(process.value != 0, own);
+    }
+}
+
+proptest! {
+    /// shcore の意識は最初の有効な値で決まり、その段を書いて返す。
+    #[test]
+    fn the_first_awareness_stays(values in proptest::collection::vec(0_u32..5, 1..6)) {
+        let (mut awareness, windows) = (Awareness::default(), Owned(BTreeMap::new()));
+        let mut chosen = None;
+        for value in values {
+            let answer = set_awareness(view(&mut awareness, &windows, 2), (Number(value),)).expect("止まらない").value;
+            let expected = if value > 2 { 0x8007_0057 } else if chosen.is_some() { 0x8007_0005 } else { chosen = Some(value); 0 };
+            prop_assert_eq!(answer, expected);
+        }
+        let level = view(&mut awareness, &windows, 2).process_level();
+        let mut memory: BTreeMap<u32, u8> = (0x100_u32..0x104).map(|at| (at, 0xee)).collect();
+        let report = Report { guest: Guest::sole(&mut memory), process: false, level };
+        let got = get_awareness(report, (Handle(0), Va::new(0x100))).expect("止まらない").value;
+        prop_assert_eq!(got, 0);
+        prop_assert_eq!(Guest::sole(&mut memory).words(Va::new(0x100)).ok(), Some([chosen.absent(Absent::Omitted, 0)]));
     }
 }

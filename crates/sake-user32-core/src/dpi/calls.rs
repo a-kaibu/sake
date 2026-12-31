@@ -6,6 +6,7 @@
 
 mod aware;
 mod process;
+mod shcore;
 #[cfg(test)]
 mod tests;
 
@@ -19,7 +20,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-pub use aware::{Aware, Call, DeclaredManifest, EnableScaling, GetThread, GetWindow, IsAware, SetAware, SetProcess, SetThread};
+pub use aware::{Aware, Call, DeclaredManifest, EnableScaling, SetAwareness, GetThread, GetWindow, IsAware, SetAware, SetProcess, SetThread};
+pub use shcore::{Report, get_awareness, set_awareness};
 pub use process::{Handles, enable_scaling, is_aware, set_aware, set_process, system_dpi_for_process};
 
 use super::context::{Context, Level};
@@ -31,6 +33,7 @@ sake_core::cases! {
     /// DPI の関数の、扱わない使い方。
     DpiCase {
         ProcessContext = "SetProcessDpiAwarenessContext の、引き継ぎの印か 96 でない DPI を持つ値",
+        UnwritableAwareness = "GetProcessDpiAwareness の書けない受け取り先",
     }
 }
 
@@ -147,6 +150,15 @@ impl View<'_> {
     /// 呼んだスレッドの文脈。
     fn current(&self) -> Context {
         self.own().absent(Absent::Omitted, self.default_context())
+    }
+
+    /// プロセスの意識の段。スレッドの切り替えは含まない。
+    #[must_use]
+    pub const fn process_level(&self) -> Level {
+        match self.process() {
+            Some(process) => process.thread.level(),
+            None => Level::Unaware,
+        }
     }
 
     /// 呼んだスレッドの意識の段。
