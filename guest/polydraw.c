@@ -124,6 +124,31 @@ static void after(const char *name, const BYTE *types) {
     points_of();
 }
 
+/* 点線 (3 画素ごと) の位相: 前の線から続くか、Move と閉じた後で数え直すか、後の線へ続くか。 */
+static void phase(const char *name, const BYTE *types, int lead) {
+    reset();
+    if (lead) {
+        MoveToEx(dc, 0, 11, NULL);
+        LineTo(dc, lead, 11);
+    }
+    PolyDraw(dc, ZIG, types, 4);
+    ANSWER(name, LineTo(dc, 0, 0));
+    picture();
+}
+
+static void phases(void) {
+    static const BYTE *const KINDS[4] = { LINES, CLOSED, MOVES, MOVE_CLOSE };
+    static const char *const NAMES[8] = { "phase.lines", "phase.closed", "phase.moves", "phase.move.close",
+                                          "led.lines", "led.closed", "led.moves", "led.move.close" };
+    int i;
+    for (i = 0; i < 4; i++) {
+        phase(NAMES[i], KINDS[i], 0);
+    }
+    for (i = 0; i < 4; i++) {
+        phase(NAMES[4 + i], KINDS[i], 4);
+    }
+}
+
 static void all(void) {
     draw("lines", ZIG, LINES, 4);
     draw("closed", ZIG, CLOSED, 4);
@@ -184,6 +209,9 @@ void entry(void) {
     SetBkMode(dc, 1);
     all();
     SetBkMode(dc, 2);
+    put("dotted\r\n");
+    SelectObject(dc, CreatePen(2, 1, INK));
+    phases();
     put("wide\r\n");
     SelectObject(dc, CreatePen(0, 3, INK));
     all();
