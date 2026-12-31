@@ -61,10 +61,10 @@ impl Ask for Owned {
 /// # 契約
 /// - 後: 上の 12 語 @kani(user_wide_class_descriptor_words) @test(a_found_class_is_described)
 #[must_use]
-pub const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: u32) -> [u32; 12] {
+pub const fn wide_info(class: &Class, asking: Hinstance, extra: u32, name: Va) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, asking.0,
-        class.icons.big, class.cursor, class.background, 0, name, 0,
+        class.icons.big, class.cursor, class.background, 0, name.get(), 0,
     ]
 }
 
@@ -100,7 +100,7 @@ impl View<'_> {
         let Some(atom) = named(self.classes, &key, instance.0) else { return Ok(Looked::Unknown(Owned { key, instance: instance.0, name: name.get() })) };
         let class = self.classes.get(&atom).filter(|class| wide_info_measured(class)).ok_or(refused(User32Case::OtherClassForm))?;
         let extra = self.extras.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0);
-        Ok(Looked::Found(atom, wide_info(class, instance, extra, name.get())))
+        Ok(Looked::Found(atom, wide_info(class, instance, extra, name)))
     }
 
     /// WNDCLASSW の 10 語を `wc` へ書く。
@@ -116,8 +116,8 @@ impl View<'_> {
             return Err(refused(User32Case::UnreadableOrWrongCbSize));
         }
         let body = wc.checked_add(4).ok_or(refused(User32Case::UnwritableWndClassExW))?;
-        let [_, rest @ ..] = fields;
-        refuse_fault(self.guest.write_words(body, &rest), User32Case::UnwritableWndClassExW)
+        let [_, style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, small] = fields;
+        refuse_fault(self.guest.write_words(body, &[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, small]), User32Case::UnwritableWndClassExW)
     }
 }
 

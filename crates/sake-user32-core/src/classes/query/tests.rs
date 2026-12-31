@@ -34,7 +34,7 @@ proptest! {
         let Ok(Step::Done(answer)) = GetClassInfoWide::<false>::start(view, args) else { panic!("答える") };
         prop_assert_eq!(answer.value, 0xC001);
         let written = guest_of(&mut memory).words::<10>(Va::new(0x3_0000)).expect("読める");
-        let fields = wide_info(classes.get(&0xC001).expect("在る"), Hinstance(BASE), 0, 0x2_0000);
+        let fields = wide_info(classes.get(&0xC001).expect("在る"), Hinstance(BASE), 0, Va::new(0x2_0000));
         prop_assert_eq!(written.as_slice(), fields.get(1..11).expect("10 語"));
     }
 }
