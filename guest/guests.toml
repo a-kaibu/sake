@@ -215,6 +215,11 @@ golden = true
 same = [["scanline=", "0x88760219", "0x00000000"]]
 
 [[guest]]
+name = "ddhertz"
+about = "DirectDraw の SetDisplayMode のリフレッシュレートのゲスト (`guest/ddhertz.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrate"
 about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
 golden = true
@@ -6365,6 +6370,11 @@ about = "画素シェーダーが小さい段のある立方体を読む描画�
 golden = true
 
 [[guest]]
+name = "d3d8volformat"
+about = "体積テクスチャのほかの形式を描く Direct3D 8 のゲスト (`guest/d3d8volformat.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9607,6 +9617,24 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listplain"
+about = "ダイアログの普通の一覧 (LISTBOX) の作成・メッセージ・描画・操作を問うゲスト (`guest/listplain.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listplain2"
+about = "ダイアログの普通の一覧 (LISTBOX) の中ほどの段の画面を問うゲスト (`guest/listplain2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listplain3"
+about = "ダイアログの普通の一覧 (LISTBOX) の後の段の画面を問うゲスト (`guest/listplain3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listpage"
 about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
@@ -10422,6 +10450,12 @@ exit = 42
 [[guest]]
 name = "d2dcompose"
 about = "Direct2D の Composite と Crop のエフェクトを DrawImage するゲスト (`guest/d2dcompose.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2daffine"
+about = "Direct2D の 2D アフィン変換と整数でない Crop のエフェクトを DrawImage するゲスト (`guest/d2daffine.c`)。"
 golden = true
 exit = 42
 
@@ -14408,6 +14442,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wicmake"
+about = "x64 の windowscodecs.dll の物を作る方法と COM でない関数のゲスト (`guest/x64wicmake.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64wicproxy"
 about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
 golden = true
@@ -17326,6 +17368,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetstatus"
+about = "wininet の状態の知らせ: 呼ぶ順と中身、呼び出し側の値、手続きの引き継ぎ、W の手続き、閉じる順 (`guest/wininetstatus.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -17559,6 +17608,16 @@ about = "Direct3D 11 のキューブテクスチャの標本を調べるゲス�
 golden = true
 
 [[guest]]
+name = "d3d11grad"
+about = "Direct3D 11 の sample_b と sample_d を調べるゲスト (`guest/d3d11grad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11gradshape"
+about = "キューブと 3D のテクスチャの sample_b と sample_d を調べるゲスト (`guest/d3d11gradshape.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiptline"
 about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
 golden = true
@@ -17589,6 +17648,13 @@ behaviors = "none"
 [[guest]]
 name = "gdippolye"
 about = "GDI+ の多角形の塗りの、引数の誤りと点の端の値と変換を確かめるゲスト (`guest/gdippolye.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipelli"
+about = "GDI+ の楕円の塗りの画素を、端数の長方形と縁の滑らかさを変えて確かめるゲスト (`guest/gdipelli.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"

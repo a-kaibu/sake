@@ -114,3 +114,27 @@ fn simultaneous_edits_select_the_union_without_other_systems() {
     assert_eq!(picked.known, BTreeSet::from([test(DEFAULT)]));
     assert!(chosen(&["guest/nothing.c"]).is_empty());
 }
+
+#[test]
+fn editing_translated_fixture_policy_runs_the_entire_translated_binary() {
+    let repo = repo(&[
+        ("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\ntranslated = \"Western\"\n"),
+        ("crates/sake/Cargo.toml", ""),
+        ("crates/sake/tests/translated.rs", ""),
+        ("crates/sake-ci/Cargo.toml", ""),
+        ("crates/sake-ci/src/lib.rs", ""),
+    ]);
+    let map = map(&[]);
+    let whole = ("sake::translated".to_owned(), Part::Whole);
+    for path in [
+        "crates/sake-ci/src/guests.rs",
+        "crates/sake-ci/src/suite/fixtures.rs",
+        "crates/sake-ci/src/suite/fixtures/translated.rs",
+        "crates/sake-ci/src/suite/fixtures/translated/new.rs",
+        "crates/sake-ci/src/scope.rs",
+    ] {
+        let change = Change { files: vec![edit(path, Some("fn old() {}"), Some("fn new() {}"))] };
+        let Ok(Choice::Some(picked)) = select(&change, Some(&map), &repo) else { panic!("試験を選べない") };
+        assert_eq!(picked.fresh.contains(&whole), !path.ends_with("scope.rs"), "{path}");
+    }
+}

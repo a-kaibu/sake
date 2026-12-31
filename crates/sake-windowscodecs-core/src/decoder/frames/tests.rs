@@ -39,7 +39,7 @@ proptest! {
     #[test]
     fn a_frame_is_one_pointer_and_one_more_reference(number in 0_u32..3) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let started = GetFrame::start(holding(&mut objects, &mut memory), (ComObject(THIS), Index(number), Va::new(OUT)));
+        let started = GetFrame::start(holding(&mut objects, &mut memory), (ComObject(THIS), Index(number), sake_winapi::portable::WordOut::narrow(Va::new(OUT))));
         let Ok(Step::Ask(wanted, next)) = started else { panic!("読み進める頼みが無い") };
         prop_assert_eq!(wanted, Wanted::Scan { this: THIS, upto: number.wrapping_add(1), counts: false });
         let reached = GetFrame::resume(holding(&mut objects, &mut memory), next, Supplied::Done);

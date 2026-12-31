@@ -158,7 +158,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read
 /// - 拒む: 子でないウィンドウは内部の不変条件の違反
 /// - 後: 番号と知らせを組んだ段 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Step, End>)]
-pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
+pub(crate) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("子でない欄"));
     };

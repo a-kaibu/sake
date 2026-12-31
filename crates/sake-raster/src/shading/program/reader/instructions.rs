@@ -229,7 +229,7 @@ impl Reader {
                     }
                     Step::Meet
                 }
-                69..=72 if self.code.stage != Stage::Compute => {
+                69..=74 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;
                     let resource = Operand::read(words)?;
@@ -239,6 +239,8 @@ impl Reader {
                         69 => (Lod::Slopes, None),
                         70 => (Lod::Slopes, Some(read(words)?)),
                         71 => (Lod::Zero, Some(read(words)?)),
+                        73 => (Lod::Gradients(read(words)?, read(words)?), None),
+                        74 => (Lod::Biased(read(words)?), None),
                         _ => (Lod::Given(read(words)?), None),
                     };
                     Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference })

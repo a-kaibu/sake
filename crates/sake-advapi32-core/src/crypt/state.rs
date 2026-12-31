@@ -1,0 +1,196 @@
+//! 開いている提供者・ハッシュ・鍵と、開いていないハンドルの答え。
+
+use sake_ordered::BTreeMap;
+use sake_save::Save;
+use sake_winapi::args::Hcrypt;
+use sake_winapi::error::WinError;
+use sake_winapi::step::{Answer, Halt};
+
+use super::digest::Hashing;
+use super::{Stop, TRUE, unmeasured};
+use crate::cases::Advapi32Case;
+use crate::handle::crypt_handle;
+use crate::key::Rc4Key;
+use crate::private_key::{RsaPrivate, Spec};
+use crate::public_key::RsaPublic;
+
+/// ハンドルの指すもの。
+#[derive(Clone, Debug, Save)]
+pub(super) enum Held {
+    /// 提供者。
+    Provider,
+    /// 提供者 `provider` のハッシュ。
+    Hash {
+        /// 作った提供者のハンドル。
+        provider: u32,
+        /// 取っているハッシュ。
+        hashing: Hashing,
+    },
+    /// 提供者 `provider` の RC4 の鍵。
+    Key {
+        /// 作った提供者のハンドル。
+        provider: u32,
+        /// 鍵と暗号の列。
+        key: Box<Rc4Key>,
+    },
+    /// 提供者 `provider` の RSA の公開鍵。
+    PublicKey {
+        /// 作った提供者のハンドル。
+        provider: u32,
+        /// 公開鍵。
+        key: RsaPublic,
+    },
+    /// 提供者 `provider` の RSA の鍵の組。
+    PrivateKey {
+        /// 作った提供者のハンドル。
+        provider: u32,
+        /// 鍵の組。
+        key: RsaPrivate,
+    },
+}
+
+/// 提供者の鍵の入れ物 (CRYPT_VERIFYCONTEXT では提供者を閉じるまで)。
+#[derive(Debug, Default, Save)]
+pub(super) struct Container {
+    /// 鍵交換の鍵。
+    pub(super) exchange: Option<RsaPrivate>,
+    /// 署名の鍵。
+    pub(super) signature: Option<RsaPrivate>,
+}
+
+impl Container {
+    /// 使い道 `spec` の鍵の置き場。
+    pub(super) const fn slot(&mut self, spec: Spec) -> &mut Option<RsaPrivate> {
+        match spec {
+            Spec::Exchange => &mut self.exchange,
+            Spec::Signature => &mut self.signature,
+        }
+    }
+}
+
+/// 閉じる関数の受ける種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Class {
+    /// ハッシュ。
+    Hash,
+    /// 鍵 (どの種類でも)。
+    Key,
+}
+
+/// 鍵のハンドルの指すもの。
+pub(super) enum AnyKey<'a> {
+    /// RC4 の鍵。
+    Rc4(&'a Rc4Key),
+    /// RSA の公開鍵。
+    Public(&'a RsaPublic),
+    /// RSA の鍵の組。
+    Private(&'a RsaPrivate),
+}
+
+/// 開いている提供者とハッシュと鍵。
+#[derive(Debug, Default, Save)]
+pub struct Crypt {
+    /// 開いているもの (ハンドルの値で引く)。閉じた値は使い直さない。
+    pub(super) held: BTreeMap<u32, Held>,
+    /// 今までに開いた数。
+    pub(super) opened: u32,
+    /// CryptCreateHash か CryptImportKey が一度でも成功したか (プロセスの最初の一度だけが最後のエラーを 0 にする)。
+    pub(super) hashed: bool,
+    /// 今までに渡した乱数の塊の数。
+    pub(super) randoms: u64,
+    /// 提供者のハンドルごとの鍵の入れ物。
+    pub(super) containers: BTreeMap<u32, Container>,
+}
+
+/// 開いていないハンドルの終わり方。
+///
+/// # 契約
+/// - 後: NULL は ERROR_INVALID_PARAMETER の FALSE、他の値は Windows では関係の無いメモリの番地で答えが決まらないので止まる @test(closed_handles_never_answer)
+fn missing(Hcrypt(handle): Hcrypt) -> Stop {
+    if handle == 0 { Stop::Told(WinError::INVALID_PARAMETER) } else { unmeasured(Advapi32Case::ForeignCryptHandle) }
+}
+
+impl Held {
+    /// 作った提供者 (提供者なら `None`)。
+    const fn owner(&self) -> Option<u32> {
+        match self {
+            Held::Provider => None,
+            Held::Hash { provider, .. } | Held::Key { provider, .. } | Held::PublicKey { provider, .. } | Held::PrivateKey { provider, .. } => Some(*provider),
+        }
+    }
+}
+
+impl Crypt {
+    /// `handle` が開いている提供者か確かめる。
+    pub(super) fn provider(&self, handle: Hcrypt) -> Result<(), Stop> {
+        match self.held.get(&handle.0) {
+            Some(Held::Provider) => Ok(()),
+            Some(Held::Hash { .. } | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(handle)),
+        }
+    }
+
+    /// 提供者 `provider` の作ったものが開いているか。
+    pub(super) fn owns(&self, provider: Hcrypt) -> bool {
+        self.held.values().any(|held| held.owner() == Some(provider.0))
+    }
+
+    /// `held` に、今まで渡していない 0 でないハンドルを付ける。番号が尽きれば止まる。
+    pub(super) fn open(&mut self, held: Held) -> Result<u32, Halt> {
+        let handle = crypt_handle(self.opened).ok_or(Halt::Exhausted(kome::Resource::HostMemory))?;
+        self.opened = self.opened.saturating_add(1);
+        self.held.insert(handle, held);
+        Ok(handle)
+    }
+
+    /// 種類 `class` の開いている `handle` を閉じた TRUE。
+    pub(super) fn close(&mut self, handle: Hcrypt, class: Class) -> Result<Answer, Stop> {
+        match class {
+            Class::Hash => {
+                self.hash(handle)?;
+            }
+            Class::Key => {
+                self.key(handle)?;
+            }
+        }
+        self.held.remove(&handle.0);
+        Ok(Answer::new(TRUE))
+    }
+
+    /// 開いているハッシュ `hash` と、その提供者。
+    pub(super) fn hash(&mut self, hash: Hcrypt) -> Result<(Hcrypt, &mut Hashing), Stop> {
+        match self.held.get_mut(&hash.0) {
+            Some(Held::Hash { provider, hashing }) => Ok((Hcrypt(*provider), hashing)),
+            Some(Held::Provider | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(hash)),
+        }
+    }
+
+    /// 開いている RC4 の鍵 `key`。
+    pub(super) fn rc4(&mut self, key: Hcrypt) -> Result<&mut Rc4Key, Stop> {
+        match self.held.get_mut(&key.0) {
+            Some(Held::Key { key, .. }) => Ok(key),
+            Some(Held::Provider | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(key)),
+        }
+    }
+
+    /// 開いている鍵 `key` (種類を問わない)。
+    pub(super) fn key(&self, key: Hcrypt) -> Result<AnyKey<'_>, Stop> {
+        match self.held.get(&key.0) {
+            Some(Held::Key { key, .. }) => Ok(AnyKey::Rc4(key)),
+            Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
+            Some(Held::PrivateKey { key, .. }) => Ok(AnyKey::Private(key)),
+            Some(Held::Provider | Held::Hash { .. }) | None => Err(missing(key)),
+        }
+    }
+
+    /// 提供者 `provider` の入れ物にある、使い道 `spec` の鍵の組。
+    pub(super) fn contained(&self, provider: Hcrypt, spec: Spec) -> Option<RsaPrivate> {
+        let container = self.containers.get(&provider.0)?;
+        match spec {
+            Spec::Exchange => container.exchange.clone(),
+            Spec::Signature => container.signature.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
