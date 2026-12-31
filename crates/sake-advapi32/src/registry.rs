@@ -57,7 +57,7 @@ pub static APIS: [Api; 34] = [
 ];
 
 /// kernel32 の `MoveFileEx` のための、export しない入口。
-pub(crate) const PENDING_ENTRY: Api = api!(Advapi32, "PostponeRename", pure(keys) postpone_rename);
+pub(crate) const PENDING_ENTRY: Api = api!(Advapi32, "PostponeRename", narrow pure(keys) postpone_rename);
 
 /// レジストリに見せる CPU。
 const PROCESSOR: Processor = {
