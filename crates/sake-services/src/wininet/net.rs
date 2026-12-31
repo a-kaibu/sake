@@ -9,10 +9,30 @@ use sake::win::leaf::Loans;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::{Env, Windows, state};
 use sake_save::Save;
-use sake_wininet_core::http::send::NetAsk;
+use sake_wininet_core::http::send::{NetAsk, Request};
 
 use super::Wininet;
 use crate::sakenet::{park, rung};
+
+impl Carry<Wininet> for Request {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Wininet>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        match self {
+            Self::Net(ask) => ask.carry(ctx, keep),
+            Self::Tell(invoke) => match invoke.carry(ctx, keep)? {
+                Carried::Later(reply) => Ok(Carried::Later(reply)),
+                Carried::Now(..) => Err(state("状態の知らせの手続きはその場で戻らない")),
+            },
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<(), End> {
+        match arrived {
+            // 手続きは戻り値を持たない
+            Arrived::Returned(..) | Arrived::Long(..) => Ok(()),
+            Arrived::Woken(_) => rung(arrived),
+        }
+    }
+}
 
 impl Carry<Wininet> for NetAsk {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Wininet>, keep: Keep<N>) -> Result<Carried<(), N>, End> {

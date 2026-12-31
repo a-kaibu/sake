@@ -17027,6 +17027,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetstatus"
+about = "wininet の状態の知らせ: 呼ぶ順と中身、呼び出し側の値、手続きの引き継ぎ、W の手続き、閉じる順 (`guest/wininetstatus.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true

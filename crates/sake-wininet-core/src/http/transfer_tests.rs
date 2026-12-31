@@ -21,6 +21,7 @@ const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
 mod replay;
+mod told;
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
@@ -157,6 +158,7 @@ impl Parts<'_> {
             vault: &mut world.vault,
             cache: &mut world.cache,
             wall: 0,
+            word: sake_winapi::word::Word::Narrow,
         }
     }
 }

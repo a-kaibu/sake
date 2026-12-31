@@ -7,12 +7,15 @@ use sake_net_core::winsock::resolve::Found;
 use sake_net_core::winsock::stream::{Connected, Dial};
 use sake_save::Save;
 
+use sake_ordered::BTreeMap;
+
 use super::fault::Fault;
 use super::{Destination, Goal, Line, Pumped};
 use crate::http::Timeouts;
 use super::Keeping;
 use crate::http::head::Broken;
 use crate::http::response::Response;
+use crate::http::status::Event;
 
 /// 一度に受け取るバイトの数。
 const CHUNK: usize = 4096;
@@ -64,6 +67,18 @@ pub struct Flight {
     pub asked: bool,
     /// 本文を読み切ったら覚える返事。
     pub(super) keeping: Option<Box<Keeping>>,
+    /// まだ知らせていないこと。
+    pub(super) events: Vec<Event>,
+    /// この要求で初めて名前を引くので、引けた番地も知らせる。
+    pub(super) announcing: bool,
+}
+
+/// `localhost` を引いた番地の並びの初めの IPv6 の番地の文字。
+const LOOPBACK_SIX: &[u8] = b"[::1]";
+
+/// 番地の文字。
+fn written_address(address: [u8; 4]) -> Vec<u8> {
+    core::net::Ipv4Addr::from(address).to_string().into_bytes()
 }
 
 fn after(now: u64, millis: u32) -> u64 {
@@ -75,8 +90,18 @@ impl Flight {
     ///
     /// # 契約
     /// - 後: よその名前は呼ぶ側が引くまで待つ。空の区切り (`a..b`) のある名前は 123、外との通信を引き受けていなければ 12007 @test(a_name_is_looked_up_and_its_addresses_are_tried)
-    pub(super) fn depart(&mut self, line: &mut Line<'_>) {
+    pub(super) fn depart(&mut self, line: &mut Line<'_>, known: &mut BTreeMap<Vec<u8>, ()>) {
+        // 名前を引く知らせはプロセスで名前ごとに一度
+        let first = known.insert(self.target.host.to_ascii_lowercase(), ()).is_none();
+        self.announcing = first;
+        if first {
+            self.events.push(Event::Resolving(self.target.host.clone()));
+        }
         if let Some(address) = self.target.literal() {
+            if first {
+                let text = if self.target.local() { LOOPBACK_SIX.to_vec() } else { written_address(address) };
+                self.events.push(Event::Resolved(text));
+            }
             self.addresses = vec![address];
             self.connect(line);
         } else if self.target.host.windows(2).any(|pair| pair == b"..") {
@@ -97,6 +122,11 @@ impl Flight {
         line.changed = true;
         let to = Endpoint { address, port: self.target.port };
         let dial = Dial { to, now: line.now };
+        // localhost は先に ::1 を試す。通信の表に IPv6 の受け手は無いので、すぐ次の番地へ移る
+        if self.target.local() {
+            self.events.push(Event::Connecting(LOOPBACK_SIX.to_vec()));
+        }
+        self.events.push(Event::Connecting(written_address(address)));
         let connected = if self.target.secure {
             let Ok(name) = core::str::from_utf8(&self.target.host) else {
                 self.stage = Stage::Failed(Fault::InvalidName);
@@ -107,7 +137,10 @@ impl Flight {
             line.net.connect(owner, dial)
         };
         self.stage = match connected {
-            Ok(Connected::Joined) => Stage::Writing,
+            Ok(Connected::Joined) => {
+                self.events.push(Event::Connected(written_address(address)));
+                Stage::Writing
+            }
             Ok(Connected::Dialing) => Stage::Connecting(None),
             Ok(Connected::FailedAt { at, .. }) => Stage::Connecting(Some(at)),
             Err(_) => Stage::Failed(Fault::CannotConnect),
@@ -123,7 +156,7 @@ impl Flight {
 
     /// 閉じて、つなぎ直して初めから送る。
     fn again(&mut self, line: &mut Line<'_>, made: &mut u32) {
-        line.close(self.socket);
+        self.shut(line);
         *made = made.saturating_add(1);
         self.socket = *made;
         self.written = 0;
@@ -134,9 +167,12 @@ impl Flight {
 
     /// 名前の答えを受ける。この機械に外への IPv6 は無いので、IPv4 の番地の無い名前は 12007。
     fn resolved(&mut self, line: &mut Line<'_>, found: Found) {
-        if found.four.is_empty() {
+        let Some(&address) = found.four.first() else {
             self.stage = Stage::Failed(Fault::NameNotResolved);
             return;
+        };
+        if self.announcing {
+            self.events.push(Event::Resolved(written_address(address)));
         }
         self.addresses = found.four;
         self.connect(line);
@@ -161,9 +197,18 @@ impl Flight {
         line.close(self.socket);
     }
 
+    /// 接続を閉じる。つながっていた接続だけ知らせる。
+    pub(super) fn shut(&mut self, line: &mut Line<'_>) {
+        if matches!(self.stage, Stage::Writing | Stage::Reading | Stage::Released) {
+            self.events.push(Event::Closing);
+            self.events.push(Event::Closed);
+        }
+        line.close(self.socket);
+    }
+
     /// 失敗にする。
     fn fail(&mut self, line: &mut Line<'_>, fault: Fault) {
-        line.close(self.socket);
+        self.shut(line);
         self.stage = Stage::Failed(fault);
     }
 
@@ -194,6 +239,9 @@ impl Flight {
                             self.unreachable(line, made, Fault::CannotConnect);
                         } else {
                             self.deadline = None;
+                            if let Some(&address) = self.addresses.first() {
+                                self.events.push(Event::Connected(written_address(address)));
+                            }
                             self.stage = Stage::Writing;
                         }
                     }
@@ -202,9 +250,13 @@ impl Flight {
                     let owner = line.owner(self.socket);
                     let rest = self.request.get(sake_num::host_len(self.written)..);
                     let Some(rest) = rest.filter(|rest| !rest.is_empty()) else {
+                        self.events.push(Event::Sent(self.written));
                         self.stage = Stage::Reading;
                         continue;
                     };
+                    if self.written == 0 {
+                        self.events.push(Event::Sending);
+                    }
                     match line.net.send(owner, rest) {
                         Ok(sent) => {
                             line.changed = true;
@@ -241,9 +293,16 @@ impl Flight {
     fn receive(&mut self, line: &mut Line<'_>, made: &mut u32) -> Result<Option<Pumped>, Broken> {
         let owner = line.owner(self.socket);
         let mut chunk = [0; CHUNK];
+        if self.deadline.is_none() {
+            self.events.push(Event::Receiving);
+        }
         let outcome = match line.net.receive(owner, &mut chunk, false) {
-            Ok(0) => self.response.close(),
+            Ok(0) => {
+                self.events.push(Event::Received(0));
+                self.response.close()
+            }
             Ok(length) => {
+                self.events.push(Event::Received(sake_num::len32(length).ok_or(Broken::Unmeasured)?));
                 line.changed = true;
                 self.deadline = None;
                 self.response.push(chunk.get(..length).ok_or(Broken::Unmeasured)?)
