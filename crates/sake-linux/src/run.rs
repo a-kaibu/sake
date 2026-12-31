@@ -139,8 +139,10 @@ pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>
         if let Err(failure) = between(host, input, disk, &progress) {
             break broken(failure);
         }
-        if let Progress::Over(end) = progress {
-            break end;
+        match progress {
+            Progress::Over(end) => break end,
+            Progress::Dozing(until) => host.sleep_until(until),
+            Progress::Ran | Progress::Waiting => {}
         }
     };
     Outcome { end, steps: processes.steps(), peak_guest_bytes: spaces.peak_bytes() }
