@@ -17,6 +17,17 @@ fn cleared() -> BTreeMap<u32, u8> {
 
 proptest! {
     #[test]
+    fn a_counted_value_keeps_its_address_past_the_padding(first in any::<u32>(), second in any::<u32>()) {
+        let narrow = laid(65, Words { first, second });
+        let wide = shaped(narrow, true, Word::Wide);
+        prop_assert_eq!(wide.len(), 24);
+        prop_assert_eq!(&wide[..12], &narrow[..12]);
+        prop_assert_eq!(&wide[16..20], &second.to_le_bytes()[..]);
+        prop_assert_eq!(shaped(narrow, true, Word::Narrow), narrow.to_vec());
+        prop_assert_eq!(&shaped(narrow, false, Word::Wide)[..16], &narrow[..]);
+    }
+
+    #[test]
     fn a_value_is_written_after_the_reading_is_shown(number in any::<u32>(), bytes in prop::collection::vec(any::<u8>(), 0..8), address in any::<u32>()) {
         let (mut objects, mut memory) = (Objects::default(), cleared());
         let done = varied(lent(&mut objects, &mut memory), Va::new(OUT), Value::Long(number));

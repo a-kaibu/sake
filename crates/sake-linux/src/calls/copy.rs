@@ -113,6 +113,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             length,
         };
         let wanted = advice::copied(span, read.size, read.number == write.number)?;
+        // (写すものが無くても、書き始める位置が上限なら断る)
+        let wanted = self.room(to, Some(span.to), wanted.max(1))?.min(wanted);
         let done = self.copy_pieces((from, span.from), (to, span.to), wanted)?;
         for ((fd, at), (place, start)) in [(from, from_at), (to, to_at)].into_iter().zip([(from_place, span.from), (to_place, span.to)]) {
             let end = start.saturating_add_unsigned(done);

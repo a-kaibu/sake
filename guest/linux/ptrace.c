@@ -1,0 +1,533 @@
+// ptrace の場面を引数の名前で一つ動かし、番号に依らない事実を書く。順は wait4 とパイプで決める。i386 だけ。
+#include "linux.h"
+
+// 構造体の写しに、コンパイラが呼ぶ。
+void *memcpy(void *to, const void *from, unsigned int count) {
+    for (unsigned int i = 0; i < count; i++) ((volatile char *)to)[i] = ((const char *)from)[i];
+    return to;
+}
+void *memset(void *to, int value, unsigned int count) {
+    for (unsigned int i = 0; i < count; i++) ((volatile char *)to)[i] = (char)value;
+    return to;
+}
+
+enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_NANOSLEEP = 162, CALL_WAITID = 284 };
+enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202 };
+enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
+enum { TRACESYSGOOD = 1, EXITKILL = 0x100000, WNOHANG = 1, WUNTRACED = 2, WEXITED = 4, WNOWAIT = 0x1000000, P_PID = 1 };
+
+struct regs {
+    word bx, cx, dx, si, di, bp, ax, ds, es, fs, gs, orig_ax, ip, cs, flags, sp, ss;
+};
+
+struct information {
+    int signo, error, code;
+    int fields[29];
+};
+
+// 名前と 10 進の値の一行を、一度の write で書く。
+static void number(const char *name, sword value) {
+    char line[64];
+    word used = 0;
+    while (name[used]) line[used] = name[used], used++;
+    line[used++] = ' ';
+    word left = value < 0 ? (word)-value : (word)value;
+    if (value < 0) line[used++] = '-';
+    char digits[24];
+    int count = 0;
+    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
+    while (count) line[used++] = digits[--count];
+    line[used++] = '\n';
+    put(line, used);
+}
+
+static sword ptrace(word request, sword pid, word address, word data) { return call4(CALL_PTRACE, request, (word)pid, address, data); }
+static sword me(void) { return call3(SYS_getpid, 0, 0, 0); }
+static sword fork_process(void) { return call3(CALL_FORK, 0, 0, 0); }
+static void raise(int signal) { call3(CALL_KILL, (word)me(), (word)signal, 0); }
+
+// 子の様子を一つ待って書く。
+static int waited(sword pid) {
+    int status = -1;
+    sword got = call4(CALL_WAIT4, (word)pid, (word)&status, 0, 0);
+    number("waited", got == pid);
+    number("status", status);
+    return status;
+}
+
+// 再開の答えは、子が次に止まるか終わってから書く (子の書く行と順番を競わない)。
+static void resumed(const char *name, sword answer, sword pid) {
+    waited(pid);
+    number(name, answer);
+}
+
+// 追う側を待つ子にする。
+static void traced(void) { number("traceme", ptrace(TRACEME, 0, 0, 0)); }
+
+// 始めに SIGSTOP で止まる子を作る。親には子の番号、子には 0 が返る。
+static sword stopped_child(void) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        traced();
+        raise(SIGSTOP);
+        return 0;
+    }
+    waited(pid);
+    return pid;
+}
+
+static void errors(void) {
+    int link[2], ready[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    call3(CALL_PIPE, (word)ready, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        traced();
+        number("again", ptrace(TRACEME, 0, 0, 0));
+        char byte;
+        call3(SYS_write, (word)ready[1], (word)"y", 1);
+        call3(SYS_read, (word)link[0], (word)&byte, 1);
+        leave(3);
+    }
+    char told;
+    call3(SYS_read, (word)ready[0], (word)&told, 1);
+    number("own", ptrace(CONT, me(), 0, 0));
+    number("nobody", ptrace(CONT, 4000000, 0, 0));
+    // 子が TRACEME を終えて走っている間は、止まっていないので ESRCH。
+    word space = 0;
+    number("running", ptrace(PEEKDATA, pid, (word)&space, (word)&space));
+    raise(0);
+    call3(SYS_write, (word)link[1], (word)"x", 1);
+    waited(pid);
+    number("gone", ptrace(CONT, pid, 0, 0));
+}
+
+static volatile int caught;
+static void handler(int signal) { caught = signal; }
+extern void restorer(void);
+__asm__(".globl restorer\nrestorer:\n mov $173, %eax\n int $0x80\n");
+
+static void catches(int signal) {
+    struct { void (*handler)(int); word flags; void (*restorer)(void); word mask[2]; } action = { handler, 0x04000004, restorer, { 0, 0 } };
+    call4(SYS_rt_sigaction, (word)signal, (word)&action, 0, 8);
+}
+
+static void stops(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        raise(SIGUSR1);
+        number("survived", 1);
+        catches(SIGUSR2);
+        raise(SIGINT);
+        number("caught", caught);
+        leave(5);
+    }
+    resumed("resume", ptrace(CONT, pid, 0, 0), pid);
+    struct information told;
+    number("siginfo", ptrace(GETSIGINFO, pid, 0, (word)&told));
+    number("signo", told.signo);
+    number("code", told.code);
+    number("sender", told.fields[0] == pid);
+    number("bad signal", ptrace(CONT, pid, 0, 65));
+    resumed("suppress", ptrace(CONT, pid, 0, 0), pid);
+    // SIGINT を SIGUSR2 に差し替えると、子の関数が受ける。
+    resumed("replace", ptrace(CONT, pid, 0, SIGUSR2), pid);
+}
+
+static void delivery(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        word mask[2] = { 1u << (SIGUSR1 - 1), 0 };
+        catches(SIGUSR1);
+        raise(SIGUSR2);
+        call4(SYS_rt_sigprocmask, 0, (word)mask, 0, 8);
+        number("first", caught);
+        raise(SIGCHLD);
+        number("blocked", caught);
+        call4(SYS_rt_sigprocmask, 1, (word)mask, 0, 8);
+        number("unblocked", caught);
+        raise(SIGUSR2);
+        leave(9);
+    }
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    resumed("group stop", ptrace(CONT, pid, 0, SIGSTOP), pid);
+    struct information told;
+    number("group siginfo", ptrace(GETSIGINFO, pid, 0, (word)&told));
+    ptrace(CONT, pid, 0, SIGUSR1);
+    // 無視するシグナルでも止まる。
+    waited(pid);
+    // 止めているシグナルを注ぎ込むと、外したときにもう一度止まる。
+    ptrace(CONT, pid, 0, SIGUSR1);
+    waited(pid);
+    ptrace(CONT, pid, 0, SIGUSR1);
+    waited(pid);
+    // 追う側の注ぎ込む SIGUSR2 の既定の動作は終了。
+    ptrace(CONT, pid, 0, SIGUSR2);
+    waited(pid);
+}
+
+static struct regs registers(sword pid) {
+    struct regs regs = { 0 };
+    number("getregs", ptrace(GETREGS, pid, 0, (word)&regs));
+    return regs;
+}
+
+static void show(sword pid) {
+    struct regs regs = registers(pid);
+    number("orig", (sword)regs.orig_ax);
+    // (getpid の答えは、番号そのものは書かない)
+    number("ax", regs.orig_ax == SYS_getpid && (sword)regs.ax > 0 ? 1 : (sword)regs.ax);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    number("message", (sword)message);
+}
+
+static void calls(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        sword own = me();
+        number("pid", own > 0);
+        number("close", call3(SYS_close, 1000, 0, 0));
+        number("replaced", call3(SYS_getppid, 0, 0, 0));
+        number("skipped", call3(SYS_getppid, 0, 0, 0));
+        leave(4);
+    }
+    number("options", ptrace(SETOPTIONS, pid, 0, TRACESYSGOOD));
+    number("unknown options", ptrace(SETOPTIONS, pid, 0, 0x400000));
+    int count = 0;
+    for (;;) {
+        ptrace(SYSCALL, pid, 0, 0);
+        if ((waited(pid) & 0x7F) != 0x7F) break;
+        struct regs regs = registers(pid);
+        if (regs.orig_ax == SYS_write) continue;
+        show(pid);
+        struct information told;
+        ptrace(GETSIGINFO, pid, 0, (word)&told);
+        number("signo", told.signo);
+        number("code", told.code);
+        if (regs.orig_ax == SYS_getppid) {
+            count++;
+            // 1 度目は出で答えを、2 度目は入りで番号を替えて呼び出しを飛ばす。
+            if (count == 2) regs.ax = 1234, number("set", ptrace(SETREGS, pid, 0, (word)&regs));
+            if (count == 3) regs.orig_ax = (word)-1, regs.ax = 77, number("skip", ptrace(SETREGS, pid, 0, (word)&regs));
+        }
+    }
+}
+
+__attribute__((noinline)) static int target(void) {
+    __asm__ volatile("");
+    return 41;
+}
+
+static volatile int variable = 7;
+static const volatile int constant = 11;
+
+static void memory(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        number("variable", variable);
+        number("constant", constant);
+        number("target", target());
+        leave(6);
+    }
+    word value = 0;
+    number("peek", ptrace(PEEKDATA, pid, (word)&variable, (word)&value));
+    number("value", (sword)value);
+    number("poke", ptrace(POKEDATA, pid, (word)&variable, 70));
+    number("poke constant", ptrace(POKEDATA, pid, (word)&constant, 110));
+    number("parent keeps", variable + constant);
+    number("peek nowhere", ptrace(PEEKDATA, pid, 16, (word)&value));
+    number("poke nowhere", ptrace(POKEDATA, pid, 16, 1));
+    number("peek bad", ptrace(PEEKDATA, pid, (word)&variable, 16));
+    number("peek user", ptrace(PEEKUSER, pid, 44, (word)&value));
+    number("orig", (sword)value);
+    number("peek debug", ptrace(PEEKUSER, pid, 252, (word)&value));
+    number("debug", (sword)value);
+    number("peek outside", ptrace(PEEKUSER, pid, 284, (word)&value));
+    number("peek odd", ptrace(PEEKUSER, pid, 2, (word)&value));
+    number("poke outside", ptrace(POKEUSER, pid, 284, 0));
+    // 関数の始めに INT3 を置く。
+    word original = 0;
+    ptrace(PEEKTEXT, pid, (word)target, (word)&original);
+    number("poke text", ptrace(POKETEXT, pid, (word)target, (original & ~0xFFu) | 0xCC));
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    struct regs regs = registers(pid);
+    number("breakpoint", regs.ip == (word)target + 1);
+    struct information told;
+    ptrace(GETSIGINFO, pid, 0, (word)&told);
+    number("code", told.code);
+    ptrace(POKETEXT, pid, (word)target, original);
+    regs.ip = (word)target;
+    number("poke ip", ptrace(POKEUSER, pid, 48, regs.ip));
+    number("poke ax", ptrace(POKEUSER, pid, 24, 0));
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+// INT3 の後の決まった命令を一つずつ進める。
+extern char stepped_code[];
+__asm__(".pushsection .text\n.globl stepped_code\nstepped_code:\n int3\n nop\n mov $20, %eax\n int $0x80\n inc %eax\n pushf\n popf\n nop\n ret\n.popsection\n");
+
+static void steps(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        catches(SIGUSR1);
+        ((void (*)(void))stepped_code)();
+        raise(SIGUSR1);
+        leave(8);
+    }
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    for (int i = 0; i < 7; i++) {
+        resumed("step", ptrace(SINGLESTEP, pid, 0, 0), pid);
+        struct regs regs = registers(pid);
+        number("offset", (sword)(regs.ip - (word)stepped_code));
+        number("trap flag", (regs.flags >> 8) & 1);
+        struct information told;
+        ptrace(GETSIGINFO, pid, 0, (word)&told);
+        number("code", told.code);
+    }
+    // 関数へ配るシグナルの注ぎ込みは、関数の最初の命令の前で止まる。
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    ptrace(SINGLESTEP, pid, 0, SIGUSR1);
+    waited(pid);
+    struct regs regs = registers(pid);
+    number("in handler", regs.ip == (word)handler);
+    struct information told;
+    ptrace(GETSIGINFO, pid, 0, (word)&told);
+    number("code", told.code);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+static void faults(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        *(volatile int *)8 = 1;
+        leave(1);
+    }
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    struct information told;
+    ptrace(GETSIGINFO, pid, 0, (word)&told);
+    number("signo", told.signo);
+    number("code", told.code);
+    number("address", told.fields[0]);
+    // 配らずに再開すると、同じ命令がもう一度失敗する。
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    ptrace(CONT, pid, 0, 11);
+    waited(pid);
+}
+
+static void interrupted(void) {
+    int link[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    sword pid = stopped_child();
+    if (pid == 0) {
+        char byte = 0;
+        number("read", call3(SYS_read, (word)link[0], (word)&byte, 1));
+        number("byte", byte);
+        struct { sword seconds, nanoseconds; } span = { 0, 30000000 };
+        number("slept", call3(CALL_NANOSLEEP, (word)&span, 0, 0));
+        leave(2);
+    }
+    // read の入りで止まっている間にシグナルを残すと、呼び出しは中断されて、やり直せる形で止まる。
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    call3(CALL_KILL, (word)pid, SIGUSR1, 0);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    call3(SYS_write, (word)link[1], (word)"q", 1);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    // write を二つ越えて nanosleep の入りまで進む。
+    for (;;) {
+        ptrace(SYSCALL, pid, 0, 0);
+        waited(pid);
+        if (registers(pid).orig_ax == CALL_NANOSLEEP) break;
+    }
+    call3(CALL_KILL, (word)pid, SIGUSR1, 0);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+static void waits(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        raise(SIGUSR1);
+        leave(3);
+    }
+    ptrace(CONT, pid, 0, 0);
+    int told[32] = { 0 };
+    number("waitid", call5(CALL_WAITID, P_PID, (word)pid, (word)told, WEXITED | WNOWAIT, 0));
+    number("signo", told[0]);
+    number("code", told[2]);
+    number("status", told[5]);
+    number("kept", call5(CALL_WAITID, P_PID, (word)pid, (word)told, WEXITED | WNOWAIT, 0));
+    number("code", told[2]);
+    waited(pid);
+    int status = -1;
+    number("told once", call4(CALL_WAIT4, (word)pid, (word)&status, WNOHANG, 0));
+    number("untraced", call4(CALL_WAIT4, (word)pid, (word)&status, WNOHANG | WUNTRACED, 0));
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+// 子の /proc の status か stat から、行を書き出す。
+static void described(sword pid) {
+    char path[32] = "/proc/";
+    int used = 6;
+    char digits[12];
+    int count = 0;
+    sword left = pid;
+    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
+    while (count) path[used++] = digits[--count];
+    for (const char *name = "/status"; *name; name++) path[used++] = *name;
+    path[used] = 0;
+    char contents[4096];
+    sword file = call3(SYS_open, (word)path, 0, 0);
+    sword size = call3(SYS_read, (word)file, (word)contents, sizeof contents - 1);
+    call3(SYS_close, (word)file, 0, 0);
+    contents[size > 0 ? size : 0] = 0;
+    sword own = me();
+    for (char *line = contents; *line;) {
+        char *end = line;
+        while (*end && *end != '\n') end++;
+        if (line[0] == 'S' && line[1] == 't' && line[2] == 'a' && line[3] == 't') put(line, (word)(end - line + 1));
+        if (line[0] == 'T' && line[1] == 'r' && line[2] == 'a') {
+            sword tracer = 0;
+            for (char *at = line; at < end; at++) if (*at >= '0' && *at <= '9') tracer = tracer * 10 + (*at - '0');
+            number("tracer is me", tracer == own);
+            number("tracer is none", tracer == 0);
+        }
+        line = *end ? end + 1 : end;
+    }
+}
+
+static void leaving(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        raise(SIGUSR2);
+        leave(1);
+    }
+    described(pid);
+    resumed("kill", ptrace(KILL, pid, 0, 0), pid);
+    pid = stopped_child();
+    if (pid == 0) {
+        number("detached runs", 1);
+        leave(2);
+    }
+    resumed("detach", ptrace(DETACH, pid, 0, 0), pid);
+    pid = stopped_child();
+    if (pid == 0) {
+        leave(2);
+    }
+    resumed("detach with", ptrace(DETACH, pid, 0, SIGUSR2), pid);
+    pid = stopped_child();
+    if (pid == 0) {
+        number("skipped", call3(SYS_getppid, 0, 0, 0));
+        leave(2);
+    }
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    struct regs regs = registers(pid);
+    // 入りで番号を替えてから追うのをやめても、替えた番号が使われる。
+    regs.orig_ax = (word)-1, regs.ax = 55;
+    ptrace(SETREGS, pid, 0, (word)&regs);
+    ptrace(DETACH, pid, 0, 0);
+    waited(pid);
+    pid = stopped_child();
+    if (pid == 0) {
+        raise(SIGCONT);
+        leave(2);
+    }
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(pid);
+}
+
+// 追う側が終わるときの、追われる側の行く末。孫が書く文字を、パイプで受ける。
+static void orphaned(word options, int consumed) {
+    int link[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    sword tracer = fork_process();
+    if (tracer == 0) {
+        sword pid = fork_process();
+        if (pid == 0) {
+            call3(SYS_close, (word)link[0], 0, 0);
+            traced();
+            raise(consumed ? SIGSTOP : SIGUSR2);
+            call3(SYS_write, (word)link[1], (word)"r", 1);
+            leave(0);
+        }
+        // 停止を待って受け取らなければ、止めたシグナルは追う側が終わった後で配られる。
+        int status = 0;
+        if (consumed) {
+            waited(pid);
+            ptrace(SETOPTIONS, pid, 0, options);
+        } else {
+            call5(CALL_WAITID, P_PID, (word)pid, (word)&status, WEXITED | WNOWAIT, 0);
+        }
+        leave(0);
+    }
+    call3(SYS_close, (word)link[1], 0, 0);
+    waited(tracer);
+    char byte = '-';
+    number("read", call3(SYS_read, (word)link[0], (word)&byte, 1));
+    number("byte", byte);
+}
+
+static void gone(void) {
+    orphaned(0, 1);
+    orphaned(0, 0);
+    orphaned(EXITKILL, 1);
+}
+
+static void executing(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        char *arguments[] = { "ptrace", "nothing", 0 };
+        char *environment[] = { 0 };
+        call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, (word)environment);
+        leave(1);
+    }
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    show(pid);
+    struct information told;
+    ptrace(GETSIGINFO, pid, 0, (word)&told);
+    number("code", told.code);
+    number("sender", told.fields[0] == pid);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+int start(word *stack) {
+    drop_vdso(stack);
+    const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
+    static const struct { const char *name; void (*run)(void); } scenes[] = {
+        { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
+        { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
+    };
+    for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
+        if (same(scene, scenes[i].name)) scenes[i].run();
+    }
+    return 0;
+}

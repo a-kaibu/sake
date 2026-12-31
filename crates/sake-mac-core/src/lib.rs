@@ -24,6 +24,7 @@ pub mod mutex;
 pub mod poll;
 pub mod random;
 pub mod realpath;
+pub mod semaphore;
 pub mod signal;
 pub mod number;
 pub mod objc;

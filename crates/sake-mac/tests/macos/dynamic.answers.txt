@@ -1738,6 +1738,15 @@ end
 case mutex_normal
 run exit 0 303b303b31363b303b303b303b31363b303b303b32323b32323b32323b32323b
 end
+case semaphore_counts
+run exit 0 303b303b34393b303b303b303b34393b303b303b303b303b34393b303b303b303b303b303b303b
+end
+case semaphore_release_in_use
+run signal 4
+end
+case semaphore_wakes
+run exit 0 303b303b303b313b
+end
 case mutex_static
 run exit 0 303b31363b303b303b
 end
