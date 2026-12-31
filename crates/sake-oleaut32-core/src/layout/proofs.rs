@@ -44,7 +44,7 @@ fn safearray_types() {
     let kept = hidden(kind);
     assert!(kept == HAVE_IID || kept == HAVE_VARTYPE || kept == RECORD);
     if let Some((bytes, features)) = element(kind, kani::any()) {
-        assert!(bytes.is_power_of_two() && bytes <= 24);
+        assert!(matches!(bytes, 1 | 2 | 4 | 8 | 16 | 24));
         assert_eq!(copied(features), features);
         assert_eq!(features & (BORROWED | RECORD), 0);
         let upper: u16 = kani::any();
