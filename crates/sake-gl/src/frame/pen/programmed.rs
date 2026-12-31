@@ -58,8 +58,8 @@ pub(crate) struct Programmed<'a> {
     /// 平らな色にする値の位置と、今の図形の色を決める頂点。
     level: Vec<usize>,
     provoking: usize,
-    /// 裏の面で、表の色の位置に入れる裏の色の位置。
-    backs: Vec<(usize, usize)>,
+    /// 裏の面の画素に 1、表の面の画素に 0 を入れる値の位置 (裏の色を選ぶ旗)。
+    picks: Vec<usize>,
     /// `gl_FragCoord` と `gl_FrontFacing` を入れる値の位置と要素。
     located: Vec<(usize, usize)>,
     sided: Vec<(usize, usize)>,
@@ -85,7 +85,7 @@ impl<'a> Programmed<'a> {
     /// # 契約
     /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, pictures: Vec<Picture>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
-        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, backs: Vec::new(), located: Vec::new(), sided: Vec::new(), turned: Vec::new(), rows: Rows::Ascending, own: Vec::new(), front: true, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, picks: Vec::new(), located: Vec::new(), sided: Vec::new(), turned: Vec::new(), rows: Rows::Ascending, own: Vec::new(), front: true, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
     }
 }
 
@@ -98,12 +98,12 @@ impl<'a> Programmed<'a> {
         Programmed { level, ..self }
     }
 
-    /// 裏の面の図形では、`backs` の組の (表の色の位置、裏の色の位置) の値を読み替えるもの。
+    /// 裏の面の図形では、値の位置 `picks` に 1 を入れるもの。画素の段は裏の色を選ぶ。
     ///
     /// # 契約
     /// - 後: 表の図形の値は変わらない @test(sake::guests gl2backcolor::the_default_host_matches_windows)
-    pub(crate) fn backed(self, backs: Vec<(usize, usize)>) -> Programmed<'a> {
-        Programmed { backs, ..self }
+    pub(crate) fn backed(self, picks: Vec<usize>) -> Programmed<'a> {
+        Programmed { picks, ..self }
     }
 
     /// 値の位置 `located` に窓の座標を、`sided` に表裏を画素ごとに入れるもの。
@@ -158,12 +158,9 @@ impl Programmed<'_> {
                 *value = held;
             }
         }
-        if !self.front {
-            for &(to, from) in &self.backs {
-                let held = values.get(from).copied();
-                if let (Some(value), Some(held)) = (values.get_mut(to), held) {
-                    *value = held;
-                }
+        for &at in &self.picks {
+            if let Some(value) = values.get_mut(at) {
+                *value = if self.front { 0.0 } else { 1.0 };
             }
         }
         // `gl_FragCoord.xy` は画素の中心。

@@ -92,7 +92,8 @@ static void drawn(DWORD program) {
         glFrontFace(0x0901);
         glShadeModel(0x1D01);
         thin();
-        pixel(16, 16);
+        /* 線は端でなく中ほどを読む。 */
+        pixel(24, 16);
         pixel(40, 40);
     }
 }

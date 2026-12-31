@@ -48,6 +48,15 @@ impl Uniform {
     }
 }
 
+/// 表と裏の色を別に書くプログラムの、画素の段の入力のレジスタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Backed {
+    /// 裏の色。
+    pub color: usize,
+    /// 裏の色を使う画素に 1 を入れる値。
+    pub flag: usize,
+}
+
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Linked {
@@ -64,7 +73,7 @@ pub struct Linked {
     /// 段の間に色 `gl_FrontColor` を渡すか。
     pub fronted: bool,
     /// 表と裏の色を別に書くプログラムの、画素の段の裏の色の入力のレジスタ。
-    pub backed: Option<usize>,
+    pub backed: Option<Backed>,
     /// `gl_FragCoord` を入れる画素の段の入力のレジスタ。読まなければ無い。
     pub located: Option<usize>,
     /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
@@ -187,10 +196,14 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         at = at.saturating_add(usize::from(variable.kind.registers()).saturating_mul(elements));
     }
     // 裏の色。表の色を書かないプログラムでは、裏の色が両面の色になる (guest/gl2backcolor.golden)。
+    // 両方を書くときは、画素を作る側が裏の面の色を使う画素に 1 を入れて、画素の段が選ぶ。
     let mut backed = None;
     if vertex.backed {
         between.push_str(&format!("    float4 gl_BackColor : VARY{at};\n"));
-        backed = vertex.fronted.then_some(at.saturating_add(1));
+        if vertex.fronted {
+            between.push_str(&format!("    float4 gl_Backside : VARY{};\n", at.saturating_add(1)));
+            backed = Some(Backed { color: at.saturating_add(1), flag: at.saturating_add(2) });
+        }
     }
     between.push_str("};\n");
 
@@ -233,8 +246,9 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     } else {
         ("static float4 o_color;\n", "    o_color = (float4)0;\n", "o_color")
     };
+    let picked = if backed.is_some() { "    if (input.gl_Backside.x > 0.5) i.gl_FrontColor = input.gl_BackColor;\n" } else { "" };
     let second = format!(
-        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{cleared}    glsl_main();\n    return {returned};\n}}\n",
+        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{picked}{cleared}    glsl_main();\n    return {returned};\n}}\n",
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);

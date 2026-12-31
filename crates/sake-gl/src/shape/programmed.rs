@@ -137,19 +137,18 @@ impl Context {
             varyings.push(made.varyings);
         }
         // `glShadeModel(GL_FLAT)` が平らにするのは固定の名前の色だけ。画素の段の入力のレジスタ 1 が、その色。
-        // 裏の面の色の読み替え。両面の色が入っているときの、(表の色の位置、裏の色の位置)。
         let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
+        // 裏の面の色を選ぶ値の位置。両面の色が入っているときだけ、裏の面の画素に 1 を入れる。
         let two = self.latch.settled(Setting::of(&self.groups)) == Some(true);
-        let back = filled(built.backed.filter(|_| two));
-        let front = linkage.read_from(FRONT);
-        let backs: Vec<(usize, usize)> = back.iter().filter_map(|&(from, part)| front.iter().find(|&&(_, held)| held == part).map(|&(to, _)| (to, from))).collect();
-        let level = if built.fronted && groups.shade == Shade::Flat { front.iter().chain(&back).map(|&(at, _)| at).collect() } else { Vec::new() };
+        let picks: Vec<usize> = filled(built.backed.filter(|_| two).map(|backed| backed.flag)).into_iter().map(|(at, _)| at).collect();
+        let back = filled(built.backed.map(|backed| backed.color));
+        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).iter().chain(&back).map(|&(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let offscreen = self.framebuffers.current(Way::Draw).is_some();
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes).onto(offscreen);
         let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
         let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };
-        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).backed(backs).windowed(located, sided).sloped(turned, rows));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).backed(picks).windowed(located, sided).sloped(turned, rows));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }

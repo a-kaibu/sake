@@ -5,7 +5,7 @@ use sake_raster::shading::program::{self, Recipe, reader};
 use sake_save::Save;
 use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
-use crate::{Active, Linked, Refused, Uniform};
+use crate::{Active, Backed, Linked, Refused, Uniform};
 
 /// 実行できる頂点と画素の組。
 #[derive(Debug, PartialEq, Eq, Save)]
@@ -22,8 +22,8 @@ pub struct Built {
     pub positioned: bool,
     /// 段の間の色を渡すか。[`Linked::fronted`] と同じ。
     pub fronted: bool,
-    /// 画素の段の裏の色の入力のレジスタ。[`Linked::backed`] と同じ。
-    pub backed: Option<usize>,
+    /// 裏の色の入力のレジスタ。[`Linked::backed`] と同じ。
+    pub backed: Option<Backed>,
     /// `gl_FragCoord` のレジスタ。[`Linked::located`] と同じ。
     pub located: Option<usize>,
     /// `gl_FrontFacing` のレジスタ。[`Linked::sided`] と同じ。

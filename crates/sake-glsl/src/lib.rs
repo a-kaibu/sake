@@ -44,7 +44,7 @@ mod tests;
 
 pub use self::active::{Active, Listed};
 pub use self::build::Built;
-pub use self::emit::{Linked, Uniform, link};
+pub use self::emit::{Backed, Linked, Uniform, link};
 pub use self::kind::Kind;
 pub use self::parse::read;
 pub use self::tree::{Shader, Stage};
