@@ -8,7 +8,8 @@ use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::paint::area::{everywhere, reach};
 use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned};
+use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::stroke::{moved_ends, reached, stroke, turned, under};
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
@@ -179,16 +180,24 @@ fn line(state: &mut State<'_>, (graphics, pen): (u32, u32), [x1, y1, x2, y2]: [i
         Ok(canvas) => canvas,
         Err(status) => return Ok(Drawn::Done(status)),
     };
-    // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
-    let Some((scale, shift)) = held_graphics.placing().uniform() else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
-    let ends = moved_ends([(x1, y1), (x2, y2)], (scale, shift));
+    let world = held_graphics.placing();
     let dots = held_graphics.page.dots();
-    let nib = pen.nib(dots).magnified(scale);
+    let nib = pen.nib(dots);
+    let size = canvas.size;
+    let how = (dots, held_graphics.smoothing);
+    // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
+    let (place, block) = match world.uniform() {
+        Some((scale, shift)) => {
+            let ends = moved_ends([(x1, y1), (x2, y2)], (scale, shift));
+            let nib = nib.magnified(scale);
+            (stroke(ends, nib, how, size), reached(ends, nib, dots))
+        }
+        None => under([(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }), nib, &world, how, size),
+    };
     // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
-    if !canvas.held.seen().leaves_whole(reached(ends, nib, dots)) {
+    if !canvas.held.seen().leaves_whole(block) {
         return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into()));
     }
-    let place = stroke(ends, nib, (dots, held_graphics.smoothing), canvas.size);
     cover_with(state, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
 
