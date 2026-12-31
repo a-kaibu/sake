@@ -9,6 +9,9 @@ use sake_xaudio2_core::engine::{Caller, Time};
 use sake_xaudio2_core::state;
 use sake::win::step::Guest;
 use sake_xaudio2_core::queries::Looking;
+use sake_xaudio2_core::control::{Controlling, Effects};
+use sake::win::callback::{Arg, Callback};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_xaudio2_core::voice::{Voice, VoiceId};
 
@@ -51,6 +54,14 @@ pub(super) fn looking<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Looking<'a> {
     let process = ctx.process();
     let (dll, _, env) = ctx.parts();
     Looking { guest: Guest::new(env, process), engines: &dll.0.engines, voices: &dll.0.voices }
+}
+
+/// 声を変える方法の借りるもの。
+pub(super) fn controlling<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Controlling<'a> {
+    let (process, now, thread) = (ctx.process(), time(ctx), ctx.thread());
+    let (dll, _, env) = ctx.parts();
+    let audio = &mut dll.0;
+    Controlling { guest: Guest::new(env, process), engines: &mut audio.engines, voices: &audio.voices, services: &audio.services, now, thread }
 }
 
 /// 今の時刻。
@@ -105,4 +116,20 @@ pub(super) fn sharpen_clock(ctx: &mut Ctx<'_, '_, Xaudio2>) -> Result<(), End> {
 pub(super) fn relax_clock(ctx: &mut Ctx<'_, '_, Xaudio2>) -> Result<(), End> {
     let (_, core, env) = ctx.parts();
     core.withdraw_period(env.kernel, MASTER_PERIOD)?.ok_or(sake::win::state("出していない時計の分解能の要求"))
+}
+
+impl Carry<Xaudio2> for Effects {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Xaudio2>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        if let Some(wake) = self.wake {
+            ctx.raise_signal(wake)?;
+        }
+        Ok(match self.call {
+            Some(call) => Carried::Later(sake::win::Reply::Call(Callback { target: call.target, args: call.args.into_iter().map(Arg::Value).collect(), then: keep.then() })),
+            None => Carried::Now((), keep),
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Ok(())
+    }
 }

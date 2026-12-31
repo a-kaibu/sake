@@ -2323,6 +2323,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-vector",
  "sake-winapi",
 ]
 
