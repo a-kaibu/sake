@@ -164,7 +164,8 @@ impl Server {
 
     fn release_keyboard(&mut self) {
         if let Some(held) = self.grabs.keyboard.take() {
-            self.focus_change(Focus::Window(held.window), self.focus.at, Mode::Ungrab);
+            let back = self.focus.at;
+            self.focus_change(Focus::Window(held.window), back, Mode::Ungrab);
         }
     }
 

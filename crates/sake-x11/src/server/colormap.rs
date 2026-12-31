@@ -44,14 +44,15 @@ impl Server {
     /// 捨てた表 `id` を持つウィンドウは、表が無くなる。親と同じ表を持つウィンドウには知らせない (Xorg は親から順に表を外し、
     /// 親の表を共にするウィンドウは親の欄を読むので、その時にはもう表が合わない)。
     pub(super) fn drop_colormap(&mut self, id: u32) {
-        let holds = |server: &Server, window: WindowId| server.windows.get(window).is_some_and(|found| found.colormap == id);
-        let holders: Vec<(WindowId, bool)> = self
-            .windows
-            .subtree(super::ROOT)
-            .into_iter()
-            .filter(|&window| holds(self, window))
-            .map(|window| (window, self.windows.get(window).and_then(|found| found.parent).is_some_and(|parent| holds(self, parent))))
-            .collect();
+        let mut holders = Vec::new();
+        for window in self.windows.subtree(super::ROOT) {
+            let Some(found) = self.windows.get(window) else { continue };
+            if found.colormap != id {
+                continue;
+            }
+            let above = found.parent.and_then(|parent| self.windows.get(parent));
+            holders.push((window, above.is_some_and(|above| above.colormap == id)));
+        }
         for (window, shared) in holders {
             if !shared {
                 self.set_colormap(window, 0);

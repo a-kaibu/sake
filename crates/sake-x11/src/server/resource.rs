@@ -118,7 +118,13 @@ impl Resources {
 
     /// `client` の作った色の表の番号。
     pub(super) fn colormaps(&self, client: Client) -> Vec<u32> {
-        self.0.iter().filter(|(id, resource)| owner(**id) == Some(client) && matches!(resource, Resource::Colormap)).map(|(id, _)| *id).collect()
+        let mut found = Vec::new();
+        for (&id, resource) in &self.0 {
+            if owner(id) == Some(client) && matches!(resource, Resource::Colormap) {
+                found.push(id);
+            }
+        }
+        found
     }
 
     pub(super) fn cursor(&self, id: u32) -> bool {
