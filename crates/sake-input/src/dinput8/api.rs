@@ -5,19 +5,10 @@
 mod properties;
 pub(crate) use self::properties::{shape, get_property, set_property};
 mod buffered;
-use self::buffered::{read_mouse, axes, listen};
 pub(crate) use self::buffered::{get_device_data, set_event_notification};
-mod reading;
-use self::reading::moves;
-pub(crate) use self::reading::{get_device_state, poll, gear_kind, asked_size, get_capabilities};
-mod holding;
-use self::holding::acquired;
-pub(crate) use self::holding::{set_cooperative_level, acquire, unacquire};
-mod layouts;
-pub(crate) use self::layouts::{set_data_format};
 mod lookup;
-use self::lookup::{before, identity};
-pub(crate) use self::lookup::{device, gear, edition, front, core_api};
+use self::lookup::identity;
+pub(crate) use self::lookup::{device, gear, edition, front, core_api, asked_size};
 mod creation;
 pub(crate) use self::creation::{same_face, create_device, create_device_ex};
 mod factory;
@@ -37,8 +28,6 @@ pub static APIS: [Api; 1] = [
 
 /// E_POINTER。
 pub(crate) const E_POINTER: u32 = 0x8000_4003;
-/// HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW)。大きすぎる状態の形式の答え。
-const ARITHMETIC_OVERFLOW: u32 = 0x8007_0216;
 /// E_NOINTERFACE。
 pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DIERR_DEVICENOTREG。

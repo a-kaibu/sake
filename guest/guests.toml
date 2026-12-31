@@ -9158,6 +9158,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "treepaint"
+about = "SysTreeView32 が何を描くかを問うゲスト (`guest/treepaint.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "treemouse"
+about = "SysTreeView32 がマウスと縦の送りで何をするかを問うゲスト (`guest/treemouse.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listtype"
 about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
 golden = true
@@ -13484,6 +13496,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstj422"
+about = "ゲストの作った流れの 4:2:2 の JPEG: 写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstreamgif"
 about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
 golden = true
@@ -15974,6 +15992,11 @@ golden = true
 [[guest]]
 name = "d3d11handle"
 about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト (`guest/d3d11handle.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11nthandle"
+about = "Direct3D 11 の NT ハンドルでの共有のゲスト (`guest/d3d11nthandle.c`)。"
 golden = true
 
 [[guest]]

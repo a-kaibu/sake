@@ -52,6 +52,55 @@ impl<T: Copy + PartialEq> Handles<T> {
     }
 }
 
+/// NT ハンドルを作った資源。カーネルの物の鍵ごとに、中身を持つ資源。
+#[derive(Debug, Clone, PartialEq, Eq, Save)]
+pub struct Shares<K, T> {
+    /// 鍵と資源。
+    list: Vec<(K, T)>,
+}
+
+impl<K, T> Default for Shares<K, T> {
+    fn default() -> Self {
+        Shares { list: Vec::new() }
+    }
+}
+
+impl<K: Copy + PartialEq, T: Copy> Shares<K, T> {
+    /// 鍵 `key` の資源を `target` と覚える。
+    ///
+    /// # 契約
+    /// - 前: `key` は新しい鍵 @caller
+    /// - 後: [`Shares::find`] が `target` @test(shares_live_as_long_as_their_keys)
+    pub fn add(&mut self, key: K, target: T) {
+        self.list.push((key, target));
+    }
+
+    /// 鍵 `key` の資源。
+    ///
+    /// # 契約
+    /// - 後: 覚えた資源、覚えていなければ `None` @test(shares_live_as_long_as_their_keys)
+    #[must_use]
+    pub fn find(&self, key: K) -> Option<T> {
+        self.list.iter().find(|(known, _)| *known == key).map(|(_, target)| *target)
+    }
+
+    /// `alive` でない鍵を忘れ、その資源を返す。
+    ///
+    /// # 契約
+    /// - 後: 生きている鍵だけが残り、忘れた鍵ごとに資源を一つ返す @test(shares_live_as_long_as_their_keys)
+    pub fn closed<F: Fn(K) -> bool>(&mut self, alive: F) -> Vec<T> {
+        let mut gone = Vec::new();
+        self.list.retain(|(key, target)| {
+            let kept = alive(*key);
+            if !kept {
+                gone.push(*target);
+            }
+            kept
+        });
+        gone
+    }
+}
+
 /// 錠付きの共有の資源の錠。持ち主は資源の物一つで、返した鍵を持つ者が次に取る (guest/d3d11keyed.golden)。
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Mutex<T, W> {

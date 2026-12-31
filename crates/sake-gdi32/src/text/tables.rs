@@ -100,7 +100,7 @@ fn source_of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Source<'a>,
     }
     if let Some(Object::Font(logical, Life::Live)) = gdi.dc_ref(Hgdi(dc)).and_then(|state| gdi.get(state.font.handle()))
         && let Bound::Memory(id) = logical.bound
-        && let Some(registered) = gdi.registration(id)
+        && let Some(registered) = gdi.registry.get(id)
     {
         return Ok(Source::Registered(&registered.ttf, &registered.bytes, logical));
     }

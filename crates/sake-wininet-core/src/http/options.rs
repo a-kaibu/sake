@@ -70,9 +70,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (HANDLE_TYPE, Node::Request { .. }) => number(13),
         (PARENT, _) => long(u64::from(entry.parent)),
         (CONTEXT, _) => long(entry.context),
-        // TLS の返事を受けた要求は SECURITY_FLAG_SECURE と 128 ビットの暗号の印、他は 0 (実測)
-        (SECURITY_FLAGS, Node::Request { secure: true, response: Some(_), .. }) => number(0x2000_0001),
-        (SECURITY_FLAGS, Node::Request { .. }) => number(0),
+        (SECURITY_FLAGS, Node::Request { secure, response, security, .. }) => number(security.reported(*secure && response.is_some())),
         (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { user, .. }) => text(user),
         (PASSWORD, Node::Connect { password, .. }) => text(password),
@@ -159,13 +157,17 @@ pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Res
     query(state, args, Kind::Wide)
 }
 
-/// `InternetSetOption(ハンドル, 番号, 値, 大きさ)` (時間切れの三つ。A と W は同じ)。
+/// `InternetSetOption(ハンドル, 番号, 値, 大きさ)` (時間切れの三つと INTERNET_OPTION_SECURITY_FLAGS。A と W は同じ)。
 ///
 /// # 契約
-/// - 拒む: 時間切れの他の番号は `Refused`
-/// - 後: NULL の値は ERROR_INVALID_PARAMETER、大きさが 4 でなければ ERROR_INTERNET_BAD_OPTION_LENGTH。ハンドルが NULL なら後で開くハンドルが写す値を、
+/// - 拒む: 時間切れと INTERNET_OPTION_SECURITY_FLAGS の他の番号は `Refused`
+/// - 後: INTERNET_OPTION_SECURITY_FLAGS は要求のハンドルに指定を足し、要求でないハンドル (NULL を含む) と大きさの違いは 203 で失敗する @test(set_flags_accumulate)
+/// - 後: 時間切れは、NULL の値は ERROR_INVALID_PARAMETER、大きさが 4 でなければ ERROR_INTERNET_BAD_OPTION_LENGTH。ハンドルが NULL なら後で開くハンドルが写す値を、
 ///   他はそのハンドルの値を変える @test(sake::guests wininethandles::the_default_host_matches_windows)
 pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
+    if id.0 == SECURITY_FLAGS {
+        return set_security(state, handle.0, buffer, size.0);
+    }
     if !matches!(id.0, CONNECT_TIMEOUT | SEND_TIMEOUT | RECEIVE_TIMEOUT) {
         return Err(case(WininetCase::UnmeasuredOption));
     }
@@ -182,6 +184,25 @@ pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, 
     }
     let Some(entry) = state.handles.get_mut(handle.0) else { return Ok(refuse(WinError::INVALID_HANDLE)) };
     entry.timeouts = changed(entry.timeouts, id.0, value);
+    Ok(done())
+}
+
+/// 要求の確かめない検査の指定を足す。
+fn set_security(mut state: Wire<'_>, handle: u32, buffer: Va, size: u32) -> Result<Answer, Halt> {
+    if buffer.get() == 0 {
+        return Ok(refuse(WinError::INVALID_PARAMETER));
+    }
+    if size != 4 {
+        return Ok(refuse(WinError::code::<203>()));
+    }
+    let value = word(&mut state.guest, buffer)?;
+    let Some(entry) = state.handles.get_mut(handle) else {
+        return Ok(refuse(if handle == 0 { WinError::code::<203>() } else { WinError::INVALID_HANDLE }));
+    };
+    let Node::Request { security, .. } = &mut entry.node else {
+        return Ok(refuse(WinError::code::<203>()));
+    };
+    *security = security.adding(value);
     Ok(done())
 }
 

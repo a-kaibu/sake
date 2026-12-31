@@ -6,6 +6,7 @@
 use sake_d3d11_core::object::locking::{AcquireSync, ReleaseSync};
 use crate::dxgi::views::locking;
 use sake_d3d11_core::object::sharing::{get_shared_handle};
+use sake_d3d11_core::object::sharing::nt::CreateSharedHandle;
 use crate::dxgi::views::sharing;
 use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_fullscreen_state, get_last_present_count, set_fullscreen_state};
 use sake_d3d11_core::object::watching::{MakeWindowAssociation, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow, unregister_occlusion, unregister_stereo};
@@ -225,7 +226,7 @@ pub static IDXGIRESOURCE1: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIResource1::SetEvictionPriority", narrow pure(objects) set_eviction_priority)),
         Slot::Api(api!(Dxgi, "IDXGIResource1::GetEvictionPriority", narrow pure(described) write_eviction_priority)),
         Slot::Missing("IDXGIResource1::CreateSubresourceSurface"),
-        Slot::Missing("IDXGIResource1::CreateSharedHandle"),
+        Slot::Api(api!(Dxgi, "IDXGIResource1::CreateSharedHandle", narrow step(sharing) CreateSharedHandle)),
     ],
 };
 

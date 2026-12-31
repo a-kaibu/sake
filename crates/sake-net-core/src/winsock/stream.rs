@@ -14,6 +14,7 @@ use sake_save::Save;
 use std::collections::VecDeque;
 
 use super::{Denied, Machine};
+use crate::inet::outbound::Secure;
 use crate::inet::{ANY, Claim, Endpoint, Transport};
 use crate::local::{Ends, Trouble};
 
@@ -132,14 +133,14 @@ impl<O: Copy + Ord> Machine<O> {
     ///
     /// # Errors
     /// [`Denied`] の理由。
-    pub fn connect_secure(&mut self, owner: O, dial: Dial, server: String) -> Result<Connected, Denied> {
+    pub fn connect_secure(&mut self, owner: O, dial: Dial, server: Secure) -> Result<Connected, Denied> {
         if outside(dial.to.address).is_none() {
             return Err(Denied::OperationNotSupported);
         }
         self.join(owner, dial, Some(server))
     }
 
-    fn join(&mut self, owner: O, dial: Dial, server: Option<String>) -> Result<Connected, Denied> {
+    fn join(&mut self, owner: O, dial: Dial, server: Option<Secure>) -> Result<Connected, Denied> {
         let number = self.numbered(owner);
         if self.queues.contains_key(&number) {
             return Err(Denied::Invalid);

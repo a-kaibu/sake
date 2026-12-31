@@ -11,7 +11,10 @@ pub mod flow;
 pub mod control;
 pub mod keys;
 pub mod metrics;
+pub mod paint;
+pub mod scroll;
 mod order;
+use order::place;
 pub mod wire;
 #[cfg(test)]
 mod tests;
@@ -291,10 +294,4 @@ impl Tree {
             self.mark(new, DROPHILITED, true);
         }
     }
-}
-
-/// 並びの `at` 番目 (並びより後ろなら末尾) に足す。
-fn place(list: &mut Vec<ItemId>, at: usize, item: ItemId) {
-    let at = at.min(list.len());
-    list.insert(at, item);
 }

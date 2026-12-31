@@ -893,6 +893,14 @@ static void personas(void) {
 }
 
 static void priorities(void) {
+    // 番号 1 は root のもの。読むのは誰でもでき、変えるのは断られる。
+    static unsigned char whole[128];
+    number("init", call3(CALL_GETPRIORITY, 0, 1, 0));
+    number("init lower", call3(CALL_SETPRIORITY, 0, 1, 5));
+    number("init raise", call3(CALL_SETPRIORITY, 0, 1, -5));
+    number("init affinity", call3(CALL_GETAFFINITY, 1, 8, (word)whole));
+    number("init set affinity", call3(CALL_SETAFFINITY, 1, 8, (word)whole));
+    number("parent", call3(CALL_GETPRIORITY, 0, call3(CALL_GETPPID, 0, 0, 0), 0));
     // (試験を動かすプロセスを含まないグループにする)
     number("group", call3(CALL_SETPGID, 0, 0, 0));
     number("process", call3(CALL_GETPRIORITY, 0, 0, 0));

@@ -51,7 +51,7 @@ pub type Notice = core_board::Notice<Hwnd>;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
-    row!(User32, "OpenClipboard", portable open_clipboard),
+    row!(User32, "OpenClipboard", pure(asked::opening) clipask::open),
     row!(User32, "CloseClipboard", portable close_clipboard),
     row!(User32, "EmptyClipboard", portable empty_clipboard),
     row!(User32, "SetClipboardData", portable set_clipboard_data),
@@ -154,20 +154,6 @@ fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u3
         return Err(unsupported(api, User32Case::MessageToOtherThreadWindow));
     }
     send(ctx, hwnd, message, Arg::Value(wparam), Arg::Value(lparam), then)
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドの窓は `Unsupported`
-/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE、別のスレッドか別の窓が開いていれば ERROR_ACCESS_DENIED で FALSE。他は開いて TRUE (最後のエラーは変えない) @test(sake::guests clipboard::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn open_clipboard(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if hwnd.0 != 0
-        && let Err(reply) = super::api::own_window_or_fail(ctx, "OpenClipboard", hwnd.0)?
-    {
-        return Ok(reply);
-    }
-    let thread = ctx.thread();
-    if ctx.dll_mut().clipboard.open(thread, named_window(hwnd.0)) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::ACCESS_DENIED, FALSE) }
 }
 
 /// 呼んだスレッドが開いているか。

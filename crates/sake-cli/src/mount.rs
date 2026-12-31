@@ -3,8 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use sake_files::store::Store;
-use sake_linux::disk::{Disk, Hosted};
+use sake_files::Hosted;
 
 /// 一つの指定。
 #[derive(Debug, PartialEq, Eq)]
@@ -22,18 +21,18 @@ impl Mount {
         Ok(Mount { guest: guest.to_owned(), host: PathBuf::from(host) })
     }
 
-    /// `disk` に写して置く。
-    pub(crate) fn put<S: Store>(&self, disk: &mut Disk<S>) -> Result<(), String> {
+    /// 写す物を、上のディレクトリから順に `place` に渡す。
+    pub(crate) fn put<E: core::fmt::Debug>(&self, mut place: impl FnMut(&[u8], Hosted<'_>) -> Result<(), E>) -> Result<(), String> {
         let mut waiting = vec![(self.guest.clone(), self.host.clone())];
         while let Some((guest, host)) = waiting.pop() {
             let read = |error: std::io::Error| format!("{}: {error}", host.display());
             // (指定した名前がリンクなら、指す先を写す。中のリンクはリンクのまま)
             let found = if host == self.host { std::fs::metadata(&host) } else { std::fs::symlink_metadata(&host) }.map_err(read)?;
-            let place = |disk: &mut Disk<S>, what: Hosted<'_>| disk.host_put(guest.as_bytes(), what).map_err(|failure| format!("{guest} を置けない: {failure:?}"));
+            let mut place = |what: Hosted<'_>| place(guest.as_bytes(), what).map_err(|failure| format!("{guest} を置けない: {failure:?}"));
             if found.is_dir() {
                 // (根は始めから在る)
                 if guest != "/" {
-                    place(disk, Hosted::Folder)?;
+                    place(Hosted::Folder)?;
                 }
                 for entry in std::fs::read_dir(&host).map_err(read)? {
                     let entry = entry.map_err(read)?;
@@ -42,10 +41,10 @@ impl Mount {
                 }
             } else if found.is_symlink() {
                 let to = std::fs::read_link(&host).map_err(read)?;
-                place(disk, Hosted::Link(text(&to)?.as_bytes()))?;
+                place(Hosted::Link(text(&to)?.as_bytes()))?;
             } else if found.is_file() {
                 let contents = std::fs::read(&host).map_err(read)?;
-                place(disk, Hosted::Program(&contents))?;
+                place(Hosted::Program(&contents))?;
             } else {
                 return Err(format!("{}: ファイルでもディレクトリでもリンクでもない", host.display()));
             }
