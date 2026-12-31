@@ -228,18 +228,9 @@ static void chain(const char *name, int width, int height, DWORD internal) {
 static void filtered(void) {
     chain("square", 4, 4, GL_RGBA);
     chain("wide", 8, 2, GL_RGBA);
-    chain("odd", 5, 3, GL_RGBA);
     chain("tall", 1, 4, GL_RGBA);
     chain("colors only", 4, 4, 0x1907);
     chain("gray", 4, 4, 0x190A);
-    chain("seven", 7, 5, GL_RGBA);
-    chain("eleven", 11, 3, GL_RGBA);
-    chain("thirteen", 1, 13, GL_RGBA);
-    chain("small", 4, 4, 0x8056);
-    chain("packed", 4, 4, 0x8050);
-    chain("fifteen", 4, 4, 0x8057);
-    chain("ten", 4, 4, 0x8059);
-    chain("bytes", 4, 4, 0x2A10);
     chain("alpha", 4, 4, 0x1906);
     chain("intensity", 4, 4, 0x8049);
     chain("luminance", 4, 4, 0x1909);

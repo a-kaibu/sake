@@ -4,6 +4,8 @@ use sake::win::api::{Api, api};
 use sake_gl::array;
 use sake_gl::array::draw;
 use sake_gl::command::calls as attribute;
+use sake_gl::framebuffer::calls;
+use sake_gl::order::Order;
 use sake_gl::order::perform::Issue;
 use sake_gl::query::calls as queries;
 use sake_gl::shader::calls as shaders;
@@ -17,11 +19,13 @@ use super::super::view::view;
 use super::super::{attributes, uniforms};
 
 /// 別の名前の入口。
-pub(super) const ALIASES: [Api; 89] = [
+pub(super) const ALIASES: [Api; 91] = [
     api!(Opengl32, "glAttachObjectARB", narrow pure(glsl) shaders::attach_shader),
     api!(Opengl32, "glCreateProgramObjectARB", narrow pure(glsl) shaders::create_program),
     api!(Opengl32, "glCreateShaderObjectARB", narrow pure(glsl) shaders::create_shader),
     api!(Opengl32, "glDeleteObjectARB", narrow pure(glsl) shaders::delete_object),
+    api!(Opengl32, "glGenerateMipmapEXT", Do(|(target,): (GlEnum,)| Order::Mipmap(target.0))),
+    api!(Opengl32, "glFramebufferTextureEXT", narrow pure(view) calls::whole_texture),
     api!(Opengl32, "glGetHandleARB", narrow pure(glsl) shaders::get_handle),
     api!(Opengl32, "glGetInfoLogARB", narrow pure(glsl) shaders::info_log),
     api!(Opengl32, "glGetObjectParameterivARB", narrow pure(glsl) shaders::object_parameter),

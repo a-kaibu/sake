@@ -43,3 +43,19 @@ proptest! {
         prop_assert_eq!(is_framebuffer(host.view(), (frame,)).unwrap().value, 0);
     }
 }
+
+proptest! {
+    /// glFramebufferTexture は、無いテクスチャと段の外を GL_INVALID_VALUE にし、名前が 0 なら段を見ずに外す。
+    #[test]
+    fn whole_textures_need_a_texture(name in 2u32..40, level in any::<i32>()) {
+        let mut host = Host::new();
+        gen_framebuffers(host.view(), (GlInt(1), AT)).unwrap();
+        let frame = GlEnum(host.word(AT));
+        bind_framebuffer(host.view(), (GlEnum(0x8d40), frame)).unwrap();
+        whole_texture(host.view(), (GlEnum(0x8d40), GlEnum(0x8ce0), GlEnum(name), GlInt(level))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidValue));
+        whole_texture(host.view(), (GlEnum(0x8d40), GlEnum(0x8ce0), GlEnum(0), GlInt(level))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), None);
+        prop_assert_eq!(check_status(host.view(), (GlEnum(0x8d40),)).unwrap().value, 0x8cd7);
+    }
+}
