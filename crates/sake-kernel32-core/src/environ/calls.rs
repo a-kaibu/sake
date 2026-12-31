@@ -4,6 +4,7 @@
 //! Windows 実機 (guest/wideenv.golden の env.*) で測った規則は、W の版も A の版と同じで、大きさと長さを単位で数える。
 //! 足りない入れ物の先頭に 0 を書くところだけが違う (ANSI の関数は何も書かない)。
 
+pub mod copies;
 mod expand;
 mod narrow;
 mod wide;
