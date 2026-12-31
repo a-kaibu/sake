@@ -54,11 +54,14 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 44] = [
 pub const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";
 
 /// 番地の決まっていない Linux のゲストと、作る実行ファイルの名前と動的リンカ。
-pub const RELATIVE: [(LinuxCpu, &str, &str, Interpreter<'static>); 6] = [
+pub const RELATIVE: [(LinuxCpu, &str, &str, Interpreter<'static>); 9] = [
     (LinuxCpu::I386, "loader", "loader", Interpreter::Absent),
     (LinuxCpu::I386, "dynamic", "dynamic", Interpreter::Named(LOADER_PLACE)),
     (LinuxCpu::I386, "dynamic", "static-pie", Interpreter::Absent),
     (LinuxCpu::Arm64, "loader", "arm64-loader", Interpreter::Absent),
     (LinuxCpu::Arm64, "dynamic", "arm64-dynamic", Interpreter::Named(LOADER_PLACE)),
     (LinuxCpu::Arm64, "dynamic", "arm64-static-pie", Interpreter::Absent),
+    (LinuxCpu::X64, "loader", "x64-loader", Interpreter::Absent),
+    (LinuxCpu::X64, "dynamic", "x64-dynamic", Interpreter::Named(LOADER_PLACE)),
+    (LinuxCpu::X64, "dynamic", "x64-static-pie", Interpreter::Absent),
 ];

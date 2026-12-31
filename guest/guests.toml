@@ -2424,6 +2424,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollkid"
+about = "子のウィンドウの ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollkid.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showbar"
 about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
 golden = true
@@ -17802,6 +17808,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicthumb"
+about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicxmpfile"
 about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
 golden = true
@@ -18020,6 +18032,13 @@ behaviors = "none"
 [[guest]]
 name = "gdippo"
 about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗りと線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippix"
+about = "GDI+ の画素の中心をずらした絵の拡大縮小"
 golden = true
 codepage = 1252
 behaviors = "none"

@@ -6,8 +6,6 @@ use std::marker::PhantomData;
 use sake_gl::order::Order;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::abi::Layout;
 use sake::win::api::Call;
 use sake::win::leaf::Loans;
 use sake::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
@@ -20,15 +18,8 @@ use super::orders::submit;
 #[derive(Clone, Copy)]
 pub(super) struct Do<F>(pub(super) F);
 
-/// 一つの引数の指す数の並びで呼び出しを作る関数 (glColor3fv など)。
-#[derive(Clone, Copy)]
-pub(super) struct Behind<F>(pub(super) F);
-
 /// [`Do`] の印。
 pub(crate) struct Made<A>(PhantomData<fn() -> A>);
-
-/// [`Behind`] の印。引数は番地の一つだけ。
-pub(crate) struct Read<T>(PhantomData<fn() -> T>);
 
 impl<F, A: Args, R: Into<Order>> Handle<Made<A>> for Do<F>
 where
@@ -41,33 +32,4 @@ where
         let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| submit(ctx, command(args).into());
         Handle::<Typed<Opengl32, A>>::handle(run, loans, process, call)
     }
-}
-
-impl<F, T: Layout, R: Into<Order>> Handle<Read<T>> for Behind<F>
-where
-    F: Copy + Fn(T) -> R,
-{
-    const ARGS: u8 = 1;
-
-    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
-        let Behind(command) = self;
-        let read = move |ctx: &mut Ctx<'_, '_, Opengl32>, (at,): (Va,)| {
-            if !current(ctx) {
-                return Ok(Reply::Return(0));
-            }
-            match ctx.read_or_raise::<T>(at)? {
-                Ok(values) => submit(ctx, command(values).into()),
-                Err(reply) => Ok(reply),
-            }
-        };
-        Handle::<Typed<Opengl32, (Va,)>>::handle(read, loans, process, call)
-    }
-}
-
-/// 呼び出したスレッドに今の文脈があるか。
-///
-/// # 契約
-/// - 後: 今の文脈があれば真 @test(sake::guests glstate::the_default_host_matches_windows)
-pub(super) fn current(ctx: &Ctx<'_, '_, Opengl32>) -> bool {
-    ctx.dll().driver.is_current(ctx.thread())
 }
