@@ -106,7 +106,7 @@ void entry(void) {
     closed(MessageBoxExA(NULL, "Body", "Title", 1, 0x0411));
     opening("ex_german", 2);
     closed(MessageBoxExA(NULL, "Body", NULL, 1, 0x0407));
-    opening("ex_wide", 1);
+    opening("ex_wide", 2);
     closed(MessageBoxExW(NULL, wide_body, wide_title, 0, 0));
     params.size = sizeof params;
     params.text = "Indirect";
@@ -123,13 +123,13 @@ void entry(void) {
     params.caption = wide_title;
     params.style = 0;
     params.language = 0;
-    opening("indirect_wide", 1);
+    opening("indirect_wide", 2);
     closed(MessageBoxIndirectW(&params));
     params.text = "Sized";
     params.caption = "S";
     for (i = 0; i < 3; i++) {
         params.size = sizes[i];
-        opening("indirect_size", 1);
+        opening("indirect_size", 2);
         number("  size=", sizes[i]);
         put("\r\n");
         closed(MessageBoxIndirectA(&params));
