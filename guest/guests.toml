@@ -17398,6 +17398,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicexnest"
+about = "相互運用の IFD・XP の文字列・番号の順でない項目を持つ Exif の JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true

@@ -11,6 +11,7 @@ impl Meta {
             Nest::Exif => app.inner(0)?.inner(exif::EXIF),
             Nest::Gps => app.inner(0)?.inner(exif::GPS),
             Nest::Thumb => app.inner(exif::THUMB),
+            Nest::Interop => app.inner(0)?.inner(exif::EXIF)?.inner(exif::INTEROP),
         }
     }
 }
@@ -18,7 +19,7 @@ impl Meta {
 impl Block {
     /// 値の塊であるこの塊の、番目 `at` の中での所。
     pub(super) fn place(&self, at: usize) -> Place {
-        let nests = [(Kind::Ifd, Nest::Image), (Kind::Exif, Nest::Exif), (Kind::Gps, Nest::Gps), (Kind::Thumb, Nest::Thumb)];
+        let nests = [(Kind::Ifd, Nest::Image), (Kind::Exif, Nest::Exif), (Kind::Gps, Nest::Gps), (Kind::Thumb, Nest::Thumb), (Kind::Interop, Nest::Interop)];
         match nests.iter().find(|(kind, _)| *kind == self.kind) {
             Some((_, nest)) => Place::Directory(at, *nest),
             None => Place::Xmp(at),
@@ -39,6 +40,7 @@ impl Block {
             (Kind::App1, Kind::Ifd, Place::Entry(at)) => (0, at, Nest::Image),
             (Kind::Ifd, Kind::Exif, Place::Directory(at, Nest::Image)) => (exif::EXIF, at, Nest::Exif),
             (Kind::Ifd, Kind::Gps, Place::Directory(at, Nest::Image)) => (exif::GPS, at, Nest::Gps),
+            (Kind::Exif, Kind::Interop, Place::Directory(at, Nest::Exif)) => (exif::INTEROP, at, Nest::Interop),
             (Kind::App1, Kind::Thumb, Place::Entry(at)) => (exif::THUMB, at, Nest::Thumb),
             _ => return None,
         };
