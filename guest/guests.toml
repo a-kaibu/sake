@@ -7436,6 +7436,11 @@ about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 
 golden = true
 
 [[guest]]
+name = "drawtextex"
+about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
+golden = true
+
+[[guest]]
 name = "qlieconf"
 about = "隠れた親の中のタブとコンボボックスを引き継いだウィンドウのゲスト (`guest/qlieconf.c`、体験版 b502 の設定のフォーム)。"
 golden = true
