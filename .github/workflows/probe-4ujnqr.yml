@@ -1,0 +1,73 @@
+name: probe-4ujnqr
+on:
+  push:
+    branches: [claude/project-thread-4ujnqr]
+    paths: ['.github/workflows/probe-4ujnqr.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: rebar
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > rebar.exe
+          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
+          +x/wP+R/1D/g/7P/Df+//eP/5/FfSA7dUAAcAAA=
+          B64
+          timeout 60 ./rebar.exe > rebar.txt; echo exit=$?
+          echo BEGIN-rebar; gzip -9nc rebar.txt | base64 -w 4000; echo END-rebar
+          base64 -d <<'B64' | gunzip > rebar6.exe
+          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
+          B64
+          timeout 60 ./rebar6.exe > rebar6.txt; echo exit=$?
+          echo BEGIN-rebar6; gzip -9nc rebar6.txt | base64 -w 4000; echo END-rebar6
