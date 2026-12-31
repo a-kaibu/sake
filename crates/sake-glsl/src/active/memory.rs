@@ -1,6 +1,7 @@
 //! 変数の値の読み書き。
 
 use sake_num::{Absent, OrAbsent as _};
+use crate::expression::unspelled;
 use crate::kind::Kind;
 use crate::tree::{Expr, Node, Place};
 
@@ -39,7 +40,7 @@ impl Machine<'_> {
         let width = usize::from(kind.components());
         let input = |source: Source| vec![Cell::input(source); width];
         if let Some(uniform) = name.strip_prefix("u_") {
-            return input(Source::Uniform(uniform.as_bytes().to_vec(), 0));
+            return input(Source::Uniform(unspelled(uniform), 0));
         }
         if crate::MATRICES.iter().any(|&(matrix, _)| matrix == name) {
             return input(Source::Uniform(name.as_bytes().to_vec(), 0));
@@ -64,7 +65,7 @@ impl Machine<'_> {
             _ => None,
         };
         let mut out = if let Some(uniform) = name.strip_prefix("u_") {
-            let name = uniform.as_bytes().to_vec();
+            let name = unspelled(uniform);
             // 分からない番号は、一番後ろの要素まで読みうる。
             let last = self.length(&name).saturating_sub(1);
             let at = known.map(|at| at.min(last)).absent(Absent::Unset, last);

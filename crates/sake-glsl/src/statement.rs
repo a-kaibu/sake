@@ -37,7 +37,7 @@ impl Parser {
             depth => format!("l{depth}_"),
         };
         let text = spelled(&prefix, &variable.name);
-        self.locals.push(Local { variable, text: text.clone(), constant });
+        self.locals.push(Local { variable, text: text.clone(), constant, record: None });
         text
     }
 
@@ -204,8 +204,15 @@ impl Parser {
         }
         let word = self.word()?;
         if word == b"const" {
+            if let Some(id) = self.peek().and_then(|token| if let Token::Word(word) = token { self.record_named(word) } else { None }) {
+                self.at = self.at.saturating_add(1);
+                return self.record_local(id, true, out);
+            }
             let kind = self.kind()?;
             return self.declaration(kind, true, out);
+        }
+        if let Some(id) = self.record_named(&word).filter(|_| matches!(self.peek(), Some(Token::Word(_)))) {
+            return self.record_local(id, false, out);
         }
         if let Some(kind) = Kind::named(&word) {
             return self.declaration(kind, false, out);
@@ -239,6 +246,9 @@ impl Parser {
             Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives)
         } else if matches!(self.peek(), Some(Token::Word(_))) {
             return Err(self.no_type(&word));
+        } else if self.instance(&word).is_some() {
+            self.record_statement(&word, out)?;
+            return self.expect(b";");
         } else {
             let statement = self.assignment(&word, None)?;
             self.expect(b";")?;

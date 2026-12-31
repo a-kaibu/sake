@@ -1,5 +1,6 @@
 //! 文の実行。定数の条件の枝は一方だけを進み、回数の分かる繰り返しは展開し、他は合わせる。
 
+use crate::expression::spelled;
 use crate::kind::Kind;
 use super::memory::carried;
 use sake_num::{Absent, OrAbsent as _};
@@ -219,7 +220,7 @@ pub(super) fn outputs(shader: &Shader, uniforms: &[Uniform], passed: &[Vec<u8>])
         let array = global.variable.length.is_some() && global.storage == Storage::Varying && shader.stage == Stage::Vertex;
         if array || matches!(global.storage, Storage::Private | Storage::Constant) {
             let prefix = if array { "o.v_" } else { "g_" };
-            let name = format!("{prefix}{}", String::from_utf8_lossy(&global.variable.name));
+            let name = spelled(prefix, &global.variable.name);
             let width = usize::from(global.variable.kind.components()).saturating_mul(global.variable.length.map(usize::from).absent(Absent::NotFound, 1));
             let cells = match &global.value {
                 Some(value) => machine.value(value),

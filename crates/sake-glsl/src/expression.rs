@@ -6,6 +6,7 @@ use crate::builtins;
 use crate::fixed;
 use crate::kind::{Kind, Operator};
 use crate::parse::Parser;
+use crate::records::Member;
 use crate::tokens::Token;
 use crate::tree::{Expr, Node, Stage, Storage, Place};
 
@@ -23,7 +24,18 @@ pub(crate) struct Named {
 
 /// 利用者の名前の、HLSL での書き方。
 pub(crate) fn spelled(prefix: &str, name: &[u8]) -> String {
-    format!("{prefix}{}", String::from_utf8_lossy(name))
+    let text = String::from_utf8_lossy(name);
+    // 構造体の欄の名前の `.` は HLSL に書けない。利用者の名前は数字で始まらないので、`0` の後の書き方は重ならない。
+    if text.contains('.') { format!("{prefix}0{}", text.replace('_', "_u").replace('.', "_d")) } else { format!("{prefix}{text}") }
+}
+
+/// [`spelled`] の、前置きを除いた書き方から名前を戻す。
+pub(crate) fn unspelled(text: &str) -> Vec<u8> {
+    match text.strip_prefix('0') {
+        // `_u` は先に戻すと `.` の `_d` と混ざるので、後に戻す。利用者の `_` は全て `_u` なので、`_d` は `.` だけ。
+        Some(encoded) => encoded.replace("_d", ".").replace("_u", "_").into_bytes(),
+        None => text.as_bytes().to_vec(),
+    }
 }
 
 /// 一つの組の成分の字から、`xyzw` の書き方を作る。`limit` より後の成分は指せない。
@@ -53,7 +65,7 @@ fn integer(text: Vec<u8>) -> Result<Expr, Refused> {
 
 impl Parser {
     /// 名前の指す値。
-    fn named(&mut self, name: &[u8]) -> Result<Named, Refused> {
+    pub(crate) fn named(&mut self, name: &[u8]) -> Result<Named, Refused> {
         let vertex = self.shader.stage == Stage::Vertex;
         let found = |text: &str, kind, writable| Ok(Named { text: text.to_owned(), kind, writable, length: None });
         match name {
@@ -122,7 +134,8 @@ impl Parser {
         if word == b"gl_FragCoord" {
             return Err(Refused::Invalid);
         }
-        let named = self.named(word)?;
+        let Member::Leaf(word) = self.member(word)? else { return Err(Refused::Syntax) };
+        let named = self.named(&word)?;
         if !named.writable {
             return Err(Refused::Invalid);
         }
@@ -173,6 +186,15 @@ impl Parser {
 
     /// 型でも `ftransform` でもない名前の値。利用者の関数か、組み込み関数か、変数。
     fn referred(&mut self, word: &[u8], depth: u8) -> Result<Expr, Refused> {
+        if self.instance(word).is_some() {
+            // 構造体の全体は、代入と初めの値の他では読まない。
+            let Member::Leaf(path) = self.member(word)? else { return Err(Refused::Syntax) };
+            let named = self.named(&path)?;
+            return self.valued(named, depth);
+        }
+        if self.constructs_record(word) {
+            return Err(Refused::Syntax);
+        }
         if self.calls_function(word) {
             let invocation = self.invocation_of(word, depth)?;
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
