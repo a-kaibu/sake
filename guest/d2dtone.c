@@ -117,6 +117,8 @@ static void blend(void) {
     image = output(made);
     drawn("blend.default", image, offset);
     for (mode = 0; mode < 26; mode++) {
+        /* 4 (DISSOLVE) は画素が乱数で決まる。 */
+        if (mode == 4) continue;
         set("blend.set", made, 0, &mode, 4);
         drawn("blend", image, offset);
     }
