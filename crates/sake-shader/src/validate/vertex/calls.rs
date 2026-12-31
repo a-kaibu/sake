@@ -131,10 +131,15 @@ impl Vertex {
             return Step::Unmeasured;
         };
         self.slots = self.slots.saturating_add(3);
-        match (self.enter(label), rules) {
-            (Step::Go(first), step) if first.is_empty() => step,
-            (step, Step::Go(second)) if second.is_empty() => step,
-            _ => Step::Unmeasured,
+        // 呼び出しと条件の両方に誤りがある形の順は測っていない。
+        let entered = self.enter(label);
+        let none = Step::Go(Vec::new());
+        if entered == none {
+            rules
+        } else if rules == none {
+            entered
+        } else {
+            Step::Unmeasured
         }
     }
 
