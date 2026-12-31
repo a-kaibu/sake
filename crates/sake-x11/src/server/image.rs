@@ -128,18 +128,18 @@ impl Server {
             let start = offset(area, point).and_then(|index| index.checked_mul(4));
             start.and_then(|start| data.get(start..)).and_then(<[u8]>::first_chunk::<4>).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
         };
-        let stencil = |point| if bit(point) == 0 { paint.background } else { paint.foreground };
         // 深さ 1 より深い面ごとの並び (XYPixmap) は、画素にしない。
-        let over: Option<&dyn Fn(Point<i32>) -> u32> = match format {
-            0 => Some(&stencil),
-            _ if depth == 1 => Some(&bit),
-            2 => Some(&word),
-            _ => None,
+        let computed = format != 1 || depth == 1;
+        let over = |point| match format {
+            0 if bit(point) == 0 => paint.background,
+            0 => paint.foreground,
+            _ if depth == 1 => bit(point),
+            _ => word(point),
         };
         match target {
             Drawable::Pixmap => {
                 let picture = self.picture(PixmapId(drawable))?;
-                if let Some(over) = over {
+                if computed {
                     picture.draw(&drawn, paint, over)
                 } else {
                     picture.lose(&drawn);
@@ -148,7 +148,7 @@ impl Server {
             }
             Drawable::Window(window) => {
                 self.image_over(window, &context, &drawn, 72)?;
-                if let Some(over) = over {
+                if computed {
                     self.ink(window, &drawn, paint, over)
                 } else {
                     self.smudge(window, &drawn);
