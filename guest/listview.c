@@ -390,6 +390,26 @@ static void edges(HWND parent, const char *name, DWORD style) {
     logging = FALSE;
 }
 
+/* 7-Zip File Manager は一覧を作り直す間、描き直しを止める。 */
+static void redraw(HWND parent) {
+    static char one[] = "one";
+    put("== redraw\r\n");
+    logging = TRUE;
+    list = NULL;
+    list = CreateWindowExA(0, "SysListView32", "", WS_CHILD | 0x10000000u | LVS_REPORT, 0, 0, 200, 100, parent, (HMENU)10, GetModuleHandleA(NULL), NULL);
+    column("column.0", 0, "Name", 80);
+    call("redraw.off", 0xBu, 0, NULL);
+    line("style", (DWORD)GetWindowLongA(list, -16));
+    insert("insert.one", 0, one, 1);
+    call("redraw.off.again", 0xBu, 0, NULL);
+    call("redraw.on", 0xBu, 1, NULL);
+    line("style", (DWORD)GetWindowLongA(list, -16));
+    call("redraw.on.again", 0xBu, 1, NULL);
+    texts("redrawn");
+    DestroyWindow(list);
+    logging = FALSE;
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -415,6 +435,7 @@ void entry(void) {
     more(parent);
     edges(parent, "edges", LVS_REPORT);
     edges(parent, "edges.single", LVS_REPORT | LVS_SINGLESEL);
+    redraw(parent);
     put("listview: end\r\n");
     ExitProcess(42);
 }
