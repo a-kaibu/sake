@@ -131,15 +131,14 @@ impl Records {
     /// `owner` の `extent` を `lock` にする。`None` は外す。ぶつかる鍵は先に [`Records::conflict`] で確かめる。
     pub(crate) fn set(&mut self, file: Locked, (owner, pid): (Owner, Option<u32>), (extent, lock): (Extent, Option<Lock>)) {
         let holdings = self.files.entry(file).or_default();
-        let at = if let Some(at) = holdings.iter().position(|holding| holding.owner == owner) {
-            at
-        } else {
+        if !holdings.iter().any(|holding| holding.owner == owner) {
             holdings.push(Holding { owner, pid, ranges: Vec::new() });
-            holdings.len().saturating_sub(1)
-        };
-        if let Some(holding) = holdings.get_mut(at) {
-            holding.pid = pid;
-            splice(&mut holding.ranges, extent, lock);
+        }
+        for holding in holdings.iter_mut() {
+            if holding.owner == owner {
+                holding.pid = pid;
+                splice(&mut holding.ranges, extent, lock);
+            }
         }
         holdings.retain(|holding| !holding.ranges.is_empty());
         if holdings.is_empty() {

@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::{Lock, Locked, Locks};
 
-fn wanted() -> impl Strategy<Value = Option<Lock>> {
+pub(super) fn wanted() -> impl Strategy<Value = Option<Lock>> {
     prop_oneof![Just(None), Just(Some(Lock::Shared)), Just(Some(Lock::Exclusive))]
 }
 
