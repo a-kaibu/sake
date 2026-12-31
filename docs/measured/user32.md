@@ -1655,5 +1655,5 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## SetWindowLongW の GWL_EXSTYLE と隠れた親の中の子 (guest/exedge.c)
 
 - WS_EX_CLIENTEDGE の付け外しは、渡した値のまま変わる。クライアントの大きさは SetWindowPos の SWP_FRAMECHANGED まで変わらない。
-- スクロールバーの様式の無い子は、最後のエラーが ERROR_INVALID_HANDLE になる。WS_VISIBLE が無くスクロールバーの様式のある子は、変わらない。
-- WS_VISIBLE とスクロールバーの様式のある子は、プロセスの初めの一度だけ最後のエラーが 0 になり、後は変わらない。起きる条件が分からないので sake はこの形を拒む。
+- スクロールバーの様式の無い子は、最後のエラーが ERROR_INVALID_HANDLE になる。
+- スクロールバーの様式のある子は、プロセスで初めて縁を付け外ししたときだけ最後のエラーが 0 になり、後は変わらない (WS_VISIBLE の有無によらない)。

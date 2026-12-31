@@ -77,7 +77,11 @@ pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd:
     let ExStyles { told, stored } = edged.or_else(|| ex_style_rewrite(change)).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)];
-    steps.extend((edged.is_some() && unseen == Some(Unseen::Bare)).then_some(Step::Error(WinError::INVALID_HANDLE)));
+    match edged.and(unseen) {
+        Some(Unseen::Bare) => steps.push(Step::Error(WinError::INVALID_HANDLE)),
+        Some(Unseen::Barred) if old != value && ctx.dll_mut().scrolls.edge_barred() => steps.push(Step::Succeed),
+        Some(Unseen::Barred) | None => {}
+    }
     seq::run(ctx, at.thread, steps, Done::Value(old))
 }
 
@@ -86,14 +90,13 @@ pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd:
 enum Unseen {
     /// スクロールバーの様式が無い。最後のエラーは ERROR_INVALID_HANDLE になる。
     Bare,
-    /// スクロールバーの様式があり、WS_VISIBLE が無い。最後のエラーは変わらない。
+    /// スクロールバーの様式がある。最後のエラーは、プロセスの初めの一度だけ 0 になる ([`Scrolls::edge_barred`](sake_user32_core::scroll::Scrolls::edge_barred))。
     Barred,
 }
 
-/// ウィンドウ `window` の [`Unseen`] の形。隠れた親の中の子でないか、スクロールバーと WS_VISIBLE の両方の様式がある子は `None`。
+/// ウィンドウ `window` の [`Unseen`] の形。隠れた親の中の子でなければ `None`。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE とスクロールバーの様式のある子は `None` (初めの一度だけ最後のエラーが 0 になる形で、起きる条件が分からない。docs/measured)
 /// - 後: 上の形 @test(sake::guests exedge::the_default_host_matches_windows)
 fn unseen_child(user: &User, window: &Window) -> Option<Unseen> {
     let crate::Family::Child { parent, .. } = window.family else {
@@ -102,8 +105,6 @@ fn unseen_child(user: &User, window: &Window) -> Option<Unseen> {
     if user.windows.shown(parent) {
         return None;
     }
-    if sake_user32_core::styles::without_bars(window.style) == window.style {
-        return Some(Unseen::Bare);
-    }
-    (!window.visible()).then_some(Unseen::Barred)
+    let bare = sake_user32_core::styles::without_bars(window.style) == window.style;
+    Some(if bare { Unseen::Bare } else { Unseen::Barred })
 }
