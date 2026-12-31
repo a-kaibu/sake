@@ -141,6 +141,7 @@ pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;
 pub mod icon;
+pub mod icondraw;
 pub mod iconinfo;
 pub mod iconload;
 pub mod iconmake;
