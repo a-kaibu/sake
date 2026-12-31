@@ -28,7 +28,8 @@ fn acm_handle_ordinals() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn acm_stream_listeners() {
-    let (callback, instance, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (callback, instance): (u64, u64) = (kani::any(), kani::any());
+    let flags: u32 = kani::any();
     let kind = flags >> 16 & 7;
     let refused = (callback == 0 && (kind == 1 || kind == 3)) || (flags & 2 == 0 && (callback | instance) != 0);
     assert_eq!(Listener { callback, instance, flags }.listens(), !refused);

@@ -19,6 +19,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/flatuninit.c"),
     include_str!("../../../../guest/flatuninit.h"),
     include_str!("../../../../guest/acmwidth.c"),
+    include_str!("../../../../guest/acmstream.c"),
+    include_str!("../../../../guest/acm.h"),
     include_str!("../../../../guest/flatform.c"),
     include_str!("../../../../guest/flatsb.c"),
     include_str!("../../../../guest/childproc.c"),
