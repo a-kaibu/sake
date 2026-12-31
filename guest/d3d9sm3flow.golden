@@ -1,0 +1,698 @@
+d3d9sm3flow: start
+client.cx=0x00000040
+client.cy=0x00000030
+device=0x00000000
+memory=0x00000000
+relative_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+relative_output
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+setp_not
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+pred_unwritten
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_two_constants
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+if_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_pred
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+if_pred_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003c0 context=0x00000001 Predicate register (p0) parameter to if instruction must specify replicate swizzle in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000034a context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ifc_gt
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_eq
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_ge
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_lt
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_ne
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_le
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+ifc_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000031b context=0x00000001 if_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000031b context=0x00000001 if_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+break_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+break_loop
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+break_pred
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+break_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000387 context=0x00000001 'break' instruction not within a local loop/rep construct. Aborting shader validation. 
+ end=0x80004005
+break_in_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+rep_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00010002 id=0x0000036a context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+rep_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00010002 id=0x0000036a context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000010 flags=0x00010002 id=0x00000368 context=0x00000001 Compiled code results in subroutine call nesting depth that exceeds limit of 4 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_depth24
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_depth25
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000001b flags=0x00010002 id=0x0000036d context=0x00000001 Compiled code results in static 'if'/'endif' nesting depth that exceeds limit of 24 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_basic
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+callnz_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+callnz_pred
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+label_16
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+label_2047
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+label_2048
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003ab context=0x00000001 call requires first parameter to be label (l#). 
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000003a9 context=0x00000001 label instruction requires parameter to be label (l#). 
+ end=0x80004005
+setp_t_gt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_gt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_t_eq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_eq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_t_ge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_ge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_t_lt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_lt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_t_ne
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_ne
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_t_le
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_le
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_partial
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+setp_temp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002d0 context=0x00000001 The setp instruction must write to the predicate register.
+ end=0x80004005
+setp_const_temp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pred_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pred_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pred_output
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pred_neg
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pred_swizzle
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000002a5 context=0x00000001 Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)
+ end=0x80004005
+if_t_pred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_t_notpred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_t_pred_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000003c0 context=0x00000001 Predicate register (p0) parameter to if instruction must specify replicate swizzle in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x0000034a context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+else_t
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+breakc_t
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+breakc_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+breakc_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000387 context=0x00000001 'break' instruction not within a local loop/rep construct. Aborting shader validation. 
+ end=0x80004005
+breakp_t
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+breakp_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000387 context=0x00000001 'break' instruction not within a local loop/rep construct. Aborting shader validation. 
+ end=0x80004005
+breakp_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x0000031b context=0x00000001 breakp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+callnz_t_pred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+callnz_not3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_not3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+defs3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ret_in_if3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000343 context=0x00000001 'ret' instruction not permitted from inside any flow control block. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ret_twice3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000373 context=0x00000001 A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+after_ret3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000373 context=0x00000001 A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ret_alone3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+label_no_main3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000330 context=0x00000001 'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+label_unused3
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000379 context=0x00000001 Subroutine label #0 never referenced.
+ end=0x80004005
+call_undefined3
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000376 context=0x00000001 Subroutine with label #1 called, but never defined.
+  report file=(null) line=0x00000000 flags=0x00000006 id=0x00000379 context=0x00000001 Subroutine label #0 never referenced.
+ end=0x80004005
+label_no_ret3
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000037c context=0x00000001 End of shader reached without 'ret' to terminate subroutine.
+ end=0x80004005
+call_backward3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x0000033a context=0x00000001 Cannot call subroutine label defined earlier in shader (label #0 in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_outside3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002c3 context=0x00000001 aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. 
+ end=0x80004005
+loop_unclosed3
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038d context=0x00000001 End of shader reached and 'loop' construct was not completed with a 'endloop'. 
+ end=0x80004005
+if_unclosed3
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038e context=0x00000001 End of shader reached and 'if' construct was not completed with 'else'/'endif'. 
+ end=0x80004005
+endloop_alone3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000340 context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+else_alone3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000385 context=0x00000001 'else' instruction does not match up to an 'if'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+endif_alone3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000034a context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+rep_range3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002ab context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002af context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+ end=0x80004005
+call_in_loop3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000c flags=0x00010002 id=0x0000036a context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_rep_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00010002 id=0x0000036a context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ifc_depth25
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_mov
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_slt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_sge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_lit
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_dst
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_lrp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_pow
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_crs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_sgn
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_nrm
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_expp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_logp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_sincos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_mova
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+p_texldl
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_t_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031b context=0x00000001 if_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+breakc_t_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x0000031b context=0x00000001 break_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+rep_endloop3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000340 context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_endrep3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000347 context=0x00000001 'endrep' instruction does not match up to a 'rep'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_aL3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_only24
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ifc_only25
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000001e flags=0x00010002 id=0x0000018c context=0x00000001 Compiled code results in dynamic 'if'/'endif' nesting depth that exceeds limit of 24 for target (vs_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+d3d9sm3flow: end

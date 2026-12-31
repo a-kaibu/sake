@@ -192,7 +192,7 @@ impl<M: Machine> Processes<M> {
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
         let serial = self.serial()?;
-        task.placed = place(memories, input, &self.machine, program, contents, (options, serial))?;
+        task.placed = place(memories, input, &self.machine, program, contents, (options, serial, task.process.limits.stack()))?;
         Self::trace_executed(task);
         Ok(())
     }

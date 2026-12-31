@@ -5496,6 +5496,9 @@ int start(word *stack) {
     else if (same(scene, "record_locks")) record_locks();
     else if (same(scene, "timed_polls")) timed_polls();
     else if (same(scene, "resource_limits")) resource_limits();
+    else if (same(scene, "stack_limit")) stack_limit();
+    else if (same(scene, "placed")) placed();
+    else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
