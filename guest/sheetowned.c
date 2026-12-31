@@ -7,6 +7,22 @@
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 
+IMPORT LONG WINAPI SetWindowLongA(HWND hwnd, int index, LONG value);
+IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+
+static void *original;
+
+static LRESULT CALLBACK pushed(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    DWORD now = GetLastError();
+    put("  pushed ");
+    put_hex(message);
+    put(" e=");
+    number((LONG)now);
+    put("\r\n");
+    SetLastError(now);
+    return CallWindowProcA(original, hwnd, message, wparam, lparam);
+}
+
 /* 持ち主に届くメッセージ。他のプロセスの送るものと、ポインタの位置で数の変わるものは書かない。 */
 static LRESULT CALLBACK holder(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     if (sheet != NULL && message < 0xc000 && message != 0x7f && message != 0x3d && message != 0xc && message != 0xd && message != 0x84 && message != 0x20 && message != 0x200 && message != 0x31f) {
@@ -19,12 +35,16 @@ static LRESULT CALLBACK holder(HWND hwnd, UINT message, WPARAM wparam, LPARAM lp
         put(" e=");
         number((LONG)now);
         put("\r\n");
+        if (message == 0x6 && wparam == 1 && original == NULL && GetFocus() != NULL && GetFocus() != hwnd) {
+            original = (void *)SetWindowLongA(GetFocus(), -4, (LONG)pushed);
+        }
         SetLastError(now);
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
 static void after(void) {
+    original = NULL;
     put("  owner enabled ");
     number(IsWindowEnabled(owner));
     put(" focus ");
