@@ -76,6 +76,20 @@ static const char DENSE[] =
     "  pass after { VertexShader = compile vs_3_0 after(); }\n"
     "  pass before { VertexShader = compile vs_3_0 before(); } }\n";
 
+/* 前処理の置き場が、定数の下、間、両側に来る形。 */
+#define PLACED(regs, body) \
+    regs " float s = 2;\n" \
+    "float4 f(float4 p : POSITION) : POSITION { return " body "; }\n" \
+    "technique t { pass p { VertexShader = compile vs_3_0 f(); } }\n"
+#define A(n) "float4 a : register(c" #n ") = {1,2,3,4};"
+#define B(n) "float4 b : register(c" #n ") = {2,3,4,5};"
+#define CC(n) "float4 c : register(c" #n ") = {3,4,5,6};"
+static const char BELOW[] = PLACED(A(1) B(2), "p + a + b + s * 3");
+static const char MIDDLE[] = PLACED(A(0) B(2), "p + a + b + s * 3");
+static const char PAIR[] = PLACED(A(0) B(3), "p * (s * 3) + a + b + s * 5");
+static const char SPLIT[] = PLACED(A(1) B(4), "p * (s * 3) + a + b + s * 5");
+static const char ABOVE[] = PLACED(A(0) B(1) CC(5), "p + a + b + c + s * 3");
+
 static DWORD effect_data[8192];
 
 static void dump(const char *name, const DWORD *data, DWORD count) {
@@ -157,6 +171,23 @@ static void dense_changes(void) {
     plain("End", 67);
 }
 
+static void placed(const char *source, DWORD size, const char *label) {
+    DWORD bytes = compile(source, size, label);
+    if (bytes == 0 || !created(label, effect_data, bytes))
+        return;
+    begin("Begin", 1);
+    pass(0);
+    write_floats("a", 4, 10.0f);
+    plain("CommitChanges", 65);
+    write_floats("b", 4, 20.0f);
+    plain("CommitChanges", 65);
+    write_floats("s", 1, 30.0f);
+    plain("CommitChanges", 65);
+    plain("EndPass", 66);
+    plain("End", 67);
+    release();
+}
+
 /* 引数を一つ書くごとに、CommitChanges が何を送り直すか。 */
 static void changes(void) {
     begin("Begin", 1);
@@ -223,6 +254,11 @@ void entry(void) {
         dense_changes();
         release();
     }
+    placed(BELOW, sizeof BELOW - 1, "below");
+    placed(MIDDLE, sizeof MIDDLE - 1, "middle");
+    placed(PAIR, sizeof PAIR - 1, "pair");
+    placed(SPLIT, sizeof SPLIT - 1, "split");
+    placed(ABOVE, sizeof ABOVE - 1, "above");
     bytes = compile(SOURCE, sizeof SOURCE - 1, "shader effect");
     if (bytes != 0 && created("shaders", effect_data, bytes)) {
         every_pass();
