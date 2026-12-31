@@ -1,6 +1,5 @@
 //! ベクトルの演算を持つ命令系の値 Packed と、その定数畳み込み。
 
-use sake_arm64::fp::{Control, Env, Precision, Status, multiply_add};
 use sake_isa::Operands;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -12,6 +11,7 @@ use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift};
 use sake_num::{Absent, OrAbsent as _};
 use crate::ir::Value;
 use super::float::SIZES;
+use super::fused::fused;
 use super::ops::{WIDTHS, build};
 use super::{Datum, Folded, Half, Kind, Lanes, Order, Sign, V128, VectorBin, VectorUn, from_word, lane_of, to_word};
 
@@ -57,18 +57,6 @@ pub(super) fn halves(value: u128) -> [u64; 2] {
 /// 下位と上位の 64 ビットを並べた値。
 pub(super) fn joined([low, high]: [u64; 2]) -> u128 {
     u128::from(high).wrapping_shl(64) | u128::from(low)
-}
-
-/// 欄ごとの積和の答え。参照実行器の軟らかい浮動小数点で求める。NaN の欄は、他の浮動小数点の演算の評価と同じ決まった NaN (FPCR.DN)。
-fn fused(size: Size, [a, b, c]: [u128; 3]) -> u128 {
-    let precision = match size {
-        Size::Single => Precision::Single,
-        Size::Double => Precision::Double,
-    };
-    build(lane_of(size), |at| {
-        let [a, b, c] = [a, b, c].map(|value| lane(value, lane_of(size), at));
-        multiply_add(precision, c, Operands { a, b }, &mut Env { control: Control::from_register(1 << 25), status: Status::from_register(0) })
-    })
 }
 
 /// 全てのビットが 0 の値 (下位、上位)。
