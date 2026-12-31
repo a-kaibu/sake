@@ -48,6 +48,18 @@ fn canvas(world: Matrix) -> Canvas {
 
 proptest! {
     #[test]
+    fn cleared_lists_are_isolated(color in any::<Pixel>(), cleared in any::<bool>()) {
+        let mut commands = vec![command(color)];
+        if cleared {
+            commands.insert(0, Command { shape: Shape::Whole, ..command(color) });
+        }
+        let made = steps(&commands, Replay { canvas: canvas(IDENTITY), offset: None }).unwrap();
+        let layered = matches!(made.first(), Some(Step::PushLayer(_)));
+        prop_assert_eq!(layered, cleared);
+        prop_assert_eq!(matches!(made.last(), Some(Step::PopLayer)), cleared);
+    }
+
+    #[test]
     fn only_open_lists_take_commands(state in prop::sample::select(vec![State::Open, State::Closed, State::Broken]), color in any::<Pixel>()) {
         let mut list = List { state, ..List::default() };
         prop_assert_eq!(list.push(command(color)), state == State::Open);

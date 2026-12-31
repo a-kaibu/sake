@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::{DONE, Painter, Painting, canvas_of, paint, queued, ready, target};
 use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{refused, words};
-use crate::lists::{Replay, placed, plain};
+use crate::lists::{Replay, plain, steps};
 use sake_vector::scene::WRONG_STATE;
 use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one};
 
@@ -127,10 +127,8 @@ fn replay(painting: &mut dyn Painting, (this, list): (u32, u32), offset: Option<
     }
     let commands = taken.commands.clone();
     let canvas = canvas_of(painting, this).map_err(refused)?;
-    for command in commands {
-        let step = placed(&command, Replay { canvas, offset }).map_err(refused)?;
-        queued(painting, this, step).map_err(refused)?;
-    }
+    let made = steps(&commands, Replay { canvas, offset }).map_err(refused)?;
+    queued(painting, this, made).map_err(refused)?;
     DONE
 }
 

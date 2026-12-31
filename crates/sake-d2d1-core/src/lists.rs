@@ -6,6 +6,7 @@ use sake_vector::cover::device;
 use sake_vector::figure::Figure;
 use sake_vector::form::DPI;
 use sake_vector::image::Pixel;
+use sake_vector::layer::Layer;
 use sake_vector::matrix::{IDENTITY, Matrix, product};
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::queue::Step;
@@ -193,11 +194,30 @@ pub struct Replay {
     pub offset: Option<[Real; 2]>,
 }
 
+/// 記録の命令を、`replay` に置く命令の並び。Clear を持つ記録は透けた別の面に描いてから重ねる (guest/d2dlist.golden: 直接描いた画素と
+/// 赤が 1 違う画素が、そう描くと同じになる)。
+///
+/// # 契約
+/// - 拒む: [`placed`] と同じ
+/// - 後: Clear があれば全体を 1 つのレイヤーで包んだ並び @test(sake_d2d1_core::lists::tests::cleared_lists_are_isolated) @test(sake::guests d2dlist::the_default_host_matches_windows)
+pub fn steps(commands: &[Command], replay: Replay) -> Result<Vec<Step>, D2d1Case> {
+    let mut made = Vec::new();
+    for command in commands {
+        made.extend(placed(command, replay)?);
+    }
+    if commands.iter().any(|command| command.shape == Shape::Whole) {
+        let area = replay.canvas.area;
+        made.insert(0, Step::PushLayer(Box::new(Layer { area, mask: None, opacity: u8::MAX, extent: area })));
+        made.push(Step::PopLayer);
+    }
+    Ok(made)
+}
+
 /// 覚えた塗り `command` を `replay` に置く命令。描く物が無ければ `None`。
 ///
 /// # 契約
 /// - 拒む: ずれと描く先の変換の両方があれば `UnmeasuredList`、遠すぎる置き方
-/// - 後: 覚えた変換、ずれ、描く先の変換の順に合わせて塗る @test(sake_d2d1_core::lists::tests::commands_replay_where_they_were_drawn) @test(sake::guests d2dlist::the_default_host_matches_windows)
+/// - 後: 覚えた変換、ずれ、描く先の変換の順に合わせて塗る。Clear は描ける範囲を色で置き換える @test(sake_d2d1_core::lists::tests::commands_replay_where_they_were_drawn) @test(sake::guests d2dlist::the_default_host_matches_windows)
 pub fn placed(command: &Command, replay: Replay) -> Result<Option<Step>, D2d1Case> {
     let Replay { canvas, offset } = replay;
     let outer = match offset {
@@ -214,11 +234,7 @@ pub fn placed(command: &Command, replay: Replay) -> Result<Option<Step>, D2d1Cas
     let placed: Option<Placed> = match &command.shape {
         Shape::Rect(rect) => drawn.place(*rect).map_err(D2d1Case::from)?,
         Shape::Figure(figure) => drawn.shape(figure).map_err(D2d1Case::from)?,
-        Shape::Whole => {
-            let [width, height] = canvas.pixels.map(|side| Real::from_int(side.cast_signed()));
-            let flat = Canvas { world: IDENTITY, matrix: IDENTITY, smooth: false, ..canvas };
-            flat.place([Real::ZERO, Real::ZERO, width, height]).map_err(D2d1Case::from)?
-        }
+        Shape::Whole => return Ok(Some(Step::Clear(command.color, canvas.area))),
     };
     Ok(placed.map(|placed| Step::Fill(placed, Box::new(Source::Solid(command.color)))))
 }
