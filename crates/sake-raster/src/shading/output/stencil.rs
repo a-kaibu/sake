@@ -166,6 +166,10 @@ pub enum Depths {
     Single,
     /// 0 から 1 の 16 ビットの深さだけ (D16_UNORM)。
     Short,
+    /// 単精度の深さだけ (D32_FLOAT)。
+    Plain,
+    /// 0 から 1 の 24 ビットの深さと、上の 8 ビットのステンシル (D24_UNORM_S8_UINT)。
+    Packed,
 }
 
 impl Depths {
@@ -177,6 +181,7 @@ impl Depths {
         match self {
             Depths::Single => 8,
             Depths::Short => 2,
+            Depths::Plain | Depths::Packed => 4,
         }
     }
 }
@@ -199,6 +204,8 @@ impl Test {
         match self.depths {
             Depths::Single => line.first_chunk_mut().is_some_and(|pixel| self.single(depth, front, pixel)),
             Depths::Short => line.first_chunk_mut().is_some_and(|pixel| self.short(depth, pixel)),
+            Depths::Plain => line.first_chunk_mut().is_some_and(|pixel| self.plain(depth, pixel)),
+            Depths::Packed => line.first_chunk_mut().is_some_and(|pixel| self.packed(depth, front, pixel)),
         }
     }
 
@@ -216,15 +223,41 @@ impl Test {
         drawn
     }
 
-    /// 単精度の深さとステンシルの画素を試して書く。
+    /// 単精度の深さだけの画素を試して書く。
     ///
     /// # 契約
-    /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) fn single(&self, depth: f32, front: bool, pixel: &mut [u8; 8]) -> bool {
-        let [a, b, c, d, stencil, e, f, g] = *pixel;
-        let old = f32::from_le_bytes([a, b, c, d]);
-        let near = self.depth.is_none_or(|(compare, _)| compare.holds(depth, old));
-        let (seen, made) = match &self.stencil {
+    /// - 後: 描いてよければ真。ステンシルは無く常に通る。描いて書くなら深さになる @test(sake::guests d3d11shadow::the_default_host_matches_windows)
+    pub(super) fn plain(&self, depth: f32, pixel: &mut [u8; 4]) -> bool {
+        let drawn = self.depth.is_none_or(|(compare, _)| compare.holds(depth, f32::from_le_bytes(*pixel)));
+        if drawn && self.depth.is_some_and(|(_, writes)| writes) {
+            *pixel = depth.to_le_bytes();
+        }
+        drawn
+    }
+
+    /// 24 ビットの深さと 8 ビットのステンシルの画素を試して書く。
+    ///
+    /// # 契約
+    /// - 後: 描いてよければ真。丸めた深さで比べ、画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11shadow::the_default_host_matches_windows)
+    pub(super) fn packed(&self, depth: f32, front: bool, pixel: &mut [u8; 4]) -> bool {
+        let [a, b, c, stencil] = *pixel;
+        let old = u32::from_le_bytes([a, b, c, 0]);
+        let new = unorm(depth.to_bits(), 0xFF_FFFF, Tie::Even);
+        let near = self.depth.is_none_or(|(compare, _)| compare.holds(new, old));
+        let (seen, made) = self.stamped(stencil, front, near);
+        let drawn = seen && near;
+        let kept = if drawn && self.depth.is_some_and(|(_, writes)| writes) { new } else { old };
+        let [a, b, c, _] = kept.to_le_bytes();
+        *pixel = [a, b, c, made];
+        drawn
+    }
+
+    /// 在るステンシル `stencil` の画素の、ステンシルの試しの結果と新しい値。`near` は深さの試しの結果。
+    ///
+    /// # 契約
+    /// - 後: ステンシルを試さなければ通り、値はそのまま @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    fn stamped(&self, stencil: u8, front: bool, near: bool) -> (bool, u8) {
+        match &self.stencil {
             None => (true, stencil),
             Some(Stencil { masks: [read, write], reference, sides: [one, other] }) => {
                 let side = if front { one } else { other };
@@ -236,7 +269,18 @@ impl Test {
                 };
                 (seen, (act.apply(stencil, *reference) & write) | (stencil & !write))
             }
-        };
+        }
+    }
+
+    /// 単精度の深さとステンシルの画素を試して書く。
+    ///
+    /// # 契約
+    /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    pub(super) fn single(&self, depth: f32, front: bool, pixel: &mut [u8; 8]) -> bool {
+        let [a, b, c, d, stencil, e, f, g] = *pixel;
+        let old = f32::from_le_bytes([a, b, c, d]);
+        let near = self.depth.is_none_or(|(compare, _)| compare.holds(depth, old));
+        let (seen, made) = self.stamped(stencil, front, near);
         let drawn = seen && near;
         let kept = if drawn && self.depth.is_some_and(|(_, writes)| writes) { depth } else { old };
         let [a, b, c, d] = kept.to_le_bytes();

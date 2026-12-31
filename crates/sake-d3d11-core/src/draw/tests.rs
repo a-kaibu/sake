@@ -274,7 +274,7 @@ proptest! {
         let reduction = [Reduction::Weighted, Reduction::Compare(Compare::of(func).expect("1 から 8")), Reduction::Minimum, Reduction::Maximum][kind];
         let found = unfit(compared, reduction, texels(format));
         let comparing = matches!(reduction, Reduction::Compare(_));
-        let readable = matches!(format, 0x29 | 0x38);
+        let readable = matches!(format, 0x15 | 0x29 | 0x2E | 0x38);
         let expected = if comparing != compared { Some(Unfit::Sampler) } else if compared && !readable { Some(Unfit::Texture) } else { None };
         prop_assert_eq!(found, expected);
     }
