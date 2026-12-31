@@ -3,6 +3,9 @@
 //!
 //! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
 
+/// 固定の行列の名前。順に、投影とモデルビューの積、投影、モデルビュー (有効な一様変数の一覧の順、guest/gl2builtins)。
+pub const MATRICES: [&str; 3] = ["gl_ModelViewProjectionMatrix", "gl_ProjectionMatrix", "gl_ModelViewMatrix"];
+
 mod active;
 mod build;
 mod arrays;

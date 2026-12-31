@@ -182,8 +182,8 @@ pub struct Shader {
     pub(crate) body: Vec<Statement>,
     /// `main` の呼ぶ関数の番号。
     pub(crate) calls: Vec<usize>,
-    /// 固定の機能の行列 `gl_ModelViewProjectionMatrix` を使う。
-    pub(crate) transformed: bool,
+    /// 固定の行列 ([`crate::MATRICES`]) のうち使うもの。
+    pub(crate) matrices: [bool; 3],
     /// `gl_TexCoord` の要素の数。使わなければ 0。
     pub(crate) coords: u8,
     /// 段の間の色 (頂点の `gl_FrontColor` か画素の `gl_Color`) を使う。
