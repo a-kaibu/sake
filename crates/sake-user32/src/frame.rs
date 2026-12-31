@@ -49,8 +49,6 @@ const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | WS_EX_APPWINDOW;
 /// WS_EX_APPWINDOW。
 const WS_EX_APPWINDOW: u32 = 0x0004_0000;
-/// WS_EX_CONTROLPARENT。
-const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WS_EX_TOPMOST。
 pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。

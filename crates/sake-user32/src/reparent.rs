@@ -132,7 +132,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     // 描き直しを測ったのは、前と次の親の両方が見えるときと、両方が隠れているとき。
     let drawn = match (old.is_some_and(|old| user.windows.shown(old)), user.windows.shown(parent)) {
         (false, false) => false,
-        (true, true) if !visible || (old.is_some_and(clear) && clear(parent)) => true,
+        (true, true) if !visible || (matches!(old, Some(at) if clear(at)) && clear(parent)) => true,
         (true | false, true) | (true, false) => return Err(refused()),
     };
     let before = child::spot(user, child)?;

@@ -5,12 +5,14 @@ mod proofs;
 
 use sake_user32_core::control::calc::Bit;
 use sake_user32_core::template::Styles;
-use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_CONTROLPARENT, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
+use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
 use crate::cases::User32Case;
 use sake_geom::Size;
 
 /// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
 pub(super) const CLASS_STYLES: u32 = 0xFFFF;
+/// WS_EX_CONTROLPARENT。
+const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
 pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
 
