@@ -62,8 +62,8 @@ impl<M: Memory> Work<'_, M> {
     /// # 契約
     /// - 拒む: x64 で低音の話者の無い配置なら `Stop::Outside`
     /// - 後: 他は何もしない @test(prop_the_wide_redirect_without_a_low_speaker_writes_far)
-    #[flux_rs::spec(fn(&mut Self, &Handle, &Settings) -> Step<M, ()>)]
-    const fn low_row(&mut self, handle: &Handle, settings: &Settings) -> Step<M, ()> {
+    #[flux_rs::spec(fn(&Self, &Handle, &Settings) -> Step<M, ()>)]
+    const fn low_row(&self, handle: &Handle, settings: &Settings) -> Step<M, ()> {
         match self.width {
             Word::Wide if handle.lfe == u32::MAX => Err(Stop::Outside(settings.matrix)),
             Word::Wide | Word::Narrow => Ok(()),
