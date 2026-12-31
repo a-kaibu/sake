@@ -107,4 +107,22 @@ proptest! {
         let got = rect_visible(lent(&mut table, &mut bytes), (Hdc(DC), Va::new(AT))).map(|answer| answer.value);
         prop_assert_eq!(got, Ok(u32::from(left < SIDE && top < SIDE && left > -2 && top > -2)));
     }
+
+    /// meta と clip の両方の中だけが見え、SetMetaRgn は見える所を変えない。
+    #[test]
+    fn a_selected_region_is_inside_both(first in (corner(), corner(), corner(), corner()), second in (corner(), corner(), corner(), corner()), x in 0..SIDE, y in 0..SIDE) {
+        let (mut table, region) = canvas();
+        let mut bytes = memory();
+        let clip = |(left, top, right, bottom): (i32, i32, i32, i32)| (Hdc(DC), Coord(left), Coord(top), Coord(right), Coord(bottom));
+        prop_assert!(intersect_clip_rect(lent(&mut table, &mut bytes), clip(first)).is_ok());
+        prop_assert!(set_meta_rgn(lent(&mut table, &mut bytes), (Hdc(DC),)).is_ok());
+        prop_assert!(intersect_clip_rect(lent(&mut table, &mut bytes), clip(second)).is_ok());
+        let both = inside(x, first.0, first.2) && inside(y, first.1, first.3) && inside(x, second.0, second.2) && inside(y, second.1, second.3);
+        let visible = |table: &mut Fake, bytes: &mut BTreeMap<u32, u8>| pt_visible(lent(table, bytes), (Hdc(DC), Coord(x), Coord(y))).map(|answer| answer.value);
+        prop_assert_eq!(visible(&mut table, &mut bytes), Ok(u32::from(both)));
+        prop_assert!(set_meta_rgn(lent(&mut table, &mut bytes), (Hdc(DC),)).is_ok());
+        prop_assert_eq!(visible(&mut table, &mut bytes), Ok(u32::from(both)));
+        prop_assert_eq!(get_meta_rgn(lent(&mut table, &mut bytes), (Hdc(DC), region)).map(|answer| answer.value), Ok(1));
+        prop_assert_eq!(get_random_rgn(lent(&mut table, &mut bytes), (Hdc(DC), region, Number(1))).map(|answer| answer.value), Ok(0));
+    }
 }

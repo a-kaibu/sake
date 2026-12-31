@@ -7,11 +7,11 @@
 
 use sake_variant::decimal::Precise;
 use sake_variant::parse::{Limits, Parsed, parse};
-use sake_variant::{Halves, Refused, figure, show};
+use sake_variant::{Refused, figure, show};
 use sake_winapi::alloc::Blocks;
-use sake_winapi::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
+use sake_winapi::args::{Flags, LocaleNumber, VariantBool};
 use sake_winapi::error::WinError;
-use sake_winapi::portable::WordOut;
+use sake_winapi::portable::{DoubleBits, WordOut};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
@@ -70,7 +70,7 @@ pub fn var_bstr_from_bool(Speaking { machine, .. }: Speaking<'_>, (value, _, _, 
     settled(place(machine, figure::truth(value.0), to))
 }
 
-/// `VarBstrFromR8(値の二語, ロケール, 旗, 答え)`。
+/// `VarBstrFromR8(値, ロケール, 旗, 答え)`。
 ///
 /// # 契約
 /// - 拒む: 測っていないロケールと旗は `Refused`
@@ -79,13 +79,13 @@ pub fn var_bstr_from_bool(Speaking { machine, .. }: Speaking<'_>, (value, _, _, 
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_bstr_from_r8(Speaking { machine, default }: Speaking<'_>, (low, high, number, flags, to): (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Answer, Halt> {
-    let value = f64::from_bits(Halves { low: low.0, high: high.0 }.joined());
+pub fn var_bstr_from_r8(Speaking { machine, default }: Speaking<'_>, (value, number, flags, to): (DoubleBits, LocaleNumber, Flags, WordOut)) -> Result<Answer, Halt> {
+    let value = f64::from_bits(value.0);
     let locale = locale(default, number)?;
     if flags.0 & GENITIVE != 0 {
         return Err(Halt::Refused(Oleaut32Case::GenitiveFlag.into()));
     }
-    settled(place(machine, &figure::styled(&show::real(value, Precise::Fifteen), locale, flags.0), WordOut::narrow(to)))
+    settled(place(machine, &figure::styled(&show::real(value, Precise::Fifteen), locale, flags.0), to))
 }
 
 /// `VarParseNumFromStr(文字列, ロケール, 旗, NUMPARSE, 桁の入れ物)`。

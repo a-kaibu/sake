@@ -7,13 +7,13 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::feeds::{constants, feeds, program, unmeasured};
 use super::memory::read;
-use super::{Drawn, numbered_stream, outside, refused, sight, va};
+use super::{Drawn, numbered_stream, outside, refused, sight, va, halted};
 use crate::common::{D3D_OK, INVALIDCALL};
 use crate::common::table::Table;
 use crate::d3d8::buffer::Buffer;
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::feed::{Reach, Strided, Tail, Vertex, inputs, strided, vertex_words, words};
-use crate::d3d8::pipeline::{process, shaded_view};
+use crate::d3d8::pipeline::{process, refused_blend, shaded_view};
 use crate::d3d8::resource::Resourcing;
 use crate::d3d8::shaded::{counts, partial_colors, shaded};
 use crate::d3d8::state::Key;
@@ -69,6 +69,9 @@ fn fixed<K: Drawn>(objects: &Table<K>, guest: &mut Guest<'_>, this: u32, Run { f
     let (Some(layout), Some(wanted)) = (Layout::of(device.state.word(Key::VertexShader, 0)), Layout::of(form)) else {
         return Err(outside());
     };
+    if let Some(refusal) = refused_blend(device.state, layout) {
+        return Err(halted(refusal));
+    }
     let made = process(device.state, layout).ok_or_else(|| refused(D3d8Case::DrawState))?;
     if !made.fits(wanted) {
         return Ok(Answer::new(INVALIDCALL));

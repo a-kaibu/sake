@@ -10,6 +10,7 @@ pub use dc::Dc;
 pub use font::{ChosenFont, Trace};
 pub use spare::Spare;
 
+use sake_raster::gdi::region::{Mode, combine_scanline};
 use sake_raster::gdi::figure::Spot;
 use sake_raster::geom::Point;
 use sake_raster::gdi::path::Bracket;
@@ -45,6 +46,8 @@ pub struct DcState {
     place: Placement,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
     pub clip: Option<Held>,
+    /// meta 領域 (装置の座標。`SetMetaRgn` が clip を重ねたもの)。無ければ面の全体。
+    pub meta: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
     pub system: Option<Region>,
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
@@ -73,7 +76,7 @@ pub enum Narrowing {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, path: self.path.clone(), attributes: self.attributes, font: self.font, narrowing: self.narrowing }
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: self.clip.clone(), meta: self.meta.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, path: self.path.clone(), attributes: self.attributes, font: self.font, narrowing: self.narrowing }
     }
 }
 
@@ -103,7 +106,20 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn bare(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: None, system: None, palette: self.palette, pen: self.pen, path: Bracket::None, attributes: self.attributes, font: self.font, narrowing: self.narrowing }
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: None, meta: None, system: None, palette: self.palette, pen: self.pen, path: Bracket::None, attributes: self.attributes, font: self.font, narrowing: self.narrowing }
+    }
+
+    /// プログラムが選んでいる領域: meta 領域と clip の重なり。どちらも無ければ `None` (`GetRandomRgn` の 3)。
+    ///
+    /// # 契約
+    /// - 後: 片方だけならそれ、両方なら重なり @test(crate::clipping::tests::a_selected_region_is_inside_both)
+    #[must_use]
+    pub fn selected(&self) -> Option<Region> {
+        match (&self.meta, &self.clip) {
+            (Some(meta), Some(clip)) => Some(combine_scanline(meta.points().areas(), clip.points().areas(), Mode::And)),
+            (Some(only), None) | (None, Some(only)) => Some(only.points().clone()),
+            (None, None) => None,
+        }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -138,7 +154,7 @@ impl DcState {
     #[must_use]
     pub fn new(made: Made) -> Self {
         let Made { surface, brush, palette, pen, attributes, font, system } = made;
-        DcState { surface, brush, place: Placement::INITIAL, clip: None, system, palette, pen, path: Bracket::None, attributes, font, narrowing: Narrowing::Fixed }
+        DcState { surface, brush, place: Placement::INITIAL, clip: None, meta: None, system, palette, pen, path: Bracket::None, attributes, font, narrowing: Narrowing::Fixed }
     }
 
     /// 描く先。

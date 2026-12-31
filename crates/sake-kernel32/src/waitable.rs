@@ -10,18 +10,18 @@
 mod proofs;
 
 use sake::win::kernel32::needs;
-use sake_kernel32_core::wait::timer::{Head, Reasoned, cycle_period};
+use sake_kernel32_core::wait::timer::cycle_period;
+use sake::win::kernel32::reasons::refused_reason;
+use sake::win::step::concluded;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::{Reply, abi, state};
-use sake::win::abi::Guest;
+use sake::win::{Reply, state};
 use sake::win::args::{Bool32, Millis, Param, Period};
 use sake::win::kernel32::namespace::namespace;
 use sake_kernel32_core::sync::creators::{create_waitable_timer_a, create_waitable_timer_w, create_waitable_timer_ex_a, create_waitable_timer_ex_w, open_waitable_timer_a, open_waitable_timer_w};
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::fault::access_violation;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::waitable::{Setting, set, timer_of};
@@ -39,9 +39,6 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
 ];
 
-/// 理由の文字列の単位の数の上限 (UNICODE_STRING の長さは 16 ビットのバイト数)。
-const LONGEST_REASON: usize = 0x7FFF;
-
 /// CancelWaitableTimer の答え: タイマが動いていたか (`armed`) によらず TRUE (Windows 実機: guest/waittimer.golden の
 /// cancel_armed・cancel_again)。
 ///
@@ -51,62 +48,6 @@ const fn cancel_reply(armed: bool) -> u32 {
     match armed {
         true | false => TRUE,
     }
-}
-
-/// 番地 `reason` の理由 (REASON_CONTEXT) を確かめる。拒むなら、その答え。理由は省電力の記録に出るだけで、タイマの動きは
-/// 理由の無い復帰の指定と同じ。呼び出し元で読むので、触れない番地は access violation になる。旗、版、示し方ごとの中身の
-/// 順に読む (guest/timerapc.golden の reason の行)。
-fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply>, End> {
-    let flags = match ctx.read_or_raise::<u32>(reason.wrapping_add(4))? {
-        Ok(flags) => flags,
-        Err(reply) => return Ok(Some(reply)),
-    };
-    let [version, _, first] = match ctx.read_or_raise::<[u32; 3]>(reason)? {
-        Ok(words) => words,
-        Err(reply) => return Ok(Some(reply)),
-    };
-    let refused = match Reasoned::of(Head { version, flags }) {
-        None => Some(WinError::INVALID_PARAMETER),
-        Some(Reasoned::Unspecified) => None,
-        Some(Reasoned::Simple) if first == 0 => Some(WinError::INVALID_PARAMETER),
-        Some(Reasoned::Simple) if first & 1 != 0 => Some(WinError::MISALIGNED_REASON),
-        Some(Reasoned::Simple) => match blank(ctx, Va::new(first))? {
-            Ok(true) => Some(WinError::INVALID_PARAMETER),
-            Ok(false) => None,
-            Err(reply) => return Ok(Some(reply)),
-        },
-        Some(Reasoned::Detailed) => {
-            let [.., count, strings] = match ctx.read_or_raise::<[u32; 6]>(reason)? {
-                Ok(words) => words,
-                Err(reply) => return Ok(Some(reply)),
-            };
-            let mut entry = Va::new(strings);
-            for _ in 0..count {
-                let string = match ctx.read_or_raise::<u32>(entry)? {
-                    Ok(string) => string,
-                    Err(reply) => return Ok(Some(reply)),
-                };
-                if let Err(reply) = blank(ctx, Va::new(string))? {
-                    return Ok(Some(reply));
-                }
-                entry = entry.wrapping_add(4);
-            }
-            None
-        }
-    };
-    match refused {
-        Some(error) => ctx.fail(error, FALSE).map(Some),
-        None => Ok(None),
-    }
-}
-
-/// 番地 `at` の理由の文字列が空か。読めなければ access violation の答え。
-fn blank(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va) -> Result<Result<bool, Reply>, End> {
-    let eip = ctx.at().eip;
-    Ok(match abi::read_wide(ctx.process(), ctx.env(), at, LONGEST_REASON).or_fault()? {
-        Ok(text) => Ok(text.is_some_and(|text| text.units().is_empty())),
-        Err(fault) => Err(Reply::Raise(access_violation(eip, fault))),
-    })
 }
 
 /// `SetWaitableTimer(タイマ, 期限, 周期, 完了の手続き, 渡す値, 復帰)`。
@@ -123,8 +64,12 @@ fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, 
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let explaining = reason.get() != 0;
-    if explaining && let Some(reply) = explained(ctx, reason)? {
-        return Ok(reply);
+    if explaining {
+        match refused_reason(ctx, reason) {
+            Ok(None) => {}
+            Ok(Some(error)) => return ctx.fail(error, FALSE),
+            Err(halt) => return concluded(ctx, "SetWaitableTimerEx", Err(halt)),
+        }
     }
     set(ctx, "SetWaitableTimerEx", handle, Setting { due, period, routine, argument, resume: Bool32(if explaining { TRUE } else { FALSE }) })
 }
