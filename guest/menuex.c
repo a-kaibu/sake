@@ -20,6 +20,7 @@ typedef struct {
 } TPMPARAMS;
 
 IMPORT HMENU WINAPI CreatePopupMenu(void);
+IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT_PTR id, LPCSTR text);
 IMPORT BOOL WINAPI GetMenuItemRect(HWND hwnd, HMENU menu, UINT item, RECT *rect);
 IMPORT BOOL WINAPI TrackPopupMenuEx(HMENU menu, UINT flags, int x, int y, HWND owner, const TPMPARAMS *params);
@@ -141,6 +142,17 @@ void entry(void) {
     popup("size_0", flags, 300, 300, 1, 0, -10, -10, 30, 20);
     popup("size_24", flags, 300, 300, 1, 24, -10, -10, 30, 20);
     popup("notify", 0, 300, 300, 1, 20, -10, -10, 30, 20);
+    {
+        /* 画面の端の近く。避けた先が画面に入らないときの置き方。 */
+        int width = GetSystemMetrics(0), height = GetSystemMetrics(1);
+        popup("edge_right", flags, width - 150, 300, 1, 20, -10, -10, 100, 60);
+        popup("edge_right_vertical", flags | TPM_VERTICAL, width - 150, 300, 1, 20, -10, -10, 100, 60);
+        popup("edge_bottom", flags, 300, height - 70, 1, 20, -10, -10, 40, 60);
+        popup("edge_bottom_vertical", flags | TPM_VERTICAL, 300, height - 70, 1, 20, -10, -10, 40, 60);
+        popup("edge_corner_point", flags, width - 40, height - 30, 1, 20, -10, -10, 10, 10);
+        popup("edge_corner_point_vertical", flags | TPM_VERTICAL, width - 40, height - 30, 1, 20, -10, -10, 10, 10);
+        popup("edge_left", flags | TPM_RIGHTALIGN, 60, 300, 1, 20, -80, -10, 10, 60);
+    }
     leave_keyboard_last();
     put("menuex: end\r\n");
     ExitProcess(42);
