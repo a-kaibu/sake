@@ -80,6 +80,7 @@ sake_core::cases! {
         NotBrush = "ブラシでないハンドル",
         NotBrushOrPen = "ブラシとペンでないハンドル",
         EnumerationWithoutCallback = "呼び戻しが NULL の列挙",
+        SystemRegionOfWindow = "ウィンドウの DC のシステムの領域",
         NotDc = "DC でないハンドル",
         NotDcOrGdiObject = "DC か GDI のオブジェクトでない値",
         NotDibSection = "DIB セクション以外",

@@ -10488,6 +10488,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dtone"
+about = "Direct2D の色を変えるエフェクトと Blend を DrawImage するゲスト (`guest/d2dtone.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -17750,6 +17756,11 @@ about = "GDI+ の楕円の塗りの画素を、端数の長方形と縁の滑ら
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "metargn"
+about = "SetMetaRgn・GetMetaRgn・GetRandomRgn と切り抜き (`guest/metargn.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
 
 [[guest]]
 name = "gdippath2"
