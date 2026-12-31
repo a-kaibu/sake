@@ -2,6 +2,8 @@ use proptest::prelude::*;
 
 use super::{Archive, Broken, Reference, Value};
 
+mod interface;
+mod record;
 mod writing;
 
 use writing::{Model, Thing, number};
