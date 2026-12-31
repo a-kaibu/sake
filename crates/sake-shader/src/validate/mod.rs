@@ -127,6 +127,10 @@ const DCL: u32 = 0x1F;
 const DEFI: u32 = 0x30;
 /// 定数を決める命令 def。
 const DEF: u32 = 0x51;
+/// 分岐の始まり if。
+const IF: u32 = 0x28;
+/// 分岐の終わり endif。
+const ENDIF: u32 = 0x2B;
 
 /// 報告の指す場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

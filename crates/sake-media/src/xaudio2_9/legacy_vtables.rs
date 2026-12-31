@@ -1,11 +1,12 @@
 //! 2.7 のインターフェイスの仮想関数の表。並びは DirectX SDK (June 2010) の XAudio2.h の宣言の順。
 use sake_xaudio2_core::control::engine as engine_requests;
 use super::effects::{set_effect_chain};
-use super::engine::{query_interface, release};
+use super::engine::{release};
 use super::making::{create_mastering_voice_legacy, create_source_voice, create_submix_voice};
 use sake_xaudio2_core::queries::{get_effect_state, get_channel_volumes, get_filter_parameters, get_frequency_ratio, get_legacy_state, get_legacy_voice_details, get_output_filter_parameters, get_output_matrix, get_volume};
 use super::state::{controlling, looking};
 use sake_xaudio2_core::control::Control;
+use sake_xaudio2_core::control::objects;
 use sake_xaudio2_core::control::resting::{self as pausing, Resting};
 use sake_xaudio2_core::control::routing::SetOutputVoices;
 use sake_xaudio2_core::control::effects::{GetParameters, SetParameters, Switch};
@@ -20,7 +21,7 @@ pub(crate) static IXAUDIO2: Interface = Interface {
     module: sake::win::api::Dll::Xaudio2_7,
     name: "IXAudio2",
     slots: &[
-        Slot::Api(api!(Xaudio2_7, "IXAudio2::QueryInterface", query_interface)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2::QueryInterface", narrow step(controlling) objects::QueryInterface)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2::AddRef", narrow step(controlling) Control<engine_requests::AddRef>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2::Release", release)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2::GetDeviceCount", narrow step(controlling) Control<engine_requests::DeviceCount>)),
@@ -44,7 +45,7 @@ pub(crate) static IXAUDIO2_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Xaudio2_7,
     name: "IXAudio2Unknown",
     slots: &[
-        Slot::Api(api!(Xaudio2_7, "IXAudio2::QueryInterface", query_interface)),
+        Slot::Api(api!(Xaudio2_7, "IXAudio2::QueryInterface", narrow step(controlling) objects::QueryInterface)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2::AddRef", narrow step(controlling) Control<engine_requests::AddRef>)),
         Slot::Api(api!(Xaudio2_7, "IXAudio2::Release", release)),
     ],
