@@ -17,7 +17,7 @@ proptest! {
     }
 
     #[test]
-    fn narrow_fields_refuse_far_starts_and_cap_long_lengths(far in i64::from(i32::MAX) + 1..i64::MAX) {
+    fn narrow_fields_refuse_far_starts_and_cap_long_lengths(far in i64::from(i32::MAX).saturating_add(1)..i64::MAX) {
         let record = Flock { kind: 0, whence: 0, start: far, length: 0, pid: 0 };
         let mut bytes = [0; 16];
         prop_assert_eq!(Layout::Narrow.write(record, &mut bytes), Err(Errno::Overflow));
