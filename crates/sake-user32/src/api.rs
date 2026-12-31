@@ -134,7 +134,7 @@ pub(super) use sake_user32_core::findwindow::SYSTEM_CLASSES;
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
-    if addr >> 16 == 0 {
+    if sake_user32_core::control::calc::high_word(addr) == 0 {
         return Ok(Ok(Err(u16::clamped(addr))));
     }
     Ok(abi::read_name(process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, User32Case::NameOver256Bytes)).or_raise(at)?.map(Ok))

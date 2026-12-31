@@ -6,6 +6,7 @@
 //! 処理が WM_SIZE を送る) を送り、更新の領域は足さず、最後のエラーは送り終えてから 0。CS_VREDRAW と CS_HREDRAW のあるクラスなら、
 //! 縮めても伸ばしても同じ列を送り、クライアントの全体が更新の領域になる (guest/unityswap.golden)。
 
+use sake_user32_core::offscreen::resized;
 use super::visible::CS_REDRAW;
 use super::{HWND_TOP, Presence, SWP_NOMOVE, SWP_NOZORDER, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use sake::end::End;
@@ -75,7 +76,7 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
     let (cx, cy) = asked.size();
     let (cx, cy) = (cx.cast_signed(), cy.cast_signed());
     let old = window.window;
-    let target = Rect { left: old.left, top: old.top, right: old.left.wrapping_add(cx), bottom: old.top.wrapping_add(cy) };
+    let target = resized(old, sake_geom::Size { width: cx, height: cy });
     let tracked = track(target, &min_max(ctx.dll().desktop.screen(), insets)).ok_or(unsupported(api, User32Case::MoveTracked))?;
     let class = ctx.dll().local.classes.get(&window.atom).ok_or(state("ウィンドウのクラスが無い"))?.style;
     let shape = fit(class, old.size(), tracked.size()).map_err(|case| unsupported(api, case))?;
