@@ -14,7 +14,7 @@ use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, 
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
-use super::texture::{Reach, Sampler, Octets, Texels, Texture};
+use super::texture::{Reach, Reduction, Sampler, Octets, Texels, Texture};
 use crate::fixed3d::Block;
 mod compute;
 mod wave;

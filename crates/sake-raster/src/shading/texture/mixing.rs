@@ -53,7 +53,7 @@ impl Mixed for f32 {
 ///
 /// # 契約
 /// - 後: 結果は非正規化数でない @test(mixing_keeps_no_small_values)
-fn arithmetic<F: Fn(f32, f32) -> f32>(a: f32, b: f32, act: F) -> f32 {
+pub(super) fn arithmetic<F: Fn(f32, f32) -> f32>(a: f32, b: f32, act: F) -> f32 {
     let flushed = |value: f32| f32::from_bits(math::flushed(value));
     let quiet = |value: f32| f32::from_bits(value.to_bits() | 0x0040_0000);
     let (a, b) = (flushed(a), flushed(b));

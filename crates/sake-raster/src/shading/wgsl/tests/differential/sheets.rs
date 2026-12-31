@@ -1,6 +1,8 @@
 //! 乱数のテクスチャと取り方。
 
 use super::*;
+use crate::shading::run::Lane;
+use crate::shading::texture::Reduction;
 
 /// 一つのテクスチャを一つの取り方で標本する。
 #[derive(Debug)]
@@ -11,8 +13,8 @@ pub(super) struct Sheets {
 }
 
 impl Sampling for Sheets {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>) -> Register {
-        self.texture.sample(&self.bytes, &self.sampler, at, level)
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
+        self.texture.sample(&self.bytes, &self.sampler, at, level, reference)
     }
 }
 

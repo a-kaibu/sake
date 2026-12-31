@@ -197,7 +197,8 @@ impl Texture {
         let Against { compare, reference } = against;
         // UNORM の形では、基準の値も同じ範囲に切り詰める。
         let reference = match kind {
-            Wide::Word1 => reference.max(0.0).min(1.0),
+            Wide::Word1 if reference.is_nan() => 0.0,
+            Wide::Word1 => reference.clamp(0.0, 1.0),
             Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::SrgbRgba | Wide::SrgbBgra => reference,
         };
         let [edge, ..] = sampler.border;
@@ -232,7 +233,7 @@ impl Texture {
         let level = |level: usize| {
             let sheet = sheet(level);
             match &found {
-                Some(found) => found.average([f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler, &load)),
+                Some(found) => found.gathered(sampler.reduction, [f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler, &load)),
                 None => sheet.sample(at, blends, sampler, &load),
             }
         };

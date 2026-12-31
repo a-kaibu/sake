@@ -84,6 +84,17 @@ pub struct Recipe {
     pub(super) shared: Vec<Shared>,
 }
 
+/// 一つの標本の命令の読む口の組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tap {
+    /// 資源の口。
+    pub view: usize,
+    /// 取り方の口。
+    pub sampler: usize,
+    /// 基準と比べる標本か。
+    pub compared: bool,
+}
+
 impl Recipe {
     /// 読む定数のバッファの口と、読む数。
     ///
@@ -110,6 +121,15 @@ impl Recipe {
     #[must_use]
     pub fn samplers(&self) -> &[u32] {
         &self.pickers
+    }
+
+    /// 標本の命令ごとの、読む口の組と、基準と比べるか。
+    ///
+    /// # 契約
+    /// - 後: 命令の順 @test(sake::guests d3d11compare::the_default_host_matches_windows)
+    #[must_use]
+    pub fn taps(&self) -> Vec<Tap> {
+        self.steps.iter().filter_map(|step| if let Step::Sample(sample) = step { Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }) } else { None }).collect()
     }
 
     /// 書く順番の無い見え方の口。

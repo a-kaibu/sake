@@ -3,7 +3,7 @@
 use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::resource::Subresource;
-use super::{Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -15,7 +15,7 @@ use sake_raster::shading::indices::Width;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Mix, Side, Stencil, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
-use sake_raster::shading::texture::{Reach, Sampler, Octets, Texels, Wide};
+use sake_raster::shading::texture::{Reach, Reduction, Sampler, Octets, Texels, Wide};
 
 /// 面の近くと、整数の端の座標。
 fn place() -> impl Strategy<Value = i32> {
@@ -207,7 +207,10 @@ fn a_sampler_state_becomes_a_sampler() {
     for (kind, blends) in [(0, [false; 3]), (1, [false, false, true]), (4, [false, true, false]), (5, [false, true, true]), (0x10, [true, false, false]), (0x11, [true, false, true]), (0x14, [true, true, false]), (0x15, [true; 3]), (0x55, [true; 3])] {
         assert_eq!(sampler(Some(&state(kind))), Some(expected(blends)), "{kind:#x}");
     }
-    assert_eq!([0x80, 0x100].map(|kind| sampler(Some(&state(kind)))), [None; 2]);
+    // 比べる (0x80)・小さい値 (0x100)・大きい値 (0x180) を選ぶ取り方。比べ方は 7 語目 (ここでは 1 = 常に偽)。
+    let reductions = [0x94, 0x115, 0x195].map(|kind| sampler(Some(&state(kind))).map(|found| found.reduction));
+    assert_eq!(reductions, [Some(Reduction::Compare(Compare::Never)), Some(Reduction::Minimum), Some(Reduction::Maximum)]);
+    assert_eq!([0x200, 0x22].map(|kind| sampled([kind, 1, 4, 2, 0, 1, 1, 0, 0, 0, 0, 0, 0]).is_err()), [true; 2]);
     // 異方性の取り方は上限を持つ。
     let sharp = sampled([0x55, 1, 4, 2, 0, 4, 1, 0, 0, 0, 0, 0, 0]).expect("受ける説明");
     assert_eq!(sampler(Some(&sharp)).map(|found| found.anisotropy), Some(4));
@@ -264,5 +267,15 @@ proptest! {
         if let Some(bytes) = bytes {
             prop_assert_eq!(unit(format).map(|unit| unit.bytes), Some(bytes));
         }
+    }
+
+    #[test]
+    fn comparisons_need_a_comparison_sampler_and_a_depth_like_texture(compared in any::<bool>(), func in 1u32..9, format in 0u32..0x80, kind in 0usize..4) {
+        let reduction = [Reduction::Weighted, Reduction::Compare(Compare::of(func).expect("1 から 8")), Reduction::Minimum, Reduction::Maximum][kind];
+        let found = unfit(compared, reduction, texels(format));
+        let comparing = matches!(reduction, Reduction::Compare(_));
+        let readable = matches!(format, 0x29 | 0x38);
+        let expected = if comparing != compared { Some(Unfit::Sampler) } else if compared && !readable { Some(Unfit::Texture) } else { None };
+        prop_assert_eq!(found, expected);
     }
 }

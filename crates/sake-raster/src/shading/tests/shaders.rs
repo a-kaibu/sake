@@ -1,6 +1,7 @@
 //! シェーダーの語の読み方と、並びの実行の試験。
 
 use super::*;
+use crate::shading::run::Lane;
 
 /// 語を読んだシェーダーの宣言と、受けない語。
 #[test]
@@ -58,7 +59,7 @@ fn jumps_meet_their_ends() {
 struct Seven;
 
 impl Sampling for Seven {
-    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         [[7; LANES]; 4]
     }
 }
@@ -89,7 +90,7 @@ fn ramp() -> (Texture, Vec<u8>) {
 /// 座標 `u` と段 `lod` の標本の赤。
 fn red(sampler: &Sampler, u: f32, lod: f32) -> f32 {
     let (texture, bytes) = ramp();
-    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]))[0][0])
+    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]), None)[0][0])
 }
 
 /// 横・縦・段の順に 1/256 の端数で混ぜる。
@@ -131,7 +132,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), levels: vec![level] };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
-            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]));
+            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None);
             lanes.map(|lane| f32::from_bits(lane[0]) * 255.0)
         })
     };
