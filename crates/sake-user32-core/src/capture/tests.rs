@@ -32,7 +32,7 @@ proptest! {
         prop_assert!(asked);
         prop_assert_eq!(capture, Some(Hwnd(2)));
         let released = ReleaseCapture::start(Capturing { windows: &windows, capture: &mut capture, thread }, ());
-        let lost = matches!(released, Ok(Step::Ask(ask, _)) if ask.lost == Some(Hwnd(2)));
+        let lost = matches!(released, Ok(Step::Ask(ask, ())) if ask.lost == Some(Hwnd(2)));
         prop_assert!(lost);
         prop_assert_eq!(capture, None);
     }
