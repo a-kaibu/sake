@@ -1,0 +1,68 @@
+use proptest::prelude::*;
+use sake_winapi::word::Word;
+
+use super::{Handover, exe_names, handover_of, startup_size, with_extension};
+
+/// 測った形の STARTUPINFO を組み立てる。
+fn built(width: Word, flags: u32, streams: [u64; 3]) -> Vec<u8> {
+    let size = startup_size(width);
+    let mut bytes = vec![0u8; size];
+    let (flags_at, at) = match width {
+        Word::Narrow => (44, [56, 60, 64]),
+        Word::Wide => (60, [80, 88, 96]),
+    };
+    bytes[0..4].copy_from_slice(&u32::try_from(size).unwrap().to_le_bytes());
+    bytes[flags_at..].split_at_mut(4).0.copy_from_slice(&flags.to_le_bytes());
+    for (offset, value) in at.into_iter().zip(streams) {
+        let step = match width {
+            Word::Narrow => 4,
+            Word::Wide => 8,
+        };
+        bytes[offset..].split_at_mut(step).0.copy_from_slice(&value.to_le_bytes()[..step]);
+    }
+    bytes
+}
+
+fn widths() -> impl Strategy<Value = Word> {
+    prop_oneof![Just(Word::Narrow), Just(Word::Wide)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn prop_startup_information_is_read_by_width(width in widths(), streams in any::<[u32; 3]>(), inherit: bool, dirty in 4usize..68) {
+        let wide = streams.map(u64::from);
+        let none = handover_of(&built(width, 0, [0; 3]), width, inherit);
+        prop_assert_eq!(none, Some(Handover { inherit, streams: None }));
+        let with = handover_of(&built(width, 0x100, wide), width, inherit);
+        prop_assert_eq!(with, inherit.then_some(Handover { inherit, streams: Some(streams) }));
+        let mut other = built(width, 0, [0; 3]);
+        other[0] ^= 1;
+        prop_assert_eq!(handover_of(&other, width, inherit), None);
+        let short = built(width, 0, [0; 3]);
+        prop_assert_eq!(handover_of(short.split_last().map_or(&[][..], |(_, rest)| rest), width, inherit), None);
+        // lpReserved から dwFillAttribute までの欄はどれも 0 でなければ扱わない。
+        let at = if width == Word::Wide { dirty.clamp(8, 59) } else { dirty.min(43) };
+        let mut reserved = built(width, 0, [0; 3]);
+        reserved[at] = 1;
+        prop_assert_eq!(handover_of(&reserved, width, inherit), None);
+    }
+
+    #[test]
+    fn prop_handles_are_the_low_half(high in any::<u32>()) {
+        let value = (u64::from(high) << 32) | 0xFFFF_FFFF;
+        let read = handover_of(&built(Word::Wide, 0x100, [value, 0, 0]), Word::Wide, true);
+        prop_assert_eq!(read.is_some(), high == 0 || high == u32::MAX);
+    }
+
+    #[test]
+    fn prop_the_longest_name_is_tried_last(line in "[a-b \"\t]{0,8}") {
+        let line = line.as_bytes();
+        for (start, end) in exe_names(line) {
+            prop_assert!(start < end && end <= line.len());
+        }
+        let extended = with_extension(line);
+        prop_assert!(extended.starts_with(line));
+    }
+}

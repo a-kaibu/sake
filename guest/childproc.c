@@ -122,7 +122,7 @@ static DWORD parse_hex(const char *text) {
 }
 
 static void child(const char *argument) {
-    HWND parent = (HWND)parse_hex(argument);
+    HWND parent = (HWND)(__SIZE_TYPE__)parse_hex(argument);
     HANDLE go = OpenEventA(EVENT_ALL_ACCESS, FALSE, GO);
     LRESULT reply = SendMessageA(parent, WM_APP + 1, length(GetCommandLineA()), 0x1234);
     PostMessageA(parent, WM_APP, reply, go != NULL ? 1 : 0);
@@ -166,7 +166,7 @@ void entry(void) {
     append(command, &at, "\"");
     append(command, &at, self);
     append(command, &at, "\" child ");
-    append_hex(command, &at, (DWORD)win);
+    append_hex(command, &at, (DWORD)(__SIZE_TYPE__)win);
     command_length = at;
 
     startup.cb = sizeof startup;
