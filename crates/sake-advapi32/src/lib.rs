@@ -32,7 +32,7 @@ pub struct Advapi32 {
     /// レジストリ。
     registry: sake_registry_core::Registry,
     /// 暗号のサービスの提供者とハッシュ。
-    crypt: crypt::Crypt,
+    crypt: sake_advapi32_core::crypt::Crypt,
     /// 資格情報の置き場。
     credentials: sake_advapi32_core::store::Store,
     /// 開いた LSA のポリシー。
