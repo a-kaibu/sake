@@ -860,6 +860,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfillx"
+about = "GDI+ の移動した描く先での網かけ・絵・線のグラデーションの筆の塗りを測るゲスト (`guest/gdipfillx.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipfillw"
+about = "GDI+ の変換とページの単位の下の網かけ・絵・線のグラデーションの筆の塗りを測るゲスト (`guest/gdipfillw.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipgrad"
 about = "線のグラデーションの筆での塗りを、向き・繰り返し・混ぜ方・ガンマ・長さの単位・極端な行列の格子に通すゲスト (`guest/gdipgrad.c`)。"
 golden = true
@@ -7480,6 +7494,11 @@ golden = true
 [[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
+golden = true
+
+[[guest]]
+name = "hidowner"
+about = "見える持ち主のある隠れたポップアップの子への SetFocus のゲスト (`guest/hidowner.c`)。"
 golden = true
 
 [[guest]]

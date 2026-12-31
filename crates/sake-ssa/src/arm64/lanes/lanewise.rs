@@ -82,7 +82,7 @@ impl ArmExec<'_> {
                 self.both(add, d, distance)
             }
             LaneOp::DoubleMulHigh { round } => self.double_high(round, shape, n, m)?,
-            LaneOp::PolyMul => self.carryless_product(lane, n, m),
+            LaneOp::PolyMul => self.carryless_product(lane, lane, n, m),
             LaneOp::Shift { round, saturate } => self.variable_shift(signed, shape, (round, saturate), n, m),
         })
     }

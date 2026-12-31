@@ -32,7 +32,7 @@ pub trait PortableArgs: Sized {
     fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool;
 
     /// 引数ごとの読み方 (型情報の表と突き合わせる)。
-    fn classes() -> Vec<Class>;
+    const CLASSES: &'static [Class];
 }
 
 impl PortableArgs for () {
@@ -48,9 +48,7 @@ impl PortableArgs for () {
         false
     }
 
-    fn classes() -> Vec<Class> {
-        Vec::new()
-    }
+    const CLASSES: &'static [Class] = &[];
 }
 
 /// `rest` の先頭から、引数 `P` 一つの値を取る。32 ビットの呼び出しで二語の引数は、下の語が先。
@@ -94,9 +92,7 @@ macro_rules! tuples {
                 false
             }
 
-            fn classes() -> Vec<Class> {
-                vec![$($name::CLASS),+]
-            }
+            const CLASSES: &'static [Class] = &[$($name::CLASS),+];
         }
     )+};
 }
