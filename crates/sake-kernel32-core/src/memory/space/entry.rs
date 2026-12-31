@@ -125,7 +125,6 @@ pub fn virtual_query(state: &mut dyn VirtualMemory, (addr, info, length): (Va, V
 /// # 契約
 /// - 拒む: 権限を変える途中やメモリの操作の失敗
 /// - 後: 前の権限の受け取り先に書けなければ何も変えずに NOACCESS で FALSE (guest/vprotimg.golden の bad.null_old)。そうでなければ権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
-/// - 失敗: 変えうる メモリ — 権限を変える途中で止まる
 ///
 /// # Errors
 /// 上の拒むもの。
