@@ -187,7 +187,7 @@ fn measuring(flags: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`measuring`] でない旗、[`ex::units`] と [`measure`] と [`measure_wrapped`] の拒むもの、折り返す長さ -1 の空の文字列、読めないか書けない長方形
-/// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 か、折り返す幅が正でなければ 1 を返して長方形は変えない @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests wrapa::the_default_host_matches_windows)
+/// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 なら DrawTextW は 1、DrawTextA は 0、折り返す幅が正でなければ 1 を返して長方形は変えない @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests wrapa::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Width, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 fn calculate(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);
@@ -196,7 +196,7 @@ fn calculate(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect, 
     }
     if count == 0 {
         text_cell(ctx, API, dc)?;
-        return Ok(Reply::Return(1));
+        return Ok(Reply::Return(u32::from(width == Width::Wide)));
     }
     let at = ctx.at();
     let Ok([left, top, limit, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
