@@ -46,8 +46,7 @@ pub(super) use sake_gdi32_core::typeface::metrics;
 pub mod smooth;
 mod language;
 
-use self::codes::{system_advance, system_codes};
-use self::rasters::raster_of;
+use self::{codes::{system_advance, system_codes}, rasters::raster_of};
 use self::language::get_font_language_info;
 use self::measured::measured_of;
 use sake::end::End;

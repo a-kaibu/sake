@@ -14,8 +14,13 @@ use crate::{Gdi, Hgdi};
 /// - 拒む: 読めない .fon があれば `Unsupported::MachineFont` (ファイルの名前) @test(sake::guests stockfont::the_default_host_matches_windows)
 /// - 後: [`Rasters::load`] の読むもの @test(sake::guests stockfont::the_default_host_matches_windows)
 pub(crate) fn load(fonts: &[MachineFont<'_>], code_page: CodePage) -> Result<Rasters, End> {
-    let files = fonts.iter().filter(|font| is_raster(font)).map(|font| (font.name, font.bytes));
-    Rasters::load(files, code_page).map_err(|name| End::Unsupported(Unsupported::MachineFont(name.to_owned())))
+    let mut files = Vec::new();
+    for font in fonts {
+        if is_raster(font) {
+            files.push((font.name, font.bytes));
+        }
+    }
+    Rasters::load(files.into_iter(), code_page).map_err(|name| End::Unsupported(Unsupported::MachineFont(name.to_owned())))
 }
 
 /// DC `dc` に選んだ標準のフォントの、点の文字のフォント。
