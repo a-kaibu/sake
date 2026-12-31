@@ -87,7 +87,7 @@ pub(super) fn step(act: Act) -> Step {
         Act::Raise(hwnd) => Step::Effect(Effect::Raise(hwnd)),
         Act::Retire(hwnd) => Step::Effect(Effect::Retire(hwnd)),
         Act::Ask { hwnd, message, wparam, lparam } => Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer }),
-        Act::AskKey { hwnd, dialog, wparam } => Step::Send(Send { hwnd, message: sake_user32_core::dialog::keyboard::WM_GETDLGCODE, wparam: Param::Value(wparam), lparam: Param::Msg(dialog), check: Check::Answer }),
+        Act::AskKey { hwnd, key } => Step::Send(Send { hwnd, message: sake_user32_core::dialog::keyboard::WM_GETDLGCODE, wparam: Param::Value(key.wparam()), lparam: Param::Msg(key), check: Check::Answer }),
         Act::Follow(follow) => Step::Dialog { act: super::message::Keyed::Follow(follow), answer: 0 },
         Act::Translate(message) => Step::Dialog { act: super::message::Keyed::Translate(message), answer: 0 },
         Act::Blink(hwnd) => Step::Dialog { act: super::message::Keyed::Blink(hwnd), answer: 0 },

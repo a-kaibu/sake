@@ -1,6 +1,7 @@
 //! ダイアログのキーの扱いが見る状態と、答えで決まる続きの値。
 
 use kome::ThreadId;
+use sake_geom::Point;
 use sake_input_core::key::Vk;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
@@ -10,7 +11,7 @@ use crate::cases::User32Case;
 use crate::dialog::defid;
 use crate::dialog::end::{Act, Session};
 use crate::focus::Focused;
-use crate::message::{Msg, narrow};
+use crate::message::{Msg, TickCount, narrow};
 use crate::wintext::Roles;
 
 /// WM_GETDLGCODE。
@@ -56,6 +57,46 @@ pub trait Keyboard: Session + Roles + Focused {
     fn plain_edit(&self, hwnd: Hwnd) -> bool;
     /// 配られたメッセージがキャレットの点滅か。
     fn blinks(&self, message: &Msg) -> bool;
+}
+
+/// 送りの段に持てる大きさのキーのメッセージ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct KeyMsg {
+    hwnd: u32,
+    message: u16,
+    wparam: u16,
+    lparam: u32,
+    time: TickCount,
+    pt: Point<i32>,
+}
+
+impl KeyMsg {
+    /// キーのメッセージ `message` を詰める。
+    ///
+    /// # Errors
+    ///
+    /// 番号か wParam が 16 ビット、lParam が 32 ビットに収まらない。
+    ///
+    /// # 契約
+    /// - 後: [`KeyMsg::message`] が同じメッセージを返す @test(dialog::modal::tests::keys_are_asked_with_a_copy_of_the_message)
+    pub fn new(message: Msg) -> Result<KeyMsg, Halt> {
+        let Msg { hwnd, message, wparam, lparam, time, pt } = message;
+        let (Ok(message), Ok(wparam)) = (u16::try_from(message), u16::try_from(wparam)) else { return Err(refused(User32Case::DialogInputMessage)) };
+        Ok(KeyMsg { hwnd, message, wparam, lparam: word(lparam)?, time, pt })
+    }
+
+    /// 詰めたメッセージ。
+    #[must_use]
+    pub fn message(self) -> Msg {
+        let KeyMsg { hwnd, message, wparam, lparam, time, pt } = self;
+        Msg { hwnd, message: u32::from(message), wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt }
+    }
+
+    /// WPARAM (仮想キーか文字)。
+    #[must_use]
+    pub fn wparam(self) -> u32 {
+        u32::from(self.wparam)
+    }
 }
 
 /// 一つのメッセージの、扱いの途中の情報。
@@ -154,11 +195,10 @@ pub(crate) const fn asked(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, fo
 
 /// `input` のメッセージを渡して `hwnd` の符号を聞き、答えを `follow` へ渡す二段。
 pub(crate) fn asked_key(hwnd: Hwnd, input: Input, follow: Follow) -> Result<[Act; 2], Halt> {
-    let Input { dialog, message, msg } = input;
-    let wparam = word(message.wparam)?;
+    let Input { message, msg, .. } = input;
     Ok(match msg {
-        Some(msg) => asked(hwnd, WM_GETDLGCODE, wparam, msg, follow),
-        None => [Act::AskKey { hwnd, dialog, wparam }, Act::Follow(follow)],
+        Some(msg) => asked(hwnd, WM_GETDLGCODE, word(message.wparam)?, msg, follow),
+        None => [Act::AskKey { hwnd, key: KeyMsg::new(message)? }, Act::Follow(follow)],
     })
 }
 

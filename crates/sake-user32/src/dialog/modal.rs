@@ -89,7 +89,6 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
         ctx.dll_mut().message_boxes.remove(&hwnd);
-        ctx.dll_mut().loop_keys.remove(&hwnd);
         return crate::destroy::begin_destroy(ctx, hwnd.0, MessageAnswer::from_halves(value));
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
@@ -106,9 +105,6 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     let boxed = ctx.dll().message_boxes.contains_key(&hwnd);
     let route = plan::route(&message, Where { boxed, inside: ctx.dll().root(target) == Some(hwnd) }).map_err(|case| unsupported(API, case))?;
     super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
-    if route == Route::Keys {
-        ctx.dll_mut().loop_keys.insert(hwnd, message);
-    }
     match route {
         Route::Box => crate::msgbox::key(ctx, thread, hwnd, message),
         Route::Keys => match plan::keys(ctx.dll(), hwnd, message) {

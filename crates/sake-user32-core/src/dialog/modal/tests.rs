@@ -53,7 +53,7 @@ proptest! {
         let mut down = crate::dialog::fake::msg(child(at), 0x0100);
         down.wparam = vk;
         let acts = keys(&fake, DIALOG, down).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
-        let asked = matches!(acts.as_deref(), Some([Act::AskKey { hwnd, dialog: DIALOG, wparam }, Act::Follow(_)]) if *hwnd == child(at) && u64::from(*wparam) == vk);
+        let asked = matches!(acts.as_deref(), Some([Act::AskKey { hwnd, key }, Act::Follow(_)]) if *hwnd == child(at) && key.message() == down);
         prop_assert!(asked);
         let released = crate::dialog::fake::msg(child(at), 0x0101);
         prop_assert!(matches!(keys(&fake, DIALOG, released), Ok(None)));

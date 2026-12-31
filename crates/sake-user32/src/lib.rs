@@ -303,8 +303,6 @@ pub struct User {
     pub(crate) scroll_shown: bool,
     /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
     pub message_boxes: BTreeMap<Hwnd, u32>,
-    /// ダイアログの輪がキーとして扱っているメッセージ (WM_GETDLGCODE の lParam に写しを置く。ダイアログを壊すと忘れる)。
-    pub(crate) loop_keys: BTreeMap<Hwnd, Message>,
     /// ウィンドウごとの印。
     pub(crate) marks: sake_user32_core::marks::WindowMarks,
     /// ウィンドウごとの描き直しの状態。

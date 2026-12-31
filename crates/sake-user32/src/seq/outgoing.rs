@@ -44,10 +44,9 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     let mut arg = |param: Param, ctx: &mut Ctx<'_, '_, User>| -> Result<Arg, End> {
         Ok(match param {
             Param::Value(value) => Arg::Value(value),
-            Param::Msg(dialog) => {
-                let message = ctx.dll().loop_keys.get(&dialog).copied().ok_or(state("輪の扱っているキーが無い"))?;
+            Param::Msg(key) => {
                 let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
-                Arg::Block(message.to_bytes(width))
+                Arg::Block(key.message().to_bytes(width))
             }
             Param::Pos(value) => {
                 fixed = Some((value.bytes(), Fixed::Pos));

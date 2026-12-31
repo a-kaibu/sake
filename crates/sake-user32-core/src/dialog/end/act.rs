@@ -5,6 +5,7 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::Ask;
 
 use crate::dialog::keyboard::Follow;
+use crate::dialog::keyboard::KeyMsg;
 use crate::message::Msg;
 
 /// 順に行う列の一段。
@@ -64,15 +65,13 @@ pub enum Act {
         /// LPARAM。
         lparam: u32,
     },
-    /// ダイアログの輪の取り出したメッセージ `message` の MSG の写しを lParam に、その wParam を渡して WM_GETDLGCODE を聞く。答えは
+    /// ダイアログの輪の取り出したキー `key` の MSG の写しを lParam に、その wParam を渡して WM_GETDLGCODE を聞く。答えは
     /// [`Act::Ask`] と同じに渡す。
     AskKey {
         /// 送り先。
         hwnd: Hwnd,
-        /// メッセージを取り出した輪のダイアログ ([`crate::dialog::state::Modal::key`] がそのメッセージを持つ)。
-        dialog: Hwnd,
-        /// WPARAM。
-        wparam: u32,
+        /// 取り出したキー。
+        key: KeyMsg,
     },
     /// 前の [`Act::Ask`] か [`Act::AskKey`] の答え (宛先が無ければ 0) を見て、続きの段を決める ([`crate::dialog::navigate::act`])。
     Follow(Follow),
