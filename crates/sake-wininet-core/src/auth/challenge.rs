@@ -2,7 +2,7 @@
 //!
 //! 全て Windows 実機で測った (docs/measured/wininet.md の「認証」)。
 //! - 一つのヘッダーの初めの語が方式。大文字小文字は区別しない。
-//! - 使える Digest があれば Basic より先に選ぶ。知らない方式と知らないアルゴリズムの Digest は飛ばす。
+//! - 使える Digest があれば Basic より先に選ぶ。知らない方式は飛ばす。知らないアルゴリズムの Digest だけなら、認証を付けずに一度送り直す。
 //! - NTLM と Negotiate、`auth` の無い qop の Digest、qop の無い MD5-sess は、利用者と合言葉があるときの送り方を測っていない。
 
 use sake_num::{Absent, OrAbsent as _};
@@ -56,6 +56,8 @@ pub struct Challenge {
 pub enum Offer {
     /// この問いに答える。
     Use(Challenge),
+    /// 答えられない Digest だけがある。認証を付けずに一度送り直す。
+    Unsupported,
     /// 利用者と合言葉があるときの送り方を測っていない方式がある。
     Unmeasured,
     /// 答えられる問いは無い。
@@ -122,7 +124,7 @@ fn read(header: &[u8]) -> Offer {
     let algorithm = parameter(&list, b"algorithm");
     let known = algorithm.as_ref().is_none_or(|name| name.eq_ignore_ascii_case(b"MD5") || name.eq_ignore_ascii_case(b"MD5-sess"));
     if !known {
-        return Offer::Nothing;
+        return Offer::Unsupported;
     }
     let offered = parameter(&list, b"qop");
     let qop = match &offered {
@@ -147,7 +149,8 @@ pub fn choose(headers: &[&[u8]]) -> Offer {
     for &header in headers {
         match (read(header), &chosen) {
             (Offer::Unmeasured, _) => return Offer::Unmeasured,
-            (offer @ Offer::Use(_), Offer::Nothing) => chosen = offer,
+            (offer @ Offer::Use(_), Offer::Nothing | Offer::Unsupported) => chosen = offer,
+            (Offer::Unsupported, Offer::Nothing) => chosen = Offer::Unsupported,
             (Offer::Use(challenge), Offer::Use(held)) if challenge.method == Method::Digest && held.method == Method::Basic => chosen = Offer::Use(challenge),
             _ => {}
         }

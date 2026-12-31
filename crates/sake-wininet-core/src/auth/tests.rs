@@ -70,7 +70,7 @@ fn digest_is_preferred_over_basic() {
         assert_eq!((challenge.method, challenge.realm), (Method::Digest, b"d".to_vec()));
     }
     assert_eq!(choose(&[b"Foo x, Basic realm=\"c\""]), Offer::Nothing);
-    assert_eq!(choose(&[b"Digest realm=\"s\", nonce=\"n\", algorithm=SHA-256"]), Offer::Nothing);
+    assert_eq!(choose(&[b"Digest realm=\"s\", nonce=\"n\", algorithm=SHA-256"]), Offer::Unsupported);
     assert_eq!(choose(&[b"Basic", b"NTLM"]), Offer::Unmeasured);
     assert_eq!(choose(&[b"basic realm=lw"]), Offer::Use(basic("lw")));
 }

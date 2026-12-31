@@ -134,10 +134,10 @@ send=1!0 status=200 body=ok
 connection=4 request=GET /both/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nAuthorization: Digest username="bob",realm="better",nonce="n5",uri="/both/b",cnonce="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",nc=00000002,response="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",qop="auth"\r\n\r\n
 == /sha/a
 send=1!0 status=401 body=denied
-connection=4 request=GET /sha/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+connection=4 request=GET /sha/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /sha/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
 == /sha/b
 send=1!0 status=401 body=denied
-connection=4 request=GET /sha/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n
+connection=4 request=GET /sha/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\nGET /sha/b HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
 == /foo/a
 send=1!0 status=401 body=denied
 connection=4 request=GET /foo/a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38885\r\nCache-Control: no-cache\r\n\r\n

@@ -66,7 +66,7 @@ pub(super) fn present(state: &mut Sending<'_>, request: u32, authority: &Authori
 /// - 後: 401 でない返事は送った認証を通ったことにする。401 は、送ったのと違う利用者と合言葉があるか、nonce が古いだけなら送り直す
 ///   @test(a_challenge_is_answered) @test(sake::guests wininetauth::the_default_host_matches_windows)
 pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head, first: bool) -> Result<bool, Halt> {
-    let again = challenged(state, request, head)?;
+    let again = challenged(state, request, head, first)?;
     // 401 を待たずに付けた認証が断られて返す接続は、要求のハンドルが持ったまま他の要求に使わせない
     if !again && first && head.status == 401 && matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { auth, .. }, .. }) if auth.sent.is_some()) {
         state.exchanges.hold(request);
@@ -75,7 +75,7 @@ pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head, first
 }
 
 /// [`answered`] の、覚えへの写しと送り直すかの判断。
-fn challenged(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<bool, Halt> {
+fn challenged(state: &mut Sending<'_>, request: u32, head: &Head, first: bool) -> Result<bool, Halt> {
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let authority = plan.authority(state);
     let Some(Entry { node: Node::Request { auth, flags, .. }, .. }) = state.wire.handles.get(request) else { return Ok(false) };
@@ -100,6 +100,7 @@ fn challenged(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<bool
     let challenge = match choose(&values) {
         Offer::Use(challenge) => challenge,
         Offer::Unmeasured if has_login(state, request) => return Err(case(WininetCase::Authentication)),
+        Offer::Unsupported => return Ok(first),
         Offer::Unmeasured | Offer::Nothing => return Ok(false),
     };
     let space = Space { authority, method: challenge.method, realm: challenge.realm.clone() };
