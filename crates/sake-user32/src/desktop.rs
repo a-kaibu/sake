@@ -23,29 +23,10 @@ pub static APIS: [Api; 1] = [
 ];
 
 pub use sake_user32_core::window::DESKTOP;
-pub(super) use sake_user32_core::desktop_window::DESKTOP_STYLE;
 /// 最初のウィンドウのハンドル。
 const FIRST_HWND: u32 = 0x0001_0002;
-/// GWL_STYLE。
-const GWL_STYLE: u32 = (-16i32).cast_unsigned();
-/// GWL_EXSTYLE。
-const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 
 pub use sake_user32_core::monitors::screen_rect as desktop_rect;
-
-/// デスクトップの GetWindowLongA の番号 `index` の値。
-///
-/// # 契約
-/// - 拒む: GWL_STYLE・GWL_EXSTYLE の他 (Windows で測っていない) は `None`
-/// - 後: GWL_STYLE は WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN、GWL_EXSTYLE は 0 @kani(user_desktop_longs)
-#[must_use]
-pub const fn desktop_long(index: u32) -> Option<u32> {
-    match index {
-        GWL_STYLE => Some(DESKTOP_STYLE),
-        GWL_EXSTYLE => Some(0),
-        _ => None,
-    }
-}
 
 /// 状態を借りない処理の関数の借りる状態。
 pub(crate) const fn nothing(_: &mut Ctx<'_, '_, User>) {}
