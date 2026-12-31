@@ -9626,6 +9626,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "showchildren"
+about = "子を持つメニューつきの隠れたウィンドウを SW_SHOWNORMAL で見せるゲスト (`guest/showchildren.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "placechild"
+about = "子のウィンドウの GetWindowPlacement を問うゲスト (`guest/placechild.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -17394,6 +17408,12 @@ codepage = 1252
 [[guest]]
 name = "wicgifdemand"
 about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicexnest"
+about = "相互運用の IFD・XP の文字列・番号の順でない項目を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252
 
