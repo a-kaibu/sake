@@ -35,6 +35,8 @@ IMPORT BOOL WINAPI CreateProcessA(LPCSTR application, char *command, void *proce
 IMPORT LONG WINAPI SHGetFolderPathA(HANDLE owner, int folder, HANDLE token, DWORD flags, char *path);
 IMPORT LONG WINAPI SHGetKnownFolderPath(const DWORD *id, DWORD flags, HANDLE token, WCHAR **path);
 IMPORT void WINAPI CoTaskMemFree(void *memory);
+IMPORT LONG WINAPI SHGetSpecialFolderLocation(HANDLE owner, int folder, void **list);
+IMPORT BOOL WINAPI SHGetPathFromIDListA(const void *list, char *path);
 
 static const int FOLDERS[] = {0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0D, 0x0E, 0x11, 0x13, 0x15, 0x1B, 0x1D,
                               0x1E, 0x1F, 0x20, 0x21, 0x22, 0x27, 0x2F, 0x30, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3B, 0x3D};
@@ -62,7 +64,7 @@ static void write_path(const char *path) {
     int to = 0;
     while (path[from] != 0 && to < 290) {
         shown[to++] = path[from++];
-        if (to == 9 && shown[0] == 'C' && shown[3] == 'U' && shown[4] == 's' && shown[8] == '\\') {
+        if (to == 9 && shown[0] == 'C' && shown[3] == 'U' && shown[4] == 's' && shown[8] == '\\' && !(path[from] == 'P' && path[from + 1] == 'u')) {
             shown[to++] = 'U';
             while (path[from] != 0 && path[from] != '\\') {
                 from++;
@@ -73,13 +75,16 @@ static void write_path(const char *path) {
     put(shown);
 }
 
+static DWORD type_of;
+
 static void ask(const char *label, int folder) {
     char path[300];
     LONG hr;
     DWORD error;
     path[0] = 0;
     SetLastError(1234u);
-    hr = SHGetFolderPathA(NULL, folder, NULL, 0, path);
+    hr = SHGetFolderPathA(NULL, folder, NULL, type_of, path);
+    type_of = 0;
     error = GetLastError();
     put(label);
     put(" hr=");
@@ -132,6 +137,51 @@ static void known_first(int index) {
     ask("  fonts", 0x14);
 }
 
+static void marks(void) {
+    ask("  profile", 0x28);
+    ask("  documents", 0x05);
+    ask("  programdata", 0x23);
+    ask("  windows", 0x24);
+    ask("  fonts", 0x14);
+}
+
+static void created(int folder) {
+    ask("  create", folder | 0x8000);
+    marks();
+}
+
+static void defaulted(int folder) {
+    type_of = 1;
+    ask("  default", folder);
+    ask("  after.default", folder);
+    ask("  documents", 0x05);
+}
+
+static void located(int folder) {
+    void *list = NULL;
+    char path[300];
+    LONG hr;
+    DWORD error;
+    path[0] = 0;
+    SetLastError(1234u);
+    hr = SHGetSpecialFolderLocation(NULL, folder, &list);
+    error = GetLastError();
+    put("  located hr=");
+    put_hex((DWORD)hr);
+    put(" error=");
+    put_hex(error);
+    if (list != NULL) {
+        BOOL got = SHGetPathFromIDListA(list, path);
+        put(" got=");
+        put_hex((DWORD)got);
+        CoTaskMemFree(list);
+    }
+    put(" path=[");
+    write_path(path);
+    put("]\r\n");
+    ask("  documents", 0x05);
+}
+
 static void first(int folder) {
     ask("  ask", folder);
     ask("  again", folder);
@@ -179,6 +229,12 @@ void entry(void) {
             first(FOLDERS[number]);
         } else if (line_text[len - 1u] == 'd') {
             after_documents(FOLDERS[number]);
+        } else if (line_text[len - 1u] == 'c') {
+            created(FOLDERS[number]);
+        } else if (line_text[len - 1u] == 't') {
+            defaulted(FOLDERS[number]);
+        } else if (line_text[len - 1u] == 'l') {
+            located(FOLDERS[number]);
         } else if (line_text[len - 1u] == 'k') {
             known_first(number);
         } else {
@@ -201,6 +257,9 @@ void entry(void) {
         put("\r\n");
         run(command, at, i, 'f');
         run(command, at, i, 'd');
+        run(command, at, i, 'c');
+        run(command, at, i, 't');
+        run(command, at, i, 'l');
     }
     for (i = 0; i < IDCOUNT; i++) {
         put("known ");
