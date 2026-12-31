@@ -90,7 +90,7 @@ proptest! {
 proptest! {
     #[test]
     fn only_known_settings_are_read(name: u32, room: i32) {
-        prop_assert_eq!(level(name), match name { 0 => Some(Level::Internet), 1 => Some(Level::Socket), _ => None });
+        prop_assert_eq!(level(name), match name { 0 => Some(Level::Internet), 1 => Some(Level::Socket), 6 => Some(Level::Tcp), _ => None });
         prop_assert_eq!(setting(Level::Socket, name).is_some(), [2, 3, 4, 30, 38, 39].contains(&name));
         prop_assert_eq!(setting(Level::Internet, name), (name == 11).then_some(Setting::Reports));
         prop_assert_eq!(setting_length(Level::Socket, room, 1).ok(), (room >= 0).then(|| usize::try_from(room.min(4)).unwrap_or_default()));
@@ -120,4 +120,43 @@ proptest! {
 fn the_descriptor_flag_comes_back() {
     assert_eq!(receiving(0x4000_0040), Receiving { flags: 0x40, returned: 0x4000_0000 });
     assert_eq!(receiving(2), Receiving { flags: 2, returned: 0 });
+}
+
+proptest! {
+    #[test]
+    fn a_peer_without_credentials_is_nobody(peer in proptest::option::of(any::<(u32, u32, u32)>())) {
+        let record = peer_record(peer);
+        let (process, user, group) = peer.unwrap_or((0, u32::MAX, u32::MAX));
+        prop_assert_eq!(&record[..4], process.to_le_bytes());
+        prop_assert_eq!(&record[4..8], user.to_le_bytes());
+        prop_assert_eq!(&record[8..], group.to_le_bytes());
+    }
+
+    #[test]
+    fn the_peer_record_is_cut_to_the_room(room in any::<i32>()) {
+        match peer_length(room) {
+            Ok(length) => prop_assert!(room >= 0 && length <= 12 && (length == 12 || Ok(length) == usize::try_from(room))),
+            Err(error) => prop_assert!(room < 0 && error == Errno::Invalid),
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn tcp_settings_accept_what_linux_accepts(name in 0_u32..12, given in prop_oneof![-3_i32..132, 32_760_i32..32_775, any::<i32>()]) {
+        let known = TcpSetting::named(name);
+        prop_assert_eq!(known.is_some(), [1, 4, 5, 6].contains(&name));
+        prop_assert_eq!(setting(Level::Tcp, name), known.map(Setting::Tcp));
+        if let Some(setting) = known {
+            let most = if setting == TcpSetting::Probes { 127 } else { 32_767 };
+            let expected = if setting == TcpSetting::NoDelay {
+                Ok(u32::from(given != 0))
+            } else if (1..=most).contains(&given) {
+                Ok(given.unsigned_abs())
+            } else {
+                Err(Errno::Invalid)
+            };
+            prop_assert_eq!(setting.accepted(given), expected);
+        }
+    }
 }

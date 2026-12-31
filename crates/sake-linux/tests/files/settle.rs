@@ -16,6 +16,8 @@ enum Shown {
     Narrow,
     /// Arm64 の stat。
     Long,
+    /// x86-64 の stat。
+    Sixty,
     /// statx。変えた時刻を頼んだかも持つ。
     Extended { changes: bool },
     /// 今のディレクトリの名前。
@@ -37,6 +39,16 @@ fn shown(abi: Abi, line: &str) -> Shown {
             "291" => extended(),
             "17" => Shown::Current,
             "61" => Shown::Listing { wide: true },
+            _ => Shown::Whole,
+        };
+    }
+    if abi == Abi::X64 {
+        return match number {
+            "4" | "5" | "6" | "262" => Shown::Sixty,
+            "332" => extended(),
+            "79" => Shown::Current,
+            // (64 ビットの linux_dirent と linux_dirent64 は、番号と長さの位置が同じ)
+            "78" | "217" => Shown::Listing { wide: true },
             _ => Shown::Whole,
         };
     }
@@ -108,6 +120,7 @@ fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &
         Shown::Wide => 192,
         Shown::Narrow => 128,
         Shown::Long => 256,
+        Shown::Sixty => 288,
         Shown::Extended { .. } => 512,
     };
     // (途中で止まった実行の、最後の行)
@@ -150,8 +163,10 @@ fn settled(shown: Shown, line: &str, base: &str, numbers: &mut Numbers, ticks: &
             bytes[0..4].fill(0);
             bytes[32..56].chunks_mut(8).for_each(|field| ticks.rank(field, 4));
         }
-        Shown::Long => {
-            numbers.rename(bytes[17] & 0xF0 == 0x10, &mut bytes[8..16]);
+        Shown::Long | Shown::Sixty => {
+            // (mode の位置は CPU で違う。番号と時刻の位置は同じ)
+            let mode = if shown == Shown::Long { 17 } else { 25 };
+            numbers.rename(bytes[mode] & 0xF0 == 0x10, &mut bytes[8..16]);
             bytes[0..8].fill(0);
             bytes[72..120].chunks_mut(16).for_each(|field| ticks.rank(field, 8));
         }

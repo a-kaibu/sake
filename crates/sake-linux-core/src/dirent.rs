@@ -9,6 +9,8 @@ pub enum Layout {
     Wide,
     /// i386 の linux_dirent: 番号・次の位置が 32 ビットで、種類は並びの最後のバイト。
     Narrow,
+    /// 64 ビットの linux_dirent: 番号・次の位置が 64 ビットで、種類は並びの最後のバイト。
+    Long,
 }
 
 /// 名前の種類 (`d_type`)。
@@ -72,7 +74,7 @@ impl Record {
     ///
     /// # 契約
     /// - 拒む: 番号が狭い形の欄に収まらなければ EOVERFLOW
-    /// - 後: 番号・長さ・種類・名前・次の位置の欄。初めの名前なら、次の位置の欄に、まずその名前の位置を書く。長さは、広い形は 8、狭い形は 4 の倍数 @test(listing_into_little_room_matches_linux) @test(sake-linux-core dirent::tests::records_can_be_read_back)
+    /// - 後: 番号・長さ・種類・名前・次の位置の欄。初めの名前なら、次の位置の欄に、まずその名前の位置を書く。長さは、64 ビットの欄の形は 8、狭い形は 4 の倍数 @test(listing_into_little_room_matches_linux) @test(sake-linux-core dirent::tests::records_can_be_read_back)
     ///
     /// # Errors
     ///
@@ -81,7 +83,7 @@ impl Record {
         let number = listed.number;
         let kind = vec![listed.kind.value()];
         let place = |place: i64| match layout {
-            Layout::Wide => (8, place.to_le_bytes().to_vec()),
+            Layout::Wide | Layout::Long => (8, place.to_le_bytes().to_vec()),
             Layout::Narrow => (4, low(place.cast_unsigned())),
         };
         // (前の名前の「次の位置」を書く所で、前が無ければ自分の欄に当たる)
@@ -91,6 +93,11 @@ impl Record {
                 let len = listed.name.len().saturating_add(20).next_multiple_of(8);
                 fields.extend([(0, number.to_le_bytes().to_vec()), (16, half(len)), (18, kind)]);
                 (len, 19)
+            }
+            Layout::Long => {
+                let len = listed.name.len().saturating_add(20).next_multiple_of(8);
+                fields.extend([(0, number.to_le_bytes().to_vec()), (16, half(len)), (len.saturating_sub(1), kind)]);
+                (len, 18)
             }
             Layout::Narrow => {
                 let len = listed.name.len().saturating_add(12).next_multiple_of(4);

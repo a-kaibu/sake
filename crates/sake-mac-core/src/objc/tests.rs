@@ -159,6 +159,7 @@ proptest! {
             prop_assert_eq!(runtime.meta(at(number)), Some(meta(number)));
             let named = definition(&plan, number);
             prop_assert_eq!(runtime.name(at(number)), named.name.as_slice());
+            prop_assert_eq!(runtime.named(&named.name).map(|found| runtime.name(found)), Some(named.name.as_slice()));
 
             // インスタンス変数は、揃っていて、上のクラスより後ろで、大きさの中
             let definition = definition(&plan, number);

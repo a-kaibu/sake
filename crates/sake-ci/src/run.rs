@@ -110,7 +110,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
     }
     // 本物の Linux と比べる試験は、musl を結合したゲストを rustc で作る。
     if picks(&chosen, |binary| binary == "sake-linux::native") {
-        run(Command::new("rustup").args(["target", "add", "i686-unknown-linux-musl"]))?;
+        run(Command::new("rustup").args(["target", "add", "i686-unknown-linux-musl", "x86_64-unknown-linux-musl"]))?;
     }
     let wasm = node::prepared(&chosen)?;
     // 変えた所の作り直しでは、LLVM が sake を最適化するのが一番長い。全ての試験を走らせるときだけ最適化する。

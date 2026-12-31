@@ -425,6 +425,46 @@ static void panel(HWND host) {
     DestroyWindow(rebar);
 }
 
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
+IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT void *WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, void *dc);
+IMPORT void *WINAPI CreateRectRgn(int left, int top, int right, int bottom);
+IMPORT BOOL WINAPI DeleteObject(void *object);
+IMPORT DWORD WINAPI SetPixel(void *dc, int x, int y, DWORD color);
+IMPORT DWORD WINAPI GetPixel(void *dc, int x, int y);
+
+/* 見える欄に描画のメッセージを送り、答えと親への知らせを書く (7-Zip File Manager のパスの欄は描き直される)。 */
+static void painted(const unsigned short *parent_class, HINSTANCE instance) {
+    HWND window;
+    HWND ex;
+    void *dc;
+    void *region;
+
+    put("== painted\r\n");
+    window = CreateWindowExW(0, parent_class, 0, 0x00CF0000u, 40, 40, 400, 200, 0, 0, instance, 0);
+    ex = CreateWindowExW(0, EX_CLASS, 0, 0x50800042u, 0, 0, 100, 620, window, (HMENU)11, instance, 0);
+    ShowWindow(window, 5);
+    UpdateWindow(window);
+    logging = 1;
+    put_value("ncpaint.whole", (DWORD)SendMessageW(ex, 0x85u, 1, 0));
+    put("\r\n");
+    region = CreateRectRgn(0, 0, 20, 10);
+    put_value("ncpaint.region", (DWORD)SendMessageW(ex, 0x85u, (WPARAM)region, 0));
+    put("\r\n");
+    DeleteObject(region);
+    dc = GetDC(ex);
+    SetPixel(dc, 50, 2, 0x00FF00FFu);
+    put_value("erase", (DWORD)SendMessageW(ex, 0x14u, (WPARAM)dc, 0));
+    put_value(" pixel", (DWORD)GetPixel(dc, 50, 2));
+    put("\r\n");
+    ReleaseDC(ex, dc);
+    put_value("paint", (DWORD)SendMessageW(ex, 0xFu, 0, 0));
+    put("\r\n");
+    logging = 0;
+    DestroyWindow(window);
+}
+
 static void run(void) {
     static const DWORD controls[2] = {8, 0x604};
     static struct {
@@ -452,4 +492,5 @@ static void run(void) {
     host = CreateWindowExW(0, PARENT_CLASS, 0, 0x50000000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
     panel(host);
     DestroyWindow(owner);
+    painted(PARENT_CLASS, window_class.instance);
 }

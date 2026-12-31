@@ -123,7 +123,7 @@ fn word(store: &Store<()>, memory: Memory, at: usize) -> Outcome<u32> {
 fn world() -> Outcome<World> {
     let engine = Engine::default();
     let mut store = Store::new(&engine, ());
-    let state = Memory::new(&mut store, MemoryType::new(1, None)).map_err(|error| format!("{error:?}"))?;
+    let state = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).map_err(|error| format!("{error:?}"))?;
     let guest = Memory::new(&mut store, MemoryType::new(1, None)).map_err(|error| format!("{error:?}"))?;
     state.data_mut(&mut store).fill(STALE);
     let end = AT.checked_add(STATE_LEN).ok_or("範囲があふれる")?;

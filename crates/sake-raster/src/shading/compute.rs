@@ -180,6 +180,10 @@ impl super::run::Sampling for Unsampled {
     fn sample(&self, _: usize, _: usize, _: &super::run::Register, _: super::run::Level<'_>, _: Option<&super::run::Lane>) -> super::run::Register {
         [NONE; PARTS]
     }
+
+    fn texel(&self, _: usize, _: &super::run::Register) -> super::run::Register {
+        [NONE; PARTS]
+    }
 }
 
 #[cfg(test)]

@@ -173,7 +173,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならない先頭 @test(memory_calls_match_linux)
     pub(super) fn free(&self, bytes: u64) -> Option<u64> {
         let areas = self.layout.areas.as_slice();
-        highest_gap(areas, &(SEARCH_LOWEST..self.layout.abi.mmap_base()), Wanted { len: bytes, gap: GUARD_GAP }).or_else(|| lowest_gap(areas, &(self.layout.abi.bottom_up_base()..self.layout.abi.task_end()), Wanted { len: bytes, gap: GUARD_GAP }))
+        highest_gap(areas, &(SEARCH_LOWEST..self.layout.top), Wanted { len: bytes, gap: GUARD_GAP }).or_else(|| lowest_gap(areas, &(self.layout.abi.bottom_up_base()..self.layout.abi.task_end()), Wanted { len: bytes, gap: GUARD_GAP }))
     }
 
     /// 望む番地 `hint` (0 なら無し) から、`bytes` バイトを置く番地を決める。`private` は、このプロセスだけのページか。

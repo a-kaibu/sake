@@ -139,6 +139,7 @@ sake-tty-core = { path = "crates/sake-tty-core" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }
 sake-user32-core = { path = "crates/sake-user32-core" }
+sake-usp10-calls = { path = "crates/sake-usp10-calls" }
 sake-usp10-core = { path = "crates/sake-usp10-core" }
 sake-uxtheme-core = { path = "crates/sake-uxtheme-core" }
 sake-variant = { path = "crates/sake-variant" }

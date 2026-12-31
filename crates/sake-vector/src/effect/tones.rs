@@ -1,5 +1,5 @@
-//! 一つの入力の画素ごとに色を変えるエフェクト (彩度、透明度、反転、灰色、色相の回転)。式は Windows 実機の画素
-//! (guest/d2dfilter.golden、guest/d2dtone.golden) の全てに合う。
+//! 一つの入力の画素ごとに色を変えるエフェクト (彩度、透明度、反転、灰色、色相の回転、透けの掛け外し)。式は Windows 実機の画素
+//! (guest/d2dfilter.golden、d2dtone.golden、d2dtransfer.golden) の全てに合う。
 
 use sake_save::Save;
 
@@ -29,6 +29,10 @@ pub enum Tone {
     Grayscale,
     /// 色相を度の角だけ回す。
     Hue(Real),
+    /// 色に透けを掛ける。
+    Premultiply,
+    /// 色を透けで割る。透けが 0 の色は 0。
+    Unpremultiply,
 }
 
 /// バイトを 0 から 1 の数にする。
@@ -70,6 +74,11 @@ impl Tone {
         let color = [unit(red), unit(green), unit(blue)];
         let rows = match self {
             Tone::Opacity(amount) => return pixel.map(|held| byte(share(unit(held) * amount))),
+            Tone::Premultiply => return [byte(unit(blue) * unit(alpha)), byte(unit(green) * unit(alpha)), byte(unit(red) * unit(alpha)), alpha],
+            Tone::Unpremultiply => {
+                let straight = |held: u8| if alpha == 0 { 0 } else { byte(share(unit(held) / unit(alpha))) };
+                return [straight(blue), straight(green), straight(red), alpha];
+            }
             Tone::Invert => return [alpha.saturating_sub(blue), alpha.saturating_sub(green), alpha.saturating_sub(red), alpha],
             Tone::Grayscale => [GRAY.map(Real::of); 3],
             Tone::Saturation(amount) => {

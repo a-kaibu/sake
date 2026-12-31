@@ -118,7 +118,7 @@ fn files_tell_their_own_palette() {
 #[test]
 fn files_tell_their_extras() {
     let of = |data: &[u8]| File::read(data).unwrap().extras;
-    let extras = |profile, thumbnail| Extras { profile, thumbnail };
+    let profiled = Extras { profile: true };
     for name in ["bmp", "gif", "png", "jpeg"] {
         assert_eq!(of(&guest_file(name)), Extras::default(), "{name}");
     }
@@ -127,9 +127,8 @@ fn files_tell_their_extras() {
         data.splice(at..at, more.iter().copied());
         of(&data)
     };
-    assert_eq!(with("png", 33, b"\0\0\0\x01iCCP\0\0\0\0\0"), extras(true, false));
-    assert_eq!(with("jpeg", 2, b"\xff\xe2\0\x0eICC_PROFILE\0"), extras(true, false));
-    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x07Exif\0"), extras(true, true));
-    assert_eq!(with("jpeg", 2, b"\xff\xe0\0\x07JFXX\0"), extras(false, true));
+    assert_eq!(with("png", 33, b"\0\0\0\x01iCCP\0\0\0\0\0"), profiled);
+    assert_eq!(with("jpeg", 2, b"\xff\xe2\0\x0eICC_PROFILE\0"), profiled);
+    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x07Exif\0"), profiled);
     assert_eq!(with("jpeg", 2, b"\xff\xe1\0\x07http\0"), Extras::default());
 }

@@ -29,7 +29,7 @@ mod wide_host {
     fn world() -> World {
         let engine = Engine::default();
         let mut store = Store::new(&engine, Vec::new());
-        let [state, guest] = [(); 2].map(|()| Memory::new(&mut store, MemoryType::new(1, None)).unwrap());
+        let [state, guest] = [sake_wasm::abi::STATE_PAGES, 1].map(|pages| Memory::new(&mut store, MemoryType::new(pages, None)).unwrap());
         state.data_mut(&mut store).fill(STALE);
         World { store, engine, state, guest }
     }

@@ -41,6 +41,10 @@ pub(super) fn code(fault: Fault) -> u32 {
         Fault::Overflow => 0x8007_0216,
         Fault::Memory => 0x8007_000e,
         Fault::Range => 0x8898_2f05,
+        Fault::MetadataHeader => 0x8898_2f63,
+        Fault::MetadataShape => 0x8898_2f8f,
+        Fault::Failed => 0x8000_4005,
+        Fault::Interface => 0x8000_4002,
     }
 }
 

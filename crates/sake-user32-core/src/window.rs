@@ -114,6 +114,8 @@ pub struct Window {
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
     pub children: Vec<Hwnd>,
+    /// SetParent で子になる前の持ち主。GW_OWNER は子になった後もこれを答える (guest/restylechild.golden の reparented)。
+    pub kept_owner: Option<Hwnd>,
 }
 
 // どのウィンドウもこの大きさを持ち、ウィンドウの表の節は十一個分をまとめて取るので、欄を足して大きくすると、ウィンドウを作る全ての実行の
@@ -138,6 +140,6 @@ impl Window {
 impl From<NewWindow> for Window {
     fn from(new: NewWindow) -> Self {
         let NewWindow { atom, thread, proc_addr, style, ex_style, instance, window, text, life, family, children, client, visible } = new;
-        Self { atom, thread, proc_addr, style, ex_style, instance, window, seat: Seat { client, visible }, text, life, family, children }
+        Self { atom, thread, proc_addr, style, ex_style, instance, window, seat: Seat { client, visible }, text, life, family, children, kept_owner: None }
     }
 }

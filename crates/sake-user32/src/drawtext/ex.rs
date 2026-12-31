@@ -31,7 +31,7 @@ type Args = (Hdc, Va, DataLength, Va, Flags, Va);
 
 /// A 版か W 版か。
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Width {
+pub(super) enum Width {
     Ansi,
     Wide,
 }
@@ -51,7 +51,7 @@ impl Width {
 /// # 契約
 /// - 拒む: 読めないか長すぎる文字列、932 の ASCII でない A 版の文字列なら `End`
 /// - 後: 長さが -1 なら 0 の前まで、他は長さの分 @test(sake::guests drawtextex::the_default_host_matches_windows)
-fn units(ctx: &mut Ctx<'_, '_, User>, width: Width, text: u32, count: u32) -> Result<Vec<u16>, End> {
+pub(super) fn units(ctx: &mut Ctx<'_, '_, User>, width: Width, text: u32, count: u32) -> Result<Vec<u16>, End> {
     match width {
         Width::Wide => read_text(ctx, text, count),
         Width::Ansi => {

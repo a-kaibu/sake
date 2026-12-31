@@ -1,100 +1,65 @@
-//! 今の値を変える関数 (glColor・glNormal・glIndex・glEdgeFlag)。型の違う形は、成分の倍率 ([`Component`]) だけが違う。
+//! 今の値を変える関数 (glColor・glNormal・glIndex・glEdgeFlag) の表。
 
-use sake_gl::command::Command;
-use sake_gl::component::Component;
+use sake_gl::setters::current;
 
 use sake::win::api::{Api, api};
-use sake::win::args::Shade;
 
-use super::commands::{Behind, Do};
+use super::view::view;
 
 /// 今の値を変える関数。
 pub static APIS: [Api; 54] = [
-    api!(Opengl32, "glColor3b", Do(color3::<i8>)),
-    api!(Opengl32, "glColor3bv", Behind(color3::<i8>)),
-    api!(Opengl32, "glColor3d", Do(color3::<f64>)),
-    api!(Opengl32, "glColor3dv", Behind(color3::<f64>)),
-    api!(Opengl32, "glColor3f", Do(color3::<f32>)),
-    api!(Opengl32, "glColor3fv", Behind(color3::<f32>)),
-    api!(Opengl32, "glColor3i", Do(color3::<i32>)),
-    api!(Opengl32, "glColor3iv", Behind(color3::<i32>)),
-    api!(Opengl32, "glColor3s", Do(color3::<i16>)),
-    api!(Opengl32, "glColor3sv", Behind(color3::<i16>)),
-    api!(Opengl32, "glColor3ub", Do(color3::<u8>)),
-    api!(Opengl32, "glColor3ubv", Behind(color3::<u8>)),
-    api!(Opengl32, "glColor3ui", Do(|shade: [Shade; 3]| color3(shade.map(|part| part.0)))),
-    api!(Opengl32, "glColor3uiv", Behind(color3::<u32>)),
-    api!(Opengl32, "glColor3us", Do(color3::<u16>)),
-    api!(Opengl32, "glColor3usv", Behind(color3::<u16>)),
-    api!(Opengl32, "glColor4b", Do(color4::<i8>)),
-    api!(Opengl32, "glColor4bv", Behind(color4::<i8>)),
-    api!(Opengl32, "glColor4d", Do(color4::<f64>)),
-    api!(Opengl32, "glColor4dv", Behind(color4::<f64>)),
-    api!(Opengl32, "glColor4f", Do(color4::<f32>)),
-    api!(Opengl32, "glColor4fv", Behind(color4::<f32>)),
-    api!(Opengl32, "glColor4i", Do(color4::<i32>)),
-    api!(Opengl32, "glColor4iv", Behind(color4::<i32>)),
-    api!(Opengl32, "glColor4s", Do(color4::<i16>)),
-    api!(Opengl32, "glColor4sv", Behind(color4::<i16>)),
-    api!(Opengl32, "glColor4ub", Do(color4::<u8>)),
-    api!(Opengl32, "glColor4ubv", Behind(color4::<u8>)),
-    api!(Opengl32, "glColor4ui", Do(|shade: [Shade; 4]| color4(shade.map(|part| part.0)))),
-    api!(Opengl32, "glColor4uiv", Behind(color4::<u32>)),
-    api!(Opengl32, "glColor4us", Do(color4::<u16>)),
-    api!(Opengl32, "glColor4usv", Behind(color4::<u16>)),
-    api!(Opengl32, "glEdgeFlag", Do(|[edge]: [u8; 1]| Command::Edge(edge))),
-    api!(Opengl32, "glEdgeFlagv", Behind(|[edge]: [u8; 1]| Command::Edge(edge))),
-    api!(Opengl32, "glIndexd", Do(index::<f64>)),
-    api!(Opengl32, "glIndexdv", Behind(index::<f64>)),
-    api!(Opengl32, "glIndexf", Do(index::<f32>)),
-    api!(Opengl32, "glIndexfv", Behind(index::<f32>)),
-    api!(Opengl32, "glIndexi", Do(index::<i32>)),
-    api!(Opengl32, "glIndexiv", Behind(index::<i32>)),
-    api!(Opengl32, "glIndexs", Do(index::<i16>)),
-    api!(Opengl32, "glIndexsv", Behind(index::<i16>)),
-    api!(Opengl32, "glIndexub", Do(index::<u8>)),
-    api!(Opengl32, "glIndexubv", Behind(index::<u8>)),
-    api!(Opengl32, "glNormal3b", Do(normal::<i8>)),
-    api!(Opengl32, "glNormal3bv", Behind(normal::<i8>)),
-    api!(Opengl32, "glNormal3d", Do(normal::<f64>)),
-    api!(Opengl32, "glNormal3dv", Behind(normal::<f64>)),
-    api!(Opengl32, "glNormal3f", Do(normal::<f32>)),
-    api!(Opengl32, "glNormal3fv", Behind(normal::<f32>)),
-    api!(Opengl32, "glNormal3i", Do(normal::<i32>)),
-    api!(Opengl32, "glNormal3iv", Behind(normal::<i32>)),
-    api!(Opengl32, "glNormal3s", Do(normal::<i16>)),
-    api!(Opengl32, "glNormal3sv", Behind(normal::<i16>)),
+    api!(Opengl32, "glColor3b", narrow pure(view) current::color3::<i8>),
+    api!(Opengl32, "glColor3bv", narrow pure(view) current::color3_at::<i8>),
+    api!(Opengl32, "glColor3d", narrow pure(view) current::color3::<f64>),
+    api!(Opengl32, "glColor3dv", narrow pure(view) current::color3_at::<f64>),
+    api!(Opengl32, "glColor3f", narrow pure(view) current::color3::<f32>),
+    api!(Opengl32, "glColor3fv", narrow pure(view) current::color3_at::<f32>),
+    api!(Opengl32, "glColor3i", narrow pure(view) current::color3::<i32>),
+    api!(Opengl32, "glColor3iv", narrow pure(view) current::color3_at::<i32>),
+    api!(Opengl32, "glColor3s", narrow pure(view) current::color3::<i16>),
+    api!(Opengl32, "glColor3sv", narrow pure(view) current::color3_at::<i16>),
+    api!(Opengl32, "glColor3ub", narrow pure(view) current::color3::<u8>),
+    api!(Opengl32, "glColor3ubv", narrow pure(view) current::color3_at::<u8>),
+    api!(Opengl32, "glColor3ui", narrow pure(view) current::color3::<u32>),
+    api!(Opengl32, "glColor3uiv", narrow pure(view) current::color3_at::<u32>),
+    api!(Opengl32, "glColor3us", narrow pure(view) current::color3::<u16>),
+    api!(Opengl32, "glColor3usv", narrow pure(view) current::color3_at::<u16>),
+    api!(Opengl32, "glColor4b", narrow pure(view) current::color4::<i8>),
+    api!(Opengl32, "glColor4bv", narrow pure(view) current::color4_at::<i8>),
+    api!(Opengl32, "glColor4d", narrow pure(view) current::color4::<f64>),
+    api!(Opengl32, "glColor4dv", narrow pure(view) current::color4_at::<f64>),
+    api!(Opengl32, "glColor4f", narrow pure(view) current::color4::<f32>),
+    api!(Opengl32, "glColor4fv", narrow pure(view) current::color4_at::<f32>),
+    api!(Opengl32, "glColor4i", narrow pure(view) current::color4::<i32>),
+    api!(Opengl32, "glColor4iv", narrow pure(view) current::color4_at::<i32>),
+    api!(Opengl32, "glColor4s", narrow pure(view) current::color4::<i16>),
+    api!(Opengl32, "glColor4sv", narrow pure(view) current::color4_at::<i16>),
+    api!(Opengl32, "glColor4ub", narrow pure(view) current::color4::<u8>),
+    api!(Opengl32, "glColor4ubv", narrow pure(view) current::color4_at::<u8>),
+    api!(Opengl32, "glColor4ui", narrow pure(view) current::color4::<u32>),
+    api!(Opengl32, "glColor4uiv", narrow pure(view) current::color4_at::<u32>),
+    api!(Opengl32, "glColor4us", narrow pure(view) current::color4::<u16>),
+    api!(Opengl32, "glColor4usv", narrow pure(view) current::color4_at::<u16>),
+    api!(Opengl32, "glEdgeFlag", narrow pure(view) current::edge_flag),
+    api!(Opengl32, "glEdgeFlagv", narrow pure(view) current::edge_flag_at),
+    api!(Opengl32, "glIndexd", narrow pure(view) current::color_index::<f64>),
+    api!(Opengl32, "glIndexdv", narrow pure(view) current::color_index_at::<f64>),
+    api!(Opengl32, "glIndexf", narrow pure(view) current::color_index::<f32>),
+    api!(Opengl32, "glIndexfv", narrow pure(view) current::color_index_at::<f32>),
+    api!(Opengl32, "glIndexi", narrow pure(view) current::color_index::<i32>),
+    api!(Opengl32, "glIndexiv", narrow pure(view) current::color_index_at::<i32>),
+    api!(Opengl32, "glIndexs", narrow pure(view) current::color_index::<i16>),
+    api!(Opengl32, "glIndexsv", narrow pure(view) current::color_index_at::<i16>),
+    api!(Opengl32, "glIndexub", narrow pure(view) current::color_index::<u8>),
+    api!(Opengl32, "glIndexubv", narrow pure(view) current::color_index_at::<u8>),
+    api!(Opengl32, "glNormal3b", narrow pure(view) current::normal3::<i8>),
+    api!(Opengl32, "glNormal3bv", narrow pure(view) current::normal3_at::<i8>),
+    api!(Opengl32, "glNormal3d", narrow pure(view) current::normal3::<f64>),
+    api!(Opengl32, "glNormal3dv", narrow pure(view) current::normal3_at::<f64>),
+    api!(Opengl32, "glNormal3f", narrow pure(view) current::normal3::<f32>),
+    api!(Opengl32, "glNormal3fv", narrow pure(view) current::normal3_at::<f32>),
+    api!(Opengl32, "glNormal3i", narrow pure(view) current::normal3::<i32>),
+    api!(Opengl32, "glNormal3iv", narrow pure(view) current::normal3_at::<i32>),
+    api!(Opengl32, "glNormal3s", narrow pure(view) current::normal3::<i16>),
+    api!(Opengl32, "glNormal3sv", narrow pure(view) current::normal3_at::<i16>),
 ];
-
-/// 不透明な色。
-///
-/// # 契約
-/// - 後: 成分に倍率を掛け、アルファが 1 の色 @test(sake::guests glset::the_default_host_matches_windows)
-fn color3<T: Component>(color: [T; 3]) -> Command {
-    let [red, green, blue] = color.map(Component::color);
-    Command::Color([red, green, blue, 1.0])
-}
-
-/// 色。
-///
-/// # 契約
-/// - 後: 成分に倍率を掛けた色 @test(sake::guests glset::the_default_host_matches_windows)
-fn color4<T: Component>(color: [T; 4]) -> Command {
-    Command::Color(color.map(Component::color))
-}
-
-/// 法線。
-///
-/// # 契約
-/// - 後: 成分に倍率を掛けた法線 @test(sake::guests glset::the_default_host_matches_windows)
-fn normal<T: Component>(normal: [T; 3]) -> Command {
-    Command::Normal(normal.map(Component::normal))
-}
-
-/// 色の番号。
-///
-/// # 契約
-/// - 後: 同じ値の番号 @test(sake::guests glset::the_default_host_matches_windows)
-fn index<T: Component>([value]: [T; 1]) -> Command {
-    Command::Index(value.number())
-}

@@ -55,7 +55,7 @@ fn wic_refusals_are_failures() {
 #[kani::proof]
 #[kani::unwind(2)]
 fn wic_faults_are_failures() {
-    const FAULTS: [Fault; 10] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing, Fault::Range];
+    const FAULTS: [Fault; 14] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing, Fault::Range, Fault::MetadataHeader, Fault::MetadataShape, Fault::Failed, Fault::Interface];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < FAULTS.len() && b < FAULTS.len());
     let (one, other) = (code(faulted(FAULTS[a])), code(faulted(FAULTS[b])));

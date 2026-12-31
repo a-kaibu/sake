@@ -15,10 +15,9 @@ mod tests;
 pub mod blends;
 pub mod colors;
 pub mod shapes;
+pub mod spread;
 pub mod tones;
-
-/// 一バイトの最も大きい値。
-const FULL: Real = Real::of(255.0);
+pub mod transfer;
 
 /// `image` の全ての画素を `change` にかけた、同じ大きさの画。
 fn mapped(image: &Image, change: impl Fn(Pixel) -> Pixel) -> Image {
@@ -49,6 +48,12 @@ fn zipped(colors::Pair { first, second }: colors::Pair<'_>, join: impl Fn(Pixel,
     Some(made)
 }
 
+/// 透けを掛けた画素 (青、緑、赤、透け) の透けと、透けで割った赤、緑、青 (透けが 0 の色は 0)。
+fn parted(pixel: Pixel) -> (Real, [Real; 3]) {
+    let [blue, green, red, alpha] = pixel.map(tones::unit);
+    (alpha, [red, green, blue].map(|held| if alpha.is_zero() { Real::ZERO } else { held / alpha }))
+}
+
 /// ColorMatrix の 5 行 4 列の行列。行は赤、緑、青、透け、定数の順で、列は出力の赤、緑、青、透け。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Recolor(pub [[Real; 4]; 5]);
@@ -76,9 +81,8 @@ impl Recolor {
     /// - 後: 色を変えない行列は画素を変えない。透けが 0 の行列の答えは透けた黒 @test(sake_vector::effect::tests::identity_keeps_premultiplied_pixels) @test(sake::guests d2deffect::the_default_host_matches_windows)
     #[must_use]
     pub fn applied(&self, pixel: Pixel) -> Pixel {
-        let [blue, green, red, alpha] = pixel.map(|held| Real::from_int(i32::from(held)) / FULL);
-        let straight = |held: Real| if alpha.is_zero() { Real::ZERO } else { held / alpha };
-        let input = [straight(red), straight(green), straight(blue), alpha, Real::ONE];
+        let (alpha, [red, green, blue]) = parted(pixel);
+        let input = [red, green, blue, alpha, Real::ONE];
         let mut output = [Real::ZERO; 4];
         for (value, row) in input.iter().zip(&self.0) {
             for (sum, weight) in output.iter_mut().zip(row) {

@@ -63,7 +63,7 @@ fn gl_command_current() {
     assert!(context.apply(&mut Shared::default(), &Command::Edge(edge)) == Ok(()));
     let current = context.groups.current;
     assert!(current.color.map(f32::to_bits) == color.map(f32::to_bits));
-    assert!(current.coords.map(f32::to_bits) == color.map(f32::to_bits));
+    assert!(current.coords[0].map(f32::to_bits) == color.map(f32::to_bits));
     assert!(current.normal.map(f32::to_bits) == [x, y, z].map(f32::to_bits));
     assert!(current.index.to_bits() == w.to_bits() && current.edge == edge);
     let (pair, answer) = done(&Command::PolygonOffset([x, y]));

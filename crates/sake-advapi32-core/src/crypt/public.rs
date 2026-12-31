@@ -7,6 +7,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
+use super::provider::Suite;
 use super::state::{AnyKey, Held};
 use super::{Crypto, Receiver, Room, Stop, TRUE, finish, length_of, refusal, unmeasured};
 use crate::cases::Advapi32Case;
@@ -29,10 +30,10 @@ fn refused_key(refused: Refused) -> Stop {
 /// `CryptImportKey(提供者, 並び, 大きさ, 包んだ鍵, 旗, 受け取り先)`。
 ///
 /// # 契約
-/// - 拒む: 開いていない提供者、鍵で包んだ並び、[`RsaPublic::import`] の測っていない並びと旗
+/// - 拒む: 開いていない提供者、Base の提供者の長すぎる鍵交換の鍵でない読み込み、鍵で包んだ並び、[`RsaPublic::import`] の測っていない並びと旗
 /// - 後: 公開鍵のハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にする。提供者・並び・大きさ 0・
-///   受け取り先の NULL は ERROR_INVALID_PARAMETER で、並びと旗の断りはその番号で FALSE (受け取り先は変えない)
-///   @test(an_exported_key_imports_again) @test(sake::guests cryptrsa::the_default_host_matches_windows)
+///   受け取り先の NULL は ERROR_INVALID_PARAMETER で、並びと旗の断りはその番号で FALSE (受け取り先は変えない)。Base の提供者は 1024 ビットより長い鍵交換の鍵を NTE_BAD_LEN で断る
+///   @test(an_exported_key_imports_again) @test(sake::guests cryptrsa::the_default_host_matches_windows) @test(sake::guests cryptaessig::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
@@ -43,7 +44,7 @@ pub fn crypt_import_key(crypto: Crypto<'_>, args: (Hcrypt, Va, Capacity, Hcrypt,
 
 /// [`crypt_import_key`] の中身。
 fn import(mut crypto: Crypto<'_>, (provider, data, size, unwrap, flags, out): (Hcrypt, Va, Capacity, Hcrypt, Flags, WordOut)) -> Result<Answer, Stop> {
-    crypto.state.provider(provider)?;
+    let suite = crypto.state.provider(provider)?;
     if data.get() == 0 || size.0 == 0 || out.at().get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
@@ -52,7 +53,15 @@ fn import(mut crypto: Crypto<'_>, (provider, data, size, unwrap, flags, out): (H
     }
     import_flags(flags.0).map_err(refused_key)?;
     let blob = crypto.bytes(data, size.0)?;
-    let key = RsaPublic::import(&blob).map_err(refused_key)?;
+    let key = RsaPublic::import(&blob);
+    if suite == Suite::Base {
+        // Base の提供者は、長すぎる鍵交換の鍵を断ることだけを測った。
+        return Err(match key {
+            Ok(key) if suite.too_long(key.algorithm, key.bits) => Stop::Told(WinError::BAD_LEN),
+            Ok(_) | Err(_) => unmeasured(Advapi32Case::ProviderKey),
+        });
+    }
+    let key = key.map_err(refused_key)?;
     crypto.hand_out_first(out, Held::PublicKey { provider: provider.0, key })
 }
 
@@ -125,7 +134,7 @@ type Verify = (Hcrypt, Va, Capacity, Hcrypt, Va, Flags);
 /// `CryptVerifySignatureA(ハッシュ, 署名, 大きさ, 鍵, 説明, 旗)` と `CryptVerifySignatureW`。説明は NULL だけを受けるので、文字の幅に依らない。
 ///
 /// # 契約
-/// - 拒む: 開いていないハッシュと鍵、RC4 の鍵、説明、測っていない旗
+/// - 拒む: 開いていないハッシュと鍵、RC4 の鍵、説明、測っていない旗、Base の提供者と、種類の違う提供者のハッシュと鍵
 /// - 後: ハッシュを終わらせて (値を取り出して) 署名が合えば TRUE (最後のエラーは変えない)、合わなければ NTE_BAD_SIGNATURE で
 ///   FALSE。署名の NULL は ERROR_INVALID_PARAMETER @test(a_signature_verifies_through_every_handle) @test(sake::guests cryptrsa::the_default_host_matches_windows)
 ///
@@ -138,6 +147,7 @@ pub fn crypt_verify_signature(crypto: Crypto<'_>, args: Verify) -> Result<Answer
 
 /// [`crypt_verify_signature`] の中身。
 fn verify(mut crypto: Crypto<'_>, (hash, signature, size, key, description, flags): Verify) -> Result<Answer, Stop> {
+    crypto.state.verifying(hash, key)?;
     let named = crypto.state.hash(hash)?.1.algorithm().hash();
     let public = match crypto.state.key(key)? {
         AnyKey::Public(public) => public.clone(),

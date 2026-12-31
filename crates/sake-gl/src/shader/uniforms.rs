@@ -9,6 +9,7 @@ use sake_save::Save;
 
 use super::Shaders;
 use super::places::{located, targeted};
+use crate::state::IMAGE_UNITS;
 use crate::context::Context;
 use crate::error::GlError;
 use crate::shared::Shared;
@@ -165,6 +166,10 @@ impl Shaders {
         };
         if fixed(name) || !fits || (length.is_none() && count > 1) {
             return Err(GlError::InvalidOperation);
+        }
+        // 単位の外の番号は、何も置かずに誤りにする。
+        if *kind == Kind::Sampler2D && put.words.iter().take(count.min(target.left)).any(|&word| word >= IMAGE_UNITS) {
+            return Err(GlError::InvalidValue);
         }
         let size = usize::from(kind.components());
         let mut made = Vec::new();

@@ -50,8 +50,8 @@ impl Shelf {
     }
 
     /// `dll` の関数の表。土台の表と、`dll` の葉の全ての表。実行に入れていない葉の DLL なら葉の表は無い。
-    fn tables(self, dll: Dll) -> Vec<&'static [&'static [Api]]> {
-        let mut all = Vec::new();
+    fn tables(self, dll: Dll) -> smallvec::SmallVec<[&'static [&'static [Api]]; 8]> {
+        let mut all = smallvec::SmallVec::new();
         all.push(dll.within().absent(Absent::Declined, &[]));
         for leaf in self.0 {
             if leaf.dll == dll {

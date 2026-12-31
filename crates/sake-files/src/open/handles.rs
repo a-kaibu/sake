@@ -182,7 +182,10 @@ impl<S: Store> Files<S> {
     pub fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
         match self.rules.manner {
             Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
-            Manner::Linux => self.table.socket_pair(kind, status, close_on_exec),
+            Manner::Linux => {
+                let maker = self.credentials();
+                self.table.socket_pair(kind, status, close_on_exec, maker)
+            }
         }
     }
 

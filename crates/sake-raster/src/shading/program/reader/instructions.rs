@@ -1,6 +1,7 @@
 //! 命令を一つずつ読んで段を作る。
 
 use super::*;
+use super::super::{Form, TexelLoad};
 
 impl Reader {
     /// 一番内の開いた命令 `at` の飛び先を、今の次の命令にする。
@@ -182,7 +183,18 @@ impl Reader {
                     }
                     Step::Store(slot, integer(words)?, integer(words)?)
                 }
-                45 if self.code.stage == Stage::Compute => {
+                45 if self.code.stage != Stage::Compute => {
+                    let to = write(words, saturate)?;
+                    let at = integer(words)?;
+                    let resource = Operand::read(words)?;
+                    let view = resource.slot()?;
+                    let form = self.code.form(u32::try_from(view).ok()?);
+                    if form == Form::Cube {
+                        return None;
+                    }
+                    Step::Texel(TexelLoad { to, at, view, parts: resource.parts()?, offset: self.offsets, form })
+                }
+                45 => {
                     let to = write(words, saturate)?;
                     let element = integer(words)?;
                     let (source, parts) = self.source(words, |layout| layout == Layout::Typed)?;
