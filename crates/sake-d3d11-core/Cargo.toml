@@ -11,6 +11,7 @@ description = "Direct3D 11 の、ゲストにも実行にも触れない計算�
 [dependencies]
 kome.workspace = true
 sake-core.workspace = true
+sake-kernel32-core.workspace = true
 sake-mem.workspace = true
 sake-ordered.workspace = true
 sake-winapi.workspace = true

@@ -111,7 +111,7 @@ fn lockable<S: Locking + ?Sized>(state: &mut S, handle: u32) -> Result<Lockable,
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(Halt::Refused(Kernel32Case::RegistryKeyHandle.into())),
         Some(Object::Socket(_)) => return Err(Halt::Refused(Kernel32Case::SocketHandle.into())),
         Some(Object::Directory(_)) => return Err(Halt::Refused(Kernel32Case::DirectoryHandle.into())),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => (false, Lockable::Refused(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Shared(_)) | None => (false, Lockable::Refused(WinError::INVALID_HANDLE)),
     };
     if busy { Err(Halt::Refused(Kernel32Case::ConcurrentSyncReadWrite.into())) } else { Ok(target) }
 }

@@ -4,4 +4,5 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc 361c78efc7a4ad2d2c93c11ab788267951869d4464c1827e923d24a8332583ad # shrinks to at = 7, value = 64
+cc 1f5c2ebb029c3de88aaeae99311dcd54ecd9778da83775875988e90d585bde97 # shrinks to size = 24
+cc 5ec4587d370646f2fbc721df92ee366644e686d3c4814e07af6b6f81fe75bc02 # shrinks to flags = 10, window = 3

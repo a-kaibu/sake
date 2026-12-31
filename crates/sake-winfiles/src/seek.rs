@@ -116,7 +116,7 @@ pub fn target(state: &mut dyn Seeking, handle: Handle) -> Result<Target, Halt> {
         Some(Object::ConsoleOutput(_)) => Err(refused(Kernel32Case::ConsoleHandle)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(refused(Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => Err(refused(Kernel32Case::SocketHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Shared(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
 
@@ -283,6 +283,6 @@ pub const fn file_type(object: Option<Object>) -> Result<Option<u32>, Kernel32Ca
         Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => Ok(Some(FILE_TYPE_PIPE)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
         Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Shared(_)) | None => Ok(None),
     }
 }

@@ -68,7 +68,7 @@ fn target(state: &Processors<'_>, handle: Handle) -> Result<Target, Halt> {
             | Object::Semaphore(_)
             | Object::Timer(_)
             | Object::Change(_)
-            | Object::Port(_)
+            | Object::Port(_) | Object::Shared(_)
             | Object::ChildThread(_)
             | Object::Token(..)
             | Object::Socket(_)
