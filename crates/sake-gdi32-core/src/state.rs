@@ -162,6 +162,11 @@ impl DcState {
         self.place.reach(position);
     }
 
+    /// 閉じて終えた `PolyDraw` の位置へ移す ([`crate::placement::Placement::close_at`])。
+    pub const fn close_at(&mut self, logical: [i32; 2], at: sake_raster::gdi::figure::Spot) {
+        self.place.close_at(logical, at);
+    }
+
     /// 弧の終わりの装置の点 `at` へ位置を移す。
     pub const fn land(&mut self, at: Spot) {
         self.place.land(at);

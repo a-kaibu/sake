@@ -6,7 +6,7 @@ use sake_winapi::step::{Halt, Operation};
 use super::messages::PSH_USECALLBACK;
 use super::{Next, Procedure, Request, Sheet, Sheets, Told, copy_of, handles, opening, refused, words};
 use crate::cases::Comctl32Case;
-use crate::sheet::template;
+use crate::sheet::{layout, template};
 
 /// PropertySheetA (`WIDE` は PropertySheetW)。
 pub struct PropertySheet<const WIDE: bool>;
@@ -22,10 +22,9 @@ impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
         if flags != PSH_USECALLBACK || parent != 0 || callback == 0 {
             return Err(refused(Comctl32Case::SheetShape));
         }
-        if pages == 0 || start != 0 {
+        if start >= pages {
             return Err(refused(Comctl32Case::SheetPages));
         }
-        // シートの大きさは始めのページから決める。大きさの違うページの混じる形は測っていない。
         let mut copies = Vec::new();
         for handle in handles(&mut state.guest, list, pages)? {
             let wide = state.pages.get(&handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.kept.is_none();
@@ -34,14 +33,15 @@ impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
             }
             copies.push(copy_of(state.pages, handle)?);
         }
-        let page = copies.first().copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+        let page = copies.get(sake_num::host_len(start)).copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+        // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
         let size = extent_of(&mut state, page)?;
+        let mut largest = size;
         for copy in copies {
-            if extent_of(&mut state, copy)? != size {
-                return Err(refused(Comctl32Case::SheetPages));
-            }
+            largest = layout::Units(largest).covering(layout::Units(extent_of(&mut state, copy)?)).0;
         }
-        let sheet = Sheet { instance, caption, callback, page, list, pages, wide: WIDE };
+        let larger = if largest == size { 0 } else { largest };
+        let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: WIDE };
         super::allocate(Vec::new(), template::frame(), opening::Stage::Framed { sheet })
     }
 

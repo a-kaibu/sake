@@ -25,6 +25,7 @@ pub mod codepage;
 pub mod critical;
 pub mod dates;
 pub mod encoding;
+pub mod exception;
 pub mod environ;
 pub mod files;
 pub mod handles;

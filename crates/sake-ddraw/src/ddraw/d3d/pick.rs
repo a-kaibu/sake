@@ -4,12 +4,12 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Flags, Number, ValueType};
+use sake::win::args::{ComObject, Flags};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::execute::Step;
 use sake_ddraw_core::pick::{At, hits};
 
-use super::early::{any_early_mut, set_render_state_early};
+use super::early::{any_early_mut, set_state};
 use super::execute::{Program, program};
 use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, read_words};
@@ -35,7 +35,7 @@ pub(in crate::ddraw) fn pick(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view, f
     for step in done.steps {
         match step {
             Step::State(index, value) => {
-                if !matches!(set_render_state_early(ctx, (ComObject(core), ValueType(index), Number(value)))?, Reply::Return(DD_OK)) {
+                if set_state(ctx, core, (index, value))? != DD_OK {
                     return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
                 }
             }

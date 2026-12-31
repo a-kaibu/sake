@@ -4,6 +4,7 @@ use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::DD_OK;
 use crate::devices::Rasterizer;
+use crate::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS};
 use crate::held::{Device7, Early};
 use crate::objects::{Kind, Table};
 use sake_core::end::Broken;
@@ -114,4 +115,20 @@ impl Table {
     pub fn early_mut(&mut self, this: u32) -> Result<&mut Early, Halt> {
         self.any_device7_mut(this)?.early.as_mut().ok_or(Halt::Refused(DdrawCase::OtherDirectDrawKind.into()))
     }
+}
+
+/// IDirect3DDevice7::GetCaps。D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、MMX Emulation (d3d7mmx.golden) と HAL はそれぞれの表。
+///
+/// # Errors
+///
+/// IDirect3DDevice7 でないか、値を測っていない装置か、書けない出力先なら扱わない使い方。
+pub fn get_device_caps(mut state: Surfaces<'_>, (this, caps): (ComObject, Va)) -> Result<Answer, Halt> {
+    let bytes = match state.table.any_device7(this.0)?.rasterizer {
+        Rasterizer::Rgb => RGB_CAPS,
+        Rasterizer::Mmx => MMX_DEVICE_CAPS.as_slice(),
+        Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
+        Rasterizer::Tnl | Rasterizer::Ramp => return Err(Halt::Refused(DdrawCase::HardwareDevice.into())),
+    };
+    state.put(caps, bytes)?;
+    Ok(Answer::new(DD_OK))
 }

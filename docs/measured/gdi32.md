@@ -744,3 +744,11 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 
 - 透明の背景では、図形の中の塗り (Rectangle・RoundRect・Ellipse・Polygon・Pie・FillPath) と領域の塗り (FillRgn・PaintRgn・FrameRgn) は網かけの線の間を残す。PatBlt と FillRect は背景の色で塗る。
 - 領域の塗りは DC の ROP2 に従う。FillRect は従わない。
+
+## PolyDraw (guest/polydraw.golden、CI の Windows、2026-12-31)
+
+- 種類は PT_MOVETO・PT_LINETO・PT_BEZIERTO で、後の二つは PT_CLOSEFIGURE を付けてよい。ベジエは 3 点ずつで、閉じる印は三つ目だけ。
+- 使えない値か並びがあれば FALSE で、位置も最後のエラーも変わらない。面へは何も描かず、パスにはその手前までが残る。
+- 破線は PT_MOVETO で数え直し、閉じた後は続ける。
+- 閉じて終えた後、GetCurrentPositionEx と 1 画素の実線の LineTo は最後の点を使い、他の線とパスは閉じた輪郭の始まりから引く。写像を変えた後は、ArcTo 以外は最後の点を使う。ArcTo は測れていないので断る。
+- 不透明の背景の破線は、同じ描画で灯った画素を、後の消える画素が塗らない。

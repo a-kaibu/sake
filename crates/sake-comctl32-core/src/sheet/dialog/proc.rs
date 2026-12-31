@@ -24,8 +24,8 @@ impl Operation for SheetProc {
         let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number.0 {
             WM_INITDIALOG => {
-                let [instance, caption, callback, page, list, pages, wide] = words::<7>(&mut state.guest, pointer)?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, wide: wide != 0 };
+                let [instance, caption, callback, page, list, pages, wide, start, larger] = words::<9>(&mut state.guest, pointer)?;
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0 };
                 call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
             }
             // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。

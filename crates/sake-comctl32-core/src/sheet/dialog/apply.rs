@@ -3,7 +3,7 @@
 use sake_save::Save;
 
 use super::messages::{APPLY_ID, BM_SETSTYLE, DM_SETDEFID, DWLP_MSGRESULT, IDOK, SWP_NOMOVE, SWP_NOSIZE};
-use super::{Closing, Export, Notice, Procedure, Sheets, Told, activation, call, closing, done, open_of, refused, value};
+use super::{Closing, Export, Notice, Procedure, Sheets, Told, activation, call, closing, created_before, created_from, done, open_of, refused, value};
 use super::{After, Frame};
 use crate::cases::Comctl32Case;
 
@@ -12,16 +12,16 @@ use crate::cases::Comctl32Case;
 pub enum Stage {
     /// 適用の PSN_KILLACTIVE が戻った。
     Checking { closing: Closing },
-    /// 適用の PSN_APPLY が戻った。
-    Committing { closing: Closing },
+    /// 適用の PSN_APPLY が戻った。`index` は知らせたページの番号。
+    Committing { closing: Closing, index: u32 },
     /// 適用の後、適用のボタンの GetDlgItem が戻った。
     Settling { closing: Closing },
     /// 適用のボタンを EnableWindow で使えなくした。
     Settled { closing: Closing },
     /// 適用の後のシートへの DM_SETDEFID が戻った。
     Redefaulted { closing: Closing },
-    /// 適用の後の知らせ (-211) が戻った。シートは開いたまま。
-    Kept { closing: Closing },
+    /// 適用の後の知らせ (-211) が戻った。`index` は知らせたページの番号。
+    Kept { closing: Closing, index: u32 },
     /// PSHNOTIFY を返した。
     Returned,
     /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
@@ -51,18 +51,11 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     match stage {
         Stage::Checking { closing } => {
             closing::accepted(result)?;
-            closing::tell(state, Vec::new(), closing, Notice::ApplyNow, Stage::Committing { closing })
+            commit_from(state, closing, 0)
         }
-        Stage::Committing { closing } => {
+        Stage::Committing { closing, index } => {
             closing::accepted(result)?;
-            // 二つ以上のページを作ったシートの適用は測っていない。
-            if open_of(state.sheets, closing.hwnd)?.pages.iter().filter(|page| page.window != 0).count() > 1 {
-                return Err(refused(Comctl32Case::SheetPages));
-            }
-            if let Some(open) = state.sheets.get_mut(&closing.hwnd) {
-                open.applied = true;
-            }
-            call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
+            commit_from(state, closing, index.saturating_add(1))
         }
         // 使えなくする前に、既定のボタンの様式を外して描き直させる (guest/sheetapply.golden の適用のボタンの BM_SETSTYLE)。
         Stage::Settling { closing } => call(Export::Send, vec![result, BM_SETSTYLE, 0, 1], Stage::Unstyled { closing, button: result }),
@@ -75,13 +68,43 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             call(Export::Position, vec![frame.page, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE], Stage::Raised { frame })
         }
         Stage::Raised { frame } => activation::activate(Vec::new(), frame),
-        Stage::Kept { closing } => super::give_back(vec![(closing.header, "適用の PSHNOTIFY")], Stage::Returned),
+        Stage::Kept { closing, index } => applied_before(state, closing, index),
         Stage::Changing => call(Export::Enable, vec![result, 1], Stage::Changed),
         Stage::Answered => done(1),
-        Stage::Reactivated { closing } => closing::tell(state, Vec::new(), closing, Notice::Applied, Stage::Kept { closing }),
+        Stage::Reactivated { closing } => {
+            let end = u32::try_from(open_of(state.sheets, closing.hwnd)?.pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
+            applied_before(state, closing, end)
+        }
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
         Stage::Changed | Stage::Returned => done(0),
     }
+}
+
+/// `from` 番目からの作ったページに順に適用の PSN_APPLY を送る。送り終えれば適用のボタンを探す (guest/sheetpages.golden の applied)。
+///
+/// # 契約
+/// - 拒む: 開いていないシート
+/// - 後: SendMessageA か GetDlgItem @test(sake::guests sheetpages::the_default_host_matches_windows)
+fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
+    if let Some((index, page)) = created_from(open_of(state.sheets, closing.hwnd)?, from) {
+        return closing::tell(state, Vec::new(), Closing { page, ..closing }, Notice::ApplyNow, Stage::Committing { closing, index });
+    }
+    if let Some(open) = state.sheets.get_mut(&closing.hwnd) {
+        open.applied = true;
+    }
+    call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
+}
+
+/// `end` 番目より前の作ったページに後ろから順に適用の後の知らせ (-211) を送る。送り終えれば PSHNOTIFY を返す。
+///
+/// # 契約
+/// - 拒む: 開いていないシート
+/// - 後: SendMessageA か PSHNOTIFY の返却 @test(sake::guests sheetpages::the_default_host_matches_windows)
+fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedure {
+    let Some((index, page)) = created_before(open_of(state.sheets, closing.hwnd)?, end) else {
+        return super::give_back(vec![(closing.header, "適用の PSHNOTIFY")], Stage::Returned);
+    };
+    closing::tell(state, Vec::new(), Closing { page, ..closing }, Notice::Applied, Stage::Kept { closing, index })
 }
 
 /// PSM_CHANGED(`page`): 適用のボタンを使えるようにする。
