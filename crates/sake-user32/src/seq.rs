@@ -106,7 +106,7 @@ pub enum Check {
     /// 答えを、次の [`Step::Dialog`] か [`Step::List`] へ渡す。
     Answer,
     /// NMLVDISPINFO の戻った pszText を、次の [`Step::List`] へ渡す。
-    ListText,
+    ListText(u32, bool),
     /// WM_GETMINMAXINFO の答えが、送った既定のままであることを確かめる (最大化の長さと位置を替える手続きは測っていない)。
     DefaultMinMax(Hwnd),
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
@@ -298,9 +298,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 *answer = result;
             }
         }
-        Check::ListText => {
-            let text = first.and_then(super::inherited::listview::answered).ok_or(unsupported(API, User32Case::NonDefaultAnswer))?;
-            if let Some(Step::List { answer, .. }) = sequence.steps.front_mut() {
+        Check::ListText(image, text) => {
+            let text = super::inherited::listview::received(ctx, first, (image, text))?;
+            if let Some(Step::List { answer, .. }) = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|top| top.steps.front_mut()) {
                 *answer = text;
             }
         }
@@ -573,7 +573,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::ParentHandles | Check::Answer | Check::ListText | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::ParentHandles | Check::Answer | Check::ListText(..) | Check::Icon { .. } | Check::MenuInit(_) => {}
         Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::DefaultMinMax(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }

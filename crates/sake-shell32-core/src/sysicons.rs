@@ -97,14 +97,17 @@ pub fn art_of_name(name: &[u16], attributes: u32) -> Art {
     GROUPS.iter().find(|(_, known)| known.iter().any(|known| same(known))).map(|(art, _)| *art).absent(Absent::NotFound, Art::File)
 }
 
-/// 項目の種類の並び `kinds` の絵。項目の無いもの (デスクトップ) は測っていないので `None`。
+/// 項目の種類の並び `kinds` の絵。項目の無いもの (デスクトップ) と仮想のフォルダーは測っていないので `None`。
 #[must_use]
 pub const fn art_of_items(kinds: &[Kind]) -> Option<Art> {
+    if matches!(kinds.first(), Some(Kind::Virtual)) {
+        return None;
+    }
     if kinds.len() > 1 {
         return Some(Art::Folder);
     }
     Some(match kinds.first() {
-        None => return None,
+        None | Some(Kind::Virtual) => return None,
         Some(Kind::Computer) => Art::Computer,
         Some(Kind::Network) => Art::Network,
         Some(Kind::Whole) => Art::Documents,

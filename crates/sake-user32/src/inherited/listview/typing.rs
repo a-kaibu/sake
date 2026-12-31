@@ -59,7 +59,7 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> 
             let encoding = if state_of(ctx.dll_mut(), hwnd)?.unicode { Encoding::Wide } else { Encoding::Ansi };
             let typed = lent_text(ctx, &query.typed, encoding)?;
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            let steps = vec![notify(list, hwnd, Note::Searching(typed), Check::ListText), then(hwnd, Act::Typing(Typing::Replied { typed, height }))];
+            let steps = vec![notify(list, hwnd, Note::Searching(typed), Check::ListText(0, true)), then(hwnd, Act::Typing(Typing::Replied { typed, height }))];
             seq::answering(ctx, steps, 0)
         }
     }
@@ -155,8 +155,8 @@ fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (at, height): (Cursor, u32), bu
             } else {
                 buffer
             };
-            let ask = Ask { item, subitem: 0, buffer, room: ROOM };
-            let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText });
+            let ask = Ask { item, subitem: 0, buffer, room: ROOM, text: true, image: 0 };
+            let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText(0, true) });
             Ok(vec![send, then(hwnd, Act::Typing(Typing::Answered { rank, focus: at.focus, height, buffer }))])
         }
         Scan::Missed => {

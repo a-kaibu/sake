@@ -3,7 +3,7 @@
 mod mastering;
 pub(super) use self::mastering::{create_mastering_voice, create_mastering_voice_legacy, mastered};
 use sake_xaudio2_core::queries::VoiceCase;
-pub(super) use sake_xaudio2_core::voice::{NO_PITCH, NO_SRC};
+pub(super) use sake_xaudio2_core::voice::{NO_PITCH, NO_SRC, USE_FILTER};
 use sake_xaudio2_core::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
 use sake::guest::{Item, Va};
@@ -25,8 +25,6 @@ use super::state::{Generation, Xaudio2, caller, owner, time};
 use super::{REFUSED, S_OK, vtables};
 use sake_xaudio2_core::engine::Caller;
 
-/// XAUDIO2_VOICE_USEFILTER。
-pub(super) const USE_FILTER: u32 = 8;
 /// XAUDIO2_SEND_USEFILTER。
 const SEND_USE_FILTER: u32 = 0x80;
 /// 混ぜる声の、説明の無い旗。

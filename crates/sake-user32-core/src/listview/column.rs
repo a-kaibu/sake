@@ -11,6 +11,8 @@ const BASIC: u32 = 0x0006;
 const FORMAT: u32 = 0x0001;
 /// LVCF_SUBITEM。
 const SUBITEM: u32 = 0x0008;
+/// LVCF_ORDER。
+pub const ORDER: u32 = 0x0020;
 
 /// LVCOLUMN の読んだ欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +32,7 @@ pub const fn inserted_format(asked: Asked, at: u32) -> Option<u32> {
     if mask & SUBITEM != 0 && subitem != at {
         return None;
     }
-    match mask & !SUBITEM {
+    match mask & !(SUBITEM | ORDER) {
         BASIC => Some(0),
         fields if fields == BASIC | FORMAT => Some(format),
         _ => None,
