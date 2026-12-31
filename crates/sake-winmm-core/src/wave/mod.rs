@@ -5,6 +5,7 @@ pub mod cases;
 pub mod clip;
 pub mod control;
 pub mod deck;
+pub mod decks;
 pub mod effects;
 pub mod header;
 pub mod headers;

@@ -133,7 +133,7 @@ const READS: Reads = Reads {
     }),
     forget: |loans, win, io| {
         let winmm = borrowed(loans, win.process())?;
-        winmm.decks.forget_read(io);
+        drop(winmm.decks.take_load(io));
         winmm.movies.forget_read(io);
         Ok(())
     },
@@ -150,7 +150,7 @@ const HOOKS: Hooks = Hooks {
     waits: Some(Waits {
         woken: |loans, process, at, _| mciwave::woken(&mut enter(loans, process, at)?),
         forget: |loans, win, thread| {
-            borrowed(loans, win.process())?.decks.forget_wait(thread);
+            let _ = borrowed(loans, win.process())?.decks.take_wait(thread);
             Ok(())
         },
     }),
@@ -188,7 +188,7 @@ fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
     let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
     winmm.movies.release(env);
     winmm.audio.close(env);
-    winmm.decks.release(env);
+    mciwave::release(&mut winmm.decks, env);
     for (handle, wave) in &mut winmm.waves {
         if !wave.closed {
             wave.closed = true;
