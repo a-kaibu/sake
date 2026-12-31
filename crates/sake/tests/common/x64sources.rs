@@ -23,6 +23,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64oautvar.c"),
     include_str!("../../../../guest/x64wicmake.c"),
     include_str!("../../../../guest/x64wicmeta.c"),
+    include_str!("../../../../guest/wicvariant.c"),
     include_str!("../../../../guest/x64wicproxy.c"),
     include_str!("../../../../guest/x64safearray.c"),
     include_str!("../../../../guest/vardivzero.c"),

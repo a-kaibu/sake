@@ -10,5 +10,5 @@ reader=0
 /hIST/Frequencies=0 head 12 10 00 00 00 00 00 00 count 2 pad 00 00 00 00 data 07 00 01 02
 /tEXt/{str=Software}=0 head 1e 00 00 00 00 00 00 00 text sake rest 00 00 00 00 00 00 00 00
 /tEXt=0 head 0d 00 00 00 00 00 00 00 object rest 00 00 00 00 00 00 00 00
-/tEXt/{str=none}=88982f40 dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd
+/tEXt/{str=none}=88982f40 00 00 dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd
 x64wicmeta: end

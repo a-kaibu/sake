@@ -48,8 +48,9 @@ static void query(void *reader, const char *text) {
         name[i] = (WCHAR)text[i];
     }
     name[i] = 0;
+    /* 種類は VT_EMPTY にして、他を 0xDD で埋める (種類が 0xDDDD のままだと実機は E_INVALIDARG で何も書かない)。 */
     for (i = 0; i < 24; i++) {
-        variant[i] = 0xDD;
+        variant[i] = i < 2 ? 0 : 0xDD;
     }
     hr = CALL2(reader, 5, name, variant);
     add_text(text);
