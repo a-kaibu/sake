@@ -1,5 +1,8 @@
 LIBRARY gdi32.dll
 EXPORTS
+GetRandomRgn@12
+GetMetaRgn@8
+SetMetaRgn@4
 AbortPath@4
 AddFontMemResourceEx@16
 AddFontResourceA@4

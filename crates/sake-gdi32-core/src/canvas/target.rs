@@ -116,7 +116,7 @@ pub fn clipped(surfaces: &WindowSurfaces, dc: &DcState, bounds: Area) -> Region 
         (Narrowing::Follows, Surface::Window(hwnd)) => surfaces.seen(hwnd),
         (Narrowing::Follows | Narrowing::Fixed, _) => None,
     };
-    for limit in dc.system.iter().chain(seen).chain(dc.clip.as_ref().map(Held::points)) {
+    for limit in dc.system.iter().chain(seen).chain(dc.clip.as_ref().map(Held::points)).chain(dc.meta.as_ref().map(Held::points)) {
         clip = clip.intersect_region(limit);
     }
     clip
