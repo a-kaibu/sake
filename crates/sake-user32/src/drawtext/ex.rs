@@ -74,7 +74,7 @@ fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect
     let api = width.name();
     let (dc, text, count, rect) = (dc.0, text.get(), count.0, rect.get());
     let read = drawtextex::flags(flags.0).ok_or(unsupported(api, User32Case::UnmeasuredDrawTextFlags))?;
-    let mut raw = [0u8; SIZE as usize];
+    let mut raw = [0u8; SIZE];
     abi::read_into(ctx.core().process, ctx.env(), at, &mut raw).or_unsupported(api, User32Case::UnreadableDrawText)?;
     let Some(params) = drawtextex::params(raw) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -89,7 +89,7 @@ fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect
     let place = ctx.at();
     let Ok([left, top, limit, _]) = read_rect_16(ctx.core().process, ctx.env(), place, rect)? else { return Err(unsupported(api, User32Case::UnreadableRect)) };
     let room = if read.wraps {
-        let width = width_between(Point { x: left, y: limit }).and_then(|width| drawtextex::room(width, margins)).ok_or_else(too_long)?;
+        let width = width_between(Point { x: left, y: limit }).and_then(|width| margins.room(width)).ok_or_else(too_long)?;
         if width <= 0 {
             return Ok(Reply::Return(1));
         }
@@ -106,7 +106,7 @@ fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect
         None => measure(ctx, dc, &units, read.marks, step)?,
     };
     let (height, answer) = if units.is_empty() { (0, 1) } else { (height, if height == 0 { line } else { height }) };
-    let size = Size { width: drawtextex::widened(found, margins).ok_or_else(too_long)?, height };
+    let size = Size { width: margins.widened(found).ok_or_else(too_long)?, height };
     let bytes = box_at(Point { x: left, y: top }, size).ok_or_else(too_long)?.bytes();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(api, User32Case::UnwritableRect)?;
     let length = u32::try_from(units.len()).map_err(|_| too_long())?;

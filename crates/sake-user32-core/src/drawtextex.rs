@@ -13,7 +13,9 @@ mod tests;
 use crate::drawtext::TabStep;
 
 /// DRAWTEXTPARAMS の大きさ。
-pub const SIZE: u32 = 20;
+pub const SIZE: usize = 20;
+/// cbSize の値。
+const COUNT: u32 = 20;
 /// DRAWTEXTPARAMS の中の uiLengthDrawn の位置。
 pub const DRAWN_AT: u32 = 16;
 /// DT_CALCRECT | DT_EXPANDTABS。測った呼び方はこの二つを必ず持つ。
@@ -57,16 +59,16 @@ pub struct Params {
     /// iTabLength。
     pub tab: i32,
     /// iLeftMargin と iRightMargin の和 (32 ビットに収まらなければ `None`)。
-    pub margins: Option<i32>,
+    pub margins: Option<Margins>,
 }
 
 /// 構造体のバイト `bytes` の欄。cbSize が [`SIZE`] でなければ `None`。
 #[must_use]
-pub fn params(bytes: [u8; SIZE as usize]) -> Option<Params> {
+pub fn params(bytes: [u8; SIZE]) -> Option<Params> {
     let [s0, s1, s2, s3, t0, t1, t2, t3, l0, l1, l2, l3, r0, r1, r2, r3, ..] = bytes;
-    (u32::from_le_bytes([s0, s1, s2, s3]) == SIZE).then(|| Params {
+    (u32::from_le_bytes([s0, s1, s2, s3]) == COUNT).then(|| Params {
         tab: i32::from_le_bytes([t0, t1, t2, t3]),
-        margins: i32::from_le_bytes([l0, l1, l2, l3]).checked_add(i32::from_le_bytes([r0, r1, r2, r3])),
+        margins: i32::from_le_bytes([l0, l1, l2, l3]).checked_add(i32::from_le_bytes([r0, r1, r2, r3])).map(Margins),
     })
 }
 
@@ -84,22 +86,28 @@ pub fn tab_step(average: i32, chars: Option<i32>) -> Option<TabStep> {
     }
 }
 
-/// 余白の和 `margins` を引いた、折り返す幅。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: `width - margins` @test(margins_are_taken_from_the_room_and_added_to_the_width)
-#[must_use]
-pub const fn room(width: i32, margins: i32) -> Option<i32> {
-    width.checked_sub(margins)
-}
+/// 左右の余白の和。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Margins(pub i32);
 
-/// 文字の幅 `width` に余白の和 `margins` を足した、長方形の幅。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: `width + margins` @test(margins_are_taken_from_the_room_and_added_to_the_width)
-#[must_use]
-pub const fn widened(width: i32, margins: i32) -> Option<i32> {
-    width.checked_add(margins)
+impl Margins {
+    /// 幅 `width` から余白を引いた、折り返す幅。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 幅 - 余白 @test(margins_are_taken_from_the_room_and_added_to_the_width)
+    #[must_use]
+    pub const fn room(self, width: i32) -> Option<i32> {
+        width.checked_sub(self.0)
+    }
+
+    /// 文字の幅 `width` に余白を足した、長方形の幅。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 幅 + 余白 @test(margins_are_taken_from_the_room_and_added_to_the_width)
+    #[must_use]
+    pub const fn widened(self, width: i32) -> Option<i32> {
+        width.checked_add(self.0)
+    }
 }
