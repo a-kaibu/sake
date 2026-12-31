@@ -283,4 +283,4 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-pub use self::double::{Double, bell, displayed, heading, light, shown};
+pub use self::double::{Double, bearing, bell, displayed, heading, light, shown};

@@ -1,7 +1,8 @@
 use proptest::prelude::*;
+use sake_winapi::word::Word;
 
 use super::legacy::{BYTES, table};
-use super::{Asked, Query, Width, answer, asked};
+use super::{Asked, Query, answer, asked};
 
 /// 全ての種類。
 const ALL: [Asked; 9] = [Asked::Cores, Asked::Nodes, Asked::Caches, Asked::Packages, Asked::Groups, Asked::Dies, Asked::NodesEx, Asked::Modules, Asked::All];
@@ -19,7 +20,7 @@ proptest! {
 
     #[test]
     fn records_fill_the_needed_length(kind in prop::sample::select(ALL.to_vec()), wide: bool, capacity in prop_oneof![0u32..2000, any::<u32>()]) {
-        let width = if wide { Width::Eight } else { Width::Four };
+        let width = if wide { Word::Wide } else { Word::Narrow };
         let whole = answer(Query { asked: kind, width, capacity: u32::MAX });
         let got = answer(Query { asked: kind, width, capacity });
         prop_assert_eq!(got.need, whole.need);

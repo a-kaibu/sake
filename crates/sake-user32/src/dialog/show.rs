@@ -11,7 +11,6 @@ use sake_user32_core::dialog::show::{self as plan, Activating, Stage, Start};
 use super::end::step;
 use super::modal;
 use crate::cases::User32Case;
-use crate::control::{Control, Kind};
 use crate::input::focus::Behind;
 use crate::seq::{self, Done, Step};
 use crate::{Family, Hwnd, Role, User};
@@ -27,13 +26,6 @@ impl Stage for User {
 
     fn guest_class(&self, hwnd: Hwnd) -> bool {
         self.roles.of(hwnd).guest_class()
-    }
-
-    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
-        match self.window(hwnd.0).map(|_| self.roles.of(hwnd)) {
-            Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
-            Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
-        }
     }
 }
 

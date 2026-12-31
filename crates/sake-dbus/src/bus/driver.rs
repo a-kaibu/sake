@@ -52,6 +52,8 @@ impl Bus {
                 Some(holder) => Ok(vec![string(&self.unique(holder))]),
                 None => Err("org.freedesktop.DBus.Error.NameHasNoOwner"),
             },
+            // 本物は持ち主を調べる前に起こし方 (service ファイル) を探し、無ければ失敗にする。動いている名前もバス自身の名前も同じ。
+            ("StartServiceByName", [Value::Atom(Atom::String(_)), Value::Atom(Atom::Uint32(_))]) => Err("org.freedesktop.DBus.Error.ServiceUnknown"),
             ("ListNames", []) => {
                 let mut names = vec![string(DRIVER)];
                 names.extend(self.peers.values().filter_map(|connection| connection.name.as_ref()).map(|name| string(name.as_str())));
@@ -79,10 +81,10 @@ impl Bus {
                 },
                 (Err(Malformed), _) | (_, None) => Err("org.freedesktop.DBus.Error.MatchRuleInvalid"),
             },
-            ("StartServiceByName" | "ListActivatableNames" | "ListQueuedOwners" | "UpdateActivationEnvironment" | "GetConnectionUnixUser" | "GetConnectionUnixProcessID" | "GetAdtAuditSessionData" | "GetConnectionSELinuxSecurityContext" | "ReloadConfig" | "GetConnectionCredentials", _) => {
+            ("ListActivatableNames" | "ListQueuedOwners" | "UpdateActivationEnvironment" | "GetConnectionUnixUser" | "GetConnectionUnixProcessID" | "GetAdtAuditSessionData" | "GetConnectionSELinuxSecurityContext" | "ReloadConfig" | "GetConnectionCredentials", _) => {
                 return Err(Stopped(member.as_str().to_owned()));
             }
-            ("Hello" | "RequestName" | "ReleaseName" | "NameHasOwner" | "GetNameOwner" | "ListNames" | "GetId" | "AddMatch" | "RemoveMatch", _) => Err(INVALID),
+            ("Hello" | "RequestName" | "ReleaseName" | "NameHasOwner" | "GetNameOwner" | "ListNames" | "GetId" | "AddMatch" | "RemoveMatch" | "StartServiceByName", _) => Err(INVALID),
             _ => Err("org.freedesktop.DBus.Error.UnknownMethod"),
         };
         let succeeded = answer.is_ok();

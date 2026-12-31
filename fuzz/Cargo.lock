@@ -1895,6 +1895,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "read-fonts",
 ]
 
 [[package]]

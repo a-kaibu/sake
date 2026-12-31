@@ -124,6 +124,10 @@ impl Session for Fake {
     fn holds_focus(&self, _: Hwnd) -> bool {
         false
     }
+
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
+        self.buttons.get(&hwnd).copied()
+    }
 }
 
 impl Focused for Fake {
@@ -143,10 +147,6 @@ impl crate::dialog::show::Stage for Fake {
 
     fn guest_class(&self, _: Hwnd) -> bool {
         false
-    }
-
-    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
-        self.buttons.get(&hwnd).copied()
     }
 }
 

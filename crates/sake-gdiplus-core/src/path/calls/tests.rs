@@ -3,6 +3,8 @@
 
 use proptest::prelude::*;
 
+use sake_gdiplus_rules::path::arc::Arc;
+
 use super::*;
 use sake_winapi::args::{Coord, Extent};
 use crate::testing::{BASE, Mapped, PLACES, fault};
@@ -251,5 +253,19 @@ proptest! {
         prop_assert_eq!(close_path_figures(world.state(true), (path,)), Ok(status(Status::Ok)));
         expected.close_figures();
         prop_assert_eq!(world.path(path), expected);
+    }
+
+    #[test]
+    fn arc_calls_change_the_path_as_the_rules_do(x in -50i32..50, y in -50i32..50, width in -2i32..50, height in -2i32..50, start in -720i32..720, sweep in -720i32..720) {
+        let [a, b, c, d, from, turn] = [x, y, width, height, start, sweep].map(Real::from_int);
+        let arc = Arc { rect: [a, b, c, d], start: from, sweep: turn };
+        let mut world = World::new();
+        let path = world.new_path(0);
+        let mut expected = Path::new(0);
+        prop_assert_eq!(add_path_arc(world.state(true), (path, a, b, c, d, from, turn)), Ok(status(expected.add_arc(&arc))));
+        prop_assert_eq!(add_path_pie(world.state(true), (path, a, b, c, d, from, turn)), Ok(status(expected.add_pie(&arc))));
+        prop_assert_eq!(add_path_arc_i(world.state(true), (path, Coord(x), Coord(y), Extent(width), Extent(height), from, turn)), Ok(status(expected.add_arc(&arc))));
+        prop_assert_eq!(add_path_pie_i(world.state(true), (path, Coord(x), Coord(y), Extent(width), Extent(height), from, turn)), Ok(status(expected.add_pie(&arc))));
+        prop_assert_eq!(bits(&world.path(path)), bits(&expected));
     }
 }

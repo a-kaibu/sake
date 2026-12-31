@@ -28,7 +28,7 @@ pub fn definitions(objc: &Objc<'_>, slide: u64, import: impl Fn(usize) -> Option
     let definition = |class: &Class<'_>| -> Result<Definition, usize> {
         let mut ivars = Vec::new();
         for ivar in &class.ivars {
-            ivars.push(Ivar { slot: moved(ivar.slot), offset: ivar.offset, alignment: ivar.alignment });
+            ivars.push(Ivar { name: ivar.name.to_vec(), slot: moved(ivar.slot), offset: ivar.offset, alignment: ivar.alignment });
         }
         Ok(Definition {
             at: moved(class.at),

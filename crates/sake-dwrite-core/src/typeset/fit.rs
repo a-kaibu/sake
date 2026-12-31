@@ -8,7 +8,7 @@ use crate::cases::DwriteCase;
 use crate::faces::calls::file_of;
 use crate::fonts::Look;
 use crate::matching::BOLD;
-use crate::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural};
+use crate::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural, whole};
 use crate::layout::state::Compatible;
 use crate::measure::stretched;
 use crate::place::Rise;
@@ -67,6 +67,18 @@ impl<'a> Fit<'a> {
         };
         let pixels = pixels.ok_or_else(|| refused(DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))
+    }
+
+    /// 詰め幅の設計の単位の数 `design` の、画素に丸めた単位の長さ。
+    ///
+    /// # 契約
+    /// - 拒む: 画素の数が 16 ビットに収まらなければ 拒む理由
+    /// - 後: 画素の数 (半分は大きい方) の単位の長さ @test(sake::guests dwkern::the_default_host_matches_windows)
+    pub(super) fn kern(&self, design: i16) -> Result<f32, Halt> {
+        let strange = || refused(DwriteCase::GdiMetrics);
+        let pixels = (f32::from(design) * f32::from(self.grid.ppem()) / f32::from(self.face.upm) + 0.5).floor();
+        let count = whole(pixels.abs()).ok_or_else(strange)?;
+        Ok(if pixels < 0.0 { -self.grid.dips(count) } else { self.grid.dips(count) })
     }
 
     /// 上がりと下がり。

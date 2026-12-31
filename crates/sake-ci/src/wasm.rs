@@ -100,10 +100,26 @@ pub fn size_report(bytes: &[u8]) -> Result<String, String> {
     Ok(format!("bytes={} section_payloads=[{payloads}] code_bodies={} code_body_bytes={}", bytes.len(), measured.bodies, measured.body_bytes))
 }
 
+/// brotli の圧縮の強さと窓 (2 の冪)。配る大きさの上限はこの設定で数えるので、変えるときは上限も測り直す。強さ 11 は約 3 分かかる。
+const QUALITY: i32 = 9;
+const WINDOW_BITS: i32 = 22;
+
+/// `bytes` を brotli で圧縮したバイト数。ブラウザが受け取る量。
+///
+/// # Errors
+///
+/// 圧縮の失敗。
+pub fn compressed_size(bytes: &[u8]) -> Result<usize, String> {
+    let params = brotli::enc::BrotliEncoderParams { quality: QUALITY, lgwin: WINDOW_BITS, size_hint: bytes.len(), ..Default::default() };
+    let mut compressed = Vec::new();
+    brotli::BrotliCompress(&mut &*bytes, &mut compressed, &params).map_err(|error| format!("brotli で圧縮できない: {error}"))?;
+    Ok(compressed.len())
+}
+
 /// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
 ///
 /// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
-/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
+/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)、一つの段の標本 `Sheet::sample` の中のクロージャ、テクスチャの標本 (`shading::texture`) の配列の `map` の中身 `try_map`。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
 ///
 /// # 契約
 /// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found) @test(a_texel_mix_left_in_the_shader_is_found)
@@ -112,7 +128,7 @@ pub fn unfolded_calls(bytes: &[u8]) -> Vec<String> {
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))
         .filter_map(|word| std::str::from_utf8(word).ok())
         .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums")))
-        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl"))
+        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || (word.starts_with("_RNC") && word.contains("5Sheet6sample")) || (word.contains("7try_map") && word.contains("11sake_raster7shading7texture")))
         .map(str::to_owned)
         .collect()
 }
@@ -128,6 +144,13 @@ mod tests {
         assert_eq!(custom_sections(&module), Ok(vec!["name".to_owned(), "x".to_owned()]));
         assert!(custom_sections(&module[..20]).is_err());
         assert!(custom_sections(b"MZ").is_err());
+    }
+
+    #[test]
+    fn the_compressed_size_is_what_a_browser_downloads() {
+        let repeated = b"sake".repeat(4096);
+        let compressed = compressed_size(&repeated).unwrap();
+        assert!(compressed < 64, "{compressed}");
     }
 
     #[test]
@@ -176,5 +199,9 @@ mod tests {
         let elsewhere = "_RINvNtNtNtCs1_11sake_raster7shading7texture6mixing6acrossfEB8_";
         let names = format!("\x01\x7f{left}\x05{elsewhere}");
         assert_eq!(unfolded_calls(names.as_bytes()), vec![left.to_owned()]);
+        let down = "_RNCINvMNtNtNtCs1_11sake_raster7shading7texture5sheetNtB5_5Sheet6samplelE0Bb_";
+        assert_eq!(unfolded_calls(format!("\x01{down}").as_bytes()), vec![down.to_owned()]);
+        let mapped = "_RINvMsm_NtCs1_4core5arrayAlj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7shading7textureNtB5_7Texture5bytesE0EB2_";
+        assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
     }
 }

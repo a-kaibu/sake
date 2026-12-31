@@ -15,6 +15,7 @@ mod proofs;
 
 pub use asks::{After, DefAsk, Letter, Proceeding, Procedures};
 
+use kome::ThreadId;
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::step::{MessageAnswer, Answer, Halt, Operation, Step};
@@ -136,6 +137,16 @@ fn own_class(Proceeding { thread, state }: Proceeding<'_>, letter: Letter) -> Tu
     }
 }
 
+/// 覚えた子 `saved` へフォーカスを戻す段。フォーカスが終わったダイアログにあれば、先にそのダイアログへ符号を尋ね、押しボタンへ
+/// 戻すときは後の WM_PAINT で描き直す (持ち主のダイアログへ活性が返る形。Windows 実機 guest/dlgdeep.golden)。
+fn refocus(state: &dyn Procedures, thread: ThreadId, saved: Hwnd) -> Vec<Act> {
+    let ended = state.focus(thread).filter(|held| state.modal(*held).is_some_and(|modal| modal.ended.is_some()));
+    let mut acts: Vec<Act> = ended.map(|held| Act::Send { hwnd: held, message: WM_GETDLGCODE, wparam: 0, lparam: 0 }).into_iter().collect();
+    acts.push(Act::Focus(saved));
+    acts.extend(ended.and(state.push_default(saved)).map(|_| Act::Invalidate(saved)));
+    acts
+}
+
 /// ダイアログの既定の処理。
 fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
     let Letter { hwnd, message, .. } = letter;
@@ -154,8 +165,10 @@ fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Let
         // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
         WM_ACTIVATE if activates && modal.focus.is_none() => done(0),
         // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
+        // 覚えた子のあるダイアログは、活性になるとその子へ戻し、自分へは移さない (Windows 実機 guest/dlgfront.golden)。
         WM_ACTIVATE if activates && modal.ended.is_none() && modal.focus.is_some_and(|saved| state.windows().descendants(hwnd).contains(&saved)) => {
-            run(modal.focus.into_iter().map(Act::Focus).collect(), 0)
+            let saved = modal.focus.ok_or(refused(User32Case::DialogFocusElsewhere))?;
+            run(refocus(state, thread, saved), 0)
         }
         // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
         WM_SETFOCUS if modal.ended.is_none() => {

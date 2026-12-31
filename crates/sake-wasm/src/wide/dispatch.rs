@@ -25,12 +25,12 @@ use crate::cache::Limits;
 use crate::emit::{COLD_RUNS, WARM_RUNS};
 use crate::fusion::MultiplyAdd;
 use crate::links::Chain;
-use crate::region::Regions;
+use crate::region::{Regions, Seen};
 use crate::shelf::{Loader, Placed, Shelf};
 
 mod run;
 mod translate;
-use self::translate::{compile, interpret};
+use self::translate::{compile, interpret, notice};
 
 /// 統括が動かす 64 ビットの CPU: 参照実行器の一命令と、持ち上げと、状態の記憶との行き来。
 pub trait Arch: Target {
@@ -236,6 +236,8 @@ pub struct WideTranslator<I, E, M> {
     rounding: Rounding,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
     head: Option<Head>,
+    /// 冷たい実行で見た、間接の呼び出しと分岐の行き先。
+    seen: Seen<Addr64>,
     isa: PhantomData<fn() -> I>,
 }
 
@@ -245,7 +247,7 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、翻訳の形 `profile` と上限 `limits` の、何も置いていない統括 @test(x64_runs_match_the_reference_at_every_budget)
     pub const fn new(engine: E, profile: Profile, limits: Limits) -> WideTranslator<I, E, M> {
-        WideTranslator { shelf: Shelf::new(engine, limits), profile, memory_path: super::MemoryPath::Guarded, rounding: Rounding::Exact, head: None, isa: PhantomData }
+        WideTranslator { shelf: Shelf::new(engine, limits), profile, memory_path: super::MemoryPath::Guarded, rounding: Rounding::Exact, head: None, seen: Seen::new(), isa: PhantomData }
     }
 
     /// 実行した命令の内訳。
