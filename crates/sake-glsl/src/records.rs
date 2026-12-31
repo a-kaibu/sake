@@ -222,8 +222,13 @@ mod tests {
             ("S a = S(1.0, 2.0);", Refused::Invalid),
             ("T t; S a = t;", Refused::Invalid),
             ("const S a = S(1.0); a.x = 2.0;", Refused::Invalid),
+            ("float c = made().x;", Refused::Syntax),
+            ("take(made());", Refused::Syntax),
+            ("T t; take(t);", Refused::Invalid),
+            ("set(S(1.0));", Refused::Invalid),
+            ("T t = made();", Refused::Invalid),
         ] {
-            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
+            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nS made() {{ return S(1.0); }}\nvoid take(S s) {{}}\nvoid set(out S s) {{ s = S(2.0); }}\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
             assert_eq!(read(Stage::Vertex, source.as_bytes()).err(), Some(refused), "{body}");
         }
         for source in ["struct S { float x; };\nvarying S s;\nvoid main() {}", "struct S { float x; };\nattribute S s;\nvoid main() {}"] {
