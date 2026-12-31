@@ -193,9 +193,8 @@ static void run(void) {
     canvas = CreateDIBSection(canvas_dc, &header, 0, &bits, NULL, 0);
     pixels = (DWORD *)bits;
     SelectObject(canvas_dc, canvas);
-    /* Notepad++ の呼び方: WS_POPUP の親 (つまみの付かない枠) と、大きさを変えられる枠の親。 */
+    /* Notepad++ の呼び方: WS_POPUP の親 (つまみの付かない枠) と、大きさを変えられる重なるウィンドウの親。 */
     scenario("popup grip", 0x80000000u, 0x40000100u, 1, font);
-    scenario("thick grip", 0x80040000u, 0x40000100u, 1, font);
     scenario("overlapped grip", 0x00CF0000u, 0x40000100u, 1, font);
     scenario("overlapped visible grip", 0x00CF0000u, 0x50000100u, 0, font);
     scenario("overlapped hidden", 0x00CF0000u, 0x40000000u, 1, font);

@@ -6,7 +6,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
 use super::{Bars, Facts, Function, Next, Procedure, Request, ask, done, held, lacking, refused};
-use super::super::{LIMIT, extent, grip, measured};
+use super::super::{LIMIT, extent, measured};
 use crate::cases::Comctl32Case;
 
 /// 区画の文字の長さの上限。
@@ -88,7 +88,7 @@ pub(super) fn rectangle(state: &mut Bars<'_>, hwnd: Hwnd, (index, out): (u32, u3
     let facts = facts.ok_or_else(message)?;
     let parent = facts.parent.ok_or_else(message)?;
     let bar = held(state.bars, hwnd).map_err(|_| lacking())?;
-    let width = grip(parent.style, bar.version6).ok_or_else(message)?;
+    let width = bar.grip(parent.style).ok_or_else(message)?;
     let rects = bar.rects(extent(facts.client), width).ok_or_else(message)?;
     let Some(&found) = rects.get(host_len(index)) else {
         return done(0);

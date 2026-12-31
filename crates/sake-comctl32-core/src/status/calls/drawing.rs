@@ -5,7 +5,7 @@ use sake_winapi::args::Hwnd;
 
 use super::{Facts, Function, Next, Painting, Procedure, Request, Surface, Told, ask, done, held, mismatched, refused};
 use super::super::paint::{Room, ground};
-use super::super::{Status, extent, grip};
+use super::super::{Status, extent};
 use crate::cases::Comctl32Case;
 
 /// PAINTSTRUCT の大きさ。
@@ -47,7 +47,7 @@ pub(super) fn painting(bars: &mut BTreeMap<u32, Status>, next: Next, reply: Told
             let facts = facts.ok_or_else(message)?;
             let parent = facts.parent.ok_or_else(message)?;
             let bar = held(bars, job.hwnd)?;
-            let width = grip(parent.style, bar.version6).ok_or_else(message)?;
+            let width = bar.grip(parent.style).ok_or_else(message)?;
             let size = extent(facts.client);
             ask(Request::Height(bar.font), Next::Heighted(job, width, size.width, size.height))
         }

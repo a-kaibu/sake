@@ -5,7 +5,7 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
 
 use super::{Bars, Creation, Facts, Function, Next, Procedure, Request, ask, done, held, lacking, refused};
-use super::super::{Letters, Part, STYLE, Status, height};
+use super::super::{Letters, Part, Status, height, sizegrip};
 use crate::cases::Comctl32Case;
 use sake_winapi::step::Step;
 
@@ -21,11 +21,9 @@ const NF_QUERY: u32 = 3;
 /// - 後: 帯の様子を尋ねる @test(sake::guests statusbar::the_default_host_matches_windows)
 pub(super) fn start(state: &mut Bars<'_>, hwnd: Hwnd, structure: u32) -> Procedure {
     let [_, _, _, _, _, _, _, _, style, name, _, _] = state.guest.words::<12>(Va::new(structure))?;
-    if style != STYLE {
-        return Err(refused(Comctl32Case::StatusStyle));
-    }
+    let gripped = sizegrip(style).ok_or_else(|| refused(Comctl32Case::StatusStyle))?;
     let text = super::parts::units(&mut state.guest, name)?;
-    ask(Request::Facts(hwnd), Next::Creating(hwnd, text))
+    ask(Request::Facts(hwnd), Next::Creating(Creation { hwnd, parent: Hwnd(0), text, gripped }))
 }
 
 /// 帯の様子が分かったので、manifest の版を尋ねる。
@@ -33,17 +31,17 @@ pub(super) fn start(state: &mut Bars<'_>, hwnd: Hwnd, structure: u32) -> Procedu
 /// # 契約
 /// - 拒む: 親の無い帯
 /// - 後: 版の問い @test(sake::guests statusbar::the_default_host_matches_windows)
-pub(super) fn faced(hwnd: Hwnd, text: Vec<u16>, facts: Option<Facts>) -> Procedure {
+pub(super) fn faced(creation: Creation, facts: Option<Facts>) -> Procedure {
     let parent = facts.and_then(|facts| facts.parent).ok_or_else(lacking)?.hwnd;
-    ask(Request::Version6, Next::Versioned(Creation { hwnd, parent, text }))
+    ask(Request::Version6, Next::Versioned(Creation { parent, ..creation }))
 }
 
 /// 区画一つの状態を覚えて、親に WM_NOTIFYFORMAT を送る。
 ///
 /// # 契約
 /// - 後: 状態を覚え、親の知らせが戻ったら帯を置く @test(sake::guests statusbar::the_default_host_matches_windows)
-pub(super) fn keep(bars: &mut BTreeMap<u32, Status>, Creation { hwnd, parent, text }: Creation, version6: bool, font: u32, letters: Letters) -> Step<Request, Next> {
-    let state = Status { parts: vec![Part { end: -1, text }], font, lent: false, version6, height: height(letters, version6) };
+pub(super) fn keep(bars: &mut BTreeMap<u32, Status>, Creation { hwnd, parent, text, gripped }: Creation, version6: bool, font: u32, letters: Letters) -> Step<Request, Next> {
+    let state = Status { parts: vec![Part { end: -1, text }], font, lent: false, version6, height: height(letters, version6), gripped };
     bars.insert(hwnd.0, state);
     Step::Ask(Request::Call(Function::Send, vec![parent.0, WM_NOTIFYFORMAT, hwnd.0, NF_QUERY]), Next::Notified(hwnd))
 }
