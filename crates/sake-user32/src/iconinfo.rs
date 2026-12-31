@@ -10,7 +10,7 @@
 use sake::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
-use super::picture::Picture;
+use super::cursor::Picture;
 use sake::end::End;
 use sake::guest::le_bytes;
 use sake::win::Reply;

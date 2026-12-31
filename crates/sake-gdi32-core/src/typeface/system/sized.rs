@@ -12,6 +12,7 @@ pub struct Stepping {
 }
 
 /// 面と大きさと太字。
+#[derive(Debug)]
 pub struct Sized<'a> {
     /// ファイル。
     pub file: &'a FontFile,

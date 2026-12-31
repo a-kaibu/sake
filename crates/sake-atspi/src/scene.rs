@@ -69,7 +69,15 @@ fn kind(node: &Node) -> Kind {
     }
 }
 
+/// メニューの項目か。項目の動作 (`DoAction`) はその中で項目を実行するので、小窓を開く項目は閉じるまで返事をせず、その間の
+/// 読み取りにも応えない。利用者と同じに、本物のポインタで押す。
+pub(super) fn menu_item(role: u32) -> bool {
+    let name = usize::try_from(role).ok().and_then(|role| ROLES.get(role));
+    matches!(name, Some(&("menu item" | "check menu item" | "radio menu item")))
+}
+
 /// 押せるかどうか。書ける欄は本物のポインタで押すので、点がその最上位のウィンドウ `window` に当たる時だけ点を持つ。
+/// メニューの項目も点で押すが、項目のある浮いたメニューは `window` と別のウィンドウなので、点にウィンドウがあればよい。
 /// 他の部品は、動作を持てば名指しで押せる。
 fn reach(node: &Node, window: Option<Id>, top_at: &impl Fn(Point) -> Option<Id>) -> Reach {
     if !(node.actions || node.editable) {
@@ -78,13 +86,14 @@ fn reach(node: &Node, window: Option<Id>, top_at: &impl Fn(Point) -> Option<Id>)
     if !node.states.has(State::SENSITIVE) {
         return Reach::Disabled;
     }
-    if !node.editable {
+    let item = menu_item(node.role);
+    if !(node.editable || item) {
         return Reach::Press;
     }
     match node.extents.and_then(Extents::centre) {
         None => Reach::OffScreen,
         Some(point) => match top_at(point) {
-            Some(shown) if window == Some(shown) => Reach::At(point),
+            Some(shown) if item || window == Some(shown) => Reach::At(point),
             Some(_) => Reach::Covered,
             None => Reach::OffScreen,
         },

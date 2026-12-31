@@ -22,6 +22,7 @@ mod gathering;
 mod messages;
 mod next;
 mod opening;
+mod paging;
 mod placing;
 mod proc;
 mod state;

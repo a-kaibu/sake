@@ -18,6 +18,8 @@ const DIALOG: u32 = 0x20;
 const HANDLE: u32 = 0x400;
 const HEADER: u32 = 0x100;
 const TEMPLATE: u32 = 0x800;
+/// guest/sheetpage.c のページのひな形の様式。
+const PAGE_GIVEN: u32 = 0x4800_0044;
 const LIST: u32 = 0x900;
 const COOKIE: u32 = 0xA00;
 /// ページの写しの呼び返し。
@@ -46,7 +48,7 @@ impl World {
         world.set(HEADER, &[40, 0x100, 0, 1, 0, 0, 1, 0, LIST, 0x6000]);
         world.set(LIST, &[HANDLE]);
         world.set(copy, &[40, 0x89, 1, TEMPLATE, 0, 0, 0, 0x5000, PAGE_CALLBACK, 0]);
-        world.set(TEMPLATE, &[template::PAGE_GIVEN]);
+        world.set(TEMPLATE, &[PAGE_GIVEN]);
         world.set(COOKIE, &[1, 0, 0x6000, copy, LIST, 1, 0]);
         let kept = Some(Duties { flags: PSP_USECALLBACK, callback: PAGE_CALLBACK, references: 0 });
         world.pages.insert(HANDLE, SheetPage { texts: vec![0x3000, 0x3010], kept });
@@ -89,7 +91,7 @@ impl World {
                 Told::Done
             }
             Request::Procedure => Told::Value(0x5000),
-            Request::ClearError => Told::Done,
+            Request::SetError(_) => Told::Done,
         }
     }
 
@@ -138,7 +140,7 @@ proptest! {
     fn the_entry_releases_the_page_and_every_block(kept in any::<bool>()) {
         let mut world = World::new();
         // 書き換えた様式のひな形を渡しても同じ。
-        world.set(TEMPLATE, &[if kept { template::PAGE_REWRITTEN } else { template::PAGE_GIVEN }]);
+        world.set(TEMPLATE, &[if kept { template::page_style(PAGE_GIVEN) } else { PAGE_GIVEN }]);
         let step = PropertySheet::<false>::start(World::state(&mut world.memory, &mut world.pages, &mut world.sheets), (Va::new(HEADER),)).unwrap();
         // DialogBoxIndirectParamA の答えは 1。
         prop_assert_eq!(world.drive(step).unwrap(), 1);

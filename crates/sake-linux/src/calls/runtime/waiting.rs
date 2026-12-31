@@ -1,5 +1,6 @@
 //! futex(2) と、待ちの列。
 
+use sake_process::areas::SharedObject;
 use kome::ProcessId;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -31,11 +32,12 @@ impl Futexes {
 
 /// 旗の無い命令の、空間 `space` の `at` の列の鍵。分け合うマッピングの中は、そのマッピングの鍵。
 pub(crate) fn shared_key<R: Region>(memory: &ProcessMemory<'_, R>, space: ProcessId, at: u64) -> Key<ProcessId> {
-    let scope = match memory.layout.shared_at(at) {
-        Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
-        None => Scope::Space(space),
-    };
-    Key { scope, address: at }
+    match memory.layout.shared_at(at) {
+        Some(SharedObject::Anonymous { maker, number }) => Key { scope: Scope::Object { maker, number }, address: at },
+        // (共有メモリはプロセスごとに違う番地に置くので、組の中の位置で引く)
+        Some(SharedObject::Segment(attached)) => Key { scope: Scope::Segment(attached.segment), address: at.wrapping_sub(attached.base) },
+        None => Key { scope: Scope::Space(space), address: at },
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {

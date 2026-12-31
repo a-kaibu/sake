@@ -202,8 +202,8 @@ fn report(outcome: &Outcome, stats: Option<Counts>) -> String {
 fn stats_lines(stats: Option<Counts>) -> String {
     let Some(Counts { stats, blocks, bytes }) = stats else { return String::new() };
     format!(
-        "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
-        stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.calls
+        "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nfused {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
+        stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.fused, stats.calls
     )
 }
 

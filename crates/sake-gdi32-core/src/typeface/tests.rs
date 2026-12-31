@@ -16,7 +16,7 @@ use crate::memfonts::tests::smallest_font;
 use crate::smooth::Smooth;
 
 /// 高さ `height` の論理フォント。
-pub(super) fn logical(height: i32) -> Font {
+pub(crate) fn logical(height: i32) -> Font {
     let mut logfont = [0u8; 60];
     for (slot, byte) in logfont.iter_mut().zip(height.to_le_bytes()) {
         *slot = byte;
