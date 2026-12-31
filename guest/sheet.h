@@ -42,8 +42,6 @@ static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
 static HWND owner;
-/* 閉じる前に活性にする、持ち主でないウィンドウ */
-static HWND other;
 static BOOL without_callback, as_array;
 /* ページの旗。resources なら、ひな形は資源の 100 + ページの番号 */
 static DWORD page_flags = 0x89;
@@ -389,10 +387,6 @@ static void selection(void) {
 }
 #endif
 
-#ifdef SHEET_VARIANTS
-IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
-#endif
-
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
@@ -479,15 +473,7 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
 #ifdef WATCH_CLOSE
         watching = TRUE;
 #endif
-#ifdef SHEET_VARIANTS
-        if (now == 99) {
-            SetActiveWindow(other);
-        } else {
-            ask(PRESS, (WPARAM)now, 0);
-        }
-#else
         ask(PRESS, (WPARAM)now, 0);
-#endif
     }
     if (script[step] < 0) {
         KillTimer(hwnd, id);

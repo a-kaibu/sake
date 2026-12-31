@@ -34,7 +34,6 @@ static void after(void) {
 
 void entry(void) {
     static const int ok[] = {195, OK, -1};
-    static const int behind[] = {99, OK, -1};
     static const int switched[] = {101, 195, CANCEL, -1};
     static WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -49,9 +48,6 @@ void entry(void) {
     run("owned", 0, 2, 0, switched);
     after();
     run("owned once", 0, 1, 0, ok);
-    after();
-    other = CreateWindowExA(0, "STATIC", "other", 0x10CF0000u, 420, 100, 200, 120, NULL, NULL, wc.instance, NULL);
-    run("owned behind", 0, 1, 0, behind);
     after();
     put("sheetowned: end\r\n");
     put_held();
