@@ -5,7 +5,8 @@ use sake_winapi::word_args;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::types::{Asked, Got, Measurer, Then, Want};
+use super::asked::Asked;
+use super::types::{Got, Measurer, Then, Want};
 use crate::cases::DwriteCase;
 use super::{begin, layout_of, resumed};
 

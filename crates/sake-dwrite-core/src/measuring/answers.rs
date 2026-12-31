@@ -4,7 +4,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::types::{Asked, Measurer, Then, Want};
+use super::asked::Asked;
+use super::types::{Measurer, Then, Want};
 use super::{refused, subject_of};
 use crate::cases::DwriteCase;
 use crate::compose::{Composed, Placed, composed};

@@ -6,6 +6,7 @@
 //! - 測った値を持つ間は、範囲ごとに一つオブジェクトの参照を持つ。印は行を切り詰めるときだけ持つ。新しい参照を持った後で前の参照を放す。
 
 mod answers;
+mod asked;
 mod operations;
 mod steps;
 #[cfg(test)]
@@ -23,7 +24,8 @@ use crate::layout::measured::{GET_METRICS, Item, Measured, Words};
 use crate::layout::state::Layout;
 
 pub use operations::{DetermineMinWidth, Draw, DrawSign, GetSignMetrics, GetSignOverhang, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1, HitTestPoint, HitTestTextPosition, HitTestTextRange, TextLength, TextPosition, Trailing};
-pub use types::{Asked, Measurer, Measuring, Passed, Phase, Table, Then, Want};
+pub use asked::Asked;
+pub use types::{Measurer, Measuring, Passed, Phase, Table, Then, Want};
 pub use types::Got;
 use steps::{Call, held_of, inline_objects, signed, steps, unmeasured};
 
