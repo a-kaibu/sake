@@ -31,7 +31,11 @@ impl Order {
             }
         }
         let wanted = position.absent(Absent::Omitted, column);
-        let at = usize::try_from(wanted).ok().absent(Absent::PastEnd, usize::MAX).min(self.0.len());
+        // usize に収まらない位置は、どの列の数より後。
+        let at = match usize::try_from(wanted) {
+            Ok(at) => at.min(self.0.len()),
+            Err(std::num::TryFromIntError { .. }) => self.0.len(),
+        };
         self.0.insert(at, column);
     }
 
