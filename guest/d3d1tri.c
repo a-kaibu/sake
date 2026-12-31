@@ -181,6 +181,51 @@ static void triangle(DWORD fill, DWORD flags) {
     execute_data(3, start, at - start);
 }
 
+static void corner(float x, float y) {
+    placed(x, y, 0xffff0000u);
+    placed(x + 6.0f, y, 0xff00ff00u);
+    placed(x, y + 6.0f, 0xff0000ffu);
+}
+
+/* 塗り方を命令の間で変える。三つの三角形を、塗り方を `fills` の順に置きながら描く。 */
+static void mixed(const char *name, DWORD first, DWORD second, DWORD third) {
+    DWORD fills[3];
+    DWORD start;
+    DWORD i;
+    fills[0] = first;
+    fills[1] = second;
+    fills[2] = third;
+    lock("lock");
+    at = 0;
+    corner(1.0f, 1.0f);
+    corner(8.0f, 1.0f);
+    corner(1.0f, 8.0f);
+    start = at;
+    instruction(9, 16, 1);
+    push_dword(2);
+    push_dword(0);
+    push_dword(9);
+    push_dword(0);
+    for (i = 0; i < 3; i++) {
+        if (fills[i] != 0) {
+            instruction(8, 8, 1);
+            push_dword(8);
+            push_dword(fills[i]);
+        }
+        instruction(3, 8, 1);
+        push_dword((i * 3) | (i * 3 + 1) << 16);
+        push_dword((i * 3 + 2) | 0x700u << 16);
+    }
+    instruction(11, 0, 0);
+    say("unlock", BUFFER(unlock)(buffer));
+    end_line();
+    execute_data(9, start, at - start);
+    put(name);
+    end_line();
+    run("first", 1);
+    run("again", 1);
+}
+
 static void buffers(void) {
     static const DWORD FLAGS[12] = {0, 0x100, 0x200, 0x400, 0x300, 0x500, 0x600, 3, 0x1e, 0x1f, 0x71e, 0xf800};
     DWORD desc[5] = {20, 1, 0, 1024, 0};
@@ -197,6 +242,9 @@ static void buffers(void) {
             run("run", 1);
         }
     }
+    mixed("solid wire solid", 3, 2, 3);
+    mixed("wire solid wire", 2, 3, 2);
+    mixed("kept solid wire", 0, 3, 2);
     say("release", (HRESULT)release(buffer));
     end_line();
 }
