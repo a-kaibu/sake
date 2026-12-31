@@ -87,6 +87,10 @@ impl<R: sake_guestmem::region::Region> Memories<'_, R> {
     /// 空間 `process` を、その区画と一緒に手放す。
     pub(super) fn finish(&mut self, process: ProcessId) -> Result<(), End> {
         self.layouts.remove(&process);
+        // (残る空間も持つ写したファイルかを、数え直す)
+        for layout in self.layouts.values_mut() {
+            layout.unmapped();
+        }
         Ok(self.spaces.of(process).finish()?)
     }
 }
