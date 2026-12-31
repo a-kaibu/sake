@@ -146,7 +146,7 @@ pub struct Where {
 /// WM_QUIT。
 ///
 /// # 契約
-/// - 後: メッセージボックスのキーは `Box`、他のダイアログのキーは `Keys`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_go_to_message_boxes_only) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: メッセージボックスのキーは `Box`、他のダイアログのキーは `Keys`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_are_routed_by_the_kind_of_dialog) @test(sake::guests dxmenu::the_default_host_matches_windows)
 pub const fn route(message: &Msg, Where { boxed, inside }: Where) -> Result<Route, User32Case> {
     if message.message == WM_QUIT {
         return Err(User32Case::ModalQuit);
