@@ -207,6 +207,70 @@ static DWORD built(const char *vertex, const char *fragment) {
     return program;
 }
 
+/* 固定機能の単位 (8 個) より上の単位で、固定機能の状態を読み書きする。 */
+static void beyond(int unit) {
+    static int held[2];
+    static DWORD name;
+    line("beyond", (DWORD)unit);
+    active(0x84C0 + unit);
+    line("error", glGetError());
+    glEnable(0x0DE1);
+    line("enable error", glGetError());
+    line(" 2d", (DWORD)glIsEnabled(0x0DE1));
+    line("query error", glGetError());
+    glTexEnvi(0x2300, 0x2200, 0x1E01);
+    line("env error", glGetError());
+    held[0] = -1;
+    glGetTexEnviv(0x2300, 0x2200, held);
+    value(" env", (DWORD)held[0]);
+    line("query error", glGetError());
+    glMatrixMode(0x1702);
+    line("mode error", glGetError());
+    glTranslatef(2.0f, 0.0f, 0.0f);
+    line("translate error", glGetError());
+    held[0] = -1;
+    glGetIntegerv(0x0BA5, held);
+    value(" depth", (DWORD)held[0]);
+    line("query error", glGetError());
+    floats(" matrix", 0x0BA8);
+    glLoadIdentity();
+    glMatrixMode(0x1700);
+    line("error", glGetError());
+    floats(" current", 0x0B03);
+    glGenTextures(1, &name);
+    glBindTexture(0x0DE1, name);
+    line("bind error", glGetError());
+    held[0] = -1;
+    glGetIntegerv(0x8069, held);
+    value(" binding", (DWORD)held[0]);
+    glBindTexture(0x0DE1, 0);
+    glDisable(0x0DE1);
+    line("disable error", glGetError());
+    glTexEnvi(0x2300, 0x2200, 0x2100);
+    line("error", glGetError());
+    active(0x84C0);
+}
+
+static void sampler_units(DWORD program) {
+    static const int ASKED_UNITS[] = {8, 31, 32, 159, 160};
+    static int held[2];
+    int i;
+    for (i = 0; i < (int)(sizeof ASKED_UNITS / sizeof ASKED_UNITS[0]); i++) {
+        line("sampler unit", (DWORD)ASKED_UNITS[i]);
+        uniform_1i(location_of(program, "a"), ASKED_UNITS[i]);
+        line("uniform error", glGetError());
+        square();
+        line("draw error", glGetError());
+        pixel(32, 32);
+        active(0x84C0 + ASKED_UNITS[i]);
+        line("active error", glGetError());
+        held[0] = -1;
+        glGetIntegerv(0x84E0, held);
+        value(" active", (DWORD)held[0]);
+        active(0x84C0);
+    }
+}
+
 static void shaded(void) {
     DWORD program = built("void main() { gl_TexCoord[0] = gl_MultiTexCoord7; gl_TexCoord[7] = gl_MultiTexCoord3; gl_Position = gl_Vertex; }\n",
                           "uniform sampler2D a; uniform sampler2D b; void main() { gl_FragColor = vec4(texture2D(a, gl_TexCoord[0].st).rg, gl_TexCoord[7].s, 1.0) + texture2D(b, gl_TexCoord[7].st) * 0.25; }\n");
@@ -222,6 +286,7 @@ static void shaded(void) {
         square();
         pixel(32, 32);
     }
+    sampler_units(program);
     use_program(0);
 }
 
@@ -258,6 +323,8 @@ void entry(void) {
         combined(0x0104, 3);
         combined(0x2101, 5);
         shaded();
+        beyond(8);
+        beyond(31);
     }
     wglMakeCurrent(NULL, NULL);
     put("gl2units: exit\r\n");
