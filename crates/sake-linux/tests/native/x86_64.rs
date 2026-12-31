@@ -1,23 +1,21 @@
 //! x86-64 の本物の Linux との照合: 親のモジュールと同じ比べ方を、64 ビットのプロセスと x86-64 の機械でする。
 
-use std::borrow::Cow;
-
 use proptest::prelude::*;
 use sake_core::exec::{Reference, WideExecutor};
-use sake_harness::Scratch;
 use sake_jit::WideJit;
 use sake_linux::machine::X64;
 use sake_linux::stack::Identity;
-use sake_testkit::linux::{self, x64 as guests};
+use sake_testkit::linux::x64 as guests;
 use sake_wasm::dispatch::Limits as Blocks;
 use sake_wasm::wide::dispatch::{Profile, WideTranslator};
 use sake_wasmi::wide::Wasmi;
 use sake_x64::Cpu;
 use sake_x64::exec::Exit;
 
-use super::on_sake::{Seen, Start, on, reading};
+use super::on_sake::Seen;
+use super::programs::{Dynamic, Guests};
 use super::real::{Finish, Tried};
-use super::{ENVIRONMENT, Placed, STEPS, compile_for, older_than_6_19, place, shuffled};
+use super::{Placed, compile_for, older_than_6_19, place, shuffled};
 
 /// setarch の名乗る CPU の名前。
 const CPU: &str = "x86_64";
@@ -31,8 +29,7 @@ fn jit() -> Tried<WideJit<sake_ssa::x64::X64, Wasmi<sake_ssa::x64::X64>>> {
 impl Placed {
     /// x86-64 の sake で動かした結果。
     fn sake64<X: WideExecutor<Cpu, Exit = Exit>>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
-        let libraries: Vec<(&str, &[u8])> = self.libraries.iter().map(|(name, contents)| (name.as_str(), contents.as_slice())).collect();
-        on(X64::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
+        self.on(X64::new(&mut executor), identity, arguments, input)
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
@@ -214,27 +211,9 @@ fn x86_64_handlers_run_like_linux() {
 
 #[test]
 fn x86_64_dynamic_programs_start_like_linux() {
-    use std::os::unix::fs::PermissionsExt as _;
-    let scratch = Scratch::new("linux64").unwrap();
-    let name = |file: &str| scratch.path().join(file).to_str().unwrap().to_owned();
-    let mut libraries = Vec::new();
-    let mut put = |file: &str, contents: Vec<u8>| {
-        let path = name(file);
-        std::fs::write(&path, &contents).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        libraries.push((path.clone(), contents));
-        path
-    };
-    let loader = put("loader", guests::LOADER.to_vec());
-    let program = linux::interpreted(guests::DYNAMIC, &loader).unwrap();
-    let good = put("good", program.clone());
-    let missing = put("missing", linux::interpreted(guests::DYNAMIC, &name("nothing")).unwrap());
-    let still = put("still", guests::STATIC_PIE.to_vec());
-    let path = put("guest", program.clone());
-    libraries.retain(|(at, _)| *at != path);
-    let placed = Placed { path, exe: Cow::Owned(program), libraries, _scratch: scratch };
-    assert_eq!(placed.compare64(&[], b"").unwrap().end, Finish::Exited(42));
-    for next in [&good, &still] {
-        placed.compare64(&[&missing, next], b"").unwrap();
+    let dynamic = Dynamic::place(&Guests { loader: guests::LOADER, dynamic: guests::DYNAMIC, still: guests::STATIC_PIE }).unwrap();
+    assert_eq!(dynamic.placed.compare64(&[], b"").unwrap().end, Finish::Exited(42));
+    for next in [&dynamic.good, &dynamic.still] {
+        dynamic.placed.compare64(&[&dynamic.missing, &dynamic.directory, &dynamic.unreadable, next], b"").unwrap();
     }
 }

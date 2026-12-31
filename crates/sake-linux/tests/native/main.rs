@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use sake_core::exec::{Executor, Reference};
 use sake_harness::Scratch;
-use sake_linux::machine::I386;
+use sake_linux::machine::{I386, Machine};
 use sake_linux::stack::Identity;
 use sake_testkit::linux;
 
@@ -90,8 +90,13 @@ impl Placed {
 
     /// sake で動かした結果。
     fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+        self.on(I386::new(&mut executor), identity, arguments, input)
+    }
+
+    /// CPU `machine` の sake で動かした結果。
+    fn on<M: Machine>(&self, machine: M, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         let libraries: Vec<(&str, &[u8])> = self.libraries.iter().map(|(name, contents)| (name.as_str(), contents.as_slice())).collect();
-        on(I386::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
+        on(machine, &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
