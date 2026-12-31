@@ -250,6 +250,8 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     // 周を繰り返すなら、どの抜け道でも前の周が書いた半分を書き戻す。
     if loops {
         tier.xmm_dirty = tier.xmm.written;
+        // 定数は周で変わらないので、周の前で一度だけ局所変数へ計算する。
+        tier.hoist_invariants();
     }
     if tier.partial.is_some() {
         // 最初の一周の実行量だけを入口で確かめる。反復中は周の終わりで次の一周分を確かめる。

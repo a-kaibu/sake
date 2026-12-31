@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 9712051155ea2a4950f338c621d43a85653b9ece1c42dff873a03828fd833946 # shrinks to seed = 900246482964147498, count = 1, after = 0
 cc 32d263765d9a057cd9e432c8de6b204c99975036083e48db19afcc1e7d19235e # shrinks to seed = 11472046622512823122, count = 12, after = 0
+cc 558625604a0819849847142f21e80f88efa390b83e8324856b66dd1d4c17ed14 # shrinks to seed = 16600752049756408229, count = 2, after = 0

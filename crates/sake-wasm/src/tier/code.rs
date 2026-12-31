@@ -114,6 +114,50 @@ impl Tier<'_> {
         }
     }
 
+    /// 周の前に、周で変わらない値 (定数と、周の入口の局所変数が書き換わらないレジスタの入口の値だけから決まる式) を
+    /// 一度だけ計算する。周の中で計算すると一周ごとに掛かる分だけ無駄。計算した値は `done` に入れ、本筋では計算しない。
+    /// 読み出しと、周の終わりに写し直すレジスタ (`kept` が偽) の入口の値に依存する式は周ごとに変わるので対象外。
+    /// 値 `value` が周で変わらなければ真 (`invariant` は番号ごとの判定の途中経過)。
+    /// セグメントの基底は入口で読むきりで周では変わらない。局所変数に置かれることがある (使う所が
+    /// 二つ以上か作用が番号で受け取る) ので、式だけでなく入力そのものも不変として扱う。
+    #[flux_rs::spec(fn(&Self, &Vec<bool>, Value) -> bool)]
+    fn invariant_operand(&self, invariant: &Vec<bool>, value: Value) -> bool {
+        match self.block.nodes.get(value.index()) {
+            Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase)) => true,
+            Some(Node::Input(Input::Reg(reg))) => self.kept(reg.number()),
+            Some(Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) => invariant.get(value.index()).copied().absent(Absent::PastEnd, false),
+            Some(Node::Input(_) | Node::Load(_) | Node::Packed(_)) | None => false,
+        }
+    }
+
+    #[flux_rs::spec(fn(&mut Self) -> ())]
+    pub(super) fn hoist_invariants(&mut self) {
+        let mut invariant = crate::plan::alloc_flags(self.block.nodes.len());
+        for at in 0..self.block.nodes.len() {
+            let Some(&node) = self.block.nodes.get(at) else { break };
+            // 引き算の桁の演算は全て全域で計算できる。割り算 (Wide) は除数が 0 なら実行量不足の出口より先で
+            // 止まると見え方が変わるので対象外。判定は番号の順なので、式が読む値は先に決まっている。
+            let fixed = match node {
+                Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) => true,
+                Node::Bin(..) | Node::Un(..) | Node::Select(..) => crate::ops::operands(node).into_iter().flatten().all(|value| self.invariant_operand(&invariant, value)),
+                Node::Wide(..) | Node::Input(_) | Node::Load(_) | Node::Packed(_) => false,
+            };
+            if let Some(slot) = invariant.get_mut(at) {
+                *slot = fixed;
+            }
+        }
+        for position in 0..self.order.len() {
+            let Some(&at) = self.order.get(position) else { break };
+            if !invariant.get(at).copied().absent(Absent::PastEnd, false) || self.done.get(at).copied().absent(Absent::PastEnd, true) {
+                continue;
+            }
+            self.compute(at);
+            if let Some(slot) = self.done.get_mut(at) {
+                *slot = true;
+            }
+        }
+    }
+
     /// 命令 `step` の後の状態 (周の入口なら `None`) を記憶へ書き、命令の数 (DONE + 未計上の `steps`) と理由
     /// `code` で返る。本筋で計算していない値は、ここで計算する。周の入口の EFLAGS は、周を繰り返した後なら
     /// 局所変数から書く ([`Tier::store_loop_flags`])。
