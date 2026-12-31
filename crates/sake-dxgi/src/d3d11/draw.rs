@@ -81,7 +81,7 @@ fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, slot: Slot) -
     let (slice, z) = match dimension {
         Dimension::Plane | Dimension::Planes => (range.slices.0, 0),
         Dimension::Volume => (0, range.slices.0),
-        _ => return Err(refused()),
+        Dimension::Elements | Dimension::Extended | Dimension::Line | Dimension::Lines | Dimension::Sampled | Dimension::Cube | Dimension::Cubes | Dimension::SampledArray => return Err(refused()),
     };
     if resource.samples != 1 {
         return Err(refused());
