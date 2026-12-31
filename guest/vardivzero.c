@@ -27,6 +27,7 @@ typedef struct {
 static const Sample SAMPLES[] = {
     {"empty", 0, 0}, {"i2.0", 2, 0}, {"i2.3", 2, 3}, {"i4.0", 3, 0}, {"i4.7", 3, 7}, {"ui1.0", 17, 0}, {"r4.0", 4, 0},
     {"r8.0", 5, 0}, {"r8.7", 5, 0x401C000000000000ull}, {"bool.0", 11, 0}, {"i8.0", 20, 0}, {"cy.0", 6, 0},
+    {"date.0", 7, 0}, {"date.7", 7, 0x401C000000000000ull}, {"r4.7", 4, 0x40E00000}, {"r8.neg0", 5, 0x8000000000000000ull},
 };
 #define SAMPLE_COUNT (sizeof SAMPLES / sizeof SAMPLES[0])
 

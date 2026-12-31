@@ -12,7 +12,7 @@
 use sake_num::{Absent, OrAbsent};
 use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind};
-use sake_variant::math::compute::{Division, computed, divided, negated};
+use sake_variant::math::compute::{Division, computed, divided, negated, wide_quotient};
 use sake_variant::math::grade::{Grade, Sum};
 use sake_variant::math::made::Made;
 use sake_winapi::error::WinError;
@@ -72,7 +72,9 @@ fn arithmetic(speaking: &mut Speaking<'_>, sum: Sum, (left, right, word): (Store
         let made = computed(sum, &first, &second).map_err(refused)?;
         return Ok(Made { head: [made.head, vec![0; 6]].concat(), ..made });
     }
-    computed(sum, &first, &second).map_err(refused)
+    computed(sum, &first, &second).map_err(|reason| {
+        refused(if sum == Sum::Divide && word == Word::Wide { wide_quotient(reason, &first, &second) } else { reason })
+    })
 }
 
 /// 値を計算しない和: VT_EMPTY とならもう一方の写し、文字列どうしなら繋いだ文字列。計算の要る組は `None`。真偽の値は写さない (VT_I2 にする)。
