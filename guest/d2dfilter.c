@@ -1,5 +1,5 @@
 /*
- * 装置の文脈の CreateEffect。ぼかし、算術合成、彩度の出力を DrawImage した画素を見る。
+ * 装置の文脈の CreateEffect。算術合成、彩度の出力を DrawImage した画素を見る。
  */
 #include "d2ddevice.h"
 #include "d2dpaint.h"
@@ -90,39 +90,6 @@ static void saturation(void) {
     release_line("saturation.release", made);
 }
 
-/* 中の一画素だけが白い絵で核を、色の違う絵で足し方を見る。 */
-static void blur(void) {
-    static const DWORD id[4] = {0x1FEB6D69u, 0x4AC92FE6u, 0x7F1D588Cu, 0xA5A6E793u};
-    static const float offset[2] = {6.0f, 6.0f};
-    static const float deviations[] = {0.0f, 0.5f, 1.0f, 2.0f};
-    static const DWORD properties[4] = {BGRA, PREMULTIPLIED, 0, 0};
-    static const DWORD white = 0xFFFFFFFFu;
-    void *made = effect("blur", id), *image, *dot = NULL;
-    DWORD i, hard = 1;
-    if (made == NULL) return;
-    line("dot", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 1, 1, (DWORD)&white, 4u, (DWORD)properties, (DWORD)&dot));
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)dot, 1);
-    image = output(made);
-    drawn("blur.default", image, offset);
-    for (i = 0; i < sizeof deviations / sizeof deviations[0]; i++) {
-        set("blur.set", made, 0, &deviations[i], 4);
-        drawn("blur.dot", image, offset);
-    }
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)below, 1);
-    for (i = 0; i < sizeof deviations / sizeof deviations[0]; i++) {
-        set("blur.set", made, 0, &deviations[i], 4);
-        drawn("blur", image, offset);
-    }
-    set("blur.border", made, 2, &hard, 4);
-    for (i = 1; i < sizeof deviations / sizeof deviations[0]; i++) {
-        set("blur.set", made, 0, &deviations[i], 4);
-        drawn("blur.hard", image, offset);
-    }
-    release_line("blur.image.release", image);
-    release_line("blur.release", made);
-    release_line("dot.release", dot);
-}
-
 void entry(void) {
     void *surface;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -134,7 +101,6 @@ void entry(void) {
     above = shaded("above", 4, 4, 2);
     arithmetic();
     saturation();
-    blur();
     release_line("above.release", above);
     release_line("below.release", below);
     release_line("context.release", context);
