@@ -2,6 +2,7 @@
 
 use sake_cpu::inst::Trap;
 use sake_cpu::Cpu;
+use sake_linux_core::signals::frame64::float_code;
 use crate::end::Signal;
 use super::FROM_KERNEL;
 
@@ -52,19 +53,4 @@ pub(super) fn recorded(cpu: &Cpu, trap: Trap, before: Exception) -> Exception {
         Trap::SimdError(_) => (19, 0, float_code(cpu.sse.mxcsr() & !(cpu.sse.mxcsr() >> 7)), here, true),
     };
     Exception { trap: number, error, address: before.address, code, at, faulting }
-}
-
-/// 隠していない x87・SSE の例外 `pending` の si_code (FPE_FLT*)。
-pub(super) const fn float_code(pending: u32) -> u32 {
-    if pending & 0x01 != 0 {
-        7
-    } else if pending & 0x04 != 0 {
-        3
-    } else if pending & 0x08 != 0 {
-        4
-    } else if pending & 0x12 != 0 {
-        5
-    } else {
-        6
-    }
 }

@@ -10,6 +10,10 @@ impl Sampling for Echo {
     fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         *at
     }
+
+    fn texel(&self, _view: usize, at: &Register) -> Register {
+        *at
+    }
 }
 
 /// 一つの並びの、JSON の一件。`inputs` は GPU の並びの順。

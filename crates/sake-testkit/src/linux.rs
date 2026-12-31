@@ -121,4 +121,6 @@ pub mod x64 {
     pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-runtime.elf"));
     /// [`super::CALLS`] の x86-64 の実行ファイル。
     pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-calls.elf"));
+    /// シグナルを関数で受ける x86-64 の場面を動かす (guest/linux/caught64.c)。
+    pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-caught.elf"));
 }

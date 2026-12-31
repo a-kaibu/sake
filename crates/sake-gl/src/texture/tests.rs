@@ -116,7 +116,7 @@ fn raster_positions_take_generated_coordinates() {
         context.apply(&mut Shared::default(), &command).unwrap();
     }
     context.move_raster([0.5, 0.0, 0.0, 1.0], 8);
-    assert_eq!(context.groups.current.raster.coords, [2.0, 1.5, 3.0, 4.0]);
+    assert_eq!(context.groups.current.raster.coords[0], [2.0, 1.5, 3.0, 4.0]);
 }
 
 #[test]
@@ -256,12 +256,12 @@ mod random {
 fn units_keep_their_own_names() {
     let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 1)]);
     loom.apply(&Command::ActiveTexture(0x84c1)).unwrap();
-    assert_eq!((loom.bound(), loom.context.textures.other_bound().held.plane.name), ([0, 0], 1));
+    assert_eq!((loom.bound(), loom.context.textures.bound_at(0).held.plane.name), ([0, 0], 1));
     loom.apply(&Command::BindTexture(TWO, 2)).unwrap();
     // 他方の単位に束ねた名前を消すと、その単位も初めのテクスチャに戻る。
     loom.context.textures.delete(&mut loom.shared, &[1]);
-    assert_eq!((loom.bound(), loom.context.textures.other_bound().held.plane.name), ([0, 2], 0));
+    assert_eq!((loom.bound(), loom.context.textures.bound_at(0).held.plane.name), ([0, 2], 0));
     loom.apply(&Command::ActiveTexture(0x84c0)).unwrap();
     assert_eq!(loom.bound(), [0, 0]);
-    assert_eq!(loom.apply(&Command::ActiveTexture(0x84c2)), Err(GlError::InvalidEnum));
+    assert_eq!(loom.apply(&Command::ActiveTexture(0x84c0 + 160)), Err(GlError::InvalidEnum));
 }

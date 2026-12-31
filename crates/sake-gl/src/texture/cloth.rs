@@ -4,14 +4,14 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::frame::pen::Figure;
 use crate::frame::pen::programmed::Rows;
-use crate::enable::Cap;
+use crate::enable::{Cap, Enables};
 use crate::format::{Depth, Format};
 use crate::frame::indexed;
 use crate::light::Scales;
 use crate::names::{Compare, DestFactor, HintMode, HintTarget, Shade, Side, SourceFactor};
 use crate::number::{narrow, octet, real, unsigned, whole};
 use crate::shape::corner::zip;
-use crate::state::Groups;
+use crate::state::{Groups, Unit};
 use crate::texture::Target;
 use crate::texture::blend::{Blend, Env};
 use crate::texture::direct::Direct;
@@ -164,6 +164,8 @@ pub struct Cloth<'a> {
     direct: Option<Direct>,
     /// 画面に出さないフレームバッファーに描くか (画素の組の行の切り方が変わる)。
     offscreen: bool,
+    /// このテクスチャの座標を持つ単位の番号。
+    pub(crate) unit: usize,
 }
 
 impl<'a> Cloth<'a> {
@@ -172,17 +174,17 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 拒む: 色の番号の面と、入っているテクスチャの段が揃っていないときは `None`
     /// - 後: 二次元が入っていれば二次元、一次元だけなら一次元 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
-    pub fn new(format: Format, groups: &Groups, find: impl Fn(Target) -> (&'a Object, Params)) -> Option<Cloth<'a>> {
-        let is_on = [Cap::Texture2d, Cap::Texture1d].into_iter().any(|cap| groups.enables.has(cap));
+    pub fn new(format: Format, groups: &Groups, (unit, own): (usize, &Unit), find: impl Fn(Target) -> (&'a Object, Params)) -> Option<Cloth<'a>> {
+        let is_on = [Cap::Texture2d, Cap::Texture1d].into_iter().any(|cap| own.enables.has(cap));
         if indexed(format) || !is_on {
             return None;
         }
-        let target = Cloth::target(groups);
+        let target = Cloth::target(own.enables);
         let (scales, (object, params)) = (Scales::drawn(format), find(target));
         let fog = zip(groups.fog.color, scales.get(), |color, scale| color * scale);
         let weave = Weave::new(object, params)?;
         let direct = if groups.exact { weave.direct() } else { None };
-        Some(Cloth { weave, env: groups.env, scales, fog, blends: groups.enables.has(Cap::Blend), direct, offscreen: false })
+        Some(Cloth { weave, env: own.env, scales, fog, blends: groups.enables.has(Cap::Blend), direct, offscreen: false, unit })
     }
 
     /// 画面に出さない面に描くものにする。
@@ -195,8 +197,8 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 二次元が入っていれば二次元、他は一次元 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub const fn target(groups: &Groups) -> Target {
-        if groups.enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
+    pub const fn target(enables: Enables) -> Target {
+        if enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
     }
 
     /// 形に貼ると頂点のアルファを 0 にするか。混ぜるときは、0 にしない ([`Env::drops`])。

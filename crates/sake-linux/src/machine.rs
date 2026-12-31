@@ -84,6 +84,13 @@ pub enum Resumed {
     Broken,
 }
 
+/// x86 のページの失敗の誤りの符号。利用者のアクセス (4) に、書き込み (2) と命令の取り出し (0x10)、在るページ (1) を足す。
+fn page_error(present: bool, access: kome::Access) -> u8 {
+    let write = if access == kome::Access::Write { 2 } else { 0 };
+    let fetch = if access == kome::Access::Execute { 0x10 } else { 0 };
+    4 | write | fetch | u8::from(present)
+}
+
 /// 一つのスレッドの CPU と、その命令を実行するもの。
 pub trait Machine {
     /// 実行ファイルの種類。

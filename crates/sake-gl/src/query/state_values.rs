@@ -1,6 +1,7 @@
 //! 状態の組ごとの答え。
 
 use super::*;
+use crate::state::unit_coords;
 use crate::framebuffer::{COLOR, Way};
 use crate::framebuffer::renderbuffer::MOST_SIDE;
 
@@ -19,10 +20,19 @@ impl Context {
             0xb00 => each(groups.current.color, Value::Color),
             0xb01 => one(Value::Float(groups.current.index)),
             0xb02 => each(groups.current.normal, Value::Color),
-            0xb03 => each(if groups.other.active == 0 { groups.current.coords } else { groups.current.second }, Value::Float),
-            0x84e0 => one(word(TEXTURE0.saturating_add(groups.other.active))),
-            0x84e1 => one(word(TEXTURE0.saturating_add(self.arrays.unit))),
-            0x84e2 => one(word(UNITS)),
+            0xb03 => each(groups.current.coords.get(crate::number::index(groups.units.active)).copied()?, Value::Float),
+            0x84e0 => one(word(TEXTURE0.saturating_add(groups.units.active))),
+            0x84e1 => one(word(TEXTURE0.saturating_add(u32::try_from(self.arrays.unit).ok()?))),
+            0x84e2 => one(count(UNITS)),
+            // GL_MAX_TEXTURE_COORDS と GL_MAX_TEXTURE_IMAGE_UNITS、頂点の段のものと全ての段を合わせたもの。
+            0x8871 if groups.exact => one(count(UNITS)),
+            0x8872 | 0x8b4c if groups.exact => one(word(32)),
+            // GL_MAX_DRAW_BUFFERS、頂点と画素の段の定数の数と、段の間の値の数。
+            0x8824 if groups.exact => one(word(8)),
+            0x8b49 if groups.exact => one(word(16380)),
+            0x8b4a if groups.exact => one(word(16352)),
+            0x8b4b if groups.exact => one(word(124)),
+            0x8b4d if groups.exact => one(word(IMAGE_UNITS)),
             0x8869 => one(word(crate::state::MOST_ATTRIBUTES)),
             0xb11 => one(Value::Float(groups.point_size)),
             0xb21 => one(Value::Float(groups.line.width)),
@@ -67,7 +77,7 @@ impl Context {
             (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color, Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
-            (0xb06, _) => each(if self.groups.other.active == 0 { raster.coords } else { raster.second }, Value::Float),
+            (0xb06, _) => each(unit_coords(&raster.coords, crate::number::index(self.groups.units.active)), Value::Float),
             (0xb07, _) => each(raster.shown(height), Value::Float),
             (0xb08, _) => vec![Value::Bool(raster.valid)],
             (0xb09, _) => vec![Value::Float(raster.eye)],

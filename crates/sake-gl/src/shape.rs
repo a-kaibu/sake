@@ -25,9 +25,6 @@ mod tests;
 use crate::shape::two_side::Setting;
 use crate::framebuffer::Way;
 use sake_save::Save;
-use crate::texture::cloth::Cloth;
-use std::borrow::Cow;
-use crate::shape::corner::Corner;
 use crate::context::Context;
 pub use self::generic::Held;
 use crate::enable::Cap;
@@ -68,27 +65,6 @@ impl Context {
         Ok((primitive, core::mem::take(&mut self.batch.vertices)))
     }
 
-    /// 単位 1 のテクスチャだけを貼るなら、単位 1 の座標を単位 0 の座標の欄に移した頂点。
-    ///
-    /// # 契約
-    /// - 後: 他の組み合わせでは同じ頂点 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    fn moved<'v>(cloths: &[Option<Cloth<'_>>; 2], vertices: &'v [Vertex]) -> Cow<'v, [Vertex]> {
-        if matches!(cloths.each_ref().map(Option::is_some), [false, true]) {
-            Cow::Owned(vertices.iter().map(|vertex| Vertex { corner: Corner { coords: vertex.corner.second, ..vertex.corner }, ..*vertex }).collect())
-        } else {
-            Cow::Borrowed(vertices)
-        }
-    }
-
-    /// 単位ごとの貼るものを、先に貼るものと重ねるものの順にする。
-    ///
-    /// # 契約
-    /// - 後: 貼るものが一つなら先の欄 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn layered(cloths: [Option<Cloth<'_>>; 2]) -> [Option<Cloth<'_>>; 2] {
-        let [first, second] = cloths;
-        if first.is_none() { [second, first] } else { [first, second] }
-    }
-
     /// 形 `primitive` を、頂点 `vertices` で面 `frame` に描く。
     ///
     /// # 契約
@@ -103,9 +79,8 @@ impl Context {
     fn painted(&mut self, shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         if self.program == 0 {
             let cloths = Context::woven(self.format, &self.groups, &self.textures, shared, self.framebuffers.current(Way::Draw).is_some());
-            let vertices = Context::moved(&cloths, vertices);
             let offscreen = self.framebuffers.current(Way::Draw).is_some();
-            Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).onto(offscreen).draw(primitive, &vertices);
+            Painter::new(frame, self.format, groups, cloths, &mut self.slopes).onto(offscreen).draw(primitive, vertices);
         } else if let Some((built, values)) = shared.shaders.built(self.program) {
             self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }
@@ -158,7 +133,6 @@ impl Context {
                 Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
             };
             raster.coords = corner.coords;
-            raster.second = corner.second;
             raster.eye = corner.eye;
         } else {
             raster.valid = false;

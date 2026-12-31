@@ -69,6 +69,15 @@ fn kind(node: &Node) -> Kind {
     }
 }
 
+/// 画面の木に出す名前。名前の無い、文字だけの部品と役割を区別しない部品 (PDF のページなど) は、持っている文字を名前にする。
+/// 子の部品の場所を示すだけの文字 (U+FFFC) は読む中身が無い。
+fn shown_name(kind: &Kind, name: &str, content: Option<&str>) -> Text {
+    match (kind, content) {
+        (Kind::Label | Kind::Opaque(_), Some(content)) if name.is_empty() && content.chars().any(|c| c != '\u{fffc}') => text(content),
+        _ => text(name),
+    }
+}
+
 /// メニューの項目か。項目の動作 (`DoAction`) はその中で項目を実行するので、小窓を開く項目は閉じるまで返事をせず、その間の
 /// 読み取りにも応えない。利用者と同じに、本物のポインタで押す。
 pub(super) fn menu_item(role: u32) -> bool {
@@ -108,11 +117,7 @@ impl Accessibility {
             return None;
         }
         let kind = kind(node);
-        // 文字だけの部品は、名前が無ければ文字を名前にする。
-        let name = match (&kind, &node.text) {
-            (Kind::Label, Some(shown)) if node.name.is_empty() => text(shown),
-            _ => text(&node.name),
-        };
+        let name = shown_name(&kind, &node.name, node.text.as_deref());
         let children = node.children.iter().filter_map(|&child| self.element(child, window, top_at)).collect();
         Some(Element { id, kind, name, reach: reach(node, window, top_at), focused: node.states.has(State::FOCUSED), menu: Vec::new(), children })
     }
@@ -140,5 +145,21 @@ impl Accessibility {
         }
         windows.extend(extra);
         Scene::new(windows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, shown_name, text};
+
+    #[test]
+    fn a_nameless_part_is_named_by_what_it_shows() {
+        for kind in [Kind::Label, Kind::Opaque("page")] {
+            assert_eq!(shown_name(&kind, "", Some("Hello")), text("Hello"));
+            assert_eq!(shown_name(&kind, "name", Some("Hello")), text("name"));
+            assert_eq!(shown_name(&kind, "", Some("\u{fffc}\u{fffc}")), text(""));
+            assert_eq!(shown_name(&kind, "", None), text(""));
+        }
+        assert_eq!(shown_name(&Kind::Pane, "", Some("Hello")), text(""));
     }
 }

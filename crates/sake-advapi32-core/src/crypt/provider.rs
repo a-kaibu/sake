@@ -53,6 +53,14 @@ pub(super) enum Suite {
 }
 
 impl Suite {
+    /// ALG_ID `algorithm`・`bits` ビットの公開鍵を、この提供者が長すぎると断るか。
+    ///
+    /// # 契約
+    /// - 後: Base の提供者の 1024 ビットより長い鍵交換の鍵 @kani(advapi_crypt_suites) @test(sake::guests cryptaessig::the_default_host_matches_windows)
+    pub(super) const fn too_long(self, algorithm: u32, bits: u32) -> bool {
+        matches!(self, Suite::Base) && algorithm == CALG_RSA_KEYX && bits > BASE_EXCHANGE_BITS
+    }
+
     /// ハッシュ `algorithm` を持つか。
     ///
     /// # 契約
@@ -72,6 +80,11 @@ const INSTALLED: [(&[u8], Suite); 4] = [
     (b"Microsoft Enhanced Cryptographic Provider v1.0", Suite::Enhanced),
     (b"Microsoft Enhanced RSA and AES Cryptographic Provider", Suite::Aes),
 ];
+
+/// CALG_RSA_KEYX (鍵交換の公開鍵)。
+const CALG_RSA_KEYX: u32 = 0xA400;
+/// Base の提供者が持てる鍵交換の鍵のビット数。
+const BASE_EXCHANGE_BITS: u32 = 1024;
 
 /// 提供者の名前の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

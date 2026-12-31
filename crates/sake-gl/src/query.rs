@@ -17,7 +17,7 @@ use crate::matrix::Matrix;
 use crate::names::{Face, HintTarget};
 use crate::number::narrow;
 use crate::pixel::Store;
-use crate::state::{Area, MAX_VIEWPORT, TEXTURE0, UNITS};
+use crate::state::{Area, IMAGE_UNITS, MAX_VIEWPORT, TEXTURE0, UNITS};
 use crate::value::Value;
 
 pub mod calls;
@@ -114,6 +114,10 @@ impl Context {
         }
         if let Some(array) = Array::new(name) {
             return Ok(vec![Value::Bool(self.arrays.get(array).enabled)]);
+        }
+        // 固定機能の状態を持たない単位では、今の座標とテクスチャの行列は聞けない。
+        if !self.has_fixed_unit() && matches!(name, 0xb03 | 0xb06 | 0xba5 | 0xba8) {
+            return Err(GlError::InvalidOperation);
         }
         limit(name)
             .or_else(|| of_format(self.format, look.bits, name))

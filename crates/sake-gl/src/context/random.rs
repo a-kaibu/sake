@@ -23,25 +23,25 @@ fn errors() -> impl Strategy<Value = GlError> {
 
 proptest! {
     #[test]
-    fn units_and_their_state_come_back(on in any::<[bool; 2]>(), unit in 0u32..2, later in 0u32..2, coords in proptest::collection::vec(-4i8..4, 0..5), mode in prop_oneof![Just(260.0f32), Just(8448.0)]) {
+    fn units_and_their_state_come_back(on in any::<[bool; 2]>(), unit in 0u32..8, later in 0u32..160, coords in proptest::collection::vec(-4i8..4, 0..5), mode in prop_oneof![Just(260.0f32), Just(8448.0)]) {
         let mut context = context();
         let shared = Shared::default();
-        context.activate(unit);
-        context.groups.enables.switch(Cap::Texture2d, on[0]);
-        context.groups.other.enables.switch(Cap::Texture2d, on[1]);
+        let next = unit.wrapping_add(1) % 8;
+        for (at, on) in [unit, next].into_iter().zip(on) {
+            context.activate(at);
+            context.groups.enables.switch(Cap::Texture2d, on);
+        }
         let saved = context.groups;
-        // 単位ごとの機能は入れ替わり、他の機能は変わらない。
-        let (mut mine, mut theirs) = (saved.enables, saved.other.enables);
-        mine.trade_units(&mut theirs);
-        prop_assert_eq!([mine.has(Cap::Texture2d), theirs.has(Cap::Texture2d), mine.has(Cap::Dither)], [on[1], on[0], true]);
         // どの単位にいても、積んだものは単位ごとに戻る。
         context.activate(later);
         context.groups.enables.switch(Cap::Texture2d, !context.groups.enables.has(Cap::Texture2d));
-        let current = context.groups.other.active;
         context.groups.restore(&saved, Mask(0x2000));
-        prop_assert_eq!(context.groups.other.active, current);
-        let of = |unit: u32| if context.groups.other.active == unit { context.groups.enables.has(Cap::Texture2d) } else { context.groups.other.enables.has(Cap::Texture2d) };
-        prop_assert_eq!([of(unit), of(unit ^ 1)], on);
+        prop_assert_eq!(context.groups.units.active, later);
+        let of = |unit: u32| context.groups.unit(crate::number::index(unit)).map(|own| own.enables.has(Cap::Texture2d));
+        for (at, on) in [unit, next].into_iter().zip(on) {
+            // 固定機能の状態を持たない単位で変えたものは残らないので、持つ単位だけを比べる。
+            prop_assert_eq!(of(at), Some(on));
+        }
         // 束ねの指すテクスチャは、束ねの種類のもの。
         let bound = context.textures.bound();
         prop_assert_eq!(context.textures.object_of(&shared, &bound, Target::Plane).target, Target::Plane);

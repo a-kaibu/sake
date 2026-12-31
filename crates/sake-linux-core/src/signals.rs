@@ -6,6 +6,8 @@ mod process;
 mod cause;
 mod timers;
 
+pub mod frame64;
+
 pub use self::cause::Cause;
 
 use sake_num::{Absent, OrAbsent as _};

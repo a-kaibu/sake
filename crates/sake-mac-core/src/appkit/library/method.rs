@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window, NibMethod};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -46,6 +46,8 @@ pub enum Method {
     Panel(PanelMethod),
     /// パネルと道。
     Files(FileMethod),
+    /// nib のメソッド。
+    Nib(NibMethod),
     /// `NSNotificationCenter` のメソッド。
     Center(CenterMethod),
     /// `NSNotification` のメソッド。
@@ -54,7 +56,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 214] = [
+    pub const ALL: [Self; 216] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -269,5 +271,7 @@ impl Method {
         Self::Files(FileMethod::ArrayWithObjects),
         Self::Files(FileMethod::SearchPaths),
         Self::Sending(Sending::Modal),
+        Self::Nib(NibMethod::Load),
+        Self::Sending(Sending::Nib),
     ];
 }

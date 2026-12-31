@@ -18,7 +18,7 @@ use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
-use crate::machine::{Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
@@ -226,10 +226,7 @@ impl<X: Executor> Machine for I386<'_, X> {
     fn faulted(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, at: u64, access: kome::Access) -> Result<(), End> {
         let address = narrow(at)?;
         let (mapped, present) = memory.presence(at)?;
-        let write = if access == kome::Access::Write { 2 } else { 0 };
-        let fetch = if access == kome::Access::Execute { 0x10 } else { 0 };
-        // (利用者の例外の印 4。在るページは 1)
-        let error = 4 | write | fetch | u32::from(present);
+        let error = u32::from(page_error(present, access));
         registers.exception = Exception { trap: 14, error, address, code: if mapped { 2 } else { 1 }, at: address, faulting: true };
         Ok(())
     }
