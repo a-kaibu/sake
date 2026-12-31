@@ -26,6 +26,16 @@ pub const fn select_state(state: u32) -> u32 {
     state & SELECTED
 }
 
+/// TPM_VERTICAL (TrackPopupMenuEx が避ける長方形から動かす向き)。
+pub const TPM_VERTICAL: u32 = 0x0040;
+
+/// 構造体の 20 バイトを 4 バイトずつの 5 つの符号つきの語にする。
+#[must_use]
+pub fn words(bytes: [u8; 20]) -> [i32; 5] {
+    let [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3, e0, e1, e2, e3] = bytes;
+    [i32::from_le_bytes([a0, a1, a2, a3]), i32::from_le_bytes([b0, b1, b2, b3]), i32::from_le_bytes([c0, c1, c2, c3]), i32::from_le_bytes([d0, d1, d2, d3]), i32::from_le_bytes([e0, e1, e2, e3])]
+}
+
 /// TrackPopupMenu の旗と点の意味。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Request {

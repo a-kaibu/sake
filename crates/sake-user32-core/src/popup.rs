@@ -8,11 +8,12 @@ mod paint;
 mod screen;
 #[cfg(test)]
 mod tests;
+pub mod exclude;
 
 use sake_geom::{Point, Rect, Size};
 
 pub use self::paint::{Fill, Mark, paint};
-pub use self::screen::{Framed, Request, mnemonic, on_screen, press_point, request, select_state};
+pub use self::screen::{Framed, Request, TPM_VERTICAL, mnemonic, on_screen, press_point, request, select_state, words};
 
 /// 枠の太さ。
 const BORDER: i32 = 3;
