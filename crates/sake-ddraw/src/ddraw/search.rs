@@ -10,6 +10,7 @@ pub use creatable::{Listed, Creatable};
 pub(super) use request::{Search, answers};
 
 use sake_save::Save;
+use sake::win::leaf::Continues;
 use sake::win::leaf;
 use sake::win::state;
 use sake::guest::Va;
@@ -127,7 +128,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Resu
     };
     let Some((face, desc)) = given else { return Ok(Reply::Return(DD_OK)) };
     let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    Ok(leaf::call(ctx, walk.target, args, &super::cover::Next::Walk(walk.clone())))
+    Ok(leaf::call(ctx, walk.target, args, &walk.clone()))
 }
 
 /// # 契約
@@ -199,6 +200,12 @@ pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: 
     call_surface(ctx, walk)
 }
 
+
+impl Continues for Ddraw {
+    fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {
+        enum_surfaces_returned(ctx, walk, result)
+    }
+}
 
 #[cfg(test)]
 mod tests {

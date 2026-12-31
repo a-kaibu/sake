@@ -21,9 +21,6 @@ pub(in crate::ddraw) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(in crate::ddraw) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
 
 
-pub(in crate::ddraw) const DDSCL_NORMAL: u32 = 0x8;
-pub(in crate::ddraw) const DDSCL_FULLSCREEN: u32 = 0x1;
-pub(in crate::ddraw) const DDSCL_EXCLUSIVE: u32 = 0x10;
 pub(in crate::ddraw) const DDFLIP_WAIT: u32 = 0x1;
 pub(in crate::ddraw) const DDFLIP_EVEN: u32 = 0x2;
 pub(in crate::ddraw) const DDFLIP_ODD: u32 = 0x4;
