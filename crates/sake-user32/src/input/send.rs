@@ -1,5 +1,6 @@
 //! SendInput: INPUT を機器と同じ出来事にして注入する。
 
+use sake_user32_core::shapes::nudged;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Button, InputEvent, Scan, Vk};
@@ -182,7 +183,7 @@ pub(crate) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (Da
             Sent::MoveTo { to, at } => super::move_sent(user, env, super::Motion::Absolute { to, at }, origin)?,
             Sent::MoveBy { dx, dy } => {
                 let from = user.desktop.cursor;
-                super::move_sent(user, env, super::Motion::Relative(Point { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }), origin)?;
+                super::move_sent(user, env, super::Motion::Relative(nudged(from, sake_geom::Size { width: dx, height: dy })), origin)?;
             }
         }
     }

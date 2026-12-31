@@ -386,7 +386,7 @@ fn clears_error(user: &User, hwnd: Hwnd) -> bool {
 /// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗 0x20001897。持ち主つきのウィンドウ `owned` には 0x20000000 が立たない、guest/ownedform.golden の destroy.form) の 3 段 @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
 pub(crate) fn hiding_steps(hwnd: Hwnd, rect: Rect, owned: bool) -> [crate::seq::Step; 3] {
     use crate::seq::{Check, Effect, Param, Send, Step, WindowPos};
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
+    let size = sake_user32_core::shapes::xywh(rect);
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd, after: 0, rect, flags });
     let send = |message, lparam| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
     [

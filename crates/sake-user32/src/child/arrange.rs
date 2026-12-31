@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use sake_user32_core::offscreen::resized;
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
@@ -13,7 +14,7 @@ use crate::User;
 use sake::win::{Reply, state};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::super::{Family, Hwnd, Rect, Role};
+use super::super::{Family, Hwnd, Role};
 pub(crate) use sake_user32_core::order::Arrangement;
 use sake_user32_core::order::{self, apart, covers, move_to, there};
 use super::shift::WM_CHILDACTIVATE;
@@ -80,7 +81,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
         if before && covers(other.window, window.window) {
             return Some(false);
         }
-        bare &= apart(other.window, window.window);
+        bare = bare && apart(other.window, window.window);
     }
     bare.then_some(true)
 }
@@ -156,7 +157,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         }
         Arrangement::Place | Arrangement::Size => {
             let target = if asked == Arrangement::Size {
-                Rect { right: rect.left.wrapping_add(cx.cast_signed()), bottom: rect.top.wrapping_add(cy.cast_signed()), ..rect }
+                resized(rect, sake_geom::Size { width: cx.cast_signed(), height: cy.cast_signed() })
             } else {
                 super::placed((client.left, client.top), [x, y, cx, cy]).map_err(refuse)?
             };

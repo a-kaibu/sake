@@ -201,7 +201,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let kind = Kind::RichEdit { limit: DEFAULT_LIMIT, whole: false };
     let created_error = kind.created_error();
     let prepares = kind.prepares(style);
-    let style = style & !WS_VSCROLL;
+    let style = sake_user32_core::control::calc::Bit { mask: WS_VSCROLL, on: false }.applied(style);
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: sake::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
@@ -211,7 +211,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     if let Some(error) = created_error {
         ctx.set_last_error(error)?;
     }
-    let notify = (menu & 0xFFFF) << 16 | WM_CREATE;
+    let notify = sake_user32_core::bits::Pair { high: menu, low: WM_CREATE }.value();
     control::send_dialog(ctx, dialog, WM_PARENTNOTIFY, notify, child.0, Then::Value(child.0))
 }
 
