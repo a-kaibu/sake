@@ -7,7 +7,7 @@
 
 #define CONTEXT_DRAW_IMAGE 83
 
-static void *context, *texture, *screen, *red, *green, *blue;
+static void *context, *texture, *screen, *red, *green, *blue, *dark;
 
 /* 記録にも直接の描画にも使う描き方。(x, y) だけずらし、拡大 scale で描く。 */
 static void scene(float scale, float x, float y) {
@@ -66,6 +66,7 @@ static void measure(void) {
     red = solid(context, 1.0f, 0.0f, 0.0f, 1.0f);
     green = solid(context, 0.0f, 1.0f, 0.0f, 0.5f);
     blue = solid(context, 0.0f, 0.0f, 1.0f, 0.75f);
+    dark = solid(context, 1.0f, 0.0f, 0.0f, 0.5f);
     SLOT(CALL1, context, CONTEXT_GET_TARGET)(context, (DWORD)&screen);
 
     under();
@@ -105,6 +106,12 @@ static void measure(void) {
     SLOT(CALL5, context, CONTEXT_DRAW_IMAGE)(context, (DWORD)list, 0, 0, 0, 0);
     transform(context, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
     done("scaled");
+
+    /* 記録の Clear と同じ色を、全体を塗る長方形として直接描いた画素。 */
+    under();
+    rectangle(context, 0.0f, 0.0f, 16.0f, 12.0f, dark);
+    scene(1.0f, 0.0f, 0.0f);
+    done("direct.cleared");
 
     cleared = recorded("cleared", 1);
     line("cleared.close", SLOT(CALL0, cleared, LIST_CLOSE)(cleared));
@@ -157,6 +164,7 @@ void entry(void) {
     release_line("red.release", red);
     release_line("green.release", green);
     release_line("blue.release", blue);
+    release_line("dark.release", dark);
     release_line("screen.release", screen);
     release_line("context.release", context);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
