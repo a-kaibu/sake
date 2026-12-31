@@ -23,7 +23,14 @@ impl User {
     /// # 契約
     /// - 後: 親を辿った中に、値を覚えた [`Mode::Sheet`] のダイアログがあれば真 @test(sake::guests sheetowned::the_default_host_matches_windows)
     pub(crate) fn in_ended_sheet(&self, hwnd: Hwnd) -> bool {
-        std::iter::successors(Some(hwnd), |&window| self.parent_of(window)).any(|window| self.modal(window).is_some_and(|one| one.mode == Mode::Sheet && one.ended.is_some()))
+        let mut at = Some(hwnd);
+        while let Some(window) = at {
+            if self.modal(window).is_some_and(|one| one.mode == Mode::Sheet && one.ended.is_some()) {
+                return true;
+            }
+            at = self.parent_of(window);
+        }
+        false
     }
 }
 
