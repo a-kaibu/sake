@@ -14,3 +14,4 @@ pub mod digest;
 mod header;
 mod opened;
 pub mod tree;
+pub mod undname;

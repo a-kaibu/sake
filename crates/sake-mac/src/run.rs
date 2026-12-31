@@ -2,37 +2,36 @@
 //!
 //! `Kernel` は呼ぶ側の [`Spaces`] が持つので、他の実行と一つのカーネルを分け合える。
 
-use kome::{AddrWidth, Kernel, Limits, ProcessId, ThreadId};
+use kome::{Kernel, Limits, ProcessId, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Console, Control, Work};
 use sake_mem::mem::wanted;
 use sake_core::exec::WideExecutor;
-use sake_cpu::Flags;
 use sake_files::store::Store;
 use sake_files::Files;
 use sake_guestmem::region::Region;
-use sake_macho::{Refusal, Registers};
-use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::{Ran, Why};
 pub use sake_process::space::Spaces;
 use sake_x64::exec::Exit;
 pub use sake_x64::Cpu;
-use sake_x64::{Reg, canonical};
+use sake_x64::Reg;
 
+mod load;
 mod screen;
+mod signals;
 mod trap;
 use trap::trapped;
 mod threads;
 use threads::Step;
+use crate::calls::Outcome as Called;
 
-use crate::calls::{Pending, StandardPipe, Libc, stamp};
-use crate::dynamic;
+use crate::calls::{Pending, StandardPipe, Libc, Signals, stamp};
 use sake_process::input::Input;
 use crate::calls::Service;
-use crate::end::{End, Signal, Unsupported, state};
+use crate::end::{End, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
-use crate::stack::{self, Contents, Taken};
+use crate::stack::Contents;
 
 /// 実行の設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,14 +60,6 @@ pub struct Outcome {
     pub steps: u64,
 }
 
-/// スタックの上端 (VM_USRSTACK64)。
-const STACK_TOP: u64 = 0x7FF7_BFF0_0000;
-/// 使えるスタックの大きさ (DFLSSIZ) と、その下の塞いだ所も含めた大きさ (MAXSSIZ)。
-const STACK_SIZE: u64 = 8 << 20;
-const STACK_WHOLE: u64 = 64 << 20;
-/// 利用者が決められない RFLAGS (IOPL・NT・RF)。
-const FLAGS_CLEAR: u32 = 0x1_7000;
-
 /// 一回の実行権で進めた結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Progress {
@@ -90,6 +81,7 @@ pub struct Process {
     pipe: StandardPipe,
     libc: Libc,
     pending: Pending,
+    signals: Signals,
     turns: threads::Turns,
 }
 
@@ -156,56 +148,7 @@ pub fn spaces<H: Control, R: Region>(host: &mut H, region: R, limits: Limits) ->
     Ok(Spaces::new(kernel, region)?)
 }
 
-/// 始めるときの CPU。
-///
-/// # 契約
-/// - 後: ファイルの決めたレジスタで、RIP は `entry`、RSP は `pointer` @test(the_registers_come_from_the_file)
-fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
-    const ORDER: [Reg; 16] = [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx, Reg::Rdi, Reg::Rsi, Reg::Rbp, Reg::Rsp, Reg::R8, Reg::R9, Reg::R10, Reg::R11, Reg::R12, Reg::R13, Reg::R14, Reg::R15];
-    let mut cpu = Cpu::new(entry);
-    for (reg, value) in ORDER.into_iter().zip(registers.general) {
-        cpu.set_reg(reg, value);
-    }
-    cpu.set_reg(Reg::Rsp, pointer);
-    let [a, b, c, d, ..] = registers.flags.to_le_bytes();
-    cpu.flags = Flags::from_bits((u32::from_le_bytes([a, b, c, d]) & !FLAGS_CLEAR) | Flags::IF);
-    cpu
-}
-
 impl Process {
-    /// `spaces` に実行ファイルを置き、最初のスレッドを実行待ちにする。
-    ///
-    /// # 契約
-    /// - 拒む: macOS が始めない実行ファイル、扱わない動的リンク、大きすぎる引数、kome の失敗と資源の上限なら `End`
-    /// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
-    /// - 失敗: 変えうる spaces, files — 途中まで置いて止まる
-    #[flux_rs::spec(fn<R, S>(&mut Spaces<R>, &mut Files<S>, &[u8], Contents, Options) -> Result<Process, End>)]
-    pub fn load<R: Region, S: Store>(spaces: &mut Spaces<R>, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process, End> {
-    let image = sake_macho::load(exe, options.slide).map_err(|refusal| match refusal {
-        Refusal::Killed(_) => End::Signaled(Signal::Kill),
-        Refusal::NotExecutable | Refusal::OtherProcessor | Refusal::BadTable => End::Refused(refusal),
-    })?;
-    let mut linked = if image.linker { Some(dynamic::link(exe, &image)?) } else { None };
-    let process = spaces.create(AddrWidth::Bits64)?;
-    let mut layout = Layout::new(image.lowest);
-    let whole = Taken { size: STACK_SIZE, start: STACK_TOP.saturating_sub(STACK_WHOLE) };
-    let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut layout };
-    memory.place(&image, whole, STACK_TOP)?;
-    let (top, taken) = image.stack.map(|top| (top, None)).absent(Absent::Omitted, (STACK_TOP, Some(whole)));
-    let stack = stack::initial(top, taken, contents).ok_or(End::ArgumentsTooLong)?;
-    // 引数を置けないか、正準でない番地から始まるプログラムは、始まる前に終わらせられる。
-    if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
-        return Err(End::Signaled(Signal::Kill));
-    }
-    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
-    let (registers, pointer) = match linked {
-        Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
-        None => (image.registers, stack.pointer),
-    };
-    let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), turns: threads::Turns::default() })
-    }
-
     /// 実行した命令の数。
     #[must_use]
     pub const fn steps(&self) -> u64 {
@@ -227,6 +170,9 @@ impl Process {
     pub fn step<R: Region, H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Progress, End> {
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?;
         let left = self.turns.sliced(left);
+        if let Some(end) = self.deliver(spaces, files)? {
+            return self.finish(spaces, host, files, end);
+        }
         let before = self.steps;
         let exit = self.execute(spaces, host, executor, left)?;
         let over = self.turns.used(self.steps.saturating_sub(before));
@@ -239,8 +185,16 @@ impl Process {
                 return Ok(Progress::Ran);
             }
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending };
+                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut self.signals };
                 let called = service.call(&mut self.cpu)?;
+                if matches!(called, Called::Sigreturn)
+                    && let Some(end) = self.sigreturn(spaces, files)?
+                {
+                    return self.finish(spaces, host, files, end);
+                }
+                if let Some(end) = self.deliver(spaces, files)? {
+                    return self.finish(spaces, host, files, end);
+                }
                 match self.called(spaces, files, called, over)? {
                     Step::Progress(progress) => return Ok(progress),
                     Step::End(end) => end,
@@ -249,7 +203,10 @@ impl Process {
             Exit::Fault(at) => {
                 match self.memory(spaces).touch(files, at.addr.get(), wanted(at.access))? {
                     None => return self.resume(spaces),
-                    Some(signal) => End::Signaled(signal),
+                    Some(signal) => match self.exception(spaces, files, signals::page(signal, at.addr.get(), wanted(at.access)), signal)? {
+                        None => return self.resume(spaces),
+                        Some(end) => end,
+                    },
                 }
             }
             Exit::TimeStamp => {
@@ -259,10 +216,21 @@ impl Process {
                 self.cpu.rip = self.cpu.rip.wrapping_add(2);
                 return self.resume(spaces);
             }
-            Exit::Trap(trap) => trapped(trap),
+            Exit::Trap(trap) => match signals::trap(trap, self.cpu.rip) {
+                Some((exception, default)) => match self.exception(spaces, files, exception, default)? {
+                    None => return self.resume(spaces),
+                    Some(end) => end,
+                },
+                None => trapped(trap),
+            },
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
+        self.finish(spaces, host, files, end)
+    }
+
+    /// プロセスを `end` で終わらせる。
+    fn finish<R: Region, H: Clock, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, files: &mut Files<S>, end: End) -> Result<Progress, End> {
         files.set_now(stamp(host.wall()));
         self.memory(spaces).leave(files)?;
         spaces.of(self.process).finish()?;

@@ -190,6 +190,30 @@ mixer.uneven=0x00000000 error=0x00000000 asked=0x30006000
 mixer.close=0x00000000
 restore=0x00000000 error=0x00000000 asked=0xffffffff
 volume.last=0x00000000 error=0x00000000 volume=0xffffffff
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
 text=0x00000000 error=0x000004d2 code=0x00000000 size=0x00000100 The specified command was carried out. length=0x00000026
 text=0x00000000 error=0x000004d2 code=0x00000002 size=0x00000100 A device ID has been used that is out of range for your system. length=0x0000003f
 text=0x00000000 error=0x000004d2 code=0x00000002 size=0x0000000a A device  length=0x00000009

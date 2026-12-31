@@ -11,7 +11,7 @@ use sake_winapi::args::Capacity;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::{Effect, transfers};
+use super::{Effect, neighbors, transfers};
 use crate::cases::D2d1Case;
 use crate::drawing::{refused, words};
 
@@ -110,6 +110,7 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
             let edges = if index == 0 { [edge, down] } else { [across, edge] };
             Ok(Effect::Spread { spread: Spread::Border(edges), input })
         }
+        (Effect::Neighbor { neighborhood, input }, index) => Ok(Effect::Neighbor { neighborhood: neighbors::changed(guest, neighborhood, index, value)?, input }),
         (Effect::Blend { inputs, .. }, 0) => {
             let [number] = sized::<1>(guest, value)?;
             let mode = Blend::of(number).ok_or_else(unmeasured)?;

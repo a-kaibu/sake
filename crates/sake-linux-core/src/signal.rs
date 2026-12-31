@@ -36,6 +36,8 @@ impl Signal {
     pub const SEGMENTATION: Signal = Signal(11);
     /// 読む側の無いパイプへの書き込み (SIGPIPE)。
     pub const PIPE: Signal = Signal(13);
+    /// ファイルの大きさの上限を超える書き込み (SIGXFSZ)。
+    pub const FILE_SIZE: Signal = Signal(25);
     /// 子が終わった (SIGCHLD)。
     pub const CHILD: Signal = Signal(17);
     /// 止まったプロセスを続ける (SIGCONT)。

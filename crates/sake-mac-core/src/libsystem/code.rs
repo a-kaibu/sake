@@ -63,11 +63,7 @@ pub(super) fn wrapper(code: &mut Vec<u8>, number: u16) {
     code.extend_from_slice(&(BSD | u32::from(number)).to_le_bytes());
     // syscall ; jb 失敗 ; ret
     code.extend_from_slice(&[0x0F, 0x05, 0x72, 0x01, 0xC3]);
-    // 失敗: mov [rip+errno], eax ; mov rax, -1 ; ret
-    code.extend_from_slice(&[0x89, 0x05]);
-    let after = code.len().saturating_add(4);
-    code.extend_from_slice(&to_errno(after));
-    code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
+    failed(code);
 }
 
 /// `mmap`: カーネルを呼ぶ前に、長さが 0 か、ファイルの位置がページの境でなければ EINVAL で失敗する (macOS の
@@ -156,21 +152,53 @@ pub(super) fn host(code: &mut Vec<u8>, function: Function) {
     code.extend_from_slice(&[0x0F, 0x05]);
 }
 
-/// `kill(getpid(), SIGABRT)` を足す。戻らないので、後は `ud2`。
+/// macOS の `abort` の終わり方を足す: SIGABRT だけを通して自分へ送り、ハンドラが戻れば既定の動作にしてもう一度送る。
+/// 戻らないので、後は `ud2`。
 #[flux_rs::spec(fn(&mut Vec<u8>))]
 pub(super) fn abort(code: &mut Vec<u8>) {
-    // mov eax, getpid ; syscall ; mov edi, eax ; mov esi, SIGABRT ; mov edx, 1 (POSIX の kill)
-    code.extend_from_slice(&[0xB8, 20, 0, 0, 2, 0x0F, 0x05, 0x89, 0xC7, 0xBE, 6, 0, 0, 0, 0xBA, 1, 0, 0, 0]);
-    // mov eax, kill ; syscall ; ud2
-    code.extend_from_slice(&[0xB8, 37, 0, 0, 2, 0x0F, 0x05, 0x0F, 0x0B]);
+    // sub rsp, 16 ; mov rsi, rsp ; xor edx, edx ; mov dword [rsp], SIGABRT のほかの全て ; mov edi, SIG_SETMASK
+    code.extend_from_slice(&[0x48, 0x83, 0xEC, 0x10, 0x48, 0x89, 0xE6, 0x31, 0xD2, 0xC7, 0x04, 0x24, 0xDF, 0xFF, 0xFF, 0xFF, 0xBF, 3, 0, 0, 0]);
+    // mov eax, sigprocmask ; syscall
+    code.extend_from_slice(&[0xB8, 48, 0, 0, 2, 0x0F, 0x05]);
+    let raise_abort = [0x31, 0xFF, 0xBE, 6, 0, 0, 0, 0xB8, 0x48, 0x01, 0, 2, 0x0F, 0x05];
+    code.extend_from_slice(&raise_abort);
+    // mov qword [rsp], 0 ; mov qword [rsp+8], 0 ; mov rsi, rsp ; xor edx, edx ; mov edi, SIGABRT ; sigaction
+    code.extend_from_slice(&[0x48, 0xC7, 0x04, 0x24, 0, 0, 0, 0, 0x48, 0xC7, 0x44, 0x24, 0x08, 0, 0, 0, 0, 0x48, 0x89, 0xE6, 0x31, 0xD2, 0xBF, 6, 0, 0, 0]);
+    code.extend_from_slice(&[0xB8, 46, 0, 0, 2, 0x0F, 0x05]);
+    code.extend_from_slice(&raise_abort);
+    code.extend_from_slice(&[0x0F, 0x0B]);
 }
 
-/// `raise(signal)`: `kill(getpid(), signal)`。
+/// `pipe(int fd[2])`: システムコールは読む側を RAX、書く側を RDX で返すので、配列に置いて 0 を返す。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn pipe(code: &mut Vec<u8>) {
+    // push rdi ; mov eax, pipe ; syscall ; pop rdi ; jb 失敗 ; mov [rdi], eax ; mov [rdi+4], edx ; xor eax, eax ; ret
+    code.extend_from_slice(&[0x57, 0xB8, 42, 0, 0, 2, 0x0F, 0x05, 0x5F, 0x72, 0x08, 0x89, 0x07, 0x89, 0x57, 0x04, 0x31, 0xC0, 0xC3]);
+    failed(code);
+}
+
+/// 失敗の終わり方: mov [rip+errno], eax ; mov rax, -1 ; ret
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+fn failed(code: &mut Vec<u8>) {
+    code.extend_from_slice(&[0x89, 0x05]);
+    let after = code.len().saturating_add(4);
+    code.extend_from_slice(&to_errno(after));
+    code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
+}
+
+/// `raise(signal)`: 自分のスレッドへ送る (`__pthread_kill`。スレッドの欄はこの libSystem では 0)。
 #[flux_rs::spec(fn(&mut Vec<u8>))]
 pub(super) fn raise(code: &mut Vec<u8>) {
-    // mov esi, edi ; mov eax, getpid ; syscall ; mov edi, eax ; mov edx, 1 (POSIX の kill)
-    code.extend_from_slice(&[0x89, 0xFE, 0xB8, 20, 0, 0, 2, 0x0F, 0x05, 0x89, 0xC7, 0xBA, 1, 0, 0, 0]);
-    wrapper(code, 37);
+    // mov esi, edi ; xor edi, edi
+    code.extend_from_slice(&[0x89, 0xFE, 0x31, 0xFF]);
+    wrapper(code, 328);
+}
+
+/// ハンドラの戻り先: `sigreturn` に、スタックの形の底の欄に置いた `ucontext` の番地を渡す。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn trampoline(code: &mut Vec<u8>) {
+    // mov rdi, [rsp+8] ; mov eax, sigreturn ; syscall ; ud2
+    code.extend_from_slice(&[0x48, 0x8B, 0x7C, 0x24, 0x08, 0xB8, 184, 0, 0, 2, 0x0F, 0x05, 0x0F, 0x0B]);
 }
 
 /// 三つめの引数 (長さ) が四つめの引数 (行き先の大きさ) を超えなければ `target` へ、超えれば `abort` へ飛ぶ。

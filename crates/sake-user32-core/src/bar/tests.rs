@@ -6,7 +6,7 @@ use sake_raster::gdi::region::Area;
 
 use crate::scroll::{Memory, Range, Ranges, Side};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
-use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, Rest, resting_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
+use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
 
 const WINDOW: Rgb = Rgb { red: 1, green: 2, blue: 3 };
 
@@ -69,11 +69,21 @@ proptest! {
     #[test]
     fn the_resting_thumb_touches_an_arrow(top in -500i64..500, height in 0i64..600, max in 0u32..2000, page in 0u32..2000) {
         let inside = Area { left: 0, top, right: 40, bottom: top.saturating_add(height) };
-        let at = |rest| resting_fills(inside, Extent { max, page }, rest, WINDOW);
-        let (Some(high), Some(low)) = (at(Rest::Top), at(Rest::Bottom)) else { return Ok(()) };
+        let at = |pos| placed_fills(inside, Extent { max, page }, pos, WINDOW);
+        let (Some(high), Some(low)) = (at(0), at(max)) else { return Ok(()) };
         let edge = |fills: &[super::Fill]| fills.get(2).map(|&(area, _)| (area.top, area.bottom));
         prop_assert_eq!(edge(&high).map(|(found, _)| found), Some(top.saturating_add(i64::from(ARROW))));
         prop_assert_eq!(edge(&low).map(|(_, found)| found), Some(inside.bottom.saturating_sub(i64::from(ARROW))));
+    }
+
+    /// 位置が進むとつまみは下がり続け、最大で下の矢印に着く。
+    #[test]
+    fn the_thumb_slides_in_proportion(height in 51u32..600, max in 1u32..2000, a in 0u32..2000, b in 0u32..2000) {
+        let inside = Area { left: 0, top: 0, right: 40, bottom: i64::from(height) };
+        let (low, high) = (a.min(b).min(max), a.max(b).min(max));
+        let top = |pos| placed_fills(inside, Extent { max, page: 0 }, pos, WINDOW).and_then(|fills| fills.get(2).map(|&(area, _)| area.top));
+        prop_assert!(top(low) <= top(high));
+        prop_assert!(top(max.saturating_add(1)).is_none());
     }
 
     /// 子の枠は、様式の三つの形だけを描き、ほかは描かない。
@@ -87,7 +97,7 @@ proptest! {
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
             (true, true, false) => held && pos == 0,
-            (false, false, true) => held && (pos == 0 || pos == max),
+            (false, false, true) => held && pos <= max,
             _ => false,
         };
         prop_assert_eq!(fills.is_some(), drawn);

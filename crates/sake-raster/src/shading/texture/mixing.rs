@@ -4,6 +4,15 @@ use super::*;
 
 /// 混ぜる値の種類。
 pub(in crate::shading) trait Mixed: Copy + Default + PartialOrd {
+    /// 端数 0 の混ぜが値を変えうるか。無限大と非数は 0 を掛けても非数になる。
+    const ZERO_SHARE_MIXES: bool;
+
+    /// [`Mixed::toward`] の足し算を、差の側から先に読むもの。二つとも非数なら差の非数が残る。
+    ///
+    /// # 契約
+    /// - 後: 非数でなければ [`Mixed::toward`] と同じ
+    fn toward_from_step(self, other: Self, share: i32) -> Self;
+
     /// `self` から `other` へ `share` / 256 だけ進めた値。
     ///
     /// # 契約
@@ -18,6 +27,13 @@ pub(in crate::shading) trait Mixed: Copy + Default + PartialOrd {
 }
 
 impl Mixed for i32 {
+    const ZERO_SHARE_MIXES: bool = false;
+
+    /// 整数は読む順で変わらない。
+    fn toward_from_step(self, other: Self, share: i32) -> Self {
+        self.toward(other, share)
+    }
+
     /// 差と端数の積の 1/256 を切り捨てる。
     ///
     /// # 契約
@@ -33,6 +49,17 @@ impl Mixed for i32 {
 }
 
 impl Mixed for f32 {
+    const ZERO_SHARE_MIXES: bool = true;
+
+    /// 差の積に値を足す。
+    ///
+    /// # 契約
+    /// - 後: 三つの演算は [`arithmetic`] @test(texels_are_mixed_in_order) @test(sake::guests d3d11nanmix::the_default_host_matches_windows)
+    fn toward_from_step(self, other: Self, share: i32) -> Self {
+        let step = arithmetic(arithmetic(other, self, |a, b| a - b), math::from_int(share) / 256.0, |a, b| a * b);
+        arithmetic(step, self, |a, b| a + b)
+    }
+
     /// 差に端数を掛けて足す。
     ///
     /// # 契約
@@ -98,6 +125,23 @@ pub(super) fn across<T: Mixed>(reduction: Reduction, mut from: Four<T>, to: Four
         Reduction::Minimum | Reduction::Maximum => {}
     }
     from
+}
+
+/// [`across`] の、重みの付く混ぜを差の側から足すもの。段の間と、広げるときの縦の混ぜに使う。
+///
+/// # 契約
+/// - 後: 混ぜ方は要素ごとの [`Mixed::toward_from_step`]、選ぶ方は [`across`] @test(sake::guests d3d11nanmix::the_default_host_matches_windows)
+#[inline]
+pub(super) fn across_from_step<T: Mixed>(reduction: Reduction, mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
+    match reduction {
+        Reduction::Weighted | Reduction::Compare(_) => {
+            for (from, to) in from.iter_mut().zip(to) {
+                *from = from.toward_from_step(to, share);
+            }
+            from
+        }
+        Reduction::Minimum | Reduction::Maximum => across(reduction, from, to, share),
+    }
 }
 
 /// 端数が 0 でなければ [`across`]。

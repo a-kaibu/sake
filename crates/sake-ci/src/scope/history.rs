@@ -189,7 +189,8 @@ fn jobs(run: &Run, failure: bool, api: &mut Api<'_>) -> Result<Option<BTreeMap<S
 }
 
 enum Recovery {
-    Checked(Again),
+    /// 試験と照合の足し直しと、性能のゲートが落ちたか。
+    Checked(Again, bool),
     Unadmitted,
     Unknown,
 }
@@ -209,8 +210,14 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
     }
     let mut again = Again::default();
     let mut failed = 0_usize;
+    let mut slower = false;
     for (name, job) in jobs {
         if matches!(job.conclusion.as_str(),"success" | "skipped") {
+            continue;
+        }
+        // 性能のゲートは、通るまで自分の起点を進めないだけでよい。試験と照合の起点まで戻すと、毎回の run が同じ範囲を確かめ直す。
+        if failure && job.conclusion == "failure" && (name == "bench" || name.starts_with("bench (")) {
+            slower = true;
             continue;
         }
         if !failure || job.conclusion != "failure" || !(name == "flux" || name == "windows" || name == "test" || name.starts_with("test (")) {
@@ -226,12 +233,13 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
         }
     }
     // ログの名前を後のジョブへ渡すので、制御文字の残る記録からは先へ進めない。
-    Ok(if (failed != 0) == failure && !again.written().chars().any(char::is_control) { Recovery::Checked(again) } else { Recovery::Unknown })
+    let known = (failed != 0 || slower) == failure && !again.written().chars().any(char::is_control);
+    Ok(if known { Recovery::Checked(again, slower) } else { Recovery::Unknown })
 }
 
 /// 検査を始めなかった失敗だけを飛ばす (最大三件)。他の失敗は復元できなければ最後の成功へ戻る。
-/// 成功も確認できなければ起点を置かず全件を確認する。
-pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut(&str,&str) -> Result<String,String>, mut log: impl FnMut(u64) -> Result<Option<String>,String>) -> Result<(Option<String>,Again),String> {
+/// 成功も確認できなければ起点を置かず全件を確認する。二つ目は性能のゲートの起点で、ゲートが落ちた run からは最後の成功のまま。
+pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut(&str,&str) -> Result<String,String>, mut log: impl FnMut(u64) -> Result<Option<String>,String>) -> Result<(Option<String>,Option<String>,Again),String> {
     let mut requests=0_usize;
     let mut bounded = |path: &str, query: &str| {
         requests = requests.saturating_add(1);
@@ -244,17 +252,22 @@ pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut
     let failed = latest("failure",own,FAILURES,&ours,&mut bounded)?;
     for run in failed.into_iter().take_while(|failed| passed.as_ref().is_none_or(|passed| failed.order() > passed.order())) {
         match recovered(&run,true,&mut bounded,&mut log)? {
-            Recovery::Checked(again) => return Ok((Some(run.sha),again)),
+            Recovery::Checked(again, false) => return Ok((Some(run.sha.clone()),Some(run.sha),again)),
+            // 比べる相手の無い性能のゲートは一つ前としか比べられないので、成功が無ければ起点を置かない。
+            Recovery::Checked(again, true) => match &passed {
+                Some(passed) => return Ok((Some(run.sha),Some(passed.sha.clone()),again)),
+                None => break,
+            },
             Recovery::Unadmitted => {},
             Recovery::Unknown => break,
         }
     }
     if let Some(run) = passed
-        && let Recovery::Checked(again) = recovered(&run,false,&mut bounded,&mut log)?
+        && let Recovery::Checked(again, _) = recovered(&run,false,&mut bounded,&mut log)?
     {
-        return Ok((Some(run.sha),again));
+        return Ok((Some(run.sha.clone()),Some(run.sha),again));
     }
-    Ok((None,Again::default()))
+    Ok((None,None,Again::default()))
 }
 
 #[cfg(test)]

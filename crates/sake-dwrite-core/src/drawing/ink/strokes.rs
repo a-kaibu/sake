@@ -61,9 +61,10 @@ pub(in crate::drawing) fn looks(composed: &Composed) -> Vec<Look> {
     looks
 }
 
-/// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、字の間隔、両端揃え、右から読むレイアウトのどれかがある。
+/// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、集まりに無い家族の字、字の間隔、両端揃え、
+/// 右から読むレイアウトのどれかがある。
 pub(super) fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
-    let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point);
+    let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point) && !piece.stood;
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 

@@ -51,6 +51,8 @@ jobs:
       pull-requests: read
     outputs:
       base: ${{ steps.jobs.outputs.base }}
+      # 性能のゲートだけは、最後にゲートが通ったコミットから比べる。
+      bench-base: ${{ steps.jobs.outputs.bench-base }}
       again: ${{ steps.jobs.outputs.again }}
       ready: ${{ steps.jobs.outputs.ready }}
       checked: ${{ steps.jobs.outputs.checked }}
@@ -389,7 +391,7 @@ jobs:
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ needs.scope.outputs.base }}
+          BASE: ${{ needs.scope.outputs.bench-base }}
           SAKE_BENCH_SCCACHE: ${{ steps.bench-cache-start.outputs.exe }}
           SCCACHE_DIR: ${{ runner.temp }}/sake-bench-sccache
           SCCACHE_CACHE_SIZE: 1G

@@ -3,13 +3,16 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_mac_core::appkit::Notice;
 use sake_mac_core::appkit::library::{CenterMethod, Class, NoteMethod};
 use sake_mac_core::appkit::notifications::{Center, Posting, Registration, observable};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
+use super::super::unhandled;
 use super::{Message, app, argument, receiver, send};
+use crate::end;
 use crate::calls::{Messaging, Service, Stop};
 
 /// 一つの `NSNotification` の持ち物。
@@ -98,6 +101,30 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         app(messaging)?.notifying.posting.push(messages);
         Ok(())
+    }
+
+    /// 起動と終了の知らせ `notice` をデリゲートに渡す `NSNotification`。名前は macOS のもので、送り元は `NSApp`。
+    ///
+    /// # 契約
+    /// - 拒む: 同じ名前を通知センターで受ける観察者がいれば `Unsupported` (デリゲートとの順を測っていない)
+    ///   @test(sake-mac::messaging nib::a_bundled_application_starts_as_on_macos)
+    pub(super) fn lifecycle_note(&mut self, messaging: &mut Messaging, notice: Notice) -> Result<u64, Stop> {
+        let name: &[u8] = match notice {
+            Notice::WillFinishLaunching => b"NSApplicationWillFinishLaunchingNotification",
+            Notice::DidFinishLaunching => b"NSApplicationDidFinishLaunchingNotification",
+            Notice::WillTerminate => b"NSApplicationWillTerminateNotification",
+            // (`NSNotification` を渡さない知らせ)
+            Notice::AskAfterLastWindow | Notice::Terminate => return Err(argument()),
+        };
+        let units: Vec<u16> = name.iter().copied().map(u16::from).collect();
+        let object = app(messaging)?.page.shared;
+        if !app(messaging)?.notifying.center.receivers(Posting { name: &units, object }).is_empty() {
+            return Err(unhandled(end::Messaging::Framework(end::Name::new(name))));
+        }
+        let name = self.made(messaging, units)?;
+        let made = self.instance(messaging, Class::Notification)?;
+        app(messaging)?.notifying.notes.insert(made, Note { name, object });
+        Ok(made)
     }
 
     /// 次の配り先へのメッセージ。
