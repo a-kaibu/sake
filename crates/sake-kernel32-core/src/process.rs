@@ -4,7 +4,6 @@ pub mod info;
 pub mod toolhelp;
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_winapi::guest::Short;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -44,8 +43,8 @@ pub fn module_path(units: &[u16], width: Width, size: u32) -> Option<ModulePath>
     let kept = if fits { units } else { units.get(..usize::try_from(size.saturating_sub(1)).ok()?).absent(Absent::PastEnd, units) };
     let units = kept.iter().copied().chain([0]);
     let bytes = match width {
-        Width::Ansi => units.map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
-        Width::Wide => units.flat_map(|unit| unit.to_le_bytes()).collect(),
+        Width::Ansi => units.map(u16::to_le_bytes).map(|[low, _]| low).collect(),
+        Width::Wide => units.flat_map(u16::to_le_bytes).collect(),
     };
     Some(ModulePath { bytes, length: fits.then_some(length) })
 }
