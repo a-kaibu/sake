@@ -15613,6 +15613,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetres"
+about = "comctl32 の PropertySheetA の、資源のひな形のページと旗の少ないページを問うゲスト (`guest/sheetres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetshow"
 about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
 golden = true
