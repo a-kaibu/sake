@@ -149,6 +149,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/scrollframe.c"),
     include_str!("../../../../guest/exedge.c"),
     include_str!("../../../../guest/childdef.c"),
+    include_str!("../../../../guest/toolframe.c"),
     include_str!("../../../../guest/statuswide.c"),
     include_str!("../../../../guest/setfont.c"),
     include_str!("../../../../guest/tabown.c"),

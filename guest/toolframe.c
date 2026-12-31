@@ -1,0 +1,175 @@
+/*
+ * WS_EX_TOOLWINDOW の題名の欄のあるウィンドウの枠 (user32)。Notepad++ の「Selected Tab」のドッキングする画面は、様式 0x82CD0240
+ * (WS_POPUP・WS_CAPTION・WS_SYSMENU・WS_THICKFRAME・WS_MAXIMIZEBOX・DS_SETFOREGROUND・DS_SETFONT) と拡張の様式 0x80 の、隠れた
+ * モードレスのダイアログを作る。
+ *
+ * 様式の組ごとに、AdjustWindowRectEx の答えと、隠れたウィンドウを作るときのメッセージ、様式、ウィンドウとクライアントの長方形を
+ * 書く。終わりに同じ形のダイアログを DLGTEMPLATEEX から作る。
+ */
+#include "out.h"
+#include "user.h"
+
+typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
+
+IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD ex_style);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
+IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
+IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template, HWND owner, DLGPROC proc, LPARAM param);
+
+static int logging;
+
+static void put_value(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+static void rect_line(const char *name, const RECT *rect) {
+    put(name);
+    put_value(" left", (DWORD)rect->left);
+    put_value(" top", (DWORD)rect->top);
+    put_value(" right", (DWORD)rect->right);
+    put_value(" bottom", (DWORD)rect->bottom);
+    put("\r\n");
+}
+
+static void note(UINT msg, WPARAM wparam, LPARAM lparam) {
+    /* WM_GETICON・WM_GETOBJECT は他のプロセスが送るもの、登録した番号は回ごとに違う。 */
+    if (!logging || msg >= 0xC000u || msg == 0x7Fu || msg == 0x3Du) {
+        return;
+    }
+    put_value("  msg", msg);
+    if (msg == 0x83u) {
+        const RECT *rect = (const RECT *)lparam;
+        put_value(" wparam", (DWORD)wparam);
+        put_value(" left", (DWORD)rect->left);
+        put_value(" top", (DWORD)rect->top);
+        put_value(" right", (DWORD)rect->right);
+        put_value(" bottom", (DWORD)rect->bottom);
+    } else if (msg == 0x46u || msg == 0x47u) {
+        put_value(" flags", ((const DWORD *)lparam)[6]);
+    } else if (msg == 0x05u || msg == 0x03u) {
+        put_value(" l", (DWORD)lparam);
+    }
+    put("\r\n");
+}
+
+static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    note(msg, wparam, lparam);
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    (void)hwnd;
+    note(msg, wparam, lparam);
+    return msg == 0x110u;
+}
+
+static void report(const char *name, HWND hwnd) {
+    RECT rect;
+    put(name);
+    put_value(" made", hwnd != NULL);
+    put_value(" style", (DWORD)GetWindowLongA(hwnd, -16));
+    put_value(" exstyle", (DWORD)GetWindowLongA(hwnd, -20));
+    put("\r\n");
+    GetWindowRect(hwnd, &rect);
+    rect_line(" window", &rect);
+    GetClientRect(hwnd, &rect);
+    rect_line(" client", &rect);
+}
+
+static void shape(const char *name, DWORD style, DWORD ex_style) {
+    RECT rect = {0, 0, 100, 100};
+    HWND hwnd;
+    put(name);
+    put_value(" adjust", (DWORD)AdjustWindowRectEx(&rect, style, 0, ex_style));
+    put("\r\n");
+    rect_line(" adjusted", &rect);
+    logging = 1;
+    hwnd = CreateWindowExA(ex_style, "SakeTool", "tool", style, 50, 60, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    logging = 0;
+    report(name, hwnd);
+    DestroyWindow(hwnd);
+}
+
+/* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg、ボタン一つと文字の無い静的な欄一つ) を作る。 */
+static void dialog(HWND owner) {
+    static WORD words[256];
+    static const char face[] = "MS Shell Dlg";
+    static const char title[] = "Selected Tab";
+    int at = 0, i;
+    HWND hwnd;
+    words[at++] = 1;
+    words[at++] = 0xFFFF;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0x80;
+    words[at++] = 0;
+    words[at++] = 0x0240;
+    words[at++] = 0x82CD;
+    words[at++] = 1;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0xBA;
+    words[at++] = 0x67;
+    words[at++] = 0;
+    words[at++] = 0;
+    for (i = 0; title[i]; i++) {
+        words[at++] = (WORD)title[i];
+    }
+    words[at++] = 0;
+    words[at++] = 8;
+    words[at++] = 0;
+    words[at++] = 0x0100;
+    for (i = 0; face[i]; i++) {
+        words[at++] = (WORD)face[i];
+    }
+    words[at++] = 0;
+    at += at & 1;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0x000B;
+    words[at++] = 0x4000;
+    words[at++] = 0;
+    words[at++] = 0;
+    words[at++] = 0xBA;
+    words[at++] = 0x0A;
+    words[at++] = 0x41A;
+    words[at++] = 0;
+    words[at++] = 0xFFFF;
+    words[at++] = 0x0080;
+    words[at++] = 'O';
+    words[at++] = 'K';
+    words[at++] = 0;
+    words[at++] = 0;
+    put("dialog\r\n");
+    logging = 1;
+    hwnd = CreateDialogIndirectParamA(GetModuleHandleA(NULL), words, owner, dialog_proc, 0);
+    logging = 0;
+    report("dialog", hwnd);
+    DestroyWindow(hwnd);
+}
+
+void entry(void) {
+    WNDCLASSA class_ = {0};
+    HWND owner;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("toolframe: start\r\n");
+    class_.proc = proc;
+    class_.instance = GetModuleHandleA(NULL);
+    class_.class_name = "SakeTool";
+    line("class", (DWORD)(RegisterClassA(&class_) != 0));
+    shape("tool caption", 0x80C80000u, 0x80u);
+    shape("tool caption sizing", 0x80CC0000u, 0x80u);
+    shape("tool docking", 0x82CD0000u, 0x80u);
+    shape("tool overlapped", 0x00CF0000u, 0x80u);
+    shape("tool thick", 0x80040000u, 0x80u);
+    shape("plain docking", 0x82CD0000u, 0);
+    owner = CreateWindowExA(0, "SakeTool", "owner", 0x00CF0000u, 100, 100, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    dialog(owner);
+    put("toolframe: end\r\n");
+    ExitProcess(42);
+}
