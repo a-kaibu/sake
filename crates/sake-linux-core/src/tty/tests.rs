@@ -7,10 +7,10 @@ use super::{Discipline, Signaled, Termios, TERMIOS_SIZE};
 fn settings(input: (u32, u32), output: (u32, u32), local: (u32, u32)) -> Termios {
     let mut bytes = Termios::default().bytes();
     for (at, (set, clear)) in [(0, input), (4, output), (12, local)] {
-        let mut word = [0; 4];
-        word.copy_from_slice(&bytes[at..at + 4]);
-        let value = (u32::from_le_bytes(word) | set) & !clear;
-        bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        for (index, byte) in bytes.iter_mut().skip(at).take(4).enumerate() {
+            let part = |value: u32| value.to_le_bytes().get(index).copied().unwrap_or(0);
+            *byte = (*byte | part(set)) & !part(clear);
+        }
     }
     Termios::read(&bytes)
 }
@@ -100,32 +100,6 @@ fn written_output_is_processed() {
     assert_eq!(discipline.take_output(100).unwrap_or_default(), b"$ a\t\x08\x08\x08\x08\x08\r\n");
 }
 
-#[test]
-fn stopped_output_waits() {
-    let termios = Termios::default();
-    let mut discipline = Discipline::default();
-    for &byte in b"x\x13y" {
-        discipline.receive(&termios, byte);
-    }
-    assert_eq!(discipline.write(&termios, b"held"), 0);
-    assert_eq!(discipline.take_output(100), None);
-    discipline.receive(&termios, 17);
-    assert_eq!(discipline.take_output(100).unwrap_or_default(), b"xy");
-}
-
-#[test]
-fn leaving_line_mode_releases_the_line() {
-    let line = Termios::default();
-    let raw = settings((0, 0), (0, 0), (0, Local::CANONICAL));
-    let mut discipline = Discipline::default();
-    for &byte in b"ab" {
-        discipline.receive(&line, byte);
-    }
-    assert_eq!(discipline.read(&line, 10), None);
-    discipline.reconfigure(&line, &raw);
-    assert_eq!(discipline.read(&raw, 10).unwrap_or_default(), b"ab");
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -148,6 +122,32 @@ proptest! {
             prop_assert_eq!(got, format!("{line}\n").into_bytes());
         }
         prop_assert_eq!(discipline.read(&termios, room), None);
+    }
+
+    #[test]
+    fn stopped_output_waits(before in "[a-z]{1,8}", held in "[a-z]{1,8}") {
+        let termios = Termios::default();
+        let mut discipline = Discipline::default();
+        for &byte in before.as_bytes().iter().chain(b"\x13") {
+            discipline.receive(&termios, byte);
+        }
+        prop_assert_eq!(discipline.write(&termios, held.as_bytes()), 0);
+        prop_assert_eq!(discipline.take_output(100), None);
+        discipline.receive(&termios, 17);
+        prop_assert_eq!(discipline.take_output(100), Some(before.into_bytes()));
+    }
+
+    #[test]
+    fn leaving_line_mode_releases_the_line(partial in "[a-z]{1,8}") {
+        let line = Termios::default();
+        let raw = settings((0, 0), (0, 0), (0, Local::CANONICAL));
+        let mut discipline = Discipline::default();
+        for &byte in partial.as_bytes() {
+            discipline.receive(&line, byte);
+        }
+        prop_assert_eq!(discipline.read(&line, 10), None);
+        discipline.reconfigure(&line, &raw);
+        prop_assert_eq!(discipline.read(&raw, 10), Some(partial.into_bytes()));
     }
 
     #[test]

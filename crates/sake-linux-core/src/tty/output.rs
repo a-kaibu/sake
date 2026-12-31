@@ -25,13 +25,13 @@ impl Discipline {
         if self.stopped {
             return 0;
         }
-        let mut taken = 0;
+        let mut taken = 0_usize;
         for &byte in bytes {
             if self.output.len() >= OUTPUT_LIMIT {
                 break;
             }
             self.emit(termios, byte);
-            taken += 1;
+            taken = taken.saturating_add(1);
         }
         taken
     }
@@ -69,7 +69,7 @@ impl Discipline {
                 }
             }
             b'\t' => {
-                let spaces = 8 - (self.column % 8);
+                let spaces = 8_usize.saturating_sub(self.column % 8);
                 self.column = self.column.saturating_add(spaces);
                 if termios.expands_tabs() {
                     for _ in 0..spaces {

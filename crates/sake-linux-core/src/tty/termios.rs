@@ -1,5 +1,7 @@
 //! 端末の設定 (`struct termios`)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// `TCGETS` の構造体のバイト数。
 pub const TERMIOS_SIZE: usize = 36;
 
@@ -188,6 +190,6 @@ impl Termios {
     /// 特別な字 `which`。0 の字は働かない (`_POSIX_VDISABLE` は 0)。
     #[must_use]
     pub fn character(&self, which: Control) -> u8 {
-        self.characters.get(which.index()).copied().unwrap_or(0)
+        self.characters.get(which.index()).copied().absent(Absent::PastEnd, 0)
     }
 }

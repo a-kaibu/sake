@@ -113,6 +113,6 @@ impl Discipline {
         if !after_tab {
             columns = columns.saturating_add(self.line_column);
         }
-        8 - (columns % 8)
+        8_usize.saturating_sub(columns % 8)
     }
 }
