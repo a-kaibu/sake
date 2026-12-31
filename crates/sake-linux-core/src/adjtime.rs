@@ -90,6 +90,15 @@ impl Layout {
     }
 }
 
+/// 今の時刻。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Now {
+    /// 1970 年からの秒。
+    pub seconds: u64,
+    /// 秒より下のマイクロ秒。
+    pub microseconds: u64,
+}
+
 /// 一つの欄の位置と中身。
 struct Field {
     narrow: usize,
@@ -97,15 +106,15 @@ struct Field {
     value: u64,
 }
 
-/// 読んだ構造体 `record` に、今の時刻 (秒とマイクロ秒) と時計の様子を書いた答え。
+/// 読んだ構造体 `record` に、今の時刻 `now` と時計の様子を書いた答え。
 ///
 /// `Narrow` は知らない欄を 0 にし、`Wide` は詰め物と予備の欄を読んだままにする。`modes` は読んだまま。
 ///
 /// # 契約
 /// - 前: `record` の長さは `layout.size()` @caller
 /// - 後: 欄は同期していない時計の様子 @test(sake-linux-core adjtime::tests::the_record_describes_an_unsynchronized_clock)
-pub fn answer(layout: Layout, record: &mut [u8], [seconds, microseconds]: [u64; 2]) {
-    if let Layout::Narrow = layout {
+pub fn answer(layout: Layout, record: &mut [u8], now: Now) {
+    if layout == Layout::Narrow {
         for byte in record.iter_mut().skip(4) {
             *byte = 0;
         }
@@ -119,8 +128,8 @@ pub fn answer(layout: Layout, record: &mut [u8], [seconds, microseconds]: [u64; 
         Field { narrow: 24, wide: 48, value: 2 },
         Field { narrow: 28, wide: 56, value: 1 },
         Field { narrow: 32, wide: 64, value: TOLERANCE },
-        Field { narrow: 36, wide: 72, value: seconds },
-        Field { narrow: 40, wide: 80, value: microseconds },
+        Field { narrow: 36, wide: 72, value: now.seconds },
+        Field { narrow: 40, wide: 80, value: now.microseconds },
         Field { narrow: 44, wide: 88, value: TICK },
         Field { narrow: 48, wide: 96, value: 0 },
         Field { narrow: 52, wide: 104, value: 0 },

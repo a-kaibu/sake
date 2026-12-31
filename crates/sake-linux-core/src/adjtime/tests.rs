@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{adjustable, answer, asked, Asked, Layout};
+use super::{adjustable, answer, asked, Asked, Layout, Now};
 use crate::errno::Errno;
 use crate::little::read;
 
@@ -34,7 +34,7 @@ proptest! {
     fn the_record_describes_an_unsynchronized_clock(wide in any::<bool>(), seconds in any::<u32>(), microseconds in 0_u64..1_000_000, filler in any::<u8>()) {
         let layout = if wide { Layout::Wide } else { Layout::Narrow };
         let mut record = vec![filler; layout.size()];
-        answer(layout, &mut record, [seconds.into(), microseconds]);
+        answer(layout, &mut record, Now { seconds: seconds.into(), microseconds });
         let (width, status, time, tick, padding) = if wide { (8, 40, 72, 88, 44) } else { (4, 20, 36, 44, 84) };
         prop_assert_eq!(read(&record, 0, 4), read(&[filler; 4], 0, 4));
         prop_assert_eq!(read(&record, status, 4), 0x40);

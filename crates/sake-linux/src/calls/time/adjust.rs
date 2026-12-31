@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::adjtime::{self, Asked, Layout};
+use sake_linux_core::adjtime::{self, Asked, Layout, Now};
 
 use super::since_1970;
 use crate::calls::Service;
@@ -36,7 +36,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Asked::Change => return Err(Failure::Unsupported(Case::Administration)),
         }
         let now = since_1970(self.host.wall());
-        adjtime::answer(layout, &mut record, [now.seconds, now.nanos / 1000]);
+        adjtime::answer(layout, &mut record, Now { seconds: now.seconds, microseconds: now.nanos / 1000 });
         if self.memory.copy_out(at, &record)? < record.len() {
             return Err(Errno::BadAddress.into());
         }

@@ -951,7 +951,7 @@ static void adjusted(sword result, int wide) {
     number("reserved", adjustment[wide ? 51 : 31] == (wide ? 0xabababab : 0));
 }
 
-static u32 *asking(u32 modes) {
+static u32 *to_adjust(u32 modes) {
     for (word i = 0; i < 52; i++) adjustment[i] = 0xabababab;
     adjustment[0] = modes;
     return adjustment;
@@ -961,13 +961,13 @@ static u32 *asking(u32 modes) {
 static void adjusting(word call, int wide) {
     static const u32 modes[] = {0, 1, 0x8000, 0x8001, 0xa001, 0xa101, 0x4000, 0x100, 0x2000, 0x80};
     for (word i = 0; i < sizeof modes / sizeof *modes; i++) {
-        u32 *record = asking(modes[i]);
+        u32 *record = to_adjust(modes[i]);
         adjusted(call == CALL_ADJTIMEX ? call3(call, (word)record, 0, 0) : call3(call, 0, (word)record, 0), wide);
     }
     number("nowhere", call == CALL_ADJTIMEX ? call3(call, 1, 0, 0) : call3(call, 10, 1, 0));
     if (call == CALL_ADJTIMEX) return;
     static const sword clocks[] = {-1, 1, 4, 10, 11, 12, 99};
-    for (word i = 0; i < sizeof clocks / sizeof *clocks; i++) number("clock", call3(call, clocks[i], (word)asking(0), 0));
+    for (word i = 0; i < sizeof clocks / sizeof *clocks; i++) number("clock", call3(call, clocks[i], (word)to_adjust(0), 0));
 }
 
 static void clock_adjustments(void) {
