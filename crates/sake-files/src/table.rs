@@ -119,7 +119,7 @@ const fn grown(fd: u32) -> u32 {
 
 /// 一つのプロセスの記述子の全て。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>, u32, u64);
+pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>, u32, u64, i32);
 
 impl Descriptors {
     /// 記述子の数。
@@ -196,7 +196,6 @@ pub(crate) struct Table {
     /// 開いている名前つきパイプの、内容を持つパイプ。
     fifos: BTreeMap<NodeId, u64>,
     next: u64,
-    limit: i32,
     /// 記述子の指すものが変わった回数。
     changes: u64,
     mappings: mapped::Mappings,

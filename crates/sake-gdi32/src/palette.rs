@@ -1,18 +1,14 @@
 //! パレットの関数の表の行と、Gdi の表の結び付け。規則と処理は [`sake_gdi32_core::palette`]。
 
-use sake_gdi32_core::canvas::Target;
 use sake_gdi32_core::palette::system::{self, Depths};
 use sake_gdi32_core::palette::{Palettes, Selection, Table, calls};
 use sake_gdi32_core::state::{DcState, Surface};
-use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 
 use super::{Bitmap, Format, Gdi, Hgdi, Object, PaletteOrigin};
-use crate::cases::Gdi32Case;
-use crate::colorref::ColorRef;
-use crate::surface::{Depth, Quad, Rgb};
+use crate::surface::{Depth, Quad};
 
 /// パレットと近い色の関数。
 pub static APIS: [Api; 13] = [
@@ -118,26 +114,6 @@ impl Gdi {
             Some(Object::Palette(entries, _)) => Some(entries),
             Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
-    }
-
-    /// DC の選んでいるパレット `handle` の項目。
-    ///
-    /// DC の選んでいるパレットは消せないので、引けないのは状態の誤りで、無い色表として先へ進まない。
-    ///
-    /// # 契約
-    /// - 拒む: 論理パレットでなければ `End`
-    /// - 後: [`Gdi::palette`] の項目 @test(sake::guests palrgb::the_default_host_matches_windows)
-    pub(crate) fn selected_palette(&self, handle: Hgdi) -> Result<&[u32], End> {
-        self.palette(handle).ok_or(sake::win::state("DC の選んでいるパレットが無い"))
-    }
-
-    /// COLORREF の、描く先 `target` での色。
-    ///
-    /// # 契約
-    /// - 拒む: [`ColorRef::color`] の拒む COLORREF なら `End`
-    /// - 後: DC の選ぶパレットと画素の色表で求めた色 @test(sake::guests palrgb::the_default_host_matches_windows)
-    pub(crate) fn ink(&self, target: &Target, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
-        color.color(self.selected_palette(target.dc.palette)?, target.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
     }
 
     /// ハンドルが CreateHalftonePalette で作った中間調のパレットか。

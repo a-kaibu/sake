@@ -18,6 +18,7 @@ pub mod searching;
 pub mod searchpath;
 pub mod securing;
 pub mod seek;
+pub mod spelled;
 pub mod stamps;
 pub mod tempnaming;
 #[cfg(test)]
@@ -25,3 +26,4 @@ mod testing;
 pub mod volume;
 pub mod watches;
 pub mod watching;
+pub mod whole;

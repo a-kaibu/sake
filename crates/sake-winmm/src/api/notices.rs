@@ -57,10 +57,7 @@ impl Carry<Winmm> for Asked {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {
-        match arrived {
-            Arrived::Returned(..) | Arrived::Long(..) => Ok(()),
-            Arrived::Woken(_) => Err(state("関数の戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        arrived.long().map(drop)
     }
 }
 

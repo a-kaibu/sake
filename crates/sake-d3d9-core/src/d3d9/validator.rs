@@ -226,12 +226,18 @@ impl Validator {
                 Some((vec![Report { place: Origin { file: 0, line: NO_LINE }, flags: 0, id: 0xF3, text: "Shader missing end token.".to_owned() }], E_FAIL))
             }
             Phase::Open { program, ended: true, wrong } => {
-                let line = if *wrong { 0 } else { NO_LINE };
+                let mut wrong = *wrong;
                 let Step::Go(faults) = program.finish() else {
                     return None;
                 };
-                let failed = *wrong || !faults.is_empty();
-                let reports = faults.into_iter().map(|fault| Report::new(Origin { file: 0, line }, line, fault)).collect();
+                // 行は、前に誤りがあれば 0。終わりの報告も一つ目より後は 0 (call_undefined)。
+                let mut reports = Vec::new();
+                for fault in faults {
+                    let line = if wrong { 0 } else { NO_LINE };
+                    reports.push(Report::new(Origin { file: 0, line }, line, fault));
+                    wrong = true;
+                }
+                let failed = wrong;
                 self.phase = Phase::Idle;
                 Some((reports, if failed { E_FAIL } else { D3D_OK }))
             }

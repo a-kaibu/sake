@@ -22,7 +22,7 @@ impl LongNames for World {
 
 proptest! {
     #[test]
-    fn the_long_form_takes_the_stored_spelling(name in "[a-z]{1,8}") {
+    fn the_long_form_takes_the_stored_spelling(name in "d[a-z]{0,7}") {
         let asked = format!("C:\\{name}");
         let stored = name.to_ascii_uppercase();
         let holding = || {

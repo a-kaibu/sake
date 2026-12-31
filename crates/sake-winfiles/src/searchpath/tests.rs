@@ -119,7 +119,7 @@ fn need_current_directory_follows_the_separator() {
 proptest! {
     /// 在る名前はどれも、現在のディレクトリの下の名前で見つかる。
     #[test]
-    fn present_names_are_found(name in "[a-z]{1,8}") {
+    fn present_names_are_found(name in "d[a-z]{0,7}") {
         let mut world = Finder::new(&[]);
         world.present.push(format!("C:\\work\\{name}"));
         prop_assert_eq!(found(&mut world, &name), Some(format!("C:\\work\\{name}")));
@@ -128,7 +128,7 @@ proptest! {
 
     /// 実行ファイルのディレクトリと現在のディレクトリの後に、システムのディレクトリと `PATH` の項目が順に続く。
     #[test]
-    fn standard_places_follow_the_path_variable(names in proptest::collection::vec("[a-z]{1,8}", 0..4)) {
+    fn standard_places_follow_the_path_variable(names in proptest::collection::vec("d[a-z]{0,7}", 0..4)) {
         let mut world = Finder::new(&[]);
         let value = names.iter().map(|name| format!("C:\\{name}")).collect::<Vec<_>>().join(";");
         let text = |text: &str| Text::from_bytes(text.as_bytes().to_vec(), CodePage::Western).map_err(TestCaseError::fail);

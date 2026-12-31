@@ -141,6 +141,7 @@ pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;
 pub mod icon;
+pub mod iconinfo;
 pub mod iconres;
 pub mod le;
 pub mod listview;

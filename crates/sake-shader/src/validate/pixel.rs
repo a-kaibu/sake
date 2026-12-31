@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
 use super::vertex::Edition;
-use super::{CRS, DCL, DEF, ENDIF, IF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+use super::{CRS, DCL, DEF, CALL, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod compute;
 
 /// 写す mov。
@@ -119,7 +119,7 @@ impl Pixel20 {
             }
             (DCL, [usage, register]) => self.declare(*usage, *register),
             (DEF, [register, _, _, _, _]) => self.define(*register),
-            (SUB | TEXLDL | IF | ENDIF, _) => {
+            (SUB | TEXLDL | IF | ENDIF | CALL | LOOP | RET | ENDLOOP | LABEL, _) => {
                 (self.body, self.doubtful) = (true, true);
                 Step::fault(Fault::new(0xBE, "Instruction not supported by version ps_2_0 pixel shader.".to_owned()))
             }

@@ -20,6 +20,10 @@ pub enum Refusal {
     Texture,
     /// 頂点の足りない描画か、測っていない頂点の形。
     Vertex,
+    /// 番号で行列を選ぶ頂点の混ぜ。
+    IndexedBlend,
+    /// 番号の語を重みとして読む混ぜ。
+    PackedWeight,
 }
 
 /// 段に据えたテクスチャ。

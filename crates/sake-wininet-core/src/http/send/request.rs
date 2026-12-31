@@ -109,7 +109,6 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let agent = match state.wire.handles.get(session) {
-        Some(Entry { node: Node::Internet { asynchronous: true, .. }, .. }) => return Err(case(WininetCase::AsynchronousSession)),
         Some(Entry { node: Node::Internet { agent, .. }, .. }) => agent.clone(),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };

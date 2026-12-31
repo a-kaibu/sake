@@ -6,7 +6,7 @@
 //! 残すときと残さないときがある ([`Trace::Unsettled`]。guest/textfade.golden)。
 
 pub use sake_gdi32_core::smooth::Smooth;
-pub(super) use sake_gdi32_core::smooth::{Unsmooth, bytes_trace, text_trace};
+pub(super) use sake_gdi32_core::smooth::Unsmooth;
 pub(super) use sake_gdi32_core::state::Trace;
 use sake_gdi32_core::fonted;
 

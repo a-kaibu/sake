@@ -1,6 +1,7 @@
 //! 型の付いた式と文。
 
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::records::Spec;
 
 /// シェーダーの段。
