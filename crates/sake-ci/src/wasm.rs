@@ -100,6 +100,22 @@ pub fn size_report(bytes: &[u8]) -> Result<String, String> {
     Ok(format!("bytes={} section_payloads=[{payloads}] code_bodies={} code_body_bytes={}", bytes.len(), measured.bodies, measured.body_bytes))
 }
 
+/// brotli の圧縮の強さと窓 (2 の冪)。配る大きさの上限はこの設定で数えるので、変えるときは上限も測り直す。強さ 11 は約 3 分かかる。
+const QUALITY: i32 = 9;
+const WINDOW_BITS: i32 = 22;
+
+/// `bytes` を brotli で圧縮したバイト数。ブラウザが受け取る量。
+///
+/// # Errors
+///
+/// 圧縮の失敗。
+pub fn compressed_size(bytes: &[u8]) -> Result<usize, String> {
+    let params = brotli::enc::BrotliEncoderParams { quality: QUALITY, lgwin: WINDOW_BITS, size_hint: bytes.len(), ..Default::default() };
+    let mut compressed = Vec::new();
+    brotli::BrotliCompress(&mut &*bytes, &mut compressed, &params).map_err(|error| format!("brotli で圧縮できない: {error}"))?;
+    Ok(compressed.len())
+}
+
 /// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
 ///
 /// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
@@ -128,6 +144,13 @@ mod tests {
         assert_eq!(custom_sections(&module), Ok(vec!["name".to_owned(), "x".to_owned()]));
         assert!(custom_sections(&module[..20]).is_err());
         assert!(custom_sections(b"MZ").is_err());
+    }
+
+    #[test]
+    fn the_compressed_size_is_what_a_browser_downloads() {
+        let repeated = b"sake".repeat(4096);
+        let compressed = compressed_size(&repeated).unwrap();
+        assert!(compressed < 64, "{compressed}");
     }
 
     #[test]
