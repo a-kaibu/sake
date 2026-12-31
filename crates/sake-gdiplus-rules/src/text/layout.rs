@@ -287,8 +287,7 @@ pub fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), U
             let (end, width) = paragraph.trim(line.start, true)?;
             (end, if asked.trimming == Trimming::EllipsisPath { width } else { width.max(natural) }, width)
         } else {
-            let (end, width) = paragraph.trim(line.start, false)?;
-            (end, width, width)
+            paragraph.trim(line.start, false).map(|(end, width)| (end, width, width))?
         };
         let start = paragraph.first.saturating_add(line.start);
         let dotted = least.is_some() && (end, width) != (line.end, natural);
