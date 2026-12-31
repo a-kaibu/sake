@@ -3,7 +3,8 @@
 use proptest::prelude::*;
 
 use sake_arm64::exec::step;
-use sake_arm64::{Cpu, Vreg};
+use sake_arm64::fp::Status;
+use sake_arm64::{Cpu, Gpr, Index, Size, Vreg};
 use sake_cpu::exec::BlockLimit;
 use sake_harness::wide::CODE;
 use sake_ssa::eval::wide::eval_watched;
@@ -118,5 +119,63 @@ proptest! {
                 prop_assert_eq!(left, cpu, "{:#010x}", word);
             }
         }
+    }
+
+    /// FCVTXN (奇数へ丸める倍精度から単精度への変換) の持ち上げは、ブロックの中で終わるなら参照実行器と同じ値になる。
+    #[test]
+    fn arm64_float_narrowing_to_odd_matches_the_reference(old in any::<u128>(), n in any::<u128>(), low in any::<u64>(), at in 0u32..64, status in prop_oneof![Just(0u64), Just(0x10)]) {
+        // 単精度の端 (最小の正規化数・1・有限の最大) の指数と、下位の 29 ビット (捨てる桁) が全て 0 の値にも当てる。
+        let choices = [0x380u64, 0x381, 0x3FF, 0x47D, 0x47E, 0x47F];
+        let exponent = choices.into_iter().cycle().nth(usize::try_from(at).unwrap_or_default()).unwrap_or_default();
+        let fraction = if at & 8 == 0 { low & 0x000F_FFFF_FFFF_FFFF } else if at & 16 == 0 { 0x000F_FFFF_E000_0000 | low & 1 } else { low & 0x000F_FFFF_E000_0000 };
+        let edge = u128::from(exponent.wrapping_shl(52) | fraction | (low & 1 << 63));
+        let inside = u128::from(0x3FF0_0000_0000_0001u64);
+        // .2s と 2 の番号の付く .4s、スカラ。
+        for word in [0x2E61_6820u32, 0x6E61_6820, 0x7E61_6820] {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            for (value, must) in [(n, false), (edge | edge << 64, false), (inside | inside << 64, status != 0)] {
+                let mut cpu = Cpu::new(CODE);
+                cpu.status = Status::from_register(status);
+                cpu.set_vector(Vreg::new(0), old);
+                cpu.set_vector(Vreg::new(1), value);
+                let entry = cpu;
+                // 不正確の印が立っている前提のブロックと、まだ立っていない前提のブロックのどちらも。
+                let left = eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu;
+                prop_assert!(!must || left != entry, "{:#010x}", word);
+                if left != entry {
+                    step(&mut cpu, &mut ram.clone()).unwrap();
+                    prop_assert_eq!(left, cpu, "{:#010x}", word);
+                }
+            }
+        }
+    }
+
+    /// FPCR を書いた後の浮動小数点の命令は、書いた値を確かめ直す: ブロックが進んだ所まで、参照実行器と同じ状態になる。
+    #[test]
+    fn arm64_float_control_writes_match_the_reference(control in any::<u64>(), mode in 0u32..4, n in any::<u64>(), m in any::<u64>()) {
+        // 全てのビット、既定の形、丸めの向きと 0 にする印だけ、DN だけ。
+        let control = match mode { 0 => control, 1 => 0, 2 => control & 0x01C0_0000, _ => 0x0200_0000 };
+        // fadd d0, d1, d2; msr fpcr, x1; fadd d3, d1, d2; mrs x2, fpcr
+        let ram = program(&[0x1E62_2820, 0xD51B_4401, 0x1E62_2823, 0xD53B_4402]);
+        let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::new(4).unwrap()));
+        prop_assert_eq!(lifted.steps.len(), 4);
+        let mut cpu = Cpu::new(CODE);
+        cpu.status = Status::from_register(0x10);
+        cpu.set(Gpr::X(Index::new(1).unwrap()), Size::X, control);
+        cpu.set_vector(Vreg::new(1), u128::from(n));
+        cpu.set_vector(Vreg::new(2), u128::from(m));
+        let entry = cpu;
+        let left = eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu;
+        while cpu.pc != left.pc {
+            step(&mut cpu, &mut ram.clone()).unwrap();
+        }
+        prop_assert_eq!(left, cpu);
+        // 既定の形を書く列は、値が 0 どうしなら最後まで進む。
+        let mut zeros = Cpu::new(CODE);
+        zeros.status = Status::from_register(0x10);
+        let reached = eval_watched(&lifted, &zeros, &mut ram.clone(), |_| false).unwrap().cpu.pc;
+        prop_assert_eq!(reached, CODE.wrapping_add(16));
     }
 }

@@ -19,6 +19,7 @@ const WM_GETTEXT: u32 = 0x000D;
 const WM_PAINT: u32 = 0x000F;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WM_SHOWWINDOW: u32 = 0x0018;
+const WM_CHILDACTIVATE: u32 = 0x0022;
 const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
@@ -80,7 +81,7 @@ impl Operation for ToolbarProc {
                 held(state.bars, hwnd)?.style = new;
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
-            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
+            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => done(0),

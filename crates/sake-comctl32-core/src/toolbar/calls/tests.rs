@@ -68,7 +68,7 @@ impl World {
                     Function::BeginPaint => 9,
                     Function::GetControlId => 3,
                     Function::MapPoints => 0x0004_0002,
-                    Function::Send | Function::BeginBuffered | Function::DefaultProcedure | Function::SetPos | Function::Invalidate | Function::EndPaint | Function::OffsetOrigin | Function::EndBuffered => 0,
+                    Function::Send | Function::BeginBuffered | Function::DefaultProcedure | Function::SetParent | Function::SetPos | Function::Invalidate | Function::EndPaint | Function::OffsetOrigin | Function::EndBuffered => 0,
                 };
                 Told::Value(value)
             }
@@ -125,7 +125,7 @@ proptest! {
     fn drawing_helpers_live_outside_user32(pick in 0usize..13) {
         let function = [
             Function::CreateWindow, Function::DefaultProcedure, Function::Send, Function::SetPos, Function::Invalidate, Function::BeginPaint, Function::EndPaint,
-            Function::GetParent, Function::GetControlId, Function::MapPoints, Function::OffsetOrigin, Function::BeginBuffered, Function::EndBuffered,
+            Function::GetParent, Function::SetParent, Function::GetControlId, Function::MapPoints, Function::OffsetOrigin, Function::BeginBuffered, Function::EndBuffered,
         ][pick];
         let outside = matches!(function.name(), "OffsetWindowOrgEx" | "BeginBufferedPaint" | "EndBufferedPaint");
         prop_assert_eq!(function.library() == Library::User32, !outside);

@@ -1,8 +1,8 @@
 //! SetParent: 子のウィンドウの親を、同じスレッドのゲストのウィンドウの間で付け替える。
 //!
 //! Windows 実機 (guest/reparent.golden): 見える子は先に隠し、後ろの窓 0 の WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER) と
-//! WM_CHILDACTIVATE を送り、親が替われば子の並びの先頭へ移して親のクライアントからの位置を保ち、WM_WINDOWPOSCHANGED を送る。
-//! 隠した子はその後で見せ直す。親が NULL の最上位のウィンドウは [`top`]。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
+//! WM_CHILDACTIVATE を送り、親が替われば子の並びの先頭へ移して親のクライアントからの位置を保ち、画面の上の長方形が動けば WM_WINDOWPOSCHANGED を送る。
+//! 隠した子はその後で見せ直す。前と次の親がどちらも隠れていれば、描き直しはせず WM_SHOWWINDOW だけを送る (guest/rebar.golden)。親が NULL の最上位のウィンドウは [`top`]。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
 //! NULL を返す。
 
 use sake_user32_core::mapping::translated;
@@ -17,6 +17,7 @@ mod top;
 
 use crate::cases::User32Case;
 use crate::child::shift::WM_CHILDACTIVATE;
+use crate::input::api::WM_SHOWWINDOW;
 use crate::child::{self, Drawing};
 use crate::family::{self, Family};
 use sake_user32_core::offscreen::delta;
@@ -82,8 +83,8 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
 /// SetParent。
 ///
 /// # 契約
-/// - 拒む: 子の無いゲストのクラスの子のウィンドウでないもの、フォーカスのある子、[`top::unparent`] の拒む形の最上位のウィンドウ、子でないウィンドウを親にする組み合わせ、別のスレッドの親、
-///   見える子で前か次の親が見えないか WS_CLIPCHILDREN なら `End`
+/// - 拒む: ゲストのクラスの子のウィンドウでないもの、フォーカスのある子、[`top::unparent`] の拒む形の最上位のウィンドウ、子でないウィンドウを親にする組み合わせ、別のスレッドの親、
+///   前と次の親の片方だけが隠れているか、見える子で前か次の親が WS_CLIPCHILDREN なら `End`
 /// - 後: このモジュールの初めに書いた列を始め、前の親を返す @test(sake::guests reparent::the_default_host_matches_windows)
 pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "SetParent";
@@ -104,29 +105,43 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     if user.window(parent.0).is_none() {
         return Err(state("次の親が無い"));
     }
-    if !user.roles.of(child).guest_class() || !user.roles.of(parent).guest_class() || !window.children.is_empty() || family::holds_focus(user, child) {
+    if !user.roles.of(child).guest_class() || !user.roles.of(parent).guest_class() || family::holds_focus(user, child) {
         return Err(refused());
     }
     let visible = window.style & WS_VISIBLE != 0;
     let clear = |at: Hwnd| user.windows.shown(at) && !child::clips_children(user, at) && !user.iconics.minimized(at);
-    if visible && !(clear(old) && clear(parent)) {
-        return Err(refused());
-    }
+    // 描き直しを測ったのは、前と次の親の両方が見えるときと、両方が隠れているとき。
+    let drawn = match (user.windows.shown(old), user.windows.shown(parent)) {
+        (false, false) => false,
+        (true, true) if !visible || (clear(old) && clear(parent)) => true,
+        (true | false, true) | (true, false) => return Err(refused()),
+    };
     let before = child::spot(user, child)?;
     let [x, y, width, height] = before.place;
     let place = |message, rect, flags| {
         Step::Send(Send { hwnd: child, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd: child, after: 0, rect, flags }), check: Check::Nothing })
     };
-    let mut steps = if visible { child::conceal_steps(child, old, before) } else { Vec::new() };
+    let show = |shown: bool| Step::Send(Send::values(child, Words { message: WM_SHOWWINDOW, wparam: u32::from(shown), lparam: 0 }));
+    let mut steps = match (visible, drawn) {
+        (true, true) => child::conceal_steps(child, old, before),
+        (true, false) => vec![show(false), Step::Effect(Effect::HideChild(child))],
+        (false, _) => Vec::new(),
+    };
     steps.extend([place(WM_WINDOWPOSCHANGING, [x, y, 0, 0], MOVING_FLAGS), Step::Send(Send::values(child, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 }))]);
     let mut after = before;
     if parent != old {
         let origin = family::origin(user, Family::Child { parent, id }).ok_or(state("次の親が無い"))?;
         after.rect = offset(before.rect, delta(before.rect, translated(origin, Point { x, y })));
-        steps.extend([Step::Effect(Effect::Reparent { hwnd: child, parent }), place(WM_WINDOWPOSCHANGED, [x, y, width, height], MOVED_FLAGS)]);
+        steps.push(Step::Effect(Effect::Reparent { hwnd: child, parent }));
+        // 画面の上の長方形が動かなければ WM_WINDOWPOSCHANGED は来ない (guest/rebar6.golden の版 6 の帯)。
+        if after.rect != before.rect {
+            steps.push(place(WM_WINDOWPOSCHANGED, [x, y, width, height], MOVED_FLAGS));
+        }
     }
-    if visible {
-        steps.extend(child::reveal_steps(child, parent, after, Drawing::Later));
+    match (visible, drawn) {
+        (true, true) => steps.extend(child::reveal_steps(child, parent, after, Drawing::Later)),
+        (true, false) => steps.extend([show(true), Step::Effect(Effect::ShowChild(child))]),
+        (false, _) => {}
     }
     seq::run(ctx, thread, steps, Done::Value(old.0))
 }

@@ -273,6 +273,42 @@ static void three(void) {
     DestroyWindow(rebar);
 }
 
+IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
+IMPORT LRESULT WINAPI CallWindowProcW(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+static WNDPROC old_child;
+
+static LRESULT CALLBACK spy_child(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging) {
+        put("  child");
+        put_value(" msg", msg);
+        put("\r\n");
+    }
+    return CallWindowProcW(old_child, hwnd, msg, wparam, lparam);
+}
+
+/* 親が帯でないツールバーを帯に入れる (7-Zip File Manager)。 */
+static void foreign(void) {
+    static const DWORD info[3] = {12, 0, 0};
+    HWND rebar;
+    HWND children[1];
+
+    put("== foreign\r\n");
+    rebar = CreateWindowExW(0x80u, REBAR_CLASS, 0, 0x56800649u, 0, 0, 0, 0, owner, 0, GetModuleHandleW(0), 0);
+    child_rebar = rebar;
+    put_value("barinfo", (DWORD)SendMessageW(rebar, RB_SETBARINFO_, 0, (LPARAM)info));
+    put("\r\n");
+    children[0] = toolbar(owner, 3);
+    old_child = (WNDPROC)SetWindowLongW(children[0], -4, (LONG)spy_child);
+    logging = 1;
+    insert(rebar, children[0]);
+    put_value("child.parent.rebar", GetParent(children[0]) == rebar);
+    put_value(" child.parent.owner", GetParent(children[0]) == owner);
+    put("\r\n");
+    logging = 0;
+    report("foreign", rebar, children);
+    DestroyWindow(rebar);
+}
+
 static void run(void) {
     static const DWORD controls[2] = {8, 0x404};
     static struct {
@@ -297,5 +333,6 @@ static void run(void) {
     scenario("one row", 3, 4);
     scenario("narrowed", 18, 14);
     three();
+    foreign();
     DestroyWindow(owner);
 }
