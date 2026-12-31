@@ -121,7 +121,7 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: [`Arrays::get`] と同じ並び @test(pointers_are_checked_in_order)
-    fn track(&mut self, array: Array) -> &mut Track {
+    const fn track(&mut self, array: Array) -> &mut Track {
         match array {
             Array::Vertex => &mut self.vertex,
             Array::Normal => &mut self.normal,

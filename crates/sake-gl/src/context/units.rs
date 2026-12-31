@@ -8,7 +8,9 @@ use crate::texture::Textures;
 use crate::format::Format;
 use sake_num::{Absent, OrAbsent};
 use crate::error::GlError;
+use crate::command::Given;
 use crate::query::Ask;
+use crate::texture::blend::Env;
 use crate::value::Value;
 
 /// GL_TEXTURE_ENV_COLOR。
@@ -39,6 +41,21 @@ impl Context {
         matrices.switch_unit(groups.units.active, unit);
         groups.switch_unit(unit);
         textures.switch_unit(unit);
+    }
+
+    /// 今の単位の合わせ方を置く (glTexEnv)。状態を持たない単位では、語を確かめるだけ。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない語は [`GlError::InvalidEnum`]、範囲の外は [`GlError::InvalidValue`]
+    /// - 後: 状態を持つ単位の合わせ方だけが変わる @test(sake::guests gl2units::the_default_host_matches_windows)
+    pub(crate) fn set_env(&mut self, ask: Ask, value: Given) -> Result<(), GlError> {
+        let fixed = self.has_fixed_unit();
+        let mut env = if fixed { self.groups.env } else { Env::START };
+        env.set(ask, value)?;
+        if fixed {
+            self.groups.env = env;
+        }
+        Ok(())
     }
 
     /// 今の単位の合わせ方の値 (glGetTexEnv)。状態を持たない単位では、合わせ方は何も書かず、色は誤りになる。

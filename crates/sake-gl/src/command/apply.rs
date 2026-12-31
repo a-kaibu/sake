@@ -148,14 +148,7 @@ impl Context {
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
             Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
-            Command::TexEnv(target, name, value) => {
-                // 固定機能の状態を持たない単位では、語を確かめるだけ。
-                let mut env = if fixed { groups.env } else { Env::START };
-                env.set(Ask { of: target, name }, value)?;
-                if fixed {
-                    groups.env = env;
-                }
-            }
+            Command::TexEnv(target, name, value) => self.set_env(Ask { of: target, name }, value)?,
             Command::TexGen(axis, name, value) => {
                 let change = GenChange::new(Ask { of: axis, name }, value)?;
                 if !fixed {

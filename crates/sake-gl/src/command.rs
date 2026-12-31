@@ -15,7 +15,6 @@ use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes};
 use crate::blending::{Equation, Weights};
 use crate::state::{FIRST_COORDS, IMAGE_UNITS, TEXTURE0};
-use crate::texture::blend::Env;
 use crate::enable::Enables;
 use crate::texture::blend::adds;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
