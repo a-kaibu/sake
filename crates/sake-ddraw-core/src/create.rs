@@ -11,7 +11,9 @@ use crate::borrow::Surfaces;
 use crate::objects::{Kind, Object, Table};
 use crate::view::MaterialVersion;
 
+pub mod device;
 pub mod direct3d;
+pub mod direct_draw;
 pub mod draw;
 pub mod face;
 pub mod lending;
@@ -19,6 +21,14 @@ pub mod lending;
 /// 区画を作るインターフェイス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NewFace {
+    /// 新しい面の本体の、この版のインターフェイス。
+    Surface(crate::faces::SurfaceVersion),
+    /// 新しい DirectDraw の本体の、この版のインターフェイス。
+    Draw(crate::faces::DrawVersion),
+    /// IDirect3DDevice7。
+    Device7,
+    /// IDirect3DDevice・2・3。
+    Device(crate::devices::DeviceFace),
     /// IDirect3DViewport3。
     Viewport,
     /// IDirect3DMaterial・2・3。

@@ -3,7 +3,10 @@
 use crate::cases::GdiplusCase;
 use sake_gdiplus_rules::Point;
 use crate::paint::print::Rule;
+use crate::text::ELLIPSIS;
 use crate::text::Laid;
+use crate::text::PATH;
+use crate::text::STOP;
 use crate::text::NO_WRAP;
 use crate::text::Sign;
 use crate::text::TRAILING;
@@ -33,6 +36,8 @@ use super::Lines;
 use super::Run;
 use super::SHOWS_HOTKEY;
 use super::Spot;
+use sake_num::Absent;
+use sake_num::OrAbsent as _;
 
 impl Text<'_> {
     /// 字 `sign` のグリフ。
@@ -98,13 +103,17 @@ impl Text<'_> {
         let mut down = self.ruler.lowered(laid.lines.len(), self.place).ok_or(GdiplusCase::OversizedText)?;
         let mut lines = Vec::new();
         for shown in &laid.lines {
-            if shown.dotted {
+            // 道の削り方は点を行の中ほどに置く。
+            if shown.dotted && self.format.trimming == PATH {
                 return Err(GdiplusCase::DottedLine);
             }
-            let shift = self.ruler.shift(shown.width, self.place).ok_or(GdiplusCase::OversizedText)?;
+            let dotted = shown.dotted;
+            let shift = self.ruler.shift(shown.drawn, self.place).ok_or(GdiplusCase::OversizedText)?;
             let column = column.indented(Indent { shift, margins: self.ruler.margins() });
             let across = |x: i64| column.across(x).ok_or(GdiplusCase::OversizedText);
             let mut x = 0_i64;
+            // 空白でない最後の字の次の位置。
+            let mut inked = 0_i64;
             let mut runs = vec![Run { start: across(0)?, ruled: None, spots: Vec::new(), first: true, last: false }];
             let mut open = Kind::Latin;
             // 行の終わりの空白でない字のある、終わりの並びの番号。
@@ -147,7 +156,13 @@ impl Text<'_> {
                     }
                     Role::Feed | Role::Hidden | Role::Mark => {}
                 }
+                if letter.role != Role::Space {
+                    inked = after;
+                }
                 x = after;
+            }
+            if dotted {
+                end = Some(self.dotted(&mut runs, &mut open, (shown.end, inked), across)?);
             }
             if let Some(run) = end.and_then(|end| runs.get_mut(end)) {
                 run.last = true;
@@ -163,6 +178,27 @@ impl Text<'_> {
             down = stack.next(down).ok_or(GdiplusCase::OversizedText)?;
         }
         Ok(lines)
+    }
+
+    /// 削った行の終わりの位置 `x` (測る細かさ) に点を置き、点のある並びの番号を返す。`at` は点の前の字の次の番号。
+    ///
+    /// # 契約
+    /// - 拒む: 点の字が面に無ければ `AbsentGlyph`、長さが大き過ぎれば `OversizedText`
+    /// - 後: `…` が一つ、無ければ `.` が三つ @test(sake::guests gdipdot::the_default_host_matches_windows)
+    /// - 失敗: 変えうる runs, open — 途中で断ると足した分が残る
+    fn dotted(&self, runs: &mut Vec<Run>, open: &mut Kind, (at, mut x): (usize, i64), across: impl Fn(i64) -> Result<Real, GdiplusCase>) -> Result<usize, GdiplusCase> {
+        let (unit, count) = if self.found(ELLIPSIS).is_ok() { (ELLIPSIS, 1_u8) } else { (STOP, 3) };
+        let glyph = self.found(unit)?;
+        let (advance, untracked) = self.piece(unit)?;
+        *open = Self::starts(Sign::Plain(unit), *open)?.absent(Absent::Unset, *open);
+        runs.push(Run { start: across(x)?, ruled: None, spots: Vec::new(), first: false, last: false });
+        for _ in 0..count {
+            if let Some(run) = runs.last_mut() {
+                run.spots.push(Spot { at, glyph, x: across(x)?, width: advance, untracked });
+            }
+            x = x.checked_add(advance).ok_or(GdiplusCase::OversizedText)?;
+        }
+        runs.len().checked_sub(1).ok_or(GdiplusCase::OversizedText)
     }
 
     /// 基線 `base` の並びの、`from` から `to` までに引く線。`dots` は描く先の長さ 1 の画素の数。

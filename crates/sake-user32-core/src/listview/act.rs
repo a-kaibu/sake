@@ -69,6 +69,8 @@ pub enum Act {
         param: u32,
         /// `text` が UTF-16 か。
         wide: bool,
+        /// 像の番号。
+        image: u32,
     },
     /// 親の答えた文字を入れ物へ写す。
     Copy {

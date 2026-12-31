@@ -2,6 +2,7 @@
 
 pub mod control;
 pub mod encoding;
+pub mod enumerating;
 pub mod linked;
 pub mod listed;
 pub mod metrics;

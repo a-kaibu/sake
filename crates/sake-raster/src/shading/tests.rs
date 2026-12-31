@@ -10,12 +10,13 @@ use super::compute::{Bank, Window, group};
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
-use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
+use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Picture, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
 use super::texture::{Reach, Reduction, Sampler, Octets, Texels, Texture};
 use crate::fixed3d::Block;
+use sake_geom::Size;
 mod compute;
 mod wave;
 
@@ -191,6 +192,16 @@ fn a_drawn_square_samples_an_unpainted_target() {
 }
 
 proptest! {
+    #[test]
+    fn chains_are_sampled_by_their_levels(first in any::<u8>(), second in any::<u8>()) {
+        let sampler = Sampler { reduction: Reduction::Weighted, blends: [false, false, true], reach: [Reach::Wrap; 2], bias: 0.0, range: [0.0, f32::MAX], border: [0.0; 4], anisotropy: 1 };
+        let picture = Picture::chain(vec![(vec![first; 16], Size { width: 2, height: 2 }), (vec![second; 4], Size { width: 1, height: 1 })], sampler);
+        let value = |byte: u8| [f32::from(byte) / 255.0; 4];
+        // 差が無ければ初めの段、二つ分の差なら二つ目の段。
+        prop_assert_eq!(picture.sample([0.25, 0.25], [[0.0; 2]; 2]), value(first));
+        prop_assert_eq!(picture.sample([0.25, 0.25], [[1.0, 0.0], [0.0, 0.0]]), value(second));
+    }
+
     #[test]
     fn stages_carry_values_from_vertex_to_pixel(vertices in proptest::collection::vec(([-4.0f32..4.0, -4.0f32..4.0, -4.0f32..4.0, 1.0f32..4.0], [0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0]), 0..40)) {
         // 1 番の入力の値を、そのまま色にする。

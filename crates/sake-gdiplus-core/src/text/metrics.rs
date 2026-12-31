@@ -70,6 +70,16 @@ impl Text<'_> {
         if laid < 0 { Err(GdiplusCase::OversizedText) } else { Ok(laid) }
     }
 
+    /// 字 `unit` の、行に割り付ける送り幅と、字の間を広げない送り幅。
+    ///
+    /// # 契約
+    /// - 拒む: 面に無い字なら `AbsentGlyph`、[`Text::laid`] の拒むもの
+    /// - 後: [`Text::laid`] の幅 @test(sake::guests gdipdot::the_default_host_matches_windows)
+    pub(super) fn piece(&self, unit: u16) -> Result<(i64, i64), GdiplusCase> {
+        let width = self.advance(unit)?;
+        Ok((self.laid(width, true)?, self.laid(width, false)?))
+    }
+
     /// 削った所に置く点。
     ///
     /// # 契約

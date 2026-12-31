@@ -13,6 +13,14 @@ pub(super) const LVM_DELETEALLITEMS: u32 = 0x1009;
 pub(super) const LVM_INSERTCOLUMNA: u32 = 0x101B;
 pub(super) const LVM_SETCOLUMNWIDTH: u32 = 0x101E;
 pub(super) const LVM_GETHEADER: u32 = 0x101F;
+/// LVM_SETCOLUMNORDERARRAY。
+pub(super) const LVM_SETCOLUMNORDERARRAY: u32 = 0x103A;
+/// LVM_SORTITEMS。
+pub(super) const LVM_SORTITEMS: u32 = 0x1030;
+/// LVM_SETITEMCOUNT。
+pub(super) const LVM_SETITEMCOUNT: u32 = 0x102F;
+/// LVM_GETCOLUMNORDERARRAY。
+pub(super) const LVM_GETCOLUMNORDERARRAY: u32 = 0x103B;
 pub(super) const LVM_GETSTRINGWIDTHW: u32 = 0x1057;
 pub(super) const LVM_SETITEMSTATE: u32 = 0x102B;
 pub(super) const LVM_GETITEMTEXTA: u32 = 0x102D;
@@ -50,6 +58,7 @@ pub(super) const DLGC_WANTS: u32 = 0x0081;
 
 /// LVIF_*。
 pub(super) const LVIF_TEXT: u32 = 0x0001;
+pub(super) const LVIF_IMAGE: u32 = 0x0002;
 pub(super) const LVIF_PARAM: u32 = 0x0004;
 pub(super) const LVIF_STATE: u32 = 0x0008;
 

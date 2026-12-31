@@ -19,7 +19,7 @@ use crate::windows::Windows;
 use crate::wintext::{Roles, converts};
 
 /// HWND_BROADCAST。
-const BROADCAST: u32 = 0xFFFF;
+pub(super) const BROADCAST: u32 = 0xFFFF;
 
 /// SendMessage の見る状態。
 pub struct Sending<'a> {
@@ -41,7 +41,7 @@ pub type SendArgs = (Hwnd, MessageNumber, MessageWparam, ProcedureLparam);
 /// 一手の結果。
 pub type Turn = Result<Step<SendAsk, ()>, Halt>;
 
-fn refused(case: User32Case) -> Halt {
+pub(super) fn refused(case: User32Case) -> Halt {
     Halt::Refused(Case::from(case))
 }
 

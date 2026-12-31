@@ -3,8 +3,7 @@
 //! 実機 (guest/ddfull.golden): 排他の協調レベルの主面と形式を指さない面は、表示モードの大きさと形式になる。主面に書いた画素 (塗り・Blt・BltFast・Unlock・ReleaseDC・Flip・色表の書き換え)
 //! は、そのまま画面に出る。8 と 16 ビットの表示モードでは、主面の参照の答えが一つ多い。
 
-use sake_ddraw_core::display::{self, Depth};
-use sake_num::{Absent, OrAbsent as _};
+use sake_ddraw_core::display;
 use sake_raster::geom::Size;
 use sake_raster::surface::plane::{Format, Plane};
 use sake::end::End;
@@ -12,78 +11,12 @@ use sake::guest::host_len;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 
-use super::api::{device, device_mut, kind, surface};
-use super::desc::{PixelFormat, SurfaceDesc};
-use sake_ddraw_core::planning::{Body, Pixels, Plan};
-use sake_ddraw_core::planning::formats::{DDPF_RGB, DISPLAY, colors};
-use super::refs::{drop_ref, retain};
+use super::api::{device, kind, surface};
 use super::transfer::read_surface_band;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Entries, Kind};
 use crate::ddraw::Ddraw;
-use sake_raster::pixels::Masks;
-use sake_ddraw_core::creation::DDSD_PIXELFORMAT;
 
 const API_MODE: &str = "IDirectDraw7::SetDisplayMode";
-const DDPF_PALETTEINDEXED8: u32 = 0x20;
-
-/// 本体 `this` の表示モードの深さ。
-pub(super) fn depth_of(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Depth, End> {
-    let mode = device(ctx.dll(), api, this)?.display.mode;
-    Ok(mode.map(|(_, _, bits)| Depth::of(bits)).absent(Absent::Unset, Depth::True))
-}
-
-/// 深さ `depth` の表示の画素の形式。
-pub(super) const fn display_format(depth: Depth) -> PixelFormat {
-    match depth {
-        Depth::True => DISPLAY,
-        Depth::High => PixelFormat { bits: 16, masks: colors(Masks::RGB565, 0), ..DISPLAY },
-        Depth::Indexed => PixelFormat { flags: DDPF_RGB | DDPF_PALETTEINDEXED8, bits: 8, masks: [0; 4], ..DISPLAY },
-    }
-}
-
-/// 形式を指さない面の形式を、表示の深さのものにした `plan`。
-///
-/// 実機 (guest/ddfull.golden): 主面と形式を指さない面は、表示モードの形式になる。
-pub(super) fn shaded(plan: Plan, desc: &SurfaceDesc, depth: Depth) -> Plan {
-    let body = match plan.body {
-        Body::Pixels(pixels) if desc.flags & DDSD_PIXELFORMAT == 0 && pixels.format == Format::Rgb32 => Body::Pixels(Pixels { format: depth.format(), ..pixels }),
-        Body::Screen | Body::Commands(_) | Body::Pixels(_) => plan.body,
-    };
-    let described = if plan.body == Body::Screen || body != plan.body { display_format(depth) } else { plan.described };
-    Plan { body, described, ..plan }
-}
-
-/// 主面の並び: 表示モードを決めていればその大きさ、なければ画面の大きさで、表示の深さの形式。
-pub(super) fn screen_plane(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Plane, End> {
-    let size = if let Some((width, height, _)) = device(ctx.dll(), api, this)?.display.mode {
-        Size { width, height }
-    } else {
-        let (width, height) = super::needs::screen_size(ctx);
-        Size { width: u32::try_from(width).map_err(|_| state("画面の幅"))?, height: u32::try_from(height).map_err(|_| state("画面の高さ"))? }
-    };
-    let format = depth_of(ctx, api, this)?.format();
-    Plane::surface(size, format).ok_or(state("画面の大きさ"))
-}
-
-/// 表示の層が参照している主面の参照を手放す。
-pub(super) fn unhold(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {
-    let held = device_mut(ctx.dll_mut(), API_MODE, this)?.display.held.take();
-    if let Some(front) = held.filter(|front| ctx.dll().objects.contains_key(front)) {
-        drop_ref(ctx, front)?;
-    }
-    Ok(())
-}
-
-/// 8 と 16 ビットの表示モードの主面の連鎖 `ring` を、表示の層が参照し続ける。
-pub(super) fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, (front, ring): (u32, &[u32])) -> Result<(), End> {
-    if depth_of(ctx, API_MODE, this)?.held() {
-        for at in ring {
-            retain(ctx, API_MODE, *at)?;
-        }
-        device_mut(ctx.dll_mut(), API_MODE, this)?.display.held = Some(front);
-    }
-    Ok(())
-}
 
 /// 面 `this` が排他の協調レベルの画素を持つ主面なら、その画素を協調レベルのウィンドウへ見せる。
 pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {

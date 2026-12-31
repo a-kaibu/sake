@@ -52,6 +52,8 @@ pub struct Flight {
     pub(super) headless: bool,
     /// 使い回した接続。
     pub(super) reused: bool,
+    /// 使い回しに出さず、要求が捨てるまで持つ。
+    pub(super) held: bool,
     /// 送り直した。
     pub(super) retried: bool,
     /// 待ちの期限 (ナノ秒)。

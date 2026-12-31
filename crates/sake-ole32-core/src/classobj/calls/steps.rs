@@ -97,7 +97,7 @@ pub(crate) fn returned(state: &mut Registry<'_>, next: Next, told: Told) -> Resu
         return Err(Halt::Broken(Broken::State("オブジェクトの関数の続きに、別の頼みの済み方が届いた")));
     };
     let accepted = value.cast_signed() >= 0;
-    let written = blocks.get(1).and_then(|bytes| <[u8; 4]>::try_from(bytes.as_slice()).ok()).map(u32::from_le_bytes);
+    let written = blocks.get(1).and_then(|bytes| bytes.first_chunk::<4>()).copied().map(u32::from_le_bytes);
     let pointer = written.absent(Absent::PastEnd, 0);
     match next {
         Next::Registered => Ok(Step::Done(Answer::new(S_OK))),

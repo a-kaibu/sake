@@ -49,6 +49,8 @@ pub enum Kind {
     Name = 4,
     /// ネットワーク (文字を持たない)。
     Network = 5,
+    /// インターネットやコントロール パネルなどの、道筋の無い仮想のフォルダーの項目 (文字を持たない)。
+    Virtual = 6,
 }
 
 impl Kind {
@@ -64,6 +66,7 @@ impl Kind {
             Kind::Drive => 3,
             Kind::Name => 4,
             Kind::Network => 5,
+            Kind::Virtual => 6,
         }
     }
 }
@@ -71,7 +74,7 @@ impl Kind {
 /// 種類のバイト `byte` の種類。
 ///
 /// # 契約
-/// - 拒む: 1 から 5 でなければ `None`
+/// - 拒む: 1 から 6 でなければ `None`
 /// - 後: その種類 @kani(shell_item_kinds)
 #[must_use]
 pub const fn kind_of(byte: u8) -> Option<Kind> {
@@ -81,6 +84,7 @@ pub const fn kind_of(byte: u8) -> Option<Kind> {
         3 => Some(Kind::Drive),
         4 => Some(Kind::Name),
         5 => Some(Kind::Network),
+        6 => Some(Kind::Virtual),
         _ => None,
     }
 }
@@ -96,18 +100,24 @@ pub enum Shown<'a> {
     Network,
     /// コンピューターの下の C: の根からの部分。
     Under(&'a [&'a str]),
+    /// デスクトップの根。項目が無く、道筋は利用者のデスクトップ (guest/knownfolders.golden)。
+    Root,
+    /// 道筋の無い仮想のフォルダー。項目の数は Windows のもの。
+    Virtual(u8),
 }
 
 /// `shown` の項目の並び (種類と文字)。
 ///
 /// # 契約
-/// - 後: 全体・コンピューター・ネットワークは 1 つ、根からの部分はコンピューター・`C:`・部分ごと @test(itemlist::tests::a_listed_folder_reads_back_as_its_path) @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 後: 全体・コンピューター・ネットワークは 1 つ、根は無し、仮想のフォルダーはその数、根からの部分はコンピューター・`C:`・部分ごと @test(itemlist::tests::a_listed_folder_reads_back_as_its_path) @test(sake::guests shpaths::the_default_host_matches_windows)
 #[must_use]
 pub fn items(shown: Shown<'_>) -> Vec<(Kind, &[u8])> {
     match shown {
         Shown::Whole(path) => vec![(Kind::Whole, path.as_bytes())],
         Shown::Computer => vec![(Kind::Computer, b"".as_slice())],
         Shown::Network => vec![(Kind::Network, b"".as_slice())],
+        Shown::Root => Vec::new(),
+        Shown::Virtual(count) => (0..count).map(|_| (Kind::Virtual, b"".as_slice())).collect(),
         Shown::Under(parts) => {
             let mut items = vec![(Kind::Computer, b"".as_slice()), (Kind::Drive, b"C:".as_slice())];
             for part in parts {
@@ -141,7 +151,7 @@ pub fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: sake の印と種類で始まらなければ `None` (`path` は変えない)
-/// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターとネットワークは何も足さない @kani(shell_item_kinds)
+/// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターとネットワークと仮想の項目は何も足さない @kani(shell_item_kinds)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8]) -> Option<()>)]
 pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     let (Some(&m0), Some(&m1), Some(&kind), Some(text)) = (item.first(), item.get(1), item.get(2), item.get(3..)) else { return None };
@@ -150,7 +160,7 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     }
     match kind_of(kind)? {
         Kind::Whole => path.extend_from_slice(text),
-        Kind::Computer | Kind::Network => {}
+        Kind::Computer | Kind::Network | Kind::Virtual => {}
         Kind::Drive => {
             path.extend_from_slice(text);
             path.push(b'\\');
@@ -197,13 +207,19 @@ pub struct Located {
     pub first: bool,
     /// ネットワークのフォルダー。
     pub network: bool,
+    /// デスクトップの根 (CSIDL_DESKTOP)。
+    pub desktop: bool,
 }
 
 impl Located {
-    /// 番地の幅 `word` のプロセスに残る最後のエラー。x64 の Windows はネットワークのフォルダーでは初めての
+    /// 番地の幅 `word` のプロセスに残る最後のエラー。デスクトップの根の初めての問い合わせは ERROR_MOD_NOT_FOUND を残す
+    /// (guest/knownfolders.golden)。x64 の Windows はネットワークのフォルダーでは初めての
     /// 問い合わせでも ERROR_NO_TOKEN を残す (Windows Server 2025 の guest/x64sysicons.golden)。
     #[must_use]
     pub const fn error(self, word: Word) -> WinError {
+        if self.desktop && self.first && !self.creating {
+            return WinError::MOD_NOT_FOUND;
+        }
         match (self.creating, self.first, self.network, word) {
             (true, ..) => WinError::ALREADY_EXISTS,
             (false, true, false, _) | (false, true, true, Word::Narrow) => WinError::SUCCESS,

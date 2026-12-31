@@ -11,13 +11,11 @@ pub mod cases;
 pub(crate) mod create;
 mod effects;
 mod engine;
-mod legacy;
 pub(crate) mod legacy_vtables;
 mod making;
 pub(crate) mod meter;
 mod output;
 mod service;
-mod source;
 mod state;
 mod voice;
 pub mod vtables;
@@ -29,11 +27,6 @@ use sake::win::leaf::{Continues, Hooks, Waits, enter};
 /// 呼んだ手続きの続き。
 #[derive(Debug, sake_save::Save)]
 pub enum Next {
-    /// 止めたエンジンの声の掃き出しの、次の知らせ。
-    Flushing {
-        /// 声。
-        voice: u32,
-    },
     /// 効果の列を作る呼び出し。
     Chain {
         /// 作っている列。
@@ -44,8 +37,6 @@ pub enum Next {
         /// 音を通す途中。
         processing: Box<chain::Processing>,
     },
-    /// IXAPOParameters::GetParameters。
-    Got,
     /// IXAPO::Process。
     Processed {
         /// 音を通す途中。
@@ -73,8 +64,6 @@ const HOOKS: Hooks = Hooks {
 impl Continues for Xaudio2 {
     fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, Self>, next: Next, result: u32, _contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
         match next {
-            Next::Flushing { voice } => source::flushing(ctx, voice),
-            Next::Got => Ok(sake::win::Reply::Return(S_OK)),
             Next::Chain { build } => chain::returned(ctx, *build, result),
             Next::Parameters { processing } => chain::passed_parameters(ctx, *processing),
             Next::Processed { processing } => chain::processed(ctx, *processing),

@@ -1,6 +1,8 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+pub use sake_user32_core::styles::CS_OWNDC;
+pub(super) use sake_user32_core::styles::CS_CLASSDC;
 use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
@@ -61,10 +63,6 @@ impl DcKind {
     }
 }
 
-/// CS_CLASSDC。
-pub(super) const CS_CLASSDC: u32 = 0x0040;
-/// CS_OWNDC。
-pub const CS_OWNDC: u32 = 0x0020;
 
 /// ウィンドウ `hwnd` のクラスの、使い続ける DC の種類 ([`DcKind::kept`])。
 ///

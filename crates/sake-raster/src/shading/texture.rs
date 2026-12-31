@@ -156,6 +156,16 @@ impl Texture {
         made
     }
 
+    /// 一つの座標 `at` の、1/256 の段 `lod` の標本。
+    ///
+    /// # 契約
+    /// - 後: [`Texture::sample`] に同じ座標と段を渡した一つの画素の値 @test(chains_are_sampled_by_their_levels)
+    pub(in crate::shading) fn point(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], lod: f32) -> Four<f32> {
+        let levels = self.layer(0.0);
+        let count = levels.iter().fold(0, |count: u16, _| count.saturating_add(1));
+        self.lane(bytes, sampler, Spot { levels, at, found: None }, sampler.choose(lod, count))
+    }
+
     /// 一つの座標の標本。
     ///
     /// # 契約
