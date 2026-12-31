@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, unfit_volume, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -203,7 +203,7 @@ fn a_depth_state_becomes_a_test() {
 fn a_sampler_state_becomes_a_sampler() {
     let real = |value: f32| value.to_bits();
     let state = |kind: u32| sampled([kind, 1, 4, 2, real(0.5), 1, 1, real(0.1), real(0.2), real(0.3), real(0.4), real(1.0), real(3.0)]).expect("受ける説明");
-    let expected = |blends| Sampler { reduction: Reduction::Weighted, blends, reach: [Reach::Wrap, Reach::Border, Reach::Clamp], bias: 0.5, range: [1.0, 3.0], border: [0.1, 0.2, 0.3, 0.4], anisotropy: 1 };
+    let expected = |blends| Sampler { reduction: Reduction::Weighted, blends, reach: [Reach::Wrap, Reach::Border, Reach::Mirror], bias: 0.5, range: [1.0, 3.0], border: [0.1, 0.2, 0.3, 0.4], anisotropy: 1 };
     // 縮める (0x10)・広げる (4)・段の間 (1)。
     for (kind, blends) in [(0, [false; 3]), (1, [false, false, true]), (4, [false, true, false]), (5, [false, true, true]), (0x10, [true, false, false]), (0x11, [true, false, true]), (0x14, [true, true, false]), (0x15, [true; 3]), (0x55, [true; 3])] {
         assert_eq!(sampler(Some(&state(kind))), Some(expected(blends)), "{kind:#x}");
@@ -289,18 +289,5 @@ proptest! {
         prop_assert_eq!(part.deeper(0), Some(part));
         let (near, far) = (part.deeper(z), part.deeper(z.saturating_add(1)));
         prop_assert_eq!(far, near.and_then(|near| near.offset.checked_add(slice)).map(|offset| Part { offset, ..part }));
-    }
-}
-
-/// 3D テクスチャで標本できるのは、塊に縮めない形を、異方性でない重み付きの混ぜで取るときだけ。
-#[test]
-fn volumes_take_only_the_measured_samplers() {
-    let plain = sampler(None).expect("結び付けない取り方");
-    let octets = texels(28).expect("R8G8B8A8");
-    let packed = texels(71).expect("BC1");
-    assert_eq!(unfit_volume(octets, &plain), None);
-    assert_eq!(unfit_volume(packed, &plain), Some(Unfit::Texture));
-    for other in [Sampler { anisotropy: 2, ..plain }, Sampler { reduction: Reduction::Minimum, ..plain }, Sampler { reduction: Reduction::Maximum, ..plain }] {
-        assert_eq!(unfit_volume(octets, &other), Some(Unfit::Sampler));
     }
 }

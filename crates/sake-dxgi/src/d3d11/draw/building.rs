@@ -107,13 +107,13 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
     for tap in code.taps() {
         let texture = textures.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.view)).map(|(_, texture)| texture);
         let sampler = samplers.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.sampler)).map(|(_, sampler)| sampler).ok_or_else(|| state("標本の取り方の口が無い"))?;
-        if let Some(texture) = texture.filter(|texture| matches!(texture.surfaces, Surfaces::Volume(_))) {
-            if let Some(unfit) = unfit_volume(texture.texels, sampler) {
-                return Err(match unfit {
-                    Unfit::Sampler => unsupported(api, D3d11Case::DrawSampler),
-                    Unfit::Texture => refused(),
-                });
-            }
+        if let Some(texture) = texture.filter(|texture| matches!(texture.surfaces, Surfaces::Volume(_)))
+            && let Some(unfit) = unfit_volume(texture.texels, sampler)
+        {
+            return Err(match unfit {
+                Unfit::Sampler => unsupported(api, D3d11Case::DrawSampler),
+                Unfit::Texture => refused(),
+            });
         }
         match unfit(tap.compared, sampler.reduction, texture.map(|texture| texture.texels)) {
             None => {}

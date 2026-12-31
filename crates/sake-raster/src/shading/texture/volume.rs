@@ -9,7 +9,7 @@ use super::mixing::across;
 /// # 契約
 /// - 後: 混ぜないなら奥行きの座標の面の標本、混ぜるなら前後の二面をテクセルごとに 1/256 の端数で混ぜた標本。外の面は縁の色 @test(sake::guests d3d11volume::the_default_host_matches_windows)
 pub(super) fn sample<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(bytes: &[u8], slices: &[Slab], depth: f32, at: [f32; 2], blends: bool, sampler: &Sampler, load: &F) -> Four<T> {
-    let count = u16::try_from(slices.len()).ok().absent(Absent::PastEnd, u16::MAX);
+    let count = u16::clamped(slices.len());
     let [_, _, deep] = sampler.reach;
     let sheet = |index: Option<u32>| {
         let surface = index.and_then(|index| slices.get(host_len(index))).or(slices.first()).copied();

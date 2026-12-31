@@ -32,7 +32,7 @@ use super::output::Compare;
 use super::paint::Slab;
 use super::program::PARTS;
 use super::run::{ACROSS, Lane, Level, NONE, Register};
-use sake_num::{Absent, OrAbsent as _, host_len};
+use sake_num::{Absent, Clamped as _, OrAbsent as _, host_len};
 use crate::drawing::mixed_share;
 use crate::fixed3d::{Block, texel};
 use crate::single::trunc_i32;
@@ -132,12 +132,12 @@ impl Texture {
         let mut made = [NONE; PARTS];
         let Some(first) = self.surfaces.first() else { return made };
         // 2D の三つ目の座標は枚の番号で、段の選び方に入れない。
-        let deep = self.surfaces.depth().map(|depth| f32::from(u16::try_from(depth).ok().absent(Absent::PastEnd, u16::MAX))).absent(Absent::Omitted, 0.0);
+        let deep = self.surfaces.depth().map(|depth| f32::from(u16::clamped(depth))).absent(Absent::Omitted, 0.0);
         let lods = match level {
             Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height), deep]),
             Level::Given(lods) => lods.map(f32::from_bits),
         };
-        let count = u16::try_from(self.surfaces.count()).ok().absent(Absent::PastEnd, u16::MAX);
+        let count = u16::clamped(self.surfaces.count());
         let [u, v, w, _] = at;
         let footprints = match level {
             Level::Slopes if sampler.anisotropy > 1 => Some(stretched::footprints(at, [f32::from(first.width), f32::from(first.height)], sampler.anisotropy)),
@@ -167,7 +167,7 @@ impl Texture {
     /// # 契約
     /// - 後: [`Texture::sample`] に同じ座標と段を渡した一つの画素の値 @test(chains_are_sampled_by_their_levels)
     pub(in crate::shading) fn point(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], lod: f32) -> Four<f32> {
-        let count = u16::try_from(self.surfaces.count()).ok().absent(Absent::PastEnd, u16::MAX);
+        let count = u16::clamped(self.surfaces.count());
         self.lane(bytes, sampler, Spot { stack: self.surfaces.stack(0.0), at, found: None }, sampler.choose(lod, count))
     }
 
