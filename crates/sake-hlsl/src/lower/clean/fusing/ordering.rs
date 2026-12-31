@@ -34,8 +34,8 @@ pub(in crate::lower) fn copies_first(steps: &mut Vec<Step>) {
         for at in 1..own.len() {
             let former = at.checked_sub(1).and_then(|before| own.get(before));
             let turn = matches!((former, own.get(at)), (Some(Step::Do(former)), Some(Step::Do(later))) if ahead(former, later));
-            if turn && let Some(pair) = at.checked_sub(1).and_then(|before| own.get_mut(before..=at)) {
-                pair.reverse();
+            if turn && let Some(before) = at.checked_sub(1) {
+                own.swap(before, at);
             }
         }
     });
