@@ -1,5 +1,5 @@
 /*
- * 初めの値を書かない変数を使う式の画素を、形ごとに確かめる。Windows の互換パックで測る。
+ * 初めの値を書かない int と bool の変数が 0 になることを確かめる。小数は sake が断る (docs/measured/opengl32.md)。Windows の互換パックで測る。
  */
 #include "glbits.h"
 #include "glcalls.h"
@@ -10,16 +10,6 @@ static const char *const PLACED = "void main() { gl_Position = vec4(gl_Vertex.xy
 /* 名前と、初めの文と、色の式。 */
 static const char *const SHAPES[][2] = {
     {"control", "uniform float first;\nvoid main() { float none = 0.5; gl_FragColor = vec4(first, none, first + none, 1.0); }\n"},
-    {"alone", "uniform float first;\nvoid main() { float none; gl_FragColor = vec4(none, first, 0.5, 1.0); }\n"},
-    {"added", "uniform float first;\nvoid main() { float none; gl_FragColor = vec4(first + none, first, none + 0.5, 1.0); }\n"},
-    {"scaled", "uniform float first;\nvoid main() { float none; gl_FragColor = vec4(none * 0.0 + 0.5, first * none + 0.25, none * 2.0 + first, 1.0); }\n"},
-    {"chosen", "uniform float first;\nvoid main() { float none; gl_FragColor = vec4(max(none, first), min(none, first), mix(none, first, 0.5), 1.0); }\n"},
-    {"picked", "uniform float first;\nvoid main() { float none; gl_FragColor = vec4(first > 0.25 ? none : 0.5, first > 0.25 ? 0.5 : none, none > 0.0 ? 0.25 : 0.75, 1.0); }\n"},
-    {"parts", "uniform float first;\nvoid main() { vec3 none; none.x = first; gl_FragColor = vec4(none.x, none.y + 0.5, none.x + none.z, 1.0); }\n"},
-    {"branched", "uniform float first;\nvoid main() { float none; if (first > 0.25) { none = 0.5; } gl_FragColor = vec4(none, none + first, first, 1.0); }\n"},
-    {"skipped", "uniform float first;\nvoid main() { float none; if (first > 0.5) { none = 0.5; } gl_FragColor = vec4(none, none + first, first, 1.0); }\n"},
-    {"summed", "uniform float first;\nvoid main() { float none; for (int i = 0; i < 3; i++) { none += first; } gl_FragColor = vec4(none, none + 0.25, first, 1.0); }\n"},
-    {"dotted", "uniform float first;\nvoid main() { vec3 none; none.x = first; gl_FragColor = vec4(dot(none, vec3(1.0)), length(none), 0.5, 1.0); }\n"},
     {"whole", "uniform float first;\nvoid main() { int count; bool flag; gl_FragColor = vec4(float(count) + 0.25, flag ? 0.25 : 0.75, first, 1.0); }\n"},
 };
 
