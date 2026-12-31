@@ -109,10 +109,14 @@ impl Windows {
         for (reg, value) in [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].into_iter().zip(values) {
             task.cpu.set_reg(reg, value);
         }
-        for (number, arg) in (0_u8..4).zip(args.iter().filter(|arg| !matches!(arg, Arg::Frame(_) | Arg::Cleared { .. }))) {
-            if let Arg::Double(bits) = arg {
-                task.cpu.set_xmm(XmmReg::from_bits(number), u128::from(*bits));
+        let mut number = 0_u8;
+        for arg in args {
+            match arg {
+                Arg::Frame(_) | Arg::Cleared { .. } => continue,
+                Arg::Double(bits) if number < 4 => task.cpu.set_xmm(XmmReg::from_bits(number), u128::from(*bits)),
+                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Exact(_) | Arg::Shaped { .. } | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } => {}
             }
+            number = number.saturating_add(1);
         }
         task.cpu.set_reg(Reg::Rsp, entry);
         task.cpu.rip = u64::from(target);
