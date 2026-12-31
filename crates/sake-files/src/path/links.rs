@@ -73,6 +73,9 @@ impl<S: Store> Files<S> {
             }
             Manner::Linux => {
                 let found = self.vacant_name(to)?;
+                if self.tree.is_shared(id)? != self.tree.is_shared(found.parent)? {
+                    return Err(Refusal::CrossDevice.into());
+                }
                 self.tree.enterable(found.parent, self.own.identity)?;
                 self.tree.linkable(id)?;
                 found

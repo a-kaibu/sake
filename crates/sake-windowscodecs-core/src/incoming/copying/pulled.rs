@@ -93,7 +93,7 @@ fn next(state: &mut State<'_>, mut copying: Copying) -> Stepped {
 /// 読みが `pulled` になった後: 次の呼び出しか、揃った行を集めて先へ進む。
 pub(super) fn pursued(state: &mut State<'_>, mut copying: Copying, pulled: Pulled) -> Stepped {
     let (result, ready) = match pulled {
-        Pulled::Ask(ask) => return asked(&mut state.guest, copying, ask),
+        Pulled::Ask(ask) => return asked(&mut state.guest, state.word, copying, ask),
         Pulled::Ready => (0, u32::MAX),
         Pulled::Failed { result, ready } => (result, ready),
         Pulled::Unmeasured => return Err(unsupported(WindowscodecsCase::UnmeasuredFile)),

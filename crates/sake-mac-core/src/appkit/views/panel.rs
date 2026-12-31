@@ -136,10 +136,10 @@ impl Screen {
         }
     }
 
-    /// 窓 `at` が色かフォントのパネルか。
+    /// 窓 `at` が色、フォント、開く、保存のパネルか。
     #[must_use]
     pub fn is_panel(&self, at: u64) -> bool {
-        self.panel.is_some_and(|panel| panel.parts.window == at) || self.chooser.is_some_and(|chooser| chooser.window == at)
+        self.panel.is_some_and(|panel| panel.parts.window == at) || self.chooser.is_some_and(|chooser| chooser.window == at) || self.browser.as_ref().is_some_and(|browser| browser.parts.window == at)
     }
 
     /// パネルを除いて、出ている一番前の窓の中身の部品。

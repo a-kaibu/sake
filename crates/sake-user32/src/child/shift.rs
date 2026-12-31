@@ -62,8 +62,8 @@ fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -
 /// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
 ///
 /// # 契約
-/// - 拒む: 大きさのある子で、前か後の長方形が見える兄弟に重なるか、左上と大きさの両方を替えて、今の長方形のうち `target` の外が親のクライアントに重なるなら `ShrinkShownChild`。子でなければ `ChildInShownParent`
-/// - 後: 大きさの無い子か、大きさか左上の片方を替える形か、子を広げて今の長方形を覆う形なら `Ok(())` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
+/// - 拒む: 大きさのある子で、前か後の長方形が見える兄弟に重なるか なら `ShrinkShownChild`。子でなければ `ChildInShownParent`
+/// - 後: 他は `Ok(())` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
 pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };
@@ -75,9 +75,7 @@ pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), Us
     }
     let span = combine_scanline(&[area(now)], &[area(target)], Mode::Or);
     let crowded = overlaps_sibling(user, &above.children, hwnd, &span);
-    let both = (now.left, now.top) != (target.left, target.top) && now.size() != target.size();
-    let left = combine_scanline(&[area(now)], &[area(target)], Mode::Diff);
-    if crowded || both && !left.intersect(area(above.client())).is_empty() {
+    if crowded {
         return Err(User32Case::ShrinkShownChild);
     }
     Ok(())

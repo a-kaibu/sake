@@ -65,7 +65,7 @@ pub(super) type Stepped = Result<Step<Wanted, Next>, Stop>;
 /// 源の CopyPixels を呼び、その答えをそのまま返す。
 fn copied_from(state: &mut State<'_>, source: u32, rect: [u32; 4], (stride, size, out): (u32, u32, u32)) -> Stepped {
     let args = vec![rect_block(rect), Argument::Value(stride), Argument::Value(size), Argument::Value(out)];
-    called(&mut state.guest, source, COPY_PIXELS, args, Next::Passed)
+    called(&mut state.guest, (source, state.word), COPY_PIXELS, args, Next::Passed)
 }
 
 /// ゲストの作った源の上の物なら、CopyPixels を始める。他の物なら `None`。
@@ -90,14 +90,14 @@ pub(super) fn started(state: &mut State<'_>, call: Call) -> Result<Option<Step<W
                 copied_from(state, turner.source, words.map(i32::cast_unsigned), (stride, size, out.get()))?
             } else {
                 let blocks = vec![Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])];
-                called::<_, _, Stop>(&mut state.guest, turner.source, GET_SIZE, blocks, Next::Sized(Sizing { turner, words, out: out.get(), stride }))?
+                called::<_, _, Stop>(&mut state.guest, (turner.source, state.word), GET_SIZE, blocks, Next::Sized(Sizing { turner, words, out: out.get(), stride }))?
             }
         }
         // 毎回読むビットマップは、呼んだ側の引数のまま源を呼ぶ。据え付けの間も断らない。
         Some(Object::Bitmap(bitmap)) => match bitmap.guest() {
             Some(source) => {
                 let args = [rect.get(), stride, size, out.get()].map(Argument::Value).to_vec();
-                called::<_, _, Stop>(&mut state.guest, source, COPY_PIXELS, args, Next::Passed)?
+                called::<_, _, Stop>(&mut state.guest, (source, state.word), COPY_PIXELS, args, Next::Passed)?
             }
             None => return Ok(None),
         },
@@ -160,7 +160,7 @@ pub(super) fn read(state: &mut State<'_>, copying: Copying) -> Stepped {
         (piece.stride, piece.size, block)
     };
     let args = vec![rect_block([rect.x, rect.y, rect.size.width, rect.size.height]), Argument::Value(stride), Argument::Value(size), Argument::Value(to)];
-    called(&mut state.guest, source, COPY_PIXELS, args, Next::Read(copying))
+    called(&mut state.guest, (source, state.word), COPY_PIXELS, args, Next::Read(copying))
 }
 
 /// 読みの置き場を返して、`value` を答える。

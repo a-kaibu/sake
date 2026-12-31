@@ -4969,7 +4969,7 @@ static void fixed_files(void) {
 
 // `mountinfo` の並ぶ所: 装置の番号が `statx` の答えと合う。所の数と番号は機械で違う。
 static void mount_table(void) {
-    static const char *const points[] = {"/", "/proc", "/dev"};
+    static const char *const points[] = {"/", "/proc", "/dev", "/dev/shm"};
     static char table[65536];
     static unsigned char answer[256];
     int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/mountinfo", 0, 0);
@@ -5430,6 +5430,7 @@ int start(word *stack) {
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
     else if (same(scene, "listings")) listings();
+    else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();

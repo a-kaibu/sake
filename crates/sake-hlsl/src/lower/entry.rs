@@ -223,6 +223,8 @@ fn eased(steps: &mut Vec<Step>, holes: &[Copies], narrow: bool) {
     join::coalesce(steps);
     crate::lower::pack::pack(steps, narrow);
     clean::direct(steps);
+    clean::gather(steps);
+    clean::copies_first(steps);
 }
 
 /// 初めの値の語。書かれた値だけでなければ無い。

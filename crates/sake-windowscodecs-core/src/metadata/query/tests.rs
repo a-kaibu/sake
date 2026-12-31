@@ -8,7 +8,7 @@ use crate::testing::word;
 const OUT: u32 = 0x100;
 
 fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, ansi: |_| None, guest: Guest::sole(memory) }
+    State { objects, ansi: |_| None, guest: Guest::sole(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 fn cleared() -> BTreeMap<u32, u8> {

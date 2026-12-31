@@ -30,7 +30,12 @@ impl Tree {
                         return Err(Refusal::NoEntry.into());
                     }
                     // (`/proc` の知らない名前と、`/proc` の中の名前そのものへの操作)
-                    if node.is_none() || (is_last && end == End::Parent) {
+                    // (`/dev` に繋いだ所の名前は知っているので、Linux の順で断れる)
+                    let named_itself = match node {
+                        Some(id) => is_last && end == End::Parent && !self.is_mount_point(at, id)?,
+                        None => true,
+                    };
+                    if named_itself {
                         self.plain(at)?;
                     }
                     (Last::Named(name), node)

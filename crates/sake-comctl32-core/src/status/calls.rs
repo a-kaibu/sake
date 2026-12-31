@@ -12,7 +12,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::paint::Draw;
-use super::{STYLE, Status, extent, placing, seat};
+use super::{Status, extent, placing, seat, sizegrip};
 use crate::cases::Comctl32Case;
 pub use crate::outside::Function;
 
@@ -131,6 +131,8 @@ pub struct Creation {
     pub parent: Hwnd,
     /// 作成の文字。
     pub text: Vec<u16>,
+    /// 作成の様式の SBARS_SIZEGRIP。
+    pub gripped: bool,
 }
 
 /// 画面に出した帯の描画で、描き終えた後に返すもの。
@@ -163,7 +165,7 @@ pub enum Next {
     /// クラスを登録した。
     Registered(u32, u32, u32, u32),
     /// 作成の帯の様子を尋ねた。
-    Creating(Hwnd, Vec<u16>),
+    Creating(Creation),
     /// manifest の版を尋ねた。
     Versioned(Creation),
     /// 書体を作った。値は版 6 か。
@@ -190,6 +192,8 @@ pub enum Next {
     Facing(Painting),
     /// 描く書体の高さを尋ねた。値はつまみの幅と帯の大きさ。
     Heighted(Painting, i32, i32, i32),
+    /// WM_NCHITTEST の帯の様子を尋ねた。値は帯、wParam、lParam。
+    Hitting(Hwnd, u32, u32),
     /// 描いた。
     Drawn(Surface),
     /// EndPaint が戻った。値はブロック。
@@ -252,7 +256,7 @@ impl Operation for CreateStatusWindow {
     type Next = Next;
 
     fn start(_: Bars<'_>, (style, text, parent, id): Self::Args) -> Procedure {
-        if style.0 != STYLE {
+        if sizegrip(style.0).is_none() {
             return Err(refused(Comctl32Case::StatusStyle));
         }
         ask(Request::Atom, Next::Registered(style.0, text.get(), parent.0, id.0))

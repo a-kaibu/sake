@@ -32,7 +32,7 @@ fn memory() -> BTreeMap<u32, u8> {
 
 fn state<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
     let guest = Guest::sole(memory);
-    State { objects, guest }
+    State { objects, guest, word: sake_winapi::word::Word::Narrow }
 }
 
 fn factory() -> Objects {

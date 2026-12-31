@@ -16,6 +16,7 @@ mod constants;
 mod containers;
 mod decor;
 mod events;
+mod files;
 mod panels;
 mod fields;
 mod method;
@@ -34,6 +35,7 @@ pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use events::{DateMethod, EventMethod};
 pub use panels::PanelMethod;
+pub use files::FileMethod;
 pub use menus::MenuMethod;
 use constants::Placed;
 pub use notifications::{CenterMethod, NoteMethod};
@@ -171,9 +173,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let alert = alert::table(&mut assembly);
+    let filing = files::tables(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
     let [mut tabbed, heading] = tabs::tables(&mut assembly);
-    let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt))), (b"objectAtIndexedSubscript:", assembly.ask(Method::Array(Array::ObjectAt)))]);
+    let mut array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt))), (b"objectAtIndexedSubscript:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
     let [button, switch, label, pushed] = buttons::tables(&mut assembly);
@@ -188,6 +191,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let menus = menus::tables(&mut assembly);
     let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).chain(events.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
+    array.extend(filing.array.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
     color_class.extend(looks.color_class.iter().cloned());
@@ -218,7 +222,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
-            Class::Array => (&array, &[]),
+            Class::Array => (&array, &[&filing.array_class]),
+            Class::SavePanel => (&filing.save, &[&filing.save_class]),
+            Class::OpenPanel => (&filing.open, &[&filing.open_class]),
+            Class::Url => (&filing.url, &[&filing.url_class]),
             Class::Alert => (&alert, &[]),
             Class::Box => (&titled, &[]),
             Class::ScrollView => (&scroll, &[]),
@@ -264,6 +271,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let filled = page::fill(&mut data, Placed { base: place(0), strings: imports.constant.0 }, |class| at(class)[0]);
     symbols.extend(filled.symbols);
     symbols.push((b"_NSRectFill", assembly.drawing()));
+    symbols.push((b"_NSSearchPathForDirectoriesInDomains", filing.search));
     AppKit {
         send: imports.send.0,
         code: assembly.code.bytes,

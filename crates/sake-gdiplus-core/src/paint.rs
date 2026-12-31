@@ -5,6 +5,7 @@ mod canvas;
 mod cover;
 mod ink;
 pub mod picture;
+pub mod polygon;
 pub mod print;
 #[cfg(test)]
 pub(crate) mod tests;

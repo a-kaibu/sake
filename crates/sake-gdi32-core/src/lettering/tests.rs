@@ -54,6 +54,10 @@ impl Lettering for Bare {
 
     fn text_used(&mut self, _: Hgdi, _: Trace) {}
 
+    fn measured(&mut self, _: bool) -> bool {
+        false
+    }
+
     fn used(&mut self, _: Hgdi) {}
 }
 

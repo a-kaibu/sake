@@ -23,8 +23,42 @@ pub const BORDERS: [u32; 3] = [0, 2, 2];
 const TOP: i32 = 2;
 /// 区画の間。
 const BETWEEN: i32 = 2;
-/// 記録した作成の様式 (WS_CHILD | WS_VISIBLE)。
-pub const STYLE: u32 = 0x5000_0000;
+/// WS_CHILD・WS_VISIBLE・SBARS_SIZEGRIP。
+const WS_CHILD: u32 = 0x4000_0000;
+const WS_VISIBLE: u32 = 0x1000_0000;
+const SBARS_SIZEGRIP: u32 = 0x0100;
+
+/// 作成の様式 `style` の帯が SBARS_SIZEGRIP を持つか。記録した様式は WS_CHILD に WS_VISIBLE と SBARS_SIZEGRIP があるかないかの四つ。
+///
+/// # 契約
+/// - 拒む: 他の旗のある様式は `None`
+/// - 後: SBARS_SIZEGRIP の有無 @test(only_the_recorded_styles) @test(sake::guests statusgrip::the_default_host_matches_windows)
+#[must_use]
+pub const fn sizegrip(style: u32) -> Option<bool> {
+    if style & !(WS_VISIBLE | SBARS_SIZEGRIP) != WS_CHILD {
+        return None;
+    }
+    Some(style & SBARS_SIZEGRIP != 0)
+}
+
+/// 画面の座標の点 `at` が、幅 `grip` のつまみのある帯 `window` の上にあるか。
+///
+/// # 契約
+/// - 後: 右の端から `grip` 未満の窓の中の点 @test(the_grip_is_the_right_edge) @test(sake::guests statusgrip::the_default_host_matches_windows)
+#[must_use]
+pub const fn on_grip(window: Rect<i32>, at: Point<i32>, grip: i32) -> bool {
+    grip > 0 && at.x >= window.right.saturating_sub(grip) && at.x < window.right && at.y >= window.top && at.y < window.bottom
+}
+
+/// WM_NCHITTEST の lParam の画面の座標 (下と上の語の符号つきの値)。
+///
+/// # 契約
+/// - 後: 下の語が x、上の語が y @test(points_are_signed_words)
+#[must_use]
+pub fn point_of(lparam: u32) -> Point<i32> {
+    let [a, b, c, d] = lparam.to_le_bytes();
+    Point { x: i32::from(i16::from_le_bytes([a, b])), y: i32::from(i16::from_le_bytes([c, d])) }
+}
 
 /// WS_THICKFRAME と WS_MAXIMIZE。
 const WS_THICKFRAME: u32 = 0x0004_0000;
@@ -62,6 +96,8 @@ pub struct Status {
     pub version6: bool,
     /// 帯の高さ。
     pub height: i32,
+    /// 作成の様式の SBARS_SIZEGRIP。
+    pub gripped: bool,
 }
 
 /// 版 5.82 の帯の一番低い高さ。
@@ -90,22 +126,6 @@ pub fn height(letters: Letters, version6: bool) -> i32 {
     }
 }
 
-/// 様式 `parent` の親の帯のつまみの幅 (無ければ 0)。
-///
-/// # 契約
-/// - 拒む: 最大化した大きさを変えられる親は `None` (測っていない)
-/// - 後: WS_THICKFRAME の親は版 5.82 が 18、版 6 が 16、他は 0 @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(only_a_sizable_parent_has_a_grip)
-#[must_use]
-pub const fn grip(parent: u32, version6: bool) -> Option<i32> {
-    if parent & WS_THICKFRAME == 0 {
-        return Some(0);
-    }
-    if parent & WS_MAXIMIZE != 0 {
-        return None;
-    }
-    Some(if version6 { 16 } else { 18 })
-}
-
 /// SB_SETPARTS の右の端の並び `ends` が記録した形か: 1 個から [`LIMIT`] 個で、0 以上、最後だけ -1 でもよい。
 ///
 /// # 契約
@@ -125,6 +145,22 @@ pub fn measured(ends: &[i32]) -> bool {
 }
 
 impl Status {
+    /// 様式 `parent` の親の帯のつまみの幅 (無ければ 0)。
+    ///
+    /// # 契約
+    /// - 拒む: つまみが付くはずの最大化した親は `None` (測っていない)
+    /// - 後: SBARS_SIZEGRIP の帯か WS_THICKFRAME の親は版 5.82 が 18、版 6 が 16、他は 0 @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(sake::guests statusgrip::the_default_host_matches_windows) @test(sake::guests statusgrip6::the_default_host_matches_windows) @test(only_a_grip_or_a_sizable_parent)
+    #[must_use]
+    pub const fn grip(&self, parent: u32) -> Option<i32> {
+        if !self.gripped && parent & WS_THICKFRAME == 0 {
+            return Some(0);
+        }
+        if parent & WS_MAXIMIZE != 0 {
+            return None;
+        }
+        Some(if self.version6 { 16 } else { 18 })
+    }
+
     /// 区画の右の端を `ends` に替える。残る区画の文字は残す。
     ///
     /// # 契約
