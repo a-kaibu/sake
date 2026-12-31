@@ -16155,6 +16155,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2proj"
+about = "GLSL の texture2DProj を確かめるゲスト (`guest/gl2proj.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2matrix"
 about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
 golden = true
