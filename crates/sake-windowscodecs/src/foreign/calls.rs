@@ -25,6 +25,7 @@ pub(crate) fn passed(args: Vec<Argument>) -> Vec<Arg> {
             Argument::Value(value) => Arg::Value(value),
             Argument::LongPtr(value) => Arg::Exact(value),
             Argument::Block(bytes) => Arg::Block(bytes),
+            Argument::Double(value) => Arg::Double(value),
         })
         .collect()
 }

@@ -38,6 +38,7 @@ pub mod range;
 pub mod render;
 pub mod raster;
 pub mod shader;
+pub mod setters;
 pub mod shape;
 pub mod shared;
 pub mod shine;

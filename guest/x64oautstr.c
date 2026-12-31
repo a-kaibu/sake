@@ -1,10 +1,12 @@
 /*
  * x64 の oleaut32 の、文字列の置き場所と VARIANT を番地の幅で受ける関数: SysReAllocString・SysReAllocStringLen・VarBstrCat・
- * VarBstrFromBool・VarBstrCmp・VarCmp・VarParseNumFromStr。
+ * VarBstrFromBool・VarBstrFromR8・VarBstrCmp・VarCmp・VarParseNumFromStr。
  *
  * 置き場所は番地の 8 バイト全てを書き戻すので、書く前の値と違えば中身を書き、同じなら `kept`。VARIANT は 24 バイト。
  */
 #include "row.h"
+
+int _fltused = 0;
 
 typedef unsigned short WCHAR;
 typedef long HRESULT;
@@ -26,6 +28,7 @@ IMPORT int WINAPI SysReAllocString(WCHAR **place, const WCHAR *text);
 IMPORT int WINAPI SysReAllocStringLen(WCHAR **place, const WCHAR *text, unsigned length);
 IMPORT HRESULT WINAPI VarBstrCat(WCHAR *left, WCHAR *right, WCHAR **to);
 IMPORT HRESULT WINAPI VarBstrFromBool(DWORD value, DWORD locale, DWORD flags, WCHAR **to);
+IMPORT HRESULT WINAPI VarBstrFromR8(double value, DWORD locale, DWORD flags, WCHAR **to);
 IMPORT HRESULT WINAPI VarBstrCmp(WCHAR *left, WCHAR *right, DWORD locale, DWORD flags);
 IMPORT HRESULT WINAPI VarCmp(const VARIANT *left, const VARIANT *right, DWORD locale, DWORD flags);
 IMPORT HRESULT WINAPI VarParseNumFromStr(const WCHAR *text, DWORD locale, DWORD flags, NUMPARSE *parsed, unsigned char *digits);
@@ -104,6 +107,17 @@ static void truth(const char *name, DWORD value, int missing) {
     finish();
 }
 
+static void real(const char *name, double value) {
+    WCHAR *to = UNTOUCHED;
+    HRESULT got;
+    add_text(name);
+    SetLastError(MARK);
+    got = VarBstrFromR8(value, ENGLISH, 0, &to);
+    answer((DWORD)got);
+    string(to, UNTOUCHED);
+    finish();
+}
+
 static void strings_compare(const char *name, WCHAR *left, WCHAR *right) {
     HRESULT got;
     add_text(name);
@@ -175,6 +189,9 @@ void entry(void) {
     truth("bool.true", 1, 0);
     truth("bool.false", 0, 0);
     truth("bool.nowhere", 1, 1);
+    real("real.half", 1.5);
+    real("real.negative", -123456.25);
+    real("real.large", 1e20);
     strings_compare("bstr.less", apple, banana);
     strings_compare("bstr.same", apple, apple);
     strings_compare("bstr.null", apple, NULL);
