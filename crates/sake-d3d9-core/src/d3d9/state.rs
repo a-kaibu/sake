@@ -19,6 +19,10 @@ include!(concat!(env!("OUT_DIR"), "/d3d9_blocks.rs"));
 
 /// 画素の標本の数。
 pub const SAMPLERS: u32 = 16;
+/// D3DDMAPSAMPLER。
+const DISPLACEMENT: u32 = 256;
+/// D3DVERTEXTEXTURESAMPLER3。
+const LAST_VERTEX_SAMPLER: u32 = 260;
 /// 頂点の流れの数。
 pub const STREAMS: u32 = 16;
 /// 材質の語の数 (他の 0 で始まる値の一番長いもの)。

@@ -10,6 +10,19 @@ use super::{ENTRY_FLAGS, Tier, at_state};
 use crate::abi;
 
 impl Tier<'_> {
+    /// 遅延した形 `lazy` の EFLAGS の値を `env.flags` で作り、スタックに積む。
+    ///
+    /// # 契約
+    /// - 前: 形の引数 (a・b・prior) は計算してある @caller
+    /// - 後: フラグの値を積む命令を足す @test(joined_programs_match_the_reference)
+    pub(super) fn reconstruct(&mut self, lazy: sake_ssa::ir::Lazy<sake_ssa::ir::LazyOp>) {
+        self.konst(lazy.op.code());
+        self.value(lazy.a);
+        self.value(lazy.b);
+        self.value(lazy.prior);
+        self.op(Instruction::Call(self.flags));
+    }
+
     /// 命令 `step` の後の EFLAGS を書き方 ([`flags_write`]) のとおりに記憶へ書く: 入口のままなら書かず (周を
     /// 繰り返すブロックでは周の入口の EFLAGS を書く)、
     /// 遅延した形なら演算と引数 (と、要るなら前の EFLAGS) を、値なら値と「遅延していない」を書く。値は

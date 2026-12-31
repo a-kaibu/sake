@@ -176,7 +176,7 @@ pub fn get_image_pixel_format(mut state: State<'_>, args: (GpImage, Va)) -> Resu
 /// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
 /// - 後: 絵か出力先が NULL なら InvalidParameter、他は読み込んだ絵の値か、画素の並びの値を書いて Ok @test(sake_gdiplus_core::image::calls::tests::an_image_tells_its_plane_and_palette)
 pub fn get_image_flags(mut state: State<'_>, args: (GpImage, Va)) -> Result<Answer, Halt> {
-    tell(&mut state, args, |sheet| sheet.source.map(|source| source.flags).absent(Absent::Unset, sheet.plane.format.image_flags()))
+    tell(&mut state, args, |sheet| sheet.flags)
 }
 
 /// `GdipGetImageType(絵, 出力先)`。

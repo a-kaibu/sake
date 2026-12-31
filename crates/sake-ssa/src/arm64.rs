@@ -34,7 +34,7 @@ pub use self::state::{State};
 mod effect;
 pub use self::effect::{Data, Effect};
 mod nzcv;
-pub use self::nzcv::{LazyNzcv};
+pub use self::nzcv::{LazyNzcv, LazyNzcvKind};
 pub(crate) use self::nzcv::{NZCV};
 
 /// Arm64。

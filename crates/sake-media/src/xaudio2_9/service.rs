@@ -168,8 +168,6 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Xaudio2>) -> Result<Reply, End> {
     let then = ctx.dll_mut().resting.remove(&thread).ok_or(state("覚えていない拍の終わりの待ち"))?;
     match then {
         Resting::Release { engine } => super::engine::drop_engine(ctx, engine),
-        Resting::Unregister { engine, listener } => super::engine::remove_listener(ctx, engine, listener),
-        Resting::Stop { engine } => super::engine::halt(ctx, engine),
         Resting::Destroy { engine, voice } => super::voice::destroy(ctx, engine, voice),
         Resting::Chain { engine: _ } => {
             let build = ctx.dll_mut().building.remove(&thread).ok_or(state("覚えていない効果の列"))?;

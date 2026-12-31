@@ -164,7 +164,7 @@ impl Exec<'_> {
             }
             Sse::MoveMask { lane, dst, src } => {
                 let whole = self.xmm(src);
-                let value = self.b.push(Node::Packed(Packed::Mask(lane, whole)));
+                let value = self.b.intern(Node::Packed(Packed::Mask(lane, whole)));
                 self.next.set(dst, value);
             }
             Sse::ExtractWord { dst, src, index } => {

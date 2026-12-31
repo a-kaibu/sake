@@ -22,7 +22,7 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 
 - 送る順は、要求の行、呼んだ側のヘッダー、User-Agent、Host、Content-Length、Connection: Keep-Alive、Cache-Control: no-cache、Cookie。
 - Content-Length は本文が空でも、GET と HEAD 以外は付ける。道の空白は %20 にする。呼んだ側の `Connection: close` は `Connection: Close` になる。
-- RELOAD の無い要求は、前に取った返事をキャッシュから返す (何も送らない)。
+- GET でない要求には `Cache-Control: no-cache` を付ける。覚えた返事から返す要求は何も送らない (下の「キャッシュ」)。
 - Set-Cookie は覚えて、合う要求に `Cookie:` で付ける (下の「Cookie」)。
 - 返事は HTTP/ で始まらなければ HTTP/0.9 (200、全体が本文)。100 Continue は読み飛ばす。`:` の無い行と空白で始まる行と名前の空の行は捨てる。
 - chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
@@ -120,3 +120,34 @@ cnonce の値は実機では呼ぶたびに違う。sake は通し番号の MD5 
 - 401 に答えて送り直した後の 401 や、認証を付けていない 401 の接続は使い回す。
 - 401 を受けた要求のハンドルは問いを覚える。その後で利用者と合言葉を設定して送り直すと、401 を待たずに付ける。
 
+## キャッシュ (guest/wininetcache.golden)
+
+InternetOpen・プロセス・名乗りをまたいで一つ。鍵は URL で、相手の名前だけ大文字小文字を区別しない。道と問い合わせと `#` の後ろは区別する。
+
+### 覚える返事
+
+- GET への状態 200 の返事だけ。201・203・204・206・300・404・410 は覚えない。
+- `Cache-Control: no-store` と `Vary: *` は覚えない。証明書の名前の誤りを無視した HTTPS の返事も覚えない。INTERNET_FLAG_NO_CACHE_WRITE は覚えを作らず消さない。
+- 本文の終わりまで読んだ返事だけ。InternetReadFile が 0 を返すか InternetQueryDataAvailable が 0 を答えた時に覚える。ちょうど長さだけ読んで閉じた返事、読まずに閉じた返事、途中で切れた返事は覚えない。
+- 本文を送る POST・PUT・DELETE は、その URL の覚えを捨てる。本文の無い要求と HEAD は捨てない。
+- GET への 200・404・410 の返事は前の覚えを捨てる (RELOAD の返事を読み切らなくても前の覚えは残らない)。500 と 203 は前の覚えを残す。
+
+### 新しさ
+
+- `no-cache` と `max-age=0` はいつも古い。次に `max-age` (`Age` と `Date` の経過を引く)、次に `Expires` (読めなければ古い)。`s-maxage` と `Pragma` は使わない。
+- どれも無く `Last-Modified` があれば、(Date − Last-Modified) の 1 割の間は新しい。先の日付は古い。
+- 何も無ければ、受けたプロセスの間だけ新しい。
+- 古い返事は、`Last-Modified` があれば `If-Modified-Since`、`ETag` があれば `If-None-Match` (順は If-Modified-Since が先、どちらも Cookie の前) を付けて問い直し、どちらも無ければ取り直す。
+
+### 返す返事
+
+- 状態 200。捨てるヘッダーは Server、Accept-Ranges、Cache-Control、Connection、Proxy-Connection、Set-Cookie、Via、Date、Age。
+- 期限があれば `Expires:` を、`Last-Modified` があれば次に `Last-Modified:` を、日時の形を整えて後ろに付ける。`no-cache` と `max-age=0` の期限は受けた時の 1 時間前。
+- 304 は本文の無い返事として受け、ヘッダーを覚えに重ねる。`Content-` で始まるもの、ETag、Keep-Alive、Proxy-Authenticate、Upgrade、WWW-Authenticate、X-Frame-Options、X-Content-Type-Options と、捨てるヘッダー、Expires、Last-Modified は前のまま。他は同じ名前を除いて後ろに足す。
+- INTERNET_OPTION_REQUEST_FLAGS は、覚えから返せば 1、覚えを作れない要求 (GET でない、NO_CACHE_WRITE、no-store、206) は 0x40、覚えが無い FROM_CACHE は 8。
+
+### 旗と呼んだ側のヘッダー
+
+- FROM_CACHE は古くても返し、覚えが無ければ HttpSendRequest が 2 で失敗する (読むと 0 バイト)。
+- RELOAD は引かずに取る。RESYNCHRONIZE はいつも問い直す。HYPERLINK は、期限も `Last-Modified` も無いか古ければ問い直す。
+- 呼んだ側の `If-Modified-Since`・`If-None-Match`・`Range` がある要求は覚えを引かない (304 は本文の無い返事として渡す)。`If-Unmodified-Since` と `Cache-Control` は引くのを変えない。

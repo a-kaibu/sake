@@ -25,8 +25,14 @@ pub(super) fn mapped_root(map: &[Value], live: &mut [bool], value: Value) -> Val
     root
 }
 
+/// fold が作った共有の表と、元の値から新しい値への番号。
+pub(super) struct Folded<M: Isa> {
+    pub(super) table: Table<M::Word, M::Input, M::Lanes>,
+    pub(super) map: Vec<Value>,
+}
+
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
-pub(super) fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
+pub(super) fn fold<M: Isa>(block: &Block<M>) -> Option<Folded<M>> {
     let mut table = Table { nodes: Vec::with_capacity(block.nodes.len()), reached: Vec::with_capacity(block.nodes.len()), seen: Seen::with_room(block.nodes.len()), zero: None, one: None, full: false };
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     for node in &block.nodes {
@@ -59,9 +65,7 @@ pub(super) fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Valu
     if table.full {
         return None;
     }
-    // 共有の索引はもう引かない。作用と statepoint の新しい列を確保する前にその分を返す。
-    drop(table.seen);
-    Some((table.nodes, map))
+    Some(Folded { table, map })
 }
 
 /// 作用と statepoint の値を `map` で置き換えたブロック。
