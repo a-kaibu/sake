@@ -39,6 +39,7 @@ mod act;
 mod fetch;
 mod columns;
 mod images;
+mod sort;
 mod items;
 mod keyboard;
 mod messages;
@@ -59,6 +60,7 @@ pub use sake_user32_core::listview::state::ListView;
 pub(crate) use note::{ask_bytes, note_bytes};
 pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER};
 pub(crate) use fetch::received;
+pub(crate) use sort::compared;
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
@@ -192,6 +194,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETHEADER => header::window_of(ctx.dll_mut(), hwnd),
         // 項目を親に問わない一覧では場所を用意するだけで、項目は替わらない (guest/listorder.golden)。
         LVM_SETITEMCOUNT => Ok(Reply::Return(TRUE)),
+        LVM_SORTITEMS => sort::start(ctx, hwnd, wparam.0, lparam.0),
         LVM_SETCOLUMNORDERARRAY => columns::set_order_array(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETCOLUMNORDERARRAY => columns::order_array(ctx, hwnd, wparam.0, lparam.0),
         LVM_SETCOLUMNWIDTH => header::set_width(ctx, hwnd, wparam.0, lparam.0),
@@ -239,7 +242,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let images = Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..Images::default() };
     let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
     let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::List(Box::new(list)));
     header::create(ctx, hwnd)?;
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });

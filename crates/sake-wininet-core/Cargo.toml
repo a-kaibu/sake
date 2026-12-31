@@ -20,6 +20,8 @@ sake-kernel32-core.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
 psl.workspace = true
+md-5.workspace = true
+sake-crypt32-core = { workspace = true }
 
 [dev-dependencies]
 proptest.workspace = true
