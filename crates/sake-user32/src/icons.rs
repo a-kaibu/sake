@@ -118,32 +118,6 @@ pub(super) fn shared_icons_and_cursors() -> SharedHandles {
     SharedHandles::after(Hcursor(FIRST_SHARED), shared_handles().into_iter().map(|(kind, _)| kind == Kind::Cursor))
 }
 
-/// 共有のハンドルの種類。
-///
-/// # 契約
-/// - 拒む: 共有のハンドルでなければ `None`
-/// - 後: そのハンドルを返す種類 @test(sake::translated guest::icons::the_translated_run_matches_windows)
-fn shared_kind(handle: Hcursor) -> Option<Kind> {
-    let mut next = FIRST_SHARED;
-    for (kind, _) in shared_handles() {
-        if next == handle.0 {
-            return Some(kind);
-        }
-        next = next.saturating_add(2);
-    }
-    None
-}
-
-/// システムの共有のアイコンかカーソルか。
-///
-/// # 契約
-/// - 後: LoadIconA(NULL, ..) か LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(undrawn_pictures_are_refused)
-#[must_use]
-pub(super) fn is_shared(handle: Hcursor) -> bool {
-    shared_kind(handle).is_some()
-}
-
-
 /// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
 ///
 /// # 契約

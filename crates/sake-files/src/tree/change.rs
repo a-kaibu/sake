@@ -59,7 +59,7 @@ impl Tree {
         // (繋いだ所の中に作るものは、同じ所に置かれる)
         let origin = match self.node(at)?.origin {
             Origin::Shared => Origin::Shared,
-            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Origin::User,
+            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => Origin::User,
         };
         self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin, unnoted: false, attributes: BTreeMap::new() });
         self.written(at)?;
@@ -120,7 +120,7 @@ impl Tree {
         }
         let collected = match &node.body {
             Body::File => Collected::File,
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Collected::Nothing,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
         self.tell_alone(id, Change::Destroyed)?;

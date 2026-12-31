@@ -5,7 +5,7 @@ use sake_winfiles::changing::Changing;
 
 use crate::host::{Change, FoldedPath, HostPath, StorageError};
 use crate::svc::watches::Kinds;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::mapping::shell::follow_move;
 use crate::win::kernel32::{Kernel32, notify};
@@ -17,7 +17,7 @@ pub fn changing<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Changing 
     ctx
 }
 
-impl Changing for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Changing for Ctx<'_, '_, D> {
     fn elevated(&self) -> bool {
         self.core().start.elevated
     }
@@ -41,10 +41,10 @@ impl Changing for Ctx<'_, '_, Kernel32> {
     }
 
     fn unmapped(&mut self, path: &FoldedPath) {
-        follow_move(self, path, None);
+        follow_move(&mut self.base(), path, None);
     }
 
     fn enter(&mut self, path: HostPath) {
-        self.dll_mut().current_dir = path;
+        self.whole().0.own.kernel32.current_dir = path;
     }
 }

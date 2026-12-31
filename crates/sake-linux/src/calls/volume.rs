@@ -23,6 +23,7 @@ pub(super) const fn mount(mounted: Mounted) -> Mount {
         Mounted::Pipes => Mount::Pipes,
         Mounted::Sockets => Mount::Sockets,
         Mounted::Anonymous => Mount::Anonymous,
+        Mounted::Namespaces => Mount::Namespaces,
     }
 }
 

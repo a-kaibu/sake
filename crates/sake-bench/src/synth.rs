@@ -166,6 +166,25 @@ pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
+/// `C:\data.txt` の属性を調べ、開いて閉じるのを `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: 三つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn open_loop<const TIMES: u32>() -> Vec<u8> {
+    let zero = Arg::Value(0);
+    program_prepared(
+        0,
+        &[
+            call("GetFileAttributesA", &[Arg::Name(Name::Data)]),
+            call("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), zero, Arg::Value(3), Arg::Value(0x80), zero]),
+            call("CloseHandle", &[Arg::Result(1)]),
+        ],
+        &[],
+        times::<TIMES>(),
+    )
+}
+
 /// 文字列の処理 (MultiByteToWideChar・WideCharToMultiByte・CompareStringA・wvsprintfA) を `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約

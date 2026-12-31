@@ -104,7 +104,8 @@ impl Shape {
         };
         Ok(Shape {
             device: volume::mount(stat.mounted).device(),
-            number: inode_of(stat.number),
+            // (名前空間の番号は、リンクの指す名前の番号そのもの)
+            number: if stat.mounted == Mounted::Namespaces { stat.number } else { inode_of(stat.number) },
             mode: kind | u32::from(stat.mode),
             links: u32::try_from(stat.links).map_err(|_| state("リンク数"))?,
             owner: stat.owner,

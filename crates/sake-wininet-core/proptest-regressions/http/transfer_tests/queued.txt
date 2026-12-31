@@ -4,4 +4,4 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc e1e365661790354c910160cb71ef0ecf37254b6b4efb7810825ac28512736fa7 # shrinks to dc = 0
+cc 0737586c98816c6fa8e8ef4035d8eb7ed6ce75cc51a9068d32a46b9a3a0c0214 # shrinks to () = ()

@@ -95,11 +95,11 @@ impl Flight {
     }
 
     /// 受け取り終える前に捨てる。
-    pub(super) fn abandon(&self, line: &mut Line<'_>) {
+    pub(super) fn abandon(&mut self, line: &mut Line<'_>) {
         if let Stage::Resolving(lookup) = self.stage {
             line.net.forget_lookup(lookup);
         }
-        line.close(self.socket);
+        self.shut(line);
     }
 
     /// 失敗にする。

@@ -18,14 +18,17 @@
 pub use sake_user32_core::queue::{Sender, SenderKind};
 use crate::seq::Words;
 use sake_save::Save;
-use sake::win::args::Lresult;
+use core::fmt::Debug;
+
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_user32_core::queue::reply;
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use super::api::WM_USER;
 use super::seq::{Check, Send, Step};
 use super::{Hwnd, Queue, User};
 use sake::end::{End, or_limit};
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, TRUE, unsupported};
 use crate::cases::User32Case;
 use crate::then::Wait;
 use sake::win::ctx::Ctx;
@@ -35,7 +38,7 @@ use sake::win::{Env, Reply, state};
 pub static APIS: [Api; 3] = [
     row!(User32, "InSendMessage", pure(replying) sake_user32_core::queue::calls::in_send_message),
     row!(User32, "InSendMessageEx", narrow pure(innermost) sake_user32_core::queue::calls::in_send_message_ex, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "ReplyMessage", reply_message),
+    row!(User32, "ReplyMessage", narrow step(answering) reply::ReplyMessage, crate::frame::FirstUse::UNMEASURED),
 ];
 
 
@@ -231,22 +234,20 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
     Ok(Reply::Return(TRUE))
 }
 
-/// `ReplyMessage(result)`: 別のスレッドから送られたメッセージの手続きの中で、返る前に送り手へ答える。
-///
-/// # 契約
-/// - 拒む: SendNotifyMessageA で送られた手続きの中、kome の失敗なら `End`
-/// - 後: まだ答えていない一番内側の送り手へ `result` を答えて起こし、TRUE。手続きの戻り値は使わない。送られた手続きの外か、もう答えていれば FALSE。最後のエラーは変えない @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 答えたと覚えた後で起こせずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Lresult,)) -> Result<Reply, End>)]
-fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (Lresult,)) -> Result<Reply, End> {
+/// ReplyMessage の借りる状態。
+fn answering<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> reply::View<'a> {
     let thread = ctx.thread();
-    match ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.replying.reply()) {
-        None => Ok(Reply::Return(FALSE)),
-        Some(Sender::Notify) => Err(unsupported("ReplyMessage", User32Case::ReplyToNotify)),
-        Some(Sender::Waiting(sender)) => {
-            let (user, _, env) = ctx.parts();
-            answer(user, env, sender, result.0)?;
-            Ok(Reply::Return(TRUE))
-        }
+    reply::View { queues: &mut ctx.dll_mut().queues, thread }
+}
+
+impl Carry<User> for reply::Wake {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let (user, _, env) = ctx.parts();
+        answer(user, env, self.sender, self.result)?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("その場で済む送り手を起こす頼みに、済んだ知らせが届いた"))
     }
 }

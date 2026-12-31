@@ -57,6 +57,8 @@ pub enum Notice {
     Succeed,
     /// 最後のエラーを ERROR_INVALID_HANDLE にする。
     InvalidHandle,
+    /// 最後のエラーを ERROR_INVALID_PARAMETER にする。
+    InvalidParameter,
     /// `from` に WM_KILLFOCUS を送る (wParam は `next`)。
     Kill {
         /// 失うウィンドウ。
@@ -95,6 +97,8 @@ pub struct Gain {
     pub to_detached: bool,
     /// いまフォーカスのあるウィンドウが入力文脈を外されたか。
     pub from_detached: bool,
+    /// いまフォーカスのあるウィンドウが、輪の終わったプロパティシートの中にあるか。
+    pub from_ended_sheet: bool,
     /// 得るウィンドウは見えるか (WS_VISIBLE)。
     pub shown: bool,
     /// フォーカスの無いところから移すときの WM_SETFOCUS の wParam (やりとりの相手の番号)。
@@ -134,7 +138,7 @@ pub enum Refused {
 /// - 拒む: 別のウィンドウから移すのに、どちらかが入力文脈を外していれば [`Refused::Detached`] で何も変えない
 /// - 後: フォーカスは `to`。既にそうなら [`Gained::Kept`] で何も変えない @test(a_gain_moves_the_focus_and_says_so_in_order) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows)
 pub fn gain(slot: &mut Focus, marks: &mut WindowMarks, gain: Gain) -> Result<Gained, Refused> {
-    let Gain { to, behind, to_detached, from_detached, shown, partner } = gain;
+    let Gain { to, behind, to_detached, from_detached, from_ended_sheet, shown, partner } = gain;
     match slot.0 {
         Some(current) if current == to => Ok(Gained::Kept),
         Some(current) => {
@@ -145,8 +149,14 @@ pub fn gain(slot: &mut Focus, marks: &mut WindowMarks, gain: Gain) -> Result<Gai
             let open = marks.set_ime_status_open(current, false);
             marks.set_ime_status_open(to, false);
             let kill = Notice::Kill { from: current, next: to.0 };
-            let [first, second] = if behind { [kill, Notice::Succeed] } else { [Notice::Succeed, kill] };
-            let mut notices = vec![first, second, Notice::Context { at: current, gained: false }, Notice::Context { at: to, gained: true }];
+            let mut notices = match (from_ended_sheet, behind) {
+                // 終わったシートから持ち主へ移るときは、WM_KILLFOCUS が ERROR_INVALID_PARAMETER を見て、後で 0 になる
+                // (guest/sheetowned.golden)。
+                (true, false | true) => vec![Notice::InvalidParameter, kill, Notice::Succeed],
+                (false, true) => vec![kill, Notice::Succeed],
+                (false, false) => vec![Notice::Succeed, kill],
+            };
+            notices.extend([Notice::Context { at: current, gained: false }, Notice::Context { at: to, gained: true }]);
             // 開いていた状態の窓は、得る側の WM_IME_SETCONTEXT の後で引き継ぐ (開いた知らせは送らない)。
             notices.extend(open.then_some(Notice::KeepStatus(to)));
             notices.extend([Notice::Ask(to), Notice::Set { at: to, previous: current.0 }]);

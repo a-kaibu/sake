@@ -76,6 +76,9 @@ pub enum Mode {
     Modal,
     /// CreateDialogParamA: WM_INITDIALOG の後でウィンドウを返す。
     Modeless,
+    /// comctl32 のプロパティシートの輪が回すモーダル。持ち主へ WM_ENTERIDLE を送らず、終わるときに持ち主へ活性を返してから
+    /// 持ち主を動かす (guest/sheetowned.golden)。
+    Sheet,
 }
 
 impl Modal {
