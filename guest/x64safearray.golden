@@ -1,0 +1,46 @@
+x64safearray: start
+type 2 0 0 0 2 d 1 80 2 0 0 b 3 ffffffff
+type 3 0 0 0 3 d 1 80 4 0 0 b 3 ffffffff
+type 4 0 0 0 4 d 1 80 4 0 0 b 3 ffffffff
+type 5 0 0 0 5 d 1 80 8 0 0 b 3 ffffffff
+type 6 0 0 0 6 d 1 80 8 0 0 b 3 ffffffff
+type 7 0 0 0 7 d 1 80 8 0 0 b 3 ffffffff
+type 8 0 0 0 8 d 1 180 8 0 0 b 3 ffffffff
+type 9 20400 0 c0 46000000 d 1 440 8 0 0 b 3 ffffffff
+type a 0 0 0 a d 1 80 4 0 0 b 3 ffffffff
+type b 0 0 0 b d 1 80 2 0 0 b 3 ffffffff
+type c 0 0 0 c d 1 880 18 0 0 b 3 ffffffff
+type d 0 0 c0 46000000 d 1 240 8 0 0 b 3 ffffffff
+type e 0 0 0 e d 1 80 10 0 0 b 3 ffffffff
+type 10 0 0 0 10 d 1 80 1 0 0 b 3 ffffffff
+type 11 0 0 0 11 d 1 80 1 0 0 b 3 ffffffff
+type 12 0 0 0 12 d 1 80 2 0 0 b 3 ffffffff
+type 13 0 0 0 13 d 1 80 4 0 0 b 3 ffffffff
+type 14 0 0 0 14 d 1 80 8 0 0 b 3 ffffffff
+type 15 0 0 0 15 d 1 80 8 0 0 b 3 ffffffff
+type 16 0 0 0 16 d 1 80 4 0 0 b 3 ffffffff
+type 17 0 0 0 17 d 1 80 4 0 0 b 3 ffffffff
+type 25 0 0 0 25 d 1 80 8 0 0 b 3 ffffffff
+type 26 0 0 0 26 d 1 80 8 0 0 b 3 ffffffff
+create2=0!0 0 0 0 3 d 2 80 4 0 0 b 3 1 b 2 0 dim 2 4
+lbound=0 1=0 1=0 3
+index=0 c
+lock=0=0 1 2=8002000d=0=0=8000ffff
+destroydata=0!0 1 0 0 0 3 d 2 80 4 0 0 b 3 1 b 2 0 allocdata=0!0 1 0 0 0 3 d 2 80 4 0 0 b 3 1 b 2 0=0!0
+vector=0!0 0 0 0 8 d 1 2180 8 0 0 at 20 b 3 2=0!0
+createex=0!0 4030201 8070605 c0b0a09 100f0e0d d 2 440 8 0 0 b 3 1 b 2 0=0!0
+descriptor=0!0 0 0 0 0 d 2 0 0 0 0 b 0 0 b 0 0=0!0
+descriptorex=0!0 0 0 0 c d 1 80 0 0 0 b 0 0=0!0 0 0 0 c d 1 80 18 0 0 b 2 0=0!0
+bstr.put=0!0=0!0 8 5:apple 0=0!0 5:apple
+bstr.empty=0!0 0: copy=0!0 0 0 0 8 d 1 180 8 0 0 b 3 0
+bstr.copied=0!0 5:apple data=0!0
+bstr.shrink=0!0 0 0 0 8 d 1 180 8 0 0 b 1 0=0!0 0 0 0 8 d 1 180 8 0 0 b 4 0
+bstr.destroy=0!0=0!0
+unknown.put +=0 +=0 1 3
+unknown.copy +=0!0 4
+unknown.destroy -=0!0 -=0!0 2
+variant.put=0!0=0!0 8 dddd 6:inside 0 dddddddd dddddddd
+variant.copy=0!0 0 0 0 c d 1 880 18 0 0 b 2 0
+variant.clear=0!0=0!0
+variant.destroy=0!0=0!0
+x64safearray: end
