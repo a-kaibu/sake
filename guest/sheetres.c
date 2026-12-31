@@ -3,6 +3,7 @@
  * guest/sheetres.rc)。
  */
 #define SHEET_VARIANTS
+#define WATCH_ERROR
 #include "sheet.h"
 
 void entry(void) {

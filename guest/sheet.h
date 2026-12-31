@@ -390,6 +390,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
     (void)time;
+#ifdef WATCH_ERROR
+    /* 呼び返しが戻ってから次の操作までに、最後のエラーが変わったか */
+    put(" tick");
+    error();
+#endif
 #if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
     watching = FALSE;
 #endif
@@ -398,6 +403,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     error();
     if (step == 1) {
         dump();
+#ifdef WATCH_ERROR
+        /* 呼び返しの中で呼んだ関数の後の値 */
+        put("  dumped");
+        error();
+#endif
 #ifdef WATCH_SELECTION
         selection();
 #endif
