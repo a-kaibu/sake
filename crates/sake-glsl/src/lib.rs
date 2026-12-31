@@ -24,6 +24,7 @@ mod lower;
 mod operators;
 mod parse;
 mod prelude;
+mod records;
 mod relational;
 mod source;
 mod statement;

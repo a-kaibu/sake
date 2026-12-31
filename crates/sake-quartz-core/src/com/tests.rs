@@ -27,7 +27,7 @@ fn prepared(song: bool, iid: [u8; 16]) -> World {
     for (at, byte) in (IID..).zip(iid).chain((OUT..).zip([0xCC; 4])) {
         memory.insert(at, byte);
     }
-    World { memory, graphs, songs, notices: BTreeMap::new() }
+    World { memory, graphs, songs, notices: BTreeMap::new(), services: BTreeMap::new() }
 }
 
 fn query(world: &mut World) -> Result<Step<Lifecycle, super::Making>, Halt> {

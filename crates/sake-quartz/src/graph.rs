@@ -7,19 +7,17 @@
 //!
 //! 音楽を鳴らす方法は [`super::music`]。他の方法は、呼ばれたら実装していない import として止まる。
 
-use sake::end::End;
 use sake::win::api::api;
-use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 
-use super::Quartz;
-use super::events::{get_event, set_notify_window};
+use super::events::get_event;
 use super::music::{render_file, wait_for_completion};
 use super::view::controls;
 use sake_quartz_core::com;
+use sake_quartz_core::making;
 use sake_quartz_core::transport;
 use sake_quartz_core::controls as control;
-use sake_quartz_core::graph::{Face, Graph};
+use sake_quartz_core::graph::Face;
 
 /// `face` の仮想関数の表。
 pub(super) const fn interface(face: Face) -> &'static Interface {
@@ -30,18 +28,6 @@ pub(super) const fn interface(face: Face) -> &'static Interface {
         Face::Audio => &IBASICAUDIO,
         Face::Unknown => &FILTERGRAPH_UNKNOWN,
     }
-}
-
-/// 新しいフィルタグラフの IGraphBuilder (ゲストの quartz.dll が音楽のために作る)。
-///
-/// # 契約
-/// - 拒む: 作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
-pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
-    let addr = ctx.com_object(interface(Face::Builder))?;
-    ctx.dll_mut().graphs.insert(Face::Builder, addr, Graph::default());
-    Ok(addr)
 }
 
 /// IGraphBuilder (頭は IFilterGraph)。並びは strmif.h の宣言の順。
@@ -112,7 +98,7 @@ pub static IMEDIAEVENT: Interface = Interface {
         Slot::Missing("IMediaEvent::CancelDefaultHandling"),
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
-        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyWindow", set_notify_window)),
+        Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyWindow", narrow step(controls) making::SetNotifyWindow)),
         Slot::Api(api!(Quartz, "IMediaEvent::SetNotifyFlags", narrow pure(controls) control::set_notify_flags)),
         Slot::Missing("IMediaEvent::GetNotifyFlags"),
     ],

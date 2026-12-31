@@ -4,14 +4,13 @@
 //! kome のタイマで立てる ([`reflect`])。
 
 mod settings;
-pub(super) use self::settings::{get_event, set_notify_window};
+pub(super) use self::settings::get_event;
 use sake_quartz_core::controls::View;
 use sake_quartz_core::events::{Effect, reflect, sync, take_notice};
 use sake::host::{Output, Sound};
 use sake::win::args::ComObject;
 use sake::win::step::{Arrived, Carried, Carry, Halt, Keep, ended};
 use super::view::controls;
-use sake_quartz_core::graph::{Lamp, Window};
 use kome::{Deadline, ExitCode, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake_save::Save;
 
@@ -22,7 +21,6 @@ use sake::win::api::{At, Dll, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::leaf::{Loans, enter};
 use sake::win::{Env, Windows};
-use sake::win::handles::Handle;
 use sake::win::ole32::com::S_OK;
 
 use super::Quartz;
@@ -57,7 +55,7 @@ pub(super) fn acted<T>(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, run: im
 }
 
 /// `effect` を果たす。
-fn perform(ctx: &mut Ctx<'_, '_, Quartz>, effect: Effect) -> Result<(), End> {
+pub(super) fn perform(ctx: &mut Ctx<'_, '_, Quartz>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::Play { stream, at, from, file } => ctx.env().outputs.push(Output::Sound(Sound::Music { stream, at, from, file })),
         Effect::Close(stream) => ctx.env().outputs.push(Output::Sound(Sound::Close { stream })),
@@ -136,16 +134,6 @@ fn serve(ctx: &mut Ctx<'_, '_, Quartz>, this: u32, wake: ObjectId) -> Result<Rep
         }
     }
     Err(sake::win::state("知らせの待ちが何も無いのに解け続けた"))
-}
-
-/// グラフ `this` の出来事をゲストのイベント `noticed` に表す。
-pub(super) fn attach(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, noticed: Handle) -> Result<(), End> {
-    let object = ctx.core().event(noticed.0).ok_or(unsupported(api, QuartzCase::NotAnEvent))?;
-    let process = ctx.core().process;
-    let timer = or_limit(ctx.env().kernel.create_timer(process, object))?.map_err(End::Limit)?;
-    or_limit(ctx.env().kernel.retain_object(process, object))?.map_err(End::Limit)?;
-    graph(ctx, api, this)?.lamp = Some(Lamp { object, timer });
-    Ok(())
 }
 
 /// `value` を `at` へ書く。

@@ -5,6 +5,7 @@
 //! 「ゲストの作った流れの PNG」)。
 
 pub mod bitmap;
+pub mod creating;
 pub mod exif;
 pub mod gif;
 #[cfg(test)]

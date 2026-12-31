@@ -12,6 +12,9 @@ impl Parser {
         self.locals.clear();
         self.scopes.clear();
         let word = self.word()?;
+        if word == b"struct" || self.record_named(&word).is_some() {
+            return self.record_global(storage, &word);
+        }
         let sampler = (word == b"sampler2D" && storage == Storage::Uniform).then_some(Kind::Sampler2D);
         let kind = sampler.or_else(|| Kind::named(&word)).ok_or_else(|| self.no_type(&word))?;
         // `int` と `bool` は段の間を渡せない。一様変数の呼び出しは読まない。

@@ -2,7 +2,7 @@
 //!
 //! 規則は Windows 実機 (guest/graphmidi.golden・graphevent.golden・comgraph.golden、docs/measured/quartz.md)。
 
-use kome::Instant;
+use kome::{Instant, ObjectId, ThreadId};
 use sake_host::SoundStream;
 use sake_ole32_core::shared::SharedObjects;
 use sake_ordered::BTreeMap;
@@ -38,6 +38,8 @@ pub struct View<'a> {
     pub songs: &'a mut Songs,
     /// 出来事の列 (音楽の流れごと)。
     pub notices: &'a mut BTreeMap<SoundStream, Notices>,
+    /// 投函するスレッドごとの、フィルタグラフのポインタと起こす印。
+    pub services: &'a mut BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
 /// フィルタグラフでないポインタ。

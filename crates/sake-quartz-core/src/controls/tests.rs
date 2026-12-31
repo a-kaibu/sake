@@ -1,4 +1,4 @@
-use kome::{Duration, Instant};
+use kome::{Duration, Instant, ObjectId, ThreadId};
 use proptest::prelude::*;
 use sake_host::SoundStream;
 use sake_ole32_core::shared::SharedObjects;
@@ -25,6 +25,7 @@ pub(crate) struct World {
     pub(crate) graphs: SharedObjects<Face, Graph>,
     pub(crate) songs: Songs,
     pub(crate) notices: BTreeMap<SoundStream, Notices>,
+    pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
 impl World {
@@ -33,11 +34,11 @@ impl World {
         let song = song.then(|| (SoundStream(1), Playback::new(Duration::from_nanos(100))));
         graphs.insert(Face::Audio, THIS.0, Graph { song, ..Graph::default() });
         let memory = (0..4).map(|at| (OUT.wrapping_add(at), 0xCC)).collect();
-        World { memory, graphs, songs: Songs::default(), notices: BTreeMap::new() }
+        World { memory, graphs, songs: Songs::default(), notices: BTreeMap::new(), services: BTreeMap::new() }
     }
 
     pub(crate) fn view(&mut self) -> View<'_> {
-        View { guest: Guest::sole(&mut self.memory), now: Instant::from_nanos(0), graphs: &mut self.graphs, songs: &mut self.songs, notices: &mut self.notices }
+        View { guest: Guest::sole(&mut self.memory), now: Instant::from_nanos(0), graphs: &mut self.graphs, songs: &mut self.songs, notices: &mut self.notices, services: &mut self.services }
     }
 
     pub(crate) fn word(&self) -> u32 {
