@@ -98,7 +98,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 let flags = ctx.dll().menus.bar(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));
-                Arg::Block(crate::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
+                Arg::Block(crate::menu::measure_message(ctx, hwnd, None, flags)?.bytes(handle).0)
             }
             Param::MenuDraw(hwnd) => {
                 let handle = send_dc(ctx, hwnd)?;
@@ -128,8 +128,10 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
             Param::Notice(notice) => crate::inherited::notice_arg(ctx.dll(), notice)?,
             Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
-            Param::Measure(measure) => {
-                let (bytes, after) = measure.bytes();
+            Param::Measure { hwnd, position, flags } => {
+                let handle = send_dc(ctx, hwnd)?;
+                lent = Some(Lent::Dc(handle));
+                let (bytes, after) = crate::menu::measure_message(ctx, hwnd, position, flags)?.bytes(handle);
                 if let Some(after) = after {
                     fixed = Some((after, Fixed::Measure));
                 }

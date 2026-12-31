@@ -21,18 +21,29 @@ fn popup(id: u32, sub: u32) -> Item {
     Item { sub: Some(sub), ..plain(id) }
 }
 
-/// GetMenuItemRect が忘れた行を並べ直す旗は、全ての項目を計り、並べ、活性の色の行の 0x800 だけ (Windows 実機
-/// guest/killmenu.golden)。測っていない行 (計っていない項目がある、並べていない、非活性の色) は並べ直さずに拒む。
+/// 覚えた長方形の数が項目と違うか、題名の欄のあるウィンドウで計っていない項目がある行は並べ直す (Windows 実機
+/// guest/menulazy.golden)。
 #[test]
-fn only_a_measured_active_laid_out_bar_is_relaid() {
+fn a_bar_is_stale_when_its_row_differs_from_the_menu() {
     let item = |measured| Item { measured, ..plain(1) };
+    for captioned in [false, true] {
+        for measured in [[false, false], [true, false], [false, true], [true, true]] {
+            for laid in 0..4 {
+                let menu = Menu { items: measured.iter().map(|&m| item(m)).collect(), ..Menu::default() };
+                let want = laid != 2 || (captioned && measured != [true, true]);
+                assert_eq!(menu.stale(laid, captioned), want, "laid={laid} captioned={captioned} measured={measured:?}");
+            }
+        }
+    }
+}
+
+/// 長方形を問う並べ直しの旗は、並べた印と非活性の印だけ (Windows 実機 guest/menulazy.golden)。
+#[test]
+fn a_rect_query_flags_the_bar_without_the_frame_bit() {
     for laid_out in [false, true] {
         for inactive in [false, true] {
-            for measured in [[false, false], [true, false], [false, true], [true, true]] {
-                let menu = Menu { items: measured.iter().map(|&m| item(m)).collect(), bar: Bar { laid_out, inactive }, ..Menu::default() };
-                let want = (laid_out && !inactive && measured == [true, true]).then_some(0x800);
-                assert_eq!(menu.relaid_flags(), want, "laid_out={laid_out} inactive={inactive} measured={measured:?}");
-            }
+            let want = if laid_out { 0x800 } else { 0 } | if inactive { 0x10 } else { 0 };
+            assert_eq!(Bar { laid_out, inactive }.bare_flags(), want, "laid_out={laid_out} inactive={inactive}");
         }
     }
 }

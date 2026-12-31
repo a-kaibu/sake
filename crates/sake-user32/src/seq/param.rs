@@ -71,8 +71,16 @@ pub enum Param {
         /// 問う項目。
         ask: crate::inherited::listview::Ask,
     },
-    /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
-    Measure(crate::menu::Measure),
+    /// 送る間だけのウィンドウの DC の、メニューの行を計るメッセージの中身 ([`crate::menu::measure_message`])。
+    /// WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
+    Measure {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 計る項目の位置 (`None` は WM_UAHINITMENU)。
+        position: Option<u32>,
+        /// UAHMENU の旗。
+        flags: u32,
+    },
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHINITMENU の中身 (枠を変えた後に
     /// 送るもの。guest/setmenu.golden)。
     MenuInit(Hwnd),
