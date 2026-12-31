@@ -243,7 +243,17 @@ jobs:
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
           SAKE_CRC_MODULE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/target/crc-modules', github.workspace) || '' }}
+          SAKE_UNIFORM_SHIFT_MEASURE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 3222 && github.head_ref == 'dot/arm64-uniform-variable-shift-20261231' && matrix.share == 1 }}
+          SAKE_UNIFORM_SHIFT_SHARES: ${{ strategy.job-total }}
         run: |
+          unset SAKE_UNIFORM_SHIFT_CAPTURE SAKE_UNIFORM_SHIFT_RUN
+          if [ "$SAKE_UNIFORM_SHIFT_MEASURE" = true ] && [ "$SAKE_UNIFORM_SHIFT_SHARES" = 1 ]; then
+            if uniform_dir=$(mktemp -d "$RUNNER_TEMP/sake-uniform-shift.XXXXXX"); then
+              export SAKE_UNIFORM_SHIFT_CAPTURE="$uniform_dir"
+            else
+              printf '%s\n' 'uniform shift: capture directory creation failed' >&2
+            fi
+          fi
           unset SAKE_X64_TRANSLATED_TIMING
           if timing_dir=$(mktemp -d "$RUNNER_TEMP/sake-x64translated.XXXXXX"); then
             export SAKE_X64_TRANSLATED_TIMING="$timing_dir/timing.txt"
@@ -253,6 +263,61 @@ jobs:
             cat -- "$SAKE_X64_TRANSLATED_TIMING" || printf '%s\n' 'x64translated timing unavailable'
           else
             printf '%s\n' 'x64translated timing unavailable (not selected or diagnostic write failed)'
+          fi
+          if [ "$SAKE_UNIFORM_SHIFT_MEASURE" = true ]; then
+            if [ "$SAKE_UNIFORM_SHIFT_SHARES" != 1 ]; then
+              printf '%s\n' 'uniform shift: expected exactly one existing test share' >&2
+              exit 1
+            fi
+            if [ -z "${SAKE_UNIFORM_SHIFT_CAPTURE:-}" ]; then
+              printf '%s\n' 'uniform shift: no capture directory' >&2
+              exit 1
+            fi
+            copy="$SAKE_UNIFORM_SHIFT_CAPTURE/test-executable"
+            record="$SAKE_UNIFORM_SHIFT_CAPTURE/source-path"
+            if [ ! -x "$copy" ] || [ ! -s "$record" ] || [ ! -s "$SAKE_UNIFORM_SHIFT_CAPTURE/working-dir" ]; then
+              printf '%s\n' 'uniform shift: selected test executable was not captured' >&2
+              exit 1
+            fi
+            source=$(cat -- "$record")
+            printf '%s\n' "uniform shift: captured source=$source"
+            cargo metadata --locked --no-deps --format-version 1 > "$SAKE_UNIFORM_SHIFT_CAPTURE/metadata.json"
+            target=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])' < "$SAKE_UNIFORM_SHIFT_CAPTURE/metadata.json")
+            target=$(realpath -e -- "$target")
+            case "$source" in
+              "$target"/*/deps/differential-*|"$target"/*/build/sake-wasm/*/out/differential-*) ;;
+              *) printf '%s\n' "uniform shift: source is not a differential executable under $target" >&2; exit 1 ;;
+            esac
+            if [ ! -f "$source" ] || ! cmp -s -- "$source" "$copy"; then
+              printf '%s\n' 'uniform shift: captured bytes differ from the selected test executable' >&2
+              exit 1
+            fi
+            sha256sum -- "$source" "$copy"
+            cwd=$(cat -- "$SAKE_UNIFORM_SHIFT_CAPTURE/working-dir")
+            cwd=$(realpath -e -- "$cwd")
+            workspace=$(realpath -e -- "$GITHUB_WORKSPACE")
+            case "$cwd" in
+              "$workspace"|"$workspace"/*) ;;
+              *) printf '%s\n' 'uniform shift: recorded test cwd is outside workspace' >&2; exit 1 ;;
+            esac
+            (
+              cd -- "$cwd"
+              for variable in LD_LIBRARY_PATH SAKE_TEST_WASM; do
+                if [ -f "$SAKE_UNIFORM_SHIFT_CAPTURE/$variable" ]; then
+                  export "$variable=$(cat -- "$SAKE_UNIFORM_SHIFT_CAPTURE/$variable")"
+                else
+                  unset "$variable"
+                fi
+              done
+              name=wide_arm64::uniform_shift::measure::uniform_shift_paired_execution
+              listing=$("$copy" --exact "$name" --list)
+              printf '%s\n' "$listing"
+              if ! grep -Fxq "$name: test" <<< "$listing"; then
+                printf '%s\n' 'uniform shift: exact named test is not in the captured binary' >&2
+                exit 1
+              fi
+              SAKE_UNIFORM_SHIFT_RUN=1 timeout 90s "$copy" --exact "$name" --nocapture
+            )
           fi
       - name: CRC の生成 module の比較を保存
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('target/crc-modules/*.wasm') != '' }}
