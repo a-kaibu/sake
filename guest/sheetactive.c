@@ -31,7 +31,11 @@ void entry(void) {
     run("skip start", 0, 3, 1, shown);
     skipper = 2;
     run("skip last", 0, 3, 0, back);
+    run("skip start last", 0, 3, 2, shown);
     skipper = 1;
+    skip_with = 999;
+    run("unknown name", 0, 3, 0, across);
+    skip_with = -1;
     run("wizard skip", PSH_WIZARD, 3, 0, walked);
     skipper = 2;
     run("wizard skip last", PSH_WIZARD, 3, 0, ended);
