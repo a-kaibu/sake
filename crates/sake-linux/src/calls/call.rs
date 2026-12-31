@@ -124,6 +124,10 @@ pub enum Call {
     Affinity,
     /// sched_setaffinity。
     SetAffinity,
+    /// sched_getattr。
+    SchedulingAttributes,
+    /// sched_setattr。
+    SetSchedulingAttributes,
     /// kill。
     Kill,
     /// getpgid。

@@ -15,6 +15,7 @@
 //! | [`priority`] | nice 値の相手と許し、順番の長さ |
 //! | [`privileged`] | 特権の要る呼び出しの、特権の無い利用者への答え |
 //! | [`signal`] | シグナルの番号と、既定の動作 |
+//! | [`sched_attr`] | `sched_getattr`・`sched_setattr` の形と判断 |
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
 //! | [`signals`] | シグナルごとの動作、止めているシグナル、残っているシグナルと配る判断、別のスタック |
 //! | [`system`] | 負荷の平均と `sysinfo` の並び |
@@ -56,6 +57,7 @@ pub mod privileged;
 mod proofs;
 pub mod remap;
 pub mod robust;
+pub mod sched_attr;
 pub mod schedule;
 pub mod signal;
 pub mod signals;
