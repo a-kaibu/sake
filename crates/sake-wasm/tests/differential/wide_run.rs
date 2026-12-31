@@ -134,6 +134,33 @@ fn a_wide_region_leaves_out_blocks_off_the_loop() {
     assert_eq!(pair.jit.blocks(), 2);
 }
 
+/// 周の中の、自分へ分岐するブロックは同じ module の中で回る。遅延したフラグの繰り上がりを次の周の自分だけが読んでも、どの実行量でも
+/// 参照実行器と同じに止まる。
+#[test]
+fn a_wide_inner_block_loops_inside_its_region() {
+    let code = [
+        0xB9, 0x05, 0x00, 0x00, 0x00, // mov ecx,5
+        0x48, 0x11, 0xD8, //             adc rax,rbx
+        0x49, 0x39, 0xC0, //             cmp r8,rax
+        0xE2, 0xF8, //                   loop 5
+        0x48, 0x83, 0xEA, 0x01, //       sub rdx,1
+        0x75, 0xED, //                   jne 0
+        0xF4, //                         hlt
+    ];
+    let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
+    pair.cpu.set_reg(Reg::Rbx, 1);
+    pair.cpu.set_reg(Reg::R8, 2);
+    let start = pair.cpu;
+    pair.cpu.set_reg(Reg::Rdx, 1000);
+    pair.run("内側", None, 100_000);
+    assert_eq!(pair.jit.blocks(), 1, "{:?}", pair.jit.stats());
+    for budget in 1..=60 {
+        pair.cpu = start;
+        pair.cpu.set_reg(Reg::Rdx, 3);
+        pair.run(&format!("実行量 {budget}"), None, budget);
+    }
+}
+
 /// 領域はどの実行量でも参照実行器と同じ命令の数で止まり、入口でないブロックが書き換わっても新しい命令を実行する。
 #[test]
 fn an_x64_region_stops_at_every_budget() {
