@@ -1678,4 +1678,31 @@ end
 case thread_deep_3
 run signal 11
 end
+case tlv_values
+run exit 0 31313b32323b303b3130303b32323b353b383b31363b303b
+end
+case tlv_threads
+run exit 0 31313b313b393b303b303b303b3130303b
+end
+case tlv_registers
+run exit 0 303b303b303b303b303b303b
+end
+case tlv_atexit
+run exit 0 6d61696e3b64323b64313b783b
+end
+case tlv_again
+run exit 0 3130303b64373b64313b
+end
+case tlv_thread_end
+run exit 0 303b64323b64313b64353b303b303b303b64333b
+end
+case tlv_thread_exit
+run exit 7 64323b783b
+end
+case tlv_quit
+run exit 3
+end
+case tlv_unflagged
+run signal 6
+end
 done

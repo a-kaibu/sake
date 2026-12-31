@@ -12,6 +12,7 @@ use sake_mac_core::heap::Heap;
 use sake_mac_core::locale::Locale;
 use sake_mac_core::thread::Keys;
 use sake_mac_core::threads::Threads;
+use sake_macho::Template;
 use sake_mac_core::stdio::{Buffer, Function};
 use sake_mem::guest::len64;
 use sake_process::input::Input;
@@ -24,6 +25,8 @@ mod sorting;
 mod threads;
 pub use threads::{Local, Spawned};
 mod standard;
+mod state;
+use state::Done;
 mod streams;
 mod system;
 mod runtime;
@@ -79,64 +82,18 @@ pub struct Libc {
     zone: u64,
     /// `dirname` が親の名前を返す入れ物の番地。まだ呼んでいなければ 0。
     parent: u64,
+    /// 実行ファイルのスレッドごとの変数の始まりの値。
+    template: Option<Template>,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
 
-impl Libc {
-    /// Objective-C のランタイムの状態。
-    pub(crate) const fn messaging(&self) -> Option<&Messaging> {
-        self.messaging.as_ref()
-    }
-
-    /// Objective-C のランタイムの状態。
-    pub(crate) const fn messaging_mut(&mut self) -> Option<&mut Messaging> {
-        self.messaging.as_mut()
-    }
-
-    /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>) -> Libc {
-        // (標準入力は、開いたストリームの一つめ)
-        Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, ..Libc::default() }
-    }
-}
-
-/// `FILE *` の指すストリーム。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     /// 標準出力か標準エラー出力の記述子。
     Standard(i32),
     /// 開いたストリームの位置。
     Opened(usize),
-}
-
-/// 関数の終わり方。
-enum Done {
-    /// 戻り値。
-    Value(u64),
-    /// XMM0 に置く倍精度の戻り値のビット。
-    Double(u64),
-    /// `abort` する。
-    Abort,
-    /// スレッドを作る。
-    Spawn(Spawned),
-    /// 待つスレッドが終わっていない。
-    Blocked,
-    /// 今のスレッドが終わる。
-    Over,
-    /// 他のスレッドに譲る。
-    Yield,
-    /// ゲストの後始末の関数 `at` を `value` で呼ぶ。
-    Destroy {
-        at: u64,
-        value: u64,
-    },
-    /// ゲストの比較関数 `at` を二つの番地で呼ぶ。
-    Compare {
-        at: u64,
-        left: u64,
-        right: u64,
-    },
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
