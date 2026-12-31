@@ -14,7 +14,7 @@ pub use sake_ddraw_core::cases;
 mod classes;
 pub mod api;
 mod attach;
-mod cover; mod effects; mod lock; mod screen;
+mod cover; mod effects; mod lock; mod screen; mod shown;
 pub(crate) mod drivers;
 mod hosted;
 mod make;
