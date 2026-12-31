@@ -2129,6 +2129,7 @@ dependencies = [
  "sake-testkit",
  "sake-win16",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]

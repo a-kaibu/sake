@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::Size;
 
-use super::{Draw, TabStyles, items, owner, paint};
+use super::{Draw, TabStyles, body, items, owner, paint};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -133,5 +133,22 @@ proptest! {
         prop_assert_eq!(TabStyles { old, new }.becomes_buttons(), old & 0x100 == 0 && new == old | 0x100);
         let adds = TabStyles { old: old & !0x100, new: old | 0x100 }.becomes_buttons();
         prop_assert!(adds);
+    }
+
+    #[test]
+    fn tabs_at_the_bottom_mirror_the_top(client in -10_000_i32..10_000, width in 0_i32..10_000, height in 0_i32..10_000) {
+        prop_assert_eq!(body::Side::of(0x4000_2002), body::Side::Bottom);
+        prop_assert_eq!(body::Side::of(0x4000_2000), body::Side::Top);
+        let moved = body::lowered(vec![[2, 2, width, 2_i32.saturating_add(height)]], client);
+        let floor = client.saturating_sub(2);
+        prop_assert_eq!(moved, Some(vec![[2, floor.saturating_sub(height), width, floor]]));
+    }
+
+    #[test]
+    fn the_two_adjustments_undo_each_other(left in any::<i32>(), top in any::<i32>(), right in any::<i32>(), bottom_edge in any::<i32>(), height in any::<i32>(), bottom in any::<bool>()) {
+        let side = if bottom { body::Side::Bottom } else { body::Side::Top };
+        let rect = sake_geom::Rect { left, top, right, bottom: bottom_edge };
+        let inner = body::adjusted(rect, body::Band { height, side, adjust: body::Adjust::Inner });
+        prop_assert_eq!(body::adjusted(inner, body::Band { height, side, adjust: body::Adjust::Outer }), rect);
     }
 }

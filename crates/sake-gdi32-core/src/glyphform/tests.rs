@@ -7,6 +7,8 @@ use sake_geom::Size;
 
 use super::*;
 
+mod pixels;
+
 /// 画素 [0, width) × [0, height) の長方形の輪郭 (時計回り、1/64 画素)。
 fn rectangle(width: i64, height: i64) -> Vec<Vec<Point>> {
     let (right, top) = (width.saturating_mul(64), height.saturating_mul(64));
