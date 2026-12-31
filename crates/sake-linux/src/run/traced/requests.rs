@@ -92,6 +92,22 @@ impl<M: Machine> Processes<M> {
     /// 止まっているスレッドを `mode` で再開する。
     fn go_on(&mut self, memories: &mut Memories<'_, M::Region>, asking: Asking, (mode, cause): (Mode, Cause)) -> Answer {
         let code = if mode == Mode::Step { Some(self.upcoming(memories, asking.thread)?) } else { None };
+        self.restart(asking, (mode, cause), code.as_deref())
+    }
+
+    /// 追うのをやめて再開する。
+    fn detach(&mut self, asking: Asking, cause: Cause) -> Answer {
+        let restarted = self.restart(asking, (Mode::Run, cause), None)?;
+        if restarted.is_ok()
+            && let Some(held) = self.tasks.thread_mut(asking.thread)
+        {
+            release(&mut held.entry.strand.own, &mut held.entry.strand.signals, Some(asking.stop));
+        }
+        Ok(restarted)
+    }
+
+    /// 追う側の指示を残して実行待ちにする。`next` は一命令ごとに止まるときの次の命令のバイト。
+    fn restart(&mut self, asking: Asking, (mode, cause): (Mode, Cause), next: Option<&[u8]>) -> Answer {
         let mut moving = asking.tracee;
         let onward = match moving.resume(mode, asking.data, cause) {
             Ok(onward) => onward,
@@ -100,23 +116,7 @@ impl<M: Machine> Processes<M> {
         let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
         held.entry.strand.own.onward = Some(onward);
         held.entry.strand.own.trace = Some(moving);
-        Self::debuggee(&mut held.entry.strand.placed.cpu)?.step(code.as_deref());
-        held.entry.run = Run::Ready;
-        Ok(Ok(0))
-    }
-
-    /// 追うのをやめて再開する。
-    fn detach(&mut self, asking: Asking, cause: Cause) -> Answer {
-        let mut moving = asking.tracee;
-        let onward = match moving.resume(Mode::Run, asking.data, cause) {
-            Ok(onward) => onward,
-            Err(errno) => return Ok(Err(errno.into())),
-        };
-        let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
-        held.entry.strand.own.onward = Some(onward);
-        held.entry.strand.own.trace = Some(moving);
-        Self::debuggee(&mut held.entry.strand.placed.cpu)?.step(None);
-        release(&mut held.entry.strand.own, &mut held.entry.strand.signals, Some(asking.stop));
+        Self::debuggee(&mut held.entry.strand.placed.cpu)?.step(next);
         held.entry.run = Run::Ready;
         Ok(Ok(0))
     }
