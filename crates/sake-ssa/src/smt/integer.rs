@@ -9,8 +9,8 @@
 use alloc::string::String;
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::ir::{Bin, Block, Kind, Node, NodeOf, Value, Wide};
-use crate::isa::{Entry, Isa, Statepoint, Word, amount};
+use crate::ir::{Bin, Block, Kind, LazyKind, Node, NodeOf, Value, Wide};
+use crate::isa::{Entry, FlagRecipe, Isa, LazyFlags, Statepoint, Word, amount};
 
 use super::{Shape, comparable};
 
@@ -195,6 +195,17 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     if !a.effects.is_empty() || !b.effects.is_empty() {
         return Err(Linear::Effects);
     }
+    // 遅延したシフトの回数は変数で、変数の量のシフトは線形でないので問いにしない (ビット列の問いが確かめる)。
+    for step in a.steps.iter().chain(&b.steps) {
+        if let Some(lazy) = step.lazy {
+            let kind = match lazy.op.recipe() {
+                FlagRecipe::X86(kind, _) | FlagRecipe::Arm64(kind, _) => kind,
+            };
+            if matches!(kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) {
+                return Err(Linear::NonLinear(lazy.a));
+            }
+        }
+    }
     let mut out = String::from("(set-logic QF_LIA)\n");
     for input in M::Input::all() {
         let name = input.name();
@@ -210,8 +221,13 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     }
     out.push_str("(assert (or false");
     for (x, y) in a.steps.iter().zip(&b.steps) {
-        for (xv, yv) in x.after.values().zip(y.after.values()) {
-            out.push_str(&alloc::format!("\n  (distinct a{} b{})", xv.0, yv.0));
+        for (at, (xv, yv)) in x.after.values().zip(y.after.values()).enumerate() {
+            if at == M::State::FLAG_INDEX && (x.lazy.is_some() || y.lazy.is_some()) {
+                let different = super::flags::difference(x, y, super::flags::Form::Integers);
+                out.push_str(&alloc::format!("\n  {different}"));
+            } else {
+                out.push_str(&alloc::format!("\n  (distinct a{} b{})", xv.0, yv.0));
+            }
         }
     }
     out.push_str("))\n");

@@ -92,6 +92,26 @@ pub fn covers(domain: &[u8], host: &[u8]) -> bool {
 /// - 後: Public Suffix List の接尾辞そのものか、その下の任意の名前が接尾辞 @test(public_suffixes_are_recognized)
 #[must_use]
 pub fn public(domain: &[u8]) -> bool {
-    let whole = |name: &[u8]| psl::suffix(name).is_some_and(|suffix| suffix.as_bytes() == name);
     !numeric(domain) && (whole(domain) || whole(&[b"no-such-label.", domain].concat()))
+}
+
+/// Public Suffix List の規則。一行に一つで、`*.` はその下の一段の全て、`!` は例外。
+pub(super) const RULES: &str = include_str!("../../psl/rules.txt");
+
+/// `name` の全体が一覧の接尾辞。一段の名前は、一覧に無くても接尾辞。末尾の `.` は見ない。
+fn whole(name: &[u8]) -> bool {
+    let bare = name.strip_suffix(b".").absent(Absent::Omitted, name);
+    let Some(dot) = bare.iter().position(|&byte| byte == b'.') else {
+        return !name.is_empty();
+    };
+    let name = bare;
+    let parent = name.split_at_checked(dot).and_then(|(_, rest)| rest.strip_prefix(b"."));
+    let mut listed = false;
+    for rule in RULES.lines().map(str::as_bytes) {
+        if rule.strip_prefix(b"!") == Some(name) {
+            return false;
+        }
+        listed |= rule == name || (parent.is_some() && rule.strip_prefix(b"*.") == parent);
+    }
+    listed
 }

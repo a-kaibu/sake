@@ -508,21 +508,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "psl"
-version = "2.1.284"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1efa97a61df3b3d545f834703de3e5557f9f3669f7795e66c7bbac012a89afe"
-dependencies = [
- "psl-types",
-]
-
-[[package]]
-name = "psl-types"
-version = "2.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
-
-[[package]]
 name = "psm"
 version = "0.1.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1513,6 +1498,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
  "sake-xaudio2-core",
 ]
 
@@ -2229,7 +2215,6 @@ dependencies = [
  "flux-rs",
  "kome",
  "md-5",
- "psl",
  "sake-core",
  "sake-crypt32-core",
  "sake-kernel32-core",

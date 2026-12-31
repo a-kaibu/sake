@@ -103,6 +103,11 @@ static void shared(sword file) {
     int status = 0;
     if (call4(SYS_waitpid_any, (word)child, (word)&status, 0, 0) != child) leave(1);
     seen("child wrote", view, 60);
+    // 書けるように開いたファイルでも、書けない権限なら分け合って写せる。
+    word writer = mapped(0, PAGE, PROT_READ, MAP_SHARED, file, 0);
+    answered("shared by writer", writer);
+    write_at(file, 70, "w", 1);
+    seen("writer sees", writer, 70);
 }
 
 static u8 content[SIZE];

@@ -9,7 +9,7 @@ use core::fmt::Debug;
 use core::hash::Hash;
 use core::iter::Flatten;
 
-use crate::ir::{EffectId, Kind, Lanes, Value};
+use crate::ir::{EffectId, Kind, Lanes, LazyKind, Value};
 
 mod x86;
 pub use self::x86::X86;
@@ -128,6 +128,10 @@ pub(crate) fn stores_end_instructions<'a, A: Action + 'a, I: Iterator<Item = &'a
 
 /// 命令の後の状態 (statepoint)。
 pub trait Statepoint: Copy + Debug + Eq {
+    /// フラグの欄が values() に現れる位置。
+    const FLAG_INDEX: usize;
+    /// フラグの CPU 上の表現。
+    const FLAG_LAYOUT: FlagLayout;
     /// 使う値の列。
     type Values: Iterator<Item = Value>;
     /// 使う値。どの状態も同じ数を同じ順に返す。
@@ -186,8 +190,28 @@ pub trait Entry: Copy + Debug + Eq + Hash {
     }
 }
 
+/// フラグの CPU 上の表現。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlagLayout {
+    /// EFLAGS/RFLAGS (下位 32 ビット、ビット 1 は 1)。
+    X86,
+    /// NZCV (ビット 31 から 28)。
+    Arm64,
+}
+
+/// 遅延したフラグの算術とビット配置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlagRecipe {
+    /// x86 の演算とビット幅。CF は借りを表す。
+    X86(LazyKind, u32),
+    /// Arm64 の演算とビット幅。C は借りのないことを表す。
+    Arm64(LazyKind, u32),
+}
+
 /// 遅延したフラグの演算: 二つの引数と前のフラグから、フラグの値を作る。
 pub trait LazyFlags: Copy + Debug + Eq {
+    /// 検証の問いが使う、演算とビット幅とフラグの配置。
+    fn recipe(self) -> FlagRecipe;
     /// 状態の記憶に置く番号 (0 は「遅延していない」)。
     ///
     /// # 契約

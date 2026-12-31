@@ -63,7 +63,7 @@ impl Emit {
     /// 速い経路 ([`fast`]) を書き、遅い経路の前で止める。遅い経路の後で [`Emit::close`] で閉じる。
     pub(super) fn fast(&mut self, access: fast::Access, addr: Local) {
         let entry = self.temp();
-        fast::open(&mut self.code, access, addr.0, entry.0, fast::Bases::State);
+        fast::open(&mut self.code, access, addr.0, entry.0, entry.0, fast::Bases::State);
         self.depth = self.depth.saturating_add(1);
     }
 

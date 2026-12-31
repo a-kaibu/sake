@@ -7,7 +7,7 @@ use sake_cpu::inst::x87::{Operand, Real};
 use sake_ssa::ir::{Span, Step, Value};
 use wasm_encoder::Instruction;
 use crate::tier::x87::{C1, Second, Track};
-use crate::tier::{Tier, local};
+use crate::tier::Tier;
 use super::extended::Argument;
 use crate::abi::{self, Code};
 use crate::float::Op;
@@ -45,7 +45,7 @@ impl Tier<'_> {
             Bytes::Quad(value) => (crate::fast::Access::StoreWide(Span::Eight, crate::fast::Wide::Halves([value, value])), 8),
             Bytes::Ten(value) => (crate::fast::Access::StoreTen { significand: value, exponent: self.x87.locals.exponent(value) }, 10),
         };
-        crate::fast::open(&mut self.code, access, local(self.block, addr), self.entry, self.bases);
+        self.open_fast(access, addr);
         self.konst(0);
         match bytes {
             Bytes::Word(width, value) => {
