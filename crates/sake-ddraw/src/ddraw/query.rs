@@ -4,7 +4,6 @@
 //! 大きさ欄の合わない構造は E_INVALIDARG (ddcaps.golden)。能力の値は参照機の答えを写す。
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
-pub use sake_ddraw_core::faces::DescForm;
 
 use crate::ddraw::faces::Interfaced as _;
 use sake::guest::Va;
