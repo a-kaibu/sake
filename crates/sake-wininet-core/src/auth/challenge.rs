@@ -39,7 +39,7 @@ impl Params {
 }
 
 /// 使う問い。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Challenge {
     /// 方式。
     pub method: Method,

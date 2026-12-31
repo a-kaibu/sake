@@ -150,7 +150,7 @@ impl Operation for SendRequestA {
                         request::again(&mut state, next.request, next.body, next.length)?;
                         next = Sent { after: None, ..next };
                     }
-                    None => match request::received(&mut state, next.request, next.hops)? {
+                    None => match request::received(&mut state, next.request, next.hops, next.answers == 0)? {
                         Verdict::Respond => return Ok(Step::Done(done())),
                         Verdict::Follow => next = Sent { hops: next.hops.saturating_add(1), after: Some(After::Follow), ..next },
                         Verdict::Fail(error) => next = Sent { after: Some(After::Fail(error)), ..next },

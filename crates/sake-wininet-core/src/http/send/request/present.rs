@@ -42,8 +42,17 @@ fn has_login(state: &Sending<'_>, request: u32) -> bool {
 /// 送る `Authorization` の値と、送ったことの覚え。付けないなら `None`。
 pub(super) fn present(state: &mut Sending<'_>, request: u32, authority: &Authority, verb: &[u8], path: &[u8]) -> Result<Option<(Vec<u8>, Presented)>, Halt> {
     let Some(Entry { node: Node::Request { auth, .. }, .. }) = state.wire.handles.get(request) else { return Ok(None) };
-    let remembered = auth.next.clone().or_else(|| auth.sent.as_ref().map(|sent| sent.space.clone())).filter(|space| space.authority == *authority);
+    let asked = auth.asked.clone().filter(|(space, _)| space.authority == *authority);
+    let sent = auth.sent.as_ref().map(|sent| sent.space.clone()).filter(|space| space.authority == *authority);
+    let remembered = asked.as_ref().map(|(space, _)| space.clone()).or(sent);
     let Some(space) = remembered.or_else(|| state.vault.scope(authority, path)) else { return Ok(None) };
+    // 401 を受けた後で利用者と合言葉を設定した要求は、問いを覚えていてそのまま答える
+    if state.vault.known(&space).is_none()
+        && let Some((_, challenge)) = &asked
+        && let Some(fresh) = unused(state, request, false)
+    {
+        state.vault.challenged(&space, challenge, &fresh);
+    }
     let Some(cached) = state.vault.known(&space).map(|known| known.credentials.clone()) else { return Ok(None) };
     let credentials = unused(state, request, true).absent(Absent::Unset, cached);
     let uri = path_bytes(path).map_err(|_| case(WininetCase::UnmeasuredSend))?;
@@ -84,6 +93,9 @@ pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head) -> Re
         Offer::Unmeasured | Offer::Nothing => return Ok(false),
     };
     let space = Space { authority, method: challenge.method, realm: challenge.realm.clone() };
+    if let Some(Entry { node: Node::Request { auth, .. }, .. }) = state.wire.handles.get_mut(request) {
+        auth.asked = Some((space.clone(), challenge.clone()));
+    }
     let fresh = unused(state, request, false);
     let Some(candidate) = fresh.or_else(|| state.vault.known(&space).map(|known| known.credentials.clone())) else { return Ok(false) };
     state.vault.challenged(&space, &challenge, &candidate);
@@ -94,9 +106,6 @@ pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head) -> Re
     }
     if state.vault.known(&space).is_some_and(|known| known.proven) {
         state.vault.cover(&space, &plan.place.path);
-    }
-    if let Some(Entry { node: Node::Request { auth, .. }, .. }) = state.wire.handles.get_mut(request) {
-        auth.next = Some(space);
     }
     Ok(true)
 }

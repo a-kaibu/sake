@@ -119,8 +119,8 @@ pub struct Presented {
 /// 要求のハンドルの認証の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Auth {
-    /// 401 で選んだ、次の送りに使う領域。
-    pub next: Option<Space>,
+    /// この要求が受けた 401 の問い。次の送りはこの領域の認証を 401 を待たずに付ける。
+    pub asked: Option<(Space, Challenge)>,
     /// 今の送りに付けた認証。
     pub sent: Option<Presented>,
 }
