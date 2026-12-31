@@ -43,7 +43,7 @@ proptest! {
         };
         prop_assert_eq!([info.verb, info.file, info.parameters, info.directory, info.show], [verb, file, parameters, directory, show]);
         prop_assert_eq!(info.mask, Mask(mask));
-        prop_assert_eq!(info.mask.keeps_process(), chosen[0] && !(chosen[6] && !chosen[1]));
+        prop_assert_eq!(info.mask.keeps_process(), (chosen[1] || !chosen[6]) && chosen[0]);
         prop_assert_eq!(info.mask.expands(), chosen[2]);
         prop_assert_eq!(info.mask.quiet(), chosen[3]);
         prop_assert_eq!(info.mask.pending(), chosen[6] && !chosen[1]);
