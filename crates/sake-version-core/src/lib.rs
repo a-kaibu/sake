@@ -1,7 +1,7 @@
 //! version の版の情報の計算。
 //!
-//! この crate は `sake` を引かない。ファイルも実行の文脈も名指せず、版の情報の資源のバイトと番号から答えを作り、ゲストのメモリは
-//! sake-winapi の口だけで読み書きする。
+//! この crate は `sake` を引かない。版の情報の資源のバイトと番号から答えを作り、ゲストのメモリは sake-winapi の口だけで読み書きし、
+//! ファイルの中身は土台に頼む ([`sake_winfiles::whole::ReadWhole`])。
 
 // Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
 #[cfg(flux)]
@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod answers;
 pub mod calls;
+pub mod files;
 pub mod places;
 pub mod tree;
 

@@ -11,6 +11,7 @@
 
 mod mixing;
 mod sheet;
+mod leveled;
 mod stretched;
 pub(in crate::shading) mod wide;
 
@@ -101,30 +102,6 @@ impl Sampler {
     }
 }
 
-/// 2×2 の画素の組の、座標 `at` の差から求めた段。`size` は 0 番の段の大きさ。
-///
-/// # 契約
-/// - 後: 冒頭の規則の段。並びごとに同じ組は同じ値 @test(levels_stay_in_the_range) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-fn slopes(at: &Register, size: [f32; 3]) -> [f32; super::run::LANES] {
-    let [u, v, w, _] = at;
-    let mut made = [0.0; super::run::LANES];
-    let value = |lane: &Lane, place: usize| f32::from_bits(lane.get(place).copied().absent(Absent::PastEnd, 0));
-    for left in (0..ACROSS).step_by(2) {
-        let (right, below) = (left.saturating_add(1), left.saturating_add(ACROSS));
-        let square = |to: usize| {
-            let [across, down, deep] = [(u, size[0]), (v, size[1]), (w, size[2])].map(|(lane, size)| if size == 0.0 { 0.0 } else { value(lane, to) * size - value(lane, left) * size });
-            across * across + down * down + deep * deep
-        };
-        let steps = math::level(square(right).max(square(below)));
-        for at in [left, right, below, below.saturating_add(1)] {
-            if let Some(made) = made.get_mut(at) {
-                *made = steps;
-            }
-        }
-    }
-    made
-}
-
 impl Texture {
     /// 今のバイト `bytes` を、座標 `at` で標本する。
     ///
@@ -133,21 +110,9 @@ impl Texture {
     pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         let mut made = [NONE; PARTS];
         let Some(first) = self.surfaces.first() else { return made };
-        // 2D の三つ目の座標は枚の番号で、段の選び方に入れない。
-        let deep = self.surfaces.depth().map(|depth| f32::from(u16::clamped(depth))).absent(Absent::Omitted, 0.0);
-        let lods = match level {
-            // 立方体の暗黙の段は向きの差から決める。
-            Level::Slopes if matches!(self.surfaces, Surfaces::Cube(..)) => cube::slopes(at, f32::from(first.width)),
-            Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height), deep]),
-            // 渡した段は、足す値を足す前に 1/256 の最も近い値にする (guest/d3d11volume.golden の flat_。足す値は切り捨て)。
-            Level::Given(lods) => lods.map(|lod| (f32::from_bits(lod) * 256.0 + 0.5).floor() / 256.0),
-        };
         let count = u16::clamped(self.surfaces.count());
         let [u, v, w, _] = at;
-        let footprints = match level {
-            Level::Slopes if sampler.anisotropy > 1 => Some(stretched::footprints(at, [f32::from(first.width), f32::from(first.height)], sampler.anisotropy)),
-            Level::Slopes | Level::Given(_) => None,
-        };
+        let (lods, footprints) = leveled::leveled(&self.surfaces, &first, sampler, at, level);
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
         for (lane, ((((u, v), w), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(w).zip(lods).zip(into).enumerate() {

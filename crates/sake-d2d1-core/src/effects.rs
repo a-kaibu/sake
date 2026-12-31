@@ -1,9 +1,12 @@
-//! エフェクト (ID2D1Effect): Flood、ColorMatrix、Composite、Crop。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ
-//! (guest/d2deffect.golden、guest/d2dcompose.golden)。
+//! エフェクト (ID2D1Effect): Flood、ColorMatrix、Composite、Crop、2D アフィン変換、算術合成、彩度。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ
+//! (guest/d2deffect.golden、guest/d2dcompose.golden、
+//! guest/d2daffine.golden、
+//! guest/d2dfilter.golden)。
 
 use sake_save::Save;
 use sake_vector::blit::Composite;
-use sake_vector::effect::{Recolor, cropping};
+use sake_vector::effect::Recolor;
+use sake_vector::effect::shapes::Warp;
 use sake_vector::real::Real;
 use sake_winapi::args::{Capacity, ComObject, EnumNumber, Index};
 use sake_winapi::guest::{Guest, Va};
@@ -11,12 +14,13 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::References;
 use crate::cases::D2d1Case;
-use crate::drawing::{given, refused, words};
+use crate::drawing::{given, refused};
 use crate::interfaces::{Class, Face};
 use crate::unknown::{Faces, Showing};
 
 #[cfg(test)]
 mod tests;
+mod values;
 
 /// CLSID_D2D1Flood。
 const FLOOD: u128 = 0xF238_F68D_0750_CF94_4D8E_AE69_61C2_3C20;
@@ -27,6 +31,14 @@ const COLOR_MATRIX: u128 = 0x11AE_5361_BBB4_2D85_47DF_641C_921F_03D6;
 const COMPOSITE: u128 = 0x6DF7_46AC_283B_588B_48F1_F6AC_48FC_9F51;
 /// CLSID_D2D1Crop。
 const CROP: u128 = 0x5BF3_460C_2C6A_47AF_4324_0E9A_E23F_7110;
+
+/// CLSID_D2D12DAffineTransform。
+const AFFINE: u128 = 0x6CC9_624F_A7E4_8C90_4CFC_6354_6AA9_7485;
+
+/// CLSID_D2D1ArithmeticComposite。
+const ARITHMETIC: u128 = 0x8709_F2DA_C4F1_4AA2_4784_049A_FC15_1437;
+/// CLSID_D2D1Saturation。
+const SATURATION: u128 = 0xF76B_08B2_C040_CEA0_459F_327D_5CB2_D9CF;
 
 /// 作ったエフェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -49,8 +61,35 @@ pub enum Effect {
     },
     /// 入力を長方形で切り抜く。
     Crop {
-        /// 残す画素の左、上、右、下。
+        /// 残す範囲の左、上、右、下 (1/4 画素)。
         area: [i32; 4],
+        /// 縁を固くする。
+        hard: bool,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
+    /// 入力を 2D アフィン変換で移す。
+    Affine {
+        /// 変換。
+        warp: Warp,
+        /// 最も近い画素で引く。
+        nearest: bool,
+        /// 縁を固くする。
+        hard: bool,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
+    /// 二つの入力の画素を係数で足し合わせる。
+    Arithmetic {
+        /// 積、入力 0、入力 1、定数の係数。
+        coefficients: [Real; 4],
+        /// 二つの入力のポインタ。無ければ 0。
+        inputs: [u32; 2],
+    },
+    /// 入力の彩度を変える。
+    Saturation {
+        /// 彩度の倍率。
+        amount: Real,
         /// 入力のビットマップのポインタ。無ければ 0。
         input: u32,
     },
@@ -60,14 +99,17 @@ impl Effect {
     /// CLSID のエフェクトの、作ったときの値。測っていない CLSID は `None`。
     ///
     /// # 契約
-    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
     #[must_use]
     pub const fn of(clsid: [u8; 16]) -> Option<Effect> {
         match u128::from_le_bytes(clsid) {
             FLOOD => Some(Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE])),
             COLOR_MATRIX => Some(Effect::ColorMatrix { matrix: Recolor::IDENTITY, input: 0 }),
             COMPOSITE => Some(Effect::Composite { mode: Composite::Over, inputs: [0; 2] }),
-            CROP => Some(Effect::Crop { area: [i32::MIN, i32::MIN, i32::MAX, i32::MAX], input: 0 }),
+            CROP => Some(Effect::Crop { area: [i32::MIN, i32::MIN, i32::MAX, i32::MAX], hard: false, input: 0 }),
+            AFFINE => Some(Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }),
+            ARITHMETIC => Some(Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }),
+            SATURATION => Some(Effect::Saturation { amount: Real::HALF, input: 0 }),
             _ => None,
         }
     }
@@ -80,21 +122,21 @@ impl Effect {
     pub const fn inputs(&self) -> (u32, u32) {
         match self {
             Effect::Flood(_) => (0, 0),
-            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } => (*input, 0),
-            Effect::Composite { inputs: [first, second], .. } => (*first, *second),
+            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Saturation { input, .. } => (*input, 0),
+            Effect::Composite { inputs: [first, second], .. } | Effect::Arithmetic { inputs: [first, second], .. } => (*first, *second),
         }
     }
 
     /// 入力 `index` の欄。
     ///
     /// # 契約
-    /// - 後: Composite は 0 と 1、ColorMatrix と Crop は 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
+    /// - 後: Composite と算術合成は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
     pub const fn slot(&mut self, index: u32) -> Option<&mut u32> {
         match (self, index) {
-            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. }, 0) => Some(input),
-            (Effect::Composite { inputs: [first, _], .. }, 0) => Some(first),
-            (Effect::Composite { inputs: [_, second], .. }, 1) => Some(second),
-            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. }, _) => None,
+            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Saturation { input, .. }, 0) => Some(input),
+            (Effect::Composite { inputs: [first, _], .. } | Effect::Arithmetic { inputs: [first, _], .. }, 0) => Some(first),
+            (Effect::Composite { inputs: [_, second], .. } | Effect::Arithmetic { inputs: [_, second], .. }, 1) => Some(second),
+            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Saturation { .. }, _) => None,
         }
     }
 }
@@ -118,8 +160,8 @@ pub struct Tuning<'a> {
 /// ID2D1Properties::SetValue。
 ///
 /// # 契約
-/// - 拒む: エフェクトでないか、0 番でない値か、型の指定か、大きさの違う値か、有限でない行列か、知らない重ね方か、整数でない長方形
-/// - 後: Flood は色、ColorMatrix は行列、Composite は重ね方、Crop は長方形を覚えて S_OK @test(sake_d2d1_core::effects::tests::values_are_checked_and_kept) @test(sake::guests d2deffect::the_default_host_matches_windows)
+/// - 拒む: エフェクトでないか、型の指定か、そのエフェクトに無いか測っていない値
+/// - 後: 値を覚えて S_OK @test(sake_d2d1_core::effects::tests::values_are_checked_and_kept) @test(sake::guests d2daffine::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
@@ -127,60 +169,12 @@ pub struct Tuning<'a> {
 pub fn set_value(mut tuning: Tuning<'_>, (this, index, kind, data, size): (ComObject, Index, EnumNumber, Va, Capacity)) -> Result<Answer, Halt> {
     given(&[data])?;
     let held = *tuning.effects.effect(this.0).ok_or_else(|| refused(D2d1Case::NotObject))?;
-    if index.0 != 0 || kind.0 != 0 {
+    if kind.0 != 0 {
         return Err(refused(D2d1Case::UnmeasuredEffect));
     }
-    let made = match held {
-        Effect::Flood(_) => colored(&mut tuning.guest, data, size)?,
-        Effect::ColorMatrix { input, .. } => recoloring(&mut tuning.guest, (data, size), input)?,
-        Effect::Composite { inputs, .. } => composing(&mut tuning.guest, (data, size), inputs)?,
-        Effect::Crop { input, .. } => cutting(&mut tuning.guest, (data, size), input)?,
-    };
+    let made = values::changed(&mut tuning.guest, held, index.0, (data, size))?;
     *tuning.effects.effect(this.0).ok_or_else(|| refused(D2d1Case::NotObject))? = made;
     Ok(Answer::new(0))
-}
-
-/// 番地 `data` の色を持つ Flood。
-fn colored(guest: &mut Guest<'_>, data: Va, size: Capacity) -> Result<Effect, Halt> {
-    if size.0 != 16 {
-        return Err(refused(D2d1Case::UnmeasuredEffect));
-    }
-    Ok(Effect::Flood(words::<4>(guest, data)?.map(Real::from_bits)))
-}
-
-/// 番地 `data` の行列を持つ、入力が `input` の ColorMatrix。
-fn recoloring(guest: &mut Guest<'_>, (data, size): (Va, Capacity), input: u32) -> Result<Effect, Halt> {
-    if size.0 != 80 {
-        return Err(refused(D2d1Case::UnmeasuredEffect));
-    }
-    let values = words::<20>(guest, data)?;
-    let mut matrix = Recolor::IDENTITY;
-    for (held, value) in matrix.0.iter_mut().flatten().zip(values) {
-        *held = Real::from_bits(value);
-    }
-    if !matrix.is_finite() {
-        return Err(refused(D2d1Case::UnmeasuredEffect));
-    }
-    Ok(Effect::ColorMatrix { matrix, input })
-}
-
-/// 番地 `data` の重ね方を持つ、入力が `inputs` の Composite。
-fn composing(guest: &mut Guest<'_>, (data, size): (Va, Capacity), inputs: [u32; 2]) -> Result<Effect, Halt> {
-    if size.0 != 4 {
-        return Err(refused(D2d1Case::UnmeasuredEffect));
-    }
-    let [number] = words::<1>(guest, data)?;
-    let mode = usize::try_from(number).ok().and_then(|number| Composite::ALL.get(number).copied()).ok_or_else(|| refused(D2d1Case::UnmeasuredEffect))?;
-    Ok(Effect::Composite { mode, inputs })
-}
-
-/// 番地 `data` の長方形を持つ、入力が `input` の Crop。
-fn cutting(guest: &mut Guest<'_>, (data, size): (Va, Capacity), input: u32) -> Result<Effect, Halt> {
-    if size.0 != 16 {
-        return Err(refused(D2d1Case::UnmeasuredEffect));
-    }
-    let area = cropping(words::<4>(guest, data)?.map(Real::from_bits)).ok_or_else(|| refused(D2d1Case::UnmeasuredEffect))?;
-    Ok(Effect::Crop { area, input })
 }
 
 /// GetOutput の借りる状態。

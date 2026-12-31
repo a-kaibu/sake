@@ -10,7 +10,7 @@ use sake_winapi::args::{FromArg, Hwnd};
 use sake_winapi::portable::MessageLparam;
 use sake_winapi::step::{MessageAnswer, Operation, Step};
 
-use super::{Act, EndDialog, Ending, Session};
+use super::{Act, EndDialog, Ending, Session, release_owner};
 use crate::dialog::state::{Dialogs, Modal, Mode};
 use crate::stray::Handles;
 use crate::testing::thread_of;
@@ -92,5 +92,26 @@ proptest! {
         }
         prop_assert_eq!(session.modal.ended, Some(MessageAnswer(MessageLparam::from_arg(second).0).halves()));
         prop_assert_eq!(enables, vec![true, false]);
+    }
+
+    /// 持ち主を返すのはプロパティシートの輪の持ち主のあるものだけで、一度だけ。活性を返すのは見えて活性のときだけ。
+    #[test]
+    fn releasing_frees_the_owner_of_a_sheet_once(visible: bool, active: bool, sheet: bool) {
+        let (dialog, owner) = (Hwnd(2), Hwnd(4));
+        let at = Rect { left: 0, top: 0, right: 1, bottom: 1 };
+        let mut windows = Windows::default();
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        let style = if visible { 0x1000_0000 } else { 0 };
+        windows.open(&mut surfaces, dialog, NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style, ex_style: 0, instance: 0, window: at, client: at, visible, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() });
+        let mode = if sheet { Mode::Sheet } else { Mode::Modal };
+        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: Some(owner), mode, wide: false, idle_told: false };
+        let mut session = One { windows, modal, active: active.then_some(dialog) };
+        let first = release_owner(&mut session, dialog);
+        prop_assert_eq!(first.is_some(), sheet);
+        if let Some(acts) = first {
+            prop_assert!(acts.contains(&Act::Undisable(owner)));
+            prop_assert_eq!(acts.contains(&Act::Activate(owner)), visible && active);
+        }
+        prop_assert!(release_owner(&mut session, dialog).is_none());
     }
 }

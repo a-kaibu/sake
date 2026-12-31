@@ -57,7 +57,7 @@ impl Parser {
             return Err(Refused::Invalid);
         }
         // 行列の属性は、言語では書けるが読まない。
-        if storage == Storage::Attribute && kind.order().is_some() {
+        if storage == Storage::Attribute && kind.shape().is_some() {
             return Err(Refused::Type);
         }
         self.shader.globals.push(Global { storage, variable, value });

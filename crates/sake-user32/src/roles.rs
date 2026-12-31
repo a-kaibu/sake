@@ -31,6 +31,16 @@ impl From<Role> for Birth {
     }
 }
 
+impl Role {
+    /// 自分で非クライアントの棒を描くコントロールか。
+    ///
+    /// # 契約
+    /// - 後: 引き継いだ欄と普通の一覧は真 @test(sake::guests listplain::the_default_host_matches_windows)
+    pub(crate) const fn draws_bars(&self) -> bool {
+        matches!(self, Self::Derived(_) | Self::Control(super::control::Control { kind: super::control::Kind::ListBox { .. }, .. }))
+    }
+}
+
 /// ゲストのクラスでないウィンドウと、その役割。
 #[derive(Debug, Default, Save)]
 pub struct Roles(BTreeMap<Hwnd, Role>);

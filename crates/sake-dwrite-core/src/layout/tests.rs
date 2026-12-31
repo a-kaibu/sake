@@ -106,7 +106,7 @@ proptest! {
     #[test]
     fn an_item_is_found_by_its_object(objects in prop::collection::vec(0_u32..8, 0..6), wanted in 0_u32..8) {
         let items: Vec<Item> = objects.iter().map(|object| Item { object: *object, ..Item::default() }).collect();
-        let measured = Measured { items, sign: None };
+        let measured = Measured { items, sign: None, sign_overhang: [0; 4], overhang: None };
         let found = measured.item(wanted).map(|item| item.object);
         prop_assert_eq!(found, objects.contains(&wanted).then_some(wanted));
     }

@@ -5,6 +5,8 @@
 //! 書かずに終わりの 0 を含めた長さを返す (guest/curdir.golden・guest/windir.golden・guest/volinfo.golden・
 //! guest/wideenv.golden)。最後のエラーは変えない。
 
+pub mod sole;
+
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::codepage::CodePage;

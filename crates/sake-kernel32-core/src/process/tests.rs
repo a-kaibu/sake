@@ -11,13 +11,13 @@ proptest! {
         let fits = length < size;
         let kept = if fits { units.len() } else { units.len().min(usize::try_from(size.saturating_sub(1)).map_err(|_| TestCaseError::fail("大きさ"))?) };
         for (width, each) in [(Width::Ansi, 1), (Width::Wide, 2)] {
-            let got = module_path(units.clone(), width, size).ok_or_else(|| TestCaseError::fail("短いパス"))?;
+            let got = module_path(&units, width, size).ok_or_else(|| TestCaseError::fail("短いパス"))?;
             prop_assert_eq!(got.length, fits.then_some(length));
             let mut expected: Vec<u8> = units[..kept].iter().flat_map(|unit| unit.to_le_bytes().into_iter().take(each)).collect();
             expected.extend(std::iter::repeat_n(0, each));
             // バッファを超えて書かない (大きさ 0 のときは書かない)。
             prop_assert!(size == 0 || expected.chunks(each).count() <= usize::try_from(size).map_err(|_| TestCaseError::fail("大きさ"))?);
-            prop_assert_eq!(got.bytes, expected);
+            prop_assert_eq!(got.bytes.as_slice(), expected.as_slice());
         }
     }
 

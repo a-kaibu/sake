@@ -12,6 +12,7 @@ use wasmi::Engine;
 use super::wide_module::{Loaded, Table, case, compare, lifted, modules_match};
 
 mod crc;
+mod uniform_shift;
 
 /// 同じ writer の二つの生成 module を数え、必要なら実測用の成果物に残す。
 fn generated_pair(head: &Head, blocks: [&sake_ssa::arm64::Block; 2], names: [String; 2]) -> [(Vec<u8>, usize); 2] {
@@ -86,7 +87,7 @@ fn arm64_modules_run_the_same_as_the_reference() {
 }
 
 /// 命令 `words` の場合。X0 はデータを指し、X1 は `rounds`。
-fn program(words: &[u32], rounds: u64) -> Case<Cpu> {
+pub(super) fn program(words: &[u32], rounds: u64) -> Case<Cpu> {
     let mut case = case::<Arm64>(0);
     case.ram.bytes[..0x100].fill(0);
     for (at, word) in words.iter().enumerate() {

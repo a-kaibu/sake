@@ -121,6 +121,10 @@ pub(in crate::shading) enum Lod {
     Given(Read),
     /// 0 番の段。
     Zero,
+    /// 隣の画素との座標の差からの段に足す値 (sample_b)。
+    Biased(Read),
+    /// 渡した横と縦の傾き (sample_d)。
+    Gradients(Read, Read),
 }
 
 /// 標本する命令。

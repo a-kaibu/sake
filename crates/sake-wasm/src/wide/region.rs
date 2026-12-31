@@ -15,7 +15,6 @@
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_isa::Addr64;
 use sake_ordered::BTreeSet;
 
@@ -68,11 +67,15 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
 pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, path: super::MemoryPath) -> Option<Vec<u8>> {
+    module_with_need(head, blocks, ways, continuation, path, flags::need)
+}
+
+fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, path: super::MemoryPath, need: N) -> Option<Vec<u8>> {
     // 継続先のブロックの番号。
     let resume_at = continuation.and_then(|plan| blocks.iter().position(|block| block.start().long() == plan.target.get())).filter(|at| *at != 0);
     let returns = |block: &Block<M>| continuation.is_some_and(|plan| plan.returns.iter().any(|start| start.get() == block.start().long()));
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, |block, full| Sketch::new(block, None, full, None).map(|sketch| u32::from(sketch.reads(M::Input::FLAGS))).absent(Absent::Declined, 1), |block| resume_at.filter(|_| returns(block)));
+    let through = flags_through(blocks, ways, 1, need, |block| resume_at.filter(|_| returns(block)));
     let shared = Shared::of(blocks);
     let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
     let reads_flags = through.first()?.0 != 0;
@@ -285,6 +288,8 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::I64Store(at(offset, 3)));
     }
 }
+
+mod flags;
 
 #[cfg(test)]
 mod tests;

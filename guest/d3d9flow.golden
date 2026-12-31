@@ -191,6 +191,315 @@ if_depth17
  begin=0x00000000
   report file=(null) line=0xffffffff flags=0x00010006 id=0x00000265 context=0x00000001 Shader has too much flow control complexity for the target (vs_2_0). 
  end=0x80004005
+loop_relative
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_plain
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002c1 context=0x00000001 aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. 
+ end=0x80004005
+loop_after
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002c1 context=0x00000001 aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. 
+ end=0x80004005
+loop_in_if_relative
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_swapped
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000039c context=0x00000001 loop requires first parameter to be loop counter (aL). 
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003a8 context=0x00000001 loop requires second parameter to be integer constant register (i#). 
+ end=0x80004005
+loop_temp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000039c context=0x00000001 loop requires first parameter to be loop counter (aL). 
+ end=0x80004005
+loop_constant
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003a8 context=0x00000001 loop requires second parameter to be integer constant register (i#). 
+ end=0x80004005
+loop_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for second source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for second source param. Max allowed for this type is 15.
+ end=0x80004005
+loop_nested
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_in_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+rep_in_loop
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+endloop_unopened
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000033f context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+endloop_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000033f context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+endrep_loop
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000346 context=0x00000001 'endrep' instruction does not match up to a 'rep'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_unclosed
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038b context=0x00000001 End of shader reached and 'loop' construct was not completed with a 'endloop'. 
+ end=0x80004005
+loop_cross_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000033f context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_in_loop
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_basic
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_twice
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_no_main_ret
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000001f0 context=0x00000001 'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_undefined
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000375 context=0x00000001 Subroutine with label #1 called, but never defined.
+  report file=(null) line=0x00000000 flags=0x00000006 id=0x00000378 context=0x00000001 Subroutine label #0 never referenced.
+ end=0x80004005
+label_unused
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000378 context=0x00000001 Subroutine label #0 never referenced.
+ end=0x80004005
+label_no_ret
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000037b context=0x00000001 End of shader reached without 'ret' to terminate subroutine.
+ end=0x80004005
+label_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000336 context=0x00000001 Subroutine label number: 0 already defined earlier. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+label_no_main
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000001f0 context=0x00000001 'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_nested
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00010002 id=0x0000035c context=0x00000001 Compiled code results in subroutine nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_backward
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000339 context=0x00000001 Cannot call subroutine label defined earlier in shader (label #0 in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_self
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000339 context=0x00000001 Cannot call subroutine label defined earlier in shader (label #0 in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+callnz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+callnz_not
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+callnz_negate
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002b6 context=0x00000001 Cannot use negate on source parameter(s) to callnz instruction.
+ end=0x80004005
+callnz_constant
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000396 context=0x00000001 callnz requires second source parameter (the condition) to be boolean constant register (b#). 
+ end=0x80004005
+callnz_swizzle
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003b6 context=0x00000001 Parameter(s) for callnz instruction must specify default swizzle (.xyzw, or none specified.).  The exception is (on shader version > vs_2_0) if the condition is the predicate register, p0, in which case a replicate swizzle must be used in order to select a component. i.e. .x | .y | .z | .w (or rgba equivalent) 
+ end=0x80004005
+callnz_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for second source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for second source param. Max allowed for this type is 15.
+ end=0x80004005
+call_in_loop
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_in_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+loop_call_loop
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+call_aL
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ret_alone
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ret_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000372 context=0x00000001 A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ret_in_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000342 context=0x00000001 'ret' instruction not permitted from inside any flow control block. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+after_ret
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000372 context=0x00000001 A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+label_in_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000001f0 context=0x00000001 'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+label_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+ end=0x80004005
+label_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+call_ps20
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+ end=0x80004005
+loop_ps20
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+ end=0x80004005
 cost_if
  create=0x8876086c
  begin=0x00000000
@@ -205,5 +514,20 @@ cost_none
  create=0x8876086c
  begin=0x00000000
   report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (257). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_loop
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (262). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_call
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (261). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_callnz
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (262). Max. allowed by the target (vs_2_0) is 256.
  end=0x80004005
 d3d9flow: end

@@ -1,5 +1,6 @@
 //! ブラシで塗る画素の位置と模様の計算 (PatBlt と図形の中の塗り)。
 
+use core::iter::StepBy;
 use core::ops::Range;
 
 use sake_geom::{Point, Size};
@@ -78,16 +79,16 @@ pub const fn words(bytes: Range<usize>) -> Range<usize> {
     bytes.start / 4..bytes.end / 4
 }
 
-/// 幅 `width` の 32 ビットの面で、矩形 `area` を含む帯の画素 `cells` の中の、矩形の行ごとの画素の範囲。一行だけの矩形の帯は
+/// 幅 `width` の 32 ビットの面で、矩形 `area` を含む帯の画素 `cells` の中の、矩形の行の頭の画素と、頭からの列の範囲。一行だけの矩形の帯は
 /// 既に矩形の列に切ってあるので、帯の全体。矩形が帯に収まらなければ `None`。
 #[must_use]
-pub fn runs(cells: Range<usize>, width: usize, area: Area) -> Option<Vec<Range<usize>>> {
+pub fn runs(cells: Range<usize>, width: usize, area: Area) -> Option<(StepBy<Range<usize>>, Range<usize>)> {
     let column = |value: i64| usize::try_from(value).ok();
     let (stride, columns) = if area.top.checked_add(1) == Some(area.bottom) { (cells.len(), 0..cells.len()) } else { (width, column(area.left)?..column(area.right)?) };
     if stride == 0 || columns.start >= columns.end || columns.end > stride || !cells.len().is_multiple_of(stride) {
         return None;
     }
-    Some(cells.step_by(stride).map(|row| row.saturating_add(columns.start)..row.saturating_add(columns.end)).collect())
+    Some((cells.step_by(stride), columns))
 }
 
 /// 幅 `width` の面の、上の行からの画素の番号。

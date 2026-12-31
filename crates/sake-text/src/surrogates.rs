@@ -14,7 +14,7 @@ pub(super) const LOW: std::ops::RangeInclusive<u16> = 0xDC00..=0xDFFF;
 /// 単位を一つずつ受け取って WTF-8 にする途中: 上位のサロゲートは次の単位を見るまで持っておく。
 pub(super) struct Joined {
     /// 書いたバイト。
-    pub(super) bytes: Vec<u8>,
+    pub(super) bytes: Bytes,
     /// まだ書いていない上位のサロゲート。
     pub(super) high: Option<u16>,
 }
@@ -84,8 +84,7 @@ fn pair(high: u16, low: u16) -> u32 {
 /// # 契約
 /// - 前: `code` は 0x10FFFF 以下 @caller
 /// - 後: 1 から 4 バイトの UTF-8 の形 (サロゲートは 0xED で始まる 3 バイト) を足した @test(only_wtf8_bytes_are_names)
-#[flux_rs::spec(fn(&mut Vec<u8>, u32))]
-fn push_code(bytes: &mut Vec<u8>, code: u32) {
+fn push_code(bytes: &mut Bytes, code: u32) {
     let byte = |value: u32| value.to_le_bytes()[0];
     if code < 0x80 {
         bytes.push(byte(code));

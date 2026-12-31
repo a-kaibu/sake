@@ -1,6 +1,7 @@
 //! プログラムの実行のためのファイル: 実行できるものを引く、動いているプログラム、プロセスを見せる `/proc`。
 
 mod run;
+mod namespaces;
 
 #[cfg(flux)]
 use crate::Failure;
@@ -237,6 +238,7 @@ impl<S: Store> Files<S> {
         for (name, told) in [(&b"/route"[..], Told::Fixed(Fixed::Routes)), (b"/unix", Told::LocalSockets), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/tcp", Told::Fixed(Fixed::Tcp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/dev", Told::Fixed(Fixed::Devices))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
+        self.expose_namespaces(&[&inner, b"/ns".as_slice()].concat(), system)?;
         let descriptors = [&inner, b"/fd".as_slice()].concat();
         self.expose_descriptors(&descriptors, process, system)
     }

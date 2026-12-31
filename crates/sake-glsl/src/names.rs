@@ -2,7 +2,7 @@
 
 use crate::Refused;
 use crate::parse::Parser;
-use crate::tokens::{Token, Version};
+use crate::tokens::Token;
 use crate::tree::Stage;
 
 /// どちらの段にも書ける、1.10 の型と関数。
@@ -18,14 +18,11 @@ const VERTEX: [&[u8]; 10] = [
     b"shadow1DLod", b"shadow2DLod", b"shadow2DProjLod",
 ];
 
-/// 1.20 からの型と関数。
-const LATER: [&[u8]; 6] = [b"mat2x3", b"mat2x4", b"mat3x2", b"mat3x4", b"mat4x2", b"mat4x3"];
-
 impl Parser {
     /// 読む型でも組み込み関数でもない名前 `word` が、この版と段の言語にあるか。
     pub(crate) fn exists_unread(&self, word: &[u8]) -> bool {
         let stage = self.shader.stage == Stage::Vertex && (VERTEX.contains(&word) || word == b"shadow1DProjLod");
-        stage || UNREAD.contains(&word) || (self.version == Version::V120 && LATER.contains(&word))
+        stage || UNREAD.contains(&word)
     }
 
     /// 型の所の名前 `word` の断り。名前を宣言する形なら、無い型はコンパイルに失敗する。

@@ -9,7 +9,7 @@ use sake::win::args::Hwnd;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake::win::{Reply, state};
+use sake::win::Reply;
 use sake_ddraw_core::cover::calls::{Looked, Screenwise, Shift, Told};
 use sake_ddraw_core::cover::{Extent, Move};
 use sake_save::Save;
@@ -65,9 +65,6 @@ impl Carry<Ddraw> for Screenwise {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        match arrived {
-            Arrived::Returned(..) | Arrived::Long(..) => Ok(Told::Shifted(true)),
-            Arrived::Woken(_) => Err(state("画面の手を待つ関数に、待ちの解けた知らせが届いた")),
-        }
+        arrived.long().map(|_| Told::Shifted(true))
     }
 }

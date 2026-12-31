@@ -22,7 +22,7 @@ static void listed_names(const char *path, const char *const *known) {
 }
 
 static void listings(void) {
-    static const char *const process[] = {".", "..", "fd", "net", "environ", "status", "comm", "cmdline", "stat", "maps", "cwd", "root", "exe", "mounts", "mountinfo", 0};
+    static const char *const process[] = {".", "..", "fd", "ns", "net", "environ", "status", "comm", "cmdline", "stat", "maps", "cwd", "root", "exe", "mounts", "mountinfo", 0};
     static const char *const network[] = {"dev", "raw", "tcp", "udp", "unix", "route", 0};
     static const char *const settings[] = {"fs", "kernel", 0};
     static const char *const kernel[] = {"dmesg_restrict", "domainname", "hostname", "ngroups_max", "osrelease", "ostype", "tainted", "version", 0};
