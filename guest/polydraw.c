@@ -7,6 +7,9 @@
 
 IMPORT BOOL WINAPI PolyDraw(HDC dc, const POINT *points, const BYTE *types, int count);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
+IMPORT BOOL WINAPI PolylineTo(HDC dc, const POINT *points, DWORD count);
+IMPORT BOOL WINAPI PolyBezierTo(HDC dc, const POINT *points, DWORD count);
+IMPORT BOOL WINAPI ArcTo(HDC dc, int left, int top, int right, int bottom, int x1, int y1, int x2, int y2);
 IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
 IMPORT BOOL WINAPI BeginPath(HDC dc);
@@ -149,6 +152,39 @@ static void phases(void) {
     }
 }
 
+/* 閉じて終えた PolyDraw の後に、位置から引くほかの関数がどこから引くか。origin は先に原点を動かす。 */
+static void follow(const char *name, int kind, int origin) {
+    static const BYTE ONE[1] = { LINE };
+    static const POINT END[3] = { { 2, 1 }, { 2, 1 }, { 2, 1 } };
+    reset();
+    PolyDraw(dc, ZIG, MOVES, 4);
+    if (origin) {
+        SetViewportOrgEx(dc, 1, 0, NULL);
+    }
+    if (kind == 0) {
+        ANSWER(name, LineTo(dc, 2, 1));
+    } else if (kind == 1) {
+        ANSWER(name, PolylineTo(dc, END, 1));
+    } else if (kind == 2) {
+        ANSWER(name, PolyBezierTo(dc, END, 3));
+    } else if (kind == 3) {
+        ANSWER(name, ArcTo(dc, 1, 1, 8, 8, 8, 4, 1, 4));
+    } else {
+        ANSWER(name, PolyDraw(dc, END, ONE, 1));
+    }
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    picture();
+}
+
+static void follows(void) {
+    static const char *const NAMES[10] = { "follow.lineto", "follow.polylineto", "follow.bezierto", "follow.arcto", "follow.polydraw",
+                                           "moved.lineto", "moved.polylineto", "moved.bezierto", "moved.arcto", "moved.polydraw" };
+    int i;
+    for (i = 0; i < 10; i++) {
+        follow(NAMES[i], i % 5, i / 5);
+    }
+}
+
 static void all(void) {
     draw("lines", ZIG, LINES, 4);
     draw("closed", ZIG, CLOSED, 4);
@@ -200,6 +236,14 @@ void entry(void) {
     after("after.moves", MOVES);
     after("after.move.only", MOVE_ONLY);
     after("after.move.close", MOVE_CLOSE);
+
+    follows();
+    SelectObject(dc, CreatePen(0, 3, INK));
+    put("follow.wide\r\n");
+    follows();
+    SelectObject(dc, CreatePen(2, 1, INK));
+    put("follow.dotted\r\n");
+    follows();
 
     put("dashed\r\n");
     SelectObject(dc, CreatePen(1, 1, INK));
