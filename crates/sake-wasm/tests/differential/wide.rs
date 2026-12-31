@@ -14,6 +14,8 @@ use wasmi::Engine;
 
 use super::wide_module::{Loaded, REGION, Table, case, compare, lifted, modules_match};
 
+mod sign_extension;
+
 /// 持ち上げる命令の場合。奇数の種では、最後に先頭へ戻る条件分岐を足す。
 fn looped_case(seed: u64) -> Case<Cpu> {
     let mut case = case::<X64>(seed);
