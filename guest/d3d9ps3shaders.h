@@ -3220,6 +3220,680 @@ static const DWORD ps_p_dsx[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
+/* vFace を cmp の条件にする。 */
+static const DWORD ps_vface_cmp[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000058u, 0x800F0002u, 0x90E41001u, 0x80E40000u, 0x80E40001u, /* op 0x58 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 符号を逆にした vFace の cmp。 */
+static const DWORD ps_vface_cmp_neg[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000058u, 0x800F0002u, 0x91E41001u, 0x80E40000u, 0x80E40001u, /* op 0x58 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace を cmp の二つ目の元にする。 */
+static const DWORD ps_vface_cmp_second[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000058u, 0x800F0002u, 0x80E40000u, 0x90E41001u, 0x80E40001u, /* op 0x58 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace の if_lt。 */
+static const DWORD ps_vface_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    3, 0x02040029u, 0x90E41001u, 0xA0000000u, /* if_lt vFace, c0.x */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace の break_lt。 */
+static const DWORD ps_vface_breakc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    3, 0x0204002Du, 0x90E41001u, 0xA0000000u, /* break_cmp */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace の setp。 */
+static const DWORD ps_vface_setp[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    4, 0x0304005Eu, 0xB00F1000u, 0x90E41001u, 0xA0E40000u, /* setp_lt p0, vFace, c0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace を add で読む。 */
+static const DWORD ps_vface_add[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F1001u, /* dcl vFace */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000002u, 0x800F0002u, 0x90E41001u, 0x80E40000u, /* op 0x02 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vFace を x で宣言する。 */
+static const DWORD ps_vface_dcl_x[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x90011001u, /* dcl vFace.x */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000058u, 0x800F0002u, 0x90E41001u, 0x80E40000u, 0x80E40001u, /* op 0x58 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* dcl_position1 の入力。 */
+static const DWORD ps_dcl_position1[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80010000u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0800u, 0x90E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* dcl_color2 の入力。 */
+static const DWORD ps_dcl_color2[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x8002000Au, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0800u, 0x90E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vPos と定数。 */
+static const DWORD ps_vpos_in_add[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u, /* dcl vPos.xy */
+    4, 0x03000002u, 0x80030002u, 0x90E41000u, 0xA0E40000u, /* op 0x02 */
+    3, 0x02000001u, 0x80030800u, 0x80E40002u, /* mov */
+    3, 0x02000001u, 0x800C0800u, 0xA0E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* r# の勾配の texldd。 */
+static const DWORD ps_texldd_temps[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    6, 0x0500005Du, 0x800F0002u, 0x90E40000u, 0xA0E40800u, 0x80E40000u, 0x80E40001u, /* op 0x5D */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 同じ入力の texldd。 */
+static const DWORD ps_texldd_inputs[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    6, 0x0500005Du, 0x800F0002u, 0x90E40000u, 0xA0E40800u, 0x90E40000u, 0x90E40000u, /* op 0x5D */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* texld で oDepth を書く。 */
+static const DWORD ps_depth_texld[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    4, 0x03000042u, 0x900F0800u, 0x90E40000u, 0xA0E40800u, /* texld oDepth */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* oDepth を二度書く。 */
+static const DWORD ps_depth_twice[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    3, 0x02000001u, 0x900F0800u, 0xA0000000u, /* mov */
+    3, 0x02000001u, 0x900F0800u, 0xA0000001u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* oDepth を読む。 */
+static const DWORD ps_depth_read[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40800u, /* mov r0, oDepth */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* oC0 の一部への add。 */
+static const DWORD ps_oc_sincos_mask[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    4, 0x03000002u, 0x80010801u, 0xA0E40000u, 0xA0E40000u, /* op 0x02 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 静的な if の中の r# の texld。 */
+static const DWORD ps_dyn_texld_static_if[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000028u, 0xE0E40800u, /* if */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の r# の texld。 */
+static const DWORD ps_dyn_texld_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の else の中の r# の texld。 */
+static const DWORD ps_dyn_texld_ifc_else[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    1, 0x0000002Au, /* else */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の後の r# の texld。 */
+static const DWORD ps_dyn_texld_after_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    1, 0x0000002Bu, /* endif */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の if b0 の中。 */
+static const DWORD ps_dyn_texld_static_in_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    2, 0x01000028u, 0xE0E40800u, /* if */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if p0.x の中の r# の texld。 */
+static const DWORD ps_dyn_texld_ifp[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    2, 0x01000028u, 0xB0001000u, /* if */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texldb。 */
+static const DWORD ps_dyn_texldb_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03020042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x20042 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texldp。 */
+static const DWORD ps_dyn_texldp_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03010042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x10042 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texldl。 */
+static const DWORD ps_dyn_texldl_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x0300005Fu, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x5F */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texldd。 */
+static const DWORD ps_dyn_texldd_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    6, 0x0500005Du, 0x800F0002u, 0x80E40000u, 0xA0E40800u, 0x80E40000u, 0x80E40001u, /* op 0x5D */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の定数の texld。 */
+static const DWORD ps_dyn_texld_const_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03000042u, 0x800F0002u, 0xA0E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の r# の dsy。 */
+static const DWORD ps_dyn_dsy_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    3, 0x0200005Cu, 0x800F0002u, 0x80E40000u, /* dsy */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の v# の dsx。 */
+static const DWORD ps_dyn_dsx_input_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    3, 0x0200005Bu, 0x800F0002u, 0x90E40000u, /* dsx v0 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texkill。 */
+static const DWORD ps_dyn_texkill_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    2, 0x01000041u, 0x800F0000u, /* texkill r0 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break の無い rep の中。 */
+static const DWORD ps_dyn_texld_rep[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break の前の texld。 */
+static const DWORD ps_dyn_texld_rep_break_after[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Cu, /* break */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break の後の texld。 */
+static const DWORD ps_dyn_texld_rep_break_before[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    1, 0x0000002Cu, /* break */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* breakc のある rep の中。 */
+static const DWORD ps_dyn_texld_rep_breakc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    3, 0x0201002Du, 0x80000000u, 0x80000001u, /* break_cmp */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* breakp のある loop の中。 */
+static const DWORD ps_dyn_texld_loop_breakp[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    3, 0x0200001Bu, 0xF0E40800u, 0xF0E40000u, /* loop aL, i0 */
+    2, 0x01000060u, 0xB0001000u, /* breakp */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Du, /* endloop */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break のある rep の後。 */
+static const DWORD ps_dyn_texld_after_break_rep[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    1, 0x0000002Cu, /* break */
+    1, 0x00000027u, /* endrep */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break のある内の rep の外の rep の中。 */
+static const DWORD ps_dyn_texld_outer_of_break[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    1, 0x0000002Cu, /* break */
+    1, 0x00000027u, /* endrep */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break のある rep の内の rep の中。 */
+static const DWORD ps_dyn_texld_inner_of_break[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x00000027u, /* endrep */
+    1, 0x0000002Cu, /* break */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の二つの texld。 */
+static const DWORD ps_dyn_texld_two[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の texld と dsx。 */
+static const DWORD ps_dyn_texld_and_dsx[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    3, 0x0200005Bu, 0x800F0002u, 0x80E40000u, /* dsx */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* call した先の r# の texld。 */
+static const DWORD ps_dyn_texld_call[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    2, 0x01000019u, 0xA0E41000u, /* call l0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000001Cu, /* ret */
+    2, 0x0100001Eu, 0xA0E41000u, /* label l0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Cu, /* ret */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* callnz b0 の先。 */
+static const DWORD ps_dyn_texld_callnz_bool[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    3, 0x0200001Au, 0xA0E41000u, 0xE0E40800u, /* callnz l0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000001Cu, /* ret */
+    2, 0x0100001Eu, 0xA0E41000u, /* label l0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Cu, /* ret */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* callnz p0.x の先。 */
+static const DWORD ps_dyn_texld_callnz_pred[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    3, 0x0200001Au, 0xA0E41000u, 0xB0001000u, /* callnz l0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000001Cu, /* ret */
+    2, 0x0100001Eu, 0xA0E41000u, /* label l0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Cu, /* ret */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* if_gt の中の call の先。 */
+static const DWORD ps_dyn_texld_call_in_ifc[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02010029u, 0x80000000u, 0xA0000000u, /* if_cmp */
+    2, 0x01000019u, 0xA0E41000u, /* call l0 */
+    1, 0x0000002Bu, /* endif */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000001Cu, /* ret */
+    2, 0x0100001Eu, 0xA0E41000u, /* label l0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Cu, /* ret */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* break のある rep の中の call の先。 */
+static const DWORD ps_dyn_texld_call_in_break_rep[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    2, 0x01000019u, 0xA0E41000u, /* call l0 */
+    1, 0x0000002Cu, /* break */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000001Cu, /* ret */
+    2, 0x0100001Eu, 0xA0E41000u, /* label l0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    1, 0x0000001Cu, /* ret */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 呼び出し先の break を持つ rep。 */
+static const DWORD ps_dyn_texld_break_in_call[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    2, 0x01000028u, 0xE0E40800u, /* if */
+    1, 0x0000002Cu, /* break */
+    1, 0x0000002Bu, /* endif */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 条件付きの v# の texld。 */
+static const DWORD ps_dyn_p_texld_plain[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    5, 0x14000042u, 0x800F0002u, 0xB0E41000u, 0x90E40000u, 0xA0E40800u, /* (p0) texld */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 条件付きの v# の dsx。 */
+static const DWORD ps_dyn_p_dsx_input[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    4, 0x1300005Bu, 0x800F0002u, 0xB0E41000u, 0x90E40000u, /* (p0) dsx */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 条件付きでない texld は if p0 の後。 */
+static const DWORD ps_p_texld_r_after_if[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl s0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    2, 0x01000028u, 0xB0001000u, /* if */
+    1, 0x0000002Bu, /* endif */
+    4, 0x03000042u, 0x800F0002u, 0x80E40000u, 0xA0E40800u, /* op 0x42 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
 static const DWORD ps_long_add[] = {
     4, 0x03000002u, 0x800F0800u, 0xA0E40000u, 0x80E40000u, /* op 0x02 */
     1, 0x0000FFFFu, /* end */
@@ -3565,5 +4239,55 @@ static const PS3SHADER SHADERS[] = {
     {"ps_p_texldl", ps_p_texldl},
     {"ps_p_texkill", ps_p_texkill},
     {"ps_p_dsx", ps_p_dsx},
+    {"ps_vface_cmp", ps_vface_cmp},
+    {"ps_vface_cmp_neg", ps_vface_cmp_neg},
+    {"ps_vface_cmp_second", ps_vface_cmp_second},
+    {"ps_vface_ifc", ps_vface_ifc},
+    {"ps_vface_breakc", ps_vface_breakc},
+    {"ps_vface_setp", ps_vface_setp},
+    {"ps_vface_add", ps_vface_add},
+    {"ps_vface_dcl_x", ps_vface_dcl_x},
+    {"ps_dcl_position1", ps_dcl_position1},
+    {"ps_dcl_color2", ps_dcl_color2},
+    {"ps_vpos_in_add", ps_vpos_in_add},
+    {"ps_texldd_temps", ps_texldd_temps},
+    {"ps_texldd_inputs", ps_texldd_inputs},
+    {"ps_depth_texld", ps_depth_texld},
+    {"ps_depth_twice", ps_depth_twice},
+    {"ps_depth_read", ps_depth_read},
+    {"ps_oc_sincos_mask", ps_oc_sincos_mask},
+    {"ps_dyn_texld_static_if", ps_dyn_texld_static_if},
+    {"ps_dyn_texld_ifc", ps_dyn_texld_ifc},
+    {"ps_dyn_texld_ifc_else", ps_dyn_texld_ifc_else},
+    {"ps_dyn_texld_after_ifc", ps_dyn_texld_after_ifc},
+    {"ps_dyn_texld_static_in_ifc", ps_dyn_texld_static_in_ifc},
+    {"ps_dyn_texld_ifp", ps_dyn_texld_ifp},
+    {"ps_dyn_texldb_ifc", ps_dyn_texldb_ifc},
+    {"ps_dyn_texldp_ifc", ps_dyn_texldp_ifc},
+    {"ps_dyn_texldl_ifc", ps_dyn_texldl_ifc},
+    {"ps_dyn_texldd_ifc", ps_dyn_texldd_ifc},
+    {"ps_dyn_texld_const_ifc", ps_dyn_texld_const_ifc},
+    {"ps_dyn_dsy_ifc", ps_dyn_dsy_ifc},
+    {"ps_dyn_dsx_input_ifc", ps_dyn_dsx_input_ifc},
+    {"ps_dyn_texkill_ifc", ps_dyn_texkill_ifc},
+    {"ps_dyn_texld_rep", ps_dyn_texld_rep},
+    {"ps_dyn_texld_rep_break_after", ps_dyn_texld_rep_break_after},
+    {"ps_dyn_texld_rep_break_before", ps_dyn_texld_rep_break_before},
+    {"ps_dyn_texld_rep_breakc", ps_dyn_texld_rep_breakc},
+    {"ps_dyn_texld_loop_breakp", ps_dyn_texld_loop_breakp},
+    {"ps_dyn_texld_after_break_rep", ps_dyn_texld_after_break_rep},
+    {"ps_dyn_texld_outer_of_break", ps_dyn_texld_outer_of_break},
+    {"ps_dyn_texld_inner_of_break", ps_dyn_texld_inner_of_break},
+    {"ps_dyn_texld_two", ps_dyn_texld_two},
+    {"ps_dyn_texld_and_dsx", ps_dyn_texld_and_dsx},
+    {"ps_dyn_texld_call", ps_dyn_texld_call},
+    {"ps_dyn_texld_callnz_bool", ps_dyn_texld_callnz_bool},
+    {"ps_dyn_texld_callnz_pred", ps_dyn_texld_callnz_pred},
+    {"ps_dyn_texld_call_in_ifc", ps_dyn_texld_call_in_ifc},
+    {"ps_dyn_texld_call_in_break_rep", ps_dyn_texld_call_in_break_rep},
+    {"ps_dyn_texld_break_in_call", ps_dyn_texld_break_in_call},
+    {"ps_dyn_p_texld_plain", ps_dyn_p_texld_plain},
+    {"ps_dyn_p_dsx_input", ps_dyn_p_dsx_input},
+    {"ps_p_texld_r_after_if", ps_p_texld_r_after_if},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
