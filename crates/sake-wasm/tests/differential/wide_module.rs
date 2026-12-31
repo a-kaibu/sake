@@ -242,3 +242,51 @@ pub(super) fn check_zero_comparison<I: Arch<Word = u64, Cpu: Guest>>(case: &Case
     let mut loaded = Loaded::new(&engine, &head, &block, case, Table::Full);
     assert_eq!(compare("zero equality", &mut loaded, &block, case, 8), (Code::Next, expected_steps));
 }
+
+
+/// The actual wide module uses one sign-extension operator in place of
+/// two literal shifts. The other shift forms must keep their own operators.
+pub(super) fn sign_operators<I: Arch<Word = u64>>(block: &Block<I>, head: &Head) -> [usize; 6] {
+    use wasmparser::{Operator, Parser, Payload};
+    let wasm = sake_wasm::wide::module::<I>(head, core::slice::from_ref(block)).unwrap();
+    wasmparser::Validator::new().validate_all(&wasm).unwrap();
+    let mut counts = [0usize; 6];
+    for payload in Parser::new(0).parse_all(&wasm) {
+        let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        let mut reader = body.get_operators_reader().unwrap();
+        while !reader.eof() {
+            let index = match reader.read().unwrap() {
+                Operator::I64Extend8S => 0,
+                Operator::I64Extend16S => 1,
+                Operator::I64Extend32S => 2,
+                Operator::I64Shl => 3,
+                Operator::I64ShrS => 4,
+                Operator::I64ShrU => 5,
+                _ => continue,
+            };
+            counts[index] = counts[index].strict_add(1);
+        }
+    }
+    counts
+}
+
+/// Verify the actual emitted operator and complete reference behavior at sign boundaries,
+/// retaining both raw and simplified blocks and short/full budgets.
+pub(super) fn check_sign_extension<I: Arch<Word = u64, Cpu: Guest>>(case: &mut Case<I::Cpu>, expected: [usize; 6], set: impl Fn(&mut I::Cpu, u64)) {
+    let (engine, head) = (Engine::default(), Head::new());
+    let raw = lifted::<I>(case);
+    assert_eq!(raw.steps.len(), 2);
+    for block in [&raw, &simplify(&raw)] {
+        assert_eq!(sign_operators(block, &head), expected);
+        let mut loaded = Loaded::new(&engine, &head, block, case, Table::Empty);
+        for value in [
+            0, 1, 0x7F, 0x80, 0xFF, 0x100, 0x7FFF, 0x8000, 0xFFFF, 0x1_0000,
+            0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF, 0x1_0000_0000,
+            0xABCD_EF12_8000_8080, 0xABCD_EF12_7FFF_7F7F, u64::MAX,
+        ] {
+            set(&mut case.cpu, value);
+            assert_eq!(compare("符号拡張", &mut loaded, block, case, 1), (Code::Short, 0));
+            assert_eq!(compare("符号拡張", &mut loaded, block, case, 2), (Code::Next, 2));
+        }
+    }
+}
