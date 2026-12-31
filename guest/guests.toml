@@ -9379,6 +9379,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listplain"
+about = "ダイアログの普通の一覧 (LISTBOX) の作成・メッセージ・描画・操作を問うゲスト (`guest/listplain.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listpage"
 about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
