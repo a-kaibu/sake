@@ -17752,6 +17752,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicthumb"
+about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicxmpfile"
 about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
 golden = true

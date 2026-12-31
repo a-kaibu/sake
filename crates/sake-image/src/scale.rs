@@ -8,6 +8,7 @@ mod order;
 #[cfg(kani)]
 mod proofs;
 mod taps;
+pub(crate) use self::taps::signed;
 #[cfg(test)]
 mod tests;
 
