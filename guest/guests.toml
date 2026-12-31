@@ -17262,6 +17262,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "canonurl"
+about = "wininet: InternetCanonicalizeUrlA・W の書き換え (`guest/canonurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64canonurl"
+about = "x64 の wininet: InternetCanonicalizeUrlA・W (`guest/x64canonurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl"
 about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
 golden = true
