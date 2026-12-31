@@ -7282,6 +7282,11 @@ about = "持ち主のあるトップレベルのウィンドウの作成・持�
 golden = true
 
 [[guest]]
+name = "showowned"
+about = "持たれたウィンドウをまとめて隠して見せる ShowOwnedPopups のゲスト (`guest/showowned.c`)。"
+golden = true
+
+[[guest]]
 name = "kbstate"
 about = "スレッドのキーの状態を置く SetKeyboardState のゲスト (`guest/kbstate.c`)。"
 golden = true
