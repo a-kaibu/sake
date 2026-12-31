@@ -59,8 +59,6 @@ pub enum Case {
     SocketOperation,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
-    /// System V の共有メモリ。
-    SharedMemory,
     /// 値の足りないままの `semop`。
     EndlessSemaphore,
     /// 送り手の来ない伝文の受け取りか、空きのできない列への送り。

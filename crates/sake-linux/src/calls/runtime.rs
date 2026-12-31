@@ -42,7 +42,7 @@ const NODE_AT: u64 = 20;
 /// # 契約
 /// - 拒む: 無い資源なら `None`
 /// - 後: 版 [`crate::calls::RELEASE`] の、メモリが 4 GiB の機械の既定の値 @test(runtime_calls_match_linux)
-const fn limit(resource: u32) -> Option<(u64, u64)> {
+pub(super) const fn limit(resource: u32) -> Option<(u64, u64)> {
     match resource {
         // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。
         0..=2 | 5 | 9 | 10 | 15 => Some((UNLIMITED, UNLIMITED)),
