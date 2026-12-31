@@ -44,13 +44,7 @@ fn read(guest: &mut Guest<'_>, header: StreamHeaderAt) -> Result<Header, Halt> {
     layout.read(header.width(), &bytes).map(|(size, status, buffers)| Header { size, status, buffers }).ok_or(Halt::Refused(Msacm32Case::UnreadableArgs.into()))
 }
 
-/// 足した駆動部の流れの頭の番地。足せるのは 32 ビットのプログラムだけなので、x64 の呼び出しには流れが無い。
-const fn narrow_at(header: StreamHeaderAt) -> Result<u32, Halt> {
-    match header.width() {
-        Word::Narrow => Ok(header.at().get()),
-        Word::Wide => Err(Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の流れ"))),
-    }
-}
+
 
 /// 流れと旗と頭の番地を確かめて頭を読む。拒めばその値。
 fn handed(view: &mut View<'_>, handle: u32, at: StreamHeaderAt, flags: u32) -> Result<Result<Header, u32>, Halt> {
@@ -108,7 +102,7 @@ impl Call for PrepareCall {
             return Ok(done(NOERROR));
         }
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers };
             return Ok(Step::Ask(Drive(drivers::Operation::Prepare { handle: handle.0, begun, head }), ()));
         }
         let Some(conversion) = view.handles.streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(done(INVALHANDLE)) };
@@ -144,7 +138,7 @@ impl Call for UnprepareCall {
         }
         let Some(before) = prepared(view.handles, handle.0, at) else { return Ok(done(INVALHANDLE)) };
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers: header.buffers };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers: header.buffers };
             return Ok(Step::Ask(Drive(drivers::Operation::Unprepare { handle: handle.0, begun, head, before }), ()));
         }
         let conversion = view.handles.streams.get_mut(&handle.0).map(|stream| {
@@ -193,7 +187,7 @@ impl Call for ConvertCall {
             return Ok(done(INVALPARAM));
         }
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers: now };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers: now };
             return Ok(Step::Ask(Drive(drivers::Operation::Convert { begun, head, flags: flags.0 }), ()));
         }
         let Some(open) = view.handles.streams.get(&handle.0) else { return Ok(done(INVALHANDLE)) };

@@ -10,10 +10,20 @@ use sake_num::host_len;
 use crate::answers::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 use super::OPEN_QUERY;
 use crate::host::{Block, DONE, Offset, PREPARED, Status};
+use crate::record::Record;
+use crate::streams::layout::layout;
+use sake_winapi::word::Word;
 
-/// ACMDRVSTREAMINSTANCE と ACMDRVSTREAMSIZE のバイト数。
-const INSTANCE: u32 = 0x28;
+/// ACMDRVSTREAMSIZE のバイト数。番地の欄は無い。
 const SIZE: u32 = 0x10;
+
+/// ACMDRVSTREAMINSTANCE のバイト数。
+const fn instance_size(width: Word) -> u32 {
+    match width {
+        Word::Narrow => 0x28,
+        Word::Wide => 0x44,
+    }
+}
 
 /// ACMFORMATTAGDETAILSW の fdwSupport の語の番号。
 const TAG_SUPPORT_AT: usize = 4;
@@ -32,9 +42,9 @@ pub struct Beginning {
     /// バイト数。
     pub size: u32,
     /// dwCallback と dwInstance と fdwOpen。
-    pub callback: u32,
+    pub callback: u64,
     /// 呼び手の dwInstance。
-    pub instance: u32,
+    pub instance: u64,
     /// 呼び手の旗。
     pub flags: u32,
     /// 作る HACMSTREAM。
@@ -62,10 +72,10 @@ pub enum Start {
 /// - 拒む: 答えの要ること
 /// - 後: ACMDRVSTREAMINSTANCE の番地。後ろに元と先の形式の写し @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 失敗: 変えうる script — 途中の答えまで進む
-#[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<u32, _>)]
-fn place(script: &mut Script<'_>, asked: &Beginning) -> Step<u32> {
-    let at = script.ask(Want::Place(asked.size.saturating_add(INSTANCE)))?.value;
-    script.ask(Want::Store { at: at.wrapping_add(INSTANCE), bytes: asked.formats.clone() })?;
+#[flux_rs::spec(fn(&mut Script, Word, &Beginning) -> Result<u32, _>)]
+fn place(script: &mut Script<'_>, width: Word, asked: &Beginning) -> Step<u32> {
+    let at = script.ask(Want::Place(asked.size.saturating_add(instance_size(width))))?.value;
+    script.ask(Want::Store { at: at.wrapping_add(instance_size(width)), bytes: asked.formats.clone() })?;
     Ok(at)
 }
 
@@ -77,9 +87,11 @@ fn place(script: &mut Script<'_>, asked: &Beginning) -> Step<u32> {
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom, u32, &Beginning, bool) -> Result<u32, _>)]
 fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query: bool) -> Step<u32> {
-    let from = at.wrapping_add(INSTANCE);
+    let size = instance_size(whom.width);
+    let from = at.wrapping_add(size);
     let (flags, handle) = if query { (asked.flags | OPEN_QUERY, 0) } else { (asked.flags, asked.handle) };
-    script.store(at, &[INSTANCE, from, Block(from).field(Offset(asked.second)), 0, asked.callback, asked.instance, flags, 0, 0, handle])?;
+    let stream = Record::new(whom.width).dword(size).pointer(from).pointer(Block(from).field(Offset(asked.second))).pointer(0).long(asked.callback).long(asked.instance).dword(flags).dword(0).long(0).pointer(handle);
+    script.ask(Want::Store { at, bytes: stream.bytes() })?;
     script.tell(whom, STREAM_OPEN, Values { first: at, second: 0 })
 }
 
@@ -92,7 +104,7 @@ fn offer(script: &mut Script<'_>, whom: Whom, at: u32, asked: &Beginning, query:
 #[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<Start, _>)]
 pub(super) fn begin(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
     let Some((serial, whom)) = asked.opened else { return first(script, asked) };
-    let at = place(script, asked)?;
+    let at = place(script, whom.width, asked)?;
     let query = asked.flags & OPEN_QUERY != 0;
     let answer = offer(script, whom, at, asked, query)?;
     if query || answer != NOERROR {
@@ -132,7 +144,7 @@ fn tried(script: &mut Script<'_>, serial: u32, whom: Whom, asked: &Beginning) ->
         return Ok(None);
     }
     let Ok(whom) = manage::open(script, whom)? else { return Ok(None) };
-    let at = place(script, asked)?;
+    let at = place(script, whom.width, asked)?;
     if offer(script, whom, at, asked, true)? != NOERROR {
         script.tell(whom, CLOSE, Values::default())?;
         return Ok(None);
@@ -188,20 +200,10 @@ pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head:
         return Ok(answer);
     }
     let Buffers { source, given, target, room } = head.buffers;
-    script.store(head.at.wrapping_add(KEPT), &[handle, source, given, target, room])?;
+    script.store(head.at.wrapping_add(layout(begun.whom.width).kept), &[handle, source, given, target, room])?;
     script.store(head.at.wrapping_add(4), &[head.status | PREPARED])?;
     Ok(NOERROR)
 }
-
-/// ACMSTREAMHEADER の中の、管理が旗を置く語と、流れと元と先を覚える語の位置。
-pub const FLAGS: u32 = 44;
-/// 流れと元と先を覚える語の位置。
-pub const KEPT: u32 = 64;
-
-/// ACMSTREAMHEADER の cbSrcLength と cbDstLength の位置。
-pub const GIVEN: u32 = 16;
-/// cbDstLength の位置。
-pub const ROOM: u32 = 32;
 
 /// 変換する。使った数と書いた数は呼び手が 0 にしてある。
 ///
@@ -212,7 +214,7 @@ pub const ROOM: u32 = 32;
 #[flux_rs::spec(fn(&mut Script, &Begun, &StreamHead, u32) -> Result<u32, _>)]
 pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &StreamHead, flags: u32) -> Step<u32> {
     script.store(head.at.wrapping_add(4), &[Status(head.status).undone()])?;
-    script.store(head.at.wrapping_add(FLAGS), &[flags])?;
+    script.store(head.at.wrapping_add(layout(begun.whom.width).flags), &[flags])?;
     let answer = script.tell(begun.whom, STREAM_CONVERT, Values { first: begun.at, second: head.at })?;
     if answer == NOERROR {
         script.store(head.at.wrapping_add(4), &[head.status | DONE])?;
@@ -228,15 +230,16 @@ pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &StreamHead,
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Begun, &StreamHead, &Buffers) -> Result<u32, _>)]
 pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &StreamHead, before: &Buffers) -> Step<u32> {
-    script.store(head.at.wrapping_add(FLAGS), &[0])?;
-    for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
+    let layout = layout(begun.whom.width);
+    script.store(head.at.wrapping_add(layout.flags), &[0])?;
+    for (at, kept) in [(layout.given, before.given), (layout.room, before.room)] {
         script.store(Block(head.at).field(Offset(at)), &[kept])?;
     }
     let answer = script.tell(begun.whom, STREAM_UNPREPARE, Values { first: begun.at, second: head.at })?;
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
-    script.store(head.at.wrapping_add(KEPT), &[0; 5])?;
+    script.store(head.at.wrapping_add(layout.kept), &[0; 5])?;
     script.store(head.at.wrapping_add(4), &[Status(head.status).unprepared()])?;
     Ok(if *before == head.buffers { NOERROR } else { INVALPARAM })
 }

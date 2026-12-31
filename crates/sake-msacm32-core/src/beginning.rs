@@ -184,8 +184,6 @@ fn own(guest: &mut Guest<'_>, handles: &mut Handles, args: OpenArgs) -> Result<O
     let size = placed.size();
     formats.resize(host_len(size), 0);
     let opened = opened.map(|open| (open.serial, open.whom));
-    // 足せるのは 32 ビットのプログラムだけなので、駆動部へ渡す値は 32 ビットに収まる。
-    let narrow = |value: u64| u32::try_from(value).map_err(|_| Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の流れ")));
-    let asked = Beginning { tag, kind, formats, second, size, callback: narrow(args.callback)?, instance: narrow(args.instance)?, flags: args.flags, handle, opened, candidates };
+    let asked = Beginning { tag, kind, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };
     Ok(Some(Step::Ask(Drive(drivers::Operation::Begin { asked, args, quiet }), ())))
 }

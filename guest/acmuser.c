@@ -7,8 +7,8 @@
 #include "acm.h"
 
 typedef HANDLE HACMDRIVERID;
-typedef BOOL(CALLBACK *DRIVERENUM)(HACMDRIVERID id, DWORD instance, DWORD support);
-IMPORT UINT WINAPI acmDriverEnum(DRIVERENUM callback, DWORD instance, DWORD flags);
+typedef BOOL(CALLBACK *DRIVERENUM)(HACMDRIVERID id, UPTR instance, DWORD support);
+IMPORT UINT WINAPI acmDriverEnum(DRIVERENUM callback, UPTR instance, DWORD flags);
 IMPORT UINT WINAPI acmDriverOpen(HACMDRIVER *driver, HACMDRIVERID id, DWORD flags);
 IMPORT UINT WINAPI acmDriverClose(HACMDRIVER driver, DWORD flags);
 IMPORT UINT WINAPI acmDriverID(HANDLE object, HACMDRIVERID *id, DWORD flags);
@@ -22,6 +22,32 @@ IMPORT UINT WINAPI acmDriverRemove(HACMDRIVERID id, DWORD flags);
 #define OWN 0x7777
 #define NOTSUPPORTED 8u
 #define IMPOSSIBLE 0x200u
+/* ACMDRIVERDETAILS の文字の欄の始め。前の欄の終わりが HICON で、幅で違う。 */
+#define HEAD (36 + (DWORD)sizeof(void *))
+
+/* 駆動部へ渡る構造体の欄。'd' は DWORD、'v' は DWORD_PTR の値、'p' は番地かハンドル。msacmdrv.h は 1 バイトに詰める。 */
+#define OPEN_FIELDS "ddddddppd"
+#define FORMAT_FIELDS "ddddpd"
+#define SUGGEST_FIELDS "ddpdpd"
+#define STREAM_FIELDS "dpppvvddvp"
+#define SIZE_FIELDS "dddd"
+#define HEADER_FIELDS "ddvpddvpddv"
+typedef UPTR __attribute__((aligned(1))) LOOSE;
+typedef DWORD __attribute__((aligned(1))) LOOSE_DWORD;
+
+static BYTE *field_at(const void *base, const char *kinds, DWORD index) {
+    const BYTE *at = base;
+    DWORD i;
+    for (i = 0; i < index; i++) {
+        at += kinds[i] == 'd' ? 4 : sizeof(UPTR);
+    }
+    return (BYTE *)at;
+}
+
+static UPTR field(const void *base, const char *kinds, DWORD index) {
+    const BYTE *at = field_at(base, kinds, index);
+    return kinds[index] == 'd' ? *(const LOOSE_DWORD *)at : *(const LOOSE *)at;
+}
 
 static HACMDRIVERID ids[16];
 static DWORD count;
@@ -43,13 +69,13 @@ static DWORD last_instance;
 static DWORD own_support = 1;
 
 /* ACMSTREAMHEADER の後ろの、管理が使う欄。番地は 0 かどうかと、流れと同じかどうかだけを書く。 */
-static void put_reserved(const DWORD *words);
+static void put_reserved(const ACMSTREAMHEADER *header);
 
 static void end(void) {
     put("\r\n");
 }
 
-static BOOL CALLBACK collect(HACMDRIVERID id, DWORD instance, DWORD support) {
+static BOOL CALLBACK collect(HACMDRIVERID id, UPTR instance, DWORD support) {
     (void)instance;
     if (count < 16) {
         ids[count] = id;
@@ -78,23 +104,46 @@ static int ours(const WORD *words, WORD tag) {
     return words[0] == tag && words[1] == 1 && words[7] == 8;
 }
 
-/* 語の並び。`pointers` の立つ番目は番地なので、0 かどうかだけを書く。 */
-static void words_of(const char *name, const DWORD *words, DWORD length, DWORD pointers) {
+/* 欄の並び。番地は 0 かどうかだけを書く。 */
+static void words_of(const char *name, const void *base, const char *kinds) {
     DWORD i;
     put(name);
-    for (i = 0; i < length; i++) {
+    for (i = 0; kinds[i] != 0; i++) {
         put(i == 0 ? "=" : ",");
-        if (pointers >> i & 1) {
-            put(words[i] == 0 ? "null" : "address");
+        if (kinds[i] == 'p') {
+            put(field(base, kinds, i) == 0 ? "null" : "address");
         } else {
-            put_hex(words[i]);
+            put_hex((DWORD)field(base, kinds, i));
         }
     }
 }
 
-static void put_reserved(const DWORD *words) {
-    words_of(" kept", words + 11, 10, 0x162);
-    put(words[16] == 0 ? " none" : words[16] == (DWORD)given_stream ? " stream" : " other");
+/* ACMSTREAMHEADER の後ろの欄。32 ビットは語の種類が分かっているので番地を伏せて書く。x64 は 15 語のそれぞれが何の値かを書く。 */
+static void put_reserved(const ACMSTREAMHEADER *header) {
+    const DWORD *words = header->reserved;
+    if (sizeof(void *) == 4) {
+        words_of(" kept", words, "dpdddppdpd");
+        put(words[5] == 0 ? " none" : words[5] == (DWORD)(UPTR)given_stream ? " stream" : " other");
+    } else {
+        DWORD i;
+        put(" kept");
+        for (i = 0; i < 15; i++) {
+            put(i == 0 ? "=" : ",");
+            if (words[i] == 0) {
+                put("0");
+            } else if (words[i] == (DWORD)(UPTR)given_stream) {
+                put("stream");
+            } else if (words[i] == (DWORD)(UPTR)header->source) {
+                put("from");
+            } else if (words[i] == (DWORD)(UPTR)header->target) {
+                put("to");
+            } else if (words[i] < 0x10000) {
+                put_hex(words[i]);
+            } else {
+                put("other");
+            }
+        }
+    }
 }
 
 static void wide_copy(WORD *to, const char *from) {
@@ -115,8 +164,8 @@ static LRESULT describe(DWORD *words) {
     words[5] = 0x01000000;
     words[6] = own_support;
     words[7] = 2;
-    wide_copy((WORD *)&words[10], "XOR8");
-    wide_copy((WORD *)&words[26], "XOR 8 test codec");
+    wide_copy((WORD *)((BYTE *)words + HEAD), "XOR8");
+    wide_copy((WORD *)((BYTE *)words + HEAD + 64), "XOR 8 test codec");
     return 0;
 }
 
@@ -158,7 +207,7 @@ static void put_place(const WORD *text) {
     put_wide(" alias", tail);
 }
 
-static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one, LPARAM two) {
+static LRESULT CALLBACK procedure(UPTR id, HANDLE driver, UINT msg, LPARAM one, LPARAM two) {
     DWORD *first = (DWORD *)one;
     DWORD *second = (DWORD *)two;
     LRESULT answer_value = msg >= 0x4000 ? (LRESULT)NOTSUPPORTED : 0;
@@ -172,7 +221,7 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
     }
     put_value("  message", msg);
     put_value(" depth", busy);
-    put_value(" id", id);
+    put_value(" id", (DWORD)id);
     put(driver == NULL ? " driver=null" : msg == 1 ? " driver=loaded" : driver == seen_driver ? " driver=same" : " driver=new");
     seen_driver = driver;
     switch (msg) {
@@ -187,9 +236,9 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
     case 3:
         put(one == 0 ? " one=null" : " one=address");
         if (two != 0) {
-            words_of(" open", second, 9, 0xC0);
-            put_wide(" section", (const WORD *)second[6]);
-            put_place((const WORD *)second[7]);
+            words_of(" open", second, OPEN_FIELDS);
+            put_wide(" section", (const WORD *)field(second, OPEN_FIELDS, 6));
+            put_place((const WORD *)field(second, OPEN_FIELDS, 7));
         }
         answer_value = (LRESULT)next_open;
         break;
@@ -200,33 +249,33 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
         break;
     case 0x600A:
         put_value(" size", first[0]);
-        put_value(" two", (DWORD)two);
+        put_value(" two", (DWORD)(UPTR)two);
         answer_value = details_answer != 0 ? (LRESULT)details_answer : describe(first);
         break;
     case 0x6019:
         if ((two & 15) == 0) {
-            words_of(" tag", first, 3, 0);
+            words_of(" tag", first, "ddd");
         } else {
             put_value(" tag", first[0]);
             put_value(" number", first[2]);
         }
-        put_value(" flags", (DWORD)two);
-        answer_value = first[1] >= tag_limit && (two & 15) == 0 ? (LRESULT)IMPOSSIBLE : describe_tag(first, (DWORD)two);
+        put_value(" flags", (DWORD)(UPTR)two);
+        answer_value = first[1] >= tag_limit && ((UPTR)two & 15) == 0 ? (LRESULT)IMPOSSIBLE : describe_tag(first, (DWORD)(UPTR)two);
         break;
     case 0x601A:
-        words_of(" format", first, 6, 0x10);
-        put_value(" flags", (DWORD)two);
+        words_of(" format", first, FORMAT_FIELDS);
+        put_value(" flags", (DWORD)(UPTR)two);
         break;
     case 0x601B:
-        words_of(" suggest", first, 6, 0x14);
-        put_words(" from", (const BYTE *)first[2], 9);
-        put_words(" to", (const BYTE *)first[4], 9);
-        put_value(" two", (DWORD)two);
-        if (ours((const WORD *)first[2], OWN) && first[5] >= 16) {
+        words_of(" suggest", first, SUGGEST_FIELDS);
+        put_words(" from", (const BYTE *)field(first, SUGGEST_FIELDS, 2), 9);
+        put_words(" to", (const BYTE *)field(first, SUGGEST_FIELDS, 4), 9);
+        put_value(" two", (DWORD)(UPTR)two);
+        if (ours((const WORD *)field(first, SUGGEST_FIELDS, 2), OWN) && field(first, SUGGEST_FIELDS, 5) >= 16) {
             FORMAT plain;
-            own_format(&plain, 1, ((const WORD *)first[2])[2]);
+            own_format(&plain, 1, ((const WORD *)field(first, SUGGEST_FIELDS, 2))[2]);
             for (i = 0; i < 8; i++) {
-                ((WORD *)first[4])[i] = plain.words[i];
+                ((WORD *)field(first, SUGGEST_FIELDS, 4))[i] = plain.words[i];
             }
             answer_value = 0;
         } else {
@@ -234,12 +283,12 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
         }
         break;
     case 0x604C:
-        words_of(" stream", first, 10, 0x20E);
-        put_words(" from", (const BYTE *)first[1], 9);
-        put_words(" to", (const BYTE *)first[2], 8);
+        words_of(" stream", first, STREAM_FIELDS);
+        put_words(" from", (const BYTE *)field(first, STREAM_FIELDS, 1), 9);
+        put_words(" to", (const BYTE *)field(first, STREAM_FIELDS, 2), 8);
         put(two == 0 ? " two=null" : " two=address");
-        if (ours((const WORD *)first[1], OWN) && ours((const WORD *)first[2], 1) && ((const WORD *)first[1])[2] == ((const WORD *)first[2])[2]) {
-            first[8] = 0x5A;
+        if (ours((const WORD *)field(first, STREAM_FIELDS, 1), OWN) && ours((const WORD *)field(first, STREAM_FIELDS, 2), 1) && ((const WORD *)field(first, STREAM_FIELDS, 1))[2] == ((const WORD *)field(first, STREAM_FIELDS, 2))[2]) {
+            *(LOOSE *)field_at(first, STREAM_FIELDS, 8) = 0x5A;
             answer_value = 0;
         } else {
             answer_value = IMPOSSIBLE;
@@ -247,13 +296,13 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
         break;
     case 0x604D:
     case 0x6050:
-        words_of(" stream", first, 10, 0x20E);
-        put_value(" two", (DWORD)two);
+        words_of(" stream", first, STREAM_FIELDS);
+        put_value(" two", (DWORD)(UPTR)two);
         answer_value = (LRESULT)close_answer;
         break;
     case 0x604E:
-        words_of(" stream", first, 10, 0x20E);
-        words_of(" size", second, 4, 0);
+        words_of(" stream", first, STREAM_FIELDS);
+        words_of(" size", second, SIZE_FIELDS);
         if ((second[1] & 15) == 0) {
             second[3] = second[2];
         } else {
@@ -264,17 +313,18 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
     case 0x604F:
     case 0x6051:
     case 0x6052:
-        words_of(" stream", first, 10, 0x20E);
-        words_of(" header", second, 11, 0x88);
-        put_reserved(second);
-        put(second == (const DWORD *)given_header ? " given" : " copied");
+        words_of(" stream", first, STREAM_FIELDS);
+        words_of(" header", second, HEADER_FIELDS);
+        put_reserved((const ACMSTREAMHEADER *)second);
+        put((const void *)second == (const void *)given_header ? " given" : " copied");
         if (msg == 0x604F) {
-            DWORD length = second[4] < second[8] ? second[4] : second[8];
+            ACMSTREAMHEADER *header = (ACMSTREAMHEADER *)second;
+            DWORD length = header->source_length < header->target_length ? header->source_length : header->target_length;
             for (i = 0; i < length; i++) {
-                ((BYTE *)second[7])[i] = ((const BYTE *)second[3])[i] ^ (BYTE)first[8];
+                header->target[i] = header->source[i] ^ (BYTE)field(first, STREAM_FIELDS, 8);
             }
-            second[5] = length;
-            second[9] = length;
+            header->source_used = length;
+            header->target_used = length;
             answer_value = (LRESULT)convert_answer;
         } else {
             answer_value = (LRESULT)prepared_answer;
@@ -294,7 +344,7 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
 }
 
 /* 番地の違う、同じ駆動部。 */
-static LRESULT CALLBACK twin(DWORD id, HANDLE driver, UINT msg, LPARAM one, LPARAM two) {
+static LRESULT CALLBACK twin(UPTR id, HANDLE driver, UINT msg, LPARAM one, LPARAM two) {
     put("  twin");
     return procedure(id, driver, msg, one, two);
 }
@@ -329,7 +379,7 @@ static void header_of(const ACMSTREAMHEADER *header) {
     put_value("   status", header->status);
     put_value(" used", header->source_used);
     put_value(" wrote", header->target_used);
-    put_reserved((const DWORD *)header);
+    put_reserved(header);
     end();
 }
 
@@ -490,7 +540,7 @@ static void tagged(const char *name, HACMDRIVER driver, DWORD index, DWORD tag, 
     words[2] = tag;
     SetLastError(MARK);
     said(name, acmFormatTagDetailsA(driver, words, flags));
-    words_of("   tag", words, 6, 0);
+    words_of("   tag", words, "dddddd");
     put(" ");
     put((const char *)&words[6]);
     end();
@@ -591,16 +641,16 @@ static void whole(int wide, DWORD flags) {
         }
     }
     zero(details, sizeof details);
-    details[0] = 1800;
+    details[0] = HEAD + 1760;
     said("details", acmDriverDetailsW(id, details, 0));
-    words_of("   details", details, 10, 0);
+    words_of("   details", details, "dddddddddv");
     end();
     zero(details, sizeof details);
-    details[0] = 920;
+    details[0] = HEAD + 880;
     said("details.a", acmDriverDetailsA(id, details, 0));
-    words_of("   details", details, 10, 0);
+    words_of("   details", details, "dddddddddv");
     put(" ");
-    put((const char *)&details[10]);
+    put((const char *)details + HEAD);
     end();
     measured("priority", id, 101);
     measured("support", id, 100);
@@ -674,7 +724,7 @@ static void refusals(void) {
     next_open = 0x1234;
     id = NULL;
     said("add", acmDriverAddA(&id, GetModuleHandleA(NULL), (LPARAM)procedure, 0, 3));
-    put(notified == (DWORD)id ? "notified id\r\n" : notified == (DWORD)procedure ? "notified procedure\r\n" : "notified other\r\n");
+    put(notified == (DWORD)(UPTR)id ? "notified id\r\n" : notified == (DWORD)(UPTR)procedure ? "notified procedure\r\n" : "notified other\r\n");
     next_open = 0;
     driver = (HACMDRIVER)0x55555555;
     said("driver.refused", acmDriverOpen(&driver, id, 0));
@@ -690,7 +740,7 @@ static void refusals(void) {
     details_answer = 8;
     {
         static DWORD details[450];
-        details[0] = 1800;
+        details[0] = HEAD + 1760;
         said("details.refused", acmDriverDetailsW(id, details, 0));
         put_value("  size", details[0]);
         details[0] = 40;
@@ -715,7 +765,7 @@ static void several(void) {
     for (i = 0; i < 6; i++) {
         next_open = 0x1001 + i;
         SetLastError(MARK);
-        said("add", acmDriverAddA(&mine[i], GetModuleHandleA(NULL), (LPARAM)(i < 2 || i > 3 ? (DWORD)procedure : (DWORD)twin), 0, kinds[i]));
+        said("add", acmDriverAddA(&mine[i], GetModuleHandleA(NULL), (LPARAM)(i < 2 || i > 3 ? (UPTR)procedure : (UPTR)twin), 0, kinds[i]));
     }
     next_open = 0x2000;
     count = 0;
@@ -797,7 +847,7 @@ void entry(void) {
         HACMDRIVERID id;
         DWORD i;
         for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
-            added("add.kind", &id, GetModuleHandleA(NULL), (LPARAM)((kinds[i] & 7) == 3 ? (DWORD)procedure : (DWORD)"no such driver"), 0, kinds[i]);
+            added("add.kind", &id, GetModuleHandleA(NULL), (LPARAM)((kinds[i] & 7) == 3 ? (UPTR)procedure : (UPTR)"no such driver"), 0, kinds[i]);
         }
         added("add.null", &id, GetModuleHandleA(NULL), 0, 0, 3);
         added("add.null.name", &id, GetModuleHandleA(NULL), 0, 0, 1);

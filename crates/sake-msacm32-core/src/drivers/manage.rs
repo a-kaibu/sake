@@ -6,19 +6,21 @@ use sake_save::Save;
 use crate::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
 use super::LOCAL;
 use crate::state::{Added, Tag};
+use sake_winapi::word::Word;
 use sake_mem::guest::le_bytes;
 use crate::cases::Msacm32Case;
 use crate::answers::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE};
 use crate::builtin::SUPPORT_CODEC;
+use crate::describe::Text;
+use crate::describe::driver::size as details_size;
+use crate::record::Record;
 
-/// ACMDRIVERDETAILSW のバイト数。
-pub const DETAILS_SIZE: u32 = 0x708;
 /// ACMFORMATTAGDETAILSW のバイト数。
 pub const TAG_SIZE: u32 = 0x78;
-/// ACMDRVFORMATSUGGEST のバイト数。
-const SUGGEST_SIZE: u32 = 0x18;
-/// ACMDRVOPENDESCW のバイト数と、fccType ('audc')、dwVersion。
-const OPEN_SIZE: u32 = 0x24;
+/// ACMDRVFORMATSUGGEST のバイト数 (32 ビットと x64)。
+const SUGGEST_SIZE: [u32; 2] = [0x18, 0x20];
+/// ACMDRVOPENDESCW のバイト数 (32 ビットと x64) と、fccType ('audc')、dwVersion。
+const OPEN_SIZE: [u32; 2] = [0x24, 0x2C];
 const AUDIO_CODEC: u32 = 0x6364_7561;
 const OPEN_VERSION: u32 = 0x0500_0000;
 /// pszSectionName の文と、その UTF-16 のバイト数。
@@ -66,7 +68,8 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Ok(Err(NODRIVER));
     }
     let whom = Whom { instance, ..whom };
-    let told = script.show(whom, DETAILS, Shown { block: block(&[DETAILS_SIZE], sake_num::host_len(DETAILS_SIZE)), second: 0 })?;
+    let size = details_size(Text::Wide, whom.width);
+    let told = script.show(whom, DETAILS, Shown { block: block(&[size], sake_num::host_len(size)), second: 0 })?;
     if told.value != NOERROR {
         farewell(script, whom)?;
         return Ok(Err(told.value));
@@ -149,9 +152,15 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
     let alias = script.ask(Want::Alias(whom.owner))?.block;
     names.extend(alias);
     let size = u32::try_from(names.len()).map_err(|_| Stop::Refuse(Msacm32Case::OwnMemory))?;
-    let at = script.ask(Want::Place(Block(OPEN_SIZE).grown(Offset(size))))?.value;
-    let section_at = at.wrapping_add(OPEN_SIZE);
-    script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(SECTION_SIZE), 0])?;
+    let [narrow, wide] = OPEN_SIZE;
+    let open_size = match whom.width {
+        Word::Narrow => narrow,
+        Word::Wide => wide,
+    };
+    let at = script.ask(Want::Place(Block(open_size).grown(Offset(size))))?.value;
+    let section_at = at.wrapping_add(open_size);
+    let described = Record::new(whom.width).dword(open_size).dword(AUDIO_CODEC).dword(0).dword(OPEN_VERSION).dword(0).dword(0).pointer(section_at).pointer(section_at.wrapping_add(SECTION_SIZE)).dword(0);
+    script.ask(Want::Store { at, bytes: described.bytes() })?;
     script.ask(Want::Store { at: section_at, bytes: names })?;
     let instance = script.tell(whom, OPEN, Values { first: 0, second: at })?;
     Ok(if instance == 0 { Err(ERROR) } else { Ok(Whom { instance, ..whom }) })
@@ -251,7 +260,12 @@ fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
 /// - 後: ACMDRVFORMATSUGGEST を渡した ACMDM_FORMAT_SUGGEST の答え。形式は駆動部が写す先へ直に書く @test(sake::guests acmuser::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Script, Whom, &Suggestion) -> Result<u32, _>)]
 fn ask_one(script: &mut Script<'_>, whom: Whom, asked: &Suggestion) -> Step<u32> {
-    let words = [SUGGEST_SIZE, asked.flags, asked.from, asked.given, asked.to, asked.room];
-    let told = script.ask(Want::Send { whom, message: SUGGEST, first: Param::Block(le_bytes(&words)), second: Param::Value(0) })?;
+    let [narrow, wide] = SUGGEST_SIZE;
+    let size = match whom.width {
+        Word::Narrow => narrow,
+        Word::Wide => wide,
+    };
+    let asked = Record::new(whom.width).dword(size).dword(asked.flags).pointer(asked.from).dword(asked.given).pointer(asked.to).dword(asked.room);
+    let told = script.ask(Want::Send { whom, message: SUGGEST, first: Param::Block(asked.bytes()), second: Param::Value(0) })?;
     Ok(told.value)
 }
