@@ -1,7 +1,7 @@
 /*
- * Direct3D 5・6 の装置の、番号や順の外れた状態の呼び方: 無い番号の光の状態とレンダーステート、索引の組への Vertex と索引の無い組への Index、
+ * Direct3D 5・6 の装置の、番号や順の外れた状態の呼び方: 無い番号の光の状態とレンダーステート、索引の無い組への Index、
  * 頂点を足した後の二度目の Begin、0 でない旗の End、法線と色の両方を持つ頂点の描画。
- * 現在のビューポートの無い装置に描くと Windows が壊れるので、測らない。256 からのレンダーステートは書かない。
+ * 現在のビューポートの無い装置に描くことと、索引の組への Vertex (End の後で落ちる) は Windows が壊れるので、測らない。256 からのレンダーステートは書かない。
  */
 #include "d3d6pix.h"
 
@@ -63,14 +63,16 @@ static void batches(void) {
     wipe();
     say("end", DEVICE(end)(device, 0));
     dump();
-    /* 索引の組への Vertex。 */
-    say("begin indexed", DEVICE(begin_indexed)(device, 4, form, QUAD, 4, 0));
-    say("vertex", DEVICE(vertex)(device, &QUAD[3]));
+    /* 頂点を足した後の、索引の無い組への Index と、その後の End。 */
+    say("begin", DEVICE(begin)(device, 4, form, 0));
     for (i = 0; i < 3; i++) {
-        say("index", DEVICE(index)(device, i));
+        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
     }
+    say("late index", DEVICE(index)(device, 0));
+    say("vertex after", DEVICE(vertex)(device, &QUAD[3]));
     wipe();
     say("end", DEVICE(end)(device, 0));
+    say("end again", DEVICE(end)(device, 0));
     dump();
     /* 頂点を足した後の二度目の Begin。 */
     say("begin", DEVICE(begin)(device, 4, form, 0));
