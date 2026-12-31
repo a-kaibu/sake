@@ -138,18 +138,9 @@ impl Shader3 {
             (DEFB, [register, value]) if !self.body => self.define_boolean(*register, *value),
             (DCL | DEF | DEFI | DEFB | COMMENT, _) => Step::Unmeasured,
             (SUB | TEX, _) => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
-            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => {
-                self.body = true;
-                self.others = self.others.saturating_add(1);
-                self.control(opcode, head >> 16 & 0xFF, operands)
-            }
+            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => self.flow(head, operands),
             _ => {
-                self.body = true;
-                if opcode == MOV && head & PREDICATED == 0 {
-                    self.moves = self.moves.saturating_add(1);
-                } else {
-                    self.others = self.others.saturating_add(1);
-                }
+                self.take(head);
                 let rules = self.arithmetic(head, operands).map(Step::gather);
                 rules.absent(Absent::Declined, Step::Unmeasured)
             }
@@ -170,21 +161,28 @@ impl Shader3 {
                 (self.body, self.doubtful) = (true, true);
                 Step::fault(Fault::new(0x206, "Instruction not supported by version ps_3_0 shader.".to_owned()))
             }
-            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => {
-                self.body = true;
-                self.others = self.others.saturating_add(1);
-                self.control(opcode, head >> 16 & 0xFF, operands)
-            }
+            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => self.flow(head, operands),
             _ => {
-                self.body = true;
-                if opcode == MOV && head & PREDICATED == 0 {
-                    self.moves = self.moves.saturating_add(1);
-                } else {
-                    self.others = self.others.saturating_add(1);
-                }
+                self.take(head);
                 self.compute(head, operands)
             }
         }
+    }
+
+    /// 宣言と定義でない命令 `head` を、命令の枠の数に数える。
+    const fn take(&mut self, head: u32) {
+        self.body = true;
+        if head & 0xFFFF == MOV && head & PREDICATED == 0 {
+            self.moves = self.moves.saturating_add(1);
+        } else {
+            self.others = self.others.saturating_add(1);
+        }
+    }
+
+    /// 流れの命令。
+    fn flow(&mut self, head: u32, operands: &[u32]) -> Step {
+        self.take(head);
+        self.control(head & 0xFFFF, head >> 16 & 0xFF, operands)
     }
 
     /// 装置が作らないシェーダーか。
