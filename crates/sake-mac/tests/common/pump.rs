@@ -32,7 +32,7 @@ fn drawing_outside_a_view_returns_as_on_macos() {
     let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-draw.stdout");
     let recorded = String::from_utf8(std::fs::read(golden).unwrap()).unwrap();
     // (記録の初めの三行は色の説明で、sake は色の `description` を持たない)
-    let after: String = recorded.lines().skip(3).map(|line| format!("{line}\n")).collect();
+    let after = recorded.split_inclusive('\n').skip(3).collect::<String>();
     assert_eq!((end, String::from_utf8_lossy(&out).into_owned()), (End::Exited(0), after));
 }
 
