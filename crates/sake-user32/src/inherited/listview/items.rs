@@ -64,15 +64,15 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let position = match mask & column::ORDER {
-        0 => None,
-        _ => match ctx.read_or_raise::<u32>(Va::new(lparam.wrapping_add(28)))? {
+    let mut position = None;
+    if mask & column::ORDER != 0 {
+        match ctx.read_or_raise::<u32>(Va::new(lparam.wrapping_add(28)))? {
             // 負の iOrder は Windows がゲストごと止めるので、答えが無い。
-            Ok(position) if position.cast_signed() < 0 => return Err(unsupported(API, User32Case::ListItemForm)),
-            Ok(position) => Some(position),
+            Ok(order) if order.cast_signed() < 0 => return Err(unsupported(API, User32Case::ListItemForm)),
+            Ok(order) => position = Some(order),
             Err(reply) => return Ok(reply),
-        },
-    };
+        }
+    }
     let text = match text::read(ctx, heading, encoding)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),

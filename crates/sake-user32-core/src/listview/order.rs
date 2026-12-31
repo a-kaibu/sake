@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/listorder.golden): 番号 `column` に列を足すと、それ以後の番号は一つ増える。新しい列は iOrder の
 //! 位置 (列の数を超えれば末尾) に、LVCF_ORDER が無ければ位置 `column` に入る。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 /// 左から表示する順の列の番号。
@@ -26,14 +27,11 @@ impl Order {
     pub fn add(&mut self, Added { column, position }: Added) {
         for other in &mut self.0 {
             if *other >= column {
-                *other += 1;
+                *other = other.saturating_add(1);
             }
         }
-        let wanted = match position {
-            Some(position) => position,
-            None => column,
-        };
-        let at = usize::try_from(wanted).map_or_else(|_| self.0.len(), |at| at.min(self.0.len()));
+        let wanted = position.absent(Absent::Omitted, column);
+        let at = usize::try_from(wanted).ok().absent(Absent::PastEnd, usize::MAX).min(self.0.len());
         self.0.insert(at, column);
     }
 
@@ -101,7 +99,7 @@ mod tests {
             let mut sorted = wanted.clone();
             sorted.sort_unstable();
             let answer = order.set(&wanted);
-            prop_assert_eq!(answer, if wanted.len() != 3 { Some(false) } else { (sorted == [0, 1, 2]).then_some(true) });
+            prop_assert_eq!(answer, if wanted.len() == 3 { (sorted == [0, 1, 2]).then_some(true) } else { Some(false) });
             let kept = if answer == Some(true) { wanted } else { vec![0, 1, 2] };
             prop_assert_eq!(order.columns(), kept);
         }
