@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
-use super::{Fonted, fonted, machine, memfont, memfont_halt, own_face, raster, smooth_of, system_face};
+use super::{Fonted, default_font, fonted, sans_serif, machine, memfont, memfont_halt, own_face, raster, smooth_of, system_face};
 use crate::advances::{Reading, Shape};
 use crate::lettering::tests::Bare;
 use crate::smooth::{Smooth, Unsmooth};
@@ -19,7 +19,7 @@ proptest! {
         let fonts = Bare(live);
         prop_assert!(memfont(&fonts, dc).is_none() && system_face(&fonts, dc).is_none() && raster(&fonts, dc).is_none());
         prop_assert!(matches!(own_face(&fonts, dc), Ok(None)));
-        prop_assert!(fonted(&fonts, dc).is_err());
+        prop_assert!(fonted(&fonts, dc).is_err() && default_font(&fonts, dc).is_err() && sans_serif(&fonts, dc).is_none());
         prop_assert_eq!(smooth_of(&fonts, dc), Err(Unsmooth::Unmeasured));
     }
 
