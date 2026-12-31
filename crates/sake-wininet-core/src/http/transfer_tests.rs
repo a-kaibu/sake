@@ -229,7 +229,17 @@ proptest! {
             Some(Entry { node: Node::Request { path, .. }, .. }) => path.clone(),
             _ => Vec::new(),
         };
-        prop_assert_eq!(path, format!("/{name}").into_bytes());
+        prop_assert_eq!(&path, &format!("/{name}").into_bytes());
+        // 同じ要求の送り直しは、行き先へ直に送って接続を使い回す
+        prop_assert_eq!(send(&mut world, request, &path, Vec::new()), Some(1));
+        prop_assert_eq!(world.read_all(request), Some(path));
+        let sent = match world.handles.get(request) {
+            Some(Entry { node: Node::Request { sent: Some(sent), .. }, .. }) => sent.clone(),
+            _ => Vec::new(),
+        };
+        let line = ["GET /", name.as_str(), " HTTP/1.1\r\n"].concat();
+        prop_assert!(sent.starts_with(line.as_bytes()));
+        prop_assert!(sent.ends_with(b"Connection: Keep-Alive\r\n\r\n"));
         prop_assert_eq!(world.accepted, 1);
     }
 

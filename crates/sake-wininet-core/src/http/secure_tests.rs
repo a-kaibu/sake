@@ -13,7 +13,9 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 
+use super::compose::{Composed, Leg, compose};
 use super::names_tests::{line, pumped};
+use super::redirect::default_port;
 use super::options::query_a;
 use super::query::Asking;
 use super::response::Response;
@@ -40,6 +42,7 @@ fn distrusts() -> impl Strategy<Value = (Distrust, WinError)> {
         Just((Distrust::Date, WinError::code::<12037>())),
         Just((Distrust::Name, WinError::code::<12038>())),
         Just((Distrust::Handshake, WinError::code::<12029>())),
+        Just((Distrust::Garbled, WinError::code::<12157>())),
     ]
 }
 
@@ -111,5 +114,21 @@ proptest! {
         prop_assert_eq!(answer.map(|answer| answer.value).ok(), Some(1));
         let word = u32::from_le_bytes(core::array::from_fn(|at| memory.range(0x1000..).nth(at).map(|(_, &byte)| byte).absent(Absent::PastEnd, 0)));
         prop_assert_eq!(word, if secure && answered { 0x2000_0001 } else { 0 });
+    }
+}
+
+proptest! {
+    /// 形の既定のポートは `Host` に書かず、同じハンドルの送り直しは KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
+    #[test]
+    fn resent_requests_and_default_ports(secure: bool, resent: bool, keep: bool, port in prop_oneof![Just(80u16), Just(443), 1u16..]) {
+        let composed = Composed { verb: b"GET", path: b"/a", headers: &[], agent: b"probe", host: b"localhost", port, body: b"", keep_connection: keep, reload: true, leg: Leg::First, secure, resent };
+        let bytes = compose(&composed).map_err(|_| TestCaseError::fail("組めない"))?;
+        let usual = default_port(secure);
+        prop_assert_eq!(usual, if secure { 443 } else { 80 });
+        let host = if port == usual { "Host: localhost\r\n".to_owned() } else { ["Host: localhost:", port.to_string().as_str(), "\r\n"].concat() };
+        let kept = if keep { "Connection: Keep-Alive\r\n" } else { "" };
+        let added = if resent && !keep { "Connection: Keep-Alive\r\n" } else { "" };
+        let wanted = ["GET /a HTTP/1.1\r\nUser-Agent: probe\r\n", host.as_str(), kept, "Cache-Control: no-cache\r\n", added, "\r\n"].concat();
+        prop_assert_eq!(bytes, wanted.into_bytes());
     }
 }

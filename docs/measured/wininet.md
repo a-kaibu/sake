@@ -28,9 +28,17 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
 - 相手がいなければ 12029。/ で始まらない道には `/` を足す。
 - 引けない名前 (空白のある名前と、IPv6 の番地しか無く IPv6 の道も無い名前を含む) は HttpSendRequest と InternetOpenUrl が 12007。空の区切り (`a..b`) のある名前は 123。
+- 同じ要求のハンドルで送り直すと、INTERNET_FLAG_KEEP_CONNECTION が無ければ `Connection: Keep-Alive` が最後に付く。
 - 名前の大文字小文字が違っても接続は使い回し、Host は呼んだ側の字のまま、URL は小文字にする。末尾の `.` のある名前は別の相手になる。
 - 接続は相手と InternetOpen のハンドルごとに使い回す。返事の後ろに余りのバイトが届いた接続 (本文の付いた HEAD への返事など) と、閉じるまでが本文の返事の接続は使い回さない。
 - InternetQueryDataAvailable は最後のエラーを変えない。チャンクの返事の初めの呼び出しだけは 0 にする。HttpSendRequest と InternetReadFile は成功で 0 にする。
+
+## HTTPS (INTERNET_FLAG_SECURE)
+
+- 要求のバイトは平文と同じ。ポートの 0 は INTERNET_FLAG_SECURE でも 80 で、443 は URL と `Host` に書かない。
+- 信じられない発行元は 12045、期限の外は 12037、名前の違う証明書は 12038、返事をせずに閉じる相手と届かない相手は 12029、TLS でない返事をする相手は 12157。
+- INTERNET_OPTION_SECURITY_FLAGS は、TLS の返事を受けた要求が 0x20000001、他は 0。
+- `http:` と `https:` の間のリダイレクトは、INTERNET_FLAG_IGNORE_REDIRECT_TO_HTTPS や _HTTP が無くてもたどる。
 
 ## リダイレクト (guest/httpredirect.golden)
 
