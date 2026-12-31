@@ -184,14 +184,6 @@ impl Tree {
         Ok(self.is_shared(id)? && !self.is_shared(parent)?)
     }
 
-    /// 並びを答えるディレクトリか確かめる。`/proc` の下は、値を持つ名前だけを並べる。`/dev` は答えない。
-    pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
-        match self.node(id)?.origin {
-            Origin::User | Origin::Processes | Origin::Settings => Ok(()),
-            Origin::Devices | Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
-        }
-    }
-
     /// 今のプロセス。
     pub(crate) const fn process(&self) -> Process {
         self.process
