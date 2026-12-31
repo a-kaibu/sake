@@ -45,7 +45,7 @@ impl Rings {
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 残る輪は `open` か `mapped` にある @test(rings_behave_like_linux)
+    /// - 後: 残る輪は `open` か `mapped` にある @test(uring::rings_behave_like_linux)
     pub(crate) fn release<R: Region>(&mut self, spaces: &mut Spaces<R>, open: &[u64], mapped: &BTreeSet<u64>) -> Result<(), End> {
         let mut gone = Vec::new();
         for number in self.0.keys() {

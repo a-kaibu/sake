@@ -98,7 +98,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     ///
     /// # 契約
     /// - 拒む: 空きが無ければ ENOMEM
-    /// - 後: 置いた番地 @test(rings_behave_like_linux)
+    /// - 後: 置いた番地 @test(uring::rings_behave_like_linux)
     pub(crate) fn attach_queue(&mut self, number: u64, part: u8, len: u64, bits: u32) -> Result<u64, Failure> {
         if self.layout.areas.count() > self.layout.area_limit {
             return Err(Errno::NoMemory.into());

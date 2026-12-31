@@ -23,6 +23,7 @@ mod memory;
 mod programs;
 mod segments;
 mod signals;
+mod uring;
 mod x86_64;
 
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
@@ -224,12 +225,6 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
     }
-}
-
-/// io_uring の輪を作り、番号の列から取って、完了を並べる。
-#[test]
-fn rings_behave_like_linux() {
-    place(linux::PROCESS).unwrap().compare(&["rings"], &[]).unwrap();
 }
 
 /// `spin` の子は、何度も順番が回るだけ長く回る。短いと、順番を回さなくても親が子の終わりを受け取れて、何も確かめなくなる。

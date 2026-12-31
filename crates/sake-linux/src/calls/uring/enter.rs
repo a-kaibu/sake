@@ -30,7 +30,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: Linux の順に、EINVAL・EBADF・EOPNOTSUPP・EEXIST・EFAULT。持たない操作と、答えの足りない待ちは扱わない使い方
-    /// - 後: 受け付けた要求の数。無ければ 0 @test(rings_behave_like_linux)
+    /// - 後: 受け付けた要求の数。無ければ 0 @test(uring::rings_behave_like_linux)
     pub(super) fn ring_enter(&mut self, [descriptor, submit, wait, given, argument, size]: [u64; 6]) -> Result<u64, Failure> {
         let (fd, submit, wait, given) = (low32(descriptor), low32(submit), low32(wait), low32(given));
         if given & !KNOWN != 0 {
@@ -92,7 +92,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 追加の引数の長さか詰め物が違えば EINVAL、読めなければ EFAULT。そろっていなければ扱わない使い方
-    /// - 後: 答えは `wanted` 個 (輪の大きさまで) ある @test(rings_behave_like_linux)
+    /// - 後: 答えは `wanted` 個 (輪の大きさまで) ある @test(uring::rings_behave_like_linux)
     fn ring_wait(&mut self, number: u64, wanted: u32, extended: bool, (argument, size): (u64, u64)) -> Result<(), Failure> {
         if extended {
             if usize::try_from(size) != Ok(EXTENDED_ARGUMENT) {

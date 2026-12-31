@@ -26,7 +26,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 長さが 0 なら EINVAL、実行の権限は EPERM。決まった番地、分け合わない指定、輪より長い長さは扱わない使い方。他の位置は EINVAL
-    /// - 後: 輪か要求の並びを置いた番地 @test(rings_behave_like_linux)
+    /// - 後: 輪か要求の並びを置いた番地 @test(uring::rings_behave_like_linux)
     pub(in crate::calls) fn map_queue(&mut self, number: u64, request: FileMap) -> Result<u64, Failure> {
         let FileMap { at, len, bits, flags, offset, .. } = request;
         if len == 0 {

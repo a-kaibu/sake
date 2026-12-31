@@ -38,7 +38,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、kome の失敗なら `End`
-    /// - 後: 呼び出しの答え @test(rings_behave_like_linux)
+    /// - 後: 呼び出しの答え @test(uring::rings_behave_like_linux)
     pub(in crate::calls) fn ring(&mut self, call: RingCall, arguments: [u64; 6]) -> Result<u64, Failure> {
         let [first, second, third, ..] = arguments;
         match call {
@@ -52,7 +52,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: Linux の順に、EFAULT・EINVAL・ENXIO・EMFILE。IOPOLL・SQPOLL・`R_DISABLED`・`NO_MMAP` は扱わない使い方
-    /// - 後: 輪の記述子と、`params` に決まった大きさと欄の場所 @test(rings_behave_like_linux)
+    /// - 後: 輪の記述子と、`params` に決まった大きさと欄の場所 @test(uring::rings_behave_like_linux)
     fn ring_setup(&mut self, entries: u32, params: u64) -> Result<u64, Failure> {
         let mut bytes = <[u8; PARAMETERS]>::try_from(self.read_all(params, PARAMETERS)?).map_err(|_| state("輪の引数の長さ"))?;
         let asked = uring::asked(entries, &bytes).ok_or(state("輪の引数の欄"))?;
@@ -85,7 +85,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、輪でなければ EOPNOTSUPP
-    /// - 後: 輪の番号 @test(rings_behave_like_linux)
+    /// - 後: 輪の番号 @test(uring::rings_behave_like_linux)
     fn ring_number(&self, fd: i32) -> Result<u64, Failure> {
         self.disk.files.ring_of(fd).map_err(failure)
     }

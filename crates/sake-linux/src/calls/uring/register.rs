@@ -24,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: Linux の順に、EINVAL・EBADF・EOPNOTSUPP・EEXIST。`PROBE` の他の操作は扱わない使い方
-    /// - 後: `PROBE` は、行える操作の一覧を書いて 0 @test(rings_behave_like_linux)
+    /// - 後: `PROBE` は、行える操作の一覧を書いて 0 @test(uring::rings_behave_like_linux)
     pub(super) fn ring_register(&mut self, fd: i32, asked: u32, argument: u64, count: u32) -> Result<u64, Failure> {
         let operation = asked & !BY_REGISTERED;
         if operation >= OPERATIONS {
@@ -49,7 +49,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: `argument` が 0 か `count` が 256 を超えるか、並びが 0 でなければ EINVAL。読み書きできなければ EFAULT
-    /// - 後: 並びに、行える操作 @test(rings_behave_like_linux)
+    /// - 後: 並びに、行える操作 @test(uring::rings_behave_like_linux)
     fn probe(&mut self, argument: u64, count: u32) -> Result<u64, Failure> {
         if argument == 0 || count > MOST_PROBED {
             return Err(Errno::Invalid.into());
