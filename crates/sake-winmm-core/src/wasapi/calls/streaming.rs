@@ -6,7 +6,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
 use super::control::{begin, halt, serve};
 use super::formats::client;
 use super::render::{give_back, lend};

@@ -5,7 +5,8 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
 use super::formats::{S_FALSE, client};
 use super::streaming::{NOT_INITIALIZED, Then, caught};
 use super::{AudioCase, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, put, refused};

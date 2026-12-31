@@ -6,7 +6,8 @@ use sake_winapi::args::{ComObject, DataLength, Flags};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
 use super::streaming::{Then, caught};
 use super::{AudioCase, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::objects::Thing;

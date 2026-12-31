@@ -3,6 +3,7 @@
 pub mod control;
 pub mod enumeration;
 pub mod formats;
+pub mod pending;
 pub mod properties;
 pub mod render;
 pub mod streaming;
