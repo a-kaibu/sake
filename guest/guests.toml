@@ -8166,6 +8166,20 @@ machine = "x64"
 exit = 42
 
 [[guest]]
+name = "shellwin"
+about = "GetShellWindow・GetPointerDevices・GetPointerInfo の答えを確かめるゲスト (`guest/shellwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64shellwin"
+about = "同じゲストの x64 版 (`guest/x64shellwin.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
