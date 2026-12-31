@@ -15,6 +15,7 @@ fn d3d9_shader_versions() {
             let (known, of) = match model {
                 Model::Vertex11 => (0xFFFE_0101, Stage::Vertex),
                 Model::Vertex20 => (0xFFFE_0200, Stage::Vertex),
+                Model::Vertex30 => (0xFFFE_0300, Stage::Vertex),
                 Model::Pixel11 => (0xFFFF_0101, Stage::Pixel),
                 Model::Pixel20 => (0xFFFF_0200, Stage::Pixel),
             };
@@ -34,11 +35,12 @@ fn d3d9_shader_versions() {
 #[kani::unwind(1)]
 fn d3d9_operand_counts() {
     let head: u32 = kani::any();
-    let model = match kani::any::<u8>() % 4 {
+    let model = match kani::any::<u8>() % 5 {
         0 => Model::Vertex11,
         1 => Model::Vertex20,
         2 => Model::Pixel11,
-        _ => Model::Pixel20,
+        3 => Model::Pixel20,
+        _ => Model::Vertex30,
     };
     let Some(count) = operands(model, head) else { return };
     if head & 0x8000_FFFF == 0xFFFE {
@@ -46,7 +48,7 @@ fn d3d9_operand_counts() {
         return;
     }
     match model {
-        Model::Vertex20 | Model::Pixel20 => assert!(count <= 15 && head & 0x00FF_0000 == 0 && count << 24 | head & 0xFFFF == head),
+        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => assert!(count <= 15 && head & 0x00FF_0000 == 0 && count << 24 | head & 0xFFFF == head),
         Model::Vertex11 | Model::Pixel11 => assert!((1..=5).contains(&count) && head <= 0x51),
     }
 }

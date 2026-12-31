@@ -1,7 +1,8 @@
 //! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden、
 //! guest/d2daffine.golden、
 //! guest/d2dfilter.golden、
-//! guest/d2dtone.golden)。
+//! guest/d2dtone.golden、
+//! guest/d2dtransfer.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
@@ -81,6 +82,11 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let pixels = picture(painting, input)?;
             let placed = placed(canvas, pixels, offset)?;
             Ok(Some(laid(canvas, tone.toned(pixels), placed)))
+        }
+        Effect::Transfer { transfer, input } => {
+            let pixels = picture(painting, input)?;
+            let placed = placed(canvas, pixels, offset)?;
+            Ok(Some(laid(canvas, transfer.moved(pixels), placed)))
         }
         Effect::Blend { mode, inputs: [first, second] } => {
             let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };

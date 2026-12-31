@@ -1,6 +1,8 @@
 // x64 のゲストとしてビルドするソース (ほかの .c をそのまま含むだけのものは、中身の .c を挙げる)。x64 から呼べる関数を、どれかの
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
+    include_str!("../../../../guest/dcex.c"),
+    include_str!("../../../../guest/x64dcex.c"),
     include_str!("../../../../guest/dispcfg.c"),
     include_str!("../../../../guest/x64dispcfg.c"),
     include_str!("../../../../guest/dde.c"),
@@ -50,6 +52,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/childproc.c"),
     include_str!("../../../../guest/spawn.c"),
     include_str!("../../../../guest/shellrun.c"),
+    include_str!("../../../../guest/shellmask.c"),
     include_str!("../../../../guest/runas.c"),
     include_str!("../../../../guest/fdireserve.c"),
     include_str!("../../../../guest/fdipartial.c"),

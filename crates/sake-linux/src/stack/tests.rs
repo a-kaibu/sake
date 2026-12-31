@@ -21,7 +21,7 @@ fn text(stack: &Stack, at: u64) -> &CStr {
 
 proptest! {
     #[test]
-    fn the_stack_reads_back_what_was_given(arguments in proptest::collection::vec("[a-z]{0,20}", 0..6), environment in proptest::collection::vec("[A-Z]{1,9}=[a-z]{0,9}", 0..6), abi in prop::sample::select(vec![Abi::I386, Abi::Arm64])) {
+    fn the_stack_reads_back_what_was_given(arguments in proptest::collection::vec("[a-z]{0,20}", 0..6), environment in proptest::collection::vec("[A-Z]{1,9}=[a-z]{0,9}", 0..6), abi in prop::sample::select(vec![Abi::I386, Abi::Arm64, Abi::X64])) {
         let own = |texts: &[String]| texts.iter().map(|text| std::ffi::CString::new(text.as_str()).unwrap()).collect::<Vec<_>>();
         let (arguments, environment) = (own(&arguments), own(&environment));
         let arguments: Vec<&CStr> = arguments.iter().map(AsRef::as_ref).collect();
@@ -49,7 +49,7 @@ proptest! {
         prop_assert_eq!(text(&stack, value(15)), abi.platform());
         prop_assert_eq!((value(3), value(5), value(7), value(9), value(11), value(13), value(16)), (0x0804_8034, 3, 0xF7F0_0000, 0x0804_9000, 1, 2, 0x1234));
         prop_assert_eq!(word(abi, &stack, value(25)) & 0xFFFF_FFFF, 0x0707_0707);
-        prop_assert_eq!((value(4), auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
+        prop_assert_eq!((value(4), auxiliary.get(&51).copied()), match abi { Abi::I386 => (32, None), Abi::Arm64 => (56, Some(4720)), Abi::X64 => (56, Some(1040)) });
     }
 }
 

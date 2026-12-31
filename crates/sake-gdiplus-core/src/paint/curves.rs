@@ -3,7 +3,7 @@
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::path::ellipse_points;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{Nib, is_bezier, placed_nib, reached, stroke, traced};
+use sake_gdiplus_rules::stroke::{Nib, is_bezier, placed_nib, reached, spent, stroke_to, traced};
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, Extent, GpGraphics, GpPath, GpPen};
@@ -38,13 +38,13 @@ impl Curve {
         let curved = self.nodes.iter().any(|&(_, kind)| is_bezier(kind));
         let placed = placed_nib(nib, &world);
         let nib = Nib { opaque: placed.opaque && !curved, ..placed };
-        let places = segments.into_iter().map(|ends| (stroke(ends, nib, (Real::ONE, smoothing), canvas.size), reached(ends, nib, Real::ONE)));
+        let places = spent(segments).into_iter().map(|(ends, cut)| (stroke_to(ends, nib, (Real::ONE, smoothing, cut), canvas.size), reached(ends, nib, Real::ONE)));
         lay(state, &canvas, color, places.collect())
     }
 }
 
 /// ペンの呼び出しの、描く先かペンが NULL か。
-fn curve(graphics: u32, pen: u32, nodes: impl IntoIterator<Item = (Point, u8)>) -> Result<Order, Status> {
+pub(super) fn curve(graphics: u32, pen: u32, nodes: impl IntoIterator<Item = (Point, u8)>) -> Result<Order, Status> {
     if graphics == 0 || pen == 0 {
         return Err(Status::InvalidParameter);
     }

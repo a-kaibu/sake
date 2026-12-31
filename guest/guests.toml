@@ -6385,6 +6385,11 @@ about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3
 golden = true
 
 [[guest]]
+name = "d3d8cubeaniso"
+about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 のゲスト (`guest/d3d8cubeaniso.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6772,6 +6777,11 @@ golden = true
 [[guest]]
 name = "d3d9flow"
 about = "シェーダーの分岐の命令を、検査と CreateVertexShader・CreatePixelShader に渡すゲスト (`guest/d3d9flow.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm3"
+about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3.c`)。"
 golden = true
 
 [[guest]]
@@ -7613,6 +7623,19 @@ golden = true
 [[guest]]
 name = "x64dispcfg"
 about = "guest/dispcfg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "dcex"
+about = "GetDCEx の旗と領域のゲスト (`guest/dcex.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dcex"
+about = "guest/dcex.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10501,6 +10524,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dtransfer"
+about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -11061,6 +11090,14 @@ safeseh = false
 [[guest]]
 name = "dwmatch"
 about = "DirectWrite の 13 の家族から、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwmatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwblank"
+about = "DirectWrite で太く模倣した書体の空白の送りのゲスト (`guest/dwblank.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -15307,6 +15344,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6ncol"
+about = "Direct3D 6 の法線と色の両方を持つ頂点の光のゲスト (`guest/d3d6ncol.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6shine"
 about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
 golden = true
@@ -16003,6 +16046,12 @@ golden = true
 name = "uxdark"
 about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "sheethelp"
+about = "comctl32 の PropertySheetA の、題名の形、右上の疑問符、ヘルプのボタンを問うゲスト (`guest/sheethelp.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "sheetinit"
@@ -17837,8 +17886,37 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shellmask"
+about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shellmask"
+about = "ShellExecuteExA の構造体の形の x64 のゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdiparc"
 about = "GDI+ の道への円弧と扇形"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippie"
+about = "GDI+ の弧と扇形の枠線と扇形の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipjoin"
+about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
 golden = true
 codepage = 1252
 behaviors = "none"

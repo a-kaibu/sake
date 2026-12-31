@@ -384,10 +384,10 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
-    /// - 後: ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 後: 描ける範囲 `system` (ウィンドウの左上の座標。`None` なら全体) の、ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows) @test(sake::guests dcex::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
-    pub fn whole_dc(&mut self, hwnd: Hwnd) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Frame(hwnd), None);
+    pub fn whole_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Frame(hwnd), system);
         self.insert(Object::Dc(dc))
     }
 
