@@ -16842,6 +16842,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxapply"
+about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
@@ -16873,5 +16881,11 @@ codepage = 1252
 [[guest]]
 name = "wicgifmeta"
 about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifdemand"
+about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
 golden = true
 codepage = 1252

@@ -84,7 +84,7 @@ fn jfif(body: &[u8]) -> Entry {
         Value::Blob(small.to_vec()),
     ];
     let items = (0..).zip(values).map(|(number, value)| Item { name: Name::Number(number), value }).collect();
-    Entry::Block(Rc::new(Block { kind: Kind::App0, items, broken: false }))
+    Entry::Block(Rc::new(Block { kind: Kind::App0, items, broken: false, unread: None }))
 }
 
 /// 量子化の表の塊から、0 番と 1 番の表を拾う。

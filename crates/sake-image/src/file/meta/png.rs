@@ -118,7 +118,7 @@ fn texts(body: &[u8]) -> Entry {
     {
         items.push(Item { name: Name::Text(key), value: Value::Text(text(value)) });
     }
-    Entry::Block(Rc::new(Block { kind: Kind::Text, items, broken: value.is_none() }))
+    Entry::Block(Rc::new(Block { kind: Kind::Text, items, broken: value.is_none(), unread: None }))
 }
 
 /// tIME。
@@ -210,7 +210,7 @@ fn international(body: &[u8]) -> Entry {
         ("LanguageTag", Value::Text(language)),
         ("TranslatedKeyword", Value::Wide(translated)),
         ("TextEntry", Value::Wide(text)),
-        ("xmp", Value::Block(Rc::new(Block { kind: Kind::Xmp, items: Vec::new(), broken: false }))),
+        ("xmp", Value::Block(Rc::new(Block { kind: Kind::Xmp, items: Vec::new(), broken: false, unread: None }))),
     ])
 }
 

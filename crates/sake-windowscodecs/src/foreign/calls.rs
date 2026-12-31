@@ -12,12 +12,21 @@ use sake_winapi::invoke::{Argument, Invoke};
 /// - 後: 呼び出しの答え @test(sake::guests wicguestbmp::the_default_host_matches_windows) @test(sake::guests wicguestpal::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼び出しの続きを積むために借りる
 pub(crate) fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, invoke: Invoke, next: &crate::Next) -> Reply {
-    let args = invoke.args.into_iter().map(|argument| match argument {
-        Argument::Value(value) => Arg::Value(value),
-        Argument::LongPtr(value) => Arg::Exact(value),
-        Argument::Block(bytes) => Arg::Block(bytes),
-    });
-    sake::win::leaf::call(ctx, invoke.target, args.collect(), next)
+    sake::win::leaf::call(ctx, invoke.target, passed(invoke.args), next)
+}
+
+/// 頼みの引数を呼び出しの引数にする。
+///
+/// # 契約
+/// - 後: 同じ並び @test(sake::guests wicguestbmp::the_default_host_matches_windows) @test(sake::guests wicgifdemand::the_default_host_matches_windows)
+pub(crate) fn passed(args: Vec<Argument>) -> Vec<Arg> {
+    args.into_iter()
+        .map(|argument| match argument {
+            Argument::Value(value) => Arg::Value(value),
+            Argument::LongPtr(value) => Arg::Exact(value),
+            Argument::Block(bytes) => Arg::Block(bytes),
+        })
+        .collect()
 }
 
 /// ゲストの呼び出しの頼み `invoke` を、戻ったら `step` を続けて呼ぶ。
