@@ -4,6 +4,7 @@ use crate::errno::Errno;
 
 pub mod msg;
 pub mod sem;
+pub mod shm;
 mod record;
 mod table;
 #[cfg(test)]
@@ -19,6 +20,8 @@ pub struct Namespace {
     pub messages: msg::Queues,
     /// セマフォの組。
     pub semaphores: sem::Queues,
+    /// 共有メモリの組。
+    pub segments: shm::Segments,
 }
 
 impl Namespace {

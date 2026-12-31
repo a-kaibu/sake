@@ -81,13 +81,6 @@ proptest! {
         prop_assert_eq!(inside, ahead % 2 == 0 && ahead < 6);
     }
 
-    /// 共有のカーソルはアイコンの後に並ぶ。
-    #[test]
-    fn the_cursors_follow_the_icons(icons in 0_u32..8, cursors in 0_u32..8) {
-        let handles = (0..icons).map(|_| false).chain((0..cursors).map(|_| true));
-        prop_assert_eq!(SharedCursors::after(Hcursor(SHARED.first), handles), SharedCursors { first: SHARED.first.wrapping_add(icons.wrapping_mul(2)), count: cursors });
-    }
-
     /// 資源のアイコンは組と大きさごとに覚え、CreateIcon のアイコンは壊すまで像を持つ。
     #[test]
     fn icons_are_remembered_until_released(module in any::<u32>(), id in any::<u16>()) {

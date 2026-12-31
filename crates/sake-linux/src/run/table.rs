@@ -63,6 +63,8 @@ pub(super) enum Lease {
 pub(super) struct Leaving<'a> {
     /// スレッドの番号。
     pub(super) thread: u32,
+    /// プロセスの番号。
+    pub(super) process: u32,
     /// メモリのアドレス空間。
     pub(super) space: ProcessId,
     /// kome のスレッド。
@@ -75,8 +77,8 @@ pub(super) struct Leaving<'a> {
 
 impl<C> Strand<C> {
     /// このスレッド `thread` がメモリを手放すのに要るもの。
-    pub(super) const fn leaving<'a>(&'a mut self, thread: u32, account: &'a mut Account) -> Leaving<'a> {
-        Leaving { thread, space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account }
+    pub(super) const fn leaving<'a>(&'a mut self, thread: u32, process: u32, account: &'a mut Account) -> Leaving<'a> {
+        Leaving { thread, process, space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account }
     }
 }
 
@@ -98,7 +100,7 @@ impl<C> Task<C> {
 
     /// このスレッドがメモリを手放すのに要るもの。
     pub(super) const fn leaving(&mut self) -> Leaving<'_> {
-        Leaving { thread: self.thread, space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account: &mut self.process.account }
+        Leaving { thread: self.thread, process: self.process.number(), space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account: &mut self.process.account }
     }
 
     /// このスレッドとプロセスの帳簿に、使った量 `used` を足す。

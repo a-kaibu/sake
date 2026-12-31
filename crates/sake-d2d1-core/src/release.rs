@@ -17,7 +17,7 @@ mod rebinding;
 #[cfg(test)]
 mod tests;
 
-pub use rebinding::{Rebinding, SetBitmap, Swapping};
+pub use rebinding::{Rebinding, SetBitmap, SetInput, Swapping};
 
 /// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
 pub const SHARED_DEVICE_REFS: usize = 2;

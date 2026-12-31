@@ -39,6 +39,15 @@ impl<M: Target> Writer<'_, M> {
                 self.op(un(op));
             }
             // Wasm のシフトも、量を欄のビットの数で割った余りだけずらす。
+            Packed::Fused(size, values) => {
+                for V128(value) in values {
+                    self.value(value);
+                }
+                self.op(match size {
+                    Size::Single => I::F32x4RelaxedMadd,
+                    Size::Double => I::F64x2RelaxedMadd,
+                });
+            }
             Packed::Shift(op, width, V128(a), by) => {
                 self.value(a);
                 self.value(by);

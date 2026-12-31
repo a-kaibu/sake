@@ -68,10 +68,27 @@ IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
 #define SW_SHOWDEFAULT 10
+#ifndef SHOW_COMMAND
+#define SHOW_COMMAND SW_SHOWDEFAULT
+#endif
+/* 見せた後に取り出すメッセージの上限。 */
+#ifndef PEEK_LIMIT
+#define PEEK_LIMIT 40
+#endif
 #define MF_BYPOSITION 0x0400u
 #define BLACK_BRUSH 4
 
 static int depth;
+/* 前面を取れるかは前に動いたプロセスで変わる。1 で作ると、それで変わるメッセージ (WM_NCACTIVATE、メニューの行を描く 3 つ、
+ * IME の知らせ) と、壊すときのメッセージを書かない。 */
+#ifndef ANY_FOREGROUND
+#define ANY_FOREGROUND 0
+#endif
+static int destroying;
+
+static int with_foreground(UINT msg) {
+    return destroying || msg == 0x0086u || (msg >= 0x0091u && msg <= 0x0093u) || msg == 0x0282u;
+}
 static HICON class_icon;
 static int in_create;
 static HMENU created;
@@ -123,7 +140,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         SetMenu(hwnd, created);
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
-    if (in_create || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
+    if (in_create || (ANY_FOREGROUND && with_foreground(msg)) || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -270,7 +287,7 @@ void entry(void) {
     put("show.call\r\n");
     SetLastError(MARK);
     depth++;
-    done = ShowWindow(window, SW_SHOWDEFAULT);
+    done = ShowWindow(window, SHOW_COMMAND);
     depth--;
     put_value("show", (DWORD)done);
     put_value(" error", GetLastError());
@@ -283,7 +300,7 @@ void entry(void) {
     put_value("update", (DWORD)done);
     put_value(" error", GetLastError());
     put("\r\n");
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+    for (i = 0; i < PEEK_LIMIT && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
         if (msg.message < 0xC000u) {
             put_value("peek", msg.message);
             put_value(" same", msg.hwnd == window);
@@ -307,6 +324,7 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     put("destroy.call\r\n");
+    destroying = 1;
     SetLastError(MARK);
     done = DestroyWindow(window);
     put_value("destroy", (DWORD)done);

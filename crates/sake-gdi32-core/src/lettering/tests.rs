@@ -3,13 +3,17 @@
 use proptest::prelude::*;
 use sake_font::strike::StrikeError;
 use sake_font::sysface::FontFile;
-use sake_winapi::step::Halt;
+use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::guest::Guest;
+use sake_winapi::step::{Answer, Halt};
 
-use super::{Lettering, is_no_dc, is_stock, source, system_halt};
+use super::{Lettered, Lettering, is_no_dc, is_stock, source, system_halt};
 use crate::dc::Hgdi;
 use crate::logfont::Font;
 use crate::memfonts::Registered;
-use crate::state::DcState;
+use crate::state::{Bitmap, DcState};
+use crate::stockraster::Raster;
+use crate::testing::Placed;
 use crate::typeface::system::SystemError;
 
 /// 生きたオブジェクトの番号だけを持つ、DC の無い表。
@@ -40,7 +44,21 @@ impl Lettering for Bare {
         &[]
     }
 
+    fn raster(&self, _: Hgdi) -> Option<&Raster> {
+        None
+    }
+
+    fn bitmap(&self, _: Hgdi) -> Option<&Bitmap> {
+        None
+    }
+
     fn used(&mut self, _: Hgdi) {}
+}
+
+/// DC の無い表を借りた処理の答えの値。
+pub(crate) fn asked(live: u32, call: impl FnOnce(Lettered<'_>) -> Result<Answer, Halt>) -> Option<u32> {
+    let (mut fonts, mut memory) = (Bare(live), Placed::default());
+    call(Lettered { fonts: &mut fonts, guest: Guest::sole(&mut memory), code_page: CodePage::Western }).ok().map(|answer| answer.value)
 }
 
 proptest! {

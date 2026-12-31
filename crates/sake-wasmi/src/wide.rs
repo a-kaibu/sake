@@ -1,5 +1,6 @@
 //! 64 ビットのブロック ([`sake_wasm::wide`]) の wasmi の実行器。
 
+use sake_wasm::fusion::MultiplyAdd;
 use core::marker::PhantomData;
 
 use sake_guestmem::WidePage;
@@ -76,6 +77,20 @@ impl<I: Arch> Wasmi<I> {
     }
 }
 
+/// 確かめる module ([`sake_wasm::fusion::module`]) を、ブロックと同じ既定の設定の wasmi で呼んだ答え。
+///
+/// # 契約
+/// - 拒む: wasmi が読み込めないか呼べなければ `None`
+/// - 後: module の export の答え @test(wasmi_multiply_adds_fuse)
+fn probe() -> Option<i32> {
+    let engine = wasmi::Engine::default();
+    let module = wasmi::Module::new(&engine, sake_wasm::fusion::module()).ok()?;
+    let mut store = wasmi::Store::new(&engine, ());
+    let instance = Linker::new(&engine).instantiate_and_start(&mut store, &module).ok()?;
+    let fused = instance.get_typed_func::<(), i32>(&store, sake_wasm::fusion::EXPORT).ok()?;
+    fused.call(&mut store, ()).ok()
+}
+
 impl<I> RegionSource for Wasmi<I> {
     type Region = WasmiRegion;
 
@@ -116,6 +131,11 @@ impl<I> Loader<Addr64> for Wasmi<I> {
 impl<I: Arch> Engine<I> for Wasmi<I> {
     /// 実行器ごとに別の記憶を持つ。
     const SHARES_GUEST: bool = false;
+
+    fn multiply_add(&mut self) -> MultiplyAdd {
+        // 読み込めない module は、確かめられていないとする。
+        probe().map_or(MultiplyAdd::Unproven, MultiplyAdd::answered)
+    }
 
     #[flux_rs::spec(fn<B>(&mut Self, &Block, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<Called, Failure>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &Block, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<Called, Failure> {

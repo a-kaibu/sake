@@ -1,3 +1,4 @@
+use sake_winapi::portable::WordOut;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::alloc::{Heap, Heaped};
@@ -56,7 +57,7 @@ proptest! {
         let mut memory = memory();
         let old = if held { BLOCK.wrapping_add(4) } else { 0 };
         Guest::sole(&mut memory).write(Va::new(PLACE), &old.to_le_bytes()).unwrap();
-        let args = (Va::new(PLACE), Va::new(0), DataLength(length));
+        let args = (WordOut::narrow(Va::new(PLACE)), Va::new(0), DataLength(length));
         let (ask, answer) = answered::<SysReAllocStringLen>(&mut memory, args, Heaped::Block(Some(BLOCK)), |memory| Guest::sole(memory));
         let size = length.checked_mul(2).and_then(|bytes| bytes.checked_add(6)).unwrap();
         let expected = if held { Heap::Resize { block: BLOCK, size } } else { Heap::Take(size) };

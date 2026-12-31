@@ -13,12 +13,14 @@ use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
 use crate::stray::{Strays, missing};
-use crate::styles::WS_MAXIMIZE;
+use crate::styles::{WS_MAXIMIZE, WS_MINIMIZE};
 use crate::window::Family;
 use crate::windows::Windows;
 
 /// SW_SHOWNORMAL。
 pub const SW_SHOWNORMAL: u32 = 1;
+/// SW_HIDE。
+const SW_HIDE: u32 = 0;
 /// SW_SHOWMINIMIZED。
 pub const SW_SHOWMINIMIZED: u32 = 2;
 /// 最小化したウィンドウの左上 (横も縦も)。
@@ -123,13 +125,13 @@ fn refused(case: User32Case) -> Halt {
 ///
 /// # Errors
 ///
-/// 子か隠れたウィンドウ、最大化したウィンドウ、length が 44 でないか読み書きできない WINDOWPLACEMENT、[`missing`] の拒むもの。
+/// 子のウィンドウ、最大化したウィンドウ、length が 44 でないか読み書きできない WINDOWPLACEMENT、[`missing`] の拒むもの。
 ///
 /// # 契約
-/// - 後: [`placement`] の 11 語を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(a_placement_is_written_for_a_shown_window) @test(sake::guests minimize::the_default_host_matches_windows)
+/// - 後: [`placement`] の 11 語を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(a_placement_is_written_for_a_top_window) @test(sake::guests placehidden::the_default_host_matches_windows)
 pub fn get_window_placement(mut view: View<'_>, (hwnd, out): (Hwnd, Va)) -> Result<Answer, Halt> {
     let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, FALSE) };
-    if !window.visible() || !matches!(window.family, Family::Top | Family::Owned { .. }) {
+    if !matches!(window.family, Family::Top | Family::Owned { .. }) {
         return Err(refused(User32Case::PlacementOtherWindow));
     }
     if window.style & WS_MAXIMIZE != 0 {
@@ -142,4 +144,56 @@ pub fn get_window_placement(mut view: View<'_>, (hwnd, out): (Hwnd, Va)) -> Resu
     let bytes: Vec<u8> = placement(view.iconics.parked(hwnd), window).iter().flat_map(|word| word.to_le_bytes()).collect();
     view.guest.write(out, &bytes).map_err(|_| refused(User32Case::PlacementShape))?;
     Ok(Answer::new(TRUE))
+}
+
+/// SetWindowPlacement に渡された WINDOWPLACEMENT の、length の後の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// flags。
+    pub flags: u32,
+    /// showCmd。
+    pub show: u32,
+    /// ptMinPosition と ptMaxPosition。
+    pub ends: [u32; 4],
+    /// rcNormalPosition。
+    pub normal: Rect<i32>,
+}
+
+/// SetWindowPlacement で置くウィンドウ。
+#[derive(Clone, Copy, Debug)]
+pub struct Placed<'a> {
+    /// ウィンドウの表。
+    pub windows: &'a Windows,
+    /// ハンドル。
+    pub hwnd: Hwnd,
+}
+
+/// 置き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placing {
+    /// 移す長方形 (左、上、幅、高さ)。
+    pub given: [i32; 4],
+    /// 移した後で SW_SHOWNORMAL と同じに見せる。
+    pub show: bool,
+}
+
+/// 見えない最上位のウィンドウを置く形。MoveWindow と同じに移し、SW_SHOWNORMAL なら続けて ShowWindow と同じに見せる
+/// (guest/placeset.golden)。
+///
+/// # Errors
+///
+/// 無いウィンドウ、子か見えるか最大化か最小化したウィンドウ、flags か最小化と最大化の位置のある指定、SW_HIDE と SW_SHOWNORMAL の
+/// 他の showCmd は、測っていない `PlacementOtherWindow`。
+///
+/// # 契約
+/// - 後: 上の通り @test(only_a_hidden_top_window_takes_a_placement)
+pub fn hidden_target(Placed { windows, hwnd }: Placed<'_>, Asked { flags, show, ends, normal }: Asked) -> Result<Placing, User32Case> {
+    let window = windows.get(&hwnd).ok_or(User32Case::PlacementOtherWindow)?;
+    let top = matches!(window.family, Family::Top | Family::Owned { .. });
+    let asked = show == SW_HIDE || show == SW_SHOWNORMAL;
+    if !top || window.visible() || window.style & (WS_MAXIMIZE | WS_MINIMIZE) != 0 || flags != 0 || !asked || ends != [u32::MAX; 4] {
+        return Err(User32Case::PlacementOtherWindow);
+    }
+    let Rect { left, top, right, bottom } = normal;
+    Ok(Placing { given: [left, top, right.wrapping_sub(left), bottom.wrapping_sub(top)], show: show == SW_SHOWNORMAL })
 }

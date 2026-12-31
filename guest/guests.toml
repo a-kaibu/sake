@@ -9570,6 +9570,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "placehidden"
+about = "見せていないウィンドウの GetWindowPlacement を問うゲスト (`guest/placehidden.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "placeset"
+about = "隠れたウィンドウへの SetWindowPlacement を問うゲスト (`guest/placeset.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "showmenunormal"
+about = "隠れたメニューつきのウィンドウへの ShowWindow(SW_SHOWNORMAL) を確かめるゲスト (`guest/showmenunormal.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -10297,6 +10318,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2deffect"
+about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
 exit = 42
 
@@ -12501,6 +12528,14 @@ codepage = 1252
 name = "varbstr"
 about = "oleaut32 の BSTR を作る関数 (VarBstrCat・VarBstrFromBool・VarBstrFromR8) のゲスト (`guest/varbstr.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64oautstr"
+about = "x64 の oleaut32 の文字列の置き場所と VARIANT を受ける関数のゲスト (`guest/x64oautstr.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -15700,6 +15735,12 @@ codepage = 1252
 [[guest]]
 name = "sheetpages"
 about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetres"
+about = "comctl32 の PropertySheetA の、資源のひな形のページと旗の少ないページを問うゲスト (`guest/sheetres.c`)。"
 golden = true
 codepage = 1252
 

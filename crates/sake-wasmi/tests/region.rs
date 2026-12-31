@@ -27,3 +27,12 @@ mod region {
         starts_with_zeros(&mut sake_wasmi::wide::Wasmi::<X64>::new().unwrap());
     }
 }
+
+/// wasmi の積和は一度だけ丸める (確かめる module が 1 を返す)。
+#[test]
+fn wasmi_multiply_adds_fuse() {
+    use sake_wasm::fusion::MultiplyAdd;
+    use sake_wasm::wide::dispatch::Engine;
+    let mut engine = sake_wasmi::wide::Wasmi::<sake_ssa::arm64::Arm64>::new().unwrap();
+    assert_eq!(engine.multiply_add(), MultiplyAdd::Once);
+}
