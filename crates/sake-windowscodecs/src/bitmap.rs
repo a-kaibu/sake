@@ -27,7 +27,7 @@ use super::needs;
 use super::objects::{Halt, Object, drop_reference, made, object, object_mut, read_many, releasing, replied, write, counting, carried as carried_on};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::aligned;
-use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
+use sake_windowscodecs_core::grid::{Grid, end_column};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, Rows, CopyPalette, CopyPixels, sourced};

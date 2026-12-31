@@ -36,3 +36,16 @@ proptest! {
         prop_assert_eq!(lock.bitmap(), source);
     }
 }
+
+proptest! {
+    #[test]
+    fn held_rows_are_packed(width in 1_u32..4, height in 1_u32..4, pad in 0_u32..5, fill in any::<u8>()) {
+        const AT: u32 = 0x1000;
+        let stride = width.saturating_mul(4).saturating_add(pad);
+        let mut memory: sake_ordered::BTreeMap<u32, u8> = (AT..AT.saturating_add(stride.saturating_mul(height))).map(|at| (at, fill)).collect();
+        let rect = sake_image::Rect { x: 0, y: 0, size: Size { width, height } };
+        let rows = held_rows(&mut crate::testing::guest(&mut memory), Held { at: AT, stride }, Format::Bgra32, rect);
+        let len = usize::try_from(width.saturating_mul(4).saturating_mul(height)).unwrap();
+        prop_assert_eq!(rows.map(|rows| rows.bytes), Ok(vec![fill; len]));
+    }
+}
