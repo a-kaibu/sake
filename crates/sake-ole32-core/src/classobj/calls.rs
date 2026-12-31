@@ -8,6 +8,7 @@
 //!   CoCreateInstance ([`crate::activate`]) は IClassFactory を取り出し、CreateInstance を呼んでから、取り出したものを Release する。
 //! - ほかのプロセスへの取り出しは COM の代理を通る (測っていない)。登録と別のスレッドからの呼び出しも測っていない。
 
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{Flags, Number, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -146,7 +147,7 @@ fn obtain(state: &mut Registry<'_>, (clsid, context, server, iid, out): (Va, Val
             WinError::INVALID_PARAMETER
         }
         Context::InProcess => {
-            if let Some(flow) = take(state, &class, Wanted::Object(Instance { iid, out }))? {
+            if let Some(flow) = take(state, &class, Wanted::Object(Instance { iid, out: WordOut::narrow(out) }))? {
                 return Ok(flow);
             }
             refuse_proxy(state, &class, context)?;

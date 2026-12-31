@@ -8,6 +8,7 @@ use crate::abi::Abi;
 use crate::calls::{self, Kind, Interruption, Request, SchedulerCall, Service, Sharing};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
+use crate::groups;
 use sake_linux_core::affinity;
 use sake_linux_core::priority::{self, Niceness, Which};
 use sake_linux_core::ioprio::{self, IoPriority};
@@ -46,12 +47,15 @@ impl<M: Machine> Processes<M> {
         {
             disk.files.keep(source, text).map_err(broken)?;
         }
+        // (後ろのグループの端末の読み書きの判断に要る)
+        task.process.orphaned = disk.files.controlling_terminal().is_some() && groups::orphaned(&self.members_alive(Some(task.process.member())), task.process.member().group);
         let mut memory = memories.of(task.placed.process)?;
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
             Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
+        self.deliver_raised(Some(task), disk);
         if !others {
             self.load.advance(Passed { now: host.now().nanos(), active: 0 });
         }
@@ -93,7 +97,7 @@ impl<M: Machine> Processes<M> {
                 let value = if Self::informed(memories, task, at, None)? { failure(errno) } else { failure(Errno::BadAddress) };
                 return Self::answer(memories, task, value);
             }
-            calls::Outcome::Jobs(wanted) => match self.jobs(task, wanted) {
+            calls::Outcome::Jobs(wanted) => match self.jobs(task, disk, wanted) {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },

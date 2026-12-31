@@ -4,7 +4,8 @@ use sake_geom::Point;
 use sake_winapi::step::{Halt, Step};
 
 use super::super::flow::{Action, Fold};
-use super::super::metrics::{dragged, hit};
+use super::super::drag::dragged;
+use super::super::metrics::hit;
 use super::super::{Declared, EXPANDED};
 use super::{After, Call, Facts, Forward, Message, Next, Replied, Running, Stepped, View, client, done, held, measured, notify, refused};
 use super::press::{Press, RIGHT_DOWN, Stage};

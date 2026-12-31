@@ -30,10 +30,6 @@ pub enum Request {
     Exclude(bool),
     /// `TIOCGEXCL`。
     Excluded,
-    /// `TIOCGPGRP`。
-    Foreground,
-    /// `TIOCSPGRP`・`TIOCNOTTY`・`TIOCGSID`: 制御端末でない。
-    NotControlling,
     /// `TIOCOUTQ`。
     Unsent,
     /// `TIOCSTI`: 制御端末でなく特権も無い。
@@ -92,8 +88,6 @@ pub const fn request(command: u32) -> Option<Request> {
         0x540B => Request::Flush,
         0x540C => Request::Exclude(true),
         0x540D => Request::Exclude(false),
-        0x540F => Request::Foreground,
-        0x5410 | 0x5422 | 0x5429 => Request::NotControlling,
         0x5411 => Request::Unsent,
         0x5412 => Request::Stuff,
         0x5413 => Request::Window,
@@ -127,7 +121,7 @@ impl Request {
             Request::SetSettings(layout, _) => layout.size(),
             Request::SetWindow => 8,
             Request::SetCarrier | Request::SetDiscipline | Request::SetPacket | Request::SetLock => 4,
-            Request::Settings(_) | Request::Break | Request::Flow | Request::Flush | Request::Exclude(_) | Request::Excluded | Request::Foreground | Request::NotControlling | Request::Unsent | Request::Stuff
+            Request::Settings(_) | Request::Break | Request::Flow | Request::Flush | Request::Exclude(_) | Request::Excluded | Request::Unsent | Request::Stuff
             | Request::Carrier | Request::Discipline | Request::Window | Request::Waiting | Request::Packet | Request::Number | Request::Device | Request::Lock | Request::Signal => 0,
         }
     }
@@ -177,12 +171,6 @@ impl Request {
             }),
             Request::Exclude(exclusive) => pseudo.set_exclusive(end, exclusive),
             Request::Excluded => return Ok(word(u32::from(pseudo.exclusive(end)))),
-            // (制御端末でないので、従属側では読めない。元側には前面のプロセスグループが無い)
-            Request::Foreground => {
-                master()?;
-                return Ok(word(0));
-            }
-            Request::NotControlling => return Err(Errno::NotTerminal),
             Request::Stuff => return Err(Errno::NotPermitted),
             Request::Carrier => return Ok(word(u32::from(pseudo.termios().carrier_ignored()))),
             Request::SetCarrier => {

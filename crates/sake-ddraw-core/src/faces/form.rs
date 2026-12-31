@@ -1,7 +1,7 @@
 //! 記述の形。
 
 /// モードの記述の形: DirectDraw 4 からの DDSURFACEDESC2 と、2 までの DDSURFACEDESC。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum DescForm {
     /// 0x7c バイト。
     Second,

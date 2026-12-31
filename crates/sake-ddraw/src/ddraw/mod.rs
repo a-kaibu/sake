@@ -20,7 +20,7 @@ pub(crate) mod drivers;
 mod make;
 pub(crate) mod faces;
 mod lineup;
-pub(crate) mod modes;
+pub(crate) 
 mod needs;
 pub mod d3d;
 use sake_ddraw_core::wire as desc;

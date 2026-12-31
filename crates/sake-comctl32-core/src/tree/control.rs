@@ -38,6 +38,8 @@ pub struct Control {
     pub tree: Tree,
     /// 項目の名前を描く書体。
     pub font: u32,
+    /// 木が自分で作った書体。WM_SETFONT の 0 で戻り、窓と共に消す。
+    made: u32,
     /// 親。
     parent: Hwnd,
     /// 打って探している文字列。
@@ -152,7 +154,7 @@ impl Operation for TreeProc {
         let View { trees, mut guest } = state;
         let settled = match &next {
             Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message, _) | Next::Displayed(message, _) | Next::Listed(message) => Some(message.hwnd),
-            Next::Answer(hwnd, _) | Next::Refit(hwnd, _) => Some(*hwnd),
+            Next::Answer(hwnd, _) | Next::Refit(hwnd, _) | Next::Sized(hwnd) | Next::Remade(hwnd) | Next::Replaced(hwnd) => Some(*hwnd),
             Next::Resumed(running, _) => Some(running.hwnd),
             Next::Mouse(press) => Some(press.hwnd()),
             Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) | Next::Cue(_) => None,
@@ -174,6 +176,9 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
         match (next, reply) {
             (Next::Start(message), Replied::Facts(Some(facts))) => messages::handle(state, message, facts),
             (Next::Fonted(hwnd), Replied::Value(font)) => messages::fonted(state, hwnd, font),
+            (Next::Sized(hwnd), Replied::Value(tall)) => messages::sized(state, hwnd, tall.cast_signed()),
+            (Next::Remade(hwnd), Replied::Value(font)) => messages::remade(state, hwnd, font),
+            (Next::Replaced(hwnd), _) => messages::measure_font(state, hwnd),
             (Next::Formatted, Replied::Value(format)) => messages::formatted(format),
             (Next::Listed(message), Replied::Value(packed)) => items::listed(state, message, packed),
             (Next::Refit(hwnd, old), Replied::Facts(Some(facts))) => messages::finish(held(state.trees, hwnd)?, hwnd, facts, old),

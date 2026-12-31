@@ -114,12 +114,17 @@ impl<M: Machine> Processes<M> {
         };
         self.tasks.remove(pid);
         let attached = self.attached_groups(Some(task.process.member()));
+        // (終わるセッションの長は、制御端末を手放す)
+        if pid == task.process.member().session {
+            disk.files.disband_terminal(sake_files::Ending::Exited);
+        }
         let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
         }
         self.orphan(disk, pid)?;
         self.hang_up(&attached);
+        self.deliver_raised(None, disk);
         if pid == self.first {
             self.ended = Some(end);
             return Ok(());

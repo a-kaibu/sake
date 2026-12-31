@@ -16,9 +16,12 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+extern crate alloc;
+
 pub mod alu;
 pub mod context;
 pub mod decode;
+mod decoded;
 pub mod exec;
 pub mod inst;
 #[cfg(kani)]

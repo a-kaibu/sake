@@ -11,6 +11,5 @@ pub(in crate::ddraw) const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
 
 /// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
-pub(in crate::ddraw) use sake_ddraw_core::creation::{DDSD_HEIGHT, DDSD_WIDTH};
 pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOTFOUND, E_INVALIDARG};
 pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOPALETTEATTACHED};
