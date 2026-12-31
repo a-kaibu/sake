@@ -152,7 +152,7 @@ impl Limits {
 
     /// スタックの今の上限。
     #[must_use]
-    pub fn stack(&self) -> StackLimit {
+    pub const fn stack(&self) -> StackLimit {
         let [_, _, _, stack, ..] = self.0;
         StackLimit(stack.soft)
     }
