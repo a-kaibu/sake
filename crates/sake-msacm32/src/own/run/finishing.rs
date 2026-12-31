@@ -44,7 +44,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             if let Operation::Add { serial, out, .. } = operation {
                 let id = sake_msacm32_core::state::handles::id(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
                 ctx.dll_mut().handles.enlist(serial, added);
-                put(ctx, api, out, id)?;
+                abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(id)).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             }
             NOERROR
         }
@@ -57,10 +57,10 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             NOERROR
         }
         Done::Described(block) => {
-            let Operation::Details { local, out, size, kind, .. } = operation else { return Err(state("説明を聞かない手順")) };
+            let Operation::Details { whom, local, out, size, kind } = operation else { return Err(state("説明を聞かない手順")) };
             let support = word(&block, SUPPORT_AT) | local;
             let block = with_word(with_word(block, SUPPORT_AT, support), 0, size);
-            let told = described(ctx.view().core.code_page, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+            let told = described(ctx.view().core.code_page, block, kind, whom.width).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
             let process = ctx.process();
             let (_, _, env) = ctx.parts();
             hand(&mut Guest::new(env, process), Va::new(out), told, size, kind).map_err(|halt| ended(api, halt))?

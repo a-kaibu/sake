@@ -9,7 +9,6 @@ use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::DriverDetailsAt;
-use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE};
@@ -102,10 +101,6 @@ impl<const WIDE: bool> Call for DetailsCall<WIDE> {
                 return answer(false, INVALFLAG);
             }
             let Some(size) = room(&mut view.guest, out, kind)? else { return answer(false, INVALPARAM) };
-            // 足せるのは 32 ビットのプログラムだけなので、駆動部へ聞くのは 32 ビットの呼び出しだけ。
-            if out.width() == Word::Wide {
-                return Err(Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の説明")));
-            }
             return Ok(Step::Ask(Drive(drivers::Operation::Details { whom, local, out: out.at().get(), size, kind }), ()));
         }
         let driver = handles.named(id.0);

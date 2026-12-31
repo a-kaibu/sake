@@ -106,6 +106,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
 fn arg(param: Param) -> Arg {
     match param {
         Param::Value(value) => Arg::Value(value),
+        Param::Signed(value) => Arg::Signed(value),
         Param::Block(bytes) => Arg::Block(bytes),
     }
 }

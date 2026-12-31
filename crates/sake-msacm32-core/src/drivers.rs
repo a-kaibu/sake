@@ -14,7 +14,7 @@ mod operation;
 #[cfg(test)]
 mod tests;
 
-pub use self::flow::{Beginning, FLAGS, GIVEN, KEPT, ROOM, Start, StreamHead};
+pub use self::flow::{Beginning, Start, StreamHead};
 pub use self::manage::{SUPPORT_AT, SUPPORT_CONVERTER, Suggestion};
 pub use self::operation::Operation;
 
@@ -98,7 +98,8 @@ pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             Done::Answer(NOERROR)
         }
         Operation::Details { whom, .. } => {
-            let asked = crate::script::block(&[manage::DETAILS_SIZE], host_len(manage::DETAILS_SIZE));
+            let size = crate::describe::driver::size(crate::describe::Text::Wide, whom.width);
+            let asked = crate::script::block(&[size], host_len(size));
             let told = script.show(*whom, crate::script::DETAILS, Shown { block: asked, second: 0 })?;
             if told.value == NOERROR { Done::Described(told.block) } else { Done::Answer(told.value) }
         }

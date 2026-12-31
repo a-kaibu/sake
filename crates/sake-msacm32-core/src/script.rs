@@ -6,6 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_mem::guest::le_bytes;
+use sake_winapi::word::Word;
 use crate::cases::Msacm32Case;
 
 #[cfg(kani)]
@@ -61,6 +62,8 @@ pub struct Whom {
     pub owner: u32,
     /// DRV_OPEN の答えた dwDriverId。
     pub instance: u32,
+    /// 足したプログラムの番地の幅。渡す構造体の形が決まる。
+    pub width: Word,
 }
 
 /// 値を渡す知らせの二つの引数。
@@ -86,6 +89,8 @@ pub struct Shown {
 pub enum Param {
     /// 値。
     Value(u32),
+    /// 番地の幅の符号つきの値。x64 の手続きへは符号を広げて渡す。
+    Signed(u32),
     /// 手続きが読み書きする中身の番地。
     Block(Vec<u8>),
 }

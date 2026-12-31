@@ -1,9 +1,9 @@
 //! 駆動部を足すことと外すこと (acmDriverAddA/W・acmDriverRemove)。知らせは駆動部の手順を頼む。決まりは Windows 実機
 //! (guest/acmuser.golden) で測った。
 
-use sake_winapi::args::{AcmHandle, Flags, Param};
+use sake_winapi::args::{AcmHandle, Flags, Hinstance, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::{HandleOut, LongPtr};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER};
@@ -52,27 +52,29 @@ pub enum AddCall<const WIDE: bool> {}
 
 impl<const WIDE: bool> Call for AddCall<WIDE> {
     type State<'a> = View<'a>;
-    type Args = (Va, Param, Va, Va, Flags);
+    type Args = (HandleOut, Hinstance, LongPtr, Number, Flags);
 
-    fn start(mut view: View<'_>, (out, instance, procedure, priority, flags): Self::Args) -> Result<Turn, Halt> {
-        if out.get() == 0 {
+    fn start(mut view: View<'_>, (out, instance, lparam, priority, flags): Self::Args) -> Result<Turn, Halt> {
+        if out.at().get() == 0 {
             return Ok(Step::Done(Answer::new(INVALPARAM)));
         }
         if !addable(flags.0) {
             return Ok(Step::Done(Answer::new(INVALFLAG)));
         }
-        put(&mut view.guest, out, &0u32.to_le_bytes())?;
+        put(&mut view.guest, out.at(), &out.encoded(0))?;
         let handles = view.handles;
         handles.loaded = true;
-        match (add_kind(flags.0), procedure.get()) {
-            (ADD_FUNCTION, 1..) if instance.0 != 0 && priority.get() == 0 => {}
+        // 手続きの番地は 4 GiB より下にある。
+        let procedure = u32::try_from(lparam.0).map_err(|_| Halt::Refused(Msacm32Case::UnmeasuredAdd.into()))?;
+        match (add_kind(flags.0), procedure) {
+            (ADD_FUNCTION, 1..) if instance.0 != 0 && priority.0 == 0 => {}
             (ADD_NAME, 0) => return quiet(NODRIVER),
             (ADD_NOTIFY, 0) => return quiet(INVALHANDLE),
             (ADD_NAME | ADD_NOTIFY | ADD_UNKNOWN, _) => return Err(Halt::Refused(Msacm32Case::UnmeasuredAdd.into())),
             _ => return quiet(INVALPARAM),
         }
         let global = flags.0 & ADD_GLOBAL != 0;
-        if handles.added.values().any(|added| added.whom.procedure == procedure.get() && added.global == global) {
+        if handles.added.values().any(|added| added.whom.procedure == procedure && added.global == global) {
             return quiet(ERROR);
         }
         if global && handles.globals.len() >= MOST_GLOBALS {
@@ -82,9 +84,9 @@ impl<const WIDE: bool> Call for AddCall<WIDE> {
         let others = handles.everyone();
         let module = Object::Module.handle(serial).ok_or(Halt::Refused(Msacm32Case::DriversRunOut.into()))?;
         handles.adds = serial.saturating_add(1);
-        let whom = Whom { procedure: procedure.get(), module, owner: instance.0, instance: 0 };
+        let whom = Whom { procedure, module, owner: instance.0, instance: 0, width: out.width() };
         let kind = if WIDE { Text::Wide } else { Text::Ansi };
-        Ok(Step::Ask(Drive(drivers::Operation::Add { serial, whom, global, others, out: out.get(), kind }), ()))
+        Ok(Step::Ask(Drive(drivers::Operation::Add { serial, whom, global, others, out, kind }), ()))
     }
 }
 

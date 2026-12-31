@@ -11,8 +11,8 @@ use sake::win::api::{Api, api};
 
 /// 駆動部を答える関数。
 pub static APIS: [Api; 14] = [
-    api!(Msacm32, "acmDriverAddA", narrow step(super::view::driven) adding::AddA, loads Unmeasured),
-    api!(Msacm32, "acmDriverAddW", narrow step(super::view::driven) adding::AddW, loads Unmeasured),
+    api!(Msacm32, "acmDriverAddA", step(super::view::driven) adding::AddA, loads Unmeasured),
+    api!(Msacm32, "acmDriverAddW", step(super::view::driven) adding::AddW, loads Unmeasured),
     api!(Msacm32, "acmDriverClose", step(super::view::driven) opening::Close),
     api!(Msacm32, "acmDriverDetailsA", step(super::view::described) describing::DetailsA, loads Unmeasured),
     api!(Msacm32, "acmDriverDetailsW", step(super::view::described) describing::DetailsW, loads Unmeasured),
