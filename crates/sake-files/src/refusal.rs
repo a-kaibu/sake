@@ -67,6 +67,8 @@ pub enum Refusal {
     Busy,
     /// 位置か大きさが表せない (`EOVERFLOW`)。
     Overflow,
+    /// 別の繋いだ所にまたがる (`EXDEV`)。
+    CrossDevice,
     /// この種類のものにはできない操作 (`ENOTSUP`)。
     NotSupported,
     /// 置き場所が足りない (`ENOSPC`)。
