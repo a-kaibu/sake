@@ -4,7 +4,8 @@
  * モードレスのダイアログを作る。
  *
  * 様式の組ごとに、AdjustWindowRectEx の答えと、隠れたウィンドウを作るときのメッセージ、様式、ウィンドウとクライアントの長方形を
- * 書く。終わりに同じ形のダイアログを DLGTEMPLATEEX から作る。
+ * 書く。終わりに同じ形のダイアログを DLGTEMPLATEEX から作る。DS_SETFOREGROUND (0x200) と WS_EX_TOOLWINDOW の有無を分けて、
+ * 作った後の活性のウィンドウも見る。
  */
 #include "out.h"
 #include "user.h"
@@ -15,6 +16,7 @@ IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD 
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
+IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template, HWND owner, DLGPROC proc, LPARAM param);
 
 static int logging;
@@ -94,8 +96,9 @@ static void shape(const char *name, DWORD style, DWORD ex_style) {
 }
 
 /* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg、ボタン一つと文字の無い静的な欄一つ) を作る。 */
-static void dialog(HWND owner) {
-    static unsigned short words[256];
+static void dialog(const char *name, HWND owner, unsigned short style, unsigned short ex_style) {
+    static unsigned int backing[128];
+    unsigned short *words = (unsigned short *)backing;
     static const char face[] = "MS Shell Dlg";
     static const char title[] = "Selected Tab";
     int at = 0, i;
@@ -104,9 +107,9 @@ static void dialog(HWND owner) {
     words[at++] = 0xFFFF;
     words[at++] = 0;
     words[at++] = 0;
-    words[at++] = 0x80;
+    words[at++] = ex_style;
     words[at++] = 0;
-    words[at++] = 0x0240;
+    words[at++] = style;
     words[at++] = 0x82CD;
     words[at++] = 1;
     words[at++] = 0;
@@ -145,11 +148,15 @@ static void dialog(HWND owner) {
     words[at++] = 'K';
     words[at++] = 0;
     words[at++] = 0;
-    put("dialog\r\n");
+    put(name);
+    put("\r\n");
     logging = 1;
     hwnd = CreateDialogIndirectParamA(GetModuleHandleA(NULL), words, owner, dialog_proc, 0);
     logging = 0;
-    report("dialog", hwnd);
+    report(name, hwnd);
+    put_value(" active dialog", GetActiveWindow() == hwnd);
+    put_value(" active owner", GetActiveWindow() == owner);
+    put("\r\n");
     DestroyWindow(hwnd);
 }
 
@@ -169,7 +176,9 @@ void entry(void) {
     shape("tool thick", 0x80040000u, 0x80u);
     shape("plain docking", 0x82CD0000u, 0);
     owner = CreateWindowExA(0, "SakeTool", "owner", 0x00CF0000u, 100, 100, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    dialog(owner);
+    dialog("dialog", owner, 0x0240, 0x80);
+    dialog("dialog no foreground", owner, 0x0040, 0x80);
+    dialog("dialog plain", owner, 0x0240, 0);
     put("toolframe: end\r\n");
     ExitProcess(42);
 }
