@@ -10,12 +10,35 @@ impl Wtf8 {
     #[must_use]
     pub fn code_points(&self) -> Vec<CodePoint> {
         let mut codes = Vec::with_capacity(self.0.len());
-        let mut rest = self.0.as_slice();
-        while let Some((code, after)) = next_code(rest) {
-            rest = after;
-            codes.push(code);
-        }
+        codes.extend(self.codes());
         codes
+    }
+
+    /// 符号点を前から順に読む (並びを作らない)。
+    ///
+    /// # 契約
+    /// - 後: [`Wtf8::code_points`] と同じ符号点を同じ順で返す @test(code_points_follow_the_units)
+    pub fn codes(&self) -> impl Iterator<Item = CodePoint> + '_ {
+        let mut rest = self.0.as_slice();
+        core::iter::from_fn(move || {
+            let (code, after) = next_code(rest)?;
+            rest = after;
+            Some(code)
+        })
+    }
+
+    /// UTF-16 にしたときの単位の数 (単位の並びを作らずに数える)。
+    ///
+    /// # 契約
+    /// - 後: `to_units().len()` と同じ @test(code_points_follow_the_units)
+    #[must_use]
+    pub fn units_len(&self) -> usize {
+        // 先頭のバイトごとに一単位、4 バイトの形 (補助面) は組の二単位。
+        self.0.iter().map(|byte| match byte {
+            0x80..=0xBF => 0,
+            0xF0..=0xFF => 2,
+            _ => 1,
+        }).fold(0, usize::saturating_add)
     }
 
     /// 各々の UTF-16 の単位を `map` で写した名前。`Wtf8::from_units` に写した単位の並びを渡したのと同じ名前を、
@@ -25,7 +48,7 @@ impl Wtf8 {
     /// - 後: `Wtf8::from_units(&写した単位の並び)` と同じ名前 (写した後で組になるサロゲートは組にする) @test(mapping_units_is_mapping_the_unit_sequence)
     #[must_use]
     pub fn map_units(&self, map: fn(u16) -> u16) -> Wtf8 {
-        let mut out = Joined { bytes: Vec::with_capacity(self.0.len()), high: None };
+        let mut out = Joined { bytes: Bytes::with_capacity(self.0.len()), high: None };
         let mut rest = self.0.as_slice();
         while let Some((code, after)) = next_code(rest) {
             rest = after;
@@ -69,13 +92,13 @@ impl Wtf8 {
 
 impl From<&str> for Wtf8 {
     fn from(text: &str) -> Wtf8 {
-        Wtf8(text.as_bytes().to_vec())
+        Wtf8(Bytes::from_slice(text.as_bytes()))
     }
 }
 
 impl From<String> for Wtf8 {
     fn from(text: String) -> Wtf8 {
-        Wtf8(text.into_bytes())
+        Wtf8(Bytes::from_vec(text.into_bytes()))
     }
 }
 

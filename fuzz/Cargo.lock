@@ -1822,6 +1822,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save-macros",
+ "smallvec",
 ]
 
 [[package]]
@@ -1955,6 +1956,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -2224,6 +2226,7 @@ dependencies = [
  "sake-save",
  "sake-text",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]

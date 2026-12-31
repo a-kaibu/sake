@@ -1,5 +1,6 @@
 //! 他の値を中に持つ、標準の型の保存。
 
+use smallvec::SmallVec;
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::rc::Rc;
@@ -92,6 +93,17 @@ macro_rules! lists {
 
 lists!(|items, out| T::save_slice(items, out) => Vec<T>, Box<[T]>, Rc<[T]>);
 lists!(|items, out| T::save_all(items.iter(), out) => VecDeque<T>);
+
+/// 短ければ置き場を確保しない並び。書く形は `Vec` と同じ。
+impl<T: Save, A: smallvec::Array<Item = T>> Save for SmallVec<A> {
+    fn save(&self, out: &mut Writer) {
+        T::save_slice(self, out);
+    }
+
+    fn load(input: Input<'_>) -> Result<SmallVec<A>, LoadError> {
+        T::load_all(input).map(SmallVec::from_vec)
+    }
+}
 
 /// 前から厳密に大きくなる並びか。
 fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
