@@ -1,5 +1,5 @@
-//! 参照実行器の命令の取り出しの速い道: 最後に命令を読んだ頁が、実行できる一つの実体の区間に収まっていれば、
-//! その頁の線形領域の位置を覚え、アドレス空間の世代 (頁の対応と保護) が変わるまで基準の経路をたどらずに読む。
+//! 参照実行器の命令の取り出しの速い道: 命令を読んだ頁が、実行できる一つの実体の区間に収まっていれば、
+//! その頁の線形領域の位置を覚え (頁の番号で決まる枠に一つずつ)、アドレス空間の世代 (頁の対応と保護) が変わるまで基準の経路をたどらずに読む。
 //!
 //! 内容は毎回領域から読むので、書き換えたコードもそのまま見える。覚えた位置が使えなくなるのは、頁の対応か
 //! 保護が変わったときだけで、そのときは kome のアドレス空間の世代が必ず進む (実体を外すのも、外した後の回収も
@@ -12,7 +12,32 @@ use crate::guest::len64;
 use sake_cpu::exec::{self, MemFault};
 use sake_isa::Addr64;
 
-/// 最後に命令を読んだ頁。
+/// 覚える頁の枠の数。呼び出しと戻りで行き来する頁が互いを追い出さないだけ持つ。
+pub(super) const FETCH_PAGES: usize = 64;
+
+/// 覚えた頁の枠。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct FetchedPages([Option<Fetched>; FETCH_PAGES]);
+
+impl Default for FetchedPages {
+    fn default() -> FetchedPages {
+        FetchedPages([None; FETCH_PAGES])
+    }
+}
+
+impl FetchedPages {
+    /// 頁 `page` の枠の番号。
+    fn slot(page: u64) -> usize {
+        let [low, ..] = page.to_le_bytes();
+        usize::from(low) % FETCH_PAGES
+    }
+
+    fn of(&self, page: u64) -> Option<Fetched> {
+        (*self.0.get(FetchedPages::slot(page))?).filter(|fetched| fetched.page == page)
+    }
+}
+
+/// 命令を読んだ頁。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Fetched {
     /// 頁を読んだプロセス。
@@ -26,14 +51,13 @@ pub(super) struct Fetched {
 }
 
 impl Memory<'_> {
-    /// 参照実行器が覚えている、最後に命令を読んだ頁の番号 (アドレスを頁の大きさで割った数)。覚えていなければ `None`。
+    /// 参照実行器が、頁 (アドレスを頁の大きさで割った数) `page` の位置を覚えているか。
     ///
     /// # 契約
-    /// - 拒む: 覚えている頁が無ければ `None`
-    /// - 後: 覚えている頁の番号 @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 覚えていれば真 @test(accesses_are_whole_or_change_nothing)
     #[must_use]
-    pub fn fetch_page(&self) -> Option<u64> {
-        self.backings.fetched.map(|fetched| fetched.page)
+    pub fn fetch_remembers(&self, page: u64) -> bool {
+        self.backings.fetched.of(page).is_some()
     }
 
     /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
@@ -69,23 +93,41 @@ impl Memory<'_> {
     /// 何もせずに偽 (呼ぶ側が基準の経路でたどる)。
     #[flux_rs::spec(fn(&Self, Addr64, &mut [u8]) -> bool)]
     fn fetch_remembered(&self, addr: Addr64, out: &mut [u8]) -> bool {
-        let Some(fetched) = self.backings.fetched else { return false };
         let start = addr.get();
+        let Some(fetched) = self.backings.fetched.of(start >> super::PAGE_BITS) else { return false };
         let Some(last) = start.checked_add(len64(out.len())).and_then(|end| end.checked_sub(1)) else { return false };
-        if fetched.process != self.process || start >> super::PAGE_BITS != fetched.page || last >> super::PAGE_BITS != fetched.page {
+        if fetched.process != self.process || last >> super::PAGE_BITS != fetched.page {
             return false;
         }
         if self.kernel.map_generation(self.process).ok() != Some(fetched.map) {
             return false;
         }
-        self.region.read(fetched.position.saturating_add(start & PAGE_LAST), out)
+        self.copy_fetched(fetched.position.saturating_add(start & PAGE_LAST), out)
+    }
+
+    /// 線形領域の位置 `at` から命令のバイトを読む。命令の窓 (15 バイト) は長さを決めた写しにして、
+    /// 命令ごとに可変長の写し (memcpy の呼び出し) をしない。
+    #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
+    fn copy_fetched(&self, at: u64, out: &mut [u8]) -> bool {
+        if let Ok(window) = <&mut [u8; 15]>::try_from(&mut *out)
+            && let Some(view) = self.region.view(at, 15)
+            && let Ok(bytes) = <&[u8; 15]>::try_from(view)
+        {
+            *window = *bytes;
+            return true;
+        }
+        self.region.read(at, out)
     }
 
     /// `addr` の頁の全体が実行できる一つの実体の区間なら、その頁と線形領域の中の位置を覚える。そうでなければ
-    /// 覚えた頁を忘れる。
+    /// その頁の枠を空ける。
     #[flux_rs::spec(fn(&mut Self, Addr64))]
     fn remember_fetch(&mut self, addr: Addr64) {
-        self.backings.fetched = self.fetchable_page(addr);
+        let page = addr.get() >> super::PAGE_BITS;
+        let fetched = self.fetchable_page(addr);
+        if let Some(slot) = self.backings.fetched.0.get_mut(FetchedPages::slot(page)) {
+            *slot = fetched;
+        }
     }
 
     /// その頁の覚え。
