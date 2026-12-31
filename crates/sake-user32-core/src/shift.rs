@@ -1,10 +1,12 @@
 //! ScrollWindow・ScrollWindowEx が動かす画素と、描き直しの要る所 (Windows 実機 guest/scrollwin.golden)。座標はウィンドウのクライアント。
 //!
-//! - 元は、部分の長方形 (無ければクライアントの全体) と切り抜き (同じ) の重なり。先は、元をずらして切り抜きに狭めた所。
+//! - 見える所は、ウィンドウのクライアントから、子なら親のクライアントの外を除いた所 (guest/scrollkid.golden)。
+//! - 元は、見える所と部分の長方形と切り抜きの重なり。先は、元をずらして切り抜きと見える所に狭めた所。
 //! - 更新の領域の点は、写さず (元にあっても)、書かない (先にあっても)。
 //! - 描き直しの要る所は、元と、部分の長方形をずらして切り抜きに狭めた所のうち、写した画素が入らなかった点。動かす量が 0 なら何も無い。
 
 use sake_num::{Absent, OrAbsent};
+use sake_geom::Rect;
 use sake_raster::geom::Point;
 use sake_raster::gdi::region::{Area, Mode, Region, combine_scanline};
 
@@ -20,22 +22,51 @@ pub struct Scrolled {
     pub changed: Region,
 }
 
-/// クライアント `client` の中身を `by` だけ動かす。`part` は動かす部分、`clip` は書いてよい所、`dirty` は前の更新の領域。
+/// 子のウィンドウの見える所を決める、画面の座標の長方形。
+#[derive(Clone, Copy, Debug)]
+pub struct Clipping {
+    /// 子のクライアント。
+    pub client: Rect<i32>,
+    /// 親のクライアント。
+    pub parent: Rect<i32>,
+}
+
+impl Clipping {
+    /// 子のクライアントの座標の見える所。
+    ///
+    /// # 契約
+    /// - 後: 子と親のクライアントの重なりの点 @test(a_visible_part_leaves_out_the_parent_edge) @test(sake::guests scrollkid::the_default_host_matches_windows)
+    #[must_use]
+    pub fn visible(self) -> Region {
+        let origin = Point { x: i64::from(self.client.left), y: i64::from(self.client.top) };
+        let local = |rect: Rect<i32>| {
+            Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
+                .shift(Point { x: origin.x.saturating_neg(), y: origin.y.saturating_neg() })
+        };
+        Region::rect(local(self.client).intersect(local(self.parent)))
+    }
+}
+
+/// 見える所が `visible` のウィンドウの中身を `by` だけ動かす。`part` は動かす部分、`clip` は書いてよい所、`dirty` は前の更新の領域。
 ///
 /// # 契約
-/// - 後: `by` が (0, 0) なら何もしない。書く点は切り抜きとクライアントの中にあり、その点も元の点も `dirty` に無い。書く点と描き直しの要る点は重ならず、元の点は全てどちらかに入る @test(a_scroll_copies_or_repaints_every_source_point) @test(sake::guests scrollwin::the_default_host_matches_windows)
+/// - 後: `by` が (0, 0) なら何もしない。書く点は切り抜きと見える所の中にあり、その点も元の点も `dirty` に無い。書く点と描き直しの要る点は重ならず、元の点は全てどちらかに入る @test(a_scroll_copies_or_repaints_every_source_point) @test(sake::guests scrollwin::the_default_host_matches_windows) @test(sake::guests scrollkid::the_default_host_matches_windows)
 #[must_use]
-pub fn scrolled(client: Area, part: Option<Area>, clip: Option<Area>, by: Point<i64>, dirty: &Region) -> Scrolled {
+pub fn scrolled(visible: &Region, part: Option<Area>, clip: Option<Area>, by: Point<i64>, dirty: &Region) -> Scrolled {
     if by == (Point { x: 0, y: 0 }) {
         return Scrolled::default();
     }
-    let within = |area: Option<Area>| area.map(|area| client.intersect(area)).absent(Absent::Omitted, client);
-    let (part, clip) = (within(part), within(clip));
-    let source = part.intersect(clip);
-    let landing = source.shift(by).intersect(clip);
-    let copy = combine_scanline(Region::rect(landing).areas(), dirty.areas(), Mode::Diff);
+    let within = |region: Region, area: Option<Area>| match area {
+        Some(area) => combine_scanline(region.areas(), Region::rect(area).areas(), Mode::And),
+        None => region,
+    };
+    let part = within(visible.clone(), part);
+    let source = within(part.clone(), clip);
+    let landing = combine_scanline(within(source.offset(by), clip).areas(), visible.areas(), Mode::And);
+    let copy = combine_scanline(landing.areas(), dirty.areas(), Mode::Diff);
     let copy = combine_scanline(copy.areas(), dirty.offset(by).areas(), Mode::Diff);
-    let touched = combine_scanline(Region::rect(source).areas(), Region::rect(part.shift(by).intersect(clip)).areas(), Mode::Or);
+    let moved = combine_scanline(within(part.offset(by), clip).areas(), visible.areas(), Mode::And);
+    let touched = combine_scanline(source.areas(), moved.areas(), Mode::Or);
     let changed = combine_scanline(touched.areas(), copy.areas(), Mode::Diff);
     Scrolled { copy, changed }
 }
