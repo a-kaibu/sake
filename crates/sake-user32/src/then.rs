@@ -14,7 +14,7 @@ use super::msgwait::MsgWait;
 use super::paint::PaintSender;
 use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
-use super::{Destruction, Filter, Hwnd, Point, User};
+use super::{Destruction, Filter, Hwnd, User};
 use sake::end::End;
 use sake::win::api::Dll;
 use sake::win::callback::Then;
@@ -77,13 +77,6 @@ pub enum UserThen {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
-    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`super::frompoint`])。
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        hwnd: Hwnd,
-        /// 画面の点。
-        pt: Point,
-    },
     /// クリップボードの関数の続き ([`super::clipboard`])。
     Clipboard(ClipStep),
     /// LVM_SORTITEMS の比べる関数の戻り ([`super::inherited::listview::compared`])。
@@ -130,7 +123,6 @@ impl Continues for User {
         match next {
             UserThen::Painted { hwnd, sender } => super::paint::painted(ctx, hwnd, sender, result),
             UserThen::Create { hwnd, step } => super::create::create_step(ctx, thread, hwnd, step, result, contents),
-            UserThen::FromPoint { hwnd, pt } => super::frompoint::answered(ctx, hwnd, pt, result),
             UserThen::Clipboard(step) => super::clipboard::returned(ctx, step),
             UserThen::ListSort(hwnd) => super::inherited::listview::compared(ctx, hwnd, result),
             UserThen::Stream(streaming) => super::derived::stream::returned(ctx, streaming, result, contents),

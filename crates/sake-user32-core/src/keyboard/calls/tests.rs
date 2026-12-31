@@ -33,7 +33,7 @@ proptest! {
             memory.insert(at, byte);
         }
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let answer = load_layout(&mut Guest::new(&mut memory, process), (Va::new(OUT), Flags(flags)));
+        let answer = load_layout(Guest::new(&mut memory, process), (Va::new(OUT), Flags(flags)));
         prop_assert_eq!(answer.is_ok(), flags & !0x83 == 0 && name == "00000409");
     }
 
