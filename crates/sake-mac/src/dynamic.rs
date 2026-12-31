@@ -15,6 +15,7 @@ use sake_mem::guest::len64;
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::calls::Signals;
 use crate::calls::Messaging;
 use crate::end::{self, End, Linkage, Name, Signal, Unsupported};
 use crate::mman::ProcessMemory;
@@ -71,19 +72,9 @@ impl Linked {
         self.thread_local
     }
 
-    /// ハンドラが戻る番地。
-    pub(crate) const fn trampoline(&self) -> u64 {
-        self.trampoline
-    }
-
-    /// libSystem の `abort` の番地。
-    pub(crate) const fn abort(&self) -> u64 {
-        self.abort
-    }
-
-    /// libdispatch がプロセスを止めるときの命令の番地。
-    pub(crate) const fn crash(&self) -> u64 {
-        self.crash
+    /// シグナルの状態の始まり (libSystem の戻り先・`abort`・停止の命令を持つ)。
+    pub(crate) fn signals(&self) -> Signals {
+        Signals { trampoline: self.trampoline, abort: self.abort, crash: self.crash, ..Signals::default() }
     }
 
     /// 標準入力の `FILE *` の値。
