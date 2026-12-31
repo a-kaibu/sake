@@ -1,5 +1,7 @@
 //! 絵のファイルの形式ごとの読み方。
 
+use sake_geom::Size;
+use sake_vector::real::Real;
 use super::*;
 
 /// PNG の塊 `name` の中身 (画素の塊より前だけを探す)。
@@ -53,9 +55,43 @@ pub(super) fn exif_resolution(body: &[u8]) -> bool {
 pub(super) struct Density {
     /// ファイルが解像度を持つか (`GdipGetImageFlags` の旗)。
     pub(super) stated: bool,
-    /// 大きさを指定せずに描くと、画素の数のままの大きさになるか。
-    pub(super) natural: bool,
+    /// 大きさを指定せずに描くときの解像度。
+    pub(super) resolution: Resolution,
 }
+
+/// 大きさを指定せずに描くときの、絵の解像度。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, sake_save::Save)]
+pub enum Resolution {
+    /// 画素の数のままの大きさになる。
+    #[default]
+    Screen,
+    /// 画面と違う、1 m の画素の数 (横と縦)。
+    Meters([u32; 2]),
+    /// 描く大きさを測っていない書き方 (JPEG の密度)。
+    Unmeasured,
+}
+
+impl Resolution {
+    /// 大きさを指定せずに描くときの幅と高さ。`pixels` は絵の画素の数。測っていなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 画面と同じなら画素の数、1 m の画素の数なら 画素の数 × 96 / (数 × 0.0254) を単精度で求めた値 @proptest(sake_gdiplus_rules::loaded::tests::a_drawn_size_scales_with_the_resolution)
+    #[must_use]
+    pub fn drawn_size(self, pixels: Size<u32>) -> Option<[Real; 2]> {
+        let [width, height] = [pixels.width, pixels.height].map(|side| Real::from_int(side.cast_signed()));
+        match self {
+            Resolution::Screen => Some([width, height]),
+            Resolution::Meters([across, down]) => {
+                let dots = |meter: u32| Real::from_int(meter.cast_signed()) * Real::of(254.0) / Real::of(10000.0);
+                Some([width * Real::of(96.0) / dots(across), height * Real::of(96.0) / dots(down)])
+            }
+            Resolution::Unmeasured => None,
+        }
+    }
+}
+
+/// 大きさを省いて描く形を測った、1 m の画素の数の範囲 (guest/gdipdpr.golden)。
+const MEASURED_METER: std::ops::RangeInclusive<u32> = 900..=30000;
 
 /// 画面の 96 DPI と同じに扱われる、1 m の画素の数。実機で確かめた範囲だけ (guest/gdipdpi.golden)。
 pub(super) const SCREEN_METER: std::ops::RangeInclusive<u32> = 3778..=3781;
@@ -68,10 +104,20 @@ fn meters(words: &[u8], read: fn([u8; 4]) -> u32) -> Option<[u32; 2]> {
 
 /// ファイルの解像度。
 pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refusal> {
-    let unstated = Density { stated: false, natural: true };
-    let by_meter = |[across, down]: [u32; 2]| Density { stated: across != 0 && down != 0, natural: SCREEN_METER.contains(&across) && SCREEN_METER.contains(&down) };
+    let unstated = Density { stated: false, resolution: Resolution::Screen };
+    let by_meter = |[across, down]: [u32; 2]| {
+        let screen = SCREEN_METER.contains(&across) && SCREEN_METER.contains(&down);
+        // 大きさは 1 m の画素の数が測った範囲の中の時だけ分かっている。
+        let measured = |meter: u32| MEASURED_METER.contains(&meter);
+        let resolution = match (screen, measured(across) && measured(down)) {
+            (true, _) => Resolution::Screen,
+            (false, true) => Resolution::Meters([across, down]),
+            (false, false) => Resolution::Unmeasured,
+        };
+        Density { stated: across != 0 && down != 0, resolution }
+    };
     Ok(match container {
-        Container::Gif => Density { stated: true, natural: true },
+        Container::Gif => Density { stated: true, resolution: Resolution::Screen },
         Container::Bmp => {
             let header = u32::from_le_bytes(*data.get(14..).and_then(|rest| rest.first_chunk()).ok_or(Refusal::Invalid)?);
             match data.get(38..).filter(|_| header >= 40).and_then(|words| meters(words, u32::from_le_bytes)) {
@@ -91,7 +137,7 @@ pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refu
                 return Err(Refusal::Unmeasured);
             }
             match segments(data, 0xe0).find(|body| body.starts_with(b"JFIF\0") && body.get(7).is_some_and(|&unit| unit != 0)) {
-                Some(body) => Density { stated: true, natural: body.get(7..12) == Some(&[1, 0, 96, 0, 96]) },
+                Some(body) => Density { stated: true, resolution: if body.get(7..12) == Some(&[1, 0, 96, 0, 96]) { Resolution::Screen } else { Resolution::Unmeasured } },
                 None => unstated,
             }
         }

@@ -4,12 +4,13 @@
 //! ハンドルになる。元を閉じても写しは残る。DUPLICATE_CLOSE_SOURCE では、元の欄が先に空くので写しは元と同じ数値になる
 //! (guest/dupself.golden)。
 
+use sake::win::kernel32::handle_facts::handle_flags;
+use sake_kernel32_core::handles::information;
 use sake::win::kernel32::{needs, Kernel32};
 use sake::win::portable::HandleOut;
 use sake::win::args::{AccessMask, Bool32, Flags};
 use kome::Resource;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
@@ -23,8 +24,8 @@ use sake::win::{Reply, state};
 /// ハンドルを写す関数。
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "DuplicateHandle", portable duplicate_handle),
-    api!(Kernel32, "GetHandleInformation", get_handle_information),
-    api!(Kernel32, "SetHandleInformation", set_handle_information),
+    api!(Kernel32, "GetHandleInformation", narrow pure(handle_flags) information::get_handle_information),
+    api!(Kernel32, "SetHandleInformation", narrow pure(handle_flags) information::set_handle_information),
 ];
 
 /// DUPLICATE_CLOSE_SOURCE。
@@ -33,8 +34,6 @@ const CLOSE_SOURCE: u32 = 1;
 const SAME_ACCESS: u32 = 2;
 /// Windows XP までの SDK の THREAD_ALL_ACCESS (mono.dll は、旗 0 でこの権利を求めて自分のスレッドの疑似ハンドルを写す)。
 const OLD_THREAD_ALL_ACCESS: u32 = 0x001F_03FF;
-/// HANDLE_FLAG_INHERIT。
-const FLAG_INHERIT: u32 = 1;
 
 /// DuplicateHandle の求めること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +61,7 @@ const fn options_of(options: u32) -> Option<Asked> {
 /// # 契約
 /// - 後: `same` か、全ての権利を持つスレッドで [`OLD_THREAD_ALL_ACCESS`] なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
 const fn full_access(object: Object, access: u32, same: bool) -> bool {
-    same || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
+    same || matches!(object, Object::Shared(_)) || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
 }
 
 /// 写す元 `source` の指すもの。疑似ハンドルは自分のプロセスと呼んだスレッド。
@@ -113,6 +112,11 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             ctx.dll_mut().pipes.duplicated(end).ok_or(state("写すハンドルの指すパイプが無い"))?;
             Ok(Some(handle))
         }
+        Object::Shared(shared) => {
+            let handle = plain(ctx)?;
+            ctx.dll_mut().objects.opened(Shared::Resource(shared.key)).map_err(state)?;
+            Ok(Some(handle))
+        }
         Object::Process(_) | Object::Null | Object::ConsoleOutput(_) => plain(ctx).map(Some),
         Object::Key(..) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
@@ -151,6 +155,16 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, 
     if !full_access(object, access.0, options.same) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
     }
+    // 共有の資源の写しは、同じ権利の指定が無ければ求めた権利を持つ (guest/d3d11nthandle.golden の dup.*)。
+    let mut object = object;
+    if let Object::Shared(shared) = &mut object
+        && !options.same
+    {
+        if options.close {
+            return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
+        }
+        shared.access = access.0;
+    }
     let handle = if options.close && !pseudo {
         // 元を閉じた欄に写すので、元のハンドルをそのまま写しにするのと同じ。
         source
@@ -163,45 +177,6 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, 
         && let Err(reply) = ctx.write_or_raise(target.at(), &target.encoded(handle.0))?
     {
         return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 子に継ぐか `inherited` のハンドルの旗。
-///
-/// # 契約
-/// - 後: 継ぐなら HANDLE_FLAG_INHERIT だけ、継がなければ 0 @kani(handle_information_flags)
-#[flux_rs::sig(fn(bool) -> u32{v: v <= 1})]
-const fn information(inherited: bool) -> u32 {
-    if inherited { FLAG_INHERIT } else { 0 }
-}
-
-/// # 契約
-/// - 拒む: 疑似ハンドルと開いていないハンドルは測っていないので `Unsupported`
-/// - 後: 継承の印 (HANDLE_FLAG_INHERIT) を書いて TRUE (最後のエラーは変えない) @test(sake::guests dupself::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書けずに例外か止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
-    let inherited = ctx.core().handles.inherited(handle).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
-    if let Err(reply) = ctx.write_or_raise(out, &information(inherited).to_le_bytes())? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 疑似ハンドルと開いていないハンドル、HANDLE_FLAG_INHERIT の他の印を変える求めは測っていないので `Unsupported`
-/// - 後: 印が求めに入れば、継承の印を `flags` の HANDLE_FLAG_INHERIT にして TRUE (最後のエラーは変えない) @test(sake::guests childpipe::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 例外か止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Flags)) -> Result<Reply, End>)]
-fn set_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask, flags): (Handle, Flags, Flags)) -> Result<Reply, End> {
-    const API: &str = "SetHandleInformation";
-    if mask.0 & !FLAG_INHERIT != 0 {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredHandleMask));
-    }
-    ctx.core().handles.inherited(handle).ok_or(unsupported(API, Kernel32Case::InformationOfNoHandle))?;
-    if mask.0 != 0 {
-        ctx.parts().1.handles.set_inherited(handle, flags.0 & FLAG_INHERIT != 0);
     }
     Ok(Reply::Return(TRUE))
 }

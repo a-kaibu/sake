@@ -5,7 +5,9 @@ use sake::win::args::GlEnum;
 use sake_gl::command::Command;
 use sake_gl::{array, buffer};
 use sake_gl::array::draw;
+use sake_gl::order::Order;
 use sake_gl::order::perform::Issue;
+use sake_gl::driver::address::GetStringi;
 use sake_gl::framebuffer::calls;
 use sake_gl::query::calls as queries;
 use sake_gl::shader::calls as shaders;
@@ -25,8 +27,10 @@ use super::contexts::wgl;
 use sake_gl::driver::calls::{self as wgl_calls, Aimed};
 use sake_gl::driver::pixel::{self, Borrowed};
 
+mod aliases;
+
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 224] = [
+pub static ENTRIES: [Api; 320] = aliases::and_aliases![
     api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
@@ -251,6 +255,11 @@ pub static ENTRIES: [Api; 224] = [
     api!(Opengl32, "glGetVertexAttribfv", narrow pure(view) queries::get_vertex_attrib::<f32>),
     api!(Opengl32, "glGetVertexAttribiv", narrow pure(view) queries::get_vertex_attrib::<i32>),
     api!(Opengl32, "glGetVertexAttribPointerv", narrow pure(view) queries::get_vertex_attrib_pointer),
+    api!(Opengl32, "glGenerateMipmap", Do(|(target,): (GlEnum,)| Order::Mipmap(target.0))),
+    api!(Opengl32, "glFramebufferTexture", narrow pure(view) calls::whole_texture),
+    api!(Opengl32, "glGetStringi", narrow step(wgl) GetStringi),
+    api!(Opengl32, "glClearDepthf", Do(|[depth]: [f32; 1]| Command::ClearDepth(f64::from(depth)))),
+    api!(Opengl32, "glDrawRangeElements", narrow step(view) Issue<draw::DrawRangeElements>),
 ];
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。

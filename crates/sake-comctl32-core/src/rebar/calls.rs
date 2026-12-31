@@ -66,15 +66,6 @@ pub enum Request {
     },
     /// 子のウィンドウの親。
     Parent(Hwnd),
-    /// comctl32 の ComboBoxEx32 か。
-    ComboBox(Hwnd),
-    /// 子を帯へ付け替える。
-    Adopt {
-        /// 子。
-        child: Hwnd,
-        /// 帯。
-        parent: Hwnd,
-    },
     /// クライアントの大きさ。
     Client(Hwnd),
     /// user32 の関数を呼ぶ。
@@ -104,7 +95,7 @@ pub enum Request {
 pub enum Told {
     /// [`Request::Seen`]。無いウィンドウか子でないウィンドウは `None`。
     Seen(Option<Seen>),
-    /// [`Request::Version6`] と [`Request::ComboBox`] と [`Request::Restyle`] (ウィンドウが無ければ偽)。
+    /// [`Request::Version6`] と [`Request::Restyle`] (ウィンドウが無ければ偽)。
     Yes(bool),
     /// [`Request::Parent`]。
     Parent(Option<Hwnd>),
@@ -152,8 +143,6 @@ pub enum Next {
     Framing(u32),
     /// RB_INSERTBANDW の子の親を尋ねた。
     Parented(Hwnd, Band),
-    /// 子が ComboBoxEx32 かを尋ねた。
-    Checked(Hwnd, Band),
     /// 子を付け替えた。
     Adopted(Hwnd, Band),
     /// 並べ直すために帯の様子を尋ねた。値は帯、WM_SIZE か、答え。

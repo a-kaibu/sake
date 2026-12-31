@@ -5,8 +5,9 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
+use sake_winapi::args::{ComObject, DataLength, Flags, SeekOrigin};
 use sake_winapi::error::WinError;
+use sake_winapi::portable::{LargeInteger, StatStgAt, WordOut};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -198,13 +199,13 @@ proptest! {
                 Call::Seek(index, to) => {
                     let model = &mut open[pick(index)];
                     let origin = SeekOrigin(0);
-                    let answer = seek(world.view(), (ComObject(model.this), Offset(to), Offset(0), origin, Va::new(OUTPUT))).expect("動かせる");
+                    let answer = seek(world.view(), (ComObject(model.this), LargeInteger(u64::from(to)), origin, Va::new(OUTPUT))).expect("動かせる");
                     prop_assert_eq!((answer.value, world.word(OUTPUT)), (0, to));
                     model.at = usize::try_from(to).expect("小さい数");
                 }
                 Call::SetSize(index, length) => {
                     let model = &open[pick(index)];
-                    world.run::<Resized<SetSize>>((ComObject(model.this), DataLength(length), Offset(0)));
+                    world.run::<Resized<SetSize>>((ComObject(model.this), LargeInteger(u64::from(length))));
                     model.file.borrow_mut().resize(usize::try_from(length).expect("小さい数"), 0);
                 }
                 Call::CopyTo(from, to, count) => {
@@ -213,7 +214,7 @@ proptest! {
                     if from == to || (count != 0 && open[from].at > open[from].file.borrow().len()) {
                         continue;
                     }
-                    let args = (ComObject(open[from].this), Va::new(open[to].this), DataLength(count), Offset(0), Va::new(OUTPUT), Va::new(0));
+                    let args = (ComObject(open[from].this), Va::new(open[to].this), LargeInteger(u64::from(count)), Va::new(OUTPUT), Va::new(0));
                     world.run::<Resized<CopyTo>>(args);
                     let bytes = take(&mut open[from], count);
                     prop_assert_eq!(world.word(OUTPUT), size(bytes.len()));
@@ -222,7 +223,7 @@ proptest! {
                 Call::Twin(index) => {
                     let model = &open[pick(index)];
                     let (file, at) = (Rc::clone(&model.file), model.at);
-                    world.run::<Twin>((ComObject(model.this), Va::new(OUTPUT)));
+                    world.run::<Twin>((ComObject(model.this), WordOut::narrow(Va::new(OUTPUT))));
                     open.push(Model { this: world.word(OUTPUT), file, at });
                 }
                 Call::Release(index) => {
@@ -234,13 +235,13 @@ proptest! {
                 Call::Query(index) => {
                     let this = open[pick(index)].this;
                     world.place(IID, &sake_num::guid(0x0000000C_0000_0000_C000_000000000046));
-                    let answer = query_interface(world.view(), (ComObject(this), Va::new(IID), Va::new(OUTPUT))).expect("知る IID");
+                    let answer = query_interface(world.view(), (ComObject(this), Va::new(IID), WordOut::narrow(Va::new(OUTPUT)))).expect("知る IID");
                     prop_assert_eq!((answer.value, world.word(OUTPUT)), (0, this));
                     prop_assert_eq!(world.run::<Release>((ComObject(this),)).value, 1);
                 }
             }
             for model in &open {
-                stat(world.view(), (ComObject(model.this), Va::new(OUTPUT), Flags(0))).expect("流れ");
+                stat(world.view(), (ComObject(model.this), StatStgAt::narrow(Va::new(OUTPUT)), Flags(0))).expect("流れ");
                 prop_assert_eq!(world.word(OUTPUT.saturating_add(8)), size(model.file.borrow().len()));
             }
         }

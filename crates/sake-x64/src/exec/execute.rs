@@ -9,7 +9,7 @@ use crate::alu::{self, Dividend};
 use crate::inst::{Alu, Branch, FlagOp, LoopKind, MulDiv, Op, Place, Stack, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 
-use super::{Ctx, Done, Exit, Segment, Store, address_of, offset_of, reach, segment_base};
+use super::{Ctx, Done, Exit, Segment, Store, address_after, offset_of, reach, segment_base};
 
 /// 累算器。
 const ACC: RegRef = RegRef::Low(Reg::Rax);
@@ -155,7 +155,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                     }
                     // メモリの宛先の番地は、RSP を進めた後の値で計算する。
                     Place::Mem(mem) => {
-                        let addr = address_of(&self.next, self.next.rip, mem, width.bytes())?;
+                        let addr = address_after(self.old, &self.next, mem, width.bytes())?;
                         Ok(Done::store(Some(Store::value(addr, width, value))))
                     }
                 }

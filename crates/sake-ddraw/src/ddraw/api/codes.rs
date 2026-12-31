@@ -1,6 +1,5 @@
 //! DirectDraw の戻り値と旗の値。
 
-
 pub(in crate::ddraw) use sake_ddraw_core::drivers::DD_OK;
 pub(in crate::ddraw) const E_NOTIMPL: u32 = 0x8000_4001;
 /// 表示装置か表示の合成が、写すための面を作れない。
@@ -8,27 +7,14 @@ pub(in crate::ddraw) const E_OUTOFMEMORY: u32 = 0x8007_000e;
 pub(in crate::ddraw) use sake_ddraw_core::drivers::DDERR_INVALIDPARAMS;
 /// 参照機に無い装置の GUID。
 pub(in crate::ddraw) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
-pub(in crate::ddraw) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(in crate::ddraw) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 pub(in crate::ddraw) const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
-pub(in crate::ddraw) const DDERR_NOEXCLUSIVEMODE: u32 = 0x8876_00E1;
 pub(in crate::ddraw) const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
-pub(in crate::ddraw) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
 pub(in crate::ddraw) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(in crate::ddraw) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
-
-
-pub(in crate::ddraw) const DDFLIP_WAIT: u32 = 0x1;
-pub(in crate::ddraw) const DDFLIP_EVEN: u32 = 0x2;
-pub(in crate::ddraw) const DDFLIP_ODD: u32 = 0x4;
-pub(in crate::ddraw) const DDFLIP_NOVSYNC: u32 = 0x8;
-pub(in crate::ddraw) const DDFLIP_INTERVAL2: u32 = 0x0200_0000;
-pub(in crate::ddraw) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
-pub(in crate::ddraw) const DDBLTFAST_WAIT: u32 = 0x10;
-
 
 /// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
 pub(in crate::ddraw) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
 pub(in crate::ddraw) use sake_ddraw_core::creation::{DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH};
 pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOTFOUND, E_INVALIDARG};
-pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOCLIPLIST, DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED};
+pub(in crate::ddraw) use sake_ddraw_core::codes::{DDERR_NOCOLORKEYHW, DDERR_NOPALETTEATTACHED};

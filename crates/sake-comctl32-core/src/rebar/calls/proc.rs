@@ -121,9 +121,7 @@ impl Operation for RebarProc {
             }
             (Next::Framing(pointer), Told::Seen(seen)) => calculated(&mut state, pointer, seen),
             (Next::Parented(hwnd, band), Told::Parent(parent)) => bands::parented(state.bars, hwnd, band, parent),
-            (Next::Checked(hwnd, band), Told::Yes(true)) => ask(Request::Adopt { child: Hwnd(band.child), parent: hwnd }, Next::Adopted(hwnd, band)),
-            (Next::Checked(..), Told::Yes(false)) => Err(message()),
-            (Next::Adopted(hwnd, band), Told::Done) => bands::added(state.bars, hwnd, band),
+            (Next::Adopted(hwnd, band), Told::Value(_)) => bands::added(state.bars, hwnd, band),
             (Next::Arranging(hwnd, sized, answer), Told::Seen(seen)) => walk::arranged(state.bars, hwnd, (sized, answer), seen),
             (Next::Stepping(walking), Told::Seen(seen)) => walk::stepped(state.bars, walking, seen),
             (Next::Stepped(walking), Told::Value(_) | Told::Done) => walk::next(walking),

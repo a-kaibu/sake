@@ -149,7 +149,7 @@ const fn unrun(order: &Order, shapes: bool) -> bool {
         Order::Rectangle(_) | Order::End | Order::Batch(..) => !shapes,
         Order::RasterAt(_) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) => true,
         Order::Set(_) | Order::Clear(_) | Order::Accum(..) | Order::Blit(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
-        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
+        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) | Order::Mipmap(_) => false,
     }
 }
 
@@ -159,6 +159,7 @@ const fn image_api(order: &Order) -> &'static str {
         Order::LoadTexture(new, ..) => match new.target { Target::Line => "glTexImage1D", Target::Plane => "glTexImage2D" },
         Order::PutTexture(old, ..) => match old.target { Target::Line => "glTexSubImage1D", Target::Plane => "glTexSubImage2D" },
         Order::ColorSubTable(..) => "glColorSubTableEXT",
+        Order::Mipmap(_) => "glGenerateMipmap",
         Order::ColorTable(..) | Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Raise(_) | Order::Refuse(_) | Order::RasterAt(_)
         | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::CopyTexture(..)
         | Order::CopyTexturePart(..) | Order::Call(_) | Order::Calls(_) => "glColorTableEXT",
@@ -175,7 +176,7 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
         Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Calls(Err(_)) | Order::Raise(_) | Order::Refuse(_) => {
             context.apply_order(shared, &order);
         }
-        Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) => {
+        Order::LoadTexture(..) | Order::PutTexture(..) | Order::Mipmap(_) | Order::ColorTable(..) | Order::ColorSubTable(..) => {
             context.apply_image(shared, &order).map_err(|halt| refusal(image_api(&order), halt))?;
         }
         Order::Batch(primitive, commands) => {

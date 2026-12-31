@@ -8,6 +8,7 @@ use sake_winapi::step::Halt;
 
 use super::super::compose::{Composed, Leg, compose};
 use super::super::headers::{ADD_IF_NEW, add_lines};
+use super::super::security::Mask;
 use super::super::redirect::{MOST_HOPS, Place, Reject, Server, Target, followed, moving, resolve};
 use super::super::strings::{Kind, read, read_counted};
 use super::super::transfer::{Destination, Journey};
@@ -54,19 +55,22 @@ struct Plan {
     verb: Vec<u8>,
     headers: Vec<Header>,
     flags: u32,
+    /// 確かめない検査の指定。
+    security: Mask,
 }
 
 /// 要求のハンドル `request` の材料。
 fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Halt> {
-    let (connection, headers, verb, path, secure, flags, moved) = match state.wire.handles.get(request) {
+    let (connection, headers, verb, path, secure, flags, held, moved) = match state.wire.handles.get(request) {
         None => return Ok(Err(WinError::INVALID_HANDLE)),
-        Some(Entry { parent, node: Node::Request { headers, verb, path, secure, flags, moved, .. }, .. }) => {
-            (*parent, headers.clone(), verb.clone(), path.clone(), *secure, *flags, moved.clone())
+        Some(Entry { parent, node: Node::Request { headers, verb, path, secure, flags, security: held, moved, .. }, .. }) => {
+            (*parent, headers.clone(), verb.clone(), path.clone(), *secure, *flags, *held, moved.clone())
         }
         Some(_) => return Ok(Err(WinError::code::<12018>())),
     };
     let (session, origin) = match state.wire.handles.get(connection) {
-        Some(Entry { parent, node: Node::Connect { host, port, user, password }, .. }) if user.is_empty() && password.is_empty() => (*parent, Server { host: host.clone(), port: *port }),
+        // InternetOpenUrl の URL の利用者と合言葉は、401 が返るまで送らない (401 は下で断る)
+        Some(Entry { parent, node: Node::Connect { host, port, user, password, owned }, .. }) if *owned || (user.is_empty() && password.is_empty()) => (*parent, Server { host: host.clone(), port: *port }),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let agent = match state.wire.handles.get(session) {
@@ -75,15 +79,15 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let server = moved.absent_with(Absent::Unset, || origin.clone());
-    Ok(Ok(Plan { session, agent, origin, place: Place { server, path, secure }, verb, headers, flags }))
+    Ok(Ok(Plan { session, agent, origin, place: Place { server, path, secure }, verb, headers, flags, security: held.opened(flags) }))
 }
 
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
     let resent = matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { sent: Some(_), .. }, .. }));
-    let Plan { session, agent, place, verb, headers, flags, .. } = plan;
+    let Plan { session, agent, place, verb, headers, flags, security: asked, .. } = plan;
     let secure = place.secure;
-    let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port, secure };
+    let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port, secure, ignored: asked.ignored() };
     let composed = Composed {
         verb: &verb, path: &place.path, headers: &headers, agent: &agent, host: &place.server.host, port: place.server.port, body,
         keep_connection: flags & KEEP_CONNECTION != 0, reload: flags & RELOAD != 0, leg, secure, resent,
@@ -103,7 +107,8 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
     if !state.exchanges.start(&mut state.line, request, journey) {
         return Err(case(WininetCase::HandlesRunOut));
     }
-    if let Some(Entry { node: Node::Request { sent, response, headers: held, .. }, .. }) = state.wire.handles.get_mut(request) {
+    if let Some(Entry { node: Node::Request { sent, response, headers: held, security, .. }, .. }) = state.wire.handles.get_mut(request) {
+        *security = asked;
         *sent = bytes.get(..head_length).map(<[u8]>::to_vec);
         *response = None;
         *held = headers;
@@ -116,15 +121,15 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
 /// # 契約
 /// - 拒む: キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
-pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
+pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number), strings: Kind) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
         Err(error) => return Ok(Some(error)),
     };
     if headers.get() != 0 && headers_length.0 != 0 {
         let lines = match headers_length.0 {
-            UNTERMINATED => read(&mut state.wire.guest, headers, Kind::Ansi)?.absent_default(Absent::Omitted),
-            count => read_counted(&mut state.wire.guest, headers, sake_num::host_len(count), Kind::Ansi)?,
+            UNTERMINATED => read(&mut state.wire.guest, headers, strings)?.absent_default(Absent::Omitted),
+            count => read_counted(&mut state.wire.guest, headers, sake_num::host_len(count), strings)?,
         };
         add_lines(&mut plan.headers, &lines, ADD_IF_NEW).map_err(|_| case(WininetCase::UnmeasuredSend))?;
     }

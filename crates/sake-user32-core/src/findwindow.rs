@@ -18,12 +18,15 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::User32Case;
 use crate::names::{self, NAME_LIMIT};
-use crate::window::{Family, Life, Window};
+use crate::window::{Family, Life, SHELL, Window};
 use crate::windows::Windows;
 
 /// システムのコントロールのクラスの名前 (大文字)。
 pub const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
+
+/// シェルのウィンドウの題。
+const SHELL_TITLE: &str = "Program Manager";
 
 /// ウィンドウの表の外の、探すのに使う状態。
 pub trait Facts {
@@ -118,6 +121,17 @@ impl View<'_> {
         })
     }
 
+    /// 表の外のシェルのウィンドウ (クラス `Progman`、題 `Program Manager`) が、クラス `class` と題 `title` の探すものに当たるか。
+    /// どちらも NULL の検索には数えない (Windows の並びで何が先に来るかを測っていない)。
+    fn shell_matches(class: &ClassWanted, title: Option<&[u16]>) -> bool {
+        let class_matches = match class {
+            ClassWanted::Any => title.is_some(),
+            ClassWanted::Key(key) => key.as_slice() == b"PROGMAN",
+            ClassWanted::Atom(_) => false,
+        };
+        class_matches && title.is_none_or(|wanted| folded(&SHELL_TITLE.encode_utf16().collect::<Vec<u16>>()) == wanted)
+    }
+
     /// 題の引数の畳んだ単位。NULL は `None`。
     fn title<const WIDE: bool>(&mut self, at: Va) -> Result<Option<Vec<u16>>, Halt> {
         if WIDE && at.get() >> 16 != 0 {
@@ -154,7 +168,7 @@ impl View<'_> {
 /// 256 単位を超える名前、HIWORD が 0 で 0 でない題、W 版の ASCII でないクラス、作成か破棄の途中のウィンドウ、当たる見えるウィンドウ。
 ///
 /// # 契約
-/// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければ 0。最後のエラーは変えない @test(the_newest_match_is_found) @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
+/// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければシェルのウィンドウが当たればそれ、他は 0。最後のエラーは変えない @test(the_newest_match_is_found) @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
 pub fn find_window<const WIDE: bool>(mut view: View<'_>, (class_name, window_name): (Va, Va)) -> Result<Answer, Halt> {
     let class = view.class::<WIDE>(class_name)?;
     let title = view.title::<WIDE>(window_name)?;
@@ -172,7 +186,8 @@ pub fn find_window<const WIDE: bool>(mut view: View<'_>, (class_name, window_nam
             found = found.or(Some(*hwnd));
         }
     }
-    Ok(Answer::new(found.map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
+    let shell = View::shell_matches(&class, title.as_deref()).then_some(SHELL);
+    Ok(Answer::new(found.map(|hwnd| hwnd.0).or(shell).absent(Absent::NotFound, 0)))
 }
 
 /// `FindWindowExA` と `FindWindowExW`。

@@ -1,5 +1,6 @@
 //! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
 use sake_d3d11_core::object::sharing::{OpenSharedResource};
+use sake_d3d11_core::object::sharing::nt::{OpenSharedResource1, OpenSharedResourceByName};
 use sake_d3d11_core::object::swapping::{CreateDeviceContextState};
 use crate::dxgi::views::sharing;
 use crate::dxgi::views::swapping;
@@ -72,8 +73,8 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", narrow step(creating) CreateBlendState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", narrow step(creating) CreateRasterizerState1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", narrow step(swapping) CreateDeviceContextState)),
-        Slot::Missing("ID3D11Device3::OpenSharedResource1"),
-        Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource1", narrow step(sharing) OpenSharedResource1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResourceByName", narrow step(sharing) OpenSharedResourceByName)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", narrow step(unknown) GetImmediateContext)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", narrow step(creating) CreateDeferredContext)),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),

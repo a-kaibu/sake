@@ -57,6 +57,8 @@ pub struct Opengl32 {
     pub(crate) driver: Driver,
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     texts: Vec<(GlString, Va)>,
+    /// glGetStringi の答える拡張の名前の番地 (番号の順)。
+    extensions: Vec<Va>,
     /// glu32 の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     glu_texts: Vec<(GluString, Va)>,
 }

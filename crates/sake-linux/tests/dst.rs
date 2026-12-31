@@ -1,6 +1,7 @@
 //! Linux のゲストの決定的シミュレーション試験 (docs/dst.md): 種で決めた世界 (sake-dst-unix) で、i386 と Arm64 の実行ファイルを
 //! 動かす。ゲストを足すには、`guests!` に一行書く。
 
+use sake_core::host::Clock;
 use sake_core::exec::Reference;
 use sake_dst_unix::{Faulty, Invariance, Plan, Ran, agree, explore};
 use sake_files::Reading;
@@ -60,6 +61,7 @@ fn run<M: Machine>(subject: Subject, plan: &Plan, finest: u64, mut machine: M) -
                     match processes.advance(&mut kernel, &mut host, &mut input, &mut disk, options) {
                         // (入力を待つ間は、呼ぶ側に戻る。続けて呼べば、届いた所から進む)
                         Ok(Progress::Ran | Progress::Waiting) => {}
+                        Ok(Progress::Dozing(until)) => host.sleep_until(until),
                         Ok(Progress::Over(end)) | Err(end) => break end,
                     }
                 };

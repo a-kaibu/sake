@@ -191,7 +191,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     }
     let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
-    let hidden_cues = ctx.dll().marks.cues_hidden(parent);
+    let cues = ctx.dll().marks.cues(parent);
     let window = sake_user32_core::window::NewWindow {
         atom,
         thread,
@@ -208,7 +208,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra), cues_hidden: hidden_cues, size_pending: false });
+    user.open(surfaces, hwnd, window, crate::roles::Birth { role: Role::Guest, extra: sake::guest::host_len(extra), cues, size_pending: false });
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;

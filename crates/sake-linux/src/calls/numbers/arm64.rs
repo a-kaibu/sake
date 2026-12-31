@@ -1,5 +1,6 @@
 //! Arm64 の番号の表。
 
+use sake_linux_core::adjtime::Layout;
 use crate::calls::Call;
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -147,6 +148,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         179 => Call::System,
         122 => Call::SetAffinity,
         123 => Call::Affinity,
+        30 => Call::SetIoPriority,
+        171 => Call::AdjustTime(Layout::Wide),
+        266 => Call::AdjustClock(Layout::Wide),
+        31 => Call::IoPriority,
         140 => Call::SetPriority,
         141 => Call::Priority,
         165 => Call::Usage,

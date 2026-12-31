@@ -3,6 +3,7 @@
 //! - alias: 別名の頁への書き込みを、重複ロードの削減が越えず、メモリの模型つきの問いが越えた変換を
 //!   見逃さない。
 //! - arm64: Arm64 のブロックとその変換が参照実行器 (sake-arm64) と一致する。
+//! - arm64_vector: Arm64 の整数の SIMD の命令の持ち上げが参照実行器と一致する。
 //! - atomic: 不可分な命令 (LOCK) の不可分さが解読・持ち上げ・変換を通って残り、重複ロードの削減が
 //!   それを跨がない。
 //! - codes: SMT の問いで作用を区別する番号が、演算ごとに違う。
@@ -34,6 +35,7 @@ mod alias;
 mod arm64;
 #[cfg(test)]
 mod arm64_float;
+mod arm64_vector;
 #[cfg(test)]
 mod atomic;
 #[cfg(test)]

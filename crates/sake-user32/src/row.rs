@@ -76,6 +76,12 @@ macro_rules! row {
     ($dll:ident, $name:literal, address_answer $handler:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::BothAddressAnswer, ..row!($dll, $name, portable $handler) }
     };
+    ($dll:ident, $name:literal, wide step($view:expr) $operation:ty) => {
+        row!($dll, $name, wide step($view) $operation, $crate::frame::FirstUse::UNMEASURED)
+    };
+    ($dll:ident, $name:literal, wide step($view:expr) $operation:ty, $first:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, step($view) $operation, $first) }
+    };
     ($dll:ident, $name:literal, wide $handler:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
     };

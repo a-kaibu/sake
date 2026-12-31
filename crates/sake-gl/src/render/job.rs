@@ -121,7 +121,7 @@ impl Job {
             Order::DrawBits(bitmap, kept) => Job::Bits(bitmap, Source::Kept(kept)),
             Order::CopyTexture(new, corner) => Job::Whole(new, corner),
             Order::CopyTexturePart(old, corner) => Job::Part(old, corner),
-            Order::Set(_) | Order::End | Order::Batch(..) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
+            Order::Set(_) | Order::End | Order::Batch(..) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::Mipmap(_) | Order::ColorTable(..) | Order::ColorSubTable(..)
             | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) => return None,
         })
     }

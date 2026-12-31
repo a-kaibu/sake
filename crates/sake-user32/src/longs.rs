@@ -1,216 +1,93 @@
 //! ウィンドウの値と追加のバイトを読み書きする関数: GetWindowLongA・GetWindowLongW・SetWindowLongA・SetWindowLongW と、x64 の DLL だけの
 //! GetWindowLongPtrA・GetWindowLongPtrW・SetWindowLongPtrA・SetWindowLongPtrW。
 
-use sake::guest::Ptr;
-use sake::win::args::{Index, WindowWord};
-use sake::win::portable::LongPtr;
-use sake_user32_core::longs::{Halves, Reach, extra_exchanged};
-use super::api::window_or_fail;
-use super::{Encoding, Hwnd, User, desktop};
-use sake::end::End;
-use sake::win::api::{Api, unsupported};
-use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::{Reply, state};
+use core::fmt::Debug;
 
-/// GWL_* の番号。
-const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
-const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
-const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
-const GWL_ID: u32 = (-12i32).cast_unsigned();
-const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
-pub(super) use sake_user32_core::windowwords::calls::{GWL_STYLE, GWL_USERDATA};
+use sake::end::End;
+use sake::win::api::{Api, Dll};
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_user32_core::longs::get::{self, EditProcedure};
+use sake_user32_core::longs::set::{self, Described, LongAsk};
+use sake_user32_core::stray::Strays;
+
+use super::{Encoding, Hwnd, User, desktop};
 
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetWindowLongA", portable get_window_long_a),
-    row!(User32, "GetWindowLongW", portable get_window_long_w, crate::frame::FirstUse::SIZED),
-    row!(User32, "SetWindowLongA", portable set_window_long_a),
-    row!(User32, "SetWindowLongW", portable set_window_long_w, crate::frame::FirstUse::SIZED),
-    row!(User32, "GetWindowLongPtrA", wide get_window_long_ptr_a),
-    row!(User32, "GetWindowLongPtrW", wide get_window_long_ptr_w, crate::frame::FirstUse::SIZED),
-    row!(User32, "SetWindowLongPtrA", wide set_window_long_ptr_a),
-    row!(User32, "SetWindowLongPtrW", wide set_window_long_ptr_w, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongA", step(reading) get::GetLong<false, false>),
+    row!(User32, "GetWindowLongW", step(reading) get::GetLong<true, false>, crate::frame::FirstUse::SIZED),
+    row!(User32, "SetWindowLongA", step(writing) set::SetLong<false>),
+    row!(User32, "SetWindowLongW", step(writing) set::SetLong<true>, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongPtrA", wide step(reading) get::GetLong<false, true>),
+    row!(User32, "GetWindowLongPtrW", wide step(reading) get::GetLong<true, true>, crate::frame::FirstUse::SIZED),
+    row!(User32, "SetWindowLongPtrA", wide step(writing) set::SetLongPtr<false>),
+    row!(User32, "SetWindowLongPtrW", wide step(writing) set::SetLongPtr<true>, crate::frame::FirstUse::SIZED),
 ];
 
-/// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
-/// Windows の内部の欄) を指すか。
-///
-/// # 契約
-/// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
-///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
-#[must_use]
-pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
-    control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
-}
-
-/// GetWindowLong・SetWindowLong の番号 `index` を、文字種 `encoding` の関数がそのまま扱えるか確かめる。
-///
-/// # 契約
-/// - 拒む: GWL_WNDPROC で、ウィンドウの文字種が `encoding` と違えば `Unsupported`
-/// - 後: 他の番号か、無いウィンドウか、文字種の同じウィンドウなら `Ok(())` @test(sake::guests widewin::the_default_host_matches_windows)
-fn require_same_proc(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: Hwnd, index: u32) -> Result<(), End> {
-    match ctx.dll().encoding(hwnd) {
-        Some(own) if own != encoding && index == GWL_WNDPROC => Err(unsupported(api, User32Case::OtherEncodingProc)),
-        Some(_) | None => Ok(()),
+/// 読む関数の借りる状態。
+fn reading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> get::View<'a> {
+    let thread = ctx.thread();
+    let user: &User = ctx.dll();
+    get::View {
+        windows: &user.windows,
+        words: &user.words,
+        menus: &user.bars,
+        facts: user,
+        strays: Strays { combo: &user.inherited, ime: &user.ime_windows },
+        ime: &user.ime_windows,
+        thread,
+        desktop: Hwnd(desktop::DESKTOP),
     }
 }
 
-/// # 契約
-/// - 拒む: [`get_window_long`] の拒むもの
-/// - 後: [`get_window_long`] の GetWindowLongA @test(sake::guests desktopwin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
-fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
-    get_window_long(ctx, "GetWindowLongA", (Encoding::Ansi, Reach::Long), args)
-}
+impl get::Facts for User {
+    fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        User::encoding(self, hwnd)
+    }
 
-/// # 契約
-/// - 拒む: [`get_window_long`] の拒むもの
-/// - 後: [`get_window_long`] の GetWindowLongW @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
-fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
-    get_window_long(ctx, "GetWindowLongW", (Encoding::Wide, Reach::Long), args)
-}
+    fn control(&self, hwnd: Hwnd) -> bool {
+        matches!(self.roles.of(hwnd), super::Role::Control(_))
+    }
 
-/// # 契約
-/// - 拒む: [`get_window_long`] の拒むもの
-/// - 後: [`get_window_long`] の GetWindowLongPtrA @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
-fn get_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
-    get_window_long(ctx, "GetWindowLongPtrA", (Encoding::Ansi, Reach::LongPtr), args)
-}
-
-/// # 契約
-/// - 拒む: [`get_window_long`] の拒むもの
-/// - 後: [`get_window_long`] の GetWindowLongPtrW @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`get_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
-fn get_window_long_ptr_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
-    get_window_long(ctx, "GetWindowLongPtrW", (Encoding::Wide, Reach::LongPtr), args)
-}
-
-/// 幅 `reach` の関数の答え。
-const fn answer(reach: Reach, value: u64) -> Reply {
-    match reach {
-        Reach::Long => Reply::Return(Halves::of(value).low),
-        Reach::LongPtr => Reply::Return64(value),
+    fn own_edit(&self, hwnd: Hwnd) -> bool {
+        super::control::edit::own_edit(self, hwnd)
     }
 }
 
-/// # 契約
-/// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親、子の番号か付けたメニュー (無ければ 0、guest/formmenu.golden)、0 以上の位置は追加のバイトの値 (LONG か LONG_PTR)。デスクトップは [`desktop::desktop_long`]、既定の IME のウィンドウは [`super::imewnd::long`] @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests x64longs::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Encoding, Reach), (Hwnd, Index)) -> Result<Reply, End>)]
-fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, reach): (Encoding, Reach), (hwnd, index): (Hwnd, Index)) -> Result<Reply, End> {
-    if hwnd.0 == desktop::DESKTOP {
-        return desktop::desktop_long(index.0).map(|value| answer(reach, u64::from(value))).ok_or(unsupported(api, User32Case::UnmeasuredDesktopLong));
+impl Carry<User> for EditProcedure {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(crate::needs::api_gate(ctx, Dll::Sakeuser32, "EditProcA")?, keep))
     }
-    if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd.0)? {
-        return super::imewnd::long(index.0);
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む入口の番地の頼みに、済んだ知らせが届いた"))
     }
-    require_same_proc(ctx, api, encoding, hwnd, index.0)?;
-    let window = match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    let value = match index.0 {
-        GWL_WNDPROC => u64::from(super::control::edit::shown_proc(ctx, hwnd)?),
-        GWL_HINSTANCE => u64::from(window.instance),
-        GWL_HWNDPARENT => u64::from(super::family::parent_word(window.family)),
-        GWL_ID => Halves { low: super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd)), high: ctx.dll().words.id_high(hwnd) }.whole(),
-        GWL_STYLE => u64::from(window.style),
-        GWL_EXSTYLE => u64::from(window.ex_style),
-        GWL_USERDATA => ctx.dll().words.user_data(hwnd),
-        _ if control_extra_bytes(index.0, matches!(ctx.dll().roles.of(hwnd), super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
-        offset => {
-            match extra_exchanged(ctx.dll_mut().words.extra_mut(hwnd), offset, reach, None) {
-                Some(value) => value,
-                None => return ctx.fail(WinError::INVALID_INDEX, 0),
-            }
-        }
-    };
-    Ok(answer(reach, value))
 }
 
-/// # 契約
-/// - 拒む: [`set_window_long`] の拒むもの
-/// - 後: [`set_window_long`] の SetWindowLongA @test(sake::guests ovlstatic::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
-fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
-    set_window_long(ctx, "SetWindowLongA", (Encoding::Ansi, Reach::Long), (hwnd, index, u64::from(value.0)))
-}
-
-/// # 契約
-/// - 拒む: [`set_window_long`] の拒むもの
-/// - 後: [`set_window_long`] の SetWindowLongW @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
-fn set_window_long_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
-    set_window_long(ctx, "SetWindowLongW", (Encoding::Wide, Reach::Long), (hwnd, index, u64::from(value.0)))
-}
-
-/// # 契約
-/// - 拒む: [`set_window_long`] の拒むもの
-/// - 後: [`set_window_long`] の SetWindowLongPtrA @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, LongPtr)) -> Result<Reply, End>)]
-fn set_window_long_ptr_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, LongPtr)) -> Result<Reply, End> {
-    set_window_long(ctx, "SetWindowLongPtrA", (Encoding::Ansi, Reach::LongPtr), (hwnd, index, value.0))
-}
-
-/// # 契約
-/// - 拒む: [`set_window_long`] の拒むもの
-/// - 後: [`set_window_long`] の SetWindowLongPtrW @test(sake::guests x64longs::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`set_window_long`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, LongPtr)) -> Result<Reply, End>)]
-fn set_window_long_ptr_w(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, LongPtr)) -> Result<Reply, End> {
-    set_window_long(ctx, "SetWindowLongPtrW", (Encoding::Wide, Reach::LongPtr), (hwnd, index, value.0))
-}
-
-/// 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの値を `value` に替え、前の値を返す。様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (Encoding, Reach), (Hwnd, Index, u64)) -> Result<Reply, End>)]
-fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, reach): (Encoding, Reach), (hwnd, index, value): (Hwnd, Index, u64)) -> Result<Reply, End> {
-    if let Err(reply) = window_or_fail(ctx, hwnd.0, 0)? {
-        return Ok(reply);
-    }
-    require_same_proc(ctx, api, encoding, hwnd, index.0)?;
-    let role = ctx.dll().roles.of(hwnd);
-    let (guest, control) = (role.guest_class(), matches!(role, super::Role::Control(_)));
+/// 書く関数の借りる状態。
+fn writing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> set::View<'a> {
     let user = ctx.dll_mut();
-    let window = user.windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
-    let old = match index.0 {
-        GWL_WNDPROC => {
-            // ゲストの番地は 4 GiB より下なので、収まらない値は手続きにならない。
-            let proc_addr = Ptr::new(value).near().ok_or(unsupported(api, User32Case::FarWindowProc))?;
-            u64::from(core::mem::replace(&mut window.proc_addr, proc_addr.get()))
+    set::View { windows: &mut user.windows, words: &mut user.words, strays: Strays { combo: &user.inherited, ime: &user.ime_windows } }
+}
+
+impl Carry<User> for LongAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Described, N>, End> {
+        let api = keep.api();
+        match self {
+            Self::Describe(hwnd) => {
+                let role = ctx.dll().roles.of(hwnd);
+                let described = Described { encoding: ctx.dll().encoding(hwnd), control: matches!(role, super::Role::Control(_)), guest: role.guest_class() };
+                Ok(Carried::Now(described, keep))
+            }
+            Self::Style(hwnd, value, reach) => super::place::style::set_style(ctx, api, hwnd, (value, reach)).map(Carried::Later),
+            Self::ExStyle(hwnd, value) => super::place::style::set_ex_style(ctx, api, hwnd, value).map(Carried::Later),
         }
-        GWL_USERDATA => {
-            user.words.set_user_data(hwnd, value)
-        }
-        GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, (Halves::of(value).low, reach)),
-        GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, hwnd, Halves::of(value).low),
-        GWL_ID if guest && let super::Family::Child { id, .. } = &mut window.family => {
-            let old = Halves { low: *id, high: user.words.id_high(hwnd) }.whole();
-            let new = Halves::of(value);
-            *id = new.low;
-            user.words.set_id_high(hwnd, new.high);
-            old
-        }
-        GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
-            return Err(unsupported(api, User32Case::RewriteModuleParentId));
-        }
-        _ if control_extra_bytes(index.0, control) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
-        offset => {
-            let Some(old) = extra_exchanged(user.words.extra_mut(hwnd), offset, reach, Some(value)) else {
-                return ctx.fail(WinError::INVALID_INDEX, 0);
-            };
-            old
-        }
-    };
-    Ok(answer(reach, old))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Described, End> {
+        Err(state("その場で済むか列で終わる頼みに、済んだ知らせが届いた"))
+    }
 }

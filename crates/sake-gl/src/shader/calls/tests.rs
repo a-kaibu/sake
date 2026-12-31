@@ -126,3 +126,35 @@ proptest! {
         prop_assert_eq!(host.word(0x110), 0x7777_7777);
     }
 }
+
+proptest! {
+    /// ARB の「もの」の関数は、シェーダーとプログラムを名前の種類で分け、無い名前を拒む。
+    #[test]
+    fn objects_are_told_apart_by_their_names(other in 7u32..200, linked in any::<bool>()) {
+        let mut host = Host::new();
+        let vertex = host.shader(0x8b31, 0x300);
+        let program = create_program(host.glsl(), ()).unwrap().value;
+        for (name, kind) in [(vertex, 0x8b48), (program, 0x8b40)] {
+            object_parameter(host.glsl(), (GlEnum(name), GlEnum(0x8b4e), Va::new(0x100))).unwrap();
+            prop_assert_eq!(host.word(0x100), kind);
+            info_log(host.glsl(), (GlEnum(name), GlInt(16), Va::new(0x110), Va::new(0x130))).unwrap();
+            prop_assert_eq!((host.word(0x110), host.context.ask_error()), (0, None));
+        }
+        object_parameter(host.glsl(), (GlEnum(other), GlEnum(0x8b80), Va::new(0x100))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidValue));
+        info_log(host.glsl(), (GlEnum(other), GlInt(16), Va::new(0x110), Va::new(0x130))).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidOperation));
+        if linked {
+            link_program(host.glsl(), (GlEnum(program),)).unwrap();
+            host.context.use_program(&mut host.shared, program);
+        }
+        prop_assert_eq!(get_handle(host.glsl(), (GlEnum(0x8b40),)).unwrap().value, host.context.program);
+        prop_assert_eq!(get_handle(host.glsl(), (GlEnum(other),)).unwrap().value, 0);
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidEnum));
+        delete_object(host.glsl(), (GlEnum(vertex),)).unwrap();
+        delete_object(host.glsl(), (GlEnum(0),)).unwrap();
+        prop_assert_eq!((is_shader(host.glsl(), (GlEnum(vertex),)).unwrap().value, host.context.ask_error()), (0, None));
+        delete_object(host.glsl(), (GlEnum(other),)).unwrap();
+        prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidValue));
+    }
+}

@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod attach;
+pub mod between;
 pub mod blt;
 pub mod borrow;
 pub mod buffers;
@@ -28,6 +29,7 @@ pub mod effects;
 pub mod execute;
 pub mod faces;
 pub mod figures;
+pub mod flip;
 pub mod fog;
 pub mod gamma;
 pub mod hal;
@@ -54,6 +56,7 @@ pub mod states;
 pub mod surface;
 pub mod texels;
 pub mod tracking;
+pub mod transfer;
 pub mod transformed;
 pub mod unlink;
 pub mod vertices;

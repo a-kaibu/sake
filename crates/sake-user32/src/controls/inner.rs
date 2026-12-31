@@ -25,14 +25,6 @@ pub struct Inner {
     pub edit: Hwnd,
 }
 
-/// 付け替える子と次の親。
-#[derive(Clone, Copy, Debug)]
-pub struct Adoption {
-    /// 子。
-    pub child: Hwnd,
-    /// 次の親。
-    pub parent: Hwnd,
-}
 
 /// ウィンドウ `outer` の子のコンボボックスと、その子の Edit を大きさ 0 で作る。番号は `outer` のもの。作成のメッセージは送らない。
 ///
@@ -72,14 +64,4 @@ pub fn seat(ctx: &mut Ctx<'_, '_, User>, child: Hwnd, rect: Rect<i32>) -> Result
     let target = rect.moved(Point { x: base.left, y: base.top }).ok_or(state("置く先が 32 ビットを超えた"))?;
     let (user, surfaces, _) = crate::needs::surfaces(ctx);
     user.windows.place(surfaces, child, target, target).ok_or(state("子を置けない"))
-}
-
-/// 子 `child` を `parent` の子にする。親のクライアントからの位置は保ち、メッセージは送らない。
-///
-/// # 契約
-/// - 拒む: 動かした座標が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: `parent` の子の並びの先頭 @test(sake::guests comboex::the_default_host_matches_windows)
-pub fn adopt(ctx: &mut Ctx<'_, '_, User>, Adoption { child, parent }: Adoption) -> Result<(), End> {
-    let (user, surfaces, _) = crate::needs::surfaces(ctx);
-    crate::reparent::moved(user, surfaces, child, parent)
 }

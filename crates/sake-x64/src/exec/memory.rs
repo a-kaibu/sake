@@ -5,7 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::{Exit, Store};
 use crate::inst::{Base, MemRef, Seg, Trap};
-use crate::state::{Cpu, Reg, Width, canonical};
+use crate::state::{Cpu, Reg, Width, canonical, Core};
 
 /// 命令がメモリに触れる範囲の種類 (正準でない番地の例外を決める)。
 #[derive(Clone, Copy)]
@@ -57,14 +57,36 @@ pub(super) fn touch<B: Bus<Addr64>>(bus: &mut B, at: Addr64, bytes: &mut [u8], a
     Ok(())
 }
 
+/// 番地の計算が読む汎用レジスタ。
+pub(super) trait Registers {
+    fn value(&self, reg: Reg) -> u64;
+}
+
+impl Registers for Cpu {
+    fn value(&self, reg: Reg) -> u64 {
+        self.reg(reg)
+    }
+}
+
+impl Registers for Core {
+    fn value(&self, reg: Reg) -> u64 {
+        self.reg(reg)
+    }
+}
+
+/// 命令が書いた後の汎用レジスタと RIP (`next`) で求める、メモリのオペランドの `len` バイトの番地。基底は `cpu` のもの。
+pub(super) fn address_after(cpu: &Cpu, next: &Core, mem: MemRef, len: u8) -> Result<Addr64, Exit> {
+    reach(segment_base(cpu, mem.seg).wrapping_add(offset_of(next, next.rip, mem)), len, segment_of(mem))
+}
+
 /// セグメントの基底を足す前の実効アドレス。
-pub(super) fn offset_of(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
+pub(super) fn offset_of(cpu: &impl Registers, next: u64, mem: MemRef) -> u64 {
     let base = match mem.base {
         Base::None => 0,
-        Base::Reg(reg) => cpu.reg(reg),
+        Base::Reg(reg) => cpu.value(reg),
         Base::Rip => next,
     };
-    let index = mem.index.map(|(reg, scale)| cpu.reg(reg).wrapping_shl(u32::from(scale))).absent(Absent::Omitted, 0);
+    let index = mem.index.map(|(reg, scale)| cpu.value(reg).wrapping_shl(u32::from(scale))).absent(Absent::Omitted, 0);
     base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.width().mask()
 }
 

@@ -7,7 +7,7 @@ use sake_isa::{Addr64, Bus, Gate, MemFault, Interpreted};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, Inst, MemRef, Op, Place, Target, Trap, Value};
-use crate::state::{Cpu, Reg, Width, canonical};
+use crate::state::{Core, Cpu, Reg, Vector, Width, canonical};
 
 pub mod cpuid;
 mod execute;
@@ -19,7 +19,7 @@ mod ops;
 mod sse;
 mod x87;
 
-use memory::{Segment, address_of, linear, offset_of, reach, segment_base, segment_of, touch};
+use memory::{Segment, address_after, address_of, linear, offset_of, reach, segment_base, segment_of, touch};
 
 /// 実行器が扱わない命令に当たったときの記録。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,14 +94,26 @@ impl Done {
     }
 }
 
-/// 一つの命令の実行の文脈。`old` は命令の前の状態、`next` は命令の後の状態になる写し。
+/// 一つの命令の実行の文脈。`old` は命令の前の状態、`next` と `vector` は命令の後の状態になる写し。
 struct Ctx<'a, B> {
     old: &'a Cpu,
-    next: Cpu,
+    next: Core,
+    vector: &'a mut Written,
     bus: &'a mut B,
     undefined: u32,
     /// 命令がメモリのオペランドを読んで書き戻すか ([`Op::writes_back_memory`])。
     updates: bool,
+}
+
+/// 命令がベクトルか x87 の状態に触れたときだけ持つ、その写し。
+#[derive(Default)]
+struct Written(Option<Vector>);
+
+impl Written {
+    /// 書くための写し。初めて呼ぶと命令の前の状態 `old` から作る。
+    fn of(&mut self, old: &Cpu) -> &mut Vector {
+        self.0.get_or_insert_with(|| old.vector())
+    }
 }
 
 /// RIP の命令を、読める範囲で読む。読めた数と、途中で止まったならその理由を返す。
@@ -166,14 +178,19 @@ pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit>
 /// - 失敗: 変えうる cpu, bus — [`step`] と同じ @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Result<Stepped, Exit> {
     let single_step = cpu.flags.any(Flags::TF);
-    let mut next = *cpu;
+    let mut next = cpu.core();
     next.rip = cpu.rip.wrapping_add(u64::from(inst.len));
-    let mut ctx = Ctx { old: cpu, next, bus, undefined: 0, updates: inst.op.writes_back_memory() };
+    // 写しは文脈の外に置き、書かない命令では中身を移さない。
+    let mut written = Written::default();
+    let mut ctx = Ctx { old: cpu, next, vector: &mut written, bus, undefined: 0, updates: inst.op.writes_back_memory() };
     let done = ctx.execute(inst.op);
     let (next, undefined) = (ctx.next, ctx.undefined);
-    if done.is_err() {
+    let vector = written.0.as_ref();
+    if done.is_err()
+        && let Some(vector) = vector
+    {
         // 命令が止まっても残るのは、MXCSR のフラグと、x87 から MMX の状態への移りだけ。
-        (cpu.mxcsr, cpu.fpu) = (next.mxcsr, next.fpu);
+        (cpu.mxcsr, cpu.fpu) = (vector.mxcsr, vector.fpu);
     }
     let done = done.map_err(|exit| reported(inst.op, exit))?;
     if let Some(store) = done.store {
@@ -182,15 +199,23 @@ pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Resu
     if let Some(exit) = done.after {
         // 完了しない理由 (積んだ後の CALL の分岐の例外) では、レジスタは命令の前のまま。
         if completed(exit) != 0 {
-            *cpu = next;
+            commit(cpu, &next, vector);
         }
         return Err(exit);
     }
-    *cpu = next;
+    commit(cpu, &next, vector);
     if single_step {
         return Err(Exit::Trap(Trap::SingleStep));
     }
     Ok(Stepped { undefined })
+}
+
+/// 命令が書いた写しを状態にする。
+const fn commit(cpu: &mut Cpu, next: &Core, vector: Option<&Vector>) {
+    cpu.adopt_core(next);
+    if let Some(vector) = vector {
+        cpu.adopt_vector(vector);
+    }
 }
 
 /// メモリアクセスの失敗なら命令 `op` が報せる形 ([`Op::reported`])、他はそのまま。

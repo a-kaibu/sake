@@ -7,11 +7,18 @@ use crate::image::PixelFormat;
 use crate::names::Side;
 use crate::shared::Shared;
 use crate::texture::LEVELS;
+use crate::texture::library::Key;
 
 /// GL_TEXTURE_2D。
 const TEXTURE_2D: u32 = 0x0de1;
 /// GL_TEXTURE。
 const TEXTURE: u32 = 0x1702;
+
+/// テクスチャ `key` の段 `level` を付ける画像。段の外は [`GlError::InvalidValue`]。
+fn texture_level(key: Key, name: u32, level: i32) -> Result<Attach, GlError> {
+    let level = u32::try_from(level).ok().filter(|&level| crate::number::index(level) < LEVELS).ok_or(GlError::InvalidValue)?;
+    Ok(Attach::Texture { key, name, level })
+}
 
 impl Framebuffers {
     /// 結んでいるフレームバッファーの所 `at.point` に、`image` の答えを付ける。名前が 0 なら外す。
@@ -40,8 +47,20 @@ impl Framebuffers {
             if shared.textures.get(key).is_none_or(|object| object.target.word() != at.kind) {
                 return Err(GlError::InvalidOperation);
             }
-            let level = u32::try_from(level).ok().filter(|&level| crate::number::index(level) < LEVELS).ok_or(GlError::InvalidValue)?;
-            Ok(Attach::Texture { key, name: at.name, level })
+            texture_level(key, at.name, level)
+        })
+    }
+
+    /// テクスチャの段 `level` を付ける (glFramebufferTexture)。1 次元と 2 次元のテクスチャを受ける。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウを結んでいれば [`GlError::InvalidOperation`]。知らない相手と所は [`GlError::InvalidEnum`]、無いテクスチャと段の外は
+    ///   [`GlError::InvalidValue`]
+    /// - 後: 名前が 0 なら段を見ずに外す @test(sake::guests gl2later::the_default_host_matches_windows)
+    pub fn attach_whole(&mut self, shared: &Shared, at: Attaching, level: i32) -> Result<(), GlError> {
+        self.attach(at, || {
+            let key = shared.textures.find(at.name).ok_or(GlError::InvalidValue)?;
+            texture_level(key, at.name, level)
         })
     }
 

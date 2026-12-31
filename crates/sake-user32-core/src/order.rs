@@ -28,6 +28,8 @@ pub const REVEAL_FLAGS: u32 = 0x0057;
 pub const RAISE_FLAGS: u32 = 0x0003;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW。
 pub const CONCEAL_FLAGS: u32 = 0x0097;
+/// SWP_NOZORDER。並びを保って置き、子は活性になる (guest/rebar.golden の foreign)。
+pub const PLACE_ACTIVATING_FLAGS: u32 = 0x0004;
 /// SWP_NOZORDER | SWP_NOACTIVATE (MoveWindow も同じ)。
 pub const PLACE_FLAGS: u32 = 0x0014;
 /// SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE。
@@ -78,7 +80,7 @@ pub fn arrangement<W>(asked: Asked, window: impl FnOnce(u32) -> W) -> Option<Arr
         (1, RAISE_FLAGS) => Some(Arrangement::Sink),
         (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
         (0, CONCEAL_FLAGS) => Some(Arrangement::Conceal),
-        (_, PLACE_FLAGS) => Some(Arrangement::Place),
+        (_, PLACE_FLAGS | PLACE_ACTIVATING_FLAGS) => Some(Arrangement::Place),
         (0, 0) => Some(Arrangement::PlaceRaised),
         (0, SIZE_FLAGS) => Some(Arrangement::Size),
         _ => None,

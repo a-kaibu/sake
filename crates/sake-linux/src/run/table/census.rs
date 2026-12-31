@@ -3,6 +3,7 @@
 use sake_linux_core::groups::Waiter;
 use sake_linux_core::jobcontrol::Asked;
 use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::ioprio::IoPriority;
 use sake_linux_core::schedule::{self, Idle};
 use sake_ordered::BTreeMap;
 use kome::{Instant, ProcessId};
@@ -60,8 +61,8 @@ impl<C> Table<C> {
         }
     }
 
-    /// 番号 `thread` のスレッド (受け取られていないプロセスは、その番号) の nice 値を `niceness` にする。
-    pub(in crate::run) fn renice(&mut self, thread: u32, niceness: Niceness) {
+    /// 番号 `thread` のスレッド (受け取られていないプロセスは、その番号) の nice 値と I/O の優先度。
+    pub(in crate::run) fn standing(&mut self, thread: u32) -> Option<(&mut Niceness, &mut IoPriority)> {
         for (pid, slot) in &mut self.0 {
             let own = match slot {
                 Slot::Live(process) => process.threads.get_mut(&thread).map(|entry| &mut entry.strand.own),
@@ -69,10 +70,10 @@ impl<C> Table<C> {
                 Slot::Zombie(zombie) => (*pid == thread).then_some(&mut zombie.own),
             };
             if let Some(own) = own {
-                own.niceness = niceness;
-                return;
+                return Some((&mut own.niceness, &mut own.io));
             }
         }
+        None
     }
 
     /// 全てのプロセス (終わって受け取られていないものも) の、グループの判断に要るものを `members` に足す。

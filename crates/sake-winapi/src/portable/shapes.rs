@@ -65,6 +65,8 @@ width_shaped! {
     MmioInfoAt,
     /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。
     WaveHeaderAt,
+    /// STATSTG の書き戻し先。pwcsName が番地の幅なので、後ろの欄の場所は幅で決まる。
+    StatStgAt,
     /// ACMSTREAMHEADER を指す引数。dwUser・pbSrc・pbDst などが番地の幅で、後ろの欄の場所は幅で決まる。
     StreamHeaderAt,
     /// acmFormatSuggest の写す先。形式の形は同じだが、x64 は 0 バイトの写す先を引数の検めで断る。

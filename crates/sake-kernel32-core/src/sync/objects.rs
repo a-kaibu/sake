@@ -11,7 +11,8 @@
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
-use crate::sync::{MutexKey, SectionKey};
+use crate::ctype::upper;
+use crate::sync::{MutexKey, SectionKey, ShareKey};
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,8 @@ pub enum Shared {
     Timer(kome::ObjectId),
     /// 写像 (CreateFileMappingA)。
     Section(SectionKey),
+    /// NT ハンドルで共有する資源 (IDXGIResource1::CreateSharedHandle)。
+    Resource(ShareKey),
 }
 
 /// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで
@@ -68,6 +71,8 @@ pub struct Objects {
     entries: BTreeMap<Shared, Entry>,
     /// 名前からオブジェクトへ。
     names: BTreeMap<ObjectName, Shared>,
+    /// 次の共有の資源の番号。
+    shares: u32,
 }
 
 impl Objects {
@@ -78,6 +83,37 @@ impl Objects {
     #[must_use]
     pub fn find(&self, name: &ObjectName) -> Option<Shared> {
         self.names.get(name).copied()
+    }
+
+    /// 大文字と小文字を区別せずに `name` と同じ名前のオブジェクトのうち、`pick` の選ぶもの。
+    ///
+    /// # 契約
+    /// - 後: 同じ名前空間で、大文字にすると等しい名前のオブジェクト。無ければ None @test(shares::tests::a_shared_name_blocks_every_case)
+    #[must_use]
+    pub fn find_any_case<F: Fn(Shared) -> bool>(&self, name: &ObjectName, pick: F) -> Option<Shared> {
+        let folded = |text: &[u16]| text.iter().map(|unit| upper(*unit)).collect::<Vec<u16>>();
+        let wanted = folded(&name.text);
+        self.names.iter().find(|(other, object)| pick(**object) && other.global == name.global && folded(&other.text) == wanted).map(|(_, object)| *object)
+    }
+
+    /// `object` の開いたハンドルがあるか。
+    ///
+    /// # 契約
+    /// - 後: 登録があれば真 @test(shares::tests::a_shared_name_blocks_every_case)
+    #[must_use]
+    pub fn holds(&self, object: Shared) -> bool {
+        self.entries.contains_key(&object)
+    }
+
+    /// 次の共有の資源の鍵。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が尽きれば None
+    /// - 後: 前に渡した鍵と違う @test(shares::tests::a_shared_name_blocks_every_case)
+    pub fn next_share(&mut self) -> Option<ShareKey> {
+        let key = ShareKey::new(self.shares);
+        self.shares = self.shares.checked_add(1)?;
+        Some(key)
     }
 
     /// 新しいオブジェクトを最初のハンドルとともに登録する。

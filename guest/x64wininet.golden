@@ -1,5 +1,8 @@
 openA=1!0
 openW=1!0
+openurl-null-handle=0!6
+openurl-bad=0!2ee6
+openurlW-bad=0!2ee6
 connectA=1!0
 connectW=1!0
 requestA=1!0

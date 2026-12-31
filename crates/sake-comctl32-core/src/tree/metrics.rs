@@ -6,6 +6,7 @@ use sake_geom::{Point, Rect};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
+use super::scroll::Scroll;
 use super::{ItemId, Tree};
 
 /// 既定の字下げ。
@@ -70,6 +71,8 @@ pub mod hit {
     pub const RIGHT: u32 = 0x0020;
     /// クライアントより上。
     pub const ABOVE: u32 = 0x0100;
+    /// クライアントより下。
+    pub const BELOW: u32 = 0x0200;
     /// クライアントより右。
     pub const TO_RIGHT: u32 = 0x0400;
     /// クライアントより左。
@@ -83,6 +86,23 @@ pub struct Client {
     pub width: i32,
     /// 高さ。
     pub height: i32,
+}
+
+/// 引きずりとみなす、押した点からの幅 (SM_CXDRAG と SM_CYDRAG)。
+const DRAG_REACH: i32 = 4;
+
+/// `down` で押したボタンが `at` まで動いたら引きずりか。
+///
+/// # 契約
+/// - 後: `at` が `down` を幅だけ四方へ広げた矩形 (右と下の辺は含まない) の外なら真 (guest/treemouse.golden の reach) @test(tests::a_drag_leaves_the_square)
+#[must_use]
+pub const fn dragged(down: Point<i32>, at: Point<i32>) -> bool {
+    !within(down.x, at.x) || !within(down.y, at.y)
+}
+
+/// `at` が `down` の前後の幅の中 (後ろの端は含まない) か。
+const fn within(down: i32, at: i32) -> bool {
+    at >= down.saturating_sub(DRAG_REACH) && at < down.saturating_add(DRAG_REACH)
 }
 
 /// 当たりの答え。
@@ -125,13 +145,29 @@ impl Tree {
         core::mem::replace(&mut self.top, next) != next
     }
 
-    /// 一行送る (`down` なら下へ)。
+    /// WM_VSCROLL で送る。ページは一度に見える数より一行少ない。動いたら真。
     ///
     /// # 契約
-    /// - 後: [`Tree::scroll_to`] の範囲で一行 @test(tests::scrolling_keeps_the_row_in_view)
-    pub fn line(&mut self, down: bool, client: Client) {
-        let row = if down { self.top.saturating_add(1) } else { self.top.saturating_sub(1) };
-        self.scroll_to(row, client);
+    /// - 後: 一番上の行は [`Tree::scroll_to`] の範囲 @test(tests::scroll_requests_stay_in_range)
+    pub fn scroll(&mut self, request: Scroll, client: Client) -> bool {
+        let page = self.page(client).saturating_sub(1).max(1);
+        let row = match request {
+            Scroll::Lines(lines) => {
+                let by = match usize::try_from(lines.unsigned_abs()) {
+                    Ok(by) => by,
+                    Err(TryFromIntError { .. }) => usize::MAX,
+                };
+                if lines < 0 { self.top.saturating_sub(by) } else { self.top.saturating_add(by) }
+            }
+            Scroll::LineUp => self.top.saturating_sub(1),
+            Scroll::LineDown => self.top.saturating_add(1),
+            Scroll::PageUp => self.top.saturating_sub(page),
+            Scroll::PageDown => self.top.saturating_add(page),
+            Scroll::To(row) => usize::from(row),
+            Scroll::First => 0,
+            Scroll::Last => usize::MAX,
+        };
+        self.scroll_to(row, client)
     }
 
     /// 項目が見える所まで送る。動いたら真。
@@ -150,6 +186,31 @@ impl Tree {
         } else {
             self.scroll_to(self.top, client)
         }
+    }
+
+    /// 開いた項目の下の行が見える所まで送る。動いたら真。
+    ///
+    /// # 契約
+    /// - 後: 下の最後の行が見えていれば送らない。外なら、項目の行と、最後の行が下の端に入る行の小さい方を上にする。畳んだ中の項目は末尾へ送る
+    ///   (guest/treemouse.golden の reveals) @test(tests::an_opened_item_shows_what_it_holds)
+    pub fn reveal_children(&mut self, item: ItemId, client: Client) -> bool {
+        let rows = self.rows();
+        let page = self.page(client).max(1);
+        let Some(row) = rows.iter().position(|other| *other == item) else {
+            return self.scroll_to(rows.len().saturating_sub(page), client);
+        };
+        let level = self.level(item);
+        let mut last = row;
+        for (at, below) in rows.iter().enumerate().skip(row.saturating_add(1)) {
+            if self.level(*below) <= level {
+                break;
+            }
+            last = at;
+        }
+        if last >= self.top && last < self.top.saturating_add(page) {
+            return false;
+        }
+        self.scroll_to(row.min(last.saturating_add(1).saturating_sub(page)), client)
     }
 
     /// 名前の左端。
@@ -201,7 +262,7 @@ impl Tree {
     /// - 拒む: 最後の行より下の点 (Windows で測っていない) は `None`
     /// - 後: TVHT_* と項目 @test(tests::rectangles_and_hits_follow_the_record)
     pub fn hit(&self, at: Point<i32>, client: Client, width: impl FnOnce(ItemId) -> i32) -> Option<Hit> {
-        let outside = [(at.y < 0, hit::ABOVE), (at.x < 0, hit::TO_LEFT), (at.x >= client.width, hit::TO_RIGHT)];
+        let outside = [(at.y < 0, hit::ABOVE), (at.y > client.height, hit::BELOW), (at.x < 0, hit::TO_LEFT), (at.x >= client.width, hit::TO_RIGHT)];
         for (is, flags) in outside {
             if is {
                 return Some(Hit { flags, item: None });
