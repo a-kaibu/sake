@@ -107,6 +107,10 @@ pub enum Function {
     MutexTryLock,
     /// `pthread_mutex_unlock`。
     MutexUnlock,
+    /// `signal`
+    Signal,
+    /// `pthread_sigmask`
+    ThreadMask,
     /// `_tlv_atexit`。
     TlvAtexit,
     /// 今のスレッドが終わるときに次に呼ぶ、`_tlv_atexit` の関数 (無ければ 0)。
