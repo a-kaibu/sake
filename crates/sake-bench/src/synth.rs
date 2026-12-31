@@ -101,6 +101,49 @@ pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
+/// 毎フレームの入力とメッセージの処理 (GetCursorPos、自分のスレッドへ投稿して GetMessageA・DispatchMessageA で
+/// 受け取る、対象の無い MsgWaitForMultipleObjects) を `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: これらの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn message_loop<const TIMES: u32>() -> Vec<u8> {
+    let user = |function, args: &[Arg]| Call { dll: Dll::User32, function, args: args.to_vec() };
+    let zero = Arg::Value(0);
+    program_prepared(
+        1,
+        &[
+            call("GetCurrentThreadId", &[]),
+            user("GetCursorPos", &[Arg::Data(0)]),
+            user("PostThreadMessageA", &[Arg::Result(0), Arg::Value(0x400), zero, zero]),
+            user("GetMessageA", &[Arg::Data(0), zero, zero, zero]),
+            user("DispatchMessageA", &[Arg::Data(0)]),
+            user("MsgWaitForMultipleObjects", &[zero, zero, zero, zero, Arg::Value(0xFF)]),
+        ],
+        &[0; 28],
+        times::<TIMES>(),
+    )
+}
+
+/// `C:\data.txt` を一度だけ開き、位置を先頭に戻して 16 バイト読むのを `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: 開くのを一度行い、SetFilePointer と ReadFile を TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
+    let zero = Arg::Value(0);
+    program_prepared(
+        1,
+        &[
+            call("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), zero, Arg::Value(3), Arg::Value(0x80), zero]),
+            call("SetFilePointer", &[Arg::Result(0), zero, zero, zero]),
+            call("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(16), Arg::Data(32), zero]),
+        ],
+        &[0; 40],
+        times::<TIMES>(),
+    )
+}
+
 /// 文字コードの変換と比較 (MultiByteToWideChar・WideCharToMultiByte・CompareStringA) を `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約
