@@ -7,6 +7,9 @@ use sake_geom::bands::{self, Keep};
 use sake_save::Save;
 use super::Rows;
 use crate::geom::{Point, Rect};
+use areas::Areas;
+
+mod areas;
 
 /// 装置の座標の矩形 (右と下は含まない)。
 pub type Area = Rect<i64>;
@@ -14,7 +17,7 @@ pub type Area = Rect<i64>;
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 #[save(valid = Region::apart)]
-pub struct Region(Vec<Area>);
+pub struct Region(Areas);
 
 impl Region {
     /// 矩形が、どれも空でなく、互いに重ならないか。
@@ -28,7 +31,7 @@ impl Region {
     /// - 後: 空なら空の領域、そうでなければその矩形だけの領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn rect(area: Area) -> Region {
-        Region(if area.is_empty() { Vec::new() } else { vec![area] })
+        Region(if area.is_empty() { Areas::None } else { Areas::One(area) })
     }
 
     /// 矩形 (互いに重ならない)。
@@ -45,8 +48,8 @@ impl Region {
     /// # 契約
     /// - 後: 含む点が無ければ真 @test(regions_hold_exactly_their_points)
     #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.0.is_empty()
+    pub fn is_empty(&self) -> bool {
+        self.0.as_slice().is_empty()
     }
 
     /// `area` を足す (既にある部分は足さない)。
@@ -55,10 +58,10 @@ impl Region {
     /// - 後: 前の点と `area` の点の和を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points)
     pub fn add(&mut self, area: Area) {
         let mut pieces = Region::rect(area).0;
-        for existing in &self.0 {
-            pieces = pieces.into_iter().flat_map(|piece| piece.subtract(*existing)).collect();
+        for existing in self.0.iter() {
+            pieces = pieces.iter().flat_map(|piece| piece.subtract(*existing)).collect();
         }
-        self.0.extend(pieces);
+        self.0 = self.0.iter().chain(pieces.iter()).copied().collect();
     }
 
     /// `area` を除く。
@@ -93,7 +96,7 @@ impl Region {
     /// - 後: 二つの領域の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect_region(&self, other: &Region) -> Region {
-        Region(other.0.iter().flat_map(|area| self.intersect(*area).0).collect())
+        Region(other.0.iter().flat_map(|area| self.0.iter().map(move |part| part.intersect(*area))).filter(|part| !part.is_empty()).collect())
     }
 
     /// 囲む矩形。空なら `None`。
@@ -140,7 +143,7 @@ impl Region {
                 areas.push(Area { left, top: *y, right, bottom: y.saturating_add(1) });
             }
         }
-        Region(bands::combine(&areas, &[], Keep::Either))
+        Region(bands::combine(&areas, &[], Keep::Either).into_iter().collect())
     }
 
     /// ずらした領域。
@@ -236,13 +239,14 @@ impl Mode {
 /// 矩形は上から下へ、同じ上なら左から右へ (guest/gdirgn.golden の GetRegionData の並び)。
 #[must_use]
 pub fn combine_scanline(a: &[Area], b: &[Area], mode: Mode) -> Region {
-    Region(match mode {
+    let combined = match mode {
         Mode::And => bands::combine(a, b, Keep::Both),
         Mode::Or => bands::combine(a, b, Keep::Either),
         Mode::Xor => bands::combine(a, b, Keep::One),
         Mode::Diff => bands::combine(a, b, Keep::First),
         Mode::Copy => bands::combine(a, &[], Keep::Either),
-    })
+    };
+    Region(combined.into_iter().collect())
 }
 
 #[cfg(test)]

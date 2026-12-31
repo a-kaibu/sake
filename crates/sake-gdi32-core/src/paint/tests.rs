@@ -59,7 +59,7 @@ proptest! {
         prop_assume!(right <= width);
         let cells = first.saturating_mul(width)..first.saturating_add(rows).saturating_mul(width);
         let area = Area { left: i64::try_from(left).unwrap(), top: i64::try_from(first).unwrap(), right: i64::try_from(right).unwrap(), bottom: i64::try_from(first.saturating_add(rows)).unwrap() };
-        let found = runs(cells.clone(), width, area).unwrap();
+        let found: Vec<_> = runs(cells.clone(), width, area).unwrap().collect();
         prop_assert_eq!(found.len(), rows);
         for (row, run) in found.iter().enumerate() {
             prop_assert_eq!(run.len(), columns);
@@ -67,7 +67,7 @@ proptest! {
         }
         let line = Area { bottom: area.top.saturating_add(1), ..area };
         let one = first..first.saturating_add(columns);
-        prop_assert_eq!(runs(one.clone(), width, line), Some(vec![one]));
+        prop_assert_eq!(runs(one.clone(), width, line).map(Iterator::collect::<Vec<_>>), Some(vec![one]));
         prop_assert_eq!(words(cells.start.saturating_mul(4)..cells.end.saturating_mul(4)), cells);
     }
 
