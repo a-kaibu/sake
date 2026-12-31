@@ -158,14 +158,26 @@ pub const fn style(style: u32) -> Style {
     Style { single: style & LVS_SINGLESEL != 0, rest: style & !(LVS_SINGLESEL | LVS_SHOWSELALWAYS) }
 }
 
-/// 文字と利用者の値を替えた後の知らせの uChanged: 文字の欄は替えるといつも、利用者の値の欄は値が違うときだけ。
+/// 書き換えで前と違う値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Differs {
+    /// 像の番号。
+    pub image: bool,
+    /// 利用者の値。
+    pub param: bool,
+}
+
+/// 項目を替えた後の知らせの uChanged: 文字の欄は替えるといつも、像の番号と利用者の値の欄は値が違うときだけ
+/// (guest/listview.golden・guest/listicon.golden)。
 ///
 /// # 契約
-/// - 後: LVIF_TEXT と、違えば LVIF_PARAM。何も替えなければ 0 @test(an_edit_reports_text_always_and_the_value_only_when_it_differs)
+/// - 後: LVIF_TEXT と、違えば LVIF_IMAGE・LVIF_PARAM。何も替えなければ 0 @test(an_edit_reports_text_always_and_the_value_only_when_it_differs)
 #[must_use]
-pub const fn edited(mask: u32, value_differs: bool) -> u32 {
+pub const fn edited(mask: u32, Differs { image, param }: Differs) -> u32 {
     let text = mask & 0x0001;
-    if value_differs && mask & 0x0004 != 0 { text | 0x0004 } else { text }
+    let image = if image { mask & 0x0002 } else { 0 };
+    let param = if param { mask & 0x0004 } else { 0 };
+    text | image | param
 }
 
 /// 親に尋ねてから行う一組: `target` の CHANGING の後に、`release` があればそれを済ませて、`target` を変える。

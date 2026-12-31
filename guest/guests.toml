@@ -9338,6 +9338,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listicon"
+about = "SysListView32 の項目の像の番号を問うゲスト (`guest/listicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true

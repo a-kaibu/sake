@@ -5,7 +5,7 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::Encoding;
 use sake_user32_core::listview::column;
-use sake_user32_core::listview::rows::{Column, Row};
+use sake_user32_core::listview::rows::{ASKED_IMAGE, Column, Row};
 use crate::seq;
 use crate::seq::Check;
 use crate::seq::Step;
@@ -23,11 +23,11 @@ use sake_user32_core::listview as model;
 use sake_user32_core::listview::requests;
 use sake_user32_core::listview::Wanted;
 use sake_user32_core::listview::notice::Ask;
-use super::fetch::fetch;
+use super::fetch::{ask_image, fetch};
 use sake_user32_core::listview::act::Wanted as Receive;
 use sake_user32_core::listview::notice::Note;
 use sake_user32_core::listview::act::Act;
-use super::{API, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
+use super::{API, LVIF_IMAGE, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
 
 /// LVITEMA の測った欄の語の数。
 const ITEM_WORDS: usize = 9;
@@ -102,7 +102,7 @@ pub(super) fn cell_at(ctx: &mut Ctx<'_, '_, User>, addr: u32, encoding: Encoding
 /// LVM_INSERTITEMA: 項目を足し、状態を持たせるなら知らせてから LVN_INSERTITEM を送る。
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, Encoding)) -> Result<Reply, End>)]
 pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
-    let [mask, item, subitem, bits, state_mask, given, _, _, param] = match read_item(ctx, lparam)? {
+    let [mask, item, subitem, bits, state_mask, given, _, image, param] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -115,7 +115,8 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
     let at = sake::guest::host_len(item).min(list.rows.len());
     let item = u32::try_from(at).map_err(|_| sake::win::state("項目の番号が 32 ビットを超えた"))?;
     let param = if mask & LVIF_PARAM != 0 { param } else { 0 };
-    list.rows.insert(at, Row { cells: vec![cell], state: 0, param });
+    let image = if mask & LVIF_IMAGE != 0 { image } else { 0 };
+    list.rows.insert(at, Row { cells: vec![cell], state: 0, param, image });
     list.mark = model::mark_inserted(list.mark, item);
     let mut steps = Vec::new();
     let initial = requests::initial_state(mask, Wanted { mask: state_mask, bits }).map_err(|case| unsupported(API, case))?;
@@ -130,12 +131,12 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
 /// LVM_SETITEMA: 項目か副項目の文字と、項目の利用者の値を替える。
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, Encoding)) -> Result<Reply, End>)]
 pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding): (u32, Encoding)) -> Result<Reply, End> {
-    let [mask, item, subitem, _, _, text, _, _, param] = match read_item(ctx, lparam)? {
+    let [mask, item, subitem, _, _, text, _, image, param] = match read_item(ctx, lparam)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     requests::settable(requests::Fields { mask, subitem }).map_err(|case| unsupported(API, case))?;
-    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, wide: encoding == Encoding::Wide })
+    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, image, wide: encoding == Encoding::Wide })
 }
 
 /// LVM_SETITEMTEXTA: LVITEMA の副項目と文字で、番号 `item` の項目の文字を替える。
@@ -145,7 +146,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lpar
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0, wide: encoding == Encoding::Wide })
+    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0, image: 0, wide: encoding == Encoding::Wide })
 }
 
 /// 文字か利用者の値を替える。項目そのもの (副項目 0) は親に CHANGING を問うてから。無い項目と列は FALSE。
@@ -173,7 +174,7 @@ pub(super) fn get_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lpar
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, (Receive::Text, encoding))
+    fetch(ctx, hwnd, Ask { item, subitem, buffer, room, text: true, image: 0 }, (Receive::Text, encoding))
 }
 
 /// LVM_GETITEMA: 求めた欄を LVITEMA に書く。
@@ -189,14 +190,26 @@ pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encodin
     };
     let state = if mask & LVIF_STATE != 0 { model::Mask(state_mask).of(row.state) } else { state };
     let param = if mask & LVIF_PARAM != 0 { row.param } else { param };
+    let wants_image = mask & LVIF_IMAGE != 0;
+    // 副項目の像は拡張様式で出すもので、測っていない。
+    if wants_image && subitem != 0 {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
+    let asks_image = wants_image && row.image == ASKED_IMAGE;
+    let image = if wants_image && !asks_image { row.image } else { image };
     let bytes = le_bytes(&[mask, item, subitem, state, state_mask, buffer, room, image, param]);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
-    if mask & LVIF_TEXT == 0 {
+    // iImage は LVITEM の八つ目の語、pszText は六つ目の語。
+    let image = if asks_image { lparam.wrapping_add(28) } else { 0 };
+    let ask = Ask { item, subitem, buffer, room, text: mask & LVIF_TEXT != 0, image };
+    if ask.text {
+        let field = lparam.wrapping_add(20);
+        return fetch(ctx, hwnd, ask, (Receive::Item(field), encoding));
+    }
+    if image == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    // pszText は LVITEM の六つ目の語。
-    let field = lparam.wrapping_add(20);
-    fetch(ctx, hwnd, Ask { item, subitem, buffer, room }, (Receive::Item(field), encoding))
+    ask_image(ctx, hwnd, ask)
 }
 
 /// LVM_DELETEITEM。無い項目は FALSE。

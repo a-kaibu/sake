@@ -56,6 +56,7 @@ pub(super) const DLGC_WANTS: u32 = 0x0081;
 
 /// LVIF_*。
 pub(super) const LVIF_TEXT: u32 = 0x0001;
+pub(super) const LVIF_IMAGE: u32 = 0x0002;
 pub(super) const LVIF_PARAM: u32 = 0x0004;
 pub(super) const LVIF_STATE: u32 = 0x0008;
 

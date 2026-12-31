@@ -16,7 +16,7 @@ impl Check {
             Check::Nothing
             | Check::Succeed
             | Check::Answer
-            | Check::ListText
+            | Check::ListText(..)
             | Check::Erase(_)
             | Check::FramePainted(_)
             | Check::ZeroUnsupported

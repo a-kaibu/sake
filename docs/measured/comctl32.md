@@ -154,6 +154,11 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
 - 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
 
+## SysListView32 の項目の像の番号 (guest/listicon.golden)
+
+- 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。
+- LVM_SETITEM で像の番号を替えると CHANGING と CHANGED の uChanged は LVIF_IMAGE。同じ番号なら CHANGING だけで、CHANGED は送らない。
+
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。

@@ -14,6 +14,9 @@ pub struct Column {
     pub format: u32,
 }
 
+/// I_IMAGECALLBACK。
+pub const ASKED_IMAGE: u32 = u32::MAX;
+
 /// 項目一つ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Row {
@@ -23,6 +26,8 @@ pub struct Row {
     pub state: u32,
     /// 利用者の値。
     pub param: u32,
+    /// 像の番号 ([`ASKED_IMAGE`] は親に問う)。
+    pub image: u32,
 }
 
 /// 番号 `item` の項目。
@@ -35,7 +40,7 @@ impl Row {
     /// 文字も値も状態も無い項目 `count` 個。
     #[cfg(test)]
     pub(crate) fn blank(count: usize) -> Vec<Row> {
-        (0..count).map(|_| Row { cells: Vec::new(), state: 0, param: 0 }).collect()
+        (0..count).map(|_| Row { cells: Vec::new(), state: 0, param: 0, image: 0 }).collect()
     }
 
     /// 副項目 `subitem` の文字。持たなければ `None`。
