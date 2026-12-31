@@ -261,9 +261,11 @@ static void arranged(const char *name, int count, const int *buttons) {
 static void sent(const char *label, UINT msg, WPARAM wparam, LPARAM lparam);
 
 /* カーソルを替えてから WM_SETCURSOR を送り、答えと、矢印になったかを書く。 */
-static void cursored(const char *label, HWND over, LPARAM lparam) {
+static void cursored(const char *label, HWND to, HWND over, LPARAM lparam) {
     SetCursor(LoadCursorA(NULL, (LPCSTR)32514)); /* IDC_WAIT */
-    sent(label, 0x0020u, (WPARAM)over, lparam);
+    put(label);
+    number(" answer=", (int)SendMessageW(to, 0x0020u, (WPARAM)over, lparam));
+    put("\r\n");
     line(" arrow", (DWORD)(GetCursor() == LoadCursorA(NULL, (LPCSTR)32512)));
     line(" wait", (DWORD)(GetCursor() == LoadCursorA(NULL, (LPCSTR)32514)));
 }
@@ -326,6 +328,20 @@ static void edges(const char *name, const int *buttons) {
     DestroyWindow(parent);
 }
 
+/* ツールバーと、親の様式に手を加えない子 (DefWindowProcA) の WM_SETCURSOR。 */
+static void cursors(HWND parent) {
+    WNDCLASSA wc = {0};
+    HWND plain;
+    wc.proc = DefWindowProcA;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.class_name = "SakeRebarPlain";
+    RegisterClassA(&wc);
+    plain = CreateWindowExA(0, "SakeRebarPlain", "plain", 0x40000000u, 0, 60, 10, 10, parent, NULL, GetModuleHandleA(NULL), NULL);
+    cursored("toolbar cursor", bar_windows[0], bar_windows[0], 0x02000001);
+    cursored("plain cursor", plain, plain, 0x02000001);
+    DestroyWindow(plain);
+}
+
 static void asked_around(void) {
     static const int points[5][2] = {{1, 1}, {10, 10}, {150, 10}, {10, 24}, {150, 40}};
     DWORD header[12] = {0};
@@ -366,23 +382,25 @@ static void asked_around(void) {
         LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
         sent("hit", 0x0084u, 0, point);
     }
-    cursored("cursor", rebar_window, 0x02000001);
-    cursored("cursor child", bar_windows[0], 0x02000001);
-    cursored("cursor border", rebar_window, 0x02000012);
+    cursored("cursor", rebar_window, rebar_window, 0x02000001);
+    cursored("cursor child", rebar_window, bar_windows[0], 0x02000001);
+    cursored("cursor border", rebar_window, rebar_window, 0x02000012);
     sent("move", 0x0200u, 0, 0x000A0096);
     sent("down", 0x0201u, 1, 0x000A0096);
     sent("up", 0x0202u, 0, 0x000A0096);
     sent("double", 0x0203u, 1, 0x000A0096);
     sent("right", 0x0205u, 0, 0x000A0096);
+    cursors(parent);
     forwarding = 2;
     put("-- answering zero\r\n");
+    cursors(parent);
     for (index = 0; index < 5; index++) {
         LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
         sent("hit", 0x0084u, 0, point);
     }
-    cursored("cursor", rebar_window, 0x02000001);
-    cursored("cursor child", bar_windows[0], 0x02000001);
-    cursored("cursor border", rebar_window, 0x02000012);
+    cursored("cursor", rebar_window, rebar_window, 0x02000001);
+    cursored("cursor child", rebar_window, bar_windows[0], 0x02000001);
+    cursored("cursor border", rebar_window, rebar_window, 0x02000012);
     sent("down", 0x0201u, 1, 0x000A0096);
     sent("up", 0x0202u, 0, 0x000A0096);
     sent("rdown", 0x0204u, 2, 0x000A0096);
