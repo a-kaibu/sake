@@ -95,9 +95,14 @@ impl<R: Region> ProcessMemory<'_, R> {
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
         let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
-        let covered = self.layout.areas.protect(&(start..reach), prot);
+        // 書けないように開いたファイルを映す所は、書けるようにできない。その前で止まる。
+        let sealed = self.layout.backings.shown().map(|(range, _)| range).find(|range| prot.allows(Access::Write) && range.start < end && start < range.end).map(|range| range.start.max(start));
+        let covered = self.layout.areas.protect(&(start..reach.min(sealed.absent(Absent::NotFound, end))), prot);
         if covered > start {
             self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
+        }
+        if sealed == Some(covered) {
+            return Err(Errno::Access.into());
         }
         if covered < end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }

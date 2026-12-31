@@ -14,6 +14,8 @@ pub struct Backing {
     pub file: u32,
     /// 範囲の先頭に当たる、ファイルの中の位置。
     pub offset: u64,
+    /// 後のファイルの変更を映す対応 (`MAP_SHARED`) なら、今置いてある内容の版。自分だけの写しは `None`。
+    pub shown: Option<u64>,
 }
 
 /// 範囲の一続きと、そこに写したファイル。
@@ -66,6 +68,14 @@ impl Backings {
         }
         self.clear(range);
         self.ranges.insert(range.start, (range.end, backing));
+    }
+
+    /// 後のファイルの変更を映す範囲 ([`Backing::shown`] のある所) と、その対応。
+    ///
+    /// # 契約
+    /// - 後: 番地の順で、重ならない @test(sake-linux-core maps::tests::backings_match_a_table_of_every_address)
+    pub fn shown(&self) -> impl Iterator<Item = (Range<u64>, Backing)> + '_ {
+        self.ranges.iter().filter(|(_, (_, backing))| backing.shown.is_some()).map(|(&start, &(end, backing))| (start..end, backing))
     }
 
     /// `range` を、写したファイルの境で分ける。

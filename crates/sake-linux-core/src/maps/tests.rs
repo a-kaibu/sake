@@ -7,7 +7,7 @@ const SIZE: u64 = 32;
 
 /// 一つの操作 (忘れるか、写すか)。
 fn operation() -> impl Strategy<Value = (Range<u64>, Option<Backing>)> {
-    (0..SIZE, 0..SIZE, proptest::option::of((0..4u32, 0..100u64))).prop_map(|(a, b, backing)| (a.min(b)..a.max(b), backing.map(|(file, offset)| Backing { file, offset })))
+    (0..SIZE, 0..SIZE, proptest::option::of((0..4u32, 0..100u64, proptest::option::of(0..3u64)))).prop_map(|(a, b, backing)| (a.min(b)..a.max(b), backing.map(|(file, offset, shown)| Backing { file, offset, shown })))
 }
 
 proptest! {
@@ -27,6 +27,9 @@ proptest! {
             }
         }
         let pieces = backings.split(&(0..SIZE));
+        let shown: Vec<u64> = backings.shown().flat_map(|(range, _)| range).collect();
+        let wanted: Vec<u64> = pieces.iter().filter(|piece| piece.backing.is_some_and(|backing| backing.shown.is_some())).flat_map(|piece| piece.range.clone()).collect();
+        prop_assert_eq!(shown, wanted);
         let mut at = 0;
         for piece in pieces {
             prop_assert_eq!(piece.range.start, at);

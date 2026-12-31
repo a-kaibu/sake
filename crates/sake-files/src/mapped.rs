@@ -2,7 +2,11 @@
 
 use crate::program::Program;
 use crate::store::Store;
-use crate::{Answer, Files};
+use core::ops::Range;
+
+use sake_num::len64;
+
+use crate::{Answer, Failure, FileId, Files};
 
 /// 写したファイル一つの、今の様子。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +36,37 @@ impl<S: Store> Files<S> {
         let description = self.table.description_id(fd)?;
         let Some(reference) = self.tree.opening(description).cloned() else { return Ok(None) };
         self.tree.keep_mapped(&reference).map(Some)
+    }
+
+    /// 覚えた番号 `file` のファイルの内容の版。内容を変えるたびに違う値になる。
+    ///
+    /// # 契約
+    /// - 拒む: 覚えの無い番号なら `Failure::Broken`
+    /// - 後: 覚えてから内容を変えた回数 @test(sake-files::mapped a_mapped_file_keeps_showing_its_contents)
+    pub fn mapped_version(&self, file: u32) -> Answer<u64> {
+        Ok(self.tree.mapped_changes(file)?.1)
+    }
+
+    /// 覚えた番号 `file` のファイルの内容のうち、位置の範囲 `range` の所。名前や記述子が無くなっても読める。
+    ///
+    /// # 契約
+    /// - 拒む: 覚えの無い番号なら `Failure::Broken`、読めなければ `Refusal::Io`
+    /// - 後: ファイルの終わりより手前の内容 @test(sake-files::mapped a_mapped_file_keeps_showing_its_contents)
+    /// - 失敗: 変えうる self — 読む途中で止まる
+    pub fn mapped_part(&mut self, file: u32, range: Range<u64>) -> Answer<Vec<u8>> {
+        let node = self.tree.mapped_changes(file)?.0;
+        let length = self.length(FileId(node))?.min(range.end).saturating_sub(range.start);
+        let mut part = vec![0; usize::try_from(length).map_err(|_| Failure::Broken("写す長さがホストの番地を超える"))?];
+        let mut done = 0;
+        while let Some(rest) = part.get_mut(done..).filter(|rest| !rest.is_empty()) {
+            let count = self.contents(FileId(node), range.start.saturating_add(len64(done)), rest)?;
+            if count == 0 {
+                break;
+            }
+            done = done.saturating_add(count);
+        }
+        part.truncate(done);
+        Ok(part)
     }
 
     /// 覚えた番号 `file` のファイルの今の様子。
