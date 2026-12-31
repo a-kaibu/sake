@@ -20,6 +20,8 @@ pub use self::query::{Answer, Found, Miss, Place};
 use super::{Container, Fault};
 
 mod kind;
+mod namespace;
+mod xmp;
 mod scalar;
 
 pub use scalar::Scalar;
@@ -35,8 +37,40 @@ pub enum Name {
     Text(Vec<u8>),
     /// 番号。
     Number(u16),
+    /// XMP の名前。
+    Property(Property),
+    /// XMP の並びの番目。
+    Index(u32),
     /// 名前が無い。
     Nothing,
+}
+
+/// XMP の値の名前。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Property {
+    /// 名前空間。無ければ空。
+    pub uri: String,
+    /// 名前。
+    pub local: String,
+}
+
+impl Name {
+    /// 名前の並びに書く名前 (一文字が一バイト)。
+    ///
+    /// # 契約
+    /// - 後: 問い合わせに書くとこの名前を指す書き方 @test(blocks_match_windows) @test(sake_image::file::meta::tests::xmp::xmp_properties_are_listed_as_windows)
+    #[must_use]
+    pub fn spelled(&self) -> Vec<u8> {
+        match self {
+            Name::Word(word) => format!("/{word}").into_bytes(),
+            Name::Text(key) => [b"/{str=", key.as_slice(), b"}"].concat(),
+            Name::Number(number) => format!("/{{ushort={number}}}").into_bytes(),
+            Name::Property(property) if property.uri.is_empty() => format!("/{}", property.local).into_bytes(),
+            Name::Property(property) => format!("/{}:{}", namespace::written(&property.uri), property.local).into_bytes(),
+            Name::Index(at) => format!("/{{ulong={at}}}").into_bytes(),
+            Name::Nothing => b"/{}".to_vec(),
+        }
+    }
 }
 
 /// 値。

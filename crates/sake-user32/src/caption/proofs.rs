@@ -12,7 +12,7 @@ fn user_style_change_asks() {
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
     let captioned_before = captioned || (menu && index == GWL_STYLE && old & 0x00C0_0000 == 0x00C0_0000);
-    let silent = old == new || (!menu && (index == GWL_EXSTYLE || (old ^ new) & !crate::display::fullscreen::REMOVED == 0));
+    let silent = old == new || (!menu && (index == GWL_EXSTYLE || new & 0x4000_0000 != 0 || (old ^ new) & !crate::display::fullscreen::REMOVED == 0));
     match style_change_answer(index, [old, new], captioned, menu, asked) {
         Ok(StyleAnswer::InitMenu) => assert!(measured && captioned_before && menu && asked),
         Ok(StyleAnswer::AskIcons) => assert!(measured && captioned_before && !menu && !asked),

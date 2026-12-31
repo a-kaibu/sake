@@ -25,6 +25,10 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
+const WM_NCPAINT: u32 = 0x0085;
+const WM_ERASEBKGND: u32 = 0x0014;
+const WM_PAINT: u32 = 0x000F;
+const WM_CTLCOLOREDIT: u32 = 0x0133;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 const WM_COMMAND: u32 = 0x0111;
@@ -71,7 +75,7 @@ impl Operation for ComboExProc {
                 held(state.combos, hwnd)?;
                 ask(Request::Window(hwnd), Next::Measuring(hwnd, Sizing::Moved(number, value, pointer)))
             }
-            WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
+            WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_NCPAINT | WM_ERASEBKGND | WM_PAINT | WM_CTLCOLOREDIT => {
                 default(hwnd, number, value, pointer)
             }
             WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH => {

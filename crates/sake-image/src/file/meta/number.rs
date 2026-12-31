@@ -30,6 +30,10 @@ pub(super) enum Numeric {
     Float,
     /// double。
     Double,
+    /// long long。
+    Longlong,
+    /// unsigned long long。
+    Ulonglong,
 }
 
 impl Numeric {
@@ -39,7 +43,7 @@ impl Numeric {
     /// - 拒む: 数の型でない名前は `None` @test(names_are_read_as_windows)
     /// - 後: 名前の型 @test(names_are_read_as_windows)
     pub(super) fn named<F: Fn(&str) -> bool>(is: F) -> Option<Numeric> {
-        const NAMES: [(&str, Numeric); 10] = [
+        const NAMES: [(&str, Numeric); 12] = [
             ("char", Numeric::Char),
             ("uchar", Numeric::Uchar),
             ("short", Numeric::Short),
@@ -50,6 +54,8 @@ impl Numeric {
             ("ulong", Numeric::Uint),
             ("float", Numeric::Float),
             ("double", Numeric::Double),
+            ("longlong", Numeric::Longlong),
+            ("ulonglong", Numeric::Ulonglong),
         ];
         for (name, kind) in NAMES {
             if is(name) {
@@ -169,6 +175,8 @@ fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
         Numeric::Ushort => (0, 0xffff),
         Numeric::Int => (-0x8000_0000, 0x7fff_ffff),
         Numeric::Uint => (0, 0xffff_ffff),
+        Numeric::Longlong => (i128::from(i64::MIN), i128::from(i64::MAX)),
+        Numeric::Ulonglong => (0, i128::from(u64::MAX)),
         Numeric::Float => match written {
             Written::Decimal(value) if value.digits.len() > SHORT => return Err(Miss::Unmeasured),
             Written::Decimal(_) | Written::Bits(..) => return floated(written).and_then(singled).map(numbered),
@@ -180,6 +188,8 @@ fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
             // 32 ビットの符号の無い数は、丸めて一つ超えても一番大きい数になる。
             if kind == Numeric::Uint && value.up && value.whole == 0x1_0000_0000 { 0xffff_ffff } else { value.whole }
         }),
+        // 64 ビットの型へのビットの並びは測っていない。
+        Written::Bits(..) if matches!(kind, Numeric::Longlong | Numeric::Ulonglong) => return Err(Miss::Unmeasured),
         Written::Bits(value, count) => return bits_as(kind, *value, *count, (low, high)),
     };
     match value {
@@ -193,7 +203,7 @@ fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
 /// # 契約
 /// - 拒む: short でない負の数と、16 ビットに収まらない数は `None` @test(names_are_read_as_windows)
 /// - 後: short の負の数はビットをそのまま、ほかは同じ数 @test(names_are_read_as_windows)
-fn sixteen(kind: Numeric, value: i64) -> Option<u16> {
+fn sixteen(kind: Numeric, value: i128) -> Option<u16> {
     if kind == Numeric::Short { i16::try_from(value).ok().map(i16::cast_unsigned) } else { u16::try_from(value).ok() }
 }
 
@@ -202,17 +212,17 @@ fn sixteen(kind: Numeric, value: i64) -> Option<u16> {
 /// # 契約
 /// - 拒む: 桁が 11 を超えれば `Mismatch`、型に収まらなければ `Range` @test(names_are_read_as_windows)
 /// - 後: 番号。符号の有る 16 ビットまでの型へは、32 ビットか 16 ビットの負の数としても読む @test(names_are_read_as_windows)
-fn bits_as(kind: Numeric, value: u128, count: usize, (low, high): (i64, i64)) -> Result<Option<u16>, Miss> {
+fn bits_as(kind: Numeric, value: u128, count: usize, (low, high): (i128, i128)) -> Result<Option<u16>, Miss> {
     if count > 11 {
         return Err(Miss::Mismatch);
     }
     let value = u32::try_from(value).map_err(|_| Miss::Range)?;
-    let short = u16::try_from(value).ok().map(|value| i64::from(value.cast_signed()));
-    let fits = |value: &i64| *value >= low && *value <= high;
+    let short = u16::try_from(value).ok().map(|value| i128::from(value.cast_signed()));
+    let fits = |value: &i128| *value >= low && *value <= high;
     let found = match kind {
-        Numeric::Int => Some(i64::from(value.cast_signed())),
-        Numeric::Char | Numeric::Short => Some(i64::from(value.cast_signed())).filter(fits).or(short.filter(fits)),
-        Numeric::Uchar | Numeric::Ushort | Numeric::Uint | Numeric::Float | Numeric::Double => Some(i64::from(value)).filter(fits),
+        Numeric::Int => Some(i128::from(value.cast_signed())),
+        Numeric::Char | Numeric::Short => Some(i128::from(value.cast_signed())).filter(fits).or(short.filter(fits)),
+        Numeric::Uchar | Numeric::Ushort | Numeric::Uint | Numeric::Longlong | Numeric::Ulonglong | Numeric::Float | Numeric::Double => Some(i128::from(value)).filter(fits),
     };
     found.map(|value| sixteen(kind, value)).ok_or(Miss::Range)
 }

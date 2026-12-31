@@ -16,11 +16,6 @@ mod decode;
 #[cfg(test)]
 mod tests;
 
-/// 中身の全体を読む前に読む大きさの上限。
-pub(super) const PEEK: u32 = 76;
-/// 中身を読むときの一回目の大きさの上限。残りは二回目にまとめて読む。Windows は 8200 バイトほどまではこの区切りで読み、
-/// それより長いと XML の中身に応じた区切りになる (こちらは二回目にまとめて読む。読む範囲と画素は同じ)。
-pub(super) const FIRST_PART: u32 = 4092;
 /// この大きさ以下の中身は、根が違うときに位置を一度多く聞く。
 const SHORT: usize = 4;
 
@@ -57,7 +52,7 @@ pub struct Reading {
 /// XMP の中身 `packet` を持つ APP1 の塊を Windows がどう読み、何と答えるか。
 ///
 /// # 契約
-/// - 後: 測った中身の HRESULT と読みの順は Windows と同じ @test(sake_windowscodecs_core::incoming::xmp::tests::every_measured_packet_answers_like_windows) @test(sake_windowscodecs_core::incoming::xmp::tests::every_measured_refusal_reads_like_windows) @test(sake_windowscodecs_core::incoming::xmp::tests::every_measured_document_is_read_like_windows)
+/// - 後: 測った中身の HRESULT と読みの順は Windows と同じ @test(sake_image::xmp::tests::every_measured_packet_answers_like_windows) @test(sake_image::xmp::tests::every_measured_refusal_reads_like_windows) @test(sake_image::xmp::tests::every_measured_document_is_read_like_windows)
 #[must_use]
 pub fn read(packet: &[u8]) -> Reading {
     let refused = |passes: &[u8]| Reading { passes: passes.to_vec(), failure: Some(INVALID) };
@@ -271,4 +266,26 @@ fn offset(text: &str, position: roxmltree::TextPos) -> usize {
         }
     }
     text.len()
+}
+
+/// 開ける XMP の中身 `packet` の、読めた文字コードでの文書。開けなければその HRESULT。
+///
+/// # 契約
+/// - 拒む: [`read`] が断る中身はその HRESULT @test(sake_image::file::meta::tests::xmp::a_broken_xmp_is_a_broken_entry)
+/// - 後: [`read`] が開くと答えた読み方の文書 (終わりの 0 一つは落とす) @test(sake_image::file::meta::tests::xmp::xmp_properties_are_listed_as_windows)
+pub(crate) fn document(packet: &[u8]) -> Result<String, u32> {
+    if let Some(failure) = read(packet).failure {
+        return Err(failure);
+    }
+    let marked = marked(packet);
+    let order: &[Encoding] = match &marked {
+        Some(one) => core::slice::from_ref(one),
+        None => &decode::ORDER,
+    };
+    let opened = order.iter().copied().find(|&encoding| attempt(packet, encoding).is_ok()).ok_or(INVALID)?;
+    let Decoded { mut text, cut } = decode::decode(packet, opened);
+    if cut.is_none() && text.ends_with('\0') {
+        text.pop();
+    }
+    Ok(text)
 }
