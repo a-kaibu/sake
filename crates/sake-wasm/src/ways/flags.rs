@@ -12,7 +12,7 @@ use super::{Way, inside};
 ///
 /// # 契約
 /// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: フラグを書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-pub(crate) fn flags_through<M: Isa, N: Fn(&Block<M>, bool) -> u32, G: Fn(&Block<M>) -> Option<usize>>(blocks: &[Block<M>], ways: &[Way<M::Word>], status: u32, need: N, guarded: G) -> Vec<(u32, bool)> {
+pub(crate) fn flags_through<M: Isa, N: Fn(&Block<M>, bool) -> u32, G: Fn(&Block<M>) -> I, I: IntoIterator<Item = usize>>(blocks: &[Block<M>], ways: &[Way<M::Word>], status: u32, need: N, guarded: G) -> Vec<(u32, bool)> {
     let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (need(block, false), false)).collect();
     loop {
         let mut changed = false;
