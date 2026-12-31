@@ -13,7 +13,6 @@ typedef struct { DWORD width, height, depth, mips, format, usage, bind, cpu, mis
 
 static const char SOURCE[] =
     "float4 ramp_(float4 p : SV_Position) : SV_Target { return float4(1, 0.5, 0.25, (floor(p.x) + 32 * floor(p.y)) / 255); }\n"
-    "float4 cells_(float4 p : SV_Position) : SV_Target { return float4(1, 0.5, 0.25, (floor(p.x / 4) + 16 * floor(p.y / 4)) / 255); }\n"
     "float4 given_(float4 p : SV_Position, float4 uv : TEXCOORD0) : SV_Target { return float4(0.5, 0.25, 1, uv.z); }\n"
     "struct TWO { float4 first : SV_Target0; float4 second : SV_Target1; };\n"
     "TWO two_(float4 p : SV_Position, float4 uv : TEXCOORD0) { TWO o; o.first = float4(1, 0, 0, uv.z); o.second = float4(0, 1, 0, uv.w); return o; }\n";
@@ -30,6 +29,33 @@ static const void *build(const char *entry, const char *target, DWORD *size) {
 static void paint(void *state, DWORD mask) {
     static const float FACTOR[4] = {0, 0, 0, 0};
     CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, state, FACTOR, mask);
+}
+
+/* 32x32 の描く先の、書かれた画素を行ごとのビットで書く。 */
+static void bits(const char *name, TARGET *from) {
+    TEXTURE2 copy = from->desc;
+    MAPPED mapped;
+    DWORD x, y;
+    void *read;
+    copy.usage = USAGE_STAGING;
+    copy.bind = 0;
+    copy.cpu = CPU_READ;
+    read = texture(&copy, NULL);
+    CTX(PAIR_CALL, CONTEXT2_COPY_RESOURCE)(context, read, from->memory);
+    must("map", CTX(MAP_CALL, CONTEXT2_MAP)(context, read, 0, 1, 0, &mapped));
+    put(name);
+    for (y = 0; y < 32; y++) {
+        const DWORD *row = (const DWORD *)((const unsigned char *)mapped.data + y * mapped.row);
+        DWORD word = 0;
+        for (x = 0; x < 32; x++) {
+            word |= (DWORD)(row[x] != 0) << x;
+        }
+        put(" ");
+        put_hex(word);
+    }
+    done();
+    CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, read, 0);
+    release(read);
 }
 
 void entry(void) {
@@ -114,13 +140,14 @@ void entry(void) {
     }
     drop(&other);
     drop(&to);
-    to = target(64, 64, 28);
-    clear(&to, 0, 0, 0, 0);
-    paint(cover, 0xffffffffu);
-    code = build("cells_", "ps_4_0", &size);
-    use(shader(code, size));
-    whole(0.5f, 0, 0, 1, 1, 0, 0);
-    show("cells", &to, 1);
+    to = target(32, 32, 28);
+    for (x = 0; x < 256; x++) {
+        clear(&to, 0, 0, 0, 0);
+        paint(cover, 0xffffffffu);
+        use(given);
+        whole(0.5f, 0, 0, 1, 1, (float)x / 255.0f, 0);
+        bits("sweep", &to);
+    }
     put("d3d11a2c: end\r\n");
     ExitProcess(42);
 }
