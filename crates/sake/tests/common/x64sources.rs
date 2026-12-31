@@ -80,6 +80,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/shdir.c"),
     include_str!("../../../../guest/sysicons.c"),
     include_str!("../../../../guest/shfileop.c"),
+    include_str!("../../../../guest/shfileop2.c"),
     include_str!("../../../../guest/mcierrorw.c"),
     include_str!("../../../../guest/tickcount.c"),
     include_str!("../../../../guest/oncewavein.c"),

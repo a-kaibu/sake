@@ -2,13 +2,13 @@ use proptest::prelude::*;
 
 use sake_winapi::word::Word;
 
-use super::{Layout, field, layout, pointer, Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
+use super::layout::{Layout, Renamed, field, layout, mapping_block, mapping_size, pointer};
+use super::pairing::{Lists, Pairing, Situation, into_directory, split_leaf};
+use super::{Flags, Function, Question, blocked, copy_name, ends_with_separator, numbered_name, wild};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
-
-const QUIET: u16 = 0x10 | 0x200 | 0x400;
 
 #[test]
 fn functions_are_one_to_four() {
@@ -16,12 +16,50 @@ fn functions_are_one_to_four() {
 }
 
 #[test]
-fn flags_need_every_quiet_bit() {
-    assert!(Flags::of(QUIET).is_some());
-    for missing in [0x10, 0x200, 0x400] {
-        assert!(Flags::of(QUIET & !missing).is_none());
+fn only_confirmed_operations_are_silent() {
+    for (value, question, silent) in [
+        (0x10, Question::Delete, true),
+        (0x4010, Question::Delete, false),
+        (0x4050, Question::Delete, true),
+        (0x10, Question::Overwrite, true),
+        (0x610 & !0x10, Question::Overwrite, false),
+        (0x200, Question::MakeDirectory, true),
+        (0x410, Question::MakeDirectory, false),
+        (0x400, Question::Failure, true),
+        (0x210, Question::Failure, false),
+    ] {
+        assert_eq!(Flags::of(value).silent_about(question), silent, "{value:#x} {question:?}");
     }
-    assert!(Flags::of(QUIET | 0x1000).is_none());
+}
+
+#[test]
+fn numbered_names_and_blocking_files() {
+    assert_eq!(numbered_name(&units("b.txt"), 2), units("b (2).txt"));
+    assert_eq!(numbered_name(&units("d"), 3), units("d (3)"));
+    assert_eq!([0, 1, 5].map(blocked), [0x7C, 0x03, 0x03]);
+}
+
+#[test]
+fn leaves_are_split_at_the_last_separator() {
+    for (name, parent, leaf) in [(r"a\b\c", r"a\b", "c"), ("c", "", "c"), (r"a\", "a", "")] {
+        assert_eq!(split_leaf(&units(name)), (units(parent).as_slice(), units(leaf).as_slice()));
+    }
+}
+
+#[test]
+fn a_mapping_block_holds_addresses_and_names() {
+    let renamed = [Renamed { old: units("a"), new: units("bc") }];
+    for (word, header, entry) in [(Word::Narrow, 8u32, 16u32), (Word::Wide, 16, 24)] {
+        let block = mapping_block(word, 0x1000, &renamed);
+        assert_eq!(block.len(), sake_num::host_len(mapping_size(word, &renamed)));
+        assert_eq!(field(&block, 0), 1);
+        let entries = field(&block, sake_num::host_len(header / 2));
+        assert_eq!(entries, 0x1000 + header);
+        let at = sake_num::host_len(header);
+        let step = sake_num::host_len((entry - 8) / 2);
+        assert_eq!([field(&block, at), field(&block, at + step)], [0x1000 + header + entry, 0x1000 + header + entry + 4]);
+        assert_eq!([field(&block, at + 2 * step), field(&block, at + 2 * step + 4)], [1, 2]);
+    }
 }
 
 #[test]
@@ -65,23 +103,22 @@ proptest! {
 
     #[test]
     fn flags_keep_their_bits(value in any::<u16>()) {
-        if let Some(flags) = Flags::of(value) {
-            prop_assert_eq!(value & QUIET, QUIET);
-            prop_assert_eq!(flags.many_destinations(), value & 1 != 0);
-            prop_assert_eq!(flags.rename_on_collision(), value & 8 != 0);
-            prop_assert_eq!(flags.files_only(), value & 0x80 != 0);
-        }
+        let flags = Flags::of(value);
+        prop_assert_eq!(flags.many_destinations(), value & 1 != 0);
+        prop_assert_eq!(flags.rename_on_collision(), value & 8 != 0);
+        prop_assert_eq!(flags.want_mappings(), value & 0x20 != 0);
+        prop_assert_eq!(flags.files_only(), value & 0x80 != 0);
     }
 
     #[test]
-    fn pairs_need_as_many_destinations_as_sources(value in any::<u16>(), sources in 0usize..5, destinations in 0usize..5) {
-        let flags = Flags::of(value | QUIET);
-        if let Some(flags) = flags {
-            match pairing(flags, Counts { sources, destinations }) {
-                Some(Pairing::Single) => prop_assert_eq!(destinations, 1),
-                Some(Pairing::Pairs) => prop_assert!(flags.many_destinations() && destinations == sources),
-                None => prop_assert_ne!(destinations, 1),
-            }
+    fn pairs_need_as_many_destinations_as_sources(value in any::<u16>(), sources in 0usize..5, destinations in 0usize..5, wildcard: bool) {
+        let flags = Flags::of(value);
+        let name = if wildcard { units("a*") } else { units("a") };
+        let (from, to) = (vec![name; sources], vec![units("b"); destinations]);
+        match (Lists { from: &from, to: &to }).pairing(flags) {
+            Pairing::Single => prop_assert!(!flags.many_destinations() || destinations < 2),
+            Pairing::Pairs => prop_assert!(flags.many_destinations() && destinations == sources && !wildcard),
+            Pairing::Zip => prop_assert!(flags.many_destinations() && destinations >= 2 && (destinations != sources || wildcard)),
         }
     }
 

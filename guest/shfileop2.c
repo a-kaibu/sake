@@ -131,7 +131,9 @@ static void put_below(const WCHAR *path, DWORD length) {
     while (here[start] != 0) {
         start++;
     }
-    start++;
+    if (start > 0 && here[start - 1] != '\\') {
+        start++;
+    }
     for (i = 0; start + i < length && i < sizeof text - 1; i++) {
         text[i] = (char)path[start + i];
     }
@@ -280,8 +282,8 @@ static void flagged(void) {
     operate("copy no security", 2, "fl\\a", "fl\\sec", 0x800);
     there("fl\\sec");
     end();
-    operate("copy no connected", 2, "fl\\a", "fl\\con", 0x2000);
-    there("fl\\con");
+    operate("copy no connected", 2, "fl\\a", "fl\\conn", 0x2000);
+    there("fl\\conn");
     end();
     operate("copy no reparse", 2, "fl\\tree", "fl\\rep", 0x8000);
     there("fl\\rep\\below\\deep");
@@ -354,33 +356,33 @@ static void where(const char *directory) {
 
 static void nothing(void) {
     CreateDirectoryA("nt", NULL);
-    CreateDirectoryA("nt\\dir", NULL);
-    make("nt\\file");
-    make("nt\\dir\\in");
+    CreateDirectoryA("nt\\ntdir", NULL);
+    make("nt\\ntfile");
+    make("nt\\ntdir\\in");
     make("rootfile");
-    operate("null to renaming", 2, "nt\\file", NULL, 8);
-    here_or_beside("nt\\file - Copy");
-    there("file");
-    there("file - Copy");
+    operate("null to renaming", 2, "nt\\ntfile", NULL, 8);
+    here_or_beside("nt\\ntfile - Copy");
+    there("ntfile");
+    there("ntfile - Copy");
     end();
     operate("null to from here", 2, "rootfile", NULL, 0);
     end();
-    operate("null to dir", 2, "nt\\dir", NULL, 0);
-    there("dir");
+    operate("null to dir", 2, "nt\\ntdir", NULL, 0);
+    there("ntdir");
     end();
     operate("null to missing", 2, "nt\\none", NULL, 0);
     end();
-    operate("empty to dir", 2, "nt\\dir", "", 0);
-    there("dir");
-    there("dir\\in");
+    operate("empty to dir", 2, "nt\\ntdir", "", 0);
+    there("ntdir");
+    there("ntdir\\in");
     end();
-    operate("empty to again", 2, "nt\\file", "", 0);
-    there("file");
+    operate("empty to again", 2, "nt\\ntfile", "", 0);
+    there("ntfile");
     end();
     operate("empty to missing", 2, "nt\\none", "", 0);
     end();
-    operate("empty to rename", 4, "nt\\file", "", 0);
-    there("nt\\file");
+    operate("empty to rename", 4, "nt\\ntfile", "", 0);
+    there("nt\\ntfile");
     end();
     operate("empty to rename here", 4, "rootfile", "", 0);
     there("rootfile");
@@ -388,16 +390,16 @@ static void nothing(void) {
     operate("null to rename here", 4, "rootfile", NULL, 0);
     there("rootfile");
     end();
-    operate("empty to move", 1, "nt\\file", "", 8);
-    there("nt\\file");
-    there("file");
-    there("file - Copy");
+    operate("empty to move", 1, "nt\\ntfile", "", 8);
+    there("nt\\ntfile");
+    there("ntfile");
+    there("ntfile - Copy");
     end();
     operate("empty from empty to", 2, "", "", 0);
     end();
-    operate("delete here", 3, "rootfile|file|file - Copy|one.txt", NULL, 0);
+    operate("delete here", 3, "rootfile|ntfile|ntfile - Copy|one.txt", NULL, 0);
     end();
-    operate("clean dir", 3, "dir", NULL, 0);
+    operate("clean dir", 3, "ntdir", NULL, 0);
     end();
 }
 
@@ -550,7 +552,70 @@ static void same_place(void) {
     end();
 }
 
+/* `directory` の下の全ての名前を、下へ下りながら書く。 */
+typedef struct {
+    DWORD attributes;
+    DWORD times_and_size[10];
+    char name[260];
+    char alternate[14];
+} FOUND;
+
+IMPORT HANDLE WINAPI FindFirstFileA(LPCSTR pattern, FOUND *found);
+IMPORT BOOL WINAPI FindNextFileA(HANDLE search, FOUND *found);
+IMPORT BOOL WINAPI FindClose(HANDLE search);
+
+static void tree(const char *directory) {
+    FOUND found;
+    char path[260];
+    DWORD at = 0;
+    DWORD i;
+    HANDLE search;
+    for (i = 0; directory[i] != 0; i++) {
+        path[at++] = directory[i];
+    }
+    path[at++] = '\\';
+    path[at] = '*';
+    path[at + 1] = 0;
+    search = FindFirstFileA(path, &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (found.name[0] == '.') {
+            continue;
+        }
+        for (i = 0; found.name[i] != 0; i++) {
+            path[at + i] = found.name[i];
+        }
+        path[at + i] = 0;
+        there(path);
+        if (found.attributes & 0x10) {
+            tree(path);
+        }
+    } while (FindNextFileA(search, &found));
+    FindClose(search);
+}
+
+static void leftover(const char *name, const char *from, const char *to) {
+    CreateDirectoryA("lo", NULL);
+    make("lo\\lo1");
+    make("lo\\lo2");
+    make("lo\\lo3");
+    make("lo\\lo4");
+    mapped(name, 1, from, to, 1);
+    tree("lo");
+    there("lo1");
+    there("lo3");
+    there("lo4");
+    end();
+    operate("clean leftover", 3, "lo", NULL, 0);
+    end();
+}
+
 static void paired(void) {
+    leftover("leftover three two", "lo\\lo1|lo\\lo2|lo\\lo3", "lo\\x|lo\\y");
+    leftover("leftover four two", "lo\\lo1|lo\\lo2|lo\\lo3|lo\\lo4", "lo\\x|lo\\y");
+    leftover("leftover two three", "lo\\lo1|lo\\lo2", "lo\\x|lo\\y|lo\\z");
     uneven("one wild and name", 2, "un\\tw*|un\\one", "un\\x|un\\y", 1);
     uneven("name and one wild", 2, "un\\one|un\\tw*", "un\\x|un\\y", 1);
     uneven("name then wild target", 2, "un\\one|un\\two", "un\\x|un\\*", 1);
