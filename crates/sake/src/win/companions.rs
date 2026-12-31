@@ -8,10 +8,10 @@ use sake_save::Save;
 use sake_ordered::BTreeSet;
 
 use crate::end::End;
-use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::dynamic::resident;
 use crate::win::kernel32::library::module_stem;
+use crate::win::step::{Halt, stopped};
 use crate::win::{Env, Windows};
 mod closures;
 use closures::{CLOSURES, FIRST};
@@ -32,12 +32,12 @@ impl Windows {
     /// プロセスに読み込まれている、実行ファイルでない DLL の名前 (".dll" を外した小文字)。
     ///
     /// # 契約
-    /// - 拒む: 読み込んだ表の DLL に、何が一緒に読み込まれるかを測っていないものがあるか、読み込む DLL を測っていない関数を呼んでいれば `api` の `Unsupported`
+    /// - 拒む: 読み込んだ表の DLL に、何が一緒に読み込まれるかを測っていないものがあるか、読み込む DLL を測っていない関数を呼んでいれば、その扱わない使い方
     /// - 後: どのプロセスにもある三つと、読み込んだゲストの DLL と、読み込んだ表の DLL と、それぞれと一緒に読み込まれる DLL と、した動作の
     ///   後に読み込まれている DLL の和 @test(sake::guests procmods::the_default_host_matches_windows)
-    pub(in crate::win) fn present_modules(&self, api: &'static str) -> Result<BTreeSet<String>, End> {
+    pub(in crate::win) fn present_modules(&self) -> Result<BTreeSet<String>, Kernel32Case> {
         if self.core.deeds.done(Deed::Unmeasured) {
-            return Err(unsupported(api, Kernel32Case::ModuleSetUnmeasured));
+            return Err(Kernel32Case::ModuleSetUnmeasured);
         }
         let mut present = BTreeSet::new();
         let deeds = self.core.deeds;
@@ -52,7 +52,7 @@ impl Windows {
                 Some(loads) => present.extend(loads.iter().map(|name| (*name).to_owned())),
                 // 動作の後の集まりは、その中の DLL と一緒に読み込まれるものも含む。
                 None if resident(stem) || present.contains(*stem) => {}
-                None => return Err(unsupported(api, Kernel32Case::ModuleSetUnmeasured)),
+                None => return Err(Kernel32Case::ModuleSetUnmeasured),
             }
         }
         present.extend(asked.into_iter().map(str::to_owned));
@@ -111,16 +111,16 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::present_modules`] と [`Windows::present_handle`] の拒むもの
     /// - 後: 実行ファイル、[`FIRST`] の三つ、他の [`Windows::present_modules`] の順の、一つずつの基底 @test(sake::guests procmods::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Vec<u32>, End>)]
-    pub fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
-        let present = self.present_modules(api)?;
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<Vec<u32>, Halt>)]
+    pub(in crate::win) fn module_bases(&mut self, env: &mut Env<'_>) -> Result<Vec<u32>, Halt> {
+        let present = self.present_modules().map_err(|case| Halt::Refused(case.into()))?;
         let mut bases = vec![self.core.image_base];
         for stem in FIRST {
-            bases.push(self.present_handle(env, stem)?);
+            bases.push(self.present_handle(env, stem).map_err(stopped)?);
         }
         for stem in &present {
             if !FIRST.contains(&stem.as_str()) {
-                bases.push(self.present_handle(env, stem)?);
+                bases.push(self.present_handle(env, stem).map_err(stopped)?);
             }
         }
         Ok(bases)

@@ -4,9 +4,11 @@
 
 use sake_num::Clamped as _;
 use sake_save::Save;
+use sake_winapi::word::Word;
 
 use super::pages::PAGE;
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 
@@ -60,38 +62,15 @@ impl Usage {
     }
 }
 
-/// 呼び出し元の語の幅。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Width {
-    /// 32 ビット。
-    Four,
-    /// 64 ビット。
-    Eight,
-}
-
-impl Width {
-    /// SIZE_T のバイト数。
-    ///
-    /// # 契約
-    /// - 後: 4 か 8 @test(the_newest_version_that_fits_is_written)
-    #[must_use]
-    pub const fn bytes(self) -> usize {
-        match self {
-            Width::Four => 4,
-            Width::Eight => 8,
-        }
-    }
-}
-
 /// 版ごとの全体の長さ: 欄の 2 つの DWORD の後に、SIZE_T が 8 個 (初めの版)、9 個 (_EX)、_EX2 は SIZE_T 10 個と ULONG64 一つ。
 ///
 /// # 契約
 /// - 後: 短い順の三つの版の長さ @test(the_newest_version_that_fits_is_written)
 #[must_use]
-pub const fn versions(width: Width) -> [usize; 3] {
+pub const fn versions(width: Word) -> [usize; 3] {
     match width {
-        Width::Four => [40, 44, 56],
-        Width::Eight => [72, 80, 96],
+        Word::Narrow => [40, 44, 56],
+        Word::Wide => [72, 80, 96],
     }
 }
 
@@ -102,7 +81,7 @@ pub const fn versions(width: Width) -> [usize; 3] {
 /// - 後: `cb` に収まる一番新しい版。先頭は版の長さ、次はページフォルトの数。プールの欄は 0、頁ファイルと専有の量は作業セットと同じ、
 ///   共有の確定は 0 @test(the_newest_version_that_fits_is_written)
 #[must_use]
-pub fn bytes(counters: Counters, width: Width, cb: u32) -> Option<Vec<u8>> {
+pub fn bytes(counters: Counters, width: Word, cb: u32) -> Option<Vec<u8>> {
     let mut length = None;
     for version in versions(width) {
         if u32::try_from(version).is_ok_and(|version| version <= cb) {
@@ -117,8 +96,8 @@ pub fn bytes(counters: Counters, width: Width, cb: u32) -> Option<Vec<u8>> {
     out.extend_from_slice(&counters.faults.to_le_bytes());
     for size in sizes {
         match width {
-            Width::Four => out.extend_from_slice(&u32::clamped(size).to_le_bytes()),
-            Width::Eight => out.extend_from_slice(&size.to_le_bytes()),
+            Word::Narrow => out.extend_from_slice(&u32::clamped(size).to_le_bytes()),
+            Word::Wide => out.extend_from_slice(&size.to_le_bytes()),
         }
     }
     out.resize(length, 0);

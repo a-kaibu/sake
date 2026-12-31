@@ -212,4 +212,5 @@ impl Path {
     }
 }
 
+pub mod arc;
 mod building;

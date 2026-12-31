@@ -1,5 +1,7 @@
 //! プロセスのモジュールの一覧 (K32EnumProcessModules。guest/procmods.golden)。
 
+pub mod calls;
+
 use sake_winapi::word::Word;
 
 /// 一覧の入れ物に入れる数と、全てに要るバイト数。
