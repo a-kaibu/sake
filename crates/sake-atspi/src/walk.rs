@@ -5,6 +5,7 @@ use sake_dbus::value::{Atom, Value};
 use sake_ordered::BTreeMap;
 use sake_scene::Id;
 
+use super::scene::menu_item;
 use super::registry::{reference, string};
 use super::tree::{Extents, Node, States};
 use super::{Accessibility, Stopped};
@@ -152,8 +153,9 @@ impl Accessibility {
                 let has = |wanted: &str| names.values().iter().any(|name| matches!(name, Value::Atom(Atom::String(name)) if name == wanted));
                 let (actions, editable, text) = (has("org.a11y.atspi.Action"), has("org.a11y.atspi.EditableText"), has("org.a11y.atspi.Text"));
                 self.edit(id, |node| (node.actions, node.editable) = (actions, editable));
-                // 欄は、押す時に本物のポインタで中央を押す (キー入力の行き先が決まる)。
-                if editable {
+                // 欄は、押す時に本物のポインタで中央を押す (キー入力の行き先が決まる)。メニューの項目も点で押す
+                // ([`menu_item`])。役割の返事は、この返事より先に届いている。
+                if editable || self.walk.node(id).is_some_and(|node| menu_item(node.role)) {
                     let screen = vec![Value::Atom(Atom::Uint32(0))];
                     self.ask(id, "org.a11y.atspi.Component", "GetExtents", screen, Question::Extents(id))?;
                 }

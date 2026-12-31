@@ -2,24 +2,21 @@
 
 use sake_ddraw_core::buffers::Run;
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::geom::{Point, Size};
 use sake_ddraw_core::texels::{Stage, texstate_default};
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
-use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use sake_raster::surface::plane::{Plane, Rect};
 use sake_ddraw_core::vertices::{picked, twice_area, unpicked, vertices};
-use sake_raster::soft3d::output::{Deep, Depth};
+use sake_raster::soft3d::output::Depth;
 use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
 use sake_raster::soft3d::vertex::Vertex;
 use super::super::transfer::{read_band, write_band};
 use sake_ddraw_core::figures::Figures;
 use sake_ddraw_core::states::{alpha_test_of, blend_of, fill_of, fog_of, shading_of};
 use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
-use sake_ddraw_core::depth::{HalDepth, Tests, tests_of};
-use sake_ddraw_core::hal::PixelMasks;
+use sake_ddraw_core::depth::{Tests, tests_of};
 use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
@@ -28,25 +25,12 @@ use sake_ddraw_core::tracking::{Drawn, Status, Tracked, after_projected, after_s
 use super::{device7, device7_mut};
 use super::early::any_early_mut;
 use sake::end::End;
+use sake::win::kernel32::vm::ended;
+use sake_ddraw_core::draw::depths::drawn_depth;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
-
-/// 描くときに読み書きする深度の面の形式。16 ビット、32 ビット、ステンシル付きの 24 ビットのほかは、描いた値を Windows と比べていない。
-pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<Deep, End> {
-    match (surface.described.flags, surface.described.bits) {
-        (0x400, 16) => Ok(Deep::Sixteen),
-        (0x400, 32) => Ok(Deep::ThirtyTwo),
-        (0x4400, 32) if surface.described.masks == [8, 0xffff_ff00, 0xff, 0] => Ok(Deep::Stenciled),
-        _ => Err(unsupported(api, DdrawCase::DrawnDepthFormat)),
-    }
-}
-
-/// HAL の装置が描くときに読み書きする深度の面の形。
-pub(super) const fn hal_depth(surface: &Surface) -> Option<HalDepth> {
-    HalDepth::of(PixelMasks { flags: surface.described.flags, four_cc: surface.described.four_cc, bits: surface.described.bits, masks: surface.described.masks })
-}
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
 /// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。二つ目は索引が一度も指さない頂点。
@@ -81,11 +65,6 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
         drop_ref(ctx, buffer)?;
     }
     Ok(())
-}
-
-/// 描画を許す矩形。
-pub(super) fn viewport_of([x, y, width, height, _, _]: [u32; 6]) -> Rect {
-    Rect::at(Point { x, y }, Size { width, height }).absent(Absent::OutOfRange, Rect { left: 0, top: 0, right: 0, bottom: 0 })
 }
 
 /// 描く図形。
@@ -193,7 +172,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let smooth = dev.states.get(9) != Some(&1);
     let clipping = dev.states.get(136).is_none_or(|value| *value != 0);
     let cull = dev.states[22];
-    let (view, screen) = (viewport_of(dev.viewport), if dev.early.is_some() { Screen::early(&dev.viewport) } else { Screen::of(&dev.viewport) });
+    let (view, screen) = (dev.view_rect(), if dev.early.is_some() { Screen::early(&dev.viewport) } else { Screen::of(&dev.viewport) });
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| match &dev.early {
         Some(early) => early.texels.at(index),
@@ -219,7 +198,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     if let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf)
         && (zenable || dev.states[52] != 0 && zsurface.described.flags & DDPF_STENCILBUFFER != 0)
     {
-        let format = drawn_depth(zsurface, api)?;
+        let format = drawn_depth(zsurface).map_err(|halt| ended(api, halt))?;
         if let Some(tests) = tests_of(&dev.states, format) {
             let zbounds = zsurface.plane.bounds();
             zband = read_band(process, env, api, (zbuf, zsurface), zbounds).ok().map(|band| (band, format, tests));

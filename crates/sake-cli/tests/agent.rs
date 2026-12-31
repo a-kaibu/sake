@@ -39,14 +39,23 @@ mod linux {
     /// キャレットの点滅のように時限で起き続けても、次の時限が先にある所で落ち着く (`busy` と書かない)。
     #[test]
     fn the_agent_drives_a_program_that_names_its_parts() {
-        let commands = "click edit \"Name:\"\ntype ab\nclick button \"Greet\"\nset edit \"hello ab\" xyz\nclick button \"Quit\"\n";
-        let window = |label: &str, value: &str| format!("window \"AT greeting\" #2\n  text \"{label}\" #3\n  edit \"{label}\" #4 value=\"{value}\"\n  button \"Greet\" #5\n  button \"Quit\" #6\n.\n");
-        let expected = [window("Name:", ""), window("Name:", ""), window("Name:", "ab"), window("hello ab", "ab"), window("hello ab", "xyz"), "exited 42\n.\n".to_owned()];
+        let commands = "click edit \"Name:\"\ntype ab\nclick button \"Greet\"\nset edit \"hello ab\" xyz\nclick menuitem \"Open\"\nclick button \"Quit\"\n";
+        let window = |label: &str, value: &str| format!("window \"AT greeting\" #2\n  text \"{label}\" #3\n  edit \"{label}\" #4 value=\"{value}\"\n  button \"Greet\" #5\n  button \"Quit\" #6\n  menuitem \"Open\" #7\n  button \"Freeze\" #8\n.\n");
+        let expected = [window("Name:", ""), window("Name:", ""), window("Name:", "ab"), window("hello ab", "ab"), window("hello ab", "xyz"), window("hello ab", "xyz"), "exited 42\n.\n".to_owned()];
         for arguments in [&[][..], &["blink"]] {
             let output = drive("agent-atspi", sake_testkit::linux::ATSPI, arguments, commands);
             assert_eq!(String::from_utf8_lossy(&output.stdout), expected.concat(), "{}", String::from_utf8_lossy(&output.stderr));
+            assert_eq!(String::from_utf8_lossy(&output.stderr), "hello ab\nchosen\n");
             assert_eq!(output.status.code(), Some(42));
         }
+    }
+
+    /// アプリがバスに応えなくなって長い時限で待ち続けても、`sake agent` は `busy` と書いて次の命令へ進む。
+    #[test]
+    fn the_agent_gives_up_on_a_program_that_stops_answering() {
+        let output = drive("agent-atspi-frozen", sake_testkit::linux::ATSPI, &[], "click button \"Freeze\"\nquit\n");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("\nbusy\n"), "{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
     }
 }
 
