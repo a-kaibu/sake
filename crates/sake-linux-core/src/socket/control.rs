@@ -60,7 +60,8 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
     let messages = Messages { rest: bytes, word };
     if word == 4 && !bytes.is_empty() {
         let mut found = false;
-        for message in messages.clone() {
+        let mut ahead = messages.clone();
+        while let Some(message) = ahead.message() {
             message?;
             found = true;
         }
@@ -69,7 +70,8 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
         }
     }
     let mut given = Ancillary::Nothing;
-    for message in messages {
+    let mut rest = messages;
+    while let Some(message) = rest.message() {
         let Message { level, kind, data } = message?;
         if level != SOCKET_LEVEL {
             continue;
@@ -97,17 +99,16 @@ struct Message<'a> {
     data: &'a [u8],
 }
 
-/// 並びの組を順に取り出す。長さの合わない組は EINVAL で、そこで終わる。
+/// まだ読んでいない並び。
 #[derive(Clone)]
 struct Messages<'a> {
     rest: &'a [u8],
     word: usize,
 }
 
-impl<'a> Iterator for Messages<'a> {
-    type Item = Result<Message<'a>, Errno>;
-
-    fn next(&mut self) -> Option<Self::Item> {
+impl<'a> Messages<'a> {
+    /// 次の組を取り出す。長さの合わない組は EINVAL で、そこで終わる。
+    fn message(&mut self) -> Option<Result<Message<'a>, Errno>> {
         let header = if self.word == 8 { 16 } else { 12 };
         if self.rest.len() < header {
             return None;
