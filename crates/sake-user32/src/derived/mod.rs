@@ -13,7 +13,7 @@
 //! BUTTON と STATIC は [`paint`] (guest/wizpaint.ja-golden)、RichEdit20A は [`view`] (guest/wizrich.ja-golden)、EDIT は [`ink`]。
 
 pub mod class;
-mod edges;
+pub(crate) mod edges;
 mod face;
 mod field;
 mod ink;
@@ -23,7 +23,7 @@ pub(super) mod list;
 mod rich;
 pub mod stream;
 mod uistate;
-mod view;
+pub(crate) mod view;
 mod button;
 mod choice;
 mod label;

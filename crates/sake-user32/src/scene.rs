@@ -107,6 +107,7 @@ fn choices(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<Eleme
     }
     match user.roles.of(hwnd) {
         Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. }) => list.choices().map(listed).collect(),
+        Role::Control(Control { kind: Kind::ListBox { state }, .. }) => state.list.items().iter().enumerate().map(|(at, item)| listed((&item.text[..], state.list.selected() == Some(at)))).collect(),
         Role::Derived(derived) => match &**derived {
             Derived::ListBox(items) => items.choices().map(listed).collect(),
             Derived::RichEdit(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => Vec::new(),
@@ -203,6 +204,7 @@ fn part(user: &User, locals: &[&Local], (window, role): (&Window, &Role), child:
                 let value = (window.style & ES_PASSWORD == 0).then(|| text.clone());
                 (Part::Edit { value }, Text::default())
             }
+            Kind::ListBox { .. } => (Part::ListBox, Text::default()),
             Kind::ComboBox { .. } => {
                 let inner = window.children.first().and_then(|edit| user.window(edit.0));
                 let value = inner.map(|edit| Text::new(edit.text.units())).absent_default(Absent::NotFound);
