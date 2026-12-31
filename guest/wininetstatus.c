@@ -69,7 +69,21 @@ static void forget(void *handle) {
 }
 
 /* 知らせの中身: ハンドル (60・70)、数 (31・41・320・321・327)、文字 (10・11・20・21・110)。 */
+/* InternetOpenUrl が作る接続は、URL のハンドルを閉じると一緒に閉じる。 */
+static void *made_under;
+
+static BOOL close_handle(void *handle) {
+    BOOL closed = shut(handle);
+    DWORD error = GetLastError();
+    forget(handle);
+    SetLastError(error);
+    return closed;
+}
+
 static void WINAPI told(void *handle, DWORD context, DWORD status, void *info, DWORD length) {
+    if (status == 60) {
+        made_under = handle;
+    }
     add_text("  cb=");
     add_number(status);
     add(' ');
@@ -165,7 +179,7 @@ static void exchange(const char *what, void *connection, const char *verb, const
     label(what);
     void *request = request_on(connection, verb, path, flag, 0x22);
     send_and_drain(request, body);
-    shut(request);
+    close_handle(request);
 }
 
 static void callbacks(void) {
@@ -200,8 +214,8 @@ static void sends(void) {
     void *user = internet_connect(net, "127.0.0.1", PORT, "u", "p", 3, 0, 0x12);
     void *request = request_on(user, "GET", "/deny", RELOAD | NO_COOKIES, 0x22);
     send_and_drain(request, NULL);
-    shut(request);
-    shut(user);
+    close_handle(request);
+    close_handle(user);
 }
 
 static void urls(void) {
@@ -210,18 +224,20 @@ static void urls(void) {
     void *opened = open_url(net, "http://127.0.0.1:38888/ok", NULL, 0, RELOAD | NO_COOKIES, 0x44);
     result("open", opened != NULL);
     drain(opened);
-    shut(opened);
+    close_handle(opened);
+    forget(made_under);
     label("bad host");
     SetLastError(MARK);
     opened = open_url(net, "http://nosuchhost.invalid/", NULL, 0, RELOAD, 0x45);
     result("open", opened != NULL);
+    forget(made_under);
 }
 
 static void contexts(void) {
     label("no context");
     void *request = request_on(host, "GET", "/ok", RELOAD | NO_COOKIES, 0);
     send_and_drain(request, NULL);
-    shut(request);
+    close_handle(request);
     label("no callback");
     result("set", (DWORD)(SIZE_T)set_status(net, NULL) != 0);
     exchange("kept", host, "GET", "/ok", RELOAD | NO_COOKIES, NULL);
@@ -235,7 +251,7 @@ static void cookies(void) {
     void *local = internet_connect(net, "localhost", PORT, NULL, NULL, 3, 0, 0x14);
     exchange("set cookie", local, "GET", "/cookie/set", RELOAD, NULL);
     exchange("send cookie", local, "GET", "/cookie/get", RELOAD, NULL);
-    shut(local);
+    close_handle(local);
 }
 
 static void closing(void) {
@@ -256,7 +272,7 @@ static void wide(void) {
     set_status_wide(second, told);
     void *connection = internet_connect_wide(second, local, PORT, NULL, NULL, 3, 0, 0x16);
     exchange("wide refused", connection, "GET", "/ok", RELOAD | NO_COOKIES, NULL);
-    shut(second);
+    close_handle(second);
 }
 
 static void load(void) {

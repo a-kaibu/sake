@@ -167,21 +167,21 @@ no
   cb=46 h4 context=22 length=4 h4
   cb=46 h3 context=12 length=4 h3
 == url
-  cb=3c h1 context=44 length=4 h3
-  cb=50 h3 context=44 length=0
-  cb=1e h3 context=44 length=0
-  cb=1f h3 context=44 length=4 5b,
-  cb=28 h3 context=44 length=0
-  cb=29 h3 context=44 length=4 2b,
+  cb=3c h3 context=44 length=4 h4
+  cb=50 h4 context=44 length=0
+  cb=1e h4 context=44 length=0
+  cb=1f h4 context=44 length=4 5b,
+  cb=28 h4 context=44 length=0
+  cb=29 h4 context=44 length=4 2b,
 open=1
 body=
 hello
-  cb=46 h3 context=44 length=4 h3
+  cb=46 h4 context=44 length=4 h4
 == bad host
-  cb=3c h1 context=45 length=4 h3
-  cb=50 h3 context=45 length=0
-  cb=a h3 context=45 length=13 nosuchhost.invalid\0
-  cb=46 h3 context=45 length=4 h3
+  cb=3c h3 context=45 length=4 h4
+  cb=50 h4 context=45 length=0
+  cb=a h4 context=45 length=13 nosuchhost.invalid\0
+  cb=46 h4 context=45 length=4 h4
 open=0!2ee7
 == no context
   cb=3c h2 context=11 length=4 h3
@@ -192,75 +192,75 @@ hello
 == no callback
 set=1
 == kept
-  cb=3c h2 context=22 length=4 h4
+  cb=3c h2 context=22 length=4 h3
 request=1
-  cb=50 h4 context=22 length=0
-  cb=1e h4 context=22 length=0
-  cb=1f h4 context=22 length=4 5b,
-  cb=28 h4 context=22 length=0
-  cb=29 h4 context=22 length=4 2b,
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5b,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 2b,
 send=1
 body=
 hello
-  cb=46 h4 context=22 length=4 h4
+  cb=46 h3 context=22 length=4 h3
 == none
 request=1
 send=1
 body=
 hello
 == cookies
-  cb=3c h1 context=14 length=4 h4
+  cb=3c h1 context=14 length=4 h3
 == set cookie
-  cb=3c h4 context=22 length=4 h5
+  cb=3c h3 context=22 length=4 h4
 request=1
-  cb=50 h5 context=22 length=0
-  cb=a h5 context=22 length=a localhost\0
-  cb=b h5 context=22 length=6 [::1]\0
-  cb=14 h5 context=22 length=6 [::1]\0
-  cb=14 h5 context=22 length=a 127.0.0.1\0
-  cb=15 h5 context=22 length=a 127.0.0.1\0
-  cb=1e h5 context=22 length=0
-  cb=1f h5 context=22 length=4 63,
-  cb=28 h5 context=22 length=0
-  cb=29 h5 context=22 length=4 71,
-  cb=141 h5 context=22 length=1c 1,1,2,0,0,0,0,
+  cb=50 h4 context=22 length=0
+  cb=a h4 context=22 length=a localhost\0
+  cb=b h4 context=22 length=6 [::1]\0
+  cb=14 h4 context=22 length=6 [::1]\0
+  cb=14 h4 context=22 length=a 127.0.0.1\0
+  cb=15 h4 context=22 length=a 127.0.0.1\0
+  cb=1e h4 context=22 length=0
+  cb=1f h4 context=22 length=4 63,
+  cb=28 h4 context=22 length=0
+  cb=29 h4 context=22 length=4 71,
+  cb=141 h4 context=22 length=1c 1,1,2,0,0,0,0,
 send=1
 body=
 ok
-  cb=46 h5 context=22 length=4 h5
+  cb=46 h4 context=22 length=4 h4
 == send cookie
-  cb=3c h4 context=22 length=4 h5
+  cb=3c h3 context=22 length=4 h4
 request=1
-  cb=50 h5 context=22 length=0
-  cb=140 h5 context=22 length=c 2,0,0,
-  cb=1e h5 context=22 length=0
-  cb=1f h5 context=22 length=4 75,
-  cb=28 h5 context=22 length=0
-  cb=29 h5 context=22 length=4 2b,
+  cb=50 h4 context=22 length=0
+  cb=140 h4 context=22 length=c 2,0,0,
+  cb=1e h4 context=22 length=0
+  cb=1f h4 context=22 length=4 75,
+  cb=28 h4 context=22 length=0
+  cb=29 h4 context=22 length=4 2b,
 send=1
 body=
 hello
-  cb=46 h5 context=22 length=4 h5
-  cb=46 h4 context=14 length=4 h4
+  cb=46 h4 context=22 length=4 h4
+  cb=46 h3 context=14 length=4 h3
 == close parent
-  cb=3c h1 context=15 length=4 h4
-  cb=3c h4 context=31 length=4 h5
+  cb=3c h1 context=15 length=4 h3
+  cb=3c h3 context=31 length=4 h4
 request=1
-  cb=3c h4 context=32 length=4 h6
+  cb=3c h3 context=32 length=4 h5
 request=1
-  cb=46 h5 context=31 length=4 h5
-  cb=46 h6 context=32 length=4 h6
-  cb=46 h4 context=15 length=4 h4
+  cb=46 h4 context=31 length=4 h4
+  cb=46 h5 context=32 length=4 h5
+  cb=46 h3 context=15 length=4 h3
 close=1
 == wide
-  cb=3c h4 context=16 length=4 h5
+  cb=3c h3 context=16 length=4 h4
 == wide refused
-  cb=3c h5 context=22 length=4 h6
+  cb=3c h4 context=22 length=4 h5
 request=1
-  cb=50 h6 context=22 length=0
-  cb=a h6 context=22 length=9 1\02\07\0.\00\0.\00\0.\02\0
-  cb=b h6 context=22 length=a 127.0.0.2\0
-  cb=14 h6 context=22 length=a 127.0.0.2\0
+  cb=50 h5 context=22 length=0
+  cb=a h5 context=22 length=9 1\02\07\0.\00\0.\00\0.\02\0
+  cb=b h5 context=22 length=a 127.0.0.2\0
+  cb=14 h5 context=22 length=a 127.0.0.2\0
 send=0!2efd
-  cb=46 h6 context=22 length=4 h6
-  cb=46 h5 context=16 length=4 h5
+  cb=46 h5 context=22 length=4 h5
+  cb=46 h4 context=16 length=4 h4

@@ -103,7 +103,7 @@ fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strin
     };
     let request = state.wire.handles.insert(Entry { parent: connection, timeouts, context: context.0, node })?;
     // 作った接続は知らせず、InternetOpen のハンドルに要求を知らせる
-    state.wire.handles.created(net.0, request);
+    state.wire.handles.created(connection, request);
     Ok(Ok(request))
 }
 
