@@ -66,9 +66,9 @@ impl ArmExec<'_> {
         let unused = 64u32.wrapping_sub(size.bits());
         let value = match op {
             Unary::ReverseBits => self.swaps(value, BITS.into_iter().chain([BYTES, HALVES]).chain(whole)),
-            Unary::ReverseBytes => self.swaps(value, [BYTES, HALVES].into_iter().chain(whole)),
+            Unary::ReverseBytes => self.b.reverse_bytes(size == Size::X, value),
             Unary::ReverseBytesIn16 => self.swaps(value, [BYTES]),
-            Unary::ReverseBytesIn32 => self.swaps(value, [BYTES, HALVES]),
+            Unary::ReverseBytesIn32 => self.b.reverse_bytes(false, value),
             Unary::LeadingZeros => {
                 let value = self.cut(size, value);
                 let count = self.b.intern(Node::Un(Un::Clz, value));

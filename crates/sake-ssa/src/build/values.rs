@@ -1,6 +1,8 @@
 //! 値を作る小さい操作: 定数、二項の演算、ビットの取り出しと差し込み。
 
-use crate::ir::{Bin, Node, Value};
+use sake_cpu::inst::sse::Lane;
+use crate::ir::{Bin, Node, V128, Value};
+use crate::ir::vector::{Half, Packed};
 use crate::isa::{Isa, Word};
 use super::{Breadth, Builder, position};
 
@@ -78,5 +80,20 @@ impl<M: Isa> Builder<M> {
     pub(super) fn bit_field(&mut self, a: Value, at: u32, mask: M::Word) -> Value {
         let shifted = self.bin_n(Bin::Shr, a, at);
         self.bin_c(Bin::And, shifted, mask)
+    }
+}
+
+impl<M: Isa<Word = u64, Lanes = Packed>> Builder<M> {
+    /// `whole` なら一語全体、他は各 32 ビットの中でバイトの順を逆にする。
+    /// レジスタの上位・フラグをどうするかは命令の呼び出し側が決める。
+    pub(crate) fn reverse_bytes(&mut self, whole: bool, value: Value) -> Value {
+        let order = if whole {
+            [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]
+        } else {
+            [3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12]
+        };
+        let both = V128(self.intern(Node::Packed(Packed::Splat(Lane::Q, value))));
+        let reversed = V128(self.intern(Node::Packed(Packed::Shuffle([both; 2], order))));
+        self.intern(Node::Packed(Packed::Half(reversed, Half::Low)))
     }
 }
