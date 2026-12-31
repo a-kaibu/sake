@@ -152,9 +152,10 @@ static void seen(const char *label) {
     dumped(label);
 }
 
+/* ツールバーの様式は 7-Zip の 0x50000944 に WS_CLIPSIBLINGS と WS_CLIPCHILDREN を足す。 */
 static HWND tools(int count, void *list) {
     TBBUTTON_ button = {0};
-    HWND bar = CreateWindowExW(0, BAR_CLASS, 0, 0x50000944u, 0, 0, 0, 0, rebar_window, 0, GetModuleHandleA(NULL), NULL);
+    HWND bar = CreateWindowExW(0, BAR_CLASS, 0, 0x56000944u, 0, 0, 0, 0, rebar_window, 0, GetModuleHandleA(NULL), NULL);
     int index;
     SendMessageW(bar, TB_BUTTONSTRUCTSIZE_, sizeof button, 0);
     SendMessageW(bar, TB_SETIMAGELIST_, 0, (LPARAM)list);
@@ -209,9 +210,9 @@ static void arranged(const char *name, int count, const int *buttons) {
         band(bar_windows[index]);
     }
     MoveWindow(rebar_window, 0, 0, 160, (int)SendMessageW(rebar_window, 0x41Bu, 0, 0), 1); /* RB_GETBARHEIGHT */
+    listening = 1;
     put(name);
     put(" shown:\r\n");
-    listening = 1;
     seen(name);
     put(name);
     put(" repaint:\r\n");
