@@ -16811,3 +16811,9 @@ name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "polydraw"
+about = "PolyDraw の描く線と断り方 (`guest/polydraw.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"

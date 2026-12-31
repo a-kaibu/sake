@@ -1,0 +1,170 @@
+/*
+ * PolyDraw の答え。16x12 の面を地の色にしてから描き、返り値と最後のエラー、描いた面、後の現在の位置を書く。
+ * パスの記録の中の PolyDraw は GetPath の点と種類を書く。画素は . 地、# ペン、b ブラシ、? それ以外。
+ */
+#include "answer.h"
+#include "gdi.h"
+
+IMPORT BOOL WINAPI PolyDraw(HDC dc, const POINT *points, const BYTE *types, int count);
+IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
+IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
+IMPORT BOOL WINAPI BeginPath(HDC dc);
+IMPORT BOOL WINAPI EndPath(HDC dc);
+IMPORT int WINAPI GetPath(HDC dc, POINT *points, BYTE *types, int count);
+IMPORT int WINAPI SetBkMode(HDC dc, int mode);
+IMPORT COLORREF WINAPI SetBkColor(HDC dc, COLORREF color);
+
+#define WIDE 16
+#define TALL 12
+#define GROUND 0x00FFFFFFu
+#define INK 0x00000000u
+#define BACK 0x0000FF00u
+
+#define CLOSE 1
+#define LINE 2
+#define BEZIER 4
+#define MOVE 6
+
+static BITMAPINFO256 info;
+static HDC dc;
+static DWORD *pixels;
+
+static void reset(void) {
+    int i;
+    GdiFlush();
+    for (i = 0; i < WIDE * TALL; i++) {
+        pixels[i] = GROUND;
+    }
+    MoveToEx(dc, 1, 10, NULL);
+}
+
+static void picture(void) {
+    int x, y;
+    POINT at;
+    DWORD where[2];
+    GdiFlush();
+    for (y = 0; y < TALL; y++) {
+        char line[WIDE + 2];
+        for (x = 0; x < WIDE; x++) {
+            DWORD c = pixels[y * WIDE + x] & 0x00FFFFFFu;
+            line[x] = c == GROUND ? '.' : c == INK ? '#' : c == BACK ? 'b' : '?';
+        }
+        line[WIDE] = ' ';
+        line[WIDE + 1] = 0;
+        put(line);
+    }
+    put("\r\n");
+    MoveToEx(dc, 1, 10, &at);
+    where[0] = (DWORD)at.x;
+    where[1] = (DWORD)at.y;
+    words(" at", where, 2);
+}
+
+static void draw(const char *name, const POINT *points, const BYTE *types, int count) {
+    reset();
+    ANSWER(name, PolyDraw(dc, points, types, count));
+    picture();
+}
+
+static void record(const char *name, const POINT *points, const BYTE *types, int count) {
+    POINT got[16];
+    BYTE kinds[16];
+    int n, i;
+    reset();
+    BeginPath(dc);
+    ANSWER(name, PolyDraw(dc, points, types, count));
+    EndPath(dc);
+    n = GetPath(dc, got, kinds, 16);
+    ANSWER(" path", n);
+    for (i = 0; i < n; i++) {
+        DWORD triple[3];
+        triple[0] = (DWORD)got[i].x;
+        triple[1] = (DWORD)got[i].y;
+        triple[2] = kinds[i];
+        words(" point", triple, 3);
+    }
+    picture();
+}
+
+static const POINT ZIG[4] = { { 4, 2 }, { 8, 8 }, { 12, 2 }, { 14, 9 } };
+static const BYTE LINES[4] = { LINE, LINE, LINE, LINE };
+static const BYTE CLOSED[4] = { LINE, LINE, LINE | CLOSE, LINE };
+static const BYTE MOVES[4] = { LINE, MOVE, LINE, LINE | CLOSE };
+static const BYTE MOVE_ONLY[4] = { MOVE, MOVE, MOVE, MOVE };
+static const BYTE MOVE_CLOSE[4] = { MOVE, LINE, LINE | CLOSE, MOVE };
+static const BYTE CLOSE_FIRST[4] = { MOVE | CLOSE, LINE, LINE, LINE };
+static const BYTE BARE_CLOSE[4] = { LINE, CLOSE, LINE, LINE };
+static const BYTE ZERO[4] = { LINE, 0, LINE, LINE };
+static const BYTE HIGH[4] = { LINE, 8 | LINE, LINE, LINE };
+static const BYTE SEVEN[4] = { LINE, 7, LINE, LINE };
+static const BYTE THREE[4] = { LINE, 3, LINE, LINE };
+
+static const POINT CURVE[7] = { { 2, 2 }, { 6, 0 }, { 9, 10 }, { 12, 5 }, { 13, 3 }, { 14, 8 }, { 8, 10 } };
+static const BYTE CURVES[7] = { MOVE, BEZIER, BEZIER, BEZIER, BEZIER, BEZIER, BEZIER | CLOSE };
+static const BYTE SHORT_CURVE[7] = { MOVE, BEZIER, BEZIER, LINE, LINE, LINE, LINE };
+static const BYTE CLOSE_INSIDE[7] = { MOVE, BEZIER, BEZIER | CLOSE, BEZIER, LINE, LINE, LINE };
+static const BYTE TAIL_CURVE[7] = { MOVE, LINE, LINE, LINE, LINE, BEZIER, BEZIER };
+
+static void all(void) {
+    draw("lines", ZIG, LINES, 4);
+    draw("closed", ZIG, CLOSED, 4);
+    draw("moves", ZIG, MOVES, 4);
+    draw("move.only", ZIG, MOVE_ONLY, 4);
+    draw("move.close", ZIG, MOVE_CLOSE, 4);
+    draw("close.first", ZIG, CLOSE_FIRST, 4);
+    draw("close.bare", ZIG, BARE_CLOSE, 4);
+    draw("type.zero", ZIG, ZERO, 4);
+    draw("type.high", ZIG, HIGH, 4);
+    draw("type.seven", ZIG, SEVEN, 4);
+    draw("type.three", ZIG, THREE, 4);
+    draw("curves", CURVE, CURVES, 7);
+    draw("curve.short", CURVE, SHORT_CURVE, 7);
+    draw("curve.close.inside", CURVE, CLOSE_INSIDE, 7);
+    draw("curve.tail", CURVE, TAIL_CURVE, 7);
+}
+
+void entry(void) {
+    LPVOID at;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    dc = CreateCompatibleDC(NULL);
+    info.header.size = 40;
+    info.header.width = WIDE;
+    info.header.height = -TALL;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    SelectObject(dc, CreateDIBSection(NULL, &info, 0, &at, NULL, 0));
+    pixels = at;
+
+    all();
+    draw("count.zero", ZIG, LINES, 0);
+    draw("count.negative", ZIG, LINES, -1);
+    draw("points.null", NULL, LINES, 4);
+    draw("types.null", ZIG, NULL, 4);
+    reset();
+    ANSWER("dc.null", PolyDraw(NULL, ZIG, LINES, 4));
+    ANSWER("dc.brush", PolyDraw((HDC)GetStockObject(0), ZIG, LINES, 4));
+
+    record("path.moves", ZIG, MOVES, 4);
+    record("path.move.close", ZIG, MOVE_CLOSE, 4);
+    record("path.move.only", ZIG, MOVE_ONLY, 4);
+    record("path.curves", CURVE, CURVES, 7);
+    record("path.bare", ZIG, LINES, 4);
+    record("path.type.zero", ZIG, ZERO, 4);
+    record("path.curve.short", CURVE, SHORT_CURVE, 7);
+
+    put("dashed\r\n");
+    SelectObject(dc, CreatePen(1, 1, INK));
+    SetBkColor(dc, BACK);
+    all();
+    put("dashed.transparent\r\n");
+    SetBkMode(dc, 1);
+    all();
+    SetBkMode(dc, 2);
+    put("wide\r\n");
+    SelectObject(dc, CreatePen(0, 3, INK));
+    all();
+    put("null\r\n");
+    SelectObject(dc, CreatePen(5, 1, INK));
+    draw("lines", ZIG, LINES, 4);
+    ExitProcess(42);
+}
