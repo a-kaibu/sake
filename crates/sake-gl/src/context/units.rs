@@ -1,5 +1,6 @@
 //! テクスチャの単位の切り替えと、単位ごとに貼るもの。
 
+use crate::framebuffer::Way;
 use super::{Context, Matrices};
 use crate::shared::Shared;
 use crate::state::Groups;
@@ -32,14 +33,14 @@ impl Context {
     /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
     #[must_use]
     pub fn cloths<'a>(&'a self, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
-        Context::woven(self.format, &self.groups, &self.textures, shared)
+        Context::woven(self.format, &self.groups, &self.textures, shared, self.framebuffers.current(Way::Draw).is_some())
     }
 
     /// [`Context::cloths`] を、文脈の描く値の欄だけから作るもの (形を描く間は、他の欄を書き換える)。
     ///
     /// # 契約
     /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
+    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared, offscreen: bool) -> [Option<Cloth<'a>>; 2] {
         [0, 1].map(|unit| {
             let mut own = *groups;
             let mut bound = textures.bound();
@@ -47,7 +48,11 @@ impl Context {
                 own.switch_unit();
                 bound = textures.other_bound();
             }
-            Cloth::new(format, &own, |target| (textures.object_of(shared, &bound, target), bound.held.get(target).params))
+            let mut cloth = Cloth::new(format, &own, |target| (textures.object_of(shared, &bound, target), bound.held.get(target).params));
+            if let Some(cloth) = &mut cloth {
+                cloth.onto(offscreen);
+            }
+            cloth
         })
     }
 
