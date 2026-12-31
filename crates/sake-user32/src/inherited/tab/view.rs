@@ -134,6 +134,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Res
     for draw in draws {
         ops.push(match draw {
             Draw::Fill(rect, color) => Op::Fill(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
+            Draw::Within(rect) => Op::Within(needs::logical_area(ctx, API, dc, rect)?),
             Draw::Dots(rect, color) => Op::Dots(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
             Draw::Label { index, at: (x, y) } => {
                 let area = needs::logical_area(ctx, API, dc, [x, y, x, y])?;

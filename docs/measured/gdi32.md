@@ -773,3 +773,14 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - `SetMetaRgn` は重なりを meta にして clip を外す。戻り値は新しい meta の複雑さで、面の外の所も数える。どちらも無ければ `SIMPLEREGION`。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。
 - meta があるときの `SelectClipRgn`・`ExtSelectClipRgn` の戻り値は、meta と clip と面の重なりの複雑さ。NULL を選ぶと `SIMPLEREGION`。
 - `SaveDC`・`RestoreDC` は meta も戻す。
+
+## DC の小さな関数 (guest/smalldc.golden、CI の Windows、2026-12-31)
+
+メモリ DC と画面の DC は同じ答え。
+
+- `FixBrushOrgEx` は 0 で、何も書かず、最後のエラーも変えない。
+- `SetMapperFlags` は 0 と 1 だけを受けて前の値を返す。他の値と DC でないハンドルは GDI_ERROR と ERROR_INVALID_PARAMETER。`SaveDC` で戻る。
+- `GetAspectRatioFilterEx` は旗が 1 なら (96, 96)、0 なら (0, 0)。
+- `CancelDC` は DC なら 1、他は 0 と ERROR_INVALID_HANDLE。`UpdateColors` は 0。
+- DC でないハンドルの `SaveDC`・`RestoreDC` は 0 と ERROR_INVALID_HANDLE、`SetBrushOrgEx` も同じ。`GetBrushOrgEx` は 0 と ERROR_INVALID_PARAMETER。
+- `SetColorAdjustment` が受ける値 (全部の欄の全部の値を一度試した。Actions の run 52990978179。境目は golden にある): 大きさは 24 だけ、旗はどの値も受けて下 2 ビットを覚える、光源は 0 から 8、ガンマは 1344 から 65000、黒は 4000 まで、白は 6000 から 10000、残りの 4 つは -100 から 100。外れは 0 で最後のエラーを変えない。DC でないハンドルは ERROR_INVALID_HANDLE。

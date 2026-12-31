@@ -106,7 +106,7 @@ pub fn stretch_di_bits(
     if width.0 <= 0 || height.0 <= 0 || sw <= 0 || sh <= 0 {
         return Ok(success);
     }
-    let mode = target.dc.attributes.stretch();
+    let mode = target.dc.attributes.drawing_stretch().map_err(refused)?;
     if mode > 4 {
         return Err(refused(Gdi32Case::StretchModeAbove4));
     }

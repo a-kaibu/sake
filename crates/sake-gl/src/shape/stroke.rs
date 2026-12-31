@@ -249,6 +249,8 @@ impl GdiLine {
     }
 }
 
+mod axis;
+pub(crate) use axis::snapped;
 #[cfg(kani)]
 mod proofs;
 

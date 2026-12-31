@@ -6,7 +6,7 @@
 //! guest/dcattr.golden。
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use sake_geom::Point;
 use sake_winapi::args::{Color, Coord, Hdc, Number};
@@ -265,13 +265,13 @@ pub const fn point_bytes(Point { x, y }: Point<i32>) -> [u8; 8] {
 ///
 /// # Errors
 ///
-/// DC でも NULL でもないハンドルと、書けない `old`。
+/// 書けない `old`。
 pub fn set_brush_org_ex(state: Origin<'_>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Answer, Halt> {
     let Origin { dcs, mut guest } = state;
     if dc.0 == 0 {
         return Ok(no_dc(FALSE));
     }
-    let attributes = attributes(dcs, dc)?;
+    let Some(attributes) = dcs.attributes_mut(dc) else { return Ok(no_dc(FALSE)) };
     if old.get() != 0 {
         let [x, y] = attributes.brush_origin().told();
         guest.write(old, &point_bytes(Point { x, y }))?;
@@ -280,14 +280,15 @@ pub fn set_brush_org_ex(state: Origin<'_>, (dc, x, y, old): (Hdc, Coord, Coord, 
     Ok(Answer::new(TRUE))
 }
 
-/// `GetBrushOrgEx`
+/// `GetBrushOrgEx`。DC でないハンドルは FALSE と `ERROR_INVALID_PARAMETER` (guest/smalldc.golden)。
 ///
 /// # Errors
 ///
-/// DC でないハンドル、NULL の出力先、書けない出力先。
+/// DC の NULL の出力先、書けない出力先。
 pub fn get_brush_org_ex(state: Origin<'_>, (dc, out): (Hdc, Va)) -> Result<Answer, Halt> {
     let Origin { dcs, mut guest } = state;
-    let [x, y] = attributes(dcs, dc)?.brush_origin().told();
+    let Some(attributes) = dcs.attributes_mut(dc) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE)) };
+    let [x, y] = attributes.brush_origin().told();
     if out.get() == 0 {
         return Err(Halt::Refused(Gdi32Case::NullOut.into()));
     }

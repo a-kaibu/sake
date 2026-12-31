@@ -17,5 +17,7 @@ sake_core::cases! {
         DigestWraps = "節の中身の位置が 32 ビットを回り込む像の ImageGetDigestStream",
         DigestOverlapped = "節の表がオプションの見出しに重なる像の ImageGetDigestStream",
         DigestHeapExhausted = "署名の対象を置くヒープが無い",
+        LongDecoratedName = "65536 字より長い修飾名",
+        TypeOnlyName = "UNDNAME_NO_ARGUMENTS (0x2000) を型の符号化でない名前に指定",
     }
 }
