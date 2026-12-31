@@ -14,11 +14,10 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOPALETTEATTACHED, read_in, read_rect, read_words, surface, write_out};
 use super::super::refs::{draw_version, new_object, owned, retain};
 use super::super::transfer::load as load_surface;
-use sake_ddraw_core::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS};
 use sake_ddraw_core::states::state_default;
 use super::super::{Device7 as Device7State, Kind, Owner, Rasterizer, Surface};
 use sake_ddraw_core::devices::{Entry, Named, Refusal, rasterizer_of};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, d3d7_owner, device7};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, d3d7_owner, device7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -94,27 +93,7 @@ pub(in crate::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid,
     Ok(Reply::Return(DD_OK))
 }
 
-/// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない MMX Emulation・T&L HAL か、書けない出力先なら `End`
-/// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、MMX Emulation は [`MMX_DEVICE_CAPS`] (d3d7mmx.golden)、HAL は
-///   [`HAL_DEVICE_CAPS`] @test(sake::guests d3d7rt::the_default_host_matches_windows) @test(sake::guests d3d7hal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(in crate::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice7::GetCaps";
-    let bytes = match any_device7(ctx.dll(), API, this.0)?.rasterizer {
-        Rasterizer::Rgb => RGB_CAPS,
-        Rasterizer::Mmx => MMX_DEVICE_CAPS.as_slice(),
-        Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
-        Rasterizer::Tnl | Rasterizer::Ramp => return Err(unsupported(API, DdrawCase::HardwareDevice)),
-    };
-    write_out(ctx, API, caps.get(), bytes)?;
-    Ok(Reply::Return(DD_OK))
-}
-
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
 pub(super) const fn initial_viewport(plane: &Plane) -> [u32; 6] {
     [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
-
-

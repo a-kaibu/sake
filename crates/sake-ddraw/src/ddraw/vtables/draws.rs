@@ -13,8 +13,6 @@ use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
 use super::super::ask::query_interface_surface;
-use super::super::api::restore_all_surfaces;
-use super::super::clippers::set_hwnd;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -48,7 +46,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", restore_all_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", narrow pure(surfaces) sake_ddraw_core::directdraw::restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::StartModeTest", narrow pure(surfaces) abilities::start_mode_test)),
@@ -149,7 +147,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", restore_all_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", narrow pure(surfaces) sake_ddraw_core::directdraw::restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
     ],
@@ -183,7 +181,7 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::Initialize", narrow pure(surfaces) clip_calls::initialize_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", narrow pure(surfaces) clip_calls::is_clip_list_changed)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", narrow pure(surfaces) clip_calls::set_clip_list)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", set_hwnd)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", narrow step(surfaces) sake_ddraw_core::hosted::SetHwnd)),
     ],
 };
 
