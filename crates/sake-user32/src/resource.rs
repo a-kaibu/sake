@@ -1,9 +1,4 @@
-//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。
-//!
-//! 資源のディレクトリ (.rsrc) の無いモジュール (実行ファイルかゲストの DLL) から読もうとすると、
-//! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
-//! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
-//! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
+//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::iconload`]。
 
 use sake_user32_core::bits::string_block;
 use sake_user32_core::loadstring::{self, LoadString, Text};
@@ -11,7 +6,7 @@ use sake_save::Save;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
 use core::fmt::Debug;
-use sake::win::args::{Extent, Flags, Hinstance, ValueType};
+use sake_user32_core::iconload::{Images, Load};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -19,88 +14,17 @@ use sake::win::abi::{self, Guest};
 
 
 use sake::win::api::{Api, unsupported};
-use sake::win::error::WinError;
-use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::pe::Key;
 
-#[cfg(kani)]
-mod proofs;
-
 /// 資源の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadImageA", load_image_a, loads Unmeasured),
-    row!(User32, "LoadImageW", load_image_w, loads Unmeasured),
+    row!(User32, "LoadImageA", narrow step(crate::icons::loading) Load<Images<false>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageW", narrow step(crate::icons::loading) Load<Images<true>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
     row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
 ];
-
-/// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
-const IMAGE_LAST: u32 = 2;
-/// IMAGE_ICON。
-const IMAGE_ICON: u32 = 1;
-/// 同じ像を分け合う (LR_SHARED)。
-const LR_SHARED: u32 = 0x8000;
-/// SM_CXSMICON・SM_CYSMICON。
-const SMALL_ICON: u32 = 16;
-/// ファイルから読む (LR_LOADFROMFILE)。
-const LR_LOADFROMFILE: u32 = 0x0010;
-
-/// LoadImageA の種類・大きさ・旗が、Windows 実機で測った共有の小さいアイコン (guest/bgiwin.golden の small.loaded) か。
-///
-/// # 契約
-/// - 後: IMAGE_ICON で 16x16、旗が LR_SHARED だけなら真 @kani(user_shared_small_icon) @test(sake::guests bgiwin::the_default_host_matches_windows)
-const fn is_shared_small_icon(kind: u32, [width, height]: [u32; 2], flags: u32) -> bool {
-    kind == IMAGE_ICON && width == SMALL_ICON && height == SMALL_ICON && flags == LR_SHARED
-}
-
-/// `LoadImageA(hinst, name, type, cx, cy, flags)`。
-///
-/// # 契約
-/// - 後: [`load_image`] の ANSI の名前の呼び出し @test(sake::guests image::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
-fn load_image_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
-    load_image(ctx, super::Encoding::Ansi, args)
-}
-
-/// `LoadImageW(hinst, name, type, cx, cy, flags)`。
-///
-/// # 契約
-/// - 後: [`load_image`] の広い文字の名前の呼び出し @test(sake::guests loadimagew::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
-fn load_image_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
-    load_image(ctx, super::Encoding::Wide, args)
-}
-
-/// モジュールの資源の像を読む。
-///
-/// # 契約
-/// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュールの [`is_shared_small_icon`] でない像と無い名前、[`super::rescursor::load_icon`] の拒むもの、どのモジュールでもないハンドルは `Unsupported`
-/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND 。あるモジュールの共有の 16x16 のアイコンは [`super::rescursor::load_icon`] @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End>)]
-fn load_image(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, (hinst, name, kind, cx, cy, flags): (Hinstance, Va, ValueType, Extent, Extent, Flags)) -> Result<Reply, End> {
-    let api = encoding.pick("LoadImageA", "LoadImageW");
-    if hinst.0 == 0 {
-        return Err(unsupported(api, User32Case::NullInstanceSystemImage));
-    }
-    if flags.0 & LR_LOADFROMFILE != 0 {
-        return Err(unsupported(api, User32Case::LoadFromFile));
-    }
-    if kind.0 > IMAGE_LAST {
-        return Err(unsupported(api, User32Case::OtherImageType));
-    }
-    let Ok(resources) = ctx.core().resources_of(hinst.0) else {
-        return Err(unsupported(api, User32Case::NotImageHandle));
-    };
-    if resources.is_some() {
-        if is_shared_small_icon(kind.0, [cx.0, cy.0].map(i32::cast_unsigned), flags.0) {
-            return super::rescursor::load_icon(ctx, encoding, api, (hinst, name), super::cursor::IconSize::Small);
-        }
-        return Err(unsupported(api, User32Case::ModuleImageWithResources));
-    }
-    ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0)
-}
 
 /// 文字列の表の資源の種類 (RT_STRING)。
 const RT_STRING: u16 = 6;

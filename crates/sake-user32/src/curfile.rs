@@ -8,7 +8,7 @@ use kome::IoOutcome;
 
 use super::cursor::Cursor;
 use super::needs::{cursor_path, read_cursor_file, whole_cursor_bytes};
-use super::rescursor::dib_shape;
+use sake_user32_core::iconload::dib_shape;
 use super::User;
 use sake_kernel32::folders::Chars;
 use sake::end::End;
@@ -65,7 +65,7 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     match file.get(sake_user32_core::masks::Span { start: dword(file, 18), len: dword(file, 14) }.range()) {
         Some(dib) => {
             let colored = if word(dib, 14) == Depth::Indexed8.bits() { Depth::Indexed8 } else { Depth::Indexed4 };
-            dib_shape(hot, dib, colored).map(Some)
+            dib_shape(sake_geom::Point { x: hot.0, y: hot.1 }, dib, colored).map(Some)
         }
         None => Ok(None),
     }
