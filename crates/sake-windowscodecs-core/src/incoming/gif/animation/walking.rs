@@ -7,8 +7,13 @@ impl Animation {
     /// 知っている最後の絵の画素を飛ばして、次の絵へ向かう。
     ///
     /// # 契約
+    /// - 拒む: 画素の読みが失敗した後は `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::animation::tests::a_failed_pixel_read_leaves_zeros)
     /// - 後: 次にすること @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     pub(super) fn onwards(&mut self, goal: Goal, passed: bool) -> Step {
+        // 画素の読みが失敗した後のたどりは測っていない。
+        if self.failed {
+            return Step::Unmeasured;
+        }
         let Some(data) = self.frame(number(self.later.len())).map(Found::data) else { return Step::Unmeasured };
         let held = self.window();
         let (walk, step) = Walk::onwards(self.found.screen.clone(), held, data, self.loading);

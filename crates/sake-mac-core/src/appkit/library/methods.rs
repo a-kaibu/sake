@@ -128,6 +128,10 @@ pub enum Sending {
     PerformItem,
     /// `-[NSNotificationCenter postNotificationName:object:]` の次の配り先。
     Post,
+    /// イベントの取り出しが、次に送るもの。送るものが無ければ、答えのイベント。
+    Await,
+    /// `-[NSApplication sendEvent:]`
+    SendEvent,
 }
 
 /// `NSWindow` のメソッド。
