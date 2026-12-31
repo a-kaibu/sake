@@ -37,13 +37,13 @@ pub(super) fn first_message(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, a
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(args)), then(CreateStep::NcCreate))
 }
 
-/// 題名の欄のあるウィンドウの最初の wParam 0 の WM_NCCALCSIZE の既定の処理が残す最後のエラー: 子は ERROR_INVALID_HANDLE
+/// 最初の wParam 0 の WM_NCCALCSIZE の既定の処理が残す最後のエラー: 題名の欄のある子は ERROR_INVALID_HANDLE
 /// (guest/childcaption.golden)、他は 0。
 ///
 /// # 契約
 /// - 後: 上の値 @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests createerr::the_default_host_matches_windows)
 pub(crate) const fn sizing_error(style: u32) -> WinError {
-    if style & WS_CHILD != 0 { WinError::INVALID_HANDLE } else { WinError::SUCCESS }
+    if captioned_child(style, WS_EX_WINDOWEDGE) { WinError::INVALID_HANDLE } else { WinError::SUCCESS }
 }
 
 /// 見える親 `parent` の中で子 `hwnd` を見せる段。題名の欄のある子は、題名の欄のアイコンを初めて尋ねる時に、尋ねた後で枠を測り直し、
