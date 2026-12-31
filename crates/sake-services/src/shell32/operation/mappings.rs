@@ -4,6 +4,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
+use sake::win::handles::Handle;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake_kernel32::shellfile;
@@ -50,9 +51,9 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, [aborted
 /// # 契約
 /// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) は `End`
 /// - 後: NULL なら何もしない。他はブロックを解放する @test(sake::guests shfileop2::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn sh_free_name_mappings(ctx: &mut Ctx<'_, '_, Shell32>, (table,): (Va,)) -> Result<Reply, End> {
-    if table.get() != 0 && !ctx.heap_free(table.get()) {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Handle,)) -> Result<Reply, End>)]
+pub(super) fn sh_free_name_mappings(ctx: &mut Ctx<'_, '_, Shell32>, (table,): (Handle,)) -> Result<Reply, End> {
+    if table.0 != 0 && !ctx.heap_free(table.0) {
         return Err(unsupported("SHFreeNameMappings", Shell32Case::ForeignNameMappings));
     }
     Ok(Reply::Return(0))
