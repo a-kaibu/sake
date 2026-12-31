@@ -3,7 +3,6 @@
 use sake::run::CodePage;
 pub use sake_gdi32_core::measured::MeasuredFont;
 use sake_gdi32_core::measured;
-pub(super) use sake_gdi32_core::measured::find;
 
 use crate::Gdi;
 

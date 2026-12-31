@@ -1,8 +1,7 @@
 //! usp10 の表の置き場所と、数字の置き換えの規則の証明。Windows 実機との照合は guest/dxfont.c の縦断試験。
 
-use super::script::{SCRIPT_COUNT, SCRIPTS, digit_substitution, layout, Layout};
-use sake::guest::GRANULE;
-use sake::run::CodePage;
+use crate::script::{ROOM, SCRIPT_COUNT, SCRIPTS, digit_substitution, layout, Layout};
+use sake_kernel32_core::codepage::CodePage;
 
 /// ポインタの並び・SCRIPT_PROPERTIES の並び・SCRIPT_CACHE の区画は重ならず、区画は 16 の倍数から領域の中で始まる。
 #[kani::proof]
@@ -15,7 +14,7 @@ fn usp10_layout_fits() {
     assert_eq!(records, wide + count * 8);
     assert!(cells >= records + count * 8 && cells < records + count * 8 + 16);
     assert_eq!(cells % 16, 0);
-    assert!(cells + 16 <= GRANULE);
+    assert!(cells + 16 <= ROOM);
 }
 
 /// 国の数字の言語はいつも英語で、置き換えはしない。使う人のロケールは、機械のコードページの言語と同じ答え。
