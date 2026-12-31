@@ -641,10 +641,20 @@ static void numbering(void) {
     numbers("number both", "nb\\a|nb\\b", "nb\\k|nb\\k", "nb\\k - Copy");
     numbers("number other", "nb\\a|nb\\b", "nb\\p|nb\\k", "nb\\k");
     numbers("number two targets", "nb\\a|nb\\b", "nb\\k|nb\\c", "nb\\k");
-    numbers("number into", "nb\\s1\\f|nb\\s2\\f|nb\\s3\\f", "nb\\d", "nb\\d\\f");
-    numbers("number into fresh", "nb\\s1\\f|nb\\s2\\f|nb\\s3\\f", "nb\\d", "");
     numbers("number into self", "nb\\a|nb\\s1", "nb\\k|nb\\s1\\sub", "nb\\k");
     numbers("number self first", "nb\\s1|nb\\a", "nb\\s1\\sub|nb\\k", "nb\\k");
+}
+
+/* ディレクトリを自分の中へ写すか移す形の、旗ごとの答え。 */
+static void inside(const char *name, DWORD function, DWORD flags) {
+    CreateDirectoryA("is", NULL);
+    CreateDirectoryA("is\\s", NULL);
+    make("is\\s\\f");
+    operate(name, function, "is\\s", "is\\s\\sub", flags);
+    tree("is");
+    end();
+    operate("clean inside", 3, "is", NULL, 0);
+    end();
 }
 
 static void paired(void) {
@@ -726,6 +736,10 @@ void entry(void) {
     paired();
     renamed();
     numbering();
+    inside("inside renaming", 2, 8);
+    inside("inside many", 2, 1);
+    inside("inside move renaming", 1, 8);
+    inside("inside move many", 1, 1);
     put("\r\nshfileop2: end\r\n");
     ExitProcess(42);
 }

@@ -4,7 +4,7 @@ use sake_winapi::word::Word;
 
 use super::layout::{Layout, Renamed, field, layout, mapping_block, mapping_size, pointer};
 use super::pairing::{Lists, Pairing, Situation, into_directory, split_leaf};
-use super::{Flags, Function, Question, blocked, copy_name, ends_with_separator, numbered_name, wild};
+use super::{Flags, Function, Question, blocked, collision_attempt, copy_name, ends_with_separator, numbered_name, wild};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -116,9 +116,9 @@ proptest! {
         let name = if wildcard { units("a*") } else { units("a") };
         let (from, to) = (vec![name; sources], vec![units("b"); destinations]);
         match (Lists { from: &from, to: &to }).pairing(flags) {
-            Pairing::Single => prop_assert!(!flags.many_destinations() || destinations < 2),
+            Pairing::Single => prop_assert!(!flags.many_destinations()),
             Pairing::Pairs => prop_assert!(flags.many_destinations() && destinations == sources && !wildcard),
-            Pairing::Zip => prop_assert!(flags.many_destinations() && destinations >= 2 && (destinations != sources || wildcard)),
+            Pairing::Zip => prop_assert!(flags.many_destinations() && (destinations < 2 || destinations != sources || wildcard)),
         }
     }
 
@@ -160,6 +160,13 @@ proptest! {
         let block = mapping_block(word, 0x2000, &renamed);
         prop_assert_eq!(block.len(), sake_num::host_len(mapping_size(word, &renamed)));
         prop_assert_eq!(sake_num::host_len(field(&block, 0)), renamed.len());
+    }
+
+    #[test]
+    fn a_second_rename_skips_two(attempt in 1u32..50, again: bool) {
+        let number = collision_attempt(attempt, again);
+        prop_assert_eq!(number == 2, attempt == 2 && !again);
+        prop_assert!(number < collision_attempt(attempt.saturating_add(1), again));
     }
 
     #[test]

@@ -159,7 +159,8 @@ impl Run {
             }
         }
         if renaming {
-            let free = self.free_name(ctx, target.clone(), fileop::copy_name)?;
+            let again = self.renamed.iter().any(|(old, _)| old.folded() == target.folded());
+            let free = self.free_name(ctx, target.clone(), |name, attempt| fileop::copy_name(name, fileop::collision_attempt(attempt, again)))?;
             if free != target {
                 self.renamed.push((target, free.clone()));
                 target = free;

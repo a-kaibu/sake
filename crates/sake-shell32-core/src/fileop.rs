@@ -164,6 +164,16 @@ pub fn copy_name(name: &[u16], attempt: u32) -> Vec<u16> {
 }
 
 
+/// 同じ行き先の衝突の `attempt` 番目 (1 から) に試す番号。`again` は、この呼び出しがその行き先の名前を避けるのが
+/// 二度目以降か。そのときは ` - Copy (2)` を飛ばす (guest/shfileop2.golden の map same target)。
+///
+/// # 契約
+/// - 後: 一度目は `attempt`、二度目以降は 2 番目から後ろが一つずれる
+#[must_use]
+pub const fn collision_attempt(attempt: u32, again: bool) -> u32 {
+    if again && attempt >= 2 { attempt.saturating_add(1) } else { attempt }
+}
+
 /// 名前を変える先が在るときの `attempt` 番目 (1 から) の新しい名前: 拡張子の前に ` (attempt + 1)` を足す。
 ///
 /// # 契約

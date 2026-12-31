@@ -26,13 +26,13 @@ impl Lists<'_> {
     /// 旗と並びから組み合わせ方を決める。
     ///
     /// # 契約
-    /// - 後: FOF_MULTIDESTFILES が無いか行き先が二つ未満なら `Single`。元と行き先が同じ数でどちらにもワイルドカードが
-    ///   無ければ `Pairs`。他は `Zip`
+    /// - 後: FOF_MULTIDESTFILES が無ければ `Single`。元と行き先が同じ二つ以上の数でどちらにもワイルドカードが無ければ
+    ///   `Pairs`。他は `Zip` (行き先が一つでも組にする)
     #[must_use]
     pub fn pairing(self, flags: Flags) -> Pairing {
-        if !flags.many_destinations() || self.to.len() < 2 {
+        if !flags.many_destinations() {
             Pairing::Single
-        } else if self.from.len() == self.to.len() && !self.from.iter().chain(self.to).any(|name| wild(name)) {
+        } else if self.to.len() >= 2 && self.from.len() == self.to.len() && !self.from.iter().chain(self.to).any(|name| wild(name)) {
             Pairing::Pairs
         } else {
             Pairing::Zip

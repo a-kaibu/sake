@@ -27,7 +27,7 @@ pub(super) fn blocked(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<
 
 impl Run {
     /// `number` 番目 (1 から) の候補を `named` で作り、`target` が在れば在らない候補にする。
-    pub(super) fn free_name(&self, ctx: &mut Ctx<'_, '_, Shell32>, target: HostPath, named: fn(&[u16], u32) -> Vec<u16>) -> Result<HostPath, End> {
+    pub(super) fn free_name(&self, ctx: &mut Ctx<'_, '_, Shell32>, target: HostPath, named: impl Fn(&[u16], u32) -> Vec<u16>) -> Result<HostPath, End> {
         let api = self.api;
         let Some((name, parents)) = target.parts().split_last() else {
             return Err(unsupported(api, Shell32Case::FileOperationShape));
