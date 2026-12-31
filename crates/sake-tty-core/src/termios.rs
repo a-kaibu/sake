@@ -151,7 +151,7 @@ impl Termios {
     /// `CLOCAL` を `ignored` にした設定。
     ///
     /// # 契約
-    /// - 後: `carrier_ignored` は `ignored` @test(sake-tty-core tests::the_structure_reads_back)
+    /// - 後: `carrier_ignored` は `ignored` @test(sake-tty-core tests::the_carrier_flag_changes_nothing_else)
     #[must_use]
     pub const fn ignoring_carrier(&self, ignored: bool) -> Termios {
         let mut changed = *self;

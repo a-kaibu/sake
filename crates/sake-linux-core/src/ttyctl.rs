@@ -124,7 +124,7 @@ impl Request {
     #[flux_rs::spec(fn(Self) -> usize{length: length <= 44})]
     pub const fn takes(self) -> usize {
         match self {
-            Request::SetSettings(layout, _) => layout.len(),
+            Request::SetSettings(layout, _) => layout.size(),
             Request::SetWindow => 8,
             Request::SetCarrier | Request::SetDiscipline | Request::SetPacket | Request::SetLock => 4,
             Request::Settings(_) | Request::Break | Request::Flow | Request::Flush | Request::Exclude(_) | Request::Excluded | Request::Foreground | Request::NotControlling | Request::Unsent | Request::Stuff
@@ -140,7 +140,7 @@ impl Request {
     /// - 後: Linux の疑似端末と同じ @test(sake-linux-core ttyctl::tests::requests_answer_like_linux)
     pub fn perform(self, end: End, pseudo: &mut Pseudo, number: u32, argument: u64, given: &[u8]) -> Result<Vec<u8>, Errno> {
         let word = |value: u32| value.to_le_bytes().to_vec();
-        let flag = || given.first_chunk::<4>().map_or(Err(Errno::BadAddress), |bytes| Ok(u32::from_le_bytes(*bytes)));
+        let flag = || given.first_chunk::<4>().map(|bytes| u32::from_le_bytes(*bytes)).ok_or(Errno::BadAddress);
         let master = || match end {
             End::Master => Ok(()),
             End::Slave => Err(Errno::NotTerminal),
@@ -183,7 +183,6 @@ impl Request {
                 return Ok(word(0));
             }
             Request::NotControlling => return Err(Errno::NotTerminal),
-            Request::Unsent => return Ok(word(0)),
             Request::Stuff => return Err(Errno::NotPermitted),
             Request::Carrier => return Ok(word(u32::from(pseudo.termios().carrier_ignored()))),
             Request::SetCarrier => {
@@ -195,7 +194,8 @@ impl Request {
                     return Err(Errno::Invalid);
                 }
             }
-            Request::Discipline => return Ok(word(0)),
+            // (出力は書いた時に届き、行の扱いは 0 (`N_TTY`) だけ)
+            Request::Unsent | Request::Discipline => return Ok(word(0)),
             Request::Window => return Ok(pseudo.window().to_vec()),
             // (制御端末の無い端末の大きさの変化は、知らせる相手が無い)
             Request::SetWindow => {

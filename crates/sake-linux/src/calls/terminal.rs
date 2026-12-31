@@ -44,7 +44,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 読めない記述子なら EBADF、待たない印があって読めなければ EAGAIN、相手が閉じた元側は EIO、写せなければ EFAULT
-    /// - 後: 読んだ長さ @test(terminals_behave_like_linux)
+    /// - 後: 読んだ長さ @test(processes_behave_like_linux)
     pub(super) fn terminal_read(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         if !opened.access.reads() {
@@ -67,7 +67,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             .map_err(failure)?
             .ok_or_else(|| state("端末でない"))?;
         match got {
-            Ok(data) => self.spread(pieces, &data),
+            Ok(data) => self.scatter(&data, pieces).map(|()| len64(data.len())),
             Err(sake_tty_core::Stall::Broken) => Err(Errno::Io.into()),
             Err(sake_tty_core::Stall::Wait) if nonblocking => Err(Errno::Again.into()),
             Err(sake_tty_core::Stall::Wait) => Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: patience.until, input: false, opened: None, queued: patience.queued })),
@@ -99,27 +99,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(Patience { until, queued, urgency: if expired { Urgency::Expired } else { Urgency::Waiting } })
     }
 
-    /// `data` を `pieces` へ順に写す。
-    fn spread(&mut self, pieces: &[Piece], data: &[u8]) -> Result<u64, Failure> {
-        let mut left = data;
-        let mut done = 0_u64;
-        for &(at, len) in pieces {
-            let (part, after) = left.split_at(left.len().min(transfer(len)));
-            let copied = self.memory.copy_out(at, part)?;
-            done = done.saturating_add(len64(copied));
-            if copied < part.len() {
-                return if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) };
-            }
-            left = after;
-        }
-        Ok(done)
-    }
-
     /// 端末へ書く。
     ///
     /// # 契約
     /// - 拒む: 読めなければ EFAULT、他は [`Service::terminal_send`] の理由
-    /// - 後: 書いた長さ @test(terminals_behave_like_linux)
+    /// - 後: 書いた長さ @test(processes_behave_like_linux)
     pub(super) fn terminal_write(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         let Gathered { data, whole } = self.gather(pieces)?;
         if data.is_empty() && !whole {
@@ -132,7 +116,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 待たない印があって書けなければ EAGAIN、元側の閉じた従属側は EIO
-    /// - 後: 書いた長さ @test(terminals_behave_like_linux)
+    /// - 後: 書いた長さ @test(processes_behave_like_linux)
     pub(super) fn terminal_send(&mut self, fd: i32, data: &[u8]) -> Result<usize, Failure> {
         let nonblocking = self.disk.files.opened(fd).map_err(failure)?.status.has(Status::NONBLOCK);
         let mut written = usize::try_from(self.done()).map_err(|_| state("写し終えた長さ"))?;
@@ -166,7 +150,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 元側の閉じた従属側は EIO、端末に無い命令なら ENOTTY。制御端末にする命令は扱わない使い方
-    /// - 後: 設定や待ち行列を、頼まれた通りに答えるか変える @test(terminals_behave_like_linux)
+    /// - 後: 設定や待ち行列を、頼まれた通りに答えるか変える @test(processes_behave_like_linux)
     pub(super) fn terminal_control(&mut self, fd: i32, Terminal { number, end }: Terminal, command: u32, at: u64) -> Result<u64, Failure> {
         let connected = self.disk.files.terminal(fd, |_, pseudo| pseudo.connected()).map_err(failure)?.ok_or_else(|| state("端末でない"))?;
         if !connected {
@@ -174,14 +158,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let privileged = self.identity().user == 0;
         match command {
-            // TIOCSCTTY。
+            // TIOCSCTTY。特権があれば、TIOCCONS と TIOCVHANGUP は制御端末とコンソールを動かす。
             0x540E => Err(Failure::Unsupported(Case::ControllingTerminal)),
-            // TIOCCONS: 特権が要る。
-            0x541D if privileged => Err(Failure::Unsupported(Case::ControllingTerminal)),
-            0x541D => Err(if end == End::Master { Errno::Invalid } else { Errno::NotPermitted }.into()),
-            // TIOCVHANGUP: 特権が要る。
-            0x5437 if privileged => Err(Failure::Unsupported(Case::ControllingTerminal)),
-            0x5437 => Err(Errno::NotPermitted.into()),
+            0x541D | 0x5437 if privileged => Err(Failure::Unsupported(Case::ControllingTerminal)),
+            0x541D if end == End::Master => Err(Errno::Invalid.into()),
+            0x541D | 0x5437 => Err(Errno::NotPermitted.into()),
             // TIOCGPTPEER。
             0x5441 => match end {
                 End::Master => self.peer(number, u32::try_from(at).map_err(|_| Errno::Invalid)?),
@@ -217,7 +198,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 制御端末になるなら扱わない使い方
-    /// - 後: ならなければ何もしない @test(terminals_behave_like_linux)
+    /// - 後: ならなければ何もしない @test(processes_behave_like_linux)
     pub(super) fn acquires(&self, fd: i32, flags: u32) -> Result<(), Failure> {
         let slave = matches!(self.disk.files.terminal_of(fd).map_err(failure)?, Some((_, End::Slave)));
         let identity = self.identity();

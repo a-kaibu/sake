@@ -1,5 +1,6 @@
 //! 設定の構造体の三つの形: `struct termios`、`struct termios2`、古い `struct termio`。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_tty_core::{Termios, TERMIOS_SIZE};
 
 /// 設定の構造体の形。
@@ -17,7 +18,7 @@ impl Layout {
     /// 構造体の大きさ。
     #[must_use]
     #[flux_rs::spec(fn(Self) -> usize{length: length <= 44})]
-    pub const fn len(self) -> usize {
+    pub const fn size(self) -> usize {
         match self {
             Layout::Termios => TERMIOS_SIZE,
             Layout::Termios2 => 44,
@@ -64,7 +65,7 @@ pub(super) fn speed(flags: u32) -> Option<u32> {
 
 /// `struct termios2` の並び。
 pub(super) fn extended(settings: &Termios) -> Vec<u8> {
-    let speed = speed(control_flags(settings)).map_or(0, |speed| speed).to_le_bytes();
+    let speed = speed(control_flags(settings)).absent(Absent::NotFound, 0).to_le_bytes();
     [&settings.bytes()[..], &speed, &speed].concat()
 }
 

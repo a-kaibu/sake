@@ -50,6 +50,14 @@ fn requests_answer_like_linux() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
+    /// 装置の番号は、大きい番号 136 と、端末の番号の小さい番号。
+    #[test]
+    fn the_device_number_keeps_the_terminal_number(number in 0_u32..1 << 20) {
+        let device = device_number(number);
+        prop_assert_eq!((device >> 8) & 0xFFF, 136);
+        prop_assert_eq!((device & 0xFF) | ((device >> 12) & !0xFF), number);
+    }
+
     /// 三つの形のどれで書いても、同じ形で読むと同じ内容。
     #[test]
     fn settings_read_back_in_every_layout(mut bytes: [u8; 36], layout in prop_oneof![Just(Layout::Termios), Just(Layout::Termios2), Just(Layout::Termio)]) {
@@ -63,7 +71,7 @@ proptest! {
             Layout::Termio => (0x5405, 0x5406),
         };
         let mut given = bytes.to_vec();
-        given.resize(layout.len(), 0);
+        given.resize(layout.size(), 0);
         if layout == Layout::Termio {
             given = perform(&mut pseudo, End::Slave, get, 0, &[]).unwrap();
             for (out, byte) in given.iter_mut().zip(bytes) {
