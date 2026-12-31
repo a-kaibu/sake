@@ -11,15 +11,22 @@
  */
 #include "out.h"
 
+/* SIZE_T。x64 は 64 ビット。 */
+#ifdef _WIN64
+typedef unsigned long long Size;
+#else
+typedef unsigned long Size;
+#endif
+
 typedef struct Malloc Malloc;
 typedef struct {
     LONG(WINAPI *query_interface)(Malloc *self, const void *iid, void **out);
     DWORD(WINAPI *add_ref)(Malloc *self);
     DWORD(WINAPI *release)(Malloc *self);
-    void *(WINAPI *alloc)(Malloc *self, DWORD size);
-    void *(WINAPI *realloc)(Malloc *self, void *block, DWORD size);
+    void *(WINAPI *alloc)(Malloc *self, Size size);
+    void *(WINAPI *realloc)(Malloc *self, void *block, Size size);
     void(WINAPI *free)(Malloc *self, void *block);
-    DWORD(WINAPI *get_size)(Malloc *self, void *block);
+    Size(WINAPI *get_size)(Malloc *self, void *block);
     int(WINAPI *did_alloc)(Malloc *self, void *block);
     void(WINAPI *heap_minimize)(Malloc *self);
 } MallocVtbl;
@@ -42,6 +49,17 @@ static void note(const char *name, DWORD value) {
     put_hex(GetLastError());
     put("\r\n");
     SetLastError(MARK);
+}
+
+/* SIZE_T の答え。x64 は上の 32 ビットも書く。 */
+static void note_size(const char *name, Size value) {
+    note(name, (DWORD)value);
+#ifdef _WIN64
+    put(name);
+    put(".above=");
+    put_hex((DWORD)(value >> 32));
+    put("\r\n");
+#endif
 }
 
 void entry(void) {
@@ -70,8 +88,8 @@ void entry(void) {
     note("ref.release3", malloc->vtbl->release(malloc));
     block = malloc->vtbl->alloc(malloc, 16);
     note("alloc.16", block != NULL);
-    note("alloc.aligned8", ((DWORD)block & 7) == 0);
-    note("size.16", malloc->vtbl->get_size(malloc, block));
+    note("alloc.aligned8", ((Size)block & 7) == 0);
+    note_size("size.16", malloc->vtbl->get_size(malloc, block));
     note("did.block", (DWORD)malloc->vtbl->did_alloc(malloc, block));
     note("did.null", (DWORD)malloc->vtbl->did_alloc(malloc, NULL));
     note("did.local", (DWORD)malloc->vtbl->did_alloc(malloc, &local));
@@ -80,7 +98,7 @@ void entry(void) {
     }
     grown = malloc->vtbl->realloc(malloc, block, 64);
     note("realloc.64", grown != NULL);
-    note("realloc.size", malloc->vtbl->get_size(malloc, grown));
+    note_size("realloc.size", malloc->vtbl->get_size(malloc, grown));
     same = 1;
     for (i = 0; i < 16; i++) {
         if (grown[i] != (unsigned char)(i + 1)) {
@@ -90,8 +108,8 @@ void entry(void) {
     note("realloc.kept", (DWORD)same);
     zero = malloc->vtbl->alloc(malloc, 0);
     note("alloc.0", zero != NULL);
-    note("size.0", malloc->vtbl->get_size(malloc, zero));
-    note("size.null", malloc->vtbl->get_size(malloc, NULL));
+    note_size("size.0", malloc->vtbl->get_size(malloc, zero));
+    note_size("size.null", malloc->vtbl->get_size(malloc, NULL));
     malloc->vtbl->free(malloc, zero);
     note("free.0", 0);
     malloc->vtbl->free(malloc, grown);

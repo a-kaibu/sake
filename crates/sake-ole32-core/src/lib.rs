@@ -17,6 +17,7 @@ pub mod errinfo;
 pub mod flow;
 pub mod guid;
 pub mod malloc;
+mod out;
 pub mod marshal;
 pub mod place;
 pub mod propvariant;

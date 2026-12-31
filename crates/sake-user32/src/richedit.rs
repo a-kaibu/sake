@@ -18,7 +18,6 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
-use sake::win::args::Hinstance;
 use sake::win::callback::Then;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -30,20 +29,13 @@ use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
 use super::{Encoding, Hwnd, Role, class_key};
 
-/// RichEdit のクラスの様式 (CS_GLOBALCLASS | CS_PARENTDC | CS_DBLCLKS、guest/richedit.golden の style)。
-pub(super) const CLASS_STYLE: u32 = 0x4000 | 0x0080 | 0x0008;
-/// RichEdit のクラスの背景 (COLOR_WINDOW + 1、guest/richedit.golden の background)。
-pub(super) const CLASS_BACKGROUND: u32 = 5 + 1;
+pub(super) use sake_user32_core::classes::query::ansi::{RICH_CLASS_BACKGROUND as CLASS_BACKGROUND, RICH_CLASS_STYLE as CLASS_STYLE};
 /// 測った作成の様式 (WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_TABSTOP | ES_READONLY | ES_AUTOVSCROLL | ES_MULTILINE)。
 const MEASURED_STYLE: u32 = 0x4000_0000 | 0x1000_0000 | 0x0080_0000 | 0x0020_0000 | 0x0001_0000 | 0x0800 | 0x0040 | 0x0004;
 /// WS_VSCROLL (作ると外れる)。
 const WS_VSCROLL: u32 = 0x0020_0000;
 /// 作った RICHEDIT の文字の数の上限 (guest/richedit.golden の rich.font の limit)。
 const DEFAULT_LIMIT: u32 = 0x7FFF;
-/// WNDCLASSEXA の大きさ (cbSize)。
-const WNDCLASSEXA_LEN: u32 = 48;
-/// msftedit の RichEdit 4.1 のクラスの名前 (大文字)。
-const RICHEDIT50W: &[u8] = b"RICHEDIT50W";
 /// WM_CREATE (WM_PARENTNOTIFY の wParam の下の語)。
 const WM_CREATE: u32 = 0x0001;
 /// WM_GETTEXTLENGTH。
@@ -95,63 +87,6 @@ pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass
     let maker = if class == SystemClass::RichEdit { "riched32" } else { "riched20" };
     super::needs::table_loaded(ctx, maker).then_some(class)
 }
-
-/// # 契約
-/// - 拒む: NULL でないモジュール、アトム、RICHEDIT・RichEdit20A・RICHEDIT50W でない名前、ゲストが同じ名前のクラスを登録したとき、
-///   読み込んだ msftedit、読めないか 48 でない cbSize、書けない WNDCLASSEXA は `End`。名前を読めなければ access violation
-/// - 後: riched32 を読み込んでいれば RICHEDIT・RichEdit20A の WNDCLASSEXA (cbSize はそのまま、様式・手続き・追加のバイト・
-///   背景・照会した名前のポインタ、他は 0) を書いてアトムを返し、最後のエラーは変えない。読み込む前の RichEdit のクラスと
-///   RICHEDIT50W は WNDCLASSEXA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/richedit.golden の class) @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 順序: 名前・クラスの有無・cbSize を確かめてからクラスを登録し、まとめて書く
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetClassInfoExA";
-    if instance.0 != 0 {
-        return Err(unsupported(API, User32Case::ModuleClassInfoEx));
-    }
-    let key = match super::api::name(ctx, API, class_name.get())? {
-        Ok(Ok(text)) => class_key(text),
-        Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
-        Err(reply) => return Ok(reply),
-    };
-    if ctx.dll().local.classes.values().any(|class| *class.key == *key && class.instance != 0) {
-        return Err(unsupported(API, User32Case::GlobalClassShadowed));
-    }
-    let Some(class) = class_named(&key).filter(|class| *class != SystemClass::RichEdit20W) else {
-        // msftedit は互換層が作らない DLL で、読み込めない (Windows 実機では読み込むまで RICHEDIT50W が無い)。
-        if key.as_slice() == RICHEDIT50W && !super::needs::table_loaded(ctx, "msftedit") {
-            return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
-        }
-        return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery));
-    };
-    if present(ctx, &key).is_none() {
-        return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
-    }
-    if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEXA_LEN])) {
-        return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
-    }
-    let (atom, proc_addr) = control::ensure_class(ctx, class)?;
-    let fields = class_info_words(proc_addr, class.window_extra(), class_name.get());
-    let bytes: Vec<u8> = sake::guest::le_bytes(&fields);
-    let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExA))?;
-    if abi::write_bytes(ctx.core().process, ctx.env(), body, &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableWndClassExA));
-    }
-    Ok(Reply::Return(u32::from(atom)))
-}
-
-/// RichEdit のクラスの WNDCLASSEXA の cbSize の後の 11 語 (style・lpfnWndProc・cbClsExtra・cbWndExtra・hInstance・hIcon・
-/// hCursor・hbrBackground・lpszMenuName・lpszClassName・hIconSm)。
-///
-/// # 契約
-/// - 後: 様式 [`CLASS_STYLE`]・手続き `proc_addr`・追加のバイト `window_extra`・背景 [`CLASS_BACKGROUND`]・照会した名前 `name`、他は 0 @kani(rich_class_info_words) @test(sake::guests richedit::the_default_host_matches_windows)
-#[must_use]
-pub(super) const fn class_info_words(proc_addr: u32, window_extra: u32, name: u32) -> [u32; 11] {
-    [CLASS_STYLE, proc_addr, 0, window_extra, 0, 0, 0, CLASS_BACKGROUND, 0, name, 0]
-}
-
-#[cfg(kani)]
-mod proofs;
 
 /// 作成の引数 (CreateWindowExA の順) が測った RICHEDIT の作り方か。
 ///

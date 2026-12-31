@@ -11,6 +11,8 @@ pub struct Cross {
     pub down: Blend,
     /// 先に行の向きを混ぜるか (元の列の向きが装置の縦に沿う時)。
     pub down_first: bool,
+    /// 読む行の最初と最後。外の行は透明。
+    pub rows: (i64, i64),
 }
 
 impl Cross {
@@ -22,7 +24,8 @@ impl Cross {
     pub fn mix<E>(self, mut color: impl FnMut(Source) -> Result<u32, E>) -> Result<u32, E> {
         let (column, row) = (self.across.first, self.down.first);
         let (right, below) = (column.saturating_add(1), row.saturating_add(1));
-        let mut at = |column, row| color(Source { column, row });
+        let (first, last) = self.rows;
+        let mut at = |column, row| if (first..=last).contains(&row) { color(Source { column, row }) } else { Ok(0) };
         let (top_left, top_right, bottom_left, bottom_right) = (at(column, row)?, at(right, row)?, at(column, below)?, at(right, below)?);
         Ok(if self.down_first {
             let left = self.down.mix(Pair { first: top_left, next: bottom_left });

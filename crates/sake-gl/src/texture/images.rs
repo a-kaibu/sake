@@ -29,9 +29,9 @@ fn given_whole(mut state: View<'_>, new: NewLevel, kind: [u32; 2], from: Va) -> 
         return done;
     }
     // 大きさの決まらない引数はここで誤りになり、他の誤りは、画像を持たずに取っておいて行うときに確かめる。
-    let image = |_: &Context| {
+    let image = |context: &Context| {
         Whole::sizing(&new, kind.into())?;
-        match Whole::given(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size, kind.into()) {
+        match Whole::given(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size, kind.into(), context.groups.sides()) {
             Ok((_, image)) => Ok(image),
             Err(GlError::InvalidEnum | GlError::InvalidValue | GlError::InvalidOperation | GlError::StackOverflow | GlError::StackUnderflow | GlError::OutOfMemory | GlError::InvalidFramebufferOperation) => Ok(Image::NONE),
         }

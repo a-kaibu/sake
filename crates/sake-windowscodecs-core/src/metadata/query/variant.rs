@@ -53,9 +53,13 @@ pub const fn vector(laid: [u8; 16]) -> [u8; 16] {
     [kind, VECTOR, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
 }
 
+/// 長さを PROPVARIANT の数にする。
+fn count(len: usize) -> Result<u32, Halt> {
+    u32::try_from(len).map_err(|_| Halt::Broken(Broken::State("値の長さが 32 ビットに収まらない")))
+}
+
 /// 値の PROPVARIANT。文字列と並びはブロックを頼む。
 pub(super) fn varied(mut state: State<'_>, out: Va, value: Value) -> Stepped {
-    let count = |len: usize| u32::try_from(len).map_err(|_| Halt::Broken(Broken::State("値の長さが 32 ビットに収まらない")));
     let done = |state: &mut State<'_>, bytes: [u8; 16]| -> Stepped {
         state.guest.write(out, &bytes)?;
         Ok(Step::Done(Answer::new(0)))
@@ -81,6 +85,27 @@ pub(super) fn varied(mut state: State<'_>, out: Va, value: Value) -> Stepped {
             let head = Head { kind: 18, count: Some(count(words.len())?), many: true };
             placing(words.iter().flat_map(|word| word.to_le_bytes()).collect(), head)
         }
+        Value::Number(scalar, number) => {
+            let [a, b, c, d, e, f, g, h] = number.to_le_bytes();
+            done(&mut state, laid(scalar.kind(), Words { first: u32::from_le_bytes([a, b, c, d]), second: u32::from_le_bytes([e, f, g, h]) }))
+        }
+        Value::Numbers(scalar, bytes) => {
+            let width = usize::try_from(scalar.width()).map_err(|_| Halt::Broken(Broken::State("型の大きさ")))?;
+            let head = Head { kind: scalar.kind(), count: Some(count(bytes.len().div_ceil(width.max(1)))?), many: true };
+            placing(bytes, head)
+        }
+        Value::Texts(texts) => strung(out, texts, Vec::new()),
         Value::Block(_) => Err(Halt::Broken(Broken::State("塊の値が値として見つかった"))),
     }
+}
+
+/// 文字列の並びの次のブロックを頼む。全部置けば、番地の並びを頼んで PROPVARIANT を書く。
+pub(super) fn strung(out: Va, mut texts: Vec<Vec<u8>>, placed: Vec<u32>) -> Result<Step<Wanted, Next>, Halt> {
+    if texts.is_empty() {
+        let many = Some(count(placed.len())?);
+        let pointers = placed.iter().flat_map(|address| address.to_le_bytes()).collect();
+        return Ok(Step::Ask(Wanted::Place(pointers), Next::Placed { out, head: Head { kind: 30, count: many, many: true } }));
+    }
+    let text = texts.remove(0);
+    Ok(Step::Ask(Wanted::Place([text.as_slice(), &[0]].concat()), Next::Text { out, left: texts, placed }))
 }

@@ -1,5 +1,7 @@
 //! 呼び出し一つを、担当の処理へ振り分ける。
 
+use sake_linux_core::sched_attr::Reading;
+
 use super::*;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -32,6 +34,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetIoPriority => return Ok(Outcome::Schedule(SchedulerCall::SetIoPriority { which: first32, who: second32, value: third32 })),
             Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
+            Call::SchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 }))),
+            Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 })),
             Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),

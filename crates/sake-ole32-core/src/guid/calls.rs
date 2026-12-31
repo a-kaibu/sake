@@ -19,6 +19,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{BRACED_LEN, Clsid, OPEN, TEXT_BYTES, TEXT_COUNT, TEXT_UNITS, braced, equality, holds_text, text_bytes};
 use crate::cases::Ole32Case;
+use crate::out::give_pointer;
 
 #[cfg(test)]
 mod tests;
@@ -134,10 +135,7 @@ impl Operation for AllocatedText {
     fn resume(mut guest: Self::State<'_>, Filling { id, out }: Filling, blocks: Option<Vec<u32>>) -> Result<Step<Allocate, Filling>, Halt> {
         let Some(block) = blocks.and_then(|mut blocks| blocks.pop()) else { return Err(Halt::Refused(Ole32Case::HeapExhausted.into())) };
         refuse_fault(guest.write(Va::new(block), &text_bytes(&id)), Ole32Case::UnwritableOut)?;
-        if out.at().get() == 0 {
-            return Err(Halt::Refused(Ole32Case::NullOrUnwritableOut.into()));
-        }
-        refuse_fault(guest.write(out.at(), &out.encoded(block)), Ole32Case::NullOrUnwritableOut)?;
+        give_pointer(&mut guest, out, block)?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }

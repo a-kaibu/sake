@@ -8,6 +8,7 @@
 pub mod calls;
 mod closed;
 pub mod format;
+pub mod making;
 mod recording;
 
 pub use format::Format;
