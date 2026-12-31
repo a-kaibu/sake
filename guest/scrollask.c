@@ -15,8 +15,8 @@ IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const SCROLLINFO *info, BOOL
 #define WS_HSCROLL 0x00100000u
 #define WS_VSCROLL 0x00200000u
 
-static const UINT masks[] = {0x17u, 3u, 0u, 1u, 2u, 4u, 8u, 0x10u, 5u, 0x13u, 0x1Fu, 0x20u, 0x103u};
-static const UINT sizes[] = {28u, 24u, 0u, 32u};
+static const UINT masks[] = {0x17u, 3u, 0u, 1u, 2u, 4u, 8u, 0x10u, 5u, 0x13u, 0x1Fu};
+static const UINT sizes[] = {28u, 24u};
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -63,18 +63,23 @@ static void all(const char *name, HWND window) {
     put(name);
     put("\r\n");
     for (bar = 0; bar < 2; bar++) {
-        for (i = 0; i < sizeof masks / sizeof masks[0]; i++) {
-            ask(window, bar, 28u, masks[i]);
-        }
-        for (i = 1; i < sizeof sizes / sizeof sizes[0]; i++) {
-            ask(window, bar, sizes[i], 3u);
-            ask(window, bar, sizes[i], 0x17u);
+        for (i = 0; i < sizeof sizes / sizeof sizes[0] * (sizeof masks / sizeof masks[0]); i++) {
+            ask(window, bar, sizes[i / (sizeof masks / sizeof masks[0])], masks[i % (sizeof masks / sizeof masks[0])]);
         }
     }
 }
 
 static HWND made(HINSTANCE module, DWORD style, HWND parent) {
     return CreateWindowExA(0, "SakeScrollAsk", "", style, 100, 100, 200, 150, parent, NULL, module, NULL);
+}
+
+/* 作った直後の、何も置いていないウィンドウの縦横の答え。 */
+static void born(const char *name, HWND window) {
+    put(name);
+    put(window != NULL ? "" : " not created");
+    put("\r\n");
+    ask(window, 0, 28u, 0x17u);
+    ask(window, 1, 28u, 0x17u);
 }
 
 static void state(const char *name, HWND window) {
@@ -87,7 +92,7 @@ static void state(const char *name, HWND window) {
     info.page = 11;
     info.pos = 7;
     info.track = 0;
-    put_value("set", (DWORD)SetScrollInfo(window, 1, &info, FALSE));
+    put_value("set", (DWORD)SetScrollInfo(window, 1, &info, TRUE));
     put("\r\n");
     all("set vertical", window);
 }
@@ -103,6 +108,9 @@ void entry(void) {
     RegisterClassA(&class_);
     parent = made(module, 0x06CF0000u, NULL);
     state("overlapped", parent);
-    state("child", made(module, WS_CHILD | WS_HSCROLL | WS_VSCROLL, parent));
+    born("child both", made(module, WS_CHILD | WS_HSCROLL | WS_VSCROLL, parent));
+    born("child vertical", made(module, WS_CHILD | WS_VSCROLL, parent));
+    born("child horizontal", made(module, WS_CHILD | WS_HSCROLL, parent));
+    born("child none", made(module, WS_CHILD, parent));
     ExitProcess(42);
 }

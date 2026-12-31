@@ -14,12 +14,34 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
-use crate::scroll::{Memory, Range, SIF_ALL, SIZE, Scrolls, Side};
+use crate::scroll::{Memory, Range, SIF_ALL, SIF_PAGE, SIF_POS, SIF_RANGE, SIF_TRACKPOS, SIZE, Scrolls, Side};
 use crate::stray::{Strays, missing};
 use crate::windows::Windows;
 
 /// SB_CTL。
 const SB_CTL: u32 = 2;
+/// nTrackPos を持たない形の SCROLLINFO の大きさ。
+const SIZE_WITHOUT_TRACK: u32 = 24;
+/// SIF_DISABLENOSCROLL。GetScrollInfo では、尋ねる欄を足さない。
+const SIF_DISABLENOSCROLL: u32 = 0x8;
+/// 実機で確かめた fMask の旗。
+const SIF_MEASURED: u32 = SIF_ALL | SIF_DISABLENOSCROLL;
+
+/// `mask` が尋ねる欄の、SCROLLINFO の先頭からの位置と値。つまみの位置は位置と同じ。
+pub(crate) fn asked(range: Range, mask: u32) -> impl Iterator<Item = (u32, u32)> {
+    let Range { min, max, page, pos } = range;
+    let pos = pos.cast_unsigned();
+    [
+        (SIF_RANGE, 8, min.cast_unsigned()),
+        (SIF_RANGE, 12, max.cast_unsigned()),
+        (SIF_PAGE, 16, page),
+        (SIF_POS, 20, pos),
+        (SIF_TRACKPOS, 24, pos),
+    ]
+    .into_iter()
+    .filter(move |&(flag, ..)| mask & flag != 0)
+    .map(|(_, at, value)| (at, value))
+}
 
 /// ScrollBar コントロールの持つ範囲。
 pub trait Controls {
@@ -107,10 +129,10 @@ pub fn get_scroll_range(mut view: View<'_>, (hwnd, bar, min, max): (Hwnd, Scroll
 ///
 /// # Errors
 ///
-/// 触れられない SCROLLINFO は access violation。SB_CTL と、大きさが 28 でないか mask が SIF_ALL でない SCROLLINFO は断る。
+/// 触れられない SCROLLINFO は access violation。SB_CTL と、大きさが 24 でも 28 でもないか、mask が SIF_ALL | SIF_DISABLENOSCROLL の外の旗を持つ SCROLLINFO は断る。
 ///
 /// # 契約
-/// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER。覚えが無ければ何も書かずに FALSE と ERROR_NO_SCROLLBARS。有れば範囲・ページ・位置と、つまみの位置 (位置と同じ) を書いて TRUE、最後のエラーは変えない @test(a_held_info_is_written) @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
+/// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER。覚えが無ければ何も書かずに FALSE と ERROR_NO_SCROLLBARS。有って mask に SIF_ALL の旗が一つも無ければ、何も書かずに FALSE。他は mask が尋ねる欄だけを書いて TRUE (つまみの位置は位置と同じで、大きさ 24 にも書く)。FALSE と TRUE では最後のエラーを変えない @test(a_held_info_is_written) @test(only_the_asked_fields_are_written) @test(sake::guests scrollask::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
 pub fn get_scroll_info(mut view: View<'_>, (hwnd, bar, info): (Hwnd, ScrollBar, Va)) -> Result<Answer, Halt> {
     if bar.0 == SB_CTL {
         return Err(Halt::Refused(Case::from(User32Case::ScrollOtherBar)));
@@ -120,11 +142,16 @@ pub fn get_scroll_info(mut view: View<'_>, (hwnd, bar, info): (Hwnd, ScrollBar, 
     }
     let scroll = view.scrolls.of(hwnd);
     let Some(side) = Side::of(bar.0) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE)) };
-    if view.guest.words::<2>(info)? != [SIZE, SIF_ALL] {
+    let [size, mask] = view.guest.words::<2>(info)?;
+    if !matches!(size, SIZE | SIZE_WITHOUT_TRACK) || mask & !SIF_MEASURED != 0 {
         return Err(Halt::Refused(Case::from(User32Case::ScrollOtherCall)));
     }
     let Some(ranges) = scroll.memory.shown() else { return Ok(Answer::fail(WinError::NO_SCROLLBARS, FALSE)) };
-    let bytes: Vec<u8> = ranges.get(side).words().iter().flat_map(|word| word.to_le_bytes()).collect();
-    view.guest.write(info, &bytes)?;
+    if mask & SIF_ALL == 0 {
+        return Ok(Answer::new(FALSE));
+    }
+    for (at, value) in asked(ranges.get(side), mask) {
+        view.guest.write(info.wrapping_add(at), &value.to_le_bytes())?;
+    }
     Ok(Answer::new(TRUE))
 }

@@ -170,13 +170,20 @@ fn user_scroll_set_empty() {
     }
 }
 
-/// SCROLLINFO に書く語: 大きさ 28 と SIF_ALL (0x17) の後に、任意の範囲の値がそのまま並び、つまみの位置は位置と同じ。
+/// SCROLLINFO に書く欄: mask が尋ねる欄だけを、定まった位置に、範囲の値のまま書く。
 #[kani::proof]
-#[kani::unwind(1)]
-fn user_scroll_info_words() {
+#[kani::unwind(7)]
+fn user_scroll_info_asked() {
     let range = any_range();
-    let [size, mask, min, max, page, pos, track] = range.words();
-    assert!((size, mask) == (28, 0x17));
-    assert!((min.cast_signed(), max.cast_signed(), page) == (range.min, range.max, range.page));
-    assert!(pos.cast_signed() == range.pos && track == pos);
+    let mask: u32 = kani::any();
+    for (at, value) in crate::scrollread::asked(range, mask) {
+        let (flag, held) = match at {
+            8 => (0x1, range.min.cast_unsigned()),
+            12 => (0x1, range.max.cast_unsigned()),
+            16 => (0x2, range.page),
+            20 => (0x4, range.pos.cast_unsigned()),
+            _ => (0x10, range.pos.cast_unsigned()),
+        };
+        assert!(mask & flag != 0 && value == held);
+    }
 }
