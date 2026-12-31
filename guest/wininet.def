@@ -12,6 +12,8 @@ InternetCloseHandle@4
 InternetSetOptionA@16
 InternetQueryOptionA@16
 InternetOpenW@20
+InternetOpenUrlA@24
+InternetOpenUrlW@24
 InternetConnectW@32
 HttpOpenRequestW@32
 HttpAddRequestHeadersW@16
