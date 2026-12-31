@@ -249,15 +249,19 @@ static void adjusted(HWND tab) {
 }
 
 /* 見出しの無いタブの行の数と、長方形。 */
-static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style) {
+static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style, HANDLE font) {
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
     static const WCHAR EMPTY[] = {0};
     HWND tab = CreateWindowExW(0, TAB, EMPTY, style, 0, 0, 200, 100, parent, NULL, instance, NULL);
     line(label, (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
-    absent("  item", tab, 0);
-    SendMessageW(tab, TCM_SETITEMSIZE, 0, (25 << 16) | 60);
-    SendMessageW(tab, TCM_SETPADDING, 0, (12 << 16) | 9);
-    absent("  sized item", tab, 0);
+    /* 見出しの長方形は、自分で描くタブだけを問う。 */
+    if (style & 0x2000u) {
+        SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+        absent("  item", tab, 0);
+        SendMessageW(tab, TCM_SETITEMSIZE, 0, (25 << 16) | 60);
+        SendMessageW(tab, TCM_SETPADDING, 0, (12 << 16) | 9);
+        absent("  sized item", tab, 0);
+    }
     adjusted(tab);
 }
 
@@ -325,8 +329,8 @@ void entry(void) {
             narrowest(parent, wc.instance, SEGOE, -size);
         }
     }
-    vacant("vacant", parent, wc.instance, TAB_STYLE);
-    vacant("vacant plain", parent, wc.instance, 0x40000000u);
+    vacant("vacant", parent, wc.instance, TAB_STYLE, font);
+    vacant("vacant plain", parent, wc.instance, 0x40000000u, font);
     put("tabown: end\r\n");
     ExitProcess(42);
 }
