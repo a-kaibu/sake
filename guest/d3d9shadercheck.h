@@ -4,7 +4,7 @@
  * 列ごとに、作る答えと、新しい検査の誤りの報告 (番号・位置・文)、S_OK でない命令の答え、End の答えを書く。
  * 列は、各命令の語の数とその語の並びを 0 で終える。
  */
-static DWORD words[4096];
+static DWORD words[131072];
 
 /* 命令の列 `code` を続けた語にして `at` 番から置き、次の番号を返す。 */
 static DWORD flat(const DWORD *code, DWORD at) {
