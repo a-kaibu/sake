@@ -9,10 +9,11 @@ use std::process::ExitCode;
 
 use kome::Instant;
 use sake::host::{Clock, Console, Control};
-use sake::run::{Reference, WideExecutor};
+use sake::run::WideExecutor;
 use sake_files::Files;
 use sake_files::store::InMemory;
 use sake_guestmem::region::VecRegion;
+use sake_mac::Remembering;
 use sake_mac::calls::Refused;
 use sake_mac::end::End;
 use sake_mac::input::Whole;
@@ -29,7 +30,7 @@ pub(crate) struct Running<H> {
     host: H,
     spaces: Spaces<VecRegion>,
     process: Process,
-    executor: Reference,
+    executor: Remembering,
     files: Files<InMemory>,
     options: Options,
     /// 最後に見た仮想の時刻。
@@ -45,7 +46,7 @@ pub(crate) fn is_macho(path: &Path) -> bool {
 
 /// 実行ファイル `program` を始める。
 pub(crate) fn start<H: Clock + Console + Control>(mut host: H, mut files: Files<InMemory>, program: Program<'_>, options: Options) -> Result<Running<H>, Box<End>> {
-    let mut executor = Reference;
+    let mut executor = Remembering::default();
     let mut spaces = run::spaces(&mut host, WideExecutor::<Cpu>::start(&mut executor), options.limits)?;
     let mut process = Process::load(&mut spaces, &mut files, program.exe, program.contents, options)?;
     process.interact();
