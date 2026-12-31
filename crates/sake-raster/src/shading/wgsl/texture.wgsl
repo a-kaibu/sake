@@ -406,7 +406,7 @@ fn chosen_of(view: View, picker: Picker, lod: f32) -> Chosen {
 }
 
 // 128 倍した整数の値を、1 を全てとする単精度の語にする。
-fn shared(view: View, value: vec4<u32>) -> vec4<u32> {
+fn shaded_of(view: View, value: vec4<u32>) -> vec4<u32> {
     var mixed = bitcast<vec4<i32>>(value);
     if (view.format & 512u) != 0u {
         mixed = (mixed >> vec4<u32>(7u)) << vec4<u32>(7u);
@@ -429,7 +429,7 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, w: f32, lod: f32) -> v
         near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, w, blends, scaled), share, scaled);
     }
     if scaled {
-        return shared(view, near);
+        return shaded_of(view, near);
     }
     return near;
 }

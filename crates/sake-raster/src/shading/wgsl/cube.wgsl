@@ -174,7 +174,7 @@ fn cube_value(view: View, picker: Picker, toward_word: vec3<f32>, lod: f32) -> v
         }
     }
     if scaled {
-        return shared(view, near);
+        return shaded_of(view, near);
     }
     return near;
 }
