@@ -102,7 +102,7 @@ void entry(void) {
     code = build("between_", &size);
     must("between", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &between_));
     {
-        DWORD blend[66] = {0};
+        static DWORD blend[66];
         blend[2] = 1;
         blend[3] = 5;
         blend[4] = 6;
@@ -139,8 +139,8 @@ void entry(void) {
         looked("graded_one", graded_, one, samplers[round]);
         looked("between_mips", between_, all, samplers[round]);
         {
-            float factor[4] = {0, 0, 0, 0};
-            float black[4] = {0, 0, 0, 0};
+            static float factor[4];
+            static float black[4];
             CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, into.view, black);
             CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, blend_, factor, 0xFFFFFFFF);
             looked("blended_one", take_, one, samplers[round]);
