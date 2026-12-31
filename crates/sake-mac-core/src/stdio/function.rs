@@ -107,6 +107,16 @@ pub enum Function {
     MutexTryLock,
     /// `pthread_mutex_unlock`。
     MutexUnlock,
+    /// `dispatch_semaphore_create`
+    SemaphoreCreate,
+    /// `dispatch_semaphore_signal`
+    SemaphoreSignal,
+    /// `dispatch_semaphore_wait`
+    SemaphoreWait,
+    /// `dispatch_time`
+    DispatchTime,
+    /// `dispatch_release`
+    DispatchRelease,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

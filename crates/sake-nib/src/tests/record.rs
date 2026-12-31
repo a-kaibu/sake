@@ -1,10 +1,8 @@
-//! komodaru/kikizake の mac/objc/golden/appkit-nib.nib.txt (本物の macOS 26 の `ibtool` が建てた nib の
+//! komodaru/kikizake の mac/objc/golden の `*.nib.txt` (本物の macOS 26 の `ibtool` が建てた nib の
 //! 中身) から、同じ中身の NIBArchive を組む。長いデータは記録にある頭だけを持つ。
 
 use super::writing::{Model, Thing};
 use super::{Reference, Value};
-
-const RECORD: &str = include_str!("../../testdata/appkit-nib.nib.txt");
 
 fn position(names: &mut Vec<String>, name: &str) -> usize {
     if let Some(at) = names.iter().position(|held| held == name) {
@@ -39,10 +37,6 @@ fn value(kind: &str, shown: &str) -> Value {
         "10" => Value::Object(Reference(shown.parse().expect("object"))),
         other => panic!("kind {other}"),
     }
-}
-
-pub(super) fn recorded() -> Model {
-    read(RECORD)
 }
 
 /// 記録 `record` の中身の nib。

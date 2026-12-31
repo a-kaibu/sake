@@ -27,6 +27,8 @@ pub enum File {
     Sampler,
     /// 真偽の定数 b。
     Boolean,
+    /// vPos と vFace。
+    Misc,
 }
 
 /// 種類と番号。
@@ -58,6 +60,7 @@ impl Register {
             9 => File::Depth,
             10 => File::Sampler,
             14 => File::Boolean,
+            17 => File::Misc,
             _ => return None,
         };
         Some(Register { file, index: word & 0x7FF })

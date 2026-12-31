@@ -10,6 +10,7 @@ use super::enumeration::done;
 use super::pending::{operation, Pending, resumed};
 use super::control::{begin, halt, serve};
 use super::formats::client;
+use super::prepare::{Request, prepare};
 use super::render::{give_back, lend};
 use super::{E_POINTER, Endpoints, S_OK, Wanting, put};
 use crate::wasapi::stream::Stream;
@@ -60,6 +61,13 @@ pub enum Then {
     Stop {
         /// クライアント。
         client: u32,
+    },
+    /// クライアント `client` を用意する。
+    Prepare {
+        /// クライアント。
+        client: u32,
+        /// 引数。
+        request: Request,
     },
     /// クライアント `client` のサービスを渡す。
     Service {
@@ -156,6 +164,7 @@ pub(super) fn after(mut state: Endpoints<'_>, then: Then) -> Result<Step<Wanting
         Then::Reset { client } => Ok(cleared(state, client)),
         Then::Start { client } => Ok(begin(state, client)),
         Then::Stop { client } => Ok(halt(state, client)),
+        Then::Prepare { client, request } => prepare(state, client, request),
         Then::Service { client, iid, out } => serve(state, client, Va::new(iid), Va::new(out)),
         Then::Lend { client, frames, out } => lend(state, client, frames, Va::new(out)),
         Then::Return { client, frames, flags } => give_back(state, client, frames, flags),
