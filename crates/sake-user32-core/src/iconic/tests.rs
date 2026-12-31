@@ -71,7 +71,7 @@ proptest! {
         let windows = windows_of(&[(Hwnd(8), 1)]);
         let asked = Asked { flags, show, ends: [u32::MAX; 4], normal: Rect { left, top: 1, right: left.saturating_add(width), bottom: 3 } };
         let got = hidden_target(Placed { windows: &windows, hwnd: Hwnd(8) }, asked);
-        prop_assert_eq!(got, if show < 2 && flags == 0 { Ok(Placing { given: [left, 1, width, 2], show: show == 1 }) } else { Err(User32Case::SetPlacementForm) });
-        prop_assert_eq!(hidden_target(Placed { windows: &windows, hwnd: Hwnd(9) }, asked), Err(User32Case::SetPlacementForm));
+        prop_assert_eq!(got, if show < 2 && flags == 0 { Ok(Placing { given: [left, 1, width, 2], show: show == 1 }) } else { Err(User32Case::PlacementOtherWindow) });
+        prop_assert_eq!(hidden_target(Placed { windows: &windows, hwnd: Hwnd(9) }, asked), Err(User32Case::PlacementOtherWindow));
     }
 }

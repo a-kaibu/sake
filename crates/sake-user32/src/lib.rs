@@ -17,7 +17,6 @@ mod row;
 extern crate flux_core;
 pub use sake_user32_core::cases;
 mod iconic;
-mod placing_set;
 mod flash;
 mod across;
 mod ask;

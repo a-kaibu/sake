@@ -13,7 +13,6 @@ use sake_user32_core::iconic::{Asked, Placed, Placing, hidden_target};
 use crate::User;
 use crate::seq::Step;
 
-
 const API: &str = "SetWindowPlacement";
 /// WINDOWPLACEMENT の長さ。
 const LENGTH: u32 = 44;
@@ -32,10 +31,10 @@ pub(crate) fn set_window_placement(ctx: &mut Ctx<'_, '_, User>, (hwnd, placement
     }
     let normal = Rect { left: left.cast_signed(), top: top.cast_signed(), right: right.cast_signed(), bottom: bottom.cast_signed() };
     let asked = Asked { flags, show, ends: [a, b, c, d], normal };
-    if let Err(reply) = super::api::own_window_or_fail(ctx, API, hwnd.0)? {
+    if let Err(reply) = crate::api::own_window_or_fail(ctx, API, hwnd.0)? {
         return Ok(reply);
     }
     let Placing { given, show } = hidden_target(Placed { windows: &ctx.dll().windows, hwnd }, asked).map_err(|case| unsupported(API, case))?;
     let then = show.then_some(Step::ShowAsync { hwnd, command: SW_SHOWNORMAL });
-    super::moving::move_hidden(ctx, API, hwnd, given, crate::place::MOVE_FLAGS, then)
+    crate::moving::move_hidden(ctx, API, hwnd, given, crate::place::MOVE_FLAGS, then)
 }

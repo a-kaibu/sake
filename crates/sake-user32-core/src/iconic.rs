@@ -183,16 +183,16 @@ pub struct Placing {
 /// # Errors
 ///
 /// 無いウィンドウ、子か見えるか最大化か最小化したウィンドウ、flags か最小化と最大化の位置のある指定、SW_HIDE と SW_SHOWNORMAL の
-/// 他の showCmd は、測っていない `SetPlacementForm`。
+/// 他の showCmd は、測っていない `PlacementOtherWindow`。
 ///
 /// # 契約
 /// - 後: 上の通り @test(only_a_hidden_top_window_takes_a_placement)
 pub fn hidden_target(Placed { windows, hwnd }: Placed<'_>, Asked { flags, show, ends, normal }: Asked) -> Result<Placing, User32Case> {
-    let window = windows.get(&hwnd).ok_or(User32Case::SetPlacementForm)?;
+    let window = windows.get(&hwnd).ok_or(User32Case::PlacementOtherWindow)?;
     let top = matches!(window.family, Family::Top | Family::Owned { .. });
     let asked = show == SW_HIDE || show == SW_SHOWNORMAL;
     if !top || window.visible() || window.style & (WS_MAXIMIZE | WS_MINIMIZE) != 0 || flags != 0 || !asked || ends != [u32::MAX; 4] {
-        return Err(User32Case::SetPlacementForm);
+        return Err(User32Case::PlacementOtherWindow);
     }
     let Rect { left, top, right, bottom } = normal;
     Ok(Placing { given: [left, top, right.wrapping_sub(left), bottom.wrapping_sub(top)], show: show == SW_SHOWNORMAL })

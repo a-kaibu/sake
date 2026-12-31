@@ -50,7 +50,6 @@ use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::moving::move_window;
-use super::placing_set::set_window_placement;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::stacking::{Lift, Standing};
 use super::{Hwnd, Rect};
@@ -67,11 +66,10 @@ pub(crate) mod reveal;
 mod proofs;
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 7] = [
     row!(User32, "SetWindowPos", portable set_window_pos),
     row!(User32, "BringWindowToTop", portable bring_window_to_top),
     row!(User32, "MoveWindow", portable move_window),
-    row!(User32, "SetWindowPlacement", portable set_window_placement),
     row!(User32, "IsWindowVisible", pure(states::window_state) windowstate::is_window_visible, crate::frame::FirstUse::SIZED),
     row!(User32, "IsZoomed", pure(states::window_state) windowstate::is_zoomed),
     row!(User32, "IsIconic", pure(states::window_state) windowstate::is_iconic),
