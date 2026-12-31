@@ -16,6 +16,7 @@ use sake_wasm::wide::{MemoryPath, abi, answer, module, module_with_memory};
 use wasmi::{Caller, Engine, Linker, Memory, MemoryType, Module, Store, TypedFunc};
 
 mod byte_reverse;
+mod byte_reverse_measure;
 
 /// ゲストの記憶の中の、領域の先頭 (その前は速い経路の表)。
 pub(super) const REGION: u32 = 0x4_0000;
@@ -96,6 +97,10 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
 
     pub(super) fn with_memory(engine: &Engine, head: &Head, block: &Block<I>, case: &Case<I::Cpu>, table: Table, path: MemoryPath) -> Loaded<I> {
         let wasm = module_with_memory::<I>(head, core::slice::from_ref(block), path).expect("module を作れる");
+        Self::from_wasm(engine, block, case, table, wasm)
+    }
+
+    fn from_wasm(engine: &Engine, block: &Block<I>, case: &Case<I::Cpu>, table: Table, wasm: Vec<u8>) -> Loaded<I> {
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
         let state = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();

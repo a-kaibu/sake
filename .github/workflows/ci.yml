@@ -262,6 +262,72 @@ jobs:
           path: target/crc-modules/
           retention-days: 7
           if-no-files-found: error
+      # One-time diagnostic. Remove this step and its temporary test after measurement.
+      - name: Actual byte reversal old/new Wasmi comparison
+        if: github.event_name == 'pull_request' && matrix.share == 1 && github.event.pull_request.head.ref == 'dot/byte-reverse-measure'
+        timeout-minutes: 5
+        env:
+          PR_BASE: ${{ needs.scope.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$(git rev-parse --verify 'HEAD^1^{commit}')" = "$PR_BASE"
+          test "$(git rev-parse --verify 'HEAD^2^{commit}')" = "$PR_HEAD"
+          git diff --exit-code
+          expected=$(printf '%s\n' \
+            '.github/workflows/ci.yml' \
+            'crates/sake-ssa/src/arm64/exec/integer.rs' \
+            'crates/sake-ssa/src/build/values.rs' \
+            'crates/sake-ssa/src/x64/arith.rs' \
+            'crates/sake-wasm/tests/differential/wide_arm64.rs' \
+            'crates/sake-wasm/tests/differential/wide_module.rs' \
+            'crates/sake-wasm/tests/differential/wide_module/byte_reverse.rs' \
+            'crates/sake-wasm/tests/differential/wide_module/byte_reverse_measure.rs' | LC_ALL=C sort)
+          test "$(git diff --name-only "$PR_BASE" "$actual" | LC_ALL=C sort)" = "$expected"
+          paths=(crates/sake-ssa/src/build/values.rs crates/sake-ssa/src/x64/arith.rs crates/sake-ssa/src/arm64/exec/integer.rs)
+          old=(44585ac738a36c038f75852bfa8226ec3a1dc994 dfdd3feeaed2200901a618a5542f822be1e47262 de24b7d6b2386a1073f2228768f9fc07f5e27746)
+          new=(801eec7af86779bdbbd467ce45bddb4937548abb 4bf16cd3af93bd7268094b59648aff253e47c925 05b3ea91336f457fc1689c021a76e7890a64a02b)
+          for i in 0 1 2; do
+            test "$(git rev-parse "$PR_BASE:${paths[$i]}")" = "${old[$i]}"
+            test "$(git hash-object -- "${paths[$i]}")" = "${new[$i]}"
+          done
+          tmp=$(mktemp -d "$RUNNER_TEMP/reverse.XXXXXX")
+          mkdir "$tmp/old" "$tmp/new"
+          export CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255
+          export RUSTC_WRAPPER="$(command -v sake-ci)"
+          rustc -vV
+          build() {
+            local name=$1 limit=$2
+            local -a exe
+            timeout -k 5s "$limit" cargo test --locked --config profile.test.package.sake.opt-level=0 -p sake-wasm --test differential --no-run --message-format=json >"$tmp/$name.json"
+            mapfile -t exe < <(jq -r 'select(.reason=="compiler-artifact" and .target.name=="differential" and (.target.kind|index("test")) and .executable != null)|.executable' "$tmp/$name.json")
+            test "${#exe[@]}" = 1
+            cp -- "${exe[0]}" "$tmp/$name-test"
+            test -x "$tmp/$name-test"
+            sha256sum "$tmp/$name-test"
+          }
+          restore() { git restore --source="$actual" --worktree -- "${paths[@]}"; }
+          trap 'code=$?; restore || exit 1; exit "$code"' EXIT
+          build new 30s
+          SAKE_REV_OUTPUT_DIR="$tmp/new" timeout -k 5s 15s "$tmp/new-test" wide_module::byte_reverse_measure::actual_byte_reverse_modules --exact --nocapture --test-threads=1
+          git restore --source="$PR_BASE" --worktree -- "${paths[@]}"
+          for i in 0 1 2; do test "$(git hash-object -- "${paths[$i]}")" = "${old[$i]}"; done
+          build old 120s
+          SAKE_REV_OUTPUT_DIR="$tmp/old" timeout -k 5s 15s "$tmp/old-test" wide_module::byte_reverse_measure::actual_byte_reverse_modules --exact --nocapture --test-threads=1
+          restore
+          trap - EXIT
+          git diff --exit-code
+          for i in 0 1 2; do test "$(git hash-object -- "${paths[$i]}")" = "${new[$i]}"; done
+          for variant in old new; do
+            test "$(find "$tmp/$variant" -maxdepth 1 -type f -name '*.wasm' | wc -l)" = 14
+            for name in x64-bswap32 x64-bswap64 arm-rev32-w arm-rev32-x arm-rev64-x arm-rev16-x arm-rbit-x; do
+              for stage in raw small; do test -s "$tmp/$variant/$name-$stage.wasm"; done
+            done
+          done
+          sha256sum "$tmp"/old/*.wasm "$tmp"/new/*.wasm
+          SAKE_REV_PAIR_DIR="$tmp" timeout -k 5s 90s "$tmp/new-test" wide_module::byte_reverse_measure::actual_byte_reverse_modules --exact --nocapture --test-threads=1
       - name: 変更した GPU 照合を実行
         if: github.event_name == 'pull_request' && matrix.share == 1
         env:
