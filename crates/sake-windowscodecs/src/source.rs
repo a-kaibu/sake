@@ -6,7 +6,7 @@
 //! - 8 ビット未満の形式で行の終わりがバイトの途中なら、写しはバイトごとで、変換は終わりのバイトの残りのビットを変えない。
 
 
-use sake_image::{Format, Palette, Rect, Shrink, Size};
+use sake_image::{Format, Palette, Rect, Shrink};
 
 use super::incoming::copy;
 use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes, pixels};
@@ -23,10 +23,7 @@ use super::bitmap;
 use super::cases::WindowscodecsCase;
 use super::foreign;
 use super::frame;
-use super::objects::{Facts, Halt, read, settled, replied, carried};
-use sake_image::Container;
-use sake_windowscodecs_core::rect::Words;
-use sake_windowscodecs_core::grid::Grid;
+use super::objects::{Facts, Halt, settled, replied, carried};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -39,7 +36,7 @@ mod rows;
 mod copying;
 
 pub(super) use rows::{Rows, row_len, rows};
-pub(super) use copying::{Buffer, laid, pasted, words_at};
+pub(super) use copying::laid;
 use copying::guest;
 
 /// [`table::facts`] の答えを、呼ばれた関数の止まり方にする。
@@ -60,19 +57,6 @@ fn told<T>(api: &'static str, found: Result<T, Unread>) -> Result<T, Halt> {
 /// - 後: [`table::facts`] の答え @test(sake::guests wicedge::the_default_host_matches_windows)
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     told(api, table::facts(&ctx.dll().objects, this))
-}
-
-/// CopyPixels の引数を受ける: [`table::asked`] の答え。
-///
-/// # 契約
-/// - 拒む: [`table::asked`] の断り
-/// - 後: 写す矩形。写さないなら `None` @test(sake::guests wicedge::the_default_host_matches_windows)
-pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
-    told(api, table::asked(&ctx.dll().objects, this, words, buffer))
-}
-
-pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
-    table::streamed(&ctx.dll().objects, this)
 }
 
 /// 源のパレット。
@@ -171,7 +155,7 @@ fn fulfilled(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: pixels::Wanted) -> Re
             if let Some(reply) = guest(ctx, this, foreign::Call(rect, stride, size, out.get()))? {
                 return Ok(Err(reply));
             }
-            Ok(match copy::started(ctx, this, rect, Buffer { stride, size }, out)? {
+            Ok(match copy::started(ctx, call)? {
                 Some(reply) => Err(reply),
                 None => Ok(pixels::Supplied::Own),
             })

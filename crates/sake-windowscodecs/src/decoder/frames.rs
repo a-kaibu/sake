@@ -10,15 +10,15 @@ use sake_windowscodecs_core::decoder::frames::{Goal, Supplied, Wanted};
 use sake_windowscodecs_core::object::Face;
 
 use crate::Windowscodecs;
-use crate::incoming::gif;
+use crate::incoming::copy;
 use crate::objects::{carried, shown};
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
         match self {
             Self::Animate { this, goal, out } => Ok(Carried::Later(match goal {
-                Goal::Count => gif::counted(ctx, this, Va::new(out))?,
-                Goal::Frame(number) => gif::chosen(ctx, this, number, Va::new(out))?,
+                Goal::Count => copy::counted(ctx, this, Va::new(out))?,
+                Goal::Frame(number) => copy::chosen(ctx, this, number, Va::new(out))?,
             })),
             Self::Scan { this, upto, counts } => {
                 let scanned = crate::frame::scanned(ctx, keep.api(), this, host_len(upto), counts).map(|()| Supplied::Done);

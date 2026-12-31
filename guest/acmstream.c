@@ -219,6 +219,9 @@ void entry(void) {
     header.size = 80;
     SetLastError(MARK);
     put_header("prepare.small", acmStreamPrepareHeader(stream, &header, 0), &header);
+    header.size = sizeof header - 1;
+    SetLastError(MARK);
+    put_header("prepare.short", acmStreamPrepareHeader(stream, &header, 0), &header);
     header.size = sizeof header;
     header.source = NULL;
     SetLastError(MARK);

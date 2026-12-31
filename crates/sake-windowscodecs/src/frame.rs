@@ -7,10 +7,8 @@ use sake_windowscodecs_core::object::releasing;
 use super::objects::creating;
 use sake_windowscodecs_core::metadata::creating as creations;
 
-use sake_image::{Picture, Rect, Shrink};
+use sake_image::{Rect, Shrink};
 
-pub(super) use sake_windowscodecs_core::source::picture;
-use sake_windowscodecs_core::source as table;
 use super::flow::Tap;
 use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
@@ -33,7 +31,7 @@ use sake::win::state;
 
 mod decoding;
 
-pub(super) use decoding::{again, drawn, held, rows, scanned, settle};
+pub(super) use decoding::{again, held, rows, scanned, settle};
 
 /// IWICBitmapFrameDecode。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
@@ -53,22 +51,3 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
     ],
 };
-
-/// `this` の絵のデコーダーと番目。
-///
-/// # 契約
-/// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
-/// - 後: デコーダーの状態と絵の番目 @test(sake::guests wicframe::the_default_host_matches_windows)
-pub(super) fn framed<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(&'c Decoding, u32), End> {
-    table::framed(&ctx.dll().objects, this).map_err(|_| unsupported(api, WindowscodecsCase::NotWicObject))
-}
-
-/// `this` の絵。
-///
-/// # 契約
-/// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
-/// - 後: 絵 @test(sake::guests wicframe::the_default_host_matches_windows)
-pub(super) fn shot<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Picture, End> {
-    let (decoding, number) = framed(ctx, api, this)?;
-    picture(decoding, number).ok_or(state("デコーダーの絵"))
-}
