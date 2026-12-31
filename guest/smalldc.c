@@ -100,6 +100,35 @@ static void edges(HDC dc) {
     }
 }
 
+/* 欄ごとに 0 から 0xFFFF までの全部の値を試し、受ける・受けないが替わる値と、読み戻しが値と違う数を書く。 */
+static void sweep(HDC dc) {
+    int field;
+    for (field = 0; field < 12; field++) {
+        DWORD value, changed = 0;
+        int before = -1;
+        line("sweep", (DWORD)field);
+        for (value = 0; value <= 0xFFFFu; value++) {
+            COLORADJUSTMENT probed = neutral, read = neutral;
+            int taken;
+            ((WORD *)&probed)[field] = (WORD)value;
+            SetColorAdjustment(dc, &neutral);
+            taken = SetColorAdjustment(dc, &probed) != 0;
+            if (taken != before) {
+                line(taken ? " from.taken" : " from.refused", value);
+                before = taken;
+            }
+            if (taken) {
+                GetColorAdjustment(dc, &read);
+                if (((WORD *)&read)[field] != (WORD)value) {
+                    changed++;
+                }
+            }
+        }
+        line(" changed", changed);
+    }
+    SetColorAdjustment(dc, &neutral);
+}
+
 static void all(HDC dc) {
     POINT at;
     SIZE size;
@@ -202,6 +231,8 @@ void entry(void) {
     all(dc);
     put("== edges\r\n");
     edges(dc);
+    put("== sweep\r\n");
+    sweep(dc);
     put("== screen\r\n");
     all(GetDC(NULL));
     put("== null\r\n");
