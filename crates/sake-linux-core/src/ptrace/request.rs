@@ -1,0 +1,109 @@
+//! `ptrace` の頼みの番号と旗。
+
+use crate::errno::Errno;
+
+/// 旗: システムコールの停止に印を付ける。
+const SYSGOOD: u64 = 1;
+/// 旗: 追う側が終わったら、追われる側を終わらせる。
+const EXITKILL: u64 = 0x10_0000;
+/// Linux の知る全ての旗 (PTRACE_O_MASK)。
+const KNOWN: u64 = 0x30_00FF;
+
+/// 頼まれた旗。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// PTRACE_O_TRACESYSGOOD。
+    pub marks_calls: bool,
+    /// PTRACE_O_EXITKILL。
+    pub kills_on_exit: bool,
+}
+
+/// 旗の語の読み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    /// この旗にする。
+    Options(Options),
+    /// Linux にはあるが、sake の知らせない出来事の旗。
+    Unmeasured,
+}
+
+impl Options {
+    /// 旗の語 `bits` を読む。
+    ///
+    /// # 契約
+    /// - 拒む: Linux の知らないビットがあれば EINVAL
+    /// - 後: TRACESYSGOOD と EXITKILL だけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
+    pub const fn parsed(bits: u64) -> Result<Asked, Errno> {
+        if bits & !KNOWN != 0 {
+            return Err(Errno::Invalid);
+        }
+        if bits & !(SYSGOOD | EXITKILL) != 0 {
+            return Ok(Asked::Unmeasured);
+        }
+        Ok(Asked::Options(Options { marks_calls: bits & SYSGOOD != 0, kills_on_exit: bits & EXITKILL != 0 }))
+    }
+}
+
+/// 頼みの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request {
+    /// PTRACE_TRACEME。
+    TraceMe,
+    /// PTRACE_PEEKTEXT・PTRACE_PEEKDATA。
+    Peek,
+    /// PTRACE_PEEKUSER。
+    PeekUser,
+    /// PTRACE_POKETEXT・PTRACE_POKEDATA。
+    Poke,
+    /// PTRACE_POKEUSER。
+    PokeUser,
+    /// PTRACE_CONT。
+    Continue,
+    /// PTRACE_KILL。
+    Kill,
+    /// PTRACE_SINGLESTEP。
+    Step,
+    /// PTRACE_GETREGS。
+    Registers,
+    /// PTRACE_SETREGS。
+    SetRegisters,
+    /// PTRACE_DETACH。
+    Detach,
+    /// PTRACE_SYSCALL。
+    Calls,
+    /// PTRACE_SETOPTIONS。
+    SetOptions,
+    /// PTRACE_GETEVENTMSG。
+    EventMessage,
+    /// PTRACE_GETSIGINFO。
+    Information,
+}
+
+impl Request {
+    /// 番号 `number` の頼み。
+    ///
+    /// # 契約
+    /// - 拒む: sake の行わない番号は `None`
+    /// - 後: 番号の頼み @test(ptrace_behaves_like_linux)
+    #[must_use]
+    pub const fn numbered(number: u32) -> Option<Request> {
+        Some(match number {
+            0 => Request::TraceMe,
+            1 | 2 => Request::Peek,
+            3 => Request::PeekUser,
+            4 | 5 => Request::Poke,
+            6 => Request::PokeUser,
+            7 => Request::Continue,
+            8 => Request::Kill,
+            9 => Request::Step,
+            12 => Request::Registers,
+            13 => Request::SetRegisters,
+            17 => Request::Detach,
+            24 => Request::Calls,
+            0x4200 => Request::SetOptions,
+            0x4201 => Request::EventMessage,
+            0x4202 => Request::Information,
+            _ => return None,
+        })
+    }
+}
