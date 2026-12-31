@@ -96,7 +96,7 @@ sake_core::cases! {
         DestroyedWindowMenu = "壊したウィンドウのメニュー",
         DevModeCutShort = "dmFields の途中から後ろを切った DEVMODEA で、縦横の両方を求めない切り替え",
         DevModeOverMeasured = "dmSize が 0xF000 を超える DEVMODEA",
-        DisplayConfig = "画面の構成の関数の、測っていない旗・照会の種類・番号・アダプターの LUID", DeviceName = "読めないか、画面の名より長い装置名 (EnumDisplayDevices では 32 文字に収まらない装置名)",
+        DcEx = "GetDCEx の、測っていない旗・ウィンドウ・領域の組", DisplayConfig = "画面の構成の関数の、測っていない旗・照会の種類・番号・アダプターの LUID", DeviceName = "読めないか、画面の名より長い装置名 (EnumDisplayDevices では 32 文字に収まらない装置名)",
         DialogArrowToRadio = "IsDialogMessageA の、ラジオボタンへ移す矢印のキー",
         DialogBackgroundPress = "モーダルのダイアログそのものの上の左ボタン",
         DialogCodeWithMessage = "MSG を渡した WM_GETDLGCODE",
