@@ -26,10 +26,6 @@ impl World {
         let bytes: Vec<u8> = fields.into_iter().flat_map(u16::to_le_bytes).collect();
         self.memory.put(WHEN, &bytes);
     }
-
-    fn byte(&mut self, at: u32) -> Option<u8> {
-        Guest::new(&mut self.memory, self.process).read::<1>(Va::new(at)).ok().map(|[byte]| byte)
-    }
 }
 
 impl DateTexts for World {
@@ -70,13 +66,13 @@ proptest! {
         world.moment([year, month, 0, day, hour, minute, second, 0]);
         let measured = function(&mut world, args(locale, 0, 0, 0)).unwrap();
         prop_assert!(measured.error.is_none() && measured.value > 1);
-        prop_assert_eq!(world.byte(OUT), None);
+        prop_assert_eq!(world.memory.byte(OUT), None);
         let needed = measured.value;
         let filled = function(&mut world, args(locale, 0, 0, needed)).unwrap();
         prop_assert_eq!(filled.value, needed);
         let unit = if wide_text { 2 } else { 1 };
         let end = needed.checked_sub(1).and_then(|last| last.checked_mul(unit)).and_then(|at| OUT.checked_add(at)).unwrap();
-        prop_assert_eq!(world.byte(end), Some(0));
+        prop_assert_eq!(world.memory.byte(end), Some(0));
         let short = function(&mut world, args(locale, 0, 0, needed.checked_sub(1).unwrap())).unwrap();
         prop_assert_eq!((short.value, short.error), (0, Some(WinError::INSUFFICIENT_BUFFER)));
     }

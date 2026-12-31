@@ -30,6 +30,13 @@ impl Bytes {
     }
 }
 
+impl Bytes {
+    /// `at` に置いたバイト。
+    pub fn byte(&self, at: u32) -> Option<u8> {
+        self.0.get(&at).copied()
+    }
+}
+
 impl Memory for Bytes {
     fn load(&mut self, _: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
         for (next, slot) in (at.get()..).zip(into) {
