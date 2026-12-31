@@ -133,3 +133,27 @@ pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
     };
     Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0 })
 }
+
+/// 標本の命令に合わないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfit {
+    /// 取り方。
+    Sampler,
+    /// テクスチャ。
+    Texture,
+}
+
+/// 比べるかが `compared` の標本の命令に、まとめ方が `reduction` の取り方と、並びが `texels` のテクスチャ (結び付いていなければ `None`) が合わないもの。
+///
+/// # 契約
+/// - 後: 比べる命令と比べる取り方が揃わなければ取り方、比べる命令の読むのが R32_FLOAT か R16_UNORM でなければテクスチャ @test(comparisons_need_a_comparison_sampler_and_a_depth_like_texture)
+#[must_use]
+pub const fn unfit(compared: bool, reduction: Reduction, texels: Option<Texels>) -> Option<Unfit> {
+    if matches!(reduction, Reduction::Compare(_)) != compared {
+        return Some(Unfit::Sampler);
+    }
+    if compared && !matches!(texels, Some(Texels::Wide(Wide::Single1 | Wide::Word1))) {
+        return Some(Unfit::Texture);
+    }
+    None
+}

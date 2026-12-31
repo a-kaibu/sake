@@ -59,7 +59,9 @@ pub(super) fn shaped(steps: &[Step]) -> Vec<Step> {
                 sample.lod = match sample.lod {
                     Lod::Given(level) => Lod::Given(runtime_only(level)),
                     Lod::Slopes => Lod::Slopes,
+                    Lod::Zero => Lod::Zero,
                 };
+                sample.reference = sample.reference.map(runtime_only);
                 Step::Sample(sample)
             }
             Step::Discard(wanted, test) => Step::Discard(wanted, runtime_only(test)),

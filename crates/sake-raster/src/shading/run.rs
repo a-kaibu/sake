@@ -44,7 +44,7 @@ pub(super) trait Sampling {
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
-    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register;
+    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register;
 }
 
 /// 標本する段。

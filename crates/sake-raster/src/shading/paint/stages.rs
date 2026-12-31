@@ -146,18 +146,18 @@ mod tests {
 
     use super::{Linkage, Picture};
     use crate::shading::run::{Level, Sampling as _};
-    use crate::shading::texture::{Reach, Sampler};
+    use crate::shading::texture::{Reach, Reduction, Sampler};
 
     proptest! {
         #[test]
         fn stages_sample_the_pictures(rows in proptest::collection::vec(any::<u8>(), 24), column in 0u16..3, row in 0u16..2) {
-            let sampler = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
+            let sampler = Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
             let pictures = [Picture::new(rows.clone(), Size { width: 3, height: 2 }, sampler)];
             let empty = crate::shading::tests::passes();
             let linkage = Linkage { vertex: &empty, pixel: &empty, constants: &[], pictures: &pictures };
             let middle = |at: u16, count: f32| ((f32::from(at) + 0.5) / count).to_bits();
             let at = [[middle(column, 3.0); 16], [middle(row, 2.0); 16], [0; 16], [0; 16]];
-            let sampled = linkage.sheets().sample(0, 0, &at, Level::Given(&[0; 16]));
+            let sampled = linkage.sheets().sample(0, 0, &at, Level::Given(&[0; 16]), None);
             let start = usize::from(row.saturating_mul(3).saturating_add(column)).saturating_mul(4);
             let wanted = rows.iter().skip(start).take(4).map(|&part| (f32::from(part) / 255.0).to_bits());
             prop_assert!(sampled.iter().map(|lanes| lanes[0]).eq(wanted));

@@ -178,8 +178,8 @@ impl Parser {
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
             return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
-        if word == b"texture2D" && self.calls_unhidden(word) {
-            return self.sampled(depth);
+        if (word == b"texture2D" || word == b"texture2DProj") && self.calls_unhidden(word) {
+            return self.sampled(depth, word == b"texture2DProj");
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);

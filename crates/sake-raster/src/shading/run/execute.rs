@@ -19,9 +19,12 @@ impl Machine<'_> {
     /// - 後: 並べ替えた標本を書いた @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(super) fn sample<S: Sampling>(&mut self, sample: &Sample, live: &Lane, from: &S) {
         let at = self.register(&sample.at);
+        let reference = sample.reference.map(|reference| self.read(&reference, 0));
+        let reference = reference.as_ref();
         let found = match &sample.lod {
-            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes),
-            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0))),
+            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference),
+            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference),
+            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference),
         };
         let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&sample.to, &made, live);

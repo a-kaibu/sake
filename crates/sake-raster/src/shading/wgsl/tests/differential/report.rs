@@ -1,12 +1,13 @@
 //! 一つの並びを、GPU の実行へ渡す一件にする。
 
 use super::*;
+use crate::shading::run::Lane;
 
 /// 標本は座標をそのまま返す ([`ECHO`] と同じ)。
 pub(super) struct Echo;
 
 impl Sampling for Echo {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         *at
     }
 }

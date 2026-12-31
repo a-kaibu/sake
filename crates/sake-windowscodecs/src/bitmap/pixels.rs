@@ -1,6 +1,8 @@
 //! ビットマップの画素の置き場と行の受け渡し。
 
 use super::*;
+use sake::win::step::{Guest, concluded};
+use sake_windowscodecs_core::bitmap::held_rows;
 
 /// ブロック `held` の行の並び。
 ///
@@ -23,20 +25,12 @@ pub(crate) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     let format = bitmap.format;
     let held = loaded(ctx, api, this)?;
     loads::bitmap(ctx)?;
-    let row = source::row_len(format, rect.size.width)?;
-    // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。一画素が一バイトより小さければ、バイトの中の位置が残る。
-    let first = column(format, rect.x);
-    let across = u32::try_from(first.byte).map_err(|_| Refusal::ValueOverflow)?;
-    let long = source::row_len(format, end_column(Rect { x: first.inner, ..rect }))?;
-    let mut bytes = Vec::new();
-    let from = grid(held).shifted(across);
-    for y in lines(rect) {
-        let line = read_many(ctx, Va::new(from.row(y)), long)?;
-        let mut cut = vec![0; row];
-        sake_image::copy_row(format, &line, sake_image::Columns { x: first.inner, width: rect.size.width }, &mut cut).ok_or(state("ビットマップの行"))?;
-        bytes.append(&mut cut);
-    }
-    Ok(Rows { bytes, whole: first.aligned })
+    let process = ctx.process();
+    let (_, _, _, env) = ctx.layers();
+    held_rows(&mut Guest::new(env, process), held, format, rect).map_err(|halt| match concluded(ctx, "IWICBitmapSource::CopyPixels", Err(halt)) {
+        Ok(reply) => Halt::Answer(reply),
+        Err(end) => Halt::End(end),
+    })
 }
 
 /// 自分のブロックの在りか。遅れて写すものは今写す。
