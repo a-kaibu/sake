@@ -13593,6 +13593,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwkern"
+about = "DirectWrite の文字のレイアウトの字詰めのゲスト (`guest/dwkern.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdilay"
 about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
 golden = true
