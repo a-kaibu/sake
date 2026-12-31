@@ -1,6 +1,6 @@
 //! シートの置き場の性質。
 
-use super::{Area, Edges, Extent, Shown, area_of, framed, moves, sheet, Act, Target, covering};
+use super::{Area, Edges, Extent, Shown, area_of, framed, moves, sheet, Act, Target, Units};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
@@ -8,7 +8,7 @@ proptest! {
 
     #[test]
     fn covering_takes_each_larger_side(one in any::<u32>(), other in any::<u32>()) {
-        let found = covering(one, other);
+        let found = Units(one).covering(Units(other)).0;
         prop_assert_eq!(found & 0xffff, (one & 0xffff).max(other & 0xffff));
         prop_assert_eq!(found >> 16, (one >> 16).max(other >> 16));
     }

@@ -38,7 +38,7 @@ impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
         let size = extent_of(&mut state, page)?;
         let mut largest = size;
         for copy in copies {
-            largest = layout::covering(largest, extent_of(&mut state, copy)?);
+            largest = layout::Units(largest).covering(layout::Units(extent_of(&mut state, copy)?)).0;
         }
         let larger = if largest == size { 0 } else { largest };
         let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: WIDE };
