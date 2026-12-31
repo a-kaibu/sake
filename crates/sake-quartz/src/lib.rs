@@ -6,17 +6,17 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod cases;
 pub mod graph;
 pub mod host;
 mod movie;
 mod music;
-mod notices;
 mod events;
 mod needs;
-mod playback;
+mod view;
 
 use sake_user32::desk::Desk;
+use sake_quartz_core::graph::{Face, Graph};
+use sake_quartz_core::notices::Notices;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use sake::host::SoundStream;
@@ -33,7 +33,7 @@ use sake::win::state;
 #[derive(Debug, Default, Save)]
 pub struct Quartz {
     /// フィルタグラフ。
-    graphs: SharedObjects<graph::Face, music::Graph>,
+    graphs: SharedObjects<Face, Graph>,
     /// 読み込んだ音楽。
     songs: music::Songs,
     /// 音楽の終わりを待っているスレッド。
@@ -41,7 +41,7 @@ pub struct Quartz {
     /// 開いた動画。
     movies: movie::Movies,
     /// フィルタグラフの出来事の列 (音楽の流れごと)。
-    notices: BTreeMap<SoundStream, notices::Notices>,
+    notices: BTreeMap<SoundStream, Notices>,
     /// メッセージを投函するスレッドごとの、フィルタグラフのポインタと起こす印。
     services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }

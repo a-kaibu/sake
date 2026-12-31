@@ -4,13 +4,11 @@ use kome::Deadline;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Millis, Number};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::error::WinError;
 use super::super::Quartz;
-use super::super::cases::QuartzCase;
 use super::super::music::graph;
 use super::super::needs;
 use super::*;
@@ -36,24 +34,6 @@ pub(crate) fn get_event(ctx: &mut Ctx<'_, '_, Quartz>, (this, code, first, secon
         Deadline::At(at) => Some(at),
     };
     block(ctx, API, this.0, Out { until, ..out })
-}
-
-/// IMediaEventEx::SetNotifyFlags。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタ、出来事の残る列がある時の AM_MEDIAEVENT_NONOTIFY は `End`
-/// - 後: 0 か AM_MEDIAEVENT_NONOTIFY を覚えて S_OK、他は E_INVALIDARG @test(sake::guests graphevent::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(crate) fn set_notify_flags(ctx: &mut Ctx<'_, '_, Quartz>, (this, flags): (ComObject, Number)) -> Result<Reply, End> {
-    const API: &str = "IMediaEventEx::SetNotifyFlags";
-    if flags.0 & !NO_NOTIFY != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if flags.0 != 0 && notices(ctx, API, this.0)?.is_some_and(|queue| !queue.is_empty()) {
-        return Err(unsupported(API, QuartzCase::NoticesDropped));
-    }
-    graph(ctx, API, this.0)?.flags = flags.0;
-    Ok(Reply::Return(S_OK))
 }
 
 /// IMediaEventEx::SetNotifyWindow。

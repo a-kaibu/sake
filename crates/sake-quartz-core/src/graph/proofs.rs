@@ -3,7 +3,7 @@
 use kome::Duration;
 
 use super::{E_FAIL, E_INVALIDARG, E_NOTIMPL, Graph, VFW_E_MONO_AUDIO_HW};
-use sake::host::SoundStream;
+use sake_host::SoundStream;
 use crate::playback::Playback;
 
 /// どの音量を頼んでも、範囲の値だけを覚えて答え、音楽を読み込む前は何も覚えない。
