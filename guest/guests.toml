@@ -17500,6 +17500,11 @@ about = "Direct3D 11 の sample_b と sample_d を調べるゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d11gradshape"
+about = "キューブと 3D のテクスチャの sample_b と sample_d を調べるゲスト (`guest/d3d11gradshape.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiptline"
 about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
 golden = true
