@@ -3,7 +3,8 @@ use sake_geom::{Point, Rect};
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
 use super::scroll::{Scroll, Wheel};
-use super::metrics::{Client, dragged, hit};
+use super::drag::dragged;
+use super::metrics::{Client, hit};
 
 mod images;
 mod model;
@@ -174,6 +175,20 @@ fn metrics_follow_the_record() {
     assert_eq!(tree.metrics.set_height(31), Some(18));
     assert_eq!(tree.metrics.set_height(-1), Some(30));
     assert_eq!(tree.metrics.height, 18);
+}
+
+#[test]
+fn metrics_follow_the_font() {
+    let mut tree = filled();
+    for (tall, height) in [(9, 12), (13, 16), (16, 18), (18, 20), (24, 26), (39, 42)] {
+        tree.metrics.set_font(tall);
+        assert_eq!(tree.metrics.height, height);
+    }
+    assert_eq!(tree.metrics.set_height(30), Some(42));
+    tree.metrics.set_font(9);
+    assert_eq!(tree.metrics.height, 30);
+    assert_eq!(tree.metrics.set_height(-1), Some(30));
+    assert_eq!(tree.metrics.height, 12);
 }
 
 #[test]

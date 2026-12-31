@@ -22,6 +22,7 @@ pub mod images;
 pub mod owners;
 pub mod roster;
 pub mod slot_owner;
+pub mod standard_handles;
 pub mod spent;
 pub mod namespace;
 mod memcounters;

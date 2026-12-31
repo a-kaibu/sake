@@ -2839,6 +2839,11 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shbrowse"
+about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -9312,6 +9317,11 @@ name = "listkeys"
 about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "treefont"
+about = "SysTreeView32 の WM_SETFONT を測るゲスト (`guest/treefont.c`)。"
+golden = true
 
 [[guest]]
 name = "treeview"
@@ -16881,6 +16891,48 @@ codepage = 1252
 [[guest]]
 name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgf"
+about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgs"
+about = "半透明の色と中心と小数の点の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgt"
+about = "道のグラデーションの塗りの下地への合成"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgu"
+about = "半透明の色と動かした中心の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgv"
+about = "小数の点と交わる辺の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgw"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgx"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
 golden = true
 codepage = 1252
 

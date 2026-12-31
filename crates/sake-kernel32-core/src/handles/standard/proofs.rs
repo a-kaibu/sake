@@ -1,10 +1,9 @@
-//! 標準のハンドルの順番 (`std_slot`) と、ReadFile・WriteFile の読み書きする先 (`channel`) の分け方。Windows 実機との照合は guest/pipe.c と
-//! guest/headless.c の縦断試験。
+//! 標準のハンドルの順番 (`std_slot`)。
 
-use crate::file::STD_ERROR_HANDLE;
-use crate::file::STD_INPUT_HANDLE;
-use crate::file::STD_OUTPUT_HANDLE;
-use crate::file::std_slot;
+use super::STD_ERROR_HANDLE;
+use super::STD_INPUT_HANDLE;
+use super::STD_OUTPUT_HANDLE;
+use super::std_slot;
 
 /// どの番号でも、三つの番号だけが並びの中の順番を持ち、違う番号の順番は重ならない。
 #[kani::proof]

@@ -79,7 +79,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.located(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -203,7 +203,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, u16) -> Result<(), Failure>)]
     pub fn set_mode_open(&mut self, fd: i32, mode: u16) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => self.change_mode(id, mode),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.change_mode(id, mode),
             Target::PipeRead(id) | Target::PipeWrite(id) => match self.rules.manner {
                 Manner::Linux if self.own.identity.user != 0 => self.table.set_pipe_mode(id, mode & 0o7777, self.tree.now()),
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),

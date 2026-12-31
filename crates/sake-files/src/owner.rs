@@ -83,7 +83,7 @@ impl<S: Store> Files<S> {
     /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
     pub fn set_owner_named(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
         match self.table.located(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.change_owner(id, wanted),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => {
                 let own = self.own.identity;
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)

@@ -109,7 +109,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (まだ届いていなければ、他のプロセスを進めてから続ける)
         if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
-            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None }));
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None, queued: 0 }));
         }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).absent(Absent::PastEnd, arrived);
@@ -140,6 +140,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
     pub(super) fn read_file(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         self.reach(pieces)?;
+        if let Ok(Some(_)) = self.disk.files.terminal_of(fd) {
+            return self.terminal_read(fd, pieces);
+        }
         if let Ok(Some(device)) = self.disk.files.device(fd) {
             if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
                 return Err(Errno::BadDescriptor.into());

@@ -27,6 +27,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Device::Null => return Ok(0),
             Device::Zero | Device::Full => false,
             Device::Random | Device::Urandom => true,
+            // (端末の記述子の読みは、装置の読みより先に扱う)
+            Device::Ptmx | Device::Terminal(_) => return Err(state("端末を装置として読んだ").into()),
         };
         let mut left = transfer(u64::MAX);
         let mut done = 0u64;
@@ -63,6 +65,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match device {
             Device::Null | Device::Zero => Ok(len64(transfer(asked(pieces)))),
             Device::Full => Err(Errno::NoSpace.into()),
+            Device::Ptmx | Device::Terminal(_) => Err(state("端末を装置として書いた").into()),
             Device::Random | Device::Urandom => {
                 let Gathered { data, whole } = self.gather(pieces)?;
                 if data.is_empty() && !whole { Err(Errno::BadAddress.into()) } else { Ok(len64(data.len())) }

@@ -57,7 +57,7 @@ impl Table {
             let description = self.descriptions.get(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
             let access = description.opened.access;
             let held = match description.target {
-                Target::Node(node) | Target::Fifo { node, .. } => Held::Node { node, description: id },
+                Target::Node(node) | Target::Fifo { node, .. } | Target::Terminal { node, .. } => Held::Node { node, description: id },
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
@@ -219,6 +219,10 @@ impl Table {
                 }
                 return;
             }
+            Target::Terminal { number, end, .. } => {
+                self.hang_up(number, end);
+                return;
+            }
             Target::Node(_) | Target::Outside(_) => return,
         };
         let (read, write) = self.sides(id);
@@ -243,7 +247,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => {}
             }
         }
         sides

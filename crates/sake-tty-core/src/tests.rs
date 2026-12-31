@@ -104,6 +104,14 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn the_carrier_flag_changes_nothing_else(bytes: [u8; 36], ignored: bool) {
+        let settings = Termios::read(&bytes);
+        let changed = settings.ignoring_carrier(ignored);
+        prop_assert_eq!(changed.carrier_ignored(), ignored);
+        prop_assert_eq!(changed.ignoring_carrier(settings.carrier_ignored()), settings);
+    }
+
+    #[test]
     fn lines_are_read_one_at_a_time(lines in prop::collection::vec("[a-z]{0,8}", 1..6), room in 1_usize..10) {
         let termios = Termios::default();
         let mut discipline = Discipline::default();

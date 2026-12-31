@@ -10,6 +10,7 @@ use sake_linux_core::interface;
 use sake_linux_core::ioctl::{cloning, for_a_device};
 use crate::abi::Abi;
 use crate::calls::Service;
+use crate::calls::terminal::Terminal;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
 use crate::disk::Port;
 use crate::end::{Case, state};
@@ -36,6 +37,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         self.disk.files.opened(fd).map_err(failure)?;
+        if let Some((number, end)) = self.disk.files.terminal_of(fd).map_err(failure)?
+            && !matches!(command, 0x5421 | 0x5450..=0x5452)
+        {
+            return self.terminal_control(fd, Terminal { number, end }, command, at);
+        }
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
         let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
         if let Some(asked) = interface::command(command) {
