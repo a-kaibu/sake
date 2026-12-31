@@ -151,7 +151,7 @@ impl Span {
     }
 
     /// 中心を対応させるときの、元の位置の半画素 (16.16)。
-    fn half(self) -> i64 {
+    const fn half(self) -> i64 {
         if self.centred { ONE / 2 } else { 0 }
     }
 
