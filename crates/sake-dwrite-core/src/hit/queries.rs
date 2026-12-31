@@ -102,7 +102,12 @@ fn past(map: &Map) -> Found {
 
 /// 位置 `at` の単位とその行。
 fn holding(map: &Map, at: u32) -> Option<(&Row, &Unit)> {
-    map.rows.iter().flat_map(|row| row.units.iter().map(move |unit| (row, unit))).find(|(_, unit)| (unit.position..unit.position.saturating_add(unit.length)).contains(&at))
+    for row in &map.rows {
+        if let Some(unit) = row.units.iter().find(|unit| (unit.position..unit.position.saturating_add(unit.length)).contains(&at)) {
+            return Some((row, unit));
+        }
+    }
+    None
 }
 
 /// HitTestTextPosition: 位置 `at` の前側か後ろ側 (`trailing`) の点と、当たり。

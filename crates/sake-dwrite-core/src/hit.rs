@@ -104,12 +104,16 @@ const fn kind_of(piece: &Piece) -> Kind {
     }
 }
 
+/// 切り詰めて描かない文字の単位か。
+const fn is_trimmed(entry: &Entry) -> bool {
+    matches!(entry.unit.kind, Kind::Trimmed(_))
+}
+
 /// 行 `placed` の、並びの順の単位。`own` は行のまとまり、`turned` はそれぞれの向き、`first` は行の初めの位置、`sign` は印の上下。
 fn entries(own: &[Piece], placed: &Placed, turned: &[bool], first: u32, sign: Option<Rise>) -> Vec<Entry> {
     let backward = !turned.is_empty();
     let mut listed: Vec<Entry> = Vec::with_capacity(own.len().saturating_add(1));
     let mut at = first;
-    let mut cut: Option<usize> = None;
     let sign = placed.sign.as_ref().zip(sign);
     for (index, piece) in own.iter().enumerate() {
         let length = u32::from(piece.cluster.length);
@@ -117,20 +121,27 @@ fn entries(own: &[Piece], placed: &Placed, turned: &[bool], first: u32, sign: Op
         // 切り詰めた所の後ろの改行は、描かない文字に含めない。
         let cut_away = index >= placed.kept.head && index < placed.kept.tail && !matches!(piece.cluster.role, Role::Newline | Role::Return);
         let hidden = !placed.row.shown || cut_away;
-        match cut.and_then(|cut| listed.get_mut(cut)) {
-            Some(entry) if hidden => entry.unit.length = entry.unit.length.saturating_add(length),
-            _ if hidden => {
-                let (width, rise) = if placed.row.shown { (sign.map(|(piece, _)| piece.cluster.width).absent(Absent::Omitted, 0.0), piece.rise) } else { (0.0, Rise::default()) };
-                cut = Some(listed.len());
-                let kind = Kind::Trimmed(sign.filter(|_| placed.row.shown).map(|(_, rise)| rise));
-                listed.push(Entry { unit: Unit { position: at, length, left: 0.0, width, rise, level: level_of(backward.then_some(flipped)), kind }, turned: flipped });
+        // 描かないまとまりは続いて並ぶので、直前の単位にまとめられる。
+        let joined = hidden && listed.last().is_some_and(is_trimmed);
+        if joined {
+            let last = listed.len().saturating_sub(1);
+            if let Some(entry) = listed.get_mut(last) {
+                entry.unit.length = entry.unit.length.saturating_add(length);
             }
-            _ => listed.push(Entry { unit: Unit { position: at, length, left: 0.0, width: piece.cluster.width, rise: piece.rise, level: level_of(backward.then_some(flipped)), kind: kind_of(piece) }, turned: flipped }),
+        } else {
+            let (width, rise, kind) = if !hidden {
+                (piece.cluster.width, piece.rise, kind_of(piece))
+            } else if placed.row.shown {
+                (sign.map(|(piece, _)| piece.cluster.width).absent(Absent::Omitted, 0.0), piece.rise, Kind::Trimmed(sign.map(|(_, rise)| rise)))
+            } else {
+                (0.0, Rise::default(), Kind::Trimmed(None))
+            };
+            listed.push(Entry { unit: Unit { position: at, length, left: 0.0, width, rise, level: level_of(backward.then_some(flipped)), kind }, turned: flipped });
         }
         at = at.saturating_add(length);
     }
     // 次の行が高さに入らないので、行の終わりに印だけを置く形。
-    if let (None, Some((piece, rise)), true) = (cut, sign, placed.row.shown) {
+    if let (false, Some((piece, rise)), true) = (listed.iter().any(is_trimmed), sign, placed.row.shown) {
         let unit = Unit { position: at, length: 0, left: 0.0, width: piece.cluster.width, rise: piece.rise, level: level_of(backward.then_some(false)), kind: Kind::Trimmed(Some(rise)) };
         listed.push(Entry { unit, turned: false });
     }
