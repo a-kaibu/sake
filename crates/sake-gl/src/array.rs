@@ -128,8 +128,17 @@ impl Arrays {
             Array::Color => &mut self.color,
             Array::Index => &mut self.index,
             Array::Coord => {
-                let [first, rest @ ..] = &mut self.coords;
-                self.unit.checked_sub(1).and_then(|at| rest.get_mut(at)).absent(Absent::PastEnd, first)
+                let [a, b, c, d, e, f, g, h] = &mut self.coords;
+                match self.unit {
+                    0 => a,
+                    1 => b,
+                    2 => c,
+                    3 => d,
+                    4 => e,
+                    5 => f,
+                    6 => g,
+                    _ => h,
+                }
             }
             Array::Edge => &mut self.edge,
         }

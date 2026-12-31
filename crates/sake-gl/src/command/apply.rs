@@ -150,9 +150,11 @@ impl Context {
             Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
             Command::TexEnv(target, name, value) => {
                 // 固定機能の状態を持たない単位では、語を確かめるだけ。
-                let mut spare = Env::START;
-                let env = if fixed { &mut groups.env } else { &mut spare };
+                let mut env = if fixed { groups.env } else { Env::START };
                 env.set(Ask { of: target, name }, value)?;
+                if fixed {
+                    groups.env = env;
+                }
             }
             Command::TexGen(axis, name, value) => {
                 let change = GenChange::new(Ask { of: axis, name }, value)?;
