@@ -49,6 +49,7 @@ pub mod interface;
 pub mod ioctl;
 pub mod ioprio;
 pub mod jobcontrol;
+pub mod locks;
 pub mod net;
 pub mod limits;
 pub mod maps;

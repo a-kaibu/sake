@@ -53,6 +53,7 @@ mod execute;
 mod files;
 mod interrupted;
 mod listing;
+mod locks;
 mod netlink;
 mod opening;
 pub mod numbers;

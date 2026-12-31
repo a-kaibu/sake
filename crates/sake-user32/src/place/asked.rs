@@ -86,7 +86,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
             return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
         }
         crate::child::shift::covers_old(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
-        alone = crate::child::shift::shown::repaints(ctx.dll(), hwnd, now, target);
+        alone = crate::child::shift::shown::repaints(ctx.dll(), hwnd, now);
     }
     ctx.dll_mut().placing.insert(hwnd, target);
     // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。

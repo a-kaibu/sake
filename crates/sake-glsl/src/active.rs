@@ -77,7 +77,7 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
             every.push(global.variable.name.clone());
         }
     }
-    every.extend([b"gl_FrontColor".to_vec(), b"gl_TexCoord".to_vec()]);
+    every.extend([b"gl_FrontColor".to_vec(), b"gl_BackColor".to_vec(), b"gl_TexCoord".to_vec()]);
     let carried = outputs(vertex, uniforms, &every)?;
     let past = |name: &[u8]| used(&pixel, name).max(used(&position, name));
     // 構造体の変数は、欄の一つでも読めば全ての欄が有効で、配列の欄は宣言した大きさになる。

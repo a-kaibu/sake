@@ -1,5 +1,7 @@
-//! キーボードの掴みの始めと終わりの `FocusIn`・`FocusOut`。入力の焦点は PointerRoot のままで、掴みの間だけ掴んだウィンドウに
-//! 移ったように知らせる (Xorg の `dix/enterleave.c` の `CoreFocusEvents`。装置は一つ)。
+//! 入力の焦点と、その移り変わりの `FocusIn`・`FocusOut` (Xorg の `dix/enterleave.c` の `CoreFocusEvents`。装置は一つ)。
+//! キーボードの掴みの始めと終わりは、焦点は変えずに、掴んだウィンドウへ移って戻ったように知らせる。
+
+mod request;
 
 use super::crossing::Mode;
 use super::id::WindowId;
@@ -16,6 +18,7 @@ enum Detail {
     NonlinearVirtual,
     Pointer,
     PointerRoot,
+    Nothing,
 }
 
 impl Detail {
@@ -29,8 +32,59 @@ impl Detail {
             Detail::NonlinearVirtual => 4,
             Detail::Pointer => 5,
             Detail::PointerRoot => 6,
+            Detail::Nothing => 7,
         }
     }
+}
+
+/// 焦点の在る所。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Focus {
+    /// None。キーはどこにも届かない。
+    Nothing,
+    /// PointerRoot。ポインタのある所が焦点。
+    #[default]
+    PointerRoot,
+    Window(WindowId),
+}
+
+impl Focus {
+    /// 要求と返事の欄の値。
+    pub(super) const fn number(self) -> u32 {
+        match self {
+            Focus::Nothing => 0,
+            Focus::PointerRoot => 1,
+            Focus::Window(window) => window.0,
+        }
+    }
+}
+
+/// 焦点のウィンドウが見えなくなったときの戻し先。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Revert {
+    #[default]
+    Nothing,
+    PointerRoot,
+    Parent,
+}
+
+impl Revert {
+    const fn number(self) -> u8 {
+        match self {
+            Revert::Nothing => 0,
+            Revert::PointerRoot => 1,
+            Revert::Parent => 2,
+        }
+    }
+}
+
+/// 入力の焦点。
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct InputFocus {
+    pub(super) at: Focus,
+    revert: Revert,
+    /// 焦点を移した時刻。
+    since: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -50,21 +104,48 @@ impl Turn {
 }
 
 impl Server {
-    /// 焦点が `from` から `to` へ移ったことを知らせる。`None` は PointerRoot。
-    pub(super) fn focus_change(&mut self, from: Option<WindowId>, to: Option<WindowId>, mode: Mode) {
+    /// 焦点が `from` から `to` へ移ったことを知らせる。
+    pub(super) fn focus_change(&mut self, from: Focus, to: Focus, mode: Mode) {
+        if from == to {
+            return;
+        }
         match (from, to) {
-            (None, None) => {}
-            (None, Some(to)) => self.leave_root(to, mode),
-            (Some(from), None) => self.return_to_root(from, mode),
-            (Some(from), Some(to)) => self.between(from, to, mode),
+            (Focus::Window(from), Focus::Window(to)) => self.between(from, to, mode),
+            (Focus::Window(from), Focus::Nothing) => self.return_to_root(from, Detail::Nothing, mode),
+            (Focus::Window(from), Focus::PointerRoot) => self.return_to_root(from, Detail::PointerRoot, mode),
+            (Focus::Nothing, Focus::Window(to)) => self.leave_root(Detail::Nothing, to, mode),
+            (Focus::PointerRoot, Focus::Window(to)) => self.leave_root(Detail::PointerRoot, to, mode),
+            // None と PointerRoot の間は、根の窓だけが知る。
+            (Focus::PointerRoot, Focus::Nothing) => {
+                self.pointer_path(Turn::Out, mode);
+                self.focus_event(ROOT, (Turn::Out, Detail::PointerRoot), mode);
+                self.focus_event(ROOT, (Turn::In, Detail::Nothing), mode);
+            }
+            (Focus::Nothing, Focus::PointerRoot) => {
+                self.focus_event(ROOT, (Turn::Out, Detail::Nothing), mode);
+                self.focus_event(ROOT, (Turn::In, Detail::PointerRoot), mode);
+                self.pointer_path(Turn::In, mode);
+            }
+            (Focus::Nothing, Focus::Nothing) | (Focus::PointerRoot, Focus::PointerRoot) => {}
         }
     }
 
-    fn leave_root(&mut self, to: WindowId, mode: Mode) {
-        for window in self.windows.lineage(self.pointer.within) {
-            self.focus_event(window, (Turn::Out, Detail::Pointer), mode);
+    /// ポインタのあるウィンドウから根までに `NotifyPointer` を知らせる。出る知らせは下から、入る知らせは上から。
+    fn pointer_path(&mut self, turn: Turn, mode: Mode) {
+        let mut path = self.windows.lineage(self.pointer.within);
+        if matches!(turn, Turn::In) {
+            path.reverse();
         }
-        self.focus_event(ROOT, (Turn::Out, Detail::PointerRoot), mode);
+        for window in path {
+            self.focus_event(window, (turn, Detail::Pointer), mode);
+        }
+    }
+
+    fn leave_root(&mut self, root: Detail, to: WindowId, mode: Mode) {
+        if matches!(root, Detail::PointerRoot) {
+            self.pointer_path(Turn::Out, mode);
+        }
+        self.focus_event(ROOT, (Turn::Out, root), mode);
         if to != ROOT {
             self.focus_event(ROOT, (Turn::In, Detail::NonlinearVirtual), mode);
             self.focus_between(ROOT, to, (Turn::In, Detail::NonlinearVirtual), mode);
@@ -73,18 +154,16 @@ impl Server {
         self.pointer_entered(to, None, mode);
     }
 
-    fn return_to_root(&mut self, from: WindowId, mode: Mode) {
+    fn return_to_root(&mut self, from: WindowId, root: Detail, mode: Mode) {
         self.pointer_left(from, None, mode);
         self.focus_event(from, (Turn::Out, Detail::Nonlinear), mode);
         let above: Vec<WindowId> = self.windows.lineage(from).into_iter().skip(1).collect();
         for window in above {
             self.focus_event(window, (Turn::Out, Detail::NonlinearVirtual), mode);
         }
-        self.focus_event(ROOT, (Turn::In, Detail::PointerRoot), mode);
-        let mut path = self.windows.lineage(self.pointer.within);
-        path.reverse();
-        for window in path {
-            self.focus_event(window, (Turn::In, Detail::Pointer), mode);
+        self.focus_event(ROOT, (Turn::In, root), mode);
+        if matches!(root, Detail::PointerRoot) {
+            self.pointer_path(Turn::In, mode);
         }
     }
 
@@ -112,7 +191,7 @@ impl Server {
     }
 
     /// `window` が `ancestor` の子孫か。
-    fn inside(&self, window: WindowId, ancestor: WindowId) -> bool {
+    pub(super) fn inside(&self, window: WindowId, ancestor: WindowId) -> bool {
         window != ancestor && self.windows.lineage(window).contains(&ancestor)
     }
 

@@ -43,6 +43,7 @@ pub mod rendering;
 pub mod scripts;
 pub mod simulate;
 pub mod shaping;
+pub mod sign;
 pub mod shelf;
 pub mod snap;
 pub mod sorting;

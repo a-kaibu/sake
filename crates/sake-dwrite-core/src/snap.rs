@@ -33,8 +33,9 @@ impl Grid {
         let pixels = f32::from_bits(self.pixels);
         match self.axis() {
             Some((scale, shift)) if pixels > 0.0 => {
-                let back = scale.recip();
-                ((y * scale + shift) * pixels + 0.5).floor() * pixels.recip() * back - shift * back
+                // 変換のずらしは、画素の数を掛けた後の画素の長さ (guest/dwsign.golden の laid)。
+                let back = (scale * pixels).recip();
+                ((y * scale * pixels + shift + 0.5).floor() - shift) * back
             }
             Some(_) | None => y,
         }

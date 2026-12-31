@@ -36,7 +36,7 @@ impl Command {
     /// - 後: glTexEnv の合わせ方を GL_ADD にするものと、面に GL_COLOR_ATTACHMENT0 を選ぶものだけ真 @test(sake-gl command::tests::missing_coords_are_filled)
     #[must_use]
     pub const fn is_modern(&self) -> bool {
-        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value)) || matches!(self, Command::DrawBuffer(COLOR) | Command::ReadBuffer(COLOR))
+        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value)) || matches!(self, Command::DrawBuffer(COLOR) | Command::ReadBuffer(COLOR) | Command::Enable(0x8643, _))
     }
 
     /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。

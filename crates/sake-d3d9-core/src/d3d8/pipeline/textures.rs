@@ -77,15 +77,11 @@ pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) ->
 /// 画素シェーダー `program` が段 `stage` の立方体か体積 `held` を読む組が、測ったものか。
 ///
 /// # 契約
-/// - 後: 段の座標か三つの内積の向きで読み、小さい段を混ぜないか、体積を段の座標で読むなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows) @test(sake::guests d3d8psvolume::the_default_host_matches_windows)
+/// - 後: 段の座標か三つの内積の向きで読み、小さい段を混ぜないか、段の座標で読むなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows) @test(sake::guests d3d8psvolume::the_default_host_matches_windows) @test(sake::guests d3d8pscubemip::the_default_host_matches_windows)
 pub(super) fn is_measured_in_shader(state: &State, stage: u32, held: &Held<'_>, program: &PixelProgram) -> bool {
     let mipped = state.word(Key::Stage(stage, 18), 0) != 0;
     let at = host_len(stage);
-    program.reads_directions(at) && match held.layout {
-        Kind::Cube => !mipped,
-        Kind::Volume => !mipped || program.samples_its_own(at),
-        Kind::Flat => false,
-    }
+    program.reads_directions(at) && held.layout != Kind::Flat && (!mipped || program.samples_its_own(at))
 }
 
 /// 画素を測った体積テクスチャの形式 (D3DFORMAT): A8R8G8B8、X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、L8、A8L8。

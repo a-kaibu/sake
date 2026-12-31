@@ -1,14 +1,21 @@
 use super::*;
 use crate::Status;
+use crate::store::InMemory;
 use crate::tests::files;
 
-#[test]
-fn a_host_answers_a_guest() {
+/// ホストが `/host` で待ち受けて、ゲストがつないだ所。
+fn connected() -> (Files<InMemory>, HostListener, i32) {
     let mut files = files();
     let listener = files.host_listen(SocketName::File(b"/host")).unwrap();
     assert!(files.hosting());
     let fd = files.socket(SocketKind::Stream, Status::NONE, false).unwrap();
     assert_eq!(files.connect(fd, SocketName::File(b"/host")), Ok(()));
+    (files, listener, fd)
+}
+
+#[test]
+fn a_host_answers_a_guest() {
+    let (mut files, listener, fd) = connected();
     let socket = files.host_accept(&listener).unwrap().unwrap();
     assert!(files.host_accept(&listener).unwrap().is_none());
     let mut out = [0; 8];
@@ -25,4 +32,19 @@ fn a_host_answers_a_guest() {
     assert!(!files.hosting());
     let other = files.socket(SocketKind::Stream, Status::NONE, false).unwrap();
     assert_eq!(files.connect(other, SocketName::File(b"/host")), Err(Refusal::ConnectionRefused.into()));
+}
+
+/// ホストが相手なら、送り側の持てる量より大きい一度の書き込みも、全部届く。
+#[test]
+fn a_guest_sends_a_host_more_than_the_budget() {
+    let (mut files, listener, fd) = connected();
+    let socket = files.host_accept(&listener).unwrap().unwrap();
+    let sent: Vec<u8> = (0..1_000_000_u32).map(|at| at.to_le_bytes()[0]).collect();
+    assert_eq!(files.write(fd, &sent), Ok(()));
+    let mut got = Vec::new();
+    let mut part = [0; 4096];
+    while let Ok(count) = files.host_receive(&socket, &mut part) {
+        got.extend_from_slice(&part[..count]);
+    }
+    assert!(got == sent);
 }

@@ -22,6 +22,7 @@ use crate::compose::{Composed, composed};
 use crate::layout::measured::GET_METRICS;
 use crate::layout::state::{Compatible, Layout};
 use crate::measuring::{Measurer, Passed, Then, Want};
+use crate::sign::flattened;
 use crate::snap::Grid;
 use ink::{Ink, Paint, Stroke, looks, strokes};
 use painted::painted;
@@ -202,8 +203,9 @@ pub struct Painting {
 
 /// レイアウト `this` を組む。向きの食い違いは `Err` のその失敗。
 fn placed(measurer: &Measurer<'_>, this: u32) -> Result<Result<(Layout, Composed), u32>, Halt> {
-    let layout = crate::measuring::layout_of(measurer.table, this)?.clone();
-    Ok(composed(&measurer.setting(), &layout)?.map(|composed| (layout, composed)))
+    let (layout, sign) = crate::measuring::subject_of(measurer.table, this)?;
+    let layout = layout.clone();
+    Ok(composed(&measurer.setting(), &layout)?.map(|composed| (layout, if sign { flattened(composed) } else { composed })))
 }
 
 /// 測り終えたレイアウトを描き始める: 書体の実体を一つずつ頼み、区画を頼み、描き手を呼ぶ。

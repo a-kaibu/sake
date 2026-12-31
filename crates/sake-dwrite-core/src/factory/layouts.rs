@@ -15,6 +15,7 @@ use crate::cases::DwriteCase;
 use crate::format::Format;
 use crate::layout::state::{Compatible, Layout};
 use crate::real;
+use crate::sign::sign_layout;
 
 /// S_OK。
 const S_OK: u32 = 0;
@@ -44,6 +45,8 @@ pub enum Laid {
     Thrown,
     /// 切り詰めの印のゲストのオブジェクトの AddRef を呼ぶ。
     Sign(u32),
+    /// 集まりと工場の参照を一つずつ足して、切り詰めの「…」の印を作る。
+    Ellipsis(Box<Layout>),
 }
 
 impl Ask for Laid {
@@ -118,6 +121,18 @@ fn resumed(mut makes: Makes<'_>, placed: Placed, address: u32) -> Result<Step<La
     })
 }
 
+/// # 契約
+/// - 後: 出力先を NULL にする。NULL の形式は E_INVALIDARG。他は形式を写した「…」の印を頼む @test(tests::an_ellipsis_sign_needs_a_format) @test(sake::guests dwsign::the_default_host_matches_windows)
+fn ellipsis(mut makes: Makes<'_>, (this, format, out): (ComObject, ComObject, WordOut)) -> Result<Step<Laid, Placed>, Halt> {
+    begun(&mut makes, this, out)?;
+    if format.0 == 0 {
+        return Ok(done(E_INVALIDARG));
+    }
+    let shape = makes.table.format(format).ok_or(Halt::Refused(DwriteCase::NotObject.into()))?;
+    let layout = sign_layout(this.0, shape).ok_or(Halt::Refused(DwriteCase::Unmeasured.into()))?;
+    Ok(Step::Ask(Laid::Ellipsis(Box::new(layout)), Placed::Written { out, sign: 0 }))
+}
+
 /// IDWriteFactory::CreateTextLayout の引数。
 type TextArgs = (ComObject, Va, DataLength, ComObject, SingleBits, SingleBits, WordOut);
 
@@ -187,4 +202,11 @@ operation! {
     ///
     /// 後: [`CreateTextLayout`] と同じで、寸法を GDI に合わせる。
     CreateGdiCompatibleTextLayout(GdiArgs) = gdi_compatible
+}
+
+operation! {
+    /// IDWriteFactory::CreateEllipsisTrimmingSign。
+    ///
+    /// 後: まず出力先を NULL にする。印は形式を写し、形式の集まりと工場の参照を一つずつ持つ。
+    CreateEllipsisTrimmingSign((ComObject, ComObject, WordOut)) = ellipsis
 }

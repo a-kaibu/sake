@@ -20,5 +20,6 @@ pub mod invoke;
 pub mod portable;
 pub mod security;
 pub mod step;
+pub mod text;
 pub mod wait;
 pub mod word;

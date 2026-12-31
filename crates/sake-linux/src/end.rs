@@ -61,6 +61,8 @@ pub enum Case {
     Locked,
     /// 値の足りないままの `semop`。
     EndlessSemaphore,
+    /// 持ち主の放さないファイルの鍵を待つ `flock`。
+    EndlessLock,
     /// 送り手の来ない伝文の受け取りか、空きのできない列への送り。
     EndlessMessage,
     /// ソケット、端末、`/proc`、他の epoll の見張りと、`EPOLLEXCLUSIVE`。
