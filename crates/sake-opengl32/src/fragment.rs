@@ -1,7 +1,7 @@
 //! 画素を比べ、混ぜ、書く方法と、画像の画素の変え方の関数。
 
 use sake_gl::command::calls;
-use sake_gl::setters::fragment;
+use sake_gl::setters::{fragment, pixels};
 
 use sake::win::api::{Api, api};
 
@@ -29,11 +29,11 @@ pub static APIS: [Api; 34] = [
     api!(Opengl32, "glLineStipple", narrow pure(view) fragment::line_stipple),
     api!(Opengl32, "glLineWidth", narrow pure(view) fragment::line_width),
     api!(Opengl32, "glLogicOp", narrow pure(view) fragment::logic_op),
-    api!(Opengl32, "glPixelStoref", narrow pure(view) fragment::pixel_store_single),
-    api!(Opengl32, "glPixelStorei", narrow pure(view) fragment::pixel_store_integer),
-    api!(Opengl32, "glPixelTransferf", narrow pure(view) fragment::pixel_transfer_single),
-    api!(Opengl32, "glPixelTransferi", narrow pure(view) fragment::pixel_transfer_integer),
-    api!(Opengl32, "glPixelZoom", narrow pure(view) fragment::pixel_zoom),
+    api!(Opengl32, "glPixelStoref", narrow pure(view) pixels::pixel_store_single),
+    api!(Opengl32, "glPixelStorei", narrow pure(view) pixels::pixel_store_integer),
+    api!(Opengl32, "glPixelTransferf", narrow pure(view) pixels::pixel_transfer_single),
+    api!(Opengl32, "glPixelTransferi", narrow pure(view) pixels::pixel_transfer_integer),
+    api!(Opengl32, "glPixelZoom", narrow pure(view) pixels::pixel_zoom),
     api!(Opengl32, "glPointSize", narrow pure(view) fragment::point_size),
     api!(Opengl32, "glPolygonMode", narrow pure(view) fragment::polygon_mode),
     api!(Opengl32, "glPolygonOffset", narrow pure(view) fragment::polygon_offset),

@@ -1,4 +1,4 @@
-//! 画素を比べ、混ぜ、書く方法と、画像の画素の変え方を置く関数。
+//! 画素を比べ、混ぜ、書く方法を置く関数。
 
 use sake_winapi::args::{CharByte, GlBits, GlEnum, GlInt, SingleBits};
 use sake_winapi::portable::DoubleBits;
@@ -6,8 +6,6 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{byte, double, set, single};
 use crate::command::Command;
-use crate::component::Component;
-use crate::pixel::Amount;
 use crate::view::View;
 
 /// `glAlphaFunc(func, ref)`。
@@ -180,51 +178,6 @@ pub fn line_width(state: View<'_>, (width,): (SingleBits,)) -> Result<Answer, Ha
 /// 無い。
 pub fn logic_op(state: View<'_>, (GlEnum(operation),): (GlEnum,)) -> Result<Answer, Halt> {
     set(state, Command::LogicOp(operation))
-}
-
-/// `glPixelStoref(pname, param)`。
-///
-/// # Errors
-///
-/// 無い。
-pub fn pixel_store_single(state: View<'_>, (GlEnum(name), value): (GlEnum, SingleBits)) -> Result<Answer, Halt> {
-    set(state, Command::PixelStore(name, Amount::single(single(value))))
-}
-
-/// `glPixelStorei(pname, param)`。
-///
-/// # Errors
-///
-/// 無い。
-pub fn pixel_store_integer(state: View<'_>, (GlEnum(name), GlInt(value)): (GlEnum, GlInt)) -> Result<Answer, Halt> {
-    set(state, Command::PixelStore(name, Amount::integer(value)))
-}
-
-/// `glPixelTransferf(pname, param)`。
-///
-/// # Errors
-///
-/// 無い。
-pub fn pixel_transfer_single(state: View<'_>, (GlEnum(name), value): (GlEnum, SingleBits)) -> Result<Answer, Halt> {
-    set(state, Command::PixelTransfer(name, single(value)))
-}
-
-/// `glPixelTransferi(pname, param)`。
-///
-/// # Errors
-///
-/// 無い。
-pub fn pixel_transfer_integer(state: View<'_>, (GlEnum(name), GlInt(value)): (GlEnum, GlInt)) -> Result<Answer, Halt> {
-    set(state, Command::PixelTransfer(name, value.number()))
-}
-
-/// `glPixelZoom(xfactor, yfactor)`。
-///
-/// # Errors
-///
-/// 無い。
-pub fn pixel_zoom(state: View<'_>, (x, y): (SingleBits, SingleBits)) -> Result<Answer, Halt> {
-    set(state, Command::PixelZoom([x, y].map(single)))
 }
 
 /// `glPointSize(size)`。
