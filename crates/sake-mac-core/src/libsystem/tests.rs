@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(2));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(3));
     let data_names: [&[u8]; 6] = [b"__NSConcreteGlobalBlock", b"__NSConcreteStackBlock", b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -59,6 +59,19 @@ fn every_function_makes_its_call() {
             b"_stat$INODE64" => 338,
             b"_fstat$INODE64" => 339,
             b"_lseek" => 199,
+            b"_access" => 33,
+            b"_chdir" => 12,
+            b"_chmod" => 15,
+            b"_link" => 9,
+            b"_readlink" => 58,
+            b"_fsync" => 95,
+            b"_rename" => 128,
+            b"_munmap" => 73,
+            b"_mprotect" => 74,
+            b"_fcntl" => 92,
+            b"_pread" => 153,
+            b"_pwrite" => 154,
+            b"_close$NOCANCEL" => 399,
             b"_recvfrom" | b"_recv" => 29,
             b"_accept" => 30,
             b"_getpeername" => 31,
