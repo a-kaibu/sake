@@ -10,6 +10,7 @@ use sake_linux_core::ipc::msg::{self, Command, Last, Message, Receiving, Selecti
 use sake_linux_core::ipc::{Credentials, Get};
 
 use crate::abi::Abi;
+use crate::calls::semaphores::{ControlSet, Timing};
 use crate::calls::{Service, time::since_1970};
 use crate::end::Case;
 use crate::errno::Errno;
@@ -104,8 +105,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             13 => self.message_queue(low32(first), low32(second)),
             14 => self.message_control(ControlRequest { queue: low32(first), command: low32(second), at, way: Way::Multiplexed }),
-            // セマフォと共有メモリ。
-            1..=4 | 21..=24 => Err(Failure::Unsupported(Case::SemaphoreOrSharedMemory)),
+            1 => self.semaphore_operate(low32(first), at, low32(second), None),
+            2 => self.semaphore_set(low32(first), low32(second), low32(third)),
+            3 => {
+                // (`semctl` の四つ目の引数は、番地の指す先にある)
+                if at == 0 {
+                    return Err(Errno::Invalid.into());
+                }
+                let word = self.abi.word();
+                let bytes = self.read_all(at, word)?;
+                let &[argument] = self.abi.decode(&bytes).as_slice() else { return Err(Errno::BadAddress.into()) };
+                self.semaphore_control(ControlSet { set: low32(first), number: low32(second), command: low32(third), argument, way: Way::Multiplexed })
+            }
+            4 => self.semaphore_operate(low32(first), at, low32(second), Some((fifth, Timing::Long))),
+            // 共有メモリ。
+            21..=24 => Err(Failure::Unsupported(Case::SharedMemory)),
             _ => Err(Errno::NoCall.into()),
         }
     }
@@ -115,7 +129,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.abi.word() == 4 { i64::from(low32(value).cast_signed()).cast_unsigned() } else { value }
     }
 
-    const fn credentials(&self) -> Credentials {
+    pub(in crate::calls) const fn credentials(&self) -> Credentials {
         let identity = self.identity();
         Credentials { user: identity.user, group: identity.group }
     }
@@ -127,21 +141,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     fn message_queue(&mut self, key: u32, flags: u32) -> Result<u64, Failure> {
         let now = self.sender();
-        Ok(self.queues.open(Get { key, flags, most: msg::MOST_QUEUES }, now.caller, now.now.time)?.into())
+        Ok(self.ipc.messages.open(Get { key, flags, most: msg::MOST_QUEUES }, now.caller, now.now.time)?.into())
     }
 
     fn message_send(&mut self, SendRequest { queue, at, size, flags }: SendRequest) -> Result<u64, Failure> {
         let by = self.sender();
         // (待っていた呼び出しは、始めに読んだ伝文を送る)
         let sent = if self.resumed.is_some() {
-            self.queues.resend(by)?
+            self.ipc.messages.resend(by)?
         } else {
             let word = self.abi.word();
             let kind = self.read_all(at, word)?;
             let &[kind] = self.abi.decode(&kind).as_slice() else { return Err(Errno::BadAddress.into()) };
             let kind = self.signed(kind).cast_signed();
             let text = self.read_all(at.wrapping_add(len64(word)), msg::sendable(queue, size, kind)?)?;
-            self.queues.send(&Sending { queue, message: Message { kind, text }, nowait: flags & msg::NOWAIT != 0 }, by)?
+            self.ipc.messages.send(&Sending { queue, message: Message { kind, text }, nowait: flags & msg::NOWAIT != 0 }, by)?
         };
         match sent {
             Sent::Done => Ok(0),
@@ -157,7 +171,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let room = host_len(low_word(size.min(len64(msg::LARGEST))));
         let receiving = Receiving { queue, selection, room, truncate: flags & msg::TRUNCATE != 0, nowait: flags & msg::NOWAIT != 0 };
         let by = self.sender();
-        let Some(message) = self.queues.receive(receiving, by)? else { return Err(Failure::Waits(BLOCKED)) };
+        let Some(message) = self.ipc.messages.receive(receiving, by)? else { return Err(Failure::Waits(BLOCKED)) };
         let word = self.abi.word();
         let kind = self.abi.encode(&[message.kind.cast_unsigned()]);
         self.write_all(at, &kind)?;
@@ -173,21 +187,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let command = Command::requested(command, way)?;
         match command {
             Command::Remove => {
-                self.queues.remove(queue, by.caller)?;
+                self.ipc.messages.remove(queue, by.caller)?;
                 Ok(0)
             }
             Command::Set(layout) => {
-                let record = self.read_all(at, layout.size())?;
-                self.queues.configure(queue, layout.settings(&record)?, by.caller, by.now.time)?;
+                let record = self.read_all(at, msg::size(layout))?;
+                self.ipc.messages.configure(queue, msg::settings(layout, &record)?, by.caller, by.now.time)?;
                 Ok(0)
             }
             Command::Limits | Command::Usage => {
-                let (highest, record) = self.queues.limits(command == Command::Usage);
+                let (highest, record) = self.ipc.messages.limits(command == Command::Usage);
                 self.write_all(at, &record)?;
                 Ok(highest.into())
             }
             Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) => {
-                let (answer, record) = self.queues.described(queue, command, by.caller)?;
+                let (answer, record) = self.ipc.messages.described(queue, command, by.caller)?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }
