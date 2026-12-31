@@ -11,7 +11,7 @@ use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
 use sake_quartz_core::waiting;
-use super::music::render_file;
+use sake_quartz_core::loading::RenderFile;
 use super::view::controls;
 use sake_quartz_core::com;
 use sake_quartz_core::making;
@@ -48,7 +48,7 @@ pub static IGRAPHBUILDER: Interface = Interface {
         Slot::Missing("IFilterGraph::SetDefaultSyncSource"),
         Slot::Missing("IGraphBuilder::Connect"),
         Slot::Missing("IGraphBuilder::Render"),
-        Slot::Api(api!(Quartz, "IGraphBuilder::RenderFile", render_file)),
+        Slot::Api(api!(Quartz, "IGraphBuilder::RenderFile", narrow step(controls) RenderFile)),
         Slot::Missing("IGraphBuilder::AddSourceFilter"),
         Slot::Missing("IGraphBuilder::SetLogFile"),
         Slot::Missing("IGraphBuilder::Abort"),

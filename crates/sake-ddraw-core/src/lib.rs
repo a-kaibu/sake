@@ -36,6 +36,7 @@ pub mod held;
 pub mod lamps;
 pub mod legacy;
 pub mod listing;
+pub mod lock;
 pub mod matrices;
 pub mod objects;
 pub mod palette;

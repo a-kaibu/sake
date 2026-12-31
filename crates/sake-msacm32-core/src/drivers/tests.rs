@@ -4,6 +4,7 @@ use proptest::prelude::*;
 
 use sake_winapi::guest::Va;
 use sake_winapi::portable::HandleOut;
+use sake_winapi::word::Word;
 
 use super::{Beginning, Done, OpenArgs, Operation, StreamHead, Suggestion, walk};
 use crate::describe::Text;
@@ -14,7 +15,8 @@ use crate::state::{Begun, Buffers, Candidate};
 const MOST: usize = 200;
 
 fn whom(seed: u32) -> Whom {
-    Whom { procedure: seed, module: seed, owner: seed, instance: seed }
+    let width = if seed.is_multiple_of(4) { Word::Wide } else { Word::Narrow };
+    Whom { procedure: seed, module: seed, owner: seed, instance: seed, width }
 }
 
 fn others(seed: u32) -> Vec<Whom> {
@@ -48,7 +50,7 @@ fn suggestion(seed: u32) -> Suggestion {
 fn operation(pick: u32, seed: u32) -> Operation {
     let args = OpenArgs { out: HandleOut::narrow(Va::new(1)), driver: 0, from: 2, to: 3, filter: 0, callback: 0, instance: 0, flags: 0 };
     match pick {
-        0 => Operation::Add { serial: seed, whom: whom(seed), global: seed.is_multiple_of(2), others: others(seed), out: 1, kind: text(seed) },
+        0 => Operation::Add { serial: seed, whom: whom(seed), global: seed.is_multiple_of(2), others: others(seed), out: HandleOut::narrow(Va::new(1)), kind: text(seed) },
         1 => Operation::Remove { serial: seed, whom: whom(seed), others: (seed.is_multiple_of(2)).then(|| others(seed)) },
         3 => Operation::Leave { everyone: others(seed) },
         4 => Operation::Open { serial: seed, whom: whom(seed), out: HandleOut::narrow(Va::new(1)) },

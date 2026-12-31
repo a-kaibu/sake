@@ -1,13 +1,15 @@
 //! ACMSTREAMHEADER の欄の場所。番地の幅の欄があるので幅で違う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::word::Word;
 
+use crate::record::Record;
 use crate::state::Buffers;
 
 #[cfg(test)]
 mod tests;
 
-/// 一つの幅の ACMSTREAMHEADER の欄の場所。`size` は構造体のバイト数で、`flags` と `kept` は dwReservedDriver の中の管理の語。
+/// 一つの幅の ACMSTREAMHEADER の欄の場所。`size` は構造体のバイト数で、`flags` と `kept` は dwReservedDriver の中の管理の欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Layout {
     /// 構造体のバイト数。
@@ -26,7 +28,7 @@ pub struct Layout {
     pub wrote: u32,
     /// 管理が旗を置く語。
     pub flags: u32,
-    /// 管理が流れと元と先を覚える五つの語。
+    /// 管理が流れ (番地の幅)、元 (番地の幅)、元の長さ、先 (番地の幅)、先の長さを詰めて覚える所。
     pub kept: u32,
 }
 
@@ -38,8 +40,18 @@ pub struct Layout {
 pub const fn layout(width: Word) -> Layout {
     match width {
         Word::Narrow => Layout { size: 84, source: 12, given: 16, used: 20, target: 28, room: 32, wrote: 36, flags: 44, kept: 64 },
-        Word::Wide => Layout { size: 124, source: 16, given: 24, used: 28, target: 40, room: 48, wrote: 52, flags: 64, kept: 84 },
+        Word::Wide => Layout { size: 124, source: 16, given: 24, used: 28, target: 40, room: 48, wrote: 52, flags: 64, kept: 92 },
     }
+}
+
+/// 頭の `Layout::kept` に置くバイト。用意した流れと元と先で、`None` (下ろしたあと) は同じ長さの 0。
+///
+/// # 契約
+/// - 後: 流れ、元、元の長さ、先、先の長さを詰めて並べる。番地と流れは番地の幅 @test(prop_the_kept_record_fills_the_reserved_words) @test(sake::guests x64acmuser::the_default_host_matches_windows)
+#[must_use]
+pub fn kept(width: Word, prepared: Option<(u32, Buffers)>) -> Vec<u8> {
+    let (handle, now) = prepared.absent(Absent::Unset, (0, Buffers { source: 0, given: 0, target: 0, room: 0 }));
+    Record::new(width).pointer(handle).pointer(now.source).dword(now.given).pointer(now.target).dword(now.room).bytes()
 }
 
 impl Layout {

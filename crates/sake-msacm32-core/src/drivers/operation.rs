@@ -24,7 +24,7 @@ pub enum Operation {
         /// 他の駆動部。
         others: Vec<Whom>,
         /// HACMDRIVERID を書く先。
-        out: u32,
+        out: HandleOut,
         /// 関数の文字の種類。
         kind: Text,
     },

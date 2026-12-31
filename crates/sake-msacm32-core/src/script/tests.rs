@@ -1,9 +1,10 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::{Answer, Param, Script, Shown, Stop, Values, Want, Whom, block, with_word, word};
 
 fn whom() -> Whom {
-    Whom { procedure: 1, module: 2, owner: 3, instance: 4 }
+    Whom { procedure: 1, module: 2, owner: 3, instance: 4, width: Word::Narrow }
 }
 
 proptest! {

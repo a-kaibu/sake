@@ -10374,6 +10374,13 @@ about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAdd
 golden = true
 
 [[guest]]
+name = "x64acmuser"
+about = "アプリが足した音の圧縮の駆動部に届く構造体の x64 の形を測るゲスト (`guest/x64acmuser.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "crtexcept"
 about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
 golden = true

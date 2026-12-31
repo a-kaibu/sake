@@ -75,9 +75,9 @@ pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size,
 /// - 拒む: 既定のコードページに直せない文字列なら `None`
 /// - 後: 語と HICON はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(prop_the_descriptions_have_their_sizes) @test(sake::guests acmuser::the_default_host_matches_windows)
 #[must_use]
-pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
+pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Text, width: Word) -> Option<Vec<u8>> {
     if kind == Text::Wide {
         return Some(block);
     }
-    narrowed(code_page, &block, Fields { words: 40, rooms: &ROOMS })
+    narrowed(code_page, &block, Fields { words: host_len(head(width)), rooms: &ROOMS })
 }

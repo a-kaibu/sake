@@ -1,5 +1,6 @@
 //! 状態の型の性質。
 
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::handles::{Handles, Head, Pair, Pick, Want, id};
@@ -13,7 +14,7 @@ proptest! {
     #[test]
     fn prop_the_largest_size_of_a_known_tag(sizes in proptest::collection::vec((0_u32..4, 0_u32..100), 0..6), asked in 0_u32..4) {
         let tags: Vec<Tag> = sizes.iter().map(|&(tag, size)| Tag { tag, size }).collect();
-        let added = Added { whom: Whom { procedure: 0, module: 0, owner: 0, instance: 0 }, global: false, support: 0, tags };
+        let added = Added { whom: Whom { procedure: 0, module: 0, owner: 0, instance: 0, width: Word::Narrow }, global: false, support: 0, tags };
         let known = sizes.iter().filter(|(tag, _)| *tag == asked).map(|(_, size)| *size).max();
         prop_assert_eq!(added.handles(asked), known.is_some());
         prop_assert_eq!(added.size(Some(asked)), known);
@@ -25,7 +26,7 @@ proptest! {
 type Model = Vec<(u32, bool, u32)>;
 
 fn whom_of(serial: u32) -> Whom {
-    Whom { procedure: serial, module: serial, owner: 0, instance: serial }
+    Whom { procedure: serial, module: serial, owner: 0, instance: serial, width: Word::Narrow }
 }
 
 fn serials(model: &Model, global: bool) -> Vec<u32> {

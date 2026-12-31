@@ -26,6 +26,7 @@ pub mod metrics;
 pub mod opening;
 pub mod pcm;
 mod reading;
+pub mod record;
 pub mod script;
 pub mod state;
 pub mod streams;

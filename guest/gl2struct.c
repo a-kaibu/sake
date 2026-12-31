@@ -43,6 +43,19 @@ static const char *const COPIES[] = {
     BUILT "    Tone kept = both.two;\n    kept.color.b += 0.25;\n    both.two = kept;\n" SHOWN,
 };
 
+/* 構造体を引数と答えにする関数の組。 */
+#define FUNCS TYPES "uniform Tone given;\n" \
+    "Tone halved(Tone t) { t.color *= 0.5; return t; }\n" \
+    "Pair both(in Tone a, Tone b) { return Pair(a, b); }\n" \
+    "void swapped(inout Pair p) { Tone kept = p.one; p.one = p.two; p.two = kept; }\n" \
+    "void made(out Tone t, float amount) { t = Tone(vec3(amount), amount); }\n" \
+    "float total(Tone t) { return t.color.r + t.amount; }\n"
+static const char *const CALLS[] = {
+    FUNCS "void main() { Tone a = halved(base); Pair p = both(a, Tone(vec3(first), 0.5)); swapped(p); gl_FragColor = vec4(p.one.color.b, p.two.color.b, total(p.one), 1.0); }\n",
+    FUNCS "void main() { Tone a; made(a, first); halved(a); gl_FragColor = vec4(total(a), a.color.g * 0.5, total(Tone(a.color, 0.25)), 1.0); }\n",
+    FUNCS "void main() { Tone a; a = halved(given); gl_FragColor = vec4(a.color, total(a)); }\n",
+};
+
 /* 使う欄の違う、構造体の一様変数の組。 */
 static const char *const PARTS[] = {
     "struct S { float a; float b[4]; vec2 c; };\nuniform S one;\nuniform S two;\nuniform float alone;\nvoid main() { gl_FragColor = vec4(one.b[1]); }\n",
@@ -191,6 +204,15 @@ void entry(void) {
             use_program(program);
             uniform1f(location_of(program, "first"), 0.375f);
             pixel("copy");
+        }
+        for (i = 0; i < (int)(sizeof CALLS / sizeof CALLS[0]); i++) {
+            program = built(PLACED, CALLS[i]);
+            list(program);
+            use_program(program);
+            uniform1f(location_of(program, "first"), 0.375f);
+            uniform3f(location_of(program, "given.color"), 1.0f, 0.5f, 0.25f);
+            uniform1f(location_of(program, "given.amount"), 0.25f);
+            pixel("call");
         }
         for (i = 0; i < (int)(sizeof PARTS / sizeof PARTS[0]); i++) {
             list(built(PLACED, PARTS[i]));
