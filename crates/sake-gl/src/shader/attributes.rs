@@ -7,6 +7,22 @@ use super::{Object, Program, Shaders};
 use crate::error::GlError;
 use crate::state::MOST_ATTRIBUTES;
 
+/// `from` 以上で、`taken` を避けて `width` 個の場所が続く一番小さい場所。
+fn free(taken: &[core::ops::Range<u32>], width: u32, from: u32) -> Option<u32> {
+    let mut start = from;
+    while start.saturating_add(width) <= MOST_ATTRIBUTES {
+        let mut clear = true;
+        for used in taken {
+            clear &= start.saturating_add(width) <= used.start || start >= used.end;
+        }
+        if clear {
+            return Some(start);
+        }
+        start = start.saturating_add(1);
+    }
+    None
+}
+
 /// 頂点の入力 `names` の属性の場所。組み込みの入力は場所が無い。行列は列の数だけ同じ名前が並び、続きの場所を使う。`bindings`
 /// で決めた名前はその場所から。他は列の多い順 (同じなら並びの順) に、空きが続く一番小さい場所。`gl_Vertex` を使う段
 /// (`positioned`) では 0 を飛ばす。決めた場所どうしは重なってよい。場所が足りなければ無い (guest/gl2matattr.golden)。
@@ -36,13 +52,16 @@ pub(super) fn located(names: &[Vec<u8>], bindings: &BTreeMap<Vec<u8>, u32>, posi
             *place = Some(bound);
         }
     }
-    let mut free: Vec<(&(&[u8], u32), &mut Option<u32>)> = groups.iter().zip(&mut first).filter(|((name, _), place)| !builtin(name) && place.is_none()).collect();
-    free.sort_by_key(|((_, width), _)| core::cmp::Reverse(*width));
-    for (&(_, width), place) in free {
-        let fits = |start: &u32| taken.iter().all(|used| start.saturating_add(width) <= used.start || *start >= used.end);
-        let start = (u32::from(positioned)..MOST_ATTRIBUTES).take_while(|start| start.saturating_add(width) <= MOST_ATTRIBUTES).find(fits)?;
-        taken.push(start..start.saturating_add(width));
-        *place = Some(start);
+    // 行列は最大 4 列なので、列の多い順に場所を配る。
+    for columns in [4, 3, 2, 1] {
+        for (&(name, width), place) in groups.iter().zip(&mut first) {
+            if width != columns || builtin(name) || place.is_some() {
+                continue;
+            }
+            let start = free(&taken, width, u32::from(positioned))?;
+            taken.push(start..start.saturating_add(width));
+            *place = Some(start);
+        }
     }
     Some(groups.iter().zip(first).flat_map(|(&(_, width), start)| (0..width).map(move |column| start.map(|start| start.saturating_add(column)))).collect())
 }
