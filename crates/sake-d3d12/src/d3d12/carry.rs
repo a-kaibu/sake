@@ -92,6 +92,7 @@ impl Carry<D3d12> for Asked {
 
     fn received(arrived: Arrived<'_>) -> Result<Replied, End> {
         match arrived {
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Returned(result, contents) => Ok(Replied::Returned(result, contents.to_vec())),
             Arrived::Woken(_) => late(),
         }

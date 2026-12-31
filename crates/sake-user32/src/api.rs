@@ -1,5 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use sake::win::step::MessageAnswer;
 use sake_num::Clamped;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
@@ -291,6 +292,6 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
 /// 壊し始め、壊し終えたら TRUE を返す。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    super::destroy::begin_destroy(ctx, hwnd.0, TRUE)
+    super::destroy::begin_destroy(ctx, hwnd.0, MessageAnswer::short(TRUE))
 }
 

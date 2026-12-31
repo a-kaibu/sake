@@ -8,7 +8,7 @@ use sake_kernel32_core::codepage::CodePage;
 use sake_text::Wide;
 use sake_winapi::args::{FromArg, Hwnd};
 use sake_winapi::portable::MessageLparam;
-use sake_winapi::step::{Operation, Step};
+use sake_winapi::step::{MessageAnswer, Operation, Step};
 
 use super::{Act, EndDialog, Ending, Session};
 use crate::dialog::state::{Dialogs, Modal, Mode};
@@ -90,7 +90,7 @@ proptest! {
             enables.push(sequence.acts.contains(&Act::Undisable(owner)));
             prop_assert_eq!(sequence.acts.contains(&Act::Activate(owner)), visible && enables.len() == 1);
         }
-        prop_assert_eq!(session.modal.ended, Some(second));
+        prop_assert_eq!(session.modal.ended, Some(MessageAnswer(MessageLparam::from_arg(second).0).halves()));
         prop_assert_eq!(enables, vec![true, false]);
     }
 }

@@ -65,7 +65,7 @@ impl<D: DllState> Carry<D> for Wait {
     fn received(arrived: Arrived<'_>) -> Result<Woken, End> {
         match arrived {
             Arrived::Woken(woken) => Ok(woken),
-            Arrived::Returned(..) => Err(state("待ちの続きに、手続きの戻りが届いた")),
+            Arrived::Returned(..) | Arrived::Long(..) => Err(state("待ちの続きに、手続きの戻りが届いた")),
         }
     }
 }

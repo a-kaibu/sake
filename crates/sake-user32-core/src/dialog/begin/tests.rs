@@ -73,7 +73,7 @@ proptest! {
     #[test]
     fn an_ended_box_only_changes_the_ui_state(value in any::<u32>()) {
         let mut fake = stopping(1)?;
-        fake.modal.ended = Some(value);
+        fake.modal.ended = Some(sake_winapi::step::Halves { low: value, high: 0 });
         prop_assert_eq!(failed(after_init(&mut fake, DIALOG, 1))?, AfterInit::Ended);
     }
 }
