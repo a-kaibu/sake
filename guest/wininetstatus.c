@@ -40,16 +40,32 @@ static void *seen[64];
 static DWORD seen_used;
 static int wide_strings;
 
+/* 閉じた番号は次のハンドルに使う (Windows は閉じたハンドルの値を使い回す)。 */
 static void name(void *handle) {
     DWORD i = 0;
     while (i < seen_used && seen[i] != handle) {
         i++;
     }
-    if (i == seen_used && seen_used < 64) {
-        seen[seen_used++] = handle;
+    if (i == seen_used) {
+        i = 0;
+        while (i < seen_used && seen[i] != NULL) {
+            i++;
+        }
+        if (i == seen_used && seen_used < 64) {
+            seen_used++;
+        }
+        seen[i] = handle;
     }
     add('h');
     add_number(i + 1);
+}
+
+static void forget(void *handle) {
+    for (DWORD i = 0; i < seen_used; i++) {
+        if (seen[i] == handle) {
+            seen[i] = NULL;
+        }
+    }
 }
 
 /* 知らせの中身: ハンドル (60・70)、数 (31・41・320・321・327)、文字 (10・11・20・21・110)。 */
@@ -67,7 +83,7 @@ static void WINAPI told(void *handle, DWORD context, DWORD status, void *info, D
         if (status == 60 || status == 70) {
             name(*(void **)info);
         } else if (status == 10 || status == 11 || status == 20 || status == 21 || status == 110) {
-            add_bytes((const char *)info, wide_strings ? length * 2 : length);
+            add_bytes((const char *)info, wide_strings && (status == 10 || status == 110) ? length * 2 : length);
         } else {
             for (DWORD i = 0; i < length / 4; i++) {
                 add_number(((const DWORD *)info)[i]);
@@ -76,6 +92,9 @@ static void WINAPI told(void *handle, DWORD context, DWORD status, void *info, D
         }
     }
     finish();
+    if (status == 70) {
+        forget(handle);
+    }
 }
 
 static const char *answer_of(const char *path) {

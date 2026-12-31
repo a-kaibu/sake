@@ -74,6 +74,9 @@ pub enum Event {
 enum Info {
     None,
     Handle(u32),
+    /// W の手続きには UTF-16 で渡す名前と URL。
+    Name(Vec<u8>),
+    /// どちらの手続きにも ANSI で渡す番地の文字。
     Text(Vec<u8>),
     Number(u32),
     Words(Vec<u32>),
@@ -105,7 +108,8 @@ impl Event {
 
     fn info(&self) -> Info {
         match self {
-            Self::Resolving(text) | Self::Resolved(text) | Self::Connecting(text) | Self::Connected(text) | Self::Redirect(text) => Info::Text(text.clone()),
+            Self::Resolving(text) | Self::Redirect(text) => Info::Name(text.clone()),
+            Self::Resolved(text) | Self::Connecting(text) | Self::Connected(text) => Info::Text(text.clone()),
             Self::Sent(count) | Self::Received(count) => Info::Number(*count),
             Self::Created(handle) | Self::HandleClosing(handle) => Info::Handle(*handle),
             Self::CookiesSent(count) => Info::Words(vec![*count, 0, 0]),
@@ -131,8 +135,8 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// 番地の幅が `word` のプログラムの手続きの呼び出し `(ハンドル, 呼び出し側の値, 番号, 中身, 長さ)`。文字は UTF-16 の手続きには
-    /// UTF-16 にして、長さは文字の数 (終わりの 0 を含む)。
+    /// 番地の幅が `word` のプログラムの手続きの呼び出し `(ハンドル, 呼び出し側の値, 番号, 中身, 長さ)`。引く名前と移り先の URL は
+    /// UTF-16 の手続きには UTF-16 にして、長さは終わりの 0 を除く文字の数。他の文字は終わりの 0 を含むバイト数の ANSI。
     ///
     /// # 契約
     /// - 後: 中身の無い知らせは番地 0 と長さ 0、他は中身とその長さを渡す @test(a_notice_is_laid_out_for_the_program)
@@ -150,12 +154,14 @@ impl Notice {
                 let length = counted(bytes.len());
                 (Some(bytes), length)
             }
-            Info::Text(text) if self.callback.wide => {
-                let units: Vec<u16> = String::from_utf8_lossy(&text).encode_utf16().chain([0]).collect();
+            Info::Name(text) if self.callback.wide => {
+                let mut units: Vec<u16> = String::from_utf8_lossy(&text).encode_utf16().collect();
+                // 長さは終わりの 0 を数えない
                 let length = counted(units.len());
+                units.push(0);
                 (Some(units.iter().flat_map(|unit| unit.to_le_bytes()).collect()), length)
             }
-            Info::Text(mut text) => {
+            Info::Name(mut text) | Info::Text(mut text) => {
                 text.push(0);
                 let length = counted(text.len());
                 (Some(text), length)
@@ -226,7 +232,7 @@ fn set(state: Wire<'_>, handle: Hinternet, callback: Ptr, wide: bool) -> Result<
     // 4 GiB より上の手続きを持つプログラムは無い
     let Some(target) = callback.near() else { return Err(case(WininetCase::HighCallback)) };
     Ok(match state.handles.set_callback(handle.0, Status { target: target.get(), wide }) {
-        Some(before) => Answer::new(before),
+        Some(before) => Answer::fail(WinError::SUCCESS, before),
         None => Answer::fail(WinError::INVALID_HANDLE, INVALID_CALLBACK),
     })
 }

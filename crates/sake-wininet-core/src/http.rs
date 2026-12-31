@@ -220,19 +220,21 @@ impl Handles {
         children
     }
 
-    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。閉じる知らせは子から順に溜める。
+    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。閉じる知らせは、子を作った順に、親より先に溜める。
     ///
     /// # 契約
     /// - 後: `handle` の下の木は残らず、他は変わらない @test(handles_form_a_tree)
     fn close(&mut self, handle: u32) -> Option<Vec<u32>> {
         self.entries.get(&handle)?;
-        let mut gone = vec![handle];
-        let mut checked = 0;
-        while let Some(&parent) = gone.get(checked) {
-            checked = checked.saturating_add(1);
-            gone.append(&mut self.children(parent));
+        // 子を作った順に閉じてから親 (後ろから並べた行きがけ順を返す)
+        let mut gone = Vec::new();
+        let mut waiting = vec![handle];
+        while let Some(next) = waiting.pop() {
+            gone.push(next);
+            waiting.append(&mut self.children(next));
         }
-        for &closed in gone.iter().rev() {
+        gone.reverse();
+        for &closed in &gone {
             // InternetOpenUrl の作った接続は呼んだ側に見せない
             if !matches!(self.entries.get(&closed), Some(Entry { node: Node::Connect { owned: true, .. }, .. })) {
                 self.tell(closed, status::Event::HandleClosing(closed));

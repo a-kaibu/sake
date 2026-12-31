@@ -1,6 +1,6 @@
 bind=0 listen=0
 == set
-before=0
+before=0!0
 same=1
 bad=ffffffff!6
 == connect
@@ -22,6 +22,176 @@ body=
 hello
   cb=46 h3 context=22 length=4 h3
 == again
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5b,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 2b,
+send=1
+body=
+hello
+  cb=46 h3 context=22 length=4 h3
+== redirect
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5e,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 3f,
+  cb=6e h3 context=22 length=1d http://127.0.0.1:38888/after\0
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 76,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 48,
+send=1
+body=
+after
+  cb=46 h3 context=22 length=4 h3
+== redirect cached
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 45,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 3f,
+  cb=6e h3 context=22 length=1d http://127.0.0.1:38888/after\0
+send=1
+body=
+after
+  cb=46 h3 context=22 length=4 h3
+== redirect absolute
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5c,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 52,
+  cb=6e h3 context=22 length=1e http://127.0.0.1:38888/after2\0
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 77,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 48,
+send=1
+body=
+after
+  cb=46 h3 context=22 length=4 h3
+== drop
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5d,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 2a,
+send=1
+body=
+once
+  cb=46 h3 context=22 length=4 h3
+== after drop
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=14 h3 context=22 length=a 127.0.0.1\0
+  cb=15 h3 context=22 length=a 127.0.0.1\0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5b,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 2b,
+send=1
+body=
+hello
+  cb=46 h3 context=22 length=4 h3
+== close
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5e,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 3c,
+  cb=32 h3 context=22 length=0
+  cb=33 h3 context=22 length=0
+send=1
+body=
+bye
+  cb=46 h3 context=22 length=4 h3
+== post
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=14 h3 context=22 length=a 127.0.0.1\0
+  cb=15 h3 context=22 length=a 127.0.0.1\0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 74,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 2b,
+send=1
+body=
+hello
+  cb=46 h3 context=22 length=4 h3
+== head
+  cb=3c h2 context=22 length=4 h3
+request=1
+  cb=50 h3 context=22 length=0
+  cb=1e h3 context=22 length=0
+  cb=1f h3 context=22 length=4 5e,
+  cb=28 h3 context=22 length=0
+  cb=29 h3 context=22 length=4 26,
+send=1
+body=
+  cb=46 h3 context=22 length=4 h3
+== auth
+  cb=3c h1 context=12 length=4 h3
+  cb=3c h3 context=22 length=4 h4
+request=1
+  cb=50 h4 context=22 length=0
+  cb=1e h4 context=22 length=0
+  cb=1f h4 context=22 length=4 5d,
+  cb=28 h4 context=22 length=0
+  cb=29 h4 context=22 length=4 4f,
+  cb=50 h4 context=22 length=0
+  cb=1e h4 context=22 length=0
+  cb=1f h4 context=22 length=4 90,
+  cb=28 h4 context=22 length=0
+  cb=29 h4 context=22 length=4 4f,
+send=1
+body=
+no
+  cb=46 h4 context=22 length=4 h4
+  cb=46 h3 context=12 length=4 h3
+== url
+  cb=3c h1 context=44 length=4 h3
+  cb=50 h3 context=44 length=0
+  cb=1e h3 context=44 length=0
+  cb=1f h3 context=44 length=4 5b,
+  cb=28 h3 context=44 length=0
+  cb=29 h3 context=44 length=4 2b,
+open=1
+body=
+hello
+  cb=46 h3 context=44 length=4 h3
+== bad host
+  cb=3c h1 context=45 length=4 h3
+  cb=50 h3 context=45 length=0
+  cb=a h3 context=45 length=13 nosuchhost.invalid\0
+  cb=46 h3 context=45 length=4 h3
+open=0!2ee7
+== no context
+  cb=3c h2 context=11 length=4 h3
+request=1
+send=1
+body=
+hello
+== no callback
+set=1
+== kept
   cb=3c h2 context=22 length=4 h4
 request=1
   cb=50 h4 context=22 length=0
@@ -33,235 +203,64 @@ send=1
 body=
 hello
   cb=46 h4 context=22 length=4 h4
-== redirect
-  cb=3c h2 context=22 length=4 h5
-request=1
-  cb=50 h5 context=22 length=0
-  cb=1e h5 context=22 length=0
-  cb=1f h5 context=22 length=4 5e,
-  cb=28 h5 context=22 length=0
-  cb=29 h5 context=22 length=4 3f,
-  cb=6e h5 context=22 length=1d http://127.0.0.1:38888/after\0
-  cb=50 h5 context=22 length=0
-  cb=1e h5 context=22 length=0
-  cb=1f h5 context=22 length=4 76,
-  cb=28 h5 context=22 length=0
-  cb=29 h5 context=22 length=4 48,
-send=1
-body=
-after
-  cb=46 h5 context=22 length=4 h5
-== redirect cached
-  cb=3c h2 context=22 length=4 h6
-request=1
-  cb=50 h6 context=22 length=0
-  cb=1e h6 context=22 length=0
-  cb=1f h6 context=22 length=4 45,
-  cb=28 h6 context=22 length=0
-  cb=29 h6 context=22 length=4 3f,
-  cb=6e h6 context=22 length=1d http://127.0.0.1:38888/after\0
-  cb=147 h6 context=22 length=10 1,0,0,0,
-send=1
-body=
-after
-  cb=46 h6 context=22 length=4 h6
-== redirect absolute
-  cb=3c h2 context=22 length=4 h7
-request=1
-  cb=50 h7 context=22 length=0
-  cb=1e h7 context=22 length=0
-  cb=1f h7 context=22 length=4 5c,
-  cb=28 h7 context=22 length=0
-  cb=29 h7 context=22 length=4 52,
-  cb=6e h7 context=22 length=1e http://127.0.0.1:38888/after2\0
-  cb=50 h7 context=22 length=0
-  cb=1e h7 context=22 length=0
-  cb=1f h7 context=22 length=4 77,
-  cb=28 h7 context=22 length=0
-  cb=29 h7 context=22 length=4 48,
-send=1
-body=
-after
-  cb=46 h7 context=22 length=4 h7
-== drop
-  cb=3c h2 context=22 length=4 h8
-request=1
-  cb=50 h8 context=22 length=0
-  cb=1e h8 context=22 length=0
-  cb=1f h8 context=22 length=4 5d,
-  cb=28 h8 context=22 length=0
-  cb=29 h8 context=22 length=4 2a,
-send=1
-body=
-once
-  cb=46 h8 context=22 length=4 h8
-== after drop
-  cb=3c h2 context=22 length=4 h9
-request=1
-  cb=50 h9 context=22 length=0
-  cb=14 h9 context=22 length=a 127.0.0.1\0
-  cb=15 h9 context=22 length=a 127.0.0.1\0
-  cb=1e h9 context=22 length=0
-  cb=1f h9 context=22 length=4 5b,
-  cb=28 h9 context=22 length=0
-  cb=29 h9 context=22 length=4 2b,
-send=1
-body=
-hello
-  cb=46 h9 context=22 length=4 h9
-== close
-  cb=3c h2 context=22 length=4 ha
-request=1
-  cb=50 ha context=22 length=0
-  cb=1e ha context=22 length=0
-  cb=1f ha context=22 length=4 5e,
-  cb=28 ha context=22 length=0
-  cb=29 ha context=22 length=4 3c,
-  cb=32 ha context=22 length=0
-  cb=33 ha context=22 length=0
-send=1
-body=
-bye
-  cb=46 ha context=22 length=4 ha
-== post
-  cb=3c h2 context=22 length=4 hb
-request=1
-  cb=50 hb context=22 length=0
-  cb=14 hb context=22 length=a 127.0.0.1\0
-  cb=15 hb context=22 length=a 127.0.0.1\0
-  cb=1e hb context=22 length=0
-  cb=1f hb context=22 length=4 74,
-  cb=28 hb context=22 length=0
-  cb=29 hb context=22 length=4 2b,
-send=1
-body=
-hello
-  cb=46 hb context=22 length=4 hb
-== head
-  cb=3c h2 context=22 length=4 hc
-request=1
-  cb=50 hc context=22 length=0
-  cb=1e hc context=22 length=0
-  cb=1f hc context=22 length=4 5e,
-  cb=28 hc context=22 length=0
-  cb=29 hc context=22 length=4 26,
-send=1
-body=
-  cb=46 hc context=22 length=4 hc
-== auth
-  cb=3c h1 context=12 length=4 hd
-  cb=3c hd context=22 length=4 he
-request=1
-  cb=50 he context=22 length=0
-  cb=1e he context=22 length=0
-  cb=1f he context=22 length=4 5d,
-  cb=28 he context=22 length=0
-  cb=29 he context=22 length=4 4f,
-  cb=50 he context=22 length=0
-  cb=1e he context=22 length=0
-  cb=1f he context=22 length=4 90,
-  cb=28 he context=22 length=0
-  cb=29 he context=22 length=4 4f,
-send=1
-body=
-no
-  cb=46 he context=22 length=4 he
-  cb=46 hd context=12 length=4 hd
-== url
-  cb=3c h1 context=44 length=4 hf
-  cb=50 hf context=44 length=0
-  cb=1e hf context=44 length=0
-  cb=1f hf context=44 length=4 5b,
-  cb=28 hf context=44 length=0
-  cb=29 hf context=44 length=4 2b,
-open=1
-body=
-hello
-  cb=46 hf context=44 length=4 hf
-== bad host
-  cb=3c h1 context=45 length=4 h10
-  cb=50 h10 context=45 length=0
-  cb=a h10 context=45 length=13 nosuchhost.invalid\0
-  cb=46 h10 context=45 length=4 h10
-open=0!2ee7
-== no context
-  cb=3c h2 context=11 length=4 h11
-request=1
-send=1
-body=
-hello
-== no callback
-set=1
-== kept
-  cb=3c h2 context=22 length=4 h12
-request=1
-  cb=50 h12 context=22 length=0
-  cb=1e h12 context=22 length=0
-  cb=1f h12 context=22 length=4 5b,
-  cb=28 h12 context=22 length=0
-  cb=29 h12 context=22 length=4 2b,
-send=1
-body=
-hello
-  cb=46 h12 context=22 length=4 h12
 == none
 request=1
 send=1
 body=
 hello
 == cookies
-  cb=3c h1 context=14 length=4 h13
+  cb=3c h1 context=14 length=4 h4
 == set cookie
-  cb=3c h13 context=22 length=4 h14
+  cb=3c h4 context=22 length=4 h5
 request=1
-  cb=50 h14 context=22 length=0
-  cb=a h14 context=22 length=a localhost\0
-  cb=b h14 context=22 length=6 [::1]\0
-  cb=14 h14 context=22 length=6 [::1]\0
-  cb=14 h14 context=22 length=a 127.0.0.1\0
-  cb=15 h14 context=22 length=a 127.0.0.1\0
-  cb=1e h14 context=22 length=0
-  cb=1f h14 context=22 length=4 63,
-  cb=28 h14 context=22 length=0
-  cb=29 h14 context=22 length=4 71,
-  cb=141 h14 context=22 length=1c 1,1,2,0,0,0,0,
+  cb=50 h5 context=22 length=0
+  cb=a h5 context=22 length=a localhost\0
+  cb=b h5 context=22 length=6 [::1]\0
+  cb=14 h5 context=22 length=6 [::1]\0
+  cb=14 h5 context=22 length=a 127.0.0.1\0
+  cb=15 h5 context=22 length=a 127.0.0.1\0
+  cb=1e h5 context=22 length=0
+  cb=1f h5 context=22 length=4 63,
+  cb=28 h5 context=22 length=0
+  cb=29 h5 context=22 length=4 71,
+  cb=141 h5 context=22 length=1c 1,1,2,0,0,0,0,
 send=1
 body=
 ok
-  cb=46 h14 context=22 length=4 h14
+  cb=46 h5 context=22 length=4 h5
 == send cookie
-  cb=3c h13 context=22 length=4 h15
+  cb=3c h4 context=22 length=4 h5
 request=1
-  cb=50 h15 context=22 length=0
-  cb=140 h15 context=22 length=c 2,0,0,
-  cb=1e h15 context=22 length=0
-  cb=1f h15 context=22 length=4 75,
-  cb=28 h15 context=22 length=0
-  cb=29 h15 context=22 length=4 2b,
+  cb=50 h5 context=22 length=0
+  cb=140 h5 context=22 length=c 2,0,0,
+  cb=1e h5 context=22 length=0
+  cb=1f h5 context=22 length=4 75,
+  cb=28 h5 context=22 length=0
+  cb=29 h5 context=22 length=4 2b,
 send=1
 body=
 hello
-  cb=46 h15 context=22 length=4 h15
-  cb=46 h13 context=14 length=4 h13
+  cb=46 h5 context=22 length=4 h5
+  cb=46 h4 context=14 length=4 h4
 == close parent
-  cb=3c h1 context=15 length=4 h16
-  cb=3c h16 context=31 length=4 h17
+  cb=3c h1 context=15 length=4 h4
+  cb=3c h4 context=31 length=4 h5
 request=1
-  cb=3c h16 context=32 length=4 h18
+  cb=3c h4 context=32 length=4 h6
 request=1
-  cb=46 h18 context=32 length=4 h18
-  cb=46 h17 context=31 length=4 h17
-  cb=46 h16 context=15 length=4 h16
+  cb=46 h5 context=31 length=4 h5
+  cb=46 h6 context=32 length=4 h6
+  cb=46 h4 context=15 length=4 h4
 close=1
 == wide
-  cb=3c h19 context=16 length=4 h1a
+  cb=3c h4 context=16 length=4 h5
 == wide refused
-  cb=3c h1a context=22 length=4 h1b
+  cb=3c h5 context=22 length=4 h6
 request=1
-  cb=50 h1b context=22 length=0
-  cb=a h1b context=22 length=a 1\02\07\0.\00\0.\00\0.\02\0\0\0
-  cb=b h1b context=22 length=a 1\02\07\0.\00\0.\00\0.\02\0\0\0
-  cb=14 h1b context=22 length=a 1\02\07\0.\00\0.\00\0.\02\0\0\0
+  cb=50 h6 context=22 length=0
+  cb=a h6 context=22 length=9 1\02\07\0.\00\0.\00\0.\02\0
+  cb=b h6 context=22 length=a 127.0.0.2\0
+  cb=14 h6 context=22 length=a 127.0.0.2\0
 send=0!2efd
-  cb=46 h1b context=22 length=4 h1b
-  cb=46 h1a context=16 length=4 h1a
+  cb=46 h6 context=22 length=4 h6
+  cb=46 h5 context=16 length=4 h5

@@ -197,8 +197,8 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
                 state.wire.handles.tell(request, Event::CookiesSent(count));
             }
         }
-        Lookup::Serve(..) => state.wire.handles.tell(request, Event::FromCache),
-        Lookup::Miss => {}
+        Lookup::Serve(..) if flags & NO_COOKIES == 0 => state.wire.handles.tell(request, Event::FromCache),
+        Lookup::Serve(..) | Lookup::Miss => {}
     }
     let (report, failure) = match lookup {
         Lookup::Serve(head, body) => {

@@ -26,9 +26,10 @@ proptest! {
         let args = told(&mut handles, wide, Event::Redirect(text.clone().into_bytes()), Word::Narrow).ok_or_else(|| TestCaseError::fail("知らせ"))?;
         let units = text.len().saturating_add(1);
         let bytes = if wide { units.saturating_mul(2) } else { units };
+        let counted = if wide { text.len() } else { units };
         prop_assert_eq!(args.get(2), Some(&Argument::Value(110)));
         prop_assert!(matches!(args.get(3), Some(Argument::Block(block)) if block.len() == bytes));
-        prop_assert_eq!(args.get(4), Some(&Argument::Value(u32::try_from(units).map_err(|_| TestCaseError::fail("長さ"))?)));
+        prop_assert_eq!(args.get(4), Some(&Argument::Value(u32::try_from(counted).map_err(|_| TestCaseError::fail("長さ"))?)));
         let sent = told(&mut handles, wide, Event::Sent(count), Word::Narrow).ok_or_else(|| TestCaseError::fail("知らせ"))?;
         prop_assert_eq!(sent.get(3), Some(&Argument::Block(count.to_le_bytes().to_vec())));
     }
