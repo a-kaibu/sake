@@ -161,4 +161,4 @@ mod job;
 #[cfg(test)]
 mod tests;
 
-pub use job::{Aim, Claim, Claimant, Ending, Raise, Raised};
+pub use job::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};

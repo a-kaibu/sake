@@ -66,7 +66,7 @@ mod tree;
 mod volume;
 mod watched;
 
-pub use terminal::{Aim, Claim, Claimant, Ending, Raise, Raised};
+pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};
 pub use crate::rules::{DirectoryLinks, DirectorySize, Identity, Manner, NewGroup, Reading, Rules, Start};

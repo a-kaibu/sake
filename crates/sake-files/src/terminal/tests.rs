@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_tty_core::{Access as Use, Caller, End, Urgency, Verdict};
 
 use crate::path::{From, Path};
-use crate::terminal::{Aim, Claim, Claimant, Ending, Raise, Raised};
+use crate::terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 use crate::tests::files;
 use crate::{Access, Create, Failure, Identity, LastLink, Open, Process, Refusal, Status};
 
@@ -72,7 +72,9 @@ proptest! {
         let background = Caller { group: session, deaf: false, orphaned: false };
         prop_assert_eq!(files.terminal_verdict(0, Use::Read, background), Verdict::Signal);
         prop_assert_eq!(files.terminal_verdict(1, Use::Read, background), Verdict::Allowed);
-        files.set_foreground(0, session);
+        files.set_foreground(Handover { number: 0, group: session });
+        files.raise_foreground(0, Raise::Interrupt);
+        prop_assert_eq!(files.take_raised(), vec![Raised { aim: Aim::Group(session), signal: Raise::Interrupt }]);
         prop_assert_eq!(files.terminal_verdict(0, Use::Read, background), Verdict::Allowed);
         let child = Process(9999);
         files.fork(child).unwrap();

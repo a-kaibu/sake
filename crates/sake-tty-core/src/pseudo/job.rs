@@ -55,7 +55,7 @@ impl Pseudo {
     /// `controlling` の制御端末にするか、外す。外したら、それまでの持ち主。
     ///
     /// # 契約
-    /// - 後: [`Pseudo::controlling`] は `controlling` @test(sake-tty-core pseudo::tests::the_foreground_group_may_do_anything)
+    /// - 後: [`Pseudo::controlling`] は `controlling` @test(sake-tty-core pseudo::job::tests::the_foreground_group_may_do_anything)
     pub const fn set_controlling(&mut self, controlling: Option<Controlling>) -> Option<Controlling> {
         std::mem::replace(&mut self.controlling, controlling)
     }
@@ -63,7 +63,7 @@ impl Pseudo {
     /// この端末を制御端末にするプロセス (`caller`) が `access` をしてよいか。
     ///
     /// # 契約
-    /// - 後: 前面のグループは何でもできる。後ろのグループは、読みなら無視か親無しで EIO、他は SIGTTIN。書きと変更は無視なら通り、親無しで EIO、他は SIGTTOU @test(sake-tty-core pseudo::tests::the_foreground_group_may_do_anything)
+    /// - 後: 前面のグループは何でもできる。後ろのグループは、読みなら無視か親無しで EIO、他は SIGTTIN。書きと変更は無視なら通り、親無しで EIO、他は SIGTTOU @test(sake-tty-core pseudo::job::tests::the_foreground_group_may_do_anything)
     #[must_use]
     pub const fn check(&self, access: Access, caller: Caller) -> Verdict {
         let Some(controlling) = self.controlling else { return Verdict::Allowed };
@@ -83,3 +83,6 @@ impl Pseudo {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

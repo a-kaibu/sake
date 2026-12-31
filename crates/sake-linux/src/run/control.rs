@@ -176,7 +176,7 @@ impl<M: Machine> Processes<M> {
                     None => failure(Errno::NoProcess),
                     Some(member) if member.session != session => failure(Errno::NotPermitted),
                     Some(_) => {
-                        disk.files.set_foreground(number, group);
+                        disk.files.set_foreground(sake_files::Handover { number, group });
                         0
                     }
                 }

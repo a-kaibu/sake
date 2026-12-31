@@ -67,6 +67,15 @@ pub enum Ending {
     Exited,
 }
 
+/// 端末の前面のグループの替え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handover {
+    /// 端末の番号。
+    pub number: u32,
+    /// 前面にするグループ。
+    pub group: u32,
+}
+
 /// 他のセッションの端末の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Claim {
@@ -111,7 +120,7 @@ impl<S: Store> Files<S> {
     }
 
     /// 端末 `number` の前面のグループを `group` にする。制御端末でなければ何もしない。
-    pub fn set_foreground(&mut self, number: u32, group: u32) {
+    pub fn set_foreground(&mut self, Handover { number, group }: Handover) {
         if let Some(terminal) = self.table.terminals.get_mut(&number)
             && let Some(controlling) = terminal.pseudo.controlling()
         {
