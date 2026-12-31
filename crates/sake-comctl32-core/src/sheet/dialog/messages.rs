@@ -1,5 +1,9 @@
 //! プロパティシートが使うメッセージと様式の番号。
 
+/// PSH_PROPSHEETPAGE。
+pub(super) const PSH_PROPSHEETPAGE: u32 = 0x0008;
+/// PSH_NOAPPLYNOW。
+pub(super) const PSH_NOAPPLYNOW: u32 = 0x0080;
 /// PSH_USECALLBACK。
 pub(super) const PSH_USECALLBACK: u32 = 0x0100;
 /// PSCB_INITIALIZED。

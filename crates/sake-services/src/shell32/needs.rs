@@ -5,7 +5,7 @@ use sake::win::word::Word;
 use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
-use sake::pe::Key;
+use sake::pe::{Key, Resources};
 use sake_kernel32::folders::{Chars, Named};
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
@@ -41,44 +41,39 @@ pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bo
     sake_user32::caption::accept_files(&mut ctx.on::<User>(), hwnd, accept)
 }
 
-/// 実行ファイルの最初のアイコンの組の名前 (資源のディレクトリの無い実行ファイルは `None`)。最初は、名前の組、番号の組の順の先頭
-/// (EnumResourceNames の順)。
+/// 実行ファイル自身の資源の表。資源のディレクトリが無ければ `None`。
 ///
 /// # 契約
-/// - 拒む: 資源はあるがアイコンの組の無い実行ファイルは [`Shell32Case::ExtractIconNone`]
-/// - 後: 最初の組の名前 @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<Option<Key>, Shell32Case>)]
-pub(super) fn first_group(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<Option<Key>, Shell32Case> {
-    const RT_GROUP_ICON: Key = Key::Id(14);
+/// - 後: 読み込んだイメージの資源の表の写し @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
+pub(super) fn own_resources(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<(u32, Resources)> {
     let (_, _, core, _) = ctx.layers();
-    let Ok(Some(resources)) = core.resources_of(core.image_base) else {
-        return Ok(None);
-    };
-    // 名前の組が番号の組より先 (資源の表の並び)。
-    let mut first = None;
-    for ((kind, name), _) in resources.all() {
-        if *kind != RT_GROUP_ICON {
-            continue;
-        }
-        if matches!(name, Key::Name(_)) {
-            first = Some(name);
-            break;
-        }
-        first = first.or(Some(name));
+    let base = core.image_base;
+    match core.resources_of(base) {
+        Ok(Some(resources)) => Some((base, resources.clone())),
+        Ok(None) | Err(_) => None,
     }
-    first.cloned().map(Some).ok_or(Shell32Case::ExtractIconNone)
 }
 
-/// 実行ファイルのアイコンの組 `group` から、共有でないアイコンを作る (user32 のアイコンの表)。
+/// 実行ファイル自身の資源の表のアイコンの組 `name` と、読めていれば描ける面から、共有でないアイコンを作る。
 ///
 /// # 契約
 /// - 拒む: ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
-/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests iconnumbers::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Key) -> Result<u32, Shell32Case>)]
-pub(super) fn icon_of(ctx: &mut Ctx<'_, '_, Shell32>, group: Key) -> Result<u32, Shell32Case> {
+pub(super) fn icon_of(ctx: &mut Ctx<'_, '_, Shell32>, group: Key, planes: Option<[Vec<u8>; 2]>) -> Result<u32, Shell32Case> {
     let (_, desk, core, _) = ctx.layers();
-    sake_user32::picture::extract_resource(&mut desk.user, core.image_base, group).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    sake_user32::picture::extract_resource(&mut desk.user, core.image_base, group, planes).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+}
+
+/// ファイルから取り出した共有でないアイコンを作る。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
+/// - 後: 新しいアイコンのハンドル @test(sake::guests iconnumbers::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
+pub(super) fn file_icon(ctx: &mut Ctx<'_, '_, Shell32>, planes: Option<[Vec<u8>; 2]>) -> Result<u32, Shell32Case> {
+    let (_, desk, _, _) = ctx.layers();
+    sake_user32::picture::extract_file(&mut desk.user, planes).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// ANSI の名前 `name` を読み、今のディレクトリから記憶域の道筋にする。

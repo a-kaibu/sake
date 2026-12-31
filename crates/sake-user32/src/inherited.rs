@@ -29,7 +29,7 @@ pub enum Inherited {
     /// ComboBox。
     Combo(combo::Combo),
     /// SysListView32。
-    List(listview::ListView),
+    List(Box<listview::ListView>),
     /// CreateWindowExW で作り、WM_CREATE の前の comctl32 のコントロール。
     Wide,
 }

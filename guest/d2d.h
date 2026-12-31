@@ -287,6 +287,15 @@ enum {
     D2D_DEVICE_CLEAR_RESOURCES,
 }; /* ID2D1Device */
 
+enum {
+    LIST_QUERY_INTERFACE,
+    LIST_ADD_REF,
+    LIST_RELEASE,
+    LIST_GET_FACTORY,
+    LIST_STREAM,
+    LIST_CLOSE,
+}; /* ID2D1CommandList */
+
 /* インターフェイスの番号 (d2d1.h・d2d1_1.h・d2d1_2.h・d2d1_3.h)。 */
 #define D2D_IID(first) {first, 0x11DC12E2u, 0x1100ED9Fu, 0xF955A043u}
 #define D2D_FACES 25

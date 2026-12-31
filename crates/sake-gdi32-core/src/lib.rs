@@ -58,6 +58,7 @@ pub mod metafile;
 pub mod mono;
 pub mod objects;
 pub mod outline;
+pub mod stockraster;
 pub mod packed;
 pub mod paint;
 pub mod palette;

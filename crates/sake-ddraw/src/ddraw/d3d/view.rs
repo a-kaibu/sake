@@ -10,10 +10,3 @@ use crate::ddraw::Ddraw;
 pub(super) fn viewport<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Viewport, End> {
     ddraw.viewport(this).map_err(|halt| ended(api, halt))
 }
-
-/// [`viewport`] の書き換える形。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Viewport, End>)]
-pub(super) fn viewport_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Viewport, End> {
-    ddraw.viewport_mut(this).map_err(|halt| ended(api, halt))
-}
-

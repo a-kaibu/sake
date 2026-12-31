@@ -23,9 +23,10 @@ impl Targets for D2d1 {
         let Some(Object::Owned(_, Thing::Target(target))) = self.objects.kind_ref(at) else { return None };
         let kind = match target.place {
             Place::Window { kind, .. } | Place::Dc { kind, .. } => Some(kind),
-            Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Wic { .. } => None,
+            Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Wic { .. } => None,
         };
-        Some(Facts { kind, format: target.format, pixels: target.pixels, dots: target.dots })
+        let endless = matches!(target.place, Place::Recording(_));
+        Some(Facts { kind, format: target.format, pixels: target.pixels, dots: target.dots, endless })
     }
 
     fn state(&mut self, at: u32) -> Option<&mut State> {

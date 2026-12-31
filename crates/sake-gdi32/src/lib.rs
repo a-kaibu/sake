@@ -154,7 +154,7 @@ pub struct Gdi {
     pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub system: Vec<text::sysface::FontFile>,
-    /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    /// 点の文字の標準のフォント (プロセスの初めに [`text::rasters::load`] で読む)。
     pub(crate) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
     batches: BTreeMap<ThreadId, u32>,
@@ -194,7 +194,7 @@ impl Gdi {
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
-        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
+        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
         gdi.use_stock_fonts(options.code_page);
         Ok(gdi)
     }

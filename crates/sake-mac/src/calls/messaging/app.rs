@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Class, Named};
 use sake_mac_core::appkit::timers::Timers;
-use sake_mac_core::appkit::fonts::{Font, Srgb};
+use sake_mac_core::appkit::fonts::{Face, Font, Srgb};
 use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Rgb, Screen, Target, Toggle};
 use sake_mac_core::appkit::{Lifecycle, scene};
 use sake_ordered::BTreeMap;
@@ -123,6 +123,8 @@ enum Queued {
     Answer { window: u64, code: u64 },
     /// 色のパネルで選んだ色。
     Picked(Rgb),
+    /// フォントのパネルで選んだ書体。
+    Chose(Face),
 }
 
 /// 動作のセレクタの名前の長さの上限。
@@ -177,6 +179,7 @@ impl App {
             Pressed::Answer { window, code } => self.pressed.push_back(Queued::Answer { window, code }),
             Pressed::Chain { action: Action(selector), sender } => self.pressed.push_back(Queued::Chain { selector, sender }),
             Pressed::Picked(color) => self.pressed.push_back(Queued::Picked(color)),
+            Pressed::Chose(face) => self.pressed.push_back(Queued::Chose(face)),
             Pressed::Focused | Pressed::Nothing => {}
         }
     }

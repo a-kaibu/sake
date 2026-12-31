@@ -1,6 +1,9 @@
 //! 描く画素にテクスチャを貼る (kikizake の opengl の tex-draw-*・tex-open-prim-*・tex-open-more-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::frame::pen::Figure;
+use crate::frame::pen::programmed::Rows;
 use crate::enable::Cap;
 use crate::format::{Depth, Format};
 use crate::frame::indexed;
@@ -11,6 +14,7 @@ use crate::shape::corner::zip;
 use crate::state::Groups;
 use crate::texture::Target;
 use crate::texture::blend::{Blend, Env};
+use crate::texture::direct::Direct;
 use crate::texture::level::{Base, Keep};
 use crate::texture::object::{Grow, Object, Params, Shrink, Wrap};
 use crate::texture::weave::Weave;
@@ -65,6 +69,18 @@ impl Coords {
         Coords::still([s, t, 0.0, 1.0])
     }
 
+    /// この画素から右と上へ `offset` 画素の所の、割る数で割った座標。割る数が 0 なら (0, 0)。
+    ///
+    /// # 契約
+    /// - 後: 変わり方を掛けて足した座標を割った値 @test(sake::guests gl2round::the_default_host_matches_windows)
+    fn divided(&self, [right, above]: [f32; 2]) -> [f32; 2] {
+        let [s, t, q] = [0, 1, 2].map(|part| {
+            let pick = |values: [f32; 3]| values.get(part).copied().absent(Absent::PastEnd, 0.0);
+            pick(self.at) + pick(self.across) * right + pick(self.up) * above
+        });
+        if q == 0.0 { [0.0; 2] } else { [s / q, t / q] }
+    }
+
     /// 大きさ `size` の画像での、一画素あたりの画素の数の二乗。
     ///
     /// # 契約
@@ -82,6 +98,22 @@ impl Coords {
         };
         along(self.across).max(along(self.up)) * 0.25
     }
+}
+
+/// 座標の差 `to - from`。
+fn apart([x, y]: [f32; 2], [left, top]: [f32; 2]) -> [f32; 2] {
+    [x - left, y - top]
+}
+
+/// 貼る画素の所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    /// 窓の列。
+    pub x: u32,
+    /// 窓の行 (下から)。
+    pub y: u32,
+    /// 描く面の高さ。
+    pub height: u32,
 }
 
 /// 32 ビットの面の、整数で計算する速い道。
@@ -128,6 +160,10 @@ pub struct Cloth<'a> {
     fog: [f32; 4],
     /// 混ぜるか。
     blends: bool,
+    /// ドライバーのある機械の標本 (そうでない文脈と、8 ビットで持たない内部形式は `None`)。
+    direct: Option<Direct>,
+    /// 画面に出さないフレームバッファーに描くか (画素の組の行の切り方が変わる)。
+    offscreen: bool,
 }
 
 impl<'a> Cloth<'a> {
@@ -144,7 +180,14 @@ impl<'a> Cloth<'a> {
         let target = Cloth::target(groups);
         let (scales, (object, params)) = (Scales::drawn(format), find(target));
         let fog = zip(groups.fog.color, scales.get(), |color, scale| color * scale);
-        Some(Cloth { weave: Weave::new(object, params)?, env: groups.env, scales, fog, blends: groups.enables.has(Cap::Blend) })
+        let weave = Weave::new(object, params)?;
+        let direct = if groups.exact { weave.direct() } else { None };
+        Some(Cloth { weave, env: groups.env, scales, fog, blends: groups.enables.has(Cap::Blend), direct, offscreen: false })
+    }
+
+    /// 画面に出さない面に描くものにする。
+    pub(crate) const fn onto(&mut self, offscreen: bool) {
+        self.offscreen = offscreen;
     }
 
     /// 今の値 `groups` で貼る種類。
@@ -179,10 +222,12 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない。色を変えない組の画像には霧を掛けない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub(crate) fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
+    pub(crate) fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure, spot: Spot) -> [f32; 4] {
         let looks = self.weave.first().looks();
         let [s, t, q] = coords.at;
-        let texel = if q == 0.0 {
+        let texel = if let Some(direct) = &self.direct {
+            direct.sample(coords.divided([0.0; 2]), self.steps(&coords, spot))
+        } else if q == 0.0 {
             self.weave.sample(0.0, 0.0, 0.0)
         } else {
             let inverse = 1.0 / q;
@@ -196,6 +241,17 @@ impl<'a> Cloth<'a> {
         let Some(left) = left.filter(|_| !self.leaves()) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
         [red, green, blue, alpha]
+    }
+
+    /// 画素 `spot` を含む画素の組の、左上の画素から右と下の隣への座標の差。
+    ///
+    /// # 契約
+    /// - 後: 座標の変わらない画素は差が無い @test(sake::guests gl2round::the_default_host_matches_windows)
+    fn steps(&self, coords: &Coords, Spot { x, y, height }: Spot) -> [[f32; 2]; 2] {
+        let rows = if self.offscreen { Rows::Ascending } else { Rows::Flipped { height } };
+        let ([first, right, below, _], _) = rows.quad(x, y);
+        let [first, right, below] = [first, right, below].map(|offset| coords.divided(offset));
+        [right, below].map(|to| apart(to, first))
     }
 
     /// 多角形を描く速い道。

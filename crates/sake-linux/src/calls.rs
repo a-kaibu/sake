@@ -17,6 +17,7 @@ use sake_process::space::page_down;
 use sake_files::Watch;
 use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
+use sake_linux_core::ipc::msg::Queues;
 use sake_linux_core::clone::{self, Cloning, Refused};
 pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
@@ -59,6 +60,8 @@ mod poll;
 mod privileged;
 mod runtime;
 pub(crate) use runtime::shared_key;
+mod ipc;
+pub use ipc::MessageCall;
 mod signal;
 mod usage;
 mod sleep;
@@ -136,6 +139,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub space: ProcessId,
     /// 全てのプロセスの futex の待ちの列。
     pub futexes: &'a mut Futexes,
+    /// System V の伝文の列。
+    pub queues: &'a mut Queues,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }

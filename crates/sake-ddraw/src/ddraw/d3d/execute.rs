@@ -8,7 +8,7 @@ use sake::win::kernel32::vm::ended;
 use sake::guest::{PageLen, Va};
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Flags, Number, ValueType};
+use sake::win::args::{ComObject, Flags};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::execute::calls::DESC_SIZE;
 use sake_ddraw_core::execute::{Data, Parts, Run, Step, run, vertex_count};
@@ -16,7 +16,7 @@ use sake_ddraw_core::tracking::holds;
 
 use super::any_device7;
 use super::draw::draw_bytes;
-use super::early::{any_early, any_early_mut, set_render_state_early};
+use super::early::{any_early, any_early_mut, set_state};
 use super::early_draw::ready_with;
 use super::view::viewport;
 use crate::ddraw::api::{DD_OK, read_in, read_words, write_out};
@@ -101,7 +101,7 @@ pub(in crate::ddraw) fn execute(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view
     let [x, y, width, height] = area;
     for step in done.steps {
         let answer = match step {
-            Step::State(index, value) => set_render_state_early(ctx, (ComObject(core), ValueType(index), Number(value)))?,
+            Step::State(index, value) => Reply::Return(set_state(ctx, core, (index, value))?),
             Step::Draw { kind, bytes, .. } => {
                 if ready_with(ctx.dll_mut(), API, core, view.0, TLVERTEX, UNTRACKED)?.is_some() {
                     return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));

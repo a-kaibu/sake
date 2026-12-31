@@ -6,6 +6,7 @@ use sake_winapi::step::Halt;
 
 use crate::cases::DdrawCase;
 use crate::device7::broken;
+use crate::devices::DeviceFace;
 use crate::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
 use crate::held::Device;
 use crate::objects::{Kind, Table};
@@ -34,6 +35,18 @@ pub enum Face {
         core: u32,
         /// 版。
         version: MaterialVersion,
+    },
+    /// 面の IDirectDrawGammaControl。
+    Gamma {
+        /// 面の本体。
+        core: u32,
+    },
+    /// Direct3D 6 までの装置の、作った版でないインターフェイス。参照は本体が数える。
+    Device {
+        /// 装置の本体。
+        core: u32,
+        /// インターフェイス。
+        face: DeviceFace,
     },
     /// DirectDraw の IDirectDraw。
     Draw {
@@ -98,6 +111,8 @@ impl Table {
                 let material = self.material(core)?;
                 if version == material.version { Some(core) } else { material.faces.find(version) }
             }
+            Face::Gamma { core } => self.surface(core)?.gamma.face,
+            Face::Device { core, face } => self.early(core)?.faces.find(face),
             Face::Draw { core, version } => self.draw_body(core)?.faces.find(core, version),
             Face::Direct3d { draw, version } => self.draw_body(draw)?.d3d.find(version),
         })
@@ -113,6 +128,15 @@ impl Table {
             Face::Surface { core, version } => {
                 self.insert_unlent(at, Kind::SurfaceFace { core, version });
                 self.surface_mut(core)?.faces.add(version, at)
+            }
+            Face::Gamma { core } => {
+                self.insert_unlent(at, Kind::Gamma { core });
+                self.surface_mut(core)?.gamma.face = Some(at);
+                true
+            }
+            Face::Device { core, face } => {
+                self.insert(at, Kind::DeviceFace { core });
+                self.early_mut(core)?.faces.add(face, at)
             }
             Face::Draw { core, version } => {
                 self.insert_unlent(at, Kind::DrawFace { core, version });

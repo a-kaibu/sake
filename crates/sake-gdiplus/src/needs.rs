@@ -9,6 +9,7 @@ use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_ole32::flow;
+use sake_shlwapi::held;
 
 use super::Gdiplus;
 
@@ -23,46 +24,60 @@ pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
 }
 
-/// ole32 の流れ `stream` の位置。
+/// 流れ `stream` を持つ DLL。SHCreateMemStream の流れなら shlwapi、他は ole32。
+fn memory_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32) -> Result<Option<u32>, End> {
+    held::position(&mut ctx.beside(), api, ComObject(stream))
+}
+
+/// 流れ `stream` の位置。ole32 の流れでも SHCreateMemStream の流れでもなければ `None`。
 ///
 /// # 契約
 /// - 拒む: ole32 の `flow::seek` の拒むものなら `End`
-/// - 後: CreateStreamOnHGlobal の流れなら位置。他は `None` @test(sake::guests gdipload::the_default_host_matches_windows)
+/// - 後: 流れの位置 @test(sake::guests gdipms::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Option<u32>, End>)]
 pub(super) fn stream_position(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32) -> Result<Option<u32>, End> {
+    if let Some(position) = memory_stream(ctx, api, stream)? {
+        return Ok(Some(position));
+    }
     flow::seek(&mut ctx.base(), api, ComObject(stream), Seek { by: 0, origin: 1 })
 }
 
-/// ole32 の流れ `stream` の位置を `position` にする。
+/// 流れ `stream` の位置を `position` にする。
 ///
 /// # 契約
-/// - 拒む: ole32 の `flow::seek` の拒むものなら `End`
+/// - 拒む: 流れの操作が拒むものなら `End`
 /// - 後: 流れの位置が `position` になる @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, u32) -> Result<(), End>)]
+/// - 失敗: 変えうる ctx — 流れの操作に従う
 pub(super) fn seek_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32, position: u32) -> Result<(), End> {
+    if memory_stream(ctx, api, stream)?.is_some() {
+        return held::seek(&mut ctx.beside(), api, ComObject(stream), position);
+    }
     flow::seek(&mut ctx.base(), api, ComObject(stream), Seek { by: position, origin: 0 }).map(|_| ())
 }
 
-/// ole32 の流れ `stream` の、位置から終わりまでを読む。
+/// 流れ `stream` の、位置から終わりまでを読む。
 ///
 /// # 契約
-/// - 拒む: ole32 の `flow::rest` の拒むものなら `End`
-/// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は `None` @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
+/// - 拒む: 流れの操作が拒むものなら `End`
+/// - 後: ole32 か SHCreateMemStream の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は `None` @test(sake::guests gdipms::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 流れの操作に従う
 pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
+    if memory_stream(ctx, api, stream)?.is_some() {
+        return held::rest(&mut ctx.beside(), api, ComObject(stream)).map(Some);
+    }
     flow::rest(&mut ctx.base(), api, stream)
 }
 
-/// ole32 の流れ `stream` の参照を一つ増やすか、減らす。
+/// 流れ `stream` の参照を一つ増やすか、減らす。
 ///
 /// # 契約
-/// - 拒む: ole32 の流れでなければ `End`
-/// - 後: `keep` なら参照が一つ増え、他は一つ減る (0 なら流れが消える) @test(sake::guests gdipload::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, bool) -> Result<(), End>)]
+/// - 拒む: ole32 の流れでも SHCreateMemStream の流れでもなければ `End`
+/// - 後: `keep` なら参照が一つ増え、他は一つ減る (0 なら流れが消える) @test(sake::guests gdipms::the_default_host_matches_windows)
 pub(super) fn count_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32, keep: bool) -> Result<(), End> {
+    if memory_stream(ctx, api, stream)?.is_some() {
+        let mut memory = ctx.beside();
+        return if keep { held::retain(&mut memory, api, ComObject(stream)) } else { held::release(&mut memory, api, ComObject(stream)) };
+    }
     let at = ctx.at();
     let (win, env) = ctx.whole();
     let mut ole32 = Ctx::new(win, env, at);

@@ -123,6 +123,8 @@ pub enum Call {
     AdjustTime(sake_linux_core::adjtime::Layout),
     /// clock_adjtime。
     AdjustClock(sake_linux_core::adjtime::Layout),
+    /// System V の伝文の列の呼び出し。
+    Message(crate::calls::MessageCall),
     /// ioprio_get。
     IoPriority,
     /// ioprio_set。

@@ -101,6 +101,13 @@
 - CSIDL_DESKTOP の ITEMIDLIST は項目が無く、道筋はデスクトップ。初めての問い合わせの最後のエラーは 0x7E、以後は 0x3F0、作る指定は 0xB7。
 - どのフォルダーの ITEMIDLIST を引いても、文書の組を尋ねたことになる。
 
+## ExtractIconA の番号 (guest/iconnumbers.golden・guest/iconnone.golden、CI の windows-2025、2026-12-31)
+
+- 実行ファイル: -1 はアイコンの組の数、0 以上はディレクトリの順 (名前の組が先、番号の組が後) の組、他の負の数はその番号の資源の組。無い番号は 0。
+- 自分の実行ファイルの組の数と無い番号は最後のエラーを変えず、他の実行ファイルは 0 にする。組を返すと 0x3B02。
+- 資源があって組の無い実行ファイルはどの番号も 0 と ERROR_RESOURCE_TYPE_NOT_FOUND、資源の無い実行ファイルは ERROR_RESOURCE_DATA_NOT_FOUND。
+- アイコンとカーソルのファイル: -1 は 1 (像が二つでも)、0 と -1 の他の負の数は最初の像のアイコン、正の数は 0。最後のエラーは 0。ビットマップのファイルも同じで、アイコンを返すと ERROR_INVALID_HANDLE。
+
 ## システムのイメージ一覧と SHGetFileInfoW (guest/sysicons.golden、CI の windows-2025)
 
 - SHGFI_SYSICONINDEX は大きさごとに一つのイメージ一覧のハンドルを返す (大きいほうは 32×32、小さいほうは 16×16)。
