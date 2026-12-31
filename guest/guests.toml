@@ -2844,6 +2844,11 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "knownfolders"
+about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
