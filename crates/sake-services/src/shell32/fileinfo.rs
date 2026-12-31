@@ -12,6 +12,7 @@
 //! - SHGFI_USEFILEATTRIBUTES が無く、名前のものが無ければ、SHFILEINFOA に触れずに 0 と、無い所のエラー。
 
 use sake::end::End;
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::portable::FileInfoAt;
 use sake::guest::Va;
 use sake::host::HostPath;
@@ -26,7 +27,7 @@ use sake_kernel32::shellfile::{children, current, resolve};
 use sake_shell32_core::fileinfo::names;
 pub(super) use sake_shell32_core::fileinfo::request::DIRECTORY_ICON;
 use sake_shell32_core::fileinfo::request::EMPTY_ICON;
-use sake_shell32_core::fileinfo::request::{Named, Request, Source, request};
+use sake_shell32_core::fileinfo::request::{Named, Query, Request, Source, request};
 use sake_shell32_core::fileinfo::{Filled, Texts};
 use sake::win::error::WinError;
 use crate::shell32::Shell32;
@@ -88,7 +89,7 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
     let path = path.va().get();
     let too_long = unsupported(API, Shell32Case::UnreadableFileInfoName);
     let name = abi::read_name(ctx.process(), ctx.env(), Va::new(path), MAX_PATH, too_long).or_unsupported(API, Shell32Case::UnreadableFileInfoName)?;
-    let asked = request(attributes.0, flags.0, name.is_empty()).ok_or(unsupported(API, Shell32Case::UnmeasuredFileInfo))?;
+    let asked = request(Query { attributes: attributes.0, flags: flags.0, empty: name.is_empty() }).ok_or(unsupported(API, Shell32Case::UnmeasuredFileInfo))?;
     answered(ctx, asked, (path, &name), info)
 }
 
@@ -178,7 +179,7 @@ fn texts_of(ctx: &mut Ctx<'_, '_, Shell32>, asked: Named, (path, name): (u32, &[
         return if asked.display { Err(refused()) } else { Ok(Ok((Vec::new(), b"Local Disk".to_vec()))) };
     }
     let text = leaf.flatten();
-    let source = text.as_deref().unwrap_or(name);
+    let source = text.as_deref().absent(Absent::Unset, name);
     let (display, kind) = if directory {
         let display = match (asked.display, &text) {
             (false, _) => Vec::new(),

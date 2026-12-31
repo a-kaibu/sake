@@ -27,7 +27,7 @@ pub enum Extension {
 /// # 契約
 /// - 後: ドライブの根なら真 @test(prop_names_split_by_backslash_and_extension)
 #[must_use]
-pub fn is_root(name: &[u8]) -> bool {
+pub const fn is_root(name: &[u8]) -> bool {
     matches!(name, [drive, b':'] | [drive, b':', b'\\'] if drive.is_ascii_alphabetic())
 }
 

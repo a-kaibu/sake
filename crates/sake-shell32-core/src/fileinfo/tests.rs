@@ -19,9 +19,9 @@ proptest! {
         let ended = |text: &str| [text.as_bytes(), &[0]].concat();
         let mut expected = vec![(info, vec![0; usize::try_from(icon).unwrap()])];
         if attributes {
-            expected.push((info + icon + 4, vec![0; 4]));
+            expected.push((info.wrapping_add(icon).wrapping_add(4), vec![0; 4]));
         }
-        expected.extend([(info + icon + 8, ended(&display)), (info + icon + 8 + 260, ended(&kind))]);
+        expected.extend([(info.wrapping_add(icon).wrapping_add(8), ended(&display)), (info.wrapping_add(icon).wrapping_add(268), ended(&kind))]);
         prop_assert_eq!(writes, expected);
     }
 }

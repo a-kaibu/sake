@@ -62,13 +62,25 @@ pub enum Request {
     Named(Named),
 }
 
-/// 属性 `attributes` と旗 `flags` と、名前が空か (`empty`) の呼び出しの種類。
+/// 呼び出しの引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Query {
+    /// dwFileAttributes。
+    pub attributes: u32,
+    /// uFlags。
+    pub flags: u32,
+    /// pszPath が空か。
+    pub empty: bool,
+}
+
+/// 呼び出し `query` の種類。
 ///
 /// # 契約
 /// - 拒む: アイコンのハンドル・一覧の番号・実行形式の種類を問う旗、SHGFI_USEFILEATTRIBUTES の無い SHGFI_ATTRIBUTES、SHGFI_USEFILEATTRIBUTES のときの 0・ディレクトリ・NORMAL でない属性、名前が要るのに空の名前なら `None`
 /// - 後: 旗の組の種類 @test(prop_only_the_measured_requests_are_taken) @kani(shell_file_info_request)
 #[must_use]
-pub const fn request(attributes: u32, flags: u32, empty: bool) -> Option<Request> {
+pub const fn request(query: Query) -> Option<Request> {
+    let Query { attributes, flags, empty } = query;
     const LOCATED: u32 = ICON_LOCATION | USE_ATTRIBUTES;
     const SMALL: u32 = LOCATED | SMALL_ICON;
     const OPEN: u32 = LOCATED | OPEN_ICON;

@@ -25,13 +25,13 @@ proptest! {
 
     #[test]
     fn prop_unlisted_types_name_their_extension(extension in "q[a-z0-9]{1,5}", stem in "[a-z]{1,6}", at in any::<prop::sample::Index>()) {
-        let expected = format!("{} File", extension.to_uppercase());
+        let expected = format!("{} File", extension.to_ascii_uppercase());
         prop_assert_eq!(type_name(Some(extension.as_bytes())), Some(expected.into_bytes()));
         prop_assert_eq!(type_name(None), Some(b"File".to_vec()));
         let leaf = format!("{stem}.{extension}");
         prop_assert_eq!(display_name(leaf.as_bytes(), Some(extension.as_bytes())), Some(leaf.as_bytes()));
         let (known, name, hidden) = TYPES[at.index(TYPES.len())];
-        let upper = known.to_uppercase();
+        let upper = known.to_ascii_uppercase();
         prop_assert_eq!(type_name(Some(upper.as_bytes())), Some(name.as_bytes().to_vec()));
         let leaf = format!("{stem}.{upper}");
         let shown = if hidden == Extension::Hidden { stem.as_bytes() } else { leaf.as_bytes() };
