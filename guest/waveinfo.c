@@ -31,7 +31,7 @@ IMPORT void WINAPI Sleep(DWORD ms);
  * 走らせるたびに違う (CI の run 52980451412・52989286360 は 1234 のまま、他の run は 0)。その範囲の成功は、どちらでも同じ字を書く。
  * 32 ビットは 0 に固定して照らす。
  */
-static int unsteady;
+static int unsteady __attribute__((unused));
 
 static void answer(const char *name, DWORD got) {
     DWORD error = GetLastError();
