@@ -1705,4 +1705,22 @@ end
 case tlv_unflagged
 run signal 6
 end
+case calls_mmap
+run exit 0 303b373b303b313b6532323b313b65393b2d313b6532323b
+end
+case calls_mprotect
+run exit 0 303b303b303b2d313b6532323b
+end
+case calls_mprotect_write
+run signal 10
+end
+case calls_fcntl
+run exit 0 303b2d313b65393b303b313b31303b
+end
+case calls_paths
+run exit 0 2d313b65323b2d313b65323b2d313b65323b2d313b65323b2d313b65323b2d313b65323b303b303b
+end
+case calls_files
+run exit 0 303b363b343b303b313b6532323b303b39373b303b2d313b65393b303b2d313b65393b
+end
 done

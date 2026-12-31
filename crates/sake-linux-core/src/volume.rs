@@ -20,6 +20,8 @@ pub enum Mount {
     Processes,
     /// `/dev`。
     Devices,
+    /// `/dev/shm` (tmpfs)。
+    Shared,
     /// パイプ。
     Pipes,
     /// ソケット (sockfs)。
@@ -32,7 +34,7 @@ impl Mount {
     /// `f_type` (`include/uapi/linux/magic.h`)。
     const fn magic(self) -> u64 {
         match self {
-            Mount::Root | Mount::Devices => 0x0102_1994,
+            Mount::Root | Mount::Devices | Mount::Shared => 0x0102_1994,
             Mount::Processes => 0x9fa0,
             Mount::Pipes => 0x5049_5045,
             Mount::Sockets => 0x534F_434B,
@@ -47,6 +49,7 @@ impl Mount {
             Mount::Root => 32,
             Mount::Processes => 21,
             Mount::Devices => 6,
+            Mount::Shared => 26,
             Mount::Pipes => 14,
             Mount::Sockets => 9,
             Mount::Anonymous => 15,
@@ -56,7 +59,7 @@ impl Mount {
     /// `f_flags`。
     const fn flags(self) -> u64 {
         match self {
-            Mount::Root | Mount::Processes | Mount::Devices => VALID | RELATIME,
+            Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared => VALID | RELATIME,
             Mount::Pipes | Mount::Sockets | Mount::Anonymous => VALID,
         }
     }
@@ -167,10 +170,11 @@ struct Listed {
 }
 
 /// 繋いである所の全て。始めが根。
-const LISTED: [Listed; 3] = [
+const LISTED: [Listed; 4] = [
     Listed { mount: Mount::Root, point: "/", kind: "tmpfs", source: "tmpfs", sized: true },
     Listed { mount: Mount::Processes, point: "/proc", kind: "proc", source: "proc", sized: false },
     Listed { mount: Mount::Devices, point: "/dev", kind: "devtmpfs", source: "devtmpfs", sized: true },
+    Listed { mount: Mount::Shared, point: "/dev/shm", kind: "tmpfs", source: "tmpfs", sized: true },
 ];
 /// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
 const FIRST_MOUNT: usize = 21;
@@ -184,7 +188,7 @@ fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
 /// `/proc/<番号>/mounts` の内容。
 ///
 /// # 契約
-/// - 後: 根の木と `/proc` と `/dev` の三行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+/// - 後: 根の木と `/proc` と `/dev` と `/dev/shm` の四行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
 pub fn mounts(room: Room) -> Vec<u8> {
     let line = |listed: &Listed| format!("{} {} {} rw,relatime{} 0 0\n", listed.source, listed.point, listed.kind, settings(listed, room));
@@ -194,13 +198,18 @@ pub fn mounts(room: Room) -> Vec<u8> {
 /// `/proc/<番号>/mountinfo` の内容。
 ///
 /// # 契約
-/// - 後: [`mounts`] と同じ三つの所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
+/// - 後: [`mounts`] と同じ四つの所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
 #[must_use]
 pub fn mount_info(room: Room) -> Vec<u8> {
     let line = |(at, listed): (usize, &Listed)| {
         let Listed { mount, point, kind, source, .. } = listed;
         let number = FIRST_MOUNT.saturating_add(at);
-        let parent = if at == 0 { 1 } else { FIRST_MOUNT };
+        // (`/dev/shm` は `/dev` の下、他は根の下)
+        let parent = match mount {
+            Mount::Root => 1,
+            Mount::Shared => FIRST_MOUNT.saturating_add(2),
+            Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous => FIRST_MOUNT,
+        };
         format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
     };
     LISTED.iter().enumerate().map(line).collect::<String>().into_bytes()
@@ -209,7 +218,7 @@ pub fn mount_info(room: Room) -> Vec<u8> {
 /// `/proc/filesystems` の内容。
 ///
 /// # 契約
-/// - 後: [`mounts`] に出る三つのファイルシステム。どれも装置が要らない @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+/// - 後: [`mounts`] に出る三つのファイルシステムの種類。どれも装置が要らない @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
 pub fn filesystems() -> Vec<u8> {
     b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n".to_vec()

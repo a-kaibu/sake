@@ -1,11 +1,26 @@
 //! IDWriteTextLayout の寸法と描画の方法。どれも [`super::begin`] で測ってから答える。
 
 use sake_winapi::args::{ComObject, DataLength, SingleBits};
+use sake_winapi::word_args;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::types::{Asked, Got, Measurer, Then, Want};
 use super::{begin, layout_of, resumed};
+
+word_args!(u32, |raw| raw;
+    /// 文字列の中の UTF-16 の単位の位置。
+    TextPosition,
+    /// UTF-16 の単位の数。
+    TextLength,
+);
+
+word_args!(bool, |raw| raw != 0;
+    /// 後ろ側の端か (BOOL)。
+    Trailing,
+);
+
+sake_winapi::portable_low!(TextPosition, TextLength, Trailing);
 
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
@@ -66,6 +81,37 @@ measuring!(
     ///
     /// 後: まとまりごとの幅と長さと印を書く。
     GetClusterMetrics, (ComObject, Va, DataLength, Va), |(this, out, room, total)| Asked::Clusters { this: this.0, out: out.get(), room: room.0, total: total.get() }
+);
+
+measuring!(
+    /// IDWriteTextLayout::DetermineMinWidth。
+    ///
+    /// 後: 折り返しの要る最小の幅を書いて S_OK。
+    DetermineMinWidth, (ComObject, Va), |(this, out)| Asked::MinWidth { this: this.0, out: out.get() }
+);
+
+measuring!(
+    /// IDWriteTextLayout::HitTestPoint。
+    ///
+    /// 後: 後ろ側かと中かと当たりを書いて S_OK。
+    HitTestPoint, (ComObject, SingleBits, SingleBits, Va, Va, Va),
+    |(this, x, y, trailing, inside, out)| Asked::Point { this: this.0, at: [x.0, y.0], flags: [trailing.get(), inside.get()], out: out.get() }
+);
+
+measuring!(
+    /// IDWriteTextLayout::HitTestTextPosition。
+    ///
+    /// 後: 位置の点と当たりを書いて S_OK。
+    HitTestTextPosition, (ComObject, TextPosition, Trailing, Va, Va, Va),
+    |(this, at, trailing, x, y, out)| Asked::Position { this: this.0, at: at.0, trailing: trailing.0, point: [x.get(), y.get()], out: out.get() }
+);
+
+measuring!(
+    /// IDWriteTextLayout::HitTestTextRange。
+    ///
+    /// 後: 範囲の当たりと数を書く。入れ物が足りなければ E_NOT_SUFFICIENT_BUFFER。
+    HitTestTextRange, (ComObject, TextPosition, TextLength, SingleBits, SingleBits, Va, DataLength, Va),
+    |(this, from, length, x, y, out, room, total)| Asked::Range { this: this.0, span: [from.0, length.0], origin: [x.0, y.0], out: out.get(), room: room.0, total: total.get() }
 );
 
 /// IDWriteTextLayout::Draw。

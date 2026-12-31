@@ -64,12 +64,12 @@ pub(crate) fn guest(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
 
 /// 物の表と `memory` を貸す状態。
 pub(crate) fn holding<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, guest: guest(memory) }
+    State { objects, guest: guest(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 /// 初期化の方法に貸す状態。
 pub(crate) fn lent<'a>(objects: &'a mut Objects, listed: &'a mut Listed, memory: &'a mut BTreeMap<u32, u8>) -> Lent<'a> {
-    Lent { objects, listed, guest: guest(memory) }
+    Lent { objects, listed, guest: guest(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 /// `at` からの `len` バイト。

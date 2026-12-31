@@ -6,10 +6,11 @@ use sake_num::host_len;
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::address::Shifted;
 use crate::cases::Oleaut32Case;
-use crate::descriptor::{Data, HEAD, bounds_len, indices_len};
+use crate::descriptor::{Data, bounds_len, data_field, head, indices_len};
 use crate::layout::{self, Bound, Owned, place};
 
 pub mod access;
@@ -91,6 +92,8 @@ pub struct Array {
     pub locks: u32,
     /// データの番地 (無ければ 0)。
     pub data: u32,
+    /// 呼んだプログラムの番地の幅。記述の欄の場所が決まる。
+    pub word: Word,
 }
 
 impl Array {
@@ -103,11 +106,12 @@ impl Array {
     /// # Errors
     ///
     /// 上の拒むもの。
-    pub fn read(guest: &mut Guest<'_>, at: Va, null: u32) -> Result<Self, Fail> {
+    pub fn read(guest: &mut Guest<'_>, (at, word): (Va, Word), null: u32) -> Result<Self, Fail> {
         if at.get() == 0 {
             return Err(Fail::Code(null));
         }
-        let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = guest.read::<16>(at)?;
+        let [a, b, c, d, e, f, g, h, i, j, k, l] = guest.read::<12>(at)?;
+        let [m, n, o, p] = guest.read::<4>(after(at.get(), data_field(word)))?;
         Ok(Self {
             at: at.get(),
             dims: u16::from_le_bytes([a, b]),
@@ -115,6 +119,7 @@ impl Array {
             element: u32::from_le_bytes([e, f, g, h]),
             locks: u32::from_le_bytes([i, j, k, l]),
             data: u32::from_le_bytes([m, n, o, p]),
+            word,
         })
     }
 
@@ -133,7 +138,7 @@ impl Array {
     /// 範囲の置き場所。
     #[must_use]
     pub const fn bounds(self) -> Va {
-        after(self.at, HEAD)
+        after(self.at, head(self.word))
     }
 
     /// 旗を `features` にする。
@@ -160,7 +165,7 @@ impl Array {
     ///
     /// 書けない番地は access violation。
     pub fn set_data(self, guest: &mut Guest<'_>, data: u32) -> Result<(), Halt> {
-        guest.write(after(self.at, 12), &data.to_le_bytes())
+        guest.write(after(self.at, data_field(self.word)), &self.word.address(data))
     }
 
     /// 要素の持つ、放すもの。数の配列なら `None`。

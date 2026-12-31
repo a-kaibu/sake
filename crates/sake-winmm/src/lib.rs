@@ -187,7 +187,7 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
     let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
     winmm.movies.release(env);
-    winmm.audio.close(env);
+    wasapi::close(&mut winmm.audio, env);
     mciwave::release(&mut winmm.decks, env);
     for (handle, wave) in &mut winmm.waves {
         if !wave.closed {

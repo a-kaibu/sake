@@ -13,6 +13,7 @@ mod proofs;
 pub(crate) mod tests;
 
 pub mod placing;
+pub mod processes;
 pub mod running;
 
 use kome::{ObjectId, Resource, ThreadId};

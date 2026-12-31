@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Ask as Asks, Halt, Step};
@@ -160,13 +161,13 @@ fn progressed(step: Result<Step<Demand, Fetching>, Stop>) -> Result<Progress, Ha
 /// # 契約
 /// - 拒む: 読んでいない塊でなければ止まる @test(tests::only_pending_blocks_are_fetched)
 /// - 後: 今の位置の問い合わせ @test(sake::guests wicgifdemand::the_default_host_matches_windows)
-pub(crate) fn start(objects: &Objects, guest: &mut Guest<'_>, owner: u32, index: u32) -> Result<Progress, Halt> {
+pub(crate) fn start(objects: &Objects, (guest, word): (&mut Guest<'_>, Word), owner: u32, index: u32) -> Result<Progress, Halt> {
     let Some(Object::Decoder(decoding)) = objects.kind_ref(owner) else { return Err(foreign()) };
     let pending = decoding.animation.as_ref().and_then(|animation| animation.part(index));
     let Some(Listed::Pending { label, at, parts }) = pending else { return Err(refused()) };
     let stream = decoding.tap.guest().ok_or_else(refused)?;
     let fetch = Fetch { stream, owner, index, at: *at, label: *label, parts: parts.clone(), next: 0, saved: 0, stage: Stage::Place, raw: Vec::new(), waiting: Waiting::Plain };
-    progressed(asked(guest, fetch, Ask::Here))
+    progressed(asked(guest, word, fetch, Ask::Here))
 }
 
 /// 頼みが済んだ後。
@@ -174,20 +175,20 @@ pub(crate) fn start(objects: &Objects, guest: &mut Guest<'_>, owner: u32, index:
 /// # 契約
 /// - 拒む: 流れの失敗と足りない読みは `Metadata` で止まる @test(tests::failures_stop)
 /// - 後: 次の頼みか、読み終え @test(sake::guests wicgifdemand::the_default_host_matches_windows)
-pub(crate) fn resume(objects: &mut Objects, guest: &mut Guest<'_>, next: Fetching, delivered: Delivered) -> Result<Progress, Halt> {
+pub(crate) fn resume(objects: &mut Objects, (guest, word): (&mut Guest<'_>, Word), next: Fetching, delivered: Delivered) -> Result<Progress, Halt> {
     match (next, delivered) {
         (Fetching::Called(fetch), Delivered::Returned(returned)) => match received(fetch.waiting, &returned)? {
-            Received::Answer(answer) => advanced(objects, guest, *fetch, &answer),
+            Received::Answer(answer) => advanced(objects, (guest, word), *fetch, &answer),
             Received::Take { block, count } => Ok(Progress::Ask(Demand::Take { block, count }, Fetching::Taken(fetch, returned.value))),
         },
-        (Fetching::Allocated(fetch, len), Delivered::Block(block)) => progressed(allocated(guest, *fetch, len, block)),
-        (Fetching::Taken(fetch, result), Delivered::Taken(bytes)) => advanced(objects, guest, *fetch, &Answer { result, value: 0, bytes }),
+        (Fetching::Allocated(fetch, len), Delivered::Block(block)) => progressed(allocated(guest, word, *fetch, len, block)),
+        (Fetching::Taken(fetch, result), Delivered::Taken(bytes)) => advanced(objects, (guest, word), *fetch, &Answer { result, value: 0, bytes }),
         _ => Err(foreign()),
     }
 }
 
 /// 流れの方法の答えを受けて、次の呼び出しへ進む。
-fn advanced(objects: &mut Objects, guest: &mut Guest<'_>, mut fetch: Fetch, answer: &Answer) -> Result<Progress, Halt> {
+fn advanced(objects: &mut Objects, (guest, word): (&mut Guest<'_>, Word), mut fetch: Fetch, answer: &Answer) -> Result<Progress, Halt> {
     // HRESULT の失敗は最上位のビット。
     if answer.result >= 0x8000_0000 {
         return Err(refused());
@@ -222,7 +223,7 @@ fn advanced(objects: &mut Objects, guest: &mut Guest<'_>, mut fetch: Fetch, answ
             }
         }
     };
-    progressed(asked(guest, fetch, ask))
+    progressed(asked(guest, word, fetch, ask))
 }
 
 /// 読んだ塊を覚えて、作ってある塊の並びを組み直す。

@@ -76,6 +76,19 @@ pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
     Some(turned)
 }
 
+/// 双方向の階層。`turned` は右から読むレイアウトでの並びの向き (左から読むなら `None`)。
+///
+/// # 契約
+/// - 後: 左から読むなら 0、右から読むときは右から並べば 1、左から並べば 2 @test(a_level_follows_the_direction)
+#[must_use]
+pub const fn level_of(turned: Option<bool>) -> u32 {
+    match turned {
+        None => 0,
+        Some(true) => 1,
+        Some(false) => 2,
+    }
+}
+
 /// 行ごとのまとまりの数が `lines` の、まとまりの向き `turned` の深さ (DWRITE_TEXT_METRICS::maxBidiReorderingDepth)。
 ///
 /// # 契約

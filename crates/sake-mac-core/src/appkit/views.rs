@@ -8,6 +8,7 @@ mod chooser;
 mod combo;
 mod controls;
 mod decor;
+mod filing;
 mod kind;
 mod menus;
 mod operate;
@@ -22,6 +23,7 @@ pub use chooser::{Chooser, FAMILIES, faces, style};
 pub use combo::{Choice, Combo, Offered};
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use decor::Layering;
+pub use filing::{Asking, Browser, BrowserParts, Choosing, Entry, Filing, Item, Purpose, Request};
 pub use kind::Kind;
 pub use outcomes::{Click, Pressed, Refused};
 pub use panel::{ColorPanel, PanelParts, Rgb, Typed};
@@ -93,6 +95,8 @@ pub struct Screen {
     pub panel: Option<ColorPanel>,
     /// 共有のフォントのパネル。
     pub chooser: Option<Chooser>,
+    /// 出ている開くパネルか保存のパネル。出ている間、ほかの窓は操作できない。
+    pub browser: Option<Browser>,
     /// アプリのメニュー。
     pub menus: crate::appkit::menus::Menus,
     /// これまでに配った番号。

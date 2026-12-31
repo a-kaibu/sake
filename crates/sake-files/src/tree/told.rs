@@ -73,6 +73,12 @@ pub enum Fixed {
     Release,
     /// 一つのプロセスの持てる補助のグループの数 (`/proc/sys/kernel/ngroups_max`)。
     GroupLimit,
+    /// inotify の列に積める知らせの数 (`/proc/sys/fs/inotify/max_queued_events`)。
+    MostEvents,
+    /// inotify の記述子の数の上限 (`max_user_instances`)。
+    MostInstances,
+    /// inotify の見張りの数の上限 (`max_user_watches`)。
+    MostWatches,
     /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
     Build,
     /// ブロック装置の区画の並び (`/proc/partitions`)。

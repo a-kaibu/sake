@@ -9,6 +9,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
+use crate::levels::level_of;
 use crate::compose::{Composed, Placed};
 use crate::fonts::Look;
 use crate::ink::{Cell, Run as Glyphed, Start, Step, Under, Width, glyph_run, is_bare, settled_scripts, spots, starts, stepped, tops};
@@ -202,15 +203,6 @@ pub(super) struct Ink {
     pub(super) shelf: Shelf,
 }
 
-/// 字の並びの向きの深さ。
-const fn level(backward: bool, turned: bool) -> u32 {
-    match (backward, turned) {
-        (false, _) => 0,
-        (true, true) => 1,
-        (true, false) => 2,
-    }
-}
-
 impl Ink {
     /// 区画に語の並び `words` を置いた位置。
     fn words(&mut self, words: &[Word]) -> Result<Place, Halt> {
@@ -238,7 +230,7 @@ fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted,
     let length = narrow(clusters.len())?;
     let clusters = Word::Place(ink.units(&clusters)?);
     let locale = Word::Place(locale(ink, head.style)?);
-    let level = level(backward, head.seam.turned);
+    let level = level_of(backward.then_some(head.seam.turned));
     let string = Word::Place(text.unit(head.first).ok_or(FULL)?);
     let run = ink.words(&[Word::Value(face), Word::Value(head.piece.size.to_bits()), Word::Value(count), numbers, advances, offsets, Word::Value(0), Word::Value(level)])?;
     let about = ink.words(&[locale, string, Word::Value(length), clusters, Word::Value(narrow(head.first)?)])?;

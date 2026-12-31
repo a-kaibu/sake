@@ -155,7 +155,7 @@ fn turn(mut state: State<'_>, walk: Walk) -> Stepped {
     let listing = listing_at(&state, walk.this)?;
     if let Some(index) = listing.source.meta.block(listing.source.place).and_then(|block| block.unread) {
         let owner = listing.source.owner;
-        let progress = fetching::start(state.objects, &mut state.guest, owner, index)?;
+        let progress = fetching::start(state.objects, (&mut state.guest, state.word), owner, index)?;
         return fetched(state, progress, walk);
     }
     let source = listing.source.clone();
@@ -248,7 +248,7 @@ impl Operation for NextNames {
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
             (Next::Fetching(next, walk), Supplied::Fetched(delivered)) => {
-                let progress = fetching::resume(state.objects, &mut state.guest, next, delivered)?;
+                let progress = fetching::resume(state.objects, (&mut state.guest, state.word), next, delivered)?;
                 fetched(state, progress, walk)
             }
             (Next::Opened(walk), Supplied::Opened(before)) => opened(&state, walk, before),

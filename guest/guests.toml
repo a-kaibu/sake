@@ -5904,6 +5904,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusgrip"
+about = "コモンコントロール版 5.82 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusgrip6"
+about = "コモンコントロール版 6 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -6325,6 +6337,11 @@ golden = true
 [[guest]]
 name = "d3d8psvolume"
 about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8pattern"
+about = "D3DRS_LINEPATTERN を据えた描画を測る Direct3D 8 のゲスト (`guest/d3d8pattern.c`)。"
 golden = true
 
 [[guest]]
@@ -6908,6 +6925,11 @@ golden = true
 [[guest]]
 name = "d3dcompile"
 about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcfold"
+about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
 golden = true
 
 [[guest]]
@@ -9626,6 +9648,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "showchildren"
+about = "子を持つメニューつきの隠れたウィンドウを SW_SHOWNORMAL で見せるゲスト (`guest/showchildren.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "placechild"
+about = "子のウィンドウの GetWindowPlacement を問うゲスト (`guest/placechild.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "movefocus"
+about = "フォーカスのある子や孫を持つ見える子を置き直すゲスト (`guest/movefocus.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -10353,6 +10396,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcompose"
+about = "Direct2D の Composite と Crop のエフェクトを DrawImage するゲスト (`guest/d2dcompose.c`)。"
 golden = true
 exit = 42
 
@@ -12597,6 +12646,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64safearray"
+about = "x64 の oleaut32 の SAFEARRAY の関数のゲスト (`guest/x64safearray.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "varcmp"
 about = "oleaut32 の VarCmp の、63 個の値の全ての組のゲスト (`guest/varcmp.c`、書き方は guest/varvalue.h)。"
 golden = true
@@ -13418,6 +13475,14 @@ safeseh = false
 [[guest]]
 name = "dwlines"
 about = "DirectWrite の文字のレイアウトの、行の折り返しと、全体と行とまとまりの寸法のゲスト (`guest/dwlines.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwhit"
+about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwhit.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -14312,6 +14377,14 @@ behaviors = "none"
 name = "wicproxy"
 about = "windowscodecs.dll の、COM のメソッドを関数にしたもの (名前の終わりが _Proxy) の測定: 呼ばれたメソッドの番号と引数を書くだけの物をゲストの中で作って渡し、どのメソッドをどの引数で呼ぶか、答えをそのまま返すか、NULL の物と引数をどう扱うかを書くゲスト (`guest/wicproxy.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64wicproxy"
+about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -17441,3 +17514,38 @@ golden = true
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
+
+[[guest]]
+name = "gdiptline"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlineb"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の、太さの境目と端数の移動を確かめるゲスト (`guest/gdiptlineb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlinec"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明のペンと長さの単位の倍率のある線を確かめるゲスト (`guest/gdiptlinec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippoly"
+about = "GDI+ の多角形の塗りの画素を、塗り方と縁の滑らかさを変えて確かめるゲスト (`guest/gdippoly.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippolye"
+about = "GDI+ の多角形の塗りの、引数の誤りと点の端の値と変換を確かめるゲスト (`guest/gdippolye.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"

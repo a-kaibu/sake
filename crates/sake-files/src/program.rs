@@ -21,6 +21,8 @@ const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` に置く、記述子を指すリンクと、その指す先。
+/// `/dev/shm` は誰でも作れて、消せるのは持ち主だけ。
+const SHARED_RIGHTS: u16 = 0o1777;
 const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (b"/dev/stdin", b"/proc/self/fd/0"), (b"/dev/stdout", b"/proc/self/fd/1"), (b"/dev/stderr", b"/proc/self/fd/2")];
 /// `/dev` の権限。
 const DEVICE_DIRECTORY: u16 = 0o755;
@@ -128,17 +130,32 @@ impl<S: Store> Files<S> {
         for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
-        for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
-            self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        }
-        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction), (b"/proc/sys/kernel/hostname", Fixed::NodeName), (b"/proc/sys/kernel/domainname", Fixed::DomainName)] {
-            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
-        }
-        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build), (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit)] {
-            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, TOLD_RIGHTS), system)?;
-        }
+        self.show_settings(system)?;
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
+    }
+
+    /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
+    fn show_settings(&mut self, system: Identity) -> Answer<()> {
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
+            self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        }
+        for (name, fixed, rights) in [
+            (&b"/proc/sys/fs/inotify/max_user_watches"[..], Fixed::MostWatches, SETTING_RIGHTS),
+            (b"/proc/sys/fs/inotify/max_user_instances", Fixed::MostInstances, SETTING_RIGHTS),
+            (b"/proc/sys/fs/inotify/max_queued_events", Fixed::MostEvents, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/version", Fixed::Build, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/tainted", Fixed::Tainted, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/ostype", Fixed::SystemName, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/osrelease", Fixed::Release, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/hostname", Fixed::NodeName, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/domainname", Fixed::DomainName, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction, SETTING_RIGHTS),
+        ] {
+            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, rights), system)?;
+        }
+        Ok(())
     }
 
     /// 実行の外に居るプロセス `process` を覚える。`/proc` に見せず、その番号を無いとも答えない。
@@ -164,9 +181,10 @@ impl<S: Store> Files<S> {
         for (name, to) in DESCRIPTOR_NAMES {
             self.expose(name, NewBody::Link(to.into()), (system, RIGHTS), system)?;
         }
-        // (疑似端末は Linux だけに置く)
+        // (疑似端末と `/dev/shm` は Linux だけに置く)
         if self.rules.manner == Manner::Linux {
             self.show_terminals(system)?;
+            self.expose(b"/dev/shm", NewBody::Directory, (system, SHARED_RIGHTS), system)?;
         }
         Ok(())
     }
@@ -194,25 +212,33 @@ impl<S: Store> Files<S> {
     pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        let descriptors = [&inner, b"/fd".as_slice()].concat();
-        self.expose_descriptors(&descriptors, process, system)?;
+        // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
+        for (name, told, rights) in [
+            (&b"/mountinfo"[..], Told::Mounts(process, MountList::Info), TOLD_RIGHTS),
+            (b"/mounts", Told::Mounts(process, MountList::Table), TOLD_RIGHTS),
+        ] {
+            self.expose(&[&inner, name].concat(), NewBody::Told(told), (self.own.identity, rights), system)?;
+        }
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process, MountList::Table)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/mountinfo".as_slice()].concat(), NewBody::Told(Told::Mounts(process, MountList::Info)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/maps".as_slice()].concat(), NewBody::Told(Told::Maps(process)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
-        self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;
-        self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
+        for (name, told, rights) in [
+            (&b"/maps"[..], Told::Maps(process), TOLD_RIGHTS),
+            (b"/stat", Told::Status(process), TOLD_RIGHTS),
+            (b"/cmdline", Told::Arguments(process), TOLD_RIGHTS),
+            (b"/comm", Told::Name(process), SETTING_RIGHTS),
+            (b"/status", Told::Report(process), TOLD_RIGHTS),
+            (b"/environ", Told::Environment(process), SECRET_RIGHTS),
+        ] {
+            self.expose(&[&inner, name].concat(), NewBody::Told(told), (self.own.identity, rights), system)?;
+        }
         let network = [&inner, b"/net".as_slice()].concat();
         self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets), (b"/route", Told::Fixed(Fixed::Routes)), (b"/dev", Told::Fixed(Fixed::Devices))] {
+        for (name, told) in [(&b"/route"[..], Told::Fixed(Fixed::Routes)), (b"/unix", Told::LocalSockets), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/tcp", Told::Fixed(Fixed::Tcp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/dev", Told::Fixed(Fixed::Devices))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
-        Ok(())
+        let descriptors = [&inner, b"/fd".as_slice()].concat();
+        self.expose_descriptors(&descriptors, process, system)
     }
 
     /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
@@ -224,7 +250,9 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        let origin = if path.starts_with(b"/proc/sys") {
+        let origin = if path == b"/dev/shm" {
+            Origin::Shared
+        } else if path.starts_with(b"/proc/sys") {
             Origin::Settings
         } else if path.starts_with(b"/proc") {
             Origin::Processes

@@ -34,7 +34,8 @@ pub(crate) fn step(state: &mut Calling<'_>, work: &mut Errand, elements: Element
             let string = word_at(&mut state.memory(), from)?;
             let old = word_at(&mut state.memory(), at)?;
             let copy = text(state, string)?;
-            state.memory().write(Va::new(at), &copy.to_le_bytes())?;
+            let bytes = state.word.address(copy);
+            state.memory().write(Va::new(at), &bytes)?;
             work.next(&[Op::FreeText(old)]);
         }
         (Owned::Object, Job::Drop) => {
@@ -44,7 +45,8 @@ pub(crate) fn step(state: &mut Calling<'_>, work: &mut Errand, elements: Element
         (Owned::Object, Job::Replace { from }) => {
             let object = word_at(&mut state.memory(), from)?;
             let old = word_at(&mut state.memory(), at)?;
-            state.memory().write(Va::new(at), &object.to_le_bytes())?;
+            let bytes = state.word.address(object);
+            state.memory().write(Va::new(at), &bytes)?;
             work.next(&[Op::Keep(object), Op::Release(old)]);
         }
         (Owned::Variant, Job::Drop) => work.next(&[Op::Clear { at, quiet: true }]),

@@ -56,7 +56,12 @@ impl Tree {
                 Body::Directory(Box::new(Directory::new(at)))
             }
         };
-        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() });
+        // (繋いだ所の中に作るものは、同じ所に置かれる)
+        let origin = match self.node(at)?.origin {
+            Origin::Shared => Origin::Shared,
+            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Origin::User,
+        };
+        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin, unnoted: false, attributes: BTreeMap::new() });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
         parent.insert(name, id, None);

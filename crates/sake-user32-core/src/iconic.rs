@@ -125,22 +125,27 @@ fn refused(case: User32Case) -> Halt {
 ///
 /// # Errors
 ///
-/// 子のウィンドウ、最大化したウィンドウ、length が 44 でないか読み書きできない WINDOWPLACEMENT、[`missing`] の拒むもの。
+/// 最大化したウィンドウ、親の無い子、書けない WINDOWPLACEMENT、[`missing`] の拒むもの。
 ///
 /// # 契約
-/// - 後: [`placement`] の 11 語を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(a_placement_is_written_for_a_top_window) @test(sake::guests placehidden::the_default_host_matches_windows)
+/// - 後: 渡した length を見ないで [`placement`] の 11 語を書いて TRUE (guest/placechild.golden の child.zero)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(a_placement_is_written_for_a_top_window) @test(sake::guests placehidden::the_default_host_matches_windows) @test(sake::guests placechild::the_default_host_matches_windows)
 pub fn get_window_placement(mut view: View<'_>, (hwnd, out): (Hwnd, Va)) -> Result<Answer, Halt> {
     let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, FALSE) };
-    if !matches!(window.family, Family::Top | Family::Owned { .. }) {
-        return Err(refused(User32Case::PlacementOtherWindow));
-    }
     if window.style & WS_MAXIMIZE != 0 {
         return Err(refused(User32Case::ZoomedPlacement));
     }
-    let window = window.window;
-    if !matches!(view.guest.words::<1>(out), Ok([PLACEMENT_LEN])) {
-        return Err(refused(User32Case::PlacementShape));
-    }
+    // 子の置き場は親のクライアント領域の左上からの座標 (guest/placechild.golden)。
+    let origin = match window.family {
+        Family::Child { parent, .. } => view.windows.get(&parent).ok_or(refused(User32Case::MissingWindow))?.client(),
+        Family::Top | Family::Owned { .. } => Rect { left: 0, top: 0, right: 0, bottom: 0 },
+    };
+    let Rect { left, top, right, bottom } = window.window;
+    let window = Rect {
+        left: left.wrapping_sub(origin.left),
+        top: top.wrapping_sub(origin.top),
+        right: right.wrapping_sub(origin.left),
+        bottom: bottom.wrapping_sub(origin.top),
+    };
     let bytes: Vec<u8> = placement(view.iconics.parked(hwnd), window).iter().flat_map(|word| word.to_le_bytes()).collect();
     view.guest.write(out, &bytes).map_err(|_| refused(User32Case::PlacementShape))?;
     Ok(Answer::new(TRUE))
