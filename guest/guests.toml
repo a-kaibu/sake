@@ -16711,6 +16711,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxpass"
+about = "ID3DXEffect の Begin と Pass が装置に何を呼ぶかを測るゲスト (`guest/d3dxfxpass.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
