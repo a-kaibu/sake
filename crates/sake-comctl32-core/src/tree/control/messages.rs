@@ -19,6 +19,9 @@ mod wm {
     pub const SET_FOCUS: u32 = 0x0007;
     pub const KILL_FOCUS: u32 = 0x0008;
     pub const SHOW_WINDOW: u32 = 0x0018;
+    pub const GET_TEXT: u32 = 0x000D;
+    pub const GET_TEXT_LENGTH: u32 = 0x000E;
+    pub const SET_FONT: u32 = 0x0030;
     pub const GET_FONT: u32 = 0x0031;
     pub const WINDOW_POS_CHANGING: u32 = 0x0046;
     pub const WINDOW_POS_CHANGED: u32 = 0x0047;
@@ -137,7 +140,7 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
             let Some(control) = state.trees.controls.remove(&hwnd) else {
                 return done(0);
             };
-            return Ok(Step::Ask(Call::Delete(control.font), Next::Answer(hwnd, 0)));
+            return Ok(Step::Ask(Call::Delete(control.made), Next::Answer(hwnd, 0)));
         }
         _ => {}
     }
@@ -169,8 +172,19 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
         wm::SET_FOCUS | wm::KILL_FOCUS => notify::focus(state, message, facts),
         // 横にはみ出る名前は測っていない (後始末で止まる) ので、横の送りは何も変えない。
         wm::HSCROLL => done(0),
+        wm::GET_TEXT | wm::GET_TEXT_LENGTH => Ok(Step::Ask(Call::Send { to: Forward::Default, hwnd, message: number, wparam, lparam }, Next::Returned)),
         wm::GET_DLG_CODE => done(DLG_CODE),
         wm::GET_FONT => done(control.font),
+        // 0 は既定の書体を作り直して戻す。lParam の下の語が 0 でなければ描き直す (guest/treefont.golden)。
+        wm::SET_FONT => {
+            control.stale |= lparam & 0xFFFF != 0;
+            if wparam == 0 {
+                Ok(Step::Ask(Call::Font, Next::Remade(hwnd)))
+            } else {
+                control.font = wparam;
+                Ok(Step::Ask(Call::Tall(wparam), Next::Sized(hwnd)))
+            }
+        }
         wm::KEY_DOWN | wm::SYS_KEY_DOWN => notify::key_down(control, message, facts),
         wm::CHAR => super::keys::typed(state, message, facts),
         TV_FIRST..=TV_LAST => items::message(state, message, facts),
@@ -197,7 +211,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     tree.metrics.root_lines = style & TVS_LINESATROOT != 0;
     tree.metrics.buttons = style & TVS_HASBUTTONS != 0;
     tree.metrics.odd_heights = style & TVS_NONEVENHEIGHT != 0;
-    state.trees.controls.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, ignored: 0, stale: false });
+    state.trees.controls.insert(message.hwnd, Control { tree, font: 0, made: 0, parent, search: Vec::new(), typed: 0, ignored: 0, stale: false });
     Ok(Step::Ask(Call::Font, Next::Fonted(message.hwnd)))
 }
 
@@ -205,7 +219,28 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
 pub(super) fn fonted(state: View<'_>, hwnd: sake_winapi::args::Hwnd, font: u32) -> Stepped {
     let control = held(state.trees, hwnd)?;
     control.font = font;
+    control.made = font;
     Ok(Step::Ask(Call::Send { to: Forward::Send, hwnd: control.parent, message: wm::NOTIFY_FORMAT, wparam: hwnd.0, lparam: NF_QUERY }, Next::Formatted))
+}
+
+/// 作り直した既定の書体に替え、前の既定の書体を消す。
+pub(super) fn remade(state: View<'_>, hwnd: sake_winapi::args::Hwnd, font: u32) -> Stepped {
+    let control = held(state.trees, hwnd)?;
+    let old = core::mem::replace(&mut control.made, font);
+    control.font = font;
+    Ok(Step::Ask(Call::Delete(old), Next::Replaced(hwnd)))
+}
+
+/// 今の書体の高さを引く。
+pub(super) fn measure_font(state: View<'_>, hwnd: sake_winapi::args::Hwnd) -> Stepped {
+    let font = held(state.trees, hwnd)?.font;
+    Ok(Step::Ask(Call::Tall(font), Next::Sized(hwnd)))
+}
+
+/// 替えた書体の tmHeight `tall` で項目の高さを決め直す。
+pub(super) fn sized(state: View<'_>, hwnd: sake_winapi::args::Hwnd, tall: i32) -> Stepped {
+    held(state.trees, hwnd)?.tree.metrics.set_font(tall);
+    Ok(Step::Ask(Call::Facts(hwnd), Next::Refit(hwnd, 0)))
 }
 
 /// 親の答えた知らせの形。

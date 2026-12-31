@@ -47,7 +47,7 @@ pub enum Art {
 }
 
 /// 一覧の番号の順の全ての絵。
-pub const ALL: [Art; 17] = [Art::File, Art::Text, Art::Settings, Art::Library, Art::Application, Art::Batch, Art::Help, Art::Image, Art::Archive, Art::Cabinet, Art::Web, Art::Installer, Art::Font, Art::Folder, Art::Computer, Art::Documents, Art::Network];
+pub const ALL: [Art; 17] = [Art::File, Art::Text, Art::Settings, Art::Folder, Art::Application, Art::Batch, Art::Help, Art::Image, Art::Archive, Art::Cabinet, Art::Web, Art::Installer, Art::Font, Art::Library, Art::Computer, Art::Documents, Art::Network];
 
 /// 升目の一辺。
 const GRID: u32 = 16;
