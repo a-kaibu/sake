@@ -1,31 +1,18 @@
 //! 途中ごとディレクトリを作る shell32 の関数が頼むこと: ゲストの名前を UTF-16 で読み、ディレクトリを一つずつ作る。
 //! 作る順の組み立ては `sake-shell32-core` の `mkdir`。規則は guest/shmkdir.golden。
 
-use sake::win::portable::SecurityIn;
 use sake::end::End;
-use sake::guest::Va;
-use sake::host::{Change, ListedKind, StorageError};
-use sake::win::{Reply, abi};
-use sake::win::abi::Guest;
-use crate::folders::{Chars, ROOT_ATTRIBUTES, directory_bits, file_bits, part_ending, read_name, read_name_units};
-use sake::win::kernel32::look::{Kind, marks_of_name};
-use crate::look::kind_of;
-use sake::svc::stamps::Entry;
-use sake::svc::watches::Kinds;
-use sake::text::Wide;
+use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake::win::kernel32::Kernel32;
+use sake::win::kernel32::path::{PathError, decode};
+use sake::win::portable::SecurityIn;
+use sake::win::step::ended;
+use crate::folders::{Chars, read_name, read_name_units};
 use crate::names::name_page;
-use sake::win::kernel32::path::{PathError, decode, ending_of};
-use crate::path::{ntfs_order, resolve_wide, search_units};
-use sake::win::kernel32::stat::file_time;
-use sake::win::kernel32::{Kernel32, notify};
-use sake_winfiles::changing::rules::{guest_error, too_long_to_create};
-
-/// [`read_long_units`] が読む名前の長さの上限 (UNICODE_STRING の文字の数)。
-const LONGEST_NAME: usize = 32767;
 
 /// 名前 `name` の単位を読む (終わりの 0 を含めない)。A 版は既定の ANSI コードページで読む。
 ///
@@ -70,90 +57,6 @@ pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, securi
     crate::folders::plain_security(ctx, api, security)
 }
 
-/// A 版の関数 `api` の、MAX_PATH より長くてもよい名前を読んで単位にする (imagehlp の道筋を扱う関数)。
-///
-/// # 契約
-/// - 拒む: 32767 バイトを超える名前と、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u16>, Reply>, End>)]
-pub fn read_long_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Vec<u16>, Reply>, End> {
-    let at = ctx.at();
-    let bytes = match abi::read_name(ctx.process(), ctx.env(), Va::new(name), LONGEST_NAME, unsupported(api, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    match decode(&bytes, name_page(ctx)) {
-        Ok(units) => Ok(Ok(units)),
-        Err(error) => Err(refused(api, error)),
-    }
-}
-
-/// 単位の名前 `units` のものの属性 (GetFileAttributes と同じ見方)。
-///
-/// # 契約
-/// - 拒む: 扱わない形の名前と、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は根の属性、有るものはその属性。無いか名前の誤りはそのエラー (C: 以外のドライブは ERROR_PATH_NOT_FOUND) @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<Result<u32, WinError>, End>)]
-pub fn attributes_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Result<u32, WinError>, End> {
-    let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(error)) => return Ok(Err(error)),
-        Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath)) if !verbatim(units) => return Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
-    };
-    if path.parts().is_empty() {
-        return Ok(Ok(ROOT_ATTRIBUTES));
-    }
-    let ending = part_ending(&path, ending_of(units));
-    let kind = match kind_of(ctx, &path, ending)? {
-        Ok(kind) => kind,
-        Err(error) => return Ok(Err(error)),
-    };
-    let marks = marks_of_name(ctx, &path.folded());
-    Ok(Ok(match kind {
-        Kind::File => file_bits(marks),
-        Kind::Directory => directory_bits(marks),
-    }))
-}
-
-/// ディレクトリ `dir` (空か区切りで終わる単位) の中身を、FindFirstFile(`dir` + `*.*`) と同じ見方で名前の順に並べる
-/// (`.` と `..` は無い)。
-///
-/// # 契約
-/// - 拒む: 扱わない形の名前と、記憶域の他の失敗なら `End`
-/// - 後: 名前とディレクトリかの並び。無いディレクトリと、つないだ道筋が MAX_PATH を超えるものは ERROR_PATH_NOT_FOUND、ファイルなら ERROR_DIRECTORY @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End>)]
-pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16]) -> Result<Result<Vec<(Vec<u16>, bool)>, WinError>, End> {
-    let mut pattern = dir.to_vec();
-    pattern.extend_from_slice(&[u16::from(b'*'), u16::from(b'.'), u16::from(b'*')]);
-    let search = match search_units(&pattern, &ctx.dll().current_dir) {
-        Ok(search) => search,
-        Err(PathError::Guest(error)) => return Ok(Err(error)),
-        Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
-    };
-    let mut listed = match ctx.env().host.list(&search.dir) {
-        Ok(listed) => listed,
-        Err(StorageError::NotFound | StorageError::PathNotFound) => return Ok(Err(WinError::PATH_NOT_FOUND)),
-        Err(StorageError::NotDirectory) => return Ok(Err(WinError::DIRECTORY)),
-        Err(error @ (StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::Failed)) => return Err(End::Host(error)),
-    };
-    listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
-    let mut entries = Vec::with_capacity(listed.len());
-    for entry in listed {
-        let directory = match entry.kind {
-            ListedKind::Directory => true,
-            ListedKind::File { .. } => false,
-        };
-        entries.push((entry.name.to_units(), directory));
-    }
-    Ok(Ok(entries))
-}
-
 /// 単位の名前 `units` のディレクトリを一つ作り、そのエラー (作れば成功) を答える。
 ///
 /// # 契約
@@ -162,35 +65,9 @@ pub fn list_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, dir: &[u16
 ///   @test(sake::guests shmkdir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<WinError, End>)]
 pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<WinError, End> {
-    let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(error)) => return Ok(error),
-        Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(WinError::PATH_NOT_FOUND),
-        Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath)) if !verbatim(units) => return Ok(WinError::PATH_NOT_FOUND),
-        Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
-    };
-    if path.parts().is_empty() {
-        return Err(unsupported(api, Kernel32Case::PathWithoutName));
+    match sake_winfiles::spelled::create(ctx, units) {
+        Ok(Ok(())) => Ok(WinError::SUCCESS),
+        Ok(Err(error)) => Ok(error),
+        Err(halt) => Err(ended(api, halt)),
     }
-    if too_long_to_create(&path) {
-        return Ok(WinError::FILENAME_EXCED_RANGE);
-    }
-    match ctx.env().host.change(&path, Change::CreateDirectory) {
-        Ok(()) => {
-            let folded = path.folded();
-            let now = file_time(ctx);
-            let (_, core, env) = ctx.parts();
-            core.files.born(folded.clone(), Entry::Directory, now);
-            notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
-            Ok(WinError::SUCCESS)
-        }
-        Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => {
-            guest_error(Change::CreateDirectory, error).ok_or(End::Host(error))
-        }
-    }
-}
-
-/// 正規化を省かせる `\\?\` で始まる名前か (MAX_PATH の決まりが掛からない)。
-fn verbatim(units: &[u16]) -> bool {
-    units.starts_with(&[0x5C, 0x5C, 0x3F, 0x5C])
 }

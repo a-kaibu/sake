@@ -18,14 +18,14 @@ impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
 
     fn start(mut state: Sheets<'_>, (header,): (Va,)) -> Procedure {
         let [_size, flags, parent, instance, _icon, caption, pages, start, list, callback] = words::<10>(&mut state.guest, header.get())?;
-        if flags & !(PSH_PROPSHEETPAGE | PSH_NOAPPLYNOW | PSH_USECALLBACK) != 0 || parent != 0 {
+        if flags & !(PSH_PROPSHEETPAGE | PSH_NOAPPLYNOW | PSH_USECALLBACK) != 0 {
             return Err(refused(Comctl32Case::SheetShape));
         }
         if start >= pages {
             return Err(refused(Comctl32Case::SheetPages));
         }
         let callback = if flags & PSH_USECALLBACK == 0 { 0 } else { callback };
-        let given = gathering::Given { instance, caption, callback, list, pages, start, apply: flags & PSH_NOAPPLYNOW == 0, wide: WIDE };
+        let given = gathering::Given { instance, caption, callback, list, pages, start, apply: flags & PSH_NOAPPLYNOW == 0, wide: WIDE, parent };
         if flags & PSH_PROPSHEETPAGE == 0 { gathering::framed(&mut state, given, 0) } else { gathering::gather(given) }
     }
 
