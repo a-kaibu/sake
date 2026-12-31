@@ -26,38 +26,34 @@ impl ArmExec<'_> {
         best
     }
 
-    /// 32 ビットの要素の上位の 9 ビット `scaled` と `2 scaled + 1`。
-    fn argument(&mut self, n: V128) -> [V128; 2] {
-        let scaled = self.right(false, Lane::S, n, 23, false);
+    /// `quotient` を丸めて上へ寄せた仮数の見積もり。
+    fn rounded(&mut self, quotient: V128) -> V128 {
         let one = self.all(Lane::S, 1);
-        let twice = self.both(VectorBin::Add(width(Lane::S)), scaled, scaled);
-        [scaled, self.both(VectorBin::Or, twice, one)]
+        let value = self.both(VectorBin::Add(width(Lane::S)), quotient, one);
+        self.right(false, Lane::S, value, 1, false)
     }
 
-    /// 仮数の見積もり `estimate` を丸めて上へ寄せ、引数 `scaled` が `least` より小さい要素は全て 1 にする。
-    fn estimated(&mut self, estimate: V128, scaled: V128, least: u64) -> V128 {
-        let one = self.all(Lane::S, 1);
-        let value = self.both(VectorBin::Add(width(Lane::S)), estimate, one);
-        let value = self.right(false, Lane::S, value, 1, false);
-        let value = self.moved(Shift::Left, Lane::S, value, 23);
+    /// 仮数の見積もりを上位へ置き、引数 `scaled` が `least` より小さい要素は全て 1 にする。
+    fn fixed_point(&mut self, estimate: V128, scaled: V128, least: u64) -> V128 {
+        let value = self.moved(Shift::Left, Lane::S, estimate, 23);
         let least = self.all(Lane::S, least);
         let small = self.over(false, Lane::S, least, scaled);
         self.both(VectorBin::Or, value, small)
     }
 
-    /// URECPE: `2^19 / (2 scaled + 1)` を丸めた値。0.5 より小さい要素は全て 1。
-    pub(super) fn integer_reciprocal(&mut self, n: V128) -> V128 {
-        let [scaled, doubled] = self.argument(n);
+    /// 32 ビットの要素ごとの、256 から 511 の `scaled` の逆数の見積もり: `2^19 / (2 scaled + 1)` を丸めた値。
+    pub(crate) fn reciprocal_digits(&mut self, scaled: V128) -> V128 {
+        let doubled = self.odd(scaled);
         let quotient = self.largest(1 << 19, |exec, b| exec.product(Lane::S, b, doubled));
-        self.estimated(quotient, scaled, 256)
+        self.rounded(quotient)
     }
 
-    /// URSQRTE: `middle × b²` が `2^28` より小さい最大の `b` を丸めた値。0.25 より小さい要素は全て 1。
-    pub(super) fn integer_root(&mut self, n: V128) -> V128 {
-        let [scaled, odd] = self.argument(n);
+    /// 32 ビットの要素ごとの、128 から 511 の `scaled` の平方根の逆数の見積もり: `middle × b²` が `2^28` より小さい最大の `b` を丸めた値。
+    pub(crate) fn root_digits(&mut self, scaled: V128) -> V128 {
         // 256 より小さければ 2 scaled + 1、他は 2 (scaled | 1)。
-        let two = self.all(Lane::S, 2);
+        let odd = self.odd(scaled);
         let one = self.all(Lane::S, 1);
+        let two = self.all(Lane::S, 2);
         let even = self.both(VectorBin::Sub(width(Lane::S)), odd, one);
         let even = self.both(VectorBin::Or, even, two);
         let limit = self.all(Lane::S, 255);
@@ -67,7 +63,28 @@ impl ArmExec<'_> {
             let square = exec.product(Lane::S, b, b);
             exec.product(Lane::S, square, middle)
         });
-        self.estimated(root, scaled, 128)
+        self.rounded(root)
+    }
+
+    /// 32 ビットの要素ごとの `2 scaled + 1`。
+    fn odd(&mut self, scaled: V128) -> V128 {
+        let one = self.all(Lane::S, 1);
+        let twice = self.both(VectorBin::Add(width(Lane::S)), scaled, scaled);
+        self.both(VectorBin::Or, twice, one)
+    }
+
+    /// URECPE: 0.5 より小さい要素は全て 1。
+    pub(super) fn integer_reciprocal(&mut self, n: V128) -> V128 {
+        let scaled = self.right(false, Lane::S, n, 23, false);
+        let estimate = self.reciprocal_digits(scaled);
+        self.fixed_point(estimate, scaled, 256)
+    }
+
+    /// URSQRTE: 0.25 より小さい要素は全て 1。
+    pub(super) fn integer_root(&mut self, n: V128) -> V128 {
+        let scaled = self.right(false, Lane::S, n, 23, false);
+        let estimate = self.root_digits(scaled);
+        self.fixed_point(estimate, scaled, 128)
     }
 
     /// 符号つきの `old` に符号なしの `n` を足す (`signed`) か、符号なしの `old` に符号つきの `n` を足して飽和する。

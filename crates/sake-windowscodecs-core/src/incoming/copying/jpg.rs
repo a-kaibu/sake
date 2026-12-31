@@ -64,13 +64,13 @@ fn written(state: &mut State<'_>, copying: &Copying, end: u32) -> Result<(), Sto
 
 /// 読んだ中身を割合 `shrink` で解読した絵。中身が増えるまで同じ絵を使う (割合を変えれば [`Stream::scaled`] が捨てる)。
 pub(super) fn decoded(stream: &mut Stream, shrink: Shrink) -> Result<Rc<Picture>, Stop> {
-    let length = stream.bytes().len();
+    let length = stream.decodable().len();
     if let Some((made, picture)) = &stream.picture
         && *made == length
     {
         return Ok(Rc::clone(picture));
     }
-    let picture = Rc::new(sake_image::shrunk(stream.bytes(), shrink).map_err(|_| unsupported(WindowscodecsCase::UnmeasuredFile))?);
+    let picture = Rc::new(sake_image::shrunk(stream.decodable(), shrink).map_err(|_| unsupported(WindowscodecsCase::UnmeasuredFile))?);
     stream.picture = Some((length, Rc::clone(&picture)));
     Ok(picture)
 }
