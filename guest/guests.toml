@@ -17313,3 +17313,8 @@ golden = true
 name = "d3d11filterfine"
 about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d11volume"
+about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`guest/d3d11volume.c`)。"
+golden = true
