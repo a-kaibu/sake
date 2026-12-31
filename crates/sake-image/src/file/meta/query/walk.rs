@@ -23,17 +23,6 @@ impl Meta {
         block.items.iter().find_map(|item| if let Value::Block(inner) = &item.value { Some(inner) } else { None })
     }
 
-    /// 番目 `at` の Exif の塊の中の IFD。
-    fn directory(&self, at: usize, nest: Nest) -> Option<&Rc<Block>> {
-        let Entry::Block(app) = self.entries.get(at)? else { return None };
-        let image = app.inner(0)?;
-        match nest {
-            Nest::Image => Some(image),
-            Nest::Exif => image.inner(exif::EXIF),
-            Nest::Gps => image.inner(exif::GPS),
-        }
-    }
-
     /// `place` から名前 `path` を探す。`opened` は、もう中を開いた塊。`ansi` は既定の ANSI のコードページへの、似た文字への置き換えもする変換 (測っていない文字は `None`)。
     ///
     /// # 契約
@@ -200,34 +189,9 @@ impl Block {
         }
         let value = self.value(&step.word, ansi)?;
         match (value, place) {
-            (Value::Block(inner), Place::Entry(at) | Place::Directory(at, _)) => {
-                let nests = [(Kind::Ifd, Nest::Image), (Kind::Exif, Nest::Exif), (Kind::Gps, Nest::Gps)];
-                Ok(Found::Block(match nests.iter().find(|(kind, _)| *kind == inner.kind) {
-                    Some((_, nest)) => Place::Directory(at, *nest),
-                    None => Place::Xmp(at),
-                }))
-            }
+            (Value::Block(inner), Place::Entry(at) | Place::Directory(at, _)) => Ok(Found::Block(inner.place(at))),
             _ => Ok(Found::Value(value.clone())),
         }
-    }
-
-    /// 番号 `key` の値の塊。
-    fn inner(&self, key: u16) -> Option<&Rc<Block>> {
-        self.items.iter().find_map(|item| match (&item.name, &item.value) {
-            (Name::Number(number), Value::Block(inner)) if *number == key => Some(inner),
-            _ => None,
-        })
-    }
-
-    /// 塊の名前 `named` が指す、この塊の中の IFD。
-    fn directory_named(&self, named: Option<Kind>, place: Place) -> Option<Found> {
-        let (key, at, nest) = match (self.kind, named?, place) {
-            (Kind::App1, Kind::Ifd, Place::Entry(at)) => (0, at, Nest::Image),
-            (Kind::Ifd, Kind::Exif, Place::Directory(at, Nest::Image)) => (exif::EXIF, at, Nest::Exif),
-            (Kind::Ifd, Kind::Gps, Place::Directory(at, Nest::Image)) => (exif::GPS, at, Nest::Gps),
-            _ => return None,
-        };
-        self.inner(key).map(|_| Found::Block(Place::Directory(at, nest)))
     }
 
     /// 名前 `word` の値。

@@ -14,6 +14,7 @@ use super::{Block, Entry, Kind, Meta, Name, Value};
 use crate::Container;
 use crate::file::Fault;
 
+mod directory;
 mod path;
 mod walk;
 
