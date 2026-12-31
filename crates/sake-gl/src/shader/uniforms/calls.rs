@@ -92,12 +92,12 @@ pub fn uniform_integers<const N: usize>(state: View<'_>, (GlInt(location), GlInt
     put_from(state, Put { location, shape: Shape::Integers(N), count, words: Vec::new() }, from)
 }
 
-/// `glUniformMatrix{2,3,4}fv(location, count, transpose, value)`。`transpose` は下のバイトだけを見る。
+/// `glUniformMatrix{2,3,4}fv`・`glUniformMatrix{2x3,...}fv` の `(location, count, transpose, value)`。`transpose` は下のバイトだけを見る。
 ///
 /// # Errors
 ///
 /// 読めない番地がある。
-pub fn uniform_matrix<const ORDER: u8>(state: View<'_>, (GlInt(location), GlInt(count), GlEnum(transpose), from): (GlInt, GlInt, GlEnum, Va)) -> Result<Answer, Halt> {
-    let rows = transpose & 0xff != 0;
-    put_from(state, Put { location, shape: Shape::Matrix { order: ORDER, rows }, count, words: Vec::new() }, from)
+pub fn uniform_matrix<const COLUMNS: u8, const ROWS: u8>(state: View<'_>, (GlInt(location), GlInt(count), GlEnum(transpose), from): (GlInt, GlInt, GlEnum, Va)) -> Result<Answer, Halt> {
+    let by_rows = transpose & 0xff != 0;
+    put_from(state, Put { location, shape: Shape::Matrix { columns: COLUMNS, rows: ROWS, by_rows }, count, words: Vec::new() }, from)
 }

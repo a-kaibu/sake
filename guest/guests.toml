@@ -16913,6 +16913,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2rect"
+about = "GLSL の正方でない行列と glUniformMatrix*x*fv を確かめるゲスト (`guest/gl2rect.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
