@@ -197,11 +197,9 @@ impl Table {
                 self.notifiers.remove(&id);
                 return;
             }
-            Target::Watcher(id) => {
+            Target::Watcher(id) | Target::Ring(id) => {
+                // (開いたものの番号は種類をまたいで重ならない)
                 self.watchers.remove(&id);
-                return;
-            }
-            Target::Ring(id) => {
                 self.rings.remove(&id);
                 return;
             }
