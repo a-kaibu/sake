@@ -37,3 +37,37 @@ impl<S: Store> Files<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+    use crate::store::InMemory;
+    use crate::{Process, Rules, Start, Time};
+
+    const OWNER: Identity = Identity { user: 7, group: 8 };
+
+    fn files() -> Files<InMemory> {
+        let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o755, mask: 0o022, descriptors: 8, now: Time { seconds: 0, nanos: 0 } };
+        Files::new(Rules::LINUX, start, InMemory::new(1 << 20))
+    }
+
+    proptest! {
+        /// 置いた物は持ち主のもので、途中のディレクトリもできる。ディレクトリは何度でも置けて、ファイルは置き直さない。
+        #[test]
+        fn what_is_placed_belongs_to_its_owner(names in prop::collection::vec("[a-z]{1,8}", 1..4), contents in prop::collection::vec(any::<u8>(), 0..64)) {
+            let mut files = files();
+            let path = format!("/{}", names.join("/"));
+            let file = format!("{path}/f.data");
+            for _ in 0..2 {
+                prop_assert!(files.host_put(path.as_bytes(), OWNER, Hosted::Folder).is_ok());
+            }
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(&contents)).is_ok());
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(b"again")).is_err());
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Folder).is_err());
+            let shown = files.stat(Path::here(file.as_bytes()), false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            prop_assert_eq!((shown.owner, usize::try_from(shown.size).ok()), (OWNER, Some(contents.len())));
+        }
+    }
+}

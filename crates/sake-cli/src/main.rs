@@ -141,19 +141,12 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             }
             Ok(finish(&outcome))
         }),
-        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) => {
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) || agent::mac::is_macho(&exe.path) => {
             if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
-                eprintln!("sake: Linux の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
+                eprintln!("sake: Linux と Mac の実行ファイルの agent の選択肢は --mount だけ (引数は -- の後に書く)");
                 return Err(ExitCode::from(USAGE));
             }
-            screen::linux(&exe, &mounts)
-        }
-        Command::Agent { exe, root, code_page, screen, mounts } if agent::mac::is_macho(&exe.path) => {
-            if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
-                eprintln!("sake: Mac の実行ファイルの agent の選択肢は --mount だけ (引数は -- の後に書く)");
-                return Err(ExitCode::from(USAGE));
-            }
-            screen::mac(&exe, &mounts)
+            if agent::linux::is_elf(&exe.path) { screen::linux(&exe, &mounts) } else { screen::mac(&exe, &mounts) }
         }
         Command::Agent { mounts, .. } if !mounts.is_empty() => {
             eprintln!("sake: --mount は Linux と Mac の実行ファイルだけで使う");
