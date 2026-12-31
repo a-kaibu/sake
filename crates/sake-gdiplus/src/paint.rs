@@ -36,7 +36,7 @@ pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 44] = [
+pub static APIS: [Api; 45] = [
     api!(Gdiplus, "GdipDrawLineI", narrow step(painting) outlines::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
@@ -79,6 +79,7 @@ pub static APIS: [Api; 44] = [
     api!(Gdiplus, "GdipDrawImageRectRectI", narrow step(painting) picture::calls::DrawImageRectRectI),
     api!(Gdiplus, "GdipDrawImagePoints", narrow step(painting) picture::calls::DrawImagePoints),
     api!(Gdiplus, "GdipDrawImagePointsI", narrow step(painting) picture::calls::DrawImagePointsI),
+    api!(Gdiplus, "GdipDrawImagePointRect", narrow step(painting) picture::calls::DrawImagePointRect),
     api!(Gdiplus, "GdipDrawImagePointsRect", narrow step(painting) picture::calls::DrawImagePointsRect),
     api!(Gdiplus, "GdipDrawImagePointsRectI", narrow step(painting) picture::calls::DrawImagePointsRectI),
 ];

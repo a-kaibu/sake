@@ -380,3 +380,5 @@ GdipDrawImagePointsRectI@48
   GdipDisposeImage@4
   GdipSetInterpolationMode@8
   GdipDeleteGraphics@4
+  GdipDrawImagePointRect@36
+  GdipBitmapSetResolution@12

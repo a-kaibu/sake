@@ -18030,3 +18030,10 @@ about = "GDI+ の画素の中心をずらした絵の拡大縮小"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippr"
+about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
+golden = true
+codepage = 1252
+behaviors = "none"
