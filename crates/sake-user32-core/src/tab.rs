@@ -99,16 +99,16 @@ impl TabStyles {
     }
 }
 
-/// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
+/// 作成で測った様式か: WS_CHILD と、WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
 ///
 /// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測り ([`owner`])、そのタブは TCS_BUTTONS と TCS_BOTTOM も持てる。
 ///
 /// # 契約
-/// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)
+/// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
 #[must_use]
 pub const fn measured(style: u32) -> bool {
-    /// WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN | TCS_FOCUSNEVER。
-    const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
+    /// WS_DISABLED | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN | TCS_FOCUSNEVER。
+    const OPTIONAL: u32 = 0x0E00_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
     /// WS_CHILD。
     const CHILD: u32 = 0x4000_0000;
     /// TCS_OWNERDRAWFIXED。

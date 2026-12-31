@@ -77,8 +77,8 @@ fn a_tab_wider_than_the_control_is_refused() {
 proptest! {
     #[test]
     fn only_the_measured_tab_styles(style in any::<u32>()) {
-        // WS_CHILD を持ち、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_GROUP・WS_TABSTOP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER の他のビットの無いもの。TCS_OWNERDRAWFIXED を持てば TCS_BUTTONS もよい。
-        let other = if style & 0x2000 == 0 { 0xB9FC_6DFF } else { 0xB9FC_4CFF };
+        // WS_CHILD を持ち、WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_GROUP・WS_TABSTOP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER の他のビットの無いもの。TCS_OWNERDRAWFIXED を持てば TCS_BUTTONS もよい。
+        let other = if style & 0x2000 == 0 { 0xB1FC_6DFF } else { 0xB1FC_4CFF };
         prop_assert_eq!(super::measured(style), style & 0x4000_0000 != 0 && style & other == 0);
     }
 
