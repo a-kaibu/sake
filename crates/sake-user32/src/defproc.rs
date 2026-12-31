@@ -409,7 +409,6 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
         WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),
         super::menu::WM_UAHDRAWMENUITEM => menu_item_drawn(ctx),
-        // 0x002D はダイアログの手続きが受けなかった WM_DELETEITEM (guest/listplain.golden)。
         message if message == 0x002D || KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) || message == MM_MCINOTIFY => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(api, User32Case::OtherLowMessage)),

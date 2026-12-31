@@ -300,9 +300,7 @@ pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Part, Hgdi, u32) -> Result<(), End>)]
 pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi, brush: u32) -> Result<(), End> {
     // 親の手続きがコントロールを壊したなら、描くものが無い。
-    if ctx.dll().window(hwnd.0).is_none() {
-        return Ok(());
-    }
+    if ctx.dll().window(hwnd.0).is_none() { return Ok(()); }
     let (window, control) = control(ctx.dll(), hwnd)?;
     if matches!(control.kind, Kind::ListBox { .. }) { return super::listbox::draw(ctx, hwnd, dc, Hgdi(brush)); }
     let (kind, pressed, font, words, style, ex_style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style, window.ex_style);
