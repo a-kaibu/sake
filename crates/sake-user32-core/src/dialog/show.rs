@@ -19,7 +19,7 @@ use crate::cases::User32Case;
 use crate::dialog::end::{Act, Session};
 use crate::dialog::keyboard::DM_GETDEFID;
 use crate::dialog::state::Modal;
-use crate::dialog::proc::first_tab_stop;
+use crate::dialog::proc::{first_tab_stop, initial_focus};
 use crate::focus::Focused;
 use crate::fronting::{self, Desk, To};
 use crate::inquiry::owner;
@@ -102,7 +102,7 @@ pub fn showing(windows: &Windows, behind: bool, hwnd: Hwnd) -> Vec<Act> {
     acts
 }
 
-/// 見せる前にダイアログ `hwnd` へ DM_GETDEFID を送る段。既定の番号を決めていないダイアログには送らない
+/// 見せる前にダイアログ `hwnd` へ DM_GETDEFID を送る段。既定の番号を決めていないモーダルのダイアログには送らない
 /// (Windows 実機 guest/dlgnodef.golden)。
 fn asking(modal: Option<&Modal>, hwnd: Hwnd) -> Option<Act> {
     modal.is_some_and(|modal| modal.def_chosen).then(|| send(hwnd, DM_GETDEFID, 0, 0))
@@ -117,20 +117,23 @@ const fn activation_error(code_page: CodePage) -> WinError {
     }
 }
 
-/// 活性にしたモードレスのダイアログ `hwnd` の最初の WS_TABSTOP の子へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送る段。
+/// 活性にしたモードレスのダイアログ `hwnd` の初めのフォーカスの行き先 ([`initial_focus`]) へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送る段。
 /// 見えないテンプレートの最後のエラーは言語の版で決まり、見えるテンプレート (`visible`) は見せた後で 0 (Windows 実機
 /// guest/dlgshown.golden)。
 ///
 /// # Errors
 ///
-/// WS_TABSTOP の子の無いダイアログ。
+/// 行き先の無いダイアログ。
 ///
 /// # 契約
 /// - 後: 上の段の列 @test(dialog::show::tests::a_hidden_modeless_box_keeps_the_activation_error) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
-    let first = first_tab_stop(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
+    let first = initial_focus(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
     let mut acts = vec![Act::Focus(first)];
-    acts.extend(asking(stage.modal(hwnd), hwnd));
+    // フォーカスの行き先がシステムの押しボタンでなければ、既定の番号が無くても DM_GETDEFID を送る (Windows 実機
+    // guest/toolframe.golden と、押しボタンへ移して送らない guest/dlgnodef.golden)。
+    let restores = stage.push_default(first).is_none();
+    acts.extend(if restores { Some(send(hwnd, DM_GETDEFID, 0, 0)) } else { asking(stage.modal(hwnd), hwnd) });
     acts.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));
     if visible {
         acts.extend(showing(stage.windows(), stage.behind(), hwnd));
