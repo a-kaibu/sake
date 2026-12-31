@@ -44,6 +44,8 @@ pub(in crate::shading) enum Step {
     Leave(Exit, Option<(bool, Read)>),
     /// 続ける画素があれば初めへ飛ぶ。
     EndLoop(usize),
+    /// 二つ目の引数の角の正弦を一つ目に、余弦を二つ目に書く。
+    SinCos(Write, Write, Read),
     /// 終わり。
     Return,
     /// 整数の積に足す (下の 32 ビット。符号の有無で同じ)。

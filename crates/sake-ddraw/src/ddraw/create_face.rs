@@ -22,6 +22,8 @@ fn interface(face: NewFace) -> &'static Interface {
         NewFace::Of(Face::Surface { core: _, version }) => version.interface(),
         NewFace::Of(Face::Texture { core: _, version }) => version.interface(),
         NewFace::Of(Face::Material { core: _, version }) => interface(NewFace::Material(version)),
+        NewFace::Of(Face::Draw { core: _, version }) => version.interface(),
+        NewFace::Of(Face::Direct3d { draw: _, version }) => version.interface(),
         NewFace::Viewport => &IDIRECT3DVIEWPORT3,
         NewFace::Material(MaterialVersion::First) => &IDIRECT3DMATERIAL,
         NewFace::Material(MaterialVersion::Second | MaterialVersion::Third) => &IDIRECT3DMATERIAL3,

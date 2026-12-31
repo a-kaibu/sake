@@ -117,7 +117,7 @@ static CLASSES: [Class; 1] = [Class {
 }];
 
 /// 呼んだ手続きが戻った後の続き。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub enum Next {
     /// ゲストの作った源の方法。
     Source(foreign::Step),

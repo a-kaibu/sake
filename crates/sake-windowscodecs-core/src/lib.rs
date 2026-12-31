@@ -25,6 +25,7 @@ pub mod incoming;
 pub mod info;
 pub mod listed;
 pub mod lock;
+pub mod making;
 pub mod mapping;
 pub mod metadata;
 pub mod object;

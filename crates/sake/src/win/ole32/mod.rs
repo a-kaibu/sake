@@ -16,7 +16,6 @@ pub mod object;
 mod place;
 pub mod registry;
 pub mod shared;
-pub mod wmi;
 
 
 /// ole32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
@@ -35,7 +34,7 @@ pub struct Ole32 {
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
     pub malloc: Option<u32>,
     /// WMI のオブジェクト。
-    pub wmi: wmi::Wmi,
+    pub wmi: sake_ole32_core::wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     pub classes_opened: bool,
     /// 登録したクラスのオブジェクト。
