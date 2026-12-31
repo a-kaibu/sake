@@ -15,6 +15,7 @@ pub mod opening;
 pub mod pipes;
 pub mod relocating;
 pub mod searching;
+pub mod searchpath;
 pub mod seek;
 pub mod stamps;
 pub mod tempnaming;

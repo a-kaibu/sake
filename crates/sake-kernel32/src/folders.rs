@@ -7,9 +7,6 @@
 
 pub mod tree;
 
-#[cfg(test)]
-mod tests;
-
 pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, HostPath};
@@ -21,7 +18,7 @@ use sake::win::step;
 use sake_winfiles::changing::{self, create_directory_a, create_directory_w, delete_file_a, delete_file_w, remove_directory_a, remove_directory_w};
 use sake_winfiles::changing::current::{set_current_directory_a, set_current_directory_w};
 use sake::win::cases::Kernel32Case;
-use sake::win::{Env, Reply, Windows, abi, access_violation, state};
+use sake::win::{Env, Reply, abi, access_violation, state};
 use sake::win::abi::Guest;
 use sake::win::api::{Api, At, api, unsupported};
 use sake::win::error::WinError;
@@ -202,22 +199,6 @@ pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: Hos
 /// 合図を送れない。
 pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
     changing::file_removed(changing_view(ctx), path, now).map_err(|halt| step::ended("DeleteFile", halt))
-}
-
-/// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
-const IN_WINDOWS: &str = "twain_32.dll";
-
-/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`Windows::present_dll`]) か。
-///
-/// # 契約
-/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
-pub fn is_system_dll(path: &HostPath) -> bool {
-    let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
-    match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
-        ["windows", file] => *file == IN_WINDOWS,
-        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && Windows::present_dll(file),
-        _ => false,
-    }
 }
 
 /// ディレクトリかスレッドを作る関数のセキュリティ属性を確かめる ([`sake_winfiles::changing::rules::plain_security`])。
