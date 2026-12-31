@@ -1,11 +1,12 @@
 //! トークンの権利・種類・なりすましの水準と、OpenThreadToken・DuplicateToken(Ex)・GetTokenInformation の答え
-//! (guest/imperson.golden・guest/token.golden・guest/tokenlevel.golden)。ゲストのメモリとハンドルの表は `sake-advapi32` が扱う。
+//! (guest/imperson.golden・guest/token.golden・guest/tokenlevel.golden)。ゲストのメモリとハンドルの表は [`calls`] が扱う。
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
 
+pub mod calls;
 mod open;
 mod query;
 pub use self::open::{LevelNumber, KindNumber, Duplicate, Asked, ThreadRights};
