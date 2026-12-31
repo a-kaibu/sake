@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
 
 use super::strokes::{is_shifted, parted_runs};
-use super::{FULL, cells, marks};
+use super::{FULL, Mark, cells, marks};
 use crate::compose::Composed;
 use crate::fonts::Look;
 use crate::ink::{glyph_run, leftmost, slid};
@@ -52,18 +52,22 @@ pub(crate) fn placements(layout: &Layout, composed: &Composed) -> Result<(Vec<Pl
             glyphs.push(Placement { look: head.seam.look, size: head.piece.size, glyph, at: [x, y] });
         }
     }
-    let measured = layout.measured.as_ref();
-    let stood = marks
-        .iter()
-        .filter(|mark| mark.piece.object != 0)
-        .map(|mark| {
-            let (object, sign) = (mark.piece.object, mark.seam.sign);
-            let metrics = if sign { measured.and_then(|measured| measured.sign) } else { measured.and_then(|measured| measured.item(object)).map(|item| item.metrics) };
-            let [width, height, ..] = metrics.absent(Absent::NotFound, [0; 4]).map(f32::from_bits);
-            let [x, y] = slid(mark.at, mark.piece.shift);
-            let left = leftmost([x, y], mark.piece.cluster.width, mark.seam.turned);
-            Stood { object, sign, corner: [left, y - mark.piece.rise.ascent], sides: [width, height] }
-        })
-        .collect();
+    let mut stood = Vec::new();
+    for mark in &marks {
+        if mark.piece.object != 0 {
+            stood.push(standing(layout, mark));
+        }
+    }
     Ok((glyphs, stood))
+}
+
+/// 行の中のオブジェクトか切り詰めの印のまとまり `mark` の箱。
+fn standing(layout: &Layout, mark: &Mark<'_>) -> Stood {
+    let measured = layout.measured.as_ref();
+    let (object, sign) = (mark.piece.object, mark.seam.sign);
+    let metrics = if sign { measured.and_then(|measured| measured.sign) } else { measured.and_then(|measured| measured.item(object)).map(|item| item.metrics) };
+    let [width, height, ..] = metrics.absent(Absent::NotFound, [0; 4]).map(f32::from_bits);
+    let [x, y] = slid(mark.at, mark.piece.shift);
+    let left = leftmost([x, y], mark.piece.cluster.width, mark.seam.turned);
+    Stood { object, sign, corner: [left, y - mark.piece.rise.ascent], sides: [width, height] }
 }
