@@ -5,6 +5,7 @@ use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::DriverDetailsAt;
 use sake_winapi::step::{Halt, Operation as _, Step};
 
 use super::{Described, DetailsA, DetailsW, TagA, TagW, hand};
@@ -28,11 +29,11 @@ proptest! {
         }
         let mut handles = Handles::default();
         macro_rules! turn {
-            ($operation:ty) => {
-                <$operation>::start(Described { guest: Guest::sole(&mut memory), handles: &mut handles, code_page: CodePage::Western, icon: 7 }, (AcmHandle(handle), Va::new(out), Flags(flags)))
+            ($operation:ty, $out:expr) => {
+                <$operation>::start(Described { guest: Guest::sole(&mut memory), handles: &mut handles, code_page: CodePage::Western, icon: 7 }, (AcmHandle(handle), $out, Flags(flags)))
             };
         }
-        for step in [turn!(DetailsA), turn!(DetailsW), turn!(TagA), turn!(TagW)] {
+        for step in [turn!(DetailsA, DriverDetailsAt::narrow(Va::new(out))), turn!(DetailsW, DriverDetailsAt::narrow(Va::new(out))), turn!(TagA, Va::new(out)), turn!(TagW, Va::new(out))] {
             match step {
                 Ok(Step::Done(answer)) => prop_assert!(answer.value <= 0x200),
                 Ok(Step::Ask(..)) => return Err(TestCaseError::fail("足した駆動部は無い")),

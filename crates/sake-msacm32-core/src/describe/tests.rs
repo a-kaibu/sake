@@ -3,6 +3,8 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
+use sake_winapi::word::Word;
+
 use super::driver::{Head, converted as described, details, size as driver_size};
 use super::tag::{Asked, Query, anywhere, bytes, converted as tagged, of, size as tag_size};
 use super::{Fields, Text, narrowed, text};
@@ -40,10 +42,10 @@ proptest! {
     #[test]
     fn prop_the_descriptions_have_their_sizes(at in 0_usize..6, kind in kind(), code_page in page(), size in any::<u32>(), icon in any::<u32>()) {
         let (_, driver) = every().into_iter().cycle().nth(at).unwrap();
-        let told = details(code_page, driver, kind, Head { size, icon }).unwrap();
-        prop_assert_eq!(told.len(), usize::try_from(driver_size(kind)).unwrap());
+        let told = details(code_page, driver, kind, Head { size, icon, width: Word::Narrow }).unwrap();
+        prop_assert_eq!(told.len(), usize::try_from(driver_size(kind, Word::Narrow)).unwrap());
         prop_assert_eq!(told.get(..4), Some(&size.to_le_bytes()[..]));
-        let wide = details(code_page, driver, Text::Wide, Head { size, icon }).unwrap();
+        let wide = details(code_page, driver, Text::Wide, Head { size, icon, width: Word::Narrow }).unwrap();
         let again = described(code_page, wide, kind).unwrap();
         prop_assert_eq!(again.len(), told.len());
     }
