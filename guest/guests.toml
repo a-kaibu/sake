@@ -17973,6 +17973,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前の x64 のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippenset"
 about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
 golden = true
