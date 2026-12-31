@@ -145,9 +145,9 @@ proptest! {
     }
 
     #[test]
-    fn the_two_adjustments_undo_each_other(rect in any::<[i32; 4]>(), strip in any::<i32>(), bottom in any::<bool>()) {
+    fn the_two_adjustments_undo_each_other(rect in any::<[i32; 4]>(), height in any::<i32>(), bottom in any::<bool>()) {
         let side = if bottom { body::Side::Bottom } else { body::Side::Top };
-        let inner = body::adjusted(rect, strip, side, body::Adjust::Inner);
-        prop_assert_eq!(body::adjusted(inner, strip, side, body::Adjust::Outer), rect);
+        let inner = body::adjusted(rect, body::Band { height, side, adjust: body::Adjust::Inner });
+        prop_assert_eq!(body::adjusted(inner, body::Band { height, side, adjust: body::Adjust::Outer }), rect);
     }
 }

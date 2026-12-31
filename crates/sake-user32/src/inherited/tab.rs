@@ -198,7 +198,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     if !sake_user32_core::tab::measured(style) || (owner_drawn && !themed) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, themed.then(owner::Owner::default))));
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;

@@ -49,12 +49,24 @@ pub enum Adjust {
     Outer,
 }
 
-/// 見出しの側を `strip`、他の三辺を 4 画素とする縁で、長方形 `rect` (左・上・右・下) を `adjust` の向きに直す (32 ビットで回る)。
+/// 見出しの行の高さと、行のある側と、直す向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Band {
+    /// 見出し一つの高さ (見出しが無ければ 0)。
+    pub height: i32,
+    /// 見出しの側。
+    pub side: Side,
+    /// 直す向き。
+    pub adjust: Adjust,
+}
+
+/// 見出しの側を見出しの高さと 4 画素、他の三辺を 4 画素とする縁で、長方形 `rect` (左・上・右・下) を直す (32 ビットで回る)。
 ///
 /// # 契約
 /// - 後: 上の長方形。内と外は互いに逆 @test(the_two_adjustments_undo_each_other) @test(sake::guests tabbottom::the_default_host_matches_windows)
 #[must_use]
-pub const fn adjusted([left, top, right, bottom]: [i32; 4], strip: i32, side: Side, adjust: Adjust) -> [i32; 4] {
+pub const fn adjusted([left, top, right, bottom]: [i32; 4], Band { height, side, adjust }: Band) -> [i32; 4] {
+    let strip = height.wrapping_add(TAB_EDGE);
     let (above, below) = match side {
         Side::Top => (strip, TAB_EDGE),
         Side::Bottom => (TAB_EDGE, strip),

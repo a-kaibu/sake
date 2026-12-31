@@ -8,7 +8,7 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
 use sake_geom::Size;
 use sake_user32_core::tab::Draw;
-use sake_user32_core::tab::body::{self, Adjust, Side};
+use sake_user32_core::tab::body::{self, Adjust, Band, Side};
 
 use super::{API, BUTTON_TEXT, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
 use super::super::Holder;
@@ -36,7 +36,10 @@ pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, outer: u32, ad
     };
     let rect = read_rect_at(ctx, API, address)?;
     let adjusted = match (owner, outer) {
-        (Some(_), outer) => body::adjusted(rect, height.wrapping_add(row), Side::of(holder.style), if outer == 0 { Adjust::Inner } else { Adjust::Outer }),
+        (Some(_), outer) => {
+            let adjust = if outer == 0 { Adjust::Inner } else { Adjust::Outer };
+            body::adjusted(rect, Band { height, side: Side::of(holder.style), adjust })
+        }
         (None, 0) => inner(rect, height, row),
         (None, _) => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     };

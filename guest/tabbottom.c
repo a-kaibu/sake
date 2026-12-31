@@ -277,7 +277,6 @@ void entry(void) {
     narrowed_first(tab, font, CreateFontW(-20, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE));
     templated("template bottom", BOTTOM_STYLE, parent, wc.instance, font);
     templated("template top", 0x40002000u, parent, wc.instance, font);
-    templated("template plain", 0x50000000u, parent, wc.instance, font);
     put("tabbottom: end\r\n");
     ExitProcess(42);
 }

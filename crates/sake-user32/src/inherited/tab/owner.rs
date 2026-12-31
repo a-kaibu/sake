@@ -3,6 +3,7 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
+use sake_num::{Absent, OrAbsent};
 use sake::win::api::{Dll, unsupported};
 use sake::win::args::Hwnd;
 use sake::win::callback::{Arg, Callback};
@@ -97,7 +98,7 @@ fn recompute(ctx: &mut Ctx<'_, '_, User>, holder: Holder, mut state: Owner) -> R
     let font = state_of(ctx.dll_mut(), holder)?.font;
     if font != 0 {
         let cell = computed(ctx, state, font)?;
-        state.cell = Some((state.narrowest.map_or(cell.narrowest, i32::from), cell.height));
+        state.cell = Some((state.narrowest.map(i32::from).absent(Absent::Omitted, cell.narrowest), cell.height));
     }
     store(ctx, holder, state)
 }
@@ -182,12 +183,11 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
 fn set_narrowest(ctx: &mut Ctx<'_, '_, User>, holder: Holder, mut state: Owner, width: u32) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlMessage);
     // 書体を受ける前の下限は、システムの書体のもの (guest/tabbottom.golden の narrowed first)。
-    let previous = match state.cell {
-        Some((previous, _)) => previous,
-        None => {
-            let font = state_of(ctx.dll_mut(), holder)?.font;
-            computed(ctx, state, font)?.narrowest
-        }
+    let previous = if let Some((previous, _)) = state.cell {
+        previous
+    } else {
+        let font = state_of(ctx.dll_mut(), holder)?.font;
+        computed(ctx, state, font)?.narrowest
     };
     state.narrowest = match width {
         u32::MAX => None,
