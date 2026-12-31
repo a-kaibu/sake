@@ -7,7 +7,6 @@ use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
 use sake_linux_core::interface;
-use sake_linux_core::namespace;
 use sake_linux_core::ioctl::{cloning, for_a_device};
 use crate::abi::Abi;
 use crate::calls::{Outcome, Service};
