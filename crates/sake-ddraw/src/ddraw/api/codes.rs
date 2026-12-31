@@ -13,10 +13,7 @@ pub(in crate::ddraw) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 pub(in crate::ddraw) const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
 pub(in crate::ddraw) const DDERR_NOEXCLUSIVEMODE: u32 = 0x8876_00E1;
 pub(in crate::ddraw) const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
-pub(in crate::ddraw) const DDERR_NOTLOCKED: u32 = 0x8876_0248;
 pub(in crate::ddraw) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
-pub(in crate::ddraw) const DDERR_NODC: u32 = 0x8876_024A;
-pub(in crate::ddraw) const DDERR_DCALREADYCREATED: u32 = 0x8876_026C;
 pub(in crate::ddraw) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(in crate::ddraw) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
 
@@ -26,11 +23,6 @@ pub(in crate::ddraw) const DDFLIP_EVEN: u32 = 0x2;
 pub(in crate::ddraw) const DDFLIP_ODD: u32 = 0x4;
 pub(in crate::ddraw) const DDFLIP_NOVSYNC: u32 = 0x8;
 pub(in crate::ddraw) const DDFLIP_INTERVAL2: u32 = 0x0200_0000;
-pub(in crate::ddraw) const DDLOCK_WAIT: u32 = 0x1;
-pub(in crate::ddraw) const DDLOCK_READONLY: u32 = 0x10;
-pub(in crate::ddraw) const DDLOCK_WRITEONLY: u32 = 0x20;
-pub(in crate::ddraw) const DDLOCK_NOSYSLOCK: u32 = 0x800;
-pub(in crate::ddraw) const DDLOCK_DONOTWAIT: u32 = 0x4000;
 pub(in crate::ddraw) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
 pub(in crate::ddraw) const DDBLTFAST_WAIT: u32 = 0x10;
 

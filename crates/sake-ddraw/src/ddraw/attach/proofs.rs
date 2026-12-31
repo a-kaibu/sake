@@ -2,18 +2,6 @@
 
 use sake_raster::surface::plane::{Format, Rect};
 
-/// Lock の矩形: 全ての 32 ビットの矩形で、受けるのは面の中にあって裏返しでないものだけ。左上の角はどれも面の中にある。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_lock_rectangles() {
-    let area = kani::any::<Rect>();
-    let full = Rect { left: 0, top: 0, right: kani::any(), bottom: kani::any() };
-    kani::assume(full.right > 0 && full.bottom > 0);
-    let inside = |x: i32, y: i32| 0 <= x && x <= full.right && 0 <= y && y <= full.bottom;
-    let expected = inside(area.left, area.top) && inside(area.right, area.bottom) && area.left <= area.right && area.top <= area.bottom;
-    assert_eq!(crate::ddraw::lock::lockable(area, full), expected);
-}
-
 /// 転送の写し方: 色と、色でない代表の形式の全ての組と、置き場所・矩形・効果の全ての組で、CPU の写しとまとまりの写しと、変換の無い表示装置の写しは、
 /// 一画素のバイト数の同じ面の間だけにある。変換は、転送元と転送先の形式のもの。
 #[kani::proof]
@@ -40,21 +28,3 @@ fn ddraw_ways_keep_the_pixel_size() {
     }
 }
 
-/// Lock の旗: 任意の旗で、断るのは測った八つの旗のほかのビットがあるときだけ。
-#[kani::proof]
-#[kani::unwind(9)]
-fn ddraw_lock_flags() {
-    const TAKEN: [u32; 8] = [0, 4, 5, 11, 12, 13, 14, 16];
-    let (flags, bit): (u32, u32) = kani::any();
-    kani::assume(bit < 32);
-    // 受けない旗のビットが一つでもあれば断る。
-    if flags >> bit & 1 == 1 && !TAKEN.contains(&bit) {
-        assert!(!crate::ddraw::lock::lock_flags(flags));
-    }
-    // 受ける八つの旗のどの組も受ける。
-    let mut set = 0u32;
-    for at in TAKEN {
-        set |= flags & 1 << at;
-    }
-    assert!(crate::ddraw::lock::lock_flags(set));
-}
