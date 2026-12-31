@@ -12,12 +12,17 @@ use sake_save::Save;
 use super::Ddraw;
 use super::screen::present;
 
+/// 画素を書いた面を順に見せ、表から外したものを返す。
+pub(super) fn carry_out(ctx: &mut Ctx<'_, '_, Ddraw>, Shown { present: surfaces, free }: Shown) -> Result<(), End> {
+    for surface in surfaces {
+        present(ctx, surface)?;
+    }
+    super::refs::free(ctx, free)
+}
+
 impl Carry<Ddraw> for Shown {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Ddraw>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
-        for surface in self.present {
-            present(ctx, surface)?;
-        }
-        super::refs::free(ctx, self.free)?;
+        carry_out(ctx, self)?;
         Ok(Carried::Now((), keep))
     }
 

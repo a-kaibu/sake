@@ -283,9 +283,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             rest = if piped { 0 } else { rest.saturating_sub(transfer(step)) };
         }
         // (パイプへは、長さが 0 なら読んだことにならない)
-        if count > 0 || !piped {
-            self.disk.files.notice(source).map_err(failure)?;
-        }
+        self.sent((source, count > 0 || !piped), (to, sink), done)?;
         if given.is_some() {
             let bytes = at.to_le_bytes();
             let bytes = bytes.get(..if wide { 8 } else { 4 }).ok_or_else(|| state("位置の欄の長さ"))?;
@@ -297,4 +295,5 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         Ok(done)
     }
+
 }

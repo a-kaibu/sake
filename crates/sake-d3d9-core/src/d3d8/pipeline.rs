@@ -213,10 +213,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         fill: Fill::of(word(8)).ok_or(Refusal::State)?,
         view: view(state).ok_or(Refusal::State)?,
         space: match layout {
-            Some(layout) => space(state, layout),
+            Some(layout) => space(state, layout).ok_or(Refusal::State)?,
             None => unmoved(state),
-        }
-        .ok_or(Refusal::State)?,
+        },
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output, generation: Generation::Eight,
     })
@@ -225,7 +224,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
 /// 頂点シェーダーの出力を変換するときのビューポートと D3DRS_CLIPPING。
 ///
 /// # 契約
-/// - 拒む: ビューポートが 16 ビットに収まらないか、切り取りの面が有効 (頂点シェーダーでは測っていない) なら `None`
+/// - 拒む: ビューポートが 16 ビットに収まらないか、切り取りの面が有効 (頂点シェーダーの ProcessVertices では測っていない) なら `None`
 /// - 後: 今のビューポートと D3DRS_CLIPPING @test(sake::guests d3d8vsout::the_default_host_matches_windows)
 #[must_use]
 pub fn shaded_view(state: &State) -> Option<(View, bool)> {

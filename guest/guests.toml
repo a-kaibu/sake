@@ -6318,6 +6318,11 @@ about = "画素シェーダーが立方体のテクスチャを読む描画を�
 golden = true
 
 [[guest]]
+name = "d3d8vsclip"
+about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7521,6 +7526,11 @@ golden = true
 [[guest]]
 name = "ownedtool"
 about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "movetree"
+about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
 golden = true
 
 [[guest]]

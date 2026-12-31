@@ -3,12 +3,13 @@
 use sake_raster::geom::Point;
 use sake_raster::surface::blit::{Source, Transfer};
 use sake_raster::surface::plane::{Plane, Rect};
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::device7::broken;
+use crate::objects::Table;
 use crate::surface::Surface;
 
 /// 面の矩形の行の帯: 帯の先頭の番地、帯の並び、帯の中の矩形、内容。
@@ -53,9 +54,14 @@ impl Band {
 
 /// 面 `id` の矩形の行の帯を読む。
 pub(crate) fn read(state: &mut Surfaces<'_>, id: u32, rect: Rect) -> Result<Band, Halt> {
-    let mut band = Band::locate((id, state.table.surface(id)?), rect)?;
+    read_from(state.table, &mut state.guest, id, rect)
+}
+
+/// 表とメモリを別々に借りて [`read`]。
+pub(crate) fn read_from(table: &Table, guest: &mut Guest<'_>, id: u32, rect: Rect) -> Result<Band, Halt> {
+    let mut band = Band::locate((id, table.surface(id)?), rect)?;
     let length = usize::try_from(band.plane.bytes()).map_err(|_| broken("帯の長さ"))?;
-    band.bytes = state.guest.read_vec(Va::new(band.addr), length).map_err(|_| broken("面の画素を読めない"))?;
+    band.bytes = guest.read_vec(Va::new(band.addr), length).map_err(|_| broken("面の画素を読めない"))?;
     Ok(band)
 }
 

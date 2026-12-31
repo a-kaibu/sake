@@ -5,7 +5,7 @@
 //! ゲストのメモリに置き、Lock はその番地を返す。主面への転送は、クリッパのウィンドウの面へ書いて
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
-pub(crate) use sake_ddraw_core::held::{Device, Device7, Early, VertexBuffer7, VertexBufferVersion};
+pub(crate) use sake_ddraw_core::held::{Device, Device7, Early, VertexBuffer7};
 pub(crate) use sake_ddraw_core::objects::{Kind, Object, Table};
 pub(crate) use sake_ddraw_core::surface::Surface;
 pub(crate) use sake_ddraw_core::planes::{Chain, Clipper, Entries};

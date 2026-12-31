@@ -10,12 +10,15 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake_gdi32::regions::{Mode, combine_scanline};
+use sake_gdi32::surface::Region;
 use sake::win::state;
 use super::super::family;
 use super::super::grow::area;
 use super::super::place::{MOVE_FLAGS, SWP_NOMOVE, asking};
 use super::super::seq::{self, Step};
 use super::super::{Hwnd, Rect};
+
+pub(crate) mod shown;
 
 /// WM_CHILDACTIVATE。
 pub(crate) const WM_CHILDACTIVATE: u32 = 0x0022;
@@ -43,23 +46,38 @@ pub(super) fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], f
     vec![asking(hwnd, given, flags)]
 }
 
-/// 見える子 `hwnd` の大きさを変えて `target` (画面の座標) に置くと、親のクライアントに新しく見えるようになるものが無いか。
+/// 領域 `span` が、`siblings` の `hwnd` でない見える窓に重なるか。
 ///
 /// # 契約
-/// - 拒む: 大きさのある子で、左上が動く、他に見える兄弟があるか、今の長方形のうち `target` の外が親のクライアントに重なるなら `ShrinkShownChild`。子でなければ `ChildInShownParent`
-/// - 後: 大きさの無い子か、親が先に縮んだときに子を縮めるか、子を広げる形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
+/// - 後: 重なる見える兄弟があれば真 @test(sake::guests movetree::the_default_host_matches_windows)
+fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -> bool {
+    for child in siblings {
+        if *child != hwnd && user.window(child.0).is_some_and(|window| window.visible() && !span.intersect(area(window.window)).is_empty()) {
+            return true;
+        }
+    }
+    false
+}
+
+/// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
+///
+/// # 契約
+/// - 拒む: 大きさのある子で、前か後の長方形が見える兄弟に重なるか、左上と大きさの両方を替えて、今の長方形のうち `target` の外が親のクライアントに重なるなら `ShrinkShownChild`。子でなければ `ChildInShownParent`
+/// - 後: 大きさの無い子か、大きさか左上の片方を替える形か、子を広げて今の長方形を覆う形なら `Ok(())` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
 pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };
     let above = user.window(parent.0).ok_or(User32Case::ChildInShownParent)?;
-    let alone = above.children.iter().all(|child| *child == hwnd || user.window(child.0).is_none_or(|child| !child.visible()));
     let now = window.window;
     // 大きさの無い子は何も覆っていないので、どこへ置いても新しく見えるものは無い。
     if now.right <= now.left || now.bottom <= now.top {
         return Ok(());
     }
+    let span = combine_scanline(&[area(now)], &[area(target)], Mode::Or);
+    let crowded = overlaps_sibling(user, &above.children, hwnd, &span);
+    let both = (now.left, now.top) != (target.left, target.top) && now.size() != target.size();
     let left = combine_scanline(&[area(now)], &[area(target)], Mode::Diff);
-    if (now.left, now.top) != (target.left, target.top) || !alone || !left.intersect(area(above.client())).is_empty() {
+    if crowded || both && !left.intersect(area(above.client())).is_empty() {
         return Err(User32Case::ShrinkShownChild);
     }
     Ok(())
