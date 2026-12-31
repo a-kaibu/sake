@@ -129,14 +129,15 @@ proptest! {
     fn transforming_grows_the_set_box(left in 2i32..100, size in 0i32..50, again in 1usize..4) {
         let area = [0, 0, 200, 200];
         let mut executed = Executed::default();
-        executed.set([left, left, left + size, left + size]);
+        let far = left.saturating_add(size);
+        executed.set([left, left, far, far]);
         let before = executed.rect(area);
         for _ in 0..again {
             executed.transformed(&[]);
         }
         let after = executed.rect(area);
         let grown = u32::try_from(again).unwrap();
-        prop_assert_eq!(after, [before[0].saturating_sub(grown), before[1].saturating_sub(grown), before[2] + grown, before[3] + grown]);
+        prop_assert_eq!(after, [before[0].saturating_sub(grown), before[1].saturating_sub(grown), before[2].saturating_add(grown), before[3].saturating_add(grown)]);
     }
 
     #[test]
