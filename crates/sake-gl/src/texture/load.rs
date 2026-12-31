@@ -1,5 +1,6 @@
 //! テクスチャの画像を文脈に入れる (glTexImage・glTexSubImage・glColorTable の行う所)。
 
+use sake_winapi::args::GlEnum;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
@@ -86,6 +87,7 @@ impl Context {
             Order::PutTexture(old, kind, kept) => self.replace_image(shared, *old, *kind, Pixels::Kept(kept)),
             Order::ColorTable(new, kind, kept) => self.load_palette(shared, *new, *kind, kept.as_ref().map(Pixels::Kept)),
             Order::ColorSubTable(old, kind, kept) => self.replace_palette(shared, *old, *kind, Pixels::Kept(kept)),
+            Order::Mipmap(target) => self.generate_mipmap(shared, GlEnum(*target)),
             Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Raise(_) | Order::Refuse(_) | Order::RasterAt(_)
             | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::CopyTexture(..)
             | Order::CopyTexturePart(..) | Order::Call(_) | Order::Calls(_) => Ok(()),
