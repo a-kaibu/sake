@@ -12,4 +12,4 @@ pub mod system;
 pub mod truetype;
 pub mod wire;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
