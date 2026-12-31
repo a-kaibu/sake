@@ -10,11 +10,13 @@ typedef const void *(WINAPI *POINTER_OF)(void *);
 typedef DWORD(WINAPI *SIZE_OF)(void *);
 typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
 
-static const char MATERIAL_SOURCE[] =
-    "float4 color = {1,2,3,4}; float power = 2; float other = 1; int size = 3;"
-    "technique m { pass a { MaterialDiffuse = <color>; MaterialPower = <power>; LightType[0] = Point; LightDiffuse[2] = <color>;"
-    " PointSize = <size>; ZFunc = <power>; }"
-    " pass b { MaterialAmbient = <color>; LightSpecular[0] = <color>; } }";
+typedef struct {
+    const char *name;
+    const char *text;
+    DWORD length;
+} Source;
+
+#include "d3dxfxapplydata.h"
 
 static DWORD material[4096];
 
@@ -28,18 +30,27 @@ static void dump(const char *name, const DWORD *data, DWORD count) {
     put("\r\n");
 }
 
+static void failed(void *errors) {
+    if (errors != NULL) {
+        put((const char *)METHOD(errors, 3, POINTER_OF)(errors));
+        put("\r\n");
+    }
+}
+
 /* 実機の CompileEffect の中身。作れなければ 0。 */
-static DWORD compile(void) {
+static DWORD compile(const Source *source) {
     void *compiler = NULL, *errors = NULL, *made = NULL;
     DWORD i, count;
     const DWORD *from;
-    said("compiler", D3DXCreateEffectCompiler(MATERIAL_SOURCE, sizeof MATERIAL_SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
+    said("compiler", D3DXCreateEffectCompiler(source->text, source->length, NULL, NULL, 0, &compiler, &errors));
     if (compiler == NULL) {
+        failed(errors);
         return 0;
     }
     errors = NULL;
     said("compile", METHOD(compiler, 59, COMPILE)(compiler, 0, &made, &errors));
     if (made == NULL) {
+        failed(errors);
         return 0;
     }
     count = METHOD(made, 4, SIZE_OF)(made) / 4;
@@ -47,7 +58,7 @@ static DWORD compile(void) {
     for (i = 0; i < count && i < 4096; i++) {
         material[i] = from[i];
     }
-    dump("material effect", material, count);
+    dump(source->name, material, count);
     return count * 4;
 }
 
@@ -132,17 +143,26 @@ static void fixed_function(const char *name, const DWORD *data, DWORD bytes, con
     release();
 }
 
+/* 状態の名前ごとの番号と、呼び出しの先。 */
+static void every_state(const Source *source) {
+    DWORD bytes = compile(source);
+    if (bytes == 0 || !created(source->name, material, bytes)) {
+        return;
+    }
+    every_pass();
+    release();
+}
+
 void entry(void) {
-    DWORD bytes;
+    DWORD i;
     (void)plain_font;
     (void)parameter;
     (void)queried;
     (void)scenes;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
-    bytes = compile();
-    if (bytes != 0) {
-        fixed_function("material", material, bytes, "power", "other");
+    for (i = 0; i < sizeof SOURCES / sizeof SOURCES[0]; i++) {
+        every_state(&SOURCES[i]);
     }
     fixed_function("states", PASS_STATES, sizeof PASS_STATES, "fog", "stencil");
     fixed_function("fixed", PASS_FIXED, sizeof PASS_FIXED, "fog", NULL);
