@@ -1,1 +1,77 @@
-dummy
+all default
+  create x=0x00000000
+  create y=0x00000000
+  create cx=0x00000000
+  create cy=0x00000000
+  size=0x00000000
+  move=0x00000000
+  left=0x00000000
+  top=0x00000000
+  width=0x00000000
+  height=0x00000000
+x default
+  create x=0x00000000
+  create y=0x00000000
+  create cx=0x00000028
+  create cy=0x0000001e
+  size=0x001e0028
+  move=0x00000000
+  left=0x00000000
+  top=0x00000000
+  width=0x00000028
+  height=0x0000001e
+y default
+  create x=0x00000005
+  create y=0x80000000
+  create cx=0x00000028
+  create cy=0x0000001e
+  size=0x001e0028
+  move=0x7fec0005
+  left=0x00000005
+  top=0xffff7fec
+  width=0x00000028
+  height=0x0000001e
+width default
+  create x=0x00000005
+  create y=0x00000007
+  create cx=0x00000000
+  create cy=0x00000000
+  size=0x00000000
+  move=0x00070005
+  left=0x00000005
+  top=0x00000007
+  width=0x00000000
+  height=0x00000000
+height default
+  create x=0x00000005
+  create y=0x00000007
+  create cx=0x00000028
+  create cy=0x80000000
+  size=0x00000028
+  move=0x00070005
+  left=0x00000005
+  top=0x00000007
+  width=0x00000028
+  height=0x00000000
+negative width
+  create x=0x00000005
+  create y=0x00000007
+  create cx=0xffffffd8
+  create cy=0x0000001e
+  size=0x001e0000
+  move=0x00070005
+  left=0x00000005
+  top=0x00000007
+  width=0x00000000
+  height=0x0000001e
+negative height
+  create x=0x00000005
+  create y=0x00000007
+  create cx=0x00000028
+  create cy=0xffffffe2
+  size=0x00000028
+  move=0x00070005
+  left=0x00000005
+  top=0x00000007
+  width=0x00000028
+  height=0x00000000

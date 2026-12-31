@@ -147,7 +147,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// CreateWindowExA か CreateWindowExW (`encoding`) で、ゲストのクラスの子のウィンドウを作り始める。
 ///
 /// # 契約
-/// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
+/// - 拒む: [`parent_origin`]・[`insets`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
 /// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -166,15 +166,17 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, arg
 pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
     let api = encoding.create_window();
     let thread = ctx.thread();
-    let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
+    let [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param] = args;
+    let asked = sake_user32_core::child::defaulted(Asked { x, y, cx, cy });
+    let args = [ex_style, class_name, title, style, asked.x, asked.y, asked.cx, asked.cy, parent, id, instance, param];
     let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
         Ok(parent) => parent.life == Life::Freeing,
         Err(reply) => return Ok(reply),
     };
-    let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
+    let (left, top) = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
     insets(style_bits::without_vscroll(style), ex_style).map_err(|case| unsupported(api, case))?;
-    let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(api, case))?;
+    let rect = sake_user32_core::child::born(Point { x: left, y: top }, asked);
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,

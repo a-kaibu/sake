@@ -23,6 +23,20 @@ fn user_child_rect() {
     }
 }
 
+/// 作る子は負でない大きさを持ち、CW_USEDEFAULT の x は位置の、cx は大きさの両方を 0 にする。任意の左上・位置・大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_born() {
+    let origin = Point { x: kani::any(), y: kani::any() };
+    let (x, y, cx, cy): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let asked = defaulted(Asked { x, y, cx, cy });
+    assert_eq!((asked.x, asked.y), if x == 0x8000_0000 { (0, 0) } else { (x, y) });
+    assert_eq!((asked.cx, asked.cy), if cx == 0x8000_0000 { (0, 0) } else { (cx, cy) });
+    let rect = born(origin, asked);
+    assert_eq!(rect.right.wrapping_sub(rect.left), asked.cx.cast_signed().max(0));
+    assert_eq!(rect.bottom.wrapping_sub(rect.top), asked.cy.cast_signed().max(0));
+}
+
 /// WM_PARENTNOTIFY の wParam は、下の語が知らせ、上の語が番号の下の 16 ビット。任意の知らせと番号。
 #[kani::proof]
 #[kani::unwind(1)]
