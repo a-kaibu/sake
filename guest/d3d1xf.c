@@ -486,11 +486,6 @@ static void extents(void) {
     extent_one("process only again", 0, 0.25f, 0.5f, 0, 1);
     extent_one("drawn once", 3, 0.25f, 0.5f, 1, 1);
     extent_one("drawn twice", 3, 0.25f, 0.5f, 2, 1);
-    begin("triangle without process");
-    start = at;
-    triangle_of(0);
-    finish(3, start);
-    run("run", 1);
     begin("status only");
     start = at;
     set_status(3, 0x20);

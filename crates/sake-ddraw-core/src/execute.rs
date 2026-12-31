@@ -1,9 +1,8 @@
 //! IDirect3DDevice の実行バッファ (guest/d3d1exec.golden)。
 //!
-//! バッファの中の命令の並びを読み、描く順の仕事に直す。画面の座標の頂点 (D3DTLVERTEX) を写す PROCESSVERTICES と、三角形・線・点と、
-//! 描画の状態を扱う。ほかの命令と形は実機の答えを測っていないので、呼び手は [`Refusal`] で実行を止める。
+//! バッファの中の命令の並びを一つずつ読む ([`decode`])。実行の順と装置の状態の変化は呼び手 (`draw::execute`) が持つ。
+//! 測っていない命令と形は、呼び手が [`Refusal`] で実行を止める。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_num::Clamped;
 
 /// D3DTLVERTEX の大きさ。
@@ -62,15 +61,19 @@ pub fn vertex_count(bytes: &[u8]) -> u32 {
 const POINT: u8 = 1;
 const LINE: u8 = 2;
 const TRIANGLE: u8 = 3;
+const MATRIX_LOAD: u8 = 4;
+const MATRIX_MULTIPLY: u8 = 5;
+const STATE_TRANSFORM: u8 = 6;
+const STATE_LIGHT: u8 = 7;
 const STATE_RENDER: u8 = 8;
 const PROCESS_VERTICES: u8 = 9;
 const EXIT: u8 = 11;
-/// 頂点を作り直さずに写す (D3DPROCESSVERTICES_COPY)。
-const COPY: u32 = 2;
+const BRANCH_FORWARD: u8 = 12;
+const SET_STATUS: u8 = 14;
 /// 三角形の三辺を全て描く (D3DTRIFLAG_EDGEENABLETRIANGLE)。
 const ALL_EDGES: u16 = 0x700;
-/// D3DRENDERSTATE_FILLMODE。
-const FILL_MODE: u32 = 8;
+/// PROCESSVERTICES の dwFlags の「範囲も更新する」(D3DPROCESSVERTICES_UPDATEEXTENTS)。
+const UPDATE_EXTENTS: u32 = 8;
 
 /// 読めないか、実機の答えを測っていない実行バッファ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,35 +84,99 @@ pub enum Refusal {
     Opcode(u8),
     /// 命令の大きさや旗が、測った形と違う。
     Form,
-    /// 頂点の範囲の外か、写していない頂点を指した。
+    /// 頂点の範囲の外か、作っていない頂点を指した。
     Vertex,
 }
 
-/// 命令の並びを描く順に直した仕事。
+/// PROCESSVERTICES が頂点を作る方法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Making {
+    /// 源の D3DTLVERTEX をそのまま写す (D3DPROCESSVERTICES_COPY)。
+    Copy,
+    /// 源の D3DLVERTEX を変換する (D3DPROCESSVERTICES_TRANSFORM)。
+    Transform,
+    /// 源の D3DVERTEX を変換して光を当てる (D3DPROCESSVERTICES_TRANSFORMLIGHT)。
+    TransformLight,
+}
+
+/// PROCESSVERTICES の記録一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Process {
+    /// 作り方。
+    pub making: Making,
+    /// 源の何番目の頂点から読むか。
+    pub start: u16,
+    /// 何番目の頂点へ作るか。
+    pub dest: u16,
+    /// 作る数。
+    pub count: u32,
+}
+
+/// SETSTATUS の記録 (D3DSTATUS)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Status {
+    /// 置くもの (D3DSETSTATUS_STATUS 1、D3DSETSTATUS_EXTENTS 2)。
+    pub flags: u32,
+    /// dwStatus。
+    pub status: u32,
+    /// drExtent の x1・y1・x2・y2。
+    pub extent: [i32; 4],
+}
+
+/// BRANCHFORWARD の記録 (D3DBRANCH)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Branch {
+    /// 状態の語の見るビット。
+    pub mask: u32,
+    /// 比べる値。
+    pub value: u32,
+    /// 比べた結果を裏返す。
+    pub negate: bool,
+    /// 飛び先の、命令の始まりからのバイト数。0 は実行の終わり。
+    pub offset: u32,
+}
+
+impl Branch {
+    /// 状態の語 `status` で飛ぶか (guest/d3d1xf.golden の branch)。
+    ///
+    /// # 契約
+    /// - 後: 見るビットが値と同じかを、`negate` で裏返した答え @test(sake_ddraw_core::execute::tests::a_branch_compares_the_masked_status)
+    #[must_use]
+    pub const fn taken(self, status: u32) -> bool {
+        (status & self.mask == self.value) != self.negate
+    }
+}
+
+/// 命令一つ。
 #[derive(Debug, PartialEq, Eq)]
-pub enum Step {
-    /// 描画の状態を置く (番号, 値)。
-    State(u32, u32),
+pub enum Op {
     /// 頂点を並べて描く。`kind` は D3DPRIMITIVETYPE (点の列 1・線の列 2・三角形の列 4)。
     Draw {
         /// 図形の種類。
         kind: u32,
-        /// 命令の並びの始めからの、最初の記録の位置。
-        offset: u32,
-        /// 描く順に並べた D3DTLVERTEX。
-        bytes: Vec<u8>,
+        /// 描く順の頂点の番号。
+        indices: Vec<u16>,
         /// 三辺の全てを描く旗でない三角形がある。塗りの画素は旗に依らない (guest/d3d1tri.golden)。
         partial: bool,
     },
-}
-
-/// 実行した結果。
-#[derive(Debug, PartialEq, Eq)]
-pub struct Run {
-    /// 描く順の仕事。
-    pub steps: Vec<Step>,
-    /// PROCESSVERTICES で作った頂点の画面の位置 (x, y の float のビット)。
-    pub made: Vec<[u32; 2]>,
+    /// MATRIXLOAD の (行き先, 源)。
+    Load(u32, u32),
+    /// MATRIXMULTIPLY の (行き先, 左, 右)。行ベクトルの順で、左を先に掛ける。
+    Multiply(u32, u32, u32),
+    /// STATETRANSFORM の (D3DTRANSFORMSTATETYPE, 行列の番号) の列。
+    Transforms(Vec<(u32, u32)>),
+    /// STATELIGHT の (D3DLIGHTSTATETYPE, 値) の列。
+    Lights(Vec<(u32, u32)>),
+    /// 描画の状態を置く (番号, 値) の列。
+    States(Vec<(u32, u32)>),
+    /// PROCESSVERTICES の列。
+    Process(Vec<Process>),
+    /// SETSTATUS。
+    Status(Status),
+    /// BRANCHFORWARD。
+    Branch(Branch),
+    /// EXIT。
+    Exit,
 }
 
 fn byte(bytes: &[u8], at: usize) -> Result<u8, Refusal> {
@@ -124,145 +191,127 @@ fn word(bytes: &[u8], at: usize) -> Result<u32, Refusal> {
     bytes.get(at..).and_then(|rest| rest.first_chunk()).map(|chunk| u32::from_le_bytes(*chunk)).ok_or(Refusal::Truncated)
 }
 
-/// 作った頂点の列。
-struct Made<'a> {
-    source: &'a [u8],
-    slots: Vec<Option<[u8; VERTEX]>>,
-    places: Vec<[u32; 2]>,
-}
-
-impl Made<'_> {
-    /// 源の `start` 番目から `count` 個を `dest` 番目へ写す。
-    fn copy(&mut self, start: u16, dest: u16, count: u32) -> Result<(), Refusal> {
-        let mut from = usize::from(start);
-        let mut to = usize::from(dest);
-        for _ in 0..count {
-            let at = from.checked_mul(VERTEX).ok_or(Refusal::Vertex)?;
-            let chunk: [u8; VERTEX] = self.source.get(at..).and_then(|rest| rest.first_chunk()).copied().ok_or(Refusal::Vertex)?;
-            *self.slots.get_mut(to).ok_or(Refusal::Vertex)? = Some(chunk);
-            self.places.push([word(&chunk, 0)?, word(&chunk, 4)?]);
-            from = from.saturating_add(1);
-            to = to.saturating_add(1);
-        }
-        Ok(())
-    }
-
-    /// 頂点 `index` を描く並び `bytes` に足す。
-    fn put(&self, index: usize, bytes: &mut Vec<u8>) -> Result<(), Refusal> {
-        let chunk = self.slots.get(index).and_then(Option::as_ref).ok_or(Refusal::Vertex)?;
-        bytes.extend_from_slice(chunk);
-        Ok(())
-    }
-}
-
-/// `at` から始まる記録一つを読む。描く命令の頂点は `drawn` に、状態は `steps` に足す。
-fn record(made: &mut Made<'_>, (opcode, stream): (u8, &[u8]), at: usize, (steps, drawn, partial): (&mut Vec<Step>, &mut Vec<u8>, &mut bool)) -> Result<(), Refusal> {
-    let field = |offset: usize| half(stream, at.saturating_add(offset));
-    match opcode {
-        POINT => {
-            let number = field(0)?;
-            let first = usize::from(field(2)?);
-            for offset in 0..usize::from(number) {
-                made.put(first.saturating_add(offset), drawn)?;
-            }
-            Ok(())
-        }
-        LINE => {
-            made.put(usize::from(field(0)?), drawn)?;
-            made.put(usize::from(field(2)?), drawn)
-        }
-        TRIANGLE => {
-            *partial |= field(6)? != ALL_EDGES;
-            made.put(usize::from(field(0)?), drawn)?;
-            made.put(usize::from(field(2)?), drawn)?;
-            made.put(usize::from(field(4)?), drawn)
-        }
-        STATE_RENDER => {
-            steps.push(Step::State(word(stream, at)?, word(stream, at.saturating_add(4))?));
-            Ok(())
-        }
-        _ => {
-            if word(stream, at)? != COPY {
-                return Err(Refusal::Form);
-            }
-            made.copy(field(4)?, field(6)?, word(stream, at.saturating_add(8))?)
-        }
-    }
-}
-
 /// 扱う命令の記録の大きさ。
 const fn record_size(opcode: u8) -> Result<u8, Refusal> {
     match opcode {
         POINT | LINE => Ok(4),
-        TRIANGLE | STATE_RENDER => Ok(8),
-        PROCESS_VERTICES => Ok(16),
+        TRIANGLE | MATRIX_LOAD | STATE_TRANSFORM | STATE_LIGHT | STATE_RENDER => Ok(8),
+        MATRIX_MULTIPLY => Ok(12),
+        PROCESS_VERTICES | BRANCH_FORWARD => Ok(16),
+        SET_STATUS => Ok(24),
         other => Err(Refusal::Opcode(other)),
     }
 }
 
-/// 命令の並び `stream` を、源の頂点 `source` (D3DTLVERTEX の並び) と作る頂点の数 `count` で読む。
-/// # Errors
-///
-/// EXIT の前に尽きる、扱わない命令や形、頂点の範囲の外を指すとき [`Refusal`]。
-pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
-    let mut made = Made { source, slots: vec![None; usize::from(count)], places: Vec::new() };
-    let mut steps = Vec::new();
-    let mut at = 0usize;
-    // 最初に頂点を作った時の、仕事の数。
-    let mut built = None;
-    loop {
-        let opcode = byte(stream, at)?;
-        let size = byte(stream, at.saturating_add(1))?;
-        let records = half(stream, at.saturating_add(2))?;
-        at = at.saturating_add(4);
-        if opcode == EXIT {
-            break;
-        }
-        if size != record_size(opcode)? {
-            return Err(Refusal::Form);
-        }
-        if opcode == PROCESS_VERTICES {
-            built.get_or_insert(steps.len());
-        }
-        let mut drawn = Vec::new();
-        let mut partial = false;
-        let first = u32::clamped(at);
-        for _ in 0..records {
-            record(&mut made, (opcode, stream), at, (&mut steps, &mut drawn, &mut partial))?;
-            at = at.saturating_add(usize::from(size));
-        }
-        if !drawn.is_empty() {
-            let kind = match opcode {
-                POINT => 1,
-                LINE => 2,
-                _ => 4,
-            };
-            steps.push(Step::Draw { kind, offset: first, bytes: drawn, partial });
-        }
-    }
-    Ok(Run { steps: deferred(steps, built.absent(Absent::Unset, 0)), made: made.places })
+/// 記録の並び。`at` は一つ目の記録の位置。
+#[derive(Clone, Copy)]
+struct Records<'a> {
+    stream: &'a [u8],
+    at: usize,
+    size: usize,
+    count: u16,
 }
 
-/// 頂点を作る命令より前 (`built` 番目より前) の塗り方は、この実行の描画には効かず、次の実行から効く (guest/d3d1tri.golden の order)。
-/// 後で塗り方を置き直していれば、そちらが残る。
-fn deferred(mut steps: Vec<Step>, built: usize) -> Vec<Step> {
-    let fill = |step: &Step| matches!(step, Step::State(FILL_MODE, _));
-    let replaced = steps.iter().skip(built).any(fill);
-    let mut kept = None;
-    let mut at = 0usize;
-    let mut left = built;
-    while at < left {
-        if steps.get(at).is_some_and(fill) {
-            kept = Some(steps.remove(at));
-            left = left.saturating_sub(1);
-        } else {
-            at = at.saturating_add(1);
+impl Records<'_> {
+    /// 記録ごとに、先頭の位置を `read` に渡して集める。
+    fn each<T>(self, mut read: impl FnMut(&[u8], usize) -> Result<T, Refusal>) -> Result<Vec<T>, Refusal> {
+        let mut out = Vec::new();
+        for index in 0..usize::from(self.count) {
+            out.push(read(self.stream, self.at.saturating_add(index.saturating_mul(self.size)))?);
         }
+        Ok(out)
     }
-    steps.extend(kept.filter(|_| !replaced));
-    steps
+
+    /// 記録が一つだけの命令。複数の記録の答えは測っていない。
+    fn only<T>(self, read: impl FnOnce(&[u8], usize) -> Result<T, Refusal>) -> Result<T, Refusal> {
+        if self.count == 1 { read(self.stream, self.at) } else { Err(Refusal::Form) }
+    }
+
+    /// 二語の記録の列。
+    fn pairs(self) -> Result<Vec<(u32, u32)>, Refusal> {
+        self.each(|stream, at| Ok((word(stream, at)?, word(stream, at.saturating_add(4))?)))
+    }
+}
+
+fn drawing(opcode: u8, records: Records<'_>) -> Result<Op, Refusal> {
+    let mut partial = false;
+    let lists = records.each(|stream, at| {
+        let field = |offset: usize| half(stream, at.saturating_add(offset));
+        Ok(match opcode {
+            POINT => {
+                let (number, first) = (field(0)?, field(2)?);
+                (0..number).map(|offset| first.saturating_add(offset)).collect()
+            }
+            LINE => vec![field(0)?, field(2)?],
+            _ => {
+                partial |= field(6)? != ALL_EDGES;
+                vec![field(0)?, field(2)?, field(4)?]
+            }
+        })
+    })?;
+    let kind = match opcode {
+        POINT => 1,
+        LINE => 2,
+        _ => 4,
+    };
+    Ok(Op::Draw { kind, indices: lists.into_iter().flatten().collect::<Vec<u16>>(), partial })
+}
+
+fn process(stream: &[u8], at: usize) -> Result<Process, Refusal> {
+    let making = match word(stream, at)? {
+        2 => Making::Copy,
+        flags => match flags & !UPDATE_EXTENTS {
+            0 => Making::TransformLight,
+            1 => Making::Transform,
+            _ => return Err(Refusal::Form),
+        },
+    };
+    Ok(Process { making, start: half(stream, at.saturating_add(4))?, dest: half(stream, at.saturating_add(6))?, count: word(stream, at.saturating_add(8))? })
+}
+
+fn status(stream: &[u8], at: usize) -> Result<Status, Refusal> {
+    let field = |offset: usize| word(stream, at.saturating_add(offset));
+    let extent = [field(8)?, field(12)?, field(16)?, field(20)?].map(u32::cast_signed);
+    Ok(Status { flags: field(0)?, status: field(4)?, extent })
+}
+
+fn branch(stream: &[u8], at: usize) -> Result<Branch, Refusal> {
+    let field = |offset: usize| word(stream, at.saturating_add(offset));
+    Ok(Branch { mask: field(0)?, value: field(4)?, negate: field(8)? != 0, offset: field(12)? })
+}
+
+/// 命令の並び `stream` の `at` から始まる命令一つと、次の命令の位置。
+///
+/// # Errors
+///
+/// バイトが尽きるか、扱わない命令や形なら [`Refusal`]。
+pub fn decode(stream: &[u8], at: usize) -> Result<(Op, usize), Refusal> {
+    let opcode = byte(stream, at)?;
+    let size = byte(stream, at.saturating_add(1))?;
+    let count = half(stream, at.saturating_add(2))?;
+    let first = at.saturating_add(4);
+    if opcode == EXIT {
+        return Ok((Op::Exit, first));
+    }
+    if size != record_size(opcode)? {
+        return Err(Refusal::Form);
+    }
+    let records = Records { stream, at: first, size: usize::from(size), count };
+    let op = match opcode {
+        POINT | LINE | TRIANGLE => drawing(opcode, records)?,
+        MATRIX_LOAD => records.only(|stream, at| Ok(Op::Load(word(stream, at)?, word(stream, at.saturating_add(4))?)))?,
+        MATRIX_MULTIPLY => records.only(|stream, at| Ok(Op::Multiply(word(stream, at)?, word(stream, at.saturating_add(4))?, word(stream, at.saturating_add(8))?)))?,
+        STATE_TRANSFORM => Op::Transforms(records.pairs()?),
+        STATE_LIGHT => Op::Lights(records.pairs()?),
+        STATE_RENDER => Op::States(records.pairs()?),
+        PROCESS_VERTICES => Op::Process(records.each(process)?),
+        BRANCH_FORWARD => Op::Branch(records.only(branch)?),
+        _ => Op::Status(records.only(status)?),
+    };
+    Ok((op, first.saturating_add(usize::from(size).saturating_mul(usize::from(count)))))
 }
 
 pub mod calls;
+pub mod slots;
 #[cfg(test)]
 mod tests;

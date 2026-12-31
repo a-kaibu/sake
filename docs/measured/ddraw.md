@@ -528,3 +528,13 @@
 
 - 塗り (D3DFILL_SOLID) の画素は、三角形の辺の旗とストリップの旗に依らない。線の塗りでは旗の 0x100・0x200・0x400 が描く辺を選ぶ (sake は、線と点の塗りでは三辺の全て (0x700) だけを受ける)。
 - 実行バッファの中で、頂点を作る命令 (PROCESSVERTICES) より前に置いた塗り方は、その実行の描画には効かず、次の実行から効く。後に置いた塗り方はすぐ効く。
+
+## 実行バッファの変換と光 (guest/d3d1xf.golden、CI の Windows)
+
+- STATETRANSFORM は行列の番号を装置に覚え、PROCESSVERTICES がその時の行列の中身で変換する。次の実行にも続く。
+- MATRIXMULTIPLY は一つ目の源を先に掛ける (行ベクトルの順)。MATRIXLOAD は写した後に実行を打ち切り、Execute は E_FAIL を返して dsStatus を書かない。
+- STATELIGHT の材料が無ければ、法線のある頂点は白で描く。材料があれば、足した光と環境の色で照らす。
+- BRANCHFORWARD は (dwStatus と mask) が value と同じかを bNegate で裏返した答えが真なら、命令の始まりから dwOffset バイト先へ飛ぶ。0 は実行の終わり。
+- dwStatus は作ったときが D3DSTATUS_ZNOTVISIBLE で、装置に残る。SETSTATUS が置き直し、切り取る実行は外に出た頂点の D3DCLIP の符号を足す (全て外でも共通の符号の方は足さない)。
+- drExtent は装置に残る。PROCESSVERTICES の変換は、今の箱と作った頂点の箱をそれぞれ一画素広げて合わせ、実行の答えはさらに一画素広げてビューポートに収める。
+  切り取る実行の箱に入るのはビューポートの中の頂点だけで、切り取らない実行では全ての頂点が入る。三角形を描いても範囲は変わらない。

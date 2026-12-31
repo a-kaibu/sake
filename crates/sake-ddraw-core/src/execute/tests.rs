@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
-use super::{Data, Refusal, Step, VERTEX, run, vertex_count};
+use super::slots::{Gathered, Slot, Slots};
+use super::{Branch, Data, Op, Refusal, VERTEX, decode, vertex_count};
 use crate::tracking::Executed;
 
 fn instruction(stream: &mut Vec<u8>, opcode: u8, size: u8, records: u16) {
@@ -14,83 +15,73 @@ fn halves(stream: &mut Vec<u8>, values: &[u16]) {
     }
 }
 
-fn vertices(count: u8) -> Vec<u8> {
-    (0..count).flat_map(|index| [index; VERTEX]).collect()
-}
-
-fn copy_all(stream: &mut Vec<u8>, count: u16) {
-    instruction(stream, 9, 16, 1);
-    halves(stream, &[2, 0, 0, 0, count, 0, 0, 0]);
+/// EXIT まで読む。
+fn walk(stream: &[u8]) -> Result<Vec<Op>, Refusal> {
+    let mut at = 0;
+    let mut ops = Vec::new();
+    loop {
+        let (op, next) = decode(stream, at)?;
+        if op == Op::Exit {
+            return Ok(ops);
+        }
+        ops.push(op);
+        at = next;
+    }
 }
 
 proptest! {
-    /// 三角形は、指した順の頂点を並べた列になる。
+    /// 三角形は、指した順の番号の列になる。
     #[test]
     fn triangles_follow_their_indices(picks in prop::collection::vec([0u16..8, 0u16..8, 0u16..8], 1..6)) {
-        let source = vertices(8);
         let mut stream = Vec::new();
-        copy_all(&mut stream, 8);
         instruction(&mut stream, 3, 8, u16::try_from(picks.len()).unwrap());
         for [a, b, c] in &picks {
             halves(&mut stream, &[*a, *b, *c, 0x700]);
         }
         instruction(&mut stream, 11, 0, 0);
-        let done = run(&stream, &source, 8).unwrap();
-        let wanted: Vec<u8> = picks.iter().flatten().flat_map(|pick| [u8::try_from(*pick).unwrap(); VERTEX]).collect();
-        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, offset: 24, bytes: wanted, partial: false }]);
-        prop_assert_eq!(done.made.len(), 8);
+        let wanted: Vec<u16> = picks.iter().flatten().copied().collect();
+        prop_assert_eq!(walk(&stream), Ok(vec![Op::Draw { kind: 4, indices: wanted, partial: false }]));
     }
 
-    /// 頂点を作る命令より前の塗り方は描画の後に回り、後で置き直せば消える。
+    /// 指した順の頂点が並び、置いていない番号は断る。
     #[test]
-    fn a_fill_mode_before_the_vertices_waits_for_the_next_execute(early in 1u32..4, late in prop::option::of(1u32..4)) {
-        let source = vertices(3);
-        let mut stream = Vec::new();
-        instruction(&mut stream, 8, 8, 1);
-        halves(&mut stream, &[8, 0, u16::try_from(early).unwrap(), 0]);
-        copy_all(&mut stream, 3);
-        if let Some(late) = late {
-            instruction(&mut stream, 8, 8, 1);
-            halves(&mut stream, &[8, 0, u16::try_from(late).unwrap(), 0]);
+    fn slots_give_back_what_was_put(picks in prop::collection::vec(0u16..6, 1..8), count in 1u8..6) {
+        let made: Vec<Slot> = (0..count).map(|index| Slot::Screen([index; VERTEX])).collect();
+        let mut slots = Slots::new(6);
+        slots.put(0, &made).unwrap();
+        let gathered = slots.gathered(&picks);
+        if picks.iter().all(|pick| *pick < u16::from(count)) {
+            let wanted: Vec<u8> = picks.iter().flat_map(|pick| [u8::try_from(*pick).unwrap(); VERTEX]).collect();
+            prop_assert!(matches!(gathered, Ok(Gathered::Screen(bytes)) if bytes == wanted));
+        } else {
+            prop_assert!(matches!(gathered, Err(Refusal::Vertex)));
         }
-        instruction(&mut stream, 3, 8, 1);
-        halves(&mut stream, &[0, 1, 2, 0]);
-        instruction(&mut stream, 11, 0, 0);
-        let done = run(&stream, &source, 3).unwrap();
-        let states: Vec<_> = done.steps.iter().map(|step| match step {
-            Step::State(_, value) => Some(*value),
-            Step::Draw { .. } => None,
-        }).collect();
-        let wanted = if late.is_some() { vec![late, None] } else { vec![None, Some(early)] };
-        prop_assert_eq!(states, wanted);
     }
 
-    /// どんなバイトの並びでも、答えか拒否を返して止まる。
     #[test]
-    fn any_bytes_end(stream in prop::collection::vec(any::<u8>(), 0..200), source in prop::collection::vec(any::<u8>(), 0..200), count in 0u16..6) {
-        let _answer = run(&stream, &source, count);
+    fn a_branch_compares_the_masked_status(mask in any::<u32>(), value in any::<u32>(), negate in any::<bool>(), status in any::<u32>()) {
+        let taken = Branch { mask, value, negate, offset: 0 }.taken(status);
+        prop_assert_eq!(taken, (status & mask == value) != negate);
+    }
+
+    /// どんなバイトの並びでも、命令一つは答えか拒否を返し、次の位置は前へ進む。
+    #[test]
+    fn any_bytes_end(stream in prop::collection::vec(any::<u8>(), 0..200), at in 0usize..200) {
+        if let Ok((_, next)) = decode(&stream, at) {
+            prop_assert!(next > at);
+        }
     }
 
     /// EXIT より前で切った並びは、答えにならない。
     #[test]
     fn cut_streams_are_refused(cut in 0usize..24) {
         let mut stream = Vec::new();
-        copy_all(&mut stream, 1);
+        instruction(&mut stream, 9, 16, 1);
+        halves(&mut stream, &[2, 0, 0, 0, 1, 0, 0, 0]);
         instruction(&mut stream, 11, 0, 0);
-        prop_assert_eq!(run(&stream[..cut], &vertices(1), 1), Err(Refusal::Truncated));
+        prop_assert_eq!(walk(&stream[..cut]), Err(Refusal::Truncated));
     }
-}
 
-#[test]
-fn a_vertex_that_was_not_made_is_refused() {
-    let mut stream = Vec::new();
-    instruction(&mut stream, 1, 4, 1);
-    halves(&mut stream, &[1, 0]);
-    instruction(&mut stream, 11, 0, 0);
-    assert_eq!(run(&stream, &vertices(1), 1), Err(Refusal::Vertex));
-}
-
-proptest! {
     /// 範囲は、作った頂点を何回に分けて足しても同じで、中の頂点ならビューポートの外に出ない。
     #[test]
     fn the_extent_does_not_depend_on_the_split(points in prop::collection::vec((0.0f32..16.0, 0.0f32..16.0), 1..8), cut in 0usize..8) {
@@ -113,6 +104,23 @@ fn fraction_extent_matches_windows() {
     let mut executed = Executed::default();
     executed.add(&[[3.25f32, 3.75], [9.5, 5.25], [5.0, 11.5]].map(|at| at.map(f32::to_bits)));
     assert_eq!(executed.rect([0, 0, 16, 16]), [2, 3, 11, 13]);
+}
+
+/// 実機の、置き直した範囲と変換した頂点の範囲 (guest/d3d1xf.golden の extents)。
+#[test]
+fn transformed_extent_matches_windows() {
+    let area = [0, 0, 16, 16];
+    let mut executed = Executed::default();
+    executed.set([256, 256, 0, 0]);
+    assert_eq!(executed.rect(area), [255, 255, 1, 1]);
+    executed.transformed(&[]);
+    assert_eq!(executed.rect(area), [254, 254, 2, 2]);
+    executed.set([256, 256, 0, 0]);
+    let made = [[6.0f32, 6.0], [10.0, 7.0], [7.0, 10.0]].map(|at| at.map(f32::to_bits));
+    executed.transformed(&made);
+    assert_eq!(executed.rect(area), [4, 4, 12, 12]);
+    executed.transformed(&made);
+    assert_eq!(executed.rect(area), [3, 3, 13, 13]);
 }
 
 proptest! {

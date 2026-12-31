@@ -38,6 +38,8 @@ pub struct Early {
     pub matrices: crate::matrices::Matrices,
     /// Execute が覚える範囲。
     pub executed: crate::tracking::Executed,
+    /// STATETRANSFORM が置いた行列の番号 (world・view・projection。0 は置いていない)。
+    pub bound: [u32; 3],
     /// 最後の Pick が当てた三角形 (GetPickRecords が返す)。
     pub picked: Vec<crate::pick::Hit>,
 }
