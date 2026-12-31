@@ -10,6 +10,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake_gdi32::regions::{Mode, combine_scanline};
+use sake_gdi32::surface::Region;
 use sake::win::state;
 use super::super::family;
 use super::super::grow::area;
@@ -45,6 +46,19 @@ pub(super) fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], f
     vec![asking(hwnd, given, flags)]
 }
 
+/// 領域 `span` が、`siblings` の `hwnd` でない見える窓に重なるか。
+///
+/// # 契約
+/// - 後: 重なる見える兄弟があれば真 @test(sake::guests movetree::the_default_host_matches_windows)
+fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -> bool {
+    for child in siblings {
+        if *child != hwnd && user.window(child.0).is_some_and(|window| window.visible() && !span.intersect(area(window.window)).is_empty()) {
+            return true;
+        }
+    }
+    false
+}
+
 /// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
 ///
 /// # 契約
@@ -60,7 +74,7 @@ pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), Us
         return Ok(());
     }
     let span = combine_scanline(&[area(now)], &[area(target)], Mode::Or);
-    let crowded = above.children.iter().filter(|child| **child != hwnd).filter_map(|child| user.window(child.0)).any(|child| child.visible() && !span.intersect(area(child.window)).is_empty());
+    let crowded = overlaps_sibling(user, &above.children, hwnd, &span);
     let both = (now.left, now.top) != (target.left, target.top) && now.size() != target.size();
     let left = combine_scanline(&[area(now)], &[area(target)], Mode::Diff);
     if crowded || both && !left.intersect(area(above.client())).is_empty() {

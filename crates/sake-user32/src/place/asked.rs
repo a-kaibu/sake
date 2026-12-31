@@ -2,6 +2,7 @@
 
 use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, placed, relocation, sending, spanned};
 use sake::end::End;
+use sake_num::{Absent, OrAbsent};
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -123,7 +124,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     // SWP_NOACTIVATE の無い子は WM_WINDOWPOSCHANGED の前に WM_CHILDACTIVATE を受ける。旗 0 の HWND_TOP は並びの上へも出る
     // (guest/sheetpage.golden)、SWP_NOZORDER は並びを保つ (guest/rebar.golden の foreign)。
     if child && (u32::from_le_bytes(*flags) == 0 || activates(*flags)) {
-        let at = steps.iter().position(|step| matches!(step, Step::Send(send) if send.message == WM_WINDOWPOSCHANGED)).unwrap_or(steps.len());
+        let at = steps.iter().position(|step| matches!(step, Step::Send(send) if send.message == WM_WINDOWPOSCHANGED)).absent(Absent::NotFound, steps.len());
         let tail = steps.split_off(at);
         let raise = (u32::from_le_bytes(*flags) == 0).then_some(Step::Effect(Effect::Reorder { hwnd, slot: crate::child::arrange::Slot::Top }));
         steps.push(sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing));

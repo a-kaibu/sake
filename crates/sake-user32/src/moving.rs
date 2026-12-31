@@ -21,6 +21,9 @@
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
 
+#[cfg(kani)]
+mod proofs;
+
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_gdi32::windowed::WindowSurfaces;

@@ -47,3 +47,15 @@ fn user_stay_case() {
     let (menu, active): (bool, bool) = (kani::any(), kani::any());
     assert_eq!(stay_case(menu, active).is_ok(), active && !menu);
 }
+
+/// 平行に動かして戻せば元の長方形。任意の長方形と動き。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_wrapped_rect() {
+    let rect = any_rect();
+    let (dx, dy): (i32, i32) = (kani::any(), kani::any());
+    let moved = rect.wrapped(Point { x: dx, y: dy });
+    assert_eq!(moved.left.wrapping_sub(rect.left), dx);
+    assert_eq!(moved.bottom.wrapping_sub(rect.bottom), dy);
+    assert_eq!(moved.wrapped(Point { x: dx.wrapping_neg(), y: dy.wrapping_neg() }), rect);
+}
