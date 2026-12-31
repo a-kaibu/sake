@@ -6,6 +6,7 @@
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN は終わりの NUL を除いた長さで、番号が一覧の外なら -1 (受け取る場所を変えない)。
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN の一覧の外の番号は最後のエラーを ERROR_INVALID_INDEX にし、CBS_SORT の CB_ADDSTRING と選べた CB_SETCURSEL は 0 にする。
 
+use sake_user32_core::control::calc::{high_word};
 use sake_num::{Absent, OrAbsent};
 
 use sake::end::End;
@@ -55,7 +56,7 @@ pub(super) fn edited(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wpa
     const EN_CHANGE: u32 = super::edit::EN_CHANGE;
     const EN_UPDATE: u32 = super::edit::EN_UPDATE;
     const CBN_EDITCHANGE: u32 = 5;
-    match (message, wparam >> 16) {
+    match (message, high_word(wparam)) {
         (super::super::accel::WM_COMMAND, EN_UPDATE) => Ok(Reply::Return(0)),
         (super::super::accel::WM_COMMAND, EN_CHANGE) => {
             let steps = vec![super::focus::notice(ctx.dll(), combo, CBN_EDITCHANGE)?];

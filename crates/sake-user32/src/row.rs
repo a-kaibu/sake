@@ -48,6 +48,9 @@ macro_rules! row {
             ..ROW
         }
     }};
+    ($dll:ident, $name:literal, step($view:expr) $operation:ty, $first:expr, loads $deed:ident) => {
+        ::sake::win::api::Api { deeds: ::sake::win::companions::deeds!($deed), ..row!($dll, $name, step($view) $operation, $first) }
+    };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
         row!($dll, $name, portable $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
     };

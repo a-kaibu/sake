@@ -56,7 +56,7 @@ pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, 
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
+    let Opening { instance, template, owner, dlgproc, param, width, mode, wide } = opening;
     let parent = owner.ok_or(state("子のダイアログの親が無い"))?;
     let (font, units) = template_font(ctx, template)?;
     let origin = ctx.dll().window(parent.0).map(|window| (window.client().left, window.client().top)).ok_or(state("子のダイアログの親が無い"))?;
@@ -65,7 +65,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
         base(units),
     );
     let window = child_box(Point { x: origin.0, y: origin.1 }, pixels);
-    let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
+    let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
         style: child_style(TemplateStyle(template.style)),
@@ -77,8 +77,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
         role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, *instance, shape)?;
-    super::put_word(ctx.dll_mut().words.extra_mut(hwnd), super::DWLP_DLGPROC, *dlgproc);
-    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None));
+    super::put_word(ctx.dll_mut().words.extra_mut(hwnd), sake_user32_core::dialog::state::dlgproc_offset(*width), *dlgproc);
+    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None, *param));
     if *wide {
         super::adopt_wide_proc(ctx, hwnd)?;
     }

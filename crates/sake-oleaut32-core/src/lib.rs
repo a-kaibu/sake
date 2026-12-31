@@ -18,6 +18,7 @@ pub mod descriptor;
 pub mod errand;
 pub mod holding;
 pub mod jpeg;
+pub mod picture;
 pub mod kind;
 pub mod layout;
 pub mod pixels;

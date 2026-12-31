@@ -8306,6 +8306,22 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64shellrun"
+about = "ShellExecute の x64 のゲスト (`guest/shellrun.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64runas"
+about = "ShellExecute の x64 のゲスト (`guest/runas.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64fdireserve"
 about = "cabinet の FDI の x64 のゲスト (`guest/fdireserve.c`)。"
 golden = true
@@ -11457,6 +11473,13 @@ machine = "x64"
 [[guest]]
 name = "x64gui"
 about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64dlgproc"
+about = "x64 のダイアログの手続きと DWLP の置き場のゲスト (`guest/x64dlgproc.c`)。"
 golden = true
 exit = 42
 machine = "x64"

@@ -11,6 +11,7 @@ use crate::watches::Watches;
 pub mod asking;
 pub mod binding;
 pub mod capabilities;
+pub mod chain;
 pub mod child;
 pub mod commands;
 pub mod contents;

@@ -29,6 +29,9 @@ pub type Turn = Step<Drive, ()>;
 
 /// 仕事を頼んで終わる関数の、呼ばれたときの中身。
 pub trait Call {
+    /// 借りる状態。
+    type State<'a>;
+
     /// 引数の組。
     type Args: PortableArgs;
 
@@ -37,7 +40,7 @@ pub trait Call {
     /// # Errors
     ///
     /// 答えずに止まる訳。
-    fn start(view: View<'_>, args: Self::Args) -> Result<Turn, Halt>;
+    fn start(view: Self::State<'_>, args: Self::Args) -> Result<Turn, Halt>;
 }
 
 /// 仕事を頼んで終わる関数 `C`。仕事を頼んだ後は戻ってこないので、続きは無い。
@@ -45,15 +48,15 @@ pub struct Driven<C>(core::marker::PhantomData<C>);
 
 impl<C: Call> Operation for Driven<C> {
     type Args = C::Args;
-    type State<'a> = View<'a>;
+    type State<'a> = C::State<'a>;
     type Ask = Drive;
     type Next = ();
 
-    fn start(view: View<'_>, args: Self::Args) -> Result<Turn, Halt> {
+    fn start(view: C::State<'_>, args: Self::Args) -> Result<Turn, Halt> {
         C::start(view, args)
     }
 
-    fn resume(_: View<'_>, (): (), reply: core::convert::Infallible) -> Result<Turn, Halt> {
+    fn resume(_: C::State<'_>, (): (), reply: core::convert::Infallible) -> Result<Turn, Halt> {
         match reply {}
     }
 }

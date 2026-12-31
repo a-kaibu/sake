@@ -1,6 +1,7 @@
 //! ゲストの源のメソッドを呼ぶ。
 
 use super::*;
+use sake_winapi::invoke::{Argument, Invoke};
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
 ///
@@ -96,4 +97,18 @@ pub(super) const fn failed(result: u32) -> bool {
 /// - 後: X・Y・Width・Height の順の 16 バイト @test(sake::guests wicguest::the_default_host_matches_windows)
 pub(super) fn rect_bytes(words: [u32; 4]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
+}
+
+/// ゲストの呼び出しの頼み `invoke` を、戻ったら `step` を続けて呼ぶ。
+///
+/// # 契約
+/// - 後: 呼び出しの答え @test(sake::guests wicguestbmp::the_default_host_matches_windows) @test(sake::guests wicguestpal::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 呼び出しの続きを積むために借りる
+pub(super) fn invoked(ctx: &mut Ctx<'_, '_, Windowscodecs>, invoke: Invoke, step: Step) -> Reply {
+    let args = invoke.args.into_iter().map(|argument| match argument {
+        Argument::Value(value) => Arg::Value(value),
+        Argument::LongPtr(value) => Arg::Exact(value),
+        Argument::Block(bytes) => Arg::Block(bytes),
+    });
+    sake::win::leaf::call(ctx, invoke.target, args.collect(), &crate::Next::Source(step))
 }

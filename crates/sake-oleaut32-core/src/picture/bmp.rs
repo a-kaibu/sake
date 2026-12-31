@@ -7,15 +7,15 @@
 //! - 行の終わりの詰め物は 0 になる。
 //! - 解像度と画素の大きさ (biSizeImage) の欄は絵を変えない。
 
-use sake_oleaut32_core::bmp::{FILE_HEADER, PixelsAt};
-use sake_oleaut32_core::pixels::{Padding, PixelBytes, Row};
+use sake_gdi32_core::packed::{Coding, Header, header_of};
+use sake_gdi32_core::surface::{Depth, Layout};
+use sake_geom::{Size, Span};
+use sake_raster::pixels::read_le;
 
 use super::{Dib, bottom_up};
-use sake_oleaut32_core::cases::Oleaut32Case;
-use sake_gdi32::packed::{Coding, Header, header_of};
-use sake_gdi32::surface::{Depth, Layout};
-use sake::win::geom::{Size, Span};
-use sake::win::pixels::read_le;
+use crate::bmp::{FILE_HEADER, PixelsAt};
+use crate::cases::Oleaut32Case;
+use crate::pixels::{Padding, PixelBytes, Row};
 
 /// ファイルの初めの "BM"。
 pub(super) const MAGIC: [u8; 2] = *b"BM";
@@ -61,8 +61,8 @@ fn read(file: &[u8]) -> Option<Dib> {
 #[cfg(test)]
 mod tests {
     use super::{Dib, read};
-    use sake::win::geom::Size;
-    use sake_gdi32::surface::{Depth, Layout};
+    use sake_gdi32_core::surface::{Depth, Layout};
+    use sake_geom::Size;
 
     /// 2x2 の 24 ビットの BMP。画素のバイトは 1 から 16。
     fn file(height: i32) -> Vec<u8> {

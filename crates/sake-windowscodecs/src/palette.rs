@@ -3,17 +3,17 @@
 //! 全て Windows 実機 (guest/wicpalette.golden) で測った。失敗した初期化は前の中身を残し、最後のエラーはどの方法も変えない。
 
 use sake_windowscodecs_core::object::releasing;
-use sake_image::{Census, Conversion, Format, Palette};
+use sake_image::Palette;
 use sake_windowscodecs_core::palette as calls;
+use sake_windowscodecs_core::palette::picked;
 
 mod supplying;
 
 use sake_windowscodecs_core::palette::sampling;
 use super::Windowscodecs;
-use super::converter::{refusal, source_palette};
+use super::converter::source_palette;
 use super::objects::{Halt, Object, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
-use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
 use sake::win::api::api;
 use sake::win::step::Guest;
@@ -68,21 +68,6 @@ pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, b
     let facts = source::facts(ctx, api, bitmap)?;
     let colors = source_palette(ctx, api, bitmap, facts.format)?;
     let rows = source::rows(ctx, api, bitmap, facts.size.full())?;
-    picked(facts.format, colors.as_ref(), facts.size.width, &rows.bytes, count, transparent)
+    Ok(picked(facts.format, colors.as_ref(), facts.size.width, &rows.bytes, count, transparent)?)
 }
 
-/// 形式 `format` で幅 `width` の行を詰めた画素 `rows` の色から、`count` 色までのパレットを選ぶ。
-///
-/// # 契約
-/// - 拒む: 変えられない色は [`refusal`] の答え
-/// - 後: 全ての行を一度読んで選んだパレット @test(sake::guests wicoptimal::the_default_host_matches_windows) @test(sake::guests wicguestpal::the_default_host_matches_windows)
-pub(super) fn picked(format: Format, colors: Option<&Palette>, width: u32, rows: &[u8], count: usize, transparent: bool) -> Result<Palette, Halt> {
-    let conversion = Conversion::new(format, colors, Format::Bgra32, None).map_err(refusal)?;
-    let mut line = vec![0; source::row_len(Format::Bgra32, width)?];
-    let mut census = Census::default();
-    for row in rows.chunks(source::row_len(format, width)?.max(1)) {
-        conversion.row(width, row, &mut line);
-        census.count_row(&line);
-    }
-    Ok(census.palette(count, transparent).ok_or(Refusal::InvalidArgument)?)
-}

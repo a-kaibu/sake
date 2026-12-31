@@ -1,5 +1,7 @@
 //! コントロールの種類ごとのメッセージ (進み具合の棒、像の Static)。
 
+use sake_user32_core::control::calc::image_rect;
+use sake_geom::{Point, Size};
 use sake::end::End;
 use sake::guest::Va;
 use sake::text::Wide;
@@ -94,11 +96,8 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     let Some((cx, cy)) = super::super::needs::bitmap_size(ctx, sake_gdi32::Hgdi(lparam)) else {
         return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
     };
-    let left = window.window.left;
-    let top = window.window.top;
-    let right = i32::try_from(cx).ok().and_then(|cx| left.checked_add(cx)).ok_or(state("像の Static の右端が 32 ビットを超えた"))?;
-    let bottom = i32::try_from(cy).ok().and_then(|cy| top.checked_add(cy)).ok_or(state("像の Static の下端が 32 ビットを超えた"))?;
-    let rect = super::super::Rect { left, top, right, bottom };
+    let at = Point { x: window.window.left, y: window.window.top };
+    let rect = image_rect(at, Size { width: cx, height: cy }).ok_or(state("像の Static の端が 32 ビットを超えた"))?;
     let (user, surfaces, _) = super::super::needs::surfaces(ctx);
     user.windows.place(surfaces, hwnd, rect, rect).ok_or(state("像の Static が無い"))?;
     if let Some(Role::Control(Control { kind: Kind::ImageStatic { image }, .. })) = user.roles.of_mut(hwnd) {

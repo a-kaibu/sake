@@ -42,8 +42,8 @@ pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
 /// - 拒む: 投函の拒むもの
 /// - 後: テンプレートを覚え、枠のあるダイアログなら投函した @test(sake::guests dlgacross::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — テンプレートを覚えた後で止まる
-pub(super) fn register(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: Template) -> Result<(), End> {
-    ctx.dll_mut().dialogs.insert(hwnd, (template, None));
+pub(super) fn register(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: Template, param: u64) -> Result<(), End> {
+    ctx.dll_mut().dialogs.insert(hwnd, (template, None, param));
     if framed_by_dwm(ctx.dll(), hwnd) {
         let thread = ctx.at().thread;
         crate::create::post_rendering(ctx, thread, hwnd, true)?;

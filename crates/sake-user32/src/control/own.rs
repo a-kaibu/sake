@@ -1,7 +1,6 @@
 //! sake の手続きのままのコントロールとダイアログ。
 
 use sake::end::End;
-use sake::win::api::Dll;
 use sake::win::callback::{Arg, Then};
 use sake::win::ctx::Ctx;
 use crate::{Hwnd, Role, User};
@@ -53,15 +52,24 @@ pub(crate) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
 /// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口 (W 版で作ったものは DefDlgProcW の入口) のままなら、その証。
 ///
 /// # 契約
-/// - 拒む: [`crate::needs::api_gate`] の拒むもの
+/// - 拒む: [`dialog_proc_gate`] の拒むもの
 /// - 後: 在るダイアログの手続きが DefDlgProcA の入口なら `Some`、他 (ゲストが手続きを差し替えた、ダイアログでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnDialog>, End>)]
 pub(crate) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnDialog>, End> {
     let wide = matches!(ctx.dll().roles.of(hwnd), Role::Dialog(modal) if modal.wide);
-    let gate = crate::needs::api_gate(ctx, Dll::User32, if wide { "DefDlgProcW" } else { "DefDlgProcA" })?;
+    let gate = dialog_proc_gate(ctx, wide)?;
     let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(ctx.dll().roles.of(hwnd), Role::Dialog(_)) && window.proc_addr == gate);
     Ok(own.then_some(OwnDialog(hwnd)))
+}
+
+/// ダイアログ `dialog` の手続きを、64 ビットの lParam のまま呼ぶ (WM_INITDIALOG の dwInitParam)。
+///
+/// # 契約
+/// - 拒む: [`crate::api::send`] の拒むもの
+/// - 後: [`send_dialog`] と同じで、lParam の値を保つ @test(sake::guests x64dlgproc::the_default_host_matches_windows)
+pub(crate) fn send_dialog_exact(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u64, then: Then) -> Result<Reply, End> {
+    crate::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Exact(lparam), then)
 }
 
 /// ダイアログ `dialog` の手続き (DefDlgProcA の入口) を呼ぶ。
@@ -71,4 +79,13 @@ pub(crate) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Opti
 /// - 後: DefDlgProcA を (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え @test(sake::guests dialog::the_default_host_matches_windows)
 pub(crate) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     crate::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Value(lparam), then)
+}
+
+/// ダイアログの手続き DefDlgProcA (`wide` なら W) の入口。
+///
+/// # 契約
+/// - 拒む: [`sake::win::Ctx::procedure_address`] の拒むもの
+/// - 後: x64 のプログラムには x64 の呼び出しを受ける入口 @test(sake::guests x64dlgproc::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
+pub(crate) fn dialog_proc_gate(ctx: &mut Ctx<'_, '_, User>, wide: bool) -> Result<u32, End> {
+    ctx.procedure_address(sake::win::api::Dll::User32, if wide { "DefDlgProcW" } else { "DefDlgProcA" })
 }

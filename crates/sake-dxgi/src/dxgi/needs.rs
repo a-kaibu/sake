@@ -48,7 +48,7 @@ pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<
 
 /// ウィンドウが見えるかと、中の幅と高さ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WindowFace {
+pub(crate) enum WindowFace {
     /// 隠れている。
     Hidden([u32; 2]),
     /// 見える。
@@ -60,7 +60,7 @@ pub(super) enum WindowFace {
 /// # 契約
 /// - 拒む: 今あるウィンドウでなければ `None`
 /// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
-pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
+pub(crate) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
     let window = ctx.under().user.window(hwnd.0)?;
     let (width, height) = window.client().size();
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })

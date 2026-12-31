@@ -40,7 +40,7 @@ pub(super) const COMBO_PROC: &str = "ComboBoxProc";
 pub(super) use sake_user32_core::bar::SM_CXVSCROLL;
 pub(super) use sake_user32_core::control::kind;
 pub(super) use sake_user32_core::control::style::{
-    BS_DEFPUSHBUTTON, COMBO_EDIT_ID, COMBO_EXTRA_HEIGHT, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VISIBLE,
+    BS_DEFPUSHBUTTON, COMBO_EDIT_ID, COMBO_EXTRA_HEIGHT, PBS_SMOOTH, SS_NOPREFIX, SS_TYPEMASK, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VISIBLE,
 };
 
 /// WM_DESTROY。
@@ -265,7 +265,7 @@ pub(super) mod paint;
 pub(super) mod order;
 mod own;
 pub use self::own::OwnControl;
-pub(super) use self::own::{own_control, own_dialog, send_dialog};
+pub(super) use self::own::{dialog_proc_gate, own_control, own_dialog, send_dialog, send_dialog_exact};
 pub(super) mod remove;
 mod owned;
 pub(super) use self::owned::edits_text;

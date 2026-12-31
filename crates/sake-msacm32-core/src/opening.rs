@@ -30,6 +30,7 @@ pub type Open = Driven<OpenCall>;
 pub enum OpenCall {}
 
 impl Call for OpenCall {
+    type State<'a> = View<'a>;
     type Args = (Va, AcmHandle, Flags);
 
     fn start(mut view: View<'_>, (out, id, flags): Self::Args) -> Result<Turn, Halt> {
@@ -65,6 +66,7 @@ pub type Close = Driven<CloseCall>;
 pub enum CloseCall {}
 
 impl Call for CloseCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, Flags);
 
     fn start(view: View<'_>, (handle, flags): Self::Args) -> Result<Turn, Halt> {

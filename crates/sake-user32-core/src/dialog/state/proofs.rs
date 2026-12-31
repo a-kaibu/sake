@@ -8,7 +8,7 @@ use super::Modal;
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_dialog_end_value() {
-    let modal = Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), def_chosen: kani::any(), focus: None, ended: None, param: kani::any(), owner: kani::any::<bool>().then(|| Hwnd(kani::any())), mode: kani::any(), wide: kani::any(), idle_told: kani::any() };
+    let modal = Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), def_chosen: kani::any(), focus: None, ended: None, owner: kani::any::<bool>().then(|| Hwnd(kani::any())), mode: kani::any(), wide: kani::any(), idle_told: kani::any() };
     let first: u32 = kani::any();
     let last: u32 = kani::any();
     let got = modal.ended_with(first).ended_with(last);

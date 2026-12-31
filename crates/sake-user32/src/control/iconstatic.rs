@@ -17,7 +17,7 @@ use sake_gdi32::surface::Depth;
 use sake_geom::{Point, Size};
 use sake_kernel32::resname::{Hash, ascii_key};
 use sake_user32_core::icon::{Faces, MEASURED_SIDE, dib_faces, icon_image, shaded, static_extent, static_origin};
-use sake_user32_core::le::word;
+use sake_user32_core::control::calc::dib_bit_count;
 use crate::syscolor::{Color, rgb};
 use super::super::cursor::{Hcursor, IconSize};
 use super::super::{Hwnd, Role, needs};
@@ -33,8 +33,6 @@ const API: &str = "ControlProc";
 const RT_ICON: u16 = 3;
 /// RT_GROUP_ICON。
 const RT_GROUP_ICON: u16 = 14;
-/// アイコンの DIB の biBitCount の位置。
-const BIT_COUNT: usize = 14;
 
 /// テンプレートの項目の文字の欄 (番号 `resource` か文字 `text`) のアイコンを、モジュール `module` から引く。
 ///
@@ -71,7 +69,7 @@ fn faces(ctx: &mut Ctx<'_, '_, User>, icon: u32) -> Result<Faces, End> {
     let group = bytes(ctx, module, RT_GROUP_ICON, &name)?.ok_or_else(refuse)?;
     let id = icon_image(&group).map_err(|_| refuse())?;
     let image = bytes(ctx, module, RT_ICON, &Key::Id(id))?.ok_or_else(refuse)?;
-    let depth = (image.len() > BIT_COUNT + 1).then(|| word(&image, BIT_COUNT)).and_then(Depth::from_bits).ok_or_else(refuse)?;
+    let depth = dib_bit_count(&image).and_then(Depth::from_bits).ok_or_else(refuse)?;
     dib_faces(&image, depth).map_err(|_| refuse())
 }
 
