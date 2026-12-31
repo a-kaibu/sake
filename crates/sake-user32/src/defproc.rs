@@ -526,7 +526,7 @@ pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
 /// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
-/// - 拒む: wParam が 0 と 1 でないか、題名の欄が無くポップアップでもないメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていないか、枠の内側がスクロールバーより大きくなければ `End`
+/// - 拒む: wParam が 0 と 1 でないか、題名の欄が無くポップアップでもないメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていないか、子でないウィンドウの枠の内側がスクロールバーより大きくないか、子の枠の内側の幅か高さが負なら `End`
 /// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウと棒のあるゲストのクラスの子の wParam 0 は最後のエラーを 0 にする @test(sake::guests childwinw::the_default_host_matches_windows)。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠とスクロールバーの幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(sake::translated guest::frame::the_translated_run_matches_windows)
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
@@ -554,7 +554,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
         super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?
     };
     let menu = ctx.dll().bars.handle(hwnd).filter(|_| super::menu::init::has_row(ctx.dll(), hwnd));
-    let (current, style) = (window.window, window.style);
+    let (current, style, child) = (window.window, window.style, matches!(window.family, super::Family::Child { .. }));
     let captioned = super::frame::captioned(window.style);
     let popup = window.style & super::frame::WS_POPUP != 0;
     let barred_child = matches!(window.family, super::Family::Child { .. }) && matches!(ctx.dll().roles.of(hwnd), super::Role::Guest) && window.style & (super::child::WS_VSCROLL | super::child::WS_HSCROLL) != 0;
@@ -579,6 +579,6 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }
     let at = ctx.at();
-    let client = super::frame::bars::without_bars(insets.client(rect), style).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
+    let client = super::frame::bars::of_window(insets.client(rect), style, child).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
     super::frame::write_rect(ctx, at, lparam, client, 0)
 }

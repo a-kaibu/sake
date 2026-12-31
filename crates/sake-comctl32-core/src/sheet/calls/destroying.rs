@@ -6,7 +6,6 @@ use sake_winapi::invoke::Invoke;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{PAGE_HEAD, PSPCB_RELEASE, Pages, Request, Told, add, mismatched, notify};
-use crate::cases::Comctl32Case;
 
 /// Win32 の TRUE。
 const TRUE: u32 = 1;
@@ -72,13 +71,12 @@ pub fn forget(mut state: Pages<'_>, page: u32) -> Result<Vec<u32>, Halt> {
     Ok(blocks)
 }
 
-/// 閉じるシートの持つ、写しが `copy` のページを壊す前の `PSPCB_RELEASE` の呼び出し。
+/// 閉じるシートの持つ、写しが `copy` のページを壊す前の `PSPCB_RELEASE` の呼び出し。呼び返しの無いページは `None`。
 ///
 /// # Errors
 ///
-/// 作ったページでない写し、呼び返しの無いページ (シートで測っていない) は扱わない使い方。
-pub fn release_call(mut state: Pages<'_>, copy: u32) -> Result<Invoke, Halt> {
+/// 作ったページでない写しは扱わない使い方。
+pub fn release_call(mut state: Pages<'_>, copy: u32) -> Result<Option<Invoke>, Halt> {
     let page = copy.wrapping_sub(PAGE_HEAD);
-    let target = state.duties(page)?.call().ok_or(Halt::Refused(Comctl32Case::SheetPageShape.into()))?;
-    Ok(notify(target, PSPCB_RELEASE, page))
+    Ok(state.duties(page)?.call().map(|target| notify(target, PSPCB_RELEASE, page)))
 }

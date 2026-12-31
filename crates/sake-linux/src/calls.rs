@@ -65,6 +65,8 @@ mod ipc;
 pub use ipc::MessageCall;
 mod semaphores;
 pub use semaphores::SemaphoreCall;
+mod shared_memory;
+pub use shared_memory::SegmentCall;
 mod signal;
 mod usage;
 mod sleep;
@@ -160,7 +162,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(call) = numbers::numbered(self.abi, number) else {
             return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
         };
-        settle(number, self.perform(call, request))
+        let outcome = settle(number, self.perform(call, request));
+        self.settle_segments()?;
+        outcome
     }
 
     /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。

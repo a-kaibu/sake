@@ -26,6 +26,7 @@ use sake_variant::math::order;
 use sake_winapi::alloc::Collated;
 use sake_winapi::args::{Flags, LocaleNumber};
 use sake_winapi::error::WinError;
+use sake_winapi::portable::VariantAt;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -247,8 +248,8 @@ const fn turned(done: Result<u32, Fail>) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_cmp(mut state: Comparing<'_>, (left, right, locale, flags): (Va, Va, LocaleNumber, Flags)) -> Result<Answer, Halt> {
-    let done = compared(&mut state, (left, right), (locale.0, flags.0));
+pub fn var_cmp(mut state: Comparing<'_>, (left, right, locale, flags): (VariantAt, VariantAt, LocaleNumber, Flags)) -> Result<Answer, Halt> {
+    let done = compared(&mut state, (left.at(), right.at()), (locale.0, flags.0));
     settled(done)
 }
 

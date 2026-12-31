@@ -30,6 +30,10 @@ pub struct Sheet {
     pub apply: bool,
     /// PSH_PROPSHEETPAGE のページから作ったハンドルの配列のブロック。閉じる時に返す。無ければ 0。
     pub owned: u32,
+    /// ページのひな形の番地と大きさ (8 バイトずつ) を並べたブロック。閉じる時に返す。
+    pub templates: u32,
+    /// 資源のひな形のページがあるか。
+    pub resources: bool,
 }
 
 /// ページを作った後の、置き直すシート。
