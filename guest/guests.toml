@@ -17707,6 +17707,11 @@ about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt
 golden = true
 
 [[guest]]
+name = "d3d11blendf"
+about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲスト (`guest/d3d11blendf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
