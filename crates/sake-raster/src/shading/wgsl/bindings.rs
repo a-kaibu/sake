@@ -8,7 +8,7 @@ use super::super::paint::Slab;
 use super::super::texture::{Reach, Sampler, Sheet, Texels, Texture};
 use crate::drawing::mixed_share;
 use crate::fixed3d::Block;
-use sake_num::{Clamped as _, len64};
+use sake_num::{Clamped as _, OrAbsent as _, len64};
 
 /// 資源の口の数 (D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT)。
 const VIEWS: usize = 128;
@@ -144,7 +144,7 @@ impl Bindings {
             let (bytes, levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
             let layers = texture.layers.len();
-            let count = texture.layers.first().map_or(0, Vec::len);
+            let count = texture.layers.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0);
             made.tables.extend([start, number(bytes.len()), format, kind, number(count), number(layers)]);
             for Slab { offset, row, width, height } in levels {
                 made.tables.extend([number(offset), number(row), u32::from(width), u32::from(height)]);

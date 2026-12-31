@@ -89,7 +89,7 @@ impl Texture {
     pub(in crate::shading) fn layer(&self, at: f32) -> &[Slab] {
         let rounded = if at.is_nan() { 0 } else { trunc_i32(at.round_ties_even()) };
         let index = sake_num::host_len(rounded.max(0).cast_unsigned()).min(self.layers.len().saturating_sub(1));
-        self.layers.get(index).map_or(&[], Vec::as_slice)
+        self.layers.get(index).map(Vec::as_slice).absent(sake_num::Absent::PastEnd, &[])
     }
 }
 
