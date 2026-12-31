@@ -2576,6 +2576,7 @@ dependencies = [
  "sake-tty-core",
  "sake-wasm",
  "sake-wasmi",
+ "sake-x64",
 ]
 
 [[package]]

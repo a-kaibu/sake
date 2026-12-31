@@ -1,5 +1,6 @@
 //! 装置、パイプ、数を数える口の読み書き。
 
+use sake_files::Carried;
 use std::collections::VecDeque;
 use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::len64;
@@ -80,6 +81,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 写し終えたページの長さの合計 @test(pipes_match_linux)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], bool) -> Result<u64, Failure>)]
     pub(in crate::calls) fn read_pipe(&mut self, fd: i32, pieces: &[Piece], nonblocking: bool) -> Result<u64, Failure> {
+        let (done, carried) = self.read_pipe_carrying(fd, pieces, nonblocking)?;
+        // (`read` は添えて届いた記述子を受け取れない)
+        self.disk.files.release(carried).map_err(failure)?;
+        Ok(done)
+    }
+
+    /// [`Service::read_pipe`] と同じに読み、ソケットに添えて届いた記述子も受け取る。記述子を運ぶ塊を読んだら、そこで終わる。
+    pub(in crate::calls) fn read_pipe_carrying(&mut self, fd: i32, pieces: &[Piece], nonblocking: bool) -> Result<(u64, Carried), Failure> {
         // (ソケットは塊ごと、パイプはページごと)
         let mut page = vec![0u8; self.disk.files.socket_piece(fd).absent(Absent::NotFound, PIPE_PIECE)];
         let mut done = 0u64;
@@ -89,7 +98,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let got = match self.disk.files.look(fd, page.get_mut(..wanted).ok_or_else(|| state("パイプのページの長さ"))?) {
                 // (始めのページの後では待たない)
                 // (読めた後の ECONNRESET は、次の読みに残る)
-                Err(sake_files::Failure::Refused(Refusal::WouldBlock | Refusal::ConnectionReset)) if done > 0 => return Ok(done),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock | Refusal::ConnectionReset)) if done > 0 => return Ok((done, Carried::default())),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if nonblocking => return Err(Errno::Again.into()),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
                 Err(sake_files::Failure::Refused(Refusal::ConnectionReset)) => {
@@ -99,13 +108,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 other => other.map_err(failure)?,
             };
             if got == 0 {
-                return Ok(done);
+                return Ok((done, Carried::default()));
             }
             let mut left = page.get(..got).ok_or_else(|| state("見たパイプの長さ"))?;
             while let Some((at, len)) = rest.pop_front() {
                 let (part, after) = left.split_at(left.len().min(transfer(len)));
                 if self.memory.copy_out(at, part)? < part.len() {
-                    return if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) };
+                    return if done == 0 { Err(Errno::BadAddress.into()) } else { Ok((done, Carried::default())) };
                 }
                 let step = len64(part.len());
                 if step < len {
@@ -116,7 +125,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     break;
                 }
             }
-            self.disk.files.read(fd, page.get_mut(..got).ok_or_else(|| state("読むパイプの長さ"))?).map_err(failure)?;
+            let read = page.get_mut(..got).ok_or_else(|| state("読むパイプの長さ"))?;
+            if self.disk.files.carries(fd) {
+                let (_, carried) = self.disk.files.read_carrying(fd, read).map_err(failure)?;
+                return Ok((done.saturating_add(len64(got)), carried));
+            }
+            self.disk.files.read(fd, read).map_err(failure)?;
             done = done.saturating_add(len64(got));
         }
     }

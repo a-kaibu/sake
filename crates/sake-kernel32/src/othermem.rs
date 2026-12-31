@@ -25,7 +25,9 @@ use sake::win::handles::Handle;
 use crate::settings::{Held, granted, own_access, own_process};
 use sake::win::kernel32::vm::BasicInfo;
 use sake::win::kernel32::vm::Look;
-use crate::memory;
+use sake::win::kernel32::spaces::spaces;
+use sake::win::step::concluded;
+use sake_kernel32_core::memory::space::entry::{virtual_alloc, virtual_free, virtual_protect, virtual_query};
 use sake::win::kernel32::{Kernel32, needs};
 use sake_kernel32_core::memory::copy::{self, Pair, Progress, Writing, arranged, chunk_left, writing};
 use sake_cpu::exec::Access;
@@ -207,34 +209,41 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
 }
 
 /// # 契約
-/// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualAlloc の拒むもの
+/// - 拒む: 子のプロセスのハンドルと、[`sake_kernel32_core::memory::space::entry`] の VirtualAlloc の拒むもの
 /// - 後: ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で 0。他は VirtualAlloc と同じ @test(sake::guests othermem::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
 fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind, protect): (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualAllocEx", process, OPERATION)? {
-        Ok(()) => memory::virtual_alloc(ctx, (addr, ByteSize(size.0), kind, protect)),
+        Ok(()) => {
+            let done = virtual_alloc(spaces(ctx), (addr, ByteSize(size.0), kind, protect));
+            concluded(ctx, "VirtualAllocEx", done)
+        }
         Err(error) => ctx.fail(error, 0),
     }
 }
 
 /// # 契約
-/// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualFree の拒むもの
+/// - 拒む: 子のプロセスのハンドルと、[`sake_kernel32_core::memory::space::entry`] の VirtualFree の拒むもの
 /// - 後: ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で FALSE。他は VirtualFree と同じ @test(sake::guests othermem::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind): (Handle, Va, DataLength, Number)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualFreeEx", process, OPERATION)? {
-        Ok(()) => memory::virtual_free(ctx, (addr, ByteSize(size.0), kind)),
+        Ok(()) => {
+            let done = virtual_free(spaces(ctx), (addr, ByteSize(size.0), kind));
+            concluded(ctx, "VirtualFreeEx", done)
+        }
         Err(error) => ctx.fail(error, FALSE),
     }
 }
 
 /// # 契約
-/// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualProtect の拒むもの
+/// - 拒む: 子のプロセスのハンドルと、[`sake_kernel32_core::memory::space::entry`] の VirtualProtect の拒むもの
 /// - 後: 前の権限の受け取り先に書けなければ ERROR_NOACCESS。ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で、受け取り先に 0 を書いて FALSE。他は VirtualProtect と同じ @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
 fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, protect, old): (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End> {
     let Err(error) = own_process(ctx, "VirtualProtectEx", process, OPERATION)? else {
-        return memory::virtual_protect(ctx, (addr, ByteSize(size.0), protect, old));
+        let done = virtual_protect(spaces(ctx), (addr, ByteSize(size.0), protect, old));
+        return concluded(ctx, "VirtualProtectEx", done);
     };
     if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), old, &0u32.to_le_bytes()).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
@@ -243,14 +252,17 @@ fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, pro
 }
 
 /// # 契約
-/// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualQuery の拒むもの
+/// - 拒む: 子のプロセスのハンドルと、[`sake_kernel32_core::memory::space::entry`] の VirtualQuery の拒むもの
 /// - 後: 長さが構造体より短ければ ERROR_BAD_LENGTH、ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED で 0。他は VirtualQuery と同じ @test(sake::guests othermem::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn virtual_query_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, info, length): (Handle, Va, Va, DataLength)) -> Result<Reply, End> {
     let allowed = own_access(ctx, "VirtualQueryEx", process)?.and_then(can_query);
     match allowed {
         Err(error) if length.0 >= BasicInfo::LEN => ctx.fail(error, 0),
-        Ok(()) | Err(_) => memory::virtual_query(ctx, (addr, info, length)),
+        Ok(()) | Err(_) => {
+            let done = virtual_query(spaces(ctx), (addr, info, length));
+            concluded(ctx, "VirtualQueryEx", done)
+        }
     }
 }
 

@@ -11096,6 +11096,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwblank"
+about = "DirectWrite で太く模倣した書体の空白の送りのゲスト (`guest/dwblank.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwbold"
 about = "DirectWrite の太字の模倣と本物の太字の順のゲスト (`guest/dwbold.c`)。"
 golden = true
@@ -15336,6 +15344,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6ncol"
+about = "Direct3D 6 の法線と色の両方を持つ頂点の光のゲスト (`guest/d3d6ncol.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6shine"
 about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
 golden = true
@@ -17870,6 +17884,21 @@ about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "shellmask"
+about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shellmask"
+about = "ShellExecuteExA の構造体の形の x64 のゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "gdiparc"
