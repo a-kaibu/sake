@@ -120,9 +120,24 @@ fn no_userland_function_is_in_the_tables() {
 
 include!("../../sake/tests/common/x64sources.rs");
 
-/// ゲストの行 `line` が関数 `name` を呼ぶか、呼ぶための番地を名前で引くか。
-fn calls(line: &str, name: &str) -> bool {
-    line.contains(&format!("{name}(")) || ((line.contains("GetProcAddress(") || line.contains("found(module,")) && line.contains(&format!("\"{name}\"")))
+/// ゲストのソースが呼ぶ名前と、呼ぶための番地を名前で引く名前。関数の数だけ全部の行を読み直すと、この試験だけで 20 秒を超える。
+fn called_names<'a>(sources: impl Iterator<Item = &'a str>) -> std::collections::HashSet<&'a str> {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut names = std::collections::HashSet::new();
+    for line in sources.flat_map(str::lines).filter(|line| !line.starts_with("IMPORT")) {
+        names.extend(line.match_indices('(').map(|(at, _)| line[..at].rsplit(|c| !word(c)).next().unwrap_or("")));
+        if line.contains("GetProcAddress(") || line.contains("found(module,") {
+            names.extend(line.split('"').skip(1).step_by(2));
+        }
+    }
+    names
+}
+
+#[test]
+fn a_call_is_a_whole_name() {
+    let names = called_names(["IMPORT int Skipped(void);\nRegOpen(a); p = GetProcAddress(m, \"ByName\");"].into_iter());
+    assert!(names.contains("RegOpen") && names.contains("ByName"));
+    assert!(!names.contains("Open") && !names.contains("Skipped"));
 }
 
 /// export しない入口と、それをウィンドウの手続きに置く関数。入口は名前で呼べないので、置く関数を呼ぶ x64 のゲストが通る。
@@ -136,13 +151,19 @@ fn every_portable_function_is_called_by_an_x64_guest() {
     let kernelbase = include_str!("../../../guest/crt/kernelbase.c");
     let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();
     assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
+    let everywhere = called_names(sources.iter().copied());
+    let kernel = called_names([kernelbase].into_iter());
     for (dll, name) in called {
         let name = INSTALLED_BY.iter().find(|(owner, entry, _)| (*owner, *entry) == (dll, name)).map_or(name, |&(_, _, installer)| installer);
-        let own = matches!(dll, Dll::Sake | Dll::Sakeuser32).then_some(&kernelbase);
+        let own = matches!(dll, Dll::Sake | Dll::Sakeuser32);
         // 名前を export しない関数は、序数の番地を引いて呼ぶ。
-        let numbered = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name)).map(|(_, ordinal, _)| format!("(LPCSTR){ordinal})"));
-        let found = |line: &str| calls(line, name) || numbered.as_deref().is_some_and(|number| line.contains("GetProcAddress(") && line.contains(number));
-        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && found(line))), "x64 のどのゲストも {name} を呼ばない");
+        let numbered = || {
+            let (_, ordinal, _) = ORDINALS.iter().find(|(owner, _, named)| (*owner, *named) == (dll, name))?;
+            let number = format!("(LPCSTR){ordinal})");
+            let found = |line: &str| !line.starts_with("IMPORT") && line.contains("GetProcAddress(") && line.contains(&number);
+            Some(sources.iter().copied().chain(own.then_some(kernelbase)).any(|text| text.lines().any(found)))
+        };
+        assert!(everywhere.contains(name) || (own && kernel.contains(name)) || numbered() == Some(true), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 
