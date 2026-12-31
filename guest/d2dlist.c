@@ -91,9 +91,14 @@ static void measure(void) {
     scene(2.0f, -4.0f, -4.0f);
     done("direct.scaled");
 
+    /* 閉じる前の記録を DrawImage すると、その記録は使えなくなる。 */
+    open = recorded("open", 0);
+    replay("open.replay", open, NULL, NULL, 0, 0);
+    line("open.close", SLOT(CALL0, open, LIST_CLOSE)(open));
+    replay("open.after", open, NULL, NULL, 0, 0);
+    line("open.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
     list = recorded("list", 0);
     line("list.refs", references(list));
-    replay("open", list, NULL, NULL, 0, 0);
     line("close", SLOT(CALL0, list, LIST_CLOSE)(list));
     line("close.again", SLOT(CALL0, list, LIST_CLOSE)(list));
     /* 記録の後でブラシの色を変えても、記録の色が出るか。 */
@@ -130,8 +135,25 @@ static void measure(void) {
     replay("closed.after", list, NULL, NULL, 0, 0);
 
     /* 閉じない記録を放す。 */
-    open = recorded("open.list", 0);
-    line("open.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
+    open = recorded("dropped", 0);
+    line("dropped.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
+    /* 描き先の記録を閉じる。 */
+    open = recorded("targeted", 0);
+    retarget(open);
+    line("targeted.close", SLOT(CALL0, open, LIST_CLOSE)(open));
+    begin(context);
+    rectangle(context, 0.0f, 0.0f, 4.0f, 4.0f, blue);
+    line("targeted.draw", end(context));
+    retarget(screen);
+    line("targeted.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
+    /* 何も描かない記録。 */
+    line("empty", SLOT(CALL1, context, CONTEXT_CREATE_COMMAND_LIST)(context, (DWORD)&open));
+    line("empty.close", SLOT(CALL0, open, LIST_CLOSE)(open));
+    replay("empty.replay", open, NULL, NULL, 0, 0);
+    fill(bounds, 5);
+    line("empty.bounds", SLOT(CALL2, context, CONTEXT_GET_IMAGE_LOCAL_BOUNDS)(context, (DWORD)open, (DWORD)bounds));
+    words("  box", bounds, 5);
+    line("empty.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
     line("cleared.release", SLOT(CALL0, cleared, D3D9_RELEASE)(cleared));
     line("list.release", SLOT(CALL0, list, D3D9_RELEASE)(list));
 }
