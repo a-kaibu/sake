@@ -7,7 +7,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::{KNOWN_FLAGS, canonicalize};
 use crate::WininetCase;
 use crate::http::Kind;
-use crate::http::strings::{Output, deliver, read, word};
+use crate::http::strings::{put, read, word};
 
 /// 呼び出しの引数。
 #[derive(Debug, Clone, Copy)]
@@ -44,17 +44,23 @@ pub fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt
     if call.kind == Kind::Wide && !url.is_ascii() {
         return Err(Halt::Refused(WininetCase::NonAsciiText.into()));
     }
-    let answer = canonicalize(&url, call.flags);
-    let units = word(&mut guest, call.length)?;
-    let (bytes, room) = match call.kind {
-        Kind::Ansi => (answer, units),
-        Kind::Wide => (answer.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(), units.saturating_mul(2)),
+    let room = word(&mut guest, call.length)?;
+    if room == 0 {
+        return invalid;
+    }
+    let mut answer = canonicalize(&url, call.flags);
+    let length = sake_num::len32(answer.len()).ok_or_else(|| Halt::Refused(WininetCase::LongText.into()))?;
+    // 長さは字の数。入れ物が足りなければ終わりの 0 を含む要る数を書き、足りれば 0 を含まない数を書く。
+    if room <= length {
+        put(&mut guest, call.length, &length.saturating_add(1).to_le_bytes())?;
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
+    }
+    answer.push(0);
+    let bytes: Vec<u8> = match call.kind {
+        Kind::Ansi => answer,
+        Kind::Wide => answer.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
     };
-    let written = match call.kind {
-        Kind::Ansi => sake_num::len32(bytes.len()),
-        Kind::Wide => sake_num::len32(bytes.len() / 2),
-    };
-    let written = written.ok_or_else(|| Halt::Refused(WininetCase::LongText.into()))?;
-    let out = Output { buffer: call.buffer, size: call.length, room };
-    Ok(if deliver(&mut guest, out, bytes, call.kind, written)? { Answer::fail(WinError::SUCCESS, 1) } else { Answer::fail(WinError::INSUFFICIENT_BUFFER, 0) })
+    put(&mut guest, call.buffer, &bytes)?;
+    put(&mut guest, call.length, &length.to_le_bytes())?;
+    Ok(Answer::fail(WinError::SUCCESS, 1))
 }

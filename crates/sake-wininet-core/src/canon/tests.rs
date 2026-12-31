@@ -57,7 +57,10 @@ proptest! {
         let answer = canonicalize_url(Guest::sole(&mut memory), call);
         let expected = canonicalize(url.as_bytes(), 0);
         let length = sake_num::len32(expected.len()).absent(Absent::OutOfRange, u32::MAX);
-        if length < room {
+        if room == 0 {
+            prop_assert_eq!(answer, Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)));
+            prop_assert_eq!(word(&mut memory, LENGTH), 0);
+        } else if length < room {
             prop_assert_eq!(answer, Ok(Answer::fail(WinError::SUCCESS, 1)));
             prop_assert_eq!(word(&mut memory, LENGTH), length);
             let written = Guest::sole(&mut memory).c_string(Va::new(OUT), 100).ok().flatten();

@@ -86,11 +86,8 @@ fn unc(text: &[u8], style: Style) -> Vec<u8> {
     let stand_in: &[u8] = if marked { b"x#" } else { b"x" };
     let (written, _) = path(&[stand_in, rest].concat(), style);
     let mut body = written.get(style.escape(stand_in, b"#").len()..).absent_default(Absent::PastEnd).to_vec();
-    if marked && matches!(body.as_slice(), b"\\" | b".\\") {
+    if marked {
         body = body.iter().map(|&byte| if byte == b'\\' { b'/' } else { byte }).collect();
-    }
-    if marked && body == b"\\.\\" {
-        body = b"/./".to_vec();
     }
     [b"file://\\\\".as_slice(), &style.tail(host), &body, &style.tail(tail)].concat()
 }
