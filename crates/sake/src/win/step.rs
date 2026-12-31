@@ -201,6 +201,12 @@ fn driven<D: SetsLastError, O: Operation>(
     }
 }
 
+/// 呼んだプログラムのメモリだけを借りる関数のビュー。
+pub fn guest<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
+}
+
 /// 切り出した crate の処理の関数の結果 `outcome` を、関数 `api` の答えにする。
 ///
 /// # Errors

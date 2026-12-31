@@ -10,13 +10,14 @@ use sake_process::space::PAGE_BYTES;
 
 const PAGE: u64 = PAGE_BYTES;
 const CODE: u64 = 0x0804_8000;
-const ABIS: [Abi; 2] = [Abi::I386, Abi::Arm64];
+const ABIS: [Abi; 3] = [Abi::I386, Abi::Arm64, Abi::X64];
 
 /// プログラムヘッダ (種類、位置、番地、ファイルの長さ、メモリの長さ、旗) の表を持つ、長さ `len` の `abi` の実行ファイル。
 fn image(abi: Abi, headers: &[[u64; 6]], len: usize) -> Vec<u8> {
     let (class, machine, header, each) = match abi {
         Abi::I386 => (1u8, 3u16, 52u16, 32u16),
         Abi::Arm64 => (2, 183, 64, 56),
+        Abi::X64 => (2, 62, 64, 56),
     };
     let wide = |value: u64| match abi.width() {
         AddrWidth::Bits32 => value.to_le_bytes()[..4].to_vec(),

@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, picture, polygon};
+use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, pies, picture, polygon};
 
 use sake_gdi32::Gdi;
 use sake_gdiplus_core::text::Hint;
@@ -36,7 +36,7 @@ pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 36] = [
+pub static APIS: [Api; 42] = [
     api!(Gdiplus, "GdipDrawLineI", narrow step(painting) outlines::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
@@ -57,6 +57,12 @@ pub static APIS: [Api; 36] = [
     api!(Gdiplus, "GdipDrawPath", narrow step(painting) curves::DrawPath),
     api!(Gdiplus, "GdipFillRectangles", narrow step(painting) calls::FillRectangles),
     api!(Gdiplus, "GdipFillRectanglesI", narrow step(painting) calls::FillRectanglesI),
+    api!(Gdiplus, "GdipDrawArc", narrow step(painting) pies::DrawArc),
+    api!(Gdiplus, "GdipDrawArcI", narrow step(painting) pies::DrawArcI),
+    api!(Gdiplus, "GdipDrawPie", narrow step(painting) pies::DrawPie),
+    api!(Gdiplus, "GdipDrawPieI", narrow step(painting) pies::DrawPieI),
+    api!(Gdiplus, "GdipFillPie", narrow step(painting) pies::FillPie),
+    api!(Gdiplus, "GdipFillPieI", narrow step(painting) pies::FillPieI),
     api!(Gdiplus, "GdipFillPath", narrow step(painting) filled::FillPath),
     api!(Gdiplus, "GdipFillPolygon", narrow step(painting) polygon::FillPolygon),
     api!(Gdiplus, "GdipFillPolygonI", narrow step(painting) polygon::FillPolygonI),

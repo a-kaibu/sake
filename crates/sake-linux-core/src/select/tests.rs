@@ -8,7 +8,7 @@ fn sets() -> impl Strategy<Value = Sets> {
 }
 
 fn form() -> impl Strategy<Value = Timeout> {
-    prop_oneof![Just(Timeout::Micros32), Just(Timeout::Nanos32), Just(Timeout::Nanos64)]
+    prop_oneof![Just(Timeout::Micros32), Just(Timeout::Micros64), Just(Timeout::Nanos32), Just(Timeout::Nanos64)]
 }
 
 proptest! {
@@ -49,7 +49,7 @@ proptest! {
     fn times_read_back(form in form(), left in 0..(1_u64 << 31).saturating_mul(SECOND), compat in any::<bool>()) {
         let bytes = form.remaining(left);
         prop_assert_eq!(bytes.len(), form.size());
-        let unit = if form == Timeout::Micros32 { 1_000 } else { 1 };
+        let unit = if matches!(form, Timeout::Micros32 | Timeout::Micros64) { 1_000 } else { 1 };
         prop_assert_eq!(form.nanos(&bytes, compat), Ok(left.checked_div(unit).unwrap().saturating_mul(unit)));
     }
 }

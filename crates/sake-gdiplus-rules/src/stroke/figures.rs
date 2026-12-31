@@ -5,7 +5,7 @@ use crate::Point;
 use sake_vector::real::Real;
 use crate::paint::area::Reach;
 use crate::paint::cover::Cover;
-use crate::paint::shape::{Shape, Spot};
+use crate::paint::shape::{Cut, Quadrant, Shape, Spot};
 use sake_raster::gdi::bezier::flatten_quarter;
 
 /// 点の種類の、下の 3 ビット (`PathPointTypePathTypeMask`)。
@@ -81,6 +81,59 @@ pub fn traced(nodes: &[(Point, u8)]) -> Option<Vec<[Point; 2]>> {
         open.into_iter().chain(closing.map(|(last, first)| [last, first]))
     });
     Some(segments.map(|ends| ends.map(point)).collect())
+}
+
+/// 線の向き。長い方の軸と、その符号。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Heading {
+    Down,
+    Up,
+    Right,
+    Left,
+}
+
+fn heading([from, to]: [Point; 2]) -> Heading {
+    let (across, down) = (to.x - from.x, to.y - from.y);
+    match (across.abs().below(down.abs()), Real::ZERO.below(down), across.below(Real::ZERO)) {
+        (true, true, _) => Heading::Down,
+        (true, false, _) => Heading::Up,
+        (false, _, false) => Heading::Right,
+        (false, _, true) => Heading::Left,
+    }
+}
+
+/// 枠線の線分 `segments` を、直前の線の終わりにある長さの無い線を除き、除いた線の前後の端に [`Cut`] を付けて並べる。
+/// 下向きの線の終わりは左下が欠け、次の線の同じ辺も欠ける。右向きの線の次が上向きの線なら、両方の右下が欠ける。
+///
+/// # 契約
+/// - 後: 上の並び。始めの線は長さが無くても残る @proptest(sake_gdiplus_rules::stroke::tests::a_spent_segment_cuts_its_neighbours)
+#[must_use]
+pub fn spent(segments: Vec<[Point; 2]>) -> Vec<([Point; 2], Cut)> {
+    let same = |a: Point, b: Point| a.x.equals(b.x) && a.y.equals(b.y);
+    let mut kept: Vec<([Point; 2], Cut)> = Vec::new();
+    // 直前の線の後に、長さの無い線があった
+    let mut stalled = false;
+    for [from, to] in segments {
+        let mut head = None;
+        if let Some((last, cut)) = kept.last_mut().filter(|(last, _)| same(last[1], from)) {
+            if same(from, to) {
+                if heading(*last) == Heading::Down {
+                    cut.tail = Some(Quadrant::LowerLeft);
+                }
+                stalled = true;
+                continue;
+            }
+            if stalled {
+                if heading(*last) == Heading::Right && heading([from, to]) == Heading::Up {
+                    cut.tail = Some(Quadrant::LowerRight);
+                }
+                head = cut.tail;
+            }
+        }
+        stalled = false;
+        kept.push(([from, to], Cut { head, tail: None }));
+    }
+    kept
 }
 
 fn near<'a>(mut points: impl Iterator<Item = &'a Point>) -> bool {

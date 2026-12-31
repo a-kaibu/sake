@@ -72,29 +72,3 @@ impl findwindow::Facts for User {
     }
 }
 
-/// ウィンドウのハンドルが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// ゲストの作った最上位のウィンドウ。
-    TopLevel,
-    /// ゲストの作った子のウィンドウ。
-    Child,
-    /// デスクトップ。
-    Desktop,
-    /// ゲストの作ったウィンドウの表に無い。
-    Missing,
-}
-
-/// `hwnd` が指すもの。
-///
-/// # 契約
-/// - 後: 上の通り @test(sake::guests dwmattr::the_default_host_matches_windows)
-#[must_use]
-pub fn target(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Target {
-    match ctx.dll().window(hwnd.0) {
-        Some(window) if window.style & super::family::WS_CHILD != 0 => Target::Child,
-        Some(_) => Target::TopLevel,
-        None if hwnd.0 == super::desktop::DESKTOP => Target::Desktop,
-        None => Target::Missing,
-    }
-}
