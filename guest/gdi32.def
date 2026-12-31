@@ -92,10 +92,12 @@ EqualRgn@8
 ExcludeClipRect@20
 ExtCreatePen@20
 ExtCreateRegion@12
+ExtFloodFill@20
 ExtSelectClipRgn@12
 ExtTextOutA@32
 ExtTextOutW@32
 FillRgn@12
+FloodFill@16
 FrameRgn@20
 GdiAlphaBlend@44
 GdiFlush@0

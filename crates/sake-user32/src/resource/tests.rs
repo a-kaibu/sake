@@ -3,7 +3,11 @@ use sake_guestmem::region::VecRegion;
 
 use sake_cpu::exec::MemFault;
 
-use super::{BLOCK, NonZeroU32, Va, block_entry, wide_bytes};
+use core::num::NonZeroU32;
+
+use sake_user32_core::loadstring::wide_bytes;
+
+use super::{BLOCK, Va, block_entry};
 use sake::mem::Memory;
 use sake::mem::Backings;
 

@@ -37,6 +37,8 @@ pub struct Loaded {
     pub held: Held,
     /// 終わりの印か知らない塊まで調べた。
     pub counted: bool,
+    /// 塊の中身の並び。終わりまで調べられたときだけ持つ。
+    pub listed: Option<Vec<super::Listed>>,
 }
 
 /// 塊の始まりからの位置にする。
