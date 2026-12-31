@@ -81,3 +81,54 @@ fn a_typeface_picked_in_the_panel_reaches_the_window() {
     let said = "changeFont 1 selected .AppleSystemUIFont picked ArialMT\nchangeFont 1 selected ArialMT picked Arial-BoldMT\nchangeFont 1 selected Arial-BoldMT picked Helvetica-Bold\n";
     assert_eq!(String::from_utf8_lossy(agent.host.stdout()), said);
 }
+
+/// 開くパネルは、種類の合うファイルを選んで決められる。走っている間は元の窓を押せない。
+#[test]
+fn an_open_panel_answers_the_picked_files() {
+    let mut agent = Agent::start(&build("filepanel", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    agent.press(&button("Open..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let item = |name: &str| format!("listitem \"{name}\"").parse().unwrap();
+    let id = agent.process.scene().find(&button("Save...")).map(|element| element.id).unwrap();
+    assert_eq!(agent.process.press(id.0), Err(Refused::BehindModal));
+    let picture = agent.process.scene().find(&item("c.png")).map(|element| element.id).unwrap();
+    assert_eq!(agent.process.press(picture.0), Err(Refused::Disabled));
+    for pressed in [item("a.txt"), item("b.md"), button("Open")] {
+        agent.press(&pressed);
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    agent.press(&button("Folder..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    for pressed in [item("sub/"), item("sub/"), button("Enclosing Folder"), button("Open")] {
+        agent.press(&pressed);
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    agent.press(&button("Folder..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    agent.press(&button("Cancel"));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let said = "response 1 urls 2 /Users/sake/Desktop/a.txt /Users/sake/Desktop/b.md\nresponse 1 urls 1 /Users/sake/Desktop\nresponse 0 urls 0\n";
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()), said);
+}
+
+/// 保存のパネルは、名前に初めの拡張子を足し、有るファイルは置き換えるか聞く。
+#[test]
+fn a_save_panel_answers_the_typed_name() {
+    let mut agent = Agent::start(&build("filepanel", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    for pressed in [button("Save..."), button("Save")] {
+        agent.press(&pressed);
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    agent.press(&button("Save..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    agent.press(&"listitem \"a.txt\"".parse().unwrap());
+    assert_eq!(agent.wait(), Progress::Waiting);
+    for pressed in [button("Save"), button("Replace")] {
+        agent.press(&pressed);
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    let said = "response 1 name MyFile path /Users/sake/Desktop/MyFile.txt\nresponse 1 name a.txt path /Users/sake/Desktop/a.txt\n";
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()), said);
+}
