@@ -16,8 +16,10 @@ static void timed_poll(word number_, int width, const char *name, int fd, long l
     else time.narrow[0] = (long)seconds, time.narrow[1] = (long)nanos;
     number(name, call5(number_, (word)&watched, 1, (word)&time, mask_length ? (word)&mask : 0, mask_length));
     number("returned", watched.returned);
-    number("seconds", width == 8 ? time.wide[0] : time.narrow[0]);
-    number("left nanos", (width == 8 ? time.wide[1] : time.narrow[1]) > 0);
+    // (100 秒の待ちの残りは、経った時間で替わるので、秒の上の 2 桁だけを見る)
+    long long left = width == 8 ? time.wide[0] : time.narrow[0];
+    number("seconds", left >= 90 && left <= 100 ? 100 : left);
+    if (seconds != 100) number("left nanos", (width == 8 ? time.wide[1] : time.narrow[1]) > 0);
 }
 
 static void timed_polls_of(word number_, int width, int ready, int quiet) {
