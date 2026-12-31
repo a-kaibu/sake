@@ -4,6 +4,7 @@
 //! 最初の APP1 が Exif なら、先頭の IFD にある値だけを上書きする (型の合わない値は読まない)。
 //! 単位がインチでも cm でもないか、横か縦が 0 なら解像度は無い。無い値は 1。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
 use super::formats::{Density, Resolution, segments};
@@ -76,7 +77,7 @@ impl Fields {
             Some(CENTIMETER) => CENTIMETERS_PER_INCH,
             _ => return Density { stated: false, resolution: Resolution::Screen },
         };
-        let [across, down] = [self.across, self.down].map(|value| value.map_or(Real::of(1.0), |value| Real::from_int(value.cast_signed())) * Real::of(scale));
+        let [across, down] = [self.across, self.down].map(|value| Real::from_int(value.absent(Absent::Unset, 1).cast_signed()) * Real::of(scale));
         if self.across == Some(0) || self.down == Some(0) {
             return Density { stated: false, resolution: Resolution::Screen };
         }
