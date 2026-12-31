@@ -276,14 +276,6 @@ fn loaded(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, scale
     return made;
 }
 
-// 端数が 0 なら混ぜない `across`。
-fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
-    if share == 0 {
-        return from_value;
-    }
-    return across(from_value, to, share, scaled);
-}
-
 // `share` / 256 だけ `to` の方へ寄せる。`scaled` は整数の値。単精度は非正規化数を 0 にして混ぜる。
 fn across(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
     if scaled {
@@ -425,8 +417,10 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, w: f32, lod: f32) -> v
     let narrow = (view.format & 256u) != 0u;
     let scaled = (view.format & 15u) != 3u && picker.blends != 4u && (!narrow || blends);
     var near = level_sample(view, picker, u32(level), u, v, w, blends, scaled);
-    if share != 0 {
-        near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, w, blends, scaled), share, scaled);
+    // 単精度は、端数が 0 でも次の段を混ぜる (次の段の非数が出る)。
+    let onward = !scaled && (picker.blends & 4u) != 0u && u32(level) + 1u < view.count;
+    if share != 0 || onward {
+        near = across(near, level_sample(view, picker, u32(level) + 1u, u, v, w, blends, scaled), share, scaled);
     }
     if scaled {
         return shaded_of(view, near);
