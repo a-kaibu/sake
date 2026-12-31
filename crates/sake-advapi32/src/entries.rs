@@ -18,7 +18,7 @@ use crate::Advapi32;
 use crate::account::{Chars, text};
 use crate::acl::valid_acl;
 use crate::cases::Advapi32Case;
-use crate::sid::memory::read_valid;
+use crate::sid::read_valid;
 
 /// 明示の項目の関数。
 pub static APIS: [Api; 2] = [

@@ -58,7 +58,7 @@ proptest! {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         machine.guest().write(FIELDS, &bytes).unwrap();
         var_parse_num_from_str(speaking(&mut machine), (Va::new(0), LocaleNumber(0), Flags(0), FIELDS, OUT)).unwrap();
-        prop_assert_eq!(machine.read(FIELDS.get(), 4), vec![0; 4]);
-        prop_assert_eq!(machine.read(FIELDS.get().wrapping_add(8), 16), vec![0; 16]);
+        prop_assert_eq!(machine.read(FIELDS, 4), vec![0; 4]);
+        prop_assert_eq!(machine.read(FIELDS.wrapping_add(8), 16), vec![0; 16]);
     }
 }

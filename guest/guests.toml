@@ -6291,6 +6291,11 @@ about = "画素シェーダーの三成分の座標と、依存する読み取�
 golden = true
 
 [[guest]]
+name = "d3d8pscube"
+about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -16602,6 +16607,12 @@ compat = true
 [[guest]]
 name = "gl2program"
 about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2texmatrix"
+about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
 compat = true
 

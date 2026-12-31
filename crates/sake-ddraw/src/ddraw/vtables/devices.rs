@@ -1,5 +1,6 @@
 //! IDirect3DDevice の表。
 
+use sake_ddraw_core::draw::{Paint, clear};
 use sake_ddraw_core::create::buffers;
 use sake_ddraw_core::transfer::texture;
 use sake_ddraw_core::create::lending::interfaces;
@@ -20,7 +21,7 @@ use sake_ddraw_core::device7::clip as clip_status_calls;
 use sake_ddraw_core::device7::matrices as matrix_calls;
 use sake_ddraw_core::device7::state as device_calls;
 use super::super::surface::surfaces;
-use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
+use super::super::d3d::{draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::d3d::execute::{execute};
 use super::super::d3d::pick::pick;
@@ -42,7 +43,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetDirect3D", narrow pure(surfaces) device_calls::get_direct3d)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetRenderTarget", narrow step(surfaces) unlink_faces::SetRenderTarget)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetRenderTarget", narrow pure(surfaces) device_calls::get_render_target)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::Clear", clear)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::Clear", narrow step(surfaces) Paint<clear::DeviceClear>)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetTransform", narrow pure(surfaces) device_calls::set_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetTransform", narrow pure(surfaces) device_calls::get_transform)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetViewport", narrow pure(surfaces) device_calls::set_viewport)),
