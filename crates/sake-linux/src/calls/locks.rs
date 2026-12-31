@@ -101,7 +101,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
-    fn record_extent(&mut self, fd: i32, record: Flock) -> Result<Extent, Failure> {
+    fn record_extent(&self, fd: i32, record: Flock) -> Result<Extent, Failure> {
         let position = self.disk.files.position(fd).map_err(failure)?;
         let size = match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Node(stat) => i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?,
