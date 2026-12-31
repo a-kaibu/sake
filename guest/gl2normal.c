@@ -19,6 +19,11 @@ static const char *const CASES[][2] = {
     COLUMN("1.0, 0.0, 0.0", "x"), COLUMN("1.0, 0.0, 0.0", "y"), COLUMN("1.0, 0.0, 0.0", "z"),
     COLUMN("0.0, 1.0, 0.0", "x"), COLUMN("0.0, 1.0, 0.0", "y"), COLUMN("0.0, 1.0, 0.0", "z"),
     COLUMN("0.0, 0.0, 1.0", "x"), COLUMN("0.0, 0.0, 1.0", "y"), COLUMN("0.0, 0.0, 1.0", "z"),
+    /* 固定の行列と属性の一覧の順。 */
+    {"varying vec4 tone;\nvoid main() { tone = gl_Color + gl_MultiTexCoord0 + gl_MultiTexCoord1 + vec4(gl_NormalMatrix * gl_Normal, 1.0); tone += gl_ProjectionMatrix * tone + gl_ModelViewMatrix * tone; gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }\n",
+     "varying vec4 tone;\nvoid main() { gl_FragColor = tone; }\n"},
+    {"varying vec3 tone;\nvoid main() { tone = gl_NormalMatrix * vec3(1.0); gl_Position = gl_ModelViewMatrix * gl_Vertex; }\n",
+     "varying vec3 tone;\nvoid main() { gl_FragColor = vec4(tone, 1.0); }\n"},
 };
 
 /* 場所を尋ねる名前。 */
@@ -115,8 +120,27 @@ static void placed(int which) {
     if (which == 0) {
         glRotatef(30.0f, 1.0f, 2.0f, 3.0f);
         glScalef(2.0f, 0.5f, 3.0f);
-    } else {
+    } else if (which == 1) {
         glLoadMatrixf(SKEW);
+    } else if (which == 2) {
+        /* 回さずに、ずらして伸ばす。 */
+        glTranslatef(0.3f, -0.1f, 0.2f);
+        glScalef(3.0f, 0.7f, 1.3f);
+    } else if (which == 3) {
+        glRotatef(37.0f, 0.0f, 0.0f, 1.0f);
+    } else if (which == 4) {
+        glRotatef(53.0f, 2.0f, -1.0f, 1.0f);
+        glScalef(1.7f, 1.7f, 1.7f);
+    } else {
+        /* 下の行が 0 0 0 1 でない行列。 */
+        static float bent[16];
+        int i;
+        for (i = 0; i < 16; i++) {
+            ((volatile float *)bent)[i] = SKEW[i];
+        }
+        bent[3] = 0.25f;
+        bent[11] = -0.5f;
+        glLoadMatrixf(bent);
     }
 }
 
@@ -170,8 +194,9 @@ void entry(void) {
             for (at = 0; at < (int)(sizeof ASKED / sizeof ASKED[0]); at++) {
                 line(ASKED[at], (DWORD)(location_of(program, ASKED[at]) == -1));
             }
-            drawn(program, 0);
-            drawn(program, 1);
+            for (at = 0; at < 6; at++) {
+                drawn(program, at);
+            }
         }
     }
     wglMakeCurrent(NULL, NULL);
