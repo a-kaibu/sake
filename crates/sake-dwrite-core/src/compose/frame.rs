@@ -38,7 +38,7 @@ impl Sign {
     /// 行のまとまり `like` の書体と寸法を借りた、印のまとまり。
     const fn piece(self, like: &Piece) -> Piece {
         let cluster = Cluster { width: self.width, length: 0, role: Role::Plain, wraps: false, forced: false };
-        Piece { cluster, rise: Rise { ascent: self.baseline, descent: like.rise.descent }, size: like.size, look: like.look, shift: 0.0, point: like.point, drawn: Vec::new(), object: self.object, paired: false }
+        Piece { cluster, rise: Rise { ascent: self.baseline, descent: like.rise.descent }, size: like.size, look: like.look, shift: 0.0, point: like.point, drawn: Vec::new(), object: self.object, paired: false, stood: like.stood }
     }
 }
 

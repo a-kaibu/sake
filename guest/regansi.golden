@@ -1,0 +1,80 @@
+regansi: start
+root answer=0x00000000 disposition=0x00000001
+create.title answer=0x00000000 disposition=0x00000001
+create.slashed answer=0x00000000 disposition=0x00000001
+create.kana answer=0x00000000 disposition=0x00000001
+open.title answer=0x00000000
+set sz answer=0x00000000
+ wide answer=0x00000000 type=0x00000001 size=0x0000000e data=1820cc005201b1001d20c5000000cccccccccccccccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000001 size=0x00000007 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000001 size=0x00000007 data=91cc8cb194c500001d20c5000000cccccccccccccccccccc
+ short answer=0x000000ea type=0x00000001 size=0x00000007 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000001 size=0x00000007 data=91cc8cb194c500cccccccccccccccccccccccccccccccccc
+set sz.unterminated answer=0x00000000
+ wide answer=0x00000000 type=0x00000001 size=0x0000000e data=1820cc005201b1001d20c5000000cccccccccccccccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000001 size=0x00000007 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000001 size=0x00000007 data=91cc8cb194c500001d20c5000000cccccccccccccccccccc
+ short answer=0x000000ea type=0x00000001 size=0x00000007 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000001 size=0x00000007 data=91cc8cb194c500cccccccccccccccccccccccccccccccccc
+set sz.kana answer=0x00000000
+ wide answer=0x00000000 type=0x00000001 size=0x0000000a data=b100b2008d0090000000cccccccccccccccccccccccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000001 size=0x00000005 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000001 size=0x00000005 data=b1b28d90000090000000cccccccccccccccccccccccccccc
+ short answer=0x000000ea type=0x00000001 size=0x00000005 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000001 size=0x00000005 data=b1b28d9000cccccccccccccccccccccccccccccccccccccc
+set expand answer=0x00000000
+ wide answer=0x00000000 type=0x00000002 size=0x00000014 data=2500780025001820cc005201b1001d20c5000000cccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000002 size=0x0000000a data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000002 size=0x0000000a data=25782591cc8cb194c5005201b1001d20c5000000cccccccc
+ short answer=0x000000ea type=0x00000002 size=0x0000000a data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000002 size=0x0000000a data=25782591cc8cb194c500cccccccccccccccccccccccccccc
+set multi answer=0x00000000
+ wide answer=0x00000000 type=0x00000007 size=0x0000001a data=1820cc005201b1001d20c500000022205c0092015c0058000000cccccccccccc
+ size answer=0x00000000 type=0x00000007 size=0x0000000d data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000007 size=0x0000000d data=91cc8cb194c500955c835c58000022205c0092015c005800
+ short answer=0x000000ea type=0x00000007 size=0x0000000d data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000007 size=0x0000000d data=91cc8cb194c500955c835c5800cccccccccccccccccccccc
+set binary answer=0x00000000
+ wide answer=0x00000000 type=0x00000003 size=0x00000006 data=91cc8cb194c5cccccccccccccccccccccccccccccccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000003 size=0x00000006 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000003 size=0x00000006 data=91cc8cb194c5cccccccccccccccccccccccccccccccccccc
+ short answer=0x000000ea type=0x00000003 size=0x00000006 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000003 size=0x00000006 data=91cc8cb194c5cccccccccccccccccccccccccccccccccccc
+set empty answer=0x00000000
+ wide answer=0x00000000 type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ size answer=0x00000000 type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ all answer=0x00000000 type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ short answer=0x00000000 type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+ exact answer=0x00000000 type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccccccccccccccccccc
+set.name answer=0x00000000
+set.name.slashed answer=0x00000000
+query.name answer=0x00000000 type=0x00000004 size=0x00000004 data=01000000cccccccccccccccccccccccccccccccccccccccc
+query.name.slashed answer=0x00000000 type=0x00000001 size=0x00000006 data=955c835c58005c0058000000cccccccccccccccccccccccc
+enum.key answer=0x00000000 length=0x00000004 data=b1b28d9000cccccccccccccccccccccc wide=0x00000004 data=b100b2008d009000
+ short answer=0x000000ea length=0x00000004 data=b1b28d00cccccccccccccccccccccccc
+ shorter answer=0x000000ea length=0x00000004 data=b1b28d00cccccccccccccccccccccccc
+enum.key answer=0x00000000 length=0x00000006 data=91cc8cb194c500cccccccccccccccccc wide=0x00000006 data=1820cc005201b1001d20c500
+ short answer=0x000000ea length=0x00000006 data=91cc8cb19400cccccccccccccccccccc
+ shorter answer=0x000000ea length=0x00000006 data=91cc8cb19400cccccccccccccccccccc
+enum.key answer=0x00000000 length=0x00000001 data=9500cccccccccccccccccccccccccccc wide=0x00000001 data=2220
+ short answer=0x000000ea length=0x00000001 data=00cccccccccccccccccccccccccccccc
+ shorter answer=0x000000ea length=0x00000001 data=00cccccccccccccccccccccccccccccc
+enum.key answer=0x00000103
+enum.value answer=0x00000103
+enum.key answer=0x00000103
+enum.value answer=0x00000000 length=0x00000001 data=7600cccccccccccccccccccccccccccc type=0x00000001 size=0x00000000 data=cccccccccccccccccccccccccccccccc
+enum.value answer=0x00000000 length=0x00000006 data=91cc8cb194c500cccccccccccccccccc type=0x00000004 size=0x00000004 data=01000000cccccccccccccccccccccccc
+enum.value answer=0x00000000 length=0x00000005 data=955c835c5800cccccccccccccccccccc type=0x00000001 size=0x00000006 data=955c835c58005c0058000000cccccccc
+enum.value answer=0x00000103
+info.root answer=0x00000000 keys=0x00000003 max_key=0x00000006 values=0x00000000 max_name=0x00000000 max_data=0x00000000
+delete.value answer=0x00000000
+delete.value.again answer=0x00000002
+delete.title answer=0x00000000
+delete.slashed answer=0x00000000
+delete.parent answer=0x00000000
+delete.grandparent answer=0x00000000
+delete.kana answer=0x00000000
+enum.key answer=0x00000103
+enum.value answer=0x00000103
+delete.root answer=0x00000000
+regansi: end

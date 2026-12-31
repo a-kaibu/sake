@@ -97,6 +97,8 @@ pub enum Case {
     Clone,
     /// 子がメモリを手放すのを待っている親を終わらせるシグナル。
     KillWaiter,
+    /// 扱わない `ptrace` の頼みか旗。
+    Trace,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
     EndlessPipe,
     /// 名前の無い所や、外へつながる記述子の状態を求める使い方 (`AT_EMPTY_PATH`)。
