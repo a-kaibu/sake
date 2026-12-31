@@ -286,3 +286,25 @@ proptest! {
         prop_assert_eq!(map.stretches_across(), longest > limit);
     }
 }
+
+proptest! {
+    /// 整数倍の拡大と答える写像では、二つの点の差が倍率倍になる。
+    #[test]
+    fn a_magnification_scales_every_difference(first in [-1000..1000, -1000..1000], second in [-1000..1000, -1000..1000], extent in 1..50, across in -6..7, down in -6..7) {
+        let mut map = Mapping::INITIAL;
+        map.set_mode(Mode::Anisotropic, SCREEN);
+        let window = map.set_extent(Side::Window, Size { width: extent, height: extent }).is_ok();
+        prop_assert!(window);
+        let viewport = Size { width: extent.saturating_mul(across), height: extent.saturating_mul(down) };
+        let put = map.set_extent(Side::Viewport, viewport).is_ok();
+        let taken = put && across == down && across > 1;
+        prop_assert_eq!(map.magnification().is_some(), taken);
+        if let Some(times) = map.magnification() {
+            let (a, b) = (map.to_device(first.into(), Bits::Narrow), map.to_device(second.into(), Bits::Narrow));
+            let times = i64::from(times.get());
+            let apart = |from: i32, to: i32| i64::from(from).wrapping_sub(i64::from(to));
+            prop_assert_eq!(apart(a.x, b.x), apart(first[0], second[0]).wrapping_mul(times));
+            prop_assert_eq!(apart(a.y, b.y), apart(first[1], second[1]).wrapping_mul(times));
+        }
+    }
+}

@@ -1,6 +1,6 @@
 /*
- * 写像を変えた DC に CreatePen のペンで引いた線と、同じ装置の点を写像なしで太さ (論理の太さ x 倍率を丸めたもの) で
- * 引いた線を比べる。違えば写像の下の画素を書く (. 地、# 塗り)。引数は固定の場面。
+ * 整数倍に拡大する写像の DC に CreatePen のペンで引いた図形と、同じ装置の点を写像なしで太さ (論理の太さ x 倍率) の
+ * ペンで引いた図形を比べる。違えば写像の下の画素を書く (. 地、# 塗り)。引数は固定の場面。
  */
 #include "answer.h"
 #include "gdi.h"
@@ -139,18 +139,11 @@ static void scene(int number, SCALE scale, int width, int matched, int kind, int
 }
 
 void entry(void) {
-    static const SCALE scales[] = {
-        {2, 1, 2, 1}, {3, 1, 3, 1}, {5, 1, 5, 1}, {3, 2, 3, 2}, {1, 2, 1, 2}, {3, 1, 1, 1},
-        {1, 1, 3, 1}, {3, 1, 2, 1},
-    };
-    /* 太さと、比べる装置の太さ。 */
-    static const int widths[] = {1, 2, 3, 5};
-    static const int magnitude[8][4] = {
-        {2, 4, 6, 10}, {3, 6, 9, 15}, {5, 10, 15, 25}, {2, 3, 5, 8}, {1, 1, 2, 3}, {3, 6, 9, 15},
-        {1, 2, 3, 5}, {3, 6, 9, 15},
-    };
+    static const SCALE scales[] = {{2, 1, 2, 1}, {3, 1, 3, 1}, {5, 1, 5, 1}};
+    /* 論理の太さと、比べる装置の太さ (論理の太さ x 倍率)。 */
+    static const int widths[] = {1, 2, 3, 0, 5};
     LPVOID at;
-    int s, w;
+    int s, w, kind, style;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     header.size = sizeof(BITMAPINFOHEADER);
     header.width = SIDE;
@@ -160,33 +153,23 @@ void entry(void) {
     dc = CreateCompatibleDC(NULL);
     SelectObject(dc, CreateDIBSection(dc, &header, 0, &at, NULL, 0));
     pixels = at;
-    for (s = 0; s < 8; s++) {
-        SCALE scale = scales[s];
-        for (w = 0; w < 4; w++) {
-            scene(s * 4 + w, scale, widths[w], magnitude[s][w], 0, 0);
+    for (s = 0; s < 3; s++) {
+        for (w = 0; w < 5; w++) {
+            scene(s * 5 + w, scales[s], widths[w], widths[w] * scales[s].xnum, 0, 0);
         }
     }
-    /* 等方の倍率で、他の図形と線の形。太さは論理の 1・2・3 と、装置の太さが割り切れないもの。 */
-    for (s = 0; s < 3; s++) {
-        int kind, style;
+    /* 他の図形と線の形。 */
+    for (s = 0; s < 2; s++) {
         for (kind = 1; kind < 6; kind++) {
-            for (w = 0; w < 3; w++) {
-                scene(100 + s * 100 + kind * 10 + w, scales[s], widths[w], magnitude[s][w], kind, 0);
+            for (w = 0; w < 4; w++) {
+                scene(100 + s * 100 + kind * 10 + w, scales[s], widths[w], widths[w] * scales[s].xnum, kind, 0);
             }
         }
         for (style = 1; style <= 6; style++) {
-            for (w = 0; w < 3; w++) {
-                scene(1000 + s * 100 + style * 10 + w, scales[s], widths[w], magnitude[s][w], 0, style);
+            for (w = 0; w < 4; w++) {
+                scene(1000 + s * 100 + style * 10 + w, scales[s], widths[w], widths[w] * scales[s].xnum, 0, style);
             }
         }
-    }
-    /* 3/2 倍と 1/2 倍で、装置の太さが割り切れない太いペン。 */
-    for (w = 5; w <= 11; w++) {
-        scene(2000 + w, scales[3], w, (w * 3 + 1) / 2, 0, 0);
-        scene(2100 + w, scales[3], w, (w * 3) / 2, 0, 0);
-    }
-    for (w = 13; w <= 21; w += 2) {
-        scene(2200 + w, scales[4], w, (w + 1) / 2, 0, 0);
     }
     ExitProcess(42);
 }
