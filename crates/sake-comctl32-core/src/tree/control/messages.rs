@@ -64,6 +64,8 @@ const NF_QUERY: u32 = 3;
 const NFR_ANSI: u32 = 1;
 /// TVS_DISABLEDRAGDROP。
 const TVS_DISABLEDRAGDROP: u32 = 0x0010;
+/// TVS_NONEVENHEIGHT。
+const TVS_NONEVENHEIGHT: u32 = 0x4000;
 /// DLGC_WANTARROWS | DLGC_WANTCHARS。
 const DLG_CODE: u32 = 0x0081;
 /// 受け付ける TVS_* の様式。
@@ -177,15 +179,15 @@ pub(super) fn handle(state: View<'_>, message: Message, facts: Facts) -> Stepped
 }
 
 /// 見た目を変えうるメッセージ (TVM_INSERTITEMA・DELETEITEM・EXPAND・SETINDENT・SELECTITEM・SETITEMA・SORTCHILDREN・
-/// ENSUREVISIBLE・SETITEMHEIGHT と、キーと焦点と大きさ)。
+/// ENSUREVISIBLE・SETITEMHEIGHT・SETIMAGELIST と、キーと焦点と大きさ)。
 const fn changes(message: u32) -> bool {
-    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::SYS_KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204)
+    matches!(message, 0x1100..=0x1102 | 0x1107 | 0x1109 | 0x110B | 0x110D | 0x1113 | 0x1114 | 0x111B | wm::KEY_DOWN | wm::SYS_KEY_DOWN | wm::CHAR | wm::SET_FOCUS | wm::KILL_FOCUS | wm::SIZE | 0x0201 | 0x0203 | 0x0204)
 }
 
 /// WM_CREATE: 様式と親を確かめて状態を作り、書体を作る。
 fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let style = facts.style & 0xFFFF;
-    if style & !(TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_DISABLEDRAGDROP) != 0 {
+    if style & !(TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_DISABLEDRAGDROP | TVS_NONEVENHEIGHT) != 0 {
         return refused(Comctl32Case::TreeStyle);
     }
     let Some(parent) = facts.parent else {
@@ -194,6 +196,7 @@ fn create(state: View<'_>, message: Message, facts: Facts) -> Stepped {
     let mut tree = Tree::default();
     tree.metrics.root_lines = style & TVS_LINESATROOT != 0;
     tree.metrics.buttons = style & TVS_HASBUTTONS != 0;
+    tree.metrics.odd_heights = style & TVS_NONEVENHEIGHT != 0;
     state.trees.controls.insert(message.hwnd, Control { tree, font: 0, parent, search: Vec::new(), typed: 0, ignored: 0, stale: false });
     Ok(Step::Ask(Call::Font, Next::Fonted(message.hwnd)))
 }

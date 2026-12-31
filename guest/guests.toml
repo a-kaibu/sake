@@ -2779,6 +2779,11 @@ about = "性能カウンターの提供側と利用側のゲスト (`guest/perfc
 golden = true
 
 [[guest]]
+name = "treeimage"
+about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/treeimage.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -16696,6 +16701,14 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "d3dxfxset"
+about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "wicstpg"

@@ -16,7 +16,7 @@ use sake_ddraw_core::device7::early as early_calls;
 use sake_ddraw_core::scene::calls as scene_calls;
 use super::super::surface::surfaces;
 use super::super::ask::query_interface_surface;
-use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, enum_devices, enum_devices_early, find_device, enum_zbuffer_formats, enum_zbuffer_formats_early, process_vertices, process_vertices_strided};
+use super::super::d3d::{create_device, create_vertex_buffer, create_vertex_buffer_early, process_vertices_early, process_vertices, process_vertices_strided};
 use super::super::d3d::backdrop::{set_background_depth, set_background_depth2};
 use super::super::d3d::early_draw::{clear2_viewport, clear_viewport};
 use super::super::tex::load_texture;
@@ -32,10 +32,10 @@ pub static IDIRECT3D7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D7::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D7::Release", narrow step(surfaces) release_calls::Release)),
-        Slot::Api(api!(Ddraw, "IDirect3D7::EnumDevices", enum_devices)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EnumDevices", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumDevices>)),
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateDevice", create_device)),
         Slot::Api(api!(Ddraw, "IDirect3D7::CreateVertexBuffer", create_vertex_buffer)),
-        Slot::Api(api!(Ddraw, "IDirect3D7::EnumZBufferFormats", enum_zbuffer_formats)),
+        Slot::Api(api!(Ddraw, "IDirect3D7::EnumZBufferFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumZBufferFormats>)),
         Slot::Api(api!(Ddraw, "IDirect3D7::EvictManagedTextures", narrow pure(surfaces) legacy_calls::evict_managed_textures)),
     ],
 };
@@ -82,11 +82,11 @@ pub static IDIRECT3D: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3D::Initialize", narrow pure(surfaces) legacy_calls::initialize_part)),
-        Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumDevicesEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3D::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
         Slot::Api(api!(Ddraw, "IDirect3D::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
-        Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", narrow pure(surfaces) sake_ddraw_core::enumeration::find_device)),
     ],
 };
 
@@ -98,11 +98,11 @@ pub static IDIRECT3D2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D2::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D2::Release", narrow step(surfaces) release_calls::Release)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", enum_devices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::EnumDevices", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumDevicesEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
-        Slot::Api(api!(Ddraw, "IDirect3D2::FindDevice", find_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D2::FindDevice", narrow pure(surfaces) sake_ddraw_core::enumeration::find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D2::CreateDevice", create_device_second)),
     ],
 };
@@ -115,14 +115,14 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D3::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirect3D3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3D3::Release", narrow step(surfaces) release_calls::Release)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", enum_devices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumDevices", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumDevicesEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateLight", narrow step(surfaces) create_d3d::CreateLight)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateMaterial", narrow step(surfaces) create_d3d::CreateMaterial)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", narrow step(surfaces) create_d3d::CreateViewport)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", narrow pure(surfaces) sake_ddraw_core::enumeration::find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateVertexBuffer", create_vertex_buffer_early)),
-        Slot::Api(api!(Ddraw, "IDirect3D3::EnumZBufferFormats", enum_zbuffer_formats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3D3::EnumZBufferFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumZBufferFormatsEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3D3::EvictManagedTextures", narrow pure(surfaces) legacy_calls::evict_third)),
     ],
 };

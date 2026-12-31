@@ -13,14 +13,14 @@ use crate::effect::Effect;
 use crate::effect::lookup::{Child, Item, PassAt};
 
 /// ハンドルとして渡された値。
-enum Given {
+pub(super) enum Given {
     Null,
     Item(Item),
     /// ハンドルの代わりの名前。
     Text(Vec<u8>),
 }
 
-fn given(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Given, Halt> {
+pub(super) fn given(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Given, Halt> {
     let effect = screen.effect(this)?;
     if handle == 0 {
         return Ok(Given::Null);

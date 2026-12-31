@@ -14,7 +14,7 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOPALETTEATTACHED, read_in, read_rect, read_words, surface, write_out};
 use super::super::refs::{draw_version, new_object, owned, retain};
 use super::super::transfer::load as load_surface;
-use super::super::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS};
+use sake_ddraw_core::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS};
 use sake_ddraw_core::states::state_default;
 use super::super::{Device7 as Device7State, Kind, Owner, Rasterizer, Surface};
 use sake_ddraw_core::devices::{Entry, Named, Refusal, rasterizer_of};

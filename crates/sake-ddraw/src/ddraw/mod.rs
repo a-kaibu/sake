@@ -33,7 +33,6 @@ mod refs;
 mod create_face;
 mod unlink;
 pub(crate) mod search;
-mod tables;
 mod surface;
 mod tex;
 mod transfer;
