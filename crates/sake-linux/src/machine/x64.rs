@@ -13,16 +13,20 @@ use sake_mem::mem::wanted;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::{Ran, Why};
 use sake_x64::exec::{Exit, cpuid};
-use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg};
 
 use crate::abi::Abi;
 use crate::calls::Request;
-use crate::end::{End, Signal, Unsupported, state};
-use crate::machine::{Machine, Resumed, Return, Stop};
+use crate::end::{End, Unsupported, state};
+use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
+use crate::signals::{Caught, Cause};
 
 mod arch;
+mod delivery;
+mod exception;
+
+use self::exception::{Exception, recorded, signal};
 
 /// CPUID の番号 1 (機能の語は EDX)。
 const FEATURE_LEAF: u32 = 1;
@@ -30,6 +34,10 @@ const FEATURE_LEAF: u32 = 1;
 const EXTENDED_LEAF: u32 = 0x8000_0001;
 /// CPUID の番号 0x80000002 から 0x80000004 の、CPU の名前。
 const NAME_LEAVES: [u32; 3] = [0x8000_0002, 0x8000_0003, 0x8000_0004];
+/// rt_sigreturn の番号。
+const RT_SIGRETURN: u32 = 15;
+/// プロセスの番地の上限 (4 段のページ表の TASK_SIZE_MAX)。
+const TASK_END: u64 = 0x7FFF_FFFF_F000;
 /// arch_prctl の番号。
 const ARCH_PRCTL: u32 = 158;
 /// RDTSC の長さ。
@@ -61,26 +69,17 @@ fn name() -> [u8; 48] {
     name
 }
 
-/// CPU の例外の意味。
-///
-/// # 契約
-/// - 拒む: 64 ビットのプロセスの `int 0x80` (32 ビットの呼び出し) なら `Unsupported::Instruction`
-/// - 後: Linux が利用者のプロセスに送るシグナル @test(sake-linux::native x86_64_programs_match_linux)
-fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
-    Ok(match trap {
-        Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) => Signal::FLOATING_POINT,
-        Trap::InvalidOpcode => Signal::ILLEGAL_INSTRUCTION,
-        Trap::Stack => Signal::BUS,
-        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::TRAP,
-        Trap::Interrupt(0x80) => return Err(End::Unsupported(Unsupported::Instruction { pc, bytes: vec![0xCD, 0x80] })),
-        Trap::Privileged | Trap::TooLong | Trap::Interrupt(_) | Trap::Protection => Signal::SEGMENTATION,
-    })
+/// 一つのスレッドの CPU と、カーネルが覚える例外の記録。
+#[derive(Clone, Debug)]
+pub struct State {
+    cpu: Cpu,
+    exception: Exception,
 }
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     const ABI: Abi = Abi::X64;
     type Region = X::Region;
-    type Cpu = Cpu;
+    type Cpu = State;
 
     fn begin(&mut self) -> X::Region {
         self.executor.start()
@@ -95,32 +94,32 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Processor::X64 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), extended: cpuid::leaf(EXTENDED_LEAF), name: name() }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<Cpu, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<Cpu, End> {
+    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
+    fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.set_reg(Reg::Rsp, pointer);
-        Ok(cpu)
+        Ok(State { cpu, exception: Exception::default() })
     }
 
-    #[flux_rs::spec(fn(&mut Cpu, u64) -> Result<(), End>)]
-    fn set_pointer(cpu: &mut Cpu, pointer: u64) -> Result<(), End> {
-        cpu.set_reg(Reg::Rsp, pointer);
+    #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
+    fn set_pointer(registers: &mut State, pointer: u64) -> Result<(), End> {
+        registers.cpu.set_reg(Reg::Rsp, pointer);
         Ok(())
     }
 
-    #[flux_rs::spec(fn(&mut Cpu, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
-    fn set_thread_local(cpu: &mut Cpu, _: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
-        cpu.fs_base = arch::base(value)?;
+    #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
+    fn set_thread_local(registers: &mut State, _: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
+        registers.cpu.fs_base = arch::base(value)?;
         Ok(())
     }
 
-    fn pc(cpu: &Cpu) -> u64 {
-        cpu.rip
+    fn pc(registers: &State) -> u64 {
+        registers.cpu.rip
     }
 
-    #[flux_rs::spec(fn<H>(&mut Self, &mut Cpu, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, cpu: &mut Cpu, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let executor = &mut *self.executor;
+    #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+        let (executor, State { cpu, exception }) = (&mut *self.executor, registers);
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
@@ -147,7 +146,11 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 cpu.rip = cpu.rip.wrapping_add(TIME_STAMP_LEN);
                 Stop::Resume
             }
-            Exit::Trap(trap) => Stop::Failed(signal(trap, cpu.rip)?),
+            Exit::Trap(trap) => {
+                let failed = signal(trap, cpu.rip)?;
+                *exception = recorded(cpu, trap, *exception);
+                Stop::Failed(failed)
+            }
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).absent(Absent::PastEnd, &unsupported.bytes).to_vec();
                 return Err(End::Unsupported(Unsupported::Instruction { pc: unsupported.rip, bytes }));
@@ -157,32 +160,49 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Ok((stop, ran.steps))
     }
 
-    #[flux_rs::spec(fn(&mut Cpu, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(cpu: &mut Cpu, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
+    #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
+    fn own_call(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
         let [code, at, ..] = request.arguments;
         match request.number {
-            ARCH_PRCTL => arch::prctl(cpu, memory, low32(code), at).map(Some),
+            ARCH_PRCTL => arch::prctl(&mut registers.cpu, memory, low32(code), at).map(Some),
             _ => Ok(None),
         }
     }
 
-    #[flux_rs::spec(fn(&mut Cpu, u64))]
-    fn answer(cpu: &mut Cpu, value: u64) {
-        cpu.set_reg(Reg::Rax, value);
+    #[flux_rs::spec(fn(&mut State, u64))]
+    fn answer(registers: &mut State, value: u64) {
+        registers.cpu.set_reg(Reg::Rax, value);
     }
 
-    fn returning(_: u32) -> Option<Return> {
-        None
+    fn faulted(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, at: u64, access: kome::Access) -> Result<(), End> {
+        let (mapped, present) = memory.presence(at)?;
+        let write = if access == kome::Access::Write { 2 } else { 0 };
+        let fetch = if access == kome::Access::Execute { 0x10 } else { 0 };
+        // (利用者の例外の印 4。在るページと、プロセスの番地の上は 1)
+        let error = 4 | write | fetch | u64::from(present || at >= TASK_END);
+        registers.exception = exception::Exception { trap: 14, error, address: at, code: if mapped { 2 } else { 1 }, at, faulting: true };
+        Ok(())
     }
 
-    fn resumed(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: Return) -> Result<Resumed, End> {
-        Err(state("x86-64 に枠から戻る呼び出しは無い"))
+    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
+        delivery::enter(registers, memory, caught, cause)
     }
 
-    fn restart(cpu: &mut Self::Cpu) {
+    fn returning(number: u32) -> Option<Return> {
+        (number == RT_SIGRETURN).then_some(Return::Detailed)
+    }
+
+    fn resumed(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, form: Return) -> Result<Resumed, End> {
+        match form {
+            Return::Detailed => delivery::leave(registers, memory),
+            Return::Plain => Err(state("x86-64 に sigreturn は無い")),
+        }
+    }
+
+    fn restart(registers: &mut State) {
         // (RAX はまだ番号のまま。RCX と R11 はもう一度の `syscall` が書き直す)
-        cpu.rip = cpu.rip.wrapping_sub(SYSCALL_LEN);
+        registers.cpu.rip = registers.cpu.rip.wrapping_sub(SYSCALL_LEN);
     }
 
-    fn returned(_: &mut Cpu) {}
+    fn returned(_: &mut State) {}
 }
