@@ -2,6 +2,7 @@
 //!
 //! 読むのは [`parse`]、名前と番号の引き方は [`lookup`]、ゲストに置く文字列と答えの語は [`image`]、関数の処理は [`operation`]。
 
+pub mod expression;
 pub mod image;
 pub mod lookup;
 pub mod operation;
