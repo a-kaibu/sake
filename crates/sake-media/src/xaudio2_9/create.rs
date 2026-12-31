@@ -1,6 +1,6 @@
 //! XAudio2Create と XAudio2CreateWithVersionInfo。xaudio2_8.dll の同じ名前の関数も、ここで動く。
 
-use super::args::{CreateFlags, NtdiVersion, Processor};
+use sake_xaudio2_core::args::{CreateFlags, NtdiVersion, Processor};
 use sake_ordered::BTreeMap;
 
 use sake::end::End;

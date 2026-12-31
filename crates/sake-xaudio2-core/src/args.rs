@@ -1,7 +1,7 @@
 //! XAudio2 の呼び出しの引数の型。意味の違う語を取り違えるとコンパイルが通らない。
 
-sake::word_args! {
-    u32, std::convert::identity;
+sake_winapi::word_args! {
+    u32, core::convert::identity;
     /// IXAudio2 のポインタ。
     EngineRef,
     /// IXAudio2Voice のポインタ。
@@ -39,3 +39,5 @@ sake::word_args! {
     /// エフェクトの設定のバイト数。
     ByteCount,
 }
+
+sake_winapi::portable_low!(VoiceRef, ChannelCount, StateFlags);

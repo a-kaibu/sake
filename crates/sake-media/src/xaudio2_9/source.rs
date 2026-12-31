@@ -1,8 +1,9 @@
 //! ソース声だけにある IXAudio2SourceVoice の方法。
 
-use super::args::{OperationArg, PlayFlags, SampleRate, StateFlags, VoiceRef};
+use sake_xaudio2_core::queries::VoiceCase;
+use sake_xaudio2_core::args::{OperationArg, PlayFlags, SampleRate, VoiceRef};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::{Va};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -12,26 +13,23 @@ use sake_xaudio2_core::queue::{Asked, Buffer, Place};
 use sake_xaudio2_core::units::{Context, Rate, Ratio, SampleData};
 use sake_xaudio2_core::voice::{Source, VoiceId};
 
-use super::cases::Xaudio2Case;
 use super::engine::NO_SET;
 use super::making::{NO_PITCH, NO_SRC};
 use super::state::{Xaudio2, caller, time, voice};
-use super::voice::{change, put};
+use super::voice::change;
 use super::{Next, REFUSED, S_OK, service};
 
 /// XAUDIO2_END_OF_STREAM。
 const END_OF_STREAM: u32 = 0x40;
 /// XAUDIO2_PLAY_TAILS。
 const PLAY_TAILS: u32 = 0x20;
-/// XAUDIO2_VOICE_NOSAMPLESPLAYED。
-const NO_PLAYED: u32 = 0x100;
 /// 一つのバッファのバイト数の上限 (XAUDIO2_MAX_BUFFER_BYTES)。
 const MOST_BYTES: u32 = 0x8000_0000;
 
 /// ソース声 `this` のエンジンの番地とソース声の状態と、作った旗。
 fn source<'c>(ctx: &'c Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<(u32, u32, &'c Source), End> {
     let (engine, found) = voice(ctx, api, this)?;
-    let source = found.source().ok_or(unsupported(api, Xaudio2Case::NotVoice))?;
+    let source = found.source().ok_or(unsupported(api, VoiceCase::NotVoice))?;
     Ok((engine, found.flags(), source))
 }
 
@@ -105,22 +103,6 @@ pub(super) fn discontinuity(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this),): (
     change(ctx, engine, this, 0, Change::Discontinuity)
 }
 
-/// IXAudio2SourceVoice::GetState — XAUDIO2_VOICE_STATE。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va, StateFlags)) -> Result<Reply, End>)]
-pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), out, StateFlags(flags)): (VoiceRef, Va, StateFlags)) -> Result<Reply, End> {
-    let (_, _, found) = source(ctx, "IXAudio2SourceVoice::GetState", this)?;
-    let queue = found.queue();
-    let (context, queued, played) = (queue.current().0, queue.queued(), queue.played());
-    if out.get() == 0 {
-        return Ok(Reply::Return(S_OK));
-    }
-    let mut bytes = le_bytes(&[context, queued]);
-    if flags & NO_PLAYED == 0 {
-        bytes.extend_from_slice(&played.to_le_bytes());
-    }
-    put(ctx, out, &bytes)
-}
-
 /// IXAudio2SourceVoice::SetFrequencyRatio — 1/1024 から作った時の上限までに収める。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, f32, OperationArg)) -> Result<Reply, End>)]
 pub(super) fn set_frequency_ratio(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), ratio, OperationArg(set)): (VoiceRef, f32, OperationArg)) -> Result<Reply, End> {
@@ -130,14 +112,6 @@ pub(super) fn set_frequency_ratio(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this
         return Ok(Reply::Return(REFUSED));
     }
     change(ctx, engine, this, set, Change::Ratio(Ratio::clamped(ratio, most)))
-}
-
-/// IXAudio2SourceVoice::GetFrequencyRatio — 使っている比。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va)) -> Result<Reply, End>)]
-pub(super) fn get_frequency_ratio(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), out): (VoiceRef, Va)) -> Result<Reply, End> {
-    let (_, flags, found) = source(ctx, "IXAudio2SourceVoice::GetFrequencyRatio", this)?;
-    let ratio = found.ratio().value();
-    if out.get() == 0 || flags & (NO_PITCH | NO_SRC) != 0 { Ok(Reply::Return(S_OK)) } else { put(ctx, out, &ratio.to_le_bytes()) }
 }
 
 /// IXAudio2SourceVoice::SetSourceSampleRate — バッファの待つ声では変えられない。
