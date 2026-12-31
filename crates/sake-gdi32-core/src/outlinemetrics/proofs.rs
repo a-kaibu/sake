@@ -1,7 +1,8 @@
 //! GetOutlineTextMetricsA の純な関数の証明。
 
-use super::{FIXED_LEN, Fit, fit, language};
-use sake::run::CodePage;
+use super::layout::language;
+use super::{FIXED_LEN, Fit, fit};
+use sake_kernel32_core::codepage::CodePage;
 
 /// 既定のコードページの言語が、932 は 0x411、1252 は 0x409 であること。
 #[kani::proof]
