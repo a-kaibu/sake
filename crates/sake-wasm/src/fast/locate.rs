@@ -62,7 +62,7 @@ pub(super) fn relocate(code: &mut Body, tag: u32, addr: u32, bytes: u32, entry: 
 /// - 前: `addr` と `entry` は i32 の局所変数の番号 @caller
 /// - 後: `entry` に `addr` の頁の表の項目の番地を計算する命令を足す @test(repeated_accesses_to_one_address_reuse_the_tlb_entry)
 #[flux_rs::spec(fn(&mut Body, u32, u32, Bases) -> ())]
-pub(crate) fn entry_address(code: &mut Body, addr: u32, entry: u32, bases: Bases) {
+fn entry_address(code: &mut Body, addr: u32, entry: u32, bases: Bases) {
     entry_on_stack(code, addr, bases);
     code.push(Instruction::LocalSet(entry));
 }

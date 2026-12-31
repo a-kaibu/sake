@@ -36,7 +36,7 @@ use sake_guestmem::PAGE;
 
 mod locate;
 use self::locate::{locate_const, relocate};
-pub(crate) use self::locate::{entry_address, hoist_address, locate};
+pub(crate) use self::locate::{hoist_address, locate};
 const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 /// 頁の中の位置のビット。
 pub(crate) const IN_PAGE: u32 = PAGE - 1;
