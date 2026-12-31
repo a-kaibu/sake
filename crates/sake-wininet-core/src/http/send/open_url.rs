@@ -101,7 +101,10 @@ fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strin
         verb: b"GET".to_vec(), path, secure: secure || flags.0 & SECURE != 0, headers: Vec::new(), flags: flags.0,
         security: super::super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(), report: None, revalidating: false,
     };
-    Ok(Ok(state.wire.handles.insert(Entry { parent: connection, timeouts, context: context.0, node })?))
+    let request = state.wire.handles.insert(Entry { parent: connection, timeouts, context: context.0, node })?;
+    // 作った接続は知らせず、InternetOpen のハンドルに要求を知らせる
+    state.wire.handles.created(connection, request);
+    Ok(Ok(request))
 }
 
 /// 要求 `request` と接続を閉じて、`error` で失敗する。
