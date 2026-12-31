@@ -14,6 +14,7 @@
 
 mod coords;
 mod answers;
+mod calc;
 mod effect;
 mod focus;
 mod outgoing;
@@ -381,19 +382,6 @@ pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u3
     run(ctx, thread, steps, Done::Value(value))
 }
 
-/// WM_NCCALCSIZE の答え `first` から、ウィンドウ `hwnd` の移す先の長方形とクライアントの長方形。移す先は忘れる。
-///
-/// # 契約
-/// - 拒む: 移す先を覚えていない、答えの切れ端が短い、ウィンドウが無いなら内部の不変条件の違反
-/// - 後: 覚えた移す先と、画面の座標に直したクライアント @test(sake::guests movewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 移す先を忘れた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<&[u8]>) -> Result<(super::Rect, super::Rect), End>)]
-fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> Result<(super::Rect, super::Rect), End> {
-    let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-    let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
-    Ok((rect, super::moving::heard(ctx.dll(), family, super::Rect::from_bytes(calc_client(first)?))?))
-}
-
 /// 送ったメッセージの手続きが戻った。
 ///
 /// # 契約
@@ -448,12 +436,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             let (user, surfaces, _) = super::needs::surfaces(ctx);
             user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::BatchCalc(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             let front = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|sequence| sequence.steps.front_mut());
             let Some(Step::Postpone(commit)) = front else {
                 return Err(state("束の大きさの答えを受ける段が無い"));
@@ -461,7 +449,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             commit.change = crate::defer::Change::Place { hwnd, rect, client };
         }
         Check::Resize(hwnd) => {
-            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let (rect, client) = calc::calculated(ctx, hwnd, first)?;
             super::reshape::resize(ctx, hwnd, rect, client)?;
         }
         Check::ZeroUnsupported => {
@@ -539,15 +527,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         });
     }
     next(ctx, thread)
-}
-
-/// WM_NCCALCSIZE の答えの、最初の長方形 (クライアント) の 16 バイト。
-///
-/// # 契約
-/// - 拒む: 中身が 16 バイトに足りなければ内部の不変条件の違反
-/// - 後: 始めの 16 バイト @test(sake::guests formmove::the_default_host_matches_windows)
-fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
-    contents.and_then(|bytes| bytes.first_chunk()).copied().ok_or(state("NCCALCSIZE_PARAMS"))
 }
 
 /// クライアントに面積の無い子のウィンドウか。更新の領域ができないので、Windows は WM_ERASEBKGND を送らない
