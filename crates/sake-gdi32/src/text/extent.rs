@@ -24,7 +24,6 @@ use sake::win::error::WinError;
 use crate::Gdi;
 use crate::api::dc_ref_of;
 use sake::win::kernel32::codepage::{self, cp932::{self, Encoded, Invalid}};
-
 use super::encoding::{Unit, is_trail, units};
 use super::font::Font;
 use super::raster::{self, raster_of};

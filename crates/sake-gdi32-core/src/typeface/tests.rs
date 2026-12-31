@@ -54,11 +54,11 @@ proptest! {
         let logical = logical(height);
         let scale = Scale::new(Face { upm: 1000, head_box: (0, -200, 1000, 800), line: (800, -200, 0), windows: None }, Asked { height: -16, bold: false, italic: false });
         prop_assert!(scale.is_some());
-        for font in &font {
+        if let Some(font) = &font {
             prop_assert!(sized(font, &logical).is_none());
             prop_assert!(abc(font, &logical, u16::from(byte), Smooth::Bilevel).is_none());
             prop_assert!(measure_memfont(font, &logical, &[byte], 0, false).is_err());
-            for scale in &scale {
+            if let Some(scale) = &scale {
                 prop_assert!(glyph_image(font, scale, u16::from(byte)).is_none());
             }
         }
