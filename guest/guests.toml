@@ -15986,6 +15986,11 @@ about = "Direct3D 11 の比べる標本の取り方と、小さい値か大き�
 golden = true
 
 [[guest]]
+name = "d3d11shadow"
+about = "Direct3D 11 の深さのテクスチャを描いて読むゲスト (`guest/d3d11shadow.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11writes"
 about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
 golden = true
