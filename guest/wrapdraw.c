@@ -143,6 +143,13 @@ void entry(void) {
     draw("narrow", SPELL, -1, 0x50u, 0, 0, 20, 112, 1);
     draw("empty", "", -1, 0x50u, 2, 3, 122, 100, 2);
     draw("none", SPELL, 0, 0x50u, 2, 3, 122, 100, 2);
+    draw("edge", SPELL, -1, 0x50u, 5, 3, 85, 19, 1);
+    draw("past", SPELL, -1, 0x50u, 5, 3, 85, 20, 1);
+    draw("forty", SPELL, -1, 0x50u, 0, 0, 40, 112, 2);
+    draw("measure20", SPELL, -1, 0x450u, 0, 0, 20, 112, 2);
+    draw("measure40", SPELL, -1, 0x450u, 0, 0, 40, 112, 2);
+    draw("breaks", "ab\r\n\r\ncd\r\n", -1, 0x50u, 2, 3, 122, 100, 2);
+    draw("spaces", "  ab     cd   ", -1, 0x50u, 2, 3, 32, 100, 2);
     ReleaseDC(NULL, screen);
     put("wrapdraw: end\r\n");
     ExitProcess(42);
