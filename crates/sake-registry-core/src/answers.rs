@@ -3,13 +3,16 @@
 use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{AccessMask, Capacity, Hkey};
 use sake_winapi::guest::Va;
-use sake_winapi::text::ascii;
+use sake_kernel32_core::codepage::{self, CodePage};
 use sake_winapi::step::Halt;
 
 use crate::cases::RegistryCase;
 use crate::keys::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, PREDEFINED_FIRST, refused};
 use crate::regget::Unit;
 use crate::tree::Data;
+
+#[cfg(test)]
+mod tests;
 
 /// KEY_WOW64_64KEY
 pub const KEY_WOW64_64KEY: u32 = 0x100;
@@ -61,20 +64,29 @@ pub(crate) const fn empty_name_handle(key: u32) -> Option<u32> {
 pub(crate) enum Room {
     /// 名前と 0 が入る。
     Fits,
-    /// A 版で 1 文字だけ足りない: 終わりを切った名前と 0 を書いて ERROR_MORE_DATA。
+    /// A 版で UTF-16 の長さは入る: 入る文字までに切った名前と 0 を書いて ERROR_MORE_DATA。
     Cut,
     /// 何も書かずに ERROR_MORE_DATA。
     Short,
 }
 
-/// `length` 文字の名前を `room` 文字の入れ物へ書くもの。
+/// 名前の長さ。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Lengths {
+    /// UTF-16 の単位の数。
+    pub(crate) units: u32,
+    /// 版の文字の単位の数 (A 版はバイト、W 版は `units` と同じ)。
+    pub(crate) length: u32,
+}
+
+/// 長さ `name` の名前を `room` 文字の入れ物へ書くもの。
 ///
 /// # 契約
-/// - 後: 0 まで入れば `Fits`、A 版で名前の長さと同じ大きさなら `Cut`、他は `Short` (guest/regenum.golden) @kani(registry_open_answers)
-pub(crate) const fn name_room(chars: Chars, Capacity(room): Capacity, length: u32) -> Room {
+/// - 後: 0 まで入れば `Fits`、A 版で UTF-16 の長さ以上の大きさなら `Cut`、他は `Short` (guest/regenum.golden・guest/regansi.ja-golden) @kani(registry_open_answers)
+pub(crate) const fn name_room(chars: Chars, Capacity(room): Capacity, Lengths { units, length }: Lengths) -> Room {
     if room > length {
         Room::Fits
-    } else if matches!(chars, Chars::Ansi) && room == length && length > 0 {
+    } else if matches!(chars, Chars::Ansi) && room >= units && room > 0 {
         Room::Cut
     } else {
         Room::Short
@@ -146,10 +158,10 @@ pub(crate) const fn delivery(size: Va, Buffer { at, capacity }: Buffer, needed: 
     }
 }
 
-/// 0 で終わっていなければ 0 を足した `units`。
+/// 0 で終わっていなければ 0 を足した `units`。大きさ 0 の値はそのまま。
 fn ended(units: &[u16]) -> Vec<u16> {
     let mut units = units.to_vec();
-    if units.last() != Some(&0) {
+    if units.last().is_some_and(|&last| last != 0) {
         units.push(0);
     }
     units
@@ -178,16 +190,25 @@ pub(crate) const fn unit_of(chars: Chars) -> Unit {
     }
 }
 
+/// UTF-16 の単位を ANSI のコードページのバイトにする。戻して同じ単位にならない文字 (置き換えや最も近い文字になるもの) は `None`。
+///
+/// # 契約
+/// - 後: 測った変換はバイトから戻して同じ単位になる @test(a_converted_name_converts_back) @test(sake::guests regansi::the_default_host_matches_windows)
+pub(crate) fn narrow(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
+    let bytes = codepage::ansi(units, code_page)?;
+    (codepage::wide(&bytes, code_page)? == units).then_some(bytes)
+}
+
 /// A 版か W 版で読む値の種類と中身。
 ///
 /// # 契約
-/// - 拒む: A 版で ASCII でない文字列の値
+/// - 拒む: A 版で [`narrow`] できない文字列の値
 /// - 後: 種類と、版の中身 (文字列は 0 で終わらせた ANSI か UTF-16)、A 版の文字列 なら前に書く UTF-16 のバイト @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-pub(crate) fn read_as(chars: Chars, data: &Data) -> Result<Reading, Halt> {
+pub(crate) fn read_as(chars: Chars, code_page: CodePage, data: &Data) -> Result<Reading, Halt> {
     Ok(match (data, chars) {
         (Data::Text(kind, units), Chars::Ansi) => {
             let units = ended(units);
-            let bytes = ascii(&units).ok_or_else(|| refused(RegistryCase::NonAsciiStringValue))?;
+            let bytes = narrow(&units, code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
             Reading { kind: kind.code(), bytes, under: Some(le_bytes(&units)) }
         }
         (Data::Text(kind, units), Chars::Wide) => Reading { kind: kind.code(), bytes: le_bytes(&ended(units)), under: None },
