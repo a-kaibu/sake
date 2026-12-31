@@ -32,7 +32,7 @@ proptest! {
     #[test]
     fn a_source_becomes_a_bitmap_by_the_option(option in 0_u32..5) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let args = (ComObject(FACTORY), ComObject(UNDER), EnumNumber(option), Va::new(OUT));
+        let args = (ComObject(FACTORY), ComObject(UNDER), EnumNumber(option), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let started = CreateBitmapFromSource::start(lent(&mut objects, &mut memory), args);
         match option {
             0 => {
@@ -60,7 +60,7 @@ proptest! {
     #[test]
     fn a_rectangle_is_cut_to_the_source(x in 0_u32..4, y in 0_u32..3, width in 1_u32..8, height in 1_u32..8) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let args = (ComObject(FACTORY), ComObject(UNDER), Pixel(x), Pixel(y), Span(width), Span(height), Va::new(OUT));
+        let args = (ComObject(FACTORY), ComObject(UNDER), Pixel(x), Pixel(y), Span(width), Span(height), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let started = CreateBitmapFromSourceRect::start(lent(&mut objects, &mut memory), args);
         let rect = match started {
             Ok(Step::Ask(Wanted::Copy { rect, .. }, _)) => Some(rect),
@@ -73,7 +73,7 @@ proptest! {
     #[test]
     fn a_decoder_is_asked_for_after_the_checks(stream in 0_u32..2, cache in 0_u32..3) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let args = (ComObject(FACTORY), ComObject(stream), Va::new(0), EnumNumber(cache), Va::new(OUT));
+        let args = (ComObject(FACTORY), ComObject(stream), Va::new(0), EnumNumber(cache), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let started = CreateDecoderFromStream::start(lent(&mut objects, &mut memory), args);
         if stream == 0 {
             prop_assert_eq!(value(&started), Some(crate::refusal::code(Refusal::InvalidArgument)));
@@ -84,7 +84,7 @@ proptest! {
             };
             prop_assert_eq!(loads, Some(cache == 1));
         }
-        let args = (ComObject(FACTORY), Va::new(stream), Va::new(0), AccessMask(0), EnumNumber(cache), Va::new(OUT));
+        let args = (ComObject(FACTORY), Va::new(stream), Va::new(0), AccessMask(0), EnumNumber(cache), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let opened = CreateDecoderFromFilename::start(lent(&mut objects, &mut memory), args);
         prop_assert_eq!(matches!(opened, Ok(Step::Ask(Wanted::Open { .. }, _))), stream != 0);
     }

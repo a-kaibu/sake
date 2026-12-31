@@ -1,0 +1,73 @@
+dispcfg: start
+sizes.active answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+sizes.all.none answer=0x00000057 paths=0x00000000 modes=0x00000077 error=0x000004d2
+sizes.bad answer=0x00000057 paths=0x00000000 modes=0x00000077 error=0x000004d2
+sizes.two answer=0x00000057 paths=0x00000000 modes=0x00000077 error=0x000004d2
+sizes.null answer=0x00000057
+query.active answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+path.flags=0x00000001 source.id=0x00000000 source.mode=0x00000001 source.status=0x00000001
+target.mode=0x00000000 rotation=0x00000001 scaling=0x00000001 available=0x00000001 rate=0x00000001 status=0x00000001 adapter=0x00000001
+mode.type=0x00000002 id.source=0x00000000 id.target=0x00000001 adapter=0x00000001 active.width=0x00000001 active.height=0x00000001 total=0x00000001 vsync=0x00000000
+mode.type=0x00000001 id.source=0x00000001 id.target=0x00000000 adapter=0x00000001 width=0x00000001 height=0x00000001 format=0x00000004 x=0x00000000 y=0x00000000
+source.name answer=0x00000000 name=\\.\DISPLAY1 error=0x000004d2
+source.name.short answer=0x00000057
+source.name.unknown answer=0x0000001f
+type.unknown answer=0x00000057
+query.exact answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+query.short.paths answer=0x00000057 paths=0x00000000 modes=0x00000010 error=0x000004d2
+query.short.modes answer=0x0000007a paths=0x00000001 modes=0x00000001 error=0x000004d2
+query.bad answer=0x00000057 paths=0x00000008 modes=0x00000010 error=0x000004d2
+query.active.topology answer=0x00000057 paths=0x00000008 modes=0x00000010 error=0x000004d2
+query.database answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+topology=0x00000001
+query.database.null answer=0x00000057 paths=0x00000008 modes=0x00000010 error=0x000003e6
+probe.active answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+count.all.aware answer=0x00000000 paths=0x00000001 modes=0x00000003 error=0x000004d2
+count.database answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+count.database.aware answer=0x00000000 paths=0x00000001 modes=0x00000003 error=0x000004d2
+count.aware answer=0x00000057 paths=0x00000000 modes=0x00000077 error=0x000004d2
+count.no.paths answer=0x00000057 paths=0x00000077 modes=0x00000077 error=0x000004d2
+count.no.modes answer=0x00000057 paths=0x00000077 modes=0x00000077 error=0x000004d2
+count.high answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2
+fill.active answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2 path.words=0x00000012 mode.words=0x00000019
+mode.target =0xfffffffe =0x00000000 =0xfffffffe =0xfffffffe =0xfffffffe =0xfffffffe =0x00000400 =0x00000300 =0x00000400 =0x00000300 =0x000000ff =0x00000001
+mode.source =0x00000400 =0x00000300 =0x00000004 =0x00000000 =0x00000000 =0x5a5a5a5a =0x5a5a5a5a =0x5a5a5a5a =0x5a5a5a5a =0x5a5a5a5a =0x5a5a5a5a =0x5a5a5a5a
+path.full =0x00000000 =0x00000001 =0x00000001 =0x00545648 =0x00000000 =0xffffffff =0x00000001 =0x00000001 =0x00000040 =0x00000001 =0x00000001 =0x00000001 =0x00000001 =0x00000001
+fill.all answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2 path.words=0x00000012 mode.words=0x00000019
+fill.all.aware answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2 path.words=0x00000012 mode.words=0x00000019
+fill.database answer=0x00000057 paths=0x00000008 modes=0x00000010 error=0x000003e6 path.words=0x00000000 mode.words=0x00000000
+fill.short.paths answer=0x00000057 paths=0x00000000 modes=0x00000010 error=0x000004d2 path.words=0x00000000 mode.words=0x00000000
+fill.short.modes answer=0x0000007a paths=0x00000001 modes=0x00000001 error=0x000004d2 path.words=0x00000011 mode.words=0x00000010
+path.short =0x00000000 =0x5a5a5a5a =0x00000001 =0x00545648 =0x00000000 =0xffffffff =0x00000001 =0x00000001 =0xfffffffe =0xfffffffe =0x00000001 =0x00000001 =0x00000001 =0x00000001
+fill.no.modes answer=0x0000007a paths=0x00000001 modes=0x00000000 error=0x000004d2 path.words=0x00000010 mode.words=0x00000000
+path.none =0x00000000 =0x5a5a5a5a =0x00000001 =0x00545648 =0x5a5a5a5a =0xffffffff =0x00000001 =0x00000001 =0xfffffffe =0xfffffffe =0x00000001 =0x00000001 =0x00000001 =0x00000001
+fill.aware.exact answer=0x00000000 paths=0x00000001 modes=0x00000002 error=0x000004d2 path.words=0x00000012 mode.words=0x00000019
+path.aware =0x00000000 =0x0001ffff =0x00000001 =0x00545648 =0x0000ffff =0xffffffff =0x00000001 =0x00000001 =0x00000040 =0x00000001 =0x00000001 =0x00000001 =0x00000001 =0x00000001
+info.source answer=0x00000000 error=0x000004d2
+info.source.tail =0x5a5a5a5a
+info.source.long answer=0x00000057 error=0x000004d2
+info.source.luid answer=0x0000001f error=0x000004d2
+info.source.small answer=0x00000057 error=0x000004d2
+info.target.short answer=0x00000057 error=0x000004d2
+info.target.luid answer=0x00000057 error=0x000004d2
+info.target answer=0x00000000 error=0x000004d2
+info.target.head =0x00000005 =0xffffffff =0x062e6836 =0x00000000
+info.target.name [HyperVMonitor]
+info.target.path [\\?\DISPLAY#MSH062E#5&1a097cd8&0&UID5527112#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}]
+info.target.end =0x00000000 =0x5a5a5a5a
+info.preferred answer=0x00000000 error=0x000004d2
+info.preferred.words =0x00000400 =0x00000300 =0x00000000 =0xfffffffe =0x00000000 =0xfffffffe =0xfffffffe =0xfffffffe =0xfffffffe =0x00000400 =0x00000300 =0x00000400 =0x00000300 =0x000000ff =0x00000001 =0x5a5a5a5a
+info.adapter answer=0x00000000 error=0x000004d2
+info.adapter.path [\\?\VMBUS#{da0a7802-e377-4aac-8e77-0558eb1073f8}#{5620e0c7-8062-4dce-aeb7-520c7ef76171}#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}]
+info.adapter.tail =0x5a5a0000
+info.adapter.luid answer=0x00000057 error=0x000004d2
+info.base answer=0x00000000 error=0x000004d2
+info.base.words =0xffffffff =0x5a5a5a5a
+info.color answer=0x00000000 error=0x000004d2
+info.color.words =0x5a5a5a50 =0x00000000 =0x00000008 =0x5a5a5a5a
+info.white answer=0x00000000 error=0x000004d2
+info.white.words =0x000003e8 =0x5a5a5a5a
+null.path answer=0x00000057
+null.mode answer=0x0000007a
+info.null answer=0x0000001f
+dispcfg: end

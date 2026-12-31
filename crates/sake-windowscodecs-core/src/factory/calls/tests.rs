@@ -34,9 +34,9 @@ fn state(memory: &mut BTreeMap<u32, u8>) -> State<'_> {
     State { factories: &One, guest }
 }
 
-fn created<O>(args: (ComObject, Va), address: u32, memory: &mut BTreeMap<u32, u8>) -> Result<(Option<Kind>, u32), Halt>
+fn created<O>(args: (ComObject, sake_winapi::portable::WordOut), address: u32, memory: &mut BTreeMap<u32, u8>) -> Result<(Option<Kind>, u32), Halt>
 where
-    O: for<'a> Operation<Args = (ComObject, Va), State<'a> = State<'a>, Ask = NewObject, Next = Made>,
+    O: for<'a> Operation<Args = (ComObject, sake_winapi::portable::WordOut), State<'a> = State<'a>, Ask = NewObject, Next = Made>,
 {
     match O::start(state(memory), args)? {
         Step::Done(Answer { value, .. }) => Ok((None, value)),
@@ -53,7 +53,7 @@ proptest! {
     /// 物の種類を頼み、返ったポインタを出力先へ書く。NULL は作らずに E_INVALIDARG。
     #[test]
     fn a_creation_writes_the_new_object(address in any::<u32>(), given in any::<bool>(), which in 0_usize..6) {
-        let out = Va::new(if given { OUT } else { 0 });
+        let out = sake_winapi::portable::WordOut::narrow(Va::new(if given { OUT } else { 0 }));
         let kinds = [Kind::Palette, Kind::Converter, Kind::Scaler, Kind::Clipper, Kind::Turner, Kind::Stream];
         let kind = kinds.get(which).copied().unwrap();
         let run = [

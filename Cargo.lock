@@ -2131,6 +2131,7 @@ dependencies = [
  "sake-testkit",
  "sake-win16",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2741,6 +2742,13 @@ dependencies = [
  "sake-save",
  "sake-testkit",
  "sake-winapi",
+]
+
+[[package]]
+name = "sake-nib"
+version = "0.1.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

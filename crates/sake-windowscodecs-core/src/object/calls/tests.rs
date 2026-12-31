@@ -57,7 +57,7 @@ proptest! {
         let mut objects = factory();
         let mut memory = memory();
         let out = if null { 0 } else { OUT };
-        let step = QueryInterface::start(state(&mut objects, &mut memory), (ComObject(THIS), Va::new(IID), Va::new(out)));
+        let step = QueryInterface::start(state(&mut objects, &mut memory), (ComObject(THIS), Va::new(IID), sake_winapi::portable::WordOut::narrow(Va::new(out))));
         let answered = match step {
             Ok(Step::Done(Answer { value, .. })) => Some(value),
             Ok(Step::Ask(..)) | Err(_) => None,

@@ -37,6 +37,7 @@ pub mod matching;
 pub mod measure;
 pub mod measuring;
 pub mod outline;
+pub mod over;
 pub mod place;
 pub mod real;
 pub mod rendering;

@@ -1,0 +1,125 @@
+//! 音の終端の COM の関数: IUnknown と終端の列挙。区画の確保・後片付け・ゲストのヒープは呼ぶ側に頼む。
+
+pub mod enumeration;
+pub mod properties;
+pub mod unknown;
+pub mod values;
+
+use kome::ObjectId;
+use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Ask, Halt, refuse_fault};
+
+use super::audio::Audio;
+use super::objects::Thing;
+use super::stream::Stream;
+
+sake_core::cases! {
+    /// 音の終端の関数の、扱わない使い方。
+    AudioCase {
+        NotObject = "音の終端のオブジェクトでないポインタ",
+        Interface = "測っていない音の終端のインターフェイス",
+        UnreadableArgument = "読めない音の終端の引数",
+        UnwritableOut = "書けない音の終端の出力先",
+        States = "測っていない終端の状態の組",
+        EndpointName = "終端の番号の形でない、波括弧で始まる名前",
+        Property = "測っていない音の終端の項目",
+        Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
+    }
+}
+
+/// E_POINTER。
+pub const E_POINTER: u32 = 0x8000_4003;
+/// E_NOINTERFACE。
+pub const E_NOINTERFACE: u32 = 0x8000_4002;
+/// E_INVALIDARG。
+pub const E_INVALIDARG: u32 = 0x8007_0057;
+/// S_OK。
+pub const S_OK: u32 = 0;
+
+/// 音の終端の関数の借りるもの。
+pub struct Endpoints<'a> {
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+    /// 音の終端の状態。
+    pub audio: &'a mut Audio,
+    /// 仮想の音の装置があるか。
+    pub speakers: bool,
+}
+
+/// 参照の無くなった物一つの後片付け。
+#[derive(Debug)]
+pub struct Gone {
+    /// 起こす知らせのスレッドの印。
+    pub wake: Option<ObjectId>,
+    /// 終える流れと、そのクライアント。
+    pub stream: Option<(u32, Stream)>,
+    /// 空ける、もう一つのポインタの区画。
+    pub second: Option<u32>,
+    /// 空ける区画。
+    pub main: u32,
+}
+
+/// 外へ頼むこと。答えは番地 (後片付けは 0)。
+#[derive(Debug)]
+pub enum Wanting {
+    /// `thing` の主なポインタの区画を作る。
+    Make(Thing),
+    /// `thing` のもう一つのポインタの区画を作る。
+    MakeSecond(Thing),
+    /// CoTaskMemAlloc の新しいブロックに `bytes` を入れる。
+    Text {
+        /// 中身。
+        bytes: Vec<u8>,
+        /// IPropertyStore::GetValue の文字列か (IMMDevice::GetId との区別)。
+        value: bool,
+    },
+    /// 参照の無くなった物を片付ける。
+    Dispose(Vec<Gone>),
+}
+
+impl Ask for Wanting {
+    type Reply = u32;
+}
+
+/// `this` のオブジェクトの主なポインタと種類。
+///
+/// # 契約
+/// - 後: 主なポインタと種類 @test(prop_the_unknown_counts)
+///
+/// # Errors
+///
+/// 音の終端のオブジェクトでなければ [`Halt::Refused`]。
+pub fn thing(audio: &Audio, this: u32) -> Result<(u32, Thing), Halt> {
+    let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
+    audio.things.value(main).map(|thing| (main, thing)).ok_or(Halt::Refused(AudioCase::NotObject.into()))
+}
+
+/// 出力先 `out` へ `bytes` を書く。
+///
+/// # 契約
+/// - 後: 書いた @test(prop_the_unknown_counts)
+///
+/// # Errors
+///
+/// 書けなければ [`Halt::Refused`] (Windows で測っていない)。
+pub fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
+    refuse_fault(guest.write(out, bytes), AudioCase::UnwritableOut)
+}
+
+/// 出力先 `out` へ NULL を書いて、失敗 `answer` を答える。
+fn refused(guest: &mut Guest<'_>, out: Va, answer: u32) -> Result<u32, Halt> {
+    put(guest, out, &0u32.to_le_bytes())?;
+    Ok(answer)
+}
+
+/// 出力先を持つ続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Handing {
+    /// 出力先。
+    pub out: u32,
+}
+
+#[cfg(test)]
+mod tests;

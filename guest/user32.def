@@ -230,6 +230,9 @@ GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
 GetSystemMenu@8
+QueryDisplayConfig@24
+GetDisplayConfigBufferSizes@12
+DisplayConfigGetDeviceInfo@4
 GetSystemMetrics@4
 GetThreadDesktop@4
 GetTopWindow@4

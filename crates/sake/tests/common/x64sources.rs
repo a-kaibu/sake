@@ -1,6 +1,8 @@
 // x64 のゲストとしてビルドするソース (ほかの .c をそのまま含むだけのものは、中身の .c を挙げる)。x64 から呼べる関数を、どれかの
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
+    include_str!("../../../../guest/dispcfg.c"),
+    include_str!("../../../../guest/x64dispcfg.c"),
     include_str!("../../../../guest/dde.c"),
     include_str!("../../../../guest/dpictx.c"),
     include_str!("../../../../guest/dpiorder.c"),
@@ -17,6 +19,12 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/cocls.c"),
     include_str!("../../../../guest/comarshal.c"),
     include_str!("../../../../guest/propclear.c"),
+    include_str!("../../../../guest/x64oautstr.c"),
+    include_str!("../../../../guest/x64oautvar.c"),
+    include_str!("../../../../guest/x64wicmake.c"),
+    include_str!("../../../../guest/x64wicproxy.c"),
+    include_str!("../../../../guest/x64safearray.c"),
+    include_str!("../../../../guest/vardivzero.c"),
     include_str!("../../../../guest/x64oautstr.c"),
     include_str!("../../../../guest/x64oautstr.c"),
     include_str!("../../../../guest/x64oautvar.c"),
@@ -164,6 +172,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/toolframe.c"),
     include_str!("../../../../guest/statuswide.c"),
     include_str!("../../../../guest/setfont.c"),
+    include_str!("../../../../guest/tabbottom.c"),
+    include_str!("../../../../guest/x64tabbottom.c"),
     include_str!("../../../../guest/tabown.c"),
     include_str!("../../../../guest/x64tabown.c"),
     include_str!("../../../../guest/regaccess.c"),

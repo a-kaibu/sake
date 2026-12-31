@@ -506,7 +506,7 @@ process_globals = []
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-win16"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-win16"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -905,6 +905,16 @@ process_globals = []
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest", "sake-testkit"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-nib]
+about = "Mac の nib (NIBArchive の形) の読み込み: バイト列から、オブジェクトと欄を読む純粋な計算"
+dependencies = []
 unsafe = false
 host_io = []
 io_paths = []

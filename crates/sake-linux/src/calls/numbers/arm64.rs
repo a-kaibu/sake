@@ -94,7 +94,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         66 => Call::WriteVector,
         71 => Call::SendFile64,
         72 => Call::Select(Timeout::Nanos64),
-        73 => Call::PollFor,
+        73 => Call::PollFor(Shape::Long),
         81 => Call::Sync,
         98 => Call::Futex(Shape::Long),
         116 => Call::Log,

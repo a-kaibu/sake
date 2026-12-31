@@ -248,15 +248,10 @@ pub(crate) fn pressed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Ha
 ///
 /// # Errors
 ///
-/// 一行の Edit でない宛先への、スペースでない文字。
+/// なし (文字を求めない宛先への文字は、続きの [`Follow::Lettered`] が断る)。
 pub(crate) fn typed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Halt> {
     let target = Hwnd(input.message.hwnd);
-    let follow = if state.plain_edit(target) {
-        Follow::Lettered(input)
-    } else if input.message.wparam == VK_SPACE {
-        Follow::Typed
-    } else {
-        return Err(refused(User32Case::DialogInputMessage));
-    };
+    // 一行の Edit の外のスペースはボタンを押す文字。他の文字は、宛先が DLGC_WANTCHARS を答えれば宛先のもの。
+    let follow = if input.message.wparam == VK_SPACE && !state.plain_edit(target) { Follow::Typed } else { Follow::Lettered(input) };
     Ok(asked_key(target, input, follow)?.to_vec())
 }

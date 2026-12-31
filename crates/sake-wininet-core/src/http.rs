@@ -16,6 +16,9 @@ pub mod redirect;
 pub mod response;
 pub mod security;
 pub mod send;
+pub mod status;
+#[cfg(test)]
+mod status_tests;
 pub(crate) mod strings;
 pub mod transfer;
 #[cfg(test)]
@@ -159,6 +162,10 @@ pub struct Handles {
     made: u32,
     /// ハンドルを指定しないで決めた時間切れ (新しい InternetOpen のハンドルが写す)。
     pub(crate) defaults: Timeouts,
+    /// ハンドルに置いた状態の知らせの手続き。
+    callbacks: BTreeMap<u32, status::Status>,
+    /// これから呼ぶ知らせ。
+    notices: Vec<status::Notice>,
 }
 
 impl Handles {
@@ -184,6 +191,9 @@ impl Handles {
         let out = || Halt::Refused(WininetCase::HandlesRunOut.into());
         self.made = self.made.checked_add(1).ok_or_else(out)?;
         let handle = self.made.checked_mul(4).and_then(|step| step.checked_add(HANDLE_BASE)).ok_or_else(out)?;
+        if let Some(&callback) = self.callbacks.get(&entry.parent) {
+            self.callbacks.insert(handle, callback);
+        }
         self.entries.insert(handle, entry);
         Ok(handle)
     }
@@ -210,20 +220,29 @@ impl Handles {
         children
     }
 
-    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。
+    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。閉じる知らせは、子を作った順に、親より先に溜める。
     ///
     /// # 契約
     /// - 後: `handle` の下の木は残らず、他は変わらない @test(handles_form_a_tree)
     fn close(&mut self, handle: u32) -> Option<Vec<u32>> {
-        self.entries.remove(&handle)?;
-        let mut gone = vec![handle];
-        let mut checked = 0;
-        while let Some(&parent) = gone.get(checked) {
-            checked = checked.saturating_add(1);
-            for child in self.children(parent) {
-                self.entries.remove(&child);
-                gone.push(child);
+        self.entries.get(&handle)?;
+        // 子を作った順に閉じてから親 (後ろから並べた行きがけ順を返す)
+        let mut gone = Vec::new();
+        let mut waiting = vec![handle];
+        while let Some(next) = waiting.pop() {
+            gone.push(next);
+            waiting.append(&mut self.children(next));
+        }
+        gone.reverse();
+        for &closed in &gone {
+            // InternetOpenUrl の作った接続は呼んだ側に見せない
+            if !matches!(self.entries.get(&closed), Some(Entry { node: Node::Connect { owned: true, .. }, .. })) {
+                self.tell(closed, status::Event::HandleClosing(closed));
             }
+        }
+        for closed in &gone {
+            self.entries.remove(closed);
+            self.callbacks.remove(closed);
         }
         Some(gone)
     }

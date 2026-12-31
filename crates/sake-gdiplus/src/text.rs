@@ -10,7 +10,7 @@ use crate::paint::{Lent, lent};
 /// 文章の関数が借りる状態。
 fn lettering<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
     let Lent { image, tables, system_hint, gdi } = lent(ctx);
-    let paint = sake_gdiplus_core::paint::State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, gdi };
+    let paint = sake_gdiplus_core::paint::State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, paths: tables.paths, gdi };
     State { paint, fonts: tables.fonts, formats: tables.formats, families: tables.families, system_hint, regions: tables.regions }
 }
 

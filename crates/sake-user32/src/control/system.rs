@@ -57,7 +57,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::ComboBoxEx => crate::needs::api_gate(ctx, Dll::Sakecomctl32, COMBO_EX_PROC)?,
         SystemClass::ToolTip => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TOOLTIP_PROC)?,
         SystemClass::TreeView => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TREE_PROC)?,
-        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar | SystemClass::ListBox => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
@@ -77,6 +77,8 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::TreeView => (0x4008, 0),
         // CS_PARENTDC: これらの子の DC は親のクライアントで切り抜く (Windows 実機 docs/measured/user32.md)。
         SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::ScrollBar => (sake_user32_core::styles::CS_PARENTDC, 0),
+        // CS_PARENTDC | CS_DBLCLKS。
+        SystemClass::ListBox => (sake_user32_core::styles::CS_PARENTDC | 0x0008, 0),
         SystemClass::Dialog | SystemClass::Progress | SystemClass::ListView | SystemClass::Header | SystemClass::Screen => (0, 0),
     };
     let entry = Class {

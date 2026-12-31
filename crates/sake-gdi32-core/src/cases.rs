@@ -79,6 +79,7 @@ sake_core::cases! {
         NonzeroStartScan = "0 以外の始めの行",
         NotBrush = "ブラシでないハンドル",
         NotBrushOrPen = "ブラシとペンでないハンドル",
+        EnumerationWithoutCallback = "呼び戻しが NULL の列挙",
         NotDc = "DC でないハンドル",
         NotDcOrGdiObject = "DC か GDI のオブジェクトでない値",
         NotDibSection = "DIB セクション以外",

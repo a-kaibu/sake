@@ -1,11 +1,13 @@
 //! 読んだファイルで答える、デコーダーと絵の方法。
 
 use sake_image::Palette;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled, told_guid};
 use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
@@ -74,12 +76,12 @@ impl State<'_> {
     }
 
     /// 出力先へ NULL を書いて、縮小の絵が無いと答える。
-    fn bare(&mut self, thumbnail: Thumbnail, out: Va) -> Result<(), Stop> {
-        given(out.get())?;
+    fn bare(&mut self, thumbnail: Thumbnail, out: WordOut) -> Result<(), Stop> {
+        given(out.at().get())?;
         if thumbnail == Thumbnail::Present {
             return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::FileThumbnail.into())));
         }
-        self.guest.write(out, &[0; 4])?;
+        pointed(&mut self.guest, out, 0)?;
         Err(Stop::Refused(Refusal::NoThumbnail))
     }
 
@@ -131,7 +133,7 @@ pub fn get_thumbnail(state: State<'_>, (this, _out): (ComObject, Va)) -> Result<
 /// # 契約
 /// - 拒む: 絵でなければ `NotWicObject` で止まる。縮小の絵のある JPEG は `FileThumbnail` で止まる。書けなければ access violation
 /// - 後: JPEG でなければ出力先を見ず WINCODEC_ERR_CODECNOTHUMBNAIL。JPEG は NULL が E_INVALIDARG、他は NULL を書いて WINCODEC_ERR_CODECNOTHUMBNAIL @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::only_jpeg_frames_clear_the_thumbnail)
-pub fn get_frame_thumbnail(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+pub fn get_frame_thumbnail(mut state: State<'_>, (this, out): (ComObject, WordOut)) -> Result<Answer, Halt> {
     match state.decoders.thumbnail(this.0).ok_or_else(foreign)? {
         Thumbnail::Formless => settled(Err(Stop::Refused(Refusal::NoThumbnail))),
         thumbnail @ (Thumbnail::Missing | Thumbnail::Present) => settled(state.bare(thumbnail, out)),

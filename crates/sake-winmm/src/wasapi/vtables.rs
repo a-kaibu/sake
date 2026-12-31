@@ -4,9 +4,9 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, start, stop};
-use super::device::{activate, enum_audio_endpoints, get_count, get_data_flow, get_default_audio_endpoint, get_device, get_id, get_state, get_value, item, open_property_store};
 use super::pacer::set_event_handle;
-use super::{add_ref, query_interface, release};
+use super::outside::endpoints;
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -15,12 +15,12 @@ pub static IMMDEVICEENUMERATOR: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IMMDeviceEnumerator",
     slots: &[
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::Release", release)),
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::EnumAudioEndpoints", enum_audio_endpoints)),
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::GetDefaultAudioEndpoint", get_default_audio_endpoint)),
-        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::GetDevice", get_device)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::EnumAudioEndpoints", narrow step(endpoints) enumeration::EnumAudioEndpoints)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::GetDefaultAudioEndpoint", narrow step(endpoints) enumeration::GetDefaultAudioEndpoint)),
+        Slot::Api(api!(Winmm, "IMMDeviceEnumerator::GetDevice", narrow step(endpoints) enumeration::GetDevice)),
         Slot::Missing("IMMDeviceEnumerator::RegisterEndpointNotificationCallback"),
         Slot::Missing("IMMDeviceEnumerator::UnregisterEndpointNotificationCallback"),
     ],
@@ -31,11 +31,11 @@ pub static IMMDEVICECOLLECTION: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IMMDeviceCollection",
     slots: &[
-        Slot::Api(api!(Winmm, "IMMDeviceCollection::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IMMDeviceCollection::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IMMDeviceCollection::Release", release)),
-        Slot::Api(api!(Winmm, "IMMDeviceCollection::GetCount", get_count)),
-        Slot::Api(api!(Winmm, "IMMDeviceCollection::Item", item)),
+        Slot::Api(api!(Winmm, "IMMDeviceCollection::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IMMDeviceCollection::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IMMDeviceCollection::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IMMDeviceCollection::GetCount", narrow step(endpoints) enumeration::GetCount)),
+        Slot::Api(api!(Winmm, "IMMDeviceCollection::Item", narrow step(endpoints) enumeration::Item)),
     ],
 };
 
@@ -44,13 +44,13 @@ pub static IMMDEVICE: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IMMDevice",
     slots: &[
-        Slot::Api(api!(Winmm, "IMMDevice::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IMMDevice::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IMMDevice::Release", release)),
-        Slot::Api(api!(Winmm, "IMMDevice::Activate", activate, loads SoundClient)),
-        Slot::Api(api!(Winmm, "IMMDevice::OpenPropertyStore", open_property_store)),
-        Slot::Api(api!(Winmm, "IMMDevice::GetId", get_id)),
-        Slot::Api(api!(Winmm, "IMMDevice::GetState", get_state)),
+        Slot::Api(api!(Winmm, "IMMDevice::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IMMDevice::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IMMDevice::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IMMDevice::Activate", narrow step(endpoints) enumeration::Activate, loads SoundClient)),
+        Slot::Api(api!(Winmm, "IMMDevice::OpenPropertyStore", narrow step(endpoints) properties::OpenPropertyStore)),
+        Slot::Api(api!(Winmm, "IMMDevice::GetId", narrow step(endpoints) properties::GetId)),
+        Slot::Api(api!(Winmm, "IMMDevice::GetState", narrow step(endpoints) properties::GetState)),
     ],
 };
 
@@ -59,10 +59,10 @@ pub static IMMENDPOINT: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IMMEndpoint",
     slots: &[
-        Slot::Api(api!(Winmm, "IMMEndpoint::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IMMEndpoint::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IMMEndpoint::Release", release)),
-        Slot::Api(api!(Winmm, "IMMEndpoint::GetDataFlow", get_data_flow)),
+        Slot::Api(api!(Winmm, "IMMEndpoint::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IMMEndpoint::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IMMEndpoint::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IMMEndpoint::GetDataFlow", narrow step(endpoints) properties::GetDataFlow)),
     ],
 };
 
@@ -71,12 +71,12 @@ pub static IPROPERTYSTORE: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IPropertyStore",
     slots: &[
-        Slot::Api(api!(Winmm, "IPropertyStore::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IPropertyStore::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IPropertyStore::Release", release)),
+        Slot::Api(api!(Winmm, "IPropertyStore::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IPropertyStore::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IPropertyStore::Release", narrow step(endpoints) unknown::Release)),
         Slot::Missing("IPropertyStore::GetCount"),
         Slot::Missing("IPropertyStore::GetAt"),
-        Slot::Api(api!(Winmm, "IPropertyStore::GetValue", get_value)),
+        Slot::Api(api!(Winmm, "IPropertyStore::GetValue", narrow step(endpoints) properties::GetValue)),
         Slot::Missing("IPropertyStore::SetValue"),
         Slot::Missing("IPropertyStore::Commit"),
     ],
@@ -87,9 +87,9 @@ pub static IAUDIOCLIENT: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IAudioClient",
     slots: &[
-        Slot::Api(api!(Winmm, "IAudioClient::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IAudioClient::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IAudioClient::Release", release)),
+        Slot::Api(api!(Winmm, "IAudioClient::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioClient::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioClient::Release", narrow step(endpoints) unknown::Release)),
         Slot::Api(api!(Winmm, "IAudioClient::Initialize", initialize, loads SoundPrepare)),
         Slot::Api(api!(Winmm, "IAudioClient::GetBufferSize", get_buffer_size)),
         Slot::Api(api!(Winmm, "IAudioClient::GetStreamLatency", get_stream_latency)),
@@ -110,9 +110,9 @@ pub static IAUDIORENDERCLIENT: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IAudioRenderClient",
     slots: &[
-        Slot::Api(api!(Winmm, "IAudioRenderClient::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::Release", release)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::Release", narrow step(endpoints) unknown::Release)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::GetBuffer", get_buffer)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::ReleaseBuffer", release_buffer)),
     ],
@@ -123,9 +123,9 @@ pub static IUNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IUnknown",
     slots: &[
-        Slot::Api(api!(Winmm, "IUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Winmm, "IUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Winmm, "IUnknown::Release", release)),
+        Slot::Api(api!(Winmm, "IUnknown::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IUnknown::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IUnknown::Release", narrow step(endpoints) unknown::Release)),
     ],
 };
 

@@ -5,11 +5,13 @@
 
 use sake_core::end::Broken;
 use sake_image::clear_below;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, EnumNumber, Offset, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::Converter;
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled, stepped};
 use crate::object::Object;
 pub use crate::object::calls::State;
@@ -84,7 +86,7 @@ fn concluded(state: &mut State<'_>, start: Start, value: u32) -> Stepped {
     if value != 0 {
         return Ok(Step::Ask(Wanted::Drop(start.this), Next::Dropped(value)));
     }
-    state.guest.write(out, &start.this.to_le_bytes())?;
+    pointed(&mut state.guest, out, start.this)?;
     Ok(Step::Done(Answer::new(0)))
 }
 
@@ -147,7 +149,7 @@ impl Operation for Initialize {
 pub struct ConvertBitmapSource;
 
 impl Operation for ConvertBitmapSource {
-    type Args = (Va, ComObject, Va);
+    type Args = (Va, ComObject, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;

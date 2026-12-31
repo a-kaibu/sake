@@ -34,5 +34,6 @@ sake_core::cases! {
         Redirects = "たどる先のある返事",
         Authentication = "認証を求める返事",
         AsynchronousSession = "INTERNET_FLAG_ASYNC の送受信",
+        HighCallback = "4 GiB より上の状態の知らせの手続き",
     }
 }
