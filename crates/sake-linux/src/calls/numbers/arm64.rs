@@ -2,7 +2,7 @@
 
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::select::Timeout;
-use crate::calls::{Call, MessageCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, MessageCall, NotifyCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
@@ -153,6 +153,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         274 => Call::SetSchedulingAttributes,
         275 => Call::SchedulingAttributes,
         30 => Call::SetIoPriority,
+        26 => Call::Notify(NotifyCall::InitFlags),
+        27 => Call::Notify(NotifyCall::Add),
+        28 => Call::Notify(NotifyCall::Remove),
         194 => Call::Segment(SegmentCall::Get),
         195 => Call::Segment(SegmentCall::Control),
         196 => Call::Segment(SegmentCall::Attach),

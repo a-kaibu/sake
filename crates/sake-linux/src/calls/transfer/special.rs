@@ -189,4 +189,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         self.disk.files.add_count(fd, u64::from_le_bytes(value)).map_err(failure)
     }
+
+    /// 装置か端末へ書き、書けたら書いたことをファイルの層に伝える。
+    pub(super) fn write_to_device(&mut self, fd: i32, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
+        let written = match device {
+            Device::Ptmx | Device::Tty | Device::Terminal(_) => self.terminal_write(fd, pieces)?,
+            Device::Null | Device::Zero | Device::Full | Device::Random | Device::Urandom => self.write_device(device, pieces)?,
+        };
+        if written > 0 {
+            self.disk.files.written_through(fd).map_err(failure)?;
+        }
+        Ok(written)
+    }
 }

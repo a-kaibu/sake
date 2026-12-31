@@ -50,7 +50,7 @@ impl<S: crate::store::Store> Files<S> {
             Target::Socket(id) => Ok(id),
             Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
             Target::Route(_) => Err(Refusal::NotSupported.into()),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 

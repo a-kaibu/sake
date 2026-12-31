@@ -3,7 +3,7 @@
 use super::{Entry, Notice};
 use crate::store::InMemory;
 use crate::tests::files;
-use crate::{Access, Create, Files, LastLink, Open, Ownership, Path, Replace, Stamp, Status, Time, Touch};
+use crate::{Access, Create, Files, Filled, LastLink, Open, Ownership, Path, Refusal, Replace, Stamp, Status, Time, Touch};
 
 /// 知らせ一つを短く書く。
 fn line(notice: &Notice) -> String {
@@ -133,4 +133,27 @@ fn setting_times_tells_what_was_asked() {
         files.touch(Path::here(b"f"), true, Touch { accessed, modified }).unwrap();
     }
     assert_eq!(told(&mut files), ["Attributes f", "Accessed f", "Modified f"]);
+}
+
+#[test]
+fn a_notifier_is_readable_when_filled() {
+    let mut files = files();
+    let (fd, id) = files.notifier_open(Status::NONE, false).unwrap();
+    assert_eq!(files.notifier_of(fd), Ok(id));
+    assert!(!files.ready(fd).unwrap().read);
+    files.notifier_filled(id, Filled { readable: true, arrived: true });
+    assert!(files.ready(fd).unwrap().read);
+    assert_eq!(files.notifiers(), [id]);
+    files.close(fd).unwrap();
+    assert!(files.notifiers().is_empty());
+}
+
+#[test]
+fn only_a_readable_file_is_watched() {
+    let mut files = files();
+    files.make_node(Path::here(b"f"), crate::Special::File, 0).unwrap();
+    assert_eq!(files.watchable_file(Path::here(b"f"), true, false), Err(Refusal::Denied.into()));
+    assert_eq!(files.watchable_file(Path::here(b"f"), true, true), Err(Refusal::NotDirectory.into()));
+    files.make_directory(Path::here(b"d"), 0o755).unwrap();
+    assert!(files.watchable_file(Path::here(b"d"), true, true).is_ok());
 }
