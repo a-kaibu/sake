@@ -5904,6 +5904,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusgrip"
+about = "コモンコントロール版 5.82 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusgrip6"
+about = "コモンコントロール版 6 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true

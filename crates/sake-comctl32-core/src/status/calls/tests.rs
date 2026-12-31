@@ -10,7 +10,7 @@ fn facts() -> Facts {
 }
 
 fn bar() -> Status {
-    Status { parts: vec![Part { end: -1, text: Vec::new() }], font: 7, lent: false, version6: false, height: 20 }
+    Status { parts: vec![Part { end: -1, text: Vec::new() }], font: 7, lent: false, version6: false, height: 20, gripped: false }
 }
 
 proptest! {
