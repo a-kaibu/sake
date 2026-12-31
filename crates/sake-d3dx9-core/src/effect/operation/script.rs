@@ -37,6 +37,10 @@ pub enum Item {
     Function(u32),
     /// シェーダーの Release。
     Drop(u32),
+    /// 番地のオブジェクトの AddRef。
+    Hold(u32),
+    /// 番地のオブジェクトの Release。
+    Unhold(u32),
 }
 
 /// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを作り、作った順に読み戻して、そのたびに装置を一つ Release する。
@@ -56,9 +60,10 @@ pub fn created(shaders: usize) -> Option<Vec<Item>> {
 /// 忘れるときに呼ぶもの (次に呼ぶ順の逆)。
 ///
 /// @test(effect::tests::the_script_makes_and_drops_each_shader_once)
-pub fn released(shaders: usize) -> Option<Vec<Item>> {
+pub fn released(shaders: usize, textures: &[u32]) -> Option<Vec<Item>> {
     let count = sake_num::len32(shaders)?;
-    let mut items: Vec<Item> = (0..count).map(Item::Drop).collect();
+    let mut items: Vec<Item> = textures.iter().copied().map(Item::Unhold).collect();
+    items.extend((0..count).map(Item::Drop));
     items.push(Item::Release);
     items.reverse();
     Some(items)
@@ -95,6 +100,8 @@ fn method(effect: &Effect, item: Item) -> Option<Method> {
             call(made(index)?, GET_FUNCTION, vec![Given::Block(vec![0; code.len()]), Given::Block(length.to_le_bytes().to_vec())])
         }
         Item::Drop(index) => call(made(index)?, RELEASE, Vec::new()),
+        Item::Hold(object) => call(object, ADD_REF, Vec::new()),
+        Item::Unhold(object) => call(object, RELEASE, Vec::new()),
     })
 }
 
@@ -109,9 +116,9 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
     method.frees = over.then_some(address);
     let made = match item {
         Item::Create(index) => Some(index),
-        Item::AddRef | Item::Release | Item::FunctionSize(_) | Item::Device(_) | Item::Function(_) | Item::Drop(_) => None,
+        Item::AddRef | Item::Release | Item::FunctionSize(_) | Item::Device(_) | Item::Function(_) | Item::Drop(_) | Item::Hold(_) | Item::Unhold(_) => None,
     };
-    let gone = if over { effects.each.remove(&address).map(|effect| Gone { block: effect.block, handles: effect.handles }) } else { None };
+    let gone = if over { effects.each.remove(&address).map(|effect| Gone { block: effect.block, handles: effect.handles, copies: effect.copies.into_values().collect() }) } else { None };
     Some(Popped { method, made, gone })
 }
 

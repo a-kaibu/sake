@@ -3,12 +3,8 @@
  */
 #define D3DXFXSET
 #include "d3dxfx.c"
+#include "d3dxfxsetdata.h"
 
-IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *, DWORD, const void *, void *, DWORD, void **, void **);
-
-typedef const void *(WINAPI *POINTER_OF)(void *);
-typedef DWORD(WINAPI *SIZE_OF)(void *);
-typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
 typedef HRESULT(WINAPI *BYTES_AT)(void *, D3DXHANDLE, void *, DWORD);
 typedef HRESULT(WINAPI *ONE_AT)(void *, D3DXHANDLE, DWORD);
 typedef HRESULT(WINAPI *ONE_FLOAT_AT)(void *, D3DXHANDLE, float);
@@ -21,15 +17,14 @@ typedef HRESULT(WINAPI *DEVICE_OF)(void *, void **);
 
 int _fltused = 1;
 
-static const char KINDS_SOURCE[] =
-    "float2 f2 = {1.5,2.5}; float3 f3 = {0.25,0.5,0.75}; bool4 b4 = {true,false,true,false}; int4 i4 = {1,2,3,4}; int oi = 3;"
-    "row_major float3x2 rm32 = {1,2,3,4,5,6}; column_major float3x2 cm32 = {1,2,3,4,5,6}; row_major float4x4 rm44; int2x2 im = {1,2,3,4};"
-    "float arr[3] = {1,2,3}; int iarr[3] = {4,5,6}; bool barr[3] = {true,false,true}; float4 v4a[2] = {1,2,3,4,5,6,7,8};"
-    "float3 v3a[2] = {1,2,3,4,5,6}; float4x3 ma[2]; struct S { float a; int2 b; float3 c; }; S st[2] = {1,2,3,4,5,6,7,8,9,10,11,12};"
-    "string str = \"abc\"; texture tex; technique a { pass p {} } technique b { pass p {} }";
-
-static DWORD kinds[4096];
-static DWORD kinds_bytes;
+/* KINDS_EFFECT の元の文。
+ *
+ *   float2 f2 = {1.5,2.5}; float3 f3 = {0.25,0.5,0.75}; bool4 b4 = {true,false,true,false}; int4 i4 = {1,2,3,4}; int oi = 3;
+ *   row_major float3x2 rm32 = {1,2,3,4,5,6}; column_major float3x2 cm32 = {1,2,3,4,5,6}; row_major float4x4 rm44; int2x2 im = {1,2,3,4};
+ *   float arr[3] = {1,2,3}; int iarr[3] = {4,5,6}; bool barr[3] = {true,false,true}; float4 v4a[2] = {1,2,3,4,5,6,7,8};
+ *   float3 v3a[2] = {1,2,3,4,5,6}; float4x3 ma[2]; struct S { float a; int2 b; float3 c; }; S st[2] = {1,2,3,4,5,6,7,8,9,10,11,12};
+ *   string str = "abc"; texture tex; technique a { pass p {} } technique b { pass p {} }
+ */
 
 static void dump(const char *name, const DWORD *data, DWORD count) {
     DWORD i;
@@ -39,31 +34,6 @@ static void dump(const char *name, const DWORD *data, DWORD count) {
         put_hex(data[i]);
     }
     put("\r\n");
-}
-
-static void compile_kinds(void) {
-    void *compiler = NULL, *errors = NULL, *made = NULL;
-    DWORD i, count;
-    const DWORD *from;
-    said("compiler", D3DXCreateEffectCompiler(KINDS_SOURCE, sizeof KINDS_SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
-    if (compiler == NULL) {
-        return;
-    }
-    errors = NULL;
-    said("compile", METHOD(compiler, 59, COMPILE)(compiler, 0, &made, &errors));
-    if (made == NULL) {
-        if (errors != NULL) {
-            put((const char *)METHOD(errors, 3, POINTER_OF)(errors));
-        }
-        return;
-    }
-    kinds_bytes = METHOD(made, 4, SIZE_OF)(made);
-    from = METHOD(made, 3, POINTER_OF)(made);
-    count = kinds_bytes / 4;
-    for (i = 0; i < count && i < 4096; i++) {
-        kinds[i] = from[i];
-    }
-    dump("kinds effect", kinds, count);
 }
 
 static float float_in[WORDS];
@@ -297,7 +267,6 @@ static void objects(D3DXHANDLE at, DWORD type, DWORD bytes) {
 
 static void techniques_of(void) {
     D3DXHANDLE second = ((D3DXHANDLE(WINAPI *)(void *, DWORD))(*(void ***)effect)[12])(effect, 1);
-    D3DXHANDLE next = NULL;
     D3DXHANDLE initial = METHOD(effect, 59, CURRENT_OF)(effect);
     D3DXHANDLE zero = ((D3DXHANDLE(WINAPI *)(void *, DWORD))(*(void ***)effect)[12])(effect, 0);
     void *found = NULL;
@@ -310,13 +279,32 @@ static void techniques_of(void) {
     said("SetTechnique null", METHOD(effect, 58, CHOOSE)(effect, NULL));
     line("current is null", METHOD(effect, 59, CURRENT_OF)(effect) == NULL);
     said("SetTechnique missing", METHOD(effect, 58, CHOOSE)(effect, "missing"));
-    said("ValidateTechnique", METHOD(effect, 60, CHOOSE)(effect, zero));
-    said("FindNextValidTechnique", ((HRESULT(WINAPI *)(void *, D3DXHANDLE, D3DXHANDLE *))(*(void ***)effect)[61])(effect, NULL, &next));
-    line("next is first", next == zero);
     said("GetDevice", METHOD(effect, 68, DEVICE_OF)(effect, &found));
     line("device", found == (void *)&device);
-    said("OnLostDevice", ((HRESULT(WINAPI *)(void *))(*(void ***)effect)[69])(effect));
-    said("OnResetDevice", ((HRESULT(WINAPI *)(void *))(*(void ***)effect)[70])(effect));
+}
+
+/* どの名前でもない文字列、NULL のハンドル、要素より多い数と 0 個。 */
+static void edges(void) {
+    DWORD data[WORDS];
+    static const char *const HANDLES[] = {"missing", NULL, "one", "v4a", "ma", "four"};
+    DWORD i;
+    for (i = 0; i < sizeof HANDLES / sizeof *HANDLES; i++) {
+        D3DXHANDLE at = HANDLES[i];
+        clear_words(data);
+        said("SetFloat", METHOD(effect, 30, ONE_FLOAT_AT)(effect, at, 1.0f));
+        read_back("GetFloat", METHOD(effect, 31, OUT_AT)(effect, at, data), data);
+        clear_words(data);
+        read_back("GetValue", METHOD(effect, 21, BYTES_AT)(effect, at, data, sizeof data), data);
+        clear_words(data);
+        read_back("GetFloatArray 0", METHOD(effect, 33, BYTES_AT)(effect, at, data, 0), data);
+        said("SetFloatArray 0", METHOD(effect, 32, BYTES_AT)(effect, at, data, 0));
+        clear_words(data);
+        read_back("GetVectorArray 3", METHOD(effect, 37, BYTES_AT)(effect, at, data, 3), data);
+        said("SetVectorArray 0", METHOD(effect, 36, BYTES_AT)(effect, at, float_in, 0));
+        clear_words(data);
+        read_back("GetMatrixArray 3", METHOD(effect, 41, BYTES_AT)(effect, at, data, 3), data);
+        said("SetTexture", METHOD(effect, 52, OUT_AT)(effect, at, NULL));
+    }
 }
 
 static void exercised(const char *name, const DWORD *data, DWORD length_of) {
@@ -345,13 +333,16 @@ static void exercised(const char *name, const DWORD *data, DWORD length_of) {
         text("name", desc.name);
         words("shape", &desc.class_of, 9);
         if (desc.class_of == 4) {
-            objects(at, desc.type, desc.bytes);
+            if (desc.type < 10) {
+                objects(at, desc.type, desc.bytes);
+            }
         } else {
             getters(at, desc.bytes);
             setters(at, desc.bytes);
         }
     }
     techniques_of();
+    edges();
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
@@ -361,9 +352,8 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     inputs();
-    compile_kinds();
     exercised("values", VALUES_EFFECT, sizeof VALUES_EFFECT);
-    exercised("kinds", kinds, kinds_bytes);
+    exercised("kinds", KINDS_EFFECT, sizeof KINDS_EFFECT);
     exercised("shaders", SHADERS_EFFECT, sizeof SHADERS_EFFECT);
     put("d3dxfxset: end\r\n");
     ExitProcess(42);

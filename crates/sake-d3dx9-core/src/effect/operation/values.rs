@@ -1,0 +1,110 @@
+//! 数の引数の読み書き (guest/d3dxfxset.golden)。失敗は D3DERR_INVALIDCALL で、何も読み書きしない。
+
+mod arrays;
+mod matrices;
+mod scalars;
+mod whole;
+
+use core::ops::Range;
+
+use sake_winapi::args::ComObject;
+use sake_winapi::guest::Va;
+use sake_winapi::step::Halt;
+
+pub use arrays::{
+    GetArray, GetVectorArray, SetArray, SetVectorArray,
+};
+pub use matrices::{
+    GetMatrix, GetMatrixArray, GetMatrixPointerArray, SetMatrix, SetMatrixArray, SetMatrixPointerArray, Straight, Transposed,
+};
+pub use scalars::{Boolean, GetScalar, GetVector, Integer, Real, SetBool, SetFloat, SetInt, SetVector};
+pub use whole::{GetValue, SetValue};
+pub(super) use whole::texture;
+
+use super::queries::{Given, given};
+use super::{Begun, EffectCase, Screen, refused};
+use crate::effect::Effect;
+use crate::effect::lookup::Item;
+use crate::effect::values::{Kind, Shape};
+use crate::sprite::operation::INVALIDCALL;
+
+/// 失敗の答え。
+pub(super) const fn invalid() -> Begun {
+    Begun::Answer(INVALIDCALL)
+}
+
+/// S_OK の答え。
+pub(super) const fn done() -> Begun {
+    Begun::Answer(0)
+}
+
+/// `handle` の引数の番号。NULL とどの名前でもない文字列は `None`。
+pub(super) fn named(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<u32>, Halt> {
+    Ok(match given(screen, this, handle)? {
+        Given::Null => None,
+        Given::Item(Item::Parameter(index)) => Some(index),
+        Given::Item(Item::Technique(_) | Item::Pass(_)) => return Err(refused(EffectCase::UnmeasuredHandle)),
+        Given::Text(text) => screen.effect(this)?.table.by_name(None, &text),
+    })
+}
+
+/// 数の引数。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Target {
+    /// 形。
+    pub shape: Shape,
+    /// 値の語の始まり。
+    at: u32,
+}
+
+impl Target {
+    /// 値の語の場所。
+    pub fn words(&self) -> Range<usize> {
+        let start = sake_num::host_len(self.at);
+        start..start.saturating_add(sake_num::host_len(self.shape.words))
+    }
+}
+
+/// `handle` の数の引数の形と値の場所。
+pub(super) fn target(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<Target>, Halt> {
+    let Some(index) = named(screen, this, handle)? else { return Ok(None) };
+    let table = &screen.effect(this)?.table;
+    Ok(table.parameters.get(sake_num::host_len(index)).map(|found| Target { shape: Shape::of(found), at: found.at }))
+}
+
+/// `target` の値の語。
+pub(super) fn stored<'a>(effect: &'a mut Effect, target: &Target) -> Result<&'a mut [u32], Halt> {
+    effect.values.get_mut(target.words()).ok_or(refused(EffectCase::BrokenEffect))
+}
+
+/// 呼び出し側の語の場所。NULL は測っていない。
+pub(super) fn pointed(at: Va) -> Result<Va, Halt> {
+    if at.get() == 0 {
+        return Err(refused(EffectCase::UnmeasuredArgument));
+    }
+    Ok(at)
+}
+
+/// `base` の `index` 語目。
+pub(super) fn word_at(base: Va, index: u32) -> Result<Va, Halt> {
+    let offset = index.checked_mul(4).and_then(|bytes| base.get().checked_add(bytes));
+    offset.map(Va::new).ok_or(refused(EffectCase::UnmeasuredArgument))
+}
+
+/// `base` の `index` 語目を読む。
+pub(super) fn read(screen: &mut Screen<'_>, base: Va, index: u32) -> Result<u32, Halt> {
+    let mut bytes = [0; 4];
+    screen.guest.read_into(word_at(base, index)?, &mut bytes)?;
+    Ok(u32::from_le_bytes(bytes))
+}
+
+/// `base` の `index` 語目に書く。
+pub(super) fn write(screen: &mut Screen<'_>, base: Va, index: u32, word: u32) -> Result<(), Halt> {
+    screen.guest.write(word_at(base, index)?, &word.to_le_bytes())?;
+    Ok(())
+}
+
+/// 数の型の引数の語の型 (構造体は `None`)。
+pub(super) fn kind(target: &Target) -> Option<(Target, Kind)> {
+    target.shape.kind.filter(|_| target.shape.numeric()).map(|kind| (*target, kind))
+}

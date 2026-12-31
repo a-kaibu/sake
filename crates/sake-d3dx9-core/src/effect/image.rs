@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::lookup::PassAt;
-use super::{CLASS_STRUCT, Effect, Parameter, Pass, Shader, Table, Technique};
+use super::{CLASS_OBJECT, CLASS_STRUCT, Effect, Parameter, Pass, Shader, Table, Technique};
 
 /// D3DXCreateEffect の作り手の名前。
 const CREATOR: &[u8] = b"D3DX Effect Compiler";
@@ -22,6 +22,8 @@ pub struct Offsets {
     pub passes: Vec<Vec<Option<u32>>>,
     /// シェーダーのコード。
     pub shaders: Vec<u32>,
+    /// [`Table::texts`] の順の中身。
+    pub texts: Vec<u32>,
 }
 
 /// ブロックが 4 GiB を超える。
@@ -44,6 +46,14 @@ impl Block {
         self.0.extend_from_slice(text);
         self.0.push(0);
         Ok(Some(at))
+    }
+
+    /// 空でも置く文字列。
+    fn value(&mut self, text: &[u8]) -> Result<u32, Full> {
+        let at = self.end()?;
+        self.0.extend_from_slice(text);
+        self.0.push(0);
+        Ok(at)
     }
 
     fn code(&mut self, code: &[u8]) -> Result<u32, Full> {
@@ -78,6 +88,9 @@ fn written(table: &Table) -> Result<(Vec<u8>, Offsets), Full> {
         }
         offsets.passes.push(names);
     }
+    for (_, text) in &table.texts {
+        offsets.texts.push(block.value(text)?);
+    }
     for code in &table.shaders {
         offsets.shaders.push(block.code(&code.code)?);
     }
@@ -96,6 +109,27 @@ fn count(length: usize) -> u32 {
 }
 
 impl Effect {
+    /// ブロックとハンドルの番地を決めて、引数の値を初めの値にする。文字列はブロックの中身の番地、テクスチャは NULL。
+    ///
+    /// @test(sake::guests d3dxfxset::the_default_host_matches_windows)
+    pub fn place(&mut self, block: u32, handles: u32) {
+        (self.block, self.handles) = (block, handles);
+        self.values.clone_from(&self.table.values);
+        for parameter in &self.table.parameters {
+            if parameter.class == CLASS_OBJECT && parameter.elements == 0 && parameter.bytes == 4
+                && let Some(value) = self.values.get_mut(sake_num::host_len(parameter.at))
+            {
+                *value = 0;
+            }
+        }
+        for ((index, _), offset) in self.table.texts.iter().zip(&self.image.texts) {
+            let at = self.table.parameters.get(sake_num::host_len(*index)).map(|found| sake_num::host_len(found.at));
+            if let Some(value) = at.and_then(|at| self.values.get_mut(at)) {
+                *value = block.wrapping_add(*offset);
+            }
+        }
+    }
+
     /// D3DXEFFECT_DESC の語。
     ///
     /// @test(sake::guests d3dxfx::the_default_host_matches_windows)
