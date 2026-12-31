@@ -4,6 +4,7 @@ use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Millis, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::text::ascii;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::machine::{is_namespace, named};
@@ -66,11 +67,6 @@ fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
 /// 引数の名前を読む。NULL、読めないか 256 単位より長い文字列は扱わない使い方。
 fn name(guest: &mut Guest<'_>, at: Va) -> Result<Vec<u16>, Halt> {
     refuse_fault(guest.wide_string(at, NAME_LIMIT), Ole32Case::UnreadableText)?.ok_or(refused(Ole32Case::UnreadableText))
-}
-
-/// 単位の並びの、ASCII だけの文字列。
-fn ascii(units: &[u16]) -> Option<Vec<u8>> {
-    units.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect()
 }
 
 /// `IUnknown::QueryInterface(自分, IID, 出力先)`。

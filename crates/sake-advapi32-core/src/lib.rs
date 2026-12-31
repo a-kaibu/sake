@@ -32,7 +32,6 @@ pub mod privilege;
 pub mod public_key;
 pub mod profile;
 pub mod random;
-pub mod regget;
 pub mod sid;
 pub mod store;
 #[cfg(test)]

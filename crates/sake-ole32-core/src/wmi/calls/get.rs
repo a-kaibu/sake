@@ -4,9 +4,10 @@ use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::text::ascii;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{Instruments, WmiAsk, ascii, name, put, refused};
+use super::{Instruments, WmiAsk, name, put, refused};
 use crate::cases::Ole32Case;
 use crate::guid::calls::S_OK;
 use crate::wmi::Thing;
