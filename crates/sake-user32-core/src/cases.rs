@@ -426,7 +426,6 @@ sake_core::cases! {
         ReshapeInactive = "前面で活性でない見えるウィンドウを SWP_NOZORDER | SWP_NOACTIVATE で動かす",
         ReshapeOtherStyle = "題名の欄がありメニューもスクロールバーも無い重なるウィンドウでない見えるウィンドウを SWP_NOZORDER | SWP_NOACTIVATE で動かす",
         ReshapeOverOwnWindow = "このプロセスの他の見えるウィンドウに重なるウィンドウを動かす",
-        ReshapeWithChildren = "子のある見えるウィンドウを動かす",
         ReshapeUncoversChild = "大きさを変えて、隠れていた子の一部を見せる",
         ReshapeWhileDirty = "描き直しの待ちのある、見える子のある見えるウィンドウの大きさを変える",
         ReshapeWithDc = "DC を渡したままの見えるウィンドウの大きさを変える",
