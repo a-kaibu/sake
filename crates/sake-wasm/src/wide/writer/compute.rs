@@ -81,7 +81,7 @@ impl<M: Target> Writer<'_, M> {
         }
     }
 
-    /// 二つの一語の演算。0 との等値比較は i64.eqz、式のまま書く左シフトとの組は符号拡張だけにする。
+    /// 二つの一語の演算。0 との等値比較は i64.eqz、二つのシフトの形によって符号拡張や回転を一命令で書く。
     pub(super) fn binary(&mut self, op: Bin, a: Value, b: Value, instruction: Instruction<'static>) {
         if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
             self.value(value);
@@ -89,6 +89,10 @@ impl<M: Target> Writer<'_, M> {
         } else if op == Bin::Sar && let Some((source, extension)) = self.sign_extension(a, b) {
             self.value(source);
             self.op(extension);
+        } else if op == Bin::Or && let Some((source, count, rotation)) = self.rotation(a, b) {
+            self.value(source);
+            self.value(count);
+            self.op(rotation);
         } else {
             self.value(a);
             self.value(b);
@@ -113,6 +117,37 @@ impl<M: Target> Writer<'_, M> {
             _ => return None,
         };
         Some((source, instruction))
+    }
+
+    /// 同じ値を左右にずらし、二つの回数の和が 64 の倍数なら一語の回転になる。
+    /// シフトの値が他でも使われるときは局所変数をそのまま使う。
+    fn rotation(&self, a: Value, b: Value) -> Option<(Value, Value, Instruction<'static>)> {
+        let (left, right) = if matches!(self.block.node(a), Some(Node::Bin(Bin::Shl, ..))) { (a, b) } else { (b, a) };
+        if self.inline.get(left.index()) != Some(&true) || self.inline.get(right.index()) != Some(&true) {
+            return None;
+        }
+        let Node::Bin(Bin::Shl, source, up) = self.block.node(left)? else { return None };
+        let Node::Bin(Bin::Shr, other, down) = self.block.node(right)? else { return None };
+        if source != other {
+            return None;
+        }
+        if self.complementary_count(down, up) {
+            Some((source, up, Instruction::I64Rotl))
+        } else if self.complementary_count(up, down) {
+            Some((source, down, Instruction::I64Rotr))
+        } else {
+            None
+        }
+    }
+
+    /// シフトの回数は 64 で割った余り。定数の二つか、式のまま書く「64 の倍数 - 回数」だけを認める。
+    fn complementary_count(&self, rest: Value, count: Value) -> bool {
+        if let (Some(a), Some(b)) = (self.block.constant(rest), self.block.constant(count)) {
+            return a.long().wrapping_add(b.long()).is_multiple_of(64);
+        }
+        self.inline.get(rest.index()) == Some(&true)
+            && matches!(self.block.node(rest), Some(Node::Bin(Bin::Sub, base, by))
+                if by == count && self.block.constant(base).is_some_and(|base| base.long().is_multiple_of(64)))
     }
 
     /// `env.compute` で演算 `op` を計算する。

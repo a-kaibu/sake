@@ -86,7 +86,7 @@ fn arm64_modules_run_the_same_as_the_reference() {
 }
 
 /// 命令 `words` の場合。X0 はデータを指し、X1 は `rounds`。
-fn program(words: &[u32], rounds: u64) -> Case<Cpu> {
+pub(super) fn program(words: &[u32], rounds: u64) -> Case<Cpu> {
     let mut case = case::<Arm64>(0);
     case.ram.bytes[..0x100].fill(0);
     for (at, word) in words.iter().enumerate() {
