@@ -35,7 +35,7 @@ show.call
   ret=win msg=0x00000085 result=0x00000000
   proc=win msg=0x00000014 dc=0x00000001 lparam=0x00000000
   ret=win msg=0x00000014 result=0x00000001
-  proc=win msg=0x00000047 wparam=0x00000000 pos=0x0000001e,0x00000028,0x0000012c,0x000000c8 flags=0x10001847 after=other
+  proc=win msg=0x00000047 wparam=0x00000000 pos=0x0000001e,0x00000028,0x0000012c,0x000000c8 flags=0x10001843 after=other
   ret=win msg=0x00000047 result=0x00000000
   proc=win msg=0x00000005 wparam=0x00000000 lparam=0x008d011c
   ret=win msg=0x00000005 result=0x00000000

@@ -15,7 +15,8 @@ IMPORT HMENU WINAPI CreateMenu(void);
 IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT id, LPCSTR text);
 
 /* 前面を取れるかは前に動いたプロセスで変わるので、それで変わる WM_NCACTIVATE の引数とメニューの行を描くメッセージは書かず、
- * WM_WINDOWPOSCHANGED の旗は前面で足る 0x40000000 を落として書く。 */
+ * WM_WINDOWPOSCHANGED の旗は
+ * 他のアプリのウィンドウとの重なりで変わる 0x40000000 と SWP_NOZORDER を落として書く。 */
 static LRESULT CALLBACK shown_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     name_first(hwnd);
     if (msg == WM_NCACTIVATE || (msg >= 0x0091u && msg <= 0x0093u)) {
@@ -24,7 +25,7 @@ static LRESULT CALLBACK shown_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
     if (msg == WM_WINDOWPOSCHANGED && logging) {
         WINDOWPOS kept = *(const WINDOWPOS *)lparam;
         LRESULT result;
-        kept.flags &= ~0x40000000u;
+        kept.flags &= ~0x40000004u;
         enter(hwnd, msg, wparam, (LPARAM)&kept);
         result = DefWindowProcA(hwnd, msg, wparam, lparam);
         leave(hwnd, msg, (LPARAM)&kept, result);
