@@ -12,6 +12,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
+use sake_gdi32_core::typeface::system::Stepping;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent};
 use crate::text::TextDc;
@@ -126,10 +127,10 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code:
     };
     if gray {
         let (form, outline) = grayed(&found, glyph, shade, lines)?;
-        return Ok((form, found.outlined(glyph, outline, spaced)?));
+        return Ok((form, found.outlined(glyph, Stepping { outline, spaced })?));
     }
     let hinted = found.file.hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
-    let advance = found.outlined(glyph, hinted.advance, spaced)?;
+    let advance = found.outlined(glyph, Stepping { outline: hinted.advance, spaced })?;
     if hinted.contours.iter().all(Vec::is_empty) {
         return Ok((None, advance));
     }

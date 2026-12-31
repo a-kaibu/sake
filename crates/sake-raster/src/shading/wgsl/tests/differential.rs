@@ -232,7 +232,7 @@ fn print_cases(stack: &Deep) {
     let singles = UNARY.iter().map(|op| Step::One(*op, out, source(0))).chain(BINARY.iter().map(|op| Step::Two(*op, out, source(0), source(1))));
     let recipe = |steps: Vec<Step>| Recipe {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
-        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
+        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), stacked: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     // 整数の積と商。二つ目の書く先は出力 1。引数の符号の印も試す。
     let second = to(Place::Output(1), all);

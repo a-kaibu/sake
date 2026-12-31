@@ -206,7 +206,11 @@ static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
     DeleteObject(images);
 }
 
-static void run(void) {
+#ifdef TOOLBARSHOW_UNUSED
+/* guest/rebarshow.h は型と画素の書き出しだけを使う。 */
+__attribute__((unused))
+#endif
+static void toolbarshow_scenes(void) {
     BITMAPINFOHEADER header = {0};
     DWORD fonts = 0;
     HBITMAP canvas;

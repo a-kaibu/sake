@@ -70,10 +70,14 @@ impl Function for SetValue {
 /// 番地 `at` の値の語のテクスチャを `object` にする。
 pub(in crate::effect::operation) fn texture(screen: &mut Screen<'_>, this: ComObject, at: usize, object: u32) -> Result<Begun, Halt> {
     let effect = screen.effect(this)?;
-    let Some(slot) = effect.values.write(at..at.saturating_add(1)).and_then(<[u32]>::first_mut) else { return Err(refused(EffectCase::BrokenEffect)) };
-    let held = core::mem::replace(slot, object);
+    let range = at..at.saturating_add(1);
+    let held = effect.values.get(range.clone()).and_then(<[u32]>::first).copied().ok_or(refused(EffectCase::BrokenEffect))?;
+    // 同じテクスチャを置いても、書いたことにしない (CommitChanges は送り直さない)。
     if held == object {
         return Ok(done());
+    }
+    if let Some(slot) = effect.values.write(range).and_then(<[u32]>::first_mut) {
+        *slot = object;
     }
     // 次に呼ぶ順の逆に並べる。
     effect.script.extend((held != 0).then_some(Item::Unhold(held)));

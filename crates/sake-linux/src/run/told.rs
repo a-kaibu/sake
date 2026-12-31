@@ -67,7 +67,7 @@ impl<M: Machine> Processes<M> {
         Ok(match told {
             Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
             Told::Name(process) => self.name(task, process.0),
-            Told::Status(process) => self.line(memories, task, process.0)?,
+            Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
             Told::Maps(process) => self.maps(memories, task, disk, process.0)?,
             Told::Mounts(_, list) => {
@@ -130,23 +130,23 @@ impl<M: Machine> Processes<M> {
     }
 
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
-    pub(super) fn line(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+    pub(super) fn line<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         // (先に終わった長の終了コードは、プロセスが終わるまで親に伝わらない)
-        let ended = |departed: Thread, held: &ProcessState, threads: u64| report(&departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
+        let ended = |departed: Thread, held: &ProcessState, threads: u64| report(disk, &departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
         if process == task.process.number() {
             return match self.leading(task) {
-                Some((view, activity)) => Self::living(memories, &view, activity).map(Some),
+                Some((view, activity)) => Self::living(memories, disk, &view, activity).map(Some),
                 None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
         match self.tasks.get(process) {
             None => Ok(None),
-            Some(Slot::Zombie(zombie)) => Ok(Some(report(&zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
+            Some(Slot::Zombie(zombie)) => Ok(Some(report(disk, &zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
             Some(Slot::Live(table::Process { state: held @ ProcessState { departed: Some(departed), .. }, .. })) => Ok(Some(ended(*departed, held, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (state, entry) = self.tasks.thread(leader).ok_or(crate::end::state("スレッドの無いプロセス"))?;
-                Self::living(memories, &entry.view(state, self.tasks.population(process)), entry.activity()).map(Some)
+                Self::living(memories, disk, &entry.view(state, self.tasks.population(process)), entry.activity()).map(Some)
             }
         }
     }
@@ -187,10 +187,10 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 終わっていないプロセス `task` の一行。
-    pub(super) fn living(memories: &mut Memories<'_, M::Region>, task: &View<'_, M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
+    pub(super) fn living<S: Store>(memories: &mut Memories<'_, M::Region>, disk: &Disk<S>, task: &View<'_, M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
         let memory = memories.of(task.placed.process)?.measures()?;
         let activity = if task.process.job.halted().is_some() { Activity::Stopped } else { activity };
-        Ok(report(task.own, task.process, task.signals, Life::Alive(activity, memory), task.threads))
+        Ok(report(disk, task.own, task.process, task.signals, Life::Alive(activity, memory), task.threads))
     }
 
     /// `placed` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。

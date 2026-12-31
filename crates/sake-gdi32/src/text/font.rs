@@ -18,7 +18,7 @@
 use sake_num::{Absent, OrAbsent};
 use crate::{Life, Object};
 use sake::run::CodePage;
-use super::system::Choice;
+use super::system::{Choice, DialogFace};
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use crate::{Gdi, Hgdi};
@@ -144,7 +144,7 @@ impl Gdi {
         };
         if let Bound::System(face) = font.bound {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
-            font.set_pitch_and_family(super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed));
+            font.set_pitch_and_family(super::system::dialog_pitch(face.choice, code_page, DialogFace { extended: weight.is_some(), fixed }));
         }
         self.insert(Object::Font(Box::new(font), Life::Live))
     }

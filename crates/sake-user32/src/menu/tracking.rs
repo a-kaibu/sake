@@ -13,7 +13,7 @@ use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
-use sake_geom::{Point, Size};
+use sake_geom::{Point, Size, Rect};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_user32_core::popup::{self, Across, Anchor, Down, Gutter, Layout, Row, mnemonic};
@@ -22,9 +22,7 @@ use sake_user32_core::track::{self, Chosen, Effect, Event, Finished, Key, MenuId
 use sake::end::End;
 use sake::run::PopupMenus;
 use sake::win::Reply;
-use sake::win::api::{Api, unsupported};
-use sake::guest::Va;
-use sake::win::args::{Coord, Extent, Flags, Hmenu};
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 
@@ -46,7 +44,8 @@ const WS_SYSMENU: u32 = 0x0008_0000;
 /// WM_LBUTTONDBLCLK。
 const WM_LBUTTONDBLCLK: u32 = 0x0203;
 
-pub static APIS: [Api; 1] = [row!(User32, "TrackPopupMenu", track_popup_menu)];
+mod entry;
+pub use entry::APIS;
 
 const API: &str = "TrackPopupMenu";
 
@@ -114,6 +113,8 @@ pub struct Tracking {
     /// TrackPopupMenu の指した点と揃え方の旗。
     at: (i32, i32),
     flags: u32,
+    /// TrackPopupMenuEx の避ける画面の長方形。
+    exclude: Option<[i32; 4]>,
     /// 開いたポップアップ (浅い方から)。
     popups: Vec<Popup>,
     /// これからすること。
@@ -233,31 +234,6 @@ fn origin(user: &User, hwnd: Hwnd) -> Result<Point<i32>, End> {
     Ok(Point { x: window.window.left, y: window.window.top })
 }
 
-fn track_popup_menu(ctx: &mut Ctx<'_, '_, User>, (Hmenu(menu), Flags(flags), Coord(x), Coord(y), Extent(reserved), hwnd, rect): (Hmenu, Flags, Coord, Coord, Extent, Hwnd, Va)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let user = ctx.dll();
-    if user.popup_menus == PopupMenus::Unsupported {
-        return Err(unsupported(API, User32Case::UndrawnPopupMenu));
-    }
-    let Some(request) = popup::request(flags, Point { x, y }).filter(|_| reserved == 0 && rect.get() == 0) else {
-        return Err(unsupported(API, User32Case::PopupMenuArgument));
-    };
-    if user.menus.get(menu).is_none() {
-        return Err(unsupported(API, User32Case::PopupMenuArgument));
-    }
-    let window = user.window(hwnd.0).ok_or(unsupported(API, User32Case::PopupMenuArgument))?;
-    if window.thread != thread || user.tracking.contains_key(&thread) || user.desktop.capture.is_some() || user.desktop.activation.foreground() != Some(hwnd) {
-        return Err(unsupported(API, User32Case::PopupMenuOwner));
-    }
-    let root = Root::Popup { menu: MenuId(menu), notify: request.notify };
-    let (track, effects) = Track::begin(root, Start::Popup, &Source(&user.menus));
-    let tracking = Tracking { owner: hwnd, track, returning: request.returning, at: (x, y), flags, popups: Vec::new(), queue: effects.into(), finished: Finishing::Open, idled: false, bar: false };
-    let user = ctx.dll_mut();
-    user.tracking.insert(thread, tracking);
-    user.desktop.capture = Some(hwnd);
-    advance(ctx, thread)
-}
-
 /// メニューの行の項目の長方形 (画面の座標、位置の順)。
 fn bar_items(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<(Slot, crate::Rect)>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("メニューの行のウィンドウが無い"))?.window;
@@ -307,7 +283,7 @@ pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart)
     };
     let user = ctx.dll_mut();
     let (track, effects) = Track::begin(Root::Bar { bar, system }, start, &Source(&user.menus));
-    let tracking = Tracking { owner: hwnd, track, returning: false, at, flags: 0, popups: Vec::new(), queue: effects.into(), finished: Finishing::Open, idled: false, bar: true };
+    let tracking = Tracking { owner: hwnd, track, returning: false, at, flags: 0, popups: Vec::new(), queue: effects.into(), finished: Finishing::Open, idled: false, bar: true, exclude: None };
     user.tracking.insert(thread, tracking);
     user.desktop.capture = Some(hwnd);
     advance(ctx, thread)
@@ -409,9 +385,10 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
     };
     let layout = popup_layout(ctx.dll(), pages, menu)?;
     let entry = tracking(ctx.dll(), thread)?;
+    let avoided = entry.popups.is_empty().then_some(entry.exclude).flatten().map(|area| (area, popup::vertical(entry.flags)));
     let anchor = match entry.popups.last() {
         None => match entry.opening() {
-            Opening::Popup { at, flags, .. } => popup::request(flags, Point { x: at.0, y: at.1 }).ok_or(state("追跡の旗が扱えない"))?.anchor,
+            Opening::Popup { at, flags, .. } => popup::request_ex(flags, Point { x: at.0, y: at.1 }).ok_or(state("追跡の旗が扱えない"))?.anchor,
             // 行の項目の下に左をそろえて開く (guest/menubar.golden)。
             Opening::Bar => {
                 let selected = entry.track.bar_slot().ok_or(state("行で選んでいる項目が無い"))?;
@@ -426,7 +403,14 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
             Anchor { at: Layout::beside(popup::on_screen(at, *row)), across: Across::Left, down: Down::Top }
         }
     };
-    let at = match popup::place(anchor, layout.size, screen) {
+    let placed_at = match avoided {
+        None => popup::place(anchor, layout.size, screen),
+        Some(([left, top, right, bottom], vertical)) => {
+            let work = crate::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
+            popup::exclude::place(anchor, layout.size, popup::exclude::Bounds { screen, work_bottom: work.bottom }, (Rect { left, top, right, bottom }, vertical))
+        }
+    };
+    let at = match placed_at {
         Ok(at) => at,
         Err(popup::OffScreen) => return Err(unsupported(API, User32Case::PopupMenuOffScreen)),
     };

@@ -18,6 +18,7 @@ use sake_winapi::guest::Guest;
 use sake_gdiplus_rules::brush::{Brush, Hatch, Texture};
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::matrix::Matrix;
+use sake_gdiplus_rules::paint::gouraud::Gouraud;
 use sake_gdiplus_rules::paint::radial::Radial;
 use sake_gdiplus_rules::ramp::Ramp;
 use sake_gdiplus_rules::warp::Warp;
@@ -70,6 +71,8 @@ pub(super) enum Ink {
     Image(Placed),
     /// 一色に囲まれた道のグラデーション。
     Radial(Radial),
+    /// 点ごとに色の違う道のグラデーション。
+    Gouraud(Gouraud),
     /// 色を決められない筆。塗りは GenericError で終わる。
     Void,
 }
@@ -101,10 +104,13 @@ impl Ink {
                 Ok(Ink::Turned(Turned { plane, picture, warp }))
             }
             Brush::Line(line) => Ok(Ramp::of(line, dots).map(Ink::Ramp).absent(Absent::Declined, Ink::Void)),
-            Brush::PathGradient(gradient) => match Radial::new(gradient) {
-                Some(radial) if !gamma && dots.equals(Real::ONE) => Ok(Ink::Radial(radial)),
-                _ => Err(Halt::Refused(GdiplusCase::PathGradientFill.into())),
-            },
+            Brush::PathGradient(gradient) => {
+                let found = Radial::new(gradient).map(Ink::Radial).or_else(|| Gouraud::new(gradient).map(Ink::Gouraud));
+                match found {
+                    Some(ink) if !gamma && dots.equals(Real::ONE) => Ok(ink),
+                    _ => Err(Halt::Refused(GdiplusCase::PathGradientFill.into())),
+                }
+            }
         }
     }
 
@@ -127,6 +133,7 @@ impl Ink {
             Ink::Ramp(ramp) => Ok(ramp.line(y, columns)),
             Ink::Image(placed) => placed.line(memory, y, columns),
             Ink::Radial(radial) => Ok(columns.map(|x| radial.at(Point { x, y })).collect()),
+            Ink::Gouraud(gouraud) => Ok(gouraud.row(y, columns)),
             Ink::Void => Ok(columns.map(|_| 0).collect()),
         }
     }

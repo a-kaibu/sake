@@ -1,6 +1,11 @@
 use super::paint::erase;
 use sake_geom::Size;
 use super::{Band, Change, Notice, Placed, Rebar, Step, Styles, added, auto_break, child_size, client_width, framed, height, height_change, information, outer_height, outer_size, placing, rows, style, tall};
+use super::etched;
+use super::{Hit, hit, mouse};
+use sake_geom::Point;
+use super::{Drawing, custom_draw, released_capture};
+use proptest::prelude::*;
 use sake_geom::Rect;
 
 fn held(widths: &[i32], version6: bool) -> Rebar {
@@ -34,6 +39,11 @@ fn notices_carry_the_band_and_its_rectangles() {
     let placed = Placed { row: 0, band: Rect { left: 2, top: 0, right: 75, bottom: 22 }, child: Rect { left: 2, top: 0, right: 71, bottom: 22 } };
     assert_eq!(child_size(notice, 1, &placed), [7, 0, 0xFFFF_FCB9, 1, 0, 2, 0, 71, 22, 2, 0, 75, 22]);
     assert_eq!(height_change(notice), [7, 0, 0xFFFF_FCC1]);
+    assert_eq!(released_capture(notice), [7, 0, 0xFFFF_FFF0]);
+    let found = Hit { item: 1, code: 3 };
+    assert_eq!(mouse(notice, found, Point { x: 4, y: -1 }), [7, 0, 0xFFFF_FFF2, 1, 0, 4, u32::MAX, 3]);
+    let drawing = Drawing { stage: 3, dc: 5, rect: [1, 2, 3, 4] };
+    assert_eq!(custom_draw(notice, drawing), [7, 0, 0xFFFF_FFF4, 3, 5, 1, 2, 3, 4, 0, 0, 0]);
     let band = Band { child: 9, style: 0x100, width: 69, wanted: 69, height: 22 };
     assert_eq!(auto_break(notice, 1, &band), [7, 0, 0xFFFF_FCAB, 1, 0, 0, 1, 0x100, 1]);
     assert_eq!(placing(Rect { left: 2, top: 0, right: 71, bottom: 22 }), [2, 0, 69, 22]);
@@ -136,6 +146,34 @@ proptest::proptest! {
             for fill in fills {
                 proptest::prop_assert!(fill.rect.right <= width.saturating_add(4) && fill.rect.bottom <= bottom.saturating_add(2));
             }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    #[test]
+    fn the_border_stays_inside_the_window(width in 4i32..2000, height in 4i32..2000) {
+        let window = Rect { left: 10, top: 20, right: 10_i32.saturating_add(width), bottom: 20_i32.saturating_add(height) };
+        prop_assert!(etched(window, 0x5600_0649).is_none());
+        for fill in etched(window, 0x5680_0649).unwrap() {
+            let inside = fill.rect.left >= 0 && fill.rect.top >= 0 && fill.rect.right <= width && fill.rect.bottom <= height;
+            prop_assert!(inside);
+        }
+    }
+
+    #[test]
+    fn a_hit_names_a_band_that_holds_the_point(widths in prop::collection::vec(1i32..80, 0..5), width in 0i32..300, x in -5i32..320, y in -5i32..80) {
+        let bar = held(&widths, false);
+        let placed = bar.place(width);
+        let found = hit(&placed, Point { x, y });
+        if found.code == 1 {
+            prop_assert_eq!(found.item, u32::MAX);
+        } else {
+            let band = placed[usize::try_from(found.item).unwrap()].band;
+            let inside = y >= band.top && y <= band.bottom && x >= 0 && x <= band.right;
+            prop_assert!(inside);
         }
     }
 }

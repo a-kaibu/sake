@@ -1,6 +1,6 @@
 //! IXAudio2 の方法のうち、声を作らないもの (参照・知らせの受け手・止める・まとめた変更・測った値)。
 
-use super::args::{EngineRef, ListenerRef, OperationArg};
+use sake_xaudio2_core::args::{EngineRef, ListenerRef, OperationArg};
 use sake::win::args::ComObject;
 use std::num::NonZeroU32;
 

@@ -28,7 +28,7 @@ use sake::win::error::WinError;
 use crate::text::bytecode::Ppem;
 use crate::{Gdi, Hgdi, Object};
 use sake::win::kernel32::codepage::cp932::is_lead;
-use sake_kernel32::codepage::drawn_japanese;
+use sake_kernel32_core::codepage::drawn_japanese;
 use sake::win::kernel32::codepage::wide;
 
 /// 文字の幅の関数。

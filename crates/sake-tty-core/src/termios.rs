@@ -52,6 +52,8 @@ impl Local {
     pub const ECHO_PRINT: u32 = 0o2000;
     /// `ECHOKE`。
     pub const ECHO_KILL_ERASE: u32 = 0o4000;
+    /// `TOSTOP`: 後ろのグループの書きを止める。
+    pub const STOP_BACKGROUND_WRITES: u32 = 0o400;
     /// `IEXTEN`。
     pub const EXTENDED: u32 = 0o100_000;
 }
