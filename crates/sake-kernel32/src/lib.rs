@@ -85,7 +85,7 @@ pub mod language;
 mod longname;
 mod lookup;
 mod machine;
-pub use machine::NAME as COMPUTER_NAME;
+pub use sake_kernel32_core::machine::NAME as COMPUTER_NAME;
 mod memory;
 pub mod memstatus;
 mod message;

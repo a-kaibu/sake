@@ -16,6 +16,7 @@ pub mod console;
 pub mod counts;
 pub mod ctype;
 pub mod locale;
+pub mod machine;
 pub mod boundary;
 pub mod cases;
 pub mod clock;

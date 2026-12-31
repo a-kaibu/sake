@@ -1,9 +1,6 @@
 //! GetVersionExA の OSVERSIONINFOEXA の後ろの欄 (`ex_tail`) の値と、二つの文字の幅の構造の大きさ (`Form::tail`)。Windows 実機との照合は guest/versionex.c の縦断試験。
 
-use crate::version::NARROW;
-use crate::version::Tail;
-use crate::version::WIDE;
-use crate::version::ex_tail;
+use super::{NARROW, Tail, WIDE, ex_tail};
 
 /// サービスパック 0.0、wSuiteMask 0x300、wProductType 1、wReserved 0。
 #[kani::proof]
