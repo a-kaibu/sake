@@ -33,10 +33,7 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetMenu", pure(rects) windowrects::get_menu, crate::frame::FirstUse::SIZED),
 ];
 
-/// WS_CLIPSIBLINGS。
-pub(super) const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
-/// WS_CLIPCHILDREN。
-pub(super) const WS_CLIPCHILDREN: u32 = 0x0200_0000;
+pub(super) use sake_user32_core::styles::{WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
 pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;

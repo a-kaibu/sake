@@ -51,7 +51,7 @@ proptest! {
 
     #[test]
     fn a_tab_body_is_inside(rect in rects(), font: i32, row: i32) {
-        let body = TabBody { edge: 4, font, row }.inside(rect);
+        let body = TabBody { font, row }.inside(rect);
         prop_assert_eq!([body.left.wrapping_sub(rect.left), rect.right.wrapping_sub(body.right), rect.bottom.wrapping_sub(body.bottom)], [4; 3]);
         prop_assert_eq!(body.top.wrapping_sub(rect.top), font.wrapping_add(row));
     }

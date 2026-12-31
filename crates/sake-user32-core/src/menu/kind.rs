@@ -20,6 +20,8 @@ pub const MFT_RIGHTORDER: u32 = 0x2000;
 pub const MFT_RIGHTJUSTIFY: u32 = 0x4000;
 /// 項目の種類の全て。
 pub const KINDS: u32 = MFT_BITMAP | MFT_MENUBARBREAK | MFT_MENUBREAK | MFT_OWNERDRAW | MFT_RADIOCHECK | MFT_SEPARATOR | MFT_RIGHTORDER | MFT_RIGHTJUSTIFY;
+/// 最上段の行に並べ方を測っていない項目の種類。
+pub const UNLAID_KINDS: u32 = KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY);
 /// 項目の状態 (MFS_*) の、灰色。
 pub const MFS_GRAYED: u32 = 0x0001;
 /// 項目の状態の、選べないもの。

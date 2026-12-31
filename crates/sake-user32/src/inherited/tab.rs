@@ -61,8 +61,6 @@ const TCIF_PARAM: u32 = 0x0008;
 const ITEM_WORDS: usize = 7;
 /// 見出しの無いか、範囲の外の答え。
 const NONE: u32 = u32::MAX;
-/// 中身と縁の間と、見出しの行の tmHeight の他の高さ。
-const EDGE: i32 = 4;
 const ROW_EXTRA: i32 = 9;
 
 /// WS_CLIPSIBLINGS。
@@ -81,7 +79,7 @@ const TCS_OWNERDRAWFIXED: u32 = 0x2000;
 #[must_use]
 pub(super) const fn inner(rect: [i32; 4], height: i32, row: i32) -> [i32; 4] {
     let [left, top, right, bottom] = rect;
-    let body = sake_user32_core::shapes::TabBody { edge: EDGE, font: height, row }.inside(sake_geom::Rect { left, top, right, bottom });
+    let body = sake_user32_core::shapes::TabBody { font: height, row }.inside(sake_geom::Rect { left, top, right, bottom });
     [body.left, body.top, body.right, body.bottom]
 }
 

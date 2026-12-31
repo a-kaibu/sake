@@ -87,11 +87,12 @@ pub fn backwards(at: Point<i32>) -> Point<i64> {
     Point { x: i64::from(at.x).saturating_neg(), y: i64::from(at.y).saturating_neg() }
 }
 
+/// タブの左右と下の、中身と縁の間。
+pub const TAB_EDGE: i32 = 4;
+
 /// タブの中身の余白。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TabBody {
-    /// 左右と下の余白。
-    pub edge: i32,
     /// フォントの高さ。
     pub font: i32,
     /// 見出しの行の他の高さ。
@@ -102,9 +103,9 @@ impl TabBody {
     /// タブの長方形の中身。
     ///
     /// # 契約
-    /// - 後: 左右と下を `edge`、上を `font` + `row` だけ縮める (32 ビットで回る) @test(a_tab_body_is_inside)
+    /// - 後: 左右と下を [`TAB_EDGE`]、上を `font` + `row` だけ縮める (32 ビットで回る) @test(a_tab_body_is_inside)
     #[must_use]
     pub const fn inside(self, Rect { left, top, right, bottom }: Rect<i32>) -> Rect<i32> {
-        Rect { left: left.wrapping_add(self.edge), top: top.wrapping_add(self.font).wrapping_add(self.row), right: right.wrapping_sub(self.edge), bottom: bottom.wrapping_sub(self.edge) }
+        Rect { left: left.wrapping_add(TAB_EDGE), top: top.wrapping_add(self.font).wrapping_add(self.row), right: right.wrapping_sub(TAB_EDGE), bottom: bottom.wrapping_sub(TAB_EDGE) }
     }
 }

@@ -37,7 +37,7 @@ use crate::frame::FirstUse;
 pub(crate) use sake_user32_core::menu::item;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
-use self::item::{KINDS, MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY};
+use self::item::{MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY, UNLAID_KINDS};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use sake::end::End;
@@ -46,9 +46,6 @@ use sake::win::api::{Api, At, unsupported};
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake::win::{Reply, access_violation};
-
-/// 最上段の行に並べ方を測っていない項目の種類。
-const UNLAID_KINDS: u32 = KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY);
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
 pub(super) const LAYOUT: &str = "DefWindowProcA";
