@@ -86,7 +86,7 @@ proptest! {
     }
 
     #[test]
-    fn prop_certification_and_speakers_are_reported(value in any::<u32>()) {
+    fn prop_certification_and_speakers_are_reported(value in prop_oneof![any::<u32>(), 0..12u32, (0..200u32, 0..12u32).prop_map(|(angle, config)| angle << 16 | config)]) {
         let mut all = objects(Stage::Ready);
         let mut memory = memory();
         prop_assert_eq!(verify_certification(view(&mut memory, &mut all), (ComObject(DEVICE), Va::new(OUT))).unwrap().value, DS_OK);
@@ -97,6 +97,7 @@ proptest! {
         let [config]: [u32; 1] = Guest::sole(&mut memory).words(Va::new(OUT)).unwrap();
         prop_assert_eq!(config, 0x0014_0004);
         let set = set_speaker_config(view(&mut memory, &mut all), (ComObject(DEVICE), Number(value))).unwrap();
-        prop_assert_eq!(set.value, if value == 0 { DS_OK } else { E_INVALIDARG });
+        let taken = value <= 9 || (value & 0xffff == 4 && (5..=180).contains(&(value >> 16)));
+        prop_assert_eq!(set.value, if taken { DS_OK } else { E_INVALIDARG });
     }
 }

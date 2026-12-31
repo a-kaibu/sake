@@ -170,6 +170,37 @@ impl Animation {
         self.listed.as_deref()
     }
 
+    /// 塊の読み手の元になる区画の並び。OnLoad は作成で読んだもの、OnDemand は通り過ぎたもの。OnLoad で終わりまで調べていなければ無い。
+    ///
+    /// # 契約
+    /// - 後: 並び @test(sake::guests wicgifdemand::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn parts(&self) -> Option<Vec<&Listed>> {
+        if self.loading {
+            return self.listed().map(|listed| listed.iter().collect());
+        }
+        Some(core::iter::once(&self.found).chain(&self.later).flat_map(|found| &found.blocks).collect())
+    }
+
+    /// 番目 `index` の区画。
+    ///
+    /// # 契約
+    /// - 後: [`Animation::parts`] の番目 @test(sake_windowscodecs_core::metadata::fetching::tests::a_fetched_block_is_remembered)
+    #[must_use]
+    pub(crate) fn part(&self, index: u32) -> Option<&Listed> {
+        let index = usize::try_from(index).ok()?;
+        self.parts()?.get(index).copied()
+    }
+
+    /// 番目 `index` の、通り過ぎた区画。
+    ///
+    /// # 契約
+    /// - 後: OnDemand の番目 @test(sake_windowscodecs_core::metadata::fetching::tests::a_fetched_block_is_remembered)
+    pub(crate) fn part_mut(&mut self, index: u32) -> Option<&mut Listed> {
+        let index = usize::try_from(index).ok()?;
+        core::iter::once(&mut self.found).chain(&mut self.later).flat_map(|found| &mut found.blocks).nth(index)
+    }
+
     /// 知っている絵の数。
     ///
     /// # 契約

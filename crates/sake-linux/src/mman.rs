@@ -28,8 +28,9 @@ mod map;
 mod listed;
 mod request;
 mod place;
+mod refresh;
 
-pub use self::request::{Direction, Failure, FileMap, Mapping, Waits};
+pub use self::request::{Direction, Failure, FileMap, Mapping, Source, Waits};
 
 /// 上から下へ探すときの、最も低い番地。
 const SEARCH_LOWEST: u64 = PAGE_BYTES;
@@ -55,7 +56,7 @@ const ERRORS: u64 = u64::MAX - 4095;
 
 /// mmap・mprotect の権限の旗。
 const PROT_READ: u32 = 1;
-const PROT_WRITE: u32 = 2;
+pub(crate) const PROT_WRITE: u32 = 2;
 const PROT_EXEC: u32 = 4;
 /// 原子的な操作に使う印 (x86 でも Arm64 でも意味が無い)。
 const PROT_SEM: u32 = 8;

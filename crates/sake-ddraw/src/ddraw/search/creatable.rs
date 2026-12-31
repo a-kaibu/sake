@@ -1,6 +1,8 @@
 //! EnumSurfaces が作れる面を挙げるときの形式と記述。
 
 use super::*;
+use sake_raster::geom::Size;
+use sake::win::step::ended;
 
 /// 列挙を始めたときに並べた面: 番地と作った順の番号 ([`crate::ddraw::Object::serial`])。
 ///
@@ -129,7 +131,7 @@ impl Creatable {
     /// - 後: CreateSurface の断る記述なら `None`。作れれば、作った面の記述。ビデオメモリの面の行の幅の欄は 0 で、テクスチャの段と、形式の大きさの欄があれば DDSD_FVF の旗は指定のまま @test(sake::guests ddsearch::the_default_host_matches_windows)
     pub(in crate::ddraw) fn offered(&self, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
         let Ok(plan) = plan(self.version, desc, self.exclusive) else { return Ok(None) };
-        let plane = root_plane((self.width, self.height), &plan)?;
+        let plane = root_plane(Size { width: self.width, height: self.height }, &plan).map_err(|halt| ended("IDirectDraw7::EnumSurfaces", halt))?;
         let form: DescForm = self.version.surface().form();
         let made = Surface::new(Owner::borrowed(self.this), plan.traits(), plane, None, self.version.surface());
         // 実機: DDSURFACEDESC でも、深度の面を DDSURFACEDESC2 のように形式で述べる。

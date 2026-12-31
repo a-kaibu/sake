@@ -133,6 +133,11 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             }
         }
         Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
+        Effect::Unmoved(hwnd) => {
+            if let Some(window) = user.window(hwnd.0).map(|window| window.window) {
+                user.placing.insert(hwnd, window);
+            }
+        }
         Effect::Grown { hwnd, before } => {
             let client = user.window(hwnd.0).ok_or(state("広げたウィンドウが無い"))?.client();
             grow::grown(user.paints.get_mut(hwnd).ok_or(state("広げたウィンドウが無い"))?, client, before);

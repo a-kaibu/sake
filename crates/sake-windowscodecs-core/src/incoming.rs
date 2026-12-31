@@ -25,7 +25,7 @@ pub mod sniffing;
 pub mod xmp;
 #[cfg(test)]
 mod tests;
-mod asking;
+pub(crate) mod asking;
 mod calls;
 mod opening;
 mod outcome;

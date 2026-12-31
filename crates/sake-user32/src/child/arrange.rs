@@ -18,12 +18,17 @@ use super::super::{Family, Hwnd, Role};
 pub(crate) use sake_user32_core::order::Arrangement;
 use sake_user32_core::order::{self, apart, covers, move_to, there};
 use super::shift::WM_CHILDACTIVATE;
+use crate::menu::set::Reframe;
 use super::{Spot, spot};
 
 /// WS_CLIPCHILDREN。
 const WS_CLIPCHILDREN: u32 = 0x0200_0000;
 /// 隠れた親の中の、位置も大きさも変わらない WM_WINDOWPOSCHANGED に足される旗 (SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE)。
 const UNMOVED: u32 = 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
+
+/// 隠れた親の中の子の、枠だけを変え直す SetWindowPos (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) の
+/// 列の形 (guest/exedge.golden)。
+const REFRAME: Reframe = Reframe { requested: 0x37, after: 0, calc: 0x183F, placed: 0x3F, cleared: false };
 
 /// 兄弟の並びの中の行き先。
 pub type Slot = order::Slot<Hwnd>;
@@ -103,7 +108,7 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
 ///
 /// # 契約
 /// - 拒む: [`arrangement`] に無い形、ゲストのクラスでないウィンドウ、見える親の中の測っていない形なら `End`
-/// - 後: 送る段 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests defer::the_default_host_matches_windows)
+/// - 後: 送る段。隠れた親の中のゲストのクラスの子の、枠だけを変え直す形は [`REFRAME`] の列 @test(sake::guests exedge::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests defer::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Vec<Step>, End>)]
 pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Vec<Step>, End> {
     const API: &str = "SetWindowPos";
@@ -111,6 +116,9 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let [after, x, y, cx, cy, flags] = request;
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
+    if after == 0 && flags == REFRAME.requested && user.roles.of(hwnd).guest_class() && !user.windows.shown(parent) {
+        return crate::menu::set::frame_steps(ctx, hwnd, REFRAME);
+    }
     // 子のダイアログは、HWND_TOP への置き直し (プロパティシートのページ、guest/sheetpage.golden) と並べ替え (guest/sheetapply.golden) だけを受ける。
     let Some(asked) = arrangement(order::Asked { after, flags }).filter(|asked| user.roles.of(hwnd).guest_class() || matches!(user.roles.of(hwnd), Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;

@@ -187,6 +187,9 @@ impl Block {
         if step.index.is_some() {
             return Err(Miss::Argument);
         }
+        if let Some(index) = self.unread {
+            return Err(Miss::Unread(index));
+        }
         let value = self.value(&step.word, ansi)?;
         match (value, place) {
             (Value::Block(inner), Place::Entry(at) | Place::Directory(at, _)) => Ok(Found::Block(inner.place(at))),

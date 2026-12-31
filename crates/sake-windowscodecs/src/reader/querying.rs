@@ -12,6 +12,9 @@ use super::{MetaReader, placed, stirred};
 use crate::Windowscodecs;
 use crate::loads;
 use crate::needs;
+use sake::win::Reply;
+use sake::win::callback::Callback;
+use super::demanding::{Met, delivered, met};
 use crate::objects::{Face, Halt, Object, carried, made, retain, shown};
 
 /// 呼んだ方法の名前。
@@ -22,7 +25,7 @@ pub(super) fn querying<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a>
     let process = ctx.process();
     let ansi = needs::narrowing(ctx);
     let (windowscodecs, _, _, env) = ctx.layers();
-    State { objects: &windowscodecs.objects, ansi, guest: Guest::new(env, process) }
+    State { objects: &mut windowscodecs.objects, ansi, guest: Guest::new(env, process) }
 }
 
 /// 塊の新しい読み手を作り、その IUnknown のポインタを返す。
@@ -52,15 +55,23 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             loads::photo(ctx)?;
             Supplied::Loaded
         }
+        Wanted::Fetch(_) => return Err(state("塊を読む頼みは呼び出しになる").into()),
     })
 }
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
-        carried(supplied(ctx, self), keep)
+        match self {
+            Wanted::Fetch(demand) => match met(ctx, demand) {
+                Ok(Met::Now(delivered)) => Ok(Carried::Now(Supplied::Fetched(delivered), keep)),
+                Ok(Met::Call { target, args }) => Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() }))),
+                Err(halt) => carried(Err(halt), keep),
+            },
+            wanted @ (Wanted::Stir { .. } | Wanted::Place(_) | Wanted::LoadReader { .. } | Wanted::Inner(_) | Wanted::Automation | Wanted::Photo) => carried(supplied(ctx, wanted), keep),
+        }
     }
 
-    fn received(_: Arrived<'_>) -> Result<Supplied, End> {
-        Err(state("名前の問い合わせは後から届かない"))
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        Ok(Supplied::Fetched(delivered(arrived)?))
     }
 }

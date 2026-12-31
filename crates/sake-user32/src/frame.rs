@@ -336,7 +336,7 @@ pub use self::era::{Borders, FrameEra};
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
-pub(crate) use self::screen::{measured_metric, on_screen};
+pub(crate) use self::screen::{measured_metric, min_max_within, on_screen};
 mod tool;
 pub use self::tool::{modal_window, tool_window};
 mod styles;
