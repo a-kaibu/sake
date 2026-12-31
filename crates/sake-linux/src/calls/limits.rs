@@ -39,7 +39,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 読めない番地なら EFAULT、他は [`sake_linux_core::limits::Limits::set`] の理由
     /// - 後: 資源の上限は読んだ値 @test(sake-linux::native processes_behave_like_linux)
     pub(super) fn set_limit(&mut self, resource: u32, at: u64) -> Result<u64, Failure> {
-        let word = usize::from(self.abi.word());
+        let word = self.abi.word();
         let bytes = self.read_all(at, word.saturating_mul(2))?;
         let none = self.abi.width().last().get();
         let words: Vec<u64> = self.abi.decode(&bytes).into_iter().map(|value| if value == none { UNLIMITED } else { value }).collect();
