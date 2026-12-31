@@ -71,7 +71,7 @@ static void edge(HDC dc, int field, WORD value) {
 static void edges(HDC dc) {
     static const WORD flags[] = {2, 3, 5, 6, 7, 8, 0xFFFF};
     static const WORD illuminants[] = {8, 9, 0xFFFF};
-    static const WORD gammas[] = {0, 1, 2499, 2500, 65000, 65001, 0xFFFF};
+    static const WORD gammas[] = {0, 1, 1343, 1344, 2499, 2500, 65000, 65001, 0xFFFF};
     static const WORD blacks[] = {4000, 4001, 0xFFFF};
     static const WORD whites[] = {0, 5999, 6000, 10000, 10001};
     static const WORD levels[] = {100, 101, (WORD)-100, (WORD)-101};
@@ -83,7 +83,7 @@ static void edges(HDC dc) {
         edge(dc, 2, illuminants[i]);
     }
     for (field = 3; field <= 5; field++) {
-        for (i = 0; i < 7; i++) {
+        for (i = 0; i < 9; i++) {
             edge(dc, field, gammas[i]);
         }
     }
@@ -98,35 +98,6 @@ static void edges(HDC dc) {
             edge(dc, field, levels[i]);
         }
     }
-}
-
-/* 欄ごとに 0 から 0xFFFF までの全部の値を試し、受ける・受けないが替わる値と、読み戻しが値と違う数を書く。 */
-static void sweep(HDC dc) {
-    int field;
-    for (field = 0; field < 12; field++) {
-        DWORD value, changed = 0;
-        int before = -1;
-        line("sweep", (DWORD)field);
-        for (value = 0; value <= 0xFFFFu; value++) {
-            COLORADJUSTMENT probed = neutral, read = neutral;
-            int taken;
-            ((WORD *)&probed)[field] = (WORD)value;
-            SetColorAdjustment(dc, &neutral);
-            taken = SetColorAdjustment(dc, &probed) != 0;
-            if (taken != before) {
-                line(taken ? " from.taken" : " from.refused", value);
-                before = taken;
-            }
-            if (taken) {
-                GetColorAdjustment(dc, &read);
-                if (((WORD *)&read)[field] != (WORD)value) {
-                    changed++;
-                }
-            }
-        }
-        line(" changed", changed);
-    }
-    SetColorAdjustment(dc, &neutral);
 }
 
 static void all(HDC dc) {
@@ -231,8 +202,6 @@ void entry(void) {
     all(dc);
     put("== edges\r\n");
     edges(dc);
-    put("== sweep\r\n");
-    sweep(dc);
     put("== screen\r\n");
     all(GetDC(NULL));
     put("== null\r\n");

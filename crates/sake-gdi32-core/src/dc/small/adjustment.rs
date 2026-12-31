@@ -1,5 +1,5 @@
-//! `COLORADJUSTMENT` の 24 バイトと、受ける値の範囲。範囲は CI の Windows で全部の欄の全部の値を試した
-//! (guest/smalldc.golden の sweep)。
+//! `COLORADJUSTMENT` の 24 バイトと、受ける値の範囲。範囲は CI の Windows で全部の欄の 0 から 0xFFFF までの値を
+//! 一度試して決め (Actions の run 52990978179)、境目の値を guest/smalldc.golden に残す。
 
 use sake_save::Save;
 
