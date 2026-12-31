@@ -11,6 +11,7 @@ use sake_variant::{Halves, Refused, figure, show};
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
 use sake_winapi::error::WinError;
+use sake_winapi::portable::WordOut;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
@@ -28,10 +29,10 @@ mod tests;
 const GENITIVE: u32 = 0x1000_0000;
 
 /// 綴り `text` の新しい BSTR を、置き場所 `to` へ置く。
-fn place(machine: &mut dyn Blocks, text: &str, to: Va) -> Result<u32, Fail> {
+fn place(machine: &mut dyn Blocks, text: &str, to: WordOut) -> Result<u32, Fail> {
     let bytes: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let string = made(machine, &bytes)?;
-    guest(machine).write(to, &string.to_le_bytes())?;
+    guest(machine).write(to.at(), &to.encoded(string))?;
     Ok(S_OK)
 }
 
@@ -43,12 +44,12 @@ fn place(machine: &mut dyn Blocks, text: &str, to: Va) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 読めない中身と、触れられない番地。
-pub fn var_bstr_cat(Speaking { machine, .. }: Speaking<'_>, (left, right, to): (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_bstr_cat(Speaking { machine, .. }: Speaking<'_>, (left, right, to): (Va, Va, WordOut)) -> Result<Answer, Halt> {
     let done = (|| {
         let mut joined = contents(machine, left)?;
         joined.extend(contents(machine, right)?);
         let string = made(machine, &joined)?;
-        guest(machine).write(to, &string.to_le_bytes())?;
+        guest(machine).write(to.at(), &to.encoded(string))?;
         Ok(S_OK)
     })();
     settled(done)
@@ -62,8 +63,8 @@ pub fn var_bstr_cat(Speaking { machine, .. }: Speaking<'_>, (left, right, to): (
 /// # Errors
 ///
 /// 触れられない番地。
-pub fn var_bstr_from_bool(Speaking { machine, .. }: Speaking<'_>, (value, _, _, to): (VariantBool, LocaleNumber, Flags, Va)) -> Result<Answer, Halt> {
-    if to.get() == 0 {
+pub fn var_bstr_from_bool(Speaking { machine, .. }: Speaking<'_>, (value, _, _, to): (VariantBool, LocaleNumber, Flags, WordOut)) -> Result<Answer, Halt> {
+    if to.at().get() == 0 {
         return Ok(Answer::new(E_INVALIDARG));
     }
     settled(place(machine, figure::truth(value.0), to))
@@ -84,7 +85,7 @@ pub fn var_bstr_from_r8(Speaking { machine, default }: Speaking<'_>, (low, high,
     if flags.0 & GENITIVE != 0 {
         return Err(Halt::Refused(Oleaut32Case::GenitiveFlag.into()));
     }
-    settled(place(machine, &figure::styled(&show::real(value, Precise::Fifteen), locale, flags.0), to))
+    settled(place(machine, &figure::styled(&show::real(value, Precise::Fifteen), locale, flags.0), WordOut::narrow(to)))
 }
 
 /// `VarParseNumFromStr(文字列, ロケール, 旗, NUMPARSE, 桁の入れ物)`。

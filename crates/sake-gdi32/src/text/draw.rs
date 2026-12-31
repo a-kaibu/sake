@@ -25,7 +25,7 @@ use crate::surface::{Area, Depth, Region, Rgb};
 use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
-use super::widths::is_no_dc;
+use sake_gdi32_core::lettering::is_no_dc;
 use super::rasters::raster_of;
 use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};

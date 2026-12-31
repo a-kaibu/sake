@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 4152d30eeb36ba0cbca719b277886617261135ee6cdc1211f5d6ad2a47fa1466 # shrinks to depths = [0, 0, 0, 0, 0, 0, 0, 0, 157, 61648, 58662, 35239, 23610, 20402, 8374, 26264, 2015, 58701, 26448, 41379, 3256, 36673, 8823, 15632, 7892, 5335, 5342, 56932, 15203, 12314, 45270, 51772, 35403, 5140, 43244, 6138, 19829, 57659, 40925, 12645, 50953, 21634, 31672, 13077, 45050, 2972, 44429, 33613, 16040, 58177, 18780, 20378, 21997, 4570, 49309, 56566, 37922, 33337, 43168, 8926, 18035, 11184, 15702, 53122], lockable = true

@@ -117,7 +117,7 @@ proptest! {
         let Ok(page) = made else { return Err(TestCaseError::fail("作れない")) };
         let copy = page.saturating_add(8);
         let call = release_call(world.view(), copy);
-        prop_assert_eq!(call.map(|invoke| (invoke.target, invoke.args.last().cloned())), Ok((CALLBACK, Some(Argument::Value(copy)))));
+        prop_assert_eq!(call.map(|invoke| invoke.map(|invoke| (invoke.target, invoke.args.last().cloned()))), Ok(Some((CALLBACK, Some(Argument::Value(copy))))));
         let Ok(blocks) = forget(world.view(), page) else { return Err(TestCaseError::fail("片付けられない")) };
         let mut blocks = blocks;
         blocks.sort_unstable();

@@ -11,7 +11,7 @@ use sake_num::{Absent, Clamped, OrAbsent};
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
 use sake::win::args::{DataLength, Extent, Hdc, Number};
-use sake_font::{bytecode, cleartype, strike};
+use sake_font::{cleartype, strike};
 pub mod fontfile;
 pub(crate) mod outlinetm;
 pub(crate) mod draw;
@@ -40,6 +40,7 @@ use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
 use sake_gdi32_core::typeface::wire;
+use sake_gdi32_core::fonted;
 use sake_gdi32_core::typeface::encoding;
 pub mod measured;
 pub(super) use sake_gdi32_core::typeface::metrics;
@@ -117,17 +118,7 @@ impl TextDc {
 /// # 契約
 /// - 後: メモリのフォントに対応づいていれば参照、なければ (NULL の DC も) `None` @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn memfont_of(gdi: &Gdi, dc: TextDc) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
-    let dc = dc.handle();
-    if dc == 0 {
-        return None;
-    }
-    let state = gdi.dc_ref(Hgdi(dc))?;
-    let object = gdi.get(state.font.handle())?;
-    let super::Object::Font(logical, super::Life::Live) = object else {
-        return None;
-    };
-    let ttf = gdi.registered(logical.bound_memfont_id()?)?;
-    Some((ttf, logical))
+    fonted::memfont(gdi, dc.handle())
 }
 
 /// DC に選んだフォントが機械のフォントの面に結ぶなら、(面と論理フォント)。
@@ -135,18 +126,7 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: TextDc) -> Option<(&super::text::ttf::Tt
 /// # 契約
 /// - 後: 機械のフォントの面に結ぶ生きたフォントなら面と論理フォント、なければ (NULL の DC も) `None` @test(sake::guests sysfont::the_default_host_matches_windows)
 pub(super) fn sysfont_of(gdi: &Gdi, dc: TextDc) -> Option<(system::SystemFace, &font::Font)> {
-    let dc = dc.handle();
-    if dc == 0 {
-        return None;
-    }
-    let state = gdi.dc_ref(Hgdi(dc))?;
-    let super::Object::Font(logical, super::Life::Live) = gdi.get(state.font.handle())? else {
-        return None;
-    };
-    match logical.bound {
-        font::Bound::System(face) => Some((face, logical)),
-        font::Bound::Nothing | font::Bound::Raster | font::Bound::Memory(_) => None,
-    }
+    fonted::system_face(gdi, dc.handle())
 }
 
 /// DC に選んだフォントがビットマップの書体 ([`sansserif`]) に結ぶなら、その論理フォント。
@@ -162,18 +142,6 @@ fn sans_serif_of(gdi: &Gdi, dc: u32) -> Option<&font::Font> {
     match gdi.get(gdi.dc_ref(Hgdi(dc))?.font.handle())? {
         super::Object::Font(logical, super::Life::Live) if logical.bound == font::Bound::Raster => Some(logical),
         super::Object::Dc(_) | super::Object::Bitmap(..) | super::Object::Brush(_) | super::Object::Palette(..) | super::Object::Pen(..) | super::Object::Font(..) | super::Object::ColorSpace(..) | super::Object::Region(_) | super::Object::MetaDc(_) | super::Object::Metafile(_) => None,
-    }
-}
-
-/// `dc` に選んだ機械のフォントのうち、寸法も表もその面から引けるもの。
-///
-/// # 契約
-/// - 拒む: 寸法と表が別の書体 (Tahoma) の MS Shell Dlg 2 なら `End`
-/// - 後: 機械のフォントなら面と論理フォント、他のフォントなら `None` @test(sake::guests textwide::the_default_host_matches_windows)
-pub(super) fn own_face_of<'a>(gdi: &'a Gdi, api: &'static str, dc: TextDc) -> Result<Option<(system::SystemFace, &'a font::Font)>, End> {
-    match sysfont_of(gdi, dc) {
-        Some((face, _)) if face.choice == system::Choice::Shell => Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
-        found => Ok(found),
     }
 }
 
@@ -209,13 +177,7 @@ fn is_stock(gdi: &Gdi, dc: TextDc) -> bool {
 
 /// メモリフォントの計測を止めた理由を API の拒否にする。
 fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
-    match error {
-        metrics::MemfontError::NonAscii => unsupported(api, Gdi32Case::NonAsciiCharacter),
-        metrics::MemfontError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
-        metrics::MemfontError::Overflow => unsupported(api, Gdi32Case::TooWide),
-        metrics::MemfontError::NoOutline => unsupported(api, Gdi32Case::GlyphWithoutOutline),
-        metrics::MemfontError::LinkedHeight => unsupported(api, Gdi32Case::LinkedFontGlyph),
-    }
+    sake::win::step::ended(api, fonted::memfont_halt(error))
 }
 
 /// 出力先に `bytes` を書いて TRUE を返す。

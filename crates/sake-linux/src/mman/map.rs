@@ -85,7 +85,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => Kind::Shared(SharedObject { maker: self.layout.serial, number: self.layout.number() }),
+            MAP_SHARED => Kind::Shared(SharedObject::Anonymous { maker: self.layout.serial, number: self.layout.number() }),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
