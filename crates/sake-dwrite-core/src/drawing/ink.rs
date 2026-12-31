@@ -20,8 +20,11 @@ use crate::shelf::{Place, Shelf, Word};
 use crate::trim::inked;
 use crate::typeset::{Piece, narrow};
 
+mod placed;
 mod strokes;
 
+pub use placed::{Placement, Stood};
+pub(crate) use placed::placements;
 pub(super) use strokes::{looks, strokes};
 
 /// 引数の中身が 32 ビットの番地に収まらない。

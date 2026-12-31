@@ -89,6 +89,13 @@ pub enum Asked {
         /// 当たりの数の出力先。
         total: u32,
     },
+    /// GetOverhangMetrics。
+    Overhang {
+        /// レイアウト。
+        this: u32,
+        /// 出力先。
+        out: u32,
+    },
     /// Draw。
     Draw {
         /// レイアウト。
@@ -131,7 +138,7 @@ impl Asked {
     /// 頼まれたレイアウトか印。
     pub(super) const fn this(self) -> u32 {
         match self {
-            Self::Metrics { this, .. } | Self::Metrics1 { this, .. } | Self::Lines { this, .. } | Self::Clusters { this, .. } | Self::MinWidth { this, .. } | Self::Point { this, .. } | Self::Position { this, .. } | Self::Range { this, .. } | Self::Draw { this, .. } | Self::SignSize { this, .. } | Self::SignOverhang { this, .. } | Self::SignDraw { this, .. } => this,
+            Self::Metrics { this, .. } | Self::Metrics1 { this, .. } | Self::Lines { this, .. } | Self::Clusters { this, .. } | Self::MinWidth { this, .. } | Self::Point { this, .. } | Self::Position { this, .. } | Self::Range { this, .. } | Self::Overhang { this, .. } | Self::Draw { this, .. } | Self::SignSize { this, .. } | Self::SignOverhang { this, .. } | Self::SignDraw { this, .. } => this,
         }
     }
 }

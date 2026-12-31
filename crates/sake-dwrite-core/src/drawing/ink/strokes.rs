@@ -62,22 +62,19 @@ pub(in crate::drawing) fn looks(composed: &Composed) -> Vec<Look> {
 }
 
 /// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、字の間隔、両端揃え、右から読むレイアウトのどれかがある。
-fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
+pub(super) fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
     let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point);
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 
-/// 行の中のオブジェクトと印の呼び出し: 初めて現れる順のオブジェクトごとに、GetMetrics と、そのオブジェクトの全ての DrawInlineObject。
+/// 行の中のオブジェクトと印の呼び出し: 同じオブジェクトの続き (間の字は数えない) ごとに、GetMetrics と、続きの全ての DrawInlineObject。
 fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
-    let mut drawn: Vec<u32> = Vec::new();
-    for mark in marks {
-        let object = mark.piece.object;
-        if object == 0 || drawn.contains(&object) {
-            continue;
-        }
-        drawn.push(object);
-        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: mark.at, effect: mark.style.effect });
-        for one in marks.iter().filter(|one| one.piece.object == object) {
+    let held: Vec<&Mark<'_>> = marks.iter().filter(|mark| mark.piece.object != 0).collect();
+    for run in held.chunk_by(|before, after| before.piece.object == after.piece.object) {
+        let Some(head) = run.first() else { continue };
+        let object = head.piece.object;
+        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: head.at, effect: head.style.effect });
+        for one in run {
             let stroke = Stroke::Inline(object, one.piece.rise.ascent);
             ink.paints.push(Paint { stroke, at: slid(one.at, one.piece.shift), effect: one.style.effect });
         }

@@ -13495,7 +13495,15 @@ safeseh = false
 
 [[guest]]
 name = "dwsign"
-about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwsign.c`)。"
+about = "DirectWrite の切り詰めの「…」の印のゲスト (`guest/dwsign.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwover"
+about = "DirectWrite の文字のレイアウトのはみ出し (GetOverhangMetrics) のゲスト (`guest/dwover.c`)。"
 golden = true
 exit = 42
 codepage = 1252
