@@ -314,6 +314,10 @@ static void strings(void) {
     glGetIntegerv(0x821D, &count);
     value("extension count", count > 0);
     value("extension past", string_at(0x1F03, (DWORD)count) == 0);
+    glBegin(7);
+    int none = string_at(0x1F03, 0) == 0;
+    glEnd();
+    value("extension inside begin", none);
 }
 
 static void *proc(const char *name) {
