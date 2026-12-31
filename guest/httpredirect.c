@@ -2,45 +2,11 @@
  * HttpSendRequest のリダイレクト。自分のプロセスのスレッドが 127.0.0.1 で待ち受け、wininet の要求をそのまま書き出して、
  * 道筋ごとに決めた返事を返す。外とは話さない。
  */
-#include "row.h"
-
-typedef DWORD SOCKET;
-typedef void *HMODULE;
-typedef unsigned short WORD;
-
-IMPORT HMODULE WINAPI LoadLibraryA(const char *name);
-IMPORT void *WINAPI GetProcAddress(HMODULE module, const char *name);
+#include "httpserver.h"
 
 #define PORT 38765
 #define IGNORED 0x80000000u /* INTERNET_FLAG_RELOAD */
 #define UNCACHED 0x04000000u /* INTERNET_FLAG_NO_CACHE_WRITE */
-
-typedef struct {
-    WORD family;
-    WORD port;
-    unsigned char address[4];
-    unsigned char zero[8];
-} Internet;
-
-typedef int(WINAPI *Startup)(WORD version, void *data);
-typedef SOCKET(WINAPI *Make)(int family, int kind, int protocol);
-typedef int(WINAPI *Bind)(SOCKET socket, const void *address, int length);
-typedef int(WINAPI *Listen)(SOCKET socket, int backlog);
-typedef SOCKET(WINAPI *Accept)(SOCKET socket, void *address, int *length);
-typedef int(WINAPI *Send)(SOCKET socket, const char *data, int length, int flags);
-typedef int(WINAPI *Recv)(SOCKET socket, char *data, int length, int flags);
-typedef int(WINAPI *Close)(SOCKET socket);
-typedef WORD(WINAPI *Order)(WORD value);
-
-static Startup startup;
-static Make make;
-static Bind bind_to;
-static Listen listen_on;
-static Accept accept_from;
-static Send send_to;
-static Recv recv_from;
-static Close close_socket;
-static Order swap;
 
 static void *HINTERNET_net;
 
@@ -63,31 +29,6 @@ static Available available;
 static Read read_file;
 static Shut close_handle;
 static Option query_option;
-
-/* 待ち受けの側が受け取った要求。返事を送る前に書き、相手のスレッドが返事を受けた後で読む。 */
-static char received[32768];
-static DWORD received_used;
-static volatile DWORD connections;
-
-static void note(const char *bytes, int count) {
-    for (int i = 0; i < count && received_used < sizeof(received); i++) {
-        received[received_used++] = bytes[i];
-    }
-}
-
-static int same(const char *a, const char *b, int count) {
-    for (int i = 0; i < count; i++) {
-        if (a[i] != b[i]) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static int has(const char *path, const char *name) {
-    int count = (int)length(name);
-    return same(path, name, count);
-}
 
 #define TO(code, place) "HTTP/1.1 " code " Moved\r\nLocation: " place "\r\nContent-Length: 0\r\n\r\n"
 
@@ -127,79 +68,6 @@ static const char *answer_of(const char *path) {
 
 static int closes(const char *path) {
     return has(path, "/closing ");
-}
-
-/* 接続一本の要求を順に受けて返事をする。 */
-static void serve(SOCKET accepted) {
-    static char data[4096];
-    int used = 0;
-    for (;;) {
-        int got = recv_from(accepted, data + used, (int)sizeof(data) - used, 0);
-        if (got <= 0) {
-            break;
-        }
-        used += got;
-        int end = -1;
-        for (int i = 0; i + 4 <= used; i++) {
-            if (same(data + i, "\r\n\r\n", 4)) {
-                end = i + 4;
-                break;
-            }
-        }
-        if (end < 0) {
-            continue;
-        }
-        int size = 0;
-        for (int i = 0; i + 16 <= end; i++) {
-            if (same(data + i, "Content-Length: ", 16)) {
-                for (int j = i + 16; data[j] >= '0' && data[j] <= '9'; j++) {
-                    size = size * 10 + (data[j] - '0');
-                }
-            }
-        }
-        if (used < end + size) {
-            continue;
-        }
-        note(data, end + size);
-        int path = 0;
-        while (path < end && data[path] != ' ') {
-            path++;
-        }
-        const char *reply = answer_of(data + path + 1);
-        int closing = closes(data + path + 1);
-        send_to(accepted, reply, (int)length(reply), 0);
-        used = 0;
-        if (closing) {
-            break;
-        }
-    }
-    close_socket(accepted);
-}
-
-static DWORD WINAPI server(LPVOID listening) {
-    for (;;) {
-        SOCKET accepted = accept_from((SOCKET)(SIZE_T)listening, NULL, NULL);
-        if (accepted == ~(SOCKET)0) {
-            return 0;
-        }
-        connections++;
-        serve(accepted);
-    }
-}
-
-static void add_bytes(const char *bytes, DWORD count) {
-    for (DWORD i = 0; i < count; i++) {
-        unsigned char ch = (unsigned char)bytes[i];
-        if (ch == '\r') {
-            add_text("\\r");
-        } else if (ch == '\n') {
-            add_text("\\n");
-        } else if (ch == 0) {
-            add_text("\\0");
-        } else {
-            add((char)ch);
-        }
-    }
 }
 
 static void result(const char *name, BOOL ok) {
@@ -306,21 +174,8 @@ static void exchange(void *connection, const char *label, const char *verb, cons
     result("close", close_handle(request));
 }
 
-static void *proc(HMODULE module, const char *name) {
-    return GetProcAddress(module, name);
-}
-
 static void load(void) {
-    HMODULE sockets = LoadLibraryA("ws2_32.dll");
-    startup = (Startup)proc(sockets, "WSAStartup");
-    make = (Make)proc(sockets, "socket");
-    bind_to = (Bind)proc(sockets, "bind");
-    listen_on = (Listen)proc(sockets, "listen");
-    accept_from = (Accept)proc(sockets, "accept");
-    send_to = (Send)proc(sockets, "send");
-    recv_from = (Recv)proc(sockets, "recv");
-    close_socket = (Close)proc(sockets, "closesocket");
-    swap = (Order)proc(sockets, "htons");
+    load_sockets();
     HMODULE web = LoadLibraryA("wininet.dll");
     internet_open = (Open)proc(web, "InternetOpenA");
     internet_connect = (Connect)proc(web, "InternetConnectA");
@@ -336,27 +191,7 @@ static void load(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     load();
-    static char data[512];
-    startup(0x0202, data);
-    SOCKET listening = make(2, 1, 6);
-    Internet address = {0};
-    address.family = 2;
-    address.port = swap(PORT);
-    address.address[0] = 127;
-    address.address[3] = 1;
-    add_text("bind=");
-    add_number((DWORD)bind_to(listening, &address, sizeof(address)));
-    add_text(" listen=");
-    add_number((DWORD)listen_on(listening, 4));
-    finish();
-    DWORD thread = 0;
-    CreateThread(NULL, 0, server, (LPVOID)(SIZE_T)listening, 0, &thread);
-
-    SOCKET second = make(2, 1, 6);
-    address.port = swap(PORT + 1);
-    bind_to(second, &address, sizeof(address));
-    listen_on(second, 4);
-    CreateThread(NULL, 0, server, (LPVOID)(SIZE_T)second, 0, &thread);
+    SOCKET listening = serve_on(PORT);
 
     HINTERNET_net = internet_open("sake test", 1, NULL, NULL, 0);
     void *connection = internet_connect(HINTERNET_net, "127.0.0.1", PORT, NULL, NULL, 3, 0, 0);
