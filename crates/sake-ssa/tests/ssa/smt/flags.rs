@@ -30,7 +30,7 @@ fn x64_state() -> x64::State {
 }
 
 fn arm_state() -> arm64::State {
-    arm64::State { x: [Value(4); 31], sp: Value(4), nzcv: Value(3), tpidr: Value(4), held: [Value(4); 2], status: Value(4), pc: Value(4), v: [V128(Value(5)); 32] }
+    arm64::State { x: [Value(4); 31], sp: Value(4), nzcv: Value(3), tpidr: Value(4), held: [Value(4); 2], status: Value(4), control: Value(4), pc: Value(4), v: [V128(Value(5)); 32] }
 }
 
 fn query<M: Isa>(queries: &mut Vec<String>, a: &Block<M>, b: &Block<M>) {
