@@ -224,7 +224,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
         wraps: [0; 8],
         fill: Fill::of(scene.state(8))?,
         view: View { x: narrow(x)?, y: narrow(y)?, width: narrow(width)?, height: narrow(height)?, near: range[0], far: range[1] },
-        space: Space { worlds: Vec::new(), view: [0.0; 16], projection: [0.0; 16], local: false, unit: false, light: None, haze: None, planes: Vec::new() },
+        space: Space { worlds: Vec::new(), indexed: None, view: [0.0; 16], projection: [0.0; 16], local: false, unit: false, light: None, haze: None, planes: Vec::new() },
         points: PointRule { size: 1.0, range: [1.0, 1.0], scale: None, sprite: false },
         output,
         generation: Generation::Seven,

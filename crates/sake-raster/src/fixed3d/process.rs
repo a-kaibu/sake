@@ -161,7 +161,7 @@ impl Process {
     /// - 後: 変換した位置で、座標の並びが収まり、混ぜる行列に足りる重みが元の頂点にあれば真 @test(sake::guests d3d8process::the_default_host_matches_windows)
     #[must_use]
     pub fn fits(&self, wanted: Layout) -> bool {
-        let weighed = self.layout.is_placed() || self.space.worlds.len() <= host_len(self.layout.weights()).saturating_add(1);
+        let weighed = self.layout.is_placed() || self.space.needed() <= host_len(self.layout.weights());
         wanted.is_placed() && weighed && self.flow.fits(self.layout, wanted)
     }
 
@@ -204,7 +204,7 @@ impl Process {
     fn place(&self, words: &[u32], wanted: Layout, is_bare: bool, room: &mut [u32]) -> Option<()> {
         let raw = self.layout.read(words)?;
         let [x, y, z] = raw.place.map(f32::from_bits);
-        let spot = self.space.blended(raw.weights, self.whole.iter().map(|whole| through([x, y, z, 1.0], whole)));
+        let spot = self.space.blended(raw.weights, |number| self.whole.get(number).map(|whole| through([x, y, z, 1.0], whole)));
         for (to, value) in room.iter_mut().zip(self.placed(spot)) {
             *to = value.to_bits();
         }

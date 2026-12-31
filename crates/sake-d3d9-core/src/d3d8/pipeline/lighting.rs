@@ -45,6 +45,8 @@ fn lighting(state: &State, layout: Layout) -> Option<Lighting> {
 /// - 後: 今の行列と、光と霧 @test(sake::guests d3d8light::the_default_host_matches_windows)
 pub(super) fn space(state: &State, layout: Layout) -> Option<Space> {
     let word = |index: u32| state.word(Key::Render(index), 0);
+    // D3DVBF_0WEIGHTS (256) は一つの行列を番号で選ぶ。
+    let indexed = word(167) != 0 && word(151) != 0;
     let last = match word(151) {
         0 | 255 | 256 => 0,
         count @ 1..=3 => count,
@@ -53,7 +55,8 @@ pub(super) fn space(state: &State, layout: Layout) -> Option<Space> {
     // 混ぜる重みが頂点に足りなければ、何も描かない。
     let vertex = word(140);
     Some(Space {
-        worlds: (0..=last).map(|index| matrix(state, WORLD.saturating_add(index))).collect(),
+        worlds: (0..=if indexed { MATRICES - 1 } else { last }).map(|index| matrix(state, WORLD.saturating_add(index))).collect(),
+        indexed: if indexed { Some(host_len(last)) } else { None },
         view: matrix(state, 2),
         projection: matrix(state, PROJECTION),
         local: word(142) != 0,
@@ -71,7 +74,7 @@ pub(super) fn space(state: &State, layout: Layout) -> Option<Space> {
 pub(super) fn unmoved(state: &State) -> Space {
     // 四つおきの五番目ごとが対角。
     let same = std::array::from_fn(|at| if at % 5 == 0 { 1.0 } else { 0.0 });
-    Space { worlds: Vec::new(), view: same, projection: same, local: false, unit: false, light: None, haze: None, planes: enabled_planes(state) }
+    Space { worlds: Vec::new(), indexed: None, view: same, projection: same, local: false, unit: false, light: None, haze: None, planes: enabled_planes(state) }
 }
 
 /// D3DRS_CLIPPLANEENABLE の立てた面の係数。

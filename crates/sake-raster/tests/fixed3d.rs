@@ -19,7 +19,7 @@ mod fixed3d {
     }
 
     fn plain() -> Space {
-        Space { worlds: vec![identity()], view: identity(), projection: identity(), local: false, unit: false, light: None, haze: None, planes: Vec::new() }
+        Space { worlds: vec![identity()], indexed: None, view: identity(), projection: identity(), local: false, unit: false, light: None, haze: None, planes: Vec::new() }
     }
 
     fn whole() -> View {

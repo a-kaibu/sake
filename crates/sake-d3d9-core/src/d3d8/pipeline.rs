@@ -27,6 +27,8 @@ const LIGHTING: u32 = 137;
 const PROJECTION: u32 = 3;
 /// D3DTS_WORLD。
 const WORLD: u32 = 256;
+/// D3DTS_WORLDMATRIX の数。
+const MATRICES: u32 = 256;
 /// D3DFMT_D24S8。
 pub const D24S8: u32 = 75;
 /// D3DTS_TEXTURE0。
