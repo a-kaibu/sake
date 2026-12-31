@@ -60,6 +60,8 @@ pub enum Class {
     Full,
     /// 単精度の小数のビット列。x64 の呼び出しの初めの四つは同じ番の XMM レジスタで渡り、下の 32 ビットだけを読む。
     Single,
+    /// 倍精度の小数のビット列。x64 の呼び出しの初めの四つは同じ番の XMM レジスタで渡り、32 ビットの呼び出しは下の語が先の二語。
+    Double,
     /// x64 の呼び出しの可変長引数の列の番地。呼び出しの口が、レジスタの値を呼び出し元の置き場に書き戻して番地を作る。
     VaList,
 }
@@ -77,7 +79,7 @@ impl Class {
         }
         narrow_word(match self {
             Self::Low => Kind::Handle,
-            Self::Address | Self::Full | Self::Single | Self::VaList => Kind::Pointer,
+            Self::Address | Self::Full | Self::Single | Self::Double | Self::VaList => Kind::Pointer,
         }, slot)
     }
 }
@@ -139,6 +141,19 @@ macro_rules! portable_address {
 }
 
 crate::portable_as!(Single; SingleBits, sake_vector::real::Real);
+
+/// 倍精度の小数の引数のビット列。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoubleBits(pub u64);
+
+impl Portable for DoubleBits {
+    const CLASS: Class = Class::Double;
+    const WORDS: usize = 2;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(Self(slot))
+    }
+}
 
 /// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

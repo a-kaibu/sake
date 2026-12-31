@@ -16,6 +16,7 @@ fn called(invoke: Invoke, then: Then) -> Reply {
     let args = invoke.args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Arg::Value(value),
         Argument::LongPtr(value) => Arg::Exact(value),
+        Argument::Double(value) => Arg::Double(value),
         Argument::Block(bytes) => Arg::Record(bytes),
     });
     Reply::Call(Callback { target: invoke.target, args: args.collect(), then })

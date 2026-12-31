@@ -8,7 +8,7 @@ use sake_cpu::exec::MemFault;
 use sake_win64::call::{Entry, entry_frame};
 use sake_win64::message;
 use sake_win64::types::Kind;
-use sake_x64::{Cpu, Reg};
+use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::gate::{Level, copy_word, near};
 use super::threads::TEB64_LAST_ERROR;
@@ -23,7 +23,7 @@ fn block_shape(args: &[Arg], len: usize) -> Result<Kind, End> {
     let value = |index: usize| match args.get(index) {
         Some(Arg::Value(value)) => Ok(*value),
         Some(Arg::Exact(value)) => sake_win64::message::narrow(*value).map_err(|_| state("x64 の手続きへ渡すメッセージの番号と WPARAM")),
-        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
+        Some(Arg::Pointer(_) | Arg::Double(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
     };
     match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),
@@ -75,7 +75,7 @@ impl Windows {
             match arg {
                 Arg::Value(value) => values.push(u64::from(*value)),
                 Arg::Signed(value) => values.push(i64::from(value.cast_signed()).cast_unsigned()),
-                Arg::Pointer(value) | Arg::Exact(value) => values.push(*value),
+                Arg::Pointer(value) | Arg::Exact(value) | Arg::Double(value) => values.push(*value),
                 Arg::Shaped { wide, .. } => values.push(*wide),
                 Arg::Frame(_) | Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } => {
@@ -108,6 +108,11 @@ impl Windows {
         let task = self.task_wide(thread)?;
         for (reg, value) in [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].into_iter().zip(values) {
             task.cpu.set_reg(reg, value);
+        }
+        for (number, arg) in (0_u8..4).zip(args.iter().filter(|arg| !matches!(arg, Arg::Frame(_) | Arg::Cleared { .. }))) {
+            if let Arg::Double(bits) = arg {
+                task.cpu.set_xmm(XmmReg::from_bits(number), u128::from(*bits));
+            }
         }
         task.cpu.set_reg(Reg::Rsp, entry);
         task.cpu.rip = u64::from(target);

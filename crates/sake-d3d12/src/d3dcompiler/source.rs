@@ -37,6 +37,7 @@ fn invoke<N: Save + Clone + Debug + 'static>(target: u32, args: Vec<Argument>, k
         Argument::Value(value) => Arg::Value(value),
         Argument::LongPtr(value) => Arg::Exact(value),
         Argument::Block(bytes) => Arg::Block(bytes),
+        Argument::Double(value) => Arg::Double(value),
     });
     Carried::Later(Reply::Call(Callback { target, args: args.collect(), then: keep.then() }))
 }
