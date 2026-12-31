@@ -2784,6 +2784,13 @@ about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/tr
 golden = true
 
 [[guest]]
+name = "parsename"
+about = "SHParseDisplayName と ILCreateFromPathW の ITEMIDLIST のゲスト (`guest/parsename.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
