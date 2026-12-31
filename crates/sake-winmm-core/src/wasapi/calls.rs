@@ -1,5 +1,6 @@
 //! 音の終端の COM の関数: IUnknown と終端の列挙。区画の確保・後片付け・ゲストのヒープは呼ぶ側に頼む。
 
+pub mod control;
 pub mod enumeration;
 pub mod formats;
 pub mod properties;
@@ -85,6 +86,8 @@ pub enum Wanting {
     },
     /// 参照の無くなった物を片付ける。
     Dispose(Vec<Gone>),
+    /// 知らせのスレッドを起こす。
+    Wake(ObjectId),
     /// クライアント `client` の流れから装置が取ったフレームをホストへ渡す。
     Play {
         /// クライアント。

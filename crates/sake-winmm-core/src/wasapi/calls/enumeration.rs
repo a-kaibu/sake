@@ -6,6 +6,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
+use super::control::served;
 use super::formats::{S_FALSE, mixed};
 use super::streaming::{Then, after};
 use super::values::{Asked, E_NOTFOUND, Listing, listed, named};
@@ -58,6 +59,15 @@ pub enum Pending {
         out: u32,
         /// 読んだ後の最後のエラーを 0 にするか。
         clears: bool,
+    },
+    /// 知らせのスレッドを起こした後。
+    Woken,
+    /// 作った出力の面をクライアントに持たせる。
+    Service {
+        /// クライアント。
+        client: u32,
+        /// 出力先。
+        out: u32,
     },
     /// 装置が取ったフレームを渡した後の残り。
     Caught {
@@ -140,6 +150,8 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
             Ok(Step::Done(Answer::new(S_OK)))
         }
         Pending::Caught { then } => after(state, then),
+        Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
+        Pending::Service { client, out } => served(state, client, address, Va::new(out)),
         Pending::Mix { out } => mixed(state, Va::new(out), address),
         Pending::Closest { out } => {
             put(&mut state.guest, Va::new(out), &address.to_le_bytes())?;
