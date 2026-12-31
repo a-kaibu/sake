@@ -7380,6 +7380,11 @@ about = "持ち主つきの道具のウィンドウとその隠れた子の番�
 golden = true
 
 [[guest]]
+name = "showtree"
+about = "見える子と孫のあるウィンドウを見せて大きさと位置を替えるゲスト (`guest/showtree.c`)。"
+golden = true
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true
