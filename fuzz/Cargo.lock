@@ -1713,10 +1713,16 @@ name = "sake-quartz-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
+ "sake-core",
+ "sake-host",
  "sake-mpeg1",
  "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

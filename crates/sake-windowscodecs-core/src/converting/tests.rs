@@ -46,3 +46,23 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn an_inked_source_ignores_the_dither(dither in any::<u32>(), kind in 13_u32..) {
+        let asked = initializing::Asked { dither, palette: 0, threshold: 0.0, kind };
+        prop_assert_eq!(chosen_dither(Format::Cmyk32, Format::Bgra32, asked), Ok(Dither::None));
+        prop_assert_eq!(chosen_dither(Format::Bgr32, Format::Bgra32, asked), Err(Refusal::InvalidArgument));
+        prop_assert!(clears(Format::Cmyk32));
+        prop_assert!(!clears(Format::Bgr32));
+    }
+
+    #[test]
+    fn a_given_palette_is_cut_to_the_format(colors in prop::collection::vec(any::<u32>(), 0..32), most in 1_usize..32) {
+        let given = sake_image::Palette::custom(colors.clone()).unwrap();
+        let asked = initializing::Asked { dither: 0, palette: 7, threshold: 0.0, kind: 0 };
+        let (palette, shown) = target_colors(asked, most, Some(&given), None).unwrap().unwrap();
+        prop_assert_eq!(palette.colors(), &colors[..colors.len().min(most)]);
+        prop_assert_eq!(matches!(shown, Shown::Own(_)), colors.len() > most);
+    }
+}

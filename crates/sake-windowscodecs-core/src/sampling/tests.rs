@@ -3,10 +3,9 @@ use sake_image::{Format, Palette, Size};
 use sake_winapi::step::Step;
 
 use super::*;
-use crate::format::guid_of;
 use crate::object::{Face, Object};
 use crate::source::Objects;
-use crate::testing::{SOURCE, source_answered, holding, source_memory};
+use crate::testing::{sized_bgr, SOURCE, source_answered, holding, source_memory};
 
 const THIS: u32 = 0x3000;
 const BLOCK: u32 = 0x4000;
@@ -23,21 +22,12 @@ impl Host {
         match wanted {
             Wanted::Call(invoke) => {
                 let size = self.size;
-                Supplied::Returned(source_answered(invoke, &mut self.asked, self.copy_result, |slot, at, len| filled(size, slot, at, len)))
+                Supplied::Returned(source_answered(invoke, &mut self.asked, self.copy_result, |slot, at, len| sized_bgr(size, slot, at, len)))
             }
             Wanted::Object(_) => Supplied::Made(0x5000),
             Wanted::Block(_) => Supplied::Block(Some(BLOCK)),
             Wanted::Finish { .. } => Supplied::Done,
         }
-    }
-}
-
-/// 呼び先 `slot` の `at` 番目の置き場の中身。
-fn filled(size: Size, slot: u32, at: usize, len: usize) -> Vec<u8> {
-    match slot {
-        3 => (if at == 0 { size.width } else { size.height }).to_le_bytes().to_vec(),
-        4 => guid_of(Format::Bgr32).to_vec(),
-        _ => vec![0; len],
     }
 }
 

@@ -1,0 +1,353 @@
+flatform: start
+first.call
+  first m=24 e=4d2 w=0
+  ret m=24 r=0
+  first m=81 e=4d2 w=0
+  ret m=81 r=1
+  first m=83 e=4d2 w=0 new=1a,1a,15a,10a
+  ret m=83 r=0 after=22,39,152,102
+  first m=1 e=0 w=0
+initialize.call
+initialize r=1 e=4d2
+  ret m=1 r=0
+first r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,15a,10a cli=0,0,130,c9
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.bars
+prop.call
+index=100 prop r=1 e=4d2
+prop.call
+index=40 prop r=1 e=4d2
+scroll.call
+scroll.vertical r=0 e=0
+position.call
+position r=0 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,15a,10a cli=0,0,130,c9
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=1 e=4d2
+prop.call
+index=80 prop r=1 e=4d2
+scroll.call
+scroll.horizontal r=0 e=5a7
+position.call
+position r=0 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,15a,10a cli=0,0,130,c9
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nomove.call
+  first m=46 e=4d2 w=0 pos=1a,1a,93,f0 f=14 a=0
+    first m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+  first m=83 e=4d2 w=1 new=1a,1a,ad,10a win=1a,1a,15a,10a cli=22,39,152,102 f=181e a=0
+  ret m=83 r=0 after=22,39,a5,102
+  first m=83 e=4d2 w=0 new=1a,1a,ad,10a
+  ret m=83 r=0 after=22,39,a5,102
+  first m=47 e=4d2 w=0 pos=1a,1a,93,f0 f=101e a=0
+    first m=5 e=4d2 w=0 l=c90083
+    ret m=5 r=0
+  ret m=47 r=0
+first.nomove r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,ad,10a cli=0,0,83,c9
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nomove.moved.call
+  first m=46 e=4d2 w=0 pos=40,50,140,3d f=14 a=0
+    first m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+  first m=83 e=4d2 w=1 new=1a,1a,15a,57 win=1a,1a,ad,10a cli=22,39,a5,102 f=181e a=0
+  ret m=83 r=0 after=22,39,152,4f
+  first m=83 e=4d2 w=0 new=1a,1a,15a,57
+  ret m=83 r=0 after=22,39,152,4f
+  first m=47 e=4d2 w=0 pos=1a,1a,140,3d f=101e a=0
+    first m=5 e=4d2 w=0 l=160130
+    ret m=5 r=0
+  ret m=47 r=0
+first.nomove.moved r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,15a,57 cli=0,0,130,16
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nomove.same.call
+  first m=46 e=4d2 w=0 pos=60,70,140,3d f=14 a=0
+    first m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+first.nomove.same r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,15a,57 cli=0,0,130,16
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nosize.call
+  first m=46 e=4d2 w=0 pos=60,70,100,50 f=14 a=0
+  ret m=46 r=0
+  first m=47 e=4d2 w=0 pos=60,70,140,3d f=81d a=0
+    first m=3 e=4d2 w=0 l=8f0068
+    ret m=3 r=0
+  ret m=47 r=0
+first.nosize r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=60,70,1a0,ad cli=0,0,130,16
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nosize.same.call
+  first m=46 e=4d2 w=0 pos=60,70,130,60 f=14 a=0
+  ret m=46 r=0
+first.nosize.same r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=60,70,1a0,ad cli=0,0,130,16
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.nothing.call
+  first m=46 e=4d2 w=0 pos=20,30,130,60 f=14 a=0
+  ret m=46 r=0
+first.nothing r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=60,70,1a0,ad cli=0,0,130,16
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+first.untouched.call
+  first m=46 e=4d2 w=0 pos=1a,1a,334,e3 f=14 a=0
+    first m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+  first m=83 e=4d2 w=1 new=1a,1a,34e,fd win=60,70,1a0,ad cli=68,8f,198,a5 f=181c a=0
+  ret m=83 r=0 after=22,39,346,f5
+  first m=83 e=4d2 w=0 new=1a,1a,34e,fd
+  ret m=83 r=0 after=22,39,346,f5
+  first m=47 e=4d2 w=0 pos=1a,1a,334,e3 f=1c a=0
+    first m=3 e=4d2 w=0 l=390022
+    ret m=3 r=0
+    first m=5 e=4d2 w=0 l=bc0324
+    ret m=5 r=0
+  ret m=47 r=0
+first.untouched r=1 e=4d2
+state style=6c80000 ex=180 own_proc=0 win=1a,1a,34e,fd cli=0,0,324,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+main.call
+  main m=24 e=4d2 w=0
+  ret m=24 r=0
+  main m=81 e=4d2 w=0
+  ret m=81 r=1
+  main m=83 e=4d2 w=0 new=1a,1a,15d,fd
+  ret m=83 r=0 after=22,39,155,f5
+  main m=1 e=0 w=0
+initialize.call
+initialize r=1 e=4d2
+  ret m=1 r=0
+main r=1 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,15d,fd cli=0,0,133,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+main.bars
+prop.call
+index=100 prop r=1 e=4d2
+prop.call
+index=40 prop r=1 e=4d2
+scroll.call
+  main m=7f e=0 w=2 l=0
+  ret m=7f r=0
+  main m=7f e=0 w=0 l=0
+  ret m=7f r=0
+  main m=7f e=0 w=1 l=0
+  ret m=7f r=0
+scroll.vertical r=0 e=0
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,15d,fd cli=0,0,133,bc
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=1 e=4d2
+prop.call
+index=80 prop r=1 e=4d2
+scroll.call
+scroll.horizontal r=0 e=5a7
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,15d,fd cli=0,0,133,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+main.bars.again
+prop.call
+index=100 prop r=1 e=4d2
+prop.call
+index=40 prop r=1 e=4d2
+scroll.call
+scroll.vertical r=0 e=0
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,15d,fd cli=0,0,133,bc
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=1 e=4d2
+prop.call
+index=80 prop r=1 e=4d2
+scroll.call
+scroll.horizontal r=0 e=5a7
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,15d,fd cli=0,0,133,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+inner.call
+  inner m=81 e=4d2 w=0
+  ret m=81 r=1
+  inner m=83 e=4d2 w=0 new=22,39,15d,101
+  ret m=83 r=0 after=24,3b,15b,ff
+  inner m=1 e=4d2 w=0
+  ret m=1 r=0
+  inner m=5 e=4d2 w=0 l=c40137
+  ret m=5 r=0
+  inner m=3 e=4d2 w=0 l=20002
+  ret m=3 r=0
+  main m=210 e=4d2 w=1 lparam_set=1
+  ret m=210 r=0
+inner r=1 e=4d2
+state style=46000000 ex=10200 own_proc=1 win=22,39,15d,101 cli=0,0,137,c4
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+inner.before
+prop.call
+index=100 prop r=0 e=4d2
+prop.call
+index=40 prop r=0 e=4d2
+scroll.call
+scroll.vertical r=0 e=6
+position.call
+position r=0 e=4d2
+state style=46000000 ex=10200 own_proc=1 win=22,39,15d,101 cli=0,0,137,c4
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=0 e=4d2
+prop.call
+index=80 prop r=0 e=4d2
+scroll.call
+scroll.horizontal r=0 e=6
+position.call
+position r=0 e=4d2
+state style=46000000 ex=10200 own_proc=1 win=22,39,15d,101 cli=0,0,137,c4
+  h=1 e=4d2 info=1c,17,0,0,1,0,0
+  v=1 e=4d2 info=1c,17,0,64,0,0,0
+initialize.call
+initialize r=1 e=4d2
+state style=46000000 ex=10200 own_proc=0 win=22,39,15d,101 cli=0,0,137,c4
+  h=1 e=4d2 info=1c,17,0,0,1,0,0
+  v=1 e=4d2 info=1c,17,0,64,0,0,0
+inner.after
+prop.call
+index=100 prop r=1 e=4d2
+prop.call
+index=40 prop r=1 e=4d2
+scroll.call
+scroll.vertical r=0 e=6
+position.call
+position r=0 e=4d2
+state style=46000000 ex=10200 own_proc=0 win=22,39,15d,101 cli=0,0,137,c4
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=1 e=4d2
+prop.call
+index=80 prop r=1 e=4d2
+scroll.call
+scroll.horizontal r=0 e=6
+position.call
+position r=0 e=4d2
+state style=46000000 ex=10200 own_proc=0 win=22,39,15d,101 cli=0,0,137,c4
+  h=1 e=4d2 info=1c,17,0,0,1,0,0
+  v=1 e=4d2 info=1c,17,0,64,0,0,0
+initialize.call
+initialize r=1 e=4d2
+inner.pos.call
+  inner m=46 e=4d2 w=0 pos=0,0,0,0 f=13 a=0
+  ret m=46 r=0
+inner.pos r=1 e=4d2
+inner.pos.bottom.call
+  inner m=46 e=4d2 w=0 pos=0,0,0,0 f=13 a=1
+  ret m=46 r=0
+inner.pos.bottom r=1 e=4d2
+main.size.call
+  main m=46 e=4d2 w=0 pos=1a,1a,334,e3 f=14 a=0
+    main m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+  main m=83 e=4d2 w=1 new=1a,1a,34e,fd win=1a,1a,15d,fd cli=22,39,155,f5 f=181e a=0
+  ret m=83 r=0 after=22,39,346,f5
+  main m=83 e=4d2 w=0 new=1a,1a,34e,fd
+  ret m=83 r=0 after=22,39,346,f5
+  main m=47 e=4d2 w=0 pos=1a,1a,334,e3 f=101e a=0
+    main m=5 e=4d2 w=0 l=bc0324
+    ret m=5 r=0
+  ret m=47 r=0
+main.size r=1 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=1a,1a,34e,fd cli=0,0,324,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+main.move.call
+  main m=46 e=4d2 w=0 pos=15e,1a,334,e3 f=14 a=0
+    main m=24 e=4d2 w=0
+    ret m=24 r=0
+  ret m=46 r=0
+  main m=47 e=4d2 w=0 pos=15e,1a,334,e3 f=81d a=0
+    main m=3 e=4d2 w=0 l=390166
+    ret m=3 r=0
+  ret m=47 r=0
+main.move r=1 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=15e,1a,492,fd cli=0,0,324,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+main.bars.sized
+prop.call
+index=100 prop r=1 e=4d2
+prop.call
+index=40 prop r=1 e=4d2
+scroll.call
+scroll.vertical r=0 e=0
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=15e,1a,492,fd cli=0,0,324,bc
+  h=1 e=4d2 info=1c,17,0,64,0,0,0
+  v=1 e=4d2 info=1c,17,0,0,1,0,0
+prop.call
+index=200 prop r=1 e=4d2
+prop.call
+index=80 prop r=1 e=4d2
+scroll.call
+scroll.horizontal r=0 e=5a7
+position.call
+position r=0 e=4d2
+state style=6cf0000 ex=10100 own_proc=0 win=15e,1a,492,fd cli=0,0,324,bc
+  h=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+  v=0 e=5a7 info=1c,17,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee,eeeeeeee
+initialize.null.call
+initialize.null r=0 e=578
+destroy.inner.call
+  inner m=90 e=4d2 w=0 l=0
+  ret m=90 r=0
+  main m=210 e=4d2 w=2 lparam_set=1
+  ret m=210 r=0
+  inner m=2 e=4d2 w=0 l=0
+  ret m=2 r=0
+  inner m=82 e=4d2 w=0 l=0
+  ret m=82 r=0
+destroy.inner r=1 e=4d2
+destroy.main.call
+  main m=90 e=0 w=0 l=0
+  ret m=90 r=0
+  main m=2 e=0 w=0 l=0
+  ret m=2 r=0
+  main m=82 e=0 w=0 l=0
+  ret m=82 r=0
+destroy.main r=1 e=0
+destroy.first.call
+  first m=90 e=0 w=0 l=0
+  ret m=90 r=0
+  first m=2 e=0 w=0 l=0
+  ret m=2 r=0
+  first m=82 e=0 w=0 l=0
+  ret m=82 r=0
+destroy.first r=1 e=0
+flatform: exit

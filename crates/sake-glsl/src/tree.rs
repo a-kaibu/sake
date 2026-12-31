@@ -190,6 +190,12 @@ pub struct Shader {
     pub(crate) fronted: bool,
     /// 使う `gl_MultiTexCoord0` と `gl_MultiTexCoord1`。
     pub(crate) multi: [bool; 2],
+    /// 画素の段が `gl_FragCoord` を読むか。
+    pub(crate) located: bool,
+    /// 画素の段が `gl_FrontFacing` を読むか。
+    pub(crate) sided: bool,
+    /// 画素の段が `gl_FragColor` と `gl_FragData` のどちらを使うか。
+    pub(crate) outputs: [bool; 2],
     /// 固定の機能の色 `gl_Color` を使う。
     pub(crate) colored: bool,
     /// 固定の位置 `gl_Vertex` を使う。

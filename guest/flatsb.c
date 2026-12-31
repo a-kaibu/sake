@@ -59,6 +59,9 @@ static void words(const char *name, const DWORD *at, int count) {
     }
 }
 
+/* WINDOWPOS の x は二つのハンドル (番地の幅) の後。 */
+#define POSITION (2 * (sizeof(HWND) / sizeof(DWORD)))
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     if (depth == 0 || msg >= 0xC000u) {
@@ -69,12 +72,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put_value(" wparam", msg == WM_SETFONT ? wparam != 0 : wparam);
     if (msg == 0x0046u || msg == 0x0047u) {
         const DWORD *at = (const DWORD *)lparam;
-        words(" pos", at + 2, 5);
+        words(" pos", at + POSITION, 5);
     } else if (msg == 0x0083u) {
         words(" rect", (const DWORD *)lparam, 4);
         if (wparam != 0) {
             const DWORD *at = *(const DWORD *const *)((const DWORD *)lparam + 12);
-            words(" pos", at + 2, 5);
+            words(" pos", at + POSITION, 5);
         }
     } else if (msg == 0x0003u || msg == 0x0005u || msg == WM_SETFONT) {
         put_value(" lparam", (DWORD)lparam);

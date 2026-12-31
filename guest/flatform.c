@@ -10,6 +10,18 @@
 #include "out.h"
 #include "user.h"
 
+/* ウィンドウの手続きの番地は番地の幅。 */
+typedef __INTPTR_TYPE__ ADDRESS;
+#ifdef _WIN64
+IMPORT ADDRESS WINAPI GetWindowLongPtrA(HWND hwnd, int index);
+IMPORT ADDRESS WINAPI SetWindowLongPtrA(HWND hwnd, int index, ADDRESS value);
+#define GET_PROC(window) GetWindowLongPtrA(window, -4)
+#define SET_PROC(window, value) SetWindowLongPtrA(window, -4, (ADDRESS)(value))
+#else
+#define GET_PROC(window) ((ADDRESS)GetWindowLongA(window, -4))
+#define SET_PROC(window, value) ((ADDRESS)SetWindowLongA(window, -4, (LONG)(value)))
+#endif
+
 typedef struct {
     HWND hwnd;
     HWND after;
@@ -125,8 +137,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_rect(" win", rects + 1);
         put_rect(" cli", rects + 2);
         put_value(" f", pos->flags);
-        if ((DWORD)pos->after + 2u <= 3u) {
-            put_value(" a", (DWORD)pos->after);
+        if ((DWORD)(__SIZE_TYPE__)pos->after + 2u <= 3u) {
+            put_value(" a", (DWORD)(__SIZE_TYPE__)pos->after);
         } else {
             put_value(" self", pos->after == hwnd);
         }
@@ -143,8 +155,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put(",");
         put_short((DWORD)pos->cy);
         put_value(" f", pos->flags);
-        if ((DWORD)pos->after + 2u <= 3u) {
-            put_value(" a", (DWORD)pos->after);
+        if ((DWORD)(__SIZE_TYPE__)pos->after + 2u <= 3u) {
+            put_value(" a", (DWORD)(__SIZE_TYPE__)pos->after);
         } else {
             put_value(" self", pos->after == hwnd);
         }
@@ -230,7 +242,7 @@ static void state(HWND window) {
     DWORD i;
     put_value("state style", (DWORD)GetWindowLongA(window, -16));
     put_value(" ex", (DWORD)GetWindowLongA(window, -20));
-    put_value(" own_proc", GetWindowLongA(window, -4) == (LONG)proc);
+    put_value(" own_proc", GET_PROC(window) == (ADDRESS)proc);
     GetWindowRect(window, &rect);
     put_rect(" win", &rect);
     GetClientRect(window, &rect);

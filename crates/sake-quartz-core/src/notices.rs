@@ -3,41 +3,43 @@
 use sake_save::Save;
 
 /// EC_COMPLETE。
-pub(super) const EC_COMPLETE: u32 = 1;
+pub const EC_COMPLETE: u32 = 1;
 /// EC_CLOCK_CHANGED。
-pub(super) const EC_CLOCK_CHANGED: u32 = 0x0D;
+pub const EC_CLOCK_CHANGED: u32 = 0x0D;
 /// EC_PAUSED。
-pub(super) const EC_PAUSED: u32 = 0x0E;
+pub const EC_PAUSED: u32 = 0x0E;
 
 /// 届いた順に取り出す出来事。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Notices {
+pub struct Notices {
     queue: Vec<u32>,
 }
 
 impl Notices {
     /// 出来事 `code` を列の終わりに足す。
-    pub(super) fn push(&mut self, code: u32) {
+    pub fn push(&mut self, code: u32) {
         self.queue.push(code);
     }
 
     /// 一番古い出来事を取り出す。
-    pub(super) fn pop(&mut self) -> Option<u32> {
+    pub fn pop(&mut self) -> Option<u32> {
         if self.queue.is_empty() { None } else { Some(self.queue.remove(0)) }
     }
 
     /// 出来事が無いか。
-    pub(super) const fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.queue.is_empty()
     }
 
     /// EC_COMPLETE が列にあるか。
-    pub(super) fn completes(&self) -> bool {
+    #[must_use]
+    pub fn completes(&self) -> bool {
         self.queue.contains(&EC_COMPLETE)
     }
 
     /// EC_COMPLETE まで (含めて) 取り出して捨て、あったか。無ければ空にする。
-    pub(super) fn drain_to_completion(&mut self) -> bool {
+    pub fn drain_to_completion(&mut self) -> bool {
         core::iter::from_fn(|| self.pop()).any(|code| code == EC_COMPLETE)
     }
 }
