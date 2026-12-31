@@ -23,6 +23,7 @@ mod query;
 mod request;
 mod resource;
 mod scene;
+mod screen;
 mod selection;
 mod send;
 mod serve;
@@ -103,6 +104,8 @@ struct Connection {
 #[derive(Debug)]
 pub struct Server {
     screen: Size<u16>,
+    /// 画面の画素。
+    pixels: image::Picture,
     atoms: Atoms,
     clients: Map<Client, Connection>,
     windows: Windows,
@@ -122,7 +125,7 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。

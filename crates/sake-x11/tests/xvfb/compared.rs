@@ -8,6 +8,7 @@ mod fonts;
 mod grabs;
 mod pictures;
 mod pixmaps;
+mod windows;
 mod random;
 mod script;
 mod talk;
