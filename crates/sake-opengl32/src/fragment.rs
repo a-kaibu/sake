@@ -1,50 +1,46 @@
 //! 画素を比べ、混ぜ、書く方法と、画像の画素の変え方の関数。
 
-use sake_gl::command::{Command, calls};
-use sake_gl::component::Component;
-use sake_gl::pixel::Amount;
+use sake_gl::command::calls;
+use sake_gl::setters::{fragment, pixels};
 
 use sake::win::api::{Api, api};
-use sake::win::args::{GlBits, GlEnum, GlInt};
-use sake::win::args::Scalar;
 
-use super::commands::Do;
 use super::view::view;
 
 /// 画素の書き方の関数。
 pub static APIS: [Api; 34] = [
-    api!(Opengl32, "glAlphaFunc", Do(|(compare, reference): (GlEnum, f32)| Command::AlphaFunc(compare.0, reference))),
+    api!(Opengl32, "glAlphaFunc", narrow pure(view) fragment::alpha_func),
     api!(Opengl32, "glBlendFunc", narrow pure(view) calls::blend_func),
-    api!(Opengl32, "glClearAccum", Do(Command::ClearAccum)),
-    api!(Opengl32, "glClearColor", Do(Command::ClearColor)),
-    api!(Opengl32, "glClearDepth", Do(|[depth]: [f64; 1]| Command::ClearDepth(depth))),
-    api!(Opengl32, "glClearIndex", Do(|[index]: [f32; 1]| Command::ClearIndex(index))),
-    api!(Opengl32, "glClearStencil", Do(|[value]: [i32; 1]| Command::ClearStencil(value))),
-    api!(Opengl32, "glColorMask", Do(Command::ColorMask)),
-    api!(Opengl32, "glCullFace", Do(|(face,): (GlEnum,)| Command::CullFace(face.0))),
-    api!(Opengl32, "glDepthFunc", Do(|(compare,): (GlEnum,)| Command::DepthFunc(compare.0))),
-    api!(Opengl32, "glDepthMask", Do(|[write]: [u8; 1]| Command::DepthMask(write))),
-    api!(Opengl32, "glDisable", Do(|(cap,): (GlEnum,)| Command::Enable(cap.0, false))),
-    api!(Opengl32, "glDrawBuffer", Do(|(side,): (GlEnum,)| Command::DrawBuffer(side.0))),
-    api!(Opengl32, "glEnable", Do(|(cap,): (GlEnum,)| Command::Enable(cap.0, true))),
-    api!(Opengl32, "glFrontFace", Do(|(winding,): (GlEnum,)| Command::FrontFace(winding.0))),
-    api!(Opengl32, "glHint", Do(|(target, mode): (GlEnum, GlEnum)| Command::Hint(target.0, mode.0))),
-    api!(Opengl32, "glIndexMask", Do(|(mask,): (GlBits,)| Command::IndexMask(mask.0))),
-    api!(Opengl32, "glLineStipple", Do(|(factor, pattern): (GlInt, GlBits)| Command::LineStipple(factor.0, u16::from_scalar(pattern.0)))),
-    api!(Opengl32, "glLineWidth", Do(|[width]: [f32; 1]| Command::LineWidth(width))),
-    api!(Opengl32, "glLogicOp", Do(|(operation,): (GlEnum,)| Command::LogicOp(operation.0))),
-    api!(Opengl32, "glPixelStoref", Do(|(name, value): (GlEnum, f32)| Command::PixelStore(name.0, Amount::single(value)))),
-    api!(Opengl32, "glPixelStorei", Do(|(name, value): (GlEnum, GlInt)| Command::PixelStore(name.0, Amount::integer(value.0)))),
-    api!(Opengl32, "glPixelTransferf", Do(|(name, value): (GlEnum, f32)| Command::PixelTransfer(name.0, value))),
-    api!(Opengl32, "glPixelTransferi", Do(|(name, value): (GlEnum, GlInt)| Command::PixelTransfer(name.0, value.0.number()))),
-    api!(Opengl32, "glPixelZoom", Do(Command::PixelZoom)),
-    api!(Opengl32, "glPointSize", Do(|[size]: [f32; 1]| Command::PointSize(size))),
-    api!(Opengl32, "glPolygonMode", Do(|(face, mode): (GlEnum, GlEnum)| Command::PolygonMode(face.0, mode.0))),
-    api!(Opengl32, "glPolygonOffset", Do(Command::PolygonOffset)),
-    api!(Opengl32, "glReadBuffer", Do(|(side,): (GlEnum,)| Command::ReadBuffer(side.0))),
-    api!(Opengl32, "glScissor", Do(Command::Scissor)),
-    api!(Opengl32, "glShadeModel", Do(|(shade,): (GlEnum,)| Command::ShadeModel(shade.0))),
-    api!(Opengl32, "glStencilFunc", Do(|(compare, reference, mask): (GlEnum, GlInt, GlBits)| Command::StencilFunc(compare.0, reference.0, mask.0))),
-    api!(Opengl32, "glStencilMask", Do(|(mask,): (GlBits,)| Command::StencilMask(mask.0))),
-    api!(Opengl32, "glStencilOp", Do(|(fail, depth_fail, pass): (GlEnum, GlEnum, GlEnum)| Command::StencilOp([fail.0, depth_fail.0, pass.0]))),
+    api!(Opengl32, "glClearAccum", narrow pure(view) fragment::clear_accum),
+    api!(Opengl32, "glClearColor", narrow pure(view) fragment::clear_color),
+    api!(Opengl32, "glClearDepth", narrow pure(view) fragment::clear_depth),
+    api!(Opengl32, "glClearIndex", narrow pure(view) fragment::clear_index),
+    api!(Opengl32, "glClearStencil", narrow pure(view) fragment::clear_stencil),
+    api!(Opengl32, "glColorMask", narrow pure(view) fragment::color_mask),
+    api!(Opengl32, "glCullFace", narrow pure(view) fragment::cull_face),
+    api!(Opengl32, "glDepthFunc", narrow pure(view) fragment::depth_func),
+    api!(Opengl32, "glDepthMask", narrow pure(view) fragment::depth_mask),
+    api!(Opengl32, "glDisable", narrow pure(view) fragment::disable),
+    api!(Opengl32, "glDrawBuffer", narrow pure(view) fragment::draw_buffer),
+    api!(Opengl32, "glEnable", narrow pure(view) fragment::enable),
+    api!(Opengl32, "glFrontFace", narrow pure(view) fragment::front_face),
+    api!(Opengl32, "glHint", narrow pure(view) fragment::hint),
+    api!(Opengl32, "glIndexMask", narrow pure(view) fragment::index_mask),
+    api!(Opengl32, "glLineStipple", narrow pure(view) fragment::line_stipple),
+    api!(Opengl32, "glLineWidth", narrow pure(view) fragment::line_width),
+    api!(Opengl32, "glLogicOp", narrow pure(view) fragment::logic_op),
+    api!(Opengl32, "glPixelStoref", narrow pure(view) pixels::pixel_store_single),
+    api!(Opengl32, "glPixelStorei", narrow pure(view) pixels::pixel_store_integer),
+    api!(Opengl32, "glPixelTransferf", narrow pure(view) pixels::pixel_transfer_single),
+    api!(Opengl32, "glPixelTransferi", narrow pure(view) pixels::pixel_transfer_integer),
+    api!(Opengl32, "glPixelZoom", narrow pure(view) pixels::pixel_zoom),
+    api!(Opengl32, "glPointSize", narrow pure(view) fragment::point_size),
+    api!(Opengl32, "glPolygonMode", narrow pure(view) fragment::polygon_mode),
+    api!(Opengl32, "glPolygonOffset", narrow pure(view) fragment::polygon_offset),
+    api!(Opengl32, "glReadBuffer", narrow pure(view) fragment::read_buffer),
+    api!(Opengl32, "glScissor", narrow pure(view) fragment::scissor),
+    api!(Opengl32, "glShadeModel", narrow pure(view) fragment::shade_model),
+    api!(Opengl32, "glStencilFunc", narrow pure(view) fragment::stencil_func),
+    api!(Opengl32, "glStencilMask", narrow pure(view) fragment::stencil_mask),
+    api!(Opengl32, "glStencilOp", narrow pure(view) fragment::stencil_op),
 ];

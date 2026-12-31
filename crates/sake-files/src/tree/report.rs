@@ -18,6 +18,10 @@ impl Tree {
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
             Body::File | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => (node.names, content),
+            // (nsfs の節は名前を持たないが、リンク数は 1 で、番号は名前空間の番号)
+            Body::Namespace(namespace) => {
+                return Ok(Stat { number: u64::from(namespace.number), kind, mode: node.mode, links: 1, owner: node.owner, size: 0, held: 0, times: node.times, mounted });
+            }
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
@@ -31,8 +35,8 @@ impl Tree {
                     let links = match node.origin {
                         Origin::Settings => 1,
                         Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2),
-                        Origin::Descriptors(_) => 2,
-                        Origin::User | Origin::Shared | Origin::Devices | Origin::Processes => PROCESS_LINKS,
+                        Origin::Descriptors(_) | Origin::NamespaceLinks => 2,
+                        Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Namespaces => PROCESS_LINKS,
                     };
                     return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, mounted });
                 }

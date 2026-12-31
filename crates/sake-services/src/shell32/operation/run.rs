@@ -1,17 +1,18 @@
-//! 一回の SHFileOperation の実行。
+//! 一回の SHFileOperation の実行: 元の名前の展開と、機能ごとの振り分け。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
-use sake::host::{Change, HostPath};
+use sake::host::HostPath;
 use sake::text::Wtf8;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::look::Kind;
 use sake_kernel32::shellfile;
-use sake_shell32_core::fileop::{self, Flags, Function, Pairing, Situation};
+use sake_shell32_core::fileop::{self, Flags, Function, Question};
+
+use super::MISSING;
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
-use super::{DIRECTORY_ONTO_FILE, INTO_ITSELF, MANY_SOURCES, MISSING, MOVE_ONTO_FILE, NOT_A_DIRECTORY, OTHER_DIRECTORY, SAME_FILE};
 
 /// 元の一つ。
 pub(super) struct Source {
@@ -32,22 +33,33 @@ pub(super) fn leaf(path: &HostPath) -> Wtf8 {
 }
 
 /// 一回の呼び出し。
-#[derive(Clone, Copy)]
 pub(super) struct Run {
     /// 呼ばれた関数の名前。
     pub(super) api: &'static str,
     /// 旗。
     pub(super) flags: Flags,
+    /// 在る名前を避けた、使うはずだった道筋と作った道筋の組。
+    pub(super) renamed: Vec<(HostPath, HostPath)>,
 }
 
 impl Run {
+    /// まだ何も避けていない呼び出し。
+    pub(super) const fn new(api: &'static str, flags: Flags) -> Run {
+        Run { api, flags, renamed: Vec::new() }
+    }
+
     /// 断られた操作の `End`。
-    pub(super) fn check(self, done: bool) -> Result<(), End> {
+    pub(super) fn check(&self, done: bool) -> Result<(), End> {
         if done { Ok(()) } else { Err(unsupported(self.api, Shell32Case::FileOperationRefused)) }
     }
 
+    /// 窓で尋ねるか知らせる場面 `question` に、旗で答えが決まっていなければ `End`。
+    pub(super) fn ask(&self, question: Question) -> Result<(), End> {
+        if self.flags.silent_about(question) { Ok(()) } else { Err(unsupported(self.api, Shell32Case::FileOperationDialog)) }
+    }
+
     /// 元の名前 `name` が指すもの (ワイルドカードは当たるもの全て、無ければ空。他は一つで、無ければ `None`)。
-    pub(super) fn expand(self, ctx: &mut Ctx<'_, '_, Shell32>, name: &[u16]) -> Result<Option<Vec<Source>>, End> {
+    pub(super) fn expand(&self, ctx: &mut Ctx<'_, '_, Shell32>, name: &[u16]) -> Result<Option<Vec<Source>>, End> {
         let api = self.api;
         if fileop::wild(name) {
             let matched = shellfile::matching(&mut ctx.base(), api, name)?;
@@ -66,7 +78,7 @@ impl Run {
     }
 
     /// 元の名前の並び全てが指すもの。一つでも無いか、当たらない名前があれば `None` (何も変える前に確かめる)。
-    pub(super) fn expand_all(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>]) -> Result<Option<Vec<Vec<Source>>>, End> {
+    pub(super) fn expand_all(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>]) -> Result<Option<Vec<Vec<Source>>>, End> {
         let mut all = Vec::with_capacity(from.len());
         for name in from {
             let Some(sources) = self.expand(ctx, name)? else { return Ok(None) };
@@ -75,217 +87,21 @@ impl Run {
         Ok(Some(all))
     }
 
-    /// 機能 `function` を元の並び `from` と行き先の並び `to` にする。戻り値の番号を返す。
-    pub(super) fn run(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<u32, End> {
+    /// 機能 `function` を元の並び `from` と行き先の並び `to` (NULL なら `None`) にする。戻り値の番号を返す。
+    pub(super) fn run(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: Option<Vec<Vec<u16>>>) -> Result<u32, End> {
         match function {
             Function::Delete => {
                 let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
+                if all.iter().any(|sources| !sources.is_empty()) {
+                    self.ask(Question::Delete)?;
+                }
                 for source in all.iter().flatten() {
                     self.remove(ctx, &source.path, source.kind)?;
                 }
                 Ok(0)
             }
-            Function::Rename => self.rename(ctx, from, to),
+            Function::Rename => self.rename(ctx, from, to.as_deref()),
             Function::Copy | Function::Move => self.transfer(ctx, function, from, to),
         }
-    }
-
-    /// 名前を一つ変える。
-    pub(super) fn rename(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<u32, End> {
-        let ([source], [target]) = (from, to) else {
-            return Ok(MANY_SOURCES);
-        };
-        if fileop::wild(source) || fileop::wild(target) {
-            return Err(unsupported(self.api, Shell32Case::FileOperationShape));
-        }
-        let Some(sources) = self.expand(ctx, source)? else { return Ok(MISSING) };
-        let api = self.api;
-        let target = shellfile::resolve(&mut ctx.base(), api, target)?;
-        for source in sources {
-            if source.path.folded() == target.folded() {
-                return Ok(SAME_FILE);
-            }
-            if parents(&source.path.folded().into_path()) != parents(&target.folded().into_path()) {
-                return Ok(OTHER_DIRECTORY);
-            }
-            let moved = shellfile::move_entry(&mut ctx.base(), api, &source.path, &target)?;
-            self.check(moved)?;
-        }
-        Ok(0)
-    }
-
-    /// 写すか移す。行き先がディレクトリの中になるなら、元を調べる前にディレクトリを作る (guest/shfileop.golden の
-    /// copy uneven・copy one wild)。
-    pub(super) fn transfer(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<u32, End> {
-        let shape = || unsupported(self.api, Shell32Case::FileOperationShape);
-        if from.is_empty() {
-            return Ok(0);
-        }
-        let pairing = fileop::pairing(self.flags, fileop::Counts { sources: from.len(), destinations: to.len() }).ok_or_else(shape)?;
-        let api = self.api;
-        let mut destinations = Vec::with_capacity(from.len());
-        for (index, name) in from.iter().enumerate() {
-            let to_name = match pairing {
-                Pairing::Single => to.first(),
-                Pairing::Pairs => to.get(index),
-            }
-            .ok_or_else(shape)?;
-            if fileop::wild(to_name) {
-                return Err(shape());
-            }
-            let destination = shellfile::resolve(&mut ctx.base(), api, to_name)?;
-            let into = match pairing {
-                Pairing::Pairs => false,
-                Pairing::Single => {
-                    let kind = shellfile::look(&mut ctx.base(), &destination)?;
-                    let trailing = fileop::ends_with_separator(to_name);
-                    if trailing && kind != Some(Kind::Directory) {
-                        return Ok(NOT_A_DIRECTORY);
-                    }
-                    fileop::into_directory(Situation {
-                        destination_is_directory: kind == Some(Kind::Directory),
-                        trailing_separator: trailing,
-                        several_sources: from.len() > 1,
-                        wildcard: fileop::wild(name),
-                    })
-                }
-            };
-            destinations.push((destination, into));
-        }
-        for (destination, into) in &destinations {
-            if *into {
-                self.make(ctx, destination.parts())?;
-            }
-        }
-        let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
-        for (sources, (destination, into)) in all.iter().zip(destinations) {
-            for source in sources {
-                let target = if into { shellfile::child(&destination, &leaf(&source.path)) } else { destination.clone() };
-                let code = self.place(ctx, function, source, target)?;
-                if code != 0 {
-                    return Ok(code);
-                }
-            }
-        }
-        Ok(0)
-    }
-
-    /// 一つの元 `source` を `target` へ置く (途中のディレクトリは作る)。
-    pub(super) fn place(self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, source: &Source, mut target: HostPath) -> Result<u32, End> {
-        let same = source.path.folded() == target.folded();
-        if same && !(self.flags.rename_on_collision() && function == Function::Copy) {
-            return Ok(SAME_FILE);
-        }
-        if source.kind == Kind::Directory && !same {
-            if target.folded().parts().starts_with(source.path.folded().parts()) {
-                return Ok(INTO_ITSELF);
-            }
-            if shellfile::look(&mut ctx.base(), &target)? == Some(Kind::File) {
-                if function == Function::Move {
-                    return Ok(MOVE_ONTO_FILE);
-                }
-                self.remove(ctx, &target, Kind::File)?;
-                return Ok(DIRECTORY_ONTO_FILE);
-            }
-        }
-        if self.flags.rename_on_collision() {
-            target = self.free_name(ctx, target)?;
-        }
-        if let Some((_, parents)) = target.parts().split_last() {
-            self.make(ctx, parents)?;
-        }
-        match function {
-            Function::Copy => self.copy(ctx, &source.path, source.kind, &target)?,
-            Function::Move => self.shift(ctx, &source.path, source.kind, &target)?,
-            Function::Delete | Function::Rename => return Err(sake::win::state("写しと移しでない操作")),
-        }
-        Ok(0)
-    }
-
-    /// `target` が在れば、在らなくなるまで新しい名前を作る。
-    pub(super) fn free_name(self, ctx: &mut Ctx<'_, '_, Shell32>, target: HostPath) -> Result<HostPath, End> {
-        let api = self.api;
-        let Some((name, parents)) = target.parts().split_last() else {
-            return Err(unsupported(api, Shell32Case::FileOperationShape));
-        };
-        let directory = HostPath::new(parents.to_vec());
-        let name = name.to_units();
-        let mut candidate = target.clone();
-        for attempt in 1u32.. {
-            if shellfile::look(&mut ctx.base(), &candidate)?.is_none() {
-                break;
-            }
-            candidate = shellfile::child(&directory, &Wtf8::from_units(&fileop::copy_name(&name, attempt)));
-        }
-        Ok(candidate)
-    }
-
-    /// 根からの部分 `parts` のディレクトリを、無いところから順に作る。
-    pub(super) fn make(self, ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<(), End> {
-        let api = self.api;
-        for length in 1..=parts.len() {
-            let path = HostPath::new(parts.get(..length).absent_default(Absent::PastEnd).to_vec());
-            match shellfile::look(&mut ctx.base(), &path)? {
-                Some(Kind::Directory) => {}
-                Some(Kind::File) => return Err(unsupported(api, Shell32Case::FileOperationShape)),
-                None => {
-                    let made = shellfile::apply(&mut ctx.base(), api, &path, Change::CreateDirectory)?;
-                    self.check(made)?;
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// ファイルか、ディレクトリを中身ごと写す (在るディレクトリには重ねる)。
-    pub(super) fn copy(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
-        match kind {
-            Kind::File => {
-                shellfile::unprotect(&mut ctx.base(), to);
-                let copied = shellfile::copy_file(&mut ctx.base(), from, to)?;
-                self.check(copied)
-            }
-            Kind::Directory => {
-                self.make(ctx, to.parts())?;
-                for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
-                    self.copy(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
-                }
-                Ok(())
-            }
-        }
-    }
-
-    /// ファイルかディレクトリを移す (在るディレクトリには中身を重ねる)。
-    pub(super) fn shift(self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
-        let api = self.api;
-        let merge = kind == Kind::Directory && shellfile::look(&mut ctx.base(), to)? == Some(Kind::Directory);
-        if !merge {
-            let moved = shellfile::move_entry(&mut ctx.base(), api, from, to)?;
-            return self.check(moved);
-        }
-        for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
-            self.shift(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
-        }
-        let removed = shellfile::apply(&mut ctx.base(), api, from, Change::RemoveDirectory)?;
-        self.check(removed)
-    }
-
-    /// ファイルか、ディレクトリを中身ごと消す。
-    pub(super) fn remove(self, ctx: &mut Ctx<'_, '_, Shell32>, path: &HostPath, kind: Kind) -> Result<(), End> {
-        let api = self.api;
-        let change = match kind {
-            Kind::File => {
-                shellfile::unprotect(&mut ctx.base(), path);
-                Change::RemoveFile
-            }
-            Kind::Directory => {
-                for (name, kind) in shellfile::children(&mut ctx.base(), path)? {
-                    self.remove(ctx, &shellfile::child(path, &name), kind)?;
-                }
-                Change::RemoveDirectory
-            }
-        };
-        let removed = shellfile::apply(&mut ctx.base(), api, path, change)?;
-        self.check(removed)
     }
 }

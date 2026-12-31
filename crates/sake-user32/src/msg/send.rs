@@ -61,7 +61,7 @@ impl Passing {
     pub const fn copied(&self, message: MessageNumber, wparam: MessageWparam) -> Option<CopiedBack> {
         match self.lparam {
             Arg::Shaped { wide, narrow: Some(_) } => Some(CopiedBack { at: wide, message: message.0, wparam: wparam.0 }),
-            Arg::Value(_) | Arg::Pointer(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } => None,
+            Arg::Value(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } => None,
         }
     }
 }

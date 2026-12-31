@@ -99,7 +99,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         cull: Cull::None,
         counter: false,
         clips: true,
-        color: Some(Coloring { surface: surface(width, height), pixels: Pixels::Rgba, merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None } }),
+        colors: vec![Coloring { register: 0, plane: 0, surface: surface(width, height), pixels: Pixels::Rgba, merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None } }],
         deep: None,
         numbering: crate::shading::paint::Numbering::default(),
     }
@@ -175,18 +175,18 @@ fn a_drawn_square_samples_an_unpainted_target() {
     let color = [1.0f32, 0.0, 0.2, 1.0].map(f32::to_bits);
     let mut half = square(constant, Vec::new(), vec![(1, vec![[0; 4], color])], [4, 2]);
     half.bounds = [1..4, 0..1];
-    assert!(!half.covers());
+    assert!(!half.covers(0));
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
     let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
-    assert!(copy.covers());
-    let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
+    assert!(copy.covers(0));
+    let made = over(Contents::of(vec![0; 32]), copy.covers(0), Action::Draw(Rc::clone(&copy)));
     assert_eq!((made.depth(), &made.bytes()[..]), (2, &expected[..]));
     // 深さの試しで落ちる画素は塗らず、深さも変えない。
     let mut hidden = Rc::try_unwrap(copy).unwrap_or_else(|_| square(passes(), Vec::new(), Vec::new(), [4, 2]));
     hidden.deep = Some((Slab { row: 32, ..surface(4, 2) }, Test { depths: Depths::Single, depth: Some((Compare::Greater, true)), stencil: None }));
-    assert!(!hidden.covers());
+    assert!(!hidden.covers(0));
     let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
 }

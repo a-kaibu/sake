@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::guest::Short;
 use sake_winapi::args::{DataLength, Hinstance};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -69,7 +70,7 @@ pub trait ProcessFacts {
     /// 置いたコマンド行の番地 (ANSI, UTF-16)。
     fn command_lines(&self) -> CommandLines;
     /// 基底 `module` (0 は実行ファイル) のイメージのパス。
-    fn image_path(&self, module: Hinstance) -> Option<Vec<u8>>;
+    fn image_path(&self, module: Hinstance) -> Option<Short<u8>>;
     /// ハンドル `module` の読み込んだ表の DLL としてのパス。
     fn table_path(&self, module: Hinstance) -> TablePath<'_>;
     /// 実行ファイルの基底。
@@ -115,17 +116,17 @@ fn refused(case: Kernel32Case) -> Halt {
 fn module_file_name(state: &mut dyn ProcessFacts, width: Width, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Answer, Halt> {
     let image = state.image_path(module);
     let text = match path_source(image.as_deref(), state.table_path(module)) {
-        PathSource::Image(path) => path.to_vec(),
-        PathSource::Table(path) => path.as_bytes().to_vec(),
+        PathSource::Image(path) => Short::from_slice(path),
+        PathSource::Table(path) => Short::from_slice(path.as_bytes()),
         PathSource::Unmeasured => return Err(refused(Kernel32Case::ImportedTablePathUnmeasured)),
         PathSource::Missing => return Ok(Answer::fail(WinError::MOD_NOT_FOUND, 0)),
     };
-    let units: Vec<u16> = match width {
+    let units: Short<u16> = match width {
         Width::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
         Width::Wide if module.0 == 0 || module.0 == state.image_base() => state.exe_path().encode_utf16().collect(),
-        Width::Wide => wide(&text, state.code_page()).ok_or(Halt::Broken(sake_core::end::Broken::State("ANSI のパスを UTF-16 にできない")))?,
+        Width::Wide => wide(&text, state.code_page()).map(Short::from_vec).ok_or(Halt::Broken(sake_core::end::Broken::State("ANSI のパスを UTF-16 にできない")))?,
     };
-    let written = module_path(units, width, size.0).ok_or(Halt::Broken(sake_core::end::Broken::State("パスの長さ")))?;
+    let written = module_path(&units, width, size.0).ok_or(Halt::Broken(sake_core::end::Broken::State("パスの長さ")))?;
     if size.0 != 0 {
         state.guest().write(buffer, &written.bytes)?;
     }

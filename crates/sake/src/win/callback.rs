@@ -123,6 +123,10 @@ impl Windows {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
+                Arg::Double(value) => {
+                    let (low, high) = crate::win::ticks::return_words_64(*value);
+                    values.extend([low, high]);
+                }
                 Arg::Exact(value) => values.push(sake_win64::message::narrow(*value).map_err(|_| state("32 ビットの手続きへ渡せない 64 ビットの値"))?),
                 Arg::Shaped { narrow: None, .. } => return Err(state("32 ビットの手続きへ渡せない形の中身")),
                 Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
@@ -138,7 +142,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
+                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
                 Arg::Block(bytes) | Arg::Record(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };

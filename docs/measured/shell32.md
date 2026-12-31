@@ -154,3 +154,14 @@
 - 呼び返しは BFFM_INITIALIZED (1)、続けて根の BFFM_SELCHANGED (2)。BFFM_SETSELECTION は 0 を答える。
 - OK の後は表示名が選んだフォルダーの名前、iImage が 3、最後のエラーが 0。Cancel は NULL と空の表示名で、iImage は変わらない。
 
+
+## SHFileOperationA の行き先と旗 (guest/shfileop2.golden、CI の windows-2025、2026-12-31)
+
+- 写すと移すの行き先が NULL なら、それぞれの元の場所そのものが行き先。空の並びは今のディレクトリの中。名前を変えるときはどちらも 0x73。
+- 行き先の末尾の名前がワイルドカードなら、何も置かずに 0x7B。その前の行き先のディレクトリは作る。
+- FOF_MULTIDESTFILES は元と行き先を前から組にする (行き先が一つでも)。並びの終わりの次の元は今のディレクトリへ行く。
+- 同じ場所へは、ファイルが 0x71、ディレクトリが 0x7D。名前を避ける旗があると、写すのは新しい名前、移すのと名前を変えるのは何もせず成功する。
+- 名前を避ける旗があると、ディレクトリを自分の中へ写すのは成功し、移すのは 0x85。
+- 一回の呼び出しで同じ行き先を二度避けると、二度目は ` - Copy (2)` を飛ばす。名前を変えるときは ` (2)` から。
+- FOF_NORECURSION・NOCOPYSECURITYATTRIBS・NO_CONNECTED_ELEMENTS・NORECURSEREPARSE・CONFIRMMOUSE は答えを変えない。
+- 対応表 (FOF_WANTMAPPINGHANDLE) は避けた名前があるときだけ返り、A 版でも名前は UTF-16。

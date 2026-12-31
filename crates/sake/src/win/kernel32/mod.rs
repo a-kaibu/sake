@@ -14,6 +14,7 @@ pub mod volumes;
 pub mod watching;
 pub mod zones;
 pub mod typing;
+pub mod uptime;
 pub mod console_control;
 pub mod memory_status;
 pub mod conversions;
