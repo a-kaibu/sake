@@ -16721,6 +16721,14 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "x64floodfill"
+about = "x64 の FloodFill と ExtFloodFill (`guest/x64floodfill.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+exit = 42
+machine = "x64"
+behaviors = "none"
+
+[[guest]]
 name = "hatchmode"
 about = "透明の背景で網かけのブラシが図形の中の線の間の画素を残すか (`guest/hatchmode.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
