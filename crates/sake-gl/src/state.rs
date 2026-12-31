@@ -155,9 +155,10 @@ impl Groups {
         saved.switch_unit(self.units.active);
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
         let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base, units, exact: _ } = saved;
-        self.enables.restore(enables, mask);
+        let which = Enables::restored(mask);
+        self.enables.restore(enables, which);
         for (slot, saved) in self.units.parked.iter_mut().zip(units.parked) {
-            slot.enables.restore(saved.enables, mask);
+            slot.enables.restore(saved.enables, which);
             back(mask, Group::Texture, &mut slot.env, saved.env);
             back(mask, Group::Texture, &mut slot.gens, saved.gens);
         }

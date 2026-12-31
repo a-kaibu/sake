@@ -114,15 +114,26 @@ impl Enables {
         self.0 = if on { self.0 | bit } else { self.0 & !bit };
     }
 
-    /// `mask` の組 ([`Group::Enable`] なら全て) の機能を `saved` の値に戻す。
+    /// 組 `mask` で戻る機能の集まり。
     ///
     /// # 契約
-    /// - 後: 組の機能は `saved` の値、他は元のまま @test(pops_restore_the_caps_of_the_mask)
-    pub(crate) fn restore(&mut self, saved: Enables, mask: Mask) {
+    /// - 後: 戻る機能のビットだけが立つ @test(pops_restore_only_the_mask)
+    #[must_use]
+    pub(crate) fn restored(mask: Mask) -> Enables {
+        let mut which = Enables::NONE;
         for cap in Cap::ALL {
             if cap.restored(mask) {
-                self.set(*cap, saved.has(*cap));
+                which.set(*cap, true);
             }
         }
+        which
+    }
+
+    /// 機能 `which` を `saved` の値にする。
+    ///
+    /// # 契約
+    /// - 後: 他の機能は変わらない @test(pops_restore_only_the_mask)
+    pub(crate) const fn restore(&mut self, saved: Enables, which: Enables) {
+        self.0 = self.0 & !which.0 | saved.0 & which.0;
     }
 }
