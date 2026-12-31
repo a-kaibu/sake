@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 use sake_winapi::args::{Hwnd, MessageNumber};
-use sake_winapi::portable::{MessageLparam, MessageWparam};
+use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -43,20 +43,24 @@ pub struct Sizing {
 pub struct FlatProc;
 
 impl Operation for FlatProc {
-    type Args = (Hwnd, MessageNumber, MessageWparam, MessageLparam);
+    type Args = (Hwnd, MessageNumber, MessageWparam, ProcedureLparam);
     type State<'a> = Flats<'a>;
     type Ask = Request;
     type Next = Forwarding;
 
     fn start(mut state: Flats<'_>, (hwnd, message, wparam, lparam): Self::Args) -> Result<Step<Request, Self::Next>, Halt> {
-        // 表の行は 32 ビットだけなので、二つの引数は下の語が値の全て。
-        let (wparam, lparam) = (sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
+        let (wparam, lparam) = (wparam.0, lparam.value);
         let Flat { old, adjusted, active: _ } = state.windows.get(&hwnd).copied().ok_or(Halt::Broken(sake_core::end::Broken::State("平らなスクロールバーの元の手続きが無い")))?;
-        let sent = Sent { message: message.0, wparam };
+        // WM_NCCALCSIZE の wParam は真偽で、32 ビットに収まらない値は 1 でないので扱わない。
+        let sent = Sent { message: message.0, wparam: match u32::try_from(wparam) {
+            Ok(word) => word,
+            Err(core::num::TryFromIntError { .. }) => u32::MAX,
+        } };
         let next = match forward(sent, adjusted).ok_or(Halt::Refused(Comctl32Case::FlatMessage.into()))? {
             Forward::Twice => {
-                let proposed = state.guest.words::<4>(Va::new(lparam))?;
-                Forwarding::Proposed(Sizing { hwnd, old, params: lparam, proposed })
+                let params = u32::try_from(lparam).map_err(|_| Halt::Refused(Comctl32Case::FlatMessage.into()))?;
+                let proposed = state.guest.words::<4>(Va::new(params))?;
+                Forwarding::Proposed(Sizing { hwnd, old, params, proposed })
             }
             Forward::Last => {
                 state.windows.remove(&hwnd);
@@ -64,7 +68,7 @@ impl Operation for FlatProc {
             }
             Forward::Plain => Forwarding::Plain,
         };
-        let args = [hwnd.0, message.0, wparam, lparam].into_iter().map(Argument::Value).collect();
+        let args = vec![Argument::Value(hwnd.0), Argument::Value(message.0), Argument::LongPtr(wparam), Argument::LongPtr(lparam)];
         Ok(Step::Ask(Request::Call(Invoke { target: old, args }), next))
     }
 

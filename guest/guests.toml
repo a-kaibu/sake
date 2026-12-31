@@ -8306,6 +8306,38 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64flatuninit6"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatuninit6.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatuninit"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatuninit.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatform"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatsb"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatsb.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "spawn"
 about = "CreateProcessA/W と WinExec のゲスト。"
 golden = true

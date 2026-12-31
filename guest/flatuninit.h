@@ -7,10 +7,24 @@
 #include "out.h"
 #include "user.h"
 
+/* ウィンドウの手続きの番地は番地の幅。 */
+typedef __INTPTR_TYPE__ ADDRESS;
+#ifdef _WIN64
+IMPORT ADDRESS WINAPI GetWindowLongPtrA(HWND hwnd, int index);
+IMPORT ADDRESS WINAPI SetWindowLongPtrA(HWND hwnd, int index, ADDRESS value);
+#define GET_PROC(window) GetWindowLongPtrA(window, -4)
+#define SET_PROC(window, value) SetWindowLongPtrA(window, -4, (ADDRESS)(value))
+#else
+#define GET_PROC(window) ((ADDRESS)GetWindowLongA(window, -4))
+#define SET_PROC(window, value) ((ADDRESS)SetWindowLongA(window, -4, (LONG)(value)))
+#endif
+
 IMPORT BOOL WINAPI InitializeFlatSB(HWND hwnd);
 IMPORT LONG WINAPI UninitializeFlatSB(HWND hwnd);
 IMPORT BOOL WINAPI FlatSB_SetScrollProp(HWND hwnd, UINT index, int value, BOOL redraw);
+#ifndef _WIN64
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+#endif
 
 #define MARK 1234u
 #define GWL_WNDPROC (-4)
@@ -18,8 +32,10 @@ IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT msg, WPARAM wp
 
 static const char CLASS_NAME[] = "SakeUninit";
 static int logging;
-static LONG initial;
+static ADDRESS initial;
+#ifndef _WIN64
 static void *before_app;
+#endif
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -49,16 +65,22 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
+#ifndef _WIN64
 static LRESULT CALLBACK app(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     message("app", msg, wparam, lparam);
     return CallWindowProcA(before_app, hwnd, msg, wparam, lparam);
 }
+#endif
 
 static HWND form;
 
 static void state(void) {
-    LONG now = GetWindowLongA(form, GWL_WNDPROC);
-    put_value("  proc", now == initial ? 1 : now == (LONG)app ? 2 : 3);
+    ADDRESS now = GET_PROC(form);
+#ifdef _WIN64
+    put_value("  proc", now == initial ? 1 : 3);
+#else
+    put_value("  proc", now == initial ? 1 : now == (ADDRESS)app ? 2 : 3);
+#endif
     put_value(" style", (DWORD)GetWindowLongA(form, GWL_STYLE));
     put("\r\n");
 }
@@ -96,7 +118,7 @@ static void prop(const char *name) {
 
 static void create(void) {
     form = CreateWindowExA(0, CLASS_NAME, "form", 0x06CA0000u, 10, 10, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    initial = GetWindowLongA(form, GWL_WNDPROC);
+    initial = GET_PROC(form);
     line("form", form != NULL);
 }
 
@@ -116,9 +138,10 @@ static void run(void) {
     prop("prop.again");
     DestroyWindow(form);
 
+#ifndef _WIN64
     create();
     initialize("initialize");
-    before_app = (void *)SetWindowLongA(form, GWL_WNDPROC, (LONG)app);
+    before_app = (void *)SET_PROC(form, app);
     uninitialize("under.app", form);
     prop("under.app.prop");
     begin();
@@ -127,6 +150,7 @@ static void run(void) {
     initialize("under.app.initialize");
     uninitialize("under.app.uninitialize", form);
     DestroyWindow(form);
+#endif
     begin();
     answer("destroyed", (DWORD)UninitializeFlatSB(form));
 }
