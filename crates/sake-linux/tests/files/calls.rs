@@ -188,7 +188,7 @@ fn touching_matches_linux() {
 /// 時間を待つシステムコールの答えが、この機械の Linux の通り。
 #[test]
 fn sleeping_matches_linux() {
-    let mut lines = "@\n162 16 0\n162 0 0\n36\n80 -1 0\n205 -1 0\n".to_owned();
+    let mut lines = "@\n162 16 0\n162 0 0\n80 -1 0\n205 -1 0\n".to_owned();
     for time in [[0, 0], [0, 1000], [0, 999_999_999 + 1], [u32::MAX, 0], [0, u32::MAX]] {
         writeln!(lines, "162 <{} >8", time.map(words).concat()).unwrap();
         for clock in [0, 1, 3, 4, 5, 6, 7, 10, 11, 12] {
@@ -200,6 +200,16 @@ fn sleeping_matches_linux() {
         }
     }
     Bench::new().unwrap().agree(&lines).unwrap();
+}
+
+/// sync はいつも 0 を返す (sync(2))。本物とは比べない (`Bench::native`)。
+#[test]
+fn sync_answers_zero() {
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
+    for abi in [Abi::I386, Abi::Arm64] {
+        let seen = sake(abi, identity, Reading::Relative, &spoken(abi, "36\n")).unwrap();
+        assert_eq!((seen.end, seen.out.split_whitespace().last()), (crate::real::Finish::Exited(0), Some("0")), "{}", seen.out);
+    }
 }
 
 /// 待つと、頼んだ時間だけ時計が進む。時刻で頼めば、その時刻まで。
