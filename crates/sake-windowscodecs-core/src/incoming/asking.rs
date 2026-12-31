@@ -30,7 +30,7 @@ const NO_NAME: u32 = 1;
 
 /// 呼んだ方法の答えの受け取り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Waiting {
+pub(crate) enum Waiting {
     /// HRESULT だけ。
     Plain,
     /// Seek の書いた位置。
@@ -47,7 +47,7 @@ pub(super) enum Waiting {
 }
 
 /// 流れの方法を呼びながら進むもの。
-pub(super) trait Calling: Sized {
+pub(crate) trait Calling: Sized {
     /// 殻への頼み。
     type Wanted: Asks + From<Invoke>;
     /// 頼みが済んだ後の続き。
@@ -67,7 +67,7 @@ pub(super) trait Calling: Sized {
 type Stepped<C> = Result<Step<<C as Calling>::Wanted, <C as Calling>::Next>, Stop>;
 
 /// 呼んだ方法の戻り。
-pub(super) enum Received {
+pub(crate) enum Received {
     /// 呼び順に渡す答え。
     Answer(Answer),
     /// 読みの置き場の先頭 `count` バイトを読んで返す。
@@ -86,7 +86,7 @@ fn sought(at: u64, out: Argument) -> Vec<Argument> {
 }
 
 /// 流れの次の方法 `ask` を呼ぶ。読みは置き場を取ってから。
-pub(super) fn asked<C: Calling>(guest: &mut Guest<'_>, calling: C, ask: Ask) -> Stepped<C> {
+pub(crate) fn asked<C: Calling>(guest: &mut Guest<'_>, calling: C, ask: Ask) -> Stepped<C> {
     let (slot, args, waiting) = match ask {
         Ask::Query { iid } => (QUERY_INTERFACE, vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])], Waiting::Plain),
         Ask::AddRef => (ADD_REF, Vec::new(), Waiting::Plain),
@@ -104,7 +104,7 @@ pub(super) fn asked<C: Calling>(guest: &mut Guest<'_>, calling: C, ask: Ask) -> 
 }
 
 /// 取った置き場 `block` への `len` バイトの Read を呼ぶ。取れていなければ E_OUTOFMEMORY。
-pub(super) fn allocated<C: Calling>(guest: &mut Guest<'_>, calling: C, len: u32, block: Option<u32>) -> Stepped<C> {
+pub(crate) fn allocated<C: Calling>(guest: &mut Guest<'_>, calling: C, len: u32, block: Option<u32>) -> Stepped<C> {
     let block = block.ok_or(Refusal::OutOfMemory)?;
     let args = vec![Argument::Value(block), Argument::Value(len), Argument::Block(vec![0; 4])];
     invoked(guest, calling, (READ, args, Waiting::Read { block, len }))
@@ -118,7 +118,7 @@ fn invoked<C: Calling>(guest: &mut Guest<'_>, mut calling: C, (slot, args, waiti
 }
 
 /// 流れの方法の戻りを受け取る。
-pub(super) fn received(waiting: Waiting, returned: &Returned) -> Result<Received, Halt> {
+pub(crate) fn received(waiting: Waiting, returned: &Returned) -> Result<Received, Halt> {
     let broken = || Halt::Broken(Broken::State("流れに渡した場所"));
     let first = || returned.blocks.first().ok_or_else(broken);
     let quad = |bytes: &[u8], at: usize| bytes.get(at..).and_then(<[u8]>::first_chunk).map(|word| u64::from_le_bytes(*word)).ok_or_else(broken);

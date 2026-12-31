@@ -15,7 +15,7 @@ const OUT: u32 = 0x4000;
 const COUNT: u32 = 0x5000;
 
 fn table(entries: usize) -> Objects {
-    let entry = || Entry::Block(Rc::new(Block { kind: Kind::Itxt, items: Vec::new(), broken: false }));
+    let entry = || Entry::Block(Rc::new(Block { kind: Kind::Itxt, items: Vec::new(), broken: false, unread: None }));
     let meta = Meta { container: Container::Png, entries: std::iter::repeat_with(entry).take(entries).collect(), end: None };
     let source = Source { owner: 0x2000, picture: None, meta: Rc::new(meta), place: Place::Whole };
     let mut objects = Objects::default();
@@ -39,6 +39,7 @@ proptest! {
             let supplied = match asked {
                 Wanted::Opened { .. } => Supplied::Opened(false),
                 Wanted::Stir { .. } => Supplied::Stirred(Ok(())),
+                Wanted::Fetch(_) => panic!("読んでいない塊は無い"),
                 Wanted::Place(bytes) => {
                     names.push(bytes);
                     Supplied::Placed(Ok(u32::try_from(names.len()).unwrap()))

@@ -19,11 +19,11 @@ pub(in crate::incoming::gif) enum Part {
 
 /// 位置と長さ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::incoming::gif) struct Extent {
+pub struct Extent {
     /// 塊の始まりからの位置。
-    pub(super) at: u64,
+    pub at: u64,
     /// 長さ。
-    pub(super) len: u32,
+    pub len: u32,
 }
 
 /// OnLoad の作成で終わりまでたどった結果。
@@ -53,7 +53,7 @@ pub(super) const fn extent(at: u64, len: u32) -> Extent {
 ///
 /// # 契約
 /// - 後: 見出し、小塊、終わりの 0 の順 @test(sake_windowscodecs_core::incoming::gif::loading::tests::the_order_matches_windows)
-pub(super) fn extension(label: u8, subs: &[Extent]) -> Vec<Extent> {
+pub(in crate::incoming::gif) fn extension(label: u8, subs: &[Extent]) -> Vec<Extent> {
     let mut parts = if label == 0xff { vec![extent(0, 3), extent(3, u32::from(APPLICATION))] } else { vec![extent(0, 2)] };
     for &Extent { at, len } in subs {
         if len == 0 {

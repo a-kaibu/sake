@@ -34,7 +34,7 @@ fn missed(miss: Miss, nested: bool) -> u32 {
         Miss::Mismatch => 0x8002_0005,
         Miss::Range => 0x8002_000a,
         Miss::Broken(fault) => code(fault),
-        Miss::Unmeasured => panic!("測っていない名前"),
+        Miss::Unmeasured | Miss::Unread(_) => panic!("測っていない名前"),
     }
 }
 
@@ -136,7 +136,7 @@ fn stars_ask_every_block() {
     }
     assert_eq!(count, 4 * 18 * 8);
     // 初めの三つの tEXt のうち、名前を持つものを答える。塊ごとに訳が違えば測っていない。
-    let text = |key: &[u8], broken| Entry::Block(std::rc::Rc::new(Block { kind: Kind::Text, items: vec![super::super::Item { name: Name::Text(key.to_vec()), value: Value::Text(key.to_vec()) }], broken }));
+    let text = |key: &[u8], broken| Entry::Block(std::rc::Rc::new(Block { kind: Kind::Text, items: vec![super::super::Item { name: Name::Text(key.to_vec()), value: Value::Text(key.to_vec()) }], broken, unread: None }));
     let meta = |broken| Meta { container: Container::Png, entries: vec![text(b"a", false), text(b"b", broken)], end: None };
     let find = |meta: Meta, name: &str| meta.find(Place::Whole, &name.encode_utf16().collect::<Vec<_>>(), &BTreeSet::new(), latin);
     let found = find(meta(false), "/[*]tEXt/b");
