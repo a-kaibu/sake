@@ -58,7 +58,7 @@ static void walk(int x1, int y1, int x2, int y2, int each) {
     }
 }
 
-void mainCRTStartup(void) {
+void entry(void) {
     int dx, dy;
     for (dy = -5; dy <= 5; dy++) {
         for (dx = -5; dx <= 5; dx++) {

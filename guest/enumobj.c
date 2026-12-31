@@ -72,7 +72,7 @@ static HBITMAP section(HDC dc, int bits) {
     return CreateDIBSection(dc, &info, DIB_RGB_COLORS, &at, NULL, 0);
 }
 
-void mainCRTStartup(void) {
+void entry(void) {
     HDC screen = GetDC(NULL);
     HDC memory = CreateCompatibleDC(NULL);
     HBITMAP old;
