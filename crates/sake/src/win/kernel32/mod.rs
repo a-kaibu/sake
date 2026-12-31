@@ -16,6 +16,7 @@ pub mod memory_status;
 pub mod conversions;
 pub mod date_texts;
 pub mod final_paths;
+pub mod formatting;
 pub mod images;
 pub mod owners;
 pub mod namespace;

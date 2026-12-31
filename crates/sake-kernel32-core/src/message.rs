@@ -12,8 +12,7 @@
 //!   バイトへ変え、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでを書いて 0 を置く (どちらも 0 を返して
 //!   ERROR_INSUFFICIENT_BUFFER)。
 //! - Win32 の番号を包んだ HRESULT (0x8007xxxx) は、包んだ番号の文 (guest/fmthresult.golden)。
-//! - 成功は最後のエラーを変えない。無い番号は ERROR_MR_MID_NOT_FOUND で、入れ物を変えない。
-//! - 差し込み (`%1` など) の無い文は、FORMAT_MESSAGE_IGNORE_INSERTS が無くても同じ答え (guest/fmtnoins.golden)。
+//! - 成功は最後のエラーを変えない。無い番号は ERROR_MR_MID_NOT_FOUND で、入れ物を変えない。差し込み (`%1` など) の無い文は、FORMAT_MESSAGE_IGNORE_INSERTS が無くても同じ答え (guest/fmtnoins.golden)。
 //! - FORMAT_MESSAGE_MAX_WIDTH_MASK (0xFF) は終わりの CRLF を空白一つにする。
 //! - FORMAT_MESSAGE_ALLOCATE_BUFFER は文と同じ長さの入れ物を LocalAlloc で作り、その指し先を書く (LocalFree で返せる)。
 //! - 英語版 Windows に資源の無い言語 (日本語 0x411・韓国語 0x412・中国語 (簡体字) 0x804) を渡すと、プロセスで初めて引いた
@@ -22,6 +21,7 @@
 
 use crate::{codepage::{self, CodePage}, counts::Word, thread::frames::Select};
 
+pub mod calls;
 pub mod inserts;
 
 /// FORMAT_MESSAGE_FROM_SYSTEM。
