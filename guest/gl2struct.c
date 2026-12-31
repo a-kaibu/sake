@@ -42,6 +42,9 @@ static const char *const COPIES[] = {
     BUILT "    both.one = both.two;\n" SHOWN,
     BUILT "    Pair other = both;\n    other.two.color = vec3(0.125);\n    both = other;\n" SHOWN,
     BUILT "    Tone kept = both.two;\n    kept.color.b += 0.25;\n    both.two = kept;\n" SHOWN,
+    /* 初めの値を書かない変数を使う式。 */
+    TYPES "void main() { float none; gl_FragColor = vec4(first + none, first * none + 0.25, none + 0.5, 1.0); }\n",
+    TYPES "void main() { Tone none; gl_FragColor = vec4(first + none.amount, first * none.color.r + 0.25, none.color.g + 0.5, 1.0); }\n",
 };
 
 /* 使う欄の違う、構造体の一様変数の組。 */

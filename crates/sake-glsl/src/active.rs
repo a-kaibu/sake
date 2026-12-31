@@ -47,6 +47,13 @@ fn used(read: &Outputs, name: &[u8]) -> Option<u16> {
         .max()
 }
 
+/// 構造体の欄の名前なら、変数の名前。
+fn structure(name: &[u8]) -> Option<&[u8]> {
+    let mut parts = name.split(|&byte| byte == b'.');
+    let variable = parts.next()?;
+    parts.next().map(|_| variable)
+}
+
 /// 有効な一覧。答えに関わるかを決めきれない式があれば `None`。
 pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -> Option<Active> {
     let pixel = outputs(fragment, uniforms, &[])?;
@@ -66,11 +73,23 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
     }
     every.extend([b"gl_FrontColor".to_vec(), b"gl_TexCoord".to_vec()]);
     let carried = outputs(vertex, uniforms, &every)?;
+    let past = |name: &[u8]| used(&pixel, name).max(used(&position, name));
+    // 構造体の変数は、欄の一つでも読めば全ての欄が有効で、配列の欄は宣言した大きさになる (guest/gl2struct)。
+    let mut whole = Vec::new();
+    for uniform in uniforms {
+        if let Some(variable) = structure(&uniform.name).filter(|_| past(&uniform.name).is_some()) {
+            whole.push(variable);
+        }
+    }
     let mut listed = Vec::new();
     for uniform in uniforms {
-        let past = used(&pixel, &uniform.name).max(used(&position, &uniform.name));
-        if let Some(past) = past {
-            listed.push(Listed { name: uniform.name.clone(), kind: uniform.kind, size: uniform.length.map(|_| past) });
+        let size = if structure(&uniform.name).is_some_and(|variable| whole.contains(&variable)) {
+            Some(uniform.length)
+        } else {
+            past(&uniform.name).map(|past| uniform.length.map(|_| past))
+        };
+        if let Some(size) = size {
+            listed.push(Listed { name: uniform.name.clone(), kind: uniform.kind, size });
         }
     }
     let read = |name: &[u8]| carried.sources.contains(&Source::Attribute(name.to_vec()));
