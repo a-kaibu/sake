@@ -76,7 +76,7 @@ impl<M: Machine> Processes<M> {
         };
         let words = match M::ABI {
             Abi::I386 => Words::Narrow,
-            Abi::Arm64 => Words::Long,
+            Abi::Arm64 | Abi::X64 => Words::Long,
         };
         let bytes = system.record(words);
         let mut memory = memories.of(task.placed.process)?;

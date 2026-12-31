@@ -45,7 +45,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
-            Call::Clone => return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, fifth, fourth))).map_err(unmade),
+            Call::Clone => {
+                // (x86-64 の引数は子の番号の番地が先で、他は局所の場所が先)
+                let [child, local] = match self.abi {
+                    Abi::X64 => [fourth, fifth],
+                    Abi::I386 | Abi::Arm64 => [fifth, fourth],
+                };
+                return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, child, local))).map_err(unmade);
+            }
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),

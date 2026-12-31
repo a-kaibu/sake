@@ -40,7 +40,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(bytes) => Some(form.nanos(&bytes, self.abi == Abi::I386)?),
         };
         // (`_newselect` には、止めるシグナルの引数が無い)
-        let mask = if form == Timeout::Micros32 { None } else { self.selecting_mask(signals)? };
+        let mask = if matches!(form, Timeout::Micros32 | Timeout::Micros64) { None } else { self.selecting_mask(signals)? };
         let wait = self.patience(limit);
         let count = u32::try_from(low32(count).cast_signed()).map_err(|_| Errno::Invalid)?.min(self.disk.files.table_size());
         let place = Place { at: [read, write, except], len: select::length(count, self.abi.word()) };

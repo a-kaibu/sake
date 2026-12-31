@@ -42,9 +42,13 @@ fn resizing_a_descriptor_far_matches_linux() {
     let bench = Bench::new().unwrap();
     let scene = |flags: u32| format!("@\n5 'a {flags} 493\n194 3 2147483647 0\n195 'a >96\n194 3 2147483648 0\n195 'a >96\n194 3 705032704 1\n195 'a >96\n194 3 0 0\n");
     bench.agree(&scene(32834)).unwrap();
-    let (linux, _) = bench.native(&spoken(HERE, &scene(66))).unwrap();
-    if !linux.out.lines().any(|answer| answer == "-22") {
-        bench.agree(&scene(66)).unwrap();
+    for abi in HERE {
+        let lines = spoken(*abi, &scene(66));
+        let (linux, _) = bench.native(*abi, &lines).unwrap();
+        if !linux.out.lines().any(|answer| answer == "-22") {
+            let wrong = bench.wrong_as(*abi, &lines).unwrap();
+            assert!(wrong.is_empty(), "{wrong:?}");
+        }
     }
 }
 

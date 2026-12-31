@@ -61,11 +61,23 @@ static word amount(const char **at) {
 }
 
 // `with` の番号と六つの引数で呼ぶ。
-#ifdef __aarch64__
+#ifdef __i386__
+static sword invoke(const word *with) {
+    sword result;
+    __asm__ volatile("push %%ebp\n mov 24(%%edi), %%ebp\n mov (%%edi), %%eax\n mov 20(%%edi), %%edi\n int $0x80\n pop %%ebp"
+                     : "=a"(result), "+D"(with) : "b"(with[1]), "c"(with[2]), "d"(with[3]), "S"(with[4]) : "memory", "cc");
+    return result;
+}
+#else
 static sword invoke(const word *with) { return call6(with[0], with[1], with[2], with[3], with[4], with[5], with[6]); }
 
+// (64 ビットの時刻だけがある)
+enum { SYS_clock_gettime64 = SYS_clock_gettime };
+#endif
+
+#ifdef __aarch64__
 // i386 の古いシステムコールの、Arm64 での形。
-enum { HERE = -100, SYS_clock_gettime64 = SYS_clock_gettime };
+enum { HERE = -100 };
 static sword make(const char *name) { return call3(SYS_mkdirat, (word)HERE, (word)name, 0700); }
 static sword opened(const char *name) { return call4(SYS_openat, (word)HERE, (word)name, 0, 0); }
 static sword copy(word from, word to) { return call3(SYS_dup3, from, to, 0); }
@@ -75,13 +87,6 @@ static sword make(const char *name) { return call3(SYS_mkdir, (word)name, 0700, 
 static sword opened(const char *name) { return call3(SYS_open, (word)name, 0, 0); }
 static sword copy(word from, word to) { return call3(SYS_dup2, from, to, 0); }
 static sword linked(const char *name, char *to, word len) { return call3(SYS_readlink, (word)name, (word)to, len); }
-
-static sword invoke(const word *with) {
-    sword result;
-    __asm__ volatile("push %%ebp\n mov 24(%%edi), %%ebp\n mov (%%edi), %%eax\n mov 20(%%edi), %%edi\n int $0x80\n pop %%ebp"
-                     : "=a"(result), "+D"(with) : "b"(with[1]), "c"(with[2]), "d"(with[3]), "S"(with[4]) : "memory", "cc");
-    return result;
-}
 #endif
 
 // 新しい場面。
@@ -188,7 +193,7 @@ static void report(const word *stack) {
     // (前のプログラムの届けが残っていれば断られる)
     static u8 section[32] __attribute__((aligned(32)));
     field("rseq", call4(SYS_rseq, (word)section, sizeof section, 0, 5));
-#ifndef __aarch64__
+#ifdef __i386__
     for (u32 entry = 12; entry < 15; entry++) {
         u32 desc[4] = {entry};
         field("area", call3(SYS_get_thread_area, (word)desc, 0, 0));

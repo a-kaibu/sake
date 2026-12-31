@@ -10,6 +10,7 @@ fn linux_untagged_addresses() {
     let extended = at.wrapping_shl(8).cast_signed().wrapping_shr(8).cast_unsigned();
     assert_eq!(Abi::Arm64.untagged(at), at & extended);
     assert_eq!(Abi::I386.untagged(at), at);
+    assert_eq!(Abi::X64.untagged(at), at);
 }
 
 /// 旗の読み替えは、もう一度行うと元に戻り、動かす四つの旗の他は変えない。

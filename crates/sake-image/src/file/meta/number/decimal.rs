@@ -98,7 +98,7 @@ pub(super) const fn tail(mark: Option<u16>, rest: &[u16]) -> Result<bool, Miss> 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Rounded {
     /// 整数。
-    pub(super) whole: i64,
+    pub(super) whole: i128,
     /// 0 から遠い方へ丸めたか。
     pub(super) up: bool,
 }
@@ -127,13 +127,13 @@ impl Decimal {
             return None;
         }
         // 点の前の桁と、点の後の初めの桁と、その後に 0 でない桁があるか。
-        let mut whole = 0_i64;
+        let mut whole = 0_i128;
         let mut half = 0_u8;
         let mut more = false;
         let mut at = before;
         for &digit in &self.digits {
             match at {
-                1.. => whole = whole.saturating_mul(10).saturating_add(i64::from(digit)),
+                1.. => whole = whole.saturating_mul(10).saturating_add(i128::from(digit)),
                 0 => half = digit,
                 ..0 => more |= digit != 0,
             }

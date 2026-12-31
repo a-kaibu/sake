@@ -12,6 +12,8 @@ pub enum Layout {
     Narrow,
     /// 64 ビットの `*id64_ds`。
     Wide,
+    /// x86-64 の `semid64_ds` (時刻の欄の後に空きがある)。`ipc_perm` は [`Layout::Wide`] と同じ。
+    Padded,
 }
 
 /// `IPC_SET` の構造体の、持ち主と権限。
@@ -55,7 +57,7 @@ impl Layout {
         Ok(match self {
             Layout::Old => Ownership { owner: Credentials { user: short(record, 4)?, group: short(record, 6)? }, mode: short(record, 12)? },
             Layout::Narrow => Ownership { owner: Credentials { user: word(record, 4)?, group: word(record, 8)? }, mode: short(record, 20)? },
-            Layout::Wide => Ownership { owner: Credentials { user: word(record, 4)?, group: word(record, 8)? }, mode: word(record, 20)? },
+            Layout::Wide | Layout::Padded => Ownership { owner: Credentials { user: word(record, 4)?, group: word(record, 8)? }, mode: word(record, 20)? },
         })
     }
 
@@ -74,7 +76,7 @@ impl Layout {
                 }
                 put(to, 12, &mode.to_le_bytes());
             }
-            Layout::Narrow | Layout::Wide => {
+            Layout::Narrow | Layout::Wide | Layout::Padded => {
                 for (at, value) in [(4, owner.user), (8, owner.group), (12, creator.user), (16, creator.group)] {
                     put(to, at, &value.to_le_bytes());
                 }

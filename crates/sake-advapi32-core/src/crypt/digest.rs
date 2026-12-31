@@ -1,4 +1,4 @@
-//! 暗号のサービスのハッシュの計算: CALG_MD5 と CALG_SHA1。
+//! 暗号のサービスのハッシュの計算: CALG_MD5・CALG_SHA1・CALG_SHA_256・CALG_SHA_384・CALG_SHA_512。
 
 use sake_save::Save;
 
@@ -8,6 +8,12 @@ use sake_cng_core::{Hash, Running};
 const CALG_MD5: u32 = 0x8003;
 /// CALG_SHA1。
 const CALG_SHA1: u32 = 0x8004;
+/// CALG_SHA_256・CALG_SHA_384・CALG_SHA_512。
+const CALG_SHA_256: u32 = 0x800C;
+const CALG_SHA_384: u32 = 0x800D;
+const CALG_SHA_512: u32 = 0x800E;
+/// 測ったどの提供者も NTE_BAD_ALGID で断る、ハッシュの番号。
+const REFUSED_HASHES: [u32; 2] = [0x800B, 0x800F];
 
 /// ハッシュの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -16,18 +22,27 @@ pub(super) enum Algorithm {
     Md5,
     /// CALG_SHA1。
     Sha1,
+    /// CALG_SHA_256。
+    Sha256,
+    /// CALG_SHA_384。
+    Sha384,
+    /// CALG_SHA_512。
+    Sha512,
 }
 
 impl Algorithm {
     /// `id` の種類。
     ///
     /// # 契約
-    /// - 拒む: CALG_MD5 と CALG_SHA1 でなければ `None`
+    /// - 拒む: 扱うハッシュの番号でなければ `None`
     /// - 後: 番号の種類 @kani(advapi_crypt_algorithms)
     pub(super) const fn of(id: u32) -> Option<Algorithm> {
         match id {
             CALG_MD5 => Some(Algorithm::Md5),
             CALG_SHA1 => Some(Algorithm::Sha1),
+            CALG_SHA_256 => Some(Algorithm::Sha256),
+            CALG_SHA_384 => Some(Algorithm::Sha384),
+            CALG_SHA_512 => Some(Algorithm::Sha512),
             _ => None,
         }
     }
@@ -35,11 +50,14 @@ impl Algorithm {
     /// 計算する種類。
     ///
     /// # 契約
-    /// - 後: CALG_MD5 は MD5、CALG_SHA1 は SHA-1 @test(sake::guests crypta::the_default_host_matches_windows)
+    /// - 後: 番号の名前のハッシュ @test(sake::guests cryptsha2::the_default_host_matches_windows)
     pub(super) const fn hash(self) -> Hash {
         match self {
             Algorithm::Md5 => Hash::Md5,
             Algorithm::Sha1 => Hash::Sha1,
+            Algorithm::Sha256 => Hash::Sha256,
+            Algorithm::Sha384 => Hash::Sha384,
+            Algorithm::Sha512 => Hash::Sha512,
         }
     }
 
@@ -51,19 +69,30 @@ impl Algorithm {
         match self {
             Algorithm::Md5 => CALG_MD5,
             Algorithm::Sha1 => CALG_SHA1,
+            Algorithm::Sha256 => CALG_SHA_256,
+            Algorithm::Sha384 => CALG_SHA_384,
+            Algorithm::Sha512 => CALG_SHA_512,
         }
     }
 
     /// 値の長さ (HP_HASHSIZE の答え)。
     ///
     /// # 契約
-    /// - 後: MD5 は 16、SHA-1 は 20 バイト @kani(advapi_crypt_algorithms) @test(sake::guests crypta::the_default_host_matches_windows)
+    /// - 後: MD5 は 16、SHA-1 は 20、SHA-2 は名前のビット数を 8 で割ったバイト @kani(advapi_crypt_algorithms) @test(sake::guests cryptsha2::the_default_host_matches_windows)
     pub(super) const fn size(self) -> u32 {
         match self {
             Algorithm::Md5 => 16,
             Algorithm::Sha1 => 20,
+            Algorithm::Sha256 => 32,
+            Algorithm::Sha384 => 48,
+            Algorithm::Sha512 => 64,
         }
     }
+}
+
+/// 種類 `id` を断るのが、提供者によらず NTE_BAD_ALGID か。
+pub(super) fn refused_everywhere(id: u32) -> bool {
+    REFUSED_HASHES.contains(&id)
 }
 
 /// 取っている途中か、値を取り出したハッシュ。

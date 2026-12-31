@@ -18,6 +18,8 @@ pub enum Layout {
     Narrow,
     /// Arm64 の stat (asm-generic/stat.h)。
     Long,
+    /// x86-64 の stat (リンクの数が 64 ビットで、種類と権限の前にある 144 バイト)。
+    X64,
 }
 
 /// 秒と、その中のナノ秒。
@@ -80,12 +82,14 @@ impl Attributes {
         let halves = times.map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()].concat()).concat();
         Ok(match layout {
             Layout::Long => {
-                let mut bytes = [u64::from(self.device), self.number].map(u64::to_le_bytes).concat();
-                bytes.extend([self.mode, self.links, self.user, self.group].map(u32::to_le_bytes).concat());
-                bytes.extend([self.special.into(), 0, self.size, self.block.into(), self.blocks].map(u64::to_le_bytes).concat());
-                bytes.extend(times.map(|time| [time.seconds.cast_unsigned(), time.nanos.into()].map(u64::to_le_bytes).concat()).concat());
-                bytes.extend([0; 8]);
-                vec![(0, bytes)]
+                let numbers = [u64::from(self.device), self.number];
+                let words = [self.mode, self.links, self.user, self.group];
+                sixty_four(&numbers, words, &[self.special.into(), 0, self.size, self.block.into(), self.blocks], times, 8)
+            }
+            Layout::X64 => {
+                let numbers = [u64::from(self.device), self.number, self.links.into()];
+                let words = [self.mode, self.user, self.group, 0];
+                sixty_four(&numbers, words, &[self.special.into(), self.size, self.block.into(), self.blocks], times, 24)
             }
             Layout::Wide => vec![
                 (0, u64::from(self.device).to_le_bytes().to_vec()),
@@ -124,6 +128,17 @@ impl Attributes {
         bytes.resize(256, 0);
         bytes
     }
+}
+
+/// 64 ビットのカーネルの stat の並び: 8 バイトの `numbers`、4 バイトの `words`、8 バイトの `rest`、三つの時刻、`spare` バイトの 0。
+fn sixty_four(numbers: &[u64], words: [u32; 4], rest: &[u64], times: [Stamp; 3], spare: usize) -> Vec<Field> {
+    let eights = |values: &[u64]| values.iter().flat_map(|value| value.to_le_bytes()).collect::<Vec<u8>>();
+    let mut bytes = eights(numbers);
+    bytes.extend(words.map(u32::to_le_bytes).concat());
+    bytes.extend(eights(rest));
+    bytes.extend(times.map(|time| [time.seconds.cast_unsigned(), time.nanos.into()].map(u64::to_le_bytes).concat()).concat());
+    bytes.resize(bytes.len().saturating_add(spare), 0);
+    vec![(0, bytes)]
 }
 
 /// 値の下の 32 ビット。

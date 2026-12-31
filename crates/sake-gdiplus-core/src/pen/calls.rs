@@ -1,4 +1,4 @@
-//! ペンを作る関数と消す関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
+//! ペンを作る・写す・消す関数と、色・太さ・単位を読み書きする関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
 
 use sake_gdiplus_rules::pen::{Pen, Spec};
 use sake_gdiplus_rules::status::Status;
@@ -8,7 +8,7 @@ use sake_winapi::args::{Color, EnumNumber, GpPen};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::objects::{Shelf, answer, give, held, refused};
+use crate::objects::{Shelf, answer, give, held, held_mut, refused};
 
 #[cfg(test)]
 mod tests;
@@ -51,4 +51,106 @@ pub fn delete_pen(state: State<'_>, (pen,): (GpPen,)) -> Result<Answer, Halt> {
     }
     state.pens.remove(&pen.0);
     Ok(answer(Status::Ok))
+}
+
+/// `GdipClonePen(ペン, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
+/// - 後: ペンか出力先が NULL なら InvalidParameter、他は同じ値の新しいペンを書いて Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn clone_pen(mut state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+    let copy = match held(state.pens, pen.0)? {
+        Ok(found) => *found,
+        Err(status) => return Ok(answer(status)),
+    };
+    if out.get() == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    give(Shelf { made: state.made, table: state.pens }, &mut state.guest, copy, out)
+}
+
+/// ペン `pen` を `change` で変える。
+fn change(state: State<'_>, pen: GpPen, change: impl FnOnce(&mut Pen) -> Status) -> Result<Answer, Halt> {
+    match held_mut(state.pens, pen.0)? {
+        Ok(found) => Ok(answer(change(found))),
+        Err(status) => Ok(answer(status)),
+    }
+}
+
+/// ペン `pen` の `value` を `out` に書く。
+fn tell(mut state: State<'_>, pen: GpPen, out: Va, value: fn(&Pen) -> u32) -> Result<Answer, Halt> {
+    let found = match held(state.pens, pen.0)? {
+        Ok(found) => value(found),
+        Err(status) => return Ok(answer(status)),
+    };
+    if out.get() == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    state.guest.write(out, &found.to_le_bytes())?;
+    Ok(answer(Status::Ok))
+}
+
+/// `GdipSetPenColor(ペン, 色)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: ペンが NULL なら InvalidParameter、他は色を持って Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn set_pen_color(state: State<'_>, (pen, color): (GpPen, Color)) -> Result<Answer, Halt> {
+    change(state, pen, |pen| {
+        pen.set_color(color.0);
+        Status::Ok
+    })
+}
+
+/// `GdipSetPenWidth(ペン, 太さ)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: ペンが NULL なら InvalidParameter、他は太さをそのまま持って Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn set_pen_width(state: State<'_>, (pen, width): (GpPen, Real)) -> Result<Answer, Halt> {
+    change(state, pen, |pen| {
+        pen.set_width(width);
+        Status::Ok
+    })
+}
+
+/// `GdipSetPenUnit(ペン, 単位)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: ペンが NULL か、作るときに拒む単位なら InvalidParameter で変えない。他は単位を持って Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn set_pen_unit(state: State<'_>, (pen, unit): (GpPen, EnumNumber)) -> Result<Answer, Halt> {
+    change(state, pen, |pen| if pen.set_unit(unit.0) { Status::Ok } else { Status::InvalidParameter })
+}
+
+/// `GdipGetPenColor(ペン, 出力先)`。
+///
+/// # 契約
+/// - 後: ペンか出力先が NULL なら InvalidParameter、他は色を書く @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn get_pen_color(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+    tell(state, pen, out, Pen::color)
+}
+
+/// `GdipGetPenWidth(ペン, 出力先)`。
+///
+/// # 契約
+/// - 後: ペンか出力先が NULL なら InvalidParameter、他は持っている太さのビットを書く @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn get_pen_width(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+    tell(state, pen, out, |pen| pen.stored_width().bits())
+}
+
+/// `GdipGetPenUnit(ペン, 出力先)`。
+///
+/// # 契約
+/// - 後: ペンか出力先が NULL なら InvalidParameter、他は単位の番号を書く @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn get_pen_unit(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+    tell(state, pen, out, Pen::unit)
+}
+
+/// `GdipGetPenFillType(ペン, 出力先)`。
+///
+/// # 契約
+/// - 後: ペンか出力先が NULL なら InvalidParameter、他は PenTypeSolidColor (0) を書く。作れるのは単色のペンだけ @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
+pub fn get_pen_fill_type(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+    tell(state, pen, out, |_| 0)
 }
