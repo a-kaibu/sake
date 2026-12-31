@@ -10,6 +10,7 @@ mod tests;
 use core::marker::PhantomData;
 
 use sake_save::Save;
+use sake_winapi::error::WinError;
 use sake_winapi::alloc::Unmap;
 use sake_winapi::args::{Hdc, Number};
 use sake_winapi::guest::Va;
@@ -184,18 +185,21 @@ impl Frees for DeleteObject {
     }
 }
 
-/// `SaveDC`: DC の状態を積んで深さ (1 始まり) を返す。NULL と `DeleteDC` で消した DC は 0。
+/// `SaveDC`: DC の状態を積んで深さ (1 始まり) を返す。`DeleteDC` で消した DC は 0。NULL と DC でないハンドルは 0 と
+/// `ERROR_INVALID_HANDLE` (guest/smalldc.golden)。
 ///
 /// # Errors
 ///
-/// NULL でも DC でもないハンドル。
+/// 無い。
 pub fn save_dc(table: &mut dyn Table, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     let dc = Hgdi(dc.0);
-    if dc.0 == 0 || table.is_dead_dc(dc) {
+    if table.is_dead_dc(dc) {
         return Ok(Answer::new(0));
     }
-    let depth = table.save_dc(dc).ok_or_else(|| refused(Gdi32Case::NotDc))?;
-    Ok(Answer::new(depth))
+    Ok(match table.save_dc(dc) {
+        Some(depth) => Answer::new(depth),
+        None => Answer::fail(WinError::INVALID_HANDLE, 0),
+    })
 }
 
 /// `RestoreDC`: 積んだ状態に戻す。負の数は今の深さからさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。

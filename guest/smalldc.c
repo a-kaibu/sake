@@ -152,7 +152,7 @@ static void all(HDC dc) {
     ANSWER("mapper.3", SetMapperFlags(dc, 3));
     ANSWER("save", SaveDC(dc));
     ANSWER("mapper.saved", SetMapperFlags(dc, 0));
-    RestoreDC(dc, -1);
+    ANSWER("restore", RestoreDC(dc, -1));
     ANSWER("mapper.restored", SetMapperFlags(dc, 0));
 
     size.cx = size.cy = -9;
@@ -209,7 +209,7 @@ static void all(HDC dc) {
     bad = good;
     bad.brightness = 33;
     set("adjust.saved", dc, bad);
-    RestoreDC(dc, -1);
+    ANSWER("restore.adjust", RestoreDC(dc, -1));
     adjustment("adjust.restored", dc);
 }
 
