@@ -12,7 +12,8 @@ const SHIFT: u32 = INITIAL_SHIFT + ADDITIONAL_SHIFT;
 const ROUND: i128 = 1 << (SHIFT - 1);
 /// 18.14 の 2/3 画素の 6 倍。
 const TEST_INITIAL: i128 = 6 * 0x2aa0;
-const TEST: i128 = TEST_INITIAL << ADDITIONAL_SHIFT;
+/// GDI+ の描き込みの、18.14 の 1/4 画素の 6 倍。
+const QUARTER_INITIAL: i128 = 6 * 0x1000;
 /// 32 ビットの平坦化の届く範囲。制御点のどれかが囲む箱の角からこれ以上離れると、GDI は 64 ビットの方を使う。
 const MAX_SIZE: i128 = 0x4000 + 16;
 
@@ -111,18 +112,47 @@ pub fn chain(controls: &[(i64, i64)]) -> Vec<(i64, i64)> {
 /// - 後: 最後の点は終点から 一画素以内 @test(curves_end_where_they_should)
 #[must_use]
 pub fn flatten(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
+    match placed(p) {
+        Some(within) => stepped(within, TEST_INITIAL),
+        None => flatten_large(p),
+    }
+}
+
+/// GDI+ の描き込みが使う、弦からのずれを 1/4 画素にした [`flatten`]。制御点が 1024 画素より離れれば `None`。
+///
+/// # 契約
+/// - 拒む: 制御点のどれかが囲む箱の角から [`MAX_SIZE`] 以上離れれば `None`
+/// - 後: 始点より後の点 @test(sake::guests gdipelli::the_default_host_matches_windows)
+#[must_use]
+pub fn flatten_quarter(p: [(i64, i64); 4]) -> Option<Vec<(i64, i64)>> {
+    placed(p).map(|within| stepped(within, QUARTER_INITIAL))
+}
+
+/// 箱の角からの位置にした制御点。
+#[derive(Clone, Copy)]
+struct Placed {
+    left: i128,
+    top: i128,
+    px: [i128; 4],
+    py: [i128; 4],
+}
+
+fn placed(p: [(i64, i64); 4]) -> Option<Placed> {
     let left = i128::from(p.iter().map(|q| q.0).min().absent(Absent::Empty, 0)).saturating_sub(16);
     let top = i128::from(p.iter().map(|q| q.1).min().absent(Absent::Empty, 0)).saturating_sub(16);
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));
     let py = p.map(|q| i128::from(q.1).saturating_sub(top));
-    if px.iter().chain(py.iter()).any(|&v| v >= MAX_SIZE) {
-        return flatten_large(p);
-    }
+    px.iter().chain(py.iter()).all(|&v| v < MAX_SIZE).then_some(Placed { left, top, px, py })
+}
+
+/// 始めの誤りの限り `initial` で、歩みを分けながら点を出す。
+fn stepped(Placed { left, top, px, py }: Placed, initial: i128) -> Vec<(i64, i64)> {
+    let test = initial << ADDITIONAL_SHIFT;
     let mut x = Basis::new(px);
     let mut y = Basis::new(py);
     let mut steps: u128 = 1;
     let mut shift = 0u32;
-    while x.error() > TEST_INITIAL << shift || y.error() > TEST_INITIAL << shift {
+    while x.error() > initial << shift || y.error() > initial << shift {
         shift = shift.saturating_add(2);
         x.lazy_halve(shift);
         y.lazy_halve(shift);
@@ -139,12 +169,12 @@ pub fn flatten(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
         if steps == 0 {
             return out;
         }
-        if x.error().max(y.error()) > TEST {
+        if x.error().max(y.error()) > test {
             x.halve();
             y.halve();
             steps <<= 1;
         }
-        while steps & 1 == 0 && x.parent_error_by4() <= TEST >> 2 && y.parent_error_by4() <= TEST >> 2 {
+        while steps & 1 == 0 && x.parent_error_by4() <= test >> 2 && y.parent_error_by4() <= test >> 2 {
             x.double();
             y.double();
             steps >>= 1;
@@ -154,6 +184,7 @@ pub fn flatten(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
         y.step();
     }
 }
+
 
 /// 36.28 の点。
 type Wide = [i128; 2];

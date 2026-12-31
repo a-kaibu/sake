@@ -21,6 +21,7 @@ use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
 use crate::objects::{answer, held};
 use crate::paint::picture::calls::Picture;
+use crate::paint::ellipse::Ellipse;
 use crate::paint::polygon::Polygon;
 use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with, surface_of};
 
@@ -38,6 +39,8 @@ pub enum Order {
     },
     /// 多角形を筆で塗る。
     Polygon(Polygon),
+    /// 楕円を筆で塗る。
+    Ellipse(Ellipse),
     /// 全てを一色にする。
     Clear {
         /// 描く先。
@@ -70,6 +73,7 @@ impl Order {
         match self {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
             Order::Polygon(polygon) => polygon.run(state),
+            Order::Ellipse(ellipse) => ellipse.run(state),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Line { graphics, pen, ends } => line(state, (*graphics, *pen), *ends),
             Order::Picture(picture) => picture.run(state),

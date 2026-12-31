@@ -9,6 +9,7 @@ use crate::paint::cover::Cover;
 use crate::paint::shape::{Shape, Spot};
 use crate::paint::trace::trace;
 use sake_geom::Size;
+use sake_raster::gdi::bezier::flatten_quarter;
 use sake_vector::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
@@ -181,6 +182,34 @@ pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Rea
     let spots: Vec<Spot> = corners.iter().copied().map(spot).collect();
     let shape = Shape::of(&spots, smoothing);
     Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
+}
+
+/// 画素の座標の点 `controls` (始点の後に、制御点 2 つと終点の組が続く) のベジエで囲んだ形を、縁の滑らかさ
+/// `smoothing` で塗ると届く所。点が有限でないか大きすぎれば `None`。
+///
+/// # 契約
+/// - 拒む: 点のどれかが NaN か大きさが [`WIDE`] を超えるか、一つのベジエの点が 1024 画素より離れれば `None`
+/// - 後: 1/16 画素の位置の、1/4 画素の平坦化の折れ線を結んだ形 @proptest(sake_gdiplus_rules::stroke::tests::a_curve_far_from_the_picture_is_refused)
+#[must_use]
+pub fn curved(controls: &[Point], smoothing: u32) -> Option<Reach> {
+    if !controls.iter().all(|at| at.x.abs().at_most(WIDE) && at.y.abs().at_most(WIDE)) {
+        return None;
+    }
+    let placed: Vec<(i64, i64)> = controls.iter().map(|at| spot(*at)).map(|(x, y)| (i64::from(x), i64::from(y))).collect();
+    let mut flat: Vec<(i64, i64)> = Vec::new();
+    for (&start, piece) in placed.iter().step_by(3).zip(placed.get(1..)?.chunks_exact(3)) {
+        let &[first, second, end] = piece else { return None };
+        if flat.is_empty() {
+            flat.push(start);
+        }
+        flat.extend(flatten_quarter([start, first, second, end])?);
+    }
+    let narrow = |value: i64| {
+        let [low, second, third, high, ..] = value.to_le_bytes();
+        i32::from_le_bytes([low, second, third, high])
+    };
+    let flat: Vec<Spot> = flat.into_iter().map(|(x, y)| (narrow(x), narrow(y))).collect();
+    Some(Reach::Touches(Some(Cover::Shape(Shape::of(&flat, smoothing).alternating()))))
 }
 
 #[cfg(test)]

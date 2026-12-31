@@ -17543,3 +17543,10 @@ about = "GDI+ の多角形の塗りの、引数の誤りと点の端の値と変
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdipelli"
+about = "GDI+ の楕円の塗りの画素を、端数の長方形と縁の滑らかさを変えて確かめるゲスト (`guest/gdipelli.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
