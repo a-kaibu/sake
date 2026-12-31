@@ -18,7 +18,7 @@ use crate::lift::{Ending, Outline, Reach, outlined, walk};
 
 use super::exec::{ArmExec, Now};
 use super::flags::Flags;
-use super::{Arm64, Block, Input, State, float, lanes, vector_memory};
+use super::{Arm64, Block, Input, State, float, vector_memory};
 
 /// 作っている途中のブロック。
 struct Lifter {
@@ -46,7 +46,6 @@ pub const fn reach(inst: Inst) -> Reach {
         )
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
-        Inst::Vector(inst) => inside(lanes::lifted(inst)),
         Inst::Float(inst) => inside(float::lifted(inst)),
         Inst::VectorMemory(inst) => inside(vector_memory::lifted(inst)),
         Inst::System(System::Read { reg, .. }) => match reg {
@@ -77,6 +76,7 @@ pub const fn reach(inst: Inst) -> Reach {
             | Data::Crc { .. },
         )
         | Inst::Memory(_)
+        | Inst::Vector(_)
         | Inst::Arrange(_)
         | Inst::System(
             System::Hint(_)

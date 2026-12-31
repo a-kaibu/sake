@@ -69,6 +69,39 @@ fn number(hwnd: Option<Hwnd>) -> u32 {
     hwnd.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)
 }
 
+/// `OpenClipboard` が借りる状態。
+pub struct Opening<'a> {
+    /// クリップボード。
+    pub board: &'a mut Board<ThreadId, Hwnd>,
+    /// ウィンドウの表。
+    pub windows: &'a Windows,
+    /// 表に無いハンドル。
+    pub strays: Strays<'a>,
+    /// 呼んだスレッド。
+    pub thread: ThreadId,
+}
+
+/// `OpenClipboard(ウィンドウ)`。
+///
+/// # Errors
+///
+/// 別のスレッドのウィンドウと、扱いを測っていない無いハンドル。
+///
+/// # 契約
+/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE、別のスレッドか別の窓が開いていれば ERROR_ACCESS_DENIED で FALSE。他は開いて TRUE (最後のエラーは変えない) @test(only_one_thread_opens_the_clipboard) @test(sake::guests clipboard::the_default_host_matches_windows)
+pub fn open(view: Opening<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
+    let window = if hwnd.0 == 0 {
+        None
+    } else {
+        let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, 0) };
+        if window.thread != view.thread {
+            return Err(Halt::Refused(Case::from(User32Case::OtherThreadsWindow)));
+        }
+        Some(hwnd)
+    };
+    Ok(if view.board.open(view.thread, window) { Answer::new(TRUE) } else { Answer::fail(WinError::ACCESS_DENIED, FALSE) })
+}
+
 /// `IsClipboardFormatAvailable`。開かなくても問え、最後のエラーは変えない。
 ///
 /// # Errors

@@ -95,7 +95,7 @@ pub(crate) fn disk(wall: WallClock, words: &[CString], exe: &[u8], mounts: &[Mou
     let name = program_name(words)?;
     let mut disk = home(IDENTITY, wall, Executable { name, contents: exe }).map_err(|failure| format!("ファイルの木を作れない: {failure:?}"))?;
     for mount in mounts {
-        mount.put(&mut disk)?;
+        mount.put(|path, what| disk.host_put(path, what))?;
     }
     Ok(disk)
 }

@@ -135,6 +135,8 @@ impl Lookup<'_> {
             Some(Object::Token(..)) => Waitable::Refused(Kernel32Case::WaitToken),
             Some(Object::Socket(_)) => Waitable::Refused(Kernel32Case::WaitSocket),
             Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),
+            // 共有の資源のハンドルは SYNCHRONIZE の権利を持たない (guest/d3d11nthandle.golden の names.wait)。
+            Some(Object::Shared(_)) => Waitable::Failed(Unwaitable::Forbidden),
             None => Waitable::Failed(Unwaitable::Missing),
         })
     }
@@ -159,7 +161,7 @@ impl Lookup<'_> {
             Object::Semaphore(signal) => Signalable::Semaphore(signal.rights.changes().map(|()| signal.object)),
             Object::Mutex(mutex) => Signalable::Mutex(mutex.key),
             Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_)
-            | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station => Signalable::Other,
+            | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Shared(_) => Signalable::Other,
         })
     }
 }

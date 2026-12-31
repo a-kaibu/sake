@@ -126,7 +126,7 @@ fn backing_file(space: &mut dyn Sections, asked: Asked, protect: SectionProtect,
     let open = match space.handles().get(asked.file) {
         Some(Object::File(_)) => space.file(asked.file).ok_or(Halt::Broken(Broken::State("ハンドルの指すファイルが無い")))?,
         None | Some(Object::Event(_)) => return Ok(Made::Done(Answer::fail(WinError::INVALID_HANDLE, 0))),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_)) => {
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Shared(_)) => {
             return Err(refused(Kernel32Case::MappingOfOtherHandle));
         }
     };

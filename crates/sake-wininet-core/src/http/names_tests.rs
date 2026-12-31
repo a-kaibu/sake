@@ -23,7 +23,7 @@ pub(super) fn line(net: &mut Machine<NetOwner>) -> Line<'_> {
 }
 
 fn journey(host: &str) -> Journey {
-    let target = Destination { host: host.as_bytes().to_vec(), port: 80, secure: false };
+    let target = Destination { host: host.as_bytes().to_vec(), port: 80, secure: false, ignored: sake_net_core::inet::outbound::Checks::default() };
     Journey { session: 1, target, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() }
 }
 
