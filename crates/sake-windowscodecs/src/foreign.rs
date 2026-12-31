@@ -41,8 +41,6 @@ pub(super) use answers::{Call, answered, held};
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
-/// IUnknown の Release。
-const RELEASE: u32 = 2;
 /// GetSize。
 const GET_SIZE: u32 = 3;
 /// GetPixelFormat。

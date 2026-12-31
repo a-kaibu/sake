@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use crate::script::{Script, Shown, Step, Values, Want, Whom};
+use crate::script::{Script, Shown, Step, Values, Whom};
 use crate::state::Added;
 use crate::answers::NOERROR;
 use sake_num::host_len;
@@ -43,27 +43,6 @@ pub struct OpenArgs {
     pub flags: u32,
 }
 
-/// 並びを確かめて知らせた後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Refreshed {
-    /// acmDriverEnum の列挙。
-    Enum {
-        /// 呼び返しと、その値と、旗。
-        target: u32,
-        /// 呼び手の dwInstance。
-        instance: u32,
-        /// 呼び手の旗。
-        flags: u32,
-    },
-    /// acmMetrics の優先の順位。
-    Priority {
-        /// 聞いたハンドルと、書く先。
-        object: u32,
-        /// 書く先。
-        out: u32,
-    },
-}
-
 /// 手順の終わり。
 pub enum Done {
     /// 関数の値。
@@ -80,8 +59,6 @@ pub enum Done {
     Started(Start),
     /// 大きさ。
     Sized(u32),
-    /// 並びを知らせ終えた。
-    Refreshed(Refreshed),
     /// 片付け終えた。
     Left,
 }
@@ -102,11 +79,6 @@ pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
         Operation::Remove { whom, others, .. } => {
             manage::remove(script, *whom, others.as_deref())?;
             Done::Answer(NOERROR)
-        }
-        Operation::Refresh { everyone, then } => {
-            script.ask(Want::Quiet)?;
-            manage::announce(script, everyone)?;
-            Done::Refreshed(*then)
         }
         Operation::Leave { everyone } => {
             manage::leave(script, everyone)?;

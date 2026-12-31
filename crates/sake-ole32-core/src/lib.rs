@@ -29,3 +29,4 @@ pub mod serial;
 pub mod shared;
 pub mod taskbar;
 pub mod stat;
+pub mod wmi;

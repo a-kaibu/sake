@@ -14,6 +14,7 @@ pub mod typing;
 pub mod console_control;
 pub mod memory_status;
 pub mod conversions;
+pub mod date_texts;
 pub mod images;
 pub mod owners;
 pub mod namespace;

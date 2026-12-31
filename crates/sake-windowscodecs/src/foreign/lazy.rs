@@ -7,17 +7,15 @@
 //!   から、ふつうのビットマップとして同じ方法を行う。CopyPixels の置き場と Lock の出力先の NULL は、写さずに E_INVALIDARG。
 //! - 写しの途中で源が断れば、その HRESULT を返して写していない物のまま残り、次に使うときにもう一度写す。
 
-pub use sake_windowscodecs_core::foreign::Lazy;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{ComObject, DataLength, Flags};
 use sake::win::step::concluded;
-use sake_windowscodecs_core::bitmap::calls::Change;
 use sake::win::ctx::Ctx;
-use sake_save::Save;
+use sake_windowscodecs_core::making::Fill;
+pub use sake_windowscodecs_core::making::Use;
 
-use super::IID_CONVERTING;
-use super::{Call, create, queried};
+use super::{Call, create};
 use crate::Windowscodecs;
 use crate::bitmap;
 use crate::objects::{Halt, Object, given, object};
@@ -26,55 +24,6 @@ use crate::source;
 /// 呼んでいる方法の名前。
 const API: &str = "IWICBitmapSource";
 
-/// 写した後に行う方法と、その引数。
-#[derive(Clone, Copy, Debug, Save)]
-pub enum Use {
-    /// CopyPixels。
-    Pixels {
-        /// 矩形。
-        rect: u32,
-        /// 行の幅。
-        stride: u32,
-        /// 置き場のバイト数。
-        size: u32,
-        /// 置き場。
-        out: u32,
-    },
-    /// Lock。
-    Lock {
-        /// 矩形。
-        rect: u32,
-        /// 読み書きの旗。
-        flags: u32,
-        /// 出力先。
-        out: u32,
-    },
-    /// CopyPalette。
-    Palette(u32),
-    /// SetPalette と SetResolution。
-    Change(Change),
-}
-
-/// 写しを終えた後に行うこと。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Fill {
-    /// ビットマップ。
-    pub(super) this: u32,
-    /// 行う方法。
-    pub(super) then: Use,
-}
-
-/// `this` が写していないビットマップなら、その源。
-///
-/// # 契約
-/// - 後: 他の物なら `None` @test(sake::guests wiclazy::the_default_host_matches_windows)
-pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u32> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Object::GuestBitmap(lazy)) => Some(lazy.source),
-        _ => None,
-    }
-}
-
 /// 写していないビットマップ `this` の源を写し始め、写し終えたら `then` を行う。
 ///
 /// # 契約
@@ -82,8 +31,7 @@ pub(crate) fn source_of(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<u
 /// - 後: 源のインターフェイスを尋ねる @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(crate) fn fill(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, this: u32, then: Use) -> Result<Reply, Halt> {
-    let start = create::Start::filling(source, Fill { this, then });
-    queried(ctx, source, IID_CONVERTING, super::Step::Create(create::Step::Query(start)))
+    create::filling(ctx, source, Fill { this, then })
 }
 
 /// 写し終えて源を離した後で、方法を行う。

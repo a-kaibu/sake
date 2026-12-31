@@ -12,7 +12,7 @@ use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use crate::Msacm32;
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
-use crate::{details, driver, metrics, stream};
+use crate::{details, stream};
 use sake_msacm32_core::describe::driver::converted as described;
 use sake_msacm32_core::describe::tag::converted as tagged;
 use sake::win::state;
@@ -66,8 +66,6 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             abi::write_bytes(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4)), &told).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             NOERROR
         }
-        Done::Refreshed(Refreshed::Enum { target, instance, flags }) => return driver::listed(ctx, target, instance, flags),
-        Done::Refreshed(Refreshed::Priority { object, out }) => return metrics::priority(ctx, object, out),
         Done::Left => {
             ctx.dll_mut().handles.added.clear();
             return departure.ok_or(state("片付けの続き"))?.resume(ctx);
@@ -127,7 +125,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answ
             ctx.dll_mut().handles.flows.remove(handle);
             ctx.heap_return(begun.at, "変換の流れのブロック")?;
         }
-        Operation::Add { .. } | Operation::Refresh { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
+        Operation::Add { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
     }
     Ok(())
 }

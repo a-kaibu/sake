@@ -6,28 +6,54 @@ static int decrypt_answer;
 static BYTE decrypt_mask;
 
 /* FDIDECRYPT は、種類と pvUser の後が種類ごとの欄。指す先は中身の指紋を出す。 */
-static int CDECL decrypt(void *about) {
-    const DWORD *words = about;
-    DWORD kind = words[0];
+typedef struct {
+    DWORD kind;
+    void *user;
+    union {
+        struct {
+            BYTE *reserve;
+            WORD length;
+            WORD set;
+            WORD cabinet;
+        } cabinet;
+        struct {
+            BYTE *reserve;
+            WORD length;
+            WORD folder;
+        } folder;
+        struct {
+            BYTE *reserve;
+            WORD length;
+            BYTE *data;
+            WORD count;
+            DWORD split;
+            WORD partial;
+        } block;
+    } u;
+} DECRYPT;
+
+static int CDECL decrypt(void *asked) {
+    DECRYPT *about = asked;
+    DWORD kind = about->kind;
     add_text("decrypt");
     note("kind", kind);
-    note("user", words[1]);
-    BYTE *first = (BYTE *)words[2];
-    DWORD length = words[3] & 0xffff;
+    note("user", (DWORD)(__SIZE_TYPE__)about->user);
+    BYTE *first = about->u.cabinet.reserve;
+    DWORD length = about->u.cabinet.length;
     note("length", length);
     note("reserve", first == NULL ? 0 : hash_of(first, length));
     if (kind == 0) {
-        note("set", words[3] >> 16);
-        note("cabinet", words[4] & 0xffff);
+        note("set", about->u.cabinet.set);
+        note("cabinet", about->u.cabinet.cabinet);
     } else if (kind == 1) {
-        note("folder", words[3] >> 16);
+        note("folder", about->u.folder.folder);
     } else {
-        BYTE *data = (BYTE *)words[4];
-        DWORD count = words[5] & 0xffff;
+        BYTE *data = about->u.block.data;
+        DWORD count = about->u.block.count;
         note("count", count);
         note("data", hash_of(data, count));
-        note("split", words[6]);
-        note("partial", words[7] & 0xffff);
+        note("split", about->u.block.split);
+        note("partial", about->u.block.partial);
         data[0] ^= decrypt_mask;
     }
     finish();

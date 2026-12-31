@@ -5,7 +5,7 @@
 
 mod face;
 use crate::ddraw::faces::Interfaced as _;
-pub(super) use face::{new_object, core_of, counted, draw_version, surface_version, draw_face, surface_face, texture_face, gamma_face};
+pub(super) use face::{new_object, core_of, counted, draw_version, surface_version, surface_face, texture_face, gamma_face};
 
 use sake_ddraw_core::release::Free;
 use sake::win::args::ComObject;

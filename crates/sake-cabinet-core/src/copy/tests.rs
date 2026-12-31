@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Buffers, Call, DECRYPT, Fault, NOTE, SCRATCH};
+use super::{Buffers, Call, Fault};
 
 mod model;
 use model::{Folder, File, Plan, set};
@@ -128,13 +128,6 @@ proptest! {
             prop_assert!(host.open.is_empty());
         }
     }
-}
-
-/// 復号の知らせの構造体は置き場の中に収まる。
-#[test]
-fn places_fit_in_the_handle() {
-    const { assert!(SCRATCH < NOTE && NOTE.wrapping_add(40) <= DECRYPT && DECRYPT.wrapping_add(30) <= 0x804) };
-    assert_eq!(usize::try_from(NOTE).expect("番地") + super::opening::CLEARED.len(), 0x648);
 }
 
 proptest! {

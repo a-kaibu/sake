@@ -21,11 +21,9 @@ use sake_winapi::step::{Answer, Halt, Step};
 use super::{Next, State, Stepped, Supplied, Wanted};
 use crate::answering::{Stop, foreign};
 use crate::buffer::scaled;
-use crate::cases::WindowscodecsCase;
 use crate::foreign::{Direct, Links, Scaled};
-use crate::format::format_of;
 use crate::guestly::failed;
-use crate::guestly::{alone, method, size_in};
+use crate::guestly::{alone, format_in, method, size_in};
 use crate::object::Object;
 use crate::refusal::{Refusal, code};
 use crate::scaling::{State as Scaler_, interpolation, native, scaler_refused};
@@ -234,12 +232,6 @@ fn given_up(state: &mut State<'_>, start: Start, stop: Stop) -> Stepped {
 /// 呼んだ方法の戻り。
 fn returned(supplied: Supplied) -> Result<Returned, Halt> {
     if let Supplied::Returned(returned) = supplied { Ok(returned) } else { Err(foreign()) }
-}
-
-/// GetPixelFormat の答え。知らない形式は止まる。
-fn format_in(returned: &Returned) -> Result<Format, Halt> {
-    let guid = returned.blocks.first().and_then(|bytes| bytes.first_chunk()).ok_or_else(foreign)?;
-    format_of(*guid).ok_or(Halt::Refused(WindowscodecsCase::UnmeasuredFormat.into()))
 }
 
 /// 補間の語 `mode` で形式 `format` を変換するときの答える形式。知らない補間は最近傍と数える。

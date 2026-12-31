@@ -1,7 +1,7 @@
 //! ブロックを読んで伸張する。
 
 use super::super::entries::{FROM_PREVIOUS_TO_NEXT, TO_NEXT};
-use super::super::{Act, Buffers, Call, DECRYPT, Fault, Job, Load, Method, Phase, Reply, Room, long, word};
+use super::super::{Act, Buffers, Call, Decrypt, Fault, Job, Load, Method, Phase, Reply, Room, long, word};
 use crate::block::{self, Unpacker};
 use super::{OUTPUT};
 
@@ -29,7 +29,7 @@ impl Job {
         };
         // 圧縮後の大きさの上限は入力の置き場の大きさ (無圧縮は 0x8000、MSZIP は 0x800c、LZX は 0x9804)。
         let whole = self.held.saturating_add(packed);
-        if buffers.method.is_none_or(|method| !matches!(method.room(0), Room::Alloc(room) if whole <= room)) {
+        if buffers.method.is_none_or(|method| !matches!(method.room(0, self.order.word), Room::Alloc(room) if whole <= room)) {
             return self.fail(Fault::Corrupt);
         }
         let file = self.contents();
@@ -63,14 +63,14 @@ impl Job {
         let split = block::unpacked(&self.block) == Some(0);
         let whole = self.held.saturating_add(packed);
         let stores = vec![
-            long(self.at(DECRYPT), 2),
-            long(self.at(DECRYPT + 4), self.order.user),
-            long(self.at(DECRYPT + 8), at),
-            word(self.at(DECRYPT + 12), reserve),
-            long(self.at(DECRYPT + 16), input.wrapping_add(self.held)),
-            word(self.at(DECRYPT + 20), count),
-            long(self.at(DECRYPT + 24), u32::from(split)),
-            word(self.at(DECRYPT + 28), 0),
+            long(self.decrypt(Decrypt::Kind), 2),
+            self.address(self.decrypt(Decrypt::User), self.order.user),
+            self.address(self.decrypt(Decrypt::Reserve), u64::from(at)),
+            word(self.decrypt(Decrypt::Length), reserve),
+            self.address(self.decrypt(Decrypt::Data), u64::from(input.wrapping_add(self.held))),
+            word(self.decrypt(Decrypt::Count), count),
+            long(self.decrypt(Decrypt::Split), u32::from(split)),
+            word(self.decrypt(Decrypt::Partial), 0),
         ];
         let loads = vec![Load { at: input, len: whole }, Load { at: output, len: OUTPUT }];
         self.call(Phase::BlockUnlocked, stores, Call::Decrypt, loads)

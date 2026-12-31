@@ -1,10 +1,13 @@
 //! 本体の版ごとのインターフェイス: 初めに渡すときに区画を作り、覚える。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
+use crate::cases::DdrawCase;
 use crate::device7::broken;
-use crate::faces::{SurfaceVersion, TextureVersion};
+use crate::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
+use crate::held::Device;
 use crate::objects::{Kind, Table};
 use crate::view::MaterialVersion;
 
@@ -32,9 +35,47 @@ pub enum Face {
         /// 版。
         version: MaterialVersion,
     },
+    /// DirectDraw の IDirectDraw。
+    Draw {
+        /// DirectDraw の本体。
+        core: u32,
+        /// 版。
+        version: DrawVersion,
+    },
+    /// DirectDraw の IDirect3D。参照はいつも、初めに作らせたインターフェイスが数える。
+    Direct3d {
+        /// 作らせる DirectDraw のインターフェイス。
+        draw: u32,
+        /// 版。
+        version: Direct3dVersion,
+    },
 }
 
 impl Table {
+    /// 自分の参照を数える版ごとのインターフェイスは、貸すまで参照が 0。
+    fn insert_unlent(&mut self, at: u32, kind: Kind) {
+        self.insert(at, kind);
+        if let Some(object) = self.objects.get_mut(&at) {
+            object.refs = 0;
+        }
+    }
+
+    /// インターフェイス `this` の DirectDraw の本体。Initialize の前でもよい。
+    pub(super) fn draw_body(&self, this: u32) -> Result<&Device, Halt> {
+        match self.kind(self.core_of(this))? {
+            Kind::Device(device) => Ok(device),
+            Kind::Surface(_) | Kind::DrawFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::ExecuteBuffer(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::SurfaceFace { .. } => Err(Halt::Refused(DdrawCase::OtherDirectDrawKind.into())),
+        }
+    }
+
+    fn draw_body_mut(&mut self, this: u32) -> Result<&mut Device, Halt> {
+        let core = self.core_of(this);
+        match self.kind_mut(core)? {
+            Kind::Device(device) => Ok(device),
+            Kind::Surface(_) | Kind::DrawFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::ExecuteBuffer(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::SurfaceFace { .. } => Err(Halt::Refused(DdrawCase::OtherDirectDrawKind.into())),
+        }
+    }
+
     /// もう作った `face` の番地。
     ///
     /// # Errors
@@ -48,6 +89,8 @@ impl Table {
                 let material = self.material(core)?;
                 if version == material.version { Some(core) } else { material.faces.find(version) }
             }
+            Face::Draw { core, version } => self.draw_body(core)?.faces.find(core, version),
+            Face::Direct3d { draw, version } => self.draw_body(draw)?.d3d.find(version),
         })
     }
 
@@ -59,12 +102,19 @@ impl Table {
     pub(crate) fn add_face(&mut self, face: Face, at: u32) -> Result<(), Halt> {
         let added = match face {
             Face::Surface { core, version } => {
-                self.insert(at, Kind::SurfaceFace { core, version });
-                // 面の版ごとのインターフェイスは自分の参照を数えるので、貸すまで 0。
-                if let Some(object) = self.objects.get_mut(&at) {
-                    object.refs = 0;
-                }
+                self.insert_unlent(at, Kind::SurfaceFace { core, version });
                 self.surface_mut(core)?.faces.add(version, at)
+            }
+            Face::Draw { core, version } => {
+                self.insert_unlent(at, Kind::DrawFace { core, version });
+                self.draw_body_mut(core)?.faces.add(version, at)
+            }
+            Face::Direct3d { draw, version } => {
+                // 実機: どの版の IDirect3D も一つの物で、初めに作らせた DirectDraw のインターフェイスがまとめて数える (guest/d3d6make.golden)。
+                let [first, ..] = self.draw_body(draw)?.d3d.all();
+                let owner = first.map(|known| self.counted(known)).absent(Absent::Unset, draw);
+                self.insert_unlent(at, Kind::Direct3d { owner, version });
+                self.draw_body_mut(draw)?.d3d.add(version, at)
             }
             Face::Texture { core, version } => {
                 self.insert(at, Kind::Texture { core });

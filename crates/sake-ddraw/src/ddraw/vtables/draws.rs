@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::create::lending::query as face_query;
 use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::create::draw as create_draw;
@@ -10,7 +11,7 @@ use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
 use super::super::gamma::set_gamma_ramp;
-use super::super::ask::{query_interface, query_interface_surface};
+use super::super::ask::query_interface_surface;
 use super::super::cover::set_cooperative_level;
 use super::super::make::create_surface;
 use super::super::api::restore_all_surfaces;
@@ -28,7 +29,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDraw7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw7::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::Compact", narrow pure(surfaces) directdraw::compact)),
@@ -66,7 +67,7 @@ pub static IDIRECTDRAW: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDraw",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw::Compact", narrow pure(surfaces) directdraw::compact)),
@@ -97,7 +98,7 @@ pub static IDIRECTDRAW2: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDraw2",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw2::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", narrow pure(surfaces) directdraw::compact)),
@@ -129,7 +130,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDraw4",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDraw4::QueryInterface", query_interface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::QueryInterface", narrow step(surfaces) face_query::QueryInterface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", narrow pure(surfaces) directdraw::compact)),

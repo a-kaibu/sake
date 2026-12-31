@@ -2,14 +2,13 @@
 //! (guest/acmstream.golden・guest/acmmode.golden・guest/acmuser.golden) で測った。
 
 use sake_winapi::args::{AcmHandle, DataLength, Flags};
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::PortableArgs;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt, Step};
 use sake_winapi::error::WinError;
 
 use crate::answers::{INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 use crate::calls::plain;
-use crate::cases::Msacm32Case;
+use crate::driven::{Call, Drive, Driven, Turn, View, put};
 use crate::drivers;
 use crate::format::Conversion;
 use crate::state::Begun;
@@ -19,56 +18,6 @@ pub mod headers;
 #[cfg(test)]
 mod tests;
 
-/// 流れの関数が借りる状態。
-pub struct View<'a> {
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-    /// 開いたものと足したもの。
-    pub handles: &'a mut Handles,
-}
-
-/// 足した駆動部への仕事を始める頼み。駆動部の手続きへの知らせを進める側が、そのまま関数の答えを返すので、戻ってこない。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Drive(pub drivers::Operation);
-
-impl Ask for Drive {
-    type Reply = core::convert::Infallible;
-}
-
-/// 流れの関数の一手。
-pub type Turn = Step<Drive, ()>;
-
-/// 一つの流れの関数の、呼ばれたときの中身。
-pub trait Call {
-    /// 引数の組。
-    type Args: PortableArgs;
-
-    /// 呼ばれたとき。
-    ///
-    /// # Errors
-    ///
-    /// 答えずに止まる訳。
-    fn start(view: View<'_>, args: Self::Args) -> Result<Turn, Halt>;
-}
-
-/// 流れの関数 `C`。仕事を頼んだ後は戻ってこないので、続きは無い。
-pub struct Driven<C>(core::marker::PhantomData<C>);
-
-impl<C: Call> Operation for Driven<C> {
-    type Args = C::Args;
-    type State<'a> = View<'a>;
-    type Ask = Drive;
-    type Next = ();
-
-    fn start(view: View<'_>, args: Self::Args) -> Result<Turn, Halt> {
-        C::start(view, args)
-    }
-
-    fn resume(_: View<'_>, (): (), reply: core::convert::Infallible) -> Result<Turn, Halt> {
-        match reply {}
-    }
-}
-
 /// 変換 `conversion` の駆動部を使った関数の答え。別のファイルの駆動部は最後のエラーを 0 にする。
 pub(crate) const fn used(conversion: &Conversion, value: u32) -> Answer {
     if conversion.by_codec() { Answer::fail(WinError::SUCCESS, value) } else { Answer::new(value) }
@@ -77,11 +26,6 @@ pub(crate) const fn used(conversion: &Conversion, value: u32) -> Answer {
 /// 足した駆動部の流れ `handle` なら、その開いた流れ。
 pub(crate) fn own_flow(handles: &Handles, handle: u32) -> Option<Begun> {
     handles.flows.get(&handle).map(|flow| flow.begun)
-}
-
-/// 書けない出力先を扱わない使い方にして書く。
-pub(crate) fn put(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-    refuse_fault(guest.write(at, bytes), Msacm32Case::UnwritableOut)
 }
 
 /// acmStreamClose。

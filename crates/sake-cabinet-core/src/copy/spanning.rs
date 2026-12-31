@@ -14,14 +14,13 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::{Act, Buffers, Call, Entry, Fault, Job, Load, Method, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, text, word};
+use super::{Act, Buffers, Call, Entry, Fault, Job, Load, Method, Note, Phase, Reply, SCRATCH, Store, long, text, word};
 
 /// 呼び出し側が書き換えるパスの置き場 (名前を読む置き場の後ろ半分で、知らせの間は使わない)。
 pub(super) const PATH: u32 = SCRATCH + 0x100;
 /// パスと名前の置き場の長さ。
 const TEXT_ROOM: u32 = 0x100;
 /// 次の書庫の名前を読む前に消す、前後の書庫の名前の置き場の長さ。
-const NAMES: [u8; 0x420] = [0; 0x420];
 /// 次の書庫がある旗。
 const NEXT_FLAG: u16 = 2;
 
@@ -78,7 +77,7 @@ impl Job {
     pub(super) fn leave(&mut self) -> Act {
         let index = self.cabinet.index.saturating_add(1);
         self.next = Some(Next { stage: Stage::Leaving, name: Vec::new(), disk: Vec::new(), set: self.cabinet.set, index, error: 0 });
-        let loads = vec![Load { at: self.at(NEXT), len: TEXT_ROOM }, Load { at: self.at(NEXT_DISK), len: TEXT_ROOM }];
+        let loads = vec![Load { at: self.at(self.places().next), len: TEXT_ROOM }, Load { at: self.at(self.places().next_disk), len: TEXT_ROOM }];
         let Some(file) = (!self.open.is_empty()).then(|| self.open.remove(0)) else {
             return self.fail(Fault::Corrupt);
         };
@@ -120,17 +119,17 @@ impl Job {
             return self.fail(Fault::Corrupt);
         };
         let stores = vec![
-            Store { at: self.at(NEXT), bytes: terminated(&next.name) },
-            Store { at: self.at(NEXT_DISK), bytes: terminated(&next.disk) },
+            Store { at: self.at(self.places().next), bytes: terminated(&next.name) },
+            Store { at: self.at(self.places().next_disk), bytes: terminated(&next.disk) },
             Store { at: self.at(PATH), bytes: terminated(&self.path) },
-            long(self.at(NOTE), self.entry.size),
-            long(self.at(NOTE + 4), self.at(NEXT)),
-            long(self.at(NOTE + 8), self.at(NEXT_DISK)),
-            long(self.at(NOTE + 12), self.at(PATH)),
-            long(self.at(NOTE + 16), self.order.user),
-            word(self.at(NOTE + 30), next.set),
-            word(self.at(NOTE + 32), next.index),
-            long(self.at(NOTE + 36), next.error),
+            long(self.note(Note::Count), self.entry.size),
+            self.address(self.note(Note::First), u64::from(self.at(self.places().next))),
+            self.address(self.note(Note::Second), u64::from(self.at(self.places().next_disk))),
+            self.address(self.note(Note::Third), u64::from(self.at(PATH))),
+            self.address(self.note(Note::User), self.order.user),
+            word(self.note(Note::Set), next.set),
+            word(self.note(Note::Cabinet), next.index),
+            long(self.note(Note::Error), next.error),
         ];
         let loads = vec![Load { at: self.at(PATH), len: TEXT_ROOM }];
         self.call(Phase::NextTold, stores, Call::Notify { kind: 4 }, loads)
@@ -169,7 +168,9 @@ impl Job {
     pub(super) fn forget_names(&self, act: Act) -> Act {
         match act {
             Act::Call { mut stores, call, loads } => {
-                stores.insert(0, Store { at: self.at(PREVIOUS), bytes: NAMES.to_vec() });
+                let held = self.places();
+                let names = vec![0; sake_num::host_len(held.end.wrapping_sub(held.previous))];
+                stores.insert(0, Store { at: self.at(held.previous), bytes: names });
                 Act::Call { stores, call, loads }
             }
             end @ (Act::Done { .. } | Act::Refused(_)) => end,
