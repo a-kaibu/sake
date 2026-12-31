@@ -71,6 +71,7 @@ pub mod park;
 pub mod pipe;
 pub(in crate::win) mod version;
 pub mod vm;
+pub mod walking;
 pub mod wait;
 pub mod cycles;
 pub mod waitable;
