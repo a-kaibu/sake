@@ -15,13 +15,16 @@ use sake_winapi::step::{Answer, Halt};
 use super::{DONE, Painter, Painting, paint, ready, target};
 use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{refused, words};
-use crate::image::{Asked, Numbers, Placement, aligned, asked};
+use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one};
 
 /// D2DERR_BITMAP_BOUND_AS_TARGET。
 const BOUND_AS_TARGET: u32 = 0x8899_0025;
 
 /// 最後の引き方 (D2D1_BITMAP_INTERPOLATION_MODE_LINEAR)。
 const LAST_SAMPLING: u32 = 1;
+
+/// D2D1_INTERPOLATION_MODE_CUBIC。
+const CUBIC: u32 = 2;
 
 /// NULL でなければ番地 `from` の `WORDS` 個の数。
 fn optional<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<Option<[Real; WORDS]>, Halt> {
@@ -88,16 +91,34 @@ pub fn draw_bitmap(mut painter: Painter<'_>, (this, bitmap, place, opacity, samp
 /// ID2D1DeviceContext::DrawBitmap。
 ///
 /// # 契約
-/// - 拒む: 線形より先の補間と、透視の行列。他は [`draw_bitmap`] と同じ
-/// - 後: [`draw_bitmap`] と同じ画素 @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap1::the_default_host_matches_windows)
-pub fn draw_interpolated_bitmap(painter: Painter<'_>, (this, bitmap, place, opacity, mode, source, view): (ComObject, ComObject, Va, Real, EnumNumber, Va, Va)) -> Result<Answer, Halt> {
+/// - 拒む: 線形より先の補間は、画素がちょうど重なる置き方の立方・異方・高品質の立方 (立方は濃さ 1) を除く。透視の行列。他は
+///   [`draw_bitmap`] と同じ
+/// - 後: [`draw_bitmap`] と同じ画素 @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap1::the_default_host_matches_windows) @test(sake::guests d2dinterp::the_default_host_matches_windows)
+pub fn draw_interpolated_bitmap(mut painter: Painter<'_>, (this, bitmap, place, opacity, mode, source, view): (ComObject, ComObject, Va, Real, EnumNumber, Va, Va)) -> Result<Answer, Halt> {
+    let mut mode = mode;
     if mode.0 > LAST_SAMPLING {
-        return Err(refused(D2d1Case::Interpolation));
+        // 立方は、濃さが 1 より薄いと最も近い画素と 1 違う (guest/d2dinterp.c)。
+        let measured = exact_when_aligned(mode.0) && (mode.0 != CUBIC || opacity.equals(Real::ONE));
+        let drawn = measured && overlaps(&mut painter, (this, bitmap), [place, source])?;
+        if !drawn {
+            return Err(refused(D2d1Case::Interpolation));
+        }
+        mode = EnumNumber(0);
     }
     if view.get() != 0 {
         return Err(refused(D2d1Case::Perspective));
     }
     draw_bitmap(painter, (this, bitmap, place, opacity, mode, source))
+}
+
+/// DrawBitmap の置く所 `place` と元の所 `source` で、ビットマップ `bitmap` の画素が描画先の画素にちょうど重なるか。
+fn overlaps(painter: &mut Painter<'_>, (this, bitmap): (ComObject, ComObject), [place, source]: [Va; 2]) -> Result<bool, Halt> {
+    let place = optional::<4>(&mut painter.guest, place)?;
+    let source = optional::<4>(&mut painter.guest, source)?;
+    let matrix = target(painter.painting, this.0).map_err(refused)?.canvas().matrix;
+    let (image, scale) = painter.painting.pictured(bitmap.0).map_err(refused)?;
+    let placement = Placement { matrix, scale, offset: [Real::ZERO; 2], rectangle: source, pixels: image.pixels() };
+    Ok(one_to_one(placement, place))
 }
 
 /// ID2D1DeviceContext::DrawImage。
