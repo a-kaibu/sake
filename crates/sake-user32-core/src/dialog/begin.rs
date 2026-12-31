@@ -5,7 +5,6 @@
 mod tests;
 
 use sake_geom::{Point, Rect, Size};
-use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::Hwnd;
 
 use crate::cases::User32Case;
@@ -64,7 +63,7 @@ pub struct Initial {
     /// 最初の WS_TABSTOP の子 (子のダイアログは 0)。
     pub wparam: u32,
     /// 作る関数へ渡した引数。
-    pub lparam: u32,
+    pub lparam: u64,
 }
 
 /// 子を全て作ったダイアログ `hwnd` (テンプレートの様式 `style`) の WM_INITDIALOG の引数。
@@ -72,14 +71,13 @@ pub struct Initial {
 /// # 契約
 /// - 拒む: 子のダイアログでないのに WS_TABSTOP の子が無ければ `DialogWithoutTabStop`
 /// - 後: 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず wParam は 0 @test(the_first_tab_stop_is_passed) @test(a_child_dialog_passes_no_focus)
-pub fn initial(session: &impl Session, hwnd: Hwnd, style: u32) -> Result<Initial, User32Case> {
+pub fn initial(session: &impl Session, hwnd: Hwnd, style: u32, param: u64) -> Result<Initial, User32Case> {
     let wparam = if style & WS_CHILD == 0 {
         first_tab_stop(session.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?.0
     } else {
         0
     };
-    let lparam = session.modal(hwnd).map(|modal| modal.param).absent(Absent::NotFound, 0);
-    Ok(Initial { wparam, lparam })
+    Ok(Initial { wparam, lparam: param })
 }
 
 /// WM_INITDIALOG の戻った後にすること。
