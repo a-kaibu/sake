@@ -4,6 +4,7 @@
  */
 #define WATCH_CLOSE
 #define WATCH_APPLY
+#define WATCH_SELECTION
 #include "sheet.h"
 
 /* sheet.h の body より広くて低い、240 x 90 のページ */

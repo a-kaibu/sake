@@ -368,6 +368,9 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     error();
     if (step == 1) {
         dump();
+#ifdef WATCH_SELECTION
+        selection();
+#endif
 #ifdef SHEET_WIDE
         put("unicode ");
         number(IsWindowUnicode(sheet));
@@ -519,6 +522,17 @@ static void template_(const WORD *at) {
     }
 }
 
+#ifdef WATCH_SELECTION
+/* タブの今の見出し (TCM_GETCURSEL) */
+static void selection(void) {
+    DWORD now = GetLastError();
+    put("  selected ");
+    number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
+    put("\r\n");
+    SetLastError(now);
+}
+#endif
+
 static int CALLBACK sheet_call(HWND hwnd, UINT message, LPARAM lparam) {
     DWORD now = GetLastError();
     put(" sheet call ");
@@ -530,6 +544,9 @@ static int CALLBACK sheet_call(HWND hwnd, UINT message, LPARAM lparam) {
     if (message == 1) {
         sheet = hwnd;
         dump();
+#ifdef WATCH_SELECTION
+        selection();
+#endif
 #ifdef STOP_AT_INITIALIZED
         put("sheetinit: end\r\n");
         put_held();
