@@ -110,7 +110,7 @@ fn held(table: &dyn Table, dc: Hdc, x: Coord, y: Coord) -> Result<Option<Held>, 
 }
 
 /// 論理の点の装置の点: 平行移動だけならそのずれ、伸縮と裏返しは `LPtoDP` と同じ丸め。世界の変換と回転・傾けは扱わない。
-fn placed(state: &DcState, Point { x, y }: Point<i32>, bits: Bits) -> Result<Point<i64>, Halt> {
+pub(crate) fn placed(state: &DcState, Point { x, y }: Point<i32>, bits: Bits) -> Result<Point<i64>, Halt> {
     let map = state.place().map();
     if let Some(by) = map.shift() {
         return Ok(displaced(Point { x, y }, by));

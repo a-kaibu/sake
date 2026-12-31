@@ -729,3 +729,18 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 
 - Verdana と Segoe UI の通常の太さ (em が 8 から 24 と 32 画素、ASCII) の GetCharABCWidthsW は、字の命令を実行した輪郭の列。白黒の DC は白黒の実行で全部一致し、色の深い DC は ClearType の実行で一致する (sake が合わない 31 字は断る)。
 - 点の無いグリフは命令を実行せず [a, 1, c]。列の幅が無くなる細い字も幅は 1。
+
+## FloodFill・ExtFloodFill (guest/floodfill.golden、CI の Windows、2026-12-31)
+
+- 成否にかかわらず最後のエラーは変えない。NULL とブラシのハンドルを DC に渡すと 0 を返して ERROR_INVALID_HANDLE。
+- 塗る範囲は始めの点から上下左右につながる画素。FLOODFILLBORDER は境の色でない画素、FLOODFILLSURFACE は渡した色の画素。始めの点がその条件に合わなければ 0。
+- 色は面の形式へ直した値が一致するかで比べる (24・32 ビットは 1 違えば不一致)。16 と 8 ビットは近い色へ丸めてから比べる。
+- 塗りは DC の ROP2 と、ブラシの原点と、網かけの透明の背景に従う。
+- 中空のブラシの DC と、ビットマップを選んでいないメモリの DC は、どの点・色・種類でも TRUE で何も変えない。
+- clip の外へは広がらない。始めの点が clip か面の外なら 0。始めの点は座標の写しを通る。
+- 0 と 1 でない種類は、始めの画素を色によらず塗り、そこから渡した色の画素へ広がる。
+
+## 網かけのブラシの透明の背景と領域の塗り (guest/hatchmode.golden、CI の Windows、2026-12-31)
+
+- 透明の背景では、図形の中の塗り (Rectangle・RoundRect・Ellipse・Polygon・Pie・FillPath) と領域の塗り (FillRgn・PaintRgn・FrameRgn) は網かけの線の間を残す。PatBlt と FillRect は背景の色で塗る。
+- 領域の塗りは DC の ROP2 に従う。FillRect は従わない。

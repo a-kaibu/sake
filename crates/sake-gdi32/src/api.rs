@@ -5,7 +5,7 @@ use crate::cases::Gdi32Case;
 use kome::Resource;
 
 use sake_gdi32_core::outline::{arcs, boxes, lines, polys};
-use sake_gdi32_core::drawing::{self, blend, dib, gradient, shaped, transfer};
+use sake_gdi32_core::drawing::{self, blend, dib, flood, gradient, shaped, transfer};
 use super::draw::{blitting, recording, pixelwise, clipping, drawing_lent};
 use sake_gdi32_core::clipping;
 use sake_gdi32_core::dc::flushing;
@@ -32,7 +32,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 52] = [
+pub static APIS: [Api; 54] = [
     api!(Gdi32, "CreateCompatibleDC", pure(selection) calls_select::create_compatible_dc),
     api!(Gdi32, "DeleteDC", step(deleting) freed::dc::DeleteDc),
     api!(Gdi32, "CreateDIBSection", step(sections) CreateDibSection),
@@ -41,6 +41,8 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "CreateSolidBrush", pure(pen::tools) calls::create_solid_brush),
     api!(Gdi32, "CreateHatchBrush", pure(pen::tools) calls::create_hatch_brush),
     api!(Gdi32, "PatBlt", pure(drawing_lent) drawing::pat_blt),
+    api!(Gdi32, "ExtFloodFill", pure(drawing_lent) flood::ext_flood_fill),
+    api!(Gdi32, "FloodFill", pure(drawing_lent) flood::flood_fill),
     api!(Gdi32, "PolyPolyline", narrow pure(drawing_lent) lines::poly_polyline),
     api!(Gdi32, "SetPixelV", narrow pure(pixelwise) pixels::set_pixel_v),
     api!(Gdi32, "BitBlt", pure(blitting) transfer::bit_blt),

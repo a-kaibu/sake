@@ -2,6 +2,7 @@
 
 pub mod blend;
 pub mod dib;
+pub mod flood;
 pub mod gradient;
 pub mod shaped;
 pub mod texts;
