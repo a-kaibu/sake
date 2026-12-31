@@ -40,12 +40,13 @@ use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use sake_gdi32_core::typeface::wire;
 use sake_gdi32_core::fonted;
+use sake_gdi32_core::{fontlanguage, textface, textmetrics};
+use self::tables::lettered;
 use sake_gdi32_core::textmetrics::system_longs;
 use sake_gdi32_core::typeface::encoding;
 pub mod measured;
 pub(super) use sake_gdi32_core::typeface::metrics;
 pub mod smooth;
-pub(crate) mod textmetrics;
 
 use self::{codes::{system_advance, system_codes}, rasters::raster_of};
 use sake::end::End;
@@ -54,7 +55,11 @@ use sake::win::error::WinError;
 use sake::win::Reply;
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 6] = [
+    api!(Gdi32, "GetTextMetricsA", narrow pure(lettered) textmetrics::get_text_metrics_a),
+    api!(Gdi32, "GetTextMetricsW", pure(lettered) textmetrics::get_text_metrics_w),
+    api!(Gdi32, "GetTextFaceA", narrow pure(lettered) textface::get_text_face_a),
+    api!(Gdi32, "GetFontLanguageInfo", narrow pure(lettered) fontlanguage::get_font_language_info),
     api!(Gdi32, "GetTextExtentExPointA", portable get_text_extent_ex_point_a),
     api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
 ];
