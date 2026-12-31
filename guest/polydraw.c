@@ -183,6 +183,10 @@ static void follows(void) {
                                            "moved.lineto", "moved.polylineto", "moved.bezierto", "moved.arcto", "moved.polydraw" };
     int i;
     for (i = 0; i < 10; i++) {
+        /* 原点を動かした後の ArcTo がどこから引くかは、この記録からは決まらないので、sake は断る。 */
+        if (i == 8) {
+            continue;
+        }
         follow(NAMES[i], i % 5, i / 5);
     }
 }

@@ -37,7 +37,7 @@ fn drawn<T>(pen: Pen, draw: impl FnOnce(&mut Board<'_, '_>) -> Result<T, Halt>) 
     canvas.put_state(DC, dc(BITMAP));
     let found = target(&canvas, &dc(BITMAP)).expect("描ける DC");
     let mut memory = BTreeMap::new();
-    let answer = draw(&mut Board { canvas: &mut canvas, guest: &mut Guest::sole(&mut memory), dc: DC, target: &found });
+    let answer = draw(&mut Board { canvas: &mut canvas, guest: &mut Guest::sole(&mut memory), dc: DC, target: &found, lit: Default::default() });
     let pixels = match canvas.bitmap(BITMAP) {
         Some(Bitmap::Device(device)) => device.pixels.clone(),
         Some(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_)) | None => Vec::new(),
