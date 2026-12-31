@@ -25,6 +25,21 @@ impl Tree {
         })
     }
 
+    /// まだ使っていない番号。
+    pub(super) fn fresh_number(&mut self) -> Answer<NodeId> {
+        let id = NodeId(self.next);
+        self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
+        Ok(id)
+    }
+
+    /// `parent` の中に作るものの、作った者の分け。繋いだ所の中に作るものは、同じ所に置かれる。
+    pub(super) fn child_origin(&self, parent: NodeId) -> Answer<Origin> {
+        Ok(match self.node(parent)?.origin {
+            Origin::Shared => Origin::Shared,
+            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => Origin::User,
+        })
+    }
+
     /// ディレクトリ `at` の下の扱いで、名前の無い空のファイルを作る。`adoptable` なら、後で名前を付けられる。
     ///
     /// # 契約
@@ -34,12 +49,7 @@ impl Tree {
         self.directory(at)?;
         self.permit(at, who, WRITE | SEARCH)?;
         let (group, mode) = self.inherited(rules, who, at, (&NewBody::File, mode))?;
-        let origin = match self.node(at)?.origin {
-            Origin::Shared => Origin::Shared,
-            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => Origin::User,
-        };
-        let id = NodeId(self.next);
-        self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
+        let (origin, id) = (self.child_origin(at)?, self.fresh_number()?);
         let owner = Identity { user: who.user, group };
         self.nodes.insert(id, Node { body: Body::File, mode, owner, names: 0, times: Times::new(self.now), holds: 0, adoptable, origin, unnoted: false, attributes: BTreeMap::new() });
         Ok(id)

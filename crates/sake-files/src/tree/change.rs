@@ -32,8 +32,7 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, (NodeId, Name), NewBody, Identity, u16) -> Result<NodeId, Failure>)]
     pub(super) fn add(&mut self, at: (NodeId, Name), body: NewBody, owner: Identity, mode: u16) -> Answer<NodeId> {
         let (at, name) = at;
-        let id = NodeId(self.next);
-        self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
+        let id = self.fresh_number()?;
         let inner = u64::from(matches!(body, NewBody::Directory));
         let body = match body {
             NewBody::File => Body::File,
@@ -48,11 +47,7 @@ impl Tree {
                 Body::Directory(Box::new(Directory::new(at)))
             }
         };
-        // (繋いだ所の中に作るものは、同じ所に置かれる)
-        let origin = match self.node(at)?.origin {
-            Origin::Shared => Origin::Shared,
-            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => Origin::User,
-        };
+        let origin = self.child_origin(at)?;
         self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, adoptable: false, origin, unnoted: false, attributes: BTreeMap::new() });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
