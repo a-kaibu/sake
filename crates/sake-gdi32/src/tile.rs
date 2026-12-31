@@ -7,23 +7,24 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
-use sake::win::args::{Hglobal, Number};
+use std::fmt::Debug;
 
+use sake_gdi32_core::brushing::global::{CreateDibPatternBrush, Global};
 use sake_gdi32_core::family::Family;
 use sake_gdi32_core::brushing::Tile;
 use sake_gdi32_core::brushing::calls::{self, Brushes, Brushing};
 use super::{Bitmap, Brush, Gdi, Hgdi, Object};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::Reply;
-use sake::win::step::concluded;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
 
 /// 模様のブラシを作る関数。
 pub static APIS: [Api; 3] = [
     api!(Gdi32, "CreatePatternBrush", pure(brushes) calls::create_pattern_brush),
-    api!(Gdi32, "CreateDIBPatternBrush", create_dib_pattern_brush),
+    api!(Gdi32, "CreateDIBPatternBrush", narrow step(brushes) CreateDibPatternBrush),
     api!(Gdi32, "CreateDIBPatternBrushPt", narrow pure(brushes) calls::packed_brush),
 ];
 
@@ -67,20 +68,20 @@ impl Gdi {
     }
 }
 
-/// # 契約
-/// - 拒む: kernel32 の GlobalLock と GlobalUnlock の拒む手、[`calls::packed_brush`] の拒むもの
-/// - 後: NULL なら NULL。他は GlobalLock した詰めた DIB の模様のブラシ ([`calls::packed_brush`]) で、GlobalUnlock してから返す (鍵が残らなければ最後のエラーは 0、残れば変わらない) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 鍵を足した後で止まる
-/// - 順序: 鍵を足し、読んで作り、鍵を外す
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hglobal, Number)) -> Result<Reply, End>)]
-fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hglobal, Number)) -> Result<Reply, End> {
-    const API: &str = "CreateDIBPatternBrush";
-    if packed.0 == 0 {
-        return Ok(Reply::Return(0));
+/// 固定と解除は kernel32 の GlobalLock と GlobalUnlock ([`super::needs`])。
+impl Carry<Gdi> for Global {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let answered = match self {
+            Global::Lock(handle) => super::needs::lock_global(ctx, handle)?,
+            Global::Unlock(handle) => {
+                super::needs::unlock_global(ctx, handle)?;
+                0
+            }
+        };
+        Ok(Carried::Now(answered, keep))
     }
-    let at = super::needs::lock_global(ctx, packed.0)?;
-    let answer = calls::packed_brush(brushes(ctx), (Va::new(at), usage));
-    let made = concluded(ctx, API, answer)?;
-    super::needs::unlock_global(ctx, packed.0)?;
-    Ok(made)
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("GlobalLock を待つ続きは積まない"))
+    }
 }
