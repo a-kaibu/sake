@@ -6906,6 +6906,11 @@ about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCom
 golden = true
 
 [[guest]]
+name = "d3dcfold"
+about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dcompilebad"
 about = "誤りのあるソース 900 個への D3DCompile の答えのゲスト (`guest/d3dcompilebad.c`)。"
 golden = true
