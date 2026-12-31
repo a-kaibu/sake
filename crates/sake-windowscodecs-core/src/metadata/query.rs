@@ -24,7 +24,7 @@ mod proofs;
 mod tests;
 mod variant;
 
-use variant::{VT_UNKNOWN, varied};
+use variant::{VT_UNKNOWN, strung, varied};
 pub use variant::{Head, Words, laid, vector};
 
 /// 問い合わせる途中で殻に頼むこと。
@@ -105,6 +105,15 @@ pub enum Next {
         out: Va,
         /// 書く形。
         head: Head,
+    },
+    /// 文字列の並びの一つを置いた。
+    Text {
+        /// VARIANT の出力先。
+        out: Va,
+        /// これから置く文字列。
+        left: Vec<Vec<u8>>,
+        /// 置いたブロックの番地。
+        placed: Vec<u32>,
     },
     /// 読み手の DLL を読み込んだ。
     Loaded(Query),
@@ -220,6 +229,10 @@ impl Operation for GetMetadataByName {
                 let bytes = laid(head.kind, words);
                 state.guest.write(out, &if head.many { vector(bytes) } else { bytes })?;
                 Ok(Step::Done(Answer::new(0)))
+            }
+            (Next::Text { out, left, mut placed }, Supplied::Placed(address)) => {
+                placed.push(address);
+                strung(out, left, placed)
             }
             (Next::Loaded(query), Supplied::Loaded) => match query.outcome {
                 Outcome::Block(place) if query.out.get() != 0 => {

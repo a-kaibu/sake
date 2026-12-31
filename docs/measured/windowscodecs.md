@@ -130,6 +130,14 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - 塊は初めて探したときに順に読む。最後のエラーが 0 になるのは、プロセスで初めて塊を読むか塊の名前を探したとき、iTXt を初めて読んだとき、JPEG の塊を初めて探した
   とき、量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く
 - 並びの Clone は出どころの参照を増やすが、写しを放してもその参照は減らない
+- ファイルの JPEG の Exif (guest/wicexif.golden): `/app1` の中身は番号 0 の IFD の塊で、IFD の項目の名前は番号。Exif の IFD (34665) と GPS の
+  IFD (34853) は中の塊で、`ifd`・`exif`・`gps` の名前でも引ける。並びはファイルの順。項目の位置は桁の順がどちらでも同じ値を答える
+  - BYTE は VT_UI1、ASCII は VT_LPSTR (NUL で区切られた複数なら VT_VECTOR)、SHORT は VT_UI2、LONG は VT_UI4、RATIONAL は VT_UI8 (分子が下位)、
+    SBYTE は VT_I1、UNDEFINED は VT_BLOB、SSHORT は VT_I2、SLONG は VT_I4、SRATIONAL は VT_I8、FLOAT は VT_R4、DOUBLE は VT_R8。数が 2 以上なら
+    VT_VECTOR。UserComment (37510) の `ASCII` は VT_LPWSTR
+  - `/app1/{ushort=274}` は E_INVALIDARG、`/ifd/...` と IFD に無い番号は見つからない (0x88982f40)
+  - 測っていない形 (縮小画像の次の IFD、番号の順でない項目、別の読み手が読む番号、符号の付いた 8・16 ビットの並び、外を指す位置) の塊は
+    読まずに `Metadata` で止まる
 
 ## 変換器 (wicconvert・wicedge.golden)
 
