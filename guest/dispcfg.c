@@ -171,44 +171,114 @@ static void dump(const char *name, const UINT32 *words, int count) {
     put("\r\n");
 }
 
-static void info(const char *name, UINT32 type, UINT32 size, UINT32 id, int shown_words) {
-    Header *header = (Header *)raw;
+static void paint(void) {
     int index;
-    LONG answer;
     for (index = 0; index < 128; index++) {
-        raw[index] = 0;
+        raw[index] = 0x5a5a5a5au;
     }
+}
+
+static void count(const char *name, UINT32 flags, int with_paths, int with_modes) {
+    UINT32 paths = 0x77, modes = 0x77;
+    LONG answer;
+    SetLastError(1234);
+    answer = GetDisplayConfigBufferSizes(flags, with_paths ? &paths : NULL, with_modes ? &modes : NULL);
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put_value(" paths", paths);
+    put_value(" modes", modes);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
+static void filled(const char *name, UINT32 flags, UINT32 paths, UINT32 modes, UINT32 *topology) {
+    UINT32 index, first = 0, second = 0, np = paths, nm = modes;
+    LONG answer;
+    for (index = 0; index < sizeof path / 4; index++) {
+        ((UINT32 *)path)[index] = 0x5a5a5a5au;
+    }
+    for (index = 0; index < sizeof mode / 4; index++) {
+        ((UINT32 *)mode)[index] = 0x5a5a5a5au;
+    }
+    SetLastError(1234);
+    answer = QueryDisplayConfig(flags, &np, path, &nm, mode, topology);
+    for (index = 0; index < sizeof path / 4; index++) {
+        first += ((UINT32 *)path)[index] != 0x5a5a5a5au;
+    }
+    for (index = 0; index < sizeof mode / 4; index++) {
+        second += ((UINT32 *)mode)[index] != 0x5a5a5a5au;
+    }
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put_value(" paths", np);
+    put_value(" modes", nm);
+    put_value(" error", GetLastError());
+    put_value(" path.words", first);
+    put_value(" mode.words", second);
+    put("\r\n");
+}
+
+static void asked(const char *name, UINT32 type, UINT32 size, UINT32 id, int shown_words, LUID adapter) {
+    Header *header = (Header *)raw;
+    LONG answer;
+    paint();
     header->type = type;
     header->size = size;
-    header->adapter = path[0].source.adapter;
+    header->adapter = adapter;
     header->id = id;
+    SetLastError(1234);
     answer = DisplayConfigGetDeviceInfo(header);
     put(name);
     put_value(" answer", (DWORD)answer);
+    put_value(" error", GetLastError());
     put("\r\n");
     dump(name, raw + 5, shown_words);
 }
 
 static void probe(void) {
-    UINT32 paths = 0, modes = 0;
+    UINT32 one = 1, topology = 0x77;
+    LUID adapter, other;
     query("probe.active", 2, 8, 16, NULL);
-    dump("probe.path", (const UINT32 *)&path[0], 18);
-    dump("probe.mode0", (const UINT32 *)&mode[0], 16);
-    dump("probe.mode1", (const UINT32 *)&mode[1], 16);
-    info("probe.target", 2, 420, path[0].target.id, 100);
-    info("probe.preferred", 3, 80, path[0].target.id, 15);
-    info("probe.adapter", 4, 276, path[0].source.id, 40);
-    info("probe.color", 9, 32, path[0].target.id, 3);
-    sizes("sizes.all", 1);
-    put_value("sizes.active.aware answer", (DWORD)GetDisplayConfigBufferSizes(0x12, &paths, &modes));
-    put_value(" paths", paths);
-    put_value(" modes", modes);
+    adapter = path[0].source.adapter;
+    other = adapter;
+    other.low += 1;
+    count("count.all.aware", 0x11, 1, 1);
+    count("count.database", 4, 1, 1);
+    count("count.database.aware", 0x14, 1, 1);
+    count("count.aware", 0x10, 1, 1);
+    count("count.no.paths", 2, 0, 1);
+    count("count.no.modes", 2, 1, 0);
+    count("count.high", 0x22, 1, 1);
+    filled("fill.active", 2, 8, 16, NULL);
+    filled("fill.all", 1, 8, 16, NULL);
+    filled("fill.all.aware", 0x11, 8, 16, NULL);
+    filled("fill.database", 4, 8, 16, &topology);
+    filled("fill.database.aware", 0x14, 8, 16, &topology);
+    filled("fill.short.paths", 2, 0, 16, NULL);
+    filled("fill.short.modes", 2, 8, 1, NULL);
+    filled("fill.no.modes", 2, 8, 0, NULL);
+    filled("fill.aware.exact", 0x12, 1, 2, NULL);
+    put_value("null.paths answer", (DWORD)QueryDisplayConfig(2, NULL, path, &one, mode, NULL));
+    put_value(" null.path answer", (DWORD)QueryDisplayConfig(2, &one, NULL, &one, mode, NULL));
+    put_value(" null.modes answer", (DWORD)QueryDisplayConfig(2, &one, path, NULL, mode, NULL));
+    put_value(" null.mode answer", (DWORD)QueryDisplayConfig(2, &one, path, &one, NULL, NULL));
     put("\r\n");
-    query("probe.aware", 0x12, 8, 16, NULL);
-    dump("probe.aware.path", (const UINT32 *)&path[0], 18);
-    dump("probe.aware.mode0", (const UINT32 *)&mode[0], 16);
-    dump("probe.aware.mode1", (const UINT32 *)&mode[1], 16);
-    dump("probe.aware.mode2", (const UINT32 *)&mode[2], 16);
+    asked("info.source", 1, 84, 0, 18, adapter);
+    asked("info.source.long", 1, 100, 0, 22, adapter);
+    asked("info.source.luid", 1, 84, 0, 2, other);
+    asked("info.source.small", 1, 20, 0, 2, adapter);
+    asked("info.target.short", 2, 419, path[0].target.id, 2, adapter);
+    asked("info.target.unknown", 2, 420, 0, 2, adapter);
+    asked("info.target.luid", 2, 420, path[0].target.id, 2, other);
+    asked("info.target", 2, 420, path[0].target.id, 100, adapter);
+    asked("info.preferred", 3, 80, path[0].target.id, 16, adapter);
+    asked("info.adapter", 4, 276, 0x777, 66, adapter);
+    asked("info.adapter.luid", 4, 276, 0, 2, other);
+    asked("info.base", 6, 24, path[0].target.id, 2, adapter);
+    asked("info.color", 9, 32, path[0].target.id, 4, adapter);
+    asked("info.white", 11, 24, path[0].target.id, 2, adapter);
+    put_value("info.null answer", (DWORD)DisplayConfigGetDeviceInfo(NULL));
+    put("\r\n");
 }
 
 void entry(void) {
