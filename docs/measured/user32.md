@@ -904,6 +904,9 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - SW_RESTORE・SW_SHOWNORMAL・OpenIcon は、WM_QUERYOPEN の後に前の長方形へ戻す。活性でなければ WM_NCCALCSIZE の後に前面で活性にし、活性だったなら WM_WINDOWPOSCHANGED の後にフォーカスを移す。どちらも最後に WM_ACTIVATE (1) を送る。ウィンドウと見える子は、その場で WM_NCPAINT と WM_ERASEBKGND を、後で WM_PAINT を受ける。
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
+- 見せる前の最上位のウィンドウにも GetWindowPlacement は置き場を書く (guest/placehidden.golden)。
+- 見えない最上位のウィンドウへの SetWindowPlacement は、SW_HIDE なら MoveWindow と同じメッセージで移すだけ、SW_SHOWNORMAL なら移した後に ShowWindow と同じに見せる。長さが 44 でなければ ERROR_INVALID_PARAMETER で FALSE (guest/placeset.golden)。
+- まだ WM_SIZE を送っていないメニューのある隠れたウィンドウへの SW_SHOWNORMAL は前面に出る (guest/showmenunormal.golden)。
 - WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
 - 見える子を大きさを変えずに MoveWindow で動かすと (親は WS_CLIPCHILDREN)、WM_WINDOWPOSCHANGING (0x14)、親の WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x815) の順。前の長方形が親のクライアントの外だった子は、親の消去の後に WM_NCPAINT (1) と WM_ERASEBKGND も受け取る。親が最小化していれば位置の 2 つだけ。元に戻すとき、クライアントの外にある子は描かれない。
 
@@ -1677,3 +1680,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 見える持ち主のある隠れた窓の子への SetFocus
 
 持ち主が活性のとき、持ち主が WM_NCACTIVATE と WM_ACTIVATE (0) を受け、持たれる窓だけが WM_WINDOWPOSCHANGING の後で活性になる。WM_ACTIVATEAPP と持ち主の WM_WINDOWPOSCHANGING は届かない (`guest/hidowner.golden`)。
+
+## 見える子の大きさと位置を替える
+
+親は WM_ERASEBKGND で消して描き直す。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の WM_NCPAINT と WM_ERASEBKGND も送る。他の親の中で広げた子は次の WM_PAINT で枠と中を描く。縮めた子と、大きさを変えずに動かした子は WM_PAINT を受けない。孫は何も受けない (`guest/movetree.golden`)。

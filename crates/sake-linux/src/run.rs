@@ -85,10 +85,13 @@ pub struct Processes<M: Machine> {
     futexes: Futexes,
     /// System V IPC の列と組。
     ipc: Namespace,
+    notify: calls::Notifiers,
     /// 次に進めるスレッドを選ぶ順。
     turns: Order,
     /// これまでに作った番地の使い方の数。次の通し番号になる。
     serials: u32,
+    /// 最後に見た壁時計の秒 (共有メモリの時刻)。
+    seconds: u64,
     /// 順番の来ているプロセスの番号。
     running: u32,
     /// 順番が来てから実行した命令の数。
@@ -196,7 +199,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Namespace::default(), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Namespace::default(), notify: calls::Notifiers::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。

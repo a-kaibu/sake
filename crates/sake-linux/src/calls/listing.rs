@@ -62,6 +62,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.pass(fd).map_err(failure)?;
         }
         self.disk.files.notice(fd).map_err(failure)?;
+        self.disk.files.read_through(fd).map_err(failure)?;
         match stopped {
             Some(errno) if done == 0 => Err(errno.into()),
             Some(_) | None => Ok(done),
@@ -78,6 +79,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn list_one(&mut self, fd: i32, at: Address) -> Result<u64, Failure> {
         let listed = self.disk.files.listed(fd).map_err(failure)?;
         self.disk.files.notice(fd).map_err(failure)?;
+        self.disk.files.read_through(fd).map_err(failure)?;
         let Some(listed) = listed else { return Ok(0) };
         self.lay(at, &Record::single(&entry(&listed))?)?;
         self.disk.files.pass(fd).map_err(failure)?;

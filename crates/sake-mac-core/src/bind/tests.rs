@@ -32,7 +32,7 @@ fn linking() -> impl Strategy<Value = Linking<'static>> {
         let count = imports.len();
         let value = prop_oneof![any::<u64>().prop_map(Value::Rebase), (0..count, any::<u64>()).prop_map(|(import, addend)| Value::Bind { import, addend })];
         let fixups = prop::collection::vec((any::<u64>(), value).prop_map(|(at, value)| Fixup { at, value }), 0..8);
-        fixups.prop_map(move |fixups| Linking { libraries: libraries.clone(), imports: imports.clone(), fixups })
+        fixups.prop_map(move |fixups| Linking { libraries: libraries.clone(), imports: imports.clone(), fixups, thread_local: None })
     })
 }
 

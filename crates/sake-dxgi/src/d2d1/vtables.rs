@@ -8,6 +8,7 @@ mod bbrush;
 mod ibrush;
 mod list;
 mod context;
+mod effect;
 mod dc;
 mod factory;
 mod geometry;
@@ -33,6 +34,7 @@ pub use self::radial::ID2D1RADIALGRADIENTBRUSH;
 pub use self::bbrush::ID2D1BITMAPBRUSH;
 pub use self::ibrush::ID2D1IMAGEBRUSH;
 pub use self::list::ID2D1COMMANDLIST;
+pub use self::effect::{ID2D1EFFECT, ID2D1IMAGE};
 
 pub use self::targets::{
     ID2D1BITMAP, ID2D1BITMAPRENDERTARGET,
@@ -100,7 +102,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 27] = [
+pub static INTERFACES: [&Interface; 29] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -123,6 +125,8 @@ pub static INTERFACES: [&Interface; 27] = [
     &bbrush::ID2D1BITMAPBRUSH,
     &ibrush::ID2D1IMAGEBRUSH,
     &list::ID2D1COMMANDLIST,
+    &effect::ID2D1EFFECT,
+    &effect::ID2D1IMAGE,
     &targets::ID2D1GRADIENTSTOPCOLLECTION,
     &context::ID2D1DEVICECONTEXT,
     &ID2D1GDIINTEROPRENDERTARGET,
@@ -148,6 +152,8 @@ pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Stroke) => &ID2D1STROKESTYLE1,
         (Face::Context, _) | (Face::Main, Class::Context | Class::WicTarget) => &ID2D1DEVICECONTEXT,
         (Face::Interop, _) => &ID2D1GDIINTEROPRENDERTARGET,
+        (Face::Output, _) => &effect::ID2D1IMAGE,
+        (Face::Main, Class::Effect) => &ID2D1EFFECT,
         (Face::Main, Class::Block) => &ID2D1DRAWINGSTATEBLOCK1,
         (Face::Main, Class::Device) => &ID2D1DEVICE,
         (Face::Main, Class::WindowTarget) => &ID2D1HWNDRENDERTARGET,

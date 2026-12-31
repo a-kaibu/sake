@@ -21,7 +21,7 @@ fn user_monitor_overlap() {
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
-    assert_eq!(monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
+    assert_eq!(sake_user32_core::monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
     assert_eq!(monitors::on_screen(SCREEN, rect), if left < right && top < bottom { overlap } else { inside });
 }
 

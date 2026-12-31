@@ -38,6 +38,7 @@ impl<M: Machine> Processes<M> {
         let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
+        self.seconds = calls::since_1970(host.wall()).seconds;
         self.load.advance(Passed { now, active });
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
@@ -51,7 +52,7 @@ impl<M: Machine> Processes<M> {
         task.process.orphaned = disk.files.controlling_terminal().is_some() && groups::orphaned(&self.members_alive(Some(task.process.member())), task.process.member().group);
         let mut memory = memories.of(task.placed.process)?;
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, others }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -121,7 +122,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, others }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.interrupted(&request)?;
                 return Self::interrupted(memories, task, restarts, otherwise);
             }
         };

@@ -26,8 +26,8 @@ pub(super) fn with_file() -> Result<(Files<InMemory>, i32), Failure> {
 /// 置いてある属性の全て。
 pub(super) fn held(files: &mut Files<InMemory>) -> Result<BTreeMap<Vec<u8>, Vec<u8>>, Failure> {
     let of = files.carrier(Path::here(b"/file"), true)?;
-    let names = files.attribute_names(of)?;
-    names.split(|byte| *byte == 0).filter(|name| !name.is_empty()).map(|name| Ok((name.to_vec(), files.attribute(of, name)?.to_vec()))).collect()
+    let names = files.attribute_names(&of)?;
+    names.split(|byte| *byte == 0).filter(|name| !name.is_empty()).map(|name| Ok((name.to_vec(), files.attribute(&of, name)?.to_vec()))).collect()
 }
 
 proptest! {
@@ -49,17 +49,17 @@ proptest! {
                         model.insert(name.to_vec(), value.clone());
                         Ok(())
                     };
-                    prop_assert_eq!(files.set_attribute(of, name, &value, Placing { create, replace }), wanted);
+                    prop_assert_eq!(files.set_attribute(&of, name, &value, Placing { create, replace }), wanted);
                 }
                 Change::Remove { name } => {
                     let name = NAMES[name];
                     let wanted = if model.remove(name).is_some() { Ok(()) } else { Err(Refusal::NoData.into()) };
-                    prop_assert_eq!(files.remove_attribute(of, name), wanted);
+                    prop_assert_eq!(files.remove_attribute(&of, name), wanted);
                 }
             }
             prop_assert_eq!(held(&mut files), Ok(model.clone()));
             // (開いたものと名前は、同じ属性を見る)
-            prop_assert_eq!(files.attribute_names(opened), files.attribute_names(of));
+            prop_assert_eq!(files.attribute_names(&opened), files.attribute_names(&of));
         }
     }
 
@@ -67,10 +67,10 @@ proptest! {
     fn a_refused_change_keeps_the_value(name in prop_oneof![Just(&b"user."[..]), Just(&b"trusted.a"[..]), Just(&b"security.a"[..]), Just(&b"system.other"[..]), Just(&b"other.a"[..])]) {
         let (mut files, _) = with_file().unwrap();
         let of = files.carrier(Path::here(b"/file"), true).unwrap();
-        files.set_attribute(of, b"user.a", b"kept", Placing { create: false, replace: false }).unwrap();
+        files.set_attribute(&of, b"user.a", b"kept", Placing { create: false, replace: false }).unwrap();
         let before = held(&mut files).unwrap();
-        let placed = files.set_attribute(of, name, b"x", Placing { create: false, replace: false });
-        let removed = files.remove_attribute(of, name);
+        let placed = files.set_attribute(&of, name, b"x", Placing { create: false, replace: false });
+        let removed = files.remove_attribute(&of, name);
         prop_assert_eq!((placed.is_err(), removed.is_err()), (true, true));
         prop_assert_eq!(held(&mut files), Ok(before));
     }

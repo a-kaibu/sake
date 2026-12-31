@@ -31,7 +31,7 @@ fn exhaustive_monitor_edges() {
             let rect = Rect { left: a.x, top: a.y, right: b.x, bottom: b.y };
             let overlap = pixels(a.x, b.x, 1024).zip(pixels(a.y, b.y, 768));
             let expected = overlap.map(|((left, right), (top, bottom))| Rect { left, top, right, bottom });
-            assert_eq!(monitors::clipped(SCREEN, rect), expected, "{rect:?}");
+            assert_eq!(sake_user32_core::monitors::clipped(SCREEN, rect), expected, "{rect:?}");
             let found = if a.x < b.x && a.y < b.y { expected.is_some() } else { inside };
             assert_eq!(monitors::on_screen(SCREEN, rect), found, "{rect:?}");
         }

@@ -60,6 +60,17 @@ pub struct Fixup {
     pub value: Value,
 }
 
+/// スレッドごとの変数の始まりの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Template {
+    /// 始まりの番地 (ずらす前)。
+    pub start: u64,
+    /// 一つのスレッドの塊の長さ。
+    pub len: u64,
+    /// 塊の番地を揃える数 (2 の冪)。
+    pub align: u64,
+}
+
 /// 動的リンカがする事。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Linking<'a> {
@@ -69,6 +80,8 @@ pub struct Linking<'a> {
     pub imports: Vec<Import<'a>>,
     /// 書き換える所。
     pub fixups: Vec<Fixup>,
+    /// スレッドごとの変数があれば、その始まりの値。
+    pub thread_local: Option<Template>,
 }
 
 /// 読めない理由。

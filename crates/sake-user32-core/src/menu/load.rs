@@ -4,20 +4,21 @@
 //! ハンドルを返して最後のエラーを変えず、無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 
 use sake_core::end::Case;
-use sake_kernel32_core::resources::names::{Hash, Width, key_at};
 use sake_num::{Absent, OrAbsent};
-use sake_pe::Key;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Menus, template};
 use crate::cases::User32Case;
+use crate::tableask::{Found, TableResource, name_at};
 
 #[cfg(test)]
 mod tests;
 
+/// メニューの資源の種類 (RT_MENU)。
+const RT_MENU: u16 = 4;
 /// メモリの雛形を読む最も大きいバイト数。
 const TEMPLATE_LIMIT: usize = 0x1_0000;
 /// ゲストのページの大きさ。
@@ -29,22 +30,6 @@ pub struct Loading<'a> {
     pub menus: &'a mut Menus,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
-}
-
-/// モジュールの資源の表から引くメニュー。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuResource {
-    /// モジュール (0 なら実行ファイル)。
-    pub module: u32,
-    /// 資源の名前。
-    pub key: Key,
-}
-
-/// 資源の番地と内容のバイト。
-pub type Found = (u32, Vec<u8>);
-
-impl Ask for MenuResource {
-    type Reply = Option<Found>;
 }
 
 /// `at` から続けて読めるバイト (多くても [`TEMPLATE_LIMIT`])。雛形の大きさは中身を読むまで分からないので、ページごとに読めるだけ読む。
@@ -95,17 +80,15 @@ pub struct LoadMenu<const WIDE: bool>;
 impl<const WIDE: bool> Operation for LoadMenu<WIDE> {
     type Args = (Hinstance, Va);
     type State<'a> = Loading<'a>;
-    type Ask = MenuResource;
+    type Ask = TableResource;
     type Next = ();
 
-    fn start(mut view: Loading<'_>, (module, name): (Hinstance, Va)) -> Result<Step<MenuResource, ()>, Halt> {
-        // W 版は "#" と十進の数を番号と読み、A 版の "#" の名前は測っていない。
-        let (width, hash) = if WIDE { (Width::Wide, Hash::Number) } else { (Width::Ansi, Hash::Refuse) };
-        let key = key_at(view.guest.reborrow(), (width, name.get()), hash)?;
-        Ok(Step::Ask(MenuResource { module: module.0, key }, ()))
+    fn start(mut view: Loading<'_>, (module, name): (Hinstance, Va)) -> Result<Step<TableResource, ()>, Halt> {
+        let key = name_at::<WIDE>(view.guest.reborrow(), name)?;
+        Ok(Step::Ask(TableResource { kind: RT_MENU, module: module.0, key }, ()))
     }
 
-    fn resume(view: Loading<'_>, (): (), reply: Option<Found>) -> Result<Step<MenuResource, ()>, Halt> {
+    fn resume(view: Loading<'_>, (): (), reply: Option<Found>) -> Result<Step<TableResource, ()>, Halt> {
         let Some((base, bytes)) = reply else {
             return Ok(Step::Done(Answer::fail(WinError::RESOURCE_NAME_NOT_FOUND, 0)));
         };

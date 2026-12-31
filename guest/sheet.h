@@ -42,6 +42,10 @@ static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
 static BOOL without_callback, as_array;
+/* ページの旗。resources なら、ひな形は資源の 100 + ページの番号 */
+static DWORD page_flags = 0x89;
+static BOOL resources;
+static DWORD resource_base = 100;
 #endif
 static void *handles[5];
 static int count, step, answer, veto = -1;
@@ -386,6 +390,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     int now = script[step++];
     (void)message;
     (void)time;
+#ifdef WATCH_ERROR
+    /* 呼び返しが戻ってから次の操作までに、最後のエラーが変わったか */
+    put(" tick");
+    error();
+#endif
 #if defined(STOP_AT_TICK) || defined(WATCH_CLOSE)
     watching = FALSE;
 #endif
@@ -394,6 +403,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     error();
     if (step == 1) {
         dump();
+#ifdef WATCH_ERROR
+        /* 呼び返しの中で呼んだ関数の後の値 */
+        put("  dumped");
+        error();
+#endif
 #ifdef WATCH_SELECTION
         selection();
 #endif
@@ -616,6 +630,12 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
     for (i = 0; i < 5; i++) {
         pages[i] = NULL;
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
+#ifdef SHEET_VARIANTS
+        page[i].flags = page_flags;
+        if (resources) {
+            page[i].template_ = (const void *)(DWORD)(resource_base + i);
+        }
+#endif
     }
     SetLastError(1234);
 #ifdef SHEET_VARIANTS

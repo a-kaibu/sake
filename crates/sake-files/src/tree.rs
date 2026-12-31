@@ -6,24 +6,28 @@ mod report;
 
 mod node;
 
+pub(crate) use self::notices::Reached;
 pub(crate) use self::node::{Body, End, Found, Held, Last, Magic, Node, Origin};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 
-use crate::{Answer, Case, Failure, Identity, Reading, Refusal};
+use crate::{Answer, Case, Failure, Identity, Refusal};
 use crate::directory::Directory;
 use crate::name::Name;
+use crate::notice::Notice;
 use crate::processes::Process;
 use crate::program::Program;
 use crate::shown::{Device, Kind};
 use crate::store::PAGE;
-use crate::times::{Time, Times, Touch};
+use crate::times::{Time, Times};
 
 mod names;
 mod descriptors;
 mod mapped;
 mod programs;
 mod told;
+mod notices;
+mod stamps;
 
 pub use told::{Fixed, MountList, Told};
 
@@ -82,12 +86,14 @@ pub(crate) struct Tree {
     descriptor_directories: BTreeMap<Process, NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
-    /// メモリへ写したファイルを引いた名前。番号は並びの位置。名前の付け外しを追い、写したファイルは消えない。
-    mapped: Vec<Program>,
     /// 写したファイルの、内容を変えた回数。
     changes: BTreeMap<NodeId, u64>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
     settled: Option<u64>,
+    /// 残している知らせ。見張る者が居なければ残さない。
+    notices: Option<Vec<Notice>>,
+    /// 前の付け替えの番号。
+    cookie: u32,
 }
 
 impl Tree {
@@ -98,7 +104,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), mapped: Vec::new(), changes: BTreeMap::new(), settled: None }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), changes: BTreeMap::new(), settled: None, notices: None, cookie: 0 }
     }
 
     /// 番号のもの。
@@ -114,63 +120,6 @@ impl Tree {
     /// 番号のものを変えるために借りる。
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
-    }
-
-    /// この後の操作の時刻を決める。
-    pub(crate) const fn set_now(&mut self, now: Time) {
-        self.now = now;
-    }
-
-    /// 今の時刻。
-    pub(crate) const fn now(&self) -> Time {
-        self.now
-    }
-
-    /// 読んだことを残す。
-    pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
-        let now = self.now;
-        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        match reading {
-            Reading::Deferred => node.unnoted |= Times::stored(node.times.accessed) < Times::stored(node.times.modified),
-            Reading::Relative | Reading::Always => node.times.note_read(now, reading),
-        }
-        Ok(())
-    }
-
-    /// ものの時刻。
-    pub(crate) fn times(&self, id: NodeId) -> Answer<Times> {
-        Ok(self.node(id)?.times)
-    }
-
-    /// 残していない読んだ時刻を、今の時刻で残す。
-    pub(crate) fn look(&mut self, id: NodeId) -> Answer<()> {
-        let now = self.now;
-        let node = self.node_mut(id)?;
-        if std::mem::take(&mut node.unnoted) {
-            node.times.accessed = now;
-        }
-        Ok(())
-    }
-
-    /// 状態を変えたことを残す。
-    fn altered(&mut self, id: NodeId) -> Answer<()> {
-        self.look(id)?;
-        let now = self.now;
-        self.node_mut(id)?.times.changed = now;
-        Ok(())
-    }
-
-    /// 時刻を頼まれた値にする。
-    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch, reading: Reading) -> Answer<()> {
-        let now = self.now;
-        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        node.unnoted = false;
-        node.times.touch(touch, now);
-        // (macOS は、作る前に変えたことになるものを、その時に作ったことにする)
-        if reading == Reading::Deferred && Times::stored(node.times.modified) < Times::stored(node.times.born) {
-            node.times.born = node.times.modified;
-        }
-        Ok(())
     }
 
     /// 番号のディレクトリの中身。

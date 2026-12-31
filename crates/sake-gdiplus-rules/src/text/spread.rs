@@ -8,6 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use super::measure::{GRID, whole};
+use super::scripts::{Kind, Script, script_of};
 use sake_raster::division::floor_div;
 use sake_vector::real::Real;
 
@@ -180,6 +181,16 @@ pub struct Slack {
     pub margin: i64,
     /// 始めの空白の幅。
     pub lead: i64,
+}
+
+/// 終わりの字の右の余り ([`Slack::tail`]) を吸うのに使う並びか。`opening` は活字の並べ方の行の初めの並びか、`units` は並びの字。
+///
+/// # 契約
+/// - 後: 活字の並べ方の行の初めの並びで、仮名か漢字があるときだけ使わない (guest/gdipkanat.golden、guest/gdippace.golden)
+#[must_use]
+pub fn tail_counts(opening: bool, units: impl IntoIterator<Item = u16>) -> bool {
+    let wide = |unit| matches!(script_of(unit), Some(Script::Of(Kind::Hiragana | Kind::Katakana | Kind::Ideograph)));
+    !(opening && units.into_iter().any(wide))
 }
 
 /// 並び `cells` の始めの空白の、字の間を広げない測った幅。

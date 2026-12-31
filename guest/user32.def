@@ -250,6 +250,7 @@ SetThreadDpiAwarenessContext@4
 SetWindowLongPtrA@12
 SetWindowLongPtrW@12
 GetWindowPlacement@8
+SetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4

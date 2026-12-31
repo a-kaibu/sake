@@ -25,6 +25,7 @@ pub mod meter;
 pub mod mix;
 pub mod pace;
 pub mod pass;
+pub mod piece;
 #[cfg(kani)]
 mod proofs;
 pub mod quantum;

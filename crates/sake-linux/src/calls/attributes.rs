@@ -81,25 +81,25 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if self.memory.copy_in(value, &mut bytes)? < bytes.len() {
                     return Err(Errno::BadAddress.into());
                 }
-                self.disk.files.set_attribute(of, &name, &bytes, Placing { create, replace }).map_err(failure)?;
+                self.disk.files.set_attribute(&of, &name, &bytes, Placing { create, replace }).map_err(failure)?;
                 Ok(0)
             }
             Extended::Get => {
                 let of = self.carrier(subject)?;
                 let name = self.attribute_name(name)?;
-                let held = self.disk.files.attribute(of, &name).map_err(failure)?.to_vec();
+                let held = self.disk.files.attribute(&of, &name).map_err(failure)?.to_vec();
                 self.hand_back(&held, value, size)
             }
             // (一覧には名前が無いので、値の番地と大きさが一つ前にある)
             Extended::List => {
                 let of = self.carrier(subject)?;
-                let names = self.disk.files.attribute_names(of).map_err(failure)?;
+                let names = self.disk.files.attribute_names(&of).map_err(failure)?;
                 self.hand_back(&names, name, low32(value))
             }
             Extended::Remove => {
                 let of = self.carrier(subject)?;
                 let name = self.attribute_name(name)?;
-                self.disk.files.remove_attribute(of, &name).map_err(failure)?;
+                self.disk.files.remove_attribute(&of, &name).map_err(failure)?;
                 Ok(0)
             }
         }

@@ -10,7 +10,7 @@ use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
 use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Pools, Root};
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
-use sake_macho::{Image, Linking, Registers};
+use sake_macho::{Image, Linking, Registers, Template};
 use sake_mem::guest::len64;
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
@@ -36,6 +36,8 @@ pub(crate) struct Linked {
     writes: Vec<Write>,
     library: Library,
     objc: Option<Prepared>,
+    /// ずらした後の、スレッドごとの変数の始まりの値。
+    thread_local: Option<Template>,
 }
 
 /// libobjc を読み込む実行ファイルの、ランタイム。
@@ -56,6 +58,11 @@ impl Linked {
     /// `stdout` と `stderr` の `FILE *` の値と、その記述子。
     pub(crate) const fn streams(&self) -> [(u64, u8); 2] {
         self.library.streams
+    }
+
+    /// スレッドごとの変数の始まりの値。
+    pub(crate) const fn thread_local(&self) -> Option<Template> {
+        self.thread_local
     }
 
     /// 標準入力の `FILE *` の値。
@@ -127,7 +134,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         None => None,
         Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime, Frameworks { foundation, appkit: application })?),
     };
-    Ok(Linked { writes, library, objc })
+    let thread_local = linking.thread_local.map(|template| Template { start: template.start.wrapping_add(image.slide), ..template });
+    Ok(Linked { writes, library, objc, thread_local })
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {

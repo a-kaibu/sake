@@ -63,6 +63,7 @@ impl Table {
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
                 Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
                 Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
+                Target::Notifier(_) => Held::Unnamed(Unnamed::Notifier),
             };
             list.push((*fd, held, access));
         }
@@ -127,23 +128,29 @@ impl Table {
     }
 
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
-    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<(u64, Target)>, Failure>)]
-    pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target)>> {
+    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<(u64, Target, Access)>, Failure>)]
+    pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target, Access)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         self.changes = self.changes.saturating_add(1);
+        self.drop_holder(id)
+    }
+
+    /// 開いたもの `id` を持つものが一つ減る。無くなれば、開いたものを捨てて返す。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<Option<(u64, Target, Access)>, Failure>)]
+    pub(super) fn drop_holder(&mut self, id: u64) -> Answer<Option<(u64, Target, Access)>> {
         let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.checked_sub(1).ok_or(Failure::Broken("記述子の数が足りない"))?;
         if description.holders != 0 {
             return Ok(None);
         }
-        let target = description.target;
+        let (target, access) = (description.target, description.opened.access);
         self.descriptions.remove(&id);
         self.kept.remove(&id);
         for interests in self.watchers.values_mut() {
             interests.forget(id);
         }
         self.leave(target);
-        Ok(Some((id, target)))
+        Ok(Some((id, target, access)))
     }
 
     /// 開いたものが一つ無くなったパイプの、両側の開き方を数え直す。両側が無くなればパイプを放す。
@@ -152,6 +159,10 @@ impl Table {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Counter(id) => {
                 self.counters.remove(&id);
+                return;
+            }
+            Target::Notifier(id) => {
+                self.notifiers.remove(&id);
                 return;
             }
             Target::Watcher(id) => {
@@ -247,7 +258,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => {}
             }
         }
         sides

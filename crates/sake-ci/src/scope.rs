@@ -103,7 +103,7 @@ fn checked_up_to() -> Result<(Option<String>, Again), String> {
 }
 
 /// 色付きの生ログは端末へ書かず、ここでだけ捕らえる。
-fn read_log(id: u64) -> Result<String, String> {
+fn read_log(id: u64) -> Result<Option<String>, String> {
     let repo = from("GITHUB_REPOSITORY");
     history::read_log_with(|allow| {
         let done = Command::new("gh").args(history::log_args(&repo, id, allow)).output()

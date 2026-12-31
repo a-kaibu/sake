@@ -5922,6 +5922,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statuswide"
+about = "クラス名で作った状態の帯へ直に送るゲスト (`guest/statuswide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64statuswide"
+about = "x64 の guest/statuswide.c (`guest/x64statuswide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "statusbar6"
 about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
 golden = true
@@ -6300,6 +6315,11 @@ golden = true
 [[guest]]
 name = "d3d8pscube"
 about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsclip"
+about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
 golden = true
 
 [[guest]]
@@ -7506,6 +7526,11 @@ golden = true
 [[guest]]
 name = "ownedtool"
 about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "movetree"
+about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
 golden = true
 
 [[guest]]
@@ -9570,6 +9595,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "placehidden"
+about = "見せていないウィンドウの GetWindowPlacement を問うゲスト (`guest/placehidden.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "placeset"
+about = "隠れたウィンドウへの SetWindowPlacement を問うゲスト (`guest/placeset.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "showmenunormal"
+about = "隠れたメニューつきのウィンドウへの ShowWindow(SW_SHOWNORMAL) を確かめるゲスト (`guest/showmenunormal.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -10297,6 +10343,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2deffect"
+about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
 exit = 42
 
@@ -12506,6 +12558,29 @@ codepage = 1252
 [[guest]]
 name = "x64oautstr"
 about = "x64 の oleaut32 の文字列の置き場所と VARIANT を受ける関数のゲスト (`guest/x64oautstr.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oautvar"
+about = "x64 の oleaut32 の VARIANT の関数のゲスト (`guest/x64oautvar.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "vardivzero"
+about = "oleaut32 の 0 での商の答えのゲスト (`guest/vardivzero.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64vardivzero"
+about = "x64 の oleaut32 の 0 での商の答えのゲスト (`guest/vardivzero.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -15720,6 +15795,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetres"
+about = "comctl32 の PropertySheetA の、資源のひな形のページと旗の少ないページを問うゲスト (`guest/sheetres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetshow"
 about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
 golden = true
@@ -17331,6 +17412,18 @@ about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (
 golden = true
 
 [[guest]]
+name = "gdipkanat"
+about = "比例する書体の仮名を GDI+ の活字の並べ方で描くのを測るゲスト (`guest/gdipkanat.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "d3d11volume"
 about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`guest/d3d11volume.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11cube"
+about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true

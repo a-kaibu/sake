@@ -7,7 +7,6 @@ pub(super) mod early;
 pub(super) mod early_draw;
 pub(super) mod view;
 mod draw;
-mod image;
 pub(super) mod execute;
 pub(super) mod pick;
 pub(super) mod hal;
@@ -34,12 +33,6 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     ddraw.any_device7(this).map_err(|halt| ended(api, halt))
-}
-
-/// RGB Emulation の IDirect3DDevice7 のオブジェクトを書き換える。HAL・T&L HAL で測った操作は [`any_device7_mut`] を使う。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
-pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
-    ddraw.device7_mut(this).map_err(|halt| ended(api, halt))
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
