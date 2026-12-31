@@ -17457,3 +17457,8 @@ golden = true
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
+
+[[guest]]
+name = "ddhertz"
+about = "DirectDraw の SetDisplayMode のリフレッシュレートのゲスト (`guest/ddhertz.c`)。"
+golden = true
