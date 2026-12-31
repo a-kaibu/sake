@@ -4,6 +4,8 @@
 mod charsets;
 #[path = "build/joined.rs"]
 mod joined;
+#[path = "build/dxfont.rs"]
+mod dxfont;
 #[path = "build/fontlist.rs"]
 mod fontlist;
 #[path = "build/fontnames.rs"]
@@ -51,6 +53,7 @@ fn main() -> Done {
     wizard_tables(at, &out, &cp932)?;
     letter_tables(at, &out)?;
     emit(&out, &guest.join("charset.golden"), "charset_table.rs", charsets::generate)?;
+    pair(at, &out, ["dxfont.golden", "dxfont.ja-golden"], "measured_fonts_table.rs", dxfont::fonts)?;
     // 重なる字の三色の濃さの組は、標本の組から数える。
     write(&out, "joined_table.rs", &joined::generate()?)
 }

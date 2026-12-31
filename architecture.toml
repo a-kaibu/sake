@@ -47,7 +47,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["sake-kernel32", "sake-kernel32-core", "flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num"]
+dependencies = ["sake-kernel32", "sake-kernel32-core", "flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num", "sake-winfiles"]
 unsafe = false
 host_io = []
 io_paths = []

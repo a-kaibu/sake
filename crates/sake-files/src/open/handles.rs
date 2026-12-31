@@ -36,6 +36,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
             Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
+            Target::Notifier(id) => self.table.notifier_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
                 Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read, urgent: false })
@@ -67,7 +68,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
-            Target::Counter(_) | Target::Watcher(_) => Ok(Shown::Anonymous),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Ok(Shown::Anonymous),
         }
     }
 
@@ -244,7 +245,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 

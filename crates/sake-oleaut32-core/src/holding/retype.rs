@@ -14,6 +14,7 @@ use sake_variant::amount::Kind;
 use sake_winapi::args::{Flags, LocaleNumber, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::VariantAt;
 use sake_winapi::step::Halt;
 
 use crate::bstr::shared;
@@ -89,19 +90,19 @@ const fn short(word: u32) -> u16 {
     u16::from_le_bytes([a, b])
 }
 
-fn changed(state: &mut Calling<'_>, work: &mut Errand, (to, from, flags, kind): (Va, Va, Flags, ValueType)) -> Result<(), Fail> {
-    change(state, work, (to.get(), from.get()), Asked { kind: short(kind.0), flags: short(flags.0), locale: 0 })
+fn changed(state: &mut Calling<'_>, work: &mut Errand, (to, from, flags, kind): (VariantAt, VariantAt, Flags, ValueType)) -> Result<(), Fail> {
+    change(state, work, (to.at().get(), from.at().get()), Asked { kind: short(kind.0), flags: short(flags.0), locale: 0 })
 }
 
-fn changed_ex(state: &mut Calling<'_>, work: &mut Errand, (to, from, locale, flags, kind): (Va, Va, LocaleNumber, Flags, ValueType)) -> Result<(), Fail> {
-    change(state, work, (to.get(), from.get()), Asked { kind: short(kind.0), flags: short(flags.0), locale: locale.0 })
+fn changed_ex(state: &mut Calling<'_>, work: &mut Errand, (to, from, locale, flags, kind): (VariantAt, VariantAt, LocaleNumber, Flags, ValueType)) -> Result<(), Fail> {
+    change(state, work, (to.at().get(), from.at().get()), Asked { kind: short(kind.0), flags: short(flags.0), locale: locale.0 })
 }
 
 errand!(
     /// `VariantChangeType(行き先, 元, 旗, 種類)`。旗と種類は下の 16 ビットだけを見る。
-    VariantChangeType((Va, Va, Flags, ValueType)) => changed
+    VariantChangeType((VariantAt, VariantAt, Flags, ValueType)) => changed
 );
 errand!(
     /// `VariantChangeTypeEx(行き先, 元, ロケール, 旗, 種類)`。
-    VariantChangeTypeEx((Va, Va, LocaleNumber, Flags, ValueType)) => changed_ex
+    VariantChangeTypeEx((VariantAt, VariantAt, LocaleNumber, Flags, ValueType)) => changed_ex
 );

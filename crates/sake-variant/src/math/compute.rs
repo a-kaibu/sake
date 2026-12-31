@@ -77,6 +77,17 @@ pub fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refus
     }
 }
 
+/// x64 の oleaut32 の VarDiv が商を断る理由。32 ビットは [`computed`] の理由のまま。
+///
+/// # 契約
+/// - 後: 0 で割った商は、割られる数が 0 なら Overflow のまま、他は DivideByZero。割る数が VT_EMPTY で割られる数が単精度・倍精度・日時なら、割られる数が 0 でも DivideByZero @test(a_zero_divisor_on_a_wide_word) @test(sake::guests x64vardivzero::the_default_host_matches_windows)
+#[must_use]
+pub fn wide_quotient(refused: Refused, left: &Operand, right: &Operand) -> Refused {
+    let zero = |operand: &Operand| operand.amount.double().is_ok_and(|value| value == 0.0);
+    let floating = right.grade == Grade::Empty && matches!(left.grade, Grade::Single | Grade::Double | Grade::Date);
+    if refused == Refused::Overflow && zero(right) && (floating || !zero(left)) { Refused::DivideByZero } else { refused }
+}
+
 /// 計算の種類 `grade` の答えの、種類の番号。
 ///
 /// # 契約

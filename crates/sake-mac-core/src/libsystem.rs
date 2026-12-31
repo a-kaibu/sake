@@ -145,6 +145,8 @@ pub fn library(base: u64) -> Library {
     threads::once(&mut code);
     symbols.push((b"_pthread_create", begin(&mut code)));
     threads::create(&mut code);
+    symbols.push((b"__tlv_bootstrap", begin(&mut code)));
+    threads::variable(&mut code);
     symbols.push((SORT, begin(&mut code)));
     sort(&mut code);
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない

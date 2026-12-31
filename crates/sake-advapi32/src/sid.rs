@@ -1,15 +1,12 @@
 //! SID の関数。処理は [`sake_advapi32_core::sid`]。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::step::{Blocks, Guest, ended};
+use sake::win::step::{Blocks, Guest};
 use sake_advapi32_core::sid::convert::{Naming, convert_sid_to_string_sid_a, convert_sid_to_string_sid_w, convert_string_sid_to_sid_a, convert_string_sid_to_sid_w};
 use sake_advapi32_core::sid::known::{create_well_known_sid, is_well_known_sid};
 use sake_advapi32_core::sid::memory::{
-    self, copy_sid, equal_sid, get_length_sid, get_sid_identifier_authority, get_sid_length_required, get_sid_sub_authority, get_sid_sub_authority_count, initialize_sid,
+    copy_sid, equal_sid, get_length_sid, get_sid_identifier_authority, get_sid_length_required, get_sid_sub_authority, get_sid_sub_authority_count, initialize_sid,
     is_valid_sid,
 };
 use sake_advapi32_core::sid::token::{Membership, allocate_and_initialize_sid, check_token_membership, free_sid};
@@ -45,7 +42,7 @@ pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Guest<'a> {
 }
 
 /// 割り当てる関数が借りる、メモリとヒープ。
-fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
+pub(crate) fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
     ctx
 }
 
@@ -59,24 +56,4 @@ fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Naming<'a> {
 fn membership<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Membership<'a> {
     let elevated = ctx.core().start.elevated;
     Membership { guest: guest(ctx), elevated }
-}
-
-/// 番地 `sid` の正しい SID のバイト ([`memory::read_valid`])。
-///
-/// # 契約
-/// - 拒む: kome の失敗は `End`
-/// - 後: 全てを読めて正しい SID ならそのバイト、そうでなければ (NULL も) `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
-pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
-    memory::read_valid(&mut guest(ctx), sake::win::args::Psid(sid.get())).map_err(|halt| ended("SID を読む関数", halt))
-}
-
-/// 番地 `sid` の SID の部分の数。
-///
-/// # 契約
-/// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
-/// - 後: 2 バイト目の値 @test(sake::guests rawptr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<u8, Reply>, End>)]
-pub(crate) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<u8, Reply>, End> {
-    Ok(ctx.read_or_raise::<[u8; 1]>(sid.wrapping_add(1))?.map(|[count]| count))
 }
