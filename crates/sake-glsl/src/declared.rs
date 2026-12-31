@@ -4,7 +4,7 @@ use crate::Refused;
 use crate::emit::Uniform;
 use crate::expression::spelled;
 use crate::kind::Kind;
-use crate::tree::{Shader, Storage, Variable};
+use crate::tree::{Global, Shader, Storage, Variable};
 
 /// 種類が `storage` の大域の変数。
 pub(crate) fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {

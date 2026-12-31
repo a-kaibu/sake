@@ -11,7 +11,7 @@ use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
 use crate::lower::GIVEN;
-use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage};
 use crate::write::{body, zeroed};
 
 /// 一様変数の宣言。
