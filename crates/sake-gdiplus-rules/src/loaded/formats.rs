@@ -3,6 +3,7 @@
 use sake_geom::Size;
 use sake_vector::real::Real;
 use super::*;
+use super::exif;
 
 /// PNG の塊 `name` の中身 (画素の塊より前だけを探す)。
 pub(super) fn chunk(data: &[u8], name: [u8; 4]) -> Option<&[u8]> {
@@ -21,33 +22,19 @@ pub(super) fn chunk(data: &[u8], name: [u8; 4]) -> Option<&[u8]> {
     }
 }
 
-/// JPEG の区画の印 `marker` の中身 (画素の始まりより前だけを探す)。
-pub(super) fn segments(data: &[u8], marker: u8) -> impl Iterator<Item = &[u8]> {
+/// JPEG の区画の印と中身 (画素の始まりより前だけ)。
+pub(super) fn segments(data: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
     let mut rest = data.get(2..).absent_default(Absent::PastEnd);
     std::iter::from_fn(move || {
-        loop {
-            let [0xff, kind, high, low] = *rest.first_chunk::<4>()? else { return None };
-            if kind == 0xda {
-                return None;
-            }
-            let length = usize::from(u16::from_be_bytes([high, low]));
-            let body = rest.get(4..2_usize.checked_add(length)?)?;
-            rest = rest.get(2_usize.checked_add(length)?..)?;
-            if kind == marker {
-                return Some(body);
-            }
+        let [0xff, kind, high, low] = *rest.first_chunk::<4>()? else { return None };
+        if kind == 0xda {
+            return None;
         }
+        let length = usize::from(u16::from_be_bytes([high, low]));
+        let body = rest.get(4..2_usize.checked_add(length)?)?;
+        rest = rest.get(2_usize.checked_add(length)?..)?;
+        Some((kind, body))
     })
-}
-
-/// Exif の先頭の IFD に解像度のタグ (XResolution) があるか。
-pub(super) fn exif_resolution(body: &[u8]) -> bool {
-    let Some(tiff) = body.strip_prefix(b"Exif\0\0") else { return false };
-    let big = tiff.starts_with(b"MM");
-    let word = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) });
-    let long = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) });
-    let Some(start) = long(4).and_then(|at| usize::try_from(at).ok()) else { return false };
-    (0..word(start).map(usize::from).absent(Absent::PastEnd, 0)).any(|entry| word(start.saturating_add(2).saturating_add(entry.saturating_mul(12))) == Some(0x011a))
 }
 
 /// ファイルの解像度。
@@ -67,7 +54,9 @@ pub enum Resolution {
     Screen,
     /// 画面と違う、1 m の画素の数 (横と縦)。
     Meters([u32; 2]),
-    /// 描く大きさを測っていない書き方 (JPEG の密度)。
+    /// 画面と違う、1 インチの画素の数 (横と縦の単精度のビット)。
+    Dots([u32; 2]),
+    /// 描く大きさを測っていない値。
     Unmeasured,
 }
 
@@ -75,7 +64,7 @@ impl Resolution {
     /// 大きさを指定せずに描くときの幅と高さ。`pixels` は絵の画素の数。測っていなければ `None`。
     ///
     /// # 契約
-    /// - 後: 画面と同じなら画素の数、1 m の画素の数なら 画素の数 × 96 / (数 × 0.0254) を単精度で求めた値 @proptest(sake_gdiplus_rules::loaded::tests::a_drawn_size_scales_with_the_resolution)
+    /// - 後: 画面と同じなら画素の数、1 m の画素の数なら 画素の数 × 96 / (数 × 0.0254)、1 インチの数なら 画素の数 × 96 / 数 を単精度で求めた値 @proptest(sake_gdiplus_rules::loaded::tests::a_drawn_size_scales_with_the_resolution)
     #[must_use]
     pub fn drawn_size(self, pixels: Size<u32>) -> Option<[Real; 2]> {
         let [width, height] = [pixels.width, pixels.height].map(|side| Real::from_int(side.cast_signed()));
@@ -85,6 +74,7 @@ impl Resolution {
                 let dots = |meter: u32| Real::from_int(meter.cast_signed()) * Real::of(254.0) / Real::of(10000.0);
                 Some([width * Real::of(96.0) / dots(across), height * Real::of(96.0) / dots(down)])
             }
+            Resolution::Dots([across, down]) => Some([width * Real::of(96.0) / Real::from_bits(across), height * Real::of(96.0) / Real::from_bits(down)]),
             Resolution::Unmeasured => None,
         }
     }
@@ -132,15 +122,7 @@ pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refu
             },
             _ => unstated,
         },
-        Container::Jpeg => {
-            if segments(data, 0xe1).any(exif_resolution) {
-                return Err(Refusal::Unmeasured);
-            }
-            match segments(data, 0xe0).find(|body| body.starts_with(b"JFIF\0") && body.get(7).is_some_and(|&unit| unit != 0)) {
-                Some(body) => Density { stated: true, resolution: if body.get(7..12) == Some(&[1, 0, 96, 0, 96]) { Resolution::Screen } else { Resolution::Unmeasured } },
-                None => unstated,
-            }
-        }
+        Container::Jpeg => exif::density(data)?,
     })
 }
 
