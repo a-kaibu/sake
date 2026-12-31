@@ -3,9 +3,9 @@
 use core::marker::PhantomData;
 
 use sake_save::Save;
-use sake_winapi::args::{ComObject, DataLength, Offset};
+use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
-use sake_winapi::portable::PortableArgs;
+use sake_winapi::portable::{LargeInteger, PortableArgs};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::calls::{S_OK, Streams, contents, store, take_bytes};
@@ -204,11 +204,11 @@ impl<R: Resizing> Operation for Resized<R> {
 pub struct SetSize;
 
 impl Resizing for SetSize {
-    type Args = (ComObject, DataLength, Offset);
+    type Args = (ComObject, LargeInteger);
 
-    fn begin(mut view: Streams<'_>, (this, size, _above): Self::Args) -> Result<Step<Want, Growing>, Halt> {
+    fn begin(mut view: Streams<'_>, (this, size): Self::Args) -> Result<Step<Want, Growing>, Halt> {
         let now = view.streams.now(this.0)?;
-        resize(&mut view, now.id, size.0, After::Sized)
+        resize(&mut view, now.id, sake_num::low_word(size.0), After::Sized)
     }
 }
 
@@ -228,14 +228,15 @@ impl Resizing for Write {
 pub struct CopyTo;
 
 impl Resizing for CopyTo {
-    type Args = (ComObject, Va, DataLength, Offset, Va, Va);
+    type Args = (ComObject, Va, LargeInteger, Va, Va);
 
-    fn begin(mut view: Streams<'_>, (this, target, count, above, read, written): Self::Args) -> Result<Step<Want, Growing>, Halt> {
+    fn begin(mut view: Streams<'_>, (this, target, asked, read, written): Self::Args) -> Result<Step<Want, Growing>, Halt> {
         let now = view.streams.now(this.0)?;
         if target.get() == this.0 || !view.streams.holds(target.get()) {
             return Err(Halt::Refused(ShlwapiCase::OtherCopyTarget.into()));
         }
-        let count = now.cursor().copyable(Asked { count: count.0, above: above.0 }).ok_or(Halt::Refused(ShlwapiCase::CopyBeyondStream.into()))?;
+        let [count, above] = [sake_num::low_word(asked.0), sake_num::low_word(asked.0 >> 32)];
+        let count = now.cursor().copyable(Asked { count, above }).ok_or(Halt::Refused(ShlwapiCase::CopyBeyondStream.into()))?;
         let bytes = take_bytes(&mut view, this.0, count)?;
         append(&mut view, target.get(), bytes, Report::Copied { read, written })
     }

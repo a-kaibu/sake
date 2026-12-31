@@ -11,30 +11,33 @@ use sake_winapi::step::{Answer, Halt};
 use super::current::{move_to, set_current_directory_a, set_current_directory_w};
 use super::rules::{Doing, permits, plain_security, too_long_to_create};
 use super::{Changing, change_name, change_path, create_directory_w, delete_file_a, delete_file_w, file_removed, remove_directory_a, remove_directory_w, create_directory_a};
+use crate::looking::stating::Stating;
 use crate::directories::Directories;
 use crate::files::{Access, Files, Obstacle, Opening, Share, obstacle_error};
 use crate::volume::Kind;
 use crate::volume::tests::{NAME, World, path};
 
-impl Changing for World {
+impl Stating for World {
     fn table(&mut self) -> &mut Files {
         &mut self.table
-    }
-
-    fn elevated(&self) -> bool {
-        false
     }
 
     fn clock(&mut self) -> u64 {
         1
     }
 
-    fn apply(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
-        self.storage
-    }
-
     fn stored_length(&mut self, _: &HostPath) -> Result<u64, StorageError> {
         self.storage.map(|()| 5)
+    }
+}
+
+impl Changing for World {
+    fn elevated(&self) -> bool {
+        false
+    }
+
+    fn apply(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
+        self.storage
     }
 
     fn created(&mut self, _: &FoldedPath, _: Kind) -> Result<(), Halt> {

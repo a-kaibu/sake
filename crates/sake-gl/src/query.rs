@@ -226,7 +226,7 @@ impl Context {
 
 mod string;
 
-pub use string::GlString;
+pub use string::{DRIVER_EXTENSIONS, GlString};
 
 #[cfg(kani)]
 mod proofs;

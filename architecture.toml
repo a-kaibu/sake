@@ -136,7 +136,7 @@ about = "sake のコマンド: 実行ファイルを OS のホストで実行し
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "rustls", "sake-tls", "sake-guestbuild", "sake-trace"]
 optional = ["proptest", "rcgen"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/program.rs", "src/screen.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "src/pipe/stage/gui.rs", "src/pipe/stage/linux.rs", "src/pipe/stage/mac.rs", "src/pipe/stage/source.rs", "src/pipe/stage/windows.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/linux/advance.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/program.rs", "src/screen.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "src/pipe/stage/gui.rs", "src/pipe/stage/linux.rs", "src/pipe/stage/mac.rs", "src/pipe/stage/source.rs", "src/pipe/stage/windows.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs", "src/net.rs", "src/net/tls/tests.rs"]
 thread_locals = []
@@ -244,7 +244,7 @@ process_globals = []
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-mem", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-ordered", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-mem", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-ordered", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -340,7 +340,7 @@ process_globals = []
 
 [component.sake-dinput-core]
 about = "DirectInput の装置の状態と規則。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-input-core", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-input-core", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -454,7 +454,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-dwrite-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-winapi", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["sake-kernel32", "sake-kernel32-core", "flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-dwrite-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-winapi", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []

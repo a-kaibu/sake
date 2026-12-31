@@ -668,6 +668,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdpr"
+about = "画面と違う解像度の読み込んだ絵を大きさを指定せずに描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdps"
+about = "画面と違う解像度の絵を大きさを指定せずに描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdpt"
+about = "解像度の違う絵の描く端と負の位置と上書きの合成"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
@@ -7662,6 +7680,13 @@ about = "shlwapi の SHCreateMemStream と、その流れの IStream の全て�
 golden = true
 
 [[guest]]
+name = "x64memstream"
+about = "x64 の SHCreateMemStream の流れのゲスト (`guest/x64memstream.c`、memstream と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "loadcdlg"
 about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
 golden = true
@@ -8160,6 +8185,20 @@ codepage = 1252
 [[guest]]
 name = "x64rawbuffer"
 about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "shellwin"
+about = "GetShellWindow・GetPointerDevices・GetPointerInfo の答えを確かめるゲスト (`guest/shellwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64shellwin"
+about = "同じゲストの x64 版 (`guest/x64shellwin.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
@@ -9922,6 +9961,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcomposite"
+about = "Direct2D の DrawImage の重ね方 BOUNDED_SOURCE_COPY と MASK_INVERT のゲスト (`guest/d2dcomposite.c`)。"
 golden = true
 exit = 42
 
@@ -15995,6 +16040,11 @@ about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト
 golden = true
 
 [[guest]]
+name = "d3d11nthandle"
+about = "Direct3D 11 の NT ハンドルでの共有のゲスト (`guest/d3d11nthandle.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11keyed"
 about = "Direct3D 11 の錠付きの共有資源のゲスト (`guest/d3d11keyed.c`)。"
 golden = true
@@ -16115,6 +16165,18 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2later"
+about = "2.x より後の版と ARB_shader_objects の OpenGL の関数を確かめるゲスト (`guest/gl2later.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2alias"
+about = "2.x の OpenGL の関数の ARB と EXT の名前を確かめるゲスト (`guest/gl2alias.c`)。"
 golden = true
 compat = true
 
@@ -16567,6 +16629,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "httpopenurl"
+about = "wininet の InternetOpenUrl: URL の分け方、送る要求、返るハンドル、断る URL (`guest/httpopenurl.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
@@ -16607,3 +16676,9 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "wicstpg"
+about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
+golden = true
+codepage = 1252

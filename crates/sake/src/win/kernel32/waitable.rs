@@ -244,7 +244,7 @@ pub fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> 
         // FILE_LIST_DIRECTORY と SYNCHRONIZE で開いたディレクトリ。
         Some(Object::Change(_)) => Err(other_kind(false)),
         // 全ての権利で作ったもの。
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Socket(_) | Object::Snapshot(_) | Object::Port(_)) => Err(other_kind(true)),
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Socket(_) | Object::Snapshot(_) | Object::Port(_) | Object::Shared(_)) => Err(other_kind(true)),
         None => Err(WinError::INVALID_HANDLE),
     })
 }

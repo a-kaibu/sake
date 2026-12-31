@@ -15,11 +15,15 @@ use sake_ordered::BTreeMap;
 
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 use crate::User;
 
 /// 関数の表。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 4] = [
     row!(User32, "GetDesktopWindow", pure(nothing) sake_user32_core::fixed::get_desktop_window, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetShellWindow", pure(nothing) sake_user32_core::shellwindow::get_shell_window, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetPointerDevices", pure(memory) sake_user32_core::shellwindow::get_pointer_devices, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetPointerInfo", pure(nothing) sake_user32_core::shellwindow::get_pointer_info, crate::frame::FirstUse::UNMEASURED),
 ];
 
 pub use sake_user32_core::window::DESKTOP;
@@ -30,6 +34,13 @@ pub use sake_user32_core::monitors::screen_rect as desktop_rect;
 
 /// 状態を借りない処理の関数の借りる状態。
 pub(crate) const fn nothing(_: &mut Ctx<'_, '_, User>) {}
+
+/// ゲストのメモリだけを借りる。
+fn memory<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Guest<'a> {
+    let process = ctx.process();
+    let (_, _, env) = ctx.parts();
+    Guest::new(env, process)
+}
 
 /// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
 ///

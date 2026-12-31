@@ -97,6 +97,7 @@ proptest! {
         prop_assert_eq!(frames.parameter(Asked { target: FRAMEBUFFER, point, pname: 0x8cd0 }), Ok(0));
         prop_assert_eq!(frames.parameter(Asked { target: FRAMEBUFFER, point, pname: 0x8cd2 }), Err(GlError::InvalidOperation));
         prop_assert_eq!(frames.attach_texture(&shared, Attaching { target: FRAMEBUFFER, point, kind: 0x0de1, name: 9 }, 0), Err(GlError::InvalidOperation));
+        prop_assert_eq!(frames.attach_whole(&shared, Attaching { target: FRAMEBUFFER, point, kind: 0, name: 9 }, 0), Err(GlError::InvalidValue));
     }
 
     #[test]

@@ -1,0 +1,28 @@
+shell returned=0x00000001 error=0x000004d2
+  iswindow returned=0x00000001 error=0x000004d2
+  class=Progman
+  visible returned=0x00000001 error=0x000004d2
+  found_by_class returned=0x00000001 error=0x000004d2
+  found_by_class_lower returned=0x00000001 error=0x000004d2
+  found_by_title returned=0x00000001 error=0x000004d2
+  found_by_both returned=0x00000001 error=0x000004d2
+  again returned=0x00000001 error=0x000004d2
+devices_count returned=0x00000001 error=0x000004d2
+  digitizers=0x00000000 count_nonzero=0x00000000
+devices_room returned=0x00000000 error=0x00003bc3
+  count=0x00000000 first=0xcccccccc
+devices_ten returned=0x00000000 error=0x00003bc3
+  count=0x0000000a first=0xcccccccc
+devices_ten_query returned=0x00000001 error=0x000004d2
+  count=0x00000000
+devices_null_count returned=0x00000000 error=0x00000057
+devices_null_count_room returned=0x00000000 error=0x00000057
+info returned=0x00000000 error=0x00000057
+  id=0x00000000 written=0x00000000
+info returned=0x00000000 error=0x00000057
+  id=0x00000001 written=0x00000000
+info returned=0x00000000 error=0x00000057
+  id=0x00000002 written=0x00000000
+info returned=0x00000000 error=0x00000057
+  id=0x00010000 written=0x00000000
+info_null returned=0x00000000 error=0x00000057

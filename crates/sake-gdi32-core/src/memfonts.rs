@@ -3,7 +3,7 @@
 //! 実機で測った規則 (guest/gdifont.golden・guest/fontfilew.ja-golden)。同じフォントを重ねて登録でき、外すのは登録の数だけ要る。
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::rc::Rc;
 

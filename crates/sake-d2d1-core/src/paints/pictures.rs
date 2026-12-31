@@ -119,7 +119,6 @@ pub fn draw_image(mut painter: Painter<'_>, (this, image, offset, rectangle, int
             return DONE;
         }
         Asked::Interpolation => return Err(refused(D2d1Case::Interpolation)),
-        Asked::Unmeasured => return Err(refused(D2d1Case::UnmeasuredOptions)),
     };
     let held = target(painting, this.0).map_err(refused)?;
     if held.place.bitmap() == Some(image.0) {
@@ -154,18 +153,27 @@ struct Onto {
     order: Format,
 }
 
+/// 元の所 `rectangle` を渡した時の重ね方。BOUNDED_SOURCE_COPY は、元の所が無ければ SOURCE_COPY と同じに全てを置き換える
+/// (guest/d2dcomposite.golden)。
+const fn ranged(how: Composite, rectangle: Option<[Real; 4]>) -> Composite {
+    match (how, rectangle) {
+        (Composite::BoundedCopy, None) => Composite::SourceCopy,
+        _ => how,
+    }
+}
+
 /// 画素を重ねる命令。
 fn blitted(painting: &dyn Painting, canvas: &Canvas, onto: Onto, call: &Call) -> Result<Step, D2d1Case> {
     let (image, scale) = painting.pictured(call.image)?;
     if image.format() != onto.order || onto.order.alpha != PREMULTIPLIED {
         return Err(D2d1Case::UnmeasuredOptions);
     }
-    if !call.how.bounded() && (onto.layered || canvas.area != Area::whole(canvas.pixels.into())) {
+    if !ranged(call.how, call.rectangle).bounded() && (onto.layered || canvas.area != Area::whole(canvas.pixels.into())) {
         return Err(D2d1Case::UnmeasuredOptions);
     }
     let placement = Placement { matrix: canvas.matrix, scale, offset: call.offset, rectangle: call.rectangle, pixels: image.pixels() };
     let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredOptions)?;
-    Ok(Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: call.how, area: canvas.area })))
+    Ok(Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: ranged(call.how, call.rectangle), area: canvas.area })))
 }
 
 /// ID2D1RenderTarget::PopLayer。

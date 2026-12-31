@@ -1632,3 +1632,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   フックの文字種によらない。U+3042 を W で投げると、A のフックは `?` (0x3F) を、W のフックは 0x3042 を見る。
 - 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
 - 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。
+
+## シェルのウィンドウとポインターの機器 (guest/shellwin.golden、CI の Windows、2026-12-31)
+
+- GetShellWindow は他のプロセスの、クラス `Progman`・題 `Program Manager` の見えるウィンドウを返し、最後のエラーは変えない。FindWindowA はクラス (大文字と小文字を区別しない)、題、両方のどれでも同じハンドルを返す。
+- ポインターの機器の無い機械の GetPointerDevices は、入れ物が NULL なら数に 0 を書いて TRUE、入れ物があれば数 (0 でも 10 でも) を変えずに FALSE と 15299、数の番地が NULL なら ERROR_INVALID_PARAMETER。
+- GetPointerInfo は番号 0・1・2・0x10000 のどれも、何も書かずに FALSE と ERROR_INVALID_PARAMETER。

@@ -15,7 +15,6 @@ mod classes;
 pub mod api;
 mod ask;
 mod attach;
-mod between;
 mod clippers; mod cover; mod effects; mod lock; mod screen;
 mod create;
 pub(crate) mod drivers;

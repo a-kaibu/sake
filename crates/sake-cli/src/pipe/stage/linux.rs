@@ -9,6 +9,7 @@ use sake_host_native::{NativeHost, Pipe};
 use sake_linux::disk::{Executable, home};
 use sake_linux::machine::Machine;
 use sake_linux::stack::{Contents, Identity};
+use sake_mac::input::Span;
 
 use super::super::channel::Reading;
 use super::{Shared, Source, Step, failed};
@@ -47,6 +48,7 @@ impl<M: Machine<Region = VecRegion>> Linux<M> {
         match self.processes.advance(spaces, &mut self.host, input, &mut self.disk, self.options) {
             Ok(sake_linux::run::Progress::Ran) => Ok(Step::Ran),
             Ok(sake_linux::run::Progress::Waiting) => Ok(Step::Starved),
+            Ok(sake_linux::run::Progress::Dozing(until)) => Ok(Step::Sleeping(Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos())))),
             Ok(sake_linux::run::Progress::Over(end)) | Err(end) => {
                 use sake_linux::end::End;
                 Ok(Step::Over(match &end {

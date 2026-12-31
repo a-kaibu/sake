@@ -10,7 +10,8 @@ use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use sake_linux_core::affinity;
 use sake_linux_core::priority::{self, Niceness, Which};
-use crate::end::{Case, End, Unsupported, state};
+use sake_linux_core::ioprio::{self, IoPriority};
+use crate::end::{End, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
 use crate::mman::Waits;
@@ -108,10 +109,10 @@ impl<M: Machine> Processes<M> {
                 let value = self.system(memories, task, disk, host.now().nanos(), at)?;
                 return Self::answer(memories, task, value);
             }
-            calls::Outcome::Schedule(wanted) => match self.scheduler(memories, task, wanted)? {
-                Ok(value) => return Self::answer(memories, task, value),
-                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
-            },
+            calls::Outcome::Schedule(wanted) => {
+                let value = self.scheduler(memories, task, wanted)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
@@ -125,15 +126,13 @@ impl<M: Machine> Processes<M> {
     /// `task` の順番と CPU の呼び出しを行い、戻す答えを返す。
     ///
     /// # 契約
-    /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すものは扱わない使い方
+    /// - 後: 実行の外のプロセス (番号 1 と始めの親) も指せる @test(processes_behave_like_linux)
     /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
-    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<Result<u64, Case>, End> {
+    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<u64, End> {
         let caller = task.process.holder(task.thread, &task.own);
-        let outside = |process: u32| process == 1 || process == self.outer.process;
-        Ok(Ok(match wanted {
+        Ok(match wanted {
             SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who }, &caller) {
-                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
                 Ok(which) => match priority::strongest(&self.holders(task), which) {
                     Ok(value) => value,
                     Err(errno) => failure(errno),
@@ -141,12 +140,33 @@ impl<M: Machine> Processes<M> {
                 Err(errno) => failure(errno),
             },
             SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who }, &caller) {
-                Ok(Which::Process(process)) if outside(process) => return Ok(Err(Case::OtherProcess)),
                 Ok(which) => {
                     let niceness = Niceness::clamped(value);
                     let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
-                    for process in changed {
-                        self.renice(task, process, niceness);
+                    for thread in changed {
+                        if let Some((held, _)) = self.standing(task, thread) {
+                            *held = niceness;
+                        }
+                    }
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
+                }
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
+                Ok(value) => value.into(),
+                Err(errno) => failure(errno),
+            },
+            // (値を確かめてから、相手を探す)
+            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who }, &caller)?))) {
+                Ok((wanted, which)) => {
+                    let (changed, answer) = ioprio::assigned(&self.holders(task), caller.user, which);
+                    for thread in changed {
+                        if let Some((_, held)) = self.standing(task, thread) {
+                            *held = wanted;
+                        }
                     }
                     match answer {
                         Ok(()) => 0,
@@ -167,9 +187,6 @@ impl<M: Machine> Processes<M> {
                 };
                 match affinity::told(length, wide) {
                     Ok(mask) => {
-                        if outside(process) {
-                            return Ok(Err(Case::OtherProcess));
-                        }
                         if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
                             failure(Errno::NoProcess)
                         } else {
@@ -191,10 +208,7 @@ impl<M: Machine> Processes<M> {
                 let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
                 let mut memory = memories.of(task.placed.process)?;
                 if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
-                    return Ok(Ok(failure(Errno::BadAddress)));
-                }
-                if outside(process) {
-                    return Ok(Err(Case::OtherProcess));
+                    return Ok(failure(Errno::BadAddress));
                 }
                 let holders = self.holders(task);
                 let target = holders.iter().find(|holder| holder.process == if process == 0 { caller.process } else { process });
@@ -207,6 +221,6 @@ impl<M: Machine> Processes<M> {
                     },
                 }
             }
-        }))
+        })
     }
 }

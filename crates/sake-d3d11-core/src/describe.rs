@@ -6,7 +6,7 @@ use crate::unit::Uses;
 use sake_ordered::BTreeMap;
 use super::formats::{quality, samples as table, support};
 use super::layout::{Chain, Level, layout};
-use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_SHARING, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
+use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_SHARED_NT, MISC_SHARING, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
 use super::unit::{Block, Unit, serves, unit};
 mod shapes;
 pub use shapes::*;

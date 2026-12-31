@@ -1,6 +1,7 @@
 //! 名前の指すファイルかディレクトリを調べる (`GetFileAttributesA`・`GetFileAttributesW` と、`GetFileAttributesEx`・shlwapi の
 //! `PathIsDirectory`・`PathFileExists` の元)。
 
+pub mod stating;
 #[cfg(test)]
 mod tests;
 
