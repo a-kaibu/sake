@@ -7,7 +7,7 @@
 use super::Msacm32;
 use sake_msacm32_core::calls as calls_core;
 use sake_msacm32_core::metrics::asking::Metrics;
-use sake_msacm32_core::{listing, opening};
+use sake_msacm32_core::{adding, describing, listing, opening};
 pub(super) use sake_msacm32_core::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 pub(super) use sake_msacm32_core::builtin::{AcmDriver, Place, SUPPORT_CODEC, every, searched};
 use sake_msacm32_core::host::{Block, Offset};
@@ -20,11 +20,18 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 /// 駆動部を答える関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 13] = [
+    api!(Msacm32, "acmDriverAddA", narrow step(super::view::driven) adding::AddA, loads Unmeasured),
+    api!(Msacm32, "acmDriverAddW", narrow step(super::view::driven) adding::AddW, loads Unmeasured),
     api!(Msacm32, "acmDriverClose", narrow step(super::view::driven) opening::Close),
+    api!(Msacm32, "acmDriverDetailsA", narrow step(super::view::described) describing::DetailsA, loads Unmeasured),
+    api!(Msacm32, "acmDriverDetailsW", narrow step(super::view::described) describing::DetailsW, loads Unmeasured),
     api!(Msacm32, "acmDriverEnum", narrow step(super::view::driven) listing::Enum),
     api!(Msacm32, "acmDriverID", narrow pure(super::view::naming) calls_core::driver_id),
     api!(Msacm32, "acmDriverOpen", narrow step(super::view::driven) opening::Open, loads Unmeasured),
+    api!(Msacm32, "acmDriverRemove", narrow step(super::view::driven) adding::Remove),
+    api!(Msacm32, "acmFormatTagDetailsA", narrow step(super::view::described) describing::TagA, loads Unmeasured),
+    api!(Msacm32, "acmFormatTagDetailsW", narrow step(super::view::described) describing::TagW, loads Unmeasured),
     api!(Msacm32, "acmGetVersion", narrow pure(super::view::handles) calls_core::get_version),
     api!(Msacm32, "acmMetrics", narrow step(super::view::driven) Metrics),
 ];

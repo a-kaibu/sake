@@ -51,7 +51,7 @@ fn operation(pick: u32, seed: u32) -> Operation {
         4 => Operation::Open { serial: seed, whom: whom(seed), out: 1 },
         5 => Operation::Close { handle: seed, whom: whom(seed) },
         6 => Operation::Details { whom: whom(seed), local: 0, out: 1, size: seed, kind: text(seed) },
-        7 => Operation::Tag { whom: whom(seed), index: seed, tag: seed, flags: seed, out: 1, kind: text(seed) },
+        7 => Operation::Tag { whom: whom(seed), index: seed, tag: seed, flags: seed, out: 1, kind: text(seed), quiet: seed.is_multiple_of(2) },
         8 => Operation::Suggest(suggestion(seed)),
         9 => Operation::Begin { asked: beginning(seed), args },
         10 => Operation::Size { begun: begun(seed), bytes: seed, back: seed.is_multiple_of(2), out: 1 },

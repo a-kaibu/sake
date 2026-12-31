@@ -3,14 +3,12 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod details;
 pub mod driver;
 mod format;
 mod needs;
 pub mod own;
 pub mod stream;
 pub mod suggest;
-pub mod tags;
 mod view;
 
 use sake_save::Save;
@@ -54,12 +52,9 @@ const DEPARTING: Departing = Departing {
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
-    &details::APIS,
     &driver::APIS,
-    &own::APIS,
     &stream::APIS,
     &suggest::APIS,
-    &tags::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Msacm32 {}
