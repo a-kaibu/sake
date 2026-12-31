@@ -132,8 +132,9 @@ pub(crate) const fn carried(old: Rect, new: Rect) -> Rect {
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: 前だけの長方形の所が親と兄弟の更新の領域にあり、広がった所 (前の長方形が外なら全体) が親と子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
-pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
+pub(super) fn resized(user: &mut User, hwnd: Hwnd, (old, waited): (Rect, bool)) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;
+    // 描き直しを待っていた子は、今の全体と見える子を描き直す (Windows 実機 guest/movedirty.golden の dirty)。
     let now = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.window;
     let grown = Region::rect(new).without(local(carried(old, now), Point { x: 0, y: 0 }));
     let uncovered = Region::rect(local(old, Point { x: 0, y: 0 })).without(new);
@@ -145,23 +146,29 @@ pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End>
             renew_tree(user, sibling, &uncovered)?;
         }
     }
-    let exposed = if outside(user, parent, old)? { Region::rect(new) } else { grown };
+    let exposed = if waited || outside(user, parent, old)? { Region::rect(new) } else { grown };
     renew(user, parent, &exposed)?;
     renew_tree(user, hwnd, &exposed)?;
     clip(user, hwnd)
 }
 
-/// ウィンドウ `hwnd` の更新の領域を、今のクライアントの中だけにする。
+/// ウィンドウ `hwnd` と見える子孫の更新の領域を、今のクライアントと先祖のクライアントの中だけにする。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 更新の領域はクライアントの中だけ (縮んだ子の待つ領域は新しい大きさに収まる。Windows 実機 guest/movefocus.golden の waiting)
-///   @test(sake::guests movefocus::the_default_host_matches_windows)
+/// - 後: 更新の領域はクライアントと先祖のクライアントの中だけ (Windows 実機 guest/movefocus.golden の waiting、guest/movedirty.golden の flat)
+///   @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests movedirty::the_default_host_matches_windows)
 fn clip(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?.client().size();
-    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
-    let inside = paint.update.intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
-    paint.update.replace(inside);
+    for at in core::iter::once(hwnd).chain(user.windows.visible_descendants(hwnd)) {
+        let client = user.window(at.0).ok_or(state("描き直すウィンドウが無い"))?.client();
+        let inside = super::reshape::on_ancestors(user, at, Region::rect(local(client, Point { x: 0, y: 0 })));
+        let origin = sake_user32_core::shapes::backwards(Point { x: client.left, y: client.top });
+        let paint = user.paints.get_mut(at).ok_or(state("描き直すウィンドウが無い"))?;
+        paint.update.clip(&inside.offset(origin));
+        if paint.update.is_empty() {
+            paint.erase = false;
+        }
+    }
     Ok(())
 }
 

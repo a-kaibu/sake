@@ -9,6 +9,7 @@ description = "検査を選んで走らせる道具: 試験・証明・篩型・
 publish = false
 
 [dependencies]
+brotli.workspace = true
 sake-guestbuild.workspace = true
 sake-lint.workspace = true
 serde.workspace = true
