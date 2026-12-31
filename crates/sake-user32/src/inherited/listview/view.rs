@@ -87,9 +87,15 @@ pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32)
     Ok(Reply::Return(TRUE))
 }
 
+/// 列 0 を左端から動かした一覧の項目の位置は測っていない。
+fn unmoved(list: &ListView) -> Result<(), End> {
+    if list.order.leads_with_the_first() { Ok(()) } else { Err(unsupported(API, User32Case::ListItemForm)) }
+}
+
 /// 最初の列の項目 `item` の文字の矩形の元。親に問う文字の項目と列の無い一覧は測っていない。
 pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<Label, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
+    unmoved(list)?;
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
@@ -104,6 +110,7 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     };
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
+    unmoved(list)?;
     if list.row(item).is_none() || list.columns.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
@@ -147,6 +154,7 @@ fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Resul
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let full = list.extended.full_row();
+    unmoved(list)?;
     spot::probeable(probed(list), y).map_err(|case| unsupported(API, case))?;
     let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
     let view = list.view(height);

@@ -30,7 +30,7 @@ fn used(lent: &mut Drawing<'_>, dc: Hdc, draw: impl FnOnce(&mut Board<'_, '_>, &
     let target = draw_target(lent.table, dc)?;
     // パスは DC の装置の座標で記録してあるので、描く先の座標にする。
     let path = path.displaced(target.by);
-    draw(&mut Board { canvas: lent.table, guest: &mut lent.guest, dc: Hgdi(dc.0), target: &target }, &path)?;
+    draw(&mut Board { canvas: lent.table, guest: &mut lent.guest, dc: Hgdi(dc.0), target: &target, lit: sake_ordered::BTreeSet::default() }, &path)?;
     Ok(Answer::new(TRUE))
 }
 

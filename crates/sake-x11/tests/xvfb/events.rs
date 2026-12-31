@@ -73,11 +73,16 @@ pub(super) fn stacked(talk: &mut Talk<'_>, seed: u32) {
     }
 }
 
-/// 選択の持ち主を移し、古い持ち主のウィンドウを捨てる。二つ目の接続は無いので、知らせは持ち主を外す時に届く。
-pub(super) fn selections(talk: &mut Talk<'_>) {
+/// 横に並べた二つの窓。
+fn side_by_side(talk: &mut Talk<'_>) -> (u32, u32) {
     create(talk, (1, 0, 10, 10, 50, 50, 0, 0));
     create(talk, (2, 0, 70, 10, 50, 50, 0, 0));
-    let (first, second) = (talk.id(1), talk.id(2));
+    (talk.id(1), talk.id(2))
+}
+
+/// 選択の持ち主を移し、古い持ち主のウィンドウを捨てる。二つ目の接続は無いので、知らせは持ち主を外す時に届く。
+pub(super) fn selections(talk: &mut Talk<'_>) {
+    let (first, second) = side_by_side(talk);
     // PRIMARY (1) と SECONDARY (2)。
     for (window, atom, time) in [
         (0, 1, 0),
@@ -100,6 +105,25 @@ pub(super) fn selections(talk: &mut Talk<'_>) {
     on(talk, 4, 1);
     ask_owner(talk, 1);
     ask_owner(talk, 2);
+}
+
+/// 持ち主の無い選択と持ち主のある選択の変換を頼み、知らせを受ける。引数の誤りも聞く。
+pub(super) fn conversions(talk: &mut Talk<'_>) {
+    let (first, second) = side_by_side(talk);
+    let convert = |talk: &mut Talk<'_>, [requestor, selection, target, property, time]: [u32; 5]| {
+        let request = talk.request(24, 0).u32(requestor).u32(selection).u32(target).u32(property).u32(time);
+        talk.send(request);
+    };
+    // PRIMARY (1)。target は STRING (31)、property は CUT_BUFFER0 (9) か None。
+    convert(talk, [first, 1, 31, 9, 0]);
+    convert(talk, [first, 1, 31, 0, 12345]);
+    let request = talk.request(22, 0).u32(second).u32(1).u32(0);
+    talk.send(request);
+    convert(talk, [first, 1, 31, 9, 0]);
+    convert(talk, [second, 1, 31, 0, 7]);
+    for wrong in [[5, 1, 31, 9, 0], [first, 9999, 31, 9, 0], [first, 1, 0, 9, 0], [first, 1, 31, 9999, 0], [first, 0, 31, 9, 0]] {
+        convert(talk, wrong);
+    }
 }
 
 pub(super) fn ask_owner(talk: &mut Talk<'_>, atom: u32) {
@@ -189,6 +213,12 @@ fn shuffled_windows_under_the_pointer_match_xvfb() {
 fn window_attributes_match_xvfb() {
     compare(Order::Little, window_attributes);
     compare(Order::Big, window_attributes);
+}
+
+#[test]
+fn selection_conversions_match_xvfb() {
+    compare(Order::Little, conversions);
+    compare(Order::Big, conversions);
 }
 
 #[test]

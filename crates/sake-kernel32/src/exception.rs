@@ -5,38 +5,26 @@
 //! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::kernel32::seh`]、guest/modules.golden・
 //! guest/seh.golden・guest/sehunhandled.golden)。
 
-use sake::win::portable::CodeAt;
 use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::{Reply, state};
-use sake::win::args::Number;
+use sake::win::api::{Api, api};
+use sake::win::Reply;
 use sake::win::callback::{Arg, Callback, Then};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::seh::vectored::{List, Place};
+use sake::win::kernel32::handlers::handlers;
+use sake_kernel32_core::exception::calls::{add_vectored_continue_handler, add_vectored_exception_handler, remove_vectored_continue_handler, remove_vectored_exception_handler, set_unhandled_exception_filter};
 use sake::win::kernel32::exception::EXECUTE_HANDLER;
 
 /// 未処理の例外の関数とベクタ化されたハンドラ。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetUnhandledExceptionFilter", portable set_unhandled_exception_filter),
+    api!(Kernel32, "SetUnhandledExceptionFilter", pure(handlers) set_unhandled_exception_filter),
     api!(Kernel32, "UnhandledExceptionFilter", unhandled_exception_filter),
-    api!(Kernel32, "AddVectoredExceptionHandler", portable add_vectored_exception_handler),
-    api!(Kernel32, "RemoveVectoredExceptionHandler", portable remove_vectored_exception_handler),
-    api!(Kernel32, "AddVectoredContinueHandler", add_vectored_continue_handler),
-    api!(Kernel32, "RemoveVectoredContinueHandler", remove_vectored_continue_handler),
+    api!(Kernel32, "AddVectoredExceptionHandler", pure(handlers) add_vectored_exception_handler),
+    api!(Kernel32, "RemoveVectoredExceptionHandler", pure(handlers) remove_vectored_exception_handler),
+    api!(Kernel32, "AddVectoredContinueHandler", narrow pure(handlers) add_vectored_continue_handler),
+    api!(Kernel32, "RemoveVectoredContinueHandler", narrow pure(handlers) remove_vectored_continue_handler),
 ];
-
-/// 関数を置き、前の関数を返す。
-///
-/// # 契約
-/// - 後: 前に置いた関数 (初めは NULL) を返し、`filter` を覚える。最後のエラーは変えない @test(sake::guests modules::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodeAt,)) -> Result<Reply, End>)]
-fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (CodeAt,)) -> Result<Reply, End> {
-    let filter = filter.at();
-    let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter.get());
-    Ok(Reply::Return(previous))
-}
 
 /// 置いてある未処理の例外の関数を EXCEPTION_POINTERS で呼び、[`unhandled`] を答える (Windows 実機 guest/uef.golden)。
 ///
@@ -49,57 +37,4 @@ fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (Va,
         return Ok(Reply::Return(EXECUTE_HANDLER));
     }
     Ok(Reply::Call(Callback { target: filter, args: vec![Arg::Value(pointers.get())], then: Then::Unhandled }))
-}
-
-/// 例外のハンドラの一覧へ `handler` を足す。
-///
-/// # 契約
-/// - 拒む: 登録の番号が尽きれば `End`
-/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, CodeAt)) -> Result<Reply, End>)]
-fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, CodeAt)) -> Result<Reply, End> {
-    let handler = handler.at();
-    add(ctx, List::Exceptions, first.0, handler.get())
-}
-
-/// 例外のハンドラの一覧から番号 `number` の登録を外す。
-///
-/// # 契約
-/// - 後: 一覧にあれば外して TRUE、無ければ (NULL、外した番号、他の一覧の番号) FALSE。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (Va,)) -> Result<Reply, End> {
-    Ok(remove(ctx, List::Exceptions, number.get()))
-}
-
-/// 続ける時のハンドラの一覧へ `handler` を足す。
-///
-/// # 契約
-/// - 拒む: 登録の番号が尽きれば `End`
-/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va)) -> Result<Reply, End>)]
-fn add_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, Va)) -> Result<Reply, End> {
-    add(ctx, List::Continues, first.0, handler.get())
-}
-
-/// 続ける時のハンドラの一覧から番号 `number` の登録を外す。
-///
-/// # 契約
-/// - 後: 一覧にあれば外して TRUE、無ければ (NULL、外した番号、他の一覧の番号) FALSE。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (Va,)) -> Result<Reply, End> {
-    Ok(remove(ctx, List::Continues, number.get()))
-}
-
-/// 一覧 `list` へ `handler` を足し、番号を返す。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32, u32) -> Result<Reply, End>)]
-fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) -> Result<Reply, End> {
-    let place = if first == 0 { Place::Last } else { Place::First };
-    let number = ctx.dll_mut().vectored.add(list, place, handler).ok_or(state("ベクタ化されたハンドラの番号が尽きた"))?;
-    Ok(Reply::Return(number))
-}
-
-/// 一覧 `list` から番号 `number` の登録を外す。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32) -> Reply)]
-fn remove(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, number: u32) -> Reply {
-    Reply::Return(if ctx.dll_mut().vectored.remove(list, number) { TRUE } else { FALSE })
 }

@@ -9,7 +9,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const LIMIT_MS = 600_000;
+// CI は 5 分以内。作り直しを招く変更は、ここで時間切れになって気づく。
+const LIMIT_MS = 240_000;
 
 // ページの側。関数の中身をそのまま送る。
 async function page() {
@@ -70,6 +71,14 @@ async function page() {
       const at = differs(one.want, got, one.floats);
       return at < 0 ? null : `語 ${at}: CPU ${one.want[at].toString(16)}、GPU ${got[at].toString(16)}`;
     };
+    // 同じ WGSL の並びは一度だけ作る。組み立てが時間の大半で、テクスチャの 120 件は 2 つの WGSL を使い回す。
+    const made = new Map();
+    const build = async (code) => {
+      device.pushErrorScope("validation");
+      const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } });
+      const refused = await device.popErrorScope();
+      return { pipeline, refused };
+    };
     for (const [index, one] of cases.entries()) {
       if (one.frame) {
         const why = await draw(one);
@@ -91,8 +100,13 @@ async function page() {
     answer[at + 17u] = kept[l];
   }
 }`;
+      if (!made.has(code)) made.set(code, await build(code));
+      const { pipeline, refused: broken } = made.get(code);
+      if (broken) {
+        failures.push({ index, why: broken.message.slice(0, 600), steps: one.steps.slice(0, 600) });
+        continue;
+      }
       device.pushErrorScope("validation");
-      const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } });
       const buffer = (size, usage) => device.createBuffer({ size, usage });
       const answer = buffer(words * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
       const read = buffer(words * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);

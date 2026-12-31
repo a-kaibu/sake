@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Ask, Note, Sender, answered, ask_bytes, bytes};
+use super::{Ask, Note, Sender, answered, image_answered, ask_bytes, bytes};
 use crate::listview::rows::Row;
 
 fn word(block: &[u8], index: usize) -> Option<u32> {
@@ -22,13 +22,14 @@ proptest! {
     }
 
     #[test]
-    fn a_text_question_names_the_item_and_the_buffer(item in 0u32..4, buffer: u32, room: u32, unicode: bool) {
+    fn a_text_question_names_the_item_and_the_buffer(item in 0u32..4, buffer: u32, room: u32, unicode: bool, text: bool, image: u32) {
         let rows = Row::blank(2);
         let list = Sender { hwnd: 1, id: 2, unicode, rows: &rows };
-        let block = ask_bytes(&list, Ask { item, subitem: 0, buffer, room });
+        let block = ask_bytes(&list, Ask { item, subitem: 0, buffer, room, text, image });
         prop_assert_eq!(block.is_some(), item < 2);
         if let Some(block) = block {
             prop_assert_eq!((word(&block, 4), word(&block, 8), word(&block, 9)), (Some(item), Some(buffer), Some(room)));
+            prop_assert_eq!(word(&block, 3), Some(u32::from(text) | if image == 0 { 0 } else { 2 }));
         }
     }
 
@@ -43,5 +44,11 @@ proptest! {
             at.copy_from_slice(&text.to_le_bytes());
         }
         prop_assert_eq!(answered(&block), (!keep).then_some(text));
+        if let Some(at) = block.get_mut(40..44) {
+            at.copy_from_slice(&text.to_le_bytes());
+        }
+        prop_assert_eq!(image_answered(&block), None);
+        block.resize(44, 7);
+        prop_assert_eq!(image_answered(&block), Some(0x0707_0707));
     }
 }

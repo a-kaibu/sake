@@ -24,7 +24,7 @@ use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
-use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
+use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, call_window_proc_w};
 use super::{Hwnd, Window};
 use sake::end::End;
 use sake::guest::Va;
@@ -48,10 +48,10 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DefWindowProcA", portable def_window_proc_row_a),
     row!(User32, "DefWindowProcW", portable def_window_proc_row_w, crate::frame::FirstUse::SIZED),
     row!(User32, "SendMessageA", step(sending) sake_user32_core::sending::calls::SendMessageA),
-    row!(User32, "SendNotifyMessageA", send_notify_message_a),
-    row!(User32, "SendNotifyMessageW", send_notify_message_w),
-    row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
-    row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
+    row!(User32, "SendNotifyMessageA", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<false>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendNotifyMessageW", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendMessageTimeoutA", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<false>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendMessageTimeoutW", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<true>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "CallWindowProcW", call_window_proc_w),
     row!(User32, "RegisterClassW", portable register_class_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoW", narrow step(class_info) GetClassInfoWide<false>, crate::frame::FirstUse::CALLED),

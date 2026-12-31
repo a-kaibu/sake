@@ -1,6 +1,7 @@
 //! i386 の番号の表。
 
 use sake_linux_core::adjtime::Layout;
+use sake_linux_core::select::Timeout;
 use crate::calls::Call;
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -122,6 +123,7 @@ impl FileCall {
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
         1 => Call::Exit,
+        142 => Call::Select(Timeout::Micros32),
         252 => Call::ExitGroup,
         2 => Call::Fork,
         190 => Call::VirtualFork,
@@ -129,6 +131,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         114 => Call::Wait,
         284 => Call::WaitId,
         120 => Call::Clone,
+        308 => Call::Select(Timeout::Nanos32),
+        413 => Call::Select(Timeout::Nanos64),
         435 => Call::CloneWith,
         3 => Call::Read,
         4 => Call::Write,

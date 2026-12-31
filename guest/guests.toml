@@ -2341,6 +2341,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "setfont"
+about = "組み込みのコントロールへの WM_SETFONT と WM_GETFONT のゲスト (`guest/setfont.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64setfont"
+about = "x64 の guest/setfont.c (`guest/x64setfont.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -2841,6 +2856,11 @@ codepage = 1252
 [[guest]]
 name = "shbrowse"
 about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
+golden = true
+
+[[guest]]
+name = "knownfolders"
+about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
 golden = true
 
 [[guest]]
@@ -6019,6 +6039,12 @@ gui = true
 name = "propclear"
 about = "PropVariantClear の型ごとの後始末を確かめるゲスト (`guest/propclear.c`)。"
 golden = true
+
+[[guest]]
+name = "x64propclear"
+about = "guest/propclear.c の x64 版。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "waitcycle"
@@ -9398,6 +9424,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listorder"
+about = "SysListView32 の列の並び順を問うゲスト (`guest/listorder.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "listicon"
+about = "SysListView32 の項目の像の番号を問うゲスト (`guest/listicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "listsort"
+about = "SysListView32 の LVM_SORTITEMS を問うゲスト (`guest/listsort.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -12503,6 +12550,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errinfo"
+about = "guest/errinfo.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dragdrop"
 about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
 golden = true
@@ -12559,10 +12613,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errgive"
+about = "guest/errgive.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "errtouch"
 about = "oleaut32: 初めてエラーの情報に触れる呼び出しと COM の関数の順のゲスト (`guest/errtouch.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64errtouch"
+about = "guest/errtouch.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "errorder"
@@ -14456,6 +14524,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comerrs"
+about = "guest/comerrs.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncrypt"
 about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
 golden = true
@@ -14611,10 +14686,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comarshal"
+about = "guest/comarshal.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cocls"
+about = "guest/cocls.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "glflat"
@@ -14637,6 +14726,13 @@ tests = "gdipbold"
 [[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipdot"
+about = "削った所に点を置く行を描く"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -15461,6 +15557,12 @@ codepage = 1252
 [[guest]]
 name = "sheetpage"
 about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetpages"
+about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
 golden = true
 codepage = 1252
 
@@ -16846,6 +16948,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetauth"
+about = "wininet の HTTP の認証: Basic と Digest の問いへの答え、覚えた利用者と合言葉、ハンドルの利用者と合言葉 (`guest/wininetauth.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -16966,6 +17075,12 @@ name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "polydraw"
+about = "PolyDraw の描く線と断り方 (`guest/polydraw.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "gdippgf"

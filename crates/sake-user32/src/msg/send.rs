@@ -17,7 +17,10 @@ use sake::win::abi::{self, Guest};
 
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::args::Lresult as LResultReply;
-use sake_user32_core::sending::SendAsk;
+use sake_user32_core::sending::{Letter, SendAsk};
+use sake_user32_core::sending::notices::Deliver;
+use sake_user32_core::sending::timeout::{Call, Timing};
+use sake::win::api::TRUE;
 use sake_user32_core::sending::calls::Sending;
 use sake_user32_core::stray::Strays;
 use core::fmt::Debug;
@@ -161,4 +164,56 @@ impl Carry<User> for SendAsk {
     fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
         arrived.result().map(LResultReply)
     }
+}
+
+/// 送るものを手続きの幅へ写して、`act` で送る。写せなければその答え。
+fn lettered<N>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, letter: Letter, act: impl FnOnce(&mut Ctx<'_, '_, User>, Passing) -> Result<Reply, End>) -> Result<Carried<LResultReply, N>, End> {
+    match procedure_words(ctx, api, letter.message, letter.wparam, letter.lparam)? {
+        Ok(words) => act(ctx, words),
+        Err(reply) => Ok(reply),
+    }
+    .map(Carried::Later)
+}
+
+impl Carry<User> for Deliver {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
+        let message = self.letter.message.0;
+        lettered(ctx, self.api, self.letter, |ctx, words| {
+            if self.owner == ctx.thread() {
+                return send(ctx, self.hwnd, message, words.wparam, words.lparam, Then::Value(TRUE));
+            }
+            let (wparam, lparam) = words.narrow?;
+            crate::sent::notify_other_thread(ctx, self.api, self.owner, self.hwnd, message, wparam.0, lparam.0)
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<LResultReply, End> {
+        Err(state("知らせは手続きの答えを待たない"))
+    }
+}
+
+impl Carry<User> for Call {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
+        let then = keep.then();
+        lettered(ctx, self.api, self.letter, |ctx, words| send(ctx, self.hwnd, self.letter.message.0, words.wparam, words.lparam, then))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
+        arrived.result().map(LResultReply)
+    }
+}
+
+/// 呼んだスレッド、ユーザーの状態と、ゲストのメモリを、状態を変えずに借りる。
+pub(crate) fn observed<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> (kome::ThreadId, &'a User, Strays<'a>, sake::win::step::Guest<'a>) {
+    let thread = ctx.thread();
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let user: &User = user;
+    (thread, user, Strays { combo: &user.inherited, ime: &user.ime_windows }, sake::win::step::Guest::new(env, process))
+}
+
+/// SendMessageTimeout の借りる状態。
+pub(crate) fn timing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Timing<'a> {
+    let (thread, user, strays, guest) = observed(ctx);
+    Timing { sending: Sending { thread, windows: &user.windows, roles: user, strays, ime: &user.ime_windows }, guest }
 }

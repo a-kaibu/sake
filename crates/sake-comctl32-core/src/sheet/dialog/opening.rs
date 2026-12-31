@@ -3,7 +3,7 @@
 use sake_save::Save;
 use sake_winapi::guest::Va;
 
-use super::messages::{PAGE_FLAGS, PSCB_INITIALIZED, PSCB_PRECREATE, PSPCB_CREATE, TAB_CLASS, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
+use super::messages::{PAGE_FLAGS, PSCB_INITIALIZED, PSCB_PRECREATE, PSPCB_CREATE, TAB_CLASS, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
 use super::{
     After, Export, Frame, Next, Open, Procedure, Returns, Sheet, Sheets, Slot, Target, Told, allocate, call, call_after, closing, copy_of, guest_call, handles, page_fields, placing, refused, value, words,
 };
@@ -41,6 +41,8 @@ pub enum Stage {
     Inserted { sheet: Sheet, hwnd: u32, item: u32, index: u32 },
     /// PSCB_INITIALIZED が戻った。
     Initialized { sheet: Sheet, hwnd: u32 },
+    /// 0 でない始めのページのタブを TCM_SETCURSEL で選んだ。
+    Picked { sheet: Sheet, hwnd: u32 },
     /// ページの PSPCB_CREATE が戻った。
     Allowed { sheet: Sheet, hwnd: u32 },
     /// CreateDialogIndirectParam がページを作った。
@@ -99,7 +101,12 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             }
             call_after(free, Target::Guest(sheet.callback), vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized { sheet, hwnd }.into())
         }
-        Stage::Initialized { sheet, hwnd } => {
+        // 始めのページのタブは PSCB_INITIALIZED の後に選ぶ (guest/sheetpages.golden の started)。
+        Stage::Initialized { sheet, hwnd } if sheet.start != 0 => {
+            let args = vec![hwnd, template::TAB_ID, TCM_SETCURSEL, sheet.start, 0];
+            call(Export::SendItem { wide: sheet.wide }, args, Stage::Picked { sheet, hwnd })
+        }
+        Stage::Initialized { sheet, hwnd } | Stage::Picked { sheet, hwnd } => {
             let [_, _, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, sheet.page)?;
             guest_call(callback, vec![0, PSPCB_CREATE, sheet.page], Stage::Allowed { sheet, hwnd })
         }
@@ -114,8 +121,8 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
             let mut pages = slots(state, sheet)?;
-            if let Some(first) = pages.first_mut() {
-                first.window = result;
+            if let Some(shown) = pages.get_mut(sake_num::host_len(sheet.start)) {
+                shown.window = result;
             }
             state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0 });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
@@ -139,7 +146,7 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
     let found = state.guest.read_vec(Va::new(block), length).map_err(|_| refused(Comctl32Case::SheetShape))?;
     let dialog = template::without_tab(&found).ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide)]);
+    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
 }
 
@@ -163,7 +170,7 @@ fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi:
 /// - 拒む: 読めないページ
 /// - 後: TCITEMA のブロックを取る @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hwnd: u32, index: u32) -> Procedure {
-    let copy = if index == 0 {
+    let copy = if index == sheet.start {
         sheet.page
     } else {
         let found = handles(&mut state.guest, sheet.list, sheet.pages)?;

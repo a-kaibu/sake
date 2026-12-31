@@ -5,7 +5,7 @@ use crate::cases::User32Case;
 use crate::listview::rows::{Column, Row};
 
 fn rows(states: &[u32]) -> Vec<Row> {
-    states.iter().map(|&state| Row { cells: Vec::new(), state, param: 0 }).collect()
+    states.iter().map(|&state| Row { cells: Vec::new(), state, param: 0, image: 0 }).collect()
 }
 
 fn ask(columns: &[Column], rows: &[Row], mark: &mut Option<u32>, message: u32, wparam: u32, lparam: u32) -> Option<Result<u32, User32Case>> {
