@@ -3,6 +3,7 @@
 use kome::ObjectId;
 use sake_kernel32_core::handles::Object;
 use sake_kernel32_core::thread::calls::Roster;
+use sake_kernel32_core::thread::calls::running::Running;
 use sake_kernel32_core::thread::records::Records;
 use sake_winapi::args::Handle;
 use sake_winapi::step::Halt;
@@ -49,5 +50,32 @@ impl Roster for Ctx<'_, '_, Kernel32> {
 
     fn set_inherited(&mut self, handle: Handle, inherited: bool) {
         self.parts().1.handles.set_inherited(handle, inherited);
+    }
+}
+
+/// 呼び出しの文脈を、止め・再開・譲りの関数の触る所にする。
+pub fn running<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Running {
+    ctx
+}
+
+impl Running for Ctx<'_, '_, Kernel32> {
+    fn current(&self) -> ThreadId {
+        self.thread()
+    }
+
+    fn suspend_count(&mut self, thread: ThreadId) -> Result<u32, Halt> {
+        Ok(self.env().kernel.suspend_count(thread)?)
+    }
+
+    fn suspend(&mut self, thread: ThreadId) -> Result<u32, Halt> {
+        Ok(self.env().kernel.suspend_thread(thread)?)
+    }
+
+    fn unsuspend(&mut self, thread: ThreadId) -> Result<u32, Halt> {
+        Ok(self.env().kernel.unsuspend_thread(thread)?)
+    }
+
+    fn ready(&mut self) -> usize {
+        self.env().kernel.ready_count()
     }
 }
