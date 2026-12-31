@@ -147,7 +147,7 @@ fn lowers(expression: &str) -> Result<(), Refused> {
 #[test]
 fn builtins_are_built() {
     let mut failed = Vec::new();
-    for name in ["radians", "degrees", "asin", "acos", "atan", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs", "sign", "floor", "ceil", "fract", "normalize", "length"] {
+    for name in ["radians", "degrees", "sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs", "sign", "floor", "ceil", "fract", "normalize", "length"] {
         for argument in ["f", "two", "three", "four"] {
             let spread = if argument == "three" && name != "length" { format!("{name}({argument}), 1.0") } else if argument == "two" && name != "length" { format!("{name}({argument}), 0.0, 1.0") } else { format!("{name}({argument})") };
             failed.extend(lowers(&spread).err().map(|why| format!("{name}({argument}): {why:?}")));

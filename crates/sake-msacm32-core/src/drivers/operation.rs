@@ -84,6 +84,8 @@ pub enum Operation {
         out: u32,
         /// 仕事の種類か文字の種類。
         kind: Text,
+        /// 駆動部の一覧を初めて使うので、知らせる前に最後のエラーを 0 にするか。
+        quiet: bool,
     },
     /// acmFormatSuggest。
     Suggest(Suggestion),

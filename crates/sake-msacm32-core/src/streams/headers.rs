@@ -78,6 +78,7 @@ pub type Prepare = Driven<PrepareCall>;
 pub enum PrepareCall {}
 
 impl Call for PrepareCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, Va, Flags);
 
     fn start(mut view: View<'_>, (handle, at, flags): Self::Args) -> Result<Turn, Halt> {
@@ -116,6 +117,7 @@ pub type Unprepare = Driven<UnprepareCall>;
 pub enum UnprepareCall {}
 
 impl Call for UnprepareCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, Va, Flags);
 
     fn start(mut view: View<'_>, (handle, at, flags): Self::Args) -> Result<Turn, Halt> {
@@ -152,6 +154,7 @@ pub type Convert = Driven<ConvertCall>;
 pub enum ConvertCall {}
 
 impl Call for ConvertCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, Va, Flags);
 
     fn start(mut view: View<'_>, (handle, at, flags): Self::Args) -> Result<Turn, Halt> {

@@ -35,6 +35,7 @@ pub type Close = Driven<CloseCall>;
 pub enum CloseCall {}
 
 impl Call for CloseCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, Flags);
 
     fn start(view: View<'_>, (handle, flags): Self::Args) -> Result<Turn, Halt> {
@@ -63,6 +64,7 @@ pub type Size = Driven<SizeCall>;
 pub enum SizeCall {}
 
 impl Call for SizeCall {
+    type State<'a> = View<'a>;
     type Args = (AcmHandle, DataLength, Va, Flags);
 
     fn start(mut view: View<'_>, (handle, bytes, out, flags): Self::Args) -> Result<Turn, Halt> {

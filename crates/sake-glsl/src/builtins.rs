@@ -85,6 +85,9 @@ const fn signature(name: &[u8]) -> Option<(&'static str, Form, Answer)> {
     let (called, form) = match name {
         b"radians" => ("radians", Form::One),
         b"degrees" => ("degrees", Form::One),
+        b"sin" => ("sin", Form::One),
+        b"cos" => ("cos", Form::One),
+        b"tan" => ("tan", Form::One),
         b"asin" => ("asin", Form::One),
         b"acos" => ("acos", Form::One),
         b"atan" => ("atan", Form::Arc),

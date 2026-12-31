@@ -35,7 +35,7 @@ pub struct Board<'a, 'g> {
 
 impl Board<'_, '_> {
     /// DC が選んでいるブラシ。
-    fn brush(&self) -> Result<Brush, Halt> {
+    pub(crate) fn brush(&self) -> Result<Brush, Halt> {
         self.canvas.brush_on(&self.target.dc, self.target.dc.brush).ok_or(broken("DC のブラシが無い"))
     }
 }
