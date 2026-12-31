@@ -8,11 +8,11 @@ use crate::matrix::Matrix;
 
 proptest! {
     #[test]
-    fn a_brush_moves_only_by_whole_pixels(x in -100_i32..100, y in -100_i32..100, half: bool, scaled: bool, color: u32) {
-        let shift = Real::from_int(x) + if half { Real::HALF } else { Real::ZERO };
-        let side = Real::from_int(if scaled { 2 } else { 1 });
-        let world = Matrix::of([side, Real::ZERO, Real::ZERO, side, shift, Real::from_int(y)]);
-        let brush = Brush::Solid { color };
-        prop_assert_eq!(brush.under(&world), (!half && !scaled).then(|| brush.clone()));
+    fn only_pictures_and_ramps_follow_the_world(x in -100_i32..100, sheet: u32, color: u32) {
+        let world = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::from_int(x), Real::ZERO]);
+        let solid = Brush::Solid { color };
+        prop_assert_eq!(solid.under(&world), solid);
+        let texture = Brush::Texture(Texture { image: Image::of(sheet), wrap: 0, matrix: Matrix::IDENTITY });
+        prop_assert_eq!(texture.under(&world), Brush::Texture(Texture { image: Image::of(sheet), wrap: 0, matrix: world }));
     }
 }
