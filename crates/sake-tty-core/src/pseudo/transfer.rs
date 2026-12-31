@@ -9,7 +9,7 @@ impl Pseudo {
     ///
     /// # 契約
     /// - 後: 開いた数が増える @test(sake-tty-core pseudo::tests::the_ends_open_and_close_like_linux)
-    pub fn open_slave(&mut self) -> Result<(), Stall> {
+    pub const fn open_slave(&mut self) -> Result<(), Stall> {
         if self.locked {
             return Err(Stall::Broken);
         }
@@ -22,7 +22,7 @@ impl Pseudo {
     ///
     /// # 契約
     /// - 後: 元側を閉じると、従属側は切れる。両側が閉じたら要らない @test(sake-tty-core pseudo::tests::the_ends_open_and_close_like_linux)
-    pub fn close(&mut self, end: End) -> bool {
+    pub const fn close(&mut self, end: End) -> bool {
         match end {
             End::Master => self.master = false,
             End::Slave => {
@@ -140,7 +140,7 @@ impl Pseudo {
                 return if poll { Ok(Vec::new()) } else { Err(Stall::Wait) };
             }
         }
-        self.discipline.read(&self.termios, room).map_or(Err(Stall::Wait), Ok)
+        self.discipline.read(&self.termios, room).ok_or(Stall::Wait)
     }
 
     /// 従属側が `bytes` を書く。受け取った数。
