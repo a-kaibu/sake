@@ -99,7 +99,7 @@ pub const fn version(word: u32) -> Option<Version> {
 ///
 /// # 契約
 /// - 拒む: 規則を持たない命令か、測っていない印のある語なら `None`
-/// - 後: コメントなら語に書いた長さ。版 2.0 は語に書いた数、版 1.1 は命令ごとに決まった数 @test(the_operand_counts_follow_the_version) @kani(d3d9_operand_counts)
+/// - 後: コメントなら語に書いた長さ。版 2.0 と 3.0 は語に書いた数、版 1.1 は命令ごとに決まった数 @test(the_operand_counts_follow_the_version) @kani(d3d9_operand_counts)
 #[must_use]
 pub const fn operands(model: Model, head: u32) -> Option<u32> {
     if head & 0x8000_FFFF == COMMENT {
