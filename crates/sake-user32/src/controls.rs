@@ -83,7 +83,7 @@ pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
 mod outside;
 pub use outside::fill_outside;
 mod inner;
-pub use inner::{Adoption, Inner, adopt, inner_combo, seat};
+pub use inner::{Inner, inner_combo, seat};
 
 /// ウィンドウ `hwnd` の様式と拡張様式を `change` が答えるものにする。手続きには何も知らせない (comctl32 が作るウィンドウの
 /// WM_NCCREATE の中で使う)。

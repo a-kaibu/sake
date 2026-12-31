@@ -40,7 +40,7 @@ impl Context {
                 self.record(refused);
             }
             Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::LoadTexture(..)
-            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Call(_) | Order::Calls(Ok(_)) => {}
+            | Order::PutTexture(..) | Order::Mipmap(_) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Call(_) | Order::Calls(Ok(_)) => {}
         }
     }
 }

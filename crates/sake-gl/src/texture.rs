@@ -4,6 +4,7 @@
 pub mod calls;
 pub mod images;
 pub mod load;
+mod mipmap;
 pub mod table;
 pub mod blend;
 pub mod cloth;

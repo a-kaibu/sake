@@ -42,7 +42,7 @@ pub const fn reach(inst: Inst) -> Reach {
     match inst {
         Inst::Branch(_) => Reach::Last,
         Inst::System(
-            System::InvalidateCode(_) | System::Write { reg: WritableRegister::FloatControl, .. },
+            System::InvalidateCode(_),
         )
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
@@ -84,7 +84,7 @@ pub const fn reach(inst: Inst) -> Reach {
             | System::ClearExclusive
             | System::DataCache { .. }
             | System::ZeroBlock(_)
-            | System::Write { reg: WritableRegister::Nzcv | WritableRegister::Tpidr | WritableRegister::FloatStatus, .. },
+            | System::Write { reg: WritableRegister::Nzcv | WritableRegister::Tpidr | WritableRegister::FloatStatus | WritableRegister::FloatControl, .. },
         ) => Reach::Inside,
     }
 }
@@ -142,7 +142,7 @@ impl Lifter {
         let (now, store) = (exec.now, exec.store);
         let Some((next, first, end)) = self.b.close(mark, next, store) else { return false };
         self.now = now;
-        let after = State { x: now.x, sp: now.sp, nzcv: now.flags.value, tpidr: now.tpidr, held: now.held, status: now.status, v: now.v, pc: next };
+        let after = State { x: now.x, sp: now.sp, nzcv: now.flags.value, tpidr: now.tpidr, held: now.held, status: now.status, control: now.control, v: now.v, pc: next };
         self.steps.push(Step { first, end, after, atomicity: atomicity(inst), lazy: now.flags.lazy });
         true
     }

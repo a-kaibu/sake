@@ -37,14 +37,12 @@ pub enum Asked {
     Invalid,
     /// 測っていない補間の方式 (2 から 5)。
     Interpolation,
-    /// 測っていない重ね方 (BOUNDED_SOURCE_COPY と MASK_INVERT)。
-    Unmeasured,
 }
 
 /// 補間の方式と重ね方 `numbers` の答え。
 ///
 /// # 契約
-/// - 後: 範囲の外の番号は `Invalid`、他の 2 以上の補間は `Interpolation`、11 と 12 の重ね方は `Unmeasured`、他は `Draw` @test(sake_d2d1_core::image::tests::numbers_pick_the_composite) @test(sake::guests d2dimage::the_default_host_matches_windows)
+/// - 後: 範囲の外の番号は `Invalid`、他の 2 以上の補間は `Interpolation`、他は `Draw` @test(sake_d2d1_core::image::tests::numbers_pick_the_composite) @test(sake::guests d2dimage::the_default_host_matches_windows)
 #[must_use]
 pub fn asked(numbers: Numbers) -> Asked {
     let Numbers { interpolation, composite } = numbers;
@@ -56,7 +54,7 @@ pub fn asked(numbers: Numbers) -> Asked {
     }
     match Composite::ALL.get(sake_mem::guest::host_len(composite)) {
         Some(how) => Asked::Draw(*how),
-        None => Asked::Unmeasured,
+        None => Asked::Invalid,
     }
 }
 

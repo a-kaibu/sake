@@ -28,7 +28,7 @@ pub const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
 /// 取得していたが失った。
 pub const DIERR_INPUTLOST: u32 = 0x8007_001E;
 /// 据えたイベントがある (HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED))。
-const DIERR_HASEVENT: u32 = 0x8007_0005;
+pub(crate) const DIERR_HASEVENT: u32 = 0x8007_0005;
 /// 取得している間は変えられない。
 pub const DIERR_ACQUIRED: u32 = 0x8007_00AA;
 

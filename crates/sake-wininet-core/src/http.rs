@@ -91,6 +91,8 @@ pub enum Node {
         user: Vec<u8>,
         /// 合言葉。
         password: Vec<u8>,
+        /// InternetOpenUrl が作り、要求と一緒に閉じる接続。
+        owned: bool,
     },
     /// HttpOpenRequest。
     Request {
@@ -151,6 +153,19 @@ pub struct Handles {
 }
 
 impl Handles {
+    /// `handle` を閉じるときに閉じる木の根。InternetOpenUrl の要求は、そのために作った接続から閉じる。
+    ///
+    /// # 契約
+    /// - 後: InternetOpenUrl の要求なら接続、他は `handle` @test(closing_an_opened_url_closes_its_connection)
+    #[must_use]
+    fn closing(&self, handle: u32) -> u32 {
+        let Some(Entry { parent, node: Node::Request { .. }, .. }) = self.entries.get(&handle) else { return handle };
+        match self.entries.get(parent) {
+            Some(Entry { node: Node::Connect { owned: true, .. }, .. }) => *parent,
+            _ => handle,
+        }
+    }
+
     /// 中身を足して、その番号を返す。
     ///
     /// # 契約

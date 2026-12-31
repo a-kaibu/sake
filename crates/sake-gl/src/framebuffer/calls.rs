@@ -81,6 +81,15 @@ pub fn texture_2d(mut state: View<'_>, (GlEnum(word), GlEnum(point), GlEnum(face
     Ok(Answer::new(0))
 }
 
+/// `glFramebufferTexture(target, attachment, texture, level)`。
+///
+/// # 契約
+/// - 後: [`Framebuffers::attach_whole`] の通り @test(sake::guests gl2later::the_default_host_matches_windows)
+pub fn whole_texture(mut state: View<'_>, (GlEnum(word), GlEnum(point), GlEnum(name), GlInt(level)): (GlEnum, GlEnum, GlEnum, GlInt)) -> Result<Answer, Halt> {
+    state.act(|context, shared| context.framebuffers.attach_whole(shared, Attaching { target: word, point, kind: 0, name }, level));
+    Ok(Answer::new(0))
+}
+
 /// `glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer)`。
 ///
 /// # 契約

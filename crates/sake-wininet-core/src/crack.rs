@@ -6,7 +6,7 @@
 pub mod api;
 mod escape;
 mod file;
-mod parse;
+pub(crate) mod parse;
 mod read;
 mod write;
 
