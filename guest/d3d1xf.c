@@ -439,6 +439,72 @@ static void loads(void) {
     run("run", 1);
 }
 
+/* 状態と範囲を置き直してから、頂点を作るだけか、三角形を何度か描くか。`reach` は右と上の頂点の端。 */
+static void extent_one(const char *name, DWORD reset, float reach, float depth, DWORD draws, DWORD flags) {
+    DWORD start;
+    DWORD i;
+    begin(name);
+    unlit(-0.25f, 0.25f, depth, 0xffff0000u);
+    unlit(reach, 0.125f, depth, 0xff00ff00u);
+    unlit(-0.125f, -0.25f, depth, 0xff0000ffu);
+    start = at;
+    if (reset != 0) {
+        set_status(reset, 0);
+    }
+    matrices();
+    process(1, 0, 0, 3);
+    for (i = 0; i < draws; i++) {
+        triangle_of(0);
+    }
+    finish(3, start);
+    run("run", flags);
+}
+
+/* 外側の符号を、左・上・手前・奥と、全てが外の時で別々に見る。 */
+static void outside(const char *name, float x, float y, float z, DWORD draws, DWORD flags) {
+    DWORD start;
+    DWORD i;
+    begin(name);
+    unlit(x, y, z, 0xffff0000u);
+    unlit(x + 0.25f, y, z, 0xff00ff00u);
+    unlit(x, y - 0.25f, z, 0xff0000ffu);
+    start = at;
+    set_status(3, 0);
+    matrices();
+    process(1, 0, 0, 3);
+    for (i = 0; i < draws; i++) {
+        triangle_of(0);
+    }
+    finish(3, start);
+    run("run", flags);
+}
+
+static void extents(void) {
+    DWORD start;
+    matrix(world, 1.0f, 0.0f, 0.0f, 0.0f);
+    extent_one("process only", 3, 0.25f, 0.5f, 0, 1);
+    extent_one("process only again", 0, 0.25f, 0.5f, 0, 1);
+    extent_one("drawn once", 3, 0.25f, 0.5f, 1, 1);
+    extent_one("drawn twice", 3, 0.25f, 0.5f, 2, 1);
+    begin("triangle without process");
+    start = at;
+    triangle_of(0);
+    finish(3, start);
+    run("run", 1);
+    begin("status only");
+    start = at;
+    set_status(3, 0x20);
+    finish(0, start);
+    run("run", 1);
+    outside("out left", -1.5f, 0.0f, 0.5f, 1, 1);
+    outside("out top", 0.0f, 1.5f, 0.5f, 1, 1);
+    outside("out near", 0.0f, 0.0f, -0.5f, 1, 1);
+    outside("out far", 0.0f, 0.0f, 1.5f, 1, 1);
+    outside("out right, no draw", 1.5f, 0.0f, 0.5f, 0, 1);
+    outside("part right", 0.875f, 0.0f, 0.5f, 1, 1);
+    outside("part left, unclipped, no draw", -1.125f, 0.0f, 0.5f, 0, 2);
+}
+
 static void buffers(void) {
     DWORD desc[5] = {20, 1, 0, 1024, 0};
     say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
@@ -457,6 +523,7 @@ static void buffers(void) {
     statuses();
     loads();
     branches();
+    extents();
     say("release", (HRESULT)release(buffer));
     end_line();
 }
