@@ -1,6 +1,7 @@
 //! 論理の座標から装置の座標への写像: マッピングモード・伸幅・原点・世界の変換 (guest/gdixform.golden と kikizake の
 //! GDI.MAP・GDI.XFORM)。
 
+mod magnified;
 mod points;
 
 mod setting;
@@ -8,8 +9,6 @@ mod setting;
 mod kinds;
 
 pub use self::kinds::{Mode, Graphics, Side, Bits, Modify, Scaled};
-
-use std::num::NonZeroU32;
 
 use sake_save::Save;
 use sake_num::{Absent, Clamped, OrAbsent as _, Ratio};
@@ -185,21 +184,6 @@ impl Mapping {
             let axis = |viewport: i32, window: i32| i64::from(viewport).saturating_sub(i64::from(window));
             Point { x: axis(self.viewport_org.0, self.window_org.0), y: axis(self.viewport_org.1, self.window_org.1) }
         })
-    }
-
-    /// GM_COMPATIBLE の写像が、縦横同じ 2 以上の整数倍の拡大と平行移動だけなら、その倍率。どの論理の点も装置の画素の上に写り、CreatePen の
-    /// ペンは太さを倍率倍した装置のペンと同じ画素を引く (CI の Windows の guest/penmap.golden)。
-    ///
-    /// # 契約
-    /// - 後: `Some(k)` なら k は 2 以上で、点の差は k 倍になる @test(a_magnification_scales_every_difference)
-    #[must_use]
-    pub fn magnification(&self) -> Option<NonZeroU32> {
-        if self.graphics != Graphics::Compatible || self.world != IDENTITY || self.effective() != self.for_points() {
-            return None;
-        }
-        let axis = |viewport: i32, window: i32| if viewport.checked_rem(window)? == 0 { viewport.checked_div(window) } else { None };
-        let (across, down) = (axis(self.for_points().0, self.window_ext.0)?, axis(self.for_points().1, self.window_ext.1)?);
-        NonZeroU32::new(u32::try_from(across).ok()?).filter(|times| across == down && times.get() > 1)
     }
 
     /// 世界の変換が回転も傾けもしないか。
