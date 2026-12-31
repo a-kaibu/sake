@@ -165,7 +165,7 @@ struct Picker {
 }
 
 fn view_at(at: u32) -> View {
-    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], at + 5u);
+    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], at + 6u);
 }
 
 fn picker_at(at: u32) -> Picker {
@@ -427,6 +427,7 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
     if found.count == 0u {
         return made;
     }
+    let last_layer = f32(max(tables[view_place + 5u], 1u) - 1u);
     var lods = level;
     if !given {
         let width = f32(sheet_of(found, 0u).width);
@@ -451,7 +452,13 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
         lods = vec4<u32>(level_of(bitcast<u32>(larger)));
     }
     for (var lane = 0u; lane < 4u; lane++) {
-        let value = sample_one(found, picker, bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(lods[lane]));
+        // 枚の番号の座標を偶数丸めして枚の中に止め (NaN は 0)、その枚の段の表から読む。
+        let w = bitcast<f32>(at[2][lane]);
+        let number = (bitcast<u32>(w) & 0x7fffffffu) <= 0x7f800000u;
+        let layer = u32(clamp(round(select(0.0, w, number)), 0.0, last_layer));
+        var seen = found;
+        seen.levels = found.levels + layer * found.count * 4u;
+        let value = sample_one(seen, picker, bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(lods[lane]));
         for (var part = 0u; part < 4u; part++) {
             made[part][lane] = value[part];
         }
