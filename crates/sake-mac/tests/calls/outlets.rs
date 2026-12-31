@@ -25,7 +25,7 @@ fn unknown_calls_stop_with_their_number() {
     // 種類の違う呼び出し (Mach)
     let mut cpu = Cpu::new(0);
     cpu.set_reg(Reg::Rax, 0x100_001A);
-    let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default(), signals: &mut Default::default() }.call(&mut cpu);
+    let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default(), signals: &mut sake_mac::calls::Signals::default() }.call(&mut cpu);
     assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
 }
 
@@ -56,7 +56,7 @@ fn answers_reach_the_right_registers_and_outlets() {
         cpu.set_reg(Reg::Rax, number);
         cpu.set_reg(Reg::Rdi, 60);
         cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-        Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default(), signals: &mut Default::default() }.call(&mut cpu).unwrap();
+        Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, pending: &mut Pending::default(), signals: &mut sake_mac::calls::Signals::default() }.call(&mut cpu).unwrap();
         assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
     }
 }

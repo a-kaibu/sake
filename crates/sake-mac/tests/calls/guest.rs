@@ -130,7 +130,7 @@ impl Guest {
         }
 
         pub(crate) fn once(&mut self, cpu: &mut Cpu) -> Result<sake_mac::calls::Outcome, End> {
-            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut Default::default() }.call(cpu)
+            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut sake_mac::calls::Signals::default() }.call(cpu)
         }
 
         pub(crate) fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {

@@ -144,10 +144,10 @@ proptest! {
     #[test]
     fn the_frame_lies_below_without_overlap(rsp in 0x10_000u64..0x7FFF_FFFF_0000) {
         let at = layout(rsp, None);
-        prop_assert!(at.context + frame::CONTEXT_BYTES <= rsp - 128);
-        prop_assert_eq!(at.info + frame::INFO_BYTES, at.context);
-        prop_assert_eq!(at.machine + frame::MACHINE_BYTES, at.info);
-        prop_assert!(at.base + 16 <= at.machine);
+        prop_assert!(at.context.wrapping_add(frame::CONTEXT_BYTES) <= rsp.wrapping_sub(128));
+        prop_assert_eq!(at.info.wrapping_add(frame::INFO_BYTES), at.context);
+        prop_assert_eq!(at.machine.wrapping_add(frame::MACHINE_BYTES), at.info);
+        prop_assert!(at.base.wrapping_add(16) <= at.machine);
         prop_assert_eq!(at.base % 16, 8);
         prop_assert!(at.entry % 16 == 8);
     }

@@ -216,7 +216,7 @@ mod tests {
     proptest! {
         #[test]
         fn a_field_is_read_where_it_lies(bytes in proptest::collection::vec(any::<u8>(), 0..8), at in 0usize..10) {
-            let want: [u8; 4] = core::array::from_fn(|i| bytes.get(at + i).copied().unwrap_or(0));
+            let want: [u8; 4] = core::array::from_fn(|i| bytes.get(at.wrapping_add(i)).copied().unwrap_or(0));
             prop_assert_eq!(super::field::<4>(&bytes, at), want);
         }
 
