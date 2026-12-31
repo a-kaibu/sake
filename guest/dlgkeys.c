@@ -105,19 +105,21 @@ static void text(void) {
 
 static BOOL CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == 0x0110u) {
-        int i;
-        static const int ids[] = {100, 1, 2};
         dialog = hwnd;
-        for (i = 0; i < 3; i++) {
-            int at = ids[i] == 100 ? 0 : ids[i];
-            old_proc[at] = (void *)SetWindowLongA(GetDlgItem(hwnd, ids[i]), -4, (LONG)watch);
-        }
         SetTimer(hwnd, 1, 30, NULL);
         return TRUE;
     }
     if (message == 0x0113u) {
         HWND focus = GetFocus();
         DWORD vk;
+        /* 見せ終えた後から書く (最初のフォーカスの置き方は問わない)。 */
+        if (old_proc[0] == NULL) {
+            static const int ids[] = {100, 1, 2};
+            int i;
+            for (i = 0; i < 3; i++) {
+                old_proc[ids[i] == 100 ? 0 : ids[i]] = (void *)SetWindowLongA(GetDlgItem(hwnd, ids[i]), -4, (LONG)watch);
+            }
+        }
         if (step >= (int)(sizeof KEYS_SENT / sizeof KEYS_SENT[0])) {
             return TRUE;
         }
@@ -154,11 +156,13 @@ static BOOL CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 
 /* 項目は { 様式, 拡張の様式 0, x, y, cx, cy, id, 0xffff, クラス, 文字, 追加 0 }。 */
 #define ITEM(style, y, id, class_) (WORD)((style) & 0xffff), (WORD)((style) >> 16), 0, 0, 4, y, 60, 14, id, 0xffff, class_, 'x', 0, 0
+/* 文字の無い項目 (末尾の一語で次の項目を 4 バイトの境界にそろえる)。 */
+#define BARE(style, y, id, class_) (WORD)((style) & 0xffff), (WORD)((style) >> 16), 0, 0, 4, y, 60, 14, id, 0xffff, class_, 0, 0, 0
 
 /* システムの書体 (DS_SETFONT の無い) の DS_MODALFRAME の箱に、Edit と二つの押しボタン。 */
 _Alignas(4) static WORD box[] = {
     0x0080, 0x80c8, 0, 0, 3, 0, 0, 120, 70, 0, 0, 0,
-    ITEM(0x50810080u, 4, 100, 0x81), ITEM(0x50010001u, 24, 1, 0x80), ITEM(0x50010000u, 44, 2, 0x80),
+    BARE(0x50810080u, 4, 100, 0x81), ITEM(0x50010001u, 24, 1, 0x80), ITEM(0x50010000u, 44, 2, 0x80),
 };
 
 void entry(void) {

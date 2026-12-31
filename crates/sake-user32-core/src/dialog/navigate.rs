@@ -191,7 +191,7 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             if code & DLGC_UNDEFPUSHBUTTON != 0 {
                 acts.push(tell(shift.to, BM_SETSTYLE, DEFAULT, 1));
             } else {
-                acts.extend(asked(shift.dialog, DM_GETDEFID, 0, 0, Follow::Settled));
+                acts.extend(asked(shift.dialog, DM_GETDEFID, 0, 0, Follow::Former(shift.dialog)));
             }
             Ok(acts)
         }
@@ -205,6 +205,11 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             }
             Ok(Vec::new())
         }
+        Follow::Former(dialog) => {
+            let Some(button) = default_id(answer)?.and_then(|id| child_by_id(state.windows(), dialog, id)) else { return Ok(Vec::new()) };
+            Ok(asked(button, WM_GETDLGCODE, 0, 0, Follow::Regain(button)).to_vec())
+        }
+        Follow::Regain(button) => Ok(if answer & DLGC_UNDEFPUSHBUTTON != 0 { vec![tell(button, BM_SETSTYLE, DEFAULT, 1)] } else { Vec::new() }),
         Follow::Settled => {
             if answer != 0 {
                 return Err(refused(User32Case::DialogDefaultId));

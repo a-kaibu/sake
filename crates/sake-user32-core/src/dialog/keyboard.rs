@@ -156,6 +156,10 @@ pub enum Follow {
     Typed,
     /// 移した後の DM_GETDEFID の答え。
     Settled,
+    /// 押しボタンでない所へ移した後の、ダイアログの DM_GETDEFID の答え。
+    Former(Hwnd),
+    /// DM_GETDEFID の番号の押しボタンの符号。
+    Regain(Hwnd),
     /// 一行の Edit への文字の宛先の、文字を渡した符号。
     Lettered(Input),
     /// DM_SETDEFID の移す先の符号。
