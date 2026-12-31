@@ -1,12 +1,12 @@
 # sake の進み具合
 
-ソースから `sake-progress` が数えた。手で直さない。版: 2026-12-30T01:20 (UTC) の 9aaccbca。
+ソースから `sake-progress` が数えた。手で直さない。版: 2026-12-31T01:10 (UTC) の cb4585da。
 
 | 全体 | 数 | 分母 | 割合 | |
 |---|---:|---:|---:|---|
-| Windows の関数 (32 ビット) | 3082 | 14783 | 20% | `████░░░░░░░░░░░░░░░░` |
-| 同じく x64 から呼べる | 911 | 14783 | 6% | `█░░░░░░░░░░░░░░░░░░░` |
-| COM の方法 | 3619 | 4329 | 83% | `████████████████░░░░` |
+| Windows の関数 (32 ビット) | 3084 | 14783 | 20% | `████░░░░░░░░░░░░░░░░` |
+| 同じく x64 から呼べる | 1389 | 14783 | 9% | `█░░░░░░░░░░░░░░░░░░░` |
+| COM の方法 | 3649 | 4358 | 83% | `████████████████░░░░` |
 
 ## Windows の関数
 
@@ -14,69 +14,69 @@
 
 | DLL | 実装 | 公開 | 割合 | | x64 からも呼べる |
 |---|---:|---:|---:|---|---:|
-| ntdll | 5 | 2540 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 4 |
-| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 236 |
-| user32 | 470 | 1034 | 45% | `█████████░░░░░░░░░░░` | 259 |
-| gdi32 | 264 | 993 | 26% | `█████░░░░░░░░░░░░░░░` | 118 |
+| ntdll | 5 | 2540 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 5 |
+| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 258 |
+| user32 | 470 | 1034 | 45% | `█████████░░░░░░░░░░░` | 341 |
+| gdi32 | 264 | 993 | 26% | `█████░░░░░░░░░░░░░░░` | 125 |
 | advapi32 | 174 | 851 | 20% | `████░░░░░░░░░░░░░░░░` | 174 |
 | gdiplus | 316 | 630 | 50% | `██████████░░░░░░░░░░` | 0 |
-| rpcrt4 | 11 | 570 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| rpcrt4 | 11 | 570 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 11 |
 | ole32 | 37 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 18 |
-| shell32 | 33 | 479 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 23 |
-| combase | 2 | 410 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| shell32 | 34 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 31 |
+| combase | 2 | 410 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
 | oleaut32 | 54 | 409 | 13% | `██░░░░░░░░░░░░░░░░░░` | 8 |
-| shlwapi | 84 | 380 | 22% | `████░░░░░░░░░░░░░░░░` | 16 |
+| shlwapi | 84 | 380 | 22% | `████░░░░░░░░░░░░░░░░` | 83 |
 | opengl32 | 326 | 368 | 88% | `█████████████████░░░` | 0 |
-| dnsapi | 14 | 351 | 3% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| dnsapi | 14 | 351 | 3% | `░░░░░░░░░░░░░░░░░░░░` | 14 |
 | d3dx9_35 | 129 | 334 | 38% | `███████░░░░░░░░░░░░░` | 0 |
 | crypt32 | 14 | 310 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 14 |
-| wininet | 20 | 299 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 0 |
-| kernel.appcore | 2 | 266 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
-| winmm | 63 | 192 | 32% | `██████░░░░░░░░░░░░░░` | 0 |
-| ws2_32 | 30 | 181 | 16% | `███░░░░░░░░░░░░░░░░░` | 0 |
-| imagehlp | 9 | 167 | 5% | `█░░░░░░░░░░░░░░░░░░░` | 6 |
+| wininet | 20 | 299 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 20 |
+| kernel.appcore | 2 | 266 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
+| winmm | 64 | 192 | 33% | `██████░░░░░░░░░░░░░░` | 64 |
+| ws2_32 | 30 | 181 | 16% | `███░░░░░░░░░░░░░░░░░` | 30 |
+| imagehlp | 9 | 167 | 5% | `█░░░░░░░░░░░░░░░░░░░` | 9 |
 | wintrust | 1 | 165 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
-| ncrypt | 22 | 162 | 13% | `██░░░░░░░░░░░░░░░░░░` | 0 |
-| imm32 | 9 | 137 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
-| comctl32 | 36 | 118 | 30% | `██████░░░░░░░░░░░░░░` | 12 |
+| ncrypt | 22 | 162 | 13% | `██░░░░░░░░░░░░░░░░░░` | 22 |
+| imm32 | 9 | 137 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 9 |
+| comctl32 | 36 | 118 | 30% | `██████░░░░░░░░░░░░░░` | 25 |
 | windowscodecs | 107 | 117 | 91% | `██████████████████░░` | 0 |
-| shcore | 1 | 97 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| winhttp | 1 | 91 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
+| shcore | 1 | 97 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
+| winhttp | 1 | 91 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
 | mpr | 2 | 85 | 2% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
-| uxtheme | 17 | 85 | 20% | `████░░░░░░░░░░░░░░░░` | 4 |
-| wtsapi32 | 10 | 76 | 13% | `██░░░░░░░░░░░░░░░░░░` | 0 |
-| bcrypt | 15 | 60 | 25% | `█████░░░░░░░░░░░░░░░` | 7 |
+| uxtheme | 17 | 85 | 20% | `████░░░░░░░░░░░░░░░░` | 17 |
+| wtsapi32 | 10 | 76 | 13% | `██░░░░░░░░░░░░░░░░░░` | 10 |
+| bcrypt | 15 | 60 | 25% | `█████░░░░░░░░░░░░░░░` | 15 |
 | glu32 | 23 | 52 | 44% | `████████░░░░░░░░░░░░` | 0 |
 | d3d11 | 2 | 51 | 3% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| hid | 1 | 47 | 2% | `░░░░░░░░░░░░░░░░░░░░` | 0 |
-| msvfw32 | 3 | 47 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 0 |
+| hid | 1 | 47 | 2% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
+| msvfw32 | 3 | 47 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 3 |
 | dwmapi | 2 | 44 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
 | msacm32 | 21 | 44 | 47% | `█████████░░░░░░░░░░░` | 0 |
-| usp10 | 22 | 44 | 50% | `██████████░░░░░░░░░░` | 0 |
+| usp10 | 22 | 44 | 50% | `██████████░░░░░░░░░░` | 22 |
 | d3dcompiler_47 | 16 | 29 | 55% | `███████████░░░░░░░░░` | 0 |
-| comdlg32 | 2 | 28 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 0 |
-| psapi | 2 | 27 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 0 |
-| cabinet | 4 | 26 | 15% | `███░░░░░░░░░░░░░░░░░` | 0 |
+| comdlg32 | 2 | 28 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
+| psapi | 2 | 27 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
+| cabinet | 4 | 26 | 15% | `███░░░░░░░░░░░░░░░░░` | 4 |
 | ddraw | 8 | 22 | 36% | `███████░░░░░░░░░░░░░` | 0 |
-| avrt | 2 | 20 | 10% | `██░░░░░░░░░░░░░░░░░░` | 0 |
+| avrt | 2 | 20 | 10% | `██░░░░░░░░░░░░░░░░░░` | 2 |
 | dxgi | 2 | 20 | 10% | `██░░░░░░░░░░░░░░░░░░` | 0 |
 | d3d12 | 8 | 18 | 44% | `████████░░░░░░░░░░░░` | 0 |
 | d3d9 | 10 | 17 | 58% | `███████████░░░░░░░░░` | 0 |
-| version | 8 | 17 | 47% | `█████████░░░░░░░░░░░` | 1 |
-| msdmo | 6 | 15 | 40% | `████████░░░░░░░░░░░░` | 0 |
+| version | 8 | 17 | 47% | `█████████░░░░░░░░░░░` | 8 |
+| msdmo | 6 | 15 | 40% | `████████░░░░░░░░░░░░` | 6 |
 | d2d1 | 11 | 13 | 84% | `████████████████░░░░` | 1 |
 | dsound | 3 | 12 | 25% | `█████░░░░░░░░░░░░░░░` | 0 |
 | bcryptprimitives | 1 | 11 | 9% | `█░░░░░░░░░░░░░░░░░░░` | 1 |
 | xaudio2_8 | 5 | 11 | 45% | `█████████░░░░░░░░░░░` | 0 |
 | xaudio2_9 | 5 | 10 | 50% | `██████████░░░░░░░░░░` | 0 |
-| xinput1_3 | 7 | 8 | 87% | `█████████████████░░░` | 0 |
-| xinput1_4 | 7 | 8 | 87% | `█████████████████░░░` | 0 |
+| xinput1_3 | 7 | 8 | 87% | `█████████████████░░░` | 7 |
+| xinput1_4 | 7 | 8 | 87% | `█████████████████░░░` | 7 |
 | dinput | 2 | 7 | 28% | `█████░░░░░░░░░░░░░░░` | 0 |
-| sfc | 1 | 7 | 14% | `██░░░░░░░░░░░░░░░░░░` | 0 |
+| sfc | 1 | 7 | 14% | `██░░░░░░░░░░░░░░░░░░` | 1 |
 | dinput8 | 1 | 6 | 16% | `███░░░░░░░░░░░░░░░░░` | 0 |
 | d3d8 | 1 | 5 | 20% | `████░░░░░░░░░░░░░░░░` | 0 |
-| msimg32 | 3 | 5 | 60% | `████████████░░░░░░░░` | 0 |
-| xinput9_1_0 | 4 | 5 | 80% | `████████████████░░░░` | 0 |
+| msimg32 | 3 | 5 | 60% | `████████████░░░░░░░░` | 3 |
+| xinput9_1_0 | 4 | 5 | 80% | `████████████████░░░░` | 4 |
 | x3daudio1_7 | 2 | 2 | 100% | `████████████████████` | 0 |
 | dwrite | 1 | 1 | 100% | `████████████████████` | 1 |
 
@@ -88,7 +88,7 @@
 
 | DLL | インターフェイス | 中身あり | 中身が無い | 割合 | |
 |---|---:|---:|---:|---:|---|
-| d2d1 | 25 | 458 | 164 | 73% | `██████████████░░░░░░` |
+| d2d1 | 26 | 477 | 163 | 74% | `██████████████░░░░░░` |
 | d3d11 | 48 | 710 | 14 | 98% | `███████████████████░` |
 | d3d12 | 12 | 43 | 108 | 28% | `█████░░░░░░░░░░░░░░░` |
 | d3d8 | 10 | 225 | 0 | 100% | `████████████████████` |
@@ -104,7 +104,7 @@
 | ole32 | 7 | 44 | 66 | 40% | `████████░░░░░░░░░░░░` |
 | oleaut32 | 1 | 6 | 11 | 35% | `███████░░░░░░░░░░░░░` |
 | quartz | 5 | 28 | 36 | 43% | `████████░░░░░░░░░░░░` |
-| shell32 | 2 | 11 | 0 | 100% | `████████████████████` |
+| shell32 | 4 | 22 | 0 | 100% | `████████████████████` |
 | shlwapi | 1 | 14 | 0 | 100% | `████████████████████` |
 | windowscodecs | 17 | 186 | 28 | 86% | `█████████████████░░░` |
 | winmm | 8 | 49 | 6 | 89% | `█████████████████░░░` |
@@ -137,7 +137,7 @@
 | ID2D1HwndRenderTarget (d2d1) | 56 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask |
 | ID2D1BitmapRenderTarget (d2d1) | 53 | CreateSharedBitmap, CreateBitmapBrush, CreateMesh, FillMesh, FillOpacityMask |
 | ID2D1Bitmap (d2d1) | 13 | GetColorContext, Map, Unmap |
-| ID2D1DeviceContext (d2d1) | 73 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask, CreateColorContext, CreateColorContextFromFilename, CreateColorContextFromWicColorContext, CreateEffect, CreateImageBrush, CreateCommandList, GetImageLocalBounds, GetImageWorldBounds, GetGlyphRunWorldBounds, DrawGdiMetafile, InvalidateEffectInputRectangle, GetEffectInvalidRectangleCount, GetEffectInvalidRectangles, GetEffectRequiredInputRectangles, FillOpacityMask, CreateFilledGeometryRealization, CreateStrokedGeometryRealization, DrawGeometryRealization, CreateInk, CreateInkStyle, CreateGradientMesh, CreateImageSourceFromWic, CreateLookupTable3D, CreateImageSourceFromDxgi, GetGradientMeshWorldBounds, DrawInk, DrawGradientMesh, DrawGdiMetafile1, CreateTransformedImageSource, CreateSpriteBatch, DrawSpriteBatch, CreateSvgGlyphStyle, DrawText1, DrawTextLayout1, DrawColorBitmapGlyphRun, DrawSvgGlyphRun, GetColorBitmapGlyphImage, GetSvgGlyphImage, CreateSvgDocument, DrawSvgDocument, CreateColorContextFromDxgiColorSpace, CreateColorContextFromSimpleColorProfile, BlendImage, GetPaintFeatureLevel, DrawPaintGlyphRun, DrawGlyphRunWithColorSupport |
+| ID2D1DeviceContext (d2d1) | 74 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask, CreateColorContext, CreateColorContextFromFilename, CreateColorContextFromWicColorContext, CreateEffect, CreateCommandList, GetImageLocalBounds, GetImageWorldBounds, GetGlyphRunWorldBounds, DrawGdiMetafile, InvalidateEffectInputRectangle, GetEffectInvalidRectangleCount, GetEffectInvalidRectangles, GetEffectRequiredInputRectangles, FillOpacityMask, CreateFilledGeometryRealization, CreateStrokedGeometryRealization, DrawGeometryRealization, CreateInk, CreateInkStyle, CreateGradientMesh, CreateImageSourceFromWic, CreateLookupTable3D, CreateImageSourceFromDxgi, GetGradientMeshWorldBounds, DrawInk, DrawGradientMesh, DrawGdiMetafile1, CreateTransformedImageSource, CreateSpriteBatch, DrawSpriteBatch, CreateSvgGlyphStyle, DrawText1, DrawTextLayout1, DrawColorBitmapGlyphRun, DrawSvgGlyphRun, GetColorBitmapGlyphImage, GetSvgGlyphImage, CreateSvgDocument, DrawSvgDocument, CreateColorContextFromDxgiColorSpace, CreateColorContextFromSimpleColorProfile, BlendImage, GetPaintFeatureLevel, DrawPaintGlyphRun, DrawGlyphRunWithColorSupport |
 | ID2D1GdiInteropRenderTarget (d2d1) | 3 | GetDC, ReleaseDC |
 | ID2D1Device (d2d1) | 19 | CreatePrintControl, FlushDeviceContexts, GetDxgiDevice |
 | ID3D11Device3 (d3d11) | 61 | CreateGeometryShaderWithStreamOutput, OpenSharedResource1, OpenSharedResourceByName, GetResourceTiling |
@@ -232,107 +232,124 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 | 負債 | 始め | 今 |
 |---|---:|---:|
-| 状態に触る側に残る計算 | 4172 | 372 |
-| 失敗を隠しうる所 | 261 | 34 |
+| 状態に触る側に残る計算 | 4172 | 120 |
+| 失敗を隠しうる所 | 261 | 0 |
 | 試験も証明も無い pub fn | 1138 | 0 |
-| 取り違えやすい引数の pub fn | 398 | 30 |
-| Flux の検査を外した所 | 0 | 16 |
-| 300 行を超えるファイル | 929 | 289 |
-| 扱わない使い方の種類 | 2337 | 2648 |
-| 断る所 | 4112 | 4539 |
-| 純粋な側の割合 (%) | 48 | 61 |
+| 取り違えやすい引数の pub fn | 398 | 0 |
+| Flux の検査を外した所 | 0 | 15 |
+| 300 行を超えるファイル | 929 | 110 |
+| 扱わない使い方の種類 | 2337 | 2694 |
+| 断る所 | 4112 | 2443 |
+| 純粋な側の割合 (%) | 48 | 76 |
 
-製品のコードは 527923 行 (空行・コメント・試験・証明・開発の道具を除く)。
+製品のコードは 562313 行 (空行・コメント・試験・証明・開発の道具を除く)。
 
 ```mermaid
 pie showData
   title 製品のコードの置き場 (行)
-  "純粋 (状態を引数で受ける)" : 324094
-  "ゲストの状態に触る" : 199277
-  "ホストに触る" : 4552
+  "純粋 (状態を引数で受ける)" : 431134
+  "ゲストの状態に触る" : 126964
+  "ホストに触る" : 4215
 ```
 
 ```mermaid
 xychart-beta
   title "純粋な側の割合 (%)"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01"]
   y-axis "数"
-  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61]
+  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76]
 ```
 
 ```mermaid
 xychart-beta
   title "状態に触る側に残る計算"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01"]
   y-axis "数"
-  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372]
+  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120]
 ```
 
 ```mermaid
 xychart-beta
   title "失敗を隠しうる所"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01"]
   y-axis "数"
-  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34]
+  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "300 行を超えるファイル"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01"]
   y-axis "数"
-  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289]
+  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110]
 ```
 
 <details><summary>crate ごとの扱わない使い方</summary>
 
 | crate | 理由の種類 | 断る所 |
 |---|---:|---:|
-| sake-user32 | 37 | 1140 |
-| sake-kernel32 | 79 | 481 |
-| sake-gdi32 | 0 | 452 |
-| sake-dxgi | 94 | 275 |
-| sake-services | 111 | 258 |
-| sake-advapi32 | 108 | 233 |
-| sake-winmm | 102 | 191 |
-| sake-d3d9 | 64 | 184 |
-| sake-comctl32 | 49 | 174 |
-| sake-ddraw | 70 | 167 |
-| sake-gdiplus | 69 | 124 |
-| sake-d3d12 | 65 | 115 |
-| sake-windowscodecs | 0 | 98 |
-| sake-display | 46 | 95 |
-| sake-ole32 | 0 | 82 |
-| sake | 5 | 70 |
-| sake-shlwapi | 23 | 59 |
-| sake-dwrite | 0 | 58 |
-| sake-oleaut32 | 62 | 53 |
-| sake-dsound | 25 | 48 |
-| sake-media | 41 | 47 |
-| sake-input | 21 | 46 |
-| sake-msacm32 | 16 | 41 |
-| sake-opengl32 | 18 | 20 |
-| sake-quartz | 18 | 19 |
-| sake-wow | 0 | 9 |
-| sake-advapi32-core | 16 | 0 |
-| sake-crypt32-core | 2 | 0 |
+| sake-user32 | 11 | 939 |
+| sake-kernel32 | 79 | 253 |
+| sake-gdi32 | 0 | 243 |
+| sake-services | 65 | 187 |
+| sake-advapi32 | 75 | 186 |
+| sake-ddraw | 0 | 110 |
+| sake-winmm | 54 | 108 |
+| sake-display | 31 | 75 |
+| sake-windowscodecs | 0 | 70 |
+| sake | 0 | 65 |
+| sake-dxgi | 16 | 52 |
+| sake-input | 14 | 36 |
+| sake-media | 23 | 27 |
+| sake-quartz | 0 | 17 |
+| sake-ole32 | 0 | 12 |
+| sake-comctl32 | 0 | 10 |
+| sake-dsound | 0 | 10 |
+| sake-msacm32 | 0 | 10 |
+| sake-dwrite | 0 | 8 |
+| sake-wow | 0 | 8 |
+| sake-d3d9 | 0 | 7 |
+| sake-gdiplus | 0 | 7 |
+| sake-d3d12 | 0 | 3 |
+| sake-advapi32-core | 48 | 0 |
+| sake-cabinet-core | 4 | 0 |
+| sake-comctl32-core | 61 | 0 |
+| sake-comdlg32-core | 5 | 0 |
+| sake-crypt32-core | 14 | 0 |
 | sake-d2d1-core | 29 | 0 |
-| sake-d3d9-core | 31 | 0 |
-| sake-d3dx9-core | 25 | 0 |
+| sake-d3d11-core | 81 | 0 |
+| sake-d3d12-core | 37 | 0 |
+| sake-d3d9-core | 95 | 0 |
+| sake-d3dx9-core | 53 | 0 |
+| sake-ddraw-core | 70 | 0 |
 | sake-dnsapi-core | 11 | 0 |
-| sake-dwrite-core | 24 | 0 |
+| sake-dsound-core | 25 | 0 |
+| sake-dwrite-core | 25 | 0 |
 | sake-gdi32-core | 209 | 0 |
-| sake-kernel32-core | 390 | 0 |
+| sake-gdiplus-core | 69 | 0 |
+| sake-gl | 19 | 0 |
+| sake-imagehlp-core | 14 | 0 |
+| sake-imm32-core | 7 | 0 |
+| sake-kernel32-core | 391 | 0 |
+| sake-media-core | 15 | 0 |
 | sake-mpr-core | 1 | 0 |
-| sake-ole32-core | 53 | 0 |
+| sake-msacm32-core | 16 | 0 |
+| sake-net-core | 25 | 0 |
+| sake-ole32-core | 54 | 0 |
+| sake-oleaut32-core | 63 | 0 |
+| sake-quartz-core | 18 | 0 |
 | sake-rpcrt4-core | 3 | 0 |
 | sake-shell32-core | 3 | 0 |
-| sake-user32-core | 642 | 0 |
+| sake-shlwapi-core | 23 | 0 |
+| sake-user32-core | 668 | 0 |
+| sake-uxtheme-core | 10 | 0 |
 | sake-version-core | 20 | 0 |
-| sake-win16-core | 9 | 0 |
+| sake-win16-core | 8 | 0 |
+| sake-winapi | 5 | 0 |
 | sake-windowscodecs-core | 28 | 0 |
-| sake-wininet-core | 20 | 0 |
-| sake-winmm-core | 1 | 0 |
+| sake-wininet-core | 19 | 0 |
+| sake-winmm-core | 69 | 0 |
 | sake-wtsapi32-core | 8 | 0 |
+| sake-xaudio2-core | 3 | 0 |
 
 </details>
