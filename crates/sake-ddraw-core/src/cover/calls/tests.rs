@@ -43,4 +43,13 @@ proptest! {
         prop_assert_eq!(answer.value, result);
         prop_assert_eq!(answer.error.is_some(), moved);
     }
+
+    #[test]
+    fn ddraw_a_shifted_switch_remembers_that_it_moved(moved in any::<bool>()) {
+        let covering = Covering::new(None, Vec::new(), 0, Initial::Keep);
+        let Ok(Step::Done(answer)) = covering.clone().resumed(Told::Shifted(moved), |covering| covering) else { return Err(TestCaseError::fail("終わらない")) };
+        prop_assert_eq!(answer.error.is_some(), moved);
+        let looked = Told::Looked(Looked { screen: SCREEN, window: moved, fits: moved });
+        prop_assert!(covering.resumed(looked, |covering| covering).is_err());
+    }
 }

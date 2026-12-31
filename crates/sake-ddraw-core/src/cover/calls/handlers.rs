@@ -1,6 +1,9 @@
 //! SetCooperativeLevel・SetDisplayMode・RestoreDisplayMode。
 
+use core::marker::PhantomData;
+
 use sake_winapi::args::{ComObject, Flags, Hwnd, Number};
+use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::Halt;
 
 use super::{Check, Covering, Initial, Looked, Switch, Switching};
@@ -128,34 +131,41 @@ fn switch_mode(mut state: Surfaces<'_>, (this, width, height, bpp): (u32, u32, u
     Ok(Covering::new(window.filter(|_| exclusive), rest, DD_OK, initial))
 }
 
-/// IDirectDraw2 からの SetDisplayMode。
-///
-/// # 契約
-/// - 後: 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows)
-pub struct Mode;
+/// SetDisplayMode の引数の組。
+pub trait ModeArgs: PortableArgs {
+    /// インターフェイス・幅・高さ・深さと、リフレッシュレート・旗。
+    fn parts(self) -> (ComObject, (u32, u32, u32), (Number, Flags));
+}
 
-impl Switching for Mode {
-    type Args = (ComObject, Number, Number, Number, Number, Flags);
-    type Kept = (u32, u32, u32, u32);
-
-    fn check(state: Surfaces<'_>, (this, width, height, bpp, refresh, flags): Self::Args) -> Result<Check<Self::Kept>, Halt> {
-        check_mode(&state, this, (width.0, height.0, bpp.0), (refresh, flags))
-    }
-
-    fn switch(state: Surfaces<'_>, kept: Self::Kept, looked: Looked, freed: &mut Vec<Free>) -> Result<Covering, Halt> {
-        switch_mode(state, kept, looked, freed)
+/// IDirectDraw2 からの引数。
+impl ModeArgs for (ComObject, Number, Number, Number, Number, Flags) {
+    fn parts(self) -> (ComObject, (u32, u32, u32), (Number, Flags)) {
+        let (this, width, height, bpp, refresh, flags) = self;
+        (this, (width.0, height.0, bpp.0), (refresh, flags))
     }
 }
 
-/// IDirectDraw の SetDisplayMode。リフレッシュレートと旗を受け取らない。
-pub struct ModeFirst;
+/// IDirectDraw の引数。リフレッシュレートと旗を受け取らない。
+impl ModeArgs for (ComObject, Number, Number, Number) {
+    fn parts(self) -> (ComObject, (u32, u32, u32), (Number, Flags)) {
+        let (this, width, height, bpp) = self;
+        (this, (width.0, height.0, bpp.0), (Number(0), Flags(0)))
+    }
+}
 
-impl Switching for ModeFirst {
-    type Args = (ComObject, Number, Number, Number);
+/// SetDisplayMode。
+///
+/// # 契約
+/// - 後: 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows) @test(sake::guests ddlegacy::the_default_host_matches_windows)
+pub struct Mode<A>(PhantomData<A>);
+
+impl<A: ModeArgs> Switching for Mode<A> {
+    type Args = A;
     type Kept = (u32, u32, u32, u32);
 
-    fn check(state: Surfaces<'_>, (this, width, height, bpp): Self::Args) -> Result<Check<Self::Kept>, Halt> {
-        check_mode(&state, this, (width.0, height.0, bpp.0), (Number(0), Flags(0)))
+    fn check(state: Surfaces<'_>, args: A) -> Result<Check<Self::Kept>, Halt> {
+        let (this, mode, rest) = args.parts();
+        check_mode(&state, this, mode, rest)
     }
 
     fn switch(state: Surfaces<'_>, kept: Self::Kept, looked: Looked, freed: &mut Vec<Free>) -> Result<Covering, Halt> {
@@ -188,8 +198,8 @@ impl Switching for Restore {
 /// SetCooperativeLevel の行。
 pub type SetCooperativeLevel = Switch<Cooperative>;
 /// SetDisplayMode の行。
-pub type SetDisplayMode = Switch<Mode>;
+pub type SetDisplayMode = Switch<Mode<(ComObject, Number, Number, Number, Number, Flags)>>;
 /// IDirectDraw::SetDisplayMode の行。
-pub type SetDisplayModeFirst = Switch<ModeFirst>;
+pub type SetDisplayModeFirst = Switch<Mode<(ComObject, Number, Number, Number)>>;
 /// RestoreDisplayMode の行。
 pub type RestoreDisplayMode = Switch<Restore>;
