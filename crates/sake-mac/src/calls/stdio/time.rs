@@ -16,6 +16,10 @@ const UNIVERSAL: &[u8] = b"UTC\0";
 /// `errno` の EOVERFLOW。
 const OVERFLOW: u8 = 84;
 
+/// 実行を始めたときに、機械が起動してから経っていた時間 (ナノ秒)。`mach_absolute_time` は起動からの時間で、始めた所でも 0 に
+/// ならない。
+const BOOTED: u64 = 60_000_000_000;
+
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// 今の時刻。
     pub(in crate::calls) fn moment(&mut self) -> Moment {
@@ -29,6 +33,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             self.store(at, &seconds.to_le_bytes())?;
         }
         Ok(seconds)
+    }
+
+    /// `mach_absolute_time()`
+    pub(super) fn uptime(&mut self) -> u64 {
+        BOOTED.saturating_add(self.host.now().nanos())
+    }
+
+    /// `mach_timebase_info(info)`: x86-64 の macOS の `mach_absolute_time` はナノ秒なので、分子も分母も 1 (記録
+    /// `guest/mac/golden/appkit-loop.stdout`)。
+    pub(super) fn timebase(&mut self, at: u64) -> Result<u64, Stop> {
+        self.store(at, &[1_u32.to_le_bytes(), 1_u32.to_le_bytes()].concat())?;
+        Ok(0)
     }
 
     /// `gettimeofday(timeval, timezone)`

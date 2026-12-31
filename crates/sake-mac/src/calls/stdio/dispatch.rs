@@ -108,6 +108,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(0)
             }
             Function::Syslog => self.logged(cpu, first, second),
+            Function::MachAbsoluteTime => Ok(self.uptime()),
+            Function::MachTimebase => self.timebase(first),
             Function::Snprintf => self.formatted_into(cpu, first, second, third, &[Reg::R10, Reg::R8, Reg::R9]),
             Function::Vsnprintf => self.listed_into(first, second, third, fourth),
             Function::Setlocale => self.set_locale(first, second),
