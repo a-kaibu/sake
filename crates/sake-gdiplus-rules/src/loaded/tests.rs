@@ -54,7 +54,7 @@ proptest! {
         let close = drawn.is_some_and(|[width, _]| (f64::from(f32::from_bits(width.bits())) - f64::from(side) * 96.0 / dots).abs() <= f64::from(side) * 96.0 / dots * 1e-6);
         prop_assert!(close);
         prop_assert_eq!(Resolution::Unmeasured.drawn_size(pixels), None);
-        let dots = Resolution::Dots([Real::of(192.0).bits(); 2]).drawn_size(pixels);
-        prop_assert_eq!(dots, Some([Real::of(0.5) * Real::from_int(side.cast_signed()); 2]));
+        let dots = Resolution::Dots([sake_vector::real::Real::of(192.0).bits(); 2]).drawn_size(pixels);
+        prop_assert_eq!(dots, Some([sake_vector::real::Real::of(0.5) * sake_vector::real::Real::from_int(side.cast_signed()); 2]));
     }
 }
