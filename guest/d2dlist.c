@@ -66,7 +66,7 @@ static void measure(void) {
     red = solid(context, 1.0f, 0.0f, 0.0f, 1.0f);
     green = solid(context, 0.0f, 1.0f, 0.0f, 0.5f);
     blue = solid(context, 0.0f, 0.0f, 1.0f, 0.75f);
-    dark = solid(context, 1.0f, 0.0f, 0.0f, 0.5f);
+    dark = solid(context, 0.5f, 0.0f, 0.0f, 0.5f);
     SLOT(CALL1, context, CONTEXT_GET_TARGET)(context, (DWORD)&screen);
 
     under();
