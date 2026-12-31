@@ -13,12 +13,12 @@ fn measured(name: &str) -> Table {
 #[test]
 fn pass_and_sampler_states_keep_their_order_and_sources() {
     let table = measured("PASS_STATES");
-    let states = table.techniques.first().and_then(|technique| technique.passes.first()).map(|pass| pass.states.clone()).unwrap_or_default();
+    let states = table.techniques.first().and_then(|technique| technique.passes.first()).map_or_else(Vec::new, |pass| pass.states.clone());
     let operations: Vec<u32> = states.iter().map(|state| state.operation).collect();
     assert_eq!(operations, [0, 1, 13, 6, 7, 18, 16, 9, 27, 73, 178, 164, 103, 105, 116, 166, 112]);
     let expressions: Vec<u32> = states.iter().filter(|state| matches!(state.source, Source::Expression(_))).map(|state| state.operation).collect();
     assert_eq!(expressions, [18, 9, 27]);
     let sampler = table.parameters.iter().find(|parameter| !parameter.states.is_empty());
-    let sampled: Vec<u32> = sampler.map(|parameter| parameter.states.iter().map(|state| state.operation).collect()).unwrap_or_default();
+    let sampled: Vec<u32> = sampler.map_or_else(Vec::new, |parameter| parameter.states.iter().map(|state| state.operation).collect());
     assert_eq!(sampled, [164, 170, 169, 165, 174, 168, 172]);
 }
