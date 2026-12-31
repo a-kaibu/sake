@@ -46,8 +46,11 @@ static BITMAPINFO256 info;
 static HDC dc;
 static DWORD *pixels;
 
+/* 白黒の装置のビットマップは灰色でない色を置けないので、ほかの色の画素を境の色にする。 */
+static int mono;
+
 static COLORREF colour_of(char c) {
-    return c == '#' ? EDGE : c == 'o' ? OTHER : GROUND;
+    return c == '#' ? EDGE : c == 'o' ? (mono ? EDGE : OTHER) : GROUND;
 }
 
 static void reset(void) {
@@ -256,8 +259,10 @@ void entry(void) {
 
     /* 装置のビットマップ。 */
     SelectObject(dc, CreateBitmap(WIDE, TALL, 1, 1, NULL));
+    mono = 1;
     flood("device.mono", 2, 2, EDGE, BORDER);
     flood("device.mono.red", 0, 0, OTHER, SURFACE);
+    mono = 0;
     SelectObject(dc, CreateCompatibleBitmap(GetDC(NULL), WIDE, TALL));
     flood("device.screen", 2, 2, EDGE, BORDER);
     flood("device.screen.surface", 8, 2, OTHER, SURFACE);

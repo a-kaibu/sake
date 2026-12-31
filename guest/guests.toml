@@ -16595,3 +16595,9 @@ name = "floodfill"
 about = "FloodFill と ExtFloodFill の塗る範囲と断り方 (`guest/floodfill.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "hatchmode"
+about = "透明の背景で網かけのブラシが図形の中の線の間の画素を残すか (`guest/hatchmode.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
