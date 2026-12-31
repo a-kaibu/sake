@@ -85,6 +85,7 @@ GdipDrawString@28
 GdipEndContainer@8
 GdipFillEllipse@24
 GdipFillEllipseI@24
+GdipFillPath@12
 GdipFillPolygon@20
 GdipFillPolygonI@20
 GdipFillPolygon2@16
