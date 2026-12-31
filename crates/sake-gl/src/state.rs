@@ -18,9 +18,12 @@ use crate::texture::coords::Gens;
 
 mod current;
 
-pub use current::{Current, FIRST_COORDS, Generic, MOST_ATTRIBUTES};
+pub use current::{Current, FIRST_COORDS, Generic, MOST_ATTRIBUTES, unit_coords};
 
 mod parts;
+mod unit;
+
+pub use unit::{IMAGE_UNITS, TEXTURE0, TEXTURE1, UNITS, Unit, Units, coordinate_unit};
 
 pub use parts::{Area, ColorBuffer, DepthBuffer, Hints, Line, MAX_VIEWPORT, Polygon, StencilBuffer, Viewport};
 
@@ -73,37 +76,10 @@ pub struct Groups {
     pub gens: Gens,
     /// リストの名前の基 (GL_LIST_BIT)。
     pub list_base: u32,
-    /// 今のテクスチャの単位と、他方の単位の状態。
-    pub other: Unit,
+    /// 今のテクスチャの単位と、他の単位の状態。
+    pub units: Units,
     /// ドライバーのある機械の文脈か。GDI Generic のバイトで丸める速い道を使わない。
     pub exact: bool,
-}
-
-/// GL_TEXTURE0。
-pub const TEXTURE0: u32 = 0x84c0;
-
-/// GL_TEXTURE1。
-pub const TEXTURE1: u32 = 0x84c1;
-
-/// テクスチャの単位の数。OpenGL 2.x の下限で、masu と同じ。
-pub const UNITS: u32 = 2;
-
-/// 二つの単位のうち、今の単位でない方の状態と、今の単位の番号。今の単位の状態は [`Groups`] の欄にある。
-#[derive(Clone, Copy, Debug, PartialEq, Save)]
-pub struct Unit {
-    /// 今の単位 (0 か 1)。
-    pub active: u32,
-    /// 単位ごとの機能の入り切り。
-    pub enables: Enables,
-    /// 色との合わせ方。
-    pub env: Env,
-    /// 座標の作り方。
-    pub gens: Gens,
-}
-
-impl Unit {
-    /// 作ったときの値。
-    pub const START: Unit = Unit { active: 0, enables: Enables::NONE, env: Env::START, gens: Gens::START };
 }
 
 impl Groups {
@@ -132,7 +108,7 @@ impl Groups {
         let stencil = u8::MAX.unbounded_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS)));
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height), second: FIRST_COORDS, generic: [FIRST_COORDS; 16] },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [FIRST_COORDS; UNITS], edge: 1, raster: Raster::at([0.0; 3], 1.0, height), generic: [FIRST_COORDS; 16] },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },
@@ -164,20 +140,9 @@ impl Groups {
             scissor: area,
             stipple: [u32::MAX; 32],
             list_base: 0,
-            other: Unit::START,
+            units: Units::START,
             exact: false,
         }
-    }
-
-    /// 今の単位を他方に替える。単位ごとの状態を入れ替える。
-    ///
-    /// # 契約
-    /// - 後: 二度呼べば元に戻る @test(sake-gl state::random::units_swap_back)
-    pub const fn switch_unit(&mut self) {
-        self.enables.trade_units(&mut self.other.enables);
-        core::mem::swap(&mut self.env, &mut self.other.env);
-        core::mem::swap(&mut self.gens, &mut self.other.gens);
-        self.other.active ^= 1;
     }
 
     /// `mask` の組を `saved` に戻す。
@@ -187,15 +152,16 @@ impl Groups {
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
         // 積んだものの単位の並びを、今の単位に合わせてから戻す。
         let mut saved = *saved;
-        if saved.other.active != self.other.active {
-            saved.switch_unit();
-        }
+        saved.switch_unit(self.units.active);
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
-        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base, other, exact: _ } = saved;
-        self.enables.restore(enables, mask);
-        self.other.enables.restore(other.enables, mask);
-        back(mask, Group::Texture, &mut self.other.env, other.env);
-        back(mask, Group::Texture, &mut self.other.gens, other.gens);
+        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base, units, exact: _ } = saved;
+        let which = Enables::restored(mask);
+        self.enables.restore(enables, which);
+        for (slot, saved) in self.units.parked.iter_mut().zip(units.parked) {
+            slot.enables.restore(saved.enables, which);
+            back(mask, Group::Texture, &mut slot.env, saved.env);
+            back(mask, Group::Texture, &mut slot.gens, saved.gens);
+        }
         back(mask, Group::Current, &mut self.current, current);
         back(mask, Group::Point, &mut self.point_size, point_size);
         back(mask, Group::Line, &mut self.line, line);

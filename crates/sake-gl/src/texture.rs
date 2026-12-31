@@ -32,6 +32,7 @@ use crate::texture::palette::Shape;
 use crate::value::Value;
 
 mod binding;
+mod units;
 
 /// 段の数 (一辺 1024 から 1 まで)。
 pub const LEVELS: usize = 11;
@@ -149,8 +150,10 @@ pub struct Textures {
     proxies: Pair<[Tried; LEVELS]>,
     /// 確かめただけの色の表の大きさと形式。
     tables: Pair<Shape>,
-    /// 今の単位でない方の、名前と値と番号。
-    other: Bound,
+    /// 今の単位。
+    active: u32,
+    /// 単位の番号ごとの仕舞ってある束ね。今の単位の欄は使わず、並びの先の単位は初めの束ね。
+    parked: Vec<Bound>,
 }
 
 /// 一つの単位の持つ、テクスチャの束ね。
@@ -178,35 +181,9 @@ impl Textures {
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
         proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
         tables: Pair { line: Shape::START, plane: Shape::START },
-        other: Bound::START,
+        active: 0,
+        parked: Vec::new(),
     };
-
-    /// 単位を替えるので、二つの束ねを入れ替える。
-    ///
-    /// # 契約
-    /// - 後: 二度呼べば元に戻る @test(sake-gl texture::tests::units_keep_their_own_names)
-    pub const fn switch_unit(&mut self) {
-        core::mem::swap(&mut self.held, &mut self.other.held);
-        core::mem::swap(&mut self.keys, &mut self.other.keys);
-    }
-
-    /// 今の単位の束ね。
-    ///
-    /// # 契約
-    /// - 後: 今の名前と値と番号 @test(sake-gl texture::tests::units_keep_their_own_names)
-    #[must_use]
-    pub const fn bound(&self) -> Bound {
-        Bound { held: self.held, keys: self.keys }
-    }
-
-    /// 今の単位でない方の束ね。
-    ///
-    /// # 契約
-    /// - 後: 仕舞ってある束ね @test(sake-gl texture::tests::units_keep_their_own_names)
-    #[must_use]
-    pub const fn other_bound(&self) -> Bound {
-        self.other
-    }
 
     /// 束ね `bound` の、種類 `target` の今のテクスチャ。
     ///

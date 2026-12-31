@@ -1,6 +1,6 @@
 //! usp10 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// usp10 の、扱わない使い方。
     Usp10Case {
         CachesRunOut = "SCRIPT_CACHE の置き場所が尽きた",
