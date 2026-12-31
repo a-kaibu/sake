@@ -5,6 +5,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_geom::Point;
+
 /// DCX_WINDOW。
 const WINDOW: u32 = 0x1;
 /// DCX_CACHE。
@@ -84,11 +86,11 @@ pub const fn read(flags: u32) -> Read {
     Read::Cached(Wanted { window: flags & WINDOW != 0, children: flags & CHILDREN != 0, siblings: flags & SIBLINGS != 0, parent: flags & PARENT != 0, cut })
 }
 
-/// 画面の座標の領域を、(`x`, `y`) を左上にした座標へ移すずれ。
+/// 画面の座標の領域を、`corner` を左上にした座標へ移すずれ。
 ///
 /// # 契約
 /// - 後: 左上の符号を反転した値 @test(a_region_moves_by_the_opposite_of_the_corner) @kani(user_dcex_shift)
 #[must_use]
-pub const fn shift(x: i32, y: i32) -> (i64, i64) {
-    ((x as i64).saturating_neg(), (y as i64).saturating_neg())
+pub fn shift(corner: Point<i32>) -> Point<i64> {
+    Point { x: i64::from(corner.x).saturating_neg(), y: i64::from(corner.y).saturating_neg() }
 }

@@ -20,7 +20,7 @@ proptest! {
 
     #[test]
     fn a_region_moves_by_the_opposite_of_the_corner(x in any::<i32>(), y in any::<i32>()) {
-        let (dx, dy) = shift(x, y);
-        prop_assert_eq!((dx.saturating_add(i64::from(x)), dy.saturating_add(i64::from(y))), (0, 0));
+        let by = shift(sake_geom::Point { x, y });
+        prop_assert_eq!((by.x.saturating_add(i64::from(x)), by.y.saturating_add(i64::from(y))), (0, 0));
     }
 }

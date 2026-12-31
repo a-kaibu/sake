@@ -23,6 +23,6 @@ fn user_dcex_flags() {
 #[kani::unwind(1)]
 fn user_dcex_shift() {
     let (x, y): (i32, i32) = kani::any();
-    let (dx, dy) = shift(x, y);
-    assert_eq!((dx + i64::from(x), dy + i64::from(y)), (0, 0));
+    let by = shift(sake_geom::Point { x, y });
+    assert_eq!((by.x + i64::from(x), by.y + i64::from(y)), (0, 0));
 }
