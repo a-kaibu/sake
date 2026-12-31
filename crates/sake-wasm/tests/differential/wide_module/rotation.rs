@@ -73,8 +73,9 @@ fn x64_word_rotates_match_the_reference() {
 }
 
 fn registers(cpu: &mut sake_arm64::Cpu, value: u64, count: u64) {
-    cpu.set(Gpr::X(Index::new(1).unwrap()), Size::X, value);
-    cpu.set(Gpr::X(Index::new(3).unwrap()), Size::X, count);
+    for (index, word) in [(1, value), (3, count)] {
+        cpu.set(Gpr::X(Index::new(index).unwrap()), Size::X, word);
+    }
 }
 
 #[test]
