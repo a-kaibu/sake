@@ -113,6 +113,10 @@ pub enum Call {
     Priority,
     /// setpriority。
     SetPriority,
+    /// ioprio_get。
+    IoPriority,
+    /// ioprio_set。
+    SetIoPriority,
     /// sched_getaffinity。
     Affinity,
     /// sched_setaffinity。
@@ -260,6 +264,22 @@ pub enum SchedulerCall {
         who: u32,
         /// nice 値。
         value: i32,
+    },
+    /// ioprio_get。
+    IoPriority {
+        /// 相手の指し方。
+        which: u32,
+        /// 相手。
+        who: u32,
+    },
+    /// ioprio_set。
+    SetIoPriority {
+        /// 相手の指し方。
+        which: u32,
+        /// 相手。
+        who: u32,
+        /// 優先度の値。
+        value: u32,
     },
     /// sched_yield。
     Yield,

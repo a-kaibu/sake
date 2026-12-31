@@ -10,6 +10,7 @@ use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use sake_linux_core::affinity;
 use sake_linux_core::priority::{self, Niceness, Which};
+use sake_linux_core::ioprio::{self, IoPriority};
 use crate::end::{End, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
@@ -142,8 +143,30 @@ impl<M: Machine> Processes<M> {
                 Ok(which) => {
                     let niceness = Niceness::clamped(value);
                     let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
-                    for process in changed {
-                        self.renice(task, process, niceness);
+                    for thread in changed {
+                        if let Some((held, _)) = self.standing(task, thread) {
+                            *held = niceness;
+                        }
+                    }
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
+                }
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
+                Ok(value) => value.into(),
+                Err(errno) => failure(errno),
+            },
+            // (値を確かめてから、相手を探す)
+            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who }, &caller)?))) {
+                Ok((wanted, which)) => {
+                    let (changed, answer) = ioprio::assigned(&self.holders(task), caller.user, which);
+                    for thread in changed {
+                        if let Some((_, held)) = self.standing(task, thread) {
+                            *held = wanted;
+                        }
                     }
                     match answer {
                         Ok(()) => 0,

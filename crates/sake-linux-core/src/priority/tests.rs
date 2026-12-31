@@ -2,9 +2,10 @@ use proptest::prelude::*;
 
 use super::{change, permitted, strongest, Holder, Named, Niceness, Which};
 use crate::errno::Errno;
+use crate::ioprio::IoPriority;
 
 fn holder() -> impl Strategy<Value = Holder> {
-    (1_u32..6, 1_u32..4, 0_u32..3, -20_i32..=19).prop_map(|(process, group, user, nice)| Holder { process, group, user, niceness: Niceness::clamped(nice) })
+    (1_u32..6, 1_u32..4, 0_u32..3, -20_i32..=19).prop_map(|(process, group, user, nice)| Holder { process, group, user, niceness: Niceness::clamped(nice), io: IoPriority::default() })
 }
 
 fn which() -> impl Strategy<Value = Which> {

@@ -42,6 +42,7 @@ pub mod groups;
 pub mod inode;
 pub mod interface;
 pub mod ioctl;
+pub mod ioprio;
 pub mod jobcontrol;
 pub mod net;
 pub mod limits;
