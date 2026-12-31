@@ -4081,6 +4081,15 @@ static void envelopes(void) {
     number("done", 0);
 }
 
+// IPv6 の無い機械 (`ipv6.disable=1`) の AF_INET6。
+static void inet6(void) {
+    static const word asked[][2] = {{1, 0}, {1, 6}, {2, 17}, {3, 58}, {4, 0}, {1, 999}, {1 | 04000, 0}, {11, 0}, {1 | 0x10, 0}};
+    for (word i = 0; i < sizeof asked / sizeof *asked; i++) number("socket", call3(CALL_SOCKET, 10, asked[i][0], asked[i][1]));
+    int ends[2] = {-7, -7};
+    number("pair", call4(CALL_SOCKETPAIR, 10, 1, 0, (word)ends));
+    number("unwritable", call4(CALL_SOCKETPAIR, 10, 1, 0, 16));
+}
+
 static void sockets(void) {
     // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -4903,6 +4912,7 @@ int start(word *stack) {
     else if (same(scene, "sockets")) sockets();
     else if (same(scene, "pairs")) pairs();
     else if (same(scene, "nodes")) nodes();
+    else if (same(scene, "inet6")) inet6();
     else if (same(scene, "naming")) naming();
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();
