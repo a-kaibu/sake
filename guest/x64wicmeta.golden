@@ -1,0 +1,14 @@
+x64wicmeta: start
+factory=0
+stream=0
+memory=0
+decoder=0
+frame=0
+reader=0
+/gAMA/ImageGamma=0 head 13 00 00 00 00 00 00 00 value 8f b1 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+/sRGB/RenderingIntent=0 head 11 00 00 00 00 00 00 00 value 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+/hIST/Frequencies=0 head 12 10 00 00 00 00 00 00 count 2 pad 00 00 00 00 data 07 00 01 02
+/tEXt/{str=Software}=0 head 1e 00 00 00 00 00 00 00 text sake rest 00 00 00 00 00 00 00 00
+/tEXt=0 head 0d 00 00 00 00 00 00 00 object rest 00 00 00 00 00 00 00 00
+/tEXt/{str=none}=88982f40 00 00 dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd dd
+x64wicmeta: end

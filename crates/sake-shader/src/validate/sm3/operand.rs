@@ -85,7 +85,7 @@ pub(super) fn sources(mut rest: &[u32], count: usize) -> Option<Vec<Operand>> {
 /// # 契約
 /// - 拒む: 定数と入力の両方が二つ以上なら `None`
 /// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-pub(super) fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
+pub(super) fn ports(stage: Stage, sources: &[Operand]) -> Option<Vec<Fault>> {
     let distinct = |file: File| {
         let mut seen: Vec<(u32, bool)> = Vec::new();
         for source in sources {
@@ -102,14 +102,14 @@ pub(super) fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
     match (constants > 1, inputs > 1) {
         (false, false) => Some(Vec::new()),
         (true, false) => {
-            let count = Fault::new(0x2F0, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. "));
+            let count = Fault::new(stage.pick(0x2F0, 0x248), format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.{}", stage.pick(" ", "")));
             if mixed {
                 let together = Fault::new(0x2ED, "Absolute and relative addressing of constant registers cannot be combined in one instruction.".to_owned());
                 return Some(vec![together, count]);
             }
             Some(vec![count])
         }
-        (false, true) => Some(vec![Fault::new(0x2EF, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
+        (false, true) => Some(vec![Fault::new(stage.pick(0x2EF, 0x247), format!("{inputs} different input registers ({}) read by instruction.  Max. different input registers readable per instruction is 1.{}", stage.pick("v#", "v*#"), stage.pick(" ", "")))]),
         (true, true) => None,
     }
 }

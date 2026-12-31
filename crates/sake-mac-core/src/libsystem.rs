@@ -79,6 +79,8 @@ impl Library {
 
 /// ハンドラから戻る所の名前 (ゲストには見せない)。
 pub const TRAMPOLINE: &[u8] = b"__sigtramp";
+/// libdispatch がプロセスを止めるときに実行する命令 (`ud2`) の名前 (ゲストには見せない)。
+pub const CRASH: &[u8] = b"__dispatch_crash";
 
 /// libSystem を作る。
 ///
@@ -162,6 +164,8 @@ pub fn library(base: u64) -> Library {
     pipe(&mut code);
     symbols.push((TRAMPOLINE, begin(&mut code)));
     trampoline(&mut code);
+    symbols.push((CRASH, begin(&mut code)));
+    code.extend_from_slice(&[0x0F, 0x0B]);
     symbols.push((b"__tlv_bootstrap", begin(&mut code)));
     threads::variable(&mut code);
     symbols.push((SORT, begin(&mut code)));

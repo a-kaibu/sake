@@ -1,70 +1,19 @@
-//! 知らせのイベント (IAudioClient::SetEventHandle) と、装置の周期ごとにそれを立てるスレッド。
+//! 知らせのイベントを装置の周期ごとに立てるスレッド。
 //!
 //! 時刻の数え方は [`sake_winmm_core::wasapi::beat`]。
 
 use kome::{Deadline, SignalOp};
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::unsupported;
-use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::handles::{Handle as KernelHandle, Object};
-use sake::win::ole32::com::S_OK;
 use sake::win::state;
-use sake_winmm_core::wasapi::beat::Beat;
 
-use super::{Pacer, advance};
-use super::client::{NOT_INITIALIZED, client};
-use crate::cases::WinmmCase;
-use crate::needs::{self, Service};
+use super::advance;
+use crate::needs;
 use crate::Winmm;
 
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_HANDLE。
-const E_HANDLE: u32 = 0x8007_0006;
-/// E_UNEXPECTED (二度目の SetEventHandle)。
-const E_UNEXPECTED: u32 = 0x8000_FFFF;
-/// AUDCLNT_E_EVENTHANDLE_NOT_EXPECTED。
-const HANDLE_NOT_EXPECTED: u32 = 0x8889_0011;
 /// 知らせのスレッドが眠れずに回り続ける回数の限り。
 const RETRIES: u32 = 64;
-
-/// IAudioClient::SetEventHandle。
-///
-/// # 契約
-/// - 拒む: クライアントでないポインタ、イベントでないハンドル、知らせを使わないか用意していないクライアントへの無いハンドルなら `End`
-/// - 後: NULL は E_INVALIDARG、用意していなければ AUDCLNT_E_NOT_INITIALIZED、知らせを使わないクライアントは AUDCLNT_E_EVENTHANDLE_NOT_EXPECTED、無いハンドルは E_HANDLE、二度目は E_UNEXPECTED。他はイベントを持って知らせのスレッドを作り S_OK @test(sake::guests wasapiflags::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, KernelHandle)) -> Result<Reply, End>)]
-pub(super) fn set_event_handle(ctx: &mut Ctx<'_, '_, Winmm>, (this, event): (ComObject, KernelHandle)) -> Result<Reply, End> {
-    const API: &str = "IAudioClient::SetEventHandle";
-    let client = client(ctx, API, this.0)?;
-    if event.0 == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let found = ctx.core().handles.get(event);
-    let missing = found.is_none();
-    let object = if let Some(Object::Event(event)) = found { Some(event.object) } else { None };
-    if object.is_none() && !missing {
-        return Err(unsupported(API, WinmmCase::AudioEvent));
-    }
-    let evented = ctx.dll().audio.streams.get(&client).map(|stream| stream.evented);
-    let object = match (evented, object) {
-        (None, Some(_)) => return Ok(Reply::Return(NOT_INITIALIZED)),
-        (Some(false), Some(_)) => return Ok(Reply::Return(HANDLE_NOT_EXPECTED)),
-        (Some(true), None) => return Ok(Reply::Return(E_HANDLE)),
-        (None | Some(false), None) => return Err(unsupported(API, WinmmCase::AudioEvent)),
-        (Some(true), Some(object)) => object,
-    };
-    if ctx.dll().audio.pacers.values().any(|pacer| pacer.serves(client)) {
-        return Ok(Reply::Return(E_UNEXPECTED));
-    }
-    let (_, core, env) = ctx.parts();
-    env.kernel.retain_object(core.process, object)?;
-    let (thread, wake) = needs::spawn_service(ctx, Service::Stream, client)?;
-    ctx.dll_mut().audio.pacers.insert(thread, Pacer { client: Some(client), event: object, wake, beat: Beat::Still });
-    Ok(Reply::Return(S_OK))
-}
 
 /// 知らせのスレッドの一回分: 境を過ぎていれば流れを進めてイベントを立て、次の境まで待つ。手放したクライアントのスレッドは終える。
 ///

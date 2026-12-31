@@ -4,6 +4,7 @@
 mod validate {
     use proptest::prelude::*;
     use sake_shader::assemble::assemble;
+    use sake_shader::validate::Stage;
     use sake_shader::validate::{Model, Program, Step, operands};
 
     /// 書く先か読む元。書いてあるかは選ばないので、通らない文もできる。
@@ -89,9 +90,17 @@ mod validate {
             prop_assert!(!program.beyond_device());
         }
 
+        /// 段の値は版の語の段に合う方。
+        #[test]
+        fn the_stage_picks_its_side(word: u32, vertex: u32, pixel: u32) {
+            if let Some(stage) = Stage::from_word(word) {
+                prop_assert_eq!(stage.pick(vertex, pixel), if word >> 16 == 0xFFFE { vertex } else { pixel });
+            }
+        }
+
         /// 長さの合わない命令は測っていない。どんな語でも止まらない。
         #[test]
-        fn torn_instructions_are_unmeasured(model in prop::sample::select(vec![Model::Vertex11, Model::Vertex20, Model::Vertex30, Model::Pixel11, Model::Pixel20]), words in prop::collection::vec(prop_oneof![any::<u32>(), 0..0x60u32, (0..0x60u32, 0..6u32).prop_map(|(opcode, length)| length << 24 | opcode)], 0..7)) {
+        fn torn_instructions_are_unmeasured(model in prop::sample::select(vec![Model::Vertex11, Model::Vertex20, Model::Vertex30, Model::Pixel11, Model::Pixel20, Model::Pixel30]), words in prop::collection::vec(prop_oneof![any::<u32>(), 0..0x60u32, (0..0x60u32, 0..6u32).prop_map(|(opcode, length)| length << 24 | opcode)], 0..7)) {
             let mut program = Program::new(model);
             let step = program.instruction(&words);
             let fits = words.split_first().is_some_and(|(head, given)| operands(model, *head).map(usize::try_from) == Some(Ok(given.len())));

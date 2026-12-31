@@ -3,6 +3,8 @@
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dcex.c"),
     include_str!("../../../../guest/x64dcex.c"),
+    include_str!("../../../../guest/drawframe.c"),
+    include_str!("../../../../guest/x64drawframe.c"),
     include_str!("../../../../guest/dispcfg.c"),
     include_str!("../../../../guest/x64dispcfg.c"),
     include_str!("../../../../guest/dde.c"),
@@ -24,6 +26,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64oautstr.c"),
     include_str!("../../../../guest/x64oautvar.c"),
     include_str!("../../../../guest/x64wicmake.c"),
+    include_str!("../../../../guest/x64wicmeta.c"),
+    include_str!("../../../../guest/wicvariant.c"),
     include_str!("../../../../guest/x64wicproxy.c"),
     include_str!("../../../../guest/x64safearray.c"),
     include_str!("../../../../guest/vardivzero.c"),

@@ -25,7 +25,7 @@ impl Declared {
     /// # 契約
     /// - 拒む: 番号が 15 を超えれば `None`
     /// - 後: 宣言した成分と使い道を覚える @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-    fn add(&mut self, named: (u32, u32), index: u32, mask: u32) -> Option<()> {
+    pub(super) fn add(&mut self, named: (u32, u32), index: u32, mask: u32) -> Option<()> {
         let held = usize::try_from(index).ok().and_then(|at| self.masks.get_mut(at))?;
         *held |= mask;
         self.usages.push(named);
@@ -33,7 +33,7 @@ impl Declared {
     }
 }
 
-impl Vertex3 {
+impl Shader3 {
     /// 宣言 (dcl) を覚える。
     ///
     /// # 契約
@@ -58,7 +58,7 @@ impl Vertex3 {
             File::Input => self.declare_input(named, register.index, mask),
             // 出力 o# は 2.0 の oT# と同じ種類。
             File::Texcoord => self.declare_output(named, register.index, mask),
-            File::Temp | File::Constant | File::Address | File::Raster | File::Color | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => Step::Unmeasured,
+            File::Temp | File::Constant | File::Address | File::Raster | File::Color | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => Step::Unmeasured,
         }
     }
 
