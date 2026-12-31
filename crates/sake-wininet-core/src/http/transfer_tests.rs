@@ -13,7 +13,7 @@ use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
-use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
+use super::send::{CloseHandle, NetAsk, SendRequestA, Sending};
 use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
 use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
