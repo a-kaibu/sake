@@ -30,6 +30,7 @@ impl Fault {
             Self::Distrusted(Distrust::Date) => WinError::code::<12037>(),
             Self::Distrusted(Distrust::Name) => WinError::code::<12038>(),
             Self::Distrusted(Distrust::Garbled) => WinError::code::<12157>(),
+            Self::Distrusted(Distrust::Usage) => WinError::code::<12169>(),
             Self::Aborted => WinError::code::<12030>(),
             Self::BadResponse => WinError::code::<12152>(),
             Self::Internal => WinError::code::<12004>(),
