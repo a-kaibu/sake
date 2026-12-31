@@ -561,6 +561,10 @@ em 2048 の結果を em 6144 でも確かめた。後者は書体の 3 単位が
 - 角は変換と長さの単位で画素へ移し、1/16 画素に直して、長方形の塗りと同じ標本で塗る。
 - 引数は、描く先・筆・点が NULL か数が 0 か塗り方が 1 より大きいなら InvalidParameter、数が負なら OutOfMemory、角が 1 つか 2 つなら Ok で何も塗らない。整数の版は点が NULL だと読み取りの違反で落ちる。
 
+## 楕円の塗り (guest/gdipelli.golden、CI の windows-2025、2026-12-31)
+
+- `GdipFillEllipse` は、四つのベジエの 13 点を画素へ移して 1/16 画素にし、GDI と同じ forward differencing で、弦からのずれを 1/4 画素 (GDI は 2/3 画素) にして折れ線にする。折れ線の内は交わりの偶奇。gdiplus.dll の `Bezier32` の限りを読んで確かめた。
+
 ## 拡大の下の文字 (guest/gdipzoomtext.golden ほか、CI の windows-2025、2026-12-26)
 
 縦横が同じ正の倍率の拡大の下の GdipDrawString と GdipMeasureString は、長さ 1 の画素の数に倍率を掛けた描き先と同じになる。フォントと長方形を倍率だけ大きくした文章と同じ画素で、寸法は倍率で割った長さになる。画素の単位のフォントの大きさも拡大を受ける。
