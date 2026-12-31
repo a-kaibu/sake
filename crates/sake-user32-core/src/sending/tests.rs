@@ -1,18 +1,22 @@
-//! SendMessage の送り先の性質。
+//! SendMessage・SendNotifyMessage・SendMessageTimeout の性質。
 
 use kome::ThreadId;
 use proptest::prelude::*;
 use sake_kernel32_core::encoding::Encoding;
-use sake_winapi::args::{Hwnd, MessageNumber};
+use sake_winapi::args::{Flags, Hwnd, Lresult, MessageNumber, Millis};
+use sake_winapi::guest::Va;
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
-use sake_winapi::step::{Halt, Step};
+use sake_winapi::step::{Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::calls::{Sending, Turn, send_message_a};
+use super::notices::{Deliver, SendNotifyMessage};
+use super::timeout::{SendMessageTimeout, Timing};
 use super::{ImeDefault, Letter, SendAsk};
+use crate::notify::{Notify, notify};
 use crate::cases::User32Case;
 use crate::stray::{ComboLists, ImeNumbers, Strays};
-use crate::testing::{thread_of, windows_of};
+use crate::testing::{guest_of, memory_at, thread_of, windows_of};
 use crate::windows::Windows;
 use crate::wintext::{Roles, carries_text};
 
@@ -21,6 +25,7 @@ const OWN: Hwnd = Hwnd(2);
 const OTHERS: Hwnd = Hwnd(4);
 const GONE: Hwnd = Hwnd(6);
 const IME: Hwnd = Hwnd(8);
+const OUT: u32 = 0x0001_0000;
 
 struct Held;
 
@@ -87,5 +92,43 @@ proptest! {
         if hwnd == Hwnd(0xFFFF) {
             prop_assert_eq!(turn.err(), Some(Halt::Refused(User32Case::Broadcast.into())));
         }
+    }
+
+    /// 知らせは、在るウィンドウへ持ち主を添えて届けるか、番号の決まりで断る。
+    #[test]
+    fn a_notify_follows_its_number(message in 0u32..0x0600, lparam in 0u64..2) {
+        let windows = windows_of(&[(OWN, 1), (OTHERS, 2)]);
+        let letter = Letter { message: MessageNumber(message), wparam: MessageWparam(1), lparam: ProcedureLparam { value: lparam, width: Word::Narrow } };
+        let turn = SendNotifyMessage::<false>::start(state(&windows), (OWN, letter.message, letter.wparam, letter.lparam));
+        match notify(message, lparam == 0) {
+            Notify::Sends => {
+                let delivered = matches!(turn, Ok(Step::Ask(ask, ())) if ask == Deliver { api: "SendNotifyMessageA", owner: thread_of(1), hwnd: OWN, letter });
+                prop_assert!(delivered);
+            }
+            Notify::Fails(_) | Notify::FailsSilently => {
+                let refused = matches!(turn, Ok(Step::Done(answer)) if answer.value == 0);
+                prop_assert!(refused);
+            }
+            Notify::Unmeasured => prop_assert!(turn.is_err()),
+        }
+    }
+
+    /// 手続きの答えは `out` に書き、無いウィンドウは 0 を書く。
+    #[test]
+    fn a_timeout_writes_the_result(reply: u32, gone: bool) {
+        let windows = windows_of(&[(OWN, 1)]);
+        let mut memory = memory_at(OUT, &[u32::MAX]);
+        let hwnd = if gone { GONE } else { OWN };
+        let args = (hwnd, MessageNumber(0x0400), MessageWparam(0), ProcedureLparam { value: 0, width: Word::Narrow }, Flags(0), Millis(10), Va::new(OUT));
+        let view = Timing { sending: state(&windows), guest: guest_of(&mut memory) };
+        let turn = SendMessageTimeout::<false>::start(view, args);
+        if !gone {
+            let Ok(Step::Ask(_, out)) = turn else { panic!("手続きを呼ぶ") };
+            let view = Timing { sending: state(&windows), guest: guest_of(&mut memory) };
+            let done = matches!(SendMessageTimeout::<false>::resume(view, out, Lresult(reply)), Ok(Step::Done(answer)) if answer.value == 1);
+            prop_assert!(done);
+        }
+        let written: Vec<u8> = (OUT..OUT + 4).filter_map(|at| memory.get(&at).copied()).collect();
+        prop_assert_eq!(written, if gone { 0 } else { reply }.to_le_bytes().to_vec());
     }
 }

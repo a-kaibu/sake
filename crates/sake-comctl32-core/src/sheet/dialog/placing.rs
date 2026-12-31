@@ -1,6 +1,7 @@
 //! ページのダイアログを作った後、シートとボタンとタブとページを置き直す。
 
 use sake_save::Save;
+use sake_winapi::guest::Va;
 
 use super::{Export, Frame, Procedure, Returns, Sheets, Target, Told, activation, call, call_after, refused, value, words};
 use crate::cases::Comctl32Case;
@@ -11,6 +12,8 @@ use crate::sheet::layout;
 pub enum Stage {
     /// ページの GetWindowRect が戻った。
     PageMeasured { frame: Frame },
+    /// 始めのページより大きいページのあるシートの、大きい方の大きさの MapDialogRect が戻った。
+    Widened { frame: Frame },
     /// シートの GetWindowRect が戻った。
     SheetMeasured { frame: Frame },
     /// シートの GetClientRect が戻った。
@@ -35,13 +38,13 @@ fn edges(state: &mut Sheets<'_>, address: u32) -> Result<layout::Edges, sake_win
 ///
 /// # 契約
 /// - 後: 適用のボタンを出し、ヘルプを出さない置き場 @test(sake::guests sheetpage::the_default_host_matches_windows)
-pub(super) fn plan(template: layout::Extent) -> layout::Sheet {
-    layout::sheet(template, layout::Shown { apply: true, help: false })
+pub(super) fn plan(frame: Frame) -> layout::Sheet {
+    layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: false })
 }
 
 /// 置き直す `step` 番目。
 fn next_move(frame: Frame, step: u32) -> Option<layout::Move> {
-    layout::moves(&plan(frame.template), frame.window).get(sake_num::host_len(step)).copied()
+    layout::moves(&plan(frame), frame.window).get(sake_num::host_len(step)).copied()
 }
 
 /// 呼んだ関数が戻った後の `stage` を続ける。
@@ -55,13 +58,23 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::PageMeasured { frame } => {
             let template = layout::area_of(edges(state, frame.scratch)?).size;
             let frame = Frame { template, ..frame };
+            if frame.sheet.larger != 0 {
+                let larger = frame.sheet.larger;
+                let rect = super::bytes_of(&[0, 0, larger & 0xffff, larger >> 16]);
+                state.guest.write(Va::new(frame.scratch), &rect).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
+                return call(Export::MapDialogRect, vec![frame.hwnd, frame.scratch], Stage::Widened { frame });
+            }
             call(Export::WindowRect, vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame })
+        }
+        Stage::Widened { frame } => {
+            let template = layout::area_of(edges(state, frame.scratch)?).size;
+            call(Export::WindowRect, vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame: Frame { template, ..frame } })
         }
         Stage::SheetMeasured { frame } => call(Export::ClientRect, vec![frame.hwnd, frame.scratch.wrapping_add(16)], Stage::ClientMeasured { frame }),
         Stage::ClientMeasured { frame } => {
             let window = edges(state, frame.scratch)?;
             let inner = edges(state, frame.scratch.wrapping_add(16))?;
-            let client = plan(frame.template).client;
+            let client = plan(frame).client;
             let free = vec![(frame.scratch, "長方形を受けるブロック")];
             place(free, Frame { window: layout::framed(window, inner, client), left: window.left, top: window.top, ..frame }, 0)
         }

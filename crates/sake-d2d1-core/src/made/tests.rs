@@ -9,6 +9,7 @@ use crate::bbrush::{Modes, Sampling};
 use crate::stops::{self, Asked, Rejected, described, LegacyAsked, legacy_acceptable};
 use crate::tests::{put as place, words as read};
 
+mod lists;
 mod pixels;
 
 /// 番地 1 は装置 7 の描画先、2 は色の並び、3 は装置 7 のビットマップ、4 は別の装置のビットマップ。

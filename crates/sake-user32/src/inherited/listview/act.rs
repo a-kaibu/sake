@@ -31,7 +31,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
     }
     let height = height_of(ctx.dll(), hwnd)?;
     Ok(match act {
-        Act::Edit { item, mask, subitem, text, param, wide } => {
+        Act::Edit { item, mask, subitem, text, param, image, wide } => {
             if subitem == 0 && answer != 0 {
                 return Ok(vec![Step::Finish(0)]);
             }
@@ -44,7 +44,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 edits::Cell::Keep
             };
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            match edits::apply(&mut list.rows, edits::Edit { item, mask, subitem, cell, param }) {
+            match edits::apply(&mut list.rows, edits::Edit { item, mask, subitem, cell, param, image }) {
                 Some(changed) => vec![notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)],
                 None => Vec::new(),
             }

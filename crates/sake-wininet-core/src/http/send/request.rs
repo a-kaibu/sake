@@ -1,5 +1,7 @@
 //! `HttpSendRequest` の要求の組み立てと、受け取った見出しの扱い。
 
+mod present;
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
@@ -16,6 +18,7 @@ use super::super::transfer::{Destination, Journey};
 use super::super::{Entry, Header, Hinternet, Node, case};
 use super::Sending;
 use crate::WininetCase;
+use crate::auth::{Auth, Authority};
 use crate::cookie::Caller;
 use crate::cookie::line::parse;
 use crate::cookie::site::{Site, directory};
@@ -28,6 +31,8 @@ const NO_CACHE_WRITE: u32 = 0x0400_0000;
 const KEEP_CONNECTION: u32 = 0x0040_0000;
 /// INTERNET_FLAG_NO_COOKIES。
 const NO_COOKIES: u32 = 0x0008_0000;
+/// INTERNET_FLAG_NO_AUTH。
+const NO_AUTH: u32 = 0x0004_0000;
 /// INTERNET_FLAG_NO_AUTO_REDIRECT。
 const NO_AUTO_REDIRECT: u32 = 0x0020_0000;
 /// 長さを渡さない (0 で終わる文字列)。
@@ -63,6 +68,19 @@ struct Plan {
     security: Mask,
 }
 
+impl Plan {
+    /// 認証の相手。
+    fn authority(&self, state: &Sending<'_>) -> Authority {
+        Authority { process: state.line.process, host: self.place.server.host.to_ascii_lowercase(), port: self.place.server.port }
+    }
+
+    /// URL (キャッシュの鍵)。
+    fn url(&self) -> Vec<u8> {
+        let scheme: &[u8] = if self.place.secure { b"https://" } else { b"http://" };
+        [scheme, self.place.server.host.as_slice(), b":", self.place.server.port.to_string().as_bytes(), &self.place.path].concat()
+    }
+}
+
 /// 要求のハンドル `request` の材料。
 fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Halt> {
     let (connection, headers, verb, path, secure, flags, held, moved) = match state.wire.handles.get(request) {
@@ -73,8 +91,7 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         Some(_) => return Ok(Err(WinError::code::<12018>())),
     };
     let (session, origin) = match state.wire.handles.get(connection) {
-        // InternetOpenUrl の URL の利用者と合言葉は、401 が返るまで送らない (401 は下で断る)
-        Some(Entry { parent, node: Node::Connect { host, port, user, password, owned }, .. }) if *owned || (user.is_empty() && password.is_empty()) => (*parent, Server { host: host.clone(), port: *port }),
+        Some(Entry { parent, node: Node::Connect { host, port, .. }, .. }) => (*parent, Server { host: host.clone(), port: *port }),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let agent = match state.wire.handles.get(session) {
@@ -113,9 +130,12 @@ fn remember(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<(), Ha
 
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
+    let url = plan.url();
+    let authority = plan.authority(state);
     let resent = matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { sent: Some(_), .. }, .. }));
     let Plan { session, agent, place, verb, headers, flags, security: asked, .. } = plan;
     let secure = place.secure;
+    let presented = if flags & NO_AUTH == 0 { present::present(state, request, &authority, &verb, &place.path)? } else { None };
     let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port, secure, ignored: asked.ignored() };
     let cookie = (flags & NO_COOKIES == 0).then(|| state.jar.header(&site_of(&place), browser(state), state.wall));
     let composed = Composed {
@@ -125,29 +145,42 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
             Some(value) => Cookies::Jar(value.as_deref()),
             None => Cookies::Caller,
         },
+        authorization: presented.as_ref().map(|(value, _)| value.as_slice()),
     };
     let bytes = compose(&composed).map_err(|_| case(WininetCase::UnmeasuredSend))?;
-    let scheme: &[u8] = if secure { b"https://" } else { b"http://" };
-    let url = [scheme, place.server.host.as_slice(), b":", place.server.port.to_string().as_bytes(), &place.path].concat();
     if flags & RELOAD == 0 && state.exchanges.cached(&url) {
         return Err(case(WininetCase::CachedResponse));
     }
     if flags & NO_CACHE_WRITE == 0 && verb == b"GET" {
         state.exchanges.cache(url);
     }
-    let head_length = bytes.len().saturating_sub(body.len());
+    // 送った見出しの問い合わせは、こちらで付けた Authorization を答えない
+    let head = bytes.get(..bytes.len().saturating_sub(body.len())).absent_default(Absent::PastEnd);
+    let head = match &presented {
+        Some((value, _)) => present::without_authorization(head, value),
+        None => Some(head.to_vec()),
+    };
     let timeouts = state.wire.handles.get(request).map(|entry| entry.timeouts).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
     let journey = Journey { session, target, headless: verb.eq_ignore_ascii_case(b"HEAD"), bytes: bytes.clone(), timeouts };
     if !state.exchanges.start(&mut state.line, request, journey) {
         return Err(case(WininetCase::HandlesRunOut));
     }
-    if let Some(Entry { node: Node::Request { sent, response, headers: held, security, .. }, .. }) = state.wire.handles.get_mut(request) {
+    if let Some(Entry { node: Node::Request { sent, response, headers: held, security, auth, .. }, .. }) = state.wire.handles.get_mut(request) {
         *security = asked;
-        *sent = bytes.get(..head_length).map(<[u8]>::to_vec);
+        *sent = head;
+        auth.sent = presented.map(|(_, sent)| sent);
         *response = None;
         *held = headers;
     }
     Ok(())
+}
+
+/// 前の呼び出しでたどった要求は、行き先へ直に送る。
+fn leg(state: &Sending<'_>, request: u32, plan: &Plan) -> Leg {
+    match state.wire.handles.get(request) {
+        Some(Entry { node: Node::Request { moved: Some(_), .. }, .. }) => Leg::Followed { host_moved: plan.place.server != plan.origin },
+        _ => Leg::First,
+    }
 }
 
 /// 要求を組み立てて送り始める。断るなら最後のエラー。
@@ -168,11 +201,7 @@ pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, 
         add_lines(&mut plan.headers, &lines, ADD_IF_NEW).map_err(|_| case(WininetCase::UnmeasuredSend))?;
     }
     let body = body_of(state, body, body_length.0)?;
-    // 前の呼び出しでたどった要求は、行き先へ直に送る
-    let leg = match state.wire.handles.get(request.0) {
-        Some(Entry { node: Node::Request { moved: Some(_), .. }, .. }) => Leg::Followed { host_moved: plan.place.server != plan.origin },
-        _ => Leg::First,
-    };
+    let leg = leg(state, request.0, &plan);
     depart(state, request.0, plan, &body, leg)?;
     Ok(None)
 }
@@ -185,23 +214,27 @@ pub(super) enum Verdict {
     Fail(WinError),
     /// 行き先を移した。古い返事を読み切ってから送る。
     Follow,
+    /// 認証に答える。古い返事を読み切ってから送る。
+    Answer,
 }
 
 /// 受け取った見出しを要求に覚え、行き先があれば移す。`hops` はここまでにたどった回数。
 ///
 /// # 契約
-/// - 拒む: 認証を求める返事、測っていないたどり方は `Refused`
+/// - 拒む: 測っていない認証の方式、測っていないたどり方は `Refused`
 /// - 後: たどれば要求の道・方法・ヘッダー・相手を移す @test(a_redirect_is_followed)
-pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Result<Verdict, Halt> {
+pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32, first: bool) -> Result<Verdict, Halt> {
     let head = state.exchanges.flight(request).and_then(|flight| flight.response.head().cloned()).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
     if let Some(Entry { node: Node::Request { flags, .. }, .. }) = state.wire.handles.get(request)
         && *flags & NO_COOKIES == 0
     {
         remember(state, request, &head)?;
     }
+    let answer = present::answered(state, request, &head, first)?;
     let Some(Entry { node: Node::Request { response, flags, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
-    if matches!(head.status, 401 | 407) {
-        return Err(case(WininetCase::Authentication));
+    if answer {
+        *response = Some(head);
+        return Ok(Verdict::Answer);
     }
     let follows = moving(head.status) && *flags & NO_AUTO_REDIRECT == 0;
     let location = head.value(b"location").map(<[u8]>::to_vec);
@@ -228,9 +261,10 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
     if had_body || (hops > 0 && plan.place.server != plan.origin) {
         return Err(case(WininetCase::Redirects));
     }
-    let Some(Entry { node: Node::Request { verb: held, path, headers, moved, secure, .. }, .. }) = state.wire.handles.get_mut(request) else {
+    let Some(Entry { node: Node::Request { verb: held, path, headers, moved, secure, auth, .. }, .. }) = state.wire.handles.get_mut(request) else {
         return Err(case(WininetCase::UnmeasuredSend));
     };
+    **auth = Auth::default();
     *path = next.path;
     *secure = next.secure;
     *moved = other_host.then_some(next.server);
@@ -247,6 +281,14 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32) -> Resu
     *held = verb;
     *moved = Some(moved.take().absent(Absent::Unset, plan.origin));
     Ok(Verdict::Follow)
+}
+
+/// 401 に答えて、同じ要求をもう一度送る。
+pub(super) fn again(state: &mut Sending<'_>, request: u32, body: Va, length: u32) -> Result<(), Halt> {
+    let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
+    let body = body_of(state, body, length)?;
+    let leg = leg(state, request, &plan);
+    depart(state, request, plan, &body, leg)
 }
 
 /// 移した行き先へ、本文の無い要求を送る。

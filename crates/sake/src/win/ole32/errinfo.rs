@@ -3,11 +3,12 @@
 use core::fmt::Debug;
 
 use kome::ProcessId;
-use sake_kernel32_core::memory::regions::Indexed;
 use sake_ole32_core::errinfo::calls::Informed;
+use sake_ole32_core::errinfo::Entry;
 use sake_ole32_core::request::{Request, Told};
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
+use sake_winapi::word::Word;
 
 use super::object::Method;
 use crate::end::End;
@@ -21,8 +22,9 @@ use crate::win::step::{Arrived, Carried, Carry, Keep};
 /// 呼んだスレッドのエラーの情報とメモリ。ole32 と oleaut32 の表の行が同じ覚えを見る。
 pub fn informed<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Informed<'a> {
     let (process, thread) = (ctx.process(), ctx.thread());
+    let word = ctx.view().word();
     let (win, env) = ctx.whole();
-    Informed { guest: sake_winapi::guest::Guest::new(env, process), errors: &mut win.own.ole32.errors, thread }
+    Informed { guest: sake_winapi::guest::Guest::new(env, process), word, errors: &mut win.own.ole32.errors, thread }
 }
 
 impl<D: DllState> Carry<D> for Request {
@@ -50,9 +52,11 @@ impl<D: DllState> Carry<D> for Request {
 /// - 拒む: 関数の表を読めなければ `SetErrorInfo` の `UnreadableHeldInfo`、kome の失敗なら `End`
 /// - 後: 関数の表の Release の語 @test(sake::guests errgive::the_default_host_matches_windows)
 /// - 失敗: 変えうる env — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32) -> Result<u32, End>)]
-pub(in crate::win) fn releaser(process: ProcessId, env: &mut Env<'_>, object: u32) -> Result<u32, End> {
+#[flux_rs::spec(fn((ProcessId, Word), &mut Env, u32) -> Result<u32, End>)]
+pub(in crate::win) fn releaser((process, word): (ProcessId, Word), env: &mut Env<'_>, object: u32) -> Result<u32, End> {
     const API: &str = "SetErrorInfo";
+    // 番地は 4 GB より下なので、広い語でも下の 4 バイトが番地。
     let table = abi::read_value::<u32>(process, env, Va::new(object)).or_unsupported(API, Ole32Case::UnreadableHeldInfo)?;
-    abi::read_value::<u32>(process, env, Va::new(Indexed { base: table, index: Method::Release.slot() }.address())).or_unsupported(API, Ole32Case::UnreadableHeldInfo)
+    let at = Entry { table, slot: Method::Release.slot() }.at(word);
+    abi::read_value::<u32>(process, env, Va::new(at)).or_unsupported(API, Ole32Case::UnreadableHeldInfo)
 }

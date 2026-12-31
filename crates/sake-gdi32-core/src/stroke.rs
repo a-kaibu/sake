@@ -12,6 +12,7 @@ pub use pen::{PenDraw, pen_draw};
 pub use rows::{Mixing, halved, inside_rows};
 pub use trace::{Tracer, geometric_nib, nib, pen_frame, shape_frame, uncut_case};
 
+use sake_ordered::BTreeSet;
 use sake_core::end::Broken;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
@@ -31,6 +32,8 @@ pub struct Board<'a, 'g> {
     pub dc: Hgdi,
     /// 描く先。
     pub target: &'a Target,
+    /// この描画で灯した画素。不透明の点線の消える画素は、同じ描画で灯った画素を塗らない (guest/polydraw.golden の overlap)。
+    pub lit: BTreeSet<(i64, i64)>,
 }
 
 impl Board<'_, '_> {

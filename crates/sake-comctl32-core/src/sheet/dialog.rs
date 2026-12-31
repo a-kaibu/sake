@@ -18,6 +18,7 @@ mod apply;
 mod asks;
 mod closing;
 mod entry;
+mod gathering;
 mod messages;
 mod next;
 mod opening;

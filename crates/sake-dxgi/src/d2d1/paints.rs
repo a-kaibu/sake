@@ -1,5 +1,7 @@
 //! 塗りと線の描き方が借りる状態。
 
+use sake_vector::blend;
+use sake_vector::image::Pixel;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d2d1_core::paints::{Painter, Painting, Renderer};
@@ -79,9 +81,18 @@ impl Painting for D2d1 {
         Ok((&held.image, held.scale))
     }
 
+    fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {
+        match owned(self, brush)?.1 {
+            Thing::Solid(solid) => Ok(blend::solid(solid.color, solid.look.opacity)),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => {
+                Err(D2d1Case::UnmeasuredList)
+            }
+        }
+    }
+
     fn layer(&self, at: u32) -> Result<(), D2d1Case> {
         match owned(self, at)?.1 {
-            Thing::Layer(_) => Ok(()),
+            Thing::Layer(_) | Thing::List(_) => Ok(()),
             Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(D2d1Case::NotObject),
         }
     }
@@ -89,7 +100,7 @@ impl Painting for D2d1 {
     fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case> {
         match owned(self, brush)?.1 {
             Thing::Solid(solid) => Ok([solid.color[3], solid.look.opacity]),
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(D2d1Case::UnmeasuredLayer),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Err(D2d1Case::UnmeasuredLayer),
         }
     }
 

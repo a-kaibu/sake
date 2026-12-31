@@ -38,7 +38,7 @@ impl Windows {
         if !self.own.ole32.co_init.initialized(thread) {
             return Ok(None);
         }
-        let function = super::super::ole32::errinfo::releaser(self.core.process, env, object)?;
+        let function = super::super::ole32::errinfo::releaser((self.core.process, self.word()), env, object)?;
         Ok(Some(FlsCleanup { function, value: u64::from(object) }))
     }
 

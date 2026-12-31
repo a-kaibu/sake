@@ -1,6 +1,7 @@
 /*
  * 自分のプロセスのスレッドが 127.0.0.1 で待ち受け、wininet の要求をそのまま書き出して、道筋ごとに決めた返事を返す。外とは話さない。
  * 使う側は answer_of (道から返事) と closes (返事の後に閉じるか) を定義する。
+ * CONCURRENT を定義すると接続ごとのスレッドで受け、要求を受けた接続の番号を served に置く。定義しなければ接続を一本ずつ受ける。
  */
 #ifndef SAKE_GUEST_HTTPSERVER_H
 #define SAKE_GUEST_HTTPSERVER_H
@@ -68,12 +69,20 @@ static int has(const char *path, const char *name) {
     return same(path, name, count);
 }
 
+#ifdef CONCURRENT
+static volatile DWORD served;
+#endif
+
 /* 接続一本の要求を順に受けて返事をする。 */
-static void serve(SOCKET accepted) {
-    static char data[4096];
+static void serve(SOCKET accepted, char *data, int room
+#ifdef CONCURRENT
+                  ,
+                  DWORD number
+#endif
+) {
     int used = 0;
     for (;;) {
-        int got = recv_from(accepted, data + used, (int)sizeof(data) - used, 0);
+        int got = recv_from(accepted, data + used, room - used, 0);
         if (got <= 0) {
             break;
         }
@@ -99,6 +108,9 @@ static void serve(SOCKET accepted) {
         if (used < end + size) {
             continue;
         }
+#ifdef CONCURRENT
+        served = number;
+#endif
         note(data, end + size);
         int path = 0;
         while (path < end && data[path] != ' ') {
@@ -115,6 +127,24 @@ static void serve(SOCKET accepted) {
     close_socket(accepted);
 }
 
+#ifdef CONCURRENT
+#define MOST_CONNECTIONS 32
+
+typedef struct {
+    SOCKET accepted;
+    DWORD number;
+    char data[4096];
+} Connection;
+
+static Connection held[MOST_CONNECTIONS];
+
+static DWORD WINAPI serving(LPVOID connection) {
+    Connection *mine = (Connection *)connection;
+    serve(mine->accepted, mine->data, (int)sizeof(mine->data), mine->number);
+    return 0;
+}
+#endif
+
 static DWORD WINAPI server(LPVOID listening) {
     for (;;) {
         SOCKET accepted = accept_from((SOCKET)(SIZE_T)listening, NULL, NULL);
@@ -122,7 +152,19 @@ static DWORD WINAPI server(LPVOID listening) {
             return 0;
         }
         connections++;
-        serve(accepted);
+#ifdef CONCURRENT
+        if (connections > MOST_CONNECTIONS) {
+            return 0;
+        }
+        Connection *next = &held[connections - 1];
+        next->accepted = accepted;
+        next->number = connections;
+        DWORD thread = 0;
+        CreateThread(NULL, 0, serving, next, 0, &thread);
+#else
+        static char data[4096];
+        serve(accepted, data, (int)sizeof(data));
+#endif
     }
 }
 

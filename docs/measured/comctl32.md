@@ -147,6 +147,23 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 
 - TB_ENABLEBUTTON はボタンがあれば TRUE (状態が替わらなくても)、無ければ FALSE。TB_GETSTATE は fsState、TB_ISBUTTONENABLED は有効の旗 (4) だけ。無い番号はどちらも -1。
 
+## SysListView32 の列の並び順 (guest/listorder.golden)
+
+- 番号 i に列を足すと、i 以後の列の番号は一つ増える。新しい列は LVCF_ORDER の iOrder の位置 (列の数を超えれば末尾) に、LVCF_ORDER が無ければ位置 i に入る。
+- LVM_GETCOLUMNORDERARRAY は数が列の数と同じときだけ TRUE で、左から順の列の番号を書く。違う数は FALSE で何も書かない。
+- LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
+- 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
+
+## SysListView32 の項目の像の番号 (guest/listicon.golden)
+
+- 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。
+- LVM_SETITEM で像の番号を替えると CHANGING と CHANGED の uChanged は LVIF_IMAGE。同じ番号なら CHANGING だけで、CHANGED は送らない。
+
+## SysListView32 の LVM_SORTITEMS (guest/listsort.golden)
+
+- 併合整列で比べる関数を呼ぶ: 前の半分 (端数は後ろ) を並べてから後ろを並べ、併合では答えが 0 以下なら前を先に取る。
+- 項目の状態は項目に付いて行き、選びの起点も指していた項目に付いて行く。親への知らせは無く、答えは TRUE。
+
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。

@@ -52,6 +52,8 @@ pub mod quads;
 pub mod release;
 pub mod sampling;
 pub mod scene;
+pub mod hosted;
+pub mod making;
 pub mod search;
 pub mod sizes;
 pub mod spheres;

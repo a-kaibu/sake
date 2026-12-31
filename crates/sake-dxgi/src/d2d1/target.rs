@@ -26,7 +26,7 @@ pub(super) fn returns(target: &Target) -> Vec<u32> {
             let lock = held.map(|held| [held.lock, held.lock]);
             lock.into_iter().flatten().chain(Some(source)).collect()
         }
-        Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
+        Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
     };
     let layers = target.held.iter().copied();
     held.into_iter().flatten().chain(cached).chain(wic).chain(layers).collect()
@@ -36,7 +36,7 @@ pub(super) fn returns(target: &Target) -> Vec<u32> {
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
         Thing::Target(target) => Ok(target),
-        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
+        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Err(stranger(api)),
     }
 }
 

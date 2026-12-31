@@ -12,7 +12,6 @@ pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
 use sake::win::args::{DataLength, Extent, Hdc, Number};
 use sake_font::{bytecode, cleartype, strike};
-pub mod fontlist;
 pub mod fontfile;
 pub(crate) mod outlinetm;
 pub(crate) mod draw;
@@ -22,7 +21,8 @@ pub use sake_gdi32_core::typeface::system;
 #[cfg(test)]
 pub(crate) mod system_tests;
 pub mod extent;
-pub(crate) mod raster;
+pub(crate) use sake_gdi32_core::stockraster as raster;
+pub(crate) mod rasters;
 pub(crate) use sake_gdi32_core::typeface::{control, linked, sansserif};
 pub(crate) mod outline;
 pub(crate) mod widths;
@@ -46,8 +46,7 @@ pub(super) use sake_gdi32_core::typeface::metrics;
 pub mod smooth;
 mod language;
 
-use self::codes::{system_advance, system_codes};
-use self::raster::raster_of;
+use self::{codes::{system_advance, system_codes}, rasters::raster_of};
 use self::language::get_font_language_info;
 use self::measured::measured_of;
 use sake::end::End;

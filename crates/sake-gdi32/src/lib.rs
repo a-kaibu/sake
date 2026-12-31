@@ -22,6 +22,7 @@ mod dc;
 pub mod artwork;
 mod canvas;
 mod dcattr;
+mod enumerating;
 mod deletion;
 mod family;
 pub mod display;
@@ -136,8 +137,6 @@ pub enum Object {
 pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     handles: Handles,
-    /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
@@ -154,7 +153,7 @@ pub struct Gdi {
     pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub system: Vec<text::sysface::FontFile>,
-    /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    /// 点の文字の標準のフォント (プロセスの初めに [`text::rasters::load`] で読む)。
     pub(crate) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
     batches: BTreeMap<ThreadId, u32>,
@@ -194,7 +193,7 @@ impl Gdi {
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
-        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
+        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
         gdi.use_stock_fonts(options.code_page);
         Ok(gdi)
     }
@@ -244,7 +243,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -674,7 +673,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &text::widths::APIS,
     &text::extents::APIS,
     &text::tables::APIS,
-    &text::fontlist::APIS,
+    &enumerating::APIS,
     &text::outlinetm::APIS,
     &text::glyphform::APIS,
     &text::fontfile::APIS,

@@ -42,7 +42,8 @@ pub struct Recording<'a> {
 fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
     match dc.place().start() {
         Start::Device((x, y)) if pen.thin_solid() => whole(Point { x: floor_div(x, 16), y: floor_div(y, 16) }),
-        Start::Device(_) | Start::Logical(_) => placed(dc, lay),
+        Start::Closed { logical: [x, y], .. } if pen.thin_solid() => whole(lay.point(x, y)),
+        Start::Device(_) | Start::Logical(_) | Start::Closed { .. } => placed(dc, lay),
     }
 }
 

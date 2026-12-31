@@ -4,9 +4,9 @@ use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::args::{ChannelCount, StateFlags, VoiceRef};
+use crate::args::{ChannelCount, EffectIndex, StateFlags, VoiceRef};
 use crate::state::Instance;
-use crate::voice::{Kind, Voice, VoiceId};
+use crate::voice::{Kind, Voice};
 
 #[cfg(test)]
 mod tests;
@@ -36,11 +36,10 @@ pub struct Looking<'a> {
     pub voices: &'a BTreeMap<u32, u32>,
 }
 
-/// 声 `this` のエンジンの番地と声。
+/// 声 `this` のエンジンと声。
 fn found<'a>(engines: &'a BTreeMap<u32, Instance>, voices: &BTreeMap<u32, u32>, this: u32) -> Result<(&'a Instance, &'a Voice), Halt> {
-    let engine = voices.get(&this).ok_or(Halt::Refused(VoiceCase::NotVoice.into()))?;
-    let instance = engines.get(engine).ok_or(Halt::Broken(sake_core::end::Broken::State("XAudio2 のエンジンが無い")))?;
-    let voice = instance.engine.voice(VoiceId(this)).ok_or(Halt::Broken(sake_core::end::Broken::State("XAudio2 の声が無い")))?;
+    let (engine, voice) = crate::control::found(engines, voices, this)?;
+    let instance = engines.get(&engine).ok_or(Halt::Broken(sake_core::end::Broken::State("XAudio2 のエンジンが無い")))?;
     Ok((instance, voice))
 }
 
@@ -242,4 +241,20 @@ pub fn get_frequency_ratio(mut view: Looking<'_>, (VoiceRef(this), out): (VoiceR
         return Ok(Answer::new(S_OK));
     }
     put(&mut view.guest, out, &source.ratio().value().to_le_bytes())
+}
+
+/// IXAudio2Voice::GetEffectState — 番号の効果が無ければ、出力先を残す。
+///
+/// # 契約
+/// - 後: S_OK @test(prop_queries_answer)
+///
+/// # Errors
+///
+/// 声でなければ [`Halt::Refused`]、書けなければ [`Halt::Fault`]。
+pub fn get_effect_state(mut view: Looking<'_>, (VoiceRef(this), EffectIndex(index), out): (VoiceRef, EffectIndex, Va)) -> Result<Answer, Halt> {
+    let (_, voice) = found(view.engines, view.voices, this)?;
+    match voice.rack().enabled(index) {
+        Some(on) => put(&mut view.guest, out, &u32::from(on).to_le_bytes()),
+        None => Ok(Answer::new(S_OK)),
+    }
 }

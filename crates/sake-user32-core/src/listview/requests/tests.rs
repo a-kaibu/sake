@@ -8,9 +8,9 @@ proptest! {
     #[test]
     fn the_fields_of_each_request_are_checked(mask in 0u32..16, subitem in 0u32..3) {
         let fields = Fields { mask, subitem };
-        prop_assert_eq!(insertable(fields).is_ok(), mask & 1 != 0 && mask & !0xD == 0 && subitem == 0);
-        prop_assert_eq!(settable(fields).is_ok(), mask != 0 && mask & !0x5 == 0 && (subitem == 0 || mask == 1));
-        prop_assert_eq!(readable(mask).is_ok(), mask & !0xD == 0);
+        prop_assert_eq!(insertable(fields).is_ok(), mask & 1 != 0 && mask & !0xF == 0 && subitem == 0);
+        prop_assert_eq!(settable(fields).is_ok(), mask != 0 && mask & !0x7 == 0 && (subitem == 0 || mask == 1));
+        prop_assert_eq!(readable(mask).is_ok(), mask & !0xF == 0);
     }
 
     #[test]

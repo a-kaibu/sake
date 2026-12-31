@@ -157,20 +157,6 @@ pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Resul
     Ok(vec![text, own])
 }
 
-/// `hwnd` が、測った使い方のできる既定の IME のウィンドウか。
-///
-/// # 契約
-/// - 拒む: 他のスレッドのものか、文字の入力のためのウィンドウなら `Unsupported`
-/// - 後: 呼んだスレッドの既定の IME のウィンドウなら真、既定の IME のウィンドウでなければ偽 @test(sake::guests immwnd::the_default_host_matches_windows)
-pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
-    let own = &ctx.dll().ime_windows;
-    let Some(owner) = own.owner(hwnd) else { return Ok(false) };
-    if owner != ctx.thread() || own.of.get(&owner).is_none_or(|pair| pair.default.0 != hwnd) {
-        return Err(unsupported(API, User32Case::ImeWindowOtherUse));
-    }
-    Ok(true)
-}
-
 /// SendMessageA と SendMessageW が、呼んだスレッドの既定の IME のウィンドウへ送ったときの答え。
 ///
 /// # 契約

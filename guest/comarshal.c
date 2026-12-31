@@ -16,7 +16,7 @@ typedef struct {
     DWORD(WINAPI *release)(Stream *);
     HRESULT(WINAPI *read)(Stream *, void *, DWORD, DWORD *);
     HRESULT(WINAPI *write)(Stream *, const void *, DWORD, DWORD *);
-    HRESULT(WINAPI *seek)(Stream *, DWORD, DWORD, DWORD, Large *);
+    HRESULT(WINAPI *seek)(Stream *, long long, DWORD, Large *);
 } StreamTable;
 struct Stream {
     const StreamTable *table;
@@ -30,7 +30,7 @@ IMPORT HRESULT WINAPI CoUnmarshalInterface(Stream *stream, const DWORD *iid, voi
 IMPORT HRESULT WINAPI CoReleaseMarshalData(Stream *stream);
 IMPORT HRESULT WINAPI CoMarshalInterThreadInterfaceInStream(const DWORD *iid, void *object, Stream **stream);
 IMPORT HRESULT WINAPI CoGetInterfaceAndReleaseStream(Stream *stream, const DWORD *iid, void **object);
-IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *parameter, DWORD flags, DWORD *id);
+IMPORT HANDLE WINAPI CreateThread(void *security, SIZE_T stack, DWORD(WINAPI *start)(void *), void *parameter, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 
 static const DWORD IID_UNKNOWN_[4] = {0, 0, 0xC0, 0x46000000};
@@ -86,13 +86,13 @@ static void start(const char *name, HRESULT result) {
 
 static void position(Stream *stream) {
     Large at = {0, 0};
-    stream->table->seek(stream, 0, 0, 1, &at);
+    stream->table->seek(stream, 0, 1, &at);
     add_text(" @");
     add_number(at.low);
 }
 
 static void rewind_stream(Stream *stream) {
-    stream->table->seek(stream, 0, 0, 0, 0);
+    stream->table->seek(stream, 0, 0, 0);
 }
 
 static Stream *fresh(void) {
@@ -192,7 +192,7 @@ static void rounds(const char *names[6], DWORD flags) {
 static Stream *handed;
 
 static DWORD WINAPI worker(void *model) {
-    CoInitializeEx(0, (DWORD)(unsigned long)model);
+    CoInitializeEx(0, (DWORD)(SIZE_T)model);
     void *got = 0;
     HRESULT result = CoGetInterfaceAndReleaseStream(handed, IID_UNKNOWN_, &got);
     start("worker.get", result);
@@ -208,7 +208,7 @@ static void threads(const char *name, DWORD model) {
     HRESULT result = CoMarshalInterThreadInterfaceInStream(IID_UNKNOWN_, &object, &handed);
     start(name, result);
     finish();
-    HANDLE thread = CreateThread(0, 0, worker, (void *)(unsigned long)model, 0, 0);
+    HANDLE thread = CreateThread(0, 0, worker, (void *)(SIZE_T)model, 0, 0);
     start("join", (HRESULT)WaitForSingleObject(thread, 5000));
     finish();
 }

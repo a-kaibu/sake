@@ -7,7 +7,10 @@ use sake_winapi::args::{Hwnd, Index, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
 
+use super::set::SetClassLong;
 use super::{Field, store, value, View, get_class_long_a, get_class_word, set_class_word};
+use sake_winapi::args::WindowWord;
+use sake_winapi::step::{Operation, Step};
 use crate::classes::{Class, ClassExtra, ClassIcons, Usage};
 use crate::testing::{no_strays, visible_window};
 use crate::windows::Windows;
@@ -63,5 +66,21 @@ proptest! {
                 prop_assert!(value(&class, None, Encoding::Ansi, field) == Ok(Ok(new)));
             }
         }
+    }
+
+    /// 書けば前の値が返り、次に読めば書いた値になる。
+    #[test]
+    fn a_set_class_long_returns_the_previous_value(old: u32, new: u32) {
+        let windows = visible_window(WINDOW, Point { x: 10, y: 10 });
+        let mut classes = BTreeMap::new();
+        let mut before = class(0);
+        before.background = old;
+        classes.insert(ATOM, before);
+        let mut extras = BTreeMap::new();
+        let index = Index((-10_i32).cast_unsigned());
+        let set = SetClassLong::<false>::start(view(&windows, &mut classes, &mut extras), (WINDOW, index, WindowWord(new)));
+        let returned = matches!(set, Ok(Step::Done(answer)) if answer == Answer::new(old));
+        prop_assert!(returned);
+        prop_assert!(get_class_long_a(view(&windows, &mut classes, &mut extras), (WINDOW, index)) == Ok(Answer::new(new)));
     }
 }

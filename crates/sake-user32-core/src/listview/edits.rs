@@ -3,10 +3,12 @@
 #[cfg(test)]
 mod tests;
 
-use super::{edited, mark_deleted, Removed};
+use super::{Differs, edited, mark_deleted, Removed};
 use super::rows::Row;
 use crate::cases::User32Case;
 
+/// LVIF_IMAGE。
+const LVIF_IMAGE: u32 = 0x0002;
 /// LVIF_PARAM。
 const LVIF_PARAM: u32 = 0x0004;
 /// WM_NOTIFYFORMAT の答えの ANSI と UNICODE。
@@ -35,21 +37,26 @@ pub struct Edit {
     pub cell: Cell,
     /// 利用者の値。
     pub param: u32,
+    /// 像の番号。
+    pub image: u32,
 }
 
 /// 書き換えを当てる。知らせる欄 (LVIF_*) を返し、知らせが要らなければ `None`。
 ///
 /// # 契約
-/// - 後: 文字と、`mask` に LVIF_PARAM があれば利用者の値を替える。項目が無いか副項目か、替えた欄の無い書き換えは `None` @test(an_edit_tells_only_about_the_first_column)
+/// - 後: 文字と、`mask` にあれば像の番号と利用者の値を替える。項目が無いか副項目か、替えた欄の無い書き換えは `None` @test(an_edit_tells_only_about_the_first_column)
 pub fn apply(rows: &mut [Row], edit: Edit) -> Option<u32> {
-    let Edit { item, mask, subitem, cell, param } = edit;
+    let Edit { item, mask, subitem, cell, param, image } = edit;
     let row = rows.get_mut(usize::try_from(item).ok()?)?;
-    let changed = edited(mask, row.param != param);
+    let changed = edited(mask, Differs { image: row.image != image, param: row.param != param });
     if let Cell::Set(text) = cell {
         row.set_cell(subitem, text);
     }
     if mask & LVIF_PARAM != 0 {
         row.param = param;
+    }
+    if mask & LVIF_IMAGE != 0 {
+        row.image = image;
     }
     (subitem == 0 && changed != 0).then_some(changed)
 }
