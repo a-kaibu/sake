@@ -138,7 +138,7 @@ impl Operation for CreateIconIndirect {
     fn start(mut view: View<'_>, (info,): (IconInfoIn,)) -> Result<Step<CopyBitmap, Next>, Halt> {
         let mut bytes = vec![0; info.size().ok_or(refused(User32Case::UnreadableIconInfo))?];
         refuse_fault(view.guest.read_into(info.at(), &mut bytes), User32Case::UnreadableIconInfo)?;
-        let bytes = info.narrowed(bytes).map_err(|_| refused(User32Case::IconInfoFieldOver32Bits))?;
+        let bytes = info.narrowed(bytes).map_err(|_| refused(User32Case::UnreadableIconInfo))?;
         let mut words = [0u32; 5];
         for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
             *word = u32::from_le_bytes(*bytes);
