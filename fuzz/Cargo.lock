@@ -1368,6 +1368,7 @@ name = "sake-image"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "roxmltree",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2182,7 +2183,6 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "roxmltree",
  "sake-core",
  "sake-image",
  "sake-num",

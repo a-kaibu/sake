@@ -17404,6 +17404,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicxmpfile"
+about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true

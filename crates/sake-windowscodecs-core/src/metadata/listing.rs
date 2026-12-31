@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Entry, Name, Place};
+use sake_image::{Entry, Place};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
@@ -143,12 +143,7 @@ fn spelled(listing: &Listing) -> Turn {
         };
     }
     let Some(item) = meta.block(listing.source.place).and_then(|block| block.items.get(listing.at)) else { return Turn::End };
-    Turn::Name(match &item.name {
-        Name::Word(word) => format!("/{word}").into_bytes(),
-        Name::Text(key) => [b"/{str=", key.as_slice(), b"}"].concat(),
-        Name::Number(number) => format!("/{{ushort={number}}}").into_bytes(),
-        Name::Nothing => b"/{}".to_vec(),
-    })
+    Turn::Name(item.name.spelled())
 }
 
 /// 次の名前を調べ始める。頼んだ数を並べ終えていれば答える。

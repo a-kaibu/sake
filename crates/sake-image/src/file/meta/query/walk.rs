@@ -11,10 +11,11 @@ impl Meta {
     #[must_use]
     pub fn block(&self, place: Place) -> Option<&Rc<Block>> {
         let (at, inner) = match place {
-            Place::Whole => return None,
+            Place::Whole | Place::Item(..) => return None,
             Place::Entry(at) => (at, false),
             Place::Xmp(at) => (at, true),
             Place::Directory(at, nest) => return self.directory(at, nest),
+            Place::Nested(at, index) => return self.nested(at, index),
         };
         let Entry::Block(block) = self.entries.get(at)? else { return None };
         if !inner {
@@ -70,7 +71,7 @@ impl Meta {
                         opening(place, block, opened, answer)?;
                     }
                     answer.cleared |= step.converts(block.kind);
-                    block.item(&step, place, ansi)?
+                    if xmp::of_xmp(block.kind) { self.xmp_item(place, block, &step, opened, answer)? } else { block.item(&step, place, ansi)? }
                 }
             };
             match (found, step.next) {
@@ -162,7 +163,48 @@ impl Meta {
     }
 }
 
+impl Meta {
+    /// 番目 `at` の XMP の塊の中の、番目 `index` の入れ子の塊。
+    fn nested(&self, at: usize, index: u32) -> Option<&Rc<Block>> {
+        let Entry::Block(root) = self.entries.get(at)? else { return None };
+        root.inside().into_iter().nth(usize::try_from(index).ok()?)
+    }
+
+    /// XMP の塊 `block` (所は `place`) の中の、区切りの指すもの。
+    fn xmp_item(&self, place: Place, block: &Block, step: &Step<'_>, opened: &BTreeSet<Place>, answer: &mut Answer) -> Result<Found, Miss> {
+        let value = xmp::value(block, step)?;
+        let (at, own) = match place {
+            Place::Entry(at) => (at, 0),
+            Place::Nested(at, index) => (at, index.saturating_add(1)),
+            Place::Whole | Place::Xmp(_) | Place::Directory(..) | Place::Item(..) => return Ok(Found::Value(value.clone())),
+        };
+        // 値を初めて開くと、最後のエラーが 0 になる。
+        let index = block.items.iter().position(|item| std::ptr::eq(&raw const item.value, value)).and_then(|index| u32::try_from(index).ok()).ok_or(Miss::Unmeasured)?;
+        let item = Place::Item(at, own, index);
+        if !opened.contains(&item) && !answer.opened.contains(&item) {
+            answer.opened.push(item);
+            answer.cleared = true;
+        }
+        let Value::Block(inner) = value else { return Ok(Found::Value(value.clone())) };
+        let Some(Entry::Block(root)) = self.entries.get(at) else { return Err(Miss::Unmeasured) };
+        let index = root.inside().into_iter().position(|other| Rc::ptr_eq(other, inner)).and_then(|index| u32::try_from(index).ok());
+        index.map(|index| Found::Block(Place::Nested(at, index))).ok_or(Miss::Unmeasured)
+    }
+}
+
 impl Block {
+    /// この塊の中の入れ子の塊の全て (深さ優先の順)。
+    fn inside(&self) -> Vec<&Rc<Block>> {
+        let mut found = Vec::new();
+        for item in &self.items {
+            if let Value::Block(inner) = &item.value {
+                found.push(inner);
+                found.extend(inner.inside());
+            }
+        }
+        found
+    }
+
     /// 区切りの指すもの。`place` はこの塊の所。
     ///
     /// # 契約
@@ -222,7 +264,7 @@ impl Block {
             }
             Word::Number(key) => {
                 return match (self.kind, key) {
-                    (Kind::Unknown | Kind::Xmp, _) => Err(Miss::Argument),
+                    (Kind::Unknown, _) => Err(Miss::Argument),
                     (Kind::Text, _) | (_, None) => Err(Miss::Absent),
                     (Kind::Ifd | Kind::Exif | Kind::Gps | Kind::Thumb | Kind::Interop, Some(key)) => self.numbered(*key).map_err(|_| Miss::Absent),
                     (Kind::App0 | Kind::App1, Some(key)) => self.numbered(*key),
@@ -240,13 +282,13 @@ impl Block {
             let found = match &item.name {
                 Name::Word(name) => same(name, text),
                 Name::Text(key) => ansi(text).ok_or(Miss::Unmeasured)? == *key,
-                Name::Number(_) | Name::Nothing => false,
+                Name::Number(_) | Name::Property(_) | Name::Index(_) | Name::Nothing => false,
             };
             if found {
                 return Ok(&item.value);
             }
         }
-        Err(if matches!(self.kind, Kind::Text | Kind::App0 | Kind::Xmp) { Miss::Absent } else { Miss::Argument })
+        Err(if matches!(self.kind, Kind::Text | Kind::App0) { Miss::Absent } else { Miss::Argument })
     }
 
     /// 番号 `key` の値。
@@ -268,6 +310,10 @@ pub(super) struct Step<'p> {
     pub(super) star: bool,
     /// 名前。
     pub(super) word: Word,
+    /// 名前が `{型=値}` で書かれたか。
+    pub(super) braced: bool,
+    /// 名前の後の余りの始まりからの道。
+    pub(super) tail: Option<&'p [u16]>,
     /// 使わない余りが付いているか。
     pub(super) junk: bool,
     /// 次の区切り。`/` が無ければ `None`。
@@ -285,7 +331,7 @@ impl Step<'_> {
         }
         match self.word {
             Word::Ansi(_) => !matches!(kind, Kind::Text | Kind::App0 | Kind::Unknown),
-            Word::Nothing => matches!(kind, Kind::Text),
+            Word::Nothing => matches!(kind, Kind::Text | Kind::XmpSeq | Kind::XmpBag | Kind::XmpAlt),
             Word::Wide(_) | Word::Guid(_) | Word::Number(_) => false,
         }
     }
