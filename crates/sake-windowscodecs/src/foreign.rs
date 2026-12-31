@@ -45,8 +45,6 @@ const QUERY_INTERFACE: u32 = 0;
 const GET_SIZE: u32 = 3;
 /// GetPixelFormat。
 const GET_PIXEL_FORMAT: u32 = 4;
-/// GetResolution。
-const GET_RESOLUTION: u32 = 5;
 /// CopyPalette。
 const COPY_PALETTE: u32 = 6;
 /// CopyPixels。
@@ -70,7 +68,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
     match step {
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
-        Step::Sample(step) => sample::returned(ctx, step, result, contents),
+        Step::Sample(next, converting) => sample::returned(ctx, next, converting, result, contents),
     }
 }
 

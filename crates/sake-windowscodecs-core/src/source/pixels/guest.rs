@@ -16,7 +16,7 @@ use super::{Call, Next, State, Wanted};
 use crate::answering::{Stop, given};
 use crate::foreign::Turner;
 use crate::grid::{Grid, column};
-use crate::guestly::{failed, called, size_in, words_at};
+use crate::guestly::{rect_block, failed, called, size_in, words_at};
 use crate::object::Object;
 use crate::rect::{Words, clipped, extent};
 use crate::refusal::Refusal;
@@ -60,11 +60,6 @@ pub struct Copying {
 
 /// 進む先。
 pub(super) type Stepped = Result<Step<Wanted, Next>, Stop>;
-
-/// WICRect の四つの語を置く引数。
-pub(super) fn rect_block(words: [u32; 4]) -> Argument {
-    Argument::Block(words.iter().flat_map(|word| word.to_le_bytes()).collect())
-}
 
 /// 源の CopyPixels を呼び、その答えをそのまま返す。
 fn copied_from(state: &mut State<'_>, source: u32, rect: [u32; 4], (stride, size, out): (u32, u32, u32)) -> Stepped {

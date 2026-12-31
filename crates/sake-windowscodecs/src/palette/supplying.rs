@@ -31,8 +31,8 @@ impl Carry<Windowscodecs> for Wanted {
         match self {
             Self::Guest { this, sample } => {
                 let Sample { source, count, transparent } = sample;
-                let start = foreign::sample::Start { this, source, count, transparent, converting: None };
-                match foreign::sample::start(ctx, start) {
+                let start = foreign::sample::Start { this, source, count, transparent };
+                match foreign::sample::start(ctx, start, None) {
                     Ok(reply) => Ok(Carried::Later(reply)),
                     Err(halt) => Ok(Carried::Later(settled(Err(halt))?)),
                 }

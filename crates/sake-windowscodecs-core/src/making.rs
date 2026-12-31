@@ -16,7 +16,7 @@ use sake_num::guid;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::answering::{Stop, stepped};
-use crate::guestly::{failed, called};
+use crate::guestly::{ask_format, called, failed};
 pub use crate::object::calls::State;
 
 mod asking;
@@ -33,10 +33,6 @@ const QUERY_INTERFACE: u32 = 0;
 const ADD_REF: u32 = 1;
 /// IUnknown の Release。
 const RELEASE: u32 = 2;
-/// GetSize。
-const GET_SIZE: u32 = 3;
-/// GetPixelFormat。
-const GET_PIXEL_FORMAT: u32 = 4;
 /// GetResolution。
 const GET_RESOLUTION: u32 = 5;
 /// CopyPalette。
@@ -61,7 +57,7 @@ type Stepped = Result<Step<Wanted, Next>, Stop>;
 pub fn start(mut state: State<'_>, start: Start) -> Result<Step<Wanted, Next>, Halt> {
     stepped(match start.part {
         types::Part::Fill(_) => asking::converting(&mut state, start),
-        types::Part::Whole(_) | types::Part::Cut { .. } => asking::formatted(&mut state, start.source, Next::Format(start)),
+        types::Part::Whole(_) | types::Part::Cut { .. } => ask_format(&mut state.guest, start.source, Next::Format(start)),
     })
 }
 
