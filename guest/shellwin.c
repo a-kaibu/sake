@@ -94,7 +94,7 @@ static void pointers(void) {
     answered("info_null", (DWORD)GetPointerInfo(1, NULL));
 }
 
-void __cdecl mainCRTStartup(void) {
+void entry(void) {
     out = GetStdHandle((DWORD)-11);
     GetSystemMetrics(0);
     shell();
