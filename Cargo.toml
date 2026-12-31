@@ -91,6 +91,7 @@ sake-linux-core = { path = "crates/sake-linux-core" }
 sake-mac = { path = "crates/sake-mac" }
 sake-mac-core = { path = "crates/sake-mac-core" }
 sake-macho = { path = "crates/sake-macho" }
+sake-nib = { path = "crates/sake-nib" }
 sake-media = { path = "crates/sake-media" }
 sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }

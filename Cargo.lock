@@ -2584,6 +2584,7 @@ dependencies = [
  "proptest",
  "sake-geom",
  "sake-macho",
+ "sake-nib",
  "sake-num",
  "sake-ordered",
  "sake-scene",
