@@ -192,3 +192,6 @@ impl Voice {
         Some(matrix.gains().iter().zip(row.cycle()).map(|(gain, level)| narrow(level * f64::from(*gain) * f64::from(target.volume))).collect())
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

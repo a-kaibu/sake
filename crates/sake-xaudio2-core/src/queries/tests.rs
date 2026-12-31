@@ -6,6 +6,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 
 use super::*;
+use crate::args::EffectIndex;
 use crate::voice::VoiceId;
 use crate::engine::{Engine, Time};
 use crate::engine::Idling;
@@ -60,6 +61,8 @@ proptest! {
         let answered = looked(&mut memory, &mut |view| get_state(view, (this, out, StateFlags(flags))));
         prop_assert!(matches!(answered, Err(Halt::Refused(_))));
         let answered = looked(&mut memory, &mut |view| get_channel_mask(view, (this, Va::new(OUT))));
+        prop_assert!(answered.is_ok());
+        let answered = looked(&mut memory, &mut |view| get_effect_state(view, (this, EffectIndex(count), out)));
         prop_assert!(answered.is_ok());
     }
 }

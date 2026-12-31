@@ -12,22 +12,17 @@ use super::playing::{Cut, ExitLoop, SetRate, SetRatio, Start, Stop, Submit};
 use super::*;
 use crate::args::{ByteCount, ChannelCount, EffectIndex, OperationArg, PlayFlags, SampleRate, VoiceRef};
 use crate::engine::{Engine, Idling};
-use crate::format::{Verdict, Wave};
 use crate::quantum::Quantum;
 use crate::state::Generation;
-use crate::units::{Channels, Rate, Ratio};
-use crate::voice::{Kind, Source};
+use crate::voice::tests::pcm_source;
 
 const VOICE: u32 = 100;
 const ENGINE: u32 = 1;
 const DATA: u32 = 0x100;
 
 fn instance() -> Instance {
-    let (stereo, rate) = (Channels::new(2).expect("two"), Rate::new(48_000).expect("rate"));
-    let wave = Wave { tag: 1, channels: 2, rate: 48_000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None, adpcm: None };
-    let Verdict::Accepted(format) = wave.verdict() else { panic!("16-bit PCM") };
     let mut engine = Engine::new(Quantum::Hundredth, Idling::Ticks);
-    engine.add(VoiceId(VOICE), Voice::new(0, stereo, rate, Vec::new(), Kind::Source(Box::new(Source::new(format, Ratio::ONE, None)))), Time(0));
+    engine.add(VoiceId(VOICE), pcm_source(0), Time(0));
     Instance { refs: 1, unknown: None, engine, service: None, awaited: false, asked: Instant::ZERO, heard: BTreeMap::new(), generation: Generation::Current }
 }
 
