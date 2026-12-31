@@ -1,5 +1,6 @@
 //! IDirectDrawSurface の表。
 
+use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::unlink::attached as unlink_attached;
 use sake_ddraw_core::unlink::faces as unlink_faces;
@@ -9,7 +10,6 @@ use sake_ddraw_core::surface::overlay as overlay_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::ask::query_interface_surface;
-use super::super::cover::release;
 use super::super::attach::enum_attached_surfaces;
 use super::super::surface::surfaces;
 use sake_ddraw_core::surface::calls;
@@ -27,7 +27,7 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Blt", blt)),
@@ -71,7 +71,7 @@ pub static IDIRECTDRAWSURFACE2: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Blt", blt)),
@@ -118,7 +118,7 @@ pub static IDIRECTDRAWSURFACE3: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Blt", blt)),
@@ -166,7 +166,7 @@ pub static IDIRECTDRAWSURFACE4: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Blt", blt)),
@@ -219,7 +219,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
     slots: &[
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Blt", blt)),

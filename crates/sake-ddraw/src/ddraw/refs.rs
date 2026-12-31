@@ -44,9 +44,6 @@ const fn method_name(kind: &Kind) -> &'static str {
     }
 }
 
-/// オブジェクトでないポインタの Release を報告するときの名前。
-pub(super) const ANY_RELEASE: &str = "IDirectDraw7::Release";
-
 /// 参照を一つ増やす。増やした後の数を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
