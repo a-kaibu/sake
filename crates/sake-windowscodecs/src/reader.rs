@@ -33,7 +33,9 @@ use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 
 mod values;
+mod demanding;
 mod querying;
+pub(crate) use demanding::{Met, delivered, met};
 
 pub(super) use values::{placed};
 use querying::querying;

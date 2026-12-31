@@ -3,6 +3,10 @@
 use sake_num::{Absent, OrAbsent as _};
 
 /// `TCGETS` の構造体のバイト数。
+/// `CLOCAL`。
+const CARRIER: u32 = 0o4000;
+
+/// `struct termios` の大きさ。
 pub const TERMIOS_SIZE: usize = 36;
 
 pub(super) const ISTRIP: u32 = 0o40;
@@ -48,6 +52,8 @@ impl Local {
     pub const ECHO_PRINT: u32 = 0o2000;
     /// `ECHOKE`。
     pub const ECHO_KILL_ERASE: u32 = 0o4000;
+    /// `TOSTOP`: 後ろのグループの書きを止める。
+    pub const STOP_BACKGROUND_WRITES: u32 = 0o400;
     /// `IEXTEN`。
     pub const EXTENDED: u32 = 0o100_000;
 }
@@ -138,6 +144,23 @@ impl Default for Termios {
 }
 
 impl Termios {
+    /// 受信の線の状態を見ないか (`CLOCAL`)。
+    #[must_use]
+    pub const fn carrier_ignored(&self) -> bool {
+        self.control & CARRIER != 0
+    }
+
+    /// `CLOCAL` を `ignored` にした設定。
+    ///
+    /// # 契約
+    /// - 後: `carrier_ignored` は `ignored` @test(sake-tty-core tests::the_carrier_flag_changes_nothing_else)
+    #[must_use]
+    pub const fn ignoring_carrier(&self, ignored: bool) -> Termios {
+        let mut changed = *self;
+        changed.control = if ignored { changed.control | CARRIER } else { changed.control & !CARRIER };
+        changed
+    }
+
     /// `TCSETS` の 36 バイトから。
     ///
     /// # 契約

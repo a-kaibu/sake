@@ -58,7 +58,7 @@ pub(super) struct Gathered {
 }
 
 /// 頼まれた長さの合計。
-fn asked(pieces: &[Piece]) -> u64 {
+pub(super) fn asked(pieces: &[Piece]) -> u64 {
     pieces.iter().fold(0, |sum, (_, len)| sum.saturating_add(*len))
 }
 
@@ -77,15 +77,19 @@ const fn whole_pieces(done: usize) -> usize {
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// mmap2(2) と mmap(2)。普通のファイルの `MAP_PRIVATE` は内容を読んで置き、他は [`ProcessMemory::map`] が決める。
+    /// mmap2(2) と mmap(2)。普通のファイルの `MAP_PRIVATE` と読むだけの `MAP_SHARED` は内容を読んで置き、他は [`ProcessMemory::map`] が決める。
     ///
     /// # 契約
     /// - 拒む: [`ProcessMemory::map`] と [`Service::map_regular`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
     pub(super) fn map_memory(&mut self, request: FileMap) -> Result<u64, Failure> {
         let file = self.mappable(request.descriptor, request.offset);
-        if matches!(file, Some(Direction::Regular { .. })) && request.mapping() == Mapping::PrivateFile {
-            return self.map_regular(request);
+        if matches!(file, Some(Direction::Regular { .. })) {
+            match request.mapping() {
+                Mapping::PrivateFile => return self.map_regular(request),
+                Mapping::SharedFile => return self.map_shown(request),
+                Mapping::Other => {}
+            }
         }
         let FileMap { at, len, bits, flags, .. } = request;
         self.memory.map(at, len, bits, flags, file)

@@ -70,6 +70,43 @@ impl Mode {
     }
 }
 
+/// 記述子が許す向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opening {
+    /// 読める。
+    pub reads: bool,
+    /// 書ける。
+    pub writes: bool,
+}
+
+/// `fdopen` が普通のファイルの記述子にする答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Adopted {
+    /// この開き方のストリームを作る (中身は切り詰めず、位置は記述子のまま)。
+    Stream,
+    /// `EINVAL`。
+    Invalid,
+    /// 確かめていない形。
+    Unmeasured,
+}
+
+impl Mode {
+    /// 記述子の許す向き `opening` に、この開き方のストリームを付けられるか。
+    ///
+    /// # 契約
+    /// - 拒む: `r`・`w` でない開き方と `+` は `Unmeasured`、記述子の向きが足りなければ `Invalid`
+    /// - 後: 他は `Stream` @test(a_stream_needs_the_descriptors_direction)
+    #[must_use]
+    pub const fn adopt(self, opening: Opening) -> Adopted {
+        let allowed = match (self.kind, self.update) {
+            (Kind::Read, false) => opening.reads,
+            (Kind::Write, false) => opening.writes,
+            (Kind::Read | Kind::Write | Kind::Exclusive | Kind::Append, _) => return Adopted::Unmeasured,
+        };
+        if allowed { Adopted::Stream } else { Adopted::Invalid }
+    }
+}
+
 /// `text` を読む。
 ///
 /// # 契約

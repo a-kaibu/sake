@@ -1,11 +1,13 @@
 //! ToolbarProc のメッセージの振り分け。
 
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::{Aim, Bar, Bars, Creation, Function, Next, Procedure, Request, Seen, Told, ask, buttons, done, held, lacking, message, painting, refused, settling};
+use super::super::{ENABLED, Enabling};
 use super::super::notify;
 use super::super::{BUTTON_BYTES, Counted, PADDING, Styles, Toolbar, divided, flat, packed, style, told};
 use crate::cases::Comctl32Case;
@@ -26,6 +28,7 @@ const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
+const WM_SETCURSOR: u32 = 0x0020;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
@@ -37,6 +40,9 @@ const GWL_STYLE: u32 = 0xFFFF_FFF0;
 /// WM_NOTIFYFORMAT と NF_QUERY。
 const NOTIFY_FORMAT: u32 = 0x0055;
 const NOTIFY_QUERY: u32 = 3;
+const TB_ENABLEBUTTON: u32 = 0x0401;
+const TB_ISBUTTONENABLED: u32 = 0x0409;
+const TB_GETSTATE: u32 = 0x0412;
 const TB_GETBUTTON: u32 = 0x0417;
 const TB_BUTTONCOUNT: u32 = 0x0418;
 const TB_GETITEMRECT: u32 = 0x041D;
@@ -81,7 +87,7 @@ impl Operation for ToolbarProc {
                 held(state.bars, hwnd)?.style = new;
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
-            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
+            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT | WM_SETCURSOR => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => done(0),
@@ -124,6 +130,12 @@ impl Operation for ToolbarProc {
                 let count = held(state.bars, hwnd)?.state.buttons.len();
                 done(u32::try_from(count).map_err(|_| message())?)
             }
+            TB_ENABLEBUTTON => {
+                let on = sake_num::low_half(pointer) != 0;
+                done(u32::from(held(state.bars, hwnd)?.state.enable(Enabling { command: value, on })))
+            }
+            TB_ISBUTTONENABLED => done(held(state.bars, hwnd)?.state.state_of(value).map(|found| u32::from(found & ENABLED)).absent(Absent::NotFound, u32::MAX)),
+            TB_GETSTATE => done(held(state.bars, hwnd)?.state.state_of(value).map(u32::from).absent(Absent::NotFound, u32::MAX)),
             TB_GETBUTTON => buttons::button(&mut state, hwnd, value, pointer),
             TB_GETITEMRECT => ask(Request::Seen(hwnd), Next::Locating(hwnd, value, pointer)),
             TB_GETMAXSIZE => buttons::maximum(&mut state, hwnd, pointer),

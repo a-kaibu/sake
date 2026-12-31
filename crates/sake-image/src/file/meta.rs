@@ -4,6 +4,7 @@
 
 mod exif;
 mod gif;
+pub use self::gif::{GifPart, Label};
 mod jpeg;
 mod number;
 mod png;
@@ -89,6 +90,8 @@ pub struct Block {
     pub items: Vec<Item>,
     /// 名前の終わりの無い tEXt。値を並べると、初めに一度だけ失敗する。
     pub broken: bool,
+    /// 中身をまだ読んでいない塊の番目。値を尋ねる前に読んで組み直す。
+    pub unread: Option<u32>,
 }
 
 /// ファイルに並ぶ塊の一つ。
@@ -114,6 +117,15 @@ pub struct Meta {
 }
 
 impl Meta {
+    /// GIF の流れから読んだ画面の見出し `head` と区画 `parts` からの、`picture` の塊。
+    ///
+    /// # 契約
+    /// - 後: ファイルから読んだときと同じ並び @test(blocks_match_windows) @test(unread_parts_are_unmeasured)
+    #[must_use]
+    pub fn gif<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<'a>>, picture: Option<u32>) -> Meta {
+        Meta { container: Container::Gif, entries: gif::assembled(head, parts, picture), end: None }
+    }
+
     /// `picture` 番目の絵 (`None` ならファイル全体) の塊。
     ///
     /// # 契約
@@ -140,7 +152,7 @@ impl Meta {
 /// - 後: 名前と値の順をそのまま持つ、壊れていない塊 @test(blocks_match_windows)
 fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
     let items = items.into_iter().map(|(name, value)| Item { name: Name::Word(name.to_owned()), value }).collect();
-    Entry::Block(Rc::new(Block { kind, items, broken: false }))
+    Entry::Block(Rc::new(Block { kind, items, broken: false, unread: None }))
 }
 
 /// 中身を読まない塊。
@@ -148,7 +160,7 @@ fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
 /// # 契約
 /// - 後: 名前の無い一つの値に `raw` を持つ塊 @test(blocks_match_windows)
 fn unknown(raw: &[u8]) -> Entry {
-    Entry::Block(Rc::new(Block { kind: Kind::Unknown, items: vec![Item { name: Name::Nothing, value: Value::Blob(raw.to_vec()) }], broken: false }))
+    Entry::Block(Rc::new(Block { kind: Kind::Unknown, items: vec![Item { name: Name::Nothing, value: Value::Blob(raw.to_vec()) }], broken: false, unread: None }))
 }
 
 /// 初めの NUL までの文字列。

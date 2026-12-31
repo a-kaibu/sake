@@ -1,6 +1,6 @@
 //! 対応づけと、置き場所の決め方と、brk。
 
-use super::{Direction, Failure, FileMap};
+use super::{Direction, Failure, FileMap, Source};
 use sake_linux_core::maps::Backing;
 use kome::Access;
 use sake_mem::guest::len64;
@@ -101,8 +101,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 拒む: 長さと番地と権限は [`ProcessMemory::map`] と同じ。大きなページの指定は EINVAL
     /// - 後: 置いた番地 @test(file_mappings_match_linux)
     /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる @test(file_mappings_match_linux)
-    #[flux_rs::spec(fn(&mut Self, FileMap, Option<u32>, &[u8]) -> Result<u64, Failure>)]
-    pub(crate) fn map_file(&mut self, request: FileMap, mapped: Option<u32>, part: &[u8]) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, FileMap, Option<Source>, &[u8]) -> Result<u64, Failure>)]
+    pub(crate) fn map_file(&mut self, request: FileMap, mapped: Option<Source>, part: &[u8]) -> Result<u64, Failure> {
         let FileMap { at, len, bits, flags, .. } = request;
         if flags & MAP_HUGETLB != 0 {
             return Err(Errno::Invalid.into());
@@ -129,8 +129,8 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number) });
         }
         // (ファイルの終わりより後のページも、対応の並びではそのファイルの所)
-        if let Some(file) = mapped {
-            self.layout.backings.set(&(start..end), Backing { file, offset: request.offset });
+        if let Some(Source { file, shown }) = mapped {
+            self.layout.backings.set(&(start..end), Backing { file, offset: request.offset, shown });
         }
         Ok(start)
     }

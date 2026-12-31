@@ -427,6 +427,15 @@ fn inverse_root(a: vec4<u32>) -> vec4<u32> {
     return divided(vec4<u32>(0x3f800000u), made);
 }
 
+// 組の四つの並びは左上・右上・左下・右下。差は左上から取り、組の全てに同じ値。
+fn slope_across(a: vec4<u32>) -> vec4<u32> {
+    return added(a.yyyy, a.xxxx ^ vec4<u32>(0x80000000u));
+}
+
+fn slope_down(a: vec4<u32>) -> vec4<u32> {
+    return added(a.zzzz, a.xxxx ^ vec4<u32>(0x80000000u));
+}
+
 fn fraction(a: vec4<u32>) -> vec4<u32> {
     let value = real(a);
     return stored_word(value - floor(value));

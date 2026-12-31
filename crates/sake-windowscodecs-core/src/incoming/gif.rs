@@ -11,13 +11,16 @@ pub mod animation;
 mod blocks;
 mod bytes;
 mod loading;
+mod opened;
+mod seen;
+use seen::Seen;
 pub mod pixels;
 #[cfg(test)]
 mod tests;
 mod stage;
 mod walk;
 
-pub use loading::Loaded;
+pub use loading::{Extent, Listed, Loaded};
 use loading::Loading;
 use stage::{Inside, Stage, Want};
 
@@ -34,7 +37,7 @@ const TEXT: u32 = 19;
 /// 実機で窓の切れ目にかかる形を測った、アプリの拡張の一つ目の小塊の長さ。
 const APPLICATION: u8 = 11;
 /// 絵の区切り。画素の小塊を飛ばすときの種類にも使う。
-const IMAGE: u8 = 0x2c;
+pub(crate) const IMAGE: u8 = 0x2c;
 /// 画面の見出しが短いときの答え (WINCODEC_ERR_STREAMREAD)。
 const STREAM_READ: u32 = 0x8898_2f72;
 
@@ -57,6 +60,8 @@ pub struct Found {
     pub from: u64,
     /// 読み手が持っている窓。
     pub window: Vec<u8>,
+    /// 前の絵の後からこの絵の記述子までの塊。OnLoad では空。
+    pub blocks: Box<[Listed]>,
 }
 
 impl Found {
@@ -154,4 +159,6 @@ pub struct Walk {
     skipping: bool,
     /// OnLoad の塊の中身の読み。OnDemand では `None`。
     loading: Option<Loading>,
+    /// OnDemand で通り過ぎた、今の絵までの塊。
+    seen: Seen,
 }

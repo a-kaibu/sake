@@ -1,7 +1,7 @@
 //! JPEG の Exif の塊: TIFF の IFD を、Windows の読み手の並べる名前と値にする。
 //!
-//! 型ごとの値は Windows 実機 (guest/wicexif.golden) で測った。測っていない作り (小さい絵の IFD、特別な中身の番号、番号の順でない
-//! 項目、壊れた位置) を持つ塊は、塊の全体を [`Entry::Unmeasured`] にする。
+//! 型ごとの値は Windows 実機 (guest/wicexif.golden・guest/wicexthumb.golden) で測った。測っていない作り (特別な中身の番号、番号の順でない
+//! 項目、壊れた位置、初めと縮小した絵のほかの IFD) を持つ塊は、塊の全体を [`Entry::Unmeasured`] にする。
 
 use std::rc::Rc;
 
@@ -13,6 +13,15 @@ mod fields;
 pub(super) const EXIF: u16 = 0x8769;
 /// GPS の IFD を指す番号。
 pub(super) const GPS: u16 = 0x8825;
+/// app1 の塊の中の、縮小した絵の IFD の番号。
+pub(super) const THUMB: u16 = 1;
+
+/// 縮小した絵の中身の位置と長さの番号。
+const DATA_AT: u16 = 0x0201;
+const DATA_LEN: u16 = 0x0202;
+/// 圧縮の番号と、JPEG の値。
+const COMPRESSION: u16 = 0x0103;
+const JPEG: u64 = 6;
 
 /// 測っていない作り。
 struct Unknown;
@@ -27,21 +36,25 @@ struct Tiff<'data> {
 /// `Exif` と 0 の二つの後の TIFF の塊。
 ///
 /// # 契約
-/// - 拒む: 測っていない作りは [`Entry::Unmeasured`] @test(a_thumbnail_or_a_broken_offset_is_unmeasured)
-/// - 後: 名前の無い番号 0 に IFD を持つ app1 の塊 @test(blocks_match_windows)
+/// - 拒む: 測っていない作りは [`Entry::Unmeasured`] @test(a_broken_offset_is_unmeasured)
+/// - 後: 名前の無い番号 0 に IFD、次の IFD があれば番号 1 に縮小した絵の IFD を持つ app1 の塊 @test(blocks_match_windows) @test(thumbnails_are_read)
 pub(super) fn block(tiff: &[u8]) -> Entry {
     match opened(tiff) {
-        Ok(image) => block_of(Kind::App1, vec![Item { name: Name::Number(0), value: Value::Block(image) }]),
+        Ok((image, thumb)) => {
+            let mut items = vec![Item { name: Name::Number(0), value: Value::Block(image) }];
+            items.extend(thumb.map(|thumb| Item { name: Name::Number(THUMB), value: Value::Block(thumb) }));
+            block_of(Kind::App1, items)
+        }
         Err(Unknown) => Entry::Unmeasured,
     }
 }
 
 fn block_of(kind: Kind, items: Vec<Item>) -> Entry {
-    Entry::Block(Rc::new(Block { kind, items, broken: false }))
+    Entry::Block(Rc::new(Block { kind, items, broken: false, unread: None }))
 }
 
-/// 初めの IFD。
-fn opened(data: &[u8]) -> Result<Rc<Block>, Unknown> {
+/// 初めの IFD と、その次の IFD。
+fn opened(data: &[u8]) -> Result<(Rc<Block>, Option<Rc<Block>>), Unknown> {
     let little = match data.first_chunk::<2>() {
         Some(b"II") => true,
         Some(b"MM") => false,
@@ -51,11 +64,17 @@ fn opened(data: &[u8]) -> Result<Rc<Block>, Unknown> {
     if tiff.short(2)? != 42 {
         return Err(Unknown);
     }
-    directory(tiff, tiff.long(4)?, Kind::Ifd)
+    let (image, next) = directory(tiff, tiff.long(4)?, Kind::Ifd)?;
+    if next == 0 {
+        return Ok((image, None));
+    }
+    // 縮小した絵の IFD の次は、Windows の読み手は読まない。
+    let (thumb, _) = directory(tiff, next, Kind::Thumb)?;
+    Ok((image, Some(thumb)))
 }
 
-/// 位置 `at` の種類 `kind` の IFD。
-fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<Rc<Block>, Unknown> {
+/// 位置 `at` の種類 `kind` の IFD と、次の IFD の位置。
+fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<(Rc<Block>, u32), Unknown> {
     let at = usize::try_from(at).map_err(|_| Unknown)?;
     let count = usize::from(tiff.short(at)?);
     let mut items = Vec::new();
@@ -68,17 +87,44 @@ fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<Rc<Block>, Unknown> 
         }
         before = Some(tag);
         let value = match (kind, tag) {
-            (Kind::Ifd, EXIF) => Value::Block(directory(tiff, pointed(tiff, entry)?, Kind::Exif)?),
-            (Kind::Ifd, GPS) => Value::Block(directory(tiff, pointed(tiff, entry)?, Kind::Gps)?),
+            (Kind::Ifd, EXIF) => Value::Block(inner(tiff, entry, Kind::Exif)?),
+            (Kind::Ifd, GPS) => Value::Block(inner(tiff, entry, Kind::Gps)?),
+            (Kind::Thumb, EXIF | GPS) => return Err(Unknown),
             _ => fields::value(tiff, entry, tag)?,
         };
         items.push(Item { name: Name::Number(tag), value });
     }
-    // 次の IFD (小さい絵) の読み方は測っていない。
-    if tiff.long(at.saturating_add(2).saturating_add(count.saturating_mul(12)))? != 0 {
+    if kind == Kind::Thumb {
+        items.splice(0..0, pictured(tiff, &items)?);
+    }
+    let next = tiff.long(at.saturating_add(2).saturating_add(count.saturating_mul(12)))?;
+    // 初めの IFD のほかの次の IFD の読み方は測っていない。
+    if next != 0 && !matches!(kind, Kind::Ifd | Kind::Thumb) {
         return Err(Unknown);
     }
-    Ok(Rc::new(Block { kind, items, broken: false }))
+    Ok((Rc::new(Block { kind, items, broken: false, unread: None }), next))
+}
+
+/// 項目 `entry` が指す種類 `kind` の IFD。
+fn inner(tiff: Tiff<'_>, entry: usize, kind: Kind) -> Result<Rc<Block>, Unknown> {
+    Ok(directory(tiff, pointed(tiff, entry)?, kind)?.0)
+}
+
+/// 縮小した絵の中身の、名前の無い値。位置と長さの項目があるときだけ。
+fn pictured(tiff: Tiff<'_>, items: &[Item]) -> Result<Option<Item>, Unknown> {
+    let number = |tag| items.iter().find_map(|item| match (&item.name, &item.value) {
+        (Name::Number(name), Value::Number(_, value)) if *name == tag => Some(*value),
+        _ => None,
+    });
+    match (number(DATA_AT), number(DATA_LEN)) {
+        (None, None) => Ok(None),
+        (Some(at), Some(len)) if number(COMPRESSION) == Some(JPEG) => {
+            let at = usize::try_from(at).map_err(|_| Unknown)?;
+            let len = usize::try_from(len).map_err(|_| Unknown)?;
+            Ok(Some(Item { name: Name::Nothing, value: Value::Blob(tiff.bytes(at, len)?.to_vec()) }))
+        }
+        _ => Err(Unknown),
+    }
 }
 
 /// IFD を指す項目の位置。LONG が一つのもの。

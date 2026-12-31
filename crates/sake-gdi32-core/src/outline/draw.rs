@@ -115,7 +115,12 @@ fn runs(from: Spot, spots: &[Spot], types: &[u8]) -> Result<Option<(Vec<Run>, Op
 /// # Errors
 ///
 /// 読めない点と種類の列、点が 0 個で列が NULL、描けないペンと面。
-pub fn poly_draw(mut lent: Drawing<'_>, (dc, points, types, count): (Hdc, Va, Va, DataLength)) -> Result<Answer, Halt> {
+pub fn poly_draw(lent: Drawing<'_>, arguments: (Hdc, Va, Va, DataLength)) -> Result<Answer, Halt> {
+    drawn(lent, arguments)
+}
+
+/// [`poly_draw`] の中身。
+fn drawn(mut lent: Drawing<'_>, (dc, points, types, count): (Hdc, Va, Va, DataLength)) -> Result<Answer, Halt> {
     // NULL も DC でないハンドルも ERROR_INVALID_HANDLE。
     if lent.table.dc(Hgdi(dc.0)).is_none() {
         return Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE));

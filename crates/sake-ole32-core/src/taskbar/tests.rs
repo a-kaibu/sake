@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, Flags, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
@@ -14,7 +15,7 @@ proptest! {
         let mut lists = Lists::default();
         lists.insert(8);
         let state = Taskbar { guest: Guest::sole(&mut memory), lists: &mut lists };
-        match query_interface(state, (ComObject(8), Va::new(0x10), Va::new(0x30))) {
+        match query_interface(state, (ComObject(8), Va::new(0x10), WordOut::narrow(Va::new(0x30)))) {
             Ok(answer) => {
                 let answered = wanted(asked).unwrap();
                 let given = u32::from_le_bytes(Guest::sole(&mut memory).read(Va::new(0x30)).unwrap());

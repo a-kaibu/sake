@@ -2,9 +2,11 @@
 
 use std::rc::Rc;
 
-use sake_image::{Container, Meta, Place};
+use sake_image::{Container, GifPart, Label, Meta, Place};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 use sake_save::Save;
+use sake_core::end::Broken;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -12,6 +14,8 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use crate::answering::{Stop, foreign, given, settled};
 use crate::cases::WindowscodecsCase;
 use crate::decoder::state::{Decoding, Tap};
+use crate::incoming::gif::animation::Animation;
+use crate::incoming::gif::{IMAGE, Listed};
 use crate::incoming::sniffing::Sniffing;
 use crate::metadata::state::{Asked, Listing, MetaReader, Source};
 use crate::object::calls::NewWicObject;
@@ -53,6 +57,30 @@ fn started(made: Result<(Object, Va), Stop>) -> Result<Making, Halt> {
     }
 }
 
+/// ゲームの流れの GIF の、作成で読んだ中身からの塊。流れから中身を読んでいない作り (OnDemand) と、ほかの入れ物は `ForeignStream`。
+///
+/// # 契約
+/// - 拒む: OnLoad で終わりまで読んだ GIF でなければ `ForeignStream` で止まる @test(sake_windowscodecs_core::metadata::creating::tests::only_loaded_streams_have_a_reader)
+/// - 後: 画面の見出しと読んだ区画からの塊 @test(sake::guests wicgifmeta::the_default_host_matches_windows)
+pub(super) fn streamed(decoding: &Decoding, picture: Option<u32>) -> Result<Meta, Stop> {
+    let refused = || Stop::Halted(Halt::Refused(WindowscodecsCase::ForeignStream.into()));
+    let listed = decoding.animation.as_ref().and_then(Animation::parts).ok_or_else(refused)?;
+    let head = decoding.data.first_chunk::<13>().ok_or(Stop::Halted(Halt::Broken(Broken::State("GIF の画面の見出し"))))?;
+    let parts = (0_u32..).zip(listed).map(|(index, part)| match part {
+        Listed::Control(control) => GifPart::Control(*control),
+        Listed::Extension { label, raw } => {
+            let body = raw.get(2..raw.len().saturating_sub(1)).absent(Absent::PastEnd, &[]);
+            GifPart::Extension { label: *label, raw, body }
+        }
+        Listed::Shot(head) => GifPart::Shot(*head),
+        Listed::Pending { label: 0xfe, .. } => GifPart::Pending { label: Label::Comment, index },
+        Listed::Pending { label: 0xff, .. } => GifPart::Pending { label: Label::Application, index },
+        Listed::Pending { label: IMAGE, .. } => GifPart::Pending { label: Label::Image, index },
+        Listed::Unread | Listed::Pending { .. } => GifPart::Unread,
+    });
+    Ok(Meta::gif(*head, parts, picture))
+}
+
 impl State<'_> {
     /// `this` のデコーダー。
     fn decoding(&self, this: ComObject) -> Result<&Decoding, Halt> {
@@ -65,13 +93,13 @@ impl State<'_> {
     /// デコーダーか絵 `owner` の `picture` の新しい読み手と、その参照。
     fn reader(&mut self, owner: u32, picture: Option<u32>) -> Result<Object, Stop> {
         let Some(Object::Decoder(decoding)) = self.objects.kind_mut(owner) else { return Err(Stop::Halted(foreign())) };
-        if matches!(decoding.tap, Tap::Guest(_)) {
-            return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::ForeignStream.into())));
-        }
         let meta = if let Some(asked) = decoding.asked.get(&picture) {
             Rc::clone(&asked.meta)
         } else {
-            let read = Meta::read(&decoding.data, decoding.file.container, picture).ok_or(Refusal::UnsupportedOperation)?;
+            let read = match decoding.tap {
+                Tap::Guest(_) => streamed(decoding, picture)?,
+                Tap::Inner(_) | Tap::Outer(_) => Meta::read(&decoding.data, decoding.file.container, picture).ok_or(Refusal::UnsupportedOperation)?,
+            };
             let meta = Rc::new(read);
             decoding.asked.insert(picture, Asked { meta: Rc::clone(&meta), opened: BTreeSet::new(), reached: 0, sought: false });
             meta
@@ -122,7 +150,7 @@ impl Operation for DecoderReader {
     type Next = Handed;
 
     /// # 契約
-    /// - 拒む: デコーダーでなければ `NotWicObject` で、GIF でゲームの流れのデコーダーは `ForeignStream` で止まる。書けなければ access violation
+    /// - 拒む: デコーダーでなければ `NotWicObject` で、OnLoad で終わりまで読んでいないゲームの流れの GIF は `ForeignStream` で止まる。書けなければ access violation
     /// - 後: 出力先の NULL は E_INVALIDARG。GIF でなければ WINCODEC_ERR_UNSUPPORTEDOPERATION。GIF はファイルの全体の読み手を作って書き S_OK @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::creating::tests::only_gif_decoders_have_a_reader)
     fn start(mut state: State<'_>, (this, out): Self::Args) -> Result<Making, Halt> {
         let container = state.decoding(this)?.file.container;
@@ -150,7 +178,7 @@ impl Operation for FrameReader {
     type Next = Handed;
 
     /// # 契約
-    /// - 拒む: 絵でなければ `NotWicObject` で、ゲームの流れの絵は `ForeignStream` で止まる。書けなければ access violation
+    /// - 拒む: 絵でなければ `NotWicObject` で、OnLoad で終わりまで読んだ GIF でないゲームの流れの絵は `ForeignStream` で止まる。書けなければ access violation
     /// - 後: 出力先の NULL は E_INVALIDARG。BMP は WINCODEC_ERR_UNSUPPORTEDOPERATION。他は絵の読み手を作って書き S_OK @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::creating::tests::bmp_frames_have_no_reader)
     fn start(mut state: State<'_>, (this, out): Self::Args) -> Result<Making, Halt> {
         let (decoding, number) = framed(state.objects, this.0).map_err(|_| foreign())?;

@@ -880,6 +880,33 @@ end
 case seek_fresh
 run exit 16 303b40383139323b353030303b39373b40383139323b
 end
+case adopt_read
+run exit 17 343b303132333b4031303b343b363b343536373b313b303b
+end
+case adopt_at
+run exit 10 333b40333b35313b4031303b303b34383b
+end
+case adopt_lines
+run exit 13 6f6e650a3b3131363b39373b61776f0a3b74687265653b313b
+end
+case adopt_large
+run exit 16 3130303b616161613b40343039363b3130303b353030303b616161613b40383139323b343930303b616161613b4031303030303b313b
+end
+case adopt_both
+run exit 12 39373b73697a653d333b616263
+end
+case adopt_write
+run exit 9 73697a653d363b616263646566343b73697a653d363b616258596566
+end
+case adopt_unreadable
+run exit 22
+end
+case adopt_unwritable
+run exit 22
+end
+case adopt_closed
+run exit 9
+end
 case atexit_order
 run exit 10 6f75740a74776f0a6f6e650a
 end

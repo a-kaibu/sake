@@ -34,8 +34,8 @@ const CCS_BOTTOM: u32 = 3;
 const CCS_NORESIZE: u32 = 0x0004;
 /// CCS_NODIVIDER。
 const CCS_NODIVIDER: u32 = 0x0040;
-/// 記録した作成の様式 (7-Zip File Manager の帯、rebar の子の帯、様式の無い帯)。
-const MEASURED: [u32; 5] = [0x5000_0B00, 0x5000_0944, 0x5000_0000, 0x5000_0B40, 0x5000_0B03];
+/// 記録した作成の様式 (7-Zip File Manager の帯、rebar の子の帯、様式の無い帯、切り抜きの様式を足した rebar の子の帯)。
+const MEASURED: [u32; 7] = [0x5000_0B00, 0x5000_0944, 0x5000_0000, 0x5000_0B40, 0x5000_0B03, 0x5600_0944, 0x4600_0944];
 
 /// 作成の様式 `style` の帯が持つ様式。
 ///
@@ -86,6 +86,18 @@ pub enum Counted {
     Labels,
 }
 
+/// TB_ENABLEBUTTON の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Enabling {
+    /// ボタンの番号。
+    pub command: u32,
+    /// 有効にするか。
+    pub on: bool,
+}
+
+/// TBSTATE_ENABLED。
+pub const ENABLED: u8 = 4;
+
 /// 帯の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Toolbar {
@@ -115,6 +127,27 @@ impl Toolbar {
         let widest = labels().map(|label| label.size.width).max().absent(Absent::Empty, 0);
         let text = labels().map(|label| label.size.height.saturating_add(1)).max().absent(Absent::Empty, 0);
         Size { width: widest.max(image.width).saturating_add(PADDING.width), height: image.height.saturating_add(PADDING.height).saturating_add(text) }
+    }
+
+    /// TB_ENABLEBUTTON: 番号 `command` のボタンの TBSTATE_ENABLED を替える。ボタンがあれば真。
+    ///
+    /// # 契約
+    /// - 後: 最初の同じ番号のボタンの有効の旗が `on`、無ければ何も変えず偽 @test(enabling_only_touches_the_asked_button)
+    pub fn enable(&mut self, Enabling { command, on }: Enabling) -> bool {
+        let Some(button) = self.buttons.iter_mut().find(|button| button.command == command) else {
+            return false;
+        };
+        button.state = if on { button.state | ENABLED } else { button.state & !ENABLED };
+        true
+    }
+
+    /// 番号 `command` のボタンの fsState (TB_GETSTATE)。無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 最初の同じ番号のボタンの状態 @test(enabling_only_touches_the_asked_button)
+    #[must_use]
+    pub fn state_of(&self, command: u32) -> Option<u8> {
+        self.buttons.iter().find(|button| button.command == command).map(|button| button.state)
     }
 
     /// 画像の並びの画像の大きさ (無ければ [`DEFAULT_IMAGE`])。

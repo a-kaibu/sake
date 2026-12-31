@@ -33,6 +33,8 @@ pub(super) const NM_KILLFOCUS: u32 = 0xFFFF_FFF8;
 pub(super) const WM_SETFOCUS: u32 = 0x0007;
 pub(super) const WM_KILLFOCUS: u32 = 0x0008;
 pub(super) const WM_CONTEXTMENU: u32 = 0x007B;
+/// WM_SETREDRAW。
+pub(super) const WM_SETREDRAW: u32 = 0x000B;
 pub(super) const WM_MOUSEMOVE: u32 = 0x0200;
 pub(super) const WM_LBUTTONDBLCLK: u32 = 0x0203;
 pub(super) const WM_RBUTTONDOWN: u32 = 0x0204;

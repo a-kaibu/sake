@@ -9,7 +9,8 @@ use sake_guestmem::region::Region;
 use sake_linux_core::interface;
 use sake_linux_core::ioctl::{cloning, for_a_device};
 use crate::abi::Abi;
-use crate::calls::Service;
+use crate::calls::{Outcome, Service};
+use crate::calls::terminal::Terminal;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
 use crate::disk::Port;
 use crate::end::{Case, state};
@@ -32,10 +33,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 開いていない記述子なら EBADF、端末への命令なら ENOTTY、触れられない番地なら EFAULT。標準の入出力に届いている長さ・待たない読み書き・知らせと、他の命令は扱わない使い方
     /// - 後: exec で閉じる印を変えるか、待たない印を変えるか、読める長さを `at` へ書く @test(startup_calls_match_linux) @test(files_match_linux)
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<u64, Failure>)]
-    pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<Outcome, Failure>)]
+    pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<Outcome, Failure> {
         let fd = descriptor.cast_signed();
         self.disk.files.opened(fd).map_err(failure)?;
+        if let Some((number, end)) = self.disk.files.terminal_of(fd).map_err(failure)?
+            && !matches!(command, 0x5421 | 0x5450..=0x5452)
+        {
+            return self.terminal_control(fd, Terminal { number, end }, command, at);
+        }
+        self.other_control(descriptor, command, at).map(Outcome::Answer)
+    }
+
+    /// 端末でないものへの ioctl(2)。
+    fn other_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
+        let fd = descriptor.cast_signed();
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
         let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
         if let Some(asked) = interface::command(command) {

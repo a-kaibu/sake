@@ -54,6 +54,8 @@ pub enum Miss {
     Broken(Fault),
     /// Windows の答えを測っていない。
     Unmeasured,
+    /// 番目の塊の中身をまだ読んでいない。
+    Unread(u32),
 }
 
 /// 読み手の指す所。
@@ -78,6 +80,8 @@ pub enum Nest {
     Exif,
     /// GPS の IFD。
     Gps,
+    /// 次の IFD (縮小した絵)。
+    Thumb,
 }
 
 /// 見つかったもの。

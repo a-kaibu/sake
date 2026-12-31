@@ -2,6 +2,9 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+use sake_winapi::word::Word;
+use super::desc::{Desc, DescShape, desc_shape, desc_shape_at, algorithm_place};
+use sake_winapi::portable::{DsBufferDescAt, WordOut};
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
@@ -49,7 +52,7 @@ proptest! {
     fn prop_a_created_device_is_ready(address in 0x100_u32..0x200) {
         let mut memory = memory(&[]);
         let mut objects = BTreeMap::new();
-        let started = DirectSoundCreate::<false>::start(Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, (Va::new(0), Va::new(OUT), ComObject(0))).unwrap();
+        let started = DirectSoundCreate::<false>::start(Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, (Va::new(0), WordOut::narrow(Va::new(OUT)), ComObject(0))).unwrap();
         let Step::Ask(Lifecycle::New(Face::Device7), next) = started else { return Err(TestCaseError::fail("装置の区画を頼む")) };
         DirectSoundCreate::<false>::resume(Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, next, address).unwrap();
         let ready = matches!(objects.get(&address), Some(Object { refs: 1, kind: Kind::Device(device) }) if device.stage == Stage::Ready);
@@ -61,7 +64,7 @@ proptest! {
         let mut memory = memory(&[0x14, flags, bytes, 0, 0]);
         let mut objects = objects();
         let mut view = Devices { guest: Guest::sole(&mut memory), objects: &mut objects };
-        let planned = plan(&mut view, Request { this: DEVICE, device: DEVICE, desc: Va::new(DESC), out: Va::new(OUT) }).unwrap();
+        let planned = plan(&mut view, Request { this: DEVICE, device: DEVICE, desc: DsBufferDescAt::narrow(Va::new(DESC)), out: WordOut::narrow(Va::new(OUT)) }).unwrap();
         // 形式の無い二次と、大きさを持つ一次は断る。
         if flags == 0 || bytes != 0 {
             prop_assert_eq!(planned, Err(E_INVALIDARG));
@@ -80,7 +83,7 @@ proptest! {
         }
         let copy = copy_of(&Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, BUFFER).unwrap();
         prop_assert_eq!((copy.volume, copy.pos, copy.memory), (volume, 0, Some((0x5000, 64))));
-        let started = DuplicateSoundBuffer::start(Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, (ComObject(DEVICE), ComObject(BUFFER), Va::new(OUT))).unwrap();
+        let started = DuplicateSoundBuffer::start(Devices { guest: Guest::sole(&mut memory), objects: &mut objects }, (ComObject(DEVICE), ComObject(BUFFER), WordOut::narrow(Va::new(OUT)))).unwrap();
         prop_assert!(matches!(started, Step::Ask(Lifecycle::New(Face::Buffer), _)));
     }
 
@@ -88,5 +91,24 @@ proptest! {
     fn prop_an_unknown_algorithm_is_told_from_the_default(guid in any::<[u8; 16]>()) {
         let known = algorithm_of(&guid);
         prop_assert_eq!(known == Algorithm::Default, guid == [0; 16]);
+    }
+}
+
+proptest! {
+    /// x64 の DSBUFFERDESC は 0x18 と 0x28 の二つの大きさだけを受け、32 ビットは [`desc_shape`] と同じ。
+    #[test]
+    fn a_wide_description_has_the_two_sizes(size in 0_u32..0x40) {
+        for version in [Version::Seven, Version::Eight] {
+            prop_assert_eq!(desc_shape_at(version, Word::Narrow, size), desc_shape(version, size));
+            let expected = match size {
+                0x18 => Desc::Taken(DescShape::Short),
+                0x28 => Desc::Taken(DescShape::WithAlgorithm),
+                _ => Desc::Unmeasured,
+            };
+            prop_assert_eq!(desc_shape_at(version, Word::Wide, size), expected);
+            // guid3DAlgorithm は lpwfxFormat の直後にある。
+            prop_assert_eq!(algorithm_place(Word::Narrow), 16 + 4);
+            prop_assert_eq!(algorithm_place(Word::Wide), 16 + 8);
+        }
     }
 }

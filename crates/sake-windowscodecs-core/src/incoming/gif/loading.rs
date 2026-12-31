@@ -12,12 +12,18 @@ use super::{Found, Held, Step, Walk, APPLICATION, IMAGE, SCREEN, STREAM_READ, TE
 
 #[cfg(test)]
 mod tests;
+mod listed;
 mod parts;
 mod unusual;
 
+pub use listed::Listed;
+use listed::listed;
 pub use parts::Loaded;
-pub(super) use parts::{Extent, Part};
-use parts::{extension, extent};
+pub use parts::Extent;
+pub(super) use parts::Part;
+pub(super) use parts::extension;
+use parts::extent;
+pub(super) use unusual::UNMEASURED_APPLICATION;
 
 /// 絵の記述子の中身の長さ (区切りを除く)。
 const DESCRIPTOR_READ: u32 = 9;
@@ -41,6 +47,12 @@ pub(super) struct Loading {
     doom: Option<u32>,
     /// 読み終えた絵。
     frames: Vec<Found>,
+    /// 今の塊で読んだバイト。
+    raw: Vec<u8>,
+    /// 今の塊の読みが失敗した。
+    broken: bool,
+    /// 読み終えた塊の中身。
+    listed: Vec<Listed>,
 }
 
 impl Loading {
@@ -49,7 +61,7 @@ impl Loading {
     /// # 契約
     /// - 後: 何も読んでいない @test(sake_windowscodecs_core::incoming::gif::loading::tests::the_order_matches_windows)
     pub(super) const fn new(creating: bool) -> Self {
-        Self { creating, label: 0, subs: Vec::new(), parts: Vec::new(), next: 0, doom: None, frames: Vec::new() }
+        Self { creating, label: 0, subs: Vec::new(), parts: Vec::new(), next: 0, doom: None, frames: Vec::new(), raw: Vec::new(), broken: false, listed: Vec::new() }
     }
 }
 
@@ -132,6 +144,8 @@ impl Walk {
         };
         loading.parts = parts;
         loading.next = 0;
+        loading.raw.clear();
+        loading.broken = false;
         Some(self.ask(Stage::Item(Part::Place, inside), Ask::Here))
     }
 
@@ -163,6 +177,9 @@ impl Walk {
             }
             Part::Read => {
                 self.advance(answer);
+                if let Some(loading) = &mut self.loading {
+                    loading.raw.extend_from_slice(&answer.bytes);
+                }
                 if inside == Inside::Control {
                     self.control = answer.bytes.first_chunk().copied();
                 }
@@ -193,6 +210,7 @@ impl Walk {
         if inside == Inside::Image {
             loading.doom = Some(result);
         }
+        loading.broken = true;
         let kept = match usize::try_from(loading.next) {
             Ok(next) => next.saturating_add(1),
             Err(core::num::TryFromIntError { .. }) => usize::MAX,
@@ -220,6 +238,9 @@ impl Walk {
             }
             return Some(self.finish(false));
         }
+        let raw = core::mem::take(&mut loading.raw);
+        let block = if loading.broken { Listed::Unread } else { listed(inside, loading.label, &loading.parts, raw) };
+        loading.listed.push(block);
         Some(match inside {
             Inside::Control => self.skipped_control(),
             Inside::Image => self.look(Want::Descriptor),
@@ -264,6 +285,7 @@ impl Walk {
         let Some(first) = frames.next() else { return if complete { Step::Failed(NO_FRAME) } else { Step::Unmeasured } };
         let used = if complete { self.block.saturating_add(1) } else { u64::MAX };
         let held = Held { from: self.from, window: core::mem::take(&mut self.window), position: self.position, used };
-        Step::Loaded(Box::new(Loaded { first, later: frames.collect(), held, counted: complete }))
+        let listed = complete.then(|| core::mem::take(&mut loading.listed));
+        Step::Loaded(Box::new(Loaded { first, later: frames.collect(), held, counted: complete, listed }))
     }
 }

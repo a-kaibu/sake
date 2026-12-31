@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use super::super::super::fake::Fake;
 use super::super::animation::{Animation, Step as Turned};
 use super::super::tests::{created, PALETTE, application, comment, comment_of_length, control, driven, file, image};
-use super::super::{Step, Walk};
+use super::super::{Inside, Listed, Step, Walk};
 
 /// 文字の拡張。
 fn text() -> Vec<u8> {
@@ -182,4 +182,13 @@ proptest! {
         let (_, end) = walked(&data, Some((if read { "read" } else { "seek" }, fail)));
         prop_assert!(!matches!(end, Step::Ask(_)));
     }
+}
+
+#[test]
+fn read_blocks_are_listed() {
+    let parts = [super::extent(3, 4)];
+    assert_eq!(super::listed(Inside::Control, 0xf9, &parts, vec![1, 2, 3, 4]), Listed::Control([1, 2, 3, 4]));
+    assert_eq!(super::listed(Inside::Control, 0xf9, &parts, vec![1, 2, 3]), Listed::Unread);
+    assert_eq!(super::listed(Inside::Skip { next: 0 }, 0xfe, &parts, vec![0; 4]), Listed::Extension { label: 0xfe, raw: vec![0; 4] });
+    assert_eq!(super::listed(Inside::Text { next: 0 }, 0x01, &parts, vec![0; 4]), Listed::Unread);
 }

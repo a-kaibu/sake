@@ -1,0 +1,338 @@
+small on load
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s1:0 r13 s0:0n s0:118 s1:0 s0:25 s1:0 r3 s0:25n s1:0 s0:28n r11 s0:25n s1:0 s0:39n r4 s0:25n s1:0 s0:43n r1 s0:25n s0:118 s1:0 s0:44 s1:0 r2 s0:44n s1:0 s0:46n r1 s0:44n s1:0 s0:47n r5 s0:44n s1:0 s0:52n r1 s0:44n s0:118 s1:0 s0:53 s1:0 s0:56n r4 s0:53n s0:118 s1:0 s0:61 s1:0 s0:62n r9 s0:61n s0:118 s1:0 s0:86 s1:0 s0:89n r4 s0:86n s0:118 s1:0 s0:94 s1:0 s0:95n r9 s0:94n s0:118
+  decoder=0x00000000 refs=2 at=118
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=118
+  /logscrdesc/Width: error=0x00000000 vt=0x00000012 0x00000005
+  get=0x00000000 refs=2 at=118
+  /logscrdesc/Height: error=0x000004d2 vt=0x00000012 0x00000004
+  get=0x00000000 refs=2 at=118
+  /appext/Application: error=0x000004d2 vt=0x00001011 0x0000000b
+  get=0x00000000 refs=2 at=118
+  /appext/Data: error=0x000004d2 vt=0x00001011 0x00000004
+  get=0x00000000 refs=2 at=118
+  /commentext/TextEntry: error=0x000004d2 vt=0x0000001e hello
+  get=0x00000000 refs=2 at=118
+  /nothing: error=0x000004d2
+  get=0x88982f90 refs=2 at=118
+  /logscrdesc: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=118
+  /Width: error=0x000004d2 vt=0x00000012 0x00000005
+  get=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /Signature
+  next=0x00000000 refs=2 at=118
+  next: /Width
+  next=0x00000000 refs=2 at=118
+  next: /Height
+  next=0x00000000 refs=2 at=118
+  next: /GlobalColorTableFlag
+  next=0x00000000 refs=2 at=118
+  next: /ColorResolution
+  next=0x00000000 refs=2 at=118
+  next: /SortFlag
+  next=0x00000000 refs=2 at=118
+  next: /GlobalColorTableSize
+  next=0x00000000 refs=2 at=118
+  next: /BackgroundColorIndex
+  next=0x00000000 refs=2 at=118
+  next: /PixelAspectRatio
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  release inner: left=0
+  released=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /logscrdesc
+  next=0x00000000 refs=2 at=118
+  next: /appext
+  next=0x00000000 refs=2 at=118
+  next: /commentext
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  /logscrdesc/Width: error=0x000004d2 vt=0x00000012 0x00000005
+  get=0x00000000 refs=2 at=118
+  /appext/Application: error=0x000004d2 vt=0x00001011 0x0000000b
+  get=0x00000000 refs=2 at=118
+  release reader: left=0
+  released=0x00000000 refs=2 at=118
+  count: 2
+  count=0x00000000 refs=2 at=118
+  frame:
+  frame=0x00000000 refs=2 at=118
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=118
+  /grctlext/Delay: error=0x000004d2 vt=0x00000012 0x0000000a
+  get=0x00000000 refs=2 at=118
+  /grctlext/Disposal: error=0x000004d2 vt=0x00000011 0x00000002
+  get=0x00000000 refs=2 at=118
+  /grctlext/TransparencyFlag: error=0x000004d2 vt=0x0000000b 0x00000001
+  get=0x00000000 refs=2 at=118
+  /imgdesc/Left: error=0x000004d2 vt=0x00000012 0x00000000
+  get=0x00000000 refs=2 at=118
+  /imgdesc/Width: error=0x000004d2 vt=0x00000012 0x00000005
+  get=0x00000000 refs=2 at=118
+  /grctlext: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=118
+  /Delay: error=0x000004d2 vt=0x00000012 0x0000000a
+  get=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /Disposal
+  next=0x00000000 refs=2 at=118
+  next: /UserInputFlag
+  next=0x00000000 refs=2 at=118
+  next: /TransparencyFlag
+  next=0x00000000 refs=2 at=118
+  next: /Delay
+  next=0x00000000 refs=2 at=118
+  next: /TransparentColorIndex
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  release inner: left=0
+  released=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /imgdesc
+  next=0x00000000 refs=2 at=118
+  next: /grctlext
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  release reader: left=0
+  released=0x00000000 refs=2 at=118
+  release frame: left=1
+  released=0x00000000 refs=2 at=118
+  frame:
+  frame=0x00000000 refs=2 at=118
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=118
+  /grctlext/Delay: error=0x000004d2 vt=0x00000012 0x0000000b
+  get=0x00000000 refs=2 at=118
+  /grctlext/Disposal: error=0x000004d2 vt=0x00000011 0x00000002
+  get=0x00000000 refs=2 at=118
+  /grctlext/TransparencyFlag: error=0x000004d2 vt=0x0000000b 0x00000001
+  get=0x00000000 refs=2 at=118
+  /imgdesc/Left: error=0x000004d2 vt=0x00000012 0x00000001
+  get=0x00000000 refs=2 at=118
+  /imgdesc/Width: error=0x000004d2 vt=0x00000012 0x00000004
+  get=0x00000000 refs=2 at=118
+  /grctlext: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=118
+  /Delay: error=0x000004d2 vt=0x00000012 0x0000000b
+  get=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /Disposal
+  next=0x00000000 refs=2 at=118
+  next: /UserInputFlag
+  next=0x00000000 refs=2 at=118
+  next: /TransparencyFlag
+  next=0x00000000 refs=2 at=118
+  next: /Delay
+  next=0x00000000 refs=2 at=118
+  next: /TransparentColorIndex
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  release inner: left=0
+  released=0x00000000 refs=2 at=118
+  enum:
+  enum=0x00000000 refs=2 at=118
+  next: /imgdesc
+  next=0x00000000 refs=2 at=118
+  next: /grctlext
+  next=0x00000000 refs=2 at=118
+  next: 
+  next=0x00000001 refs=2 at=118
+  release names:
+  released=0x00000000 refs=2 at=118
+  release reader: left=0
+  released=0x00000000 refs=2 at=118
+  release frame: left=1
+  released=0x00000000 refs=2 at=118
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=118
+big on load
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s1:0 r13 s0:0n s0:4096 s1:0 s0:25 s1:0 r3 s0:25n s1:0 s0:28n r11 s0:25n s1:0 s0:39n r4 s0:25n s1:0 s0:43n r1 s0:25n s0:4096 s1:0 s0:44 s1:0 r2 s0:44n s1:0 s0:46n r1 s0:44n s1:0 s0:47n r5 s0:44n s1:0 s0:52n r1 s0:44n s0:4096 s1:0 s0:53 s1:0 s0:56n r4 s0:53n s0:4096 s1:0 s0:61 s1:0 s0:62n r9 s0:61n s0:4096 s0:4168 r4096 r4096 s1:0 s0:11369 s1:0 s0:11372n r4 s0:11369n s0:12360 s1:0 s0:11377 s1:0 s0:11378n r9 s0:11377n s0:12360 s0:12412 r4096 r4096 r4096
+  decoder=0x00000000 refs=2 at=22572
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=22572
+  /logscrdesc/Width: error=0x000004d2 vt=0x00000012 0x00000064
+  get=0x00000000 refs=2 at=22572
+  /logscrdesc/Height: error=0x000004d2 vt=0x00000012 0x000000c8
+  get=0x00000000 refs=2 at=22572
+  /appext/Application: error=0x000004d2 vt=0x00001011 0x0000000b
+  get=0x00000000 refs=2 at=22572
+  /appext/Data: error=0x000004d2 vt=0x00001011 0x00000004
+  get=0x00000000 refs=2 at=22572
+  /commentext/TextEntry: error=0x000004d2 vt=0x0000001e hello
+  get=0x00000000 refs=2 at=22572
+  /nothing: error=0x000004d2
+  get=0x88982f90 refs=2 at=22572
+  /logscrdesc: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=22572
+  /Width: error=0x000004d2 vt=0x00000012 0x00000064
+  get=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /Signature
+  next=0x00000000 refs=2 at=22572
+  next: /Width
+  next=0x00000000 refs=2 at=22572
+  next: /Height
+  next=0x00000000 refs=2 at=22572
+  next: /GlobalColorTableFlag
+  next=0x00000000 refs=2 at=22572
+  next: /ColorResolution
+  next=0x00000000 refs=2 at=22572
+  next: /SortFlag
+  next=0x00000000 refs=2 at=22572
+  next: /GlobalColorTableSize
+  next=0x00000000 refs=2 at=22572
+  next: /BackgroundColorIndex
+  next=0x00000000 refs=2 at=22572
+  next: /PixelAspectRatio
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  release inner: left=0
+  released=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /logscrdesc
+  next=0x00000000 refs=2 at=22572
+  next: /appext
+  next=0x00000000 refs=2 at=22572
+  next: /commentext
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  /logscrdesc/Width: error=0x000004d2 vt=0x00000012 0x00000064
+  get=0x00000000 refs=2 at=22572
+  /appext/Application: error=0x000004d2 vt=0x00001011 0x0000000b
+  get=0x00000000 refs=2 at=22572
+  release reader: left=0
+  released=0x00000000 refs=2 at=22572
+  count: 2
+  count=0x00000000 refs=2 at=22572
+  frame:
+  frame=0x00000000 refs=2 at=22572
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=22572
+  /grctlext/Delay: error=0x000004d2 vt=0x00000012 0x0000000a
+  get=0x00000000 refs=2 at=22572
+  /grctlext/Disposal: error=0x000004d2 vt=0x00000011 0x00000002
+  get=0x00000000 refs=2 at=22572
+  /grctlext/TransparencyFlag: error=0x000004d2 vt=0x0000000b 0x00000001
+  get=0x00000000 refs=2 at=22572
+  /imgdesc/Left: error=0x000004d2 vt=0x00000012 0x00000000
+  get=0x00000000 refs=2 at=22572
+  /imgdesc/Width: error=0x000004d2 vt=0x00000012 0x00000064
+  get=0x00000000 refs=2 at=22572
+  /grctlext: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=22572
+  /Delay: error=0x000004d2 vt=0x00000012 0x0000000a
+  get=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /Disposal
+  next=0x00000000 refs=2 at=22572
+  next: /UserInputFlag
+  next=0x00000000 refs=2 at=22572
+  next: /TransparencyFlag
+  next=0x00000000 refs=2 at=22572
+  next: /Delay
+  next=0x00000000 refs=2 at=22572
+  next: /TransparentColorIndex
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  release inner: left=0
+  released=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /imgdesc
+  next=0x00000000 refs=2 at=22572
+  next: /grctlext
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  release reader: left=0
+  released=0x00000000 refs=2 at=22572
+  release frame: left=1
+  released=0x00000000 refs=2 at=22572
+  frame:
+  frame=0x00000000 refs=2 at=22572
+  query: error=0x000004d2
+  query=0x00000000 refs=2 at=22572
+  /grctlext/Delay: error=0x000004d2 vt=0x00000012 0x0000000b
+  get=0x00000000 refs=2 at=22572
+  /grctlext/Disposal: error=0x000004d2 vt=0x00000011 0x00000002
+  get=0x00000000 refs=2 at=22572
+  /grctlext/TransparencyFlag: error=0x000004d2 vt=0x0000000b 0x00000001
+  get=0x00000000 refs=2 at=22572
+  /imgdesc/Left: error=0x000004d2 vt=0x00000012 0x00000001
+  get=0x00000000 refs=2 at=22572
+  /imgdesc/Width: error=0x000004d2 vt=0x00000012 0x00000063
+  get=0x00000000 refs=2 at=22572
+  /grctlext: error=0x000004d2 vt=0x0000000d  qi
+  get=0x00000000 refs=2 at=22572
+  /Delay: error=0x000004d2 vt=0x00000012 0x0000000b
+  get=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /Disposal
+  next=0x00000000 refs=2 at=22572
+  next: /UserInputFlag
+  next=0x00000000 refs=2 at=22572
+  next: /TransparencyFlag
+  next=0x00000000 refs=2 at=22572
+  next: /Delay
+  next=0x00000000 refs=2 at=22572
+  next: /TransparentColorIndex
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  release inner: left=0
+  released=0x00000000 refs=2 at=22572
+  enum:
+  enum=0x00000000 refs=2 at=22572
+  next: /imgdesc
+  next=0x00000000 refs=2 at=22572
+  next: /grctlext
+  next=0x00000000 refs=2 at=22572
+  next: 
+  next=0x00000001 refs=2 at=22572
+  release names:
+  released=0x00000000 refs=2 at=22572
+  release reader: left=0
+  released=0x00000000 refs=2 at=22572
+  release frame: left=1
+  released=0x00000000 refs=2 at=22572
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=22572

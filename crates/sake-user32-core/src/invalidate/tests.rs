@@ -8,7 +8,10 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
+use super::regions::{GetUpdateRgn, InvalidateRgn, UpdateAsk, ValidateRgn};
 use super::{Screens, View, client_area, get_update_rect, invalidate_rect, update_sides, validate_rect};
+use sake_winapi::args::Hrgn;
+use sake_winapi::step::{Operation, Step};
 use crate::paints::Paints;
 use crate::testing::{guest_of, memory_at, no_strays, thread_of, visible_window};
 use crate::windows::Windows;
@@ -50,5 +53,39 @@ proptest! {
         prop_assert!(written == sides);
         prop_assert!(validate_rect(view(&windows, &mut paints, &mut memory), (WINDOW, Va::new(0))) == Ok(Answer::new(TRUE)));
         prop_assert!(paints.get(WINDOW).is_some_and(|paint| paint.update.bounds().is_none()));
+    }
+
+    #[test]
+    fn a_whole_client_is_invalidated(width in 1_i32..200, height in 1_i32..200) {
+        let windows = visible_window(WINDOW, Point { x: width, y: height });
+        let mut paints = Paints::default();
+        paints.open(WINDOW);
+        let mut memory = memory_at(RECT, &[]);
+        let added = InvalidateRgn::start(view(&windows, &mut paints, &mut memory), (WINDOW, Hrgn(0), Bool32(0)));
+        prop_assert!(matches!(added, Ok(Step::Done(answer)) if answer.value == TRUE));
+        prop_assert_eq!(paints.get(WINDOW).and_then(|paint| paint.update.bounds()), client_area(&windows, WINDOW).ok());
+        let cut = ValidateRgn::start(view(&windows, &mut paints, &mut memory), (WINDOW, Hrgn(0)));
+        prop_assert!(matches!(cut, Ok(Step::Done(answer)) if answer.value == TRUE));
+        prop_assert!(paints.get(WINDOW).is_some_and(|paint| paint.update.bounds().is_none()));
+    }
+
+    #[test]
+    fn an_erase_is_sent_after_storing(erase in any::<bool>()) {
+        let windows = visible_window(WINDOW, Point { x: 40, y: 30 });
+        let mut paints = Paints::default();
+        paints.open(WINDOW);
+        let mut memory = memory_at(RECT, &[]);
+        let added = InvalidateRgn::start(view(&windows, &mut paints, &mut memory), (WINDOW, Hrgn(0), Bool32(1)));
+        prop_assert!(matches!(added, Ok(Step::Done(_))));
+        let Ok(Step::Ask(UpdateAsk::Store { update, .. }, next)) = GetUpdateRgn::start(view(&windows, &mut paints, &mut memory), (WINDOW, Hrgn(5), Bool32(u32::from(erase)))) else { panic!("尋ねる") };
+        prop_assert!(!update.is_empty());
+        let after = GetUpdateRgn::resume(view(&windows, &mut paints, &mut memory), next, true);
+        if erase {
+            let asked = matches!(after, Ok(Step::Ask(UpdateAsk::Erase { .. }, _)));
+            prop_assert!(asked);
+        } else {
+            let done = matches!(after, Ok(Step::Done(_)));
+            prop_assert!(done);
+        }
     }
 }

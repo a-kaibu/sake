@@ -96,7 +96,7 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Outcome<Wanted, 
 /// - 拒む: 置き場を読めなければ access violation の答え、返せなければ `End`
 /// - 後: 読んだバイト @test(sake::guests wicincoming::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読んだ後で置き場を返せずに止まる
-fn taken(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32, count: u32) -> Result<Vec<u8>, Halt> {
+pub(crate) fn taken(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32, count: u32) -> Result<Vec<u8>, Halt> {
     let count = usize::try_from(count).map_err(|_| state("流れから読んだ数"))?;
     let bytes = ctx.read_vec_or_raise(Va::new(block), count)?.map_err(Halt::Answer)?;
     if !ctx.heap_free(block) {
@@ -120,6 +120,8 @@ fn handed(ctx: &mut Ctx<'_, '_, Windowscodecs>, found: Found) -> Result<(), Halt
         Extra::Jpeg(scan) => (None, Some(*scan), None),
         Extra::Gif(animation) => {
             loads::automation(ctx, Deed::ImagingGif)?;
+            // 塊の読み手のクラスは、OnLoad では作成で、OnDemand では初めの名前の問い合わせで作られる。OnDemand の初めの問い合わせはどのみち最後のエラーを消す。
+            loads::reader(ctx, false)?;
             (None, None, Some(*animation))
         }
     };

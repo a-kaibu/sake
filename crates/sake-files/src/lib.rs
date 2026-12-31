@@ -58,6 +58,7 @@ mod shown;
 mod spelled;
 pub mod store;
 mod table;
+mod terminal;
 mod times;
 mod touch;
 mod told;
@@ -65,6 +66,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};
 pub use crate::rules::{DirectoryLinks, DirectorySize, Identity, Manner, NewGroup, Reading, Rules, Start};
@@ -118,6 +120,8 @@ pub struct Files<S> {
     own: Own,
     /// 今でないプロセスのもの。
     others: BTreeMap<Process, (Own, Descriptors)>,
+    /// 終わって受け取られていないプロセスの持っていた端末。
+    departed: BTreeMap<Process, (u32, u32)>,
     /// どのプロセスが今かも、木が持つ。
     tree: Tree,
     table: Table,
@@ -133,7 +137,7 @@ impl<S: Store> Files<S> {
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
         let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, own: Own { identity: start.identity, mask: start.mask }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, terminal: None }, others: BTreeMap::new(), departed: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。

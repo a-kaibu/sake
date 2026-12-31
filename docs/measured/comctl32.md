@@ -143,6 +143,10 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 無効のボタンは、画像の透けない画素のうち白 (0xFFFFFF) でないもの (0xFEFEFE や 0xF0F0F0 は含む) と文字を影の色にする。版 5.82 は右下へ 1 ずらした明るい色を先に敷く。無効の文字は白黒の画素で描く。
 - ImageList_AddMasked は、渡したビットマップのマスクの色の画素を黒にする (同じビットマップをもう一度足すと黒い地が残る)。
 
+## ToolbarWindow32 のボタンの有効・無効 (guest/toolbar.golden・toolbar6.golden)
+
+- TB_ENABLEBUTTON はボタンがあれば TRUE (状態が替わらなくても)、無ければ FALSE。TB_GETSTATE は fsState、TB_ISBUTTONENABLED は有効の旗 (4) だけ。無い番号はどちらも -1。
+
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。
@@ -236,3 +240,12 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - 画像の上の当たりは TVHT_ONITEMICON。名前の当たりは右の端の画素を含み、クライアントの右の外は幅より大きい点。
 - 20 画素の画像の行 (字下げ 23) では開くボタンの半分の幅が (字下げ - 1) / 4。ボタンのある項目の下の線はボタンの外の 2 画素目から、右の線も同じ。
   線のある最初の根の項目は、下の点が偶数の行に揃い、中心の行が 4 で割って 2 余るときは右の点が列の一つ右から始まる。
+
+## SysTreeView32 の書体 (guest/treefont.golden)
+
+- WM_SETFONT の後の項目の高さは、書体の tmHeight に 3 を足して偶数に切り下げた値と画像の高さの大きい方。TVS_NONEVENHEIGHT は切り下げない。
+- 奇数の高さの画像は偶数に切り上げて比べる。
+- TVM_SETITEMHEIGHT で決めた高さは、書体と画像の一覧を替えても残る。
+- 画像の一覧を付けて字下げが広がるのは、画像の幅に 3 を足した値が字下げを超えるときだけで、そのときは tmHeight に 2 を足した値も下回らない。
+- WM_SETFONT の 0 は既定の書体を作り直し、WM_GETFONT は前と違うハンドルを返し、高さは 18 に戻る。
+

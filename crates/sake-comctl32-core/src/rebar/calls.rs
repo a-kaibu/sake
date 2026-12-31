@@ -18,11 +18,15 @@ use crate::cases::Comctl32Case;
 pub use crate::outside::Function;
 
 mod bands;
+mod cursor;
+mod painting;
 mod proc;
 mod walk;
 #[cfg(test)]
 mod tests;
 
+pub use cursor::Cursor;
+pub use painting::{Announcing, Screen, Then};
 pub use proc::RebarProc;
 
 /// 手続きの借りるもの。
@@ -72,6 +76,13 @@ pub enum Request {
     Block(Vec<u8>),
     /// ヒープのブロックを返す。
     Return(u32),
+    /// 非クライアントの枠を塗る。
+    Frame {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 塗るもの (ウィンドウの左上からの座標)。
+        fills: Vec<Fill>,
+    },
     /// DC を塗る。
     Draw {
         /// DC。
@@ -120,7 +131,7 @@ pub struct Walk {
 pub enum Next {
     /// 呼んだ関数の答えを返す。
     Defaulted,
-    /// 親への知らせか WM_COMMAND が戻った。0 を返す。
+    /// 親への知らせと、回した WM_COMMAND・WM_DRAWITEM・WM_MEASUREITEM が戻った。0 を返す。
     Notified,
     /// 子の知らせを回す親を尋ねた。値は番号と wParam と lParam。
     Forwarding(u32, u32, u32),
@@ -152,6 +163,10 @@ pub enum Next {
     Erased,
     /// WM_ERASEBKGND の大きさを尋ねた。値は帯と DC。
     Erasing(Hwnd, u32),
+    /// 画面の絵の途中。
+    Screen(Screen),
+    /// WM_SETCURSOR の途中。
+    Cursor(Cursor),
 }
 
 type Procedure = Result<Progress<Request, Next>, Halt>;

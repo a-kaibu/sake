@@ -24,7 +24,7 @@ pub use self::jpeg::consume::{Consumed, Plan, Planned, Reached};
 pub use self::jpeg::{Groups, Reading, Shrink};
 pub use self::inflate::Tally;
 pub use self::png::{Stream, Needed, Partial};
-pub use self::meta::{Answer, Block, Entry, Found, Item, Kind, Meta, Miss, Name, Place, Value};
+pub use self::meta::{Answer, Block, Entry, Found, GifPart, Item, Kind, Label, Meta, Miss, Name, Place, Value};
 pub use self::reach::{Close, Ending, Extras, Reads, Scan};
 
 mod lines;
