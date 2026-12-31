@@ -1,6 +1,10 @@
 //! プロセスのヒープのブロックを取り、放す頼みと、ページの領域を返す頼み。
 
+mod sole;
+
 use kome::ProcessId;
+
+pub use sole::SoleHeap;
 
 use crate::error::WinError;
 use crate::guest::{Memory, Va};
@@ -24,6 +28,13 @@ pub trait Blocks: Memory {
     ///
     /// ヒープの覚えの失敗。
     fn give(&mut self, start: u32) -> Result<bool, Halt>;
+
+    /// `start` のブロックの頼まれた大きさ。使っているブロックの先頭でなければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// ヒープの覚えの失敗。
+    fn size(&mut self, start: u32) -> Result<Option<u32>, Halt>;
 
     /// 呼んだスレッドの最後のエラーを `error` にする。
     ///

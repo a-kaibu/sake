@@ -68,19 +68,36 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
         let view = dxgi.view_of(id).ok_or(state("資源の口の見え方が無い"))?;
         let ((first, count), (slice, slices)) = (view.range.mips, view.range.slices);
         let resource = dxgi.resource_of(view.resource)?;
-        // 宣言が枚の並びなら見え方も並び、そうでなければ一枚。
-        let wanted = if code.stacked(slot) { Dimension::Planes } else { Dimension::Plane };
+        // 宣言の次元の見え方だけを読む。
+        let form = code.form(slot);
+        let wanted = match form {
+            Form::Plane => Dimension::Plane,
+            Form::Planes => Dimension::Planes,
+            Form::Volume => Dimension::Volume,
+        };
         let texels = texels(view.format).filter(|_| view.dimension == wanted && resource.samples == 1).ok_or_else(refused)?;
-        let mut layers = Vec::new();
-        for slice in (Slots { start: slice, count: slices }).range() {
+        let surfaces = if form == Form::Volume {
             let mut levels = Vec::new();
             for mip in (Slots { start: first, count }).range() {
-                levels.push(resource.at(Subresource { level: mip, slice }).and_then(surface).ok_or_else(refused)?);
+                let part = resource.at(Subresource { level: mip, slice: 0 }).ok_or_else(refused)?;
+                let [_, _, depth] = part.level.size;
+                let slices = (0..depth).map(|z| part.deeper(z).and_then(surface)).collect::<Option<Vec<_>>>().ok_or_else(refused)?;
+                levels.push(slices);
             }
-            layers.push(levels);
-        }
+            Surfaces::Volume(levels)
+        } else {
+            let mut layers = Vec::new();
+            for slice in (Slots { start: slice, count: slices }).range() {
+                let mut levels = Vec::new();
+                for mip in (Slots { start: first, count }).range() {
+                    levels.push(resource.at(Subresource { level: mip, slice }).and_then(surface).ok_or_else(refused)?);
+                }
+                layers.push(levels);
+            }
+            Surfaces::Layers(layers)
+        };
         let memory = store::contents(ctx, view.resource)?;
-        textures.push((slot, Texture { memory, texels, layers, truncates: false }));
+        textures.push((slot, Texture { memory, texels, surfaces, truncates: false }));
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
@@ -88,9 +105,17 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
         samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(Stage::Pixel, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
     }
     for tap in code.taps() {
-        let texture = textures.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.view)).map(|(_, texture)| texture.texels);
-        let reduction = samplers.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.sampler)).map(|(_, sampler)| sampler.reduction).ok_or_else(|| state("標本の取り方の口が無い"))?;
-        match unfit(tap.compared, reduction, texture) {
+        let texture = textures.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.view)).map(|(_, texture)| texture);
+        let sampler = samplers.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.sampler)).map(|(_, sampler)| sampler).ok_or_else(|| state("標本の取り方の口が無い"))?;
+        if let Some(texture) = texture.filter(|texture| matches!(texture.surfaces, Surfaces::Volume(_)))
+            && let Some(unfit) = unfit_volume(texture.texels, sampler)
+        {
+            return Err(match unfit {
+                Unfit::Sampler => unsupported(api, D3d11Case::DrawSampler),
+                Unfit::Texture => refused(),
+            });
+        }
+        match unfit(tap.compared, sampler.reduction, texture.map(|texture| texture.texels)) {
             None => {}
             Some(Unfit::Sampler) => return Err(unsupported(api, D3d11Case::DrawSampler)),
             Some(Unfit::Texture) => return Err(refused()),

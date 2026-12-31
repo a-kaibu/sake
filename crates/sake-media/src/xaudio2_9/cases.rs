@@ -3,8 +3,6 @@
 sake::cases! {
     /// xaudio2_9 の、扱わない使い方。
     Xaudio2Case {
-        EffectChain = "32 個を超える効果の列",
-        EffectChannels = "チャンネルの数を変える効果",
         ConvertedEffect = "周波数の変換を受けるソース声の効果",
         LegacyEffect = "2.7 の効果",
         EffectAnswer = "Windows で順を測っていない効果の答え方",

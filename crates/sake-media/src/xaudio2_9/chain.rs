@@ -1,109 +1,47 @@
 //! 声の効果の列 (XAPO) を作る、外す、効果に音を通す時の、ゲストの呼び出し。呼ぶ順は `sake_xaudio2_core::effects` が決める。
 
 mod listing;
-pub(super) use self::listing::{Listed, listed, effect_rate};
+pub(super) use self::listing::listed;
 mod processing;
 pub use self::processing::{Processing};
 pub(super) use self::processing::{process, passed_parameters, processed};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::leaf::call_method;
-use sake::win::ole32::com::guid;
+use sake::win::step::{Guest, halted};
 use sake::win::state;
 use sake::win::args::ComObject;
-use sake_save::Save;
-use sake_xaudio2_core::effects::{Answer, Call, Change, Done, Face, Leaving, Object, Opened, Step};
-use sake_xaudio2_core::units::{Channels, Rate};
-use sake_xaudio2_core::xapo::{Block, float_format, succeeded};
+use sake_xaudio2_core::building::{SCRATCH, answered, effect_rate, frames_at, prepare, rack_after};
+pub(super) use sake_xaudio2_core::building::{After, Build, Listed};
+use sake_xaudio2_core::effects::{Call, Change, Done, Leaving, Opened, Step};
+use sake_xaudio2_core::units::Channels;
+use sake_xaudio2_core::xapo::Block;
 use sake_xaudio2_core::rack::Rack;
 use sake_xaudio2_core::engine::Departing;
 use sake_xaudio2_core::voice::{Kind, Voice, VoiceId};
-use std::num::NonZeroU32;
 
 use super::cases::Xaudio2Case;
 use super::state::{Resting, Xaudio2, time};
 use super::{Next, REFUSED, S_OK, making, service};
 
-/// 列の長さの上限。測った範囲より長い列は扱わない。
-const LONGEST: u32 = 32;
-
-/// 効果を呼ぶための作業場の大きさ。
-const SCRATCH: u32 = 80;
-/// 作業場の中の、問い合わせる IID。
-const IID_AT: u32 = 0;
-/// 作業場の中の、出力先の番地。
-const OUT_AT: u32 = 16;
-/// 作業場の中の WAVEFORMATEXTENSIBLE。
-const FORMAT_AT: u32 = 20;
-/// 作業場の中の、入力の XAPO_LOCKFORPROCESS_BUFFER_PARAMETERS。
-const LOCK_IN_AT: u32 = 60;
-/// 作業場の中の、出力の XAPO_LOCKFORPROCESS_BUFFER_PARAMETERS。
-const LOCK_OUT_AT: u32 = 68;
-
-/// 列を作り終えた後で行うこと。
-#[derive(Debug, Save)]
-pub(super) enum After {
-    /// 作る声を足し、出力先に書く。
-    Create {
-        /// 出力先。
-        out: u32,
-        /// 作る声。
-        voice: Box<Voice>,
-    },
-    /// SetEffectChain。
-    Set,
-    /// DestroyVoice。
-    Destroy,
-    /// エンジンの最後の Release。
-    Release,
-}
-
-/// 作っている途中の効果の列。
-#[derive(Debug, Save)]
-pub struct Build {
-    /// エンジン。
-    pub(super) engine: u32,
-    /// 声の番地。作る声なら、作る区画の番地。
-    voice: u32,
-    /// 呼ぶ順。
-    change: Change,
-    /// 新しい列の、初めに掛けるか。
-    enabled: Vec<bool>,
-    /// 呼び出しに渡す作業場。
-    scratch: Block,
-    /// 声のチャンネルの数。
-    channels: Channels,
-    /// 効果の扱う周波数。
-    rate: u32,
-    /// 一拍の標本の数。
-    frames: u32,
-    /// 終えた後。
-    after: After,
-}
+/// 効果の呼び出しを止めた時の、扱わない使い方の名前。
+const API: &str = "IXAudio2Voice の効果";
 
 /// 声 `this` の列を `listed` に入れ替え始める。`voice` は入れ替える声 (作る声なら作るもの)。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (u32, u32), (Leaving, Vec<Opened>), Option<Listed>, After) -> Result<Reply, End>)]
 pub(super) fn start(ctx: &mut Ctx<'_, '_, Xaudio2>, (engine, this): (u32, u32), (leaving, old): (Leaving, Vec<Opened>), listed: Option<Listed>, after: After) -> Result<Reply, End> {
-    let (channels, rate) = {
-        let found: &Voice = match &after {
-            After::Create { voice, .. } => voice,
-            After::Set | After::Destroy | After::Release => ctx.dll().instance(engine)?.engine.voice(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?,
-        };
-        let channels = found.channels();
-        let rate = match listed {
-            Some(_) => effect_rate(ctx, engine, found)?,
-            None => 0,
-        };
-        (channels, rate)
+    let audio = &ctx.dll().instance(engine)?.engine;
+    let found: &Voice = match &after {
+        After::Create { voice, .. } => voice,
+        After::Set | After::Destroy | After::Release => audio.voice(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?,
     };
-    let frames = match Rate::new(rate) {
-        Some(rate) => ctx.dll().instance(engine)?.engine.quantum().frames(rate).0,
-        None => 0,
-    };
+    let channels = found.channels();
+    let rate = if listed.is_some() { effect_rate(audio, found) } else { 0 };
+    let frames = frames_at(audio, rate);
     let (effects, enabled) = match listed {
         Some(Listed { effects, enabled }) => (effects, enabled),
         None => (Vec::new(), Vec::new()),
@@ -138,71 +76,29 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Xaudio2>, mut build: Build) -> Resul
 /// 呼び出し `call` を行う。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Build, Call) -> Result<Reply, End>)]
 fn perform(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, call: Call) -> Result<Reply, End> {
-    let scratch = build.scratch;
-    let (object, slot, args) = match call {
-        Call::Query { on, face } => {
-            let iid = match face {
-                Face::Effect => guid(0xA410B984_9839_4819_A0BE_2856AE6B3ADB),
-                Face::Parameters => guid(0x26D95C66_80F2_499A_AD54_5AE7F01C6D98),
-            };
-            if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(IID_AT)), &iid)? {
-                return Ok(reply);
-            }
-            if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(OUT_AT)), &0u32.to_le_bytes())? {
-                return Ok(reply);
-            }
-            (on, 0, vec![Arg::Value(scratch.at(IID_AT)), Arg::Value(scratch.at(OUT_AT))])
-        }
-        Call::Properties { on } => {
-            if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(OUT_AT)), &0u32.to_le_bytes())? {
-                return Ok(reply);
-            }
-            (on, 3, vec![Arg::Value(scratch.at(OUT_AT))])
-        }
-        Call::Release { on } => (on, 2, Vec::new()),
-        Call::Lock { on, .. } => {
-            let format = float_format(build.channels, build.rate);
-            let locks = le_bytes(&[scratch.at(FORMAT_AT), build.frames]);
-            for (at, bytes) in [(FORMAT_AT, format.as_slice()), (LOCK_IN_AT, locks.as_slice()), (LOCK_OUT_AT, locks.as_slice())] {
-                if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(at)), bytes)? {
-                    return Ok(reply);
-                }
-            }
-            (on, 8, vec![Arg::Value(1), Arg::Value(scratch.at(LOCK_IN_AT)), Arg::Value(1), Arg::Value(scratch.at(LOCK_OUT_AT))])
-        }
-        Call::Unlock { on } => (on, 9, Vec::new()),
-        Call::Reset { on } => (on, 7, Vec::new()),
+    let (process, at) = (ctx.process(), ctx.at());
+    let (_, _, env) = ctx.parts();
+    let invoke = match prepare(Guest::new(env, process), &build, call) {
+        Ok(invoke) => invoke,
+        Err(halt) => return halted(API, at, halt),
     };
-    call_method(ctx, ComObject(object.0.get()), slot, args, &Next::Chain { build: Box::new(build) })
+    let args = invoke.args.into_iter().map(Arg::Value).collect();
+    call_method(ctx, ComObject(invoke.object), invoke.slot, args, &Next::Chain { build: Box::new(build) })
 }
 
 /// 呼び出しが `result` を返した。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Build, u32) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Xaudio2>, mut build: Build, result: u32) -> Result<Reply, End> {
     let Step::Call(call) = build.change.step() else { return Err(state("XAudio2 の効果の呼び出しが無い")) };
-    let answer = match call {
-        Call::Query { .. } => {
-            let found = match ctx.read_or_raise::<u32>(Va::new(build.scratch.at(OUT_AT)))? {
-                Ok(found) => found,
-                Err(reply) => return Ok(reply),
-            };
-            match NonZeroU32::new(found) {
-                Some(found) if succeeded(result) => Answer::Found(Object(found)),
-                Some(_) | None => Answer::Missing,
-            }
-        }
-        Call::Properties { .. } => {
-            let block = match ctx.read_or_raise::<u32>(Va::new(build.scratch.at(OUT_AT)))? {
-                Ok(block) => block,
-                Err(reply) => return Ok(reply),
-            };
-            if succeeded(result) && block != 0 && !ctx.heap_free(block) {
-                return Err(unsupported("IXAPO::GetRegistrationProperties", Xaudio2Case::PropertiesBlock));
-            }
-            Answer::Status(result)
-        }
-        Call::Release { .. } | Call::Lock { .. } | Call::Unlock { .. } | Call::Reset { .. } => Answer::Status(result),
+    let (process, at) = (ctx.process(), ctx.at());
+    let (_, _, env) = ctx.parts();
+    let (answer, block) = match answered(Guest::new(env, process), &build, call, result) {
+        Ok(answered) => answered,
+        Err(halt) => return halted(API, at, halt),
     };
+    if let Some(block) = block && !ctx.heap_free(block) {
+        return Err(unsupported("IXAPO::GetRegistrationProperties", Xaudio2Case::PropertiesBlock));
+    }
     build.change.answer(answer).map_err(|_| unsupported("IXAudio2Voice の効果", Xaudio2Case::EffectAnswer))?;
     advance(ctx, build)
 }
@@ -212,11 +108,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Xaudio2>, mut build: Build, result:
 fn finish(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, done: Done) -> Result<Reply, End> {
     ctx.heap_return(build.scratch.0, "XAudio2 の作業場")?;
     let Build { engine, voice, enabled, after, .. } = build;
-    let rack = match &done {
-        Done::Built(opened) => Some(Rack::new(opened.iter().copied().zip(enabled))),
-        Done::Refused => None,
-        Done::Failed(_) => Some(Rack::default()),
-    };
+    let rack = rack_after(&done, enabled);
     match (after, done) {
         (After::Create { out, voice: made }, Done::Built(_)) => {
             let now = time(ctx);

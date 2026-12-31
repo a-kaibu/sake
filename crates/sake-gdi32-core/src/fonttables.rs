@@ -3,31 +3,21 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/texttable.golden、docs/measured/gdi32.md)。
 
-use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent, host_len};
 use sake_winapi::args::{DataLength, Flags, Hdc, Number, Offset};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
 use crate::fontdata::{Part, glyph_set, share};
+pub use crate::lettering::Lettered;
 use crate::lettering::{Lettering, Source, count, is_no_dc, read_units, refused, source, written};
 
 pub use self::naming::{get_text_charset, get_text_charset_info, get_text_face_w};
 
 mod naming;
-
-/// 処理の関数の引数のほかに借りるもの。
-pub struct Lettered<'a> {
-    /// フォントの表。
-    pub fonts: &'a mut dyn Lettering,
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-    /// 既定の ANSI コードページ。
-    pub code_page: CodePage,
-}
 
 /// GetFontData と GetGlyphIndicesW の失敗の答え (GDI_ERROR)。
 const GDI_ERROR: u32 = u32::MAX;

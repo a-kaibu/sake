@@ -30,6 +30,7 @@ unsafe extern "C" {
     fn jit_instantiate(wasm: *const u8, len: usize, out: *mut i32, count: usize) -> i32;
     fn jit_call(module: i32, state: *mut u8, budget: u64) -> i32;
     fn jit_release(module: i32);
+    fn jit_probe(wasm: *const u8, len: usize) -> i32;
     fn jit_link(module: i32, slot: u32, low: u32, high: u32) -> i32;
     fn jit_unlink();
     fn jit_unlink_slot(slot: u32);
@@ -93,6 +94,16 @@ pub fn console(stream: u32, data: &[u8]) -> i32 {
 pub fn instantiate(wasm: &[u8], out: &mut [i32]) -> i32 {
     // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読み、`out` の `out.len()` 個の番号を書くだけである。
     unsafe { jit_instantiate(wasm.as_ptr(), wasm.len(), out.as_mut_ptr(), out.len()) }
+}
+
+/// import の無い module `wasm` を読み込み、export `fused` の答えを返す。読み込めなければ負。
+///
+/// # 契約
+/// - 後: V8 が読み込めた module の `fused()` の答え、読み込めないか呼べなければ -1 @test(node_multiply_adds_are_probed)
+#[flux_rs::spec(fn(&[u8]) -> i32)]
+pub fn probe(wasm: &[u8]) -> i32 {
+    // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読むだけである。
+    unsafe { jit_probe(wasm.as_ptr(), wasm.len()) }
 }
 
 /// ブロックの module を返す。JavaScript は `WebAssembly.Instance` への参照を消し、番号を次の
