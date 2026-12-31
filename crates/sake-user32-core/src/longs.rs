@@ -1,5 +1,8 @@
 //! ウィンドウの値 (GetWindowLong・GetWindowLongPtr) の幅の計算。
 
+pub mod get;
+pub mod set;
+
 pub use sake_num::Halves;
 
 /// LONG の値を、符号で LONG_PTR に伸ばしたもの。

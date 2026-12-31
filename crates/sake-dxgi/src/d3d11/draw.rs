@@ -69,18 +69,25 @@ fn held(dxgi: &Dxgi, api: &'static str, id: Id) -> Result<Contents, End> {
 /// 番 `slot` の資源の、塗る面と形。
 ///
 /// # 契約
-/// - 拒む: 一枚の 2D の、標本が一つの見え方でなければ `End`
-/// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていないか、錠を持たない深さは `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11keyeddraw::the_default_host_matches_windows)
+/// - 拒む: 2D かその枚の並びか立体の、標本が一つの見え方でなければ `End`
+/// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていないか、錠を持たない深さは `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11keyeddraw::the_default_host_matches_windows) @test(sake::guests d3d11layers::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Dxgi, &str, &Pipeline<Id>, Slot) -> Result<Option<(Id, Slab, u32)>, End>)]
 fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, slot: Slot) -> Result<Option<(Id, Slab, u32)>, End> {
     let Some(id) = pipeline.at(slot).filter(|view| slot != Slot::Depth || !dxgi.view_locked_out(*view)) else { return Ok(None) };
     let View { resource: id, format, dimension, range, .. } = *dxgi.view_of(id).ok_or(state("描く先の見え方が無い"))?;
     let resource = dxgi.resource_of(id)?;
     let refused = || unsupported(api, D3d11Case::DrawTarget);
-    if resource.samples != 1 || dimension != Dimension::Plane || range.slices.1 != 1 {
+    // 幾何の段が無ければ、書くのは見え方の最初の枚 (立体は最初の奥行き) だけ (guest/d3d11layers.golden)。
+    let (slice, z) = match dimension {
+        Dimension::Plane | Dimension::Planes => (range.slices.0, 0),
+        Dimension::Volume => (0, range.slices.0),
+        Dimension::Elements | Dimension::Extended | Dimension::Line | Dimension::Lines | Dimension::Sampled | Dimension::Cube | Dimension::Cubes | Dimension::SampledArray => return Err(refused()),
+    };
+    if resource.samples != 1 {
         return Err(refused());
     }
-    Ok(Some((id, surface(resource, Subresource { level: range.mips.0, slice: range.slices.0 }).ok_or_else(refused)?, format)))
+    let part = resource.at(Subresource { level: range.mips.0, slice }).and_then(|part| part.deeper(z));
+    Ok(Some((id, part.and_then(surface).ok_or_else(refused)?, format)))
 }
 
 /// 口 `slot` に結び付いた、種類 `class` の状態の語。
@@ -236,7 +243,11 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         return Err(unsupported(api, D3d11Case::DrawTexture));
     }
     let alone = match &color {
-        Some((id, _)) => dxgi.resource_of(*id)?.subs() == 1,
+        // 描画が覆えるのは一つの面だけ。
+        Some((id, _)) => {
+            let resource = dxgi.resource_of(*id)?;
+            resource.subs() == 1 && resource.levels.iter().all(|level| level.size[2] == 1)
+        }
         None => false,
     };
     // 描く先は色、在れば深さの順。

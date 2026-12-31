@@ -8,20 +8,33 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn each_notice_comes_once(calls in prop::collection::vec(0_u8..3, 0..12)) {
+    fn each_notice_comes_once(calls in prop::collection::vec(0_u8..4, 0..12)) {
         let mut lifecycle = Lifecycle::default();
         let told: Vec<Notice> = calls
             .iter()
             .filter_map(|call| match call {
                 0 => lifecycle.run(false),
                 1 => lifecycle.launch(),
+                2 => lifecycle.launched(),
                 _ => lifecycle.terminate(),
             })
             .collect();
-        let asked = calls.iter().position(|call| *call == 2);
-        let launches = calls.iter().take_while(|call| **call != 2).count().min(2);
-        let mut expected: Vec<Notice> = [Notice::WillFinishLaunching, Notice::DidFinishLaunching].into_iter().take(launches).collect();
-        expected.extend(asked.map(|_| Notice::WillTerminate));
+        // 模型: 知らせた起動の数は、`run` が一つ進め、`launch` は始め、`launched` はその次だけを進める
+        let (mut sent, mut ended, mut expected) = (0_usize, false, Vec::new());
+        for call in &calls {
+            let next = match (call, sent, ended) {
+                (0 | 1, 0, false) => Some(Notice::WillFinishLaunching),
+                (0 | 2, 1, false) => Some(Notice::DidFinishLaunching),
+                (3, _, false) => Some(Notice::WillTerminate),
+                _ => None,
+            };
+            if next == Some(Notice::WillTerminate) {
+                ended = true;
+            } else if next.is_some() {
+                sent = sent.saturating_add(1);
+            }
+            expected.extend(next);
+        }
         prop_assert_eq!(told, expected);
         prop_assert_eq!(lifecycle.ran(), calls.contains(&0));
     }

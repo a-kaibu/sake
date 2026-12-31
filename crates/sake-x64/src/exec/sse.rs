@@ -67,14 +67,14 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// XMM `dst` へ `value` を書いた、書き込みの無い完了。
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128) -> Done)]
     pub(super) fn set_xmm(&mut self, dst: XmmReg, value: u128) -> Done {
-        self.next.set_xmm(dst, value);
+        self.vector.of(self.old).set_xmm(dst, value);
         Done::NOTHING
     }
 
     /// 演算 `op` を `dst` の値と `b` に当てて `dst` へ書く。
     #[flux_rs::spec(fn(&mut Self, Binary, XmmReg, u128) -> Result<Done, Exit>)]
     fn binary(&mut self, op: Binary, dst: XmmReg, b: u128) -> Result<Done, Exit> {
-        let value = self.next.mxcsr.binary(op, Operands { a: self.old.xmm(dst), b }).map_err(simd_error)?;
+        let value = self.vector.of(self.old).mxcsr.binary(op, Operands { a: self.old.xmm(dst), b }).map_err(simd_error)?;
         Ok(self.set_xmm(dst, value))
     }
 
@@ -126,13 +126,13 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Sse::CompareFlags { size, signaling, a, b } => self.compare_flags(size, signaling, a, b),
             Sse::ConvertFromInt { size, width, dst, src } => {
                 let value = width.sign_extend(self.read(width, src)?);
-                let bits = self.next.mxcsr.from_int(size, i64::from_ne_bytes(value.to_ne_bytes())).map_err(simd_error)?;
+                let bits = self.vector.of(self.old).mxcsr.from_int(size, i64::from_ne_bytes(value.to_ne_bytes())).map_err(simd_error)?;
                 Ok(self.set_xmm(dst, with_lane(self.old.xmm(dst), scalar(size).1, 0, bits)))
             }
             Sse::ConvertToInt { size, truncate, width, dst, src } => {
                 let bits = low(self.xmm(src, scalar(size).0, false)?);
                 let to = if width == Width::W64 { IntWidth::Qword } else { IntWidth::Dword };
-                let value = self.next.mxcsr.to_int(size, truncate, bits, to).map_err(simd_error)?;
+                let value = self.vector.of(self.old).mxcsr.to_int(size, truncate, bits, to).map_err(simd_error)?;
                 Ok(self.set_whole(dst, value))
             }
             Sse::MoveMask { lane, dst, src } => Ok(self.set_whole(dst, u64::from(move_mask(lane, self.old.xmm(src))))),
@@ -144,7 +144,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Sse::RestoreAll { mem, wide } => self.restore_all(mem, wide),
             Sse::LoadControl(mem) => {
                 let value = sake_cpu::alu::low32(self.load_at(Width::W32, mem)?);
-                self.next.mxcsr = Mxcsr::new(value).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
+                self.vector.of(self.old).mxcsr = Mxcsr::new(value).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
                 Ok(Done::NOTHING)
             }
             Sse::StoreControl(mem) => self.put(Width::W32, Place::Mem(mem), u64::from(self.old.mxcsr.get())),
@@ -199,7 +199,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let addr = self.image_address(mem, Access::Read)?;
         let mut image = [0; context::FX_BYTES];
         self.bus.load(addr, &mut image).map_err(Exit::Fault)?;
-        context::restore(&mut self.next, &image, wide).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
+        context::restore_vector(self.vector.of(self.old), &image, wide).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
         Ok(Done::NOTHING)
     }
 
@@ -259,7 +259,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// COMISS・UCOMISS・COMISD・UCOMISD。
     fn compare_flags(&mut self, size: Size, signaling: bool, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
         let b = self.xmm(b, scalar(size).0, false)?;
-        let update = self.next.mxcsr.compare_flags(size, signaling, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
+        let update = self.vector.of(self.old).mxcsr.compare_flags(size, signaling, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)
     }

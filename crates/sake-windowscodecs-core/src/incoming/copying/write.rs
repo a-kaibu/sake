@@ -1,9 +1,9 @@
 //! 絵の行を、ゲームの置き場へ書く。
 
-use sake_image::{Picture, Rect};
+use sake_image::{Format, Picture, Rect};
 use sake_winapi::step::Halt;
 
-use super::{Copying, State};
+use super::{Copying, State, broken};
 use crate::answering::Stop;
 use crate::frame::{self, Stopped};
 use crate::grid::{Grid, lines};
@@ -14,6 +14,14 @@ pub(super) fn placed(state: &mut State<'_>, copying: &Copying, picture: &Picture
     let seen: Vec<u32> = lines(rect).collect();
     let rows = drawn(picture, rect, &seen)?;
     Ok(laid(&mut state.guest, &rows, (picture.format, rect.size.width), Grid { at: copying.out.get(), stride: copying.stride })?)
+}
+
+/// 矩形 `rect` の行を 0 の画素にする。
+pub(super) fn blank(state: &mut State<'_>, copying: &Copying, format: Format, rect: Rect) -> Result<(), Stop> {
+    let row = usize::try_from(format.row_bytes(rect.size.width)).map_err(|_| broken("行の長さ"))?;
+    let count = lines(rect).count();
+    let rows = crate::source::rows::Rows { bytes: vec![0; row.saturating_mul(count)], whole: true };
+    Ok(laid(&mut state.guest, &rows, (format, rect.size.width), Grid { at: copying.out.get(), stride: copying.stride })?)
 }
 
 /// 絵の矩形の行 `seen` の詰めた画素。

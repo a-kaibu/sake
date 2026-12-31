@@ -1,4 +1,5 @@
 mod buffered;
+mod enumerating;
 
 use sake_ordered::BTreeMap;
 

@@ -3,7 +3,7 @@
 use super::super::super::Answer;
 use super::super::bytes::wide;
 use super::super::pixels::{Blocks, Start, Step as Pulled};
-use super::super::Found;
+use super::super::{Found, Held};
 use super::{Animation, Rows, Step, Target, headed};
 
 impl Animation {
@@ -25,12 +25,17 @@ impl Animation {
     ///
     /// # 契約
     /// - 拒む: 知らない番号と、窓に収まらない絵の下の端まででない写しは `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::animation::tests::partial_copies_of_a_large_picture_stop)
+    /// - 後: 画素の読みが失敗した絵の、下へ進む写しは読まずに `Blank` @test(sake_windowscodecs_core::incoming::gif::animation::tests::a_failed_pixel_read_leaves_zeros)
     /// - 後: 読み直さない写しは `Ready`、ほかは流れの呼び出し @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     pub fn copy(&mut self, target: Target, rows: Rows) -> Step {
         let Target { index, height } = target;
         self.rows = rows;
         let whole = rows.bottom >= height;
         let cached = self.target == index;
+        if cached && self.failed && rows.top >= self.next {
+            self.next = rows.bottom;
+            return Step::Blank;
+        }
         if cached
             && let Some(gathered) = &self.gathered
             && rows.top >= self.next
@@ -53,6 +58,7 @@ impl Animation {
         }
         self.small = immediate || (cached && self.small);
         self.used = true;
+        self.failed = false;
         self.target = index;
         self.gathered = None;
         self.fetching = Some(blocks);
@@ -90,7 +96,26 @@ impl Animation {
                 self.next = self.rows.bottom;
                 made
             }
+            Pulled::Failed => self.blanked(),
             Pulled::Unmeasured => Step::Unmeasured,
         }
+    }
+
+    /// 画素の読みが失敗した後。読み手は窓を失い、流れは画素の始まりに居る。
+    ///
+    /// # 契約
+    /// - 拒む: 1 つの窓に収まらないかもしれない大きさの絵は `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::animation::tests::a_failed_pixel_read_leaves_zeros)
+    /// - 後: `Blank` @test(sake_windowscodecs_core::incoming::gif::animation::tests::a_failed_pixel_read_leaves_zeros)
+    fn blanked(&mut self) -> Step {
+        let Some(frame) = self.frame(self.target) else { return Step::Unmeasured };
+        if !frame.fits() {
+            return Step::Unmeasured;
+        }
+        let data = frame.data();
+        self.held = Some(Held { from: data, window: Vec::new(), position: data, used: data });
+        self.fetching = None;
+        self.failed = true;
+        self.next = self.rows.bottom;
+        Step::Blank
     }
 }

@@ -8,6 +8,7 @@ use sake::end::End;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
+use sake_winapi::word::Word;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Region;
 use crate::grow::Repaint;
@@ -43,6 +44,10 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     let mut arg = |param: Param, ctx: &mut Ctx<'_, '_, User>| -> Result<Arg, End> {
         Ok(match param {
             Param::Value(value) => Arg::Value(value),
+            Param::Msg(key) => {
+                let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+                Arg::Block(key.message().to_bytes(width))
+            }
             Param::Pos(value) => {
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
