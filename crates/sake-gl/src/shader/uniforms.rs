@@ -20,12 +20,14 @@ pub enum Shape {
     Floats(usize),
     /// 整数の 1 から 4 個。
     Integers(usize),
-    /// 一辺が `order` の行列。`rows` なら行の順に並んでいる。
+    /// `columns` 列 `rows` 行の行列。`by_rows` なら行の順に並んでいる。
     Matrix {
-        /// 一辺の長さ。
-        order: u8,
+        /// 列の数。
+        columns: u8,
+        /// 行の数。
+        rows: u8,
         /// 行の順。
-        rows: bool,
+        by_rows: bool,
     },
 }
 
@@ -73,7 +75,7 @@ impl Put {
             Shape::Floats(2) | Shape::Integers(2) => 2,
             Shape::Floats(3) | Shape::Integers(3) => 3,
             Shape::Floats(_) | Shape::Integers(_) => 4,
-            Shape::Matrix { order, .. } => u32::from(order).saturating_mul(u32::from(order)),
+            Shape::Matrix { columns, rows, .. } => u32::from(columns).saturating_mul(u32::from(rows)),
         };
         let groups = if self.location == -1 { 0 } else { self.count.clamp(0, MOST).unsigned_abs() };
         groups.saturating_mul(each)
@@ -122,14 +124,14 @@ fn read(built: &Built, place: usize) -> bool {
     })
 }
 
-/// 行の順なら並べ替えた、一辺が `order` の行列の列。列の使わない成分は 0。
-fn columns(words: &[u32], order: u8, rows: bool) -> Vec<[u32; 4]> {
-    let order = usize::from(order);
+/// 行の順なら並べ替えた、`columns` 列 `rows` 行の行列の列。列の使わない成分は 0。
+fn laid(words: &[u32], (columns, rows): (u8, u8), by_rows: bool) -> Vec<[u32; 4]> {
+    let (columns, rows) = (usize::from(columns), usize::from(rows));
     let at = |column: usize, row: usize| {
-        let index = if rows { row.saturating_mul(order).saturating_add(column) } else { column.saturating_mul(order).saturating_add(row) };
-        words.get(index).copied().filter(|_| row < order).absent(Absent::PastEnd, 0)
+        let index = if by_rows { row.saturating_mul(columns).saturating_add(column) } else { column.saturating_mul(rows).saturating_add(row) };
+        words.get(index).copied().filter(|_| row < rows).absent(Absent::PastEnd, 0)
     };
-    (0..order).map(|column| [at(column, 0), at(column, 1), at(column, 2), at(column, 3)]).collect()
+    (0..columns).map(|column| [at(column, 0), at(column, 1), at(column, 2), at(column, 3)]).collect()
 }
 
 impl Shaders {
@@ -165,10 +167,10 @@ impl Shaders {
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
             // 整数には小数を置けない。真偽には置ける。
-            Shape::Floats(count) => kind.order().is_none() && !matches!(kind.base(), Kind::Int) && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
+            Shape::Floats(count) => kind.shape().is_none() && !matches!(kind.base(), Kind::Int) && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
             // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` と、整数と真偽。
             Shape::Integers(count) => (*kind == Kind::Sampler2D || matches!(kind.base(), Kind::Int | Kind::Bool)) && usize::from(kind.components()) == count,
-            Shape::Matrix { order, .. } => kind.order() == Some(order),
+            Shape::Matrix { columns, rows, .. } => kind.shape() == Some((columns, rows)),
         };
         if fixed(name) || !fits || (length.is_none() && count > 1) {
             return Err(GlError::InvalidOperation);
@@ -177,7 +179,7 @@ impl Shaders {
         let mut made = Vec::new();
         for words in put.words.chunks_exact(size).take(count.min(target.left)) {
             match put.shape {
-                Shape::Matrix { order, rows } => made.extend(columns(words, order, rows)),
+                Shape::Matrix { columns, rows, by_rows } => made.extend(laid(words, (columns, rows), by_rows)),
                 Shape::Floats(_) | Shape::Integers(_) => {
                     let mut one = [0; 4];
                     for (part, &word) in one.iter_mut().zip(words) {
@@ -227,10 +229,10 @@ mod tests {
         #![proptest_config(ProptestConfig::with_cases(16))]
 
         #[test]
-        fn uniforms_read_only_what_an_array_holds(location in -1i32..4, count in any::<i32>(), order in 2u8..5) {
-            let put = Put { location, shape: Shape::Matrix { order, rows: false }, count, words: Vec::new() };
+        fn uniforms_read_only_what_an_array_holds(location in -1i32..4, count in any::<i32>(), columns in 2u8..5, rows in 2u8..5) {
+            let put = Put { location, shape: Shape::Matrix { columns, rows, by_rows: false }, count, words: Vec::new() };
             let groups = u32::try_from(count.clamp(0, 256)).unwrap();
-            prop_assert_eq!(put.needed(), if location == -1 { 0 } else { groups.saturating_mul(u32::from(order)).saturating_mul(u32::from(order)) });
+            prop_assert_eq!(put.needed(), if location == -1 { 0 } else { groups.saturating_mul(u32::from(columns)).saturating_mul(u32::from(rows)) });
         }
 
         #[test]
@@ -254,7 +256,7 @@ mod tests {
                 prop_assert_eq!(shaders.place_uniform(program, &Put { location, shape, count, words: words.to_vec() }), wanted);
                 prop_assert_eq!(held(&mut shaders), zero.clone());
             }
-            shaders.place_uniform(program, &Put { location: turn, shape: Shape::Matrix { order: 4, rows }, count: 1, words: words.to_vec() }).unwrap();
+            shaders.place_uniform(program, &Put { location: turn, shape: Shape::Matrix { columns: 4, rows: 4, by_rows: rows }, count: 1, words: words.to_vec() }).unwrap();
             let made = held(&mut shaders);
             let (flat, second) = (made.concat(), words.get(if rows { 4 } else { 1 }));
             prop_assert_eq!(flat.get(1), second);

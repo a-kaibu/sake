@@ -8,9 +8,25 @@ use super::eval::{at_or, at_part, constant, gathered};
 use super::run::Machine;
 use super::value::{Cell, Known, Sources};
 
-/// 列の順に並べた `order` 次の行列の、`column` 列 `row` 行の成分。
-fn at(cells: &[Cell], order: usize, column: usize, row: usize) -> Cell {
-    at_or(cells, column.saturating_mul(order).saturating_add(row))
+/// 列の順に並べた、列が `rows` 個の成分の行列の、`column` 列 `row` 行の成分。
+fn at(cells: &[Cell], rows: usize, column: usize, row: usize) -> Cell {
+    at_or(cells, column.saturating_mul(rows).saturating_add(row))
+}
+
+/// 行列の (列の数、行の数)。
+fn shaped(kind: Kind) -> Option<(usize, usize)> {
+    kind.shape().map(|(columns, rows)| (usize::from(columns), usize::from(rows)))
+}
+
+/// (列の数、行の数) の行列の成分を、列の順に `cell` で作る。
+fn grid((columns, rows): (usize, usize), cell: impl Fn(usize, usize) -> Cell) -> Vec<Cell> {
+    let mut out = Vec::new();
+    for column in 0..columns {
+        for row in 0..rows {
+            out.push(cell(column, row));
+        }
+    }
+    out
 }
 
 impl Machine<'_> {
@@ -27,23 +43,23 @@ impl Machine<'_> {
     /// 線形代数の積。
     fn linear(&mut self, sides: Sides, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let mut out = Vec::new();
-        match (sides.left.order().map(usize::from), sides.right.order().map(usize::from)) {
-            (Some(order), None) => {
-                for row in 0..order {
-                    let pairs: Vec<(Cell, Cell)> = (0..order).map(|column| (at(left, order, column, row), at(right, 1, column, 0))).collect();
+        match (shaped(sides.left), shaped(sides.right)) {
+            (Some((columns, rows)), None) => {
+                for row in 0..rows {
+                    let pairs: Vec<(Cell, Cell)> = (0..columns).map(|column| (at(left, rows, column, row), at(right, 1, column, 0))).collect();
                     out.push(self.inner(pairs.into_iter()));
                 }
             }
-            (None, Some(order)) => {
-                for column in 0..order {
-                    let pairs: Vec<(Cell, Cell)> = (0..order).map(|row| (at(left, 1, row, 0), at(right, order, column, row))).collect();
+            (None, Some((columns, rows))) => {
+                for column in 0..columns {
+                    let pairs: Vec<(Cell, Cell)> = (0..rows).map(|row| (at(left, 1, row, 0), at(right, rows, column, row))).collect();
                     out.push(self.inner(pairs.into_iter()));
                 }
             }
-            (Some(order), Some(_)) => {
-                for column in 0..order {
-                    for row in 0..order {
-                        let pairs: Vec<(Cell, Cell)> = (0..order).map(|step| (at(left, order, step, row), at(right, order, column, step))).collect();
+            (Some((columns, rows)), Some((across, down))) => {
+                for column in 0..across {
+                    for row in 0..rows {
+                        let pairs: Vec<(Cell, Cell)> = (0..columns).map(|step| (at(left, rows, step, row), at(right, down, column, step))).collect();
                         out.push(self.inner(pairs.into_iter()));
                     }
                 }
@@ -109,19 +125,11 @@ impl Machine<'_> {
         let values: Vec<Vec<Cell>> = parts.iter().map(|part| self.value(part)).collect();
         let width = usize::from(kind.components());
         let first = values.first().cloned().absent(Absent::Empty, Vec::new());
-        if let Some(order) = name.strip_prefix("glsl_diagonal_").and_then(|order| order.parse::<usize>().ok()) {
-            return (0..width).map(|at| if at.checked_rem(order.saturating_add(1)) == Some(0) { at_or(&first, 0) } else { Cell::constant(Known::Float(0.0)) }).collect();
+        if let (Some(to), true) = (shaped(kind), name.starts_with("glsl_diagonal_")) {
+            return grid(to, |column, row| if column == row { at_or(&first, 0) } else { Cell::constant(Known::Float(0.0)) });
         }
-        if name.starts_with("glsl_resized_") {
-            let from = if first.len() == 4 { 2 } else if first.len() == 9 { 3 } else { 4 };
-            let to = usize::from(kind.order().absent(Absent::NotFound, 0));
-            let mut out = Vec::new();
-            for column in 0..to {
-                for row in 0..to {
-                    out.push(if column < from && row < from { at(&first, from, column, row) } else { Cell::constant(Known::Float(if column == row { 1.0 } else { 0.0 })) });
-                }
-            }
-            return out;
+        if let (Some(to), Some((columns, rows))) = (shaped(kind), parts.first().and_then(|part| shaped(part.kind)).filter(|_| name.starts_with("glsl_resized_"))) {
+            return grid(to, |column, row| if column < columns && row < rows { at(&first, rows, column, row) } else { Cell::constant(Known::Float(if column == row { 1.0 } else { 0.0 })) });
         }
         // 定数の重みや指数は、翻訳器が他の引数を落とすことがある。
         let decides = |at: usize| values.get(at).is_some_and(|cells| cells.iter().any(|cell| cell.known.is_some()));
