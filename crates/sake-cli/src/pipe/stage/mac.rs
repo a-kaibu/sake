@@ -2,8 +2,9 @@
 
 use std::process::ExitCode;
 
-use sake::run::Reference;
+use sake_guestmem::region::VecRegion;
 use sake_host_native::NativeHost;
+use sake_mac::Remembering;
 
 use super::{Shared, Source, Step, failed};
 use crate::{NOT_EXITED, USAGE};
@@ -13,18 +14,18 @@ pub(in super::super) struct Mac<'r> {
     process: sake_mac::run::Process,
     files: sake_files::Files<sake_files::store::InMemory>,
     host: NativeHost,
-    executor: &'r mut Reference,
+    executor: &'r mut Remembering,
     options: sake_mac::run::Options,
 }
 
-pub(super) fn mac<'r>(shared: &mut Shared, executor: &'r mut Reference, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Mac<'r>, ExitCode> {
+pub(super) fn mac<'r>(shared: &mut Shared, executor: &'r mut Remembering, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Mac<'r>, ExitCode> {
     let options = sake_mac::run::Options::default();
     let words: Vec<&[u8]> = command.iter().map(String::as_bytes).collect();
     let Some(path) = words.first().copied() else { return Err(ExitCode::from(USAGE)) };
     let contents = sake_mac::stack::Contents { path, arguments: &words, environment: &[] };
     let mut files = sake_mac::home::files().map_err(|why| failed("標準の記述子", &why))?;
     if shared.spaces.is_none() {
-        let region = sake::run::Executor::begin(executor);
+        let region = VecRegion::default();
         shared.spaces = Some(sake_mac::run::spaces(&mut host, region, options.limits).map_err(|why| failed("カーネル", &why))?);
     }
     let spaces = shared.spaces("Mac")?;
