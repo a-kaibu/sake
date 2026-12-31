@@ -10,6 +10,8 @@ mod tests;
 use sake_geom::{Point, Size};
 use sake_vector::real::Real;
 
+use crate::matrix::Matrix;
+use crate::paint::inverse::{Area, Side, inverse, sixteenths};
 use crate::paint::sample::{Blend, Boxed};
 
 /// 固定小数点 16.16 の 1。
@@ -60,31 +62,6 @@ pub struct Resampled {
     down: Run,
 }
 
-/// 一つの向きの、装置の画素へ写した元の範囲の始まりと終わりの角。
-#[derive(Clone, Copy)]
-struct Corners {
-    /// 元の 0 が写る位置。
-    near: Real,
-    /// 元の終わりが写る位置。
-    far: Real,
-}
-
-/// 始まり `at` に大きさ `drawn` で置く向きの角。終わりは始まりに大きさを足した値で、始まりは終わりから
-/// 引いて求める。
-fn corners(at: Real, drawn: Real, source: Real) -> Corners {
-    let end = at + drawn;
-    let scale = (end - at) / source;
-    let near = end - scale * source;
-    Corners { near, far: source * scale + near }
-}
-
-/// 単精度の数を、半分を足して切り下げる 16.16 にする。大きすぎれば `None`。
-fn sixteenths(value: Real) -> Option<i64> {
-    let scaled = value * Real::of(65536.0) + Real::of(0.5);
-    let held = scaled.below(Real::of(2.0e9)) && Real::of(-2.0e9).below(scaled);
-    held.then(|| i64::from(scaled.floored()))
-}
-
 /// 描く画素の次。終わりの角を 256 分の 1 に丸めて、切り上げる。
 fn past(end: Real) -> Option<i32> {
     let fine = end * Real::of(256.0) + Real::of(0.5);
@@ -106,20 +83,12 @@ impl Resampled {
             return None;
         }
         let [x, y] = [at.x, at.y].map(Real::from_int);
-        let (across, down) = (corners(x, drawn_width, width), corners(y, drawn_height, height));
-        // 三つの角 (左上、右上、左下) と元の大きさから、元を装置へ写す行列を作る。
-        let area = width * height;
-        let inverse_area = Real::ONE / area;
-        let m11 = (height * across.far - height * across.near) * inverse_area;
-        let m22 = (width * down.far - width * down.near) * inverse_area;
-        let dx = area * across.near * inverse_area;
-        let dy = area * down.near * inverse_area;
-        // 逆の行列。
-        let inverse = Real::ONE / (m11 * m22);
-        let step_across = sixteenths(m22 * inverse).filter(|step| *step > 0)?;
-        let step_down = sixteenths(m11 * inverse).filter(|step| *step > 0)?;
-        let lead_across = sixteenths(Real::ZERO - dx * m22 * inverse)?;
-        let lead_down = sixteenths(Real::ZERO - m11 * dy * inverse)?;
+        let dest = Area { across: Side { start: x, length: drawn_width }, down: Side { start: y, length: drawn_height } };
+        let taken = Area { across: Side { start: Real::ZERO, length: width }, down: Side { start: Real::ZERO, length: height } };
+        let [m11, _, _, m22, dx, dy] = inverse(dest, taken, &Matrix::IDENTITY)?;
+        let step_across = sixteenths(m11).filter(|step| *step > 0)?;
+        let step_down = sixteenths(m22).filter(|step| *step > 0)?;
+        let (lead_across, lead_down) = (sixteenths(dx)?, sixteenths(dy)?);
         Some(Resampled {
             across: Run { first: at.x, end: past(x + drawn_width)?, step: step_across, lead: lead_across },
             down: Run { first: at.y, end: past(y + drawn_height)?, step: step_down, lead: lead_down },

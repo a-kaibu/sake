@@ -3,14 +3,14 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::alloc::{Heap, Heaped};
-use sake_winapi::args::{ComObject, DataLength, Number};
+use sake_winapi::args::{ComObject, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::ByteSize;
+use sake_winapi::portable::{ByteSize, WordOut};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::imalloc::{Alloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
-use super::{CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, Waiting};
+use super::{CoGet, GetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, Waiting};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Made;
@@ -122,7 +122,7 @@ proptest! {
             let held = model.blocks.clone();
             match call {
                 Call::Alloc(size) => {
-                    let answer = if imalloc { model.run::<Alloc>(made, (this, DataLength(size))) } else { model.run::<CoTaskMemAlloc>(unit, (ByteSize(size),)) }.unwrap();
+                    let answer = if imalloc { model.run::<Alloc>(made, (this, ByteSize(size))) } else { model.run::<CoTaskMemAlloc>(unit, (ByteSize(size),)) }.unwrap();
                     if size >= HUGE {
                         prop_assert_eq!(answer, NO_MEMORY);
                     } else {
@@ -142,7 +142,7 @@ proptest! {
                 }
                 Call::Realloc(at, size) => {
                     let block = given(&seen, at);
-                    let answer = if imalloc { model.run::<Realloc>(made, (this, Va::new(block), DataLength(size))) } else { model.run::<CoTaskMemRealloc>(unit, (Va::new(block), ByteSize(size))) };
+                    let answer = if imalloc { model.run::<Realloc>(made, (this, Va::new(block), ByteSize(size))) } else { model.run::<CoTaskMemRealloc>(unit, (Va::new(block), ByteSize(size))) };
                     if block != 0 && !held.contains_key(&block) {
                         prop_assert!(matches!(answer, Err(Halt::Refused(_))));
                     } else if block != 0 && size == 0 {
@@ -162,7 +162,7 @@ proptest! {
                     let answer = model.run::<GetSize>(made, (this, Va::new(block)));
                     match held.get(&block) {
                         Some(&size) => prop_assert_eq!(answer, Ok(Answer::new(size))),
-                        None if block == 0 => prop_assert_eq!(answer, Ok(Answer::new(u32::MAX))),
+                        None if block == 0 => prop_assert_eq!(answer, Ok(Answer::wide(None, u64::MAX))),
                         None => prop_assert!(matches!(answer, Err(Halt::Refused(_)))),
                     }
                 }
@@ -188,13 +188,13 @@ proptest! {
     #[test]
     fn co_get_malloc_writes_the_one_malloc(context in 0..3_u32, malloc in any::<u32>()) {
         let mut memory: BTreeMap<u32, u8> = (0x100..0x104).map(|at| (at, 0)).collect();
-        let started = CoGetMalloc::<Made>::start(Guest::sole(&mut memory), (Number(context), Va::new(0x100)));
+        let started = GetMalloc::<Made, CoGet>::start(Guest::sole(&mut memory), (Number(context), WordOut::narrow(Va::new(0x100))));
         if context != 1 {
             prop_assert!(matches!(started, Err(Halt::Refused(_))));
             return Ok(());
         }
         let Ok(Step::Ask(Made, next)) = started else { panic!("頼まない") };
-        let done = CoGetMalloc::<Made>::resume(Guest::sole(&mut memory), next, malloc).unwrap();
+        let done = GetMalloc::<Made, CoGet>::resume(Guest::sole(&mut memory), next, malloc).unwrap();
         prop_assert_eq!(done, Step::Done(Answer::new(0)));
         prop_assert_eq!(Guest::sole(&mut memory).read::<4>(Va::new(0x100)).unwrap(), malloc.to_le_bytes());
     }

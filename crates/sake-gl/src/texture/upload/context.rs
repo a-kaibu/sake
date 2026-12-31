@@ -135,7 +135,7 @@ impl Context {
     /// - 後: 色を変えるかは、前に確かめたとき ([`Context::settle_transfer`]) に決まる @test(sake-gl texture::upload::tests::images_are_read_back)
     #[must_use]
     pub fn reading(&self) -> Reading<'_> {
-        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent, palette: None }
+        Reading { change: self.change(), scales: Scales::new(self.format), absent: self.absent, palette: None, opaque: self.groups.exact }
     }
 
     /// 段の画像を読む引数 (glGetTexImage)。

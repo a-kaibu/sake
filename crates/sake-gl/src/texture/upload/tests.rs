@@ -14,7 +14,7 @@ use crate::pixel::Store;
 use crate::texture::{INVERSE, Target};
 use crate::texture::level::{Internal, Keep, Level, Looks, Offered};
 use crate::texture::tests::Loom;
-use crate::texture::upload::{Part, Place, Rect, Shown, Size, Whole, inside, numbered, span};
+use crate::texture::upload::{Part, Place, Rect, Shown, Sides, Size, Whole, inside, numbered, span};
 use crate::value::Value;
 
 /// 成分が 8 ビットずつの面の、倍率を往復する渡し方。
@@ -34,7 +34,7 @@ const BYTES: Elements = Elements { format: 0x1908, kind: 0x1401 };
 impl Loom {
     /// 段 `level` を、中の形式 `internal` の `width` x `height` の色 `colors` にする。
     pub(in crate::texture) fn load(&mut self, level: i32, internal: u32, [width, height]: [i32; 2], colors: &[[f32; 4]]) {
-        let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level }, internal, Size { width, height, border: 0 }, BYTES).unwrap();
+        let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level }, internal, Size { width, height, border: 0 }, BYTES, Sides::Powers).unwrap();
         let mut image = Level::new(whole.looks);
         for (row, colors) in (0..).zip(colors.chunks(usize::try_from(width).unwrap())) {
             image.put(At { column: 0, row }, colors, SCALED);
@@ -86,7 +86,7 @@ fn images_are_kept_as_their_format() {
 
 #[test]
 fn images_are_checked_in_order() {
-    let given = |word: u32, level: i32, internal: u32, [width, height, border]: [i32; 3], kind: Elements| Whole::given(Target::Plane, Spot { word, level }, internal, Size { width, height, border }, kind).map(|(whole, _)| whole.looks.inner());
+    let given = |word: u32, level: i32, internal: u32, [width, height, border]: [i32; 3], kind: Elements| Whole::given(Target::Plane, Spot { word, level }, internal, Size { width, height, border }, kind, Sides::Powers).map(|(whole, _)| whole.looks.inner());
     assert_eq!(given(TWO, 0, 4, [6, 4, 1], BYTES), Ok([4, 2]));
     assert_eq!(given(0xde0, 99, 99, [3, 3, 3], Elements::from([0, 0])), Err(GlError::InvalidEnum));
     assert_eq!(given(TWO, 99, 99, [3, 3, 3], Elements::from([0x1902, 0x1401])), Err(GlError::InvalidEnum));
@@ -96,10 +96,13 @@ fn images_are_checked_in_order() {
     for size in [[4, 4, 2], [3, 4, 0], [5, 4, 1], [-1, 4, 0], [2048, 4, 0]] {
         assert_eq!(given(TWO, 0, 4, size, BYTES), Err(GlError::InvalidValue));
     }
-    let copied = |word: u32, internal: u32| Whole::copied(Target::Plane, Spot { word, level: 0 }, internal, Size { width: 4, height: 4, border: 0 }).map(|whole| whole.looks.inner());
+    let copied = |word: u32, internal: u32| Whole::copied(Target::Plane, Spot { word, level: 0 }, internal, Size { width: 4, height: 4, border: 0 }, Sides::Powers).map(|whole| whole.looks.inner());
     assert_eq!([copied(TWO, 0x1908), copied(TWO, 4), copied(0x8064, 0x1908), copied(TWO, 0x80e5)], [Ok([4, 4]), Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Err(GlError::InvalidOperation)]);
     assert_eq!([numbered(0), numbered(10), numbered(11), numbered(-1)], [Ok(0), Ok(10), Err(GlError::InvalidValue), Err(GlError::InvalidValue)]);
-    assert_eq!([inside(0, 0), inside(8, 0), inside(10, 1), inside(1, 1), inside(6, 0)], [Ok(0), Ok(8), Ok(8), Err(GlError::InvalidValue), Err(GlError::InvalidValue)]);
+    let powers = |side, border| inside(side, border, Sides::Powers);
+    assert_eq!([powers(0, 0), powers(8, 0), powers(10, 1), powers(1, 1), powers(6, 0)], [Ok(0), Ok(8), Ok(8), Err(GlError::InvalidValue), Err(GlError::InvalidValue)]);
+    let any = |side, border| inside(side, border, Sides::Any);
+    assert_eq!([any(6, 0), any(7, 1), any(1, 1)], [Ok(6), Ok(5), Err(GlError::InvalidValue)]);
 }
 
 #[test]
@@ -176,7 +179,7 @@ fn proxies_answer_without_an_image() {
     let mut loom = Loom::new();
     let read = |loom: &Loom, target: u32, name: u32| loom.context.level_value(&loom.shared, Ask { of: target, name }, 0).map(|values| values.into_iter().map(Value::integer).collect::<Vec<_>>());
     let give = |loom: &mut Loom, width: i32| {
-        let (whole, _) = Whole::given(Target::Plane, Spot { word: 0x8064, level: 0 }, 0x805b, Size { width, height: 2, border: 0 }, BYTES).unwrap();
+        let (whole, _) = Whole::given(Target::Plane, Spot { word: 0x8064, level: 0 }, 0x805b, Size { width, height: 2, border: 0 }, BYTES, Sides::Powers).unwrap();
         let Place::Proxy(proxy) = whole.place else { panic!("確かめるだけの先") };
         assert_eq!(whole.place.target(), Target::Plane);
         loom.context.try_texture(proxy, &whole);

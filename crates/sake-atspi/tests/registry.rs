@@ -67,8 +67,9 @@ mod startup {
         send(&mut found, app, &call(4, "org.a11y.atspi.Registry", "/org/a11y/atspi/registry", "org.a11y.atspi.Registry", "GetRegisteredEvents", Vec::new()));
         let listeners = ("/org/a11y/atspi/registry/deviceeventcontroller", "org.a11y.atspi.DeviceEventController", "GetKeystrokeListeners");
         send(&mut found, app, &call(5, "org.a11y.atspi.Registry", listeners.0, listeners.1, listeners.2, Vec::new()));
+        send(&mut found, app, &call(6, "org.a11y.atspi.Registry", listeners.0, listeners.1, "GetDeviceEventListeners", Vec::new()));
         let answers = taken(&mut found, app);
-        for (serial, signature) in [(4, "a(ss)"), (5, "a(souua(iisi)u(bbb))")] {
+        for (serial, signature) in [(4, "a(ss)"), (5, "a(souua(iisi)u(bbb))"), (6, "a(sou)")] {
             let body = &reply(&answers, serial).body;
             let kinds: Vec<_> = body.iter().map(Value::kind).collect();
             assert_eq!(text(&kinds), signature.as_bytes());

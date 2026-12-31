@@ -7,6 +7,7 @@ use sake_kernel32_core::encoding::Encoding;
 use crate::classscope;
 use crate::windowwords::calls::{exchanged, piece_at};
 
+pub mod query;
 mod usage;
 pub use usage::Usage;
 #[cfg(test)]

@@ -4,6 +4,10 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
+use sake_dinput_core::handlers;
+use sake_dinput_core::object::Face;
+use sake::guest::Va;
+use sake::win::Reply;
 use super::super::Dinput8;
 use sake_dinput_core::device::{Device, Front};
 use sake_input_core::dinput::edition::Api as Abi;
@@ -37,5 +41,18 @@ pub(crate) fn core_api(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32)
     Ok(match edition(ctx, api, this)? {
         Edition::Classic => Abi::Classic,
         Edition::Eight => Abi::Eight,
+    })
+}
+
+/// ポインタ `this` の文字の面。
+pub(crate) fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
+    handlers::same_face(&ctx.dll().objects, this)
+}
+
+/// 出力先に NULL を書いて `result` を返す。
+pub(crate) fn refused(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, result: u32) -> Result<Reply, End> {
+    Ok(match ctx.write_or_raise(out, &[0; 4])? {
+        Ok(()) => Reply::Return(result),
+        Err(reply) => reply,
     })
 }
