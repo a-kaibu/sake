@@ -5,6 +5,7 @@ pub mod brush;
 pub mod cover;
 pub mod cubic;
 pub mod fraction;
+mod inverse;
 pub mod stretch;
 pub mod lent;
 pub mod mix;

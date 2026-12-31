@@ -16,7 +16,10 @@ use sake_user32::{Travel, User};
 use super::{Dinput8, needs};
 use sake::end::End;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_dinput_core::handlers::enumerate::Listing;
 use sake_dinput_core::handlers::notice::Refs;
+use sake::win::Reply;
+use sake::win::callback::{Arg, Callback};
 use sake_save::Save;
 
 impl Carry<Dinput8> for Refs {
@@ -36,6 +39,25 @@ impl Carry<Dinput8> for Refs {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Err(sake::win::state("DirectInput の参照の頼みは待たない"))
+    }
+}
+
+impl Carry<Dinput8> for Listing {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dinput8>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(match self {
+            Listing::Error(error) => {
+                ctx.set_last_error(error)?;
+                Carried::Now(0, keep)
+            }
+            Listing::Call { callback, block, context } => {
+                let args = vec![Arg::Block(block), Arg::Value(context)];
+                Carried::Later(Reply::Call(Callback { target: callback, args, then: keep.then() }))
+            }
+        })
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        arrived.result()
     }
 }
 

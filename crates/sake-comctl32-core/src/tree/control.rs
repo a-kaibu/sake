@@ -151,8 +151,8 @@ impl Operation for TreeProc {
     fn resume(state: View<'_>, next: Next, reply: Replied) -> Stepped {
         let View { trees, mut guest } = state;
         let settled = match &next {
-            Next::Answer(hwnd, _) => Some(*hwnd),
-            Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message, _) | Next::Displayed(message, _) => Some(message.hwnd),
+            Next::Start(message) | Next::Measured(message, _) | Next::Pressed(message, _) | Next::Displayed(message, _) | Next::Listed(message) => Some(message.hwnd),
+            Next::Answer(hwnd, _) | Next::Refit(hwnd, _) => Some(*hwnd),
             Next::Resumed(running, _) => Some(running.hwnd),
             Next::Mouse(press) => Some(press.hwnd()),
             Next::Fonted(_) | Next::Formatted | Next::Told(_) | Next::Returned | Next::Began(_) | Next::Coloured(_) | Next::Customised(..) | Next::Lettered(..) | Next::Drawn(_) | Next::Focusing(_) | Next::Cue(_) => None,
@@ -175,6 +175,8 @@ fn go(state: View<'_>, next: Next, reply: Replied) -> Stepped {
             (Next::Start(message), Replied::Facts(Some(facts))) => messages::handle(state, message, facts),
             (Next::Fonted(hwnd), Replied::Value(font)) => messages::fonted(state, hwnd, font),
             (Next::Formatted, Replied::Value(format)) => messages::formatted(format),
+            (Next::Listed(message), Replied::Value(packed)) => items::listed(state, message, packed),
+            (Next::Refit(hwnd, old), Replied::Facts(Some(facts))) => messages::finish(held(state.trees, hwnd)?, hwnd, facts, old),
             (Next::Measured(message, pending), Replied::Value(width)) => items::insert::insert(state, message, *pending, width),
             (Next::Told(running), Replied::Told { result, .. }) => Ok(Step::Ask(Call::Facts(running.hwnd), Next::Resumed(running, result))),
             (Next::Resumed(running, result), Replied::Facts(Some(facts))) => notify::advance(state, *running, facts, result),

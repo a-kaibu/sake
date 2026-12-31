@@ -1,0 +1,86 @@
+//! 項目の画像の一覧が変える寸法。
+
+use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
+
+use super::metrics::{HEIGHT, Metrics};
+
+/// 画像の一覧の間の隙間 (名前の左端までの画素)。
+const IMAGE_GAP: i32 = 3;
+/// 測った画像の一覧の一辺の下限。
+const LEAST_IMAGE: i32 = 16;
+
+/// TVSIL_NORMAL の画像の一覧の寸法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Images {
+    /// 画像の一覧のハンドル。
+    pub list: u32,
+    /// 画像の幅。
+    pub width: i32,
+    /// 画像の高さ。
+    pub height: i32,
+}
+
+/// 測っていない大きさの画像の一覧。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnmeasuredImages;
+
+/// 画像の一覧の画像の大きさの一語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SizeWord(pub u32);
+
+/// 画像の一覧の画像の大きさを一語にする: 下の語が幅、上の語が高さ。無い一覧は 0。
+///
+/// # 契約
+/// - 後: 65535 までの大きさは [`Images::unpacked`] で元に戻る @test(tests::images::a_size_word_keeps_both_sides)
+#[must_use]
+pub const fn packed(size: Option<[u32; 2]>) -> u32 {
+    let Some([width, height]) = size else {
+        return 0;
+    };
+    width.saturating_add(height.saturating_mul(0x1_0000))
+}
+
+impl Images {
+    /// 一覧 `list` の寸法を [`packed`] の語から読む。
+    ///
+    /// # 契約
+    /// - 後: 下の語が幅、上の語が高さ @test(tests::images::a_size_word_keeps_both_sides)
+    #[must_use]
+    pub fn unpacked(list: u32, SizeWord(word): SizeWord) -> Self {
+        Self { list, width: i32::from(sake_num::low_half(word)), height: i32::from(sake_num::low_half(word >> 16)) }
+    }
+
+    /// 画像と隙間の幅。
+    const fn slot(self) -> i32 {
+        self.width.saturating_add(IMAGE_GAP)
+    }
+}
+
+impl Metrics {
+    /// TVM_SETIMAGELIST (TVSIL_NORMAL)。一覧を付けると字下げは画像の幅と隙間まで、高さは画像の高さまで広がる。外すと高さは
+    /// 既定に戻り、字下げは残る (guest/treeimage.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 16 画素より小さいか奇数の高さの画像は [`UnmeasuredImages`]
+    /// - 後: 前の一覧のハンドル @test(tests::images::a_list_widens_the_rows)
+    pub fn set_images(&mut self, images: Option<Images>) -> Result<u32, UnmeasuredImages> {
+        if images.is_some_and(|found| found.width < LEAST_IMAGE || found.height < LEAST_IMAGE || found.height & 1 != 0) {
+            return Err(UnmeasuredImages);
+        }
+        let old = self.images.map(|found| found.list).absent(Absent::Unset, 0);
+        self.images = images;
+        self.indent = self.indent.max(images.map(Images::slot).absent(Absent::Unset, 0));
+        self.height = images.map(|found| found.height.max(HEIGHT)).absent(Absent::Unset, HEIGHT);
+        Ok(old)
+    }
+
+    /// 名前の左に画像と隙間が取る幅 (一覧が無ければ 0)。
+    ///
+    /// # 契約
+    /// - 後: 画像の幅と隙間の和 @test(tests::images::a_list_widens_the_rows)
+    #[must_use]
+    pub fn image_slot(&self) -> i32 {
+        self.images.map(Images::slot).absent(Absent::Unset, 0)
+    }
+}

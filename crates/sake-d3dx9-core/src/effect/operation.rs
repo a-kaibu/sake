@@ -1,10 +1,15 @@
 //! D3DXCreateEffect と ID3DXEffect の方法。装置の方法は一つずつ頼む。
 
+mod held;
+pub use held::Kept;
+pub mod objects;
 pub mod queries;
 pub mod script;
+pub mod values;
 
 use core::marker::PhantomData;
 
+use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength, Flags};
 use sake_winapi::guest::{Guest, Va};
@@ -13,6 +18,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::image;
 use super::parse::{self, Refusal};
+use super::values::Sort;
 use super::{Effect, Effects};
 use crate::sprite::operation::{Answered, INVALIDCALL, Method};
 use script::Popped;
@@ -66,12 +72,14 @@ pub struct Created {
 }
 
 /// 忘れた効果の持っていたもの。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Gone {
     /// 返すブロック。
     pub block: u32,
     /// 返すハンドルのブロック。
     pub handles: u32,
+    /// 返す文字列の写し。
+    pub copies: Vec<u32>,
 }
 
 /// 外へ頼むこと。
@@ -83,6 +91,19 @@ pub enum Request {
     Call(Method),
     /// 効果の持っていたものを返してから、方法を呼ぶ。
     Last(Method, Gone),
+    /// 文字列の写しを置いて、値の語にする。
+    Keep(Copied),
+}
+
+/// 写しを置く文字列。
+#[derive(Debug)]
+pub struct Copied {
+    /// 効果。
+    pub effect: u32,
+    /// 値の語の場所。
+    pub at: u32,
+    /// NUL を除く中身。
+    pub text: Vec<u8>,
 }
 
 impl Ask for Request {
@@ -106,7 +127,7 @@ pub struct Next {
 pub type Stepped = Result<Step<Request, Next>, Halt>;
 
 /// 答えるか、並べた呼び出しを始める。
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub enum Begun {
     /// 呼び出しなしで答える。
     Answer(u32),
@@ -117,6 +138,8 @@ pub enum Begun {
         /// 答え。
         answer: u32,
     },
+    /// 文字列の写しを置いて、S_OK を答える。
+    Keep(Copied),
 }
 
 /// 一つの方法。
@@ -168,6 +191,10 @@ impl<F: Function> Operation for Scripted<F> {
         match F::begin(&mut screen, args)? {
             Begun::Answer(value) => Ok(Step::Done(Answer::new(value))),
             Begun::Run { effect, answer } => advance(&mut screen, Next { effect, publish: 0, answer, made: None }),
+            Begun::Keep(copied) => {
+                let next = Next { effect: copied.effect, publish: 0, answer: 0, made: None };
+                Ok(Step::Ask(Request::Keep(copied), next))
+            }
         }
     }
 
@@ -208,7 +235,7 @@ impl Operation for Create {
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
         let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, created, script };
+        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, created, script, values: Vec::new(), technique: 0, copies: BTreeMap::new() };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
@@ -244,7 +271,7 @@ impl Function for Release {
         if left != 0 {
             return Ok(Begun::Answer(left));
         }
-        effect.script = script::released(effect.created.len()).ok_or(refused(EffectCase::BrokenEffect))?;
+        effect.script = script::released(effect.created.len(), &effect.textures()).ok_or(refused(EffectCase::BrokenEffect))?;
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }

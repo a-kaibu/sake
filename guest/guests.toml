@@ -824,6 +824,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprts"
+about = "回転の下で元の範囲を指定して絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprtt"
+about = "回転の下で元の範囲を指定して絵を描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -2278,6 +2290,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollask"
+about = "GetScrollInfo の fMask と大きさごとの答えのゲスト (`guest/scrollask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64scrollask"
+about = "x64 の guest/scrollask.c (`guest/x64scrollask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -2761,6 +2788,11 @@ golden = true
 [[guest]]
 name = "perfctr"
 about = "性能カウンターの提供側と利用側のゲスト (`guest/perfctr.c`)。"
+golden = true
+
+[[guest]]
+name = "treeimage"
+about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/treeimage.c`)。"
 golden = true
 
 [[guest]]
@@ -8191,6 +8223,20 @@ machine = "x64"
 exit = 42
 
 [[guest]]
+name = "shellwin"
+about = "GetShellWindow・GetPointerDevices・GetPointerInfo の答えを確かめるゲスト (`guest/shellwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64shellwin"
+about = "同じゲストの x64 版 (`guest/x64shellwin.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
@@ -9152,6 +9198,11 @@ golden = true
 [[guest]]
 name = "dlgdefid"
 about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GETDEFID を問うゲスト (`guest/dlgdefid.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgkeys"
+about = "モーダルのダイアログの輪が投函されたキーをどう扱うかを問うゲスト (`guest/dlgkeys.c`)。"
 golden = true
 
 [[guest]]
@@ -16671,7 +16722,26 @@ about = "描く先をはみ出す三角形を頂点の順を変えて描く Dire
 golden = true
 
 [[guest]]
+name = "d3dxfxset"
+about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicstgiff"
+about = "ゲストの作った流れの GIF: 絵を写す読みの失敗と、その後の写し"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d11layers"
+about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲスト (`guest/d3d11layers.c`)。"
+golden = true

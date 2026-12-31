@@ -114,7 +114,7 @@ pub mod richedit;
 pub mod restack;
 pub mod send;
 pub mod sending;
-pub mod showing;
+pub mod shellwindow; pub mod showing;
 pub mod screen;
 pub mod radio;
 pub mod scroll;

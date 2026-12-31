@@ -2,18 +2,20 @@
 
 
 use super::super::flow::{Action, Flow, Fold};
+use super::super::images::{Images, SizeWord};
 use super::super::metrics::hit;
 use super::super::order::Side;
 use super::super::wire;
 use super::super::{ItemId, Tree};
-use super::{After, Facts, Message, Running, count, Stepped, View, done, held, measured, messages, notify, refused, va};
+use super::{After, Call, Facts, Message, Next, Running, count, Stepped, View, done, held, measured, messages, notify, refused, va};
 use crate::cases::Comctl32Case;
 use sake_geom::Point;
 use sake_winapi::guest::Guest;
 use sake_num::{Absent, OrAbsent as _};
-use sake_winapi::step::Halt;
+use sake_winapi::step::{Halt, Step};
 
 pub(super) mod insert;
+mod write;
 pub(super) mod read;
 
 use insert::read_insert;
@@ -54,6 +56,9 @@ mod tvm {
     pub const ENSURE: u32 = 0x1114;
     pub const GET_SEARCH: u32 = 0x1117;
     pub const SET_HEIGHT: u32 = 0x111B;
+    pub const GET_IMAGE_LIST: u32 = 0x1108;
+    pub const SET_IMAGE_LIST: u32 = 0x1109;
+    pub const SET_ITEM: u32 = 0x110D;
     pub const GET_HEIGHT: u32 = 0x111C;
     pub const GET_STATE: u32 = 0x1127;
 }
@@ -84,6 +89,24 @@ const RESET: u32 = 0x8001;
 const PADDING: i32 = 4;
 /// 名前の長さの上限。
 const TEXT_LIMIT: usize = 260;
+
+/// 画像の一覧の大きさ `packed` が届いた。無い一覧 (大きさ 0) と測っていない大きさは拒む。
+pub(super) fn listed(state: View<'_>, message: Message, packed: u32) -> Stepped {
+    let control = held(state.trees, message.hwnd)?;
+    let images = Images::unpacked(message.lparam, SizeWord(packed));
+    let Ok(old) = control.tree.metrics.set_images(Some(images)) else {
+        return refused(Comctl32Case::TreeMessage);
+    };
+    Ok(Step::Ask(Call::Facts(message.hwnd), Next::Refit(message.hwnd, old)))
+}
+
+/// I_IMAGENONE。
+const NO_IMAGE: i32 = -2;
+
+/// 項目に持てる画像の番号。I_IMAGECALLBACK とその他の負の番号は測っていない。
+const fn picture_number(number: i32) -> Option<i32> {
+    if number >= 0 || number == NO_IMAGE { Some(number) } else { None }
+}
 
 /// TVM_GETNEXTITEM の答え。
 fn neighbour(tree: &Tree, kind: u32, from: u32) -> Result<Option<ItemId>, Halt> {
@@ -121,7 +144,7 @@ fn run(state: View<'_>, message: Message, facts: Facts, flow: Flow) -> Stepped {
 
 /// 番地を持つメッセージか。
 const fn pointed(message: u32) -> bool {
-    matches!(message, tvm::INSERT | tvm::GET_RECT | tvm::GET_ITEM | tvm::HIT_TEST | tvm::GET_SEARCH)
+    matches!(message, tvm::INSERT | tvm::SET_ITEM | tvm::GET_RECT | tvm::GET_ITEM | tvm::HIT_TEST | tvm::GET_SEARCH)
 }
 
 /// TVM_* を扱う。
@@ -132,6 +155,9 @@ pub(super) fn message(mut state: View<'_>, message: Message, facts: Facts) -> St
     }
     if number == tvm::INSERT {
         return read_insert(state, message);
+    }
+    if number == tvm::SET_ITEM {
+        return write::set(state, message);
     }
     let control = held(state.trees, hwnd)?;
     let client = messages::area(facts);
@@ -197,6 +223,25 @@ pub(super) fn message(mut state: View<'_>, message: Message, facts: Facts) -> St
                 return refused(Comctl32Case::TreeMessage);
             };
             Flow::answered(old.cast_unsigned())
+        }
+        // TVSIL_STATE の一覧は測っていない。
+        tvm::SET_IMAGE_LIST => {
+            if wparam != 0 {
+                return refused(Comctl32Case::TreeMessage);
+            }
+            if lparam != 0 {
+                return Ok(Step::Ask(Call::ImageSize(lparam), Next::Listed(message)));
+            }
+            let Ok(old) = tree.metrics.set_images(None) else {
+                return refused(Comctl32Case::TreeMessage);
+            };
+            return Ok(Step::Ask(Call::Facts(hwnd), Next::Refit(hwnd, old)));
+        }
+        tvm::GET_IMAGE_LIST => {
+            if wparam != 0 {
+                return refused(Comctl32Case::TreeMessage);
+            }
+            return done(tree.metrics.images.map(|images| images.list).absent(Absent::Unset, 0));
         }
         tvm::GET_COUNT => return done(count(tree.count())),
         tvm::GET_INDENT => return done(tree.metrics.indent.cast_unsigned()),
