@@ -1,90 +1,47 @@
-//! 源の行を作る。
+//! 源の行を作る。たどり方と計算は core の [`sake_windowscodecs_core::source::rows`] で、ここはビットマップと絵の画素を読む。
 
 use super::*;
 pub(crate) use sake_windowscodecs_core::source::pixels::row_len;
+pub(crate) use sake_windowscodecs_core::source::rows::Rows;
+use sake_windowscodecs_core::source::Objects;
+use sake_windowscodecs_core::source::rows::{self as walk, Pictures, Stopped};
 
-/// 詰めた行の画素。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Rows {
-    /// 行ごとに詰めた画素。
-    pub bytes: Vec<u8>,
-    /// 行の終わりのバイトの、画素の無いビットも写したものか。偽なら、写し先のそのビットは変えない。
-    pub whole: bool,
+/// 呼んでいる方法の名前を持つ、画素を持つ物。
+struct Reads<'a, 'b, 'c> {
+    /// 実行の文脈。
+    ctx: &'a mut Ctx<'b, 'c, Windowscodecs>,
+    /// 呼んでいる方法。
+    api: &'static str,
+}
+
+impl Pictures for Reads<'_, '_, '_> {
+    type Error = Halt;
+
+    fn objects(&mut self) -> &mut Objects {
+        &mut self.ctx.dll_mut().objects
+    }
+
+    fn bitmap(&mut self, this: u32, rect: Rect) -> Result<Rows, Halt> {
+        bitmap::rows(self.ctx, self.api, this, rect)
+    }
+
+    fn frame(&mut self, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
+        frame::rows(self.ctx, self.api, this, rect, shrink)
+    }
 }
 
 /// 源の矩形の画素を読む。
 ///
 /// # 契約
 /// - 前: `rect` は源の大きさに収まる空でない矩形 @caller
-/// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED
-/// - 後: 源をたどって読んだ、詰めた行の画素。大きさの変換は源を一行ずつ読み、前の写しの行を使い回す @test(sake::guests wicweave::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
+/// - 拒む: core の [`walk::rows`] の拒むもの
+/// - 後: core の [`walk::rows`] の画素 @test(sake::guests wicweave::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Rows, Halt>)]
 pub(crate) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect) -> Result<Rows, Halt> {
-    match object(ctx, api, this)? {
-        Object::Bitmap(bitmap) => {
-            if let Pixels::View(source) = bitmap.pixels {
-                return rows(ctx, api, source, rect);
-            }
-            if bitmap.guest().is_some() {
-                return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
-            }
-            bitmap::rows(ctx, api, this, rect)
-        }
-        Object::Converter(converter) => {
-            let ready = converter.ready()?;
-            let (source, from, to) = (ready.source, ready.conversion.from(), ready.conversion.to());
-            if from == to {
-                return rows(ctx, api, source, rect);
-            }
-            converted(ctx, api, this, rect)
-        }
-        Object::Clipper(clipper) => {
-            let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;
-            let (source, part) = (clipper.source, clipper.rect.part(rect).ok_or(Refusal::InvalidArgument)?);
-            rows(ctx, api, source, part)
-        }
-        Object::Turner(turner) => {
-            let turner = turner.ready()?;
-            let (source, turn) = (turner.source, turner.turn);
-            let under = facts(ctx, api, source)?;
-            let part = turn.source(under.size, rect).ok_or(Refusal::InvalidArgument)?;
-            let read = rows(ctx, api, source, part)?;
-            if turn.keeps() {
-                return Ok(read);
-            }
-            Ok(Rows { bytes: turn.pixels(under.format, part.size, &read.bytes), whole: false })
-        }
-        Object::Scaler(scaling) => {
-            let scaling = scaling.ready()?;
-            let (source, shrink, scaler) = (scaling.source, scaling.shrink, Rc::clone(&scaling.scaler));
-            // 絵を読む物が答えと同じ大きさで渡せるなら、計算をせず、矩形を一度に写す。
-            if scaling.direct {
-                let read = frame::rows(ctx, api, source, rect, shrink)?;
-                return Ok(Rows { bytes: scaler.converted(rect.size.width, &read.bytes), whole: false });
-            }
-            let part = scaler.part(rect, &scaling.held).ok_or(Refusal::InvalidArgument)?;
-            let mut read = Vec::new();
-            let mut refused = Ok(());
-            for at in part.reads() {
-                let line = if shrink == Shrink::Whole { rows(ctx, api, source, at) } else { frame::rows(ctx, api, source, at, shrink) };
-                match line {
-                    Ok(line) => read.push(line.bytes),
-                    Err(halt) => {
-                        refused = Err(halt);
-                        break;
-                    }
-                }
-            }
-            let Object::Scaler(State::Ready(scaling)) = object_mut(ctx, api, this)? else { return Err(state("大きさの変換").into()) };
-            // 源が途中で断った写しの後は、何も使い回さない。
-            if refused.is_err() {
-                scaling.held = Held::default();
-            }
-            refused?;
-            Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
-        }
-        Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
-        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+    match walk::rows(&mut Reads { ctx, api }, this, rect) {
+        Ok(rows) => Ok(rows),
+        Err(Stopped::Unread(unread)) => told(api, Err(unread)),
+        Err(Stopped::Broken(what)) => Err(state(what).into()),
+        Err(Stopped::Host(halt)) => Err(halt),
     }
 }
