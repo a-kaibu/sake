@@ -21,8 +21,16 @@ IMPORT BOOL WINAPI CreateDirectoryA(LPCSTR name, void *security);
 IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);
 IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
 IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
+IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT void WINAPI SetLastError(DWORD code);
 IMPORT DWORD WINAPI GetLastError(void);
+IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, LPCSTR sub, DWORD reserved, char *class_name, DWORD options, DWORD access,
+                                   void *security, HANDLE *result, DWORD *disposition);
+IMPORT LONG WINAPI RegSetValueExA(HANDLE key, LPCSTR name, DWORD reserved, DWORD type, const void *data, DWORD size);
+IMPORT LONG WINAPI RegDeleteKeyA(HANDLE key, LPCSTR sub);
+IMPORT LONG WINAPI RegCloseKey(HANDLE key);
+IMPORT LONG WINAPI RegEnumKeyExA(HANDLE key, DWORD index, char *name, DWORD *length, DWORD *reserved, char *class_name,
+                                 DWORD *class_length, void *time);
 
 #define MARK 0x1234
 #define USE 0x10u
@@ -99,6 +107,88 @@ static void sweep(const char *label, DWORD attributes, UINT flags) {
     }
 }
 
+
+#define CLASSES_ROOT ((HANDLE)(LONG)0x80000000)
+#define CURRENT_USER ((HANDLE)(LONG)0x80000001)
+
+static void set(const char *path, const char *name, const char *text) {
+    HANDLE key = NULL;
+    if (RegCreateKeyExA(CURRENT_USER, path, 0, NULL, 0, 0x20006, NULL, &key, NULL) == 0) {
+        RegSetValueExA(key, name, 0, 1, text, length(text) + 1);
+        RegCloseKey(key);
+    }
+}
+
+/* 自分で登録した種類。終われば消す。 */
+static void registered(void) {
+    set("Software\\Classes\\.sakereg", NULL, "sake.probe.type");
+    set("Software\\Classes\\sake.probe.type", NULL, "Sake Probe Document");
+    set("Software\\Classes\\.sakeshow", NULL, "sake.probe.shown");
+    set("Software\\Classes\\sake.probe.shown", NULL, "Sake Shown Document");
+    set("Software\\Classes\\sake.probe.shown", "AlwaysShowExt", "");
+    set("Software\\Classes\\.sakebare", NULL, "sake.probe.unnamed");
+    set("Software\\Classes\\sake.probe.unnamed", "other", "x");
+    set("Software\\Classes\\.sakeempty", "Content Type", "text/plain");
+    ask("registered", "a.sakereg", NORMAL, USE | TYPE | DISPLAY);
+    ask("registered upper", "A.SAKEREG", NORMAL, USE | TYPE | DISPLAY);
+    ask("registered shown", "a.sakeshow", NORMAL, USE | TYPE | DISPLAY);
+    ask("registered without a name", "a.sakebare", NORMAL, USE | TYPE | DISPLAY);
+    ask("extension without a type", "a.sakeempty", NORMAL, USE | TYPE | DISPLAY);
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\.sakereg");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\sake.probe.type");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\.sakeshow");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\sake.probe.shown");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\.sakebare");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\sake.probe.unnamed");
+    RegDeleteKeyA(CURRENT_USER, "Software\\Classes\\.sakeempty");
+}
+
+static int plain_type(const char *extension, const char *type) {
+    DWORD i = 0;
+    for (; extension[i + 1] != 0; i++) {
+        char upper = extension[i + 1];
+        upper = upper >= 'a' && upper <= 'z' ? (char)(upper - 32) : upper;
+        if (type[i] != upper) {
+            return 0;
+        }
+    }
+    return type[i] == ' ' && type[i + 1] == 'F' && type[i + 2] == 'i' && type[i + 3] == 'l' && type[i + 4] == 'e' && type[i + 5] == 0;
+}
+
+/* 登録された拡張子のうち、型の名前が「拡張子 File」でないか、名前を隠すもの。 */
+static void enumerate(void) {
+    static char name[260], file[280];
+    DWORD index;
+    for (index = 0; index < 20000; index++) {
+        DWORD size = sizeof name, i;
+        int hidden;
+        if (RegEnumKeyExA(CLASSES_ROOT, index, name, &size, NULL, NULL, NULL, NULL) != 0) {
+            break;
+        }
+        if (name[0] != '.') {
+            continue;
+        }
+        file[0] = 'a';
+        for (i = 0; name[i] != 0; i++) {
+            file[i + 1] = name[i];
+        }
+        file[i + 1] = 0;
+        if (!SHGetFileInfoA(file, NORMAL, &info, sizeof info, USE | TYPE | DISPLAY)) {
+            continue;
+        }
+        hidden = info.display[0] == 'a' && info.display[1] == 0;
+        if (hidden || !plain_type(name, info.type)) {
+            put("registry ");
+            put(name);
+            put("|");
+            put(info.type);
+            put("|");
+            put(hidden ? "hidden" : "shown");
+            put("\r\n");
+        }
+    }
+}
+
 void entry(void) {
     static char base[300];
     DWORD length, i, slash = 0;
@@ -165,6 +255,35 @@ void entry(void) {
     ask("icon by attributes", "a.txt", NORMAL, USE | 0x100);
     ask("icon small by attributes", "plain", DIRECTORY, USE | 0x101);
 
+    create("r.txt");
+    create("h.txt");
+    create("e.exe");
+    create("z.zip");
+    create("l.lnk");
+    SetFileAttributesA("r.txt", 1);
+    SetFileAttributesA("h.txt", 2);
+    ask("attributes of read only", "r.txt", 0, ATTRIBUTES);
+    ask("attributes of hidden", "h.txt", 0, ATTRIBUTES);
+    ask("attributes of program", "e.exe", 0, ATTRIBUTES);
+    ask("attributes of archive", "z.zip", 0, ATTRIBUTES);
+    ask("attributes of shortcut", "l.lnk", 0, ATTRIBUTES);
+    ask("attributes of unknown", "g.sakeq", 0, ATTRIBUTES);
+    CreateDirectoryA("folder.txt\\inner", NULL);
+    ask("attributes of parent directory", "folder.txt", 0, ATTRIBUTES);
+    RemoveDirectoryA("folder.txt\\inner");
+    ask("attributes of root", "C:\\", 0, ATTRIBUTES);
+    ask("attributes of current", ".", 0, ATTRIBUTES);
+    ask("type of current", ".", 0, TYPE | DISPLAY);
+    ask("type of parent", "..\\si.dir", 0, TYPE | DISPLAY);
+    SetFileAttributesA("r.txt", 0x80);
+    DeleteFileA("r.txt");
+    SetFileAttributesA("h.txt", 0x80);
+    DeleteFileA("h.txt");
+    DeleteFileA("e.exe");
+    DeleteFileA("z.zip");
+    DeleteFileA("l.lnk");
+    registered();
+    enumerate();
     DeleteFileA("f.txt");
     DeleteFileA("g.sakeq");
     DeleteFileA("plain");

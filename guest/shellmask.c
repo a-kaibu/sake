@@ -129,6 +129,12 @@ typedef struct {
 #define NO_UI 0x400u
 #define NOCLOSE 0x40u
 
+static void result(HANDLE instance) {
+    DWORD error = GetLastError();
+    line(" instance", (DWORD)(SIZE_T)instance);
+    line(" error", error);
+}
+
 static EXECUTEINFO info;
 
 /* 形 `shape` で起こし、答えと構造体の欄を書く。起きた子は報告を待つ。 */
@@ -196,6 +202,9 @@ static void masks(void) {
         {"mask env substitution", NOCLOSE | 0x200},
         {"mask wait for input idle", NOCLOSE | 0x2000000},
         {"mask log usage", NOCLOSE | 0x4000000},
+        {"mask async ok noasync", 0x100000 | 0x100},
+        {"mask async ok noclose", 0x100000 | NOCLOSE},
+        {"mask async ok no ui", 0x100000 | NO_UI},
     };
     DWORD i;
     SHAPE shape = {sizeof info, 0, 1, NULL, full, "/c", 0};
@@ -287,6 +296,42 @@ static void copy(const char *from, const char *to) {
     CloseHandle(target);
 }
 
+static void directories(void) {
+    static char inner[300];
+    EXECUTEINFO info_directory;
+    unsigned char *bytes = (unsigned char *)&info_directory;
+    DWORD i;
+    for (i = 0; i < sizeof info_directory; i++) {
+        bytes[i] = 0;
+    }
+    SetEnvironmentVariableA("SM_DIR", base);
+    info_directory.size = sizeof info_directory;
+    info_directory.mask = NOCLOSE | NO_UI | 0x200;
+    info_directory.show = 1;
+    info_directory.file = "sm.exe";
+    info_directory.parameters = "/c";
+    info_directory.directory = "%SM_DIR%sm.dir";
+    put("environment in the directory\r\n");
+    join(inner, "sm.dir\\sm.exe");
+    copy(exe, inner);
+    line(" returned", (DWORD)ShellExecuteExA(&info_directory));
+    if (info_directory.process != NULL) {
+        collect();
+        WaitForSingleObject(info_directory.process, 30000);
+        CloseHandle(info_directory.process);
+    }
+    Sleep(200);
+    DeleteFileA(inner);
+}
+
+static void plain_unknown_verb(void) {
+    HANDLE instance;
+    put("plain unknown verb\r\n");
+    SetLastError(MARK);
+    instance = ShellExecuteA(NULL, "sakeverb", full, "/c", NULL, 1);
+    result(instance);
+}
+
 void entry(void) {
     DWORD length, i, slash = 0;
     const char *command = GetCommandLineA();
@@ -318,6 +363,8 @@ void entry(void) {
     masks();
     shapes();
     refusals();
+    directories();
+    plain_unknown_verb();
     Sleep(200);
     DeleteFileA(full);
     RemoveDirectoryA(work);
