@@ -1,7 +1,7 @@
 //! 参照の数と QueryInterface。
 
 use super::*;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
 use sake_windowscodecs_core::object::releasing;
@@ -148,9 +148,8 @@ pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out
 
 /// Release の行が借りる状態。
 pub(crate) fn releasing<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> releasing::State<'a> {
-    let process = ctx.process();
-    let (_, _, _, env) = ctx.layers();
-    releasing::State { guest: Guest::new(env, process) }
+    let (_, guest, word) = crate::reached(ctx);
+    releasing::State { guest, word }
 }
 
 impl Carry<Windowscodecs> for Wanted {

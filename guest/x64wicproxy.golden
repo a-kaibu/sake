@@ -1,0 +1,1237 @@
+x64wicproxy: start
+module=1
+IPropertyBag2_Write_Proxy
+  zero=0
+    slot=4 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=4 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=4 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapClipper_Initialize_Proxy
+  zero=0
+    slot=8 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_DoesSupportAnimation_Proxy
+  zero=0
+    slot=12 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=12 room0 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_DoesSupportLossless_Proxy
+  zero=0
+    slot=14 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=14 room0 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy
+  zero=0
+    slot=15 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=15 room0 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_GetContainerFormat_Proxy
+  zero=0
+    slot=b room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=b room0 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy
+  zero=0
+    slot=e room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=e room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=e room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=e room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_GetDeviceModels_Proxy
+  zero=0
+    slot=f room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=f room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=f room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=f room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_GetFileExtensions_Proxy
+  zero=0
+    slot=11 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=11 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=11 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=11 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapCodecInfo_GetMimeTypes_Proxy
+  zero=0
+    slot=10 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=10 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=10 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=10 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_CopyPalette_Proxy
+  zero=0
+    slot=7 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=7 room0 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetColorContexts_Proxy
+  zero=0
+    slot=a room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=a room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=a room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=a room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetDecoderInfo_Proxy
+  zero=0
+    slot=6 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetFrameCount_Proxy
+  zero=0
+    slot=c room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=c room0 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetFrame_Proxy
+  zero=0
+    slot=d room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=d room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=d room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetMetadataQueryReader_Proxy
+  zero=0
+    slot=8 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetPreview_Proxy
+  zero=0
+    slot=9 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=9 room0 0
+    answer=87654321 error=4d
+IWICBitmapDecoder_GetThumbnail_Proxy
+  zero=0
+    slot=b room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=b room0 0
+    answer=87654321 error=4d
+IWICBitmapEncoder_Commit_Proxy
+  zero=0
+    slot=b room0
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+IWICBitmapEncoder_CreateNewFrame_Proxy
+  zero=0
+    slot=a room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=a room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapEncoder_GetEncoderInfo_Proxy
+  zero=0
+    slot=5 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICBitmapEncoder_GetMetadataQueryWriter_Proxy
+  zero=0
+    slot=c room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=c room0 0
+    answer=87654321 error=4d
+IWICBitmapEncoder_Initialize_Proxy
+  zero=0
+    slot=3 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=3 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapEncoder_SetPalette_Proxy
+  zero=0
+    slot=7 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICBitmapEncoder_SetThumbnail_Proxy
+  zero=0
+    slot=8 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICBitmapFlipRotator_Initialize_Proxy
+  zero=0
+    slot=8 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapFrameDecode_GetColorContexts_Proxy
+  zero=0
+    slot=9 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=9 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=9 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=9 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy
+  zero=0
+    slot=8 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0
+    answer=87654321 error=4d
+IWICBitmapFrameDecode_GetThumbnail_Proxy
+  zero=0
+    slot=a room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=a room0 0
+    answer=87654321 error=4d
+IWICBitmapFrameEncode_Commit_Proxy
+  zero=0
+    slot=c room0
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy
+  zero=0
+    slot=d room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=d room0 0
+    answer=87654321 error=4d
+IWICBitmapFrameEncode_Initialize_Proxy
+  zero=0
+    slot=3 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=3 room0 0
+    answer=87654321 error=4d
+IWICBitmapFrameEncode_SetColorContexts_Proxy
+  zero=0
+    slot=7 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=7 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    answer=80070057 error=4d2
+IWICBitmapFrameEncode_SetSize_Proxy
+  zero=0
+    slot=4 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    answer=80070057 error=4d2
+IWICBitmapFrameEncode_SetThumbnail_Proxy
+  zero=0
+    slot=9 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICBitmapFrameEncode_WriteSource_Proxy
+  zero=0
+    answer=80070057 error=4d2
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=b room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapLock_GetDataPointer_STA_Proxy
+  zero=0
+    slot=5 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapLock_GetStride_Proxy
+  zero=0
+    slot=4 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0
+    answer=87654321 error=4d
+IWICBitmapScaler_Initialize_Proxy
+  zero=0
+    slot=8 room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=8 room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    slot=8 room0 room10 room20 room30 0
+    answer=87654321 error=4d
+IWICBitmapSource_CopyPalette_Proxy
+  zero=0
+    slot=6 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0
+    answer=87654321 error=4d
+IWICBitmapSource_CopyPixels_Proxy
+  zero=0
+    slot=7 room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=7 room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=7 room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=7 room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    slot=7 room0 room10 room20 room30 0
+    answer=87654321 error=4d
+IWICBitmapSource_GetPixelFormat_Proxy
+  zero=0
+    slot=4 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0
+    answer=87654321 error=4d
+IWICBitmapSource_GetResolution_Proxy
+  zero=0
+    slot=5 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmapSource_GetSize_Proxy
+  zero=0
+    slot=3 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=3 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=3 room0 room10 0
+    answer=87654321 error=4d
+IWICBitmap_Lock_Proxy
+  zero=0
+    slot=8 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=8 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICBitmap_SetPalette_Proxy
+  zero=0
+    slot=9 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=9 room0 0
+    answer=87654321 error=4d
+IWICBitmap_SetResolution_Proxy
+  zero=0
+    slot=a room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=a room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=a room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=a room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    slot=a room0 room10 room20 room30 0
+    answer=87654321 error=4d
+IWICColorContext_InitializeFromMemory_Proxy
+  zero=0
+    slot=4 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=4 room0 room10 0
+    answer=87654321 error=4d
+IWICComponentFactory_CreateMetadataWriterFromReader_Proxy
+  zero=0
+    slot=1f room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=1f room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=1f room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=1f room0 room10 room20 0
+    answer=87654321 error=4d
+IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy
+  zero=0
+    slot=21 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=21 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=21 room0 room10 0
+    answer=87654321 error=4d
+IWICComponentInfo_GetAuthor_Proxy
+  zero=0
+    slot=6 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=6 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=6 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICComponentInfo_GetCLSID_Proxy
+  zero=0
+    slot=4 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0
+    answer=87654321 error=4d
+IWICComponentInfo_GetFriendlyName_Proxy
+  zero=0
+    slot=a room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=a room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=a room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=a room0 room10 room20 0
+    answer=87654321 error=4d
+IWICComponentInfo_GetSpecVersion_Proxy
+  zero=0
+    slot=9 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=9 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=9 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=9 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICComponentInfo_GetVersion_Proxy
+  zero=0
+    slot=8 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=8 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICFastMetadataEncoder_Commit_Proxy
+  zero=0
+    slot=3 room0
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy
+  zero=0
+    slot=4 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0
+    answer=87654321 error=4d
+IWICFormatConverter_Initialize_Proxy
+  zero=0
+    slot=8 room0 room10 room20 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0 room20 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=3
+    slot=8 room0 room10 0 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=4
+    slot=8 room0 room10 room20 0 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=5
+    slot=8 room0 room10 room20 room30 0 room50 room60 room70
+    answer=87654321 error=4d
+  zero=6
+    slot=8 room0 room10 room20 room30 room40 0 room60 room70
+    answer=87654321 error=4d
+  zero=7
+    slot=8 room0 room10 room20 room30 room40 room50 0 room70
+    answer=87654321 error=4d
+  zero=8
+    slot=8 room0 room10 room20 room30 room40 room50 room60 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateBitmapClipper_Proxy
+  zero=0
+    slot=c room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateBitmapFlipRotator_Proxy
+  zero=0
+    slot=d room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy
+  zero=0
+    slot=15 room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=15 room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=15 room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=15 room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    slot=15 room0 room10 room20 room30 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateBitmapFromHICON_Proxy
+  zero=0
+    slot=16 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=16 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=16 room0 room10 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateBitmapFromMemory_Proxy
+  zero=0
+    slot=14 room0 room10 room20 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=14 room0 0 room20 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=3
+    slot=14 room0 room10 0 room30 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=4
+    slot=14 room0 room10 room20 0 room40 room50 room60 room70
+    answer=87654321 error=4d
+  zero=5
+    slot=14 room0 room10 room20 room30 0 room50 room60 room70
+    answer=87654321 error=4d
+  zero=6
+    slot=14 room0 room10 room20 room30 room40 0 room60 room70
+    answer=87654321 error=4d
+  zero=7
+    slot=14 room0 room10 room20 room30 room40 room50 0 room70
+    answer=87654321 error=4d
+  zero=8
+    slot=14 room0 room10 room20 room30 room40 room50 room60 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateBitmapFromSource_Proxy
+  zero=0
+    slot=12 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=12 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=12 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=12 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateBitmapScaler_Proxy
+  zero=0
+    slot=b room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateBitmap_Proxy
+  zero=0
+    slot=11 room0 room10 room20 room30 room40 room50
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=11 room0 0 room20 room30 room40 room50
+    answer=87654321 error=4d
+  zero=3
+    slot=11 room0 room10 0 room30 room40 room50
+    answer=87654321 error=4d
+  zero=4
+    slot=11 room0 room10 room20 0 room40 room50
+    answer=87654321 error=4d
+  zero=5
+    slot=11 room0 room10 room20 room30 0 room50
+    answer=87654321 error=4d
+  zero=6
+    slot=11 room0 room10 room20 room30 room40 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateComponentInfo_Proxy
+  zero=0
+    slot=6 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateDecoderFromFileHandle_Proxy
+  zero=0
+    slot=5 room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=5 room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateDecoderFromFilename_Proxy
+  zero=0
+    slot=3 room0 room10 room20 room30 room40 room50
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=3 room0 room10 0 room30 room40 room50
+    answer=87654321 error=4d
+  zero=4
+    slot=3 room0 room10 room20 0 room40 room50
+    answer=87654321 error=4d
+  zero=5
+    slot=3 room0 room10 room20 room30 0 room50
+    answer=87654321 error=4d
+  zero=6
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateDecoderFromStream_Proxy
+  zero=0
+    slot=4 room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=4 room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=4 room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateEncoder_Proxy
+  zero=0
+    slot=8 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+  zero=3
+    slot=8 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy
+  zero=0
+    slot=18 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=18 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=18 room0 room10 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy
+  zero=0
+    slot=19 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=19 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=19 room0 room10 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateFormatConverter_Proxy
+  zero=0
+    slot=a room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICImagingFactory_CreatePalette_Proxy
+  zero=0
+    slot=9 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICImagingFactory_CreateQueryWriterFromReader_Proxy
+  zero=0
+    slot=1b room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=1b room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=1b room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=1b room0 room10 room20 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateQueryWriter_Proxy
+  zero=0
+    slot=1a room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=1a room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=1a room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=1a room0 room10 room20 0
+    answer=87654321 error=4d
+IWICImagingFactory_CreateStream_Proxy
+  zero=0
+    slot=e room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICMetadataBlockReader_GetCount_Proxy
+  zero=0
+    slot=4 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0
+    answer=87654321 error=4d
+IWICMetadataBlockReader_GetReaderByIndex_Proxy
+  zero=0
+    slot=5 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0
+    answer=87654321 error=4d
+IWICMetadataQueryReader_GetContainerFormat_Proxy
+  zero=0
+    slot=3 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=3 room0 0
+    answer=87654321 error=4d
+IWICMetadataQueryReader_GetEnumerator_Proxy
+  zero=0
+    slot=6 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0
+    answer=87654321 error=4d
+IWICMetadataQueryReader_GetLocation_Proxy
+  zero=0
+    slot=4 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=4 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=4 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICMetadataQueryReader_GetMetadataByName_Proxy
+  zero=0
+    slot=5 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0
+    answer=87654321 error=4d
+IWICMetadataQueryWriter_RemoveMetadataByName_Proxy
+  zero=0
+    slot=8 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=8 room0 0
+    answer=87654321 error=4d
+IWICMetadataQueryWriter_SetMetadataByName_Proxy
+  zero=0
+    slot=7 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=7 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=7 room0 room10 0
+    answer=87654321 error=4d
+IWICPalette_GetColorCount_Proxy
+  zero=0
+    slot=8 room0 local=0
+    answer=87654321 error=4d
+    wrote10=55
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    answer=80070057 error=4d2
+IWICPalette_GetColors_Proxy
+  zero=0
+    slot=9 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=9 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=9 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=9 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICPalette_GetType_Proxy
+  zero=0
+    slot=7 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=7 room0 0
+    answer=87654321 error=4d
+IWICPalette_HasAlpha_Proxy
+  zero=0
+    slot=c room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=c room0 0
+    answer=87654321 error=4d
+IWICPalette_InitializeCustom_Proxy
+  zero=0
+    slot=4 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=4 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=4 room0 room10 0
+    answer=87654321 error=4d
+IWICPalette_InitializeFromBitmap_Proxy
+  zero=0
+    slot=5 room0 room10 room20 room30
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=5 room0 0 room20 room30
+    answer=87654321 error=4d
+  zero=3
+    slot=5 room0 room10 0 room30
+    answer=87654321 error=4d
+  zero=4
+    slot=5 room0 room10 room20 0
+    answer=87654321 error=4d
+IWICPalette_InitializeFromPalette_Proxy
+  zero=0
+    slot=6 room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=6 room0 0
+    answer=87654321 error=4d
+IWICPalette_InitializePredefined_Proxy
+  zero=0
+    slot=3 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=3 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=3 room0 room10 0
+    answer=87654321 error=4d
+IWICPixelFormatInfo_GetBitsPerPixel_Proxy
+  zero=0
+    slot=d room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=d room0 0
+    answer=87654321 error=4d
+IWICPixelFormatInfo_GetChannelCount_Proxy
+  zero=0
+    slot=e room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=e room0 0
+    answer=87654321 error=4d
+IWICPixelFormatInfo_GetChannelMask_Proxy
+  zero=0
+    slot=f room0 room10 room20 room30 room40
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=f room0 0 room20 room30 room40
+    answer=87654321 error=4d
+  zero=3
+    slot=f room0 room10 0 room30 room40
+    answer=87654321 error=4d
+  zero=4
+    slot=f room0 room10 room20 0 room40
+    answer=87654321 error=4d
+  zero=5
+    slot=f room0 room10 room20 room30 0
+    answer=87654321 error=4d
+IWICStream_InitializeFromIStream_Proxy
+  zero=0
+    slot=e room0 room10
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=e room0 0
+    answer=87654321 error=4d
+IWICStream_InitializeFromMemory_Proxy
+  zero=0
+    slot=10 room0 room10 room20
+    answer=87654321 error=4d
+  zero=1
+    answer=80070057 error=4d2
+  zero=2
+    slot=10 room0 0 room20
+    answer=87654321 error=4d
+  zero=3
+    slot=10 room0 room10 0
+    answer=87654321 error=4d
+source
+  rect=0
+    slot=b room0 room10 room20
+    answer=87654321
+  rect=1
+    slot=b room0 room10 0
+    answer=87654321
+  rect=2
+    slot=b room0 room10 0
+    answer=87654321
+  rect=3
+    answer=80070057
+  rect=4
+    answer=80070057
+  rect=5
+    slot=b room0 room10 0
+    answer=87654321
+  rect=6
+    slot=b room0 room10 0
+    answer=87654321
+  rect=7
+    slot=b room0 room10 room20
+    answer=87654321
+  rect=8
+    answer=80070057
+  rect=9
+    answer=80070057
+  rect=a
+    answer=80070057
+  rect=b
+    slot=b room0 room10 0
+    answer=87654321
+  rect=c
+    answer=80070057
+  rect=d
+    slot=b room0 room10 room20
+    answer=87654321
+size
+  size=0
+    slot=4 room0 7fffffff 1
+    answer=87654321
+  size=1
+    slot=4 room0 80000000 1
+    answer=87654321
+  size=2
+    slot=4 room0 1 7fffffff
+    answer=87654321
+  size=3
+    slot=4 room0 1 80000000
+    answer=87654321
+contexts
+  nothing=80070057
+count
+  hr=0
+    slot=8 room0 local=0
+    answer=0
+    count=55
+  hr=1
+    slot=8 room0 local=0
+    answer=1
+    count=55
+  hr=80004005
+    slot=8 room0 local=0
+    answer=80004005
+    count=55
+x64wicproxy: end

@@ -5,7 +5,7 @@ use super::*;
 /// 源の参照を `left` 個足してから `code` を返す。
 pub(super) fn holding(state: &mut State<'_>, source: u32, left: usize, value: u32) -> Stepped {
     let Some(rest) = left.checked_sub(1) else { return Ok(done(value)) };
-    called(&mut state.guest, source, ADD_REF, Vec::new(), Next::Holding { source, left: rest, code: value })
+    called(&mut state.guest, (source, state.word), ADD_REF, Vec::new(), Next::Holding { source, left: rest, code: value })
 }
 
 /// パレットの物 `chosen` を離してから ([`holding`])。

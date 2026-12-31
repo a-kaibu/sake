@@ -38,7 +38,7 @@ fn pursued(state: &mut State<'_>, copying: Copying, pulled: Pulled) -> Stepped {
     }
     let below = Band::of(copying.rect).bottom;
     let (result, end) = match pulled {
-        Pulled::Ask(ask) => return asked(&mut state.guest, copying, ask),
+        Pulled::Ask(ask) => return asked(&mut state.guest, state.word, copying, ask),
         Pulled::Ready => (0, below),
         Pulled::Failed { result, ready } => (result, ready.min(below)),
         Pulled::Unmeasured => return Err(unsupported(WindowscodecsCase::UnmeasuredFile)),

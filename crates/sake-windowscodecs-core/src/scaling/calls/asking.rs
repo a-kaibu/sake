@@ -19,6 +19,7 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::{Next, State, Stepped, Supplied, Wanted};
+use crate::guestly::queried_of;
 use crate::answering::{Stop, foreign};
 use crate::buffer::scaled;
 use crate::foreign::{Direct, Links, Scaled};
@@ -178,7 +179,7 @@ pub enum Asked {
 /// 源の `slot` 番目の方法を呼ぶ。`args` は this の後の引数。
 fn call(state: &mut State<'_>, object: u32, slot: u32, args: impl IntoIterator<Item = Argument>, next: Asked) -> Stepped {
     let args = std::iter::once(Argument::Value(object)).chain(args).collect();
-    Ok(Step::Ask(Wanted::Call(method(&mut state.guest, object, slot, args)?), Next::Asked(next)))
+    Ok(Step::Ask(Wanted::Call(method(&mut state.guest, (object, state.word), slot, args)?), Next::Asked(next)))
 }
 
 /// 源のインターフェイス `iid` を尋ねる。源が WIC の物なら、尋ねずに無いと答えたのと同じに進む。
@@ -186,7 +187,8 @@ fn queried(mut state: State<'_>, source: u32, iid: [u8; 16], next: Asked) -> Ste
     if state.objects.kind_ref(source).is_some() {
         return answered(state, next, Supplied::Returned(Returned { value: E_NOINTERFACE, blocks: Vec::new() }));
     }
-    call(&mut state, source, QUERY_INTERFACE, [Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])], next)
+    let args = queried_of(state.word, iid);
+    call(&mut state, source, QUERY_INTERFACE, args, next)
 }
 
 /// 初期化を始める: 写しのインターフェイスを尋ねる。

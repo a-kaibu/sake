@@ -2,6 +2,7 @@
 
 use sake_image::{Rect, Size};
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask;
@@ -133,4 +134,6 @@ pub struct State<'a> {
     pub objects: &'a mut Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }

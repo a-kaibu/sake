@@ -2,12 +2,14 @@
 
 use sake_core::end::Broken;
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Ask as Asks, Halt, Step};
 
 use super::{Answer, Ask};
 use crate::answering::Stop;
+use crate::guestly::queried_of;
 use crate::guestly::called;
 use crate::refusal::Refusal;
 
@@ -86,9 +88,9 @@ fn sought(at: u64, out: Argument) -> Vec<Argument> {
 }
 
 /// 流れの次の方法 `ask` を呼ぶ。読みは置き場を取ってから。
-pub(crate) fn asked<C: Calling>(guest: &mut Guest<'_>, calling: C, ask: Ask) -> Stepped<C> {
+pub(crate) fn asked<C: Calling>(guest: &mut Guest<'_>, word: Word, calling: C, ask: Ask) -> Stepped<C> {
     let (slot, args, waiting) = match ask {
-        Ask::Query { iid } => (QUERY_INTERFACE, vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])], Waiting::Plain),
+        Ask::Query { iid } => (QUERY_INTERFACE, queried_of(word, iid), Waiting::Plain),
         Ask::AddRef => (ADD_REF, Vec::new(), Waiting::Plain),
         Ask::Release => (RELEASE, Vec::new(), Waiting::Plain),
         Ask::Here => (SEEK, vec![Argument::Value(0), Argument::Value(0), Argument::Value(1), Argument::Block(vec![0; 8])], Waiting::Here),
@@ -100,21 +102,21 @@ pub(crate) fn asked<C: Calling>(guest: &mut Guest<'_>, calling: C, ask: Ask) -> 
         }
         Ask::Stat => (STAT, vec![Argument::Block(vec![0; STATSTG]), Argument::Value(NO_NAME)], Waiting::Stat),
     };
-    invoked(guest, calling, (slot, args, waiting))
+    invoked(guest, word, calling, (slot, args, waiting))
 }
 
 /// 取った置き場 `block` への `len` バイトの Read を呼ぶ。取れていなければ E_OUTOFMEMORY。
-pub(crate) fn allocated<C: Calling>(guest: &mut Guest<'_>, calling: C, len: u32, block: Option<u32>) -> Stepped<C> {
+pub(crate) fn allocated<C: Calling>(guest: &mut Guest<'_>, word: Word, calling: C, len: u32, block: Option<u32>) -> Stepped<C> {
     let block = block.ok_or(Refusal::OutOfMemory)?;
     let args = vec![Argument::Value(block), Argument::Value(len), Argument::Block(vec![0; 4])];
-    invoked(guest, calling, (READ, args, Waiting::Read { block, len }))
+    invoked(guest, word, calling, (READ, args, Waiting::Read { block, len }))
 }
 
 /// 仮想関数 `slot` を呼ぶ。
-fn invoked<C: Calling>(guest: &mut Guest<'_>, mut calling: C, (slot, args, waiting): (u32, Vec<Argument>, Waiting)) -> Stepped<C> {
+fn invoked<C: Calling>(guest: &mut Guest<'_>, word: Word, mut calling: C, (slot, args, waiting): (u32, Vec<Argument>, Waiting)) -> Stepped<C> {
     calling.expect(waiting);
     let stream = calling.stream();
-    called(guest, stream, slot, args, calling.called())
+    called(guest, (stream, word), slot, args, calling.called())
 }
 
 /// 流れの方法の戻りを受け取る。
