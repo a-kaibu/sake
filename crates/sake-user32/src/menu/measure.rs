@@ -152,16 +152,19 @@ pub(super) fn measuring(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, fl
         Flagging::Frame => bar.flags(),
         Flagging::Rect => bar.bare_flags(),
     };
-    let send = |message, position, flags, last, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Measure { hwnd, position, flags, dc, last }, check });
+    let send = |message, position, flags, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Measure { hwnd, position, flags, dc, last: false }, check });
     let initial = flags(menu.bar);
     menu.bar.laid_out = true;
     let laid = flags(menu.bar);
     let measured = if captioned { menu.items.as_slice() } else { &[] };
     let unmeasured = measured.iter().enumerate().filter(|(_, item)| !item.measured).map(|(position, _)| u32::try_from(position));
     let unmeasured = unmeasured.collect::<Result<Vec<_>, _>>().map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
-    let mut steps = vec![send(WM_UAHINITMENU, None, initial, unmeasured.is_empty(), Check::MenuInit(hwnd))];
-    for (order, &position) in unmeasured.iter().enumerate() {
-        steps.push(send(WM_UAHMEASUREMENUITEM, Some(position), laid, order + 1 == unmeasured.len(), Check::Nothing));
+    let mut steps = vec![send(WM_UAHINITMENU, None, initial, Check::MenuInit(hwnd))];
+    for &position in &unmeasured {
+        steps.push(send(WM_UAHMEASUREMENUITEM, Some(position), laid, Check::Nothing));
+    }
+    if let Some(Step::Send(Send { lparam: Param::Measure { last, .. }, .. })) = steps.last_mut() {
+        *last = true;
     }
     for item in menu.items.iter_mut().filter(|_| captioned) {
         item.measured = true;
