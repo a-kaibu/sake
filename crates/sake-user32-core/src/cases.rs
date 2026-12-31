@@ -41,6 +41,7 @@ sake_core::cases! {
         DeferredOtherThread = "EndDeferWindowPos の束の中の別のスレッドのウィンドウ",
         DeferredShape = "EndDeferWindowPos の束の中の、並びの上に置く形と下に置く形",
         DeferredTopWindow = "EndDeferWindowPos の束の中の子でないウィンドウ",
+        ClassFieldOver32Bits = "32 ビットに収まらない欄のある WNDCLASS",
         ClassExtraOver65536 = "65536 バイトを超えるクラスの追加のバイト",
         ClassIconReplaced = "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)",
         ClippedChildren = "WS_CLIPCHILDREN のウィンドウを、WS_VISIBLE の子があるまま見せる",
