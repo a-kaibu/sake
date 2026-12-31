@@ -11,12 +11,10 @@ pub mod create;
 pub mod lazy;
 pub mod sample;
 
-use sake::win::args::ComObject;
 use sake_save::Save;
 
 use super::Windowscodecs;
 use super::objects::{Halt, Object, object};
-use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::callback::Arg;
@@ -27,12 +25,7 @@ mod calls;
 mod answers;
 
 pub use steps::Step;
-use calls::{asked, failed, passed};
-use calls::rect_bytes;
 pub(super) use answers::{Call, answered, held};
-
-/// CopyPixels。
-const COPY_PIXELS: u32 = 7;
 
 /// 源を呼んで戻った続き。
 ///
