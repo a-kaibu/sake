@@ -102,6 +102,8 @@ DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
 DrawTextW@20
+DrawTextExA@24
+DrawTextExW@24
 EmptyClipboard@0
 EnableMenuItem@12
 EnableNonClientDpiScaling@4
