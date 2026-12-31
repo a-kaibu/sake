@@ -82,6 +82,7 @@ impl Screen {
         if self.focus.is_some_and(|focus| self.holds(content, focus)) {
             self.focus = None;
         }
-        shown && !self.windows.values().any(|window| window.visible)
+        // (パネルは「最後の窓」に数えない)
+        shown && !self.is_panel(at) && !self.windows.iter().any(|(found, window)| window.visible && !self.is_panel(*found))
     }
 }
