@@ -9739,6 +9739,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "movedirty"
+about = "user32: resize a child with shown children and pending updates"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
