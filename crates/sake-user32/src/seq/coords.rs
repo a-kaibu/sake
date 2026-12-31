@@ -22,5 +22,5 @@ pub(crate) fn window_bounds(ctx: &sake::win::ctx::Ctx<'_, '_, User>, hwnd: Hwnd)
 /// - 後: 見えて更新の領域が空でなければ真 @test(sake::guests bootdlg::the_default_host_matches_windows)
 #[must_use]
 pub(crate) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
-    user.windows.shown(hwnd) && user.dirty(hwnd)
+    user.windows.shown(hwnd) && user.awaits_paint(hwnd)
 }

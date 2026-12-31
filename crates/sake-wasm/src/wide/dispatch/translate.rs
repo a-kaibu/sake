@@ -7,11 +7,11 @@ use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::Rounding;
 use sake_ssa::ir::Block;
 use sake_ssa::isa::Word;
-use sake_ssa::lift::Reach;
+use sake_ssa::lift::{Ending, Reach};
 use crate::wide::head::Head;
 use crate::abi::Span;
 use crate::compiler::Passes;
-use crate::region::{Regions, Selection, loop_selection};
+use crate::region::{Regions, Seen, Selection, loop_selection};
 use super::{Arch, Bounds, Content, Shape};
 
 /// 番地 `start` から翻訳する。
@@ -19,11 +19,11 @@ use super::{Arch, Bounds, Content, Shape};
 /// # 契約
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
 /// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、一番低い先頭から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
-pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
+pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, seen: &Seen<Addr64>, stats: &mut Stats, meter: &mut R) -> Option<Content> {
     let Shape { gate, limit, rounding, regions, memory_path } = shape;
-    let Selection { starts, continuation } = match regions {
+    let Selection { starts, continuation, guards } = match regions {
         Regions::Single => Selection::single(start),
-        Regions::Joined => loop_selection::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
+        Regions::Joined => loop_selection::<Addr64, WidePage, _>(start, gate, seen, |at| Some(I::outline(bus, at, gate, limit))),
     };
     let mut blocks: Vec<Block<I>> = Vec::with_capacity(starts.len());
     for at in starts {
@@ -41,9 +41,20 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
         stats.fused = stats.fused.saturating_add(sake_num::len64(blocks.len()));
     }
     let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref(), memory_path);
+    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref(), &guards, memory_path);
     meter.leave(open);
     Some(Content { entry: start, span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
+}
+
+/// 参照実行器で先頭 `at` のブロックを走らせて番地 `to` へ移った後、行き先を命令で決めないブロックなら `seen` に覚える。
+///
+/// # 契約
+/// - 後: ブロックの終わりが間接の呼び出しか分岐で、`to` がブロックの外なら覚える。他は何も変えない @test(a_wide_indirect_call_loop_is_one_module)
+pub(super) fn notice<I: Arch, B: Bus<Addr64>>(bus: &mut B, at: Addr64, to: Addr64, bounds: Bounds, seen: &mut Seen<Addr64>, most: usize) {
+    let part = I::outline(bus, at, bounds.gate, bounds.limit);
+    if part.ending == Ending::Elsewhere && !(part.start..part.end).contains(&to) {
+        seen.record(at, to, most);
+    }
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで

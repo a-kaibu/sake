@@ -70,8 +70,6 @@ pub trait Stage: Session + Focused {
     fn ime_host(&self) -> Option<Hwnd>;
     /// ゲストの登録したクラス (システムのクラスを受け継いだものも) のウィンドウか。
     fn guest_class(&self, hwnd: Hwnd) -> bool;
-    /// システムの押しボタンなら、既定のボタンか。
-    fn push_default(&self, hwnd: Hwnd) -> Option<bool>;
 }
 
 /// 出した箱の最初の描画の段: 非クライアント、背景、(動いた知らせ `moved`)、箱と子の WM_PAINT、ホストへ見せる。
@@ -240,7 +238,10 @@ pub fn start(stage: &dyn Stage, thread: ThreadId, hwnd: Hwnd) -> Result<Start, U
     before.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let early = holder.is_some_and(shown_owner);
-    Ok(Start::Show { before, early, after: showing(windows, stage.behind(), hwnd) })
+    // 持ち主もダイアログなら、その子のボタンの描き残しを箱を見せる前に描く (guest/dlgdeep.golden)。
+    let mut after: Vec<Act> = holder.filter(|owner| early && stage.modal(*owner).is_some()).into_iter().flat_map(|owner| windows.visible_descendants(owner)).map(Act::Flush).collect();
+    after.extend(showing(windows, stage.behind(), hwnd));
+    Ok(Start::Show { before, early, after })
 }
 
 /// 見せる前に受け取る WM_DWMNCRENDERINGCHANGED の段。

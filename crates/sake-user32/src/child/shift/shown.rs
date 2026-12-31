@@ -19,9 +19,9 @@ use crate::{Hwnd, Rect, User};
 /// # 契約
 /// - 後: 上の形なら親、他は `None` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect) -> Option<Hwnd> {
-    // 子を切り抜く子 (帯を持つ ReBar) は、子の枠と中を描く列 (guest/rebarshow.golden)。
-    let clipped = super::super::clips_children(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.children.is_empty());
-    user.parent_of(hwnd).filter(|parent| !(clipped || area(old).is_empty() || user.dirty(*parent) && super::super::clips_children(user, *parent)))
+    // 枠を持ち子を切り抜く子 (帯を持つ ReBar) は、子の枠と中を描く列 (guest/rebarshow.golden)。枠の無いものは他の子と同じ (guest/movedirty.golden)。
+    let framed = user.window(hwnd.0).is_some_and(|window| window.window != window.client() && !window.children.is_empty());
+    user.parent_of(hwnd).filter(|parent| !(framed && super::super::clips_children(user, hwnd) || area(old).is_empty() || user.dirty(*parent) && super::super::clips_children(user, *parent)))
 }
 
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。
@@ -34,7 +34,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     let mut steps = vec![Step::Effect(Effect::Slide(hwnd))];
     let shows = !user.iconics.minimized(parent);
     if shows {
-        steps.extend([Step::Effect(Effect::Resized { hwnd, old }), super::super::erase(parent)]);
+        steps.extend([Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) }), super::super::erase(parent)]);
         if exposure::outside(user, parent, old)? {
             let frame = Send { hwnd, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(hwnd) };
             steps.extend([Step::Effect(Effect::Framed(hwnd)), Step::Send(frame), super::super::erase(hwnd)]);
@@ -58,7 +58,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
 pub(crate) fn resized(user: &User, (hwnd, parent): (Hwnd, Hwnd), (old, new): (Rect, Rect), around: [Step; 2]) -> Result<Vec<Step>, End> {
     let [calculate, changed] = around;
     let shows = !user.iconics.minimized(parent);
-    let mut steps = vec![calculate, Step::Effect(Effect::Resized { hwnd, old })];
+    let mut steps = vec![calculate, Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) })];
     if shows {
         let client = area(user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client());
         let differs = combine_scanline(&[area(old)], &[area(new)], Mode::Xor);

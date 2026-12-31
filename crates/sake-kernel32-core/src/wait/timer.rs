@@ -2,6 +2,8 @@
 
 use std::num::NonZeroU64;
 
+pub mod reason;
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

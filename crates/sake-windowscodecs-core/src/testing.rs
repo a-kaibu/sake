@@ -98,7 +98,7 @@ pub(crate) fn source_answered(invoke: &sake_winapi::invoke::Invoke, asked: &mut 
     let value = if slot == 0 { 0x8000_4002 } else if slot == 7 { copied } else { 0 };
     let lengths = invoke.args.iter().skip(1).filter_map(|argument| match argument {
         sake_winapi::invoke::Argument::Block(block) => Some(block.len()),
-        sake_winapi::invoke::Argument::Value(_) | sake_winapi::invoke::Argument::LongPtr(_) => None,
+        sake_winapi::invoke::Argument::Value(_) | sake_winapi::invoke::Argument::LongPtr(_) | sake_winapi::invoke::Argument::Double(_) => None,
     });
     sake_winapi::invoke::Returned { value, blocks: lengths.enumerate().map(|(at, len)| filled(slot, at, len)).collect() }
 }

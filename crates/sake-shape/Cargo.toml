@@ -10,6 +10,7 @@ description = "書体の表による文字の組み立て (harfrust)。グリフ
 [dependencies]
 flux-rs.workspace = true
 harfrust.workspace = true
+read-fonts.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

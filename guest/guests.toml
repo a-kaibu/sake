@@ -9739,6 +9739,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "movedirty"
+about = "user32: resize a child with shown children and pending updates"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -10484,6 +10491,12 @@ exit = 42
 [[guest]]
 name = "d2dfilter"
 about = "Direct2D の算術合成と彩度のエフェクトを DrawImage するゲスト (`guest/d2dfilter.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtone"
+about = "Direct2D の色を変えるエフェクトと Blend を DrawImage するゲスト (`guest/d2dtone.c`)。"
 golden = true
 exit = 42
 
@@ -11459,6 +11472,21 @@ codepage = 1252
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "menulazy"
+about = "並べた後で項目を足したメニューの行が DrawMenuBar なしでいつ並び直るかを問うゲスト (`guest/menulazy.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64menulazy"
+about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -13581,6 +13609,14 @@ safeseh = false
 [[guest]]
 name = "dwover"
 about = "DirectWrite の文字のレイアウトのはみ出し (GetOverhangMetrics) のゲスト (`guest/dwover.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwkern"
+about = "DirectWrite の文字のレイアウトの字詰めのゲスト (`guest/dwkern.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -15834,6 +15870,11 @@ about = "SetParent で子のウィンドウの親を付け替えるゲスト (`g
 golden = true
 
 [[guest]]
+name = "d3d1tri"
+about = "IDirect3D の最初の版の実行バッファの三角形の旗のゲスト (`guest/d3d1tri.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -15846,6 +15887,12 @@ golden = true
 [[guest]]
 name = "dlgfront"
 about = "前面の見えるウィンドウを持ち主にするモーダルのダイアログが、持ち主とダイアログへ送るメッセージの順を問うゲスト (`guest/dlgfront.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgdeep"
+about = "モーダルのダイアログを持ち主にもう一つのモーダルのダイアログを開く二段重ねで、送るメッセージの順と前後の並びを問うゲスト (`guest/dlgdeep.c`、Castle of the Winds のキャラクター作成)。"
 golden = true
 codepage = 1252
 
@@ -17221,6 +17268,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "canonurl"
+about = "wininet: InternetCanonicalizeUrlA・W の書き換え (`guest/canonurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64canonurl"
+about = "x64 の wininet: InternetCanonicalizeUrlA・W (`guest/x64canonurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl"
 about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
 golden = true
@@ -17681,6 +17742,11 @@ about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt
 golden = true
 
 [[guest]]
+name = "d3d11blendf"
+about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲスト (`guest/d3d11blendf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -17738,6 +17804,11 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "metargn"
+about = "SetMetaRgn・GetMetaRgn・GetRandomRgn と切り抜き (`guest/metargn.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "gdippath2"
 about = "GDI+ の道の塗りの画素を、直線とベジエの図形と塗り方を変えて確かめるゲスト (`guest/gdippath2.c`)。"
 golden = true
@@ -17761,6 +17832,13 @@ behaviors = "none"
 [[guest]]
 name = "gdippthb"
 about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiparc"
+about = "GDI+ の道への円弧と扇形"
 golden = true
 codepage = 1252
 behaviors = "none"
