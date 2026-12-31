@@ -88,12 +88,11 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
 pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) -> Result<Reply, End> {
     let (items, _) = layout(ctx, holder)?;
-    let (rect, found) = match items.get(sake::guest::host_len(index)) {
-        Some(&rect) => (rect, TRUE),
-        None => {
-            let height = state_of(ctx.dll_mut(), holder)?.owner.and_then(owner::Owner::height);
-            ([0, 0, 0, height.ok_or(unsupported(API, User32Case::TabItemForm))?], 0)
-        }
+    let (rect, found) = if let Some(&rect) = items.get(sake::guest::host_len(index)) {
+        (rect, TRUE)
+    } else {
+        let height = state_of(ctx.dll_mut(), holder)?.owner.and_then(owner::Owner::height);
+        ([0, 0, 0, height.ok_or(unsupported(API, User32Case::TabItemForm))?], 0)
     };
     write_rect_at(ctx, API, out, rect)?;
     Ok(Reply::Return(found))
