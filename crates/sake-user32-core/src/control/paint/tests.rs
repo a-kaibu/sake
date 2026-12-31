@@ -62,7 +62,7 @@ proptest! {
             Kind::ImageStatic { image } => prop_assert_eq!(found, image != 0),
             Kind::OwnerButton | Kind::Progress { .. } => prop_assert!(!found),
             Kind::FrameStatic => prop_assert_eq!(found, crate::frames::painted(styles.style).is_some()),
-            Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::MessageText | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => {}
+            Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::MessageText | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => {}
         }
     }
 }

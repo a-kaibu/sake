@@ -201,3 +201,10 @@ proptest! {
         prop_assert_eq!(cells.get(2), before.get(2));
     }
 }
+
+proptest! {
+    #[test]
+    fn one_contour_is_the_shape_of_its_corners(corners in proptest::collection::vec((-800i32..800, -800i32..800), 0..6), smoothing in 0u32..6) {
+        prop_assert_eq!(crate::paint::shape::Shape::contours(std::slice::from_ref(&corners), smoothing), crate::paint::shape::Shape::of(&corners, smoothing));
+    }
+}

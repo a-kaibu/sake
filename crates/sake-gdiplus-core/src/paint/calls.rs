@@ -21,6 +21,9 @@ use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
 use crate::objects::{answer, held};
 use crate::paint::picture::calls::Picture;
+use crate::paint::ellipse::Ellipse;
+use crate::paint::filled;
+use crate::paint::shaped::{Prepared, prepared};
 use crate::paint::polygon::Polygon;
 use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with, surface_of};
 
@@ -38,6 +41,17 @@ pub enum Order {
     },
     /// 多角形を筆で塗る。
     Polygon(Polygon),
+    /// 楕円を筆で塗る。
+    Ellipse(Ellipse),
+    /// 道を筆で塗る。
+    Path {
+        /// 描く先。
+        graphics: u32,
+        /// 筆。
+        brush: u32,
+        /// 道。
+        path: u32,
+    },
     /// 全てを一色にする。
     Clear {
         /// 描く先。
@@ -70,6 +84,8 @@ impl Order {
         match self {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
             Order::Polygon(polygon) => polygon.run(state),
+            Order::Ellipse(ellipse) => ellipse.run(state),
+            Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), *path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Line { graphics, pen, ends } => line(state, (*graphics, *pen), *ends),
             Order::Picture(picture) => picture.run(state),
@@ -126,23 +142,14 @@ macro_rules! drawing {
 pub(super) use drawing;
 
 /// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
-fn fill(state: &mut State<'_>, (graphics, brush): (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
-    let held_graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let brush = match held(state.brushes, brush)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
-    };
-    let canvas = match canvas_of(state, &held_graphics)? {
-        Ok(canvas) => canvas,
+fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
+    let Prepared { graphics: held_graphics, brush, canvas } = match prepared(state, ids)? {
+        Ok(found) => found,
         Err(status) => return Ok(Drawn::Done(status)),
     };
     let transformed = || Halt::Refused(GdiplusCase::TransformedDrawing.into());
     let dots = held_graphics.page.dots();
     let world = held_graphics.placing();
-    let brush = if world.is_identity() { brush } else { brush.under(&world) };
     let place = if let Some(placed) = Matrix::placed(rect, &world) {
         reach(PerUnit(dots).scaled(placed), held_graphics.smoothing, canvas.size)
     } else {

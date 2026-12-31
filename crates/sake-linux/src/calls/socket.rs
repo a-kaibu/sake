@@ -30,6 +30,7 @@ struct Header {
     name: Address,
     name_length: u32,
     pieces: Vec<Piece>,
+    control: Address,
     control_length: u64,
 }
 

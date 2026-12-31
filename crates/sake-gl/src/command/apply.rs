@@ -34,7 +34,7 @@ impl Context {
             Command::VertexAttrib(index, value) => self.set_attribute(index, value)?,
             Command::Flush => {}
             Command::Enable(cap, on) => {
-                let cap = known(Cap::new(cap))?;
+                let cap = known(Cap::offered(cap, groups.exact))?;
                 groups.enables.switch(cap, on);
                 if cap == Cap::ColorMaterial {
                     self.track_color();

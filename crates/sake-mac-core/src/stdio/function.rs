@@ -79,6 +79,18 @@ pub enum Function {
     NextHandler,
     /// スレッドごとの変数の番地 (`__tlv_bootstrap`)。
     TlvAddress,
+    /// `sysconf`。
+    Sysconf,
+    /// `getentropy`。
+    Getentropy,
+    /// `pthread_self`。
+    PthreadSelf,
+    /// `pthread_get_stackaddr_np`。
+    StackAddress,
+    /// `pthread_get_stacksize_np`。
+    StackBytes,
+    /// `pthread_setname_np`。
+    SetName,
     /// `_tlv_atexit`。
     TlvAtexit,
     /// 今のスレッドが終わるときに次に呼ぶ、`_tlv_atexit` の関数 (無ければ 0)。
@@ -173,93 +185,9 @@ pub enum Function {
     MachTimebase,
 }
 
-impl Function {
-    /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 82] = [
-        Function::Printf,
-        Function::Fprintf,
-        Function::Puts,
-        Function::Fputs,
-        Function::Putchar,
-        Function::Fwrite,
-        Function::Fflush,
-        Function::Flush,
-        Function::Smashed,
-        Function::Malloc,
-        Function::Calloc,
-        Function::Realloc,
-        Function::Free,
-        Function::Snprintf,
-        Function::Sprintf,
-        Function::Strtol,
-        Function::Strtoul,
-        Function::Atoi,
-        Function::Atol,
-        Function::Strdup,
-        Function::Getenv,
-        Function::Fopen,
-        Function::Fdopen,
-        Function::Fclose,
-        Function::Fputc,
-        Function::Fileno,
-        Function::Fgetc,
-        Function::Fgets,
-        Function::Fread,
-        Function::Fseek,
-        Function::Ftell,
-        Function::Feof,
-        Function::Ferror,
-        Function::Atexit,
-        Function::NextHandler,
-        Function::TlvAddress,
-        Function::TlvAtexit,
-        Function::NextTlvHandler,
-        Function::Sort,
-        Function::Sorted,
-        Function::Getchar,
-        Function::Ungetc,
-        Function::Clearerr,
-        Function::Assert,
-        Function::KeyCreate,
-        Function::SetSpecific,
-        Function::GetSpecific,
-        Function::Rand,
-        Function::Strerror,
-        Function::Perror,
-        Function::Time,
-        Function::Gettimeofday,
-        Function::Gmtime,
-        Function::Timegm,
-        Function::Strftime,
-        Function::Strptime,
-        Function::ThreadCreate,
-        Function::ThreadJoin,
-        Function::ThreadDestructor,
-        Function::ThreadOver,
-        Function::ThreadYield,
-        Function::Dirname,
-        Function::Fma,
-        Function::Fmod,
-        Function::Remainder,
-        Function::Frexp,
-        Function::Ldexp,
-        Function::Scalbln,
-        Function::Scalb,
-        Function::Modf,
-        Function::Nextafter,
-        Function::Nexttoward,
-        Function::Fdim,
-        Function::Logb,
-        Function::UnidentifiedMath,
-        Function::Setlocale,
-        Function::Pathconf,
-        Function::Vsnprintf,
-        Function::Realpath,
-        Function::Syslog,
-        Function::MachAbsoluteTime,
-        Function::MachTimebase,
-    ];
+mod all;
 
+impl Function {
     /// RAX に置く値。
     ///
     /// # 契約

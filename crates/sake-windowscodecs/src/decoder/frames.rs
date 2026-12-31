@@ -1,7 +1,7 @@
 //! IWICBitmapDecoder::GetFrameCount と GetFrame の頼みを運ぶ。
 
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::host_len;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
@@ -17,8 +17,8 @@ impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
         match self {
             Self::Animate { this, goal, out } => Ok(Carried::Later(match goal {
-                Goal::Count => copy::counted(ctx, this, Va::new(out))?,
-                Goal::Frame(number) => copy::chosen(ctx, this, number, Va::new(out))?,
+                Goal::Count => copy::counted(ctx, this, out.at())?,
+                Goal::Frame(number) => copy::chosen(ctx, this, number, out)?,
             })),
             Self::Scan { this, upto, counts } => {
                 let scanned = crate::frame::scanned(ctx, keep.api(), this, host_len(upto), counts).map(|()| Supplied::Done);

@@ -7,6 +7,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::invoke::Slot;
 use sake_winapi::step::{Ask, Halt, Step};
 use sake_winapi::word::Word;
+use sake_winapi::portable::WordOut;
 
 use crate::answering::foreign;
 use crate::cases::WindowscodecsCase;
@@ -19,6 +20,11 @@ use crate::rect::Words;
 /// access violation。
 pub(crate) fn method(guest: &mut Guest<'_>, (this, word): (u32, Word), slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
     Ok(Invoke { args, ..Invoke::method(guest, (ComObject(this), word), Slot(slot), Vec::new())? })
+}
+
+/// 物のポインタ (か番地) `address` を、呼んだプログラムの番地の幅で `out` へ書く。
+pub(crate) fn pointed(guest: &mut Guest<'_>, out: WordOut, address: u32) -> Result<(), Halt> {
+    guest.write(out.at(), &out.width().address(address))
 }
 
 /// QueryInterface の引数。IID と、インターフェイスの番地を受ける幅 `word` の場所。

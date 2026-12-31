@@ -15,7 +15,7 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{CHKSTK, abort, begin, checked, exit, host, isatty, jump, map, maskrune, raise, sort, to_errno, wrapper};
+use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, raise, sort, to_errno, wrapper};
 use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED};
 pub use symbols::WRAPPERS;
 
@@ -40,8 +40,12 @@ const FILE: usize = 64;
 const DESCRIPTOR: usize = 18;
 /// 環境の並び (`envp`) の番地を置く位置。実行の側が始める前に書く。
 pub const ENVIRONMENT: usize = FILES + FILE * (STREAMS.len() + 1);
+/// `argv` と `argc` を置く位置 (`_NSGetArgv`・`_NSGetArgc` が番地を返す)。
+pub const ARGUMENTS: usize = ENVIRONMENT + 8;
+/// `argc` を置く位置。
+pub const COUNT: usize = ARGUMENTS + 8;
 /// `_DefaultRuneLocale` を置く位置。
-const RUNES: usize = ENVIRONMENT + 8;
+const RUNES: usize = COUNT + 8;
 /// 標準入力の `FILE *` の変数の名前と、位置と、指す `FILE` の位置。
 const INPUT: (&[u8], usize, usize) = (b"___stdinp", POINTERS + 8 * STREAMS.len(), FILES + FILE * STREAMS.len());
 
@@ -143,6 +147,10 @@ pub fn library(base: u64) -> Library {
     symbols.extend(UNIDENTIFIED.iter().map(|name| (*name, unidentified)));
     symbols.push((b"_mmap", begin(&mut code)));
     map(&mut code);
+    for (name, offset) in [(&b"__NSGetArgc"[..], COUNT), (b"__NSGetArgv", ARGUMENTS), (b"__NSGetEnviron", ENVIRONMENT)] {
+        symbols.push((name, begin(&mut code)));
+        address(&mut code, offset);
+    }
     symbols.push((b"_pthread_once", begin(&mut code)));
     threads::once(&mut code);
     symbols.push((b"_pthread_create", begin(&mut code)));

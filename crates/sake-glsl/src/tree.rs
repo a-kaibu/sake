@@ -195,6 +195,8 @@ pub struct Shader {
     pub(crate) coords: u8,
     /// 段の間の色 (頂点の `gl_FrontColor` か画素の `gl_Color`) を使う。
     pub(crate) fronted: bool,
+    /// 頂点の段で裏の色 `gl_BackColor` を使う。
+    pub(crate) backed: bool,
     /// 使う `gl_MultiTexCoord0` と `gl_MultiTexCoord1`。
     pub(crate) multi: [bool; 2],
     /// 画素の段が `gl_FragCoord` を読むか。

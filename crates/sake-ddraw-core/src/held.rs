@@ -159,8 +159,8 @@ pub struct StateBlock(pub u32, pub Vec<(u32, u32)>);
 /// 本体の表示モードと、表示の層が持つ参照。
 #[derive(Debug, Default, Save)]
 pub struct Display {
-    /// SetDisplayMode で決めた表示モード (幅・高さ・深さ)。
-    pub mode: Option<(u32, u32, u32)>,
+    /// SetDisplayMode で決めた表示モードと周波数。
+    pub mode: Option<crate::directdraw::mode::Shown>,
     /// 8 と 16 ビットの表示モードで、表示の層が参照し続ける主面。
     pub held: Option<u32>,
     /// 表示モードを初めて替える前の画面の大きさ。戻すときと本体を放すときに戻す。

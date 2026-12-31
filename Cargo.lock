@@ -2742,6 +2742,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-nib"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [

@@ -26,6 +26,17 @@ pub(super) const CHKSTK: (&[u8], &[u8]) = (
     ],
 );
 
+/// データの頁の `offset` の番地を返す。
+#[flux_rs::spec(fn(&mut Vec<u8>, usize))]
+pub(super) fn address(code: &mut Vec<u8>, offset: usize) {
+    // lea rax, [rip+距離] ; ret
+    code.extend_from_slice(&[0x48, 0x8D, 0x05]);
+    let after = code.len().saturating_add(4);
+    // (コードは四枚の頁に収まるので、距離は下の四バイトが全て)
+    let [a, b, c, d, ..] = PAGE.saturating_add(offset).saturating_sub(after).to_le_bytes();
+    code.extend_from_slice(&[a, b, c, d, 0xC3]);
+}
+
 /// 次の命令の位置 `after` から、データの頁の先頭 (`errno`) までの距離。
 pub(super) const fn to_errno(after: usize) -> [u8; 4] {
     // (コードは一枚の頁に収まるので、距離は一頁より小さく、下の四バイトが全て)

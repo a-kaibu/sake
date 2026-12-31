@@ -2,6 +2,7 @@
 
 use sake_image::{Format, Palette, Rect, Size};
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask;
 
@@ -30,7 +31,7 @@ pub enum Use {
         /// 読み書きの旗。
         flags: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// CopyPalette。
     Palette(u32),
@@ -73,7 +74,7 @@ pub struct Start {
     /// 源。
     pub source: u32,
     /// 出力先 (写していないビットマップを写すときは 0)。
-    pub out: u32,
+    pub out: WordOut,
     /// 作り方。
     pub part: Part,
 }
@@ -93,7 +94,7 @@ pub struct Copying {
     /// 源。
     pub source: u32,
     /// 出力先。
-    pub out: u32,
+    pub out: WordOut,
     /// 写す矩形。
     pub rect: Rect,
     /// 画素の形式。
@@ -189,7 +190,7 @@ pub enum Next {
         /// 源の参照を足すか。
         add_ref: Option<u32>,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// ブロックとパレットを離した後で、源の失敗を返す。
     Failed(u32),

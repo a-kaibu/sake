@@ -912,6 +912,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-nib]
+about = "Mac の nib (NIBArchive の形) の読み込み: バイト列から、オブジェクトと欄を読む純粋な計算"
+dependencies = []
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
 dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered"]

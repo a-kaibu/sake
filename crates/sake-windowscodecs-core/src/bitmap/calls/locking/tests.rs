@@ -25,7 +25,7 @@ fn placed(pixels: Pixels, locks: Locks) -> Objects {
 
 /// 作った据え付けの物と、重ねた後の据え付けと、答え。
 fn run(objects: &mut Objects, memory: &mut BTreeMap<u32, u8>, rect: u32, flags: u32) -> (Option<Lock>, Locks, u32) {
-    let mut step = LockBitmap::start(holding(objects, memory), (ComObject(THIS), Va::new(rect), Flags(flags), Va::new(OUT)));
+    let mut step = LockBitmap::start(holding(objects, memory), (ComObject(THIS), Va::new(rect), Flags(flags), sake_winapi::portable::WordOut::narrow(Va::new(OUT))));
     let mut made = None;
     loop {
         let (wanted, next) = match step {
@@ -94,11 +94,11 @@ proptest! {
         let mut objects = Objects::default();
         objects.insert(Face::Bitmap, THIS, Object::GuestBitmap(Lazy { source: SOURCE }));
         let mut memory = BTreeMap::new();
-        let started = LockBitmap::start(holding(&mut objects, &mut memory), (ComObject(THIS), Va::new(0), Flags(flags), Va::new(OUT)));
+        let started = LockBitmap::start(holding(&mut objects, &mut memory), (ComObject(THIS), Va::new(0), Flags(flags), sake_winapi::portable::WordOut::narrow(Va::new(OUT))));
         let asked = match started {
             Ok(Step::Ask(Wanted::Fill { this, source, out, .. }, _)) => Some((this, source, out)),
             _ => None,
         };
-        prop_assert_eq!(asked, Some((THIS, SOURCE, OUT)));
+        prop_assert_eq!(asked, Some((THIS, SOURCE, sake_winapi::portable::WordOut::narrow(Va::new(OUT)))));
     }
 }

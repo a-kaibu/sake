@@ -68,6 +68,10 @@ impl Parser {
                 self.shader.fronted = true;
                 return found("o.gl_FrontColor", Kind::Vec4, true);
             }
+            b"gl_BackColor" if vertex => {
+                self.shader.backed = true;
+                return found("o.gl_BackColor", Kind::Vec4, true);
+            }
             b"gl_Color" if !vertex => {
                 self.shader.fronted = true;
                 return found("i.gl_FrontColor", Kind::Vec4, false);

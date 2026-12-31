@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, polygon, reached, stretches, stroke, under};
+use super::{Nib, figures, polygon, reached, stretches, stroke, under};
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -65,5 +65,10 @@ proptest! {
     fn a_polygon_of_fewer_than_three_corners_paints_nothing(at in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), alternate in any::<bool>(), smoothing in 0u32..6) {
         prop_assert_eq!(polygon(&[point(at), point(to)], alternate, smoothing), Some(Reach::Outside));
         prop_assert_eq!(polygon(&[point(at)], alternate, smoothing), Some(Reach::Outside));
+    }
+
+    #[test]
+    fn a_curve_far_from_the_picture_is_refused(far in 20_000_000i32..30_000_000, smoothing in 0u32..6) {
+        prop_assert_eq!(figures(&[(point((far, 0)), 0), (point((0, 0)), 3), (point((0, 1)), 3), (point((1, 1)), 3)], false, smoothing), None);
     }
 }

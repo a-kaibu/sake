@@ -107,6 +107,19 @@ impl Windows {
         self.win16.system.is_some()
     }
 
+    /// 16 ビットのプログラムがコントロールに渡した番地 `pointer` の、プロセスの番地。32 ビットのプログラムならそのまま。
+    ///
+    /// # 契約
+    /// - 拒む: 16 ビットのプログラムの far の番地が指す所の無ければ `None`
+    /// - 後: プロセスの番地 @test(sake::guests listplain::the_default_host_matches_windows)
+    #[must_use]
+    pub fn flat_pointer(&self, pointer: u32) -> Option<u32> {
+        match &self.win16.system {
+            Some(system) => system.far(pointer),
+            None => Some(pointer),
+        }
+    }
+
     /// 16 ビットのプログラムがコントロールに渡したハンドルの番号 `value` の 32 ビットの値。32 ビットのプログラムならそのまま。
     ///
     /// # 契約

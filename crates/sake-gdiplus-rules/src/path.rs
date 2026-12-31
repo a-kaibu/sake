@@ -100,6 +100,21 @@ pub fn admits(types: &[u8]) -> bool {
     drawn == Some(true)
 }
 
+/// 長方形に内接する楕円の、右の端から下へ回る四つのベジエの 13 点。
+///
+/// # 契約
+/// - 後: 上の点 @test(the_shapes_match_the_windows_grid)
+#[must_use]
+pub fn ellipse_points([x, y, width, height]: [Real; 4]) -> [Point; 13] {
+    const O: Real = Real::ZERO;
+    const I: Real = Real::ONE;
+    const UNIT: [(Real, Real); 13] =
+        [(I, O), (I, ARM), (ARM, I), (O, I), (ARM.minus(), I), (I.minus(), ARM), (I.minus(), O), (I.minus(), ARM.minus()), (ARM.minus(), I.minus()), (O, I.minus()), (ARM, I.minus()), (I, ARM.minus()), (I, O)];
+    let (across, down) = (width * Real::HALF, height * Real::HALF);
+    let (middle_x, middle_y) = (across + x, down + y);
+    UNIT.map(|(u, v)| Point { x: across * u + middle_x, y: down * v + middle_y })
+}
+
 impl Path {
     /// 塗りの決まり `fill` の空の道。
     #[must_use]
@@ -191,13 +206,7 @@ impl Path {
     #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
     #[must_use]
     pub fn add_ellipse(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
-        const O: Real = Real::ZERO;
-        const I: Real = Real::ONE;
-        const UNIT: [(Real, Real); 13] =
-            [(I, O), (I, ARM), (ARM, I), (O, I), (ARM.minus(), I), (I.minus(), ARM), (I.minus(), O), (I.minus(), ARM.minus()), (ARM.minus(), I.minus()), (O, I.minus()), (ARM, I.minus()), (I, ARM.minus()), (I, O)];
-        let (across, down) = (width * Real::HALF, height * Real::HALF);
-        let (middle_x, middle_y) = (across + x, down + y);
-        self.add_figure(&UNIT.map(|(u, v)| Point { x: across * u + middle_x, y: down * v + middle_y }), BEZIER);
+        self.add_figure(&ellipse_points([x, y, width, height]), BEZIER);
         Status::Ok
     }
 }
