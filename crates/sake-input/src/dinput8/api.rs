@@ -1,9 +1,6 @@
-//! dinput8 の関数の表 (`DirectInput8Create`) と、core の形にしていない方法が借りる値。
+//! dinput8 の関数の表 (`DirectInput8Create`)。
 //!
-//! 装置の取得の規則は [`super::device`]、参照の数とポインタは [`super::object`] にあり、ここはゲストのメモリと最後のエラーを扱う。
-
-mod lookup;
-pub(crate) use self::lookup::{device, edition, front, core_api, same_face, refused};
+//! 処理は `sake-dinput-core` の `handlers` にある。
 
 use sake::win::api::{Api, api};
 use sake_dinput_core::handlers::factory;

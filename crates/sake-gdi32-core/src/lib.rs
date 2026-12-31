@@ -63,6 +63,7 @@ pub mod palette;
 pub mod paths;
 pub mod parallelogram;
 pub mod pixels;
+pub mod pixelformat;
 pub mod placement;
 pub mod progress;
 pub mod queries;
