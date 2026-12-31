@@ -14,6 +14,7 @@ fn user_child_reorder_edge() {
             assert_eq!(slot, match after { 0 => Slot::Top, 1 => Slot::Bottom, other => Slot::Under(other) });
         }
         Some(Arrangement::Reveal) => assert!(after == 0 && flags == 0x57),
+        Some(Arrangement::RaiseReveal) => assert!(after == 0 && flags == 0x53),
         Some(Arrangement::Raise) => assert!(after == 0 && flags == 3),
         Some(Arrangement::Sink) => assert!(after == 1 && flags == 3),
         Some(Arrangement::Conceal) => assert!(after == 0 && flags == 0x97),
@@ -22,7 +23,7 @@ fn user_child_reorder_edge() {
         Some(Arrangement::Size) => assert!(after == 0 && flags == 0x16),
         None => {
             assert!(flags != 0x13 && flags != 0x14 && flags != 0x04 && (after > 1 || flags != 3));
-            assert!(after != 0 || flags != 0x97 && flags != 0x57 && flags != 0x16 && flags != 0);
+            assert!(after != 0 || flags != 0x97 && flags != 0x57 && flags != 0x53 && flags != 0x16 && flags != 0);
         }
     }
 }

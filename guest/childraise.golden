@@ -31,4 +31,9 @@ first_top.call
   ret=first msg=0x00000083 result=0x00000000 after=0x00000012,0x00000029,0x000000ca,0x0000007a
 first_top result=0x00000001 error=0x00000000
 after child=first child=second first_style=0x56cc0000 second_style=0x56cc0000 first_visible=0x00000000
+first_again.call
+  proc=first msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000053 after=0x00000000
+  ret=first msg=0x00000046 result=0x00000000
+first_again result=0x00000001 error=0x000004d2
+after child=first child=second first_style=0x56cc0000 second_style=0x56cc0000 first_visible=0x00000000
 childraise: end

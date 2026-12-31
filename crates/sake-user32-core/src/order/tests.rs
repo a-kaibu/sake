@@ -75,3 +75,19 @@ proptest! {
         prop_assert!(!(apart(one, other) && covers(one, other)));
     }
 }
+
+proptest! {
+    #[test]
+    fn remeasuring_drops_the_show_and_reframes(changed in any::<u32>()) {
+        let got = remeasure_flags(changed);
+        prop_assert_eq!(got & 0x40, 0);
+        prop_assert_eq!(got & 0x0100_0024, 0x0100_0024);
+        prop_assert_eq!(got & !0x0100_0064, changed & !0x0100_0064);
+    }
+}
+
+#[test]
+fn measured_remeasure_flags() {
+    assert_eq!(remeasure_flags(0x1857), 0x0100_1837);
+    assert_eq!(remeasure_flags(0x185b), 0x0100_183f);
+}
