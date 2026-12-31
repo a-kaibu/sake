@@ -139,3 +139,31 @@ pub fn get_caps_early(mut state: Surfaces<'_>, (this, hal, hel): (ComObject, Va,
     }
     Ok(Answer::new(DD_OK))
 }
+
+/// IDirect3DDevice2・3::SetRenderState。0 は E_INVALIDARG。256 からと、テクスチャでない TEXTUREHANDLE は止まる。Direct3D 6 は 0 の TEXTUREHANDLE だけ受ける。
+///
+/// # Errors
+///
+/// 版の古い装置でないか、測っていない状態なら扱わない使い方。
+pub fn set_render_state_early(state: Surfaces<'_>, (this, index, value): (ComObject, ValueType, Number)) -> Result<Answer, Halt> {
+    const TEXTUREHANDLE: usize = 1;
+    let refused = || Halt::Refused(DdrawCase::OtherEarlyState.into());
+    let core = state.table.core_of(this.0);
+    let index = usize::clamped(index.0);
+    let bound = value.0 == 0 || (state.table.early_of(core)?.edition != Edition::Third && state.table.surface(state.table.handles.core_of(value.0)).is_ok());
+    if index == 0 {
+        return Ok(Answer::new(E_INVALIDARG));
+    }
+    if index == TEXTUREHANDLE && !bound {
+        return Err(refused());
+    }
+    let slot = match index.checked_sub(LATER) {
+        Some(at) => state.table.early_of_mut(core)?.later.get_mut(at),
+        None => state.table.any_device7_mut(core)?.states.get_mut(index),
+    };
+    let old = core::mem::replace(slot.ok_or_else(refused)?, value.0);
+    if old != value.0 {
+        state.table.early_of_mut(core)?.texels.follow(index, value.0);
+    }
+    Ok(Answer::new(DD_OK))
+}

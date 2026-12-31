@@ -7,6 +7,6 @@ use sake_ole32_core::errinfo::calls::{GetErrorInfo, SetErrorInfo};
 
 /// ole32 の輸出するエラーの情報の関数 (oleaut32 の二つと同じ)。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "GetErrorInfo", narrow step(informed::<Ole32>) GetErrorInfo),
-    api!(Ole32, "SetErrorInfo", narrow step(informed::<Ole32>) SetErrorInfo),
+    api!(Ole32, "GetErrorInfo", step(informed::<Ole32>) GetErrorInfo),
+    api!(Ole32, "SetErrorInfo", step(informed::<Ole32>) SetErrorInfo),
 ];

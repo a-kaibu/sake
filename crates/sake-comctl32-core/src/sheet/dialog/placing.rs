@@ -1,6 +1,7 @@
 //! ページのダイアログを作った後、シートとボタンとタブとページを置き直す。
 
 use sake_save::Save;
+use sake_winapi::guest::Va;
 
 use super::{Export, Frame, Procedure, Returns, Sheets, Target, Told, activation, call, call_after, refused, value, words};
 use crate::cases::Comctl32Case;
@@ -11,6 +12,8 @@ use crate::sheet::layout;
 pub enum Stage {
     /// ページの GetWindowRect が戻った。
     PageMeasured { frame: Frame },
+    /// 始めのページより大きいページのあるシートの、大きい方の大きさの MapDialogRect が戻った。
+    Widened { frame: Frame },
     /// シートの GetWindowRect が戻った。
     SheetMeasured { frame: Frame },
     /// シートの GetClientRect が戻った。
@@ -55,7 +58,17 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::PageMeasured { frame } => {
             let template = layout::area_of(edges(state, frame.scratch)?).size;
             let frame = Frame { template, ..frame };
+            if frame.sheet.larger != 0 {
+                let larger = frame.sheet.larger;
+                let rect = super::bytes_of(&[0, 0, larger & 0xffff, larger >> 16]);
+                state.guest.write(Va::new(frame.scratch), &rect).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
+                return call(Export::MapDialogRect, vec![frame.hwnd, frame.scratch], Stage::Widened { frame });
+            }
             call(Export::WindowRect, vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame })
+        }
+        Stage::Widened { frame } => {
+            let template = layout::area_of(edges(state, frame.scratch)?).size;
+            call(Export::WindowRect, vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame: Frame { template, ..frame } })
         }
         Stage::SheetMeasured { frame } => call(Export::ClientRect, vec![frame.hwnd, frame.scratch.wrapping_add(16)], Stage::ClientMeasured { frame }),
         Stage::ClientMeasured { frame } => {

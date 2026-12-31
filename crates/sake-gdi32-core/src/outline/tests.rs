@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::{angle_arc, arc, arc_to, chord, pie};
 use super::boxes::{ellipse, rectangle, round_rect};
+use super::draw::poly_draw;
 use super::lines::{Recorder, Recording, line_to, point_counts, poly_polyline, polyline, polyline_to};
 use super::polys::{poly_bezier, poly_bezier_to, poly_polygon, polygon};
 use super::{FALSE, TRUE};
@@ -97,6 +98,18 @@ proptest! {
         let many = (Hdc(DC), Va::new(POINTS), Va::new(COUNTS), Number(2));
         prop_assert_eq!(value(poly_polygon(lent(&mut table, &mut memory), many)), Ok(TRUE));
         prop_assert_eq!(value(poly_polyline(lent(&mut table, &mut memory), many)), Ok(TRUE));
+    }
+
+    #[test]
+    fn poly_draw_ends_at_the_last_point(points in triangle(), moves in prop::array::uniform4(any::<bool>()), recording in any::<bool>()) {
+        let mut table = table(recording);
+        // PT_MOVETO は 6、PT_LINETO は 2。
+        let kinds = u32::from_le_bytes(moves.map(|moved| if moved { 6 } else { 2 }));
+        let mut memory = memory(&points, &[kinds]);
+        let args = (Hdc(DC), Va::new(POINTS), Va::new(COUNTS), DataLength(4));
+        prop_assert_eq!(value(poly_draw(lent(&mut table, &mut memory), args)), Ok(TRUE));
+        let at = table.dc_mut(Hgdi(DC)).map(|held| held.place().start());
+        prop_assert_eq!(at, points.last().map(|&(x, y)| Start::Logical([x, y])));
     }
 
     #[test]

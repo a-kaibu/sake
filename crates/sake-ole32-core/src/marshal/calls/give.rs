@@ -4,15 +4,17 @@ use sake_num::guid;
 use sake_winapi::args::{Flags, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Returned, Slot};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, Step};
 
 use super::super::{Export, Face, Objref, Proxy, proxy};
 use crate::registry::Errand;
 use super::{Flow, Job, NOT_INITIALIZED, Next, call, finish, home, marshalling, mismatched, own_stream, release_all, stream};
 use crate::cases::Ole32Case;
-use crate::classobj::calls::{give, refused};
+use crate::classobj::calls::refused;
 use crate::guid::Clsid;
 use crate::guid::calls::{E_INVALIDARG, S_OK, read_guid};
+use crate::out::give_pointer;
 use crate::registry::{Done, Registry, StreamAsk, StreamTold};
 use crate::request::Told;
 
@@ -50,7 +52,7 @@ fn face(done: Done) -> Result<Option<u32>, Halt> {
     if value.cast_signed() < 0 {
         return Ok(None);
     }
-    Ok(blocks.get(1).and_then(|bytes| <[u8; 4]>::try_from(bytes.as_slice()).ok()).map(u32::from_le_bytes))
+    Ok(blocks.get(1).and_then(|bytes| bytes.first_chunk::<4>()).copied().map(u32::from_le_bytes))
 }
 
 /// CoMarshalInterface の引数。
@@ -85,12 +87,12 @@ marshalling!(
     CoMarshalInterface(Va, Va, Va, ValueType, Va, Flags), marshal
 );
 
-fn marshal_between_threads(state: &mut Registry<'_>, (iid, object, out): (Va, Va, Va)) -> Result<Flow, Halt> {
+fn marshal_between_threads(state: &mut Registry<'_>, (iid, object, out): (Va, Va, WordOut)) -> Result<Flow, Halt> {
     let Some(home) = home(state)? else { return Ok(NOT_INITIALIZED) };
-    if out.get() == 0 || object.get() == 0 {
+    if out.at().get() == 0 || object.get() == 0 {
         return Ok(finish(E_INVALIDARG));
     }
-    give(&mut state.guest, out, 0)?;
+    give_pointer(&mut state.guest, out, 0)?;
     let iid = read_guid(&mut state.guest, iid)?;
     Ok(stream(StreamAsk::Open, Next::Opened(Job { object: object.get(), iid, flags: 0, stream: Va::new(0), out: Some(out), home })))
 }
@@ -101,7 +103,7 @@ marshalling!(
     /// # 契約
     /// - 拒む: 書けない出力先と、[`CoMarshalInterface`] の拒むオブジェクトと IID は `Unsupported`
     /// - 後: 初期化していないと CO_E_NOTINITIALIZED、NULL は E_INVALIDARG。他は流れを作り、普通の旗で控える @test(sake::guests comarshal::the_default_host_matches_windows)
-    CoMarshalInterThreadInterfaceInStream(Va, Va, Va), marshal_between_threads
+    CoMarshalInterThreadInterfaceInStream(Va, Va, WordOut), marshal_between_threads
 );
 
 /// 流れを作った後: IMarshal を尋ねる。
@@ -174,7 +176,7 @@ pub(super) fn written(state: &mut Registry<'_>, job: Job, spare: Vec<u32>) -> Re
 }
 
 /// 作った流れを始まりへ戻した後: 流れを渡す。
-pub(super) fn rewound(state: &mut Registry<'_>, stream: Va, out: Va, spare: Vec<u32>) -> Result<Flow, Halt> {
-    give(&mut state.guest, out, stream.get())?;
+pub(super) fn rewound(state: &mut Registry<'_>, stream: Va, out: WordOut, spare: Vec<u32>) -> Result<Flow, Halt> {
+    give_pointer(&mut state.guest, out, stream.get())?;
     release_all(state, spare, S_OK)
 }

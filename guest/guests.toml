@@ -6041,6 +6041,12 @@ about = "PropVariantClear の型ごとの後始末を確かめるゲスト (`gue
 golden = true
 
 [[guest]]
+name = "x64propclear"
+about = "guest/propclear.c の x64 版。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "waitcycle"
 about = "周期のある待機可能タイマ (SetWaitableTimer の lPeriod)を確かめるゲスト (`guest/waitcycle.c`)。"
 golden = true
@@ -12537,6 +12543,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errinfo"
+about = "guest/errinfo.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dragdrop"
 about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
 golden = true
@@ -12593,10 +12606,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errgive"
+about = "guest/errgive.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "errtouch"
 about = "oleaut32: 初めてエラーの情報に触れる呼び出しと COM の関数の順のゲスト (`guest/errtouch.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64errtouch"
+about = "guest/errtouch.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "errorder"
@@ -14490,6 +14517,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comerrs"
+about = "guest/comerrs.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncrypt"
 about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
 golden = true
@@ -14645,10 +14679,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comarshal"
+about = "guest/comarshal.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cocls"
+about = "guest/cocls.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "glflat"
@@ -15502,6 +15550,12 @@ codepage = 1252
 [[guest]]
 name = "sheetpage"
 about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetpages"
+about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
 golden = true
 codepage = 1252
 
@@ -17007,6 +17061,12 @@ name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "polydraw"
+about = "PolyDraw の描く線と断り方 (`guest/polydraw.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "gdippgf"
