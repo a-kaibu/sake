@@ -47,6 +47,7 @@ pub mod derived;
 pub mod displayconfig;
 pub mod displaydevices;
 pub mod dpi;
+pub mod dwm;
 pub mod drawtext; pub mod drawtextex;
 pub mod edge;
 pub mod enumwindows;

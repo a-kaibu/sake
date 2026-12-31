@@ -6385,6 +6385,11 @@ about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3
 golden = true
 
 [[guest]]
+name = "d3d8cubeaniso"
+about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 のゲスト (`guest/d3d8cubeaniso.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -16003,6 +16008,12 @@ golden = true
 name = "uxdark"
 about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "sheethelp"
+about = "comctl32 の PropertySheetA の、題名の形、右上の疑問符、ヘルプのボタンを問うゲスト (`guest/sheethelp.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "sheetinit"
