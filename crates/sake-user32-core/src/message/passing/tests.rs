@@ -12,7 +12,7 @@ proptest! {
     /// 形の変わる構造体は写し、中身を書くものと知らない番号は渡せず、値と 0 はそのまま。
     #[test]
     fn a_structure_that_changes_its_shape_is_copied(wparam in any::<u64>(), at in 1..=u64::from(u32::MAX)) {
-        let of = |message, lparam| pointee(Raw { message, wparam, lparam });
+        let of = |message, lparam| pointee(Receiver::Other, Raw { message, wparam, lparam });
         for message in [WM_CREATE, WM_WINDOWPOSCHANGED] {
             let Pointee::Copied(shape) = of(message, at) else { return Err(TestCaseError::fail("写さない")) };
             let wide = shape.wide_len().expect("型の表にある");
@@ -38,5 +38,13 @@ proptest! {
         prop_assert_eq!(themed, Raw { message: WM_THEMECHANGED, wparam: u64::from(u32::MAX), lparam: 0xFFFF_FFFF_8000_0001 });
         let raw = Raw { message: message & 0x2FF, wparam: u64::MAX, lparam };
         prop_assert_eq!(read_by_user32(raw), Ok(raw));
+    }
+
+    #[test]
+    fn status_bars_read_their_own_numbers(message in 0x0400u32..0x0420, wparam in 0u64..8, lparam in 1u64..) {
+        let raw = Raw { message, wparam, lparam };
+        let listed = [0x0404, 0x0406, 0x0407, 0x040A, 0x040B, 0x040C, 0x040D, 0x040E].contains(&message);
+        let expected = if listed { Pointee::Same } else { pointee(Receiver::Other, raw) };
+        prop_assert_eq!(pointee(Receiver::StatusBar, raw), expected);
     }
 }
