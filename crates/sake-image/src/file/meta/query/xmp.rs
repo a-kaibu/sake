@@ -4,6 +4,50 @@ use super::*;
 use super::super::namespace;
 use super::path::bare;
 
+impl Meta {
+    /// 番目 `at` の XMP の塊の中の、番目 `index` の入れ子の塊。
+    pub(super) fn nested(&self, at: usize, index: u32) -> Option<&Rc<Block>> {
+        let Entry::Block(root) = self.entries.get(at)? else { return None };
+        root.inside().into_iter().nth(usize::try_from(index).ok()?)
+    }
+
+    /// XMP の塊 `block` (所は `place`) の中の、区切りの指すもの。
+    pub(super) fn xmp_item(&self, place: Place, block: &Block, step: &Step<'_>, opened: &BTreeSet<Place>, answer: &mut Answer) -> Result<Found, Miss> {
+        let value = xmp::value(block, step)?;
+        let (at, own) = match place {
+            Place::Entry(at) => (at, 0),
+            Place::Nested(at, index) => (at, index.saturating_add(1)),
+            Place::Whole | Place::Xmp(_) | Place::Directory(..) | Place::Item(..) => return Ok(Found::Value(value.clone())),
+        };
+        // 値を初めて開くと、最後のエラーが 0 になる。
+        let index = block.items.iter().position(|item| std::ptr::eq(&raw const item.value, value)).and_then(|index| u32::try_from(index).ok()).ok_or(Miss::Unmeasured)?;
+        let item = Place::Item(at, own, index);
+        if !opened.contains(&item) && !answer.opened.contains(&item) {
+            answer.opened.push(item);
+            answer.cleared = true;
+        }
+        let Value::Block(inner) = value else { return Ok(Found::Value(value.clone())) };
+        let Some(Entry::Block(root)) = self.entries.get(at) else { return Err(Miss::Unmeasured) };
+        let index = root.inside().into_iter().position(|other| Rc::ptr_eq(other, inner)).and_then(|index| u32::try_from(index).ok());
+        index.map(|index| Found::Block(Place::Nested(at, index))).ok_or(Miss::Unmeasured)
+    }
+}
+
+impl Block {
+    /// この塊の中の入れ子の塊の全て (深さ優先の順)。
+    fn inside(&self) -> Vec<&Rc<Block>> {
+        let mut found = Vec::new();
+        for item in &self.items {
+            if let Value::Block(inner) = &item.value {
+                found.push(inner);
+                found.extend(inner.inside());
+            }
+        }
+        found
+    }
+}
+
+
 /// XMP の塊とその中の塊の種類か。
 ///
 /// # 契約

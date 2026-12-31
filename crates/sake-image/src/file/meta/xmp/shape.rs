@@ -28,8 +28,11 @@ pub(super) fn root(text: &str, document: &roxmltree::Document<'_>) -> Result<Vec
     let rdf = document.descendants().find(|node| node.has_tag_name((RDF, "RDF"))).ok_or(Refused::Unmeasured)?;
     let mut items = Vec::new();
     for described in rdf.children().filter(roxmltree::Node::is_element) {
-        let mut members = described.children().filter(roxmltree::Node::is_element);
-        if declares_default(text, described) || members.any(|member| declares_default(text, member)) {
+        let mut declared = declares_default(text, described);
+        for member in described.children().filter(roxmltree::Node::is_element) {
+            declared |= declares_default(text, member);
+        }
+        if declared {
             return Err(Refused::Failed);
         }
         items.extend(properties(text, described)?);
