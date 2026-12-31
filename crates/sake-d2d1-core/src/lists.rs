@@ -156,12 +156,21 @@ pub fn plain(target: &Target) -> Result<(), D2d1Case> {
     if dots && !target.modes.pixels() && target.modes.blend().is_none() { Ok(()) } else { Err(D2d1Case::UnmeasuredList) }
 }
 
+/// 記録を描く先にした描画先と、その記録。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Recorded {
+    /// 描画先。
+    pub target: u32,
+    /// 記録。
+    pub list: u32,
+}
+
 /// 塗り `shape` を色 `color` で、描画先 `this` の描く先の記録 `list` に覚える。
 ///
 /// # 契約
 /// - 拒む: 描画先でないか、[`plain`] でない描画先
 /// - 後: 描いている間でないか、閉じた記録なら D2DERR_WRONG_STATE を覚える。他は塗りが記録の終わりにある @test(sake_d2d1_core::lists::tests::recording_outside_a_frame_is_recorded) @test(sake::guests d2dlist::the_default_host_matches_windows)
-pub fn record<T: Targets + Lists + ?Sized>(things: &mut T, this: u32, list: u32, (shape, color): (Shape, Pixel)) -> Result<Answer, Halt> {
+pub fn record<T: Targets + Lists + ?Sized>(things: &mut T, Recorded { target: this, list }: Recorded, (shape, color): (Shape, Pixel)) -> Result<Answer, Halt> {
     let held = things.drawn(this).ok_or_else(|| refused(D2d1Case::NotObject))?;
     plain(held).map_err(refused)?;
     if !held.scene.draws(held.state.tags) {

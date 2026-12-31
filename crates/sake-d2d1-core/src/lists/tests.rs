@@ -96,7 +96,7 @@ proptest! {
     fn recording_outside_a_frame_is_recorded(begun in any::<bool>(), open in any::<bool>(), color in any::<Pixel>()) {
         let mut world = world(begun);
         world.list.state = if open { State::Open } else { State::Closed };
-        let answer = record(&mut world, 1, 2, (Shape::Whole, color));
+        let answer = record(&mut world, Recorded { target: 1, list: 2 }, (Shape::Whole, color));
         prop_assert_eq!(answer, Ok(Answer::new(0)));
         prop_assert_eq!(world.list.commands.len(), usize::from(begun && open));
         prop_assert_eq!(world.target.scene.fault().is_some(), !(begun && open));

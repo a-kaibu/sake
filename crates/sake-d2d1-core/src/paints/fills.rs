@@ -12,7 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::{DONE, INCOMPATIBLE_BRUSHES, Painter, Painting, Shaped, drawable_shape, drawn, paint, ready, target};
 use crate::cases::D2d1Case;
 use crate::drawing::{given, refused, words};
-use crate::lists::{Shape, record, recording};
+use crate::lists::{Recorded, Shape, record, recording};
 
 /// 描画先 `this` が記録を描く先にしていれば、その記録。
 fn listing(painting: &mut dyn Painting, this: u32) -> Result<Option<u32>, Halt> {
@@ -26,7 +26,7 @@ fn noted(painting: &mut dyn Painting, this: u32, (list, brush): (u32, u32), shap
         return Err(refused(D2d1Case::UnmeasuredList));
     }
     let color = painting.colored(brush).map_err(refused)?;
-    record(painting, this, list, (shape, color))
+    record(painting, Recorded { target: this, list }, (shape, color))
 }
 
 /// 図形 `figure` をブラシ `brush` で塗る。
@@ -49,7 +49,7 @@ pub fn clear(mut painter: Painter<'_>, (this, color): (ComObject, Va)) -> Result
     let color = if color.get() == 0 { [0; 4] } else { words::<4>(&mut painter.guest, color)? };
     let [red, green, blue, alpha] = color.map(Real::from_bits);
     if let Some(list) = listing(painter.painting, this.0)? {
-        return record(painter.painting, this.0, list, (Shape::Whole, blend::solid([red, green, blue, alpha], Real::ONE)));
+        return record(painter.painting, Recorded { target: this.0, list }, (Shape::Whole, blend::solid([red, green, blue, alpha], Real::ONE)));
     }
     if !ready(painter.painting, this.0, None).map_err(refused)? {
         return DONE;
