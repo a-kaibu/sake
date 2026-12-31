@@ -102,6 +102,9 @@ impl Screen {
     /// - 拒む: 無い番号と、押せる部品でないものは `NotPressable`
     /// - 後: ボタンは送る動作を返し、欄は入力先になる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
+        if let Some(pressed) = self.press_browser(serial) {
+            return pressed;
+        }
         if let Some(pressed) = self.press_menu(serial) {
             return pressed;
         }
@@ -191,6 +194,9 @@ impl Screen {
         self.idle()?;
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotEditable)?;
+        if !self.within_modal(at) {
+            return Err(Refused::BehindModal);
+        }
         if self.behind_sheet(at) {
             return Err(Refused::BehindSheet);
         }
@@ -232,6 +238,9 @@ impl Screen {
     /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         self.idle()?;
+        if self.focus.is_some_and(|focus| !self.within_modal(focus)) {
+            return Err(Refused::BehindModal);
+        }
         if self.focus.is_some_and(|focus| self.behind_sheet(focus)) {
             return Err(Refused::BehindSheet);
         }

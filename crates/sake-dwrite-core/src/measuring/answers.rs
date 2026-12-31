@@ -8,8 +8,11 @@ use super::types::{Asked, Measurer, Then, Want};
 use super::{layout_of, refused};
 use crate::cases::DwriteCase;
 use crate::compose::{Composed, Placed, composed};
+use crate::format::Choice;
+use crate::hit::{Found, Map, mapped, narrowest, point, position, ranged};
+use crate::layout::state::Layout;
 use crate::levels::depth;
-use crate::place::Across;
+use crate::place::{Across, Rise};
 use crate::typeset::narrow;
 use crate::wrap::cluster_flags;
 
@@ -65,6 +68,12 @@ fn whole_words(sides: [u32; 2], composed: &Composed) -> Result<[u32; 9], Halt> {
     Ok([left, top, width, whole, height, side, tall, depth, narrow(composed.lines.len())?])
 }
 
+/// レイアウト `layout` を置いた `composed` の当たり判定の地図。
+fn map_of(layout: &Layout, composed: &Composed) -> Map {
+    let sign = layout.measured.as_ref().and_then(|measured| measured.sign).map(|metrics| Rise::standing(metrics.map(f32::from_bits)));
+    mapped(composed, sign, u32::from(layout.format.choices.get(Choice::Reading) == 1))
+}
+
 /// 測り終えたレイアウトの、頼まれた寸法を書く。
 ///
 /// # 契約
@@ -75,7 +84,7 @@ pub(super) fn written(measurer: &mut Measurer<'_>, asked: Asked) -> Result<Step<
     let composed = match composed(&measurer.setting(), &layout)? {
         Ok(composed) => composed,
         Err(failed) => {
-            if let Asked::Lines { total, .. } | Asked::Clusters { total, .. } = asked {
+            if let Asked::Lines { total, .. } | Asked::Clusters { total, .. } | Asked::Range { total, .. } = asked {
                 put(measurer, total, &[0])?;
             }
             return Ok(Step::Done(Answer::new(failed)));
@@ -99,6 +108,30 @@ pub(super) fn written(measurer: &mut Measurer<'_>, asked: Asked) -> Result<Step<
                 let turned = composed.turned.get(index).copied().absent_default(Absent::PastEnd);
                 items.push(vec![piece.cluster.width.to_bits(), cluster_flags(piece.cluster, turned)]);
             }
+            listed(measurer, &items, (out, room, total))?
+        }
+        Asked::MinWidth { out, .. } => {
+            put(measurer, out, &[narrowest(&composed.pieces).to_bits()])?;
+            0
+        }
+        Asked::Point { at, flags: [trailing, inside], out, .. } => {
+            let hit = point(&map_of(&layout, &composed), at.map(f32::from_bits));
+            put(measurer, trailing, &[u32::from(hit.trailing)])?;
+            put(measurer, inside, &[u32::from(hit.inside)])?;
+            put(measurer, out, &hit.found.words())?;
+            0
+        }
+        Asked::Position { at, trailing, point: [x, y], out, .. } => {
+            let ([across, down], found) = position(&map_of(&layout, &composed), at, trailing);
+            put(measurer, x, &[across.to_bits()])?;
+            put(measurer, y, &[down.to_bits()])?;
+            put(measurer, out, &found.words())?;
+            0
+        }
+        Asked::Range { span: [from, length], origin, out, room, total, .. } => {
+            let [x, y] = origin.map(f32::from_bits);
+            let found = ranged(&map_of(&layout, &composed), from..from.saturating_add(length));
+            let items: Vec<Vec<u32>> = found.into_iter().map(|found| Found { left: x + found.left, top: y + found.top, ..found }.words().to_vec()).collect();
             listed(measurer, &items, (out, room, total))?
         }
         Asked::Draw { .. } => return Err(refused(DwriteCase::Unmeasured)),

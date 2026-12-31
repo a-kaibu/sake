@@ -5904,6 +5904,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusgrip"
+about = "コモンコントロール版 5.82 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusgrip6"
+about = "コモンコントロール版 6 の SBARS_SIZEGRIP と見えない様式の状態の帯のゲスト (`guest/statusgrip6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -6325,6 +6337,11 @@ golden = true
 [[guest]]
 name = "d3d8psvolume"
 about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8pattern"
+about = "D3DRS_LINEPATTERN を据えた描画を測る Direct3D 8 のゲスト (`guest/d3d8pattern.c`)。"
 golden = true
 
 [[guest]]
@@ -6908,6 +6925,11 @@ golden = true
 [[guest]]
 name = "d3dcompile"
 about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcfold"
+about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
 golden = true
 
 [[guest]]
@@ -13452,6 +13474,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwhit"
+about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwhit.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdilay"
 about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
 golden = true
@@ -17463,3 +17493,24 @@ golden = true
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
+
+[[guest]]
+name = "gdiptline"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlineb"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の、太さの境目と端数の移動を確かめるゲスト (`guest/gdiptlineb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlinec"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明のペンと長さの単位の倍率のある線を確かめるゲスト (`guest/gdiptlinec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"

@@ -55,6 +55,8 @@ pub struct Timer {
     fire: u64,
     /// 実行ループに足した。
     added: bool,
+    /// 共通のモードに足した (パネルが走っている間も鳴る)。
+    common: bool,
     /// 止めていない。
     valid: bool,
 }
@@ -118,7 +120,7 @@ impl Timers {
     pub fn make(&mut self, making: Making) {
         let Making { at, interval: Interval(interval), info, target, selector, repeats, now } = making;
         let plan = Plan { interval, info, target, selector, repeats };
-        self.all.insert(at, Timer { plan, fire: now.saturating_add(interval.get()), added: false, valid: true });
+        self.all.insert(at, Timer { plan, fire: now.saturating_add(interval.get()), added: false, common: false, valid: true });
     }
 
     /// `at` のタイマー。
@@ -139,6 +141,18 @@ impl Timers {
         Some(fresh)
     }
 
+    /// 共通のモードに足す。`add` と同じ答え。
+    ///
+    /// # 契約
+    /// - 後: パネルが走っている間も鳴る @test(sake-mac-core appkit::timers::tests::only_common_timers_fire_while_a_panel_runs)
+    pub fn add_common(&mut self, at: u64) -> Option<bool> {
+        let fresh = self.add(at)?;
+        if let Some(timer) = self.all.get_mut(&at) {
+            timer.common = true;
+        }
+        Some(fresh)
+    }
+
     /// 止める。足してあったものを今止めたなら `true`。
     ///
     /// # 契約
@@ -152,10 +166,10 @@ impl Timers {
     }
 
     /// 足してあって止めていないタイマーのうち、一番早い時と番地。
-    fn soonest(&self) -> Option<(u64, u64)> {
+    fn soonest(&self, modal: bool) -> Option<(u64, u64)> {
         let mut soonest: Option<(u64, u64)> = None;
         for (&at, timer) in &self.all {
-            if timer.valid && timer.added && soonest.is_none_or(|(fire, _)| timer.fire < fire) {
+            if timer.valid && timer.added && (timer.common || !modal) && soonest.is_none_or(|(fire, _)| timer.fire < fire) {
                 soonest = Some((timer.fire, at));
             }
         }
@@ -165,7 +179,13 @@ impl Timers {
     /// 次に鳴る時。
     #[must_use]
     pub fn deadline(&self) -> Option<u64> {
-        self.soonest().map(|(fire, _)| fire)
+        self.soonest(false).map(|(fire, _)| fire)
+    }
+
+    /// パネルが走っている間に次に鳴る時。
+    #[must_use]
+    pub fn deadline_modal(&self) -> Option<u64> {
+        self.soonest(true).map(|(fire, _)| fire)
     }
 
     /// `now` に鳴る、一番早い時のタイマー。
@@ -174,7 +194,17 @@ impl Timers {
     /// - 後: 鳴る時が `now` 以前のもののうち一番早いもの @test(sake-mac-core appkit::timers::tests::the_earliest_due_timer_fires_first)
     #[must_use]
     pub fn due(&self, now: u64) -> Option<u64> {
-        match self.soonest() {
+        self.due_in(now, false)
+    }
+
+    /// パネルが走っている間の [`Timers::due`]。
+    #[must_use]
+    pub fn due_modal(&self, now: u64) -> Option<u64> {
+        self.due_in(now, true)
+    }
+
+    fn due_in(&self, now: u64, modal: bool) -> Option<u64> {
+        match self.soonest(modal) {
             Some((fire, at)) if fire <= now => Some(at),
             Some(_) | None => None,
         }
