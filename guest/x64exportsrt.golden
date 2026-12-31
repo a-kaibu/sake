@@ -2797,18 +2797,14 @@ cabinet.dll functions=0x0000002d names=0x0000001a
 x3daudio1_7.dll functions=0x00000002 names=0x00000002
  X3DAudioCalculate
  X3DAudioInitialize
-xaudio2_8.dll functions=0x0000000b names=0x0000000b
+xaudio2_8.dll functions=0x00000007 names=0x00000007
  CreateAudioReverb
- CreateAudioReverb@4
  CreateAudioVolumeMeter
- CreateAudioVolumeMeter@4
  CreateFX
  X3DAudioCalculate
  X3DAudioInitialize
  XAudio2Create
- XAudio2Create@12
  XAudio2CreateWithVersionInfo
- XAudio2CreateWithVersionInfo@16
 xaudio2_9.dll functions=0x0000000a names=0x0000000a
  CreateAudioReverb
  CreateAudioReverbV2_8
