@@ -242,6 +242,32 @@ static void filtered(void) {
     chain("bytes", 4, 4, 0x2A10);
     chain("alpha", 4, 4, 0x1906);
     chain("intensity", 4, 4, 0x8049);
+    chain("luminance", 4, 4, 0x1909);
+    chain("luminance8", 4, 4, 0x8040);
+    chain("one component", 4, 4, 1);
+    chain("alpha8", 4, 4, 0x803C);
+    chain("both8", 4, 4, 0x8045);
+    chain("intensity8", 4, 4, 0x804B);
+}
+
+static void whole_line(void) {
+    DWORD texture = 0;
+    DWORD frame = 0;
+    int held = -1;
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE0, texture);
+    glTexImage1D(0x0DE0, 0, GL_RGBA, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    gen_frames(1, &frame);
+    bind_frame(FRAMEBUFFER, frame);
+    framebuffer_texture(FRAMEBUFFER, COLOR0, texture, 0);
+    value("line attach", 0);
+    status("line texture");
+    attachment_of(FRAMEBUFFER, COLOR0, OBJECT_TYPE, &held);
+    value("line type", (DWORD)held);
+    bind_frame(FRAMEBUFFER, 0);
+    delete_frames(1, &frame);
+    glBindTexture(0x0DE0, 0);
+    glDeleteTextures(1, &texture);
 }
 
 static void whole_textures(void) {
@@ -334,6 +360,7 @@ static void all(void) {
     }
     if (framebuffer_texture) {
         whole_textures();
+        whole_line();
     }
     if (string_at) {
         strings();
