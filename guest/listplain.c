@@ -20,7 +20,8 @@ IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT message, WPARAM wparam, LPARA
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT int WINAPI MapWindowPoints(HWND from, HWND to, POINT *points, UINT count);
-IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT DWORD WINAPI GetPixel(HDC dc, int x, int y);
 IMPORT DWORD WINAPI GetSysColor(int index);
@@ -82,6 +83,12 @@ static void state(void) {
     put_hex((DWORD)GetWindowLongA(list, -20));
     put(GetFocus() == list ? " focused" : " unfocused");
     put("\r\n");
+    /* UI の状態 (点線と下線を隠すか) は一覧と親で問う。 */
+    put("  uistate list ");
+    put_hex((DWORD)SendMessageA(list, 0x0129u, 0, 0));
+    put(" dialog ");
+    put_hex((DWORD)SendMessageA(GetParent(list), 0x0129u, 0, 0));
+    put("\r\n");
     r.left = r.top = r.right = r.bottom = 0;
     ask("getitemrect", 0x0198u, (WPARAM)top, (LPARAM)&r);
     rect("  item", &r);
@@ -89,6 +96,8 @@ static void state(void) {
 
 /* 一覧の窓全体の画素を、行ごとに「色の文字と続く数」で書く。 */
 static void picture(void) {
+    RECT client;
+    HDC inside;
     static const int INDICES[] = {5, 8, 13, 14, 15, 16, 20, 0};
     static const char LETTERS[] = "wtHhfsLb";
     RECT r;
@@ -101,10 +110,15 @@ static void picture(void) {
     for (i = 0; i < 8; i++) {
         colors[i] = GetSysColor(INDICES[i]);
     }
+    /* 子の GetWindowDC を使わず、クライアントは一覧の DC、外 (枠と棒) は親の DC で読む。 */
+    GetClientRect(list, &client);
+    MapWindowPoints(list, dialog, (POINT *)&client, 2);
     GetWindowRect(list, &r);
+    MapWindowPoints(NULL, dialog, (POINT *)&r, 2);
     width = r.right - r.left;
     height = r.bottom - r.top;
-    dc = GetWindowDC(list);
+    dc = GetDC(dialog);
+    inside = GetDC(list);
     for (y = 0; y < height; y++) {
         char last = 0;
         int run = 0;
@@ -112,7 +126,10 @@ static void picture(void) {
         for (x = 0; x <= width; x++) {
             char letter = 0;
             if (x < width) {
-                DWORD color = GetPixel(dc, x, y);
+                int px = r.left + x;
+                int py = r.top + y;
+                int in = px >= client.left && px < client.right && py >= client.top && py < client.bottom;
+                DWORD color = in ? GetPixel(inside, px - client.left, py - client.top) : GetPixel(dc, px, py);
                 letter = '?';
                 for (i = 0; i < 8; i++) {
                     if (colors[i] == color) {
@@ -154,7 +171,8 @@ static void picture(void) {
         put_hex(others[i]);
         put("\r\n");
     }
-    ReleaseDC(list, dc);
+    ReleaseDC(list, inside);
+    ReleaseDC(dialog, dc);
 }
 
 static void key(DWORD vk, LPARAM lparam) {

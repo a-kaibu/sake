@@ -11,7 +11,7 @@
 mod draw;
 mod note;
 
-pub(crate) use self::note::{Note, bytes as note_bytes, measured};
+pub(crate) use self::note::{Note, bytes as note_bytes, measured, step as note_step};
 use sake_user32_core::{control::calc::Bit, extents::{row_span, total_height}};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;

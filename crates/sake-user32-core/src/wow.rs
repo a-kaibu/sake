@@ -34,6 +34,22 @@ pub const fn button_number(message: u32) -> u32 {
     if FIRST <= message && message <= LAST { BUTTON.saturating_add(message.saturating_sub(FIRST)) } else { message }
 }
 
+/// 16 ビットの一覧のメッセージの最初の番号 (`WM_USER` + 1 が LB_ADDSTRING)。
+const LIST_FIRST: u32 = 0x0401;
+/// 16 ビットの一覧のメッセージの最後の番号 (LB_GETITEMHEIGHT)。
+const LIST_LAST: u32 = 0x0422;
+/// 32 ビットの LB_ADDSTRING。
+const LIST_ADD: u32 = 0x0180;
+
+/// 16 ビットのプログラムが一覧に送る番号 `message` の、32 ビットの番号。
+///
+/// # 契約
+/// - 後: LB_ADDSTRING から LB_GETITEMHEIGHT の 16 ビットの番号は 32 ビットの番号、他はそのまま @test(wow::tests::lists)
+#[must_use]
+pub const fn list_number(message: u32) -> u32 {
+    if LIST_FIRST <= message && message <= LIST_LAST { LIST_ADD.saturating_add(message.saturating_sub(LIST_FIRST)) } else { message }
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -48,6 +64,16 @@ mod tests {
                 other => other,
             };
             prop_assert_eq!(icon_number(message), expected);
+        }
+
+        #[test]
+        fn lists(message in prop_oneof![any::<u32>(), LIST_FIRST..=LIST_LAST]) {
+            let wide = list_number(message);
+            if (LIST_FIRST..=LIST_LAST).contains(&message) {
+                prop_assert_eq!(wide.checked_sub(LIST_ADD), message.checked_sub(LIST_FIRST));
+            } else {
+                prop_assert_eq!(wide, message);
+            }
         }
 
         #[test]

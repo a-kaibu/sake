@@ -124,7 +124,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
             super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::ScrollBar { .. } => {}
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
@@ -184,7 +184,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
     let (_, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
         Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox => 0,
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => state.font,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => state.font,
     };
     selected_dc(ctx, hwnd, update, font)
 }
@@ -250,7 +250,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
         Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
         Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
         Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
     }
 }
 
@@ -302,6 +302,9 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     // 親の手続きがコントロールを壊したなら、描くものが無い。
     if ctx.dll().window(hwnd.0).is_none() {
         return Ok(());
+    }
+    if matches!(control(ctx.dll(), hwnd)?.1.kind, Kind::ListBox { .. }) {
+        return super::listbox::draw(ctx, hwnd, dc, Hgdi(brush));
     }
     let (window, control) = control(ctx.dll(), hwnd)?;
     let (kind, pressed, font, words, style, ex_style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style, window.ex_style);
@@ -364,7 +367,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             }
         },
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
-        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::IconStatic { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
+        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } | Kind::IconStatic { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {

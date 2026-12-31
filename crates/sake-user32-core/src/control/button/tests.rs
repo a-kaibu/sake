@@ -80,7 +80,7 @@ proptest! {
         let check = match kind {
             Kind::CheckBox { automatic: true, checked, mark: Mark::Tick } if pressed => Some(!checked),
             Kind::CheckBox { automatic: true, mark: Mark::Dot, .. } if pressed => Some(true),
-            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::MessageText | Kind::ThemedProgress { .. } | Kind::OwnerButton | Kind::ScrollBar { .. } => None,
+            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::MessageText | Kind::ThemedProgress { .. } | Kind::OwnerButton | Kind::ScrollBar { .. } | Kind::ListBox { .. } => None,
         };
         let sent = acts.iter().find_map(|act| match act {
             Act::SetCheck(next) => Some(*next),

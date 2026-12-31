@@ -59,9 +59,16 @@ pub struct Laid {
 pub fn laid(item: Item) -> Laid {
     let Item { plan, pixels: [x, y, cx, cy], down, origin, icon } = item;
     let Size { width, height } = created_size(&plan.kind, Size { width: cx, height: cy });
+    let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
+    let edge = child_edge(Styles { style: plan.style, ex_style });
     let (height, kind) = match plan.kind {
         Kind::IconStatic { .. } => (height, Kind::IconStatic { icon }),
         Kind::ComboBox { list, .. } => (down.saturating_add(COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: height }),
+        // 一覧は、行がちょうど入る高さに詰める。
+        Kind::ListBox { mut state } => {
+            state.height = u32::try_from(down).map_or(0, |down| down);
+            (whole_lines(height, edge.saturating_mul(2), down), Kind::ListBox { state })
+        }
         other @ (Kind::MessageText
         | Kind::TextStatic
         | Kind::ImageStatic { .. }
@@ -77,11 +84,22 @@ pub fn laid(item: Item) -> Laid {
         | Kind::RichEdit { .. }
         | Kind::ScrollBar { .. }) => (height, other),
     };
-    let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
-    let edge = child_edge(Styles { style: plan.style, ex_style });
     let own = (icon != 0 && plan.style & SS_CENTERIMAGE == 0).then(|| static_extent(edge));
     let window = placed(shifted(origin, Point { x, y }), own.absent(Absent::Declined, Size { width, height }));
     Laid { class: plan.class, kind, style: plan.style, ex_style, window, client: inset(window, edge) }
+}
+
+/// 高さ `height` の一覧を、上下の枠 `edges` の内側に行 (`line` 画素) がちょうど入る高さにしたもの。
+///
+/// # 契約
+/// - 後: `height` 以下で、枠と行の整数倍の和。行より低ければそのまま @test(a_list_box_holds_whole_lines)
+#[must_use]
+pub fn whole_lines(height: i32, edges: i32, line: i32) -> i32 {
+    let inside = height.saturating_sub(edges);
+    match inside.checked_rem(line).filter(|_| inside >= line) {
+        Some(over) => height.saturating_sub(over),
+        None => height,
+    }
 }
 
 /// コンボボックスの中の Edit の長方形と様式。

@@ -24,6 +24,8 @@ mod rich;
 pub mod stream;
 mod uistate;
 mod view;
+pub(crate) use self::view::command;
+pub(crate) use self::edges::restyle_steps;
 mod button;
 mod choice;
 mod label;
