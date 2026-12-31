@@ -52,7 +52,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             if let Operation::Open { serial, out, .. } = operation {
                 let handle = ctx.dll_mut().handles.issue_open().ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
                 ctx.dll_mut().handles.opened_own.insert(handle, OpenOwn { serial, whom });
-                put(ctx, api, out, handle)?;
+                abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(handle)).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             }
             NOERROR
         }

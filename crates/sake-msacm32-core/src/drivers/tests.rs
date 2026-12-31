@@ -51,7 +51,7 @@ fn operation(pick: u32, seed: u32) -> Operation {
         0 => Operation::Add { serial: seed, whom: whom(seed), global: seed.is_multiple_of(2), others: others(seed), out: 1, kind: text(seed) },
         1 => Operation::Remove { serial: seed, whom: whom(seed), others: (seed.is_multiple_of(2)).then(|| others(seed)) },
         3 => Operation::Leave { everyone: others(seed) },
-        4 => Operation::Open { serial: seed, whom: whom(seed), out: 1 },
+        4 => Operation::Open { serial: seed, whom: whom(seed), out: HandleOut::narrow(Va::new(1)) },
         5 => Operation::Close { handle: seed, whom: whom(seed) },
         6 => Operation::Details { whom: whom(seed), local: 0, out: 1, size: seed, kind: text(seed) },
         7 => Operation::Tag { whom: whom(seed), index: seed, tag: seed, flags: seed, out: 1, kind: text(seed), quiet: seed.is_multiple_of(2) },
