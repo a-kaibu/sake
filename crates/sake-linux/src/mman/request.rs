@@ -5,7 +5,7 @@ use sake_process::abort::Abort;
 
 use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
-use super::{MAP_ANONYMOUS, MAP_PRIVATE, MAP_TYPE};
+use super::{MAP_ANONYMOUS, MAP_PRIVATE, MAP_SHARED, MAP_TYPE};
 
 /// mmap の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +29,8 @@ pub struct FileMap {
 pub enum Mapping {
     /// ファイルの内容を写した、自分だけのページ。
     PrivateFile,
+    /// ファイルの内容を映す、分け合うページ。
+    SharedFile,
     /// 他 (無名のもの、分け合うもの)。
     Other,
 }
@@ -37,11 +39,27 @@ impl FileMap {
     /// 対応づけの種類。
     ///
     /// # 契約
-    /// - 後: `MAP_PRIVATE` で無名の指定が無ければ [`Mapping::PrivateFile`] @test(file_mappings_match_linux)
+    /// - 後: 無名の指定が無ければ、`MAP_PRIVATE` は [`Mapping::PrivateFile`]、`MAP_SHARED` は [`Mapping::SharedFile`] @test(file_mappings_match_linux)
     #[must_use]
     pub(crate) const fn mapping(self) -> Mapping {
-        if self.flags & MAP_TYPE == MAP_PRIVATE && self.flags & MAP_ANONYMOUS == 0 { Mapping::PrivateFile } else { Mapping::Other }
+        if self.flags & MAP_ANONYMOUS != 0 {
+            return Mapping::Other;
+        }
+        match self.flags & MAP_TYPE {
+            MAP_PRIVATE => Mapping::PrivateFile,
+            MAP_SHARED => Mapping::SharedFile,
+            _ => Mapping::Other,
+        }
     }
+}
+
+/// 対応づけるファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Source {
+    /// ファイルの層が覚えた番号。
+    pub file: u32,
+    /// 後の変更を映すなら、置く内容の版。
+    pub shown: Option<u64>,
 }
 
 /// 対応づけを頼まれた記述子の指すもの。
