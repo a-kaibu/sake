@@ -10,6 +10,7 @@ use super::effects::{GetParameters, SetParameters, Switch};
 use super::mixing::{SetChannelVolumes, SetFilter, SetOutputFilter, SetOutputMatrix, SetVolume};
 use super::playing::{Cut, ExitLoop, SetRate, SetRatio, Start, Stop, Submit};
 use super::*;
+use super::resting::{Resting, StopEngine as Halting, Unregister};
 use super::routing::{SetOutputVoices, sends_at};
 use crate::engine::Sender;
 use crate::format::Speakers;
@@ -115,5 +116,20 @@ proptest! {
         let mut state = (engines, memory);
         let answer = run::<SetOutputVoices>(&mut state, (VoiceRef(VOICE), Va::new(0)));
         prop_assert!(answer.is_ok() || matches!(answer, Err(Halt::Refused(_))));
+    }
+
+    #[test]
+    fn prop_resting_waits_only_during_a_pass(listener: u32) {
+        let mut engines = BTreeMap::new();
+        engines.insert(ENGINE, instance());
+        let mut memory: BTreeMap<u32, u8> = BTreeMap::new();
+        let (unknowns, voices, services) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+        let thread = ThreadId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1));
+        let view = Controlling { guest: Guest::sole(&mut memory), engines: &mut engines, unknowns: &unknowns, voices: &voices, services: &services, now: Time(0), thread };
+        let stopped = Resting::<Halting>::start(view, (EngineRef(ENGINE),));
+        prop_assert!(matches!(stopped, Ok(Step::Done(_))));
+        let view = Controlling { guest: Guest::sole(&mut memory), engines: &mut engines, unknowns: &unknowns, voices: &voices, services: &services, now: Time(0), thread };
+        let removed = Resting::<Unregister>::start(view, (EngineRef(ENGINE), ListenerRef(listener)));
+        prop_assert!(matches!(removed, Ok(Step::Done(_))));
     }
 }

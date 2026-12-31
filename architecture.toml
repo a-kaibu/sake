@@ -819,7 +819,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-geom", "sake-media-core", "sake-ordered", "sake-num"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-geom", "sake-media-core", "sake-ordered", "sake-num", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
