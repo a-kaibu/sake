@@ -17,6 +17,8 @@ pub enum Mounted {
     Devices,
     /// パイプ。
     Pipes,
+    /// `/dev/shm`。
+    Shared,
     /// ソケット。
     Sockets,
     /// 名前の無い節 (anon_inode)。
@@ -45,6 +47,7 @@ impl Mounted {
             // (装置は `/dev` にしか置けない)
             Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
             Origin::User => Mounted::Root,
+            Origin::Shared => Mounted::Shared,
             Origin::Devices => Mounted::Devices,
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
         }
@@ -97,7 +100,7 @@ impl<S: Store> Files<S> {
         let mounted = Mounted::holding(node);
         let (blocks, free) = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous => (0, 0),
-            Mounted::Root | Mounted::Devices => {
+            Mounted::Root | Mounted::Devices | Mounted::Shared => {
                 let space = self.store.space();
                 (space.total / PAGE, space.free / PAGE)
             }
@@ -105,7 +108,7 @@ impl<S: Store> Files<S> {
         // (tmpfs の既定と同じく、持てるものの数は塊の数)
         let used = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous => 0,
-            Mounted::Root | Mounted::Devices => self.tree.count(),
+            Mounted::Root | Mounted::Devices | Mounted::Shared => self.tree.count(),
         };
         Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })
     }

@@ -5,6 +5,7 @@
 
 use sake_image::Size;
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
@@ -32,6 +33,8 @@ pub struct State<'a> {
     pub objects: &'a mut Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 /// 呼んだ源の方法が戻った後の続き。
@@ -92,7 +95,7 @@ impl Operation for InitializeClipper {
         }
         let words = words_at(&mut state.guest, rect)?;
         let args = vec![Argument::Value(under.0), Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])];
-        Ok(Step::Ask(method(&mut state.guest, under.0, GET_SIZE, args)?, Initializing::Sized { this: this.0, source: under.0, words }))
+        Ok(Step::Ask(method(&mut state.guest, (under.0, state.word), GET_SIZE, args)?, Initializing::Sized { this: this.0, source: under.0, words }))
     }
 
     /// # 契約
@@ -116,7 +119,7 @@ impl Operation for InitializeClipper {
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::WrongState)))?));
         }
         *held = Object::GuestClipper(Clipper { source, rect });
-        let call = method(&mut state.guest, source, ADD_REF, vec![Argument::Value(source)])?;
+        let call = method(&mut state.guest, (source, state.word), ADD_REF, vec![Argument::Value(source)])?;
         Ok(Step::Ask(call, Initializing::Referenced(returned.value)))
     }
 }

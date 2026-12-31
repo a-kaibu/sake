@@ -2,6 +2,7 @@
 
 use sake_core::end::Broken;
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
@@ -65,6 +66,8 @@ pub enum Next {
 pub struct State<'a> {
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 /// 進む先。
@@ -73,7 +76,7 @@ type Stepped = Result<Step<Wanted, Next>, Halt>;
 /// 次の物の Release を頼む。無ければ数を答える。
 fn releasing(mut state: State<'_>, mut rest: Vec<u32>, left: u32) -> Stepped {
     let Some(object) = rest.pop() else { return Ok(Step::Done(Answer::new(left))) };
-    let call = method(&mut state.guest, object, RELEASE, vec![Argument::Value(object)])?;
+    let call = method(&mut state.guest, (object, state.word), RELEASE, vec![Argument::Value(object)])?;
     Ok(Step::Ask(Wanted::Call(call), Next::Releasing { rest, left }))
 }
 

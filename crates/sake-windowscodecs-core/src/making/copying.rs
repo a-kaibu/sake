@@ -60,7 +60,7 @@ pub(super) fn placed(state: &mut State<'_>, next: Next, placed: Result<Held, u32
         Argument::Value(bytes),
         Argument::Value(held.at),
     ];
-    called(&mut state.guest, copying.source, COPY_PIXELS, args, Next::Pixels(copying, held))
+    called(&mut state.guest, (copying.source, state.word), COPY_PIXELS, args, Next::Pixels(copying, held))
 }
 
 /// 画素を写した後でビットマップを作る。源の失敗は、ブロックとパレットを離してそのまま返す。
@@ -102,7 +102,7 @@ pub(super) fn released(state: &mut State<'_>, next: Next) -> Stepped {
                 return Ok(Step::Ask(Wanted::Release { palette: 0, block: held.at }, Next::Discarded(fill)));
             }
             *state.objects.kind_mut(fill.this).ok_or_else(foreign)? = Object::Bitmap(bitmap(copying, colors, Pixels::Held(held)));
-            called(&mut state.guest, copying.source, RELEASE, Vec::new(), Next::Released(fill))
+            called(&mut state.guest, (copying.source, state.word), RELEASE, Vec::new(), Next::Released(fill))
         }
         Next::Discarded(fill) => Ok(Step::Ask(Wanted::Use(fill), Next::Ended)),
         Next::Format(_) | Next::Query(_) | Next::Size(_) | Next::Resized(_) | Next::Again(_) | Next::Resolution(..) | Next::Palette(_) | Next::Colors(_) | Next::Placed(_) | Next::Pixels(..) | Next::Made { .. } | Next::Released(_) | Next::Ended => Err(misplaced()),

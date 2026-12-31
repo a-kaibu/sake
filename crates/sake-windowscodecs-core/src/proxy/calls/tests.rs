@@ -26,7 +26,7 @@ fn placed(slot: u32, target: u32, rect: [i32; 4]) -> BTreeMap<u32, u8> {
 
 /// メソッドを呼ぶ方法の借りる状態。
 fn calling(memory: &mut BTreeMap<u32, u8>) -> State<'_> {
-    State { guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    State { guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), word: sake_winapi::word::Word::Narrow }
 }
 
 proptest! {

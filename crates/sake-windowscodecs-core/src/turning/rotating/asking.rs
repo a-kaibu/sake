@@ -4,6 +4,7 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::*;
+use crate::guestly::queried_of;
 use crate::guestly::failed;
 use crate::guestly::{alone, size_in};
 
@@ -13,14 +14,14 @@ fn series(state: &mut State<'_>, mut rest: Vec<(u32, u32)>, code: u32) -> Steppe
         return Ok(Step::Done(Answer::new(code)));
     }
     let (object, slot) = rest.remove(0);
-    let call = method(&mut state.guest, object, slot, vec![Argument::Value(object)])?;
+    let call = method(&mut state.guest, (object, state.word), slot, vec![Argument::Value(object)])?;
     Ok(Step::Ask(call, Rotating::Releasing { rest, code }))
 }
 
 /// 源の `slot` 番目の方法を呼ぶ。`args` は this の後の引数。
 fn call(state: &mut State<'_>, object: u32, slot: u32, args: impl IntoIterator<Item = Argument>, next: Rotating) -> Stepped {
     let args = std::iter::once(Argument::Value(object)).chain(args).collect();
-    Ok(Step::Ask(method(&mut state.guest, object, slot, args)?, next))
+    Ok(Step::Ask(method(&mut state.guest, (object, state.word), slot, args)?, next))
 }
 
 /// 源のインターフェイス `iid` を尋ねる。源が WIC の物なら、尋ねずに無いと答えたのと同じに進む。
@@ -28,7 +29,8 @@ pub(super) fn queried(mut state: State<'_>, source: u32, iid: [u8; 16], next: Ro
     if state.objects.kind_ref(source).is_some() {
         return answered(state, next, &Returned { value: E_NOINTERFACE, blocks: Vec::new() });
     }
-    call(&mut state, source, QUERY_INTERFACE, [Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])], next)
+    let args = queried_of(state.word, iid);
+    call(&mut state, source, QUERY_INTERFACE, args, next)
 }
 
 /// 画素を読む道: 源の形式を聞く。

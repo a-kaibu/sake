@@ -77,6 +77,8 @@ const fn reason(refused: Refused) -> &'static str {
         Refused::NotNumber => "スライダーの値は数",
         Refused::NotColor => "色の欄は六桁の 16 進数",
         Refused::Unmeasured => "実機で測っていない選び方",
+        Refused::BehindModal => "パネルが出ている間は、ほかの部品は押せない",
+        Refused::Disabled => "今は押せないボタンか、選べない項目",
         Refused::BehindSheet => "シートが出ている窓の部品は押せない",
         Refused::ListOpen => "一覧が開いている間は、その一覧の項目だけ押せる",
         Refused::MenuOpen => "メニューが開いている間は、そのメニューの項目だけ押せる",

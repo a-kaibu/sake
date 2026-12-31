@@ -56,7 +56,7 @@ type Stepped = Result<Step<Wanted, Next>, Stop>;
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake_windowscodecs_core::sampling::tests::a_source_is_asked_and_copied)
 pub fn start(mut state: State<'_>, start: Start) -> Result<Step<Wanted, Next>, Halt> {
-    finished(ask_format(&mut state.guest, start.source, Next::First(start)), 0)
+    finished(ask_format(&mut state.guest, (start.source, state.word), Next::First(start)), 0)
 }
 
 /// 大きさ `size` の CMYK の源を、形式・大きさ・インターフェイスを聞き終えた所から読む。

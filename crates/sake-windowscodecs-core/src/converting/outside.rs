@@ -20,7 +20,7 @@ use super::choosing::{chosen_dither, clears, target_colors};
 use super::initializing::Asked;
 use super::{Converter, OUTSIDE_HOLDS, Ready, Shown, refusal};
 use crate::answering::{Stop, foreign, stepped};
-use crate::guestly::{alone, ask_format, ask_size, called, failed, format_in, size_in};
+use crate::guestly::{queried_of, alone, ask_format, ask_size, called, failed, format_in, size_in};
 use crate::object::Object;
 pub use crate::object::calls::State;
 use crate::refusal::{Refusal, code};
@@ -89,8 +89,8 @@ fn queried(state: &mut State<'_>, source: u32, iid: [u8; 16], next: Next) -> Ste
     if state.objects.kind_ref(source).is_some() {
         return replies::returned(state, next, &Returned { value: E_NOINTERFACE, blocks: Vec::new() });
     }
-    let args = vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])];
-    called(&mut state.guest, source, QUERY_INTERFACE, args, next)
+    let args = queried_of(state.word, iid);
+    called(&mut state.guest, (source, state.word), QUERY_INTERFACE, args, next)
 }
 
 /// 答え `value` で終える。

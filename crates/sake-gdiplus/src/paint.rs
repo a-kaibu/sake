@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::paint::{State, calls, picture};
+use sake_gdiplus_core::paint::{State, calls, picture, polygon};
 
 use sake_gdi32::Gdi;
 use sake_gdiplus_core::text::Hint;
@@ -36,10 +36,14 @@ pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 18] = [
     api!(Gdiplus, "GdipDrawLineI", narrow step(painting) calls::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
+    api!(Gdiplus, "GdipFillPolygon", narrow step(painting) polygon::FillPolygon),
+    api!(Gdiplus, "GdipFillPolygonI", narrow step(painting) polygon::FillPolygonI),
+    api!(Gdiplus, "GdipFillPolygon2", narrow step(painting) polygon::FillPolygon2),
+    api!(Gdiplus, "GdipFillPolygon2I", narrow step(painting) polygon::FillPolygon2I),
     api!(Gdiplus, "GdipFillRectangleI", narrow step(painting) calls::FillRectangleI),
     api!(Gdiplus, "GdipDrawImage", narrow step(painting) picture::calls::DrawImage),
     api!(Gdiplus, "GdipDrawImageI", narrow step(painting) picture::calls::DrawImageI),

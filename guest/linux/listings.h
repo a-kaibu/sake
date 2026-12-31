@@ -35,3 +35,55 @@ static void listings(void) {
     listed_names("/proc/sys/fs", files);
     listed_names("/proc/sys/fs/inotify", notices);
 }
+
+// `/dev/shm` は、誰でも書ける別の tmpfs。`/dev` は名前の有る無しだけを見る (並ぶ順は機械で替わる)。
+static void shared_volume(void) {
+    static unsigned char shared[256], devices[256];
+    number("shm", call5(CALL_STATX, (word)-100, (word) "/dev/shm", 0, 0x7ff, (word)shared));
+    number("devices", call5(CALL_STATX, (word)-100, (word) "/dev", 0, 0x7ff, (word)devices));
+    number("mode", *(unsigned short *)(shared + 28));
+    number("owner", *(unsigned *)(shared + 20));
+    number("apart", *(unsigned *)(shared + 140) != *(unsigned *)(devices + 140) || *(unsigned *)(shared + 136) != *(unsigned *)(devices + 136));
+    static word volume[32];
+#ifdef __aarch64__
+    number("statfs", call3(CALL_STATFS, (word) "/dev/shm", (word)volume, 0));
+#else
+    number("statfs", call3(CALL_STATFS, (word) "/dev/shm", 84, (word)volume));
+#endif
+    number("type", volume[0]);
+    static char inside[] = "/dev/shm/sake-shared-000000000", outside[] = "sake-shared-000000000";
+    sword own = call3(CALL_GETPID, 0, 0, 0);
+    for (word at = sizeof outside - 2; own; at--, own /= 10) outside[at] = inside[at + 9] = (char)('0' + own % 10);
+    sword fd = call4(CALL_OPENAT, (word)-100, (word)inside, 0101, 0600);
+    number("created", fd >= 0);
+    number("written", call3(CALL_WRITE, (word)fd, (word) "text", 4));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    number("moved out", call5(CALL_RENAMEAT2, (word)-100, (word)inside, (word)-100, (word)outside, 0));
+    number("linked out", call5(CALL_LINKAT, (word)-100, (word)inside, (word)-100, (word)outside, 0));
+    fd = call4(CALL_OPENAT, (word)-100, (word)outside, 0101, 0600);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    number("moved in", call5(CALL_RENAMEAT2, (word)-100, (word)outside, (word)-100, (word)inside, 0));
+    number("linked in", call5(CALL_LINKAT, (word)-100, (word)outside, (word)-100, (word)inside, 0));
+    number("removed outside", call3(SYS_unlinkat, (word)-100, (word)outside, 0));
+    number("directory", call3(CALL_MKDIRAT, (word)-100, (word)outside, 0700));
+    number("directory moved in", call5(CALL_RENAMEAT2, (word)-100, (word)outside, (word)-100, (word)inside, 0));
+    number("removed directory", call3(SYS_unlinkat, (word)-100, (word)outside, 0x200));
+    number("kept", call3(CALL_MKDIRAT, (word)-100, (word) "/dev/shm", 0700));
+    number("not mine", call3(SYS_unlinkat, (word)-100, (word) "/dev/shm", 0x200));
+    number("removed", call3(SYS_unlinkat, (word)-100, (word)inside, 0));
+    static const char *const names[] = {"shm", "null", "zero", "full", "random", "urandom", "tty", "ptmx", "pts", "fd", "stdin", "stdout", "stderr", 0};
+    static char entries[1024];
+    fd = call4(CALL_OPENAT, (word)-100, (word) "/dev", 0, 0);
+    word seen[16] = {0};
+    for (sword got; (got = call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries)) > 0;) {
+        for (sword at = 0; at < got;) {
+            const unsigned char *entry = (const unsigned char *)entries + at;
+            for (word i = 0; names[i]; i++) {
+                if (same((const char *)entry + 19, names[i])) seen[i] = entry[18];
+            }
+            at += entry[16] | entry[17] << 8;
+        }
+    }
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    for (word i = 0; names[i]; i++) number(names[i], (sword)seen[i]);
+}
