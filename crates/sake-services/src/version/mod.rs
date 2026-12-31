@@ -41,7 +41,7 @@ static APIS: [Api; 8] = [
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
     let process = ctx.process();
     let (_, shell, env) = ctx.neighbours();
-    Querying { guest: Guest::new(env, process), lookups: &mut shell.lookups }
+    Querying { guest: Guest::new(env, process), lookups: &mut shell.known.lookups }
 }
 
 /// ファイルの版の情報の関数が借りる状態。

@@ -12,6 +12,7 @@ mod tests;
 
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::{Wide, Wtf8};
 use sake_winapi::args::DataLength;
@@ -21,7 +22,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::directories::{Out, write_name};
 use crate::path::{COLON, DOT, PathError, encode_units, ending_of, resolve_wide, separator, terminated};
-use crate::volume::{Chars, Volumes, read_text};
+use crate::volume::{Volumes, read_text};
 
 /// 長い名前と短い名前の関数の触る所。
 pub trait LongNames: Volumes {

@@ -23,7 +23,7 @@ const DIRECT3D: u32 = 0x42;
 
 /// 版 1 の装置だけが持つ状態 (何も据えていない)。
 pub(crate) fn early() -> Early {
-    Early { edition: Edition::First { counts: THIS.0 }, faces: Known::default(), light_states: [0; 9], later: [0; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: crate::texels::Texels::default(), counts: crate::tracking::Counts::default(), tracked: (false, false), matrices: crate::matrices::Matrices::default(), executed: crate::tracking::Executed::default(), picked: Vec::new() }
+    Early { edition: Edition::First { counts: THIS.0 }, faces: Known::default(), light_states: [0; 9], later: [0; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: crate::texels::Texels::default(), counts: crate::tracking::Counts::default(), tracked: (false, false), matrices: crate::matrices::Matrices::default(), executed: crate::tracking::Executed::default(), picked: Vec::new(), bound: [0; 3] }
 }
 
 /// 番地 [`THIS`] に `rasterizer` の装置を持ち、4×2 の描画先がある表。

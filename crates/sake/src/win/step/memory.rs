@@ -45,7 +45,8 @@ pub(in crate::win) fn touched(error: GuestError) -> Halt {
 }
 
 /// 文脈の関数が終わった訳を、処理の関数の止まり方にする。
-pub(in crate::win) fn stopped(end: End) -> Halt {
+#[must_use]
+pub fn stopped(end: End) -> Halt {
     match end {
         End::Unsupported(Unsupported::Api { case, .. }) => Halt::Refused(case),
         End::Limit(resource) => Halt::Exhausted(resource),

@@ -6,7 +6,8 @@ use sake_winapi::args::{ComObject, ValueType};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
-use super::enumeration::{GetDefaultAudioEndpoint, resumed};
+use super::enumeration::GetDefaultAudioEndpoint;
+use super::pending::resumed;
 use super::unknown::{AddRef, QueryInterface, Release};
 use super::*;
 
