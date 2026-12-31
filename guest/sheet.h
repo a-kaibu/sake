@@ -282,6 +282,9 @@ static void watch_on(int i, HWND hwnd) {
 
 #ifdef SHEET_VARIANTS
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time);
+/* 0 でなければ、ページはこの知らせに refused_with を答える */
+static int refused_code;
+static LONG refused_with;
 #endif
 
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -361,7 +364,7 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     }
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
-        SetWindowLongA(hwnd, 0, i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
+        SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
         return TRUE;
     }
     return FALSE;
