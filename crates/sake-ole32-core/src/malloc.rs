@@ -19,11 +19,12 @@ use sake_winapi::alloc::{Heap, Heaped};
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::ByteSize;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::portable::{ByteSize, PortableArgs, WordOut};
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::cases::Ole32Case;
 use crate::guid::calls::S_OK;
+use crate::out::give_pointer;
 
 #[cfg(kani)]
 mod proofs;
@@ -212,36 +213,65 @@ heap_operation!(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Giving {
     /// 出力先。
-    out: Va,
+    out: WordOut,
 }
 
-/// `CoGetMalloc(文脈, 出力先)`。
+/// IMalloc を書き出す関数の引数の受け方。
+pub trait MallocCall {
+    /// 引数の組。
+    type Args: PortableArgs;
+
+    /// 引数を確かめて出力先を返す。
+    ///
+    /// # Errors
+    ///
+    /// 扱わない引数。
+    fn out(args: Self::Args) -> Result<WordOut, Halt>;
+}
+
+/// ole32 の `CoGetMalloc(文脈, 出力先)`。
+pub struct CoGet;
+
+impl MallocCall for CoGet {
+    type Args = (Number, WordOut);
+
+    fn out((context, out): Self::Args) -> Result<WordOut, Halt> {
+        if task_context(context.0) { Ok(out) } else { Err(Halt::Refused(Ole32Case::OtherMemoryContext.into())) }
+    }
+}
+
+/// shell32 の `SHGetMalloc(出力先)`。
+pub struct ShGet;
+
+impl MallocCall for ShGet {
+    type Args = (WordOut,);
+
+    fn out((out,): Self::Args) -> Result<WordOut, Halt> {
+        Ok(out)
+    }
+}
+
+/// CoGetMalloc と SHGetMalloc。
 ///
 /// # 契約
-/// - 拒む: MEMCTX_TASK でない文脈 (Windows で測っていない)、NULL か書けない出力先は `Unsupported`
-/// - 後: プロセスにただ一つの IMalloc を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 拒む: MEMCTX_TASK でない CoGetMalloc の文脈 (Windows で測っていない)、NULL か書けない出力先は `Unsupported`
+/// - 後: プロセスにただ一つの IMalloc を出力先へ番地の幅で書いて S_OK。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
 ///
 /// `A` はプロセスにただ一つの IMalloc (無ければ作る) を頼み、その番地を受ける。
-pub struct CoGetMalloc<A>(PhantomData<A>);
+pub struct GetMalloc<A, C>(PhantomData<(A, C)>);
 
-impl<A: Ask<Reply = u32> + Default> Operation for CoGetMalloc<A> {
-    type Args = (Number, Va);
+impl<A: Ask<Reply = u32> + Default, C: MallocCall> Operation for GetMalloc<A, C> {
+    type Args = C::Args;
     type State<'a> = Guest<'a>;
     type Ask = A;
     type Next = Giving;
 
-    fn start(_: Self::State<'_>, (context, out): Self::Args) -> Result<Step<A, Giving>, Halt> {
-        if !task_context(context.0) {
-            return Err(Halt::Refused(Ole32Case::OtherMemoryContext.into()));
-        }
-        Ok(Step::Ask(A::default(), Giving { out }))
+    fn start(_: Self::State<'_>, args: Self::Args) -> Result<Step<A, Giving>, Halt> {
+        Ok(Step::Ask(A::default(), Giving { out: C::out(args)? }))
     }
 
     fn resume(mut guest: Self::State<'_>, Giving { out }: Giving, malloc: u32) -> Result<Step<A, Giving>, Halt> {
-        if out.get() == 0 {
-            return Err(Halt::Refused(Ole32Case::NullOrUnwritableOut.into()));
-        }
-        refuse_fault(guest.write(out, &malloc.to_le_bytes()), Ole32Case::NullOrUnwritableOut)?;
+        give_pointer(&mut guest, out, malloc)?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }
