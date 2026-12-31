@@ -5,9 +5,8 @@
 //! - CopyPixels の拒み方は物ごとに違う ([`copied`])。拒んだときは何も書かない。
 //! - 8 ビット未満の形式で行の終わりがバイトの途中なら、写しはバイトごとで、変換は終わりのバイトの残りのビットを変えない。
 
-use std::rc::Rc;
 
-use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
+use sake_image::{Format, Palette, Rect, Shrink, Size};
 
 use super::incoming::copy;
 use sake_windowscodecs_core::source::{self as table, Unread, calls, palettes, pixels};
@@ -20,17 +19,14 @@ use sake_winapi::invoke::Invoke;
 use super::foreign::lazy;
 use super::objects::counting;
 use super::Windowscodecs;
-use super::bitmap::{self, Pixels};
+use super::bitmap;
 use super::cases::WindowscodecsCase;
-use super::converter::converted;
 use super::foreign;
 use super::frame;
-use super::objects::{Facts, Halt, Object, object, object_mut, read, settled, replied, carried};
+use super::objects::{Facts, Halt, read, settled, replied, carried};
 use sake_image::Container;
 use sake_windowscodecs_core::rect::Words;
-use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::Grid;
-use super::scaler::State;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
