@@ -226,7 +226,7 @@ static void names(void) {
 static void rights(void *device1, void *first1) {
     void *resource = texture("rights", 0, 0x28, 0, NT | SHARED);
     void *sharing = sharing_of("rights.query", resource);
-    void *opened, *again = NULL, *keyed, *keyed2, *mutex = NULL, *mutex2 = NULL;
+    void *opened, *keyed, *keyed2, *mutex = NULL, *mutex2 = NULL;
     HANDLE none, other, reading, writing, both, made;
     static const DWORD asked[] = {READ_ACCESS, WRITE_ACCESS, READ_ACCESS | WRITE_ACCESS, 0x10, READ_ACCESS | 0x10, 0x10000000, 0xC0000000};
     static const DWORD given[] = {READ_ACCESS, WRITE_ACCESS, 0, 0x10000000, 0x40000000};

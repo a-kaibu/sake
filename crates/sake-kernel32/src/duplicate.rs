@@ -62,7 +62,7 @@ const fn options_of(options: u32) -> Option<Asked> {
 /// # 契約
 /// - 後: `same` か、全ての権利を持つスレッドで [`OLD_THREAD_ALL_ACCESS`] なら真 (他の権利の写しは、権利の足りない関数の答えが元と違う) @test(sake::guests dupself::the_default_host_matches_windows)
 const fn full_access(object: Object, access: u32, same: bool) -> bool {
-    same || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
+    same || matches!(object, Object::Shared(_)) || (matches!(object, Object::Thread(ThreadRef { access: ThreadRef::ALL_ACCESS, .. })) && access == OLD_THREAD_ALL_ACCESS)
 }
 
 /// 写す元 `source` の指すもの。疑似ハンドルは自分のプロセスと呼んだスレッド。
@@ -113,6 +113,11 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             ctx.dll_mut().pipes.duplicated(end).ok_or(state("写すハンドルの指すパイプが無い"))?;
             Ok(Some(handle))
         }
+        Object::Shared(shared) => {
+            let handle = plain(ctx)?;
+            ctx.dll_mut().objects.opened(Shared::Resource(shared.key)).map_err(state)?;
+            Ok(Some(handle))
+        }
         Object::Process(_) | Object::Null | Object::ConsoleOutput(_) => plain(ctx).map(Some),
         Object::Key(..) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
@@ -150,6 +155,16 @@ fn duplicate_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (from, source, to, target, 
     }
     if !full_access(object, access.0, options.same) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
+    }
+    // 共有の資源の写しは、同じ権利の指定が無ければ求めた権利を持つ (guest/d3d11nthandle.golden の dup.*)。
+    let mut object = object;
+    if let Object::Shared(shared) = &mut object
+        && !options.same
+    {
+        if options.close {
+            return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
+        }
+        shared.access = access.0;
     }
     let handle = if options.close && !pseudo {
         // 元を閉じた欄に写すので、元のハンドルをそのまま写しにするのと同じ。
