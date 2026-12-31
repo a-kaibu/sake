@@ -12,6 +12,7 @@ use wasmi::Engine;
 use super::wide_module::{Loaded, Table, case, compare, lifted, modules_match};
 
 mod crc;
+mod uniform_shift;
 
 /// 同じ writer の二つの生成 module を数え、必要なら実測用の成果物に残す。
 fn generated_pair(head: &Head, blocks: [&sake_ssa::arm64::Block; 2], names: [String; 2]) -> [(Vec<u8>, usize); 2] {

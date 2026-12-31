@@ -237,3 +237,31 @@ fn every_half_value_widens_like_the_reference() {
         }
     }
 }
+
+/// GPR から写した量でも、全ての下位バイトと幅で参照実行器の状態になる。
+#[test]
+fn arm64_uniform_vector_shifts_match_the_reference() {
+    for size in 0..4u32 {
+        let dup = 0x4E00_0C62 | 1u32.wrapping_shl(size).wrapping_shl(16);
+        let shift = 0x4E22_4420 | size.wrapping_shl(22);
+        for word in [shift, shift | 1 << 29] {
+            let ram = program(&[dup, word, 0x1400_0001]);
+            let raw = block(&mut ram.clone(), CODE, BlockLimit::MAX);
+            assert_eq!(raw.steps.len(), 3);
+            let small = simplify(&raw);
+            for count in 0..=u8::MAX {
+                let mut cpu = Cpu::new(CODE);
+                cpu.set(Gpr::X(Index::new(3).unwrap()), Size::X, 0x8123_4567_89AB_CD00 | u64::from(count));
+                cpu.set_vector(Vreg::new(1), 0x8000_0000_0000_0001_7FFF_FFFF_FFFF_FFFE);
+                cpu.status = if count & 1 == 0 { Status::CLEAR } else { Status::SATURATED };
+                let entry = cpu;
+                for _ in 0..3 {
+                    step(&mut cpu, &mut ram.clone()).unwrap();
+                }
+                for variant in [&raw, &small] {
+                    assert_eq!(eval_watched(variant, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{word:#x} {count}");
+                }
+            }
+        }
+    }
+}
