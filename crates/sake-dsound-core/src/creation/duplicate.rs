@@ -3,7 +3,7 @@
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::buffer::{face_of, give};
@@ -26,7 +26,7 @@ pub struct Copying {
     /// 写すバッファ。
     pub source: u32,
     /// 番地を書く先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 写すバッファ `source` の、音量・左右・周波数と中身を持つ先頭位置の別のバッファ。
@@ -51,7 +51,7 @@ pub fn copy_of(view: &Devices<'_>, source: u32) -> Result<Buffer, Halt> {
 pub struct DuplicateSoundBuffer;
 
 impl Operation for DuplicateSoundBuffer {
-    type Args = (ComObject, ComObject, Va);
+    type Args = (ComObject, ComObject, WordOut);
     type State<'a> = Devices<'a>;
     type Ask = Lifecycle;
     type Next = Copying;
@@ -60,7 +60,7 @@ impl Operation for DuplicateSoundBuffer {
         if let Err(answer) = ready_device(view.objects, this.0)? {
             return Ok(Step::Done(Answer::new(answer)));
         }
-        if out.get() == 0 || buf.0 == 0 {
+        if out.at().get() == 0 || buf.0 == 0 {
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         let source = crate::buffer::resolve(view.objects, buf.0)?;

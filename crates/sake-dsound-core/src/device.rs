@@ -227,17 +227,25 @@ pub fn get_speaker_config(mut view: Devices<'_>, (this, out): (ComObject, Va)) -
     Ok(Answer::fail(WinError::SXS_KEY_NOT_FOUND, DS_OK))
 }
 
-/// `SetSpeakerConfig` — 実機: 0 は DS_OK だが値は変わらず、0xffffffff は E_INVALIDARG。
+/// `SetSpeakerConfig` が受ける値か。下の 8 ビットが構成の番号 (DSSPEAKER_DIRECTOUT の 0 から 5POINT1_SURROUND の 9)、次の 8 ビットは 0、上の 16 ビットは
+/// ステレオ (4) だけが持てるスピーカーの開き (5 度から 180 度、0 は指定なし)。Windows 実機 guest/dsoundwidth.golden。
+const fn speaker_config_taken(value: u32) -> bool {
+    let [config, gap, ..] = value.to_le_bytes();
+    let geometry = value >> 16;
+    gap == 0 && config <= 9 && (geometry == 0 || (config == 4 && geometry >= 5 && geometry <= 180))
+}
+
+/// `SetSpeakerConfig` — 実機: 受ける値でも DS_OK を返すだけで値は変わらず、他は E_INVALIDARG。
 ///
 /// # Errors
 ///
 /// 装置でなければ拒む。
 ///
 /// # 契約
-/// - 後: 0 なら DS_OK (値は変えない)、他は E_INVALIDARG @test(prop_certification_and_speakers_are_reported) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: [`speaker_config_taken`] の値なら DS_OK (値は変えない)、他は E_INVALIDARG @test(prop_certification_and_speakers_are_reported) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 pub fn set_speaker_config(view: Devices<'_>, (this, value): (ComObject, Number)) -> Result<Answer, Halt> {
     if let Err(answer) = ready_device(view.objects, this.0)? {
         return Ok(Answer::new(answer));
     }
-    Ok(Answer::new(if value.0 == 0 { DS_OK } else { E_INVALIDARG }))
+    Ok(Answer::new(if speaker_config_taken(value.0) { DS_OK } else { E_INVALIDARG }))
 }

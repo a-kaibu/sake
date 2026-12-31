@@ -3,8 +3,10 @@
 use kome::Instant;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_winapi::portable::DsNotifiesAt;
+use sake_winapi::word::Word;
+use sake_core::end::Broken;
 use sake_winapi::args::{ComObject, DataLength};
-use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use crate::buffer::Buffers;
@@ -95,6 +97,20 @@ fn reset_tracking(buffer: &mut Buffer, now: Instant) {
     buffer.notify_looping = buffer.is_looping();
 }
 
+/// 番地の幅の DSBPOSITIONNOTIFY の一組の大きさと、hEventNotify の場所。
+const fn entry_of(width: Word) -> (usize, usize) {
+    match width {
+        Word::Narrow => (8, 4),
+        Word::Wide => (16, 8),
+    }
+}
+
+/// `entry` の `at` からの 32 ビット。
+fn word_at(entry: &[u8], at: usize) -> Result<u32, Halt> {
+    let word = entry.get(at..).and_then(<[u8]>::first_chunk::<4>).ok_or(Halt::Broken(Broken::State("通知の一組が短い")))?;
+    Ok(u32::from_le_bytes(*word))
+}
+
 /// `SetNotificationPositions` — 鳴っていないバッファの通知の位置を置き換える。
 ///
 /// # 契約
@@ -103,7 +119,7 @@ fn reset_tracking(buffer: &mut Buffer, now: Instant) {
 pub struct SetNotificationPositions;
 
 impl Operation for SetNotificationPositions {
-    type Args = (ComObject, DataLength, Va);
+    type Args = (ComObject, DataLength, DsNotifiesAt);
     type State<'a> = Buffers<'a>;
     type Ask = Watching;
     type Next = Registering;
@@ -120,18 +136,19 @@ impl Operation for SetNotificationPositions {
             reset_tracking(buffer, now);
             return Ok(Step::Done(Answer::new(DS_OK)));
         }
-        if positions.get() == 0 {
+        if positions.at().get() == 0 {
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         let size = buffer.bytes.get();
         let len = clock::notes_len(count.0).ok_or(refused(DsoundCase::TooManyNotifications))?;
         let len = usize::try_from(len).map_err(|_wide| refused(DsoundCase::TooManyNotifications))?;
-        let bytes = refuse_fault(view.guest.read_vec(positions, len), DsoundCase::UnreadableArgs)?;
+        let (stride, event_at) = entry_of(positions.width());
+        let len = len.checked_mul(stride / 8).ok_or(refused(DsoundCase::TooManyNotifications))?;
+        let bytes = refuse_fault(view.guest.read_vec(positions.at(), len), DsoundCase::UnreadableArgs)?;
         let mut notes: Vec<Notification> = Vec::new();
-        for pair in bytes.as_chunks::<8>().0 {
-            let [a, b, c, d, e, f, g, h] = *pair;
-            let offset = u32::from_le_bytes([a, b, c, d]);
-            let event = u32::from_le_bytes([e, f, g, h]);
+        for entry in bytes.chunks_exact(stride) {
+            let offset = word_at(entry, 0)?;
+            let event = word_at(entry, event_at)?;
             let inside = offset == STOP || offset < size;
             if !inside || event == 0 || notes.iter().any(|note| note.offset == offset) {
                 return Ok(Step::Done(Answer::new(E_INVALIDARG)));

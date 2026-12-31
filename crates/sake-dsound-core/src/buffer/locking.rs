@@ -4,6 +4,7 @@ use sake_core::end::Broken;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength, Flags, Offset};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::error::WinError;
 
@@ -21,7 +22,7 @@ pub struct Locking {
     /// 呼んだオブジェクト。
     this: u32,
     /// 四つの出力先。
-    targets: [u32; 4],
+    targets: Targets,
     /// 錠の先頭の位置。
     start: u32,
     /// 一つめの長さ。
@@ -30,6 +31,32 @@ pub struct Locking {
     second: u32,
     /// 錠の旗。
     flags: u32,
+}
+
+/// Lock の四つの出力先。二つの番地の出力先は番地の幅で書く。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+struct Targets {
+    /// 一つめの部分の番地。
+    p1: WordOut,
+    /// 一つめの部分の長さ。
+    b1: Va,
+    /// 二つめの部分の番地。
+    p2: WordOut,
+    /// 二つめの部分の長さ。
+    b2: Va,
+}
+
+impl Targets {
+    /// 出力先の番地の四つ。
+    fn places(self) -> [u32; 4] {
+        [self.p1.at(), self.b1, self.p2.at(), self.b2].map(Va::get)
+    }
+
+    /// 値 `values` をそれぞれの幅で書くバイト。
+    fn encoded(self, values: [u32; 4]) -> [Vec<u8>; 4] {
+        let [first, first_len, second, second_len] = values;
+        [self.p1.encoded(first).to_vec(), first_len.to_le_bytes().to_vec(), self.p2.encoded(second).to_vec(), second_len.to_le_bytes().to_vec()]
+    }
 }
 
 /// 0 を書いた出力先の後の、断る錠の答え。書き込み位置からの錠は、まだ一度も成功していなければ最後のエラーも変える。
@@ -42,16 +69,16 @@ const fn refuse_lock(cursor_locked: bool, mode: lock::Mode) -> Answer {
 /// # Errors
 ///
 /// NULL の出力先 (一次バッファでは測っていない)、測っていない協調レベル、手放した装置なら拒む。
-fn lock_primary(view: &mut Buffers<'_>, device: u32, targets: [u32; 4], flags: u32) -> Result<Answer, Halt> {
-    if targets.contains(&0) {
+fn lock_primary(view: &mut Buffers<'_>, device: u32, targets: Targets, flags: u32) -> Result<Answer, Halt> {
+    if targets.places().contains(&0) {
         return Err(Halt::Refused(DsoundCase::LockPrimaryBuffer.into()));
     }
     let answer = match lock::mode(flags) {
         None => E_INVALIDARG,
         Some(_) => primary_access(coop_level(view.objects, device)?).ok_or(Halt::Refused(DsoundCase::LockPrimaryBuffer.into()))?.lock,
     };
-    for out in targets {
-        put(&mut view.guest, Va::new(out), &[0; 4])?;
+    for (out, zero) in targets.places().into_iter().zip(targets.encoded([0; 4])) {
+        put(&mut view.guest, Va::new(out), &zero)?;
     }
     Ok(Answer::new(answer))
 }
@@ -89,9 +116,9 @@ fn take(mut view: Buffers<'_>, pending: Locking) -> Result<Step<Playback, Lockin
         *view.cursor_locked = true;
     }
     let second_base = if second == 0 { 0 } else { base };
-    for (out, value) in targets.into_iter().zip([clock::Memory(base).address(start), first, second_base, second]) {
+    for (out, value) in targets.places().into_iter().zip(targets.encoded([clock::Memory(base).address(start), first, second_base, second])) {
         if out != 0 {
-            put(&mut view.guest, Va::new(out), &value.to_le_bytes())?;
+            put(&mut view.guest, Va::new(out), &value)?;
         }
     }
     Ok(Step::Done(Answer::new(DS_OK)))
@@ -105,7 +132,7 @@ fn take(mut view: Buffers<'_>, pending: Locking) -> Result<Step<Playback, Lockin
 pub struct Lock;
 
 impl Operation for Lock {
-    type Args = (ComObject, Offset, DataLength, Va, Va, Va, Va, Flags);
+    type Args = (ComObject, Offset, DataLength, WordOut, Va, WordOut, Va, Flags);
     type State<'a> = Buffers<'a>;
     type Ask = Playback;
     type Next = Locking;
@@ -113,11 +140,11 @@ impl Operation for Lock {
     fn start(mut view: Buffers<'_>, (this, offset, bytes, p1, b1, p2, b2, flags): Self::Args) -> Result<Step<Playback, Locking>, Halt> {
         let locked = buffer(view.objects, this.0)?;
         let (size, primary, memory, cursor) = (locked.bytes.get(), locked.primary, locked.memory, locked.write_position(view.now));
-        let targets = [p1, b1, p2, b2].map(Va::get);
+        let targets = Targets { p1, b1, p2, b2 };
         if let Some(device) = primary {
             return lock_primary(&mut view, device, targets, flags.0).map(Step::Done);
         }
-        let outs = lock::outs(targets.map(|out| out != 0));
+        let outs = lock::outs(targets.places().map(|out| out != 0));
         zero(&mut view.guest, targets, outs.zeroed)?;
         let Some(mode) = lock::mode(flags.0).filter(|_| outs.complete) else { return Ok(Step::Done(Answer::new(E_INVALIDARG))) };
         let start = if mode.from_cursor { cursor } else { offset.0 };
@@ -138,10 +165,10 @@ impl Operation for Lock {
 }
 
 /// `zeroed` の立つ出力先に 0 を書く。
-fn zero(guest: &mut Guest<'_>, targets: [u32; 4], zeroed: [bool; 4]) -> Result<(), Halt> {
-    for (out, zeroed) in targets.into_iter().zip(zeroed) {
+fn zero(guest: &mut Guest<'_>, targets: Targets, zeroed: [bool; 4]) -> Result<(), Halt> {
+    for ((out, bytes), zeroed) in targets.places().into_iter().zip(targets.encoded([0; 4])).zip(zeroed) {
         if zeroed {
-            put(guest, Va::new(out), &[0; 4])?;
+            put(guest, Va::new(out), &bytes)?;
         }
     }
     Ok(())

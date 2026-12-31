@@ -120,6 +120,8 @@ crate::word_args! {
     Blend,
     /// 色の値 (COLORREF)。
     Color,
+    /// ExtFloodFill の塗り方の番号。
+    FloodKind,
     /// スクロールバーの種類 (SB_HORZ など)。
     ScrollBar,
     /// プロパティシートのページのハンドル (HPROPSHEETPAGE)。

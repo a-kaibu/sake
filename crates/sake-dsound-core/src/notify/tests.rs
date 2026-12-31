@@ -3,6 +3,7 @@
 use kome::Instant;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+use sake_winapi::portable::{DsNotifiesAt};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
@@ -81,7 +82,7 @@ proptest! {
         let count = DataLength(u32::try_from(table.len()).unwrap());
         let mut locked = false;
         let view = Buffers { guest: Guest::sole(&mut memory), objects: &mut objects, now: Instant::from_nanos(0), cursor_locked: &mut locked };
-        let started = SetNotificationPositions::start(view, (ComObject(NOTIFY), count, Va::new(TABLE))).unwrap();
+        let started = SetNotificationPositions::start(view, (ComObject(NOTIFY), count, DsNotifiesAt::narrow(Va::new(TABLE)))).unwrap();
         let unique: std::collections::BTreeSet<u32> = offsets.iter().copied().collect();
         if unique.len() != offsets.len() || offsets.iter().any(|&offset| offset >= SIZE) {
             prop_assert!(matches!(started, Step::Done(ref answer) if answer.value == E_INVALIDARG));
