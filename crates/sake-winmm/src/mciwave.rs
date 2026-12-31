@@ -8,17 +8,15 @@ mod transport;
 use self::transport::{halt, position};
 pub(super) use self::transport::{play, stop, pause, resume, seek, set_unit, status};
 mod loading;
-use self::loading::Load;
 pub(super) use self::loading::{open, settled, resumed, open_empty, drop_deck};
 mod waits;
-use self::waits::{Waited, finish_waits, wait};
+use self::waits::{finish_waits, wait};
 pub(super) use self::waits::{woken, wait_for_end};
 
 use sake_winmm_core::layout::mci_stream;
 use sake_save::Save;
-use sake_ordered::BTreeMap;
 
-use kome::{Instant, IoId, ThreadId};
+use kome::Instant;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -29,8 +27,8 @@ use sake::win::args::Hwnd;
 use sake::win::{Env, state};
 
 use sake_winmm_core::wave::play::Travel;
-use sake_winmm_core::unit::Unit;
 use sake_winmm_core::wave::deck::{Deck, Media};
+use sake_winmm_core::wave::decks::{self, Waited};
 use super::Winmm;
 use super::mcistring::Talk;
 use super::mcimovie::{MM_MCINOTIFY, Notice};
@@ -71,112 +69,17 @@ pub(super) struct Request {
     pub after: After,
 }
 
-/// WAVE の装置の全て。
-#[derive(Debug, Default, Save)]
-pub(super) struct WaveDecks {
-    /// 装置の番号から装置へ。
-    decks: BTreeMap<u32, Deck>,
-    /// 読んでいるファイル (要求の番号ごと、[`super::READS`])。
-    loads: BTreeMap<IoId, Load>,
-    /// 再生の終わりを待つスレッド。
-    waits: BTreeMap<ThreadId, Waited>,
-}
+/// WAVE の装置の全て。読み込みの要求は [`Request`]。
+pub(super) type WaveDecks = decks::WaveDecks<Request>;
 
-impl WaveDecks {
-    /// 番号 `id` の装置を開いているか。
-    ///
-    /// # 契約
-    /// - 後: 開いていれば真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn open(&self, id: u32) -> bool {
-        self.decks.contains_key(&id)
-    }
-
-    /// 開いている装置の番号。
-    ///
-    /// # 契約
-    /// - 後: 小さい順の番号 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn ids(&self) -> Vec<u32> {
-        self.decks.keys().copied().collect()
-    }
-
-    /// 名前 `name` の装置の番号と、開いたスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: 大文字と小文字を区別せずに名前の合う装置 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn named(&self, name: &str) -> Option<(u32, ThreadId)> {
-        self.decks.iter().find(|(_, deck)| deck.name.eq_ignore_ascii_case(name)).map(|(id, deck)| (*id, deck.owner))
-    }
-
-    /// 番号 `id` の装置を開いたスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: 開いたスレッド @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn owner(&self, id: u32) -> Option<ThreadId> {
-        self.decks.get(&id).map(|deck| deck.owner)
-    }
-
-    /// 番号 `id` の装置の、開いたファイルの完全な名前。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていないか、ファイルの無い装置なら `None`
-    /// - 後: 完全な名前 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn file(&self, id: u32) -> Option<String> {
-        self.decks.get(&id)?.media.as_ref().map(|media| media.full.clone())
-    }
-
-    /// 番号 `id` の装置の時の単位。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: 時の単位 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn unit(&self, id: u32) -> Option<Unit> {
-        self.decks.get(&id).map(|deck| deck.unit)
-    }
-
-    /// 番号 `id` の装置は、ファイルの名前への play が開いたものか。
-    ///
-    /// # 契約
-    /// - 後: 終わるか止めれば閉じる装置なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn auto_opened(&self, id: u32) -> bool {
-        self.decks.get(&id).is_some_and(|deck| deck.once)
-    }
-
-    /// 要求 `io` で WAVE のファイルを読んでいるか。
-    ///
-    /// # 契約
-    /// - 後: 終端したか、まだ読んでいるなら真 @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn loading(&self, io: IoId) -> bool {
-        self.loads.contains_key(&io)
-    }
-
-    /// 待っていたスレッドが終わった読み込み `io` の覚えを捨てる。
-    ///
-    /// # 契約
-    /// - 後: 要求 `io` を覚えていない @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn forget_read(&mut self, io: IoId) {
-        self.loads.remove(&io);
-    }
-
-    /// 終わったスレッド `thread` の再生の終わりの待ちの覚えを捨てる。
-    ///
-    /// # 契約
-    /// - 後: スレッドの待ちが無い @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn forget_wait(&mut self, thread: ThreadId) {
-        self.waits.remove(&thread);
-    }
-
-    /// プロセスの終わりに、開いている音の流れを閉じ、覚えを捨てる。
-    ///
-    /// # 契約
-    /// - 後: 開いている音の流れを一度だけ閉じ、読み込みと待ちの覚えが無い @test(sake::guests mciwave::the_default_host_matches_windows)
-    pub(super) fn release(&mut self, env: &mut Env<'_>) {
-        self.loads.clear();
-        self.waits.clear();
-        for (id, deck) in &mut self.decks {
-            silence(deck, env, *id);
-        }
+/// プロセスの終わりに、開いている音の流れを閉じ、覚えを捨てる。
+///
+/// # 契約
+/// - 後: 開いている音の流れを一度だけ閉じ、読み込みと待ちの覚えが無い @test(sake::guests mciwave::the_default_host_matches_windows)
+pub(super) fn release(table: &mut WaveDecks, env: &mut Env<'_>) {
+    table.forget_all();
+    for (id, deck) in table.decks_mut() {
+        silence(deck, env, id);
     }
 }
 
@@ -207,7 +110,7 @@ fn silence(deck: &mut Deck, env: &mut Env<'_>, id: u32) {
 /// - 失敗: 変えうる ctx — 借りるだけで何も書かない
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<&mut Deck, End>)]
 fn deck<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, id: u32) -> Result<&'c mut Deck, End> {
-    ctx.dll_mut().decks.decks.get_mut(&id).ok_or(state("WAVE の装置が無い"))
+    ctx.dll_mut().decks.get_mut(id).ok_or(state("WAVE の装置が無い"))
 }
 
 /// 番号 `id` の装置を今まで進める: 鳴った音をホストへ渡し、終わりなら止めて知らせる。
@@ -244,7 +147,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Option<Instant>, End
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 fn quiet(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
     let (winmm, _, env) = ctx.parts();
-    let deck = winmm.decks.decks.get_mut(&id).ok_or(state("WAVE の装置が無い"))?;
+    let deck = winmm.decks.get_mut(id).ok_or(state("WAVE の装置が無い"))?;
     silence(deck, env, id);
     Ok(())
 }
