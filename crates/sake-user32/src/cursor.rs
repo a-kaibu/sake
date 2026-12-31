@@ -31,7 +31,7 @@ pub(super) fn creating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Creating<'a> {
 fn choosing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Choosing<'a> {
     let thread = ctx.thread();
     let user = ctx.dll_mut();
-    Choosing { cursors: &mut user.cursors, classes: &user.local.classes, shared: super::icons::shared_cursors(), thread }
+    Choosing { cursors: &mut user.cursors, classes: &user.local.classes, shared: super::icons::shared_icons_and_cursors().cursors, thread }
 }
 
 /// ShowCursor の変える、呼んだスレッドの表示の数。

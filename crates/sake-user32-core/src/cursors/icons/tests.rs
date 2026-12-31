@@ -77,6 +77,15 @@ proptest! {
         prop_assert!(copied(Standing::Held, None).is_err());
     }
 
+    /// 共有のカーソルは共有のアイコンの後に並ぶ。
+    #[test]
+    fn the_shared_icons_come_before_the_cursors(icons in 0_u32..8, cursors in 0_u32..8) {
+        let handles = (0..icons).map(|_| false).chain((0..cursors).map(|_| true));
+        let first = SHARED.icons.first;
+        let want = SharedHandles { icons: SharedCursors { first, count: icons }, cursors: SharedCursors { first: first.wrapping_add(icons.wrapping_mul(2)), count: cursors } };
+        prop_assert_eq!(SharedHandles::after(Hcursor(first), handles), want);
+    }
+
     /// CreateIcon の大きさ: 負の高さは拒み、正の大きさはそのまま作る。
     #[test]
     fn a_size_is_made_only_when_both_sides_are_positive(width in -4_i32..4, height in -4_i32..4) {

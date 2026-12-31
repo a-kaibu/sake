@@ -35,17 +35,6 @@ pub struct SharedCursors {
 }
 
 impl SharedCursors {
-    /// `first` から一つおきに並ぶ共有のハンドル `handles` (カーソルなら真。アイコンが全て先) の、カーソルの並び。
-    ///
-    /// # 契約
-    /// - 後: 最初のハンドルは `first` のアイコンの数だけ先で、個数はカーソルの数 @test(the_cursors_follow_the_icons)
-    #[must_use]
-    pub fn after(first: Hcursor, handles: impl Iterator<Item = bool>) -> SharedCursors {
-        handles.fold(SharedCursors { first: first.0, count: 0 }, |shared, cursor| {
-            if cursor { SharedCursors { count: shared.count.saturating_add(1), ..shared } } else { SharedCursors { first: shared.first.saturating_add(2), ..shared } }
-        })
-    }
-
     /// `handle` が並びのハンドルか。
     ///
     /// # 契約

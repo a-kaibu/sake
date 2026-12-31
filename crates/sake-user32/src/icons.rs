@@ -14,7 +14,6 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use super::Encoding;
 use super::cursor::{ARROW, Hcursor};
-use sake_user32_core::cursors::calls::SharedCursors;
 use sake_user32_core::cursors::icons::{self, Iconing, SharedHandles};
 pub(super) use sake_user32_core::cursors::icons::{Copied, Standing};
 use sake::end::End;
@@ -111,21 +110,12 @@ pub(super) fn system_cursor(id: u32) -> u32 {
     handle_of(Kind::Cursor, id).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
 
-/// LoadCursorA(NULL, ..) の返す共有のハンドルの並び (アイコンの共有のハンドルの後に続く)。
-///
-/// # 契約
-/// - 後: 共有のカーソルのハンドルの並び @test(sake::translated guest::icons::the_translated_run_matches_windows)
-pub(super) fn shared_cursors() -> SharedCursors {
-    SharedCursors::after(Hcursor(FIRST_SHARED), shared_handles().into_iter().map(|(kind, _)| kind == Kind::Cursor))
-}
-
 /// LoadIconA(NULL, ..) と LoadCursorA(NULL, ..) の返す共有のハンドルの並び。
 ///
 /// # 契約
 /// - 後: アイコンの並びの後にカーソルの並び @test(sake::translated guest::icons::the_translated_run_matches_windows)
-fn shared_icons_and_cursors() -> SharedHandles {
-    let icons = shared_handles().into_iter().filter(|(kind, _)| *kind == Kind::Icon).map(|_| true);
-    SharedHandles { icons: SharedCursors::after(Hcursor(FIRST_SHARED), icons), cursors: shared_cursors() }
+pub(super) fn shared_icons_and_cursors() -> SharedHandles {
+    SharedHandles::after(Hcursor(FIRST_SHARED), shared_handles().into_iter().map(|(kind, _)| kind == Kind::Cursor))
 }
 
 /// 共有のハンドルの種類。
