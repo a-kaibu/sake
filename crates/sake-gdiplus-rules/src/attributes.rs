@@ -94,12 +94,22 @@ pub struct Attributes {
     bitmap_set: bool,
     /// 絵の外の画素の拾い方 (種類ごとではない)。
     pub wrap: Option<Wrap>,
-    /// 筆とペンと文字の種類の指定。絵を描くのには使わないが、絵の筆の画素の並びを変える。
-    others: [Adjust; 3],
+    /// 筆の種類の指定。これとペンと文字の指定は、絵を描くのには使わないが、絵の筆の画素の並びを変える。
+    brush: Adjust,
+    /// ペンの種類の指定。
+    pen: Adjust,
+    /// 文字の種類の指定。
+    text: Adjust,
 }
 
-/// 筆・ペン・文字の種類 (`ColorAdjustType` の 2 から 4) の最初の番号。
-const FIRST_OTHER_TYPE: u32 = 2;
+/// 筆の種類 (`ColorAdjustTypeBrush`)。
+const BRUSH_TYPE: u32 = 2;
+
+/// ペンの種類 (`ColorAdjustTypePen`)。
+const PEN_TYPE: u32 = 3;
+
+/// 文字の種類 (`ColorAdjustTypeText`)。
+const TEXT_TYPE: u32 = 4;
 
 /// `WrapModeClamp`。
 const CLAMP_MODE: u32 = 4;
@@ -142,7 +152,7 @@ impl Attributes {
     #[must_use]
     pub fn textured(&self) -> Option<Textured> {
         let wrap = self.wrap.map(|wrap| wrap.mode).absent(Absent::Omitted, CLAMP_MODE);
-        let converted = [self.default, self.bitmap].iter().chain(&self.others).any(|held| !Adjust { wrap: None, ..*held }.is_empty());
+        let converted = [self.default, self.bitmap, self.brush, self.pen, self.text].iter().any(|held| !Adjust { wrap: None, ..*held }.is_empty());
         (wrap <= CLAMP_MODE).then_some(Textured { wrap, converted, adjust: self.for_bitmap() })
     }
 
@@ -151,10 +161,10 @@ impl Attributes {
         let held = match kind {
             DEFAULT_TYPE => &mut self.default,
             BITMAP_TYPE => &mut self.bitmap,
-            _ => match kind.checked_sub(FIRST_OTHER_TYPE).and_then(|at| usize::try_from(at).ok()).and_then(|at| self.others.get_mut(at)) {
-                Some(held) => held,
-                None => return,
-            },
+            BRUSH_TYPE => &mut self.brush,
+            PEN_TYPE => &mut self.pen,
+            TEXT_TYPE => &mut self.text,
+            _ => return,
         };
         match change {
             Change::Matrix(matrix) => held.matrix = matrix,
