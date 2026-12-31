@@ -22,6 +22,7 @@ mod dc;
 pub mod artwork;
 mod canvas;
 mod dcattr;
+mod enumerating;
 mod deletion;
 mod family;
 pub mod display;
@@ -136,8 +137,6 @@ pub enum Object {
 pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     handles: Handles,
-    /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
@@ -244,7 +243,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -674,7 +673,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &text::widths::APIS,
     &text::extents::APIS,
     &text::tables::APIS,
-    &text::fontlist::APIS,
+    &enumerating::APIS,
     &text::outlinetm::APIS,
     &text::glyphform::APIS,
     &text::fontfile::APIS,

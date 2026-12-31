@@ -8,6 +8,7 @@ use sake_core::end::Broken;
 use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Slot};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::{Home, Mark};
@@ -37,7 +38,7 @@ pub struct Job {
     /// 書く流れ。
     stream: Va,
     /// CoMarshalInterThreadInterfaceInStream の出力先。
-    out: Option<Va>,
+    out: Option<WordOut>,
     /// 持つアパートメント。
     home: Home,
 }
@@ -63,7 +64,7 @@ enum Purpose {
         /// 求める IID の番地。
         iid: Va,
         /// 出力先。
-        out: Va,
+        out: WordOut,
         /// 読んだ流れを放すか。
         release: bool,
     },
@@ -106,7 +107,7 @@ pub enum Next {
         /// 作った流れ。
         stream: Va,
         /// 流れの出力先。
-        out: Va,
+        out: WordOut,
         /// 余った参照。
         spare: Vec<u32>,
     },

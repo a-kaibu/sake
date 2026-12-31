@@ -4,13 +4,24 @@ use crate::cases::DdrawCase;
 use crate::faces::DrawVersion;
 use crate::held::Device;
 use crate::objects::{Kind, Table};
-use sake_winapi::step::Halt;
+use sake_winapi::args::ComObject;
+use sake_winapi::step::{Answer, Halt};
 
 pub mod abilities;
 pub mod calls;
 pub mod mode;
 #[cfg(test)]
 mod tests;
+
+/// IDirectDraw4・7::RestoreAllSurfaces。システムメモリとビデオメモリの面は、表示の形式が変わらない限り失われないので DD_OK。
+///
+/// # Errors
+///
+/// DirectDraw でなければ扱わない使い方。
+pub fn restore_all_surfaces(state: crate::borrow::Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    state.table.directdraw(this.0)?;
+    Ok(Answer::new(crate::codes::DD_OK))
+}
 
 impl Table {
     /// DirectDraw のインターフェイス `this` の本体。

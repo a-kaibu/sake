@@ -138,6 +138,8 @@ pub struct Shown {
     pub end: usize,
     /// 幅。
     pub width: i64,
+    /// 描くときに寄せる幅。点を置く行は、折り返しの段落の元の幅を含まない、残した字と点の幅。
+    pub drawn: i64,
     /// 削った所に点を置くか。
     pub dotted: bool,
 }
@@ -277,19 +279,20 @@ pub fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), U
         let Some(paragraph) = paragraphs.get(line.paragraph) else { continue };
         let more = row.saturating_add(1) == rows && rows < lines.len();
         let natural = paragraph.width(line.start, line.end, asked.trailing);
-        let (end, width) = if asked.trimming == Trimming::None || (asked.wraps && !more) {
-            (line.end, natural)
+        let (end, width, trimmed) = if asked.trimming == Trimming::None || (asked.wraps && !more) {
+            (line.end, natural, natural)
         } else if asked.wraps && row > 0 && asked.trimming == Trimming::EllipsisPath {
             return Err(Untold::Path);
         } else if asked.wraps {
             let (end, width) = paragraph.trim(line.start, true)?;
-            (end, if asked.trimming == Trimming::EllipsisPath { width } else { width.max(natural) })
+            (end, if asked.trimming == Trimming::EllipsisPath { width } else { width.max(natural) }, width)
         } else {
-            paragraph.trim(line.start, false)?
+            paragraph.trim(line.start, false).map(|(end, width)| (end, width, width))?
         };
         let start = paragraph.first.saturating_add(line.start);
         let dotted = least.is_some() && (end, width) != (line.end, natural);
-        shown.push(Shown { start, end: paragraph.first.saturating_add(end), width, dotted });
+        let drawn = if dotted { trimmed } else { width };
+        shown.push(Shown { start, end: paragraph.first.saturating_add(end), width, drawn, dotted });
         fit.width = fit.width.max(width);
         fit.letters = fit.letters.saturating_add(end.saturating_sub(line.start));
     }

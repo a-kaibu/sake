@@ -3,9 +3,9 @@ use sake_winapi::word::Word;
 
 use super::{Asked, Folder, Lookups, Shown, Told};
 
-/// 番号のあるフォルダーと LocalLow。
+/// 番号のあるフォルダーと、番号の無い LocalLow と保存したゲームとダウンロード。
 fn folders() -> impl Strategy<Value = Folder> {
-    (0..64u32).prop_map(|number| Folder::of_csidl(number).unwrap_or(Folder::LocalLow))
+    prop_oneof![Just(Folder::LocalLow), Just(Folder::SavedGames), Just(Folder::Downloads), (0..64u32).prop_map(|number| Folder::of_csidl(number).unwrap_or(Folder::LocalLow))]
 }
 
 proptest! {
@@ -28,6 +28,7 @@ proptest! {
 
     #[test]
     fn only_the_first_current_question_succeeds(folder in folders(), other in folders(), names in any::<bool>()) {
+        prop_assert!(!folder.nested() || Lookups::default().after(folder, Asked::Current) == Told::NoToken);
         let mut lookups = Lookups::default();
         if names {
             lookups.names_compared();
@@ -37,6 +38,27 @@ proptest! {
         prop_assert_eq!(lookups.after(other, Asked::Create), Told::AlreadyExists);
         lookups.shown(Shown::Localized);
         prop_assert_eq!(lookups.after(other, Asked::Current), Told::NoToken);
+    }
+
+    #[test]
+    fn only_startup_differs_by_default(folder in folders(), wide in any::<bool>()) {
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let (current, default) = (folder.path(word), folder.default_path(word));
+        prop_assert!(current.eq_ignore_ascii_case(&default));
+        prop_assert_eq!(current != default, matches!(folder, Folder::Startup | Folder::CommonStartup));
+    }
+
+    #[test]
+    fn an_item_list_marks_documents(folder in folders()) {
+        let mut lookups = Lookups::default();
+        lookups.listed();
+        let expected = if folder.group() == Folder::Documents.group() || folder.nested() { Told::NoToken } else { Told::Success };
+        prop_assert_eq!(lookups.after(folder, Asked::Current), expected);
+    }
+
+    #[test]
+    fn virtual_folders_have_no_path(number in any::<u32>()) {
+        prop_assert!(Folder::virtual_items(number).is_none() || Folder::of_csidl(number).is_none());
     }
 
     #[test]

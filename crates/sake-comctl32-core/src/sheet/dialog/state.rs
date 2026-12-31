@@ -20,6 +20,10 @@ pub struct Sheet {
     pub list: u32,
     /// ページの数。
     pub pages: u32,
+    /// 始めのページの番号 (nStartPage)。
+    pub start: u32,
+    /// 全てのページのひな形の大きい方の cx と cy (ダイアログの単位の 4 バイト)。始めのページと同じなら 0。
+    pub larger: u32,
     /// PropertySheetW で開いたか。
     pub wide: bool,
 }

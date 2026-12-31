@@ -3,7 +3,7 @@
 
 mod codes;
 mod guest;
-pub(super) use codes::{DD_OK, E_NOTIMPL, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_SURFACEBUSY, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND, CO_E_NOTINITIALIZED};
+pub(super) use codes::{DD_OK, E_NOTIMPL, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_SURFACEBUSY, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND};
 pub(super) use guest::{read_in, read_words, write_out, read_rect};
 
 use sake::win::args::{ComObject, Flags};
@@ -23,14 +23,14 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, state};
 
 use super::vtables::IDIRECTDRAWCLIPPER;
-use super::query::surface_from_dc;
+use super::surface::surfaces;
 
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 4] = [
     api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
-    api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
+    api!(Ddraw, "GetSurfaceFromDC", narrow step(surfaces) sake_ddraw_core::hosted::SurfaceFromDc),
 ];
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
@@ -51,36 +51,10 @@ pub(super) fn body<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result
     Ok(device)
 }
 
-/// [`body`] を書き換えられる形で返す。
-pub(super) fn body_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
-    let core = core_of(ddraw, this);
-    let Kind::Device(device) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(device)
-}
-
 /// その DirectDraw の本体の状態。
 pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
     let device = body(ddraw, api, this)?;
     // Initialize の前に何を返すか測った方法は、[`not_initialized`] で先に答える。
-    if device.pending {
-        return Err(unsupported(api, DdrawCase::Uninitialized));
-    }
-    Ok(device)
-}
-
-/// CoCreateInstance で作って、Initialize をまだ呼んでいない DirectDraw かクリッパか。
-pub(super) fn not_initialized(ddraw: &Ddraw, this: u32) -> bool {
-    match ddraw.objects.get(&core_of(ddraw, this)).map(|object| &object.kind) {
-        Some(Kind::Device(device)) => device.pending,
-        Some(Kind::Clipper(clipper)) => clipper.pending,
-        Some(_) | None => false,
-    }
-}
-
-/// その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device, End>)]
-pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
-    let device = body_mut(ddraw, api, this)?;
     if device.pending {
         return Err(unsupported(api, DdrawCase::Uninitialized));
     }
@@ -107,24 +81,6 @@ pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Palette, End> {
     let Kind::Palette(palette) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(palette)
-}
-
-/// そのクリッパの状態を書き換えられる形で返す (自らは変えない)。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Clipper, End>)]
-pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
-    let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    if clipper.pending {
-        return Err(unsupported(api, DdrawCase::Uninitialized));
-    }
-    Ok(clipper)
-}
-
-/// 面は失われないので DD_OK。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    device(ctx.dll(), "IDirectDraw7::RestoreAllSurfaces", this.0)?;
-    // システムメモリとビデオメモリの面は、表示の形式が変わらない限り失われない。
-    Ok(Reply::Return(DD_OK))
 }
 
 /// DirectDrawCreateClipper が作らずに返す答え。
@@ -169,4 +125,3 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
-

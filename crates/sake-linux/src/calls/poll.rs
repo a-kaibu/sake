@@ -19,9 +19,10 @@ use crate::input::{Arrival, Input, Span};
 use crate::mman::{Failure, Waits};
 
 mod seen;
+mod select;
 
 pub(super) use self::seen::happened;
-use self::seen::{READABLE, Seen, Watched};
+use self::seen::{Asking, READABLE, Seen, Watched};
 
 /// pollfd のバイト数。
 const RECORD: u64 = 8;
@@ -155,30 +156,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_in(at, &mut table)? < table.len() {
             return Err(Errno::BadAddress.into());
         }
-        let mut watched = Vec::with_capacity(host_len(count));
-        // (標準入力を見張る epoll の場所。届けば、様子を見直す)
-        let mut fed = Vec::new();
-        for &[d0, d1, d2, d3, e0, e1, _, _] in table.as_chunks::<8>().0 {
-            let fd = i32::from_le_bytes([d0, d1, d2, d3]);
-            if self.disk.files.is_epoll(fd) == Ok(true) && self.hear_for(fd)? {
-                fed.push((watched.len(), fd));
-            }
-            watched.push(Watched { seen: self.seen(fd)?, events: u16::from_le_bytes([e0, e1]) });
-        }
-        // (その epoll が何も知らせないうちは、標準入力を読むのを待つのと同じ)
-        let waiting = fed.iter().any(|&(at, _)| watched.get(at).is_some_and(|each| each.seen.returned(each.events, Arrival::Nothing) == 0));
-        if waiting && self.disk.fed.bits() == 0 {
-            watched.push(Watched { seen: Seen::Input, events: READABLE });
-        }
-        let arrival = self.wait_for(&watched, wait)?;
-        watched.truncate(host_len(count));
-        for (at, fd) in fed {
-            self.hear_for(fd)?;
-            let seen = self.seen(fd)?;
-            if let Some(each) = watched.get_mut(at) {
-                each.seen = seen;
-            }
-        }
+        let asking: Vec<Asking> = table.as_chunks::<8>().0.iter().map(|&[d0, d1, d2, d3, e0, e1, _, _]| Asking { fd: i32::from_le_bytes([d0, d1, d2, d3]), events: u16::from_le_bytes([e0, e1]), selected: None }).collect();
+        let (watched, arrival) = self.await_any(&asking, wait)?;
         let mut happened = 0u64;
         let mut field = at.wrapping_add(RETURNED);
         for each in watched {
@@ -190,6 +169,39 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             field = field.wrapping_add(RECORD);
         }
         Ok(happened)
+    }
+
+    /// `asking` の記述子のどれかに何かが起きるか、`wait` の時が過ぎるまで待つ。答えは `asking` の順の様子と、標準入力の様子。
+    ///
+    /// # 契約
+    /// - 拒む: [`Service::wait_for`] が断ればその理由
+    /// - 後: 標準入力を見張る epoll は、待った後の様子を見直す @test(polling_matches_linux) @test(select_waits_like_linux)
+    /// - 失敗: 変えうる self.host, self.input — 待った後で断る
+    fn await_any(&mut self, asking: &[Asking], wait: Wait) -> Result<(Vec<Watched>, Arrival), Failure> {
+        let mut watched = Vec::with_capacity(asking.len());
+        // (標準入力を見張る epoll の場所。届けば、様子を見直す)
+        let mut fed = Vec::new();
+        for &Asking { fd, events, selected } in asking {
+            if self.disk.files.is_epoll(fd) == Ok(true) && self.hear_for(fd)? {
+                fed.push((watched.len(), fd));
+            }
+            watched.push(Watched { seen: self.seen(fd)?, events, selected });
+        }
+        // (その epoll が何も知らせないうちは、標準入力を読むのを待つのと同じ)
+        let waiting = fed.iter().any(|&(at, _)| watched.get(at).is_some_and(|each| !each.woken(Arrival::Nothing)));
+        if waiting && self.disk.fed.bits() == 0 {
+            watched.push(Watched { seen: Seen::Input, events: READABLE, selected: None });
+        }
+        let arrival = self.wait_for(&watched, wait)?;
+        watched.truncate(asking.len());
+        for (at, fd) in fed {
+            self.hear_for(fd)?;
+            let seen = self.seen(fd)?;
+            if let Some(each) = watched.get_mut(at) {
+                each.seen = seen;
+            }
+        }
+        Ok((watched, arrival))
     }
 
     /// 開いたものを指す記述子の、今の様子。
@@ -236,7 +248,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 wanted |= each.events & READABLE != 0;
             }
         }
-        let ready = watched.iter().any(|each| each.seen.returned(each.events, Arrival::Nothing) != 0);
+        let ready = watched.iter().any(|each| each.woken(Arrival::Nothing));
         let (limit, until) = match wait {
             Wait::Not => (Some(NOW), None),
             Wait::Until(_) | Wait::Forever if ready => (Some(NOW), None),
@@ -254,7 +266,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if arrival == Arrival::Bytes && limit != Some(NOW) && !wanted {
             return Err(Failure::Unsupported(Case::EndlessPoll));
         }
-        let happened = watched.iter().any(|each| each.seen.returned(each.events, arrival) != 0);
+        let happened = watched.iter().any(|each| each.woken(arrival));
         if patient {
             let over = until.is_some_and(|until| self.host.now() >= until);
             return if happened || over { Ok(arrival) } else { Err(Failure::Waits(Waits { until, input: watches, ..forever })) };

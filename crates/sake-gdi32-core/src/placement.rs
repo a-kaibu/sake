@@ -28,6 +28,15 @@ pub enum Position {
         /// 着いてから写像を変えたか。
         remapped: bool,
     },
+    /// `PT_CLOSEFIGURE` で終えた `PolyDraw` の後。論理の位置は最後の点のまま、装置の点は閉じた輪郭の始まり (guest/polydraw.golden)。
+    Closed {
+        /// 最後の点。
+        logical: [i32; 2],
+        /// 28.4 の装置の、閉じた輪郭の始まり。
+        at: Spot,
+        /// 着いてから写像を変えたか。
+        remapped: bool,
+    },
 }
 
 /// DC の写像とペンの位置。
@@ -46,6 +55,18 @@ pub enum Start {
     Logical([i32; 2]),
     /// 28.4 の装置の点。
     Device(Spot),
+    /// 閉じた `PolyDraw` の後: 1 画素の実線の `LineTo` は `logical` から、他は装置の点 `at` から引く。
+    Closed {
+        /// 閉じた輪郭の始まりの装置の点。
+        at: Spot,
+        /// 最後の点。
+        logical: [i32; 2],
+    },
+}
+
+/// 1/16 画素の点 `at` を画素の数 `by` だけずらす。
+fn shifted((x, y): Spot, by: sake_raster::geom::Point<i32>) -> Spot {
+    (x.saturating_add(i64::from(by.x).saturating_mul(16)), y.saturating_add(i64::from(by.y).saturating_mul(16)))
 }
 
 impl Placement {
@@ -65,7 +86,7 @@ impl Placement {
     #[must_use]
     pub fn logical(&self) -> [i32; 2] {
         match self.position {
-            Position::Logical(logical) | Position::Landed { logical: Some(logical), .. } => logical,
+            Position::Logical(logical) | Position::Landed { logical: Some(logical), .. } | Position::Closed { logical, .. } => logical,
             Position::Landed { at: (x, y), logical: None, .. } => {
                 let (x, y) = (floor_div(x, 16), floor_div(y, 16));
                 // 原点を動かすだけの写像では、単精度に入らない大きい点もそのまま戻る (guest/anglearc.golden の below)。
@@ -98,7 +119,10 @@ impl Placement {
     #[must_use]
     pub fn start(&self) -> Start {
         match self.position {
-            Position::Logical(logical) | Position::Landed { logical: Some(logical), remapped: true, .. } => Start::Logical(logical),
+            Position::Logical(logical) | Position::Landed { logical: Some(logical), remapped: true, .. } | Position::Closed { logical, remapped: true, .. } => {
+                Start::Logical(logical)
+            }
+            Position::Closed { logical, at, remapped: false } => Start::Closed { at, logical },
             Position::Landed { at: (x, y), logical: None, remapped: true } => Start::Logical([i32::clamped(x), i32::clamped(y)]),
             Position::Landed { at, remapped: false, .. } => Start::Device(at),
         }
@@ -111,9 +135,11 @@ impl Placement {
     #[must_use]
     pub fn displaced(mut self, by: sake_raster::geom::Point<i32>) -> Placement {
         self.map = self.map.displaced(by);
-        if let Position::Landed { at: (x, y), .. } = &mut self.position {
-            *x = x.saturating_add(i64::from(by.x).saturating_mul(16));
-            *y = y.saturating_add(i64::from(by.y).saturating_mul(16));
+        if let Position::Landed { at, .. } = &mut self.position {
+            *at = shifted(*at, by);
+        }
+        if let Position::Closed { at, .. } = &mut self.position {
+            *at = shifted(*at, by);
         }
         self
     }
@@ -126,6 +152,20 @@ impl Placement {
     /// 弧の終わりの装置の点へ位置を移す。
     pub const fn land(&mut self, at: Spot) {
         self.position = Position::Landed { at, logical: None, remapped: false };
+    }
+
+    /// 閉じて終えた `PolyDraw` の位置へ移す: 論理の位置は `logical`、装置の点は `at`。
+    pub const fn close_at(&mut self, logical: [i32; 2], at: Spot) {
+        self.position = Position::Closed { logical, at, remapped: false };
+    }
+
+    /// 閉じて終えた `PolyDraw` の後で写像を変えたか。弧がどこから引くかは測っていない。
+    ///
+    /// # 契約
+    /// - 後: [`Placement::close_at`] の後で写し方を変えたときだけ真 @test(a_remap_after_a_closed_figure_is_told_apart)
+    #[must_use]
+    pub const fn closed_then_remapped(&self) -> bool {
+        matches!(self.position, Position::Closed { remapped: true, .. })
     }
 
     /// 写像を `change` で変える。答えは `change` の答えと、写し方が変わったか。
@@ -141,6 +181,9 @@ impl Placement {
         let answer = change(&mut self.map);
         let turned = settled(self.map) != before;
         if let Position::Landed { remapped, .. } = &mut self.position {
+            *remapped |= turned;
+        }
+        if let Position::Closed { remapped, .. } = &mut self.position {
             *remapped |= turned;
         }
         (answer, turned)

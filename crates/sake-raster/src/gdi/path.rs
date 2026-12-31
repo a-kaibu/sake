@@ -45,6 +45,11 @@ impl Recording {
         }
     }
 
+    /// 次の線に新しい輪郭を始めさせる。
+    pub const fn lift(&mut self) {
+        self.lifted = true;
+    }
+
     /// 最後の輪郭を閉じる (CloseFigure)。輪郭が無ければ何もしない。
     ///
     /// # 契約
@@ -200,7 +205,7 @@ impl Bracket {
     /// - 後: 輪郭は増えない @test(a_moved_position_starts_a_figure)
     pub const fn lift(&mut self) {
         if let Bracket::Open(recording) = self {
-            recording.lifted = true;
+            recording.lift();
         }
     }
 

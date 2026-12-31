@@ -263,3 +263,28 @@ proptest! {
     }
 }
 
+
+proptest! {
+    /// 測った装置の能力は 236 バイトを書き、ほかの装置は止まる。
+    #[test]
+    fn the_caps_are_written_for_measured_devices(rasterizer in rasterizers()) {
+        let mut held = devices(rasterizer, false);
+        let mut bytes = memory();
+        let answered = run(&mut held, &mut bytes, |state| super::get_device_caps(state, (THIS, OUT)));
+        let measured = matches!(rasterizer, Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal);
+        prop_assert_eq!(answered.is_ok(), measured);
+    }
+
+    /// 古い装置の状態は置いた値が残り、番号 0 は E_INVALIDARG。
+    #[test]
+    fn an_early_state_is_kept(index in 2_u32..136, value in any::<u32>()) {
+        let mut held = devices(Rasterizer::Rgb, true);
+        let mut bytes = memory();
+        let set = run(&mut held, &mut bytes, |state| early_calls::set_render_state_early(state, (THIS, ValueType(index), Number(value))));
+        prop_assert_eq!(set.map(|answer| answer.value).ok(), Some(DD_OK));
+        let kept = held.any_device7(THIS.0).map(|device| device.states.get(usize::try_from(index).unwrap_or(0)).copied()).ok().flatten();
+        prop_assert_eq!(kept, Some(value));
+        let none = run(&mut held, &mut bytes, |state| early_calls::set_render_state_early(state, (THIS, ValueType(0), Number(value))));
+        prop_assert_eq!(none.map(|answer| answer.value).ok(), Some(E_INVALIDARG));
+    }
+}

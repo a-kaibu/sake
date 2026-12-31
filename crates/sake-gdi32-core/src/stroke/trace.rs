@@ -19,7 +19,7 @@ use crate::surface::Area;
 use crate::tools::Brush;
 
 /// R2_COPYPEN の番号。
-const COPY_PEN: u32 = 13;
+pub(super) const COPY_PEN: u32 = 13;
 
 /// 輪郭をなぞるペン。
 #[derive(Clone, Debug)]
