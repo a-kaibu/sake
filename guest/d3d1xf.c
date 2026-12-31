@@ -259,6 +259,7 @@ static void shining(void) {
     given[4] = bits_of(0.75f);
     given[5] = bits_of(1.0f);
     given[11] = bits_of(1.0f);
+    given[19] = 1;
     say("light", (*(const DIRECT3DVTBL *const *)root3d)->create_light(root3d, &light, NULL));
     say("set", ON(LIGHT, light, set_light)(light, given));
     end_line();
@@ -300,6 +301,144 @@ static void lights(void) {
     end_line();
 }
 
+/* 光の向きと種類を変え、鏡面の描画の状態を変える。 */
+static void more_lights(void) {
+    DWORD given[20];
+    DWORD start;
+    DWORD i;
+    DWORD specular;
+    say("add light", VIEW(add_light)(view, light));
+    end_line();
+    for (specular = 0; specular < 2; specular++) {
+        word("specular", specular);
+        end_line();
+        begin("lit at angle");
+        facing(-0.75f, 0.75f, 0.5f);
+        facing(0.75f, 0.5f, 0.5f);
+        facing(-0.5f, -0.75f, 0.5f);
+        start = at;
+        state(8, 29, specular);
+        matrices();
+        state(7, 2, 0x00204060u);
+        state(7, 1, surface_handle);
+        process(0, 0, 0, 3);
+        triangle_of(0);
+        finish(3, start);
+        run("run", 1);
+    }
+    for (i = 0; i < 20; i++) {
+        given[i] = 0;
+    }
+    given[0] = 80;
+    given[1] = 1;
+    given[2] = bits_of(1.0f);
+    given[3] = bits_of(1.0f);
+    given[4] = bits_of(1.0f);
+    given[8] = bits_of(-0.25f);
+    given[12] = bits_of(100.0f);
+    given[15] = bits_of(1.0f);
+    given[19] = 1;
+    say("point", ON(LIGHT, light, set_light)(light, given));
+    end_line();
+    lit("lit point", 2, surface_handle, 0x00204060u);
+    say("delete light", VIEW(delete_light)(view, light));
+    end_line();
+}
+
+static void set_status(DWORD flags, DWORD status) {
+    instruction(14, 24, 1);
+    push_dword(flags);
+    push_dword(status);
+    push_dword(0x100);
+    push_dword(0x100);
+    push_dword(0);
+    push_dword(0);
+}
+
+/* 状態を戻してから小さな三角形を作り、実行の旗ごとの dsStatus を見る。 */
+static void small_one(const char *name, DWORD op, DWORD flags, DWORD reset) {
+    DWORD start;
+    begin(name);
+    unlit(-0.25f, 0.25f, 0.5f, 0xffff0000u);
+    unlit(0.25f, 0.125f, 0.5f, 0xff00ff00u);
+    unlit(-0.125f, -0.25f, 0.5f, 0xff0000ffu);
+    start = at;
+    if (reset != 0) {
+        set_status(reset, 0);
+    }
+    matrices();
+    process(op, 0, 0, 3);
+    triangle_of(0);
+    finish(3, start);
+    run("run", flags);
+}
+
+static void statuses(void) {
+    matrix(world, 1.0f, 0.0f, 0.0f, 0.0f);
+    small_one("reset status", 1, 1, 1);
+    small_one("reset extents", 1, 1, 2);
+    small_one("reset both", 1, 1, 3);
+    small_one("reset both, update extents", 9, 1, 3);
+    small_one("reset both, unclipped", 1, 2, 3);
+    small_one("no reset", 1, 1, 0);
+}
+
+/* 分岐: 状態が 0 の時と違う時に、一つ目の三角形を飛ばす。 */
+static void branched(const char *name, DWORD mask, DWORD value, DWORD negate, DWORD offset) {
+    DWORD start;
+    begin(name);
+    unlit(-0.75f, 0.75f, 0.5f, 0xffff0000u);
+    unlit(0.0f, 0.75f, 0.5f, 0xff00ff00u);
+    unlit(-0.75f, 0.0f, 0.5f, 0xff0000ffu);
+    unlit(0.0f, 0.0f, 0.5f, 0xffffff00u);
+    unlit(0.75f, 0.0f, 0.5f, 0xff00ffffu);
+    unlit(0.0f, -0.75f, 0.5f, 0xffff00ffu);
+    start = at;
+    set_status(3, 0);
+    matrices();
+    process(1, 0, 0, 6);
+    instruction(12, 16, 1);
+    push_dword(mask);
+    push_dword(value);
+    push_dword(negate);
+    push_dword(offset);
+    triangle_of(0);
+    triangle_of(3);
+    finish(6, start);
+    run("run", 1);
+}
+
+static void branches(void) {
+    branched("branch over one", 0, 0, 0, 32);
+    branched("branch negated", 0, 0, 1, 32);
+    branched("branch mask not met", 0x01000000u, 0, 0, 32);
+    branched("branch mask met", 0x01000000u, 0x01000000u, 0, 32);
+    branched("branch zero offset", 0, 0, 0, 0);
+}
+
+/* MATRIXLOAD だけを置くか、三角形の後に置く。 */
+static void loads(void) {
+    DWORD start;
+    matrix(world, 1.0f, 0.0f, 0.0f, 0.0f);
+    begin("load alone");
+    start = at;
+    state(4, built, world);
+    finish(0, start);
+    run("run", 1);
+    matrix_back("loaded alone", built);
+    begin("load after triangle");
+    unlit(-0.75f, 0.75f, 0.5f, 0xffff0000u);
+    unlit(0.75f, 0.5f, 0.5f, 0xff00ff00u);
+    unlit(-0.5f, -0.75f, 0.5f, 0xff0000ffu);
+    start = at;
+    matrices();
+    process(1, 0, 0, 3);
+    triangle_of(0);
+    state(4, built, world);
+    finish(3, start);
+    run("run", 1);
+}
+
 static void buffers(void) {
     DWORD desc[5] = {20, 1, 0, 1024, 0};
     say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
@@ -314,6 +453,10 @@ static void buffers(void) {
     loaded();
     halves();
     lights();
+    more_lights();
+    statuses();
+    loads();
+    branches();
     say("release", (HRESULT)release(buffer));
     end_line();
 }
