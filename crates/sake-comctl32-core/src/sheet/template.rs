@@ -116,7 +116,7 @@ fn written(style: u32, place: [u16; 4], items: &[Item]) -> Vec<u8> {
     let mut out = Vec::new();
     dword(&mut out, style);
     dword(&mut out, 0);
-    word(&mut out, u16::try_from(items.len()).unwrap_or(u16::MAX));
+    word(&mut out, sake_num::Clamped::clamped(items.len()));
     for value in place {
         word(&mut out, value);
     }

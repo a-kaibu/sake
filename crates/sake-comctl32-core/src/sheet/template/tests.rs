@@ -97,4 +97,16 @@ proptest! {
         let changed = copy.iter().zip(&bytes).enumerate().filter(|(_, (new, old))| new != old).all(|(index, _)| (at..at.saturating_add(4)).contains(&index));
         prop_assert!(changed);
     }
+
+    #[test]
+    fn a_wizard_frame_keeps_its_items(at in 0usize..600, change in 1u8..=255) {
+        let whole = wizard();
+        prop_assert_eq!(kept(&whole), Some(whole.clone()));
+        prop_assert_eq!(kept(whole.get(..whole.len().saturating_sub(1)).unwrap_or_default()), None);
+        let mut copy = whole.clone();
+        let Some(byte) = copy.get_mut(at) else { return Ok(()) };
+        *byte = byte.wrapping_add(change);
+        // 見出しの様式や位置は呼び返しが書き換えられる。部品の数と部品は変えられない。
+        prop_assert_eq!(kept(&copy).is_some(), at < 52 && at != 8);
+    }
 }

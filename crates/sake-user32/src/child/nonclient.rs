@@ -104,8 +104,8 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 || bordered && ex_style & WS_EX_CLIENTEDGE != 0 {
         return Err(User32Case::ChildStyle);
     }
-    let client_edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
-    let edge = if ex_style & WS_EX_STATICEDGE != 0 { client_edge + 1 } else { client_edge };
+    // 縁の幅 (WS_EX_CLIENTEDGE は 2、WS_EX_STATICEDGE は 1) は、枠の様式を持たない子の枠の幅。
+    let edge = sake_user32_core::dialog::child_edge(sake_user32_core::template::Styles { style: 0, ex_style });
     let border = if bordered { 1 } else { 0 };
     Ok(Insets { border, top: border, edge })
 }
