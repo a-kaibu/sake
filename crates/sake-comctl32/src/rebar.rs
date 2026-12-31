@@ -108,6 +108,6 @@ impl Carry<Comctl32> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        needs::returned(arrived).map(Told::Value)
+        arrived.result().map(Told::Value)
     }
 }

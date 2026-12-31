@@ -138,6 +138,8 @@ pub enum Whole {
     Section,
     /// DLL の読むファイル (AddFontResourceExA・LoadCursorFromFileA・GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
     Leaf(super::api::Dll),
+    /// 純粋な形の関数の頼んだファイル ([`sake_winfiles::whole::ReadWhole`])。続きは [`super::step`] の読み込みが持つ。
+    Step,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。

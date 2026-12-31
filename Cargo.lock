@@ -1652,11 +1652,13 @@ dependencies = [
  "proptest",
  "sake-cng-core",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "sake-winfiles",
  "sha1",
  "sha2",
 ]
@@ -3138,6 +3140,7 @@ dependencies = [
  "sake-user32",
  "sake-version-core",
  "sake-winapi",
+ "sake-winfiles",
  "sake-wininet-core",
  "sake-wtsapi32-core",
  "sha1",
@@ -3432,10 +3435,15 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
  "sake-ordered",
+ "sake-pe",
+ "sake-save",
  "sake-shell32-core",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
