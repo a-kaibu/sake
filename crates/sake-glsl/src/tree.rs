@@ -1,6 +1,7 @@
 //! 型の付いた式と文。
 
 use crate::kind::{Kind, Operator};
+use crate::records::Spec;
 
 /// シェーダーの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,8 +108,12 @@ pub(crate) struct Parameter {
 pub(crate) struct Function {
     pub(crate) name: Vec<u8>,
     pub(crate) params: Vec<Parameter>,
-    /// 答えの型。`void` は無し。
+    /// 答えの型。`void` と構造体は無し。
     pub(crate) result: Option<Kind>,
+    /// 宣言の引数の型。`params` は構造体の引数を欄ごとに分け、後ろに構造体の答えの欄を持つ。
+    pub(crate) signature: Vec<Spec>,
+    /// 構造体の答えの型。
+    pub(crate) record: Option<usize>,
     /// 中身。原型だけなら無い。
     pub(crate) body: Option<Vec<Statement>>,
     /// 中身の呼ぶ関数の番号。

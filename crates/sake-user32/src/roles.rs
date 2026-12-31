@@ -20,14 +20,14 @@ pub(crate) struct Birth {
     /// クラスが決めた追加のバイトの数。
     pub extra: usize,
     /// 親から受け継いで UI の状態を隠す。
-    pub cues_hidden: bool,
+    pub cues: sake_user32_core::marks::Cues,
     /// WM_SIZE と WM_MOVE を見せるときに送る。
     pub size_pending: bool,
 }
 
 impl From<Role> for Birth {
     fn from(role: Role) -> Self {
-        Self { role, extra: 0, cues_hidden: false, size_pending: false }
+        Self { role, extra: 0, cues: sake_user32_core::marks::Cues::default(), size_pending: false }
     }
 }
 
@@ -94,15 +94,6 @@ impl User {
     #[must_use]
     pub(crate) fn dirty(&self, hwnd: Hwnd) -> bool {
         self.paints.get(hwnd).is_some_and(|paint| !paint.update.is_empty())
-    }
-
-    /// `hwnd` の描き直しを待つ領域を、まだ見ていないか。
-    ///
-    /// # 契約
-    /// - 後: 無いウィンドウは偽 @test(sake::guests inputstate::the_default_host_matches_windows)
-    #[must_use]
-    pub(crate) fn newly_dirty(&self, hwnd: Hwnd) -> bool {
-        self.paints.get(hwnd).is_some_and(|paint| paint.update.fresh())
     }
 
     /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。

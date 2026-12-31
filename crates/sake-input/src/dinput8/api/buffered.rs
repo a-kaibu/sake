@@ -8,15 +8,15 @@ use sake::win::args::{ComObject, DataLength, Flags};
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, E_HANDLE, Standing};
+use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, E_HANDLE, Standing};
 use sake_user32::Travel;
 use sake_input_core::dinput::queue::{Buffer, DI_BUFFEROVERFLOW, Feed};
 use sake_user32::input::feeds::{Alarm, Listener, Watch};
-use super::super::appdata::Slot;
+use sake_dinput_core::appdata::Slot;
 use sake_input_core::dinput::edition::{self, Records};
 use sake::win::handles::{Handle, Object};
 use sake_num::{Absent, OrAbsent};
-use super::super::object::{Edition, Gear};
+use sake_dinput_core::object::{Edition, Gear};
 use super::super::needs;
 use super::*;
 

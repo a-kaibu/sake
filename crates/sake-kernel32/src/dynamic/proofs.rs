@@ -3,9 +3,7 @@
 //! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
 //! guest/dynamic.c・guest/sysmisc.c の縦断試験。
 
-use sake::win::kernel32::dynamic::TablePath;
 use sake::win::kernel32::library::{Unloaded, unloaded};
-use crate::dynamic::paths::{PathSource, path_source};
 use crate::dynamic::paths::Release;
 use crate::dynamic::routes::First;
 use crate::dynamic::routes::LOAD_LIBRARY_SEARCH_SYSTEM32;
@@ -143,24 +141,10 @@ fn plug_counts() {
     }
 }
 
-/// GetModuleFileNameA はゲストのイメージのパスを先に使い、表の DLL のパスは測ったものだけを書く。GetModuleHandle は読み込んで
-/// いない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
+/// GetModuleHandle は読み込んでいない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
 #[kani::proof]
 #[kani::unwind(1)]
 fn module_lookup_decisions() {
-    let image: bool = kani::any();
-    let table = match kani::any::<u8>() % 3 {
-        0 => TablePath::Known("C:"),
-        1 => TablePath::Unmeasured,
-        _ => TablePath::NotTable,
-    };
-    let source = path_source(image, table);
-    match source {
-        PathSource::Image => assert!(image),
-        PathSource::Table => assert!(!image && matches!(table, TablePath::Known(_))),
-        PathSource::Unmeasured => assert!(!image && table == TablePath::Unmeasured),
-        PathSource::Missing => assert!(!image && table == TablePath::NotTable),
-    }
     let only: bool = kani::any();
     assert_eq!(unloaded(only) == Unloaded::Absent, only);
 }

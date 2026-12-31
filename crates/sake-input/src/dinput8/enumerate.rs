@@ -3,9 +3,9 @@
 
 use super::api::{asked_size, device, edition, gear, gear_kind, same_face, shape};
 use super::cases::Dinput8Case;
-use super::create::error_after_enumeration;
-use super::device::{DIERR_INVALIDPARAM, DI_OK};
-use super::object::{Edition, Face, Kind};
+use sake_dinput_core::create::error_after_enumeration;
+use sake_dinput_core::device::{DIERR_INVALIDPARAM, DI_OK};
+use sake_dinput_core::object::{Edition, Face, Kind};
 use super::Dinput8;
 use sake::end::End;
 use sake::guest::Va;

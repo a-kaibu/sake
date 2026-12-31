@@ -8,6 +8,8 @@ mod operators;
 mod run;
 mod value;
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::kind::Kind;
@@ -47,11 +49,15 @@ fn used(read: &Outputs, name: &[u8]) -> Option<u16> {
         .max()
 }
 
-/// 構造体の欄の名前なら、変数の名前。
-fn structure(name: &[u8]) -> Option<&[u8]> {
+/// 構造体の欄の名前なら、変数の名前と、構造体の配列の要素の番号。
+fn structure(name: &[u8]) -> Option<(&[u8], u32)> {
     let mut parts = name.split(|&byte| byte == b'.');
     let variable = parts.next()?;
-    parts.next().map(|_| variable)
+    parts.next()?;
+    let mut indexed = variable.split(|&byte| byte == b'[');
+    let base = indexed.next()?;
+    let element = indexed.next().and_then(|digits| digits.strip_suffix(b"]")).and_then(crate::arrays::value);
+    Some((base, element.absent(Absent::NotFound, 0)))
 }
 
 /// 有効な一覧。答えに関わるかを決めきれない式があれば `None`。
@@ -74,16 +80,18 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
     every.extend([b"gl_FrontColor".to_vec(), b"gl_TexCoord".to_vec()]);
     let carried = outputs(vertex, uniforms, &every)?;
     let past = |name: &[u8]| used(&pixel, name).max(used(&position, name));
-    // 構造体の変数は、欄の一つでも読めば全ての欄が有効で、配列の欄は宣言した大きさになる (guest/gl2struct)。
-    let mut whole = Vec::new();
+    // 構造体の変数は、欄の一つでも読めば全ての欄が有効で、配列の欄は宣言した大きさになる。
+    // 構造体の配列は、読む一番後ろの要素までの全ての要素が有効になる (guest/gl2struct)。
+    let mut whole: BTreeMap<&[u8], u32> = BTreeMap::new();
     for uniform in uniforms {
-        if let Some(variable) = structure(&uniform.name).filter(|_| past(&uniform.name).is_some()) {
-            whole.push(variable);
+        if let Some((variable, element)) = structure(&uniform.name).filter(|_| past(&uniform.name).is_some()) {
+            let last = whole.entry(variable).or_insert(element);
+            *last = element.max(*last);
         }
     }
     let mut listed = Vec::new();
     for uniform in uniforms {
-        let size = if structure(&uniform.name).is_some_and(|variable| whole.contains(&variable)) {
+        let size = if structure(&uniform.name).is_some_and(|(variable, element)| whole.get(variable).is_some_and(|&last| element <= last)) {
             Some(uniform.length)
         } else {
             past(&uniform.name).map(|past| uniform.length.map(|_| past))

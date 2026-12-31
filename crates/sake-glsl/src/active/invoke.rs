@@ -1,6 +1,7 @@
 //! 利用者の関数の呼び出し。
 
 use sake_num::{Absent, OrAbsent as _};
+use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::lower::GIVEN;
 use crate::tree::{Expr, Passing};
@@ -27,7 +28,7 @@ impl Machine<'_> {
             .params
             .iter()
             .enumerate()
-            .map(|(at, param)| (format!("l_{}", String::from_utf8_lossy(&param.variable.name)), param.passing != Passing::Out, written.get(at) == Some(&true)))
+            .map(|(at, param)| (spelled("l_", &param.variable.name), param.passing != Passing::Out, written.get(at) == Some(&true)))
             .collect();
         if function.result.is_some() {
             names.push((GIVEN.to_owned(), false, true));

@@ -3,34 +3,34 @@
 
 mod changes;
 mod rules;
-pub(crate) use self::rules::{Level, Front, Acquired, Before, error_after_acquire, error_after_unacquire, LevelAnswer, level};
+pub use self::rules::{Level, Front, Acquired, Before, error_after_acquire, error_after_unacquire, LevelAnswer, level};
 use kome::ObjectId;
 use sake_save::Save;
 use sake_input_core::dinput::layout::Layout;
 use sake_input_core::dinput::guids::Instance;
-use sake::win::args::Hwnd;
-use sake_user32::Travel;
+use sake_winapi::args::Hwnd;
+use sake_user32_core::pointer::Travel;
 
 /// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
-pub(crate) const S_FALSE: u32 = 1;
+pub const S_FALSE: u32 = 1;
 /// DI_OK。
-pub(crate) const DI_OK: u32 = 0;
+pub const DI_OK: u32 = 0;
 /// E_INVALIDARG。
-pub(crate) const DIERR_INVALIDPARAM: u32 = 0x8007_0057;
+pub const DIERR_INVALIDPARAM: u32 = 0x8007_0057;
 /// DISCL_* の組み合わせが装置に許されない (E_NOTIMPL)。
 const DIERR_UNSUPPORTED: u32 = 0x8000_4001;
 /// 協調レベルのウィンドウのハンドルが無い (E_HANDLE)。
-pub(crate) const E_HANDLE: u32 = 0x8007_0006;
+pub const E_HANDLE: u32 = 0x8007_0006;
 /// 前面でないので取得できない (E_ACCESSDENIED)。
 const DIERR_OTHERAPPHASPRIO: u32 = 0x8007_0005;
 /// 取得していない。
-pub(crate) const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
+pub const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
 /// 取得していたが失った。
-pub(crate) const DIERR_INPUTLOST: u32 = 0x8007_001E;
+pub const DIERR_INPUTLOST: u32 = 0x8007_001E;
 /// 据えたイベントがある (HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED))。
 const DIERR_HASEVENT: u32 = 0x8007_0005;
 /// 取得している間は変えられない。
-pub(crate) const DIERR_ACQUIRED: u32 = 0x8007_00AA;
+pub const DIERR_ACQUIRED: u32 = 0x8007_00AA;
 
 
 /// 取得。
@@ -49,7 +49,7 @@ enum Hold {
 
 /// 今の取得の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Standing {
+pub enum Standing {
     /// 取得していない。
     Idle,
     /// 取得している。`since` の後のキーの出来事だけが状態に出る。
@@ -63,7 +63,7 @@ pub(crate) enum Standing {
 
 /// 装置の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Device {
+pub struct Device {
     /// 据えたデータの形式 (据えていなければ `None`)。
     format: Option<Layout>,
     /// 協調レベル。
@@ -94,30 +94,34 @@ const STILL: Travel = Travel { x: 0, y: 0, wheel: 0 };
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System, gain: FULL_GAIN };
+    pub const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System, gain: FULL_GAIN };
 
     /// 装置の GUID が `instance` の、作ったばかりの装置。
-    pub(crate) const fn new(instance: Instance) -> Device {
+    #[must_use]
+    pub const fn new(instance: Instance) -> Device {
         Device { instance, ..Self::NEW }
     }
 
     /// DIPROP_FFGAIN。
-    pub(crate) const fn gain(&self) -> u32 {
+    #[must_use]
+    pub const fn gain(&self) -> u32 {
         self.gain
     }
 
     /// DIPROP_FFGAIN を据える。
-    pub(crate) const fn set_gain(&mut self, gain: u32) {
+    pub const fn set_gain(&mut self, gain: u32) {
         self.gain = gain;
     }
 
     /// 取得しているか。
-    pub(crate) const fn holds(&self, front: Front) -> bool {
+    #[must_use]
+    pub const fn holds(&self, front: Front) -> bool {
         matches!(self.standing(front), Standing::Acquired { .. })
     }
 
     /// システムの装置か別名か。
-    pub(crate) const fn instance(&self) -> Instance {
+    #[must_use]
+    pub const fn instance(&self) -> Instance {
         self.instance
     }
 
@@ -126,7 +130,8 @@ impl Device {
     /// # 契約
     /// - 拒む: DISCL_FOREGROUND の協調レベルでなければ `None`
     /// - 後: DISCL_FOREGROUND のウィンドウ @kani(dinput_device_steps)
-    pub(crate) const fn window(&self) -> Option<Hwnd> {
+    #[must_use]
+    pub const fn window(&self) -> Option<Hwnd> {
         match self.level {
             Level::Foreground(hwnd) => Some(hwnd),
             Level::Unset | Level::Background => None,
@@ -137,7 +142,8 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 取得していなければ `Idle`、前面に結び付いた取得の後で協調レベルのウィンドウが活性でなくなったか無くなっていれば `Lost`、他は `Acquired` @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
-    pub(crate) const fn standing(&self, front: Front) -> Standing {
+    #[must_use]
+    pub const fn standing(&self, front: Front) -> Standing {
         match self.hold {
             Hold::Idle => Standing::Idle,
             Hold::Held { losses: Some(losses), .. } if !matches!(front.losses, Some(now) if now == losses) => Standing::Lost,
@@ -146,45 +152,55 @@ impl Device {
     }
 
     /// 据えた形式 (据えていなければ `None`)。
-    pub(crate) const fn format(&self) -> Option<Layout> {
+    #[must_use]
+    pub const fn format(&self) -> Option<Layout> {
         self.format
     }
 
     /// 出来事の行き先の番号 (まだ取得していなければ 0)。
-    pub(crate) const fn feed(&self) -> u32 {
+    #[must_use]
+    pub const fn feed(&self) -> u32 {
         self.feed
     }
 
     /// 出来事の行き先の番号を覚える。
-    pub(crate) const fn listen(&mut self, feed: u32) {
+    pub const fn listen(&mut self, feed: u32) {
         self.feed = feed;
     }
 
     /// DIPROP_BUFFERSIZE。
-    pub(crate) const fn buffer(&self) -> u32 {
+    #[must_use]
+    pub const fn buffer(&self) -> u32 {
         self.buffer
     }
 
     /// DIPROP_AXISMODE で据えた軸の形式。
-    pub(crate) const fn absolute(&self) -> Option<bool> {
+    #[must_use]
+    pub const fn absolute(&self) -> Option<bool> {
         self.absolute
     }
 
     /// SetEventNotification で据えたイベント。
-    pub(crate) const fn event(&self) -> Option<ObjectId> {
+    #[must_use]
+    pub const fn event(&self) -> Option<ObjectId> {
         self.event
     }
 
     /// 取得している間の動きの合計。
-    pub(crate) const fn carried(&self) -> Travel {
+    #[must_use]
+    pub const fn carried(&self) -> Travel {
         self.carried
     }
 
     /// 前面に結び付いた取得の、ウィンドウと、取得したときまでに活性でなくなった回数。
-    pub(crate) const fn watched(&self) -> Option<(Hwnd, u32)> {
+    #[must_use]
+    pub const fn watched(&self) -> Option<(Hwnd, u32)> {
         match (self.level, self.hold) {
             (Level::Foreground(hwnd), Hold::Held { losses: Some(losses), .. }) => Some((hwnd, losses)),
             (Level::Foreground(_) | Level::Unset | Level::Background, _) => None,
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -43,8 +43,7 @@ pub fn custom_draw(notice: Notice) -> [u8; BYTES] {
 /// - 後: 二つの語を符号つきに読んだ組 @test(the_shift_reads_both_words)
 #[must_use]
 pub fn shift(packed: u32) -> Point<i32> {
-    let [a, b, c, d] = packed.to_le_bytes();
-    Point { x: i32::from(i16::from_le_bytes([a, b])), y: i32::from(i16::from_le_bytes([c, d])) }
+    Point::from_words(packed)
 }
 
 /// 仕切り線の二行 (ウィンドウの左上からの矩形): 上が影の色、下が明るい色。

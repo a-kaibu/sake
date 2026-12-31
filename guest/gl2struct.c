@@ -43,6 +43,29 @@ static const char *const COPIES[] = {
     BUILT "    Tone kept = both.two;\n    kept.color.b += 0.25;\n    both.two = kept;\n" SHOWN,
 };
 
+/* 構造体を引数と答えにする関数の組。 */
+#define FUNCS TYPES "uniform Tone given;\n" \
+    "Tone halved(Tone t) { t.color *= 0.5; return t; }\n" \
+    "Pair both(in Tone a, Tone b) { return Pair(a, b); }\n" \
+    "void swapped(inout Pair p) { Tone kept = p.one; p.one = p.two; p.two = kept; }\n" \
+    "void made(out Tone t, float amount) { t = Tone(vec3(amount), amount); }\n" \
+    "float total(Tone t) { return t.color.r + t.amount; }\n"
+static const char *const CALLS[] = {
+    FUNCS "void main() { Tone a = halved(base); Pair p = both(a, Tone(vec3(first), 0.5)); swapped(p); gl_FragColor = vec4(p.one.color.b, p.two.color.b, total(p.one), 1.0); }\n",
+    FUNCS "void main() { Tone a; made(a, first); halved(a); gl_FragColor = vec4(total(a), a.color.g * 0.5, total(Tone(a.color, 0.25)), 1.0); }\n",
+    FUNCS "void main() { Tone a; a = halved(given); gl_FragColor = vec4(a.color, total(a)); }\n",
+};
+
+/* 構造体の配列の組。 */
+#define LAMPS "struct Lamp { vec3 color; float amount; };\n" "uniform Lamp lamps[3];\n" "uniform float first;\n"
+static const char *const ARRAYS[] = {
+    LAMPS "void main() { gl_FragColor = vec4(lamps[1].color, lamps[0].amount); }\n",
+    LAMPS "void main() { vec3 sum = vec3(0.0); for (int i = 0; i < 2; i++) { sum += lamps[i].color * lamps[i].amount; } gl_FragColor = vec4(sum, 1.0); }\n",
+    LAMPS "void main() { Lamp held[2]; held[0] = Lamp(vec3(first), 0.5); held[1] = lamps[2]; Lamp one = held[0]; held[0] = held[1]; held[1] = one;\n"
+          "    int at = int(first * 3.0); gl_FragColor = vec4(held[at].color.r, held[0].color.g, held[1].amount, 1.0); }\n",
+};
+static const char *const ELEMENTS[] = {"lamps", "lamps[0]", "lamps[0].color", "lamps[1].color", "lamps[1].amount", "lamps[2].color", "lamps[2].amount"};
+
 /* 使う欄の違う、構造体の一様変数の組。 */
 static const char *const PARTS[] = {
     "struct S { float a; float b[4]; vec2 c; };\nuniform S one;\nuniform S two;\nuniform float alone;\nvoid main() { gl_FragColor = vec4(one.b[1]); }\n",
@@ -191,6 +214,32 @@ void entry(void) {
             use_program(program);
             uniform1f(location_of(program, "first"), 0.375f);
             pixel("copy");
+        }
+        for (i = 0; i < (int)(sizeof CALLS / sizeof CALLS[0]); i++) {
+            program = built(PLACED, CALLS[i]);
+            list(program);
+            use_program(program);
+            uniform1f(location_of(program, "first"), 0.375f);
+            uniform3f(location_of(program, "given.color"), 1.0f, 0.5f, 0.25f);
+            uniform1f(location_of(program, "given.amount"), 0.25f);
+            pixel("call");
+        }
+        for (i = 0; i < (int)(sizeof ARRAYS / sizeof ARRAYS[0]); i++) {
+            int at;
+            program = built(PLACED, ARRAYS[i]);
+            list(program);
+            for (at = 0; at < (int)(sizeof ELEMENTS / sizeof ELEMENTS[0]); at++) {
+                value(ELEMENTS[at], (DWORD)location_of(program, ELEMENTS[at]));
+            }
+            use_program(program);
+            uniform1f(location_of(program, "first"), 0.375f);
+            uniform3f(location_of(program, "lamps[0].color"), 0.5f, 0.25f, 0.125f);
+            uniform1f(location_of(program, "lamps[0].amount"), 0.5f);
+            uniform3f(location_of(program, "lamps[1].color"), 0.25f, 0.5f, 0.75f);
+            uniform1f(location_of(program, "lamps[1].amount"), 0.25f);
+            uniform3f(location_of(program, "lamps[2].color"), 0.125f, 0.625f, 0.875f);
+            uniform1f(location_of(program, "lamps[2].amount"), 0.75f);
+            pixel("array");
         }
         for (i = 0; i < (int)(sizeof PARTS / sizeof PARTS[0]); i++) {
             list(built(PLACED, PARTS[i]));

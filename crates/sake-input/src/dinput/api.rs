@@ -9,10 +9,10 @@ use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use crate::dinput8::Dinput8;
 use crate::dinput8::api::{E_NOINTERFACE, E_POINTER, new_input, refused, requested_input};
-use crate::dinput8::create::version_failure;
-use crate::dinput8::device::DIERR_INVALIDPARAM;
-use crate::dinput8::object::{Edition, Face, Kind};
-use crate::dinput8::ids::wanted_face;
+use sake_dinput_core::create::version_failure;
+use sake_dinput_core::device::DIERR_INVALIDPARAM;
+use sake_dinput_core::object::{Edition, Face, Kind};
+use sake_dinput_core::ids::wanted_face;
 
 /// 実装している dinput の関数。
 pub static APIS: [Api; 2] = [

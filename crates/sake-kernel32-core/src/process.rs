@@ -1,5 +1,6 @@
 //! プロセスの名前と起動の情報の、ゲストに見せるバイトの形。
 
+pub mod info;
 pub mod toolhelp;
 #[cfg(kani)]
 mod proofs;
