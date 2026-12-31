@@ -84,7 +84,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         Done::Started(Start::Made(begun)) => {
             if let Operation::Begin { asked, args, .. } = &operation {
                 ctx.dll_mut().handles.flows.insert(asked.handle, OwnFlow::new(begun));
-                put(ctx, api, args.out, asked.handle)?;
+                abi::write_bytes(ctx.process(), ctx.env(), args.out.at(), &args.out.encoded(asked.handle)).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             }
             NOERROR
         }

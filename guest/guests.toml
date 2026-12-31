@@ -9052,6 +9052,13 @@ about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変�
 golden = true
 
 [[guest]]
+name = "x64acmstream"
+about = "音の圧縮の流れの x64 のゲスト (`guest/acmstream.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "vectored"
 about = "ベクタ化された例外のハンドラと続ける時のハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の順・答え・取り外しのゲスト (`guest/vectored.c`)。"
 golden = true

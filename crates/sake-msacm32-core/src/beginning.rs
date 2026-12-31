@@ -3,8 +3,9 @@
 
 use sake_num::host_len;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{AcmHandle, Flags, Param};
+use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{HandleOut, LongPtr};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::adpcm::{Care, Strides};
@@ -91,7 +92,7 @@ pub fn built_in(mut view: View<'_>, args: OpenArgs) -> Result<Answer, Halt> {
         return Ok(answered(clears, NOERROR));
     }
     let handle = view.handles.issue_stream().ok_or(Halt::Refused(Msacm32Case::StreamsRunOut.into()))?;
-    put(&mut view.guest, Va::new(out), &handle.to_le_bytes())?;
+    put(&mut view.guest, out.at(), &out.encoded(handle))?;
     view.handles.streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
     Ok(answered(clears, NOERROR))
 }
@@ -112,23 +113,23 @@ pub enum OpenCall {}
 
 impl Call for OpenCall {
     type State<'a> = View<'a>;
-    type Args = (Va, AcmHandle, Va, Va, Va, Va, Param, Flags);
+    type Args = (HandleOut, AcmHandle, Va, Va, Va, LongPtr, LongPtr, Flags);
 
     fn start(mut view: View<'_>, (out, driver, from, to, filter, callback, instance, flags): Self::Args) -> Result<Turn, Halt> {
-        if out.get() != 0 {
-            put(&mut view.guest, out, &0u32.to_le_bytes())?;
+        if out.at().get() != 0 {
+            put(&mut view.guest, out.at(), &out.encoded(0))?;
         }
         if flags.0 & !(OPEN_QUERY | OPEN_ASYNC | OPEN_NONREALTIME | CALLBACKS) != 0 {
             return Ok(Step::Done(Answer::new(INVALFLAG)));
         }
-        let listens = (Listener { callback: callback.get(), instance: instance.0, flags: flags.0 }).listens();
-        if from.get() == 0 || to.get() == 0 || (out.get() == 0 && flags.0 & OPEN_QUERY == 0) || !listens {
+        let listens = (Listener { callback: callback.0, instance: instance.0, flags: flags.0 }).listens();
+        if from.get() == 0 || to.get() == 0 || (out.at().get() == 0 && flags.0 & OPEN_QUERY == 0) || !listens {
             return Ok(Step::Done(Answer::new(INVALPARAM)));
         }
         if driver.0 != 0 && !view.handles.open.contains_key(&driver.0) && !view.handles.opened_own.contains_key(&driver.0) {
             return Ok(Step::Done(Answer::new(INVALHANDLE)));
         }
-        let args = OpenArgs { out: out.get(), driver: driver.0, from: from.get(), to: to.get(), filter: filter.get(), callback: callback.get(), instance: instance.0, flags: flags.0 };
+        let args = OpenArgs { out, driver: driver.0, from: from.get(), to: to.get(), filter: filter.get(), callback: callback.0, instance: instance.0, flags: flags.0 };
         match own(&mut view.guest, view.handles, args)? {
             Some(turn) => Ok(turn),
             None => Ok(Step::Done(built_in(view, args)?)),
@@ -183,6 +184,8 @@ fn own(guest: &mut Guest<'_>, handles: &mut Handles, args: OpenArgs) -> Result<O
     let size = placed.size();
     formats.resize(host_len(size), 0);
     let opened = opened.map(|open| (open.serial, open.whom));
-    let asked = Beginning { tag, kind, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };
+    // 足せるのは 32 ビットのプログラムだけなので、駆動部へ渡す値は 32 ビットに収まる。
+    let narrow = |value: u64| u32::try_from(value).map_err(|_| Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の流れ")));
+    let asked = Beginning { tag, kind, formats, second, size, callback: narrow(args.callback)?, instance: narrow(args.instance)?, flags: args.flags, handle, opened, candidates };
     Ok(Some(Step::Ask(Drive(drivers::Operation::Begin { asked, args, quiet }), ())))
 }
