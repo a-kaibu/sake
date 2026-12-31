@@ -117,6 +117,26 @@ static void seen(void) {
     pixel("far", 41, 37);
 }
 
+IMPORT void *WINAPI wglGetProcAddress(const char *name);
+
+/* 画面の上下を返さないフレームバッファーでの組の切り方を、高さが偶数と奇数の面で確かめる。 */
+static void offscreen(int height) {
+    void(WINAPI * generate)(int count, DWORD *names) = (void(WINAPI *)(int, DWORD *))wglGetProcAddress("glGenFramebuffers");
+    void(WINAPI * bind)(DWORD target, DWORD name) = (void(WINAPI *)(DWORD, DWORD))wglGetProcAddress("glBindFramebuffer");
+    void(WINAPI * attach)(DWORD target, DWORD point, DWORD kind, DWORD name, int level) =
+        (void(WINAPI *)(DWORD, DWORD, DWORD, DWORD, int))wglGetProcAddress("glFramebufferTexture2D");
+    DWORD frame = 0, texture = 0;
+    generate(1, &frame);
+    bind(0x8D40, frame);
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE1, texture);
+    glTexImage2D(0x0DE1, 0, 0x1908, 64, height, 0, 0x1908, 0x1401, NULL);
+    attach(0x8D40, 0x8CE0, 0x0DE1, texture, 0);
+    value("offscreen", (DWORD)height);
+    seen();
+    bind(0x8D40, 0);
+}
+
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
     HWND window;
@@ -146,6 +166,11 @@ void entry(void) {
             seen();
         }
         compiled(&VERTEXED, VERTEX_SHADER);
+        for (i = 0; i < 2; i++) {
+            use_program(built(DRAWN[i].vertex, DRAWN[i].fragment));
+            offscreen(64);
+            offscreen(63);
+        }
     }
     wglMakeCurrent(NULL, NULL);
     put("gl2deriv: exit\r\n");
