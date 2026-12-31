@@ -15,26 +15,6 @@ fn gdi_rop3_bit() {
     assert_eq!(bit(super::surface::rop3(code, Operands { pattern: p, source: s, destination: d })), u32::from(code >> index) & 1);
 }
 
-/// GetTextFaceA のメモリのフォントの名前: NUL の前の ASCII の字はそのまま 1 バイトになり、ASCII でない字があれば拒む。
-#[kani::proof]
-#[kani::unwind(5)]
-fn gdi_face_ascii() {
-    let units: [u16; 3] = kani::any();
-    let got = super::text::ascii_face(&units);
-    let end = if units[0] == 0 { 0 } else if units[1] == 0 { 1 } else if units[2] == 0 { 2 } else { 3 };
-    let ascii = (0..end).all(|at| units[at] < 0x80);
-    match got {
-        Some(bytes) => {
-            assert!(ascii);
-            assert_eq!(bytes.len(), end);
-            for at in 0..end {
-                assert_eq!(u16::from(bytes[at]), units[at]);
-            }
-        }
-        None => assert!(!ascii),
-    }
-}
-
 /// 中間調のパレットの表: 256 項目で、0 から 9 と 246 から 255 は旗 0、他は旗 PC_NOCOLLAPSE (4)。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]

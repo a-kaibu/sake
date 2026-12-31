@@ -11,7 +11,7 @@ use crate::advances::{Codes, Reading, Shape, glyph_list_bytes, numbered};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
 use crate::fonted::{fonted, smooth_of};
-use crate::lettering::{Lettered, Lettering, is_no_dc, refused, written};
+use crate::lettering::{Lettered, written_true, Lettering, is_no_dc, refused};
 use crate::smooth::{Smooth, Unsmooth};
 
 #[cfg(test)]
@@ -32,12 +32,6 @@ fn smooth_for(fonts: &dyn Lettering, dc: u32, shape: Shape) -> Result<Smooth, Ha
 /// 一つの字の `values` を、関数の書く形のバイトにして `bytes` の後ろへ足す ([`Shape::append`])。
 fn append(values: [i32; 3], shape: Shape, bytes: &mut Vec<u8>) -> Result<(), Halt> {
     shape.append(values, bytes).map_err(refused)
-}
-
-/// 出力先に `bytes` を書いて TRUE。
-fn written_true(lent: &mut Lettered<'_>, out: Va, bytes: &[u8]) -> Result<Answer, Halt> {
-    written(&mut lent.guest, out, bytes)?;
-    Ok(Answer::new(1))
 }
 
 /// 文字の範囲の値を書く関数の答え。DC でないハンドルは [`Codes::no_dc_error`] で FALSE、[`Codes::in_bytes`] か [`Codes::in_units`] の
