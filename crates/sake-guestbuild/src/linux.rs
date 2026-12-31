@@ -3,7 +3,7 @@
 use crate::{Interpreter, LinuxCpu, StackMark};
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 43] = [
+pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 44] = [
     (LinuxCpu::I386, "mapped", "mapped", StackMark::Data),
     (LinuxCpu::I386, "xwindow", "xwindow", StackMark::Data),
     (LinuxCpu::I386, "atspi", "atspi", StackMark::Data),
@@ -47,6 +47,7 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 43] = [
     (LinuxCpu::X64, "runtime", "x64-runtime", StackMark::Data),
     (LinuxCpu::X64, "memory", "x64-memory-unmarked", StackMark::Absent),
     (LinuxCpu::X64, "calls", "x64-calls", StackMark::Data),
+    (LinuxCpu::X64, "caught64", "x64-caught", StackMark::Data),
 ];
 
 /// PT_INTERP に置く、動的リンカの名前の場所取り。試験が置いた所の名前に書き換える。
