@@ -162,7 +162,7 @@ pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<
     let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        sheet.resized = !loaded.natural;
+        sheet.resolution = loaded.resolution;
     }
     Ok(Some(key))
 }

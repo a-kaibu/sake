@@ -4,6 +4,7 @@
 //! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の絵の全体を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
 
 use sake_winapi::step::Halt;
+use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_gdiplus_rules::paint::fraction::Aim;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
@@ -16,6 +17,7 @@ use sake_gdiplus_rules::paint::slant::Slant;
 use sake_gdiplus_rules::matrix::Order;
 
 pub mod calls;
+mod natural;
 mod placed;
 mod refused;
 mod smooth;
@@ -23,6 +25,7 @@ mod smooth;
 pub(super) use placed::Placed;
 
 use placed::{Laying, Sampling};
+use natural::Natural;
 use refused::{Drawn, refused};
 use smooth::{Frame, onto_pixels, smooth};
 
@@ -63,7 +66,7 @@ struct Place {
 /// 描く先 `graphics` に絵 `image` を置く。
 ///
 /// # 契約
-/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、絵か描く先の解像度が画面と違うか、ファイルの絵を変換して描くなら `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
+/// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、描く先の絵の解像度が画面と違うか、絵の解像度が測っていない書き方か、解像度が画面と違うかファイルの絵を変換して描くか、解像度の違う絵に元の範囲か色の変え方があれば `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
 ///   光の強さで混ぜるなら `DrawnGamma`、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
@@ -72,8 +75,8 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         Ok(held) => held.clone(),
         Err(status) => return Ok(Painted::Done(status)),
     };
-    let (plane, busy, loaded, resized, colors) = match keyed(state.image.images, state.image.sheets, image)? {
-        Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resized, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
+    let (plane, busy, loaded, resolution, colors) = match keyed(state.image.images, state.image.sheets, image)? {
+        Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resolution, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
         Err(status) => return Ok(Painted::Done(status)),
     };
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
@@ -84,6 +87,8 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         }
         None => Boxed { x: 0, y: 0, width: plane.width.cast_signed(), height: plane.height.cast_signed() },
     };
+    // 大きさを省いた、画面と違う解像度の絵は、元を装置へ写す行列から画素の位置を求める。
+    let natural = size.is_none() && slant.is_none() && resolution != Resolution::Screen;
     // 平行四辺形の描く先は、元の範囲をそのままの大きさで置いて、平行四辺形へ写す変換を世界の変換の前に掛ける。
     let (x, y, width, height, placing) = if let Some(slant) = slant {
         let [wide, tall] = [taken.width, taken.height].map(Real::from_int);
@@ -91,9 +96,11 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     } else {
             let (width, height) = match size {
                 Some(size) => size,
-                // 大きさを省くと解像度で大きさが決まる。画素の数のままになる解像度の絵を、恒等の変換で描く形だけを測った。
-                None if resized || loaded && !held.placing().is_identity() => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
-                None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
+                // 大きさを省くと解像度で大きさが決まる。読み込んだ絵と画面と違う解像度の絵は、恒等の変換で描く形だけを測った。
+                None => match resolution.drawn_size(Size { width: plane.width, height: plane.height }) {
+                    Some([width, height]) if !(loaded || resolution != Resolution::Screen) || held.placing().is_identity() => (width, height),
+                    _ => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
+                },
             };
 (x, y, width, height, held.placing())
     };
@@ -112,7 +119,7 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         // 描く先の絵の解像度でも大きさが変わる。
         if let Target::Image(onto) = held.target {
             match keyed(state.image.images, state.image.sheets, onto)?.map(|(_, sheet)| sheet) {
-                Ok(sheet) if sheet.resized => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
+                Ok(sheet) if sheet.resolution != Resolution::Screen => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
                 Ok(_) => {}
                 Err(status) => return Ok(Painted::Done(status)),
             }
@@ -127,6 +134,16 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     }
     if !held.page.dots().equals(Real::ONE) {
         return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into()));
+    }
+    if natural {
+        if part.is_some() || adjust.is_some() {
+            return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
+        }
+        let source = Size { width: plane.width, height: plane.height };
+        let (mapped, sampling, Boxed { x, y, width, height }) = Natural { at: (x, y), drawn: (width, height), source, interpolation: held.interpolation }.lay().map_err(|case| Halt::Refused(case.into()))?;
+        let area = reach([x, y, width, height].map(Real::from_int), ROUGH, canvas.size);
+        let ink = Ink::Image(Placed { plane, colors, laying: Laying::Resampled(mapped), sampling, adjust: None });
+        return cover_ink(state, &canvas, &ink, area);
     }
     let straight = target.straight(&placing).filter(|_| !backward);
     let spans = match straight {

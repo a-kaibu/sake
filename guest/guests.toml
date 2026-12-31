@@ -668,6 +668,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdpr"
+about = "画面と違う解像度の読み込んだ絵を大きさを指定せずに描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdps"
+about = "画面と違う解像度の絵を大きさを指定せずに描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdpt"
+about = "解像度の違う絵の描く端と負の位置と上書きの合成"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
