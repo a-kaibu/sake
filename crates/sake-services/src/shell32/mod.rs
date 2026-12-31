@@ -18,6 +18,7 @@ pub(super) mod itemlist;
 pub(super) mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
+mod exetype;
 pub(super) mod item;
 mod store;
 mod sysicons;
@@ -51,6 +52,8 @@ pub struct Shell32 {
     pub(crate) stores: sake_shell32_core::store::Stores,
     /// ExtractIconA がファイルを読んでいる要求。
     reads: sake_ordered::BTreeMap<kome::IoId, u32>,
+    /// SHGetFileInfoA が `.exe` を読んでいる要求の、SHFILEINFOA の番地と幅。
+    headers: sake_ordered::BTreeMap<kome::IoId, (u32, sake_winapi::word::Word)>,
     /// 道筋から作った項目。
     pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Item>,
 }
@@ -61,11 +64,15 @@ sake::win::leaf::leaf!(Shell32, Shell32, over Desk, reads READS, interfaces &INT
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
-    settled: |loans, process, at, finished| icon::settled(&mut enter(loans, process, at)?, finished),
+    settled: |loans, process, at, finished| {
+        let mut ctx: sake::win::ctx::Ctx<'_, '_, Shell32> = enter(loans, process, at)?;
+        if ctx.dll_mut().headers.contains_key(&finished.io) { exetype::settled(&mut ctx, finished) } else { icon::settled(&mut ctx, finished) }
+    },
     resumed: None,
     forget: |loans, win, io| {
         let (shell32, _, _) = Shell32::lend(loans, win.process()).ok_or(state("shell32 の状態"))?;
         shell32.reads.remove(&io);
+        shell32.headers.remove(&io);
         Ok(())
     },
 };
