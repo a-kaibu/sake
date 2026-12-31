@@ -29,6 +29,8 @@ proptest! {
         prop_assert_eq!(String::from_utf8(path).unwrap(), format!("C:\\{}", parts.join("\\")));
         prop_assert_eq!(read(&encode(&items(Shown::Computer)).unwrap()), Vec::<u8>::new());
         prop_assert_eq!(read(&encode(&items(Shown::Whole("C:\\a"))).unwrap()), b"C:\\a".to_vec());
+        prop_assert!(items(Shown::Root).is_empty() && items(Shown::Virtual(2)).len() == 2);
+        prop_assert_eq!(read(&encode(&items(Shown::Virtual(2))).unwrap()), Vec::<u8>::new());
     }
 
     #[test]

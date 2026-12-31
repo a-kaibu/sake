@@ -39,7 +39,7 @@ IMPORT LONG WINAPI SHGetSpecialFolderLocation(HANDLE owner, int folder, void **l
 IMPORT BOOL WINAPI SHGetPathFromIDListA(const void *list, char *path);
 IMPORT DWORD WINAPI SHGetFileInfoA(LPCSTR path, DWORD attributes, void *info, DWORD size, DWORD flags);
 
-static const int FOLDERS[] = {0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0D, 0x0E, 0x11, 0x13, 0x15, 0x1B, 0x1D,
+static const int FOLDERS[] = {0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0D, 0x0E, 0x11, 0x13, 0x15, 0x18, 0x1B, 0x1D,
                               0x1E, 0x1F, 0x20, 0x21, 0x22, 0x27, 0x2F, 0x30, 0x35, 0x36, 0x37, 0x38, 0x3B, 0x3D};
 #define COUNT (sizeof FOLDERS / sizeof FOLDERS[0])
 
@@ -178,15 +178,13 @@ static void located(int folder) {
         if (!got) {
             const unsigned char *bytes = list;
             int length = 0;
-            int at;
+            DWORD items = 0;
             while (bytes[length] != 0 || bytes[length + 1] != 0) {
                 length += bytes[length] | (bytes[length + 1] << 8);
+                items++;
             }
             put(" items=");
-            for (at = 0; at < length + 2; at++) {
-                put_hex(bytes[at]);
-                put(" ");
-            }
+            put_hex(items);
         }
         CoTaskMemFree(list);
     }
