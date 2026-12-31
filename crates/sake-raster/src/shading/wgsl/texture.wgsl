@@ -151,7 +151,6 @@ struct View {
     format: u32,
     kind: u32,
     count: u32,
-    layers: u32,
     levels: u32,
 }
 
@@ -166,7 +165,7 @@ struct Picker {
 }
 
 fn view_at(at: u32) -> View {
-    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], tables[at + 5u], at + 6u);
+    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], at + 6u);
 }
 
 fn picker_at(at: u32) -> Picker {
@@ -182,20 +181,8 @@ fn picker_at(at: u32) -> Picker {
     );
 }
 
-// 枚の番号の座標を偶数丸めして、枚の中に止める。NaN は 0。
-fn layer_of(view: View, w: f32) -> u32 {
-    if (bitcast<u32>(w) & 0x7fffffffu) > 0x7f800000u || view.layers == 0u {
-        return 0u;
-    }
-    let rounded = round(w);
-    if !(rounded > 0.0) {
-        return 0u;
-    }
-    return u32(min(rounded, f32(view.layers - 1u)));
-}
-
-fn sheet_of(view: View, layer: u32, level: u32) -> Sheet {
-    let at = view.levels + (layer * view.count + min(level, view.count - 1u)) * 4u;
+fn sheet_of(view: View, level: u32) -> Sheet {
+    let at = view.levels + min(level, view.count - 1u) * 4u;
     return Sheet(view.start, view.length, tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u]);
 }
 
@@ -309,8 +296,8 @@ fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec
     return across(from_value, to, share, scaled);
 }
 
-fn level_sample(view: View, picker: Picker, layer: u32, level: u32, u: f32, v: f32, blends: bool, scaled: bool) -> vec4<u32> {
-    let sheet = sheet_of(view, layer, level);
+fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: bool, scaled: bool) -> vec4<u32> {
+    let sheet = sheet_of(view, level);
     let x = u * f32(sheet.width);
     let y = v * f32(sheet.height);
     if !blends {
@@ -344,7 +331,7 @@ fn level_sample(view: View, picker: Picker, layer: u32, level: u32, u: f32, v: f
 }
 
 // 一つの画素の標本。結果は四つの要素の単精度の語。
-fn sample_one(view: View, picker: Picker, layer: u32, u: f32, v: f32, lod: f32) -> vec4<u32> {
+fn sample_one(view: View, picker: Picker, u: f32, v: f32, lod: f32) -> vec4<u32> {
     // Rust の max・min と同じく、数でない値は他方を取る。
     var bounded = lod + picker.bias;
     if (bitcast<u32>(bounded) & 0x7fffffffu) > 0x7f800000u || bounded < picker.least {
@@ -372,9 +359,9 @@ fn sample_one(view: View, picker: Picker, layer: u32, u: f32, v: f32, lod: f32) 
     let blends = (picker.blends & select(1u, 2u, larger)) != 0u;
     let narrow = (view.format & 256u) != 0u;
     let scaled = (view.format & 15u) != 3u && picker.blends != 4u && (!narrow || blends);
-    var near = level_sample(view, picker, layer, u32(level), u, v, blends, scaled);
+    var near = level_sample(view, picker, u32(level), u, v, blends, scaled);
     if share != 0 {
-        near = toward(near, level_sample(view, picker, layer, u32(level) + 1u, u, v, blends, scaled), share, scaled);
+        near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, blends, scaled), share, scaled);
     }
     if scaled {
         let clamped_value = min(bitcast<vec4<i32>>(near), vec4<i32>(65535));
@@ -440,10 +427,11 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
     if found.count == 0u {
         return made;
     }
+    let last_layer = f32(max(tables[view_place + 5u], 1u) - 1u);
     var lods = level;
     if !given {
-        let width = f32(sheet_of(found, 0u, 0u).width);
-        let height = f32(sheet_of(found, 0u, 0u).height);
+        let width = f32(sheet_of(found, 0u).width);
+        let height = f32(sheet_of(found, 0u).height);
         let u = bitcast<vec4<f32>>(at[0]);
         let v = bitcast<vec4<f32>>(at[1]);
         var squares = vec2<f32>();
@@ -464,8 +452,13 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
         lods = vec4<u32>(level_of(bitcast<u32>(larger)));
     }
     for (var lane = 0u; lane < 4u; lane++) {
-        let layer = layer_of(found, bitcast<f32>(at[2][lane]));
-        let value = sample_one(found, picker, layer, bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(lods[lane]));
+        // 枚の番号の座標を偶数丸めして枚の中に止め (NaN は 0)、その枚の段の表から読む。
+        let w = bitcast<f32>(at[2][lane]);
+        let number = (bitcast<u32>(w) & 0x7fffffffu) <= 0x7f800000u;
+        let layer = u32(clamp(round(select(0.0, w, number)), 0.0, last_layer));
+        var seen = found;
+        seen.levels = found.levels + layer * found.count * 4u;
+        let value = sample_one(seen, picker, bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(lods[lane]));
         for (var part = 0u; part < 4u; part++) {
             made[part][lane] = value[part];
         }
