@@ -14676,6 +14676,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipdot"
+about = "削った所に点を置く行を描く"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipitp"
 about = "比例の書体の灰色と三色の斜体の字 (行に割り付ける書式)"
 golden = true
