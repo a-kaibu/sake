@@ -5,6 +5,7 @@ use sake_host::{FoldedPath, HostPath, StorageError};
 use sake_kernel32_core::files::attributes::Marks;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::files::names::NamePage;
 use sake_ordered::BTreeMap;
 use sake_text::Wtf8;
@@ -13,11 +14,11 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Kind, Volumes, get_disk_free_space_ex_w, get_drive_type_w, get_logical_drive_strings_a, get_logical_drive_strings_w, get_logical_drives, get_volume_information_w, refused_open};
+use super::{Kind, Volumes, read_text, get_disk_free_space_ex_w, get_drive_type_w, get_logical_drive_strings_a, get_logical_drive_strings_w, get_logical_drives, get_volume_information_w, refused_open};
 use crate::directories::Directories;
 use crate::files::Files;
 use crate::watches::Kinds;
-use crate::path::{Ending, terminated};
+use crate::path::{MAX_PATH_CHARS, Ending, terminated};
 
 pub(crate) const NAME: u32 = 0x2_0000;
 pub(crate) const OUT: u32 = 0x3_0000;
@@ -83,6 +84,26 @@ impl Volumes for World {
 }
 
 proptest! {
+    #[test]
+    fn both_forms_read_the_same_name(name in "[a-z]{0,270}") {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        for chars in [Chars::Ansi, Chars::Wide] {
+            let mut world = World::new("", Ok(Kind::File));
+            let bytes: Vec<u8> = match chars {
+                Chars::Ansi => name.bytes().chain([0]).collect(),
+                Chars::Wide => units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect(),
+            };
+            world.memory.extend((NAME..).zip(bytes));
+            let read = read_text(&mut world, Va::new(NAME), chars);
+            if name.len() <= MAX_PATH_CHARS {
+                prop_assert_eq!(read, Ok(units.clone()));
+            } else {
+                prop_assert!(matches!(read, Err(Halt::Refused(_))));
+            }
+            prop_assert!(matches!(read_text(&mut world, Va::new(0), chars), Err(Halt::Refused(_))));
+        }
+    }
+
     #[test]
     fn a_folder_under_the_drive_is_fixed(dir in "d[a-z]{0,7}") {
         let name = format!("C:\\{dir}\\");

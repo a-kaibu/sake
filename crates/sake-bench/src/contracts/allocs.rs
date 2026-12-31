@@ -30,7 +30,7 @@ pub const PER_ITERATION: [u16; 13] = [
     0,  // 空の列を覗く PeekMessageA 二つ
     0,  // 互換層を通る API
     0,  // クリティカルセクションの出入り
-    2,  // VirtualAlloc と VirtualFree
+    0,  // VirtualAlloc と VirtualFree
     12, // CreateFileA と WriteFile と CloseHandle
     1,  // WriteFile (ホストへ渡す内容の置き場)
     0,  // 文字コードの変換と比較と書式

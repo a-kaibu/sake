@@ -68,6 +68,18 @@ pub fn look(state: &mut dyn Marking, name: Va, chars: Chars) -> Result<Result<Se
     look_at(state, path, ending)
 }
 
+/// 有る道筋 `path` (種類 `kind`) の GetFileAttributes の答え。
+///
+/// # 契約
+/// - 後: ファイルはファイルの印、ディレクトリはディレクトリの印の属性 @test(the_bits_tell_a_folder_from_a_file) @test(sake::guests shellitem::the_default_host_matches_windows)
+pub fn attribute_bits(state: &mut (impl Marking + ?Sized), path: &HostPath, kind: Kind) -> u32 {
+    let marks = state.remembered(&path.folded());
+    match kind {
+        Kind::File => file_bits(marks),
+        Kind::Directory => directory_bits(marks),
+    }
+}
+
 /// 終わり方が `ending` の道筋 `path` の、有るものの種類と属性。根は隠し・システム・ディレクトリ。無いものはそのエラー。
 pub(crate) fn look_at(state: &mut (impl Marking + ?Sized), path: HostPath, ending: Ending) -> Result<Result<Seen, WinError>, Halt> {
     if path.parts().is_empty() {
@@ -77,11 +89,7 @@ pub(crate) fn look_at(state: &mut (impl Marking + ?Sized), path: HostPath, endin
         Ok(kind) => kind,
         Err(error) => return Ok(Err(error)),
     };
-    let marks = state.remembered(&path.folded());
-    let attributes = match kind {
-        Kind::File => file_bits(marks),
-        Kind::Directory => directory_bits(marks),
-    };
+    let attributes = attribute_bits(state, &path, kind);
     Ok(Ok(Seen { path, kind, attributes }))
 }
 

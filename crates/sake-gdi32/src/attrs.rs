@@ -15,6 +15,7 @@ use sake::win::step::Guest;
 use sake_kernel32_core::word::Word;
 use sake_gdi32_core::dc::{Dcs, Value};
 use sake_gdi32_core::dc::calls;
+use sake_gdi32_core::dc::small;
 use sake_gdi32_core::dc::position::{self, Positions};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
@@ -23,7 +24,14 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 26] = [
+pub static APIS: [Api; 33] = [
+    api!(Gdi32, "FixBrushOrgEx", narrow pure(origin) small::fix_brush_org_ex),
+    api!(Gdi32, "SetMapperFlags", narrow pure(origin) small::set_mapper_flags),
+    api!(Gdi32, "GetAspectRatioFilterEx", narrow pure(origin) small::get_aspect_ratio_filter_ex),
+    api!(Gdi32, "CancelDC", narrow pure(origin) small::cancel_dc),
+    api!(Gdi32, "UpdateColors", narrow pure(origin) small::update_colors),
+    api!(Gdi32, "GetColorAdjustment", narrow pure(origin) small::get_color_adjustment),
+    api!(Gdi32, "SetColorAdjustment", narrow pure(origin) small::set_color_adjustment),
     api!(Gdi32, "SetBkColor", pure(dcs) calls::set_bk_color),
     api!(Gdi32, "GetBkColor", pure(dcs) calls::get_bk_color),
     api!(Gdi32, "GetTextColor", pure(dcs) calls::get_text_color),

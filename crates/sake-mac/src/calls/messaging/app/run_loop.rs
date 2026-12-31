@@ -73,7 +73,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         loop {
             let state = app(messaging)?;
-            let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
+            let (delegate, shared) = (state.delegate, state.page.shared);
             let selectors = state.page.selectors;
             let notice = match next {
                 Next::Terminate => state.lifecycle.terminate(),
@@ -121,12 +121,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             let found = selectors.iter().find(|(known, _, _)| *known == notice);
             let Some((_, name, selector)) = found else { return Err(Stop::End(crate::end::state("知らせのセレクタが表に無い"))) };
             let selector = *selector;
-            let (target, argument) = match notice {
-                Notice::Terminate => (shared, 0),
-                Notice::AskAfterLastWindow => (delegate, shared),
-                Notice::WillFinishLaunching | Notice::DidFinishLaunching | Notice::WillTerminate => (delegate, note),
-            };
             if notice == Notice::Terminate || self.responds(messaging, delegate, name)? {
+                let (target, argument) = match notice {
+                    Notice::Terminate => (shared, 0),
+                    Notice::AskAfterLastWindow => (delegate, shared),
+                    Notice::WillFinishLaunching | Notice::DidFinishLaunching | Notice::WillTerminate => (delegate, self.lifecycle_note(messaging, notice)?),
+                };
                 send(cpu, Some(app(messaging)?.message(target, selector, argument)));
                 return Ok(());
             }

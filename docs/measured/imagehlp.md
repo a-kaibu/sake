@@ -37,3 +37,15 @@ ImageGetCertificateHeader・ImageGetCertificateData・ImageEnumerateCertificates
 - ファイルのハンドルは開いたままで、SizeOfImage の欄はファイルの大きさ。写しは読み取りだけで、読み込み中もファイルは書き込みでも削除でも開ける。
 - 成功すれば最後のエラーは 0。無い名前は 2、PE でなければ 11、空のファイルは 1006、空の名前は 87。一覧に無い構造体の ImageUnload は 87。x86 の Windows は同じ構造体を二度解放するとヒープが壊れるので、ゲストは一度だけ解放する。
 - sake はシステムの DLL の中身をファイルとして持たないので、それを指す名前の ImageLoad は拒む。
+
+## UnDecorateSymbolName
+
+実機の記録は `guest/undname.golden`。
+
+- 入れ物の字の数より 2 少ない字まで書く。字の数が 2 以下は ERROR_INVALID_PARAMETER。
+- プロセスで初めての呼び出しは、成功しても最後の誤りが 0 になる (2 回目からは変えない)。
+- UNDNAME_NO_MS_THISTYPE (0x20) と NO_CV_THISTYPE (0x40) は、両方を指定したときだけ `this` の修飾を除く。
+- NO_ALLOCATION_LANGUAGE (0x10) は宣言する関数の呼び出し規約だけを除き、型の中の関数の規約は残す。
+- NO_ARGUMENTS (0x2000) は名前全体を型の符号化として読む。型でない修飾名の答えは、そのままの名前か壊れた字で、名前によって違う。
+- 途中で終わる名前は欠けた所に ` ?? ` を書く。NAME_ONLY はそれを書かない。
+- W の版は imagehlp.dll に無い (dbghelp.dll だけが持つ)。

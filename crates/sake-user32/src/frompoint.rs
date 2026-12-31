@@ -1,4 +1,4 @@
-//! 画面の点のウィンドウ (user32 の `WindowFromPoint`)。
+//! 画面の点のウィンドウ (user32 の `WindowFromPoint`)。探し方は [`sake_user32_core::frompoint`]。
 //!
 //! Windows 実機 (808、guest/frompt.golden) で測った:
 //! - 点の下の、見えて使えるウィンドウを前から、子を親より先に探す。隠れた子と使えない子は飛ばす。
@@ -15,32 +15,28 @@
 
 use sake_user32_core::mapping::extent;
 use crate::api::procedure_args;
+use core::fmt::Debug;
+
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::{Api, unsupported};
-use sake::win::args::Coord;
-use crate::then::UserThen;
+use sake::win::api::Api;
 use sake::win::callback::{Arg, Callback};
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::hit::Hit;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_geom::Size;
+use sake_save::Save;
+use sake_user32_core::frompoint::{HitTest, View, WindowFromPoint};
+use sake_user32_core::hit::{Bar, child_hit, Bounds, Frame, frame_hit, measured_frame};
+
+use crate::frame::{FrameEra, Insets};
 use crate::input::point_lparam;
 use crate::retrieve::WM_NCHITTEST;
-use crate::frame::{FrameEra, Insets};
-use crate::{Family, Hwnd, Point, User, Window, desktop, family, frame};
-use sake_geom::Size;
-use sake_user32_core::hit::{Bar, child_hit, Bounds, Frame, asks, frame_hit, measured_frame};
+use crate::{Family, Point, User, Window, desktop, frame};
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "WindowFromPoint", window_from_point),
+    row!(User32, "WindowFromPoint", narrow step(view) WindowFromPoint, crate::frame::FirstUse::UNMEASURED),
 ];
-
-/// 関数の名前 (扱わない使い方の報告に使う)。
-const API: &str = "WindowFromPoint";
-
-/// WS_DISABLED。
-const WS_DISABLED: u32 = 0x0800_0000;
 
 /// 枠の太さの決まり方 `era` での、種類 `kind` の測った枠 (題名の欄までで、メニューの行は含まない)。
 ///
@@ -88,92 +84,29 @@ pub(super) fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point)
     frame_hit(bounds(insets(Frame::Fixed, era)), size, at)
 }
 
-/// 点 `pt` の下のウィンドウ `window` の手続きに WM_NCHITTEST を尋ねるか。
-///
-/// # 契約
-/// - 拒む: クライアントの外で、子でも [`measured_frame`] の枠でもないウィンドウか、[`asks`] の拒む点は `NcHitTestOnFrame`。枠の太さの決まり方を測っていない版の実行ファイルなら `End`
-/// - 後: クライアントと子なら真、枠なら [`asks`] @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @test(sake::guests frompt::the_default_host_matches_windows)
-fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bool, End> {
-    if window.client().contains(pt) || matches!(window.family, Family::Child { .. }) {
-        return Ok(true);
-    }
-    let (size, at) = inside(window, pt);
-    let era = frame::era(API, ctx.core())?;
-    measured_frame(window.style).and_then(|kind| asks(kind, bounds(insets(kind, era)), size.width, at)).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))
-}
-
-/// 点 `pt` を含む `hwnd` とその子孫の、見えて使えるものを、当たりを確かめる順に `found` へ足す。
-///
-/// # 契約
-/// - 拒む: 使えない最上位のウィンドウ (Windows で測っていない) は `DisabledTopLevelHit`
-/// - 後: 子孫を親より先に、兄弟は前から足す。点を含まないか隠れたウィンドウと使えない子は、その子孫ごと足さない @test(sake::guests frompt::the_default_host_matches_windows)
-/// - 失敗: 変えうる found — 途中まで足して止まる
-#[flux_rs::spec(fn(&User, Hwnd, Point, &mut Vec<Hwnd>) -> Result<(), User32Case>)]
-fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(), User32Case> {
-    let Some(window) = user.window(hwnd.0) else { return Ok(()) };
-    if !window.visible() || !window.window.contains(pt) {
-        return Ok(());
-    }
-    if window.style & WS_DISABLED != 0 {
-        return if family::listed(window.family) { Err(User32Case::DisabledTopLevelHit) } else { Ok(()) };
-    }
-    for child in &window.children {
-        gather(user, *child, pt, found)?;
-    }
-    found.push(hwnd);
-    Ok(())
-}
-
-/// 点 `pt` を、`passed` (透かしたウィンドウ) の後から確かめる。
-///
-/// # 契約
-/// - 拒む: [`gather`] と [`window_asks`] の拒むもの。透かしたウィンドウが、手続きの中で点の下から無くなっていれば (Windows で測っていない) `End`
-/// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests frompoint::the_default_host_matches_windows)
-fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
-    if !super::desktop::desktop_rect(ctx.dll().desktop.screen()).contains(pt) {
-        return Ok(Reply::Return(0));
-    }
+/// WindowFromPoint の借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let thread = ctx.thread();
+    let fixed = FrameEra::of(ctx.core().subsystem_version).map(|era| frame::captioned_insets(era.captioned()));
     let user = ctx.dll();
-    let mut found = Vec::new();
-    for hwnd in user.desktop.stack.front_first().iter().filter(|hwnd| user.windows.get(hwnd).is_some_and(super::Window::visible)) {
-        gather(user, *hwnd, pt, &mut found).map_err(|case| unsupported(API, case))?;
+    View {
+        screen: desktop::desktop_rect(user.desktop.screen()),
+        stack: user.desktop.stack.front_first().to_vec(),
+        windows: &user.windows,
+        thread,
+        fixed,
+        sizing: frame::captioned_insets(FrameEra::sizing()),
     }
-    let mut rest = found.into_iter();
-    if let Some(passed) = passed
-        && !rest.any(|hwnd| hwnd == passed)
-    {
-        return Err(unsupported(API, User32Case::HitTransparent));
-    }
-    let Some(hwnd) = rest.next() else { return Ok(Reply::Return(desktop::DESKTOP)) };
-    let Some(window) = user.window(hwnd.0) else { return Ok(Reply::Return(desktop::DESKTOP)) };
-    if window.thread != ctx.thread() {
-        return Ok(Reply::Return(hwnd.0));
-    }
-    if !window_asks(ctx, window, pt)? {
-        return Ok(Reply::Return(hwnd.0));
-    }
-    let args = procedure_args(hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)));
-    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::FromPoint { hwnd, pt }.then() }))
 }
 
-/// `WindowFromPoint(点)`。
-///
-/// # 契約
-/// - 拒む: [`ask`] の拒むもの
-/// - 後: [`ask`] の答え @test(sake::guests frompt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord)) -> Result<Reply, End>)]
-fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
-    ask(ctx, Point { x: x.0, y: y.0 }, None)
-}
+impl Carry<User> for HitTest {
+    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let pt = Point { x: self.x, y: self.y };
+        let args = procedure_args(self.hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)));
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+    }
 
-/// ウィンドウ `hwnd` の手続きが、点 `pt` の WM_NCHITTEST に `result` と答えた。
-///
-/// # 契約
-/// - 拒む: [`ask`] の拒むもの
-/// - 後: HTTRANSPARENT なら次のウィンドウを確かめる答え、他は `hwnd` @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
-pub(super) fn answered(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, pt: Point, result: u32) -> Result<Reply, End> {
-    match Hit::of(result) {
-        Hit::Transparent => ask(ctx, pt, Some(hwnd)),
-        Hit::Client | Hit::Outside(_) => Ok(Reply::Return(hwnd.0)),
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        arrived.result()
     }
 }

@@ -66,30 +66,6 @@ pub(super) fn set_event_handle(ctx: &mut Ctx<'_, '_, Winmm>, (this, event): (Com
     Ok(Reply::Return(S_OK))
 }
 
-/// クライアント `client` の知らせの時計を `turn` で進めて、スレッドを起こす。知らせが無ければ何もしない。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Turn) -> Result<(), End>)]
-pub(super) fn turn(ctx: &mut Ctx<'_, '_, Winmm>, client: u32, turn: Turn) -> Result<(), End> {
-    let (winmm, core, env) = ctx.parts();
-    let now = env.kernel.now();
-    let Some(pacer) = winmm.audio.pacers.values_mut().find(|pacer| pacer.serves(client)) else { return Ok(()) };
-    match turn {
-        Turn::Start => pacer.beat.start(now),
-        Turn::Stop => pacer.beat.stop(now),
-    }
-    let wake = pacer.wake;
-    env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
-    Ok(())
-}
-
-/// 知らせの時計の変わり目。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Turn {
-    /// 鳴らし始めた。
-    Start,
-    /// 止めた。
-    Stop,
-}
-
 /// 知らせのスレッドの一回分: 境を過ぎていれば流れを進めてイベントを立て、次の境まで待つ。手放したクライアントのスレッドは終える。
 ///
 /// # 契約

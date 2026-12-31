@@ -39,7 +39,7 @@ impl Run {
             if shellfile::look(&mut ctx.base(), &candidate)?.is_none() {
                 break;
             }
-            candidate = shellfile::child(&directory, &Wtf8::from_units(&named(&name, attempt)));
+            candidate = directory.child(Wtf8::from_units(&named(&name, attempt)));
         }
         Ok(candidate)
     }
@@ -83,7 +83,7 @@ impl Run {
                     return Err(unsupported(self.api, Shell32Case::FileOperationShape));
                 }
                 for (name, kind) in children {
-                    self.copy(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
+                    self.copy(ctx, &from.child(name.clone()), kind, &to.child(name))?;
                 }
                 Ok(())
             }
@@ -102,7 +102,7 @@ impl Run {
             return self.check(moved);
         }
         for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
-            self.shift(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
+            self.shift(ctx, &from.child(name.clone()), kind, &to.child(name))?;
         }
         let removed = shellfile::apply(&mut ctx.base(), api, from, Change::RemoveDirectory)?;
         self.check(removed)
@@ -118,7 +118,7 @@ impl Run {
             }
             Kind::Directory => {
                 for (name, kind) in shellfile::children(&mut ctx.base(), path)? {
-                    self.remove(ctx, &shellfile::child(path, &name), kind)?;
+                    self.remove(ctx, &path.child(name), kind)?;
                 }
                 Change::RemoveDirectory
             }

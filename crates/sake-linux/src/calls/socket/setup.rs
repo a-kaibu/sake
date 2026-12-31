@@ -9,6 +9,7 @@ use sake_linux_core::socket::{self, Asked, Kind, Name, Peer, Setting};
 use sake_linux_core::userns::Global;
 use crate::calls::files::{done, failure, refused, shown};
 use super::{STORAGE, unix_level, socket_kind};
+use super::tcp::tcp_only;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// socket(2)。
@@ -151,6 +152,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if setting == Setting::Reports && facts.family != Family::Internet {
             return Err(Errno::NotSupported.into());
         }
+        if let Setting::Tcp(_) = setting {
+            tcp_only(facts, Errno::NotSupported)?;
+        }
         let mut room = [0; 4];
         if self.memory.copy_in(size, &mut room)? < room.len() {
             return Err(Errno::BadAddress.into());
@@ -180,6 +184,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Setting::Reuse => u32::from(facts.reuse),
             Setting::KeepAlive => u32::from(facts.keepalive),
             Setting::Reports => u32::from(facts.reports),
+            Setting::Tcp(option) => self.tcp_setting(fd, option)?,
         };
         let length = socket::setting_length(level, i32::from_le_bytes(room), answer)?;
         let bytes = answer.to_le_bytes();
@@ -213,7 +218,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
     #[flux_rs::spec(fn(&mut Self, i32, (u32, u32), (Address, u32)) -> Result<u64, Failure>)]
     pub(in crate::calls) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
-        unix_level(self.disk.files.socket_facts(fd).map_err(failure)?.family, level)?;
+        let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
+        unix_level(facts.family, level)?;
         match socket::level(level).and_then(|level| socket::setting(level, name)) {
             Some(Setting::Reuse) => {
                 if length.cast_signed() < 4 {
@@ -237,6 +243,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let width = if length >= 4 { 4 } else { u32::from(length > 0) };
                 let asked = self.address(value, width)?.iter().any(|byte| *byte != 0);
                 done(self.disk.files.set_reports(fd, asked))
+            }
+            Some(Setting::Tcp(option)) => {
+                tcp_only(facts, Errno::NoSuchOption)?;
+                if length.cast_signed() < 4 {
+                    return Err(Errno::Invalid.into());
+                }
+                let given = self.address(value, 4)?;
+                let given = i32::from_le_bytes(given.try_into().map_err(|_| state("設定の値の長さ"))?);
+                self.set_tcp_setting(fd, option, option.accepted(given)?)
             }
             Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening | Setting::Peer) => Err(Errno::NoSuchOption.into()),
             None => Err(Failure::Unsupported(Case::SocketOperation)),
