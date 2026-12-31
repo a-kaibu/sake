@@ -85,6 +85,7 @@ impl Carry<Comctl32> for Request {
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
         match arrived {
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Returned(value, blocks) => Ok(Told::Returned(Returned { value, blocks: blocks.to_vec() })),
             Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }

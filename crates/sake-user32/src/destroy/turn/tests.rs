@@ -116,11 +116,11 @@ impl Tree for Real {
     }
 
     fn destroy(&mut self, hwnd: Hwnd, guest: &mut Guest<'_>) -> Result<(), End> {
-        let mut turn = start(&self.user, hwnd, 1);
+        let mut turn = start(&self.user, hwnd, sake::win::step::MessageAnswer(1));
         loop {
             let then = match turn.next {
                 Next::Finished(done) => {
-                    assert_eq!(done, 1);
+                    assert_eq!(done, sake::win::step::MessageAnswer(1));
                     return Ok(());
                 }
                 Next::Announce { then, .. } => then,

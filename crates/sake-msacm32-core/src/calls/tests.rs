@@ -21,7 +21,7 @@ proptest! {
         let known = handles.behind(object).and_then(|place| Object::Driver.handle(place.0));
         let mut memory: BTreeMap<u32, u8> = (OUT..OUT.saturating_add(4)).map(|at| (at, 0)).collect();
         let view = Naming { guest: Guest::sole(&mut memory), handles: &handles };
-        let answer = driver_id(view, (AcmHandle(object), Va::new(out), Flags(flags))).unwrap().value;
+        let answer = driver_id(view, (AcmHandle(object), sake_winapi::portable::HandleOut::narrow(Va::new(out)), Flags(flags))).unwrap().value;
         let expected = match known {
             None => 5,
             Some(_) if out == 0 => 11,

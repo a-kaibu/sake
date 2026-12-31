@@ -10,6 +10,7 @@
 
 mod never;
 mod alloc;
+mod arrived;
 mod called;
 mod columns;
 mod invoke;
@@ -27,8 +28,8 @@ pub use sake_kept::Kept;
 use sake_save::{Input, LoadError, Save, Writer};
 pub use sake_winapi::{alloc::{Blocks, Dated}, guest::{Guest, Memory}};
 pub use self::columns::{args_of, classes_of, wide_args_of};
-pub use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
-use sake_winapi::wait::Woken;
+pub use sake_winapi::step::{Answer, Ask, Halt, MessageAnswer, Operation, Step};
+pub use arrived::Arrived;
 
 use super::api::{Api, At, Call};
 use super::callback::Then;
@@ -65,29 +66,6 @@ fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, answer: Answer) -> Resul
     }
     let short = if answer.single { Reply::ReturnSingle } else { Reply::Return };
     Ok(if let Some(long) = answer.long() { Reply::Return64(long) } else { short(answer.value) })
-}
-
-/// 済んだ頼みから届いたもの。
-#[derive(Clone, Copy, Debug)]
-pub enum Arrived<'a> {
-    /// 手続きの戻り: 結果と、渡した中身を読み戻したもの。
-    Returned(u32, &'a [Vec<u8>]),
-    /// 待ちの解け方。
-    Woken(Woken),
-}
-
-impl Arrived<'_> {
-    /// 手続きの結果。
-    ///
-    /// # Errors
-    ///
-    /// 手続きの戻りでない。
-    pub const fn result(self) -> Result<u32, End> {
-        match self {
-            Self::Returned(result, _) => Ok(result),
-            Self::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
-    }
 }
 
 /// 頼みを始めた結果。

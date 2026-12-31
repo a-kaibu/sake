@@ -3,7 +3,7 @@
 use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
-use sake_winapi::step::Ask;
+use sake_winapi::step::{Ask, MessageAnswer};
 use sake_winapi::word::Word;
 
 use crate::dialog::end::Sequence;
@@ -13,8 +13,8 @@ use crate::dialog::keyboard::Keyboard;
 pub trait Procedures: Keyboard {
     /// DWLP_DLGPROC の手続き (無ければ 0)。
     fn dlgproc(&self, hwnd: Hwnd, width: Word) -> u32;
-    /// DWLP_MSGRESULT。32 ビットの値を符号で広げたものでなければ `None`。
-    fn result(&self, hwnd: Hwnd, width: Word) -> Option<u32>;
+    /// DWLP_MSGRESULT (32 ビットのプログラムの値は符号で広げる)。
+    fn result(&self, hwnd: Hwnd, width: Word) -> MessageAnswer;
     /// DWLP_MSGRESULT を 0 にする。
     fn clear_result(&mut self, hwnd: Hwnd, width: Word);
     /// MessageBox の箱か。
@@ -82,7 +82,7 @@ pub enum DefAsk {
 }
 
 impl Ask for DefAsk {
-    type Reply = Option<u32>;
+    type Reply = Option<MessageAnswer>;
 }
 
 /// DefDlgProc の借りる状態。

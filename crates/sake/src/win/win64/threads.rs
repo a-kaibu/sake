@@ -156,7 +156,7 @@ impl Windows {
         cpu.flags = ENTRY_FLAGS;
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.gs_base = u64::from(teb.get());
-        let task = WideTask { cpu, teb, stack, tls, expansion: None, levels: vec![Level::Flat { after: After::Start { entry: begins }, esp }] };
+        let task = WideTask { cpu, teb, stack, tls, expansion: None, levels: vec![Level::Flat { after: After::Start { entry: begins }, esp }], from_guest: None, to_guest: None };
         self.win64.tasks.as_mut().ok_or(state("x64 のプログラムではない"))?.insert(thread, task);
         Ok(())
     }

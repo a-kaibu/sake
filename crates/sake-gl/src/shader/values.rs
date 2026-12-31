@@ -4,8 +4,8 @@ use sake_glsl::{Kind, Uniform};
 use sake_num::{Absent, OrAbsent as _};
 
 use super::Shaders;
+use super::uniforms::fixed;
 use super::places::targeted;
-use super::uniforms::TRANSFORM;
 use crate::error::GlError;
 use crate::value::Value;
 
@@ -39,7 +39,7 @@ impl Shaders {
         let place = usize::try_from(location).map_err(|_| GlError::InvalidOperation)?;
         let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length: _ } = target.uniform;
-        if name.as_slice() == TRANSFORM {
+        if fixed(name) {
             return Err(GlError::InvalidOperation);
         }
         Ok(element(&linked.values, target.register, *kind))

@@ -48,6 +48,7 @@ impl<D: DllState> Carry<D> for Invoke {
     fn received(arrived: Arrived<'_>) -> Result<Returned, End> {
         match arrived {
             Arrived::Returned(value, blocks) => Ok(Returned { value, blocks: blocks.to_vec() }),
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Woken(_) => Err(state("関数の戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }
     }

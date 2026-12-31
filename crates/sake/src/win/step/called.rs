@@ -23,6 +23,14 @@ impl Called {
             Self::Alerts(resume) => alerted(loans, process, at, resume),
         }
     }
+
+    /// 手続きが 32 ビットに収まらない答え `long` で戻った後へ進む。
+    pub(in crate::win) fn returned_long(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, (long, contents): (u64, &[Vec<u8>])) -> Result<Reply, End> {
+        match self {
+            Self::Asked(resume) => resume.run(loans, process, at, Arrived::Long(long, contents)),
+            Self::Alerts(resume) => alerted(loans, process, at, resume),
+        }
+    }
 }
 
 /// 葉の DLL が待っていた読み込みの続きを、値 0 と中身 `blocks` で進める。

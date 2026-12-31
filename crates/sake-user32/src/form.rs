@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::control::calc::size_word;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -127,7 +128,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     ]);
     steps.extend(row.then(|| super::menu::init::init_step(form)));
     steps.extend([
-        values(form, WM_SIZE, super::defproc::SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF)),
+        values(form, WM_SIZE, super::defproc::SIZE_RESTORED, size_word(sake_geom::Size { width, height })),
         values(form, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top })),
     ]);
     seq::run(ctx, thread, steps, Done::Value(0))

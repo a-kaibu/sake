@@ -11,7 +11,7 @@ use sake::win::args::{Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::step::{MessageAnswer, Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_user32_core::dialog::proc::{DefAsk, Letter, Procedures, Proceeding};
 use sake_user32_core::le::dword;
@@ -31,12 +31,15 @@ impl Procedures for User {
         dword(self.words.extra(hwnd), dlgproc_offset(width))
     }
 
-    fn result(&self, hwnd: Hwnd, width: Word) -> Option<u32> {
+    fn result(&self, hwnd: Hwnd, width: Word) -> MessageAnswer {
         let extra = self.words.extra(hwnd);
         let low = dword(extra, DWLP_MSGRESULT);
         match width {
-            Word::Narrow => Some(low),
-            Word::Wide => sign_narrowed(u64::from(dword(extra, DWLP_MSGRESULT.saturating_add(4))) << 32 | u64::from(low)),
+            Word::Narrow => MessageAnswer::short(low),
+            Word::Wide => {
+                let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), dword(extra, DWLP_MSGRESULT.saturating_add(4)).to_le_bytes());
+                MessageAnswer(u64::from_le_bytes([a, b, c, d, e, f, g, h]))
+            }
         }
     }
 
@@ -77,7 +80,7 @@ fn narrowed(value: u64) -> Result<u32, End> {
 }
 
 /// 頼み `ask` を果たす。
-fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<MessageAnswer>, N>, End> {
     match ask {
         DefAsk::Call { target, letter: Letter { hwnd, message, wparam, lparam, width: _ } } => {
             let args = procedure_args(hwnd, message, Arg::Exact(wparam), Arg::Exact(lparam));
@@ -117,11 +120,11 @@ fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_,
 }
 
 impl Carry<User> for DefAsk {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<MessageAnswer>, N>, End> {
         carried(self, ctx, keep)
     }
 
-    fn received(arrived: Arrived<'_>) -> Result<Option<u32>, End> {
-        arrived.result().map(Some)
+    fn received(arrived: Arrived<'_>) -> Result<Option<MessageAnswer>, End> {
+        arrived.long().map(|answer| Some(MessageAnswer(answer)))
     }
 }

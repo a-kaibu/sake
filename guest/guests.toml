@@ -9007,6 +9007,21 @@ about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲ�
 golden = true
 
 [[guest]]
+name = "acmwidth"
+about = "msacm32 の形が幅で変わらない関数のゲスト (`guest/acmwidth.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64acmwidth"
+about = "msacm32 の形が幅で変わらない関数の x64 のゲスト (`guest/acmwidth.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "acmadmin"
 about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmadmin.c`)。"
 golden = true
@@ -16124,6 +16139,12 @@ compat = true
 [[guest]]
 name = "gl2uniform"
 about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2builtins"
+about = "GLSL の固定の行列を確かめるゲスト (`guest/gl2builtins.c`)。"
 golden = true
 compat = true
 

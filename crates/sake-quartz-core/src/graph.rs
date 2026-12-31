@@ -36,7 +36,7 @@ pub enum Face {
 }
 
 /// 出来事のイベント (ゲストの quartz.dll が GetEventHandle で返すもの) と、終わりの時刻にそれを立てるタイマ。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Lamp {
     /// 出来事のイベント。
     pub object: ObjectId,

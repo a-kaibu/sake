@@ -130,9 +130,9 @@ impl Windows {
         task.cpu.rip = rip;
         task.cpu.set_reg(Reg::Rsp, rsp);
         let (result, high) = crate::win::ticks::return_words_64(cpu.reg(Reg::Rax));
-        // LRESULT が 32 ビットに収まらないと、user32 の答えが変わる。
+        // ウィンドウの手続きの答え (LRESULT) は番地の幅の値。32 ビットの値を符号で広げたものでなければ、呼んだ側へそのまま渡す。
         if signed && high != 0 && i64::from(result.cast_signed()).cast_unsigned() != cpu.reg(Reg::Rax) {
-            return Err(state("x64 の手続きの 32 ビットに収まらない答え"));
+            self.task_wide(thread)?.from_guest = Some(cpu.reg(Reg::Rax));
         }
         let narrow = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         narrow.cpu.set_reg(sake_cpu::Reg::Eax, result);

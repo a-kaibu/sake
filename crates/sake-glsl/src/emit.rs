@@ -54,7 +54,7 @@ pub struct Linked {
     pub vertex: String,
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
-    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は `gl_ModelViewProjectionMatrix`。
+    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は [`crate::MATRICES`]。
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
@@ -148,8 +148,10 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
 /// 両方の段の一様変数。同じ名前は同じ型と長さ。
 fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
     let mut all: Vec<Uniform> = Vec::new();
-    if vertex.transformed || fragment.transformed {
-        all.push(Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None });
+    for ((name, first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
+        if first || second {
+            all.push(Uniform { name: name.as_bytes().to_vec(), kind: Kind::Mat4, length: None });
+        }
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
         let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
