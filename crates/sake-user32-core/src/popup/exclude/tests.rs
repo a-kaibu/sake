@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
 use super::{Bounds, overlaps, place};
+use crate::popup::{TPM_VERTICAL, request, request_ex, vertical};
 use crate::popup::{Across, Anchor, Down};
 
 const BOUNDS: Bounds = Bounds { screen: Size { width: 1024, height: 768 }, work_bottom: 728 };
@@ -38,4 +39,17 @@ fn the_measured_places_are_reproduced() {
     assert_eq!(place(anchor(300, 300, Across::Left, Down::Top), MENU, BOUNDS, (below, true)), Ok(Point { x: 300, y: 330 }));
     let left = area(60, 300, -80, -10, 10, 60);
     assert_eq!(place(anchor(60, 300, Across::Right, Down::Top), MENU, BOUNDS, (left, false)), Ok(Point { x: 70, y: 300 }));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// TPM_VERTICAL は動かす向きだけを決め、他の意味は変えない。
+    #[test]
+    fn the_vertical_flag_only_picks_the_direction(flags in 0u32..0x200, x in any::<i32>(), y in any::<i32>()) {
+        let at = Point { x, y };
+        prop_assert_eq!(request_ex(flags, at), request(flags & !TPM_VERTICAL, at));
+        prop_assert_eq!(request_ex(flags | TPM_VERTICAL, at), request_ex(flags, at));
+        prop_assert!(vertical(flags | TPM_VERTICAL));
+    }
 }

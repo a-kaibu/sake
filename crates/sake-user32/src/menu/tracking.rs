@@ -21,7 +21,6 @@ use sake_user32_core::track::{self, Chosen, Effect, Event, Finished, Key, MenuId
 
 use sake::end::End;
 use sake::run::PopupMenus;
-use sake_user32_core::popup::TPM_VERTICAL;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -386,10 +385,10 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
     };
     let layout = popup_layout(ctx.dll(), pages, menu)?;
     let entry = tracking(ctx.dll(), thread)?;
-    let avoided = entry.popups.is_empty().then_some(entry.exclude).flatten().map(|area| (area, entry.flags & TPM_VERTICAL != 0));
+    let avoided = entry.popups.is_empty().then_some(entry.exclude).flatten().map(|area| (area, popup::vertical(entry.flags)));
     let anchor = match entry.popups.last() {
         None => match entry.opening() {
-            Opening::Popup { at, flags, .. } => popup::request(flags & !TPM_VERTICAL, Point { x: at.0, y: at.1 }).ok_or(state("追跡の旗が扱えない"))?.anchor,
+            Opening::Popup { at, flags, .. } => popup::request_ex(flags, Point { x: at.0, y: at.1 }).ok_or(state("追跡の旗が扱えない"))?.anchor,
             // 行の項目の下に左をそろえて開く (guest/menubar.golden)。
             Opening::Bar => {
                 let selected = entry.track.bar_slot().ok_or(state("行で選んでいる項目が無い"))?;

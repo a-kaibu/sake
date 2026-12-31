@@ -10,7 +10,7 @@ use sake::win::args::{Coord, Extent, Flags, Hmenu, Hwnd};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_geom::Point;
-use sake_user32_core::popup::{self, TPM_VERTICAL};
+use sake_user32_core::popup::{self, Request};
 use sake_user32_core::track::{MenuId, Root, Start, Track};
 
 use super::{Finishing, Source, Tracking, advance};
@@ -33,6 +33,8 @@ struct Asked {
     menu: u32,
     flags: u32,
     at: (i32, i32),
+    /// 旗と点の意味。扱わない旗があれば `None`。
+    request: Option<Request>,
     owner: Hwnd,
     /// 避ける画面の長方形 (左・上・右・下)。
     exclude: Option<[i32; 4]>,
@@ -43,13 +45,13 @@ struct Asked {
 /// # 契約
 /// - 拒む: 絵を描けない実行、測っていない旗とハンドル、持ち主が呼んだスレッドの前面のウィンドウでないか、追跡やキャプチャがある
 /// - 後: 持ち主がキャプチャを持ち、追跡を一つ進める @test(sake::guests menupopup::the_default_host_matches_windows) @test(sake::guests menuex::the_default_host_matches_windows)
-fn begin(ctx: &mut Ctx<'_, '_, User>, Asked { api, menu, flags, at: (x, y), owner, exclude }: Asked) -> Result<Reply, End> {
+fn begin(ctx: &mut Ctx<'_, '_, User>, Asked { api, menu, flags, at: (x, y), request, owner, exclude }: Asked) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
     if user.popup_menus == PopupMenus::Unsupported {
         return Err(unsupported(api, User32Case::UndrawnPopupMenu));
     }
-    let request = popup::request(flags & !TPM_VERTICAL, Point { x, y }).ok_or(unsupported(api, User32Case::PopupMenuArgument))?;
+    let request = request.ok_or(unsupported(api, User32Case::PopupMenuArgument))?;
     if user.menus.get(menu).is_none() {
         return Err(unsupported(api, User32Case::PopupMenuArgument));
     }
@@ -69,14 +71,14 @@ fn begin(ctx: &mut Ctx<'_, '_, User>, Asked { api, menu, flags, at: (x, y), owne
 /// TrackPopupMenu。
 ///
 /// # 契約
-/// - 拒む: 予約の引数か長方形がある、TPM_VERTICAL がある、[`begin`] の拒むもの
+/// - 拒む: 予約の引数か長方形がある、[`begin`] の拒むもの (TPM_VERTICAL を含む)
 /// - 後: [`begin`] @test(sake::guests menupopup::the_default_host_matches_windows)
 fn track_popup_menu(ctx: &mut Ctx<'_, '_, User>, (Hmenu(menu), Flags(flags), Coord(x), Coord(y), Extent(reserved), owner, rect): (Hmenu, Flags, Coord, Coord, Extent, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "TrackPopupMenu";
-    if reserved != 0 || rect.get() != 0 || flags & TPM_VERTICAL != 0 {
+    if reserved != 0 || rect.get() != 0 {
         return Err(unsupported(API, User32Case::PopupMenuArgument));
     }
-    begin(ctx, Asked { api: API, menu, flags, at: (x, y), owner, exclude: None })
+    begin(ctx, Asked { api: API, menu, flags, at: (x, y), request: popup::request(flags, Point { x, y }), owner, exclude: None })
 }
 
 /// TrackPopupMenuEx。
@@ -99,5 +101,5 @@ fn track_popup_menu_ex(ctx: &mut Ctx<'_, '_, User>, (Hmenu(menu), Flags(flags), 
     };
     // 成功した呼び出しの最後のエラーは 0 (guest/menuex.golden)。
     ctx.set_last_error(WinError::SUCCESS)?;
-    begin(ctx, Asked { api: API, menu, flags, at: (x, y), owner, exclude })
+    begin(ctx, Asked { api: API, menu, flags, at: (x, y), request: popup::request_ex(flags, Point { x, y }), owner, exclude })
 }
