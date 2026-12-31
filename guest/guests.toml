@@ -11475,6 +11475,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menulazy"
+about = "並べた後で項目を足したメニューの行が DrawMenuBar なしでいつ並び直るかを問うゲスト (`guest/menulazy.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64menulazy"
+about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "menuright"
 about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
 golden = true
