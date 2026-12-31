@@ -183,9 +183,9 @@ impl<'a> Painter<'a> {
             let Part::Triangle { corners, .. } = part else { continue };
             let provoking = part.provoking(primitive);
             let leading = corners.iter().position(|&corner| corner == provoking).absent(Absent::NotFound, 0);
-            let found = corners.map(|corner| vertices.get(corner).copied());
-            if let [Some(a), Some(b), Some(c)] = found {
-                self.polygon(&[a, b, c], leading);
+            let found: Vec<Vertex> = corners.iter().filter_map(|&corner| vertices.get(corner).copied()).collect();
+            if found.len() == corners.len() {
+                self.polygon(&found, leading);
             }
         }
         true
