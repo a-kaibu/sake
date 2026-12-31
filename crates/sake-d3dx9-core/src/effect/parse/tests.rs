@@ -22,35 +22,3 @@ fn pass_and_sampler_states_keep_their_order_and_sources() {
     let sampled: Vec<u32> = sampler.map_or_else(Vec::new, |parameter| parameter.states.iter().map(|state| state.operation).collect());
     assert_eq!(sampled, [164, 170, 169, 165, 174, 168, 172]);
 }
-
-#[test]
-#[ignore]
-fn show_shaders() {
-    let table = super::parse(&std::fs::read("/tmp/shaders.bin").unwrap()).unwrap();
-    for (i, p) in table.techniques[0].passes.iter().enumerate() {
-        println!("pass {i} vs {:?} ps {:?}", p.vertex, p.pixel);
-        for s in &p.states { println!("  op {} idx {} {:?}", s.operation, s.index, matches!(s.source, crate::effect::Source::Own)); }
-    }
-    for (i, s) in table.shaders.iter().enumerate() {
-        println!("shader {i} vertex {}", s.vertex);
-        let words: Vec<u32> = s.code.chunks(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
-        for item in crate::shader::items(&words) {
-            if item.token & 0xffff == 0xfffe {
-                let tag = item.tail.first().map(|t| String::from_utf8_lossy(&t.to_le_bytes()).into_owned());
-                println!("  comment {tag:?}");
-                let bytes: Vec<u8> = item.tail[1..].iter().flat_map(|w| w.to_le_bytes()).collect();
-                if tag.as_deref() == Some("CTAB") {
-                    let t = crate::constants::read(&bytes).unwrap();
-                    for &top in &t.top { let c = &t.constants[top]; println!("    {} set {} reg {} n {} class {} {}x{} el {}", String::from_utf8_lossy(crate::constants::name(&bytes, c.name).unwrap()), c.set, c.index, c.registers, c.shape.class, c.shape.rows, c.shape.columns, c.shape.elements); }
-                }
-                if tag.as_deref() == Some("PRES") {
-                    for p in crate::shader::items(&item.tail[1..]) { if p.token & 0xffff == 0xfffe { let n = p.tail.first().map(|t| String::from_utf8_lossy(&t.to_le_bytes()).into_owned()); println!("    pres part {n:?} {}", p.tail.len());
-                        let b: Vec<u8> = p.tail[1..].iter().flat_map(|w| w.to_le_bytes()).collect();
-                        if n.as_deref() == Some("CTAB") { let t = crate::constants::read(&b).unwrap(); for &top in &t.top { let c=&t.constants[top]; println!("      {} set {} reg {} n {}", String::from_utf8_lossy(crate::constants::name(&b, c.name).unwrap()), c.set, c.index, c.registers); } }
-                        if n.as_deref() == Some("PRSI") || n.as_deref() == Some("FXLC") { println!("      {:x?}", &p.tail[1..]); }
-                    } }
-                }
-            }
-        }
-    }
-}
