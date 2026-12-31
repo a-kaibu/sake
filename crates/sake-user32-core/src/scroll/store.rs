@@ -59,7 +59,7 @@ impl Scrolls {
 
     /// スクロールバーのある子の縁の付け外しを覚える。プロセスの初めの一度なら真 (Windows はこの時だけ最後のエラーを 0 にする。
     /// guest/exedge.golden)。
-    pub fn edge_barred(&mut self) -> bool {
+    pub const fn edge_barred(&mut self) -> bool {
         !core::mem::replace(&mut self.1, true)
     }
 
