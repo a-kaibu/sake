@@ -10597,7 +10597,7 @@ exit = 42
 
 [[guest]]
 name = "d2dmove"
-about = "Direct2D の拡大縮小、切り出し、ずらしのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
+about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
 golden = true
 exit = 42
 

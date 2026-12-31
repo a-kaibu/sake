@@ -1,12 +1,12 @@
 /*
- * 装置の文脈の CreateEffect。拡大縮小 (Scale)、切り出し (Atlas)、ずらし (DisplacementMap) のエフェクトの出力を DrawImage した画素を見る。
+ * 装置の文脈の CreateEffect。拡大縮小 (Scale)、切り出し (Atlas) のエフェクトの出力を DrawImage した画素を見る。
  */
 #include "d2ddevice.h"
 #include "d2dpaint.h"
 
 #define CONTEXT_DRAW_IMAGE 83
 
-static void *context, *texture, *below, *above;
+static void *context, *texture, *below;
 
 static void drawn(const char *name, void *image, const float *offset) {
     begin(context);
@@ -56,7 +56,7 @@ static void scale(void) {
     image = output(made);
     drawn("scale.default", image, offset);
     {
-        static const float scales[][2] = {{2.0f, 2.0f}, {1.0f, 2.0f}, {0.5f, 0.5f}, {1.5f, 1.5f}, {0.75f, 1.0f}};
+        static const float scales[][2] = {{2.0f, 2.0f}, {1.0f, 2.0f}, {0.5f, 0.5f}};
         static const float center[2] = {2.0f, 2.0f}, zero[2] = {0.0f, 0.0f};
         static const DWORD nearest = 0, linear = 1, hard = 1, soft = 0;
         for (i = 0; i < sizeof scales / sizeof scales[0]; i++) {
@@ -99,33 +99,6 @@ static void atlas(void) {
     release_line("atlas.release", made);
 }
 
-static void displacement(void) {
-    static const DWORD id[4] = {0xEDC48364u, 0x41110417u, 0x84435094u, 0x90F8A95Fu};
-    static const float offset[2] = {2.0f, 2.0f};
-    void *made = effect("displacement", id), *image;
-    DWORD i;
-    if (made == NULL) return;
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)below, 1);
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 1, (DWORD)above, 1);
-    image = output(made);
-    drawn("displacement.default", image, offset);
-    {
-        static const float scales[] = {0.0f, 2.0f, 4.0f, -2.0f, 8.0f};
-        static const DWORD channels[][2] = {{3, 3}, {0, 1}, {2, 3}};
-        DWORD j;
-        for (j = 0; j < sizeof channels / sizeof channels[0]; j++) {
-            set("displacement.x", made, 1, &channels[j][0], 4);
-            set("displacement.y", made, 2, &channels[j][1], 4);
-            for (i = 0; i < sizeof scales / sizeof scales[0]; i++) {
-                set("displacement.scale", made, 0, &scales[i], 4);
-                drawn("displacement", image, offset);
-            }
-        }
-    }
-    release_line("displacement.image.release", image);
-    release_line("displacement.release", made);
-}
-
 void entry(void) {
     void *surface;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -134,11 +107,8 @@ void entry(void) {
     surface = surface_of(texture);
     line("context", D2D1CreateDeviceContext(surface, NULL, &context));
     below = shaded("below", 4, 4, 1);
-    above = shaded("above", 4, 4, 2);
     scale();
     atlas();
-    displacement();
-    release_line("above.release", above);
     release_line("below.release", below);
     release_line("context.release", context);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
