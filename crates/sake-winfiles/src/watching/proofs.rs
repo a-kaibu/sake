@@ -1,11 +1,8 @@
 //! 通知のフィルタの分け方と、置き換えたファイルの変化の性質。Windows との照合は guest/chgnotif.c・guest/chgkinds.c の縦断試験。
 
-use crate::notify::Filter;
-use crate::notify::UNMEASURED;
-use crate::notify::filter_of;
-use sake::win::kernel32::notify::name_kind;
-use sake::svc::watches::Kinds;
-use sake::win::kernel32::look::Kind;
+use super::{Filter, UNMEASURED, filter_of, name_kind};
+use crate::volume::Kind;
+use crate::watches::Kinds;
 
 /// フィルタは、FILE_NOTIFY_CHANGE_* でないビットか空なら不正、測っていない種類を含めば測っていない、他はその組。
 #[kani::proof]

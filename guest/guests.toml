@@ -10371,6 +10371,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dcompose"
+about = "Direct2D の Composite と Crop のエフェクトを DrawImage するゲスト (`guest/d2dcompose.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -13440,6 +13446,14 @@ safeseh = false
 [[guest]]
 name = "dwlines"
 about = "DirectWrite の文字のレイアウトの、行の折り返しと、全体と行とまとまりの寸法のゲスト (`guest/dwlines.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwhit"
+about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwhit.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -17457,6 +17471,27 @@ golden = true
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
+
+[[guest]]
+name = "gdiptline"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlineb"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の、太さの境目と端数の移動を確かめるゲスト (`guest/gdiptlineb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlinec"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明のペンと長さの単位の倍率のある線を確かめるゲスト (`guest/gdiptlinec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
 
 [[guest]]
 name = "ddhertz"

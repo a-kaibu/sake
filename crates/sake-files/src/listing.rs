@@ -137,7 +137,7 @@ impl<S: Store> Files<S> {
         };
         self.tree.directory(id)?;
         if !self.tree.numbered(id)? {
-            self.tree.plain(id)?;
+            self.tree.listable(id)?;
         }
         if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((id, description.offset)) }
     }
