@@ -1,11 +1,8 @@
 //! ptrace: 追う側と追われる側の場面 (guest/linux/ptrace.c) を、本物と sake で比べる。
 
-use sake_core::exec::Reference;
-use sake_linux::machine::I386;
-use sake_linux::stack::Identity;
 use sake_testkit::linux;
 
-use super::{ENVIRONMENT, SLICES, STEPS, Start, on, place, reading, sliced};
+use super::{agrees_across_turns, place};
 
 /// 場面の名前。`executing` は、特権の利用者の execve が止まるので別。
 const SCENES: [&str; 11] = ["errors", "stops", "delivery", "calls", "memory", "steps", "faults", "interrupted", "waits", "leaving", "gone"];
@@ -26,13 +23,6 @@ fn ptrace_behaves_like_linux() {
 fn ptrace_does_not_depend_on_where_the_turns_change() {
     let guest = place(linux::PTRACE).unwrap();
     for scene in SCENES {
-        let identity = Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 };
-        let start = Start { path: &guest.path, exe: &guest.exe, arguments: &[scene], environment: &ENVIRONMENT, identity, input: &[], libraries: &[] };
-        let wanted = on(I386::new(&mut Reference), &start, reading().unwrap(), STEPS).unwrap();
-        for slice in SLICES {
-            let mut reference = Reference;
-            let seen = sliced(I386::new(&mut reference), &start, reading().unwrap(), STEPS, slice).unwrap();
-            assert_eq!(seen, wanted, "{scene} を {slice} 命令ごとに替える");
-        }
+        agrees_across_turns(&guest, &[scene], &[]).unwrap();
     }
 }

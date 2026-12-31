@@ -1,5 +1,6 @@
 //! i386 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 32 ビットの並び)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
@@ -91,7 +92,7 @@ impl Debuggee for State {
         }
         let mut cpu = self.cpu;
         for (at, segment) in SEGMENTS {
-            let [low, high, ..] = words.get(at).copied().map_or([0; 4], u32::to_le_bytes);
+            let [low, high, ..] = words.get(at).copied().absent(Absent::PastEnd, 0).to_le_bytes();
             let selector = u16::from_le_bytes([low, high]);
             if selector == cpu.selectors.get(segment) {
                 continue;

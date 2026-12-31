@@ -146,10 +146,12 @@ impl<M: Machine> Processes<M> {
         match stop {
             Stop::Budget => Ok(Step::Again),
             Stop::Resume => Self::resume(memories, task),
-            Stop::Call(request) => match Self::enter_call(task) {
-                Some(step) => step,
-                None => self.call(memories, task, host, input, disk, (options, request, None)),
-            },
+            Stop::Call(request) => {
+                if let Some(entered) = Self::enter_call(task) {
+                    return entered;
+                }
+                self.call(memories, task, host, input, disk, (options, request, None))
+            }
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
                     task.spend(Used { faults: 1, ..Used::default() });

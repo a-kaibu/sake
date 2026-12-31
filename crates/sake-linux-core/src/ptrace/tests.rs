@@ -86,9 +86,7 @@ proptest! {
     }
 
     #[test]
-    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64)], 0..5), opcode: u8, rest: Vec<u8>) {
-        let prefix = matches!(opcode, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3);
-        prop_assume!(!prefix);
+    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>) {
         let mut code = prefixes.clone();
         code.push(opcode);
         code.extend(rest);
