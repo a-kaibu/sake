@@ -81,7 +81,7 @@ impl Face {
     pub(in crate::shading) fn project(self, toward: [f32; 3]) -> [f32; 2] {
         let [across, down, out] = self.turned(toward);
         let size = out.abs();
-        [(across / size + 1.0) * 0.5, (down / size + 1.0) * 0.5]
+        [f32::midpoint(across / size, 1.0), f32::midpoint(down / size, 1.0)]
     }
 }
 
@@ -133,18 +133,19 @@ pub(super) fn slopes(at: &Register, edge: f32) -> [f32; super::super::run::LANES
 fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32) {
     // 面の一辺を `edge` 倍した座標で、テクセルの中心は奇数。外へ出る成分は面の端 (±edge)、法線は一つ内側。
     let centre = |index: i32| index.saturating_mul(2).saturating_add(1).saturating_sub(edge);
-    let outer = |index: i32| if index < 0 { -edge } else { edge };
+    let outer = |index: i32| if index < 0 { edge.wrapping_neg() } else { edge };
     let outside = |index: i32| index < 0 || index >= edge;
     let across = if outside(column) { outer(column) } else { centre(column) };
     let down = if outside(row) { outer(row) } else { centre(row) };
     let out = edge.saturating_sub(1);
+    let minus = i32::wrapping_neg;
     let [x, y, z] = match face {
-        Face::Right => [out, -down, -across],
-        Face::Left => [-out, -down, across],
+        Face::Right => [out, minus(down), minus(across)],
+        Face::Left => [minus(out), minus(down), across],
         Face::Up => [across, out, down],
-        Face::Down => [across, -out, -down],
-        Face::Front => [across, -down, out],
-        Face::Back => [-across, -down, -out],
+        Face::Down => [across, minus(out), minus(down)],
+        Face::Front => [across, minus(down), out],
+        Face::Back => [minus(across), minus(down), minus(out)],
     };
     let next = if x.abs() == edge {
         if x < 0 { Face::Left } else { Face::Right }
@@ -156,12 +157,12 @@ fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32)
         Face::Front
     };
     let [across, down] = match next {
-        Face::Right => [-z, -y],
-        Face::Left => [z, -y],
+        Face::Right => [minus(z), minus(y)],
+        Face::Left => [z, minus(y)],
         Face::Up => [x, z],
-        Face::Down => [x, -z],
-        Face::Front => [x, -y],
-        Face::Back => [-x, -y],
+        Face::Down => [x, minus(z)],
+        Face::Front => [x, minus(y)],
+        Face::Back => [minus(x), minus(y)],
     };
     let index = |part: i32| (part.saturating_add(edge) >> 1).max(0).min(out);
     (next, index(across), index(down))
@@ -264,3 +265,6 @@ pub(super) fn sample(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6]
     let mixed = if chosen.share == 0 { first } else { toward(sampler.reduction, first, value(next()), chosen.share) };
     mixed.map(|mixed| share(if cut { mixed >> 7 << 7 } else { mixed }))
 }
+
+#[cfg(test)]
+mod tests;
