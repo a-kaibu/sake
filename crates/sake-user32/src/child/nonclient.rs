@@ -1,6 +1,13 @@
 //! 子のウィンドウの非クライアント (縁と棒) の幅と描画。
 
 use super::*;
+use crate::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_SYSMENU, WS_THICKFRAME, WS_VSCROLL};
+
+/// 題名の欄と大きさの枠とシステムメニューのある子 (guest/childcaption.golden) か。棒の幅は枠に含まない。
+pub(crate) const fn captioned_child(style: u32, ex_style: u32) -> bool {
+    let framed = WS_CHILD | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+    style & framed == framed && style & !(framed | WS_VISIBLE | WS_CLIP | WS_VSCROLL | CLASS_STYLES) == 0 && ex_style & !WS_EX_WINDOWEDGE == 0
+}
 
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
@@ -14,6 +21,10 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | WS_BORDER | CLASS_STYLES) == WS_CHILD;
     let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW) == 0;
     let bordered = style & WS_BORDER != 0;
+    if captioned_child(style, ex_style) {
+        let border = crate::frame::FrameEra::sizing();
+        return Ok(Insets { border, top: border.saturating_add(crate::frame::captioned_insets(0).top), edge: 0 });
+    }
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 || bordered && ex_style & WS_EX_CLIENTEDGE != 0 {
         return Err(User32Case::ChildStyle);
     }
