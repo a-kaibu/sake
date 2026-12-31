@@ -632,6 +632,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippx"
+about = "GDI+ の変換の下の一色でない筆の文章を測るゲスト (`guest/gdippx.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipptm"
 about = "GDI+ の一色でない筆の文章の下線と他の色の並びの画素"
 golden = true
