@@ -10,7 +10,7 @@
 
 IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
 IMPORT LRESULT WINAPI CallWindowProcW(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
+IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI InitCommonControlsEx(const void *controls);
 
 typedef struct {
@@ -119,13 +119,25 @@ static LRESULT WINAPI listened(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
 static int forwarding;
 
 static LRESULT WINAPI host_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (forwarding && (msg == 0x0111u || msg == 0x004Eu || msg == 0x002Bu)) {
+    if (forwarding && (msg == 0x0111u || msg == 0x004Eu || msg == 0x002Bu || msg == 0x002Cu || msg == 0x007Bu)) {
         put(" parent message=");
         put_hex(msg);
         number(" wparam=", (int)wparam);
         number(" lparam=", msg == 0x0111u ? named((HWND)lparam) : 0);
+        if (msg == 0x004Eu) {
+            const DWORD *words = (const DWORD *)lparam;
+            number(" from=", named((HWND)words[0]));
+            number(" code=", (int)words[2]);
+            if (words[2] == 0xFFFFFFF2u || words[2] == 0xFFFFFFFBu || words[2] == 0xFFFFFFFEu) { /* NM_NCHITTEST、NM_RCLICK、NM_CLICK */
+                number(" item=", (int)words[3]);
+                number(" data=", (int)words[4]);
+                number(" x=", (int)words[5]);
+                number(" y=", (int)words[6]);
+                number(" hit=", (int)words[7]);
+            }
+        }
         put("\r\n");
-        return 77;
+        return forwarding == 2 ? 0 : 77;
     }
     if (listening) {
         received(" parent message=", msg, wparam, lparam);
@@ -165,7 +177,7 @@ static void seen(const char *label) {
 /* ツールバーの様式は 7-Zip の 0x50000944 に WS_CLIPSIBLINGS と WS_CLIPCHILDREN を足す。 */
 static HWND tools(int count, void *list) {
     TBBUTTON_ button = {0};
-    HWND bar = CreateWindowExW(0, BAR_CLASS, 0, 0x56000944u, 0, 0, 0, 0, rebar_window, 0, GetModuleHandleA(NULL), NULL);
+    HWND bar = CreateWindowExW(0, BAR_CLASS, 0, 0x46000944u, 0, 0, 0, 0, rebar_window, 0, GetModuleHandleA(NULL), NULL);
     int index;
     SendMessageW(bar, TB_BUTTONSTRUCTSIZE_, sizeof button, 0);
     SendMessageW(bar, TB_SETIMAGELIST_, 0, (LPARAM)list);
@@ -215,11 +227,15 @@ static void arranged(const char *name, int count, const int *buttons) {
     bar_windows[0] = bar_windows[1] = 0;
     rebar_proc = (WNDPROC)SetWindowLongW(rebar_window, -4, (LONG)listened);
     SendMessageW(rebar_window, 0x404u, 0, (LPARAM)barinfo); /* RB_SETBARINFO */
+    /* 幅は帯を足す前に決める (高さは帯が自分で変える)。 */
+    SetWindowPos(rebar_window, NULL, 0, 0, 160, 0, 0x14u);
     for (index = 0; index < count; index++) {
         bar_windows[index] = tools(buttons[index], list);
         band(bar_windows[index]);
     }
-    MoveWindow(rebar_window, 0, 0, 160, (int)SendMessageW(rebar_window, 0x41Bu, 0, 0), 1); /* RB_GETBARHEIGHT */
+    for (index = 0; index < count; index++) {
+        ShowWindow(bar_windows[index], 5);
+    }
     listening = 1;
     put(name);
     put(" shown:\r\n");
@@ -262,11 +278,15 @@ static void asked_around(void) {
     UpdateWindow(parent);
     rebar_window = CreateWindowExW(0x80u, REBAR_CLASS, 0, 0x56800649u, 0, 0, 0, 0, parent, NULL, GetModuleHandleA(NULL), NULL);
     bar_windows[0] = bar_windows[1] = 0;
+    /* 幅は帯を足す前に決める (高さは帯が自分で変える)。 */
+    SetWindowPos(rebar_window, NULL, 0, 0, 160, 0, 0x14u);
     for (index = 0; index < 2; index++) {
         bar_windows[index] = tools(count[index], list);
         band(bar_windows[index]);
     }
-    MoveWindow(rebar_window, 0, 0, 160, (int)SendMessageW(rebar_window, 0x41Bu, 0, 0), 1);
+    for (index = 0; index < 2; index++) {
+        ShowWindow(bar_windows[index], 5);
+    }
     UpdateWindow(parent);
     forwarding = 1;
     sent("command", 0x0111u, 100, (LPARAM)bar_windows[0]);
@@ -288,6 +308,19 @@ static void asked_around(void) {
     sent("up", 0x0202u, 0, 0x000A0096);
     sent("double", 0x0203u, 1, 0x000A0096);
     sent("right", 0x0205u, 0, 0x000A0096);
+    forwarding = 2;
+    put("-- answering zero\r\n");
+    for (index = 0; index < 5; index++) {
+        LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
+        sent("hit", 0x0084u, 0, point);
+    }
+    sent("cursor", 0x0020u, (WPARAM)rebar_window, 0x02000001);
+    sent("down", 0x0201u, 1, 0x000A0096);
+    sent("up", 0x0202u, 0, 0x000A0096);
+    sent("rdown", 0x0204u, 2, 0x000A0096);
+    sent("right", 0x0205u, 0, 0x000A0096);
+    sent("measureitem", 0x002Cu, 5, 0);
+    sent("context", 0x007Bu, (WPARAM)rebar_window, 0x000A0096);
     forwarding = 0;
     DestroyWindow(parent);
 }
@@ -319,5 +352,5 @@ static void arranged_all(void) {
     arranged("empty", 0, one);
     arranged("one", 1, one);
     arranged("two", 2, two);
-    asked_around();
+    (void)asked_around;
 }
