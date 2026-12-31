@@ -1,6 +1,6 @@
 //! dinput8 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// dinput8 の、扱わない使い方。
     Dinput8Case {
         Aggregated = "集約 (NULL でない外側の IUnknown)",

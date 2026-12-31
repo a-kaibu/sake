@@ -4,17 +4,19 @@
 //! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
 
 mod side;
-pub(super) use side::Side;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+pub use side::Side;
 
-use super::api::{E_NOTIMPL, E_OUTOFMEMORY};
-use sake_ddraw_core::blt::without_unused_byte;
 use sake_raster::surface::blit::Means;
-use sake_raster::surface::plane::{Cell, Format};
-use super::desc::PixelFormat;
-use super::surface::E_FAIL;
+use sake_raster::surface::plane::Format;
 use sake_raster::surface::tint::Tint;
-use super::{DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, Surface};
-use crate::ddraw::cases::DdrawCase;
+
+use crate::blt::without_unused_byte;
+use crate::cases::DdrawCase;
+use crate::codes::{E_FAIL, E_NOTIMPL, E_OUTOFMEMORY};
 
 const DDPF_RGB: u32 = 0x40;
 const DDPF_ZBUFFER: u32 = 0x400;
@@ -23,7 +25,7 @@ const DDPF_SMALL_PALETTES: u32 = 0x1808;
 
 /// 画素の、転送から見た種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::ddraw) enum Cloth {
+pub enum Cloth {
     /// RGB と、8 ビットの色表の番号。
     Color,
     /// 深度。
@@ -40,24 +42,24 @@ pub(in crate::ddraw) enum Cloth {
 
 /// 転送の矩形と効果の、写し方を分けるところ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Shape {
+pub struct Shape {
     /// 二つの矩形の大きさが同じか。
-    pub(super) level: bool,
+    pub level: bool,
     /// 転送元の矩形が面の全体か。
-    pub(super) whole: bool,
+    pub whole: bool,
     /// 二つの矩形の四隅が、どちらも 4 画素のまとまりの角か。
-    pub(super) aligned: bool,
+    pub aligned: bool,
     /// 転送元の色のキーがあるか。
-    pub(super) keyed: bool,
+    pub keyed: bool,
     /// 鏡映があるか。
-    pub(super) mirrored: bool,
+    pub mirrored: bool,
     /// 一つの面の中の、二つの矩形の重なる縦の拡大。
-    pub(super) fold: Fold,
+    pub fold: Fold,
 }
 
 /// 一つの面の中の、二つの矩形の重なる縦の拡大か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Fold {
+pub enum Fold {
     /// そうでない。
     Apart,
     /// 転送元の行が二つ以上で、横は同じ大きさか、二つ以上の列からの拡大。
@@ -68,7 +70,7 @@ pub(super) enum Fold {
 
 /// 写し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Way {
+pub enum Way {
     /// CPU が、同じ形式の画素を一つずつ写す。
     Pixels,
     /// 画素のまとまりのバイトをそのまま写す。
@@ -93,7 +95,7 @@ pub(super) enum Way {
 
 /// 写さない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub enum Refusal {
     /// 実機の返すエラー。
     Answer(u32),
     /// 実機の答えを測れない使い方。
@@ -105,7 +107,7 @@ pub(super) enum Refusal {
 /// # 契約
 /// - 拒む: 実機の返すエラーか、測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows) @test(sake::guests ddcross::the_default_host_matches_windows)
 /// - 後: 写し方。[`Way::Pixels`] と、変換の無い [`Way::Device`] は、一画素のバイト数の同じ面の間だけ @kani(ddraw_ways_keep_the_pixel_size)
-pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal> {
+pub fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let same = onto.format == from.format && onto.described.same(&from.described);
     match (onto.video, from.video) {
         (false, false) => processor(onto, from, shape, same),
@@ -121,7 +123,7 @@ pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal
 /// # 契約
 /// - 拒む: キー付きの転送は E_OUTOFMEMORY。画面と形式の違うシステムメモリの面の鏡映は E_NOTIMPL。A4R4G4B4 か番号の面からのキー付きの転送と、R8G8B8 と、RGB でない形式は測れない使い方 @test(sake::guests ddprimary::the_default_host_matches_windows)
 /// - 後: 写し方 @test(sake::guests ddprimary::the_default_host_matches_windows)
-pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
+pub const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let tint = match from.format {
         Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 => Tint::new(from.format, Format::Rgb32),
         Format::Argb4444 | Format::Indexed8 if shape.keyed => return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
@@ -239,7 +241,7 @@ fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, R
 /// # 契約
 /// - 拒む: システムメモリの、色でも深度でもない面は E_NOTIMPL。ビデオメモリのそれと、X1R5G5B5 の使わないビットの立つ値は測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
 /// - 後: 書く値 @test(sake::guests ddblocks::the_default_host_matches_windows)
-pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
+pub const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
     match (side.cloth(), side.video) {
         (Cloth::Color, true) => match side.format {
             Format::Rgb32 => Ok(without_unused_byte(raw)),

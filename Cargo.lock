@@ -1845,6 +1845,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-input-core",
  "sake-num",
  "sake-ole32-core",

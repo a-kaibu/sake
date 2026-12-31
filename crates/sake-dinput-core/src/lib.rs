@@ -6,8 +6,10 @@
 extern crate flux_core;
 
 pub mod appdata;
+pub mod cases;
 pub mod create;
 pub mod device;
+pub mod handlers;
 pub mod ids;
 pub mod object;
 #[cfg(kani)]

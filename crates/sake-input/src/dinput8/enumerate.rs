@@ -1,8 +1,9 @@
 //! EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo。並びと中身は [`sake_input_core::dinput::objects`]、ここは引数を
 //! 読み、呼び返しの列を組み、構造体を書く。
 
-use super::api::{asked_size, device, edition, gear, gear_kind, same_face, shape};
-use super::cases::Dinput8Case;
+use super::api::{asked_size, device, edition, gear, same_face, shape};
+use sake_dinput_core::handlers::gear_kind;
+use sake_dinput_core::cases::Dinput8Case;
 use sake_dinput_core::create::error_after_enumeration;
 use sake_dinput_core::device::{DIERR_INVALIDPARAM, DI_OK};
 use sake_dinput_core::object::{Edition, Face, Kind};

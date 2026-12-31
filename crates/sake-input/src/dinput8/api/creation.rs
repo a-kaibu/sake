@@ -5,7 +5,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
-use crate::dinput8::cases::Dinput8Case;
+use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use super::super::Dinput8;

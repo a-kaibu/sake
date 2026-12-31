@@ -149,7 +149,7 @@ pub struct Gdi {
     /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント。
     pub(crate) registry: sake_gdi32_core::memfonts::Registry,
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`sake::win::leaf::Reads`])。
-    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::Reading>,
     /// 旗の無いファイルのフォントを登録したことがあるか (初めての登録だけ最後のエラーが違う)。
     pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。

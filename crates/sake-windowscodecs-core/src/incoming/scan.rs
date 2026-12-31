@@ -80,6 +80,10 @@ pub enum Pulled {
     Unmeasured,
 }
 
+mod layout;
+
+use layout::Layout;
+
 /// ゲームの流れの JPEG の読み具合。
 #[derive(Clone, Debug, Save)]
 pub struct Stream {
@@ -101,6 +105,10 @@ pub struct Stream {
     bottom: u32,
     /// 解読している割合。違う割合の写しは、先頭へ移って初めから読む。
     shrink: Shrink,
+    /// 段階のある絵かと、その読み方。
+    layout: Layout,
+    /// 形式の変換器や大きさと向きの変換を通して写した。
+    relayed: bool,
     /// 読んだ中身の絵と、作ったときの中身の長さ。
     #[save(skip = None)]
     pub picture: Option<(usize, Rc<Picture>)>,
@@ -113,7 +121,7 @@ impl Stream {
     /// - 後: まだ一行も写していない @test(sake_windowscodecs_core::incoming::scan::tests::rows_are_read_as_they_are_needed)
     #[must_use]
     pub fn new(bytes: Vec<u8>, size: u64) -> Self {
-        Self { bytes, consumed: Consumed::default(), rows: 0, ended: false, lost: false, moving: false, size, bottom: 0, shrink: Shrink::Whole, picture: None }
+        Self { bytes, consumed: Consumed::default(), rows: 0, ended: false, lost: false, moving: false, size, bottom: 0, shrink: Shrink::Whole, layout: Layout::Unseen, relayed: false, picture: None }
     }
 
     /// 読んだバイト。
@@ -130,7 +138,16 @@ impl Stream {
     /// # 契約
     /// - 後: 次の [`Stream::begin`] は先頭への移動から @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
     pub const fn rewind(&mut self) {
+        self.relayed = true;
         self.lost = true;
+    }
+
+    /// この後の写しは大きさや向きの変換を通る。段階のある絵のこの読み順は測っていない。
+    ///
+    /// # 契約
+    /// - 後: 段階のある絵の初めての写しは `Unmeasured` @test(sake_windowscodecs_core::incoming::scan::tests::progressive::other_readers_of_a_progressive_picture_are_not_measured)
+    pub const fn relay(&mut self) {
+        self.relayed = true;
     }
 
     /// 次の写しの解読の割合を `shrink` にする。Windows は割合ごとに解読をやり直すので、変えれば先頭から読む。
@@ -151,6 +168,9 @@ impl Stream {
     /// - 後: 写し終えた行より上からの写しと失敗の後の写しは、先頭への移動から @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
     pub fn begin(&mut self, band: Band) -> Pulled {
         self.bottom = band.bottom;
+        if let Some(refused) = self.layout.refused() {
+            return refused;
+        }
         if self.lost || band.top < self.rows {
             self.bytes.clear();
             self.picture = None;
@@ -174,15 +194,22 @@ impl Stream {
             return if failed { Pulled::Unmeasured } else { self.pump() };
         }
         if failed {
+            if let Some(refused) = self.layout.failed() {
+                return refused;
+            }
             // 見出しの前の失敗は次の写しで初めから読む。後の失敗は流れの終わりと同じで、戻らない写しは読み足さない。
             if Consumed::headed(&self.bytes) == Reached::More {
                 self.lost = true;
                 return Pulled::Failed { result: BAD_HEADER, ready: 0 };
             }
-            let ready = self.consumed.ready(&self.bytes, self.shrink);
+            let ready = match &self.layout {
+                Layout::Progressive { plan, .. } => plan.ready(self.bytes.len()),
+                Layout::Unseen | Layout::Sequential | Layout::Passing | Layout::Broken | Layout::Doubtful => self.consumed.ready(&self.bytes, self.shrink),
+            };
             (self.ended, self.rows) = (true, ready);
             return Pulled::Failed { result: BAD_IMAGE, ready };
         }
+        self.layout.read();
         self.ended |= answer.bytes.is_empty();
         self.bytes.extend_from_slice(&answer.bytes);
         // 読み直した先頭が JPEG でなければ、見出しの読みの失敗と同じ (呼ばれた位置が先頭でない流れで測った)。
@@ -191,20 +218,5 @@ impl Stream {
             return Pulled::Failed { result: BAD_HEADER, ready: 0 };
         }
         self.pump()
-    }
-
-    /// 写しの行が解読できるか、次の読みを返す。
-    ///
-    /// # 契約
-    /// - 後: 流れが終われば読み足さない @test(sake_windowscodecs_core::incoming::scan::tests::a_file_that_ends_early_is_read_once_more)
-    fn pump(&mut self) -> Pulled {
-        match self.consumed.advance(&self.bytes, self.ended, self.bottom, self.shrink) {
-            Reached::Ready => {
-                self.rows = self.bottom;
-                Pulled::Ready
-            }
-            Reached::More => Pulled::Ask(Ask::Read { len: chunk(self.size) }),
-            Reached::Unmeasured => Pulled::Unmeasured,
-        }
     }
 }

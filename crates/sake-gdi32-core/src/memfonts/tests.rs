@@ -52,7 +52,7 @@ proptest! {
 }
 
 /// グリフの無い最も小さいフォント: head・maxp・loca・glyf と、`cp932` ならその印を持つ OS/2。
-fn smallest_font(cp932: bool) -> Vec<u8> {
+pub(crate) fn smallest_font(cp932: bool) -> Vec<u8> {
     let mut head = vec![0u8; 54];
     head.splice(12..16, 0x5F0F_3CF5u32.to_be_bytes());
     head.splice(18..20, 1000u16.to_be_bytes());
