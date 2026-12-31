@@ -4,6 +4,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{AcmHandle, DataLength, Flags};
+use sake_winapi::portable::SuggestedAt;
+use sake_winapi::word::Word;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Step};
 
@@ -102,7 +104,7 @@ fn beside(guest: &mut Guest<'_>, question: Question, source: u32, wished: Option
 /// acmFormatSuggest。
 ///
 /// # 契約
-/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。足した駆動部が関われば聞く手順を頼み、他は勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。扱わない元の形式と、読めないか書けない形式は扱わない @test(prop_the_suggestion_answers_for_any_arguments) @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式と x64 の 0 バイトの写す先は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。足した駆動部が関われば聞く手順を頼み、他は勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。扱わない元の形式と、読めないか書けない形式は扱わない @test(prop_the_suggestion_answers_for_any_arguments) @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
 pub type Suggest = Driven<SuggestCall>;
 
 /// [`Suggest`] の中身。
@@ -110,20 +112,20 @@ pub enum SuggestCall {}
 
 impl Call for SuggestCall {
     type State<'a> = View<'a>;
-    type Args = (AcmHandle, Va, Va, DataLength, Flags);
+    type Args = (AcmHandle, Va, SuggestedAt, DataLength, Flags);
 
     fn start(mut view: View<'_>, (handle, from, to, room, flags): Self::Args) -> Result<Turn, Halt> {
         if flags.0 & !(SUGGEST_TAG | SUGGEST_CHANNELS | SUGGEST_RATE | SUGGEST_BITS | SUGGEST_OTHER) != 0 {
             return Ok(Step::Done(Answer::new(INVALFLAG)));
         }
-        if from.get() == 0 || to.get() == 0 {
+        if from.get() == 0 || to.at().get() == 0 || (to.width() == Word::Wide && room.0 == 0) {
             return Ok(Step::Done(Answer::new(INVALPARAM)));
         }
         let driver = view.handles.opened(handle.0);
         if driver.is_none() && handle.0 != 0 && !view.handles.opened_own.contains_key(&handle.0) {
             return Ok(Step::Done(Answer::new(INVALHANDLE)));
         }
-        let question = Question { handle: handle.0, from: from.get(), to: to.get(), room: room.0, flags: flags.0 };
+        let question = Question { handle: handle.0, from: from.get(), to: to.at().get(), room: room.0, flags: flags.0 };
         if driver.is_none()
             && let Some(turn) = own(&mut view.guest, view.handles, question)?
         {

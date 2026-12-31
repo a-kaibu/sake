@@ -3,7 +3,6 @@
 //! 実機 (guest/ddfull.golden): 排他の協調レベルの主面と形式を指さない面は、表示モードの大きさと形式になる。主面に書いた画素 (塗り・Blt・BltFast・Unlock・ReleaseDC・Flip・色表の書き換え)
 //! は、そのまま画面に出る。8 と 16 ビットの表示モードでは、主面の参照の答えが一つ多い。
 
-use sake_ddraw_core::cover::{Change, Extent, moves};
 use sake_ddraw_core::display::{self, Depth};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::{Point, Size};
@@ -12,16 +11,14 @@ use sake_raster::surface::plane::{Format, Plane, Rect};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Flags, Hwnd, Number};
+use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
-use sake::win::{Reply, WinError, state};
+use sake::win::state;
 
-use super::cover::{self, Covering};
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, kind, surface};
+use super::api::{device, device_mut, kind, surface};
 use super::desc::{PixelFormat, SurfaceDesc};
 use super::create::{Body, Pixels, Plan};
 use super::formats::{DDPF_RGB, DISPLAY, colors};
-use super::modes::MODES;
 use super::refs::{drop_ref, retain};
 use super::transfer::read_surface_band;
 use super::{Chain, Clipper, DDSCAPS_PRIMARYSURFACE, Entries, Kind};
@@ -32,67 +29,6 @@ use sake_ddraw_core::creation::DDSD_PIXELFORMAT;
 
 const API_MODE: &str = "IDirectDraw7::SetDisplayMode";
 const DDPF_PALETTEINDEXED8: u32 = 0x20;
-pub(super) use sake_ddraw_core::cover::HOME_BITS;
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。
-///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::guests ddmode::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (ComObject, Number, Number, Number, Number, Flags)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::SetDisplayMode";
-    device(ctx.dll(), API, this.0)?;
-    // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
-    if flags.0 & !1 != 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    if refresh.0 != 0 {
-        return Err(unsupported(API, DdrawCase::RefreshRate));
-    }
-    // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (0x80004001 — sdm-w0/h0/bpp0/bpp12/huge/bogus)。列挙するのは 32 ビットだけでも、8 と 16 ビットは決まる (ddfull.golden)。
-    if !MODES.contains(&(width.0, height.0, 32)) || !matches!(bpp.0, 8 | 16 | 32) {
-        return Ok(Reply::Return(0x8000_4001));
-    }
-    unhold(ctx, this.0)?;
-    let now = super::needs::screen_size(ctx);
-    let device = device_mut(ctx.dll_mut(), API, this.0)?;
-    device.display.mode = Some((width.0, height.0, bpp.0));
-    device.display.before.get_or_insert(Extent { width: now.0.cast_unsigned(), height: now.1.cast_unsigned() });
-    let (window, exclusive) = (device.level.map(|hwnd| hwnd.0), device.exclusive);
-    // 実機: 16 ビットの表示モードは、最後のエラーを ERROR_ACCESS_DENIED にしてから知らせる (guest/ddwindow.golden)。
-    ctx.set_last_error(if bpp.0 == 16 { WinError::ACCESS_DENIED } else { WinError::SUCCESS })?;
-    let screen = Extent { width: width.0, height: height.0 };
-    let change = Change::Mode { exclusive, screen, bits: bpp.0 };
-    cover::step(ctx, Covering { window: window.filter(|_| exclusive), rest: if cover::screen_of(screen) { moves(change) } else { Vec::new() }, result: DD_OK, moved: false })
-}
-
-/// IDirectDraw の SetDisplayMode。リフレッシュレートと旗を受け取らない。
-///
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: リフレッシュレートと旗が 0 の [`set_display_mode`] @test(sake::guests ddlegacy::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::guests ddlegacy::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number, Number, Number)) -> Result<Reply, End>)]
-pub(super) fn set_display_mode_first(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (ComObject, Number, Number, Number)) -> Result<Reply, End> {
-    set_display_mode(ctx, (this, width, height, bpp, Number(0), Flags(0)))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::guests ddmode::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::RestoreDisplayMode";
-    device(ctx.dll(), API, this.0)?;
-    unhold(ctx, this.0)?;
-    let device = device_mut(ctx.dll_mut(), API, this.0)?;
-    device.display.mode = None;
-    let (before, window, exclusive) = (device.display.before.take(), device.level.map(|hwnd| hwnd.0), device.exclusive);
-    ctx.set_last_error(WinError::SUCCESS)?;
-    let rest = before.map(|screen| moves(Change::Mode { exclusive, screen, bits: HOME_BITS })).absent(Absent::Unset, Vec::new());
-    cover::step(ctx, Covering { window: window.filter(|_| exclusive), rest, result: DD_OK, moved: false })
-}
 
 /// 主面への書き込みが届く、見えているウィンドウの部分。
 #[derive(Clone, Copy)]

@@ -1,6 +1,7 @@
 //! アプリが足した駆動部への仕事の手順。知らせの答えを順に受けて、終わりを出す。ゲストもホストも持たない。
 
 use sake_save::Save;
+use sake_winapi::portable::HandleOut;
 
 use crate::script::{Script, Shown, Step, Values, Want, Whom};
 use crate::state::Added;
@@ -26,7 +27,7 @@ pub const LOCAL: u32 = 0x4000_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct OpenArgs {
     /// HACMSTREAM を書く先。
-    pub out: u32,
+    pub out: HandleOut,
     /// HACMDRIVER。
     pub driver: u32,
     /// 元と先の形式。
@@ -36,9 +37,9 @@ pub struct OpenArgs {
     /// WAVEFILTER。
     pub filter: u32,
     /// 知らせの受け手と、その値。
-    pub callback: u32,
+    pub callback: u64,
     /// 呼び手の dwInstance。
-    pub instance: u32,
+    pub instance: u64,
     /// fdwOpen。
     pub flags: u32,
 }

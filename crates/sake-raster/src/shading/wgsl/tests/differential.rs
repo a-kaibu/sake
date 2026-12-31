@@ -200,7 +200,7 @@ fn coordinates() -> impl Strategy<Value = u32> {
 /// 標本一つの並び。
 fn sampling(given: bool) -> Vec<Step> {
     let lod = if given { Lod::Given(register(Place::Input(1), [0; 4])) } else { Lod::Slopes };
-    let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod };
+    let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod, reference: None };
     vec![Step::Sample(sample), Step::Return]
 }
 

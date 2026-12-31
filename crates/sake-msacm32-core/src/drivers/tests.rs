@@ -2,6 +2,9 @@
 
 use proptest::prelude::*;
 
+use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
+
 use super::{Beginning, Done, OpenArgs, Operation, StreamHead, Suggestion, walk};
 use crate::describe::Text;
 use crate::script::{Answer, Script, Stop, Want, Whom};
@@ -43,7 +46,7 @@ fn suggestion(seed: u32) -> Suggestion {
 }
 
 fn operation(pick: u32, seed: u32) -> Operation {
-    let args = OpenArgs { out: 1, driver: 0, from: 2, to: 3, filter: 0, callback: 0, instance: 0, flags: 0 };
+    let args = OpenArgs { out: HandleOut::narrow(Va::new(1)), driver: 0, from: 2, to: 3, filter: 0, callback: 0, instance: 0, flags: 0 };
     match pick {
         0 => Operation::Add { serial: seed, whom: whom(seed), global: seed.is_multiple_of(2), others: others(seed), out: 1, kind: text(seed) },
         1 => Operation::Remove { serial: seed, whom: whom(seed), others: (seed.is_multiple_of(2)).then(|| others(seed)) },

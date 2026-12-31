@@ -111,6 +111,13 @@ void entry(void) {
     suggest("suggest.tiny", &mono, TAG_PCM, 0, 0, 0, 1, 14);
     suggest("suggest.zero", &mono, TAG_PCM, 0, 0, 0, 1, 0);
     suggest("suggest.flag", &mono, TAG_PCM, 0, 0, 0, 0x10, 18);
+    {
+        FORMAT to;
+        base_format(&to, TAG_PCM, 0, 0, 0, 0, 0, 0);
+        SetLastError(MARK);
+        answer("suggest.zero.baddriver", acmFormatSuggest((HACMDRIVER)0x1234, &mono, &to, 0, 0x00010000u));
+        end();
+    }
 
     for (i = 1; i <= 7; i++) {
         metric("metric.count", NULL, i);

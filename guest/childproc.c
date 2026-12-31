@@ -173,6 +173,8 @@ void entry(void) {
     SetLastError(MARK);
     done = CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &info);
     result("create", (DWORD)done);
+    /* 子を起こせなければ子のメッセージは来ないので、待つ輪へ入らない。 */
+    posted = !done;
     line("create.process", info.process != NULL);
     line("create.thread", info.thread != NULL);
     line("create.process_id", info.process_id != 0 && info.process_id != GetCurrentProcessId());

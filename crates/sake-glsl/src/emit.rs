@@ -54,7 +54,7 @@ pub struct Linked {
     pub vertex: String,
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
-    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は `gl_ModelViewProjectionMatrix`。
+    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は [`crate::MATRICES`]。
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
@@ -148,8 +148,10 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
 /// 両方の段の一様変数。同じ名前は同じ型と長さ。
 fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
     let mut all: Vec<Uniform> = Vec::new();
-    if vertex.transformed || fragment.transformed {
-        all.push(Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None });
+    for ((&(name, kind), first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
+        if first || second {
+            all.push(Uniform { name: name.as_bytes().to_vec(), kind, length: None });
+        }
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
         let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
@@ -241,6 +243,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
+    let normal = vertex.normal.then(|| (b"gl_Normal".to_vec(), "gl_Normal".to_owned(), Kind::Vec3));
     let mut own = Vec::new();
     for variable in globals(vertex, Storage::Attribute) {
         if vertex.reads.contains(&variable.name) {
@@ -253,7 +256,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
         }
     }
-    for (name, text, kind) in colored.into_iter().chain(multi).chain(own) {
+    for (name, text, kind) in colored.into_iter().chain(normal).chain(multi).chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
     }

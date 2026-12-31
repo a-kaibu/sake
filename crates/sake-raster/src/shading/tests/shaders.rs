@@ -1,6 +1,7 @@
 //! シェーダーの語の読み方と、並びの実行の試験。
 
 use super::*;
+use crate::shading::run::Lane;
 
 /// 語を読んだシェーダーの宣言と、受けない語。
 #[test]
@@ -58,7 +59,7 @@ fn jumps_meet_their_ends() {
 struct Seven;
 
 impl Sampling for Seven {
-    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         [[7; LANES]; 4]
     }
 }
@@ -89,20 +90,20 @@ fn ramp() -> (Texture, Vec<u8>) {
 /// 座標 `u` と段 `lod` の標本の赤。
 fn red(sampler: &Sampler, u: f32, lod: f32) -> f32 {
     let (texture, bytes) = ramp();
-    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]))[0][0])
+    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]), None)[0][0])
 }
 
 /// 横・縦・段の順に 1/256 の端数で混ぜる。
 #[test]
 fn texels_are_mixed_in_order() {
-    let linear = Sampler { blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.1, 0.0, 0.0, 1.0], anisotropy: 1 };
+    let linear = Sampler { reduction: Reduction::Weighted, blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.1, 0.0, 0.0, 1.0], anisotropy: 1 };
     assert_eq!([(0.25, 0.0), (0.5, 0.0), (0.75, 0.0), (0.5, 1.0), (0.25, 0.5)].map(|(u, lod)| red(&linear, u, lod)), [0.0, 100.0 / 255.0, 200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0]);
-    let point = Sampler { blends: [false, false, true], ..linear };
+    let point = Sampler { reduction: Reduction::Weighted, blends: [false, false, true], ..linear };
     assert_eq!(red(&point, 0.6, 0.5), {
         let (from, to) = (200.0f32 / 255.0, 100.0f32 / 255.0);
         from + (to - from) * 0.5
     });
-    let place = |reach: Reach, u: f32| red(&Sampler { blends: [false; 3], reach: [reach; 2], ..linear }, u, 0.0) * 255.0;
+    let place = |reach: Reach, u: f32| red(&Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [reach; 2], ..linear }, u, 0.0) * 255.0;
     assert_eq!([Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Once].map(|reach| place(reach, 1.25).round()), [0.0, 200.0, 200.0, 200.0]);
     assert_eq!([Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Once].map(|reach| place(reach, -0.25).round()), [200.0, 0.0, 0.0, 0.0]);
     assert_eq!(place(Reach::Border, 1.25).round(), 26.0);
@@ -111,7 +112,7 @@ fn texels_are_mixed_in_order() {
 /// 選ぶ段は、取り方の範囲と段の数の中。
 #[test]
 fn levels_stay_in_the_range() {
-    let nearest = Sampler { blends: [true, true, false], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
+    let nearest = Sampler { reduction: Reduction::Weighted, blends: [true, true, false], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
     let level = |sampler: &Sampler, lod: f32| red(sampler, 0.0, lod) * 255.0;
     assert_eq!([-5.0, 0.4, 0.5, 40.0].map(|lod| level(&nearest, lod).round()), [0.0, 0.0, 100.0, 100.0]);
     assert_eq!(level(&Sampler { range: [1.0, 1.0], ..nearest }, 0.0).round(), 100.0);
@@ -121,7 +122,7 @@ fn levels_stay_in_the_range() {
 /// 縮めたテクスチャは、テクセルの入る塊を行の幅で選び、塊の中の番号で色を選ぶ。
 #[test]
 fn packed_texels_are_read_from_their_blocks() {
-    let nearest = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
+    let nearest = Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 };
     // 端の色が赤と青で、左上のテクセルだけが青の塊と、全て緑の塊。
     let (first, second) = ([0x00, 0xF8, 0x1F, 0x00, 1, 0, 0, 0], [0xE0, 0x07, 0, 0, 0, 0, 0, 0]);
     let read = |kind: Block, alphas: [Vec<u8>; 2]| {
@@ -131,7 +132,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), levels: vec![level] };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
-            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]));
+            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None);
             lanes.map(|lane| f32::from_bits(lane[0]) * 255.0)
         })
     };

@@ -32,7 +32,7 @@ pub struct Listed {
 pub struct Active {
     /// 固定の行列、頂点の段の宣言の順、画素の段の宣言の順。
     pub uniforms: Vec<Listed>,
-    /// 単位 1 と 0 の座標、固定の色、固定の位置、宣言の順。
+    /// 単位 1 と 0 の座標、固定の色、法線、固定の位置、宣言の順。
     pub attributes: Vec<Listed>,
 }
 
@@ -76,9 +76,10 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
     let read = |name: &[u8]| carried.sources.contains(&Source::Attribute(name.to_vec()));
     let mut attributes = Vec::new();
     let [first, second] = crate::fixed::UNITS;
-    for name in [second.as_bytes(), first.as_bytes(), b"gl_Color", b"gl_Vertex"] {
+    for name in [second.as_bytes(), first.as_bytes(), b"gl_Color", b"gl_Normal", b"gl_Vertex"] {
         if read(name) {
-            attributes.push(Listed { name: name.to_vec(), kind: Kind::Vec4, size: None });
+            let kind = if name == b"gl_Normal" { Kind::Vec3 } else { Kind::Vec4 };
+            attributes.push(Listed { name: name.to_vec(), kind, size: None });
         }
     }
     for global in &vertex.globals {

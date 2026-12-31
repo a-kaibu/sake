@@ -7,8 +7,11 @@ use crate::lock::Locks;
 use crate::refusal::Refusal;
 
 pub mod calls;
+mod reading;
 #[cfg(test)]
 mod tests;
+
+pub use reading::held_rows;
 
 /// ヒープのブロックに並べた画素。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

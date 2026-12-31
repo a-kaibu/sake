@@ -2,8 +2,9 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{AcmHandle, Flags, Param};
+use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{HandleOut, LongPtr};
 use sake_winapi::step::{Halt, Operation as _, Step};
 
 use super::{Open, built_in};
@@ -37,7 +38,7 @@ proptest! {
     fn prop_the_stream_open_answers_for_any_arguments(tags in (prop_oneof![Just(1_u16), any::<u16>()], prop_oneof![Just(1_u16), any::<u16>()]), rate in prop_oneof![Just(8000_u32), any::<u32>()], out in prop_oneof![Just(0_u32), Just(OUT)], flags in prop_oneof![0_u32..8, any::<u32>()]) {
         let mut memory = memory(tags, rate);
         let mut handles = Handles::default();
-        let args = (Va::new(out), AcmHandle(0), Va::new(FROM), Va::new(TO), Va::new(0), Va::new(0), Param(0), Flags(flags));
+        let args = (HandleOut::narrow(Va::new(out)), AcmHandle(0), Va::new(FROM), Va::new(TO), Va::new(0), LongPtr(0), LongPtr(0), Flags(flags));
         match Open::start(View { guest: Guest::sole(&mut memory), handles: &mut handles }, args) {
             Ok(Step::Done(answer)) => {
                 prop_assert!(out != 0 || flags & 1 != 0 || answer.value != NOERROR);
@@ -47,7 +48,7 @@ proptest! {
             Ok(Step::Ask(..)) => return Err(TestCaseError::fail("足した駆動部は無い")),
             Err(halt) => prop_assert!(matches!(halt, Halt::Refused(_))),
         }
-        let direct = OpenArgs { out: OUT, driver: 0, from: FROM, to: TO, filter: 0, callback: 0, instance: 0, flags: 2 };
+        let direct = OpenArgs { out: HandleOut::narrow(Va::new(OUT)), driver: 0, from: FROM, to: TO, filter: 0, callback: 0, instance: 0, flags: 2 };
         if let Ok(answer) = built_in(View { guest: Guest::sole(&mut memory), handles: &mut handles }, direct) {
             prop_assert!(answer.value != NOERROR && answer.value != INVALPARAM);
         }

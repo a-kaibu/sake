@@ -1,6 +1,7 @@
 //! テクスチャと標本器の型。
 
 use super::*;
+use crate::shading::output::Compare;
 pub use super::wide::Wide;
 
 /// 要素が 8 ビットのテクセルの並び。
@@ -144,9 +145,25 @@ impl Reach {
     }
 }
 
+/// 読んだテクセルのまとめ方 (D3D11_FILTER_REDUCTION_TYPE)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Reduction {
+    /// 重みを掛けて混ぜる。
+    #[default]
+    Weighted,
+    /// 基準と比べた 0 か 1 を混ぜる。
+    Compare(Compare),
+    /// 重みの付くテクセルの小さい値。
+    Minimum,
+    /// 重みの付くテクセルの大きい値。
+    Maximum,
+}
+
 /// 標本の取り方。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Sampler {
+    /// テクセルのまとめ方。
+    pub reduction: Reduction,
     /// 縮めるとき、広げるとき、段の間で混ぜるか。
     pub blends: [bool; 3],
     /// 横と縦の外の扱い。

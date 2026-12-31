@@ -1,6 +1,7 @@
 //! 一つの面の段から、テクセルを読んで混ぜる。
 
 use super::*;
+use super::mixing::across;
 
 /// 開いたテクスチャの一つの段。
 #[derive(Clone, Copy, Debug)]
@@ -82,9 +83,9 @@ impl Sheet<'_> {
     /// # 契約
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     #[inline]
-    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
+    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, sampler: &Sampler, load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
-        let [sideways, downward] = reach;
+        let ([sideways, downward], reduction) = (sampler.reach, sampler.reduction);
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
             return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
@@ -96,10 +97,10 @@ impl Sheet<'_> {
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
         let down = |column: Option<u32>| {
             let above = load(self, place(column, top));
-            if height > 1 || top != bottom { across(above, load(self, place(column, bottom)), y & 255) } else { above }
+            if height > 1 || top != bottom { across(reduction, above, load(self, place(column, bottom)), y & 255) } else { above }
         };
         let near = down(left);
-        if width > 1 || left != right { across(near, down(right), x & 255) } else { near }
+        if width > 1 || left != right { across(reduction, near, down(right), x & 255) } else { near }
     }
 }
 

@@ -8,6 +8,7 @@
 //! 一歩を単精度で足して置く (座標が大きいと丸めが積もる。guest/d3d11anisofar.golden)。段ごとに点を同じ重みで足してから、段を混ぜる。
 
 use super::*;
+use super::mixing::across;
 use crate::shading::program::PARTS;
 use crate::shading::run::LANES;
 
@@ -97,11 +98,11 @@ impl Footprint {
         made
     }
 
-    /// 大きさ `size` の段の、点ごとの標本 `load` の平均。
+    /// 大きさ `size` の段の、点ごとの標本 `load` をまとめた値。
     ///
     /// # 契約
-    /// - 後: 隣り合う二点ずつの半分の和を、一つになるまで繰り返した値 @test(footprints_follow_the_longer_step) @test(sake::guests d3d11aniso::the_default_host_matches_windows)
-    pub(super) fn average<T: Mixed + Default, F: Fn([f32; 2]) -> Four<T>>(&self, size: [f32; 2], at: [f32; 2], load: F) -> Four<T> {
+    /// - 後: 重みの付く取り方は隣り合う二点ずつの半分の和、選ぶ取り方は小さいか大きい値を、一つになるまで繰り返した値 @test(sake::guests d3d11compare::the_default_host_matches_windows) @test(footprints_follow_the_longer_step) @test(sake::guests d3d11aniso::the_default_host_matches_windows)
+    pub(super) fn gathered<T: Mixed + Default, F: Fn([f32; 2]) -> Four<T>>(&self, reduction: Reduction, size: [f32; 2], at: [f32; 2], load: F) -> Four<T> {
         let mut found = [[T::default(); PARTS]; 16];
         let mut count = usize::from(self.count());
         for (tap, found) in self.taps(at, size).into_iter().take(count).zip(found.iter_mut()) {
@@ -113,7 +114,11 @@ impl Footprint {
                 let even = place.saturating_mul(2);
                 let [first, second] = [even, even.saturating_add(1)].map(|at| found.get(at).copied().absent(Absent::PastEnd, [T::default(); PARTS]));
                 if let Some(found) = found.get_mut(place) {
-                    *found = halves(first, second);
+                    *found = match reduction {
+                        Reduction::Weighted | Reduction::Compare(_) => halves(first, second),
+                        // どちらの点にも重みがある。
+                        Reduction::Minimum | Reduction::Maximum => across(reduction, first, second, STEPS / 2),
+                    };
                 }
             }
         }
@@ -168,6 +173,6 @@ mod tests {
         assert_eq!(slow.taps([0.0, 0.0], [1.0, 1.0]).first(), Some(&[0.0, -0.5]));
         assert_eq!((footprint([8.0, 0.0], [0.0, 1.0], 6).count(), footprint([8.0, 0.0], [0.0, 1.0], 6).lod), (4, 1.0));
         assert_eq!(footprint([0.5, 0.0], [0.0, 0.25], 16).count(), 1);
-        assert_eq!(found.average([8.0, 8.0], [0.0, 0.0], |_| [1.0_f32; 4]), [1.0; 4]);
+        assert_eq!(found.gathered(Reduction::Weighted, [8.0, 8.0], [0.0, 0.0], |_| [1.0_f32; 4]), [1.0; 4]);
     }
 }

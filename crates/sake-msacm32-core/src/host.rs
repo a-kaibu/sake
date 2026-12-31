@@ -236,9 +236,9 @@ pub const fn local_part(support: u32) -> u32 {
 #[derive(Clone, Copy, Debug)]
 pub struct Listener {
     /// dwCallback。
-    pub callback: u32,
+    pub callback: u64,
     /// dwInstance。
-    pub instance: u32,
+    pub instance: u64,
     /// fdwOpen。
     pub flags: u32,
 }

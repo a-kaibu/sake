@@ -13,10 +13,13 @@ mod music;
 mod events;
 mod needs;
 mod view;
+mod com;
 
 use sake_user32::desk::Desk;
 use sake_quartz_core::graph::{Face, Graph};
 use sake_quartz_core::notices::Notices;
+use sake_quartz_core::songs::Songs;
+use sake_quartz_core::movie::Movies;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use sake::host::SoundStream;
@@ -35,11 +38,11 @@ pub struct Quartz {
     /// フィルタグラフ。
     graphs: SharedObjects<Face, Graph>,
     /// 読み込んだ音楽。
-    songs: music::Songs,
+    songs: Songs,
     /// 音楽の終わりを待っているスレッド。
     waiting: BTreeMap<ThreadId, music::Waiting>,
     /// 開いた動画。
-    movies: movie::Movies,
+    movies: Movies,
     /// フィルタグラフの出来事の列 (音楽の流れごと)。
     notices: BTreeMap<SoundStream, Notices>,
     /// メッセージを投函するスレッドごとの、フィルタグラフのポインタと起こす印。

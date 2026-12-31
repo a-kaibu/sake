@@ -5,7 +5,6 @@ use sake::win::args::{ComObject, Millis};
 use kome::{Deadline, Instant, Interruptible, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::Va;
-use sake::host::{Output, Sound};
 use sake::win::api::{Dll, unsupported};
 use sake_quartz_core::cases::QuartzCase;
 use sake::win::ctx::Ctx;
@@ -13,77 +12,10 @@ use sake::win::ole32::com::S_OK;
 use sake::win::{Pending, Reply, state};
 use sake_quartz_core::playback::FilterState;
 use super::super::events::{self, Out};
-use sake_quartz_core::notices::{EC_COMPLETE, EC_PAUSED};
+use sake_quartz_core::notices::EC_COMPLETE;
 use super::super::{Quartz, needs};
 use super::*;
-
-/// IMediaControl::Run。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタ、音楽を読み込んでいないフィルタグラフは `End`
-/// - 後: 今から鳴り始め、ファイルと鳴らし始める所をホストへ渡す (終わりからなら渡さない)。再生中なら何も変えない。答えは [`started`] @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 失敗: 変えうる ctx — 鳴らし始めた後で最後のエラーを書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IMediaControl::Run";
-    let at = ctx.now();
-    let (stream, playback) = loaded(ctx, API, this.0)?;
-    let (before, from) = playback.run(at);
-    let sounding = playback.left(at).sounding;
-    if let Some(from) = from
-        && sounding
-    {
-        let file = ctx.dll().songs.files.get(&stream).ok_or(state("音楽の中身が無い"))?.clone();
-        ctx.env().outputs.push(Output::Sound(Sound::Music { stream, at, from, file }));
-    }
-    if before == FilterState::Stopped {
-        events::left_stop(ctx, API, this.0)?;
-    }
-    events::reschedule(ctx, API, this.0)?;
-    started(ctx, before)
-}
-
-/// IMediaControl::Pause。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタ、音楽を読み込んでいないフィルタグラフは `End`
-/// - 後: 今の所で一時停止し、鳴っている途中ならホストの流れを閉じる。答えは [`started`] @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 失敗: 変えうる ctx — 一時停止した後で最後のエラーを書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IMediaControl::Pause";
-    let now = ctx.now();
-    let (stream, playback) = loaded(ctx, API, this.0)?;
-    let before = playback.pause(now);
-    silence(ctx, stream, before);
-    match before.state {
-        FilterState::Stopped => events::left_stop(ctx, API, this.0)?,
-        FilterState::Running => events::emit(ctx, API, this.0, EC_PAUSED)?,
-        FilterState::Paused => {}
-    }
-    events::reschedule(ctx, API, this.0)?;
-    started(ctx, before.state)
-}
-
-/// IMediaControl::Stop。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタは `End`
-/// - 後: 止めて S_OK。鳴っている途中ならホストの流れを閉じる。再生中か一時停止中だったなら最後のエラーは 0、止まっていたか音楽を読み込んでいなければ変えない @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 失敗: 変えうる ctx — 止めた後で最後のエラーを書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let now = ctx.now();
-    events::sync(ctx, "IMediaControl::Stop", this.0)?;
-    let Some((stream, playback)) = graph(ctx, "IMediaControl::Stop", this.0)?.song.as_mut() else { return Ok(Reply::Return(S_OK)) };
-    let (stream, before) = (*stream, playback.stop(now));
-    silence(ctx, stream, before);
-    events::reschedule(ctx, "IMediaControl::Stop", this.0)?;
-    match before.state {
-        FilterState::Stopped => Ok(Reply::Return(S_OK)),
-        FilterState::Paused | FilterState::Running => cleared(ctx, S_OK),
-    }
-}
+use sake_quartz_core::events::{completes, drain_to_completion, poll_completion, sync};
 
 /// IMediaEvent::WaitForCompletion。
 ///
@@ -94,18 +26,18 @@ pub(crate) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
 pub(crate) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, code): (ComObject, Millis, Va)) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::WaitForCompletion";
     let now = ctx.now();
-    events::sync(ctx, API, this.0)?;
+    events::acted(ctx, API, |view, effects| sync(view, this, effects))?;
     if graph(ctx, API, this.0)?.flags != 0 {
         return Err(unsupported(API, QuartzCase::WaitWithoutNotices));
     }
     let Some(playback) = graph(ctx, API, this.0)?.song.map(|(_, playback)| playback).filter(|playback| playback.state() == FilterState::Running) else {
         return told(ctx, code, 0, VFW_E_WRONG_STATE);
     };
-    if !events::completes(ctx, API, this.0)? && playback.due().is_none() {
+    if !events::acted(ctx, API, |view, _| completes(view, this))? && playback.due().is_none() {
         return told(ctx, code, 0, VFW_E_WRONG_STATE);
     }
     // 0 ミリ秒の待ちは一つだけ取り出し、待てる呼び出しは終わりの知らせまで全て捨てる。
-    let found = if millis.0 == 0 { events::poll_completion(ctx, API, this.0)? } else { events::drain_to_completion(ctx, API, this.0)? };
+    let found = events::acted(ctx, API, |view, effects| if millis.0 == 0 { poll_completion(view, this, effects) } else { drain_to_completion(view, this, effects) })?;
     if found {
         return told(ctx, code, EC_COMPLETE, S_OK);
     }
@@ -183,7 +115,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, cod
     const API: &str = "IMediaEvent::WaitForCompletion";
     let now = ctx.now();
     let changed = unsupported(API, QuartzCase::ChangedWhileWaiting);
-    events::sync(ctx, API, this)?;
+    events::acted(ctx, API, |view, effects| sync(view, ComObject(this), effects))?;
     let Some((_, playback)) = ctx.dll_mut().graphs.kind(this).and_then(|graph| graph.song) else { return Err(changed) };
     if peeks.is_some_and(|from| from < now) {
         needs::peeked(ctx, API)?;
@@ -191,7 +123,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, cod
     if playback.state() != FilterState::Running {
         return Err(changed);
     }
-    if events::drain_to_completion(ctx, API, this)? {
+    if events::acted(ctx, API, |view, effects| drain_to_completion(view, ComObject(this), effects))? {
         told(ctx, code, EC_COMPLETE, S_OK)
     } else if playback.due().is_some() {
         Ok(Reply::Return(E_ABORT))

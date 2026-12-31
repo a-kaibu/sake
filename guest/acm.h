@@ -7,20 +7,22 @@
 
 typedef void *HACMSTREAM;
 typedef void *HACMDRIVER;
+/* DWORD_PTR。 */
+typedef __SIZE_TYPE__ UPTR;
 
 typedef struct {
     DWORD size;
     DWORD status;
-    DWORD user;
+    UPTR user;
     BYTE *source;
     DWORD source_length;
     DWORD source_used;
-    DWORD source_user;
+    UPTR source_user;
     BYTE *target;
     DWORD target_length;
     DWORD target_used;
-    DWORD target_user;
-    DWORD reserved[10];
+    UPTR target_user;
+    DWORD reserved[sizeof(void *) == 8 ? 15 : 10];
 } ACMSTREAMHEADER;
 
 /* WAVEFORMATEX と、形式ごとの後ろの欄。欄は 2 バイト境界なので、語の並びで持つ。 */
@@ -28,7 +30,7 @@ typedef struct {
     WORD words[32];
 } FORMAT;
 
-IMPORT UINT WINAPI acmStreamOpen(HACMSTREAM *stream, HACMDRIVER driver, const FORMAT *source, const FORMAT *target, const void *filter, DWORD callback, DWORD instance, DWORD flags);
+IMPORT UINT WINAPI acmStreamOpen(HACMSTREAM *stream, HACMDRIVER driver, const FORMAT *source, const FORMAT *target, const void *filter, UPTR callback, UPTR instance, DWORD flags);
 IMPORT UINT WINAPI acmStreamClose(HACMSTREAM stream, DWORD flags);
 IMPORT UINT WINAPI acmStreamSize(HACMSTREAM stream, DWORD input, DWORD *output, DWORD flags);
 IMPORT UINT WINAPI acmStreamPrepareHeader(HACMSTREAM stream, ACMSTREAMHEADER *header, DWORD flags);

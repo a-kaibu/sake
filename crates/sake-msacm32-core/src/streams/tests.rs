@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{AcmHandle, DataLength, Flags};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::StreamHeaderAt;
 use sake_winapi::step::{Operation as _, Step};
 
 use super::headers::{Convert, Prepare, Unprepare};
@@ -26,7 +27,7 @@ proptest! {
             };
         }
         let (handle, flags) = (AcmHandle(handle), Flags(flags));
-        for step in [turn!(Close, (handle, flags)), turn!(Prepare, (handle, Va::new(at), flags)), turn!(Unprepare, (handle, Va::new(at), flags)), turn!(Convert, (handle, Va::new(at), flags))] {
+        for step in [turn!(Close, (handle, flags)), turn!(Prepare, (handle, StreamHeaderAt::narrow(Va::new(at)), flags)), turn!(Unprepare, (handle, StreamHeaderAt::narrow(Va::new(at)), flags)), turn!(Convert, (handle, StreamHeaderAt::narrow(Va::new(at)), flags))] {
             prop_assert!(matches!(step, Step::Done(answer) if answer.value == INVALHANDLE && answer.error.is_none()));
         }
         let sized = turn!(Size, (handle, DataLength(1), Va::new(at), flags));

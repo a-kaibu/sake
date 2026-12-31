@@ -138,8 +138,8 @@ impl Form {
     /// - 後: 60 か 92 @test(sake::guests objectw::the_default_host_matches_windows)
     pub(crate) const fn logfont_len(self) -> u32 {
         match self {
-            Form::Ansi => crate::text::logfont::NARROW_LEN,
-            Form::Wide => crate::text::logfont::WIDE_LEN,
+            Form::Ansi => sake_gdi32_core::logfont::written::NARROW_LEN,
+            Form::Wide => sake_gdi32_core::logfont::written::WIDE_LEN,
         }
     }
 
