@@ -23,7 +23,7 @@ pub(super) const fn errno(refusal: Refusal) -> u8 {
         Refusal::Io => 5,
         Refusal::Running => 26,
         Refusal::NoDevice => 19,
-        Refusal::FileTooLarge => 27,
+        Refusal::FileTooLarge | Refusal::OverFileSizeLimit => 27,
         Refusal::NothingThere | Refusal::NoControllingTerminal => 6,
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
