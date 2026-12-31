@@ -563,7 +563,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。棒のあるゲストのクラスの子も同じ (guest/childwinw.golden)。RichEdit を引き継いだ欄は変えない (guest/rich20.golden・ctltwo.golden)。
     let first = ctx.dll_mut().paints.get_mut(hwnd).is_some_and(|paint| paint.border.prepare());
     if first && wparam == 0 && (captioned || barred_child) {
-        ctx.set_last_error(WinError::SUCCESS)?;
+        ctx.set_last_error(super::child::nonclient::sizing_error(style))?;
     }
     let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {
         Ok(rect) => rect,

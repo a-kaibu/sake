@@ -219,7 +219,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     if let Some(error) = entry_error {
         ctx.set_last_error(error)?;
     }
-    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), UserThen::Create { hwnd, step: CreateStep::NcCreate }.then())
+    nonclient::first_message(ctx, hwnd, parent, &args)
 }
 
 /// 子の WM_MOVE が戻った後: 子を生かし、親へ知らせ、WS_VISIBLE で作った子を見せる。
@@ -260,11 +260,11 @@ pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static st
     let drawing = Drawing::under(above.style);
     let nested = !super::family::listed(above.family);
     match drawing {
-        Drawing::Later => return Ok(reveal_steps(hwnd, parent, spot, drawing)),
+        Drawing::Later => return nonclient::revealed(user, (hwnd, parent), spot, drawing, api),
         Drawing::Now if nested && (child.style & WS_CLIP != WS_CLIP || !user.windows.visible_descendants(hwnd).is_empty()) => {
             return Err(unsupported(api, User32Case::ChildInShownParent));
         }
-        Drawing::Now if !nested => return Ok(reveal_steps(hwnd, parent, spot, drawing)),
+        Drawing::Now if !nested => return nonclient::revealed(user, (hwnd, parent), spot, drawing, api),
         Drawing::Now => {}
     }
     let mut steps = vec![

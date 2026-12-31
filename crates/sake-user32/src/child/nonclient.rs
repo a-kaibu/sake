@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_SYSMENU, WS_THICKFRAME, WS_VSCROLL};
+use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 
 /// 題名の欄と大きさの枠とシステムメニューのある子 (guest/childcaption.golden) か。棒の幅は枠に含まない。
 pub(crate) const fn captioned_child(style: u32, ex_style: u32) -> bool {
@@ -18,6 +19,61 @@ pub(super) const fn styled(args: [u32; 12]) -> [u32; 12] {
     let ex_style = if captioned_child(style, ex_style) { ex_style | WS_EX_WINDOWEDGE } else { ex_style };
     [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param]
 }
+
+/// 子の作成の最初のメッセージ: 題名の欄のある子は、親のクライアントを最大化の広さにした WM_GETMINMAXINFO、他は WM_NCCREATE。
+///
+/// # 契約
+/// - 拒む: 親が無ければ内部の不変条件の違反
+/// - 後: 上のメッセージを送る @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
+pub(super) fn first_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
+    let [ex_style, _, _, style, _, _, _, _, _, _, _, _] = *args;
+    let then = |step| UserThen::Create { hwnd, step }.then();
+    if captioned_child(style, ex_style) {
+        let area = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client().size();
+        let insets = insets(style, ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
+        let info = crate::frame::min_max_within(ctx.dll().desktop.screen(), Size { width: area.0.cast_signed(), height: area.1.cast_signed() }, insets);
+        return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), then(CreateStep::MinMax));
+    }
+    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(args)), then(CreateStep::NcCreate))
+}
+
+/// 題名の欄のあるウィンドウの最初の wParam 0 の WM_NCCALCSIZE の既定の処理が残す最後のエラー: 子は ERROR_INVALID_HANDLE
+/// (guest/childcaption.golden)、他は 0。
+///
+/// # 契約
+/// - 後: 上の値 @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests createerr::the_default_host_matches_windows)
+pub(crate) const fn sizing_error(style: u32) -> WinError {
+    if style & WS_CHILD != 0 { WinError::INVALID_HANDLE } else { WinError::SUCCESS }
+}
+
+/// 見える親 `parent` の中で子 `hwnd` を見せる段。題名の欄のある子は、題名の欄のアイコンを初めて尋ねる時に、尋ねた後で枠を測り直し、
+/// 親をもう一度消す (guest/childcaption.golden)。
+///
+/// # 契約
+/// - 拒む: 題名の欄のある子を、見せる間に描く親 (WS_CLIPCHILDREN) の中で見せるのは `ChildInShownParent`
+/// - 後: [`reveal_steps`] の段に、上の段を続ける @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+pub(super) fn revealed(user: &User, (hwnd, parent): (Hwnd, Hwnd), spot: Spot, drawing: Drawing, api: &'static str) -> Result<Vec<Step>, End> {
+    let mut steps = reveal_steps(hwnd, parent, spot, drawing);
+    let captioned = user.window(hwnd.0).is_some_and(|child| captioned_child(child.style, child.ex_style));
+    if captioned && !user.caption_icons.of(hwnd).asked() {
+        if drawing == Drawing::Now {
+            return Err(unsupported(api, User32Case::ChildInShownParent));
+        }
+        let calc = Param::CalcSize { hwnd, after: 0, flags: CALC_ON_SHOW };
+        steps.extend([
+            Step::Succeed,
+            Step::AskIcons(hwnd),
+            Step::Effect(Effect::Unmoved(hwnd)),
+            crate::place::sending(hwnd, WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(hwnd)),
+            Step::Effect(Effect::Uncover { hwnd: parent, rect: spot.rect }),
+            erase(parent),
+        ]);
+    }
+    Ok(steps)
+}
+
+/// [`revealed`] の WM_NCCALCSIZE の WINDOWPOS の旗。
+const CALC_ON_SHOW: u32 = 0x0100_1837;
 
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;

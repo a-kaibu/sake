@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_geom::{Rect, Size};
 
-use super::{Limits, Metric, floored, min_max_words, on_screen};
+use super::{Limits, Metric, floored, min_max_words, on_screen, over_parent};
 use crate::insets::Insets;
 
 proptest! {
@@ -40,5 +40,16 @@ proptest! {
     fn the_centre_is_half_the_size(width in 0i32..10_000, height in 0i32..10_000) {
         let got = super::centred(Size { width, height });
         prop_assert_eq!((got.x, got.y), (width.checked_div(2).unwrap_or(0), height.checked_div(2).unwrap_or(0)));
+    }
+}
+
+proptest! {
+    /// 子の最大化は親のクライアントを枠の幅だけ広げた大きさで、他の語は変わらない。
+    #[test]
+    fn a_child_maximizes_over_its_parent(words in any::<[i32; 10]>(), width in 0i32..4096, height in 0i32..4096, border in 0i32..16) {
+        let got = over_parent(words, Size { width, height }, Insets { border, top: border, edge: 0 });
+        prop_assert_eq!(got.get(2..4), Some([width + border * 2, height + border * 2].as_slice()));
+        prop_assert_eq!(got.get(..2), words.get(..2));
+        prop_assert_eq!(got.get(4..), words.get(4..));
     }
 }
