@@ -135,11 +135,14 @@ fn fill(state: &mut State<'_>, (graphics, brush): (u32, u32), rect: [Real; 4]) -
         Err(status) => return Ok(Drawn::Done(status)),
     };
     let transformed = || Halt::Refused(GdiplusCase::TransformedDrawing.into());
-    if !held_graphics.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
-        return Err(transformed());
-    }
     let dots = held_graphics.page.dots();
     let world = held_graphics.placing();
+    // 長さの単位が画素でない描く先の下の、移動した模様は測っていない。
+    let brush = if world.is_identity() || matches!(brush, Brush::Solid { .. }) {
+        brush
+    } else {
+        brush.under(&world).filter(|_| dots.equals(Real::ONE)).ok_or_else(transformed)?
+    };
     let place = if let Some(placed) = Matrix::placed(rect, &world) {
         reach(PerUnit(dots).scaled(placed), held_graphics.smoothing, canvas.size)
     } else {

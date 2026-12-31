@@ -4,11 +4,14 @@ use crate::loaded::Resolution;
 use sake_save::Save;
 
 use crate::line::Line;
-use crate::matrix::Matrix;
+use crate::matrix::{Matrix, Order};
+use sake_vector::real::Real;
 use crate::path_gradient::PathGradient;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 絵。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -37,6 +40,9 @@ pub struct Texture {
     /// 筆から塗る面への行列。
     pub matrix: Matrix,
 }
+
+/// 筆を動かす移動の大きさの限り。
+const FARTHEST: Real = Real::from_bits(0x4700_0000);
 
 /// 網かけの形の番号の最大 (HatchStyleMax)。
 const LAST_STYLE: u32 = 52;
@@ -106,6 +112,27 @@ impl Brush {
             Brush::PathGradient(_) => 3,
             Brush::Line(_) => 4,
         }
+    }
+
+    /// 変換 `world` の下で塗る筆。網かけと一色は装置の画素に固定で、絵と線のグラデーションは移動の分だけ動く。
+    ///
+    /// # 契約
+    /// - 拒む: 整数の画素の移動でない変換は `None`
+    /// - 後: 移動は筆の行列の後に掛ける (guest/gdipfillx.golden) @proptest(sake_gdiplus_rules::brush::tests::a_brush_moves_only_by_whole_pixels)
+    #[must_use]
+    pub fn under(&self, world: &Matrix) -> Option<Brush> {
+        let by = world.shift()?;
+        let whole = |value: Real| value.abs().below(FARTHEST) && Real::from_int(value.to_int().cast_signed()).equals(value);
+        if !(whole(by.x) && whole(by.y)) {
+            return None;
+        }
+        let mut brush = self.clone();
+        match &mut brush {
+            Brush::Texture(texture) => texture.matrix = texture.matrix.translated(by.x, by.y, Order::Append),
+            Brush::Line(line) => line.matrix = line.matrix.translated(by.x, by.y, Order::Append),
+            Brush::Solid { .. } | Brush::Hatch { .. } | Brush::PathGradient(_) => {}
+        }
+        Some(brush)
     }
 
     /// 網かけの関数に答える値。
