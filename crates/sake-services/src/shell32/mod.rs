@@ -50,7 +50,7 @@ pub struct Shell32 {
     /// ウィンドウのプロパティの保管所。
     pub(crate) stores: sake_shell32_core::store::Stores,
     /// ExtractIconA がファイルを読んでいる要求。
-    reads: sake_ordered::BTreeSet<kome::IoId>,
+    reads: sake_ordered::BTreeMap<kome::IoId, u32>,
     /// 道筋から作った項目。
     pub(crate) items: sake_shell32_core::objects::Objects<sake_shell32_core::item::Item>,
 }
