@@ -3,7 +3,8 @@
  * 一番上に見せる (user32)。
  *
  * Castle of the Winds がゲームの始めに呼ぶ形。見える本体の中の隠れた子 (様式 0x46800000) に二つの子を作り、下にある方を
- * 見せながら上へ上げて、届くメッセージ、兄弟の並び、見えるかどうかを書く。もう一番上の子にも同じ呼び方をし、最後に親を見せる。
+ * 見せながら上へ上げて、届くメッセージ、兄弟の並び、見えるかどうかを書く。続けてもう片方を上げ、最後に、もう一番上で見える印の
+ * ある子にも同じ呼び方をする。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -67,12 +68,8 @@ void entry(void) {
     state("after", pane, first, second);
     raise("first_top", first);
     state("after", pane, first, second);
-    logging = 1;
-    call_begin("show_pane");
-    ShowWindow(pane, 5);
-    call_end("show_pane", 1);
-    drain();
-    logging = 0;
+    raise("first_again", first);
+    state("after", pane, first, second);
     put("childraise: end\r\n");
     ExitProcess(42);
 }
