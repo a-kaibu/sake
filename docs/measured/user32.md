@@ -1651,3 +1651,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 左右の余白は画素で長方形の幅に足し (負なら引く)、折り返しは幅から余白を引いた残りで行う。残りが無ければ 1 で何も書かない。
 - iTabLength は DT_TABSTOP があるときだけ働き、平均の文字の幅の倍数の間隔になる (0 は 8 倍)。成功すれば uiLengthDrawn は文字の数。
 - 長さ 0 は、A 版が 0、W 版が 1 を返して何も書かない。
+
+## SetWindowLongW の GWL_EXSTYLE と隠れた親の中の子 (guest/exedge.c)
+
+- WS_EX_CLIENTEDGE の付け外しは、渡した値のまま変わる。クライアントの大きさは SetWindowPos の SWP_FRAMECHANGED まで変わらない。
+- スクロールバーの様式の無い子は、最後のエラーが ERROR_INVALID_HANDLE になる。WS_VISIBLE が無くスクロールバーの様式のある子は、変わらない。
+- WS_VISIBLE とスクロールバーの様式のある子は、プロセスの初めの一度だけ最後のエラーが 0 になり、後は変わらない。起きる条件が分からないので sake はこの形を拒む。

@@ -72,20 +72,38 @@ pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd:
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map(|window| window.ex_style).absent(Absent::NotFound, 0);
     let change = Change { old, new: value };
-    let unseen = ctx.dll().window(hwnd.0).is_some_and(|window| hidden_bare_child(ctx.dll(), window));
-    let edged = if unseen { edge_rewrite(change) } else { None };
+    let unseen = ctx.dll().window(hwnd.0).and_then(|window| unseen_child(ctx.dll(), window));
+    let edged = unseen.and_then(|_| edge_rewrite(change));
     let ExStyles { told, stored } = edged.or_else(|| ex_style_rewrite(change)).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)];
-    steps.extend(edged.map(|_| Step::Error(WinError::INVALID_HANDLE)));
+    steps.extend((edged.is_some() && unseen == Some(Unseen::Bare)).then_some(Step::Error(WinError::INVALID_HANDLE)));
     seq::run(ctx, at.thread, steps, Done::Value(old))
 }
 
-/// 隠れた親の中の、スクロールバーの様式の無い子か。
+/// 縁の付け外しを測った、隠れた親の中の子の形。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Unseen {
+    /// スクロールバーの様式が無い。最後のエラーは ERROR_INVALID_HANDLE になる。
+    Bare,
+    /// スクロールバーの様式があり、WS_VISIBLE が無い。最後のエラーは変わらない。
+    Barred,
+}
+
+/// ウィンドウ `window` の [`Unseen`] の形。隠れた親の中の子でないか、スクロールバーと WS_VISIBLE の両方の様式がある子は `None`。
 ///
 /// # 契約
-/// - 後: 上の形なら真 @test(sake::guests exedge::the_default_host_matches_windows)
-fn hidden_bare_child(user: &User, window: &Window) -> bool {
-    let bare = sake_user32_core::styles::without_bars(window.style) == window.style;
-    matches!(window.family, crate::Family::Child { parent, .. } if bare && !user.windows.shown(parent))
+/// - 拒む: WS_VISIBLE とスクロールバーの様式のある子は `None` (初めの一度だけ最後のエラーが 0 になる形で、起きる条件が分からない。docs/measured)
+/// - 後: 上の形 @test(sake::guests exedge::the_default_host_matches_windows)
+fn unseen_child(user: &User, window: &Window) -> Option<Unseen> {
+    let crate::Family::Child { parent, .. } = window.family else {
+        return None;
+    };
+    if user.windows.shown(parent) {
+        return None;
+    }
+    if sake_user32_core::styles::without_bars(window.style) == window.style {
+        return Some(Unseen::Bare);
+    }
+    (!window.visible()).then_some(Unseen::Barred)
 }
