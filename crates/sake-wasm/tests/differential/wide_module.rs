@@ -15,6 +15,8 @@ use sake_wasm::wide::head::Head;
 use sake_wasm::wide::{MemoryPath, abi, answer, module, module_with_memory};
 use wasmi::{Caller, Engine, Linker, Memory, MemoryType, Module, Store, TypedFunc};
 
+mod byte_reverse;
+
 /// ゲストの記憶の中の、領域の先頭 (その前は速い経路の表)。
 pub(super) const REGION: u32 = 0x4_0000;
 const _: () = assert!(TLB_SLOTS * WIDE_ENTRY_BYTES <= REGION);

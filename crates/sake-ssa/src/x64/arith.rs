@@ -214,20 +214,7 @@ impl Exec<'_> {
 
     /// BSWAP (32・64 ビット)。
     pub(super) fn bswap(&mut self, width: Width, reg: Reg) {
-        let mut x = self.old.get(reg);
-        // 隣り合うバイト、16 ビット、32 ビットの順に入れ替える。
-        for (by, low) in [(8, 0x00FF_00FF_00FF_00FF), (16, 0x0000_FFFF_0000_FFFF)] {
-            let down = self.b.bin_c(Bin::Shr, x, by);
-            let down = self.b.bin_c(Bin::And, down, low);
-            let up = self.b.bin_c(Bin::And, x, low);
-            let up = self.b.bin_c(Bin::Shl, up, by);
-            x = self.b.bin(Bin::Or, down, up);
-        }
-        if width == Width::W64 {
-            let down = self.b.bin_c(Bin::Shr, x, 32);
-            let up = self.b.bin_c(Bin::Shl, x, 32);
-            x = self.b.bin(Bin::Or, down, up);
-        }
+        let x = self.b.reverse_bytes(width == Width::W64, self.old.get(reg));
         self.set_part(width, RegRef::Low(reg), x);
     }
 
