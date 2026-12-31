@@ -218,10 +218,7 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
         }
         failed = failed.saturating_add(1);
         if failed > LOGS { return Ok(Recovery::Unknown) }
-        let Some(log) = log(job.id)? else {
-            eprintln!("hourly history: job {} has no log", job.id);
-            return Ok(Recovery::Unknown);
-        };
+        let Some(log) = log(job.id)? else { return Ok(Recovery::Unknown) };
         // 結果の途中までの記録から先へ進めない。通常の runner の終了行を確かめる。
         let ended = log.lines().any(|line| line.trim_end().ends_with("Cleaning up orphan processes"));
         if !ended || !again.read(&name, &log) {
