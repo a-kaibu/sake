@@ -22,7 +22,6 @@ mod dc;
 pub mod artwork;
 mod canvas;
 mod dcattr;
-mod callbacks;
 mod enumerating;
 mod deletion;
 mod family;
@@ -674,7 +673,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &text::widths::APIS,
     &text::extents::APIS,
     &text::tables::APIS,
-    &callbacks::APIS,
     &enumerating::APIS,
     &text::outlinetm::APIS,
     &text::glyphform::APIS,

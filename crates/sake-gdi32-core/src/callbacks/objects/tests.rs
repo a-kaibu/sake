@@ -36,7 +36,7 @@ proptest! {
         let done = loop {
             match step {
                 Step::Ask(_, listed) => {
-                    calls += 1;
+                    calls = calls.saturating_add(1);
                     let result = if calls == stop { 0 } else { answer };
                     step = EnumObjects::resume(&table, listed, result).expect("続く");
                 }

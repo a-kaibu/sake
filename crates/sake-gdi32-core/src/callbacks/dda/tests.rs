@@ -32,7 +32,7 @@ proptest! {
             match step {
                 Step::Ask(call, walk) => {
                     prop_assert_eq!(call.data, 7);
-                    calls += 1;
+                    calls = calls.saturating_add(1);
                     step = LineDda::resume((), walk, answer).expect("続く");
                 }
                 Step::Done(done) => break done,

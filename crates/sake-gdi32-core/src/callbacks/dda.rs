@@ -37,16 +37,16 @@ pub fn point(line: Dda, index: u32) -> Option<Point<i32>> {
     if index >= long {
         return None;
     }
-    Some(Point { x: along(line.from.0, line.to.0, index, long), y: along(line.from.1, line.to.1, index, long) })
+    Some(Point { x: along(line.from.0, line.to.0, index, long)?, y: along(line.from.1, line.to.1, index, long)? })
 }
 
 /// 一つの方向の `index` 番目の座標: `from` から `to` へ `index / long` だけ進み、半分は `from` の側へ。
-fn along(from: i32, to: i32, index: u32, long: u32) -> i32 {
+fn along(from: i32, to: i32, index: u32, long: u32) -> Option<i32> {
     let short = u128::from(to.abs_diff(from));
     let twice = u128::from(long).saturating_mul(2);
     let near = u128::from(index).saturating_mul(short).saturating_mul(2).saturating_add(u128::from(long.saturating_sub(1)));
-    let moved = i64::clamped(near.checked_div(twice).unwrap_or_default());
-    i32::clamped(if to < from { i64::from(from).saturating_sub(moved) } else { i64::from(from).saturating_add(moved) })
+    let moved = i64::clamped(near.checked_div(twice)?);
+    Some(i32::clamped(if to < from { i64::from(from).saturating_sub(moved) } else { i64::from(from).saturating_add(moved) }))
 }
 
 /// 途中の `LineDDA`。
