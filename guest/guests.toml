@@ -2751,6 +2751,11 @@ about = "SHBrowseForFolderA の窓と木とコールバックを測るゲスト 
 golden = true
 
 [[guest]]
+name = "shbrowsemore"
+about = "SHBrowseForFolderA の順と操作と知らせを測るゲスト (`guest/shbrowsemore.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
