@@ -17752,3 +17752,10 @@ about = "GDI+ の長方形の並びの塗りと、楕円・ベジエ・道の枠
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippthb"
+about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
+golden = true
+codepage = 1252
+behaviors = "none"
