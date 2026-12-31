@@ -13,7 +13,7 @@ use sake_process::input::Input;
 
 use super::{Answer, DONE, Service, Stop, int, length, signed};
 use crate::mman::room;
-use crate::end::{Case, End, Signal};
+use crate::end::Case;
 
 /// `EOPNOTSUPP` (macOS。`ENOTSUP` の 45 と違う)。
 const NOT_SUPPORTED: u8 = 102;
@@ -202,7 +202,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let sent = match self.files.internet_send(fd, rest) {
             // (一部が入った後の失敗の答え方は、確かめていない)
             Err(sake_files::Failure::Refused(refusal)) if before != 0 && refusal != Refusal::WouldBlock => return Err(UNKNOWN),
-            Err(sake_files::Failure::Refused(Refusal::NoReader)) => return Err(Stop::End(End::Signaled(Signal::Pipe))),
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) => return Err(self.broken_pipe()),
             other => other.map_err(|failure| waiting(failure, dontwait, waker))?,
         };
         let total = before.saturating_add(sent);
@@ -265,7 +265,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Some(Setting::Error) => match self.files.socket_fault(fd).map_err(refused)? {
                 Some(refusal) => match Stop::from(refusal) {
                     Stop::Errno(error) => error.into(),
-                    Stop::Wait | Stop::Unmeasured(_) | Stop::Signaled(_) | Stop::End(_) => return Err(UNKNOWN),
+                    Stop::Wait | Stop::Unmeasured(_) | Stop::End(_) => return Err(UNKNOWN),
                 },
                 None => 0,
             },

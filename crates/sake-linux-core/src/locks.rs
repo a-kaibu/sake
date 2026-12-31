@@ -1,5 +1,7 @@
 //! fcntl の範囲の鍵の、`struct flock` の読み書きと範囲の計算。
 
+use sake_num::field;
+
 use crate::errno::Errno;
 
 #[cfg(test)]
@@ -70,10 +72,10 @@ impl Layout {
     pub fn read(self, bytes: &[u8]) -> Flock {
         let (start, length, pid) = self.places();
         let (start, length) = match self {
-            Layout::Narrow => (i64::from(i32::from_le_bytes(taken(bytes, start))), i64::from(i32::from_le_bytes(taken(bytes, length)))),
-            Layout::Packed | Layout::Wide => (i64::from_le_bytes(taken(bytes, start)), i64::from_le_bytes(taken(bytes, length))),
+            Layout::Narrow => (i64::from(i32::from_le_bytes(field(bytes, start))), i64::from(i32::from_le_bytes(field(bytes, length)))),
+            Layout::Packed | Layout::Wide => (i64::from_le_bytes(field(bytes, start)), i64::from_le_bytes(field(bytes, length))),
         };
-        Flock { kind: i16::from_le_bytes(taken(bytes, 0)), whence: i16::from_le_bytes(taken(bytes, 2)), start, length, pid: i32::from_le_bytes(taken(bytes, pid)) }
+        Flock { kind: i16::from_le_bytes(field(bytes, 0)), whence: i16::from_le_bytes(field(bytes, 2)), start, length, pid: i32::from_le_bytes(field(bytes, pid)) }
     }
 
     /// `record` を `bytes` の欄に書く。欄の間は変えない。
@@ -103,14 +105,6 @@ impl Layout {
         put(bytes, pid, &record.pid.to_le_bytes());
         Ok(())
     }
-}
-
-fn taken<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    let mut out = [0; N];
-    for (byte, from) in out.iter_mut().zip(bytes.iter().skip(at)) {
-        *byte = *from;
-    }
-    out
 }
 
 fn put(bytes: &mut [u8], at: usize, from: &[u8]) {

@@ -4,7 +4,7 @@ use sake_files::{Failure, Refusal};
 use sake_process::abort::Abort;
 
 use super::{BAD_ADDRESS, NO_MEMORY};
-use crate::end::{Signal, Case, End, state};
+use crate::end::{Case, End, state};
 use crate::mman;
 use crate::transfer::Unwritable;
 
@@ -71,8 +71,6 @@ pub(super) enum Stop {
     Errno(u8),
     /// 確かめていない使い方。
     Unmeasured(Case),
-    /// プロセスがシグナルで終わる。
-    Signaled(Signal),
     /// 実行を止める。
     End(End),
 }

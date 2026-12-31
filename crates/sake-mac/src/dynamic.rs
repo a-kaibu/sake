@@ -36,6 +36,10 @@ pub(crate) struct Linked {
     writes: Vec<Write>,
     library: Library,
     objc: Option<Prepared>,
+    /// ハンドラが戻る、libSystem の番地。
+    trampoline: u64,
+    /// libSystem の `abort`。
+    abort: u64,
     /// ずらした後の、スレッドごとの変数の始まりの値。
     thread_local: Option<Template>,
 }
@@ -63,6 +67,16 @@ impl Linked {
     /// スレッドごとの変数の始まりの値。
     pub(crate) const fn thread_local(&self) -> Option<Template> {
         self.thread_local
+    }
+
+    /// ハンドラが戻る番地。
+    pub(crate) const fn trampoline(&self) -> u64 {
+        self.trampoline
+    }
+
+    /// libSystem の `abort` の番地。
+    pub(crate) const fn abort(&self) -> u64 {
+        self.abort
     }
 
     /// 標準入力の `FILE *` の値。
@@ -135,7 +149,9 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime, Frameworks { foundation, appkit: application })?),
     };
     let thread_local = linking.thread_local.map(|template| Template { start: template.start.wrapping_add(image.slide), ..template });
-    Ok(Linked { writes, library, objc, thread_local })
+    let trampoline = LIBRARY.saturating_add(len64(library.find(libsystem::TRAMPOLINE).ok_or_else(|| crate::end::state("libSystem に戻り先が無い"))?));
+    let abort = LIBRARY.saturating_add(len64(library.find(b"_abort").ok_or_else(|| crate::end::state("libSystem に abort が無い"))?));
+    Ok(Linked { writes, library, objc, trampoline, abort, thread_local })
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {
