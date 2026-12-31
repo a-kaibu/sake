@@ -1,5 +1,6 @@
 //! 鳴らすスレッド: 拍の時刻まで待ち、一回の拍を、知らせるたびにゲストの手続きを挟みながら進める。
 
+use sake_xaudio2_core::queries::VoiceCase;
 use kome::{Deadline, ExitCode, Instant, Interruptible, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::guest::{Item, Va, host_len};
@@ -83,10 +84,10 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, Xaudio2>, Tell { listener, notice }: Te
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Service) -> Result<Option<Reply>, End>)]
 fn step(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result<Option<Reply>, End> {
     let next = ctx.dll_mut().instance_mut(engine)?.engine.step().map_err(|fault| {
-        let case = match fault {
-            sake_xaudio2_core::mix::Fault::DefaultMatrix => Xaudio2Case::DefaultMatrix,
-            sake_xaudio2_core::mix::Fault::FilteredSound => Xaudio2Case::FilteredSound,
-            sake_xaudio2_core::mix::Fault::ConvertedEffect => Xaudio2Case::ConvertedEffect,
+        let case: sake::win::cases::Case = match fault {
+            sake_xaudio2_core::mix::Fault::DefaultMatrix => VoiceCase::DefaultMatrix.into(),
+            sake_xaudio2_core::mix::Fault::FilteredSound => Xaudio2Case::FilteredSound.into(),
+            sake_xaudio2_core::mix::Fault::ConvertedEffect => Xaudio2Case::ConvertedEffect.into(),
         };
         unsupported("IXAudio2SourceVoice::Start", case)
     })?;

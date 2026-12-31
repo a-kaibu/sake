@@ -3,7 +3,6 @@
 sake::cases! {
     /// xaudio2_9 の、扱わない使い方。
     Xaudio2Case {
-        DefaultMatrix = "既定の行列を Windows で測っていない送り方 (9 チャンネル以上か、既定でない話者の配置)",
         EffectChain = "32 個を超える効果の列",
         EffectChannels = "チャンネルの数を変える効果",
         ConvertedEffect = "周波数の変換を受けるソース声の効果",
@@ -16,7 +15,6 @@ sake::cases! {
         LastReleaseInCallback = "知らせの中での最後の Release",
         NamedDevice = "Windows で測っていない、番号の文字列で選ぶ出力の終端",
         NotEngine = "IXAudio2 でないポインタ",
-        NotVoice = "このエンジンの声でないポインタ",
         SubmixFlag = "混ぜる声の、説明の無い旗 0x400",
         AdpcmPredictor = "表の分からない係数の番号の ADPCM のブロック",
         WmaSource = "WMA の形式のソース声",

@@ -42,6 +42,8 @@ enum Operation {
     Multiply,
     Fraction,
     Sine,
+    /// 左が右より小さければ 1、そうでなければ 0。
+    Less,
 }
 
 impl Operation {
@@ -50,6 +52,7 @@ impl Operation {
             (0x100, 1) => Self::Move,
             (0x104, 1) => Self::Fraction,
             (0x108, 1) => Self::Sine,
+            (0x202, 2) => Self::Less,
             (0x204, 2) => Self::Add,
             (0x205, 2) => Self::Multiply,
             _ => return None,
@@ -146,6 +149,29 @@ pub fn parse(blob: &[u8]) -> Result<Expression, Refusal> {
     Ok(found)
 }
 
+/// 前処理の注釈 (`PRES`) の目印。
+const PRESHADER: u32 = u32::from_le_bytes(*b"PRES");
+
+/// シェーダーのコード `code` の前処理。無ければ `None`。
+///
+/// # Errors
+///
+/// 切れているか、測っていない命令。
+///
+/// @test(effect::expression::tests::any_bytes_are_read_or_refused)
+pub fn preshader(code: &[u8]) -> Result<Option<Expression>, Refusal> {
+    let words: Vec<u32> = code.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four)).collect();
+    for item in shader::items(&words) {
+        if item.token & 0xFFFF != COMMENT {
+            continue;
+        }
+        let Some((&PRESHADER, body)) = item.tail.split_first() else { continue };
+        let bytes: Vec<u8> = body.iter().flat_map(|word| word.to_le_bytes()).collect();
+        return parse(&bytes).map(Some);
+    }
+    Ok(None)
+}
+
 impl Expression {
     /// 入力の表の語 `inputs` で計算し、出力の表の (語の位置, 値) を返す。
     ///
@@ -180,6 +206,7 @@ impl Expression {
                     (Operation::Multiply, [left, right]) => left * right,
                     (Operation::Fraction, [value]) => value - libm::floor(*value),
                     (Operation::Sine, [value]) => libm::sin(*value),
+                    (Operation::Less, [left, right]) => f64::from(u8::from(left < right)),
                     _ => return Err(Refusal::Broken),
                 };
                 results.push(result);

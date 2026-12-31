@@ -25,6 +25,32 @@ const FLOAT_SET: u32 = 2;
 /// D3DXREGISTER_SET のサンプラー。
 pub const SAMPLER_SET: u32 = 3;
 
+/// 値を置くレジスタの種類 (サンプラーを除く)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Set {
+    /// float4。
+    Float,
+    /// int4。
+    Int,
+    /// bool。
+    Bool,
+}
+
+impl Set {
+    /// D3DXREGISTER_SET の番号 `number` の種類。
+    ///
+    /// @test(sake::guests d3dxfxconst::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(number: u32) -> Option<Self> {
+        match number {
+            BOOL_SET => Some(Self::Bool),
+            INT_SET => Some(Self::Int),
+            FLOAT_SET => Some(Self::Float),
+            _ => None,
+        }
+    }
+}
+
 /// 読めない表。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
