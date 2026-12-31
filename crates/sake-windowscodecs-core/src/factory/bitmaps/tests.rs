@@ -12,7 +12,7 @@ use crate::testing::bytes;
 const FACTORY: u32 = 0x100;
 const GUID: Va = Va::new(0x1000);
 const DATA: Va = Va::new(0x2000);
-const OUT: Va = Va::new(0x3000);
+const OUT: sake_winapi::portable::WordOut = sake_winapi::portable::WordOut::narrow(Va::new(0x3000));
 const BLOCK: u32 = 0x4000;
 
 
@@ -30,7 +30,7 @@ fn table() -> Objects {
 fn memory(format: Format, data: &[u8]) -> BTreeMap<u32, u8> {
     let guid = (GUID.get()..).zip(guid_of(format));
     let given = (DATA.get()..).zip(data.iter().copied());
-    let blank = (OUT.get()..OUT.get().saturating_add(4)).chain(BLOCK..BLOCK.saturating_add(64)).map(|at| (at, 0xcc));
+    let blank = (OUT.at().get()..OUT.at().get().saturating_add(4)).chain(BLOCK..BLOCK.saturating_add(64)).map(|at| (at, 0xcc));
     guid.chain(given).chain(blank).collect()
 }
 

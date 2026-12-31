@@ -7,10 +7,12 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 use sake_core::end::Broken;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::ComObject;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled};
 use crate::cases::WindowscodecsCase;
 use crate::decoder::state::{Decoding, Tap};
@@ -38,19 +40,19 @@ pub struct State<'a> {
 
 /// 物を作った後の続き: ポインタの出力先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Handed(Va);
+pub struct Handed(WordOut);
 
 /// 作る方法の一手。
 type Making = Step<NewWicObject, Handed>;
 
 /// 作った物のポインタを出力先へ書いて S_OK。
 fn handed(mut state: State<'_>, Handed(out): Handed, address: u32) -> Result<Making, Halt> {
-    state.guest.write(out, &address.to_le_bytes())?;
+    pointed(&mut state.guest, out, address)?;
     Ok(Step::Done(Answer::new(0)))
 }
 
 /// 始めの一手の結果を方法の答えにする。
-fn started(made: Result<(Object, Va), Stop>) -> Result<Making, Halt> {
+fn started(made: Result<(Object, WordOut), Stop>) -> Result<Making, Halt> {
     match made {
         Ok((object, out)) => Ok(Step::Ask(NewWicObject(object), Handed(out))),
         Err(stop) => Ok(Step::Done(settled(Err(stop))?)),
@@ -117,7 +119,7 @@ impl State<'_> {
 pub struct GetEnumerator;
 
 impl Operation for GetEnumerator {
-    type Args = (ComObject, Va);
+    type Args = (ComObject, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewWicObject;
     type Next = Handed;
@@ -129,7 +131,7 @@ impl Operation for GetEnumerator {
         let Some(Object::Reader(reader)) = state.objects.kind_ref(this.0) else { return Err(foreign()) };
         let source = reader.source.clone();
         started((|| {
-            given(out.get())?;
+            given(out.at().get())?;
             state.objects.add_ref(source.owner, foreign())?;
             Ok((Object::Names(Listing { source, at: 0, copied: false }), out))
         })())
@@ -144,7 +146,7 @@ impl Operation for GetEnumerator {
 pub struct DecoderReader;
 
 impl Operation for DecoderReader {
-    type Args = (ComObject, Va);
+    type Args = (ComObject, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewWicObject;
     type Next = Handed;
@@ -155,7 +157,7 @@ impl Operation for DecoderReader {
     fn start(mut state: State<'_>, (this, out): Self::Args) -> Result<Making, Halt> {
         let container = state.decoding(this)?.file.container;
         started((|| {
-            given(out.get())?;
+            given(out.at().get())?;
             match container {
                 Container::Gif => Ok((state.reader(this.0, None)?, out)),
                 Container::Bmp | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
@@ -172,7 +174,7 @@ impl Operation for DecoderReader {
 pub struct FrameReader;
 
 impl Operation for FrameReader {
-    type Args = (ComObject, Va);
+    type Args = (ComObject, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewWicObject;
     type Next = Handed;
@@ -184,7 +186,7 @@ impl Operation for FrameReader {
         let (decoding, number) = framed(state.objects, this.0).map_err(|_| foreign())?;
         let container = decoding.file.container;
         started((|| {
-            given(out.get())?;
+            given(out.at().get())?;
             match container {
                 Container::Bmp => Err(Refusal::UnsupportedOperation.into()),
                 Container::Gif | Container::Jpeg | Container::Png => Ok((state.reader(this.0, Some(number))?, out)),

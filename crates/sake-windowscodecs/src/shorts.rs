@@ -9,9 +9,9 @@ use sake_windowscodecs_core::shorts::{self, State};
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(Windowscodecs, "WICMapGuidToShortName", narrow pure(naming) shorts::map_guid_to_short_name),
-    api!(Windowscodecs, "WICMapSchemaToName", narrow pure(naming) shorts::map_schema_to_name),
-    api!(Windowscodecs, "WICMapShortNameToGuid", narrow pure(naming) shorts::map_short_name_to_guid),
+    api!(Windowscodecs, "WICMapGuidToShortName", pure(naming) shorts::map_guid_to_short_name),
+    api!(Windowscodecs, "WICMapSchemaToName", pure(naming) shorts::map_schema_to_name),
+    api!(Windowscodecs, "WICMapShortNameToGuid", pure(naming) shorts::map_short_name_to_guid),
 ];
 
 /// 表の行が借りる状態。

@@ -12,8 +12,8 @@ use sake::win::api::{Api, api};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(Windowscodecs, "WICConvertBitmapSource", narrow step(counting) converter::ConvertBitmapSource),
-    api!(Windowscodecs, "WICCreateBitmapFromSection", narrow step(bitmaps) section::CreateBitmapFromSection),
-    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", narrow step(bitmaps) section::CreateBitmapFromSectionEx),
-    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", narrow step(greeting) components::CreateImagingFactory),
+    api!(Windowscodecs, "WICConvertBitmapSource", step(counting) converter::ConvertBitmapSource),
+    api!(Windowscodecs, "WICCreateBitmapFromSection", step(bitmaps) section::CreateBitmapFromSection),
+    api!(Windowscodecs, "WICCreateBitmapFromSectionEx", step(bitmaps) section::CreateBitmapFromSectionEx),
+    api!(Windowscodecs, "WICCreateImagingFactory_Proxy", step(greeting) components::CreateImagingFactory),
 ];

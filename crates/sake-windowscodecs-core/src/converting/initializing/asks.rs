@@ -1,6 +1,7 @@
 //! [`super`] の方法の殻への頼みと、その後の続き。
 
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Ask;
 
@@ -32,7 +33,7 @@ pub struct Start {
     /// 他の引数。
     pub asked: Asked,
     /// WICConvertBitmapSource の出力先。
-    pub out: Option<Va>,
+    pub out: Option<WordOut>,
 }
 
 /// 殻への頼み。
@@ -95,7 +96,7 @@ pub enum Next {
         /// 形式の番地。
         format: Va,
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 変換器を作った。
     Made {
@@ -104,7 +105,7 @@ pub enum Next {
         /// 形式の番地。
         format: Va,
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 変換を用意した。
     Prepared(Start),
