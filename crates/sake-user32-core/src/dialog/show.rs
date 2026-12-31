@@ -19,7 +19,7 @@ use crate::cases::User32Case;
 use crate::dialog::end::{Act, Session};
 use crate::dialog::keyboard::DM_GETDEFID;
 use crate::dialog::state::Modal;
-use crate::dialog::proc::first_tab_stop;
+use crate::dialog::proc::{first_tab_stop, initial_focus};
 use crate::focus::Focused;
 use crate::fronting::{self, Desk, To};
 use crate::inquiry::owner;
@@ -117,18 +117,18 @@ const fn activation_error(code_page: CodePage) -> WinError {
     }
 }
 
-/// 活性にしたモードレスのダイアログ `hwnd` の最初の WS_TABSTOP の子へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送る段。
+/// 活性にしたモードレスのダイアログ `hwnd` の初めのフォーカスの行き先 ([`initial_focus`]) へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送る段。
 /// 見えないテンプレートの最後のエラーは言語の版で決まり、見えるテンプレート (`visible`) は見せた後で 0 (Windows 実機
 /// guest/dlgshown.golden)。
 ///
 /// # Errors
 ///
-/// WS_TABSTOP の子の無いダイアログ。
+/// 行き先の無いダイアログ。
 ///
 /// # 契約
 /// - 後: 上の段の列 @test(dialog::show::tests::a_hidden_modeless_box_keeps_the_activation_error) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
-    let first = first_tab_stop(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
+    let first = initial_focus(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
     let mut acts = vec![Act::Focus(first)];
     acts.extend(asking(stage.modal(hwnd), hwnd));
     acts.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));

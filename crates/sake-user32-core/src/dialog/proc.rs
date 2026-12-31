@@ -91,6 +91,20 @@ pub fn first_tab_stop(windows: &Windows, hwnd: Hwnd) -> Option<Hwnd> {
     window.children.iter().copied().find(|child| windows.get(child).is_some_and(|entry| entry.style & (WS_TABSTOP | WS_VISIBLE | WS_DISABLED) == WS_TABSTOP | WS_VISIBLE))
 }
 
+/// 作ったダイアログの初めのフォーカスの行き先: [`first_tab_stop`]。WS_TABSTOP の子が一つも無ければ最初の直の子で、隠れていても
+/// 見える静的な欄でも同じ (Windows 実機 guest/toolframe.golden の dialog・dialog static first)。
+///
+/// # 契約
+/// - 拒む: 上の二つに当たらない (WS_TABSTOP の子があるのに使えないか、最初の子が使えないか、子が無い) なら `None` (測っていない)
+/// - 後: 上の通り @test(without_a_tab_stop_the_first_child_takes_the_focus) @test(sake::guests toolframe::the_default_host_matches_windows)
+#[must_use]
+pub fn initial_focus(windows: &Windows, hwnd: Hwnd) -> Option<Hwnd> {
+    let children = &windows.get(&hwnd)?.children;
+    let stops = children.iter().any(|child| windows.get(child).is_some_and(|entry| entry.style & WS_TABSTOP != 0));
+    let first = || children.first().copied().filter(|child| !stops && windows.get(child).is_some_and(|entry| entry.style & WS_DISABLED == 0));
+    first_tab_stop(windows, hwnd).or_else(first)
+}
+
 /// DefWindowProcA と同じと測ったメッセージか (guest/bootdlg.golden・guest/ctlpaint.golden の手続きが受けたもの)。
 const fn same_as_window(message: u32) -> bool {
     matches!(message, 0x0001 | 0x0002 | 0x0003 | 0x0005 | 0x000F | 0x0018 | 0x001C | 0x0020 | 0x0021 | 0x0024 | 0x0046 | 0x0047 | 0x007F | 0x0081 | 0x0082 | 0x0083 | 0x0084 | 0x0085 | 0x0086 | 0x0090 | 0x0111 | 0x0200 | 0x0201 | 0x0202 | 0x031F)

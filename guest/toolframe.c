@@ -104,8 +104,9 @@ static void shape(const char *name, DWORD style, DWORD ex_style) {
     DestroyWindow(hwnd);
 }
 
-/* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg) を作る。子は隠れたボタン一つで、leading なら、その前に静的な欄を置く。 */
-static void dialog(const char *name, HWND owner, unsigned short style, unsigned short ex_style, int leading) {
+/* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg) を作る。children が 0 なら静的な欄だけ、1 なら隠れた自分で描くボタンだけ、2 なら静的な欄と
+ * そのボタン、3 なら静的な欄と隠れた普通の押しボタン (どれも WS_TABSTOP は無い)。 */
+static void dialog(const char *name, HWND owner, unsigned short style, unsigned short ex_style, int children) {
     static unsigned int backing[128];
     unsigned short *words = (unsigned short *)backing;
     static const char face[] = "MS Shell Dlg";
@@ -120,7 +121,7 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     words[at++] = 0;
     words[at++] = style;
     words[at++] = 0x82CD;
-    words[at++] = (unsigned short)(leading ? 2 : 1);
+    words[at++] = (unsigned short)(children >= 2 ? 2 : 1);
     words[at++] = 0;
     words[at++] = 0;
     words[at++] = 0xBA;
@@ -139,7 +140,7 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     }
     words[at++] = 0;
     at += at & 1;
-    if (leading) {
+    if (children != 1) {
         words[at++] = 0;
         words[at++] = 0;
         words[at++] = 0;
@@ -158,24 +159,26 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
         words[at++] = 0;
         at += at & 1;
     }
-    words[at++] = 0;
-    words[at++] = 0;
-    words[at++] = 0;
-    words[at++] = 0;
-    words[at++] = 0x000B;
-    words[at++] = 0x4000;
-    words[at++] = 0;
-    words[at++] = 0;
-    words[at++] = 0xBA;
-    words[at++] = 0x0A;
-    words[at++] = 0x41A;
-    words[at++] = 0;
-    words[at++] = 0xFFFF;
-    words[at++] = 0x0080;
-    words[at++] = 'O';
-    words[at++] = 'K';
-    words[at++] = 0;
-    words[at++] = 0;
+    if (children != 0) {
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = (unsigned short)(children == 3 ? 0 : 0x000B);
+        words[at++] = 0x4000;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0xBA;
+        words[at++] = 0x0A;
+        words[at++] = 0x41A;
+        words[at++] = 0;
+        words[at++] = 0xFFFF;
+        words[at++] = 0x0080;
+        words[at++] = 'O';
+        words[at++] = 'K';
+        words[at++] = 0;
+        words[at++] = 0;
+    }
     put(name);
     put("\r\n");
     logging = 1;
@@ -185,8 +188,8 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     put_value(" active dialog", GetActiveWindow() == hwnd);
     put_value(" active owner", GetActiveWindow() == owner);
     put_value(" focus dialog", GetFocus() == hwnd);
-    put_value(" focus button", GetFocus() == GetDlgItem(hwnd, 0x41A));
-    put_value(" focus static", leading && GetFocus() == GetDlgItem(hwnd, 0x404));
+    put_value(" focus button", children != 0 && GetFocus() == GetDlgItem(hwnd, 0x41A));
+    put_value(" focus static", children != 1 && GetFocus() == GetDlgItem(hwnd, 0x404));
     put_value(" focus none", GetFocus() == NULL);
     put("\r\n");
     DestroyWindow(hwnd);
@@ -208,10 +211,12 @@ void entry(void) {
     shape("tool thick", 0x80040000u, 0x80u);
     shape("plain docking", 0x82CD0000u, 0);
     owner = CreateWindowExA(0, "SakeTool", "owner", 0x00CF0000u, 100, 100, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    dialog("dialog", owner, 0x0240, 0x80, 0);
-    dialog("dialog no foreground", owner, 0x0040, 0x80, 0);
-    dialog("dialog plain", owner, 0x0240, 0, 0);
-    dialog("dialog static first", owner, 0x0240, 0x80, 1);
+    dialog("dialog", owner, 0x0240, 0x80, 1);
+    dialog("dialog no foreground", owner, 0x0040, 0x80, 1);
+    dialog("dialog plain", owner, 0x0240, 0, 1);
+    dialog("dialog static first", owner, 0x0240, 0x80, 2);
+    dialog("dialog static only", owner, 0x0240, 0x80, 0);
+    dialog("dialog push button", owner, 0x0240, 0x80, 3);
     put("toolframe: end\r\n");
     ExitProcess(42);
 }
