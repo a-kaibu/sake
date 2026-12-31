@@ -7,7 +7,7 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::bands::{self, Measure};
-use super::{Function, Next, Procedure, Rebars, Request, Seen, Told, ask, done, held, lacking, message, mismatched, refused, walk};
+use super::{Function, Next, Procedure, Rebars, Request, Seen, Told, ask, done, held, lacking, message, mismatched, painting, refused, walk};
 use super::super::{Rebar, framed, paint, style};
 use crate::cases::Comctl32Case;
 
@@ -17,6 +17,18 @@ const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
 const WM_GETTEXT: u32 = 0x000D;
 const WM_PAINT: u32 = 0x000F;
+const WM_DRAWITEM: u32 = 0x002B;
+const WM_MEASUREITEM: u32 = 0x002C;
+const WM_SETCURSOR: u32 = 0x0020;
+const WM_CONTEXTMENU: u32 = 0x007B;
+const WM_MOUSEMOVE: u32 = 0x0200;
+const WM_LBUTTONDOWN: u32 = 0x0201;
+const WM_LBUTTONUP: u32 = 0x0202;
+const WM_LBUTTONDBLCLK: u32 = 0x0203;
+const WM_RBUTTONDOWN: u32 = 0x0204;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_NOTIFY: u32 = 0x004E;
+const WM_COMMAND: u32 = 0x0111;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
@@ -27,6 +39,8 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
+const WM_NCPAINT: u32 = 0x0085;
+const WM_NCHITTEST: u32 = 0x0084;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 const WM_PARENTNOTIFY: u32 = 0x0210;
 /// NF_QUERY。
@@ -63,13 +77,18 @@ impl Operation for RebarProc {
                 state.bars.remove(&hwnd.0);
                 done(0)
             }
-            WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
+            WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_SETCURSOR | WM_CONTEXTMENU | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, message_number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => walk::arrange(hwnd, true, 0),
-            WM_ERASEBKGND if value != 0 => ask(Request::Client(hwnd), Next::Erasing(hwnd, value)),
+            WM_COMMAND | WM_DRAWITEM | WM_MEASUREITEM | WM_NOTIFY => ask(Request::Seen(hwnd), Next::Forwarding(message_number, value, pointer)),
+            WM_NCHITTEST => painting::tested(state.bars, hwnd, pointer),
+            WM_RBUTTONUP => painting::released(state.bars, hwnd, (value, pointer)),
+            WM_NCPAINT => painting::border(state.bars, hwnd, (value, pointer)),
+            WM_ERASEBKGND if value != 0 => painting::erase(state.bars, hwnd, value),
+            WM_PAINT if value == 0 => painting::paint(state.bars, hwnd),
             // 帯の絵は WM_ERASEBKGND が描くので、DC への WM_PAINT は何も描かない。
-            WM_PAINT if value != 0 => {
+            WM_PAINT => {
                 held(state.bars, hwnd)?;
                 done(0)
             }
@@ -112,6 +131,13 @@ impl Operation for RebarProc {
             (Next::Sent(walking, header, band), Told::Value(_)) => walk::sent(&mut state.guest, walking, header, band),
             (Next::Returned(walking, index, rect), Told::Done) => walk::place(state.bars, walking, index, rect),
             (Next::Erasing(hwnd, dc), Told::Client(size)) => erase(state.bars, hwnd, dc, size),
+            // WM_NOTIFY は親の答えを返し、WM_COMMAND と WM_DRAWITEM と WM_MEASUREITEM は親の答えによらず 0 (guest/rebarshow.golden の around)。
+            (Next::Forwarding(number, wparam, lparam), Told::Seen(seen)) => {
+                let parent = seen.ok_or_else(lacking)?.parent;
+                let after = if number == WM_NOTIFY { Next::Defaulted } else { Next::Notified };
+                ask(Request::Call(Function::Send, vec![parent.0, number, wparam, lparam]), after)
+            }
+            (Next::Screen(screen), reply) => painting::step(&mut state, screen, reply),
             _ => Err(mismatched()),
         }
     }

@@ -18,11 +18,13 @@ use crate::cases::Comctl32Case;
 pub use crate::outside::Function;
 
 mod bands;
+mod painting;
 mod proc;
 mod walk;
 #[cfg(test)]
 mod tests;
 
+pub use painting::{Announcing, Screen, Then};
 pub use proc::RebarProc;
 
 /// 手続きの借りるもの。
@@ -81,6 +83,13 @@ pub enum Request {
     Block(Vec<u8>),
     /// ヒープのブロックを返す。
     Return(u32),
+    /// 非クライアントの枠を塗る。
+    Frame {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 塗るもの (ウィンドウの左上からの座標)。
+        fills: Vec<Fill>,
+    },
     /// DC を塗る。
     Draw {
         /// DC。
@@ -129,8 +138,10 @@ pub struct Walk {
 pub enum Next {
     /// 呼んだ関数の答えを返す。
     Defaulted,
-    /// 親への WM_NOTIFYFORMAT が戻った。0 を返す。
+    /// 親へ送ったメッセージ (WM_NOTIFYFORMAT と、中継する WM_COMMAND と WM_DRAWITEM と WM_MEASUREITEM) が戻った。0 を返す。
     Notified,
+    /// 子から受けたメッセージを中継するために帯の親を尋ねた。値はメッセージと wParam と lParam。
+    Forwarding(u32, u32, u32),
     /// WM_NCCREATE の版を尋ねた。値は帯、wParam、CREATESTRUCT の番地、様式。
     Born(Hwnd, u32, u32, u32),
     /// WM_NCCREATE の様式を外した。値は帯、wParam、CREATESTRUCT の番地、版 6 か。
@@ -161,6 +172,8 @@ pub enum Next {
     Erased,
     /// WM_ERASEBKGND の大きさを尋ねた。値は帯と DC。
     Erasing(Hwnd, u32),
+    /// 画面の絵の途中。
+    Screen(Screen),
 }
 
 type Procedure = Result<Progress<Request, Next>, Halt>;

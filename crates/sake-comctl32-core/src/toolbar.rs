@@ -34,8 +34,8 @@ const CCS_BOTTOM: u32 = 3;
 const CCS_NORESIZE: u32 = 0x0004;
 /// CCS_NODIVIDER。
 const CCS_NODIVIDER: u32 = 0x0040;
-/// 記録した作成の様式 (7-Zip File Manager の帯、rebar の子の帯、様式の無い帯)。
-const MEASURED: [u32; 5] = [0x5000_0B00, 0x5000_0944, 0x5000_0000, 0x5000_0B40, 0x5000_0B03];
+/// 記録した作成の様式 (7-Zip File Manager の帯、rebar の子の帯、様式の無い帯、切り抜きの様式を足した rebar の子の帯)。
+const MEASURED: [u32; 7] = [0x5000_0B00, 0x5000_0944, 0x5000_0000, 0x5000_0B40, 0x5000_0B03, 0x5600_0944, 0x4600_0944];
 
 /// 作成の様式 `style` の帯が持つ様式。
 ///

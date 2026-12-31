@@ -9,6 +9,7 @@ sake_core::cases! {
         RebarStyle = "記録していない様式の ReBarWindow32",
         RebarWindow = "状態の無いか親の無い ReBarWindow32",
         RebarMessage = "ReBarWindow32 への、記録していないメッセージと引数",
+        RebarDraw = "0 でない ReBarWindow32 の NM_CUSTOMDRAW の答え",
         StatusStyle = "記録していない様式の CreateStatusWindowW と msctls_statusbar32",
         StatusWindow = "状態の無いか親の無い msctls_statusbar32",
         StatusMessage = "msctls_statusbar32 への、記録していないメッセージと引数",

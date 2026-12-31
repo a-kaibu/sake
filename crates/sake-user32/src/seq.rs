@@ -550,6 +550,15 @@ fn calc_client(contents: Option<&[u8]>) -> Result<[u8; 16], End> {
     contents.and_then(|bytes| bytes.first_chunk()).copied().ok_or(state("NCCALCSIZE_PARAMS"))
 }
 
+/// クライアントに面積の無い子のウィンドウか。更新の領域ができないので、Windows は WM_ERASEBKGND を送らない
+/// (guest/rebarshow.golden の empty と、高さ 0 の帯の SetWindowPos)。
+fn bare(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| {
+        let client = window.client();
+        matches!(window.family, crate::Family::Child { .. }) && (client.right <= client.left || client.bottom <= client.top)
+    })
+}
+
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
 fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
@@ -571,6 +580,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                         let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }
+                }
+                if let Check::Erase(erased) = send.check && bare(ctx.dll(), erased) {
+                    let paint = ctx.dll_mut().paints.get_mut(erased).ok_or(state("描くウィンドウが無い"))?;
+                    paint.erase = false;
+                    paint.unerased = false;
+                    continue;
                 }
                 let sender = send.check.sender();
                 if let Some(sender) = sender {

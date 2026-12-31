@@ -12,6 +12,9 @@ IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
 IMPORT LRESULT WINAPI CallWindowProcW(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI InitCommonControlsEx(const void *controls);
+IMPORT HCURSOR WINAPI GetCursor(void);
+IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
+IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 
 typedef struct {
     UINT cbSize;
@@ -119,10 +122,10 @@ static LRESULT WINAPI listened(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
 static int forwarding;
 
 static LRESULT WINAPI host_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (forwarding && (msg == 0x0111u || msg == 0x004Eu || msg == 0x002Bu || msg == 0x002Cu || msg == 0x007Bu)) {
+    if (forwarding && (msg == 0x0111u || msg == 0x004Eu || msg == 0x002Bu || msg == 0x002Cu || msg == 0x007Bu || msg == 0x0020u)) {
         put(" parent message=");
         put_hex(msg);
-        number(" wparam=", msg == 0x007Bu ? named((HWND)wparam) : (int)wparam);
+        number(" wparam=", msg == 0x007Bu || msg == 0x0020u ? named((HWND)wparam) : (int)wparam);
         number(" lparam=", msg == 0x0111u ? named((HWND)lparam) : 0);
         if (msg == 0x004Eu) {
             const DWORD *words = (const DWORD *)lparam;
@@ -255,6 +258,17 @@ static void arranged(const char *name, int count, const int *buttons) {
 }
 
 /* 帯に送ったメッセージの答え。 */
+static void sent(const char *label, UINT msg, WPARAM wparam, LPARAM lparam);
+
+/* カーソルを替えてから WM_SETCURSOR を送り、答えと、矢印になったかを書く。 */
+static void cursored(const char *label, HWND over, LPARAM lparam) {
+    SetCursor(LoadCursorA(NULL, (LPCSTR)32514)); /* IDC_WAIT */
+    sent(label, 0x0020u, (WPARAM)over, lparam);
+    line(" arrow", (DWORD)(GetCursor() == LoadCursorA(NULL, (LPCSTR)32512)));
+    line(" wait", (DWORD)(GetCursor() == LoadCursorA(NULL, (LPCSTR)32514)));
+}
+
+/* 帯に送ったメッセージの答え。 */
 static void sent(const char *label, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT answer = SendMessageW(rebar_window, msg, wparam, lparam);
     put(label);
@@ -352,7 +366,9 @@ static void asked_around(void) {
         LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
         sent("hit", 0x0084u, 0, point);
     }
-    sent("cursor", 0x0020u, (WPARAM)rebar_window, 0x02000001);
+    cursored("cursor", rebar_window, 0x02000001);
+    cursored("cursor child", bar_windows[0], 0x02000001);
+    cursored("cursor border", rebar_window, 0x02000012);
     sent("move", 0x0200u, 0, 0x000A0096);
     sent("down", 0x0201u, 1, 0x000A0096);
     sent("up", 0x0202u, 0, 0x000A0096);
@@ -364,7 +380,9 @@ static void asked_around(void) {
         LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
         sent("hit", 0x0084u, 0, point);
     }
-    sent("cursor", 0x0020u, (WPARAM)rebar_window, 0x02000001);
+    cursored("cursor", rebar_window, 0x02000001);
+    cursored("cursor child", bar_windows[0], 0x02000001);
+    cursored("cursor border", rebar_window, 0x02000012);
     sent("down", 0x0201u, 1, 0x000A0096);
     sent("up", 0x0202u, 0, 0x000A0096);
     sent("rdown", 0x0204u, 2, 0x000A0096);
