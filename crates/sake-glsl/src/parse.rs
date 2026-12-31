@@ -4,6 +4,7 @@ use crate::Refused;
 use crate::fixed;
 use crate::functions::recurses;
 use crate::kind::Kind;
+use crate::records::Record;
 use crate::tokens::{Token, Version, tokens};
 use crate::tree::{Shader, Stage, Storage, Variable};
 
@@ -26,8 +27,12 @@ pub(crate) struct Parser {
     pub(crate) returns: bool,
     /// 今の文を囲む繰り返しの数。
     pub(crate) loops: u8,
-    /// 繰り返しの足した変数の数。
+    /// 文と繰り返しの足した変数の数。
     pub(crate) made: usize,
+    /// 構造体の型。
+    pub(crate) records: Vec<Record>,
+    /// 大域の構造体の変数の名前と型。
+    pub(crate) instances: Vec<(Vec<u8>, usize)>,
 }
 
 /// 引数か変数。
@@ -37,6 +42,8 @@ pub(crate) struct Local {
     pub(crate) text: String,
     /// `const`
     pub(crate) constant: bool,
+    /// 構造体の変数なら型。欄は別の名前を持つ。
+    pub(crate) record: Option<usize>,
 }
 
 /// 名前にできない語。
@@ -138,6 +145,8 @@ impl Parser {
                 b"varying" if self.redeclares() => self.expect(b";")?,
                 b"varying" => self.global(Storage::Varying)?,
                 b"const" => self.global(Storage::Constant)?,
+                b"struct" => self.record_global(Storage::Private, b"struct")?,
+                named if self.record_named(named).is_some() && !matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(") => self.record_global(Storage::Private, named)?,
                 gives => {
                     let result = if gives == b"void" { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
                     // 名前の後が `(` なら関数、他は修飾子の無い変数。
@@ -183,7 +192,7 @@ pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
         return Err(Refused::Invalid);
     }
     let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0 };
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new() };
     parser.unit()?;
     Ok(parser.shader)
 }
