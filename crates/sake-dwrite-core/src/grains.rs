@@ -12,6 +12,9 @@ use super::wrap::Role;
 /// ZERO WIDTH JOINER。折り返しの分類は GL だが、まとまりには結合する文字と同じに入る。
 const JOINER: u32 = 0x200D;
 
+/// ZERO WIDTH NON-JOINER。結合する文字だが、まとまりは前と分かれ、幅が無い (guest/dwblank.golden)。
+pub const NON_JOINER: u32 = 0x200C;
+
 /// 一つのまとまり。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Grain {
@@ -78,7 +81,7 @@ pub fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let (mut script, mut opened) = (None, 0_usize);
     for (((point, width), class), after) in points.into_iter().zip(&classes).zip(breaks(&classes)) {
         let now = unit(*class, before);
-        let marks = now.attached || (point == JOINER && unit(Class::Cm, before).attached);
+        let marks = now.attached && point != NON_JOINER || (point == JOINER && unit(Class::Cm, before).attached);
         let own = script_of(point);
         let bound = marks && parts.binary_search(&at).is_err() && !parted(script, own);
         script = own.or(script);

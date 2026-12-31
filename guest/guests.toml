@@ -11060,6 +11060,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwblank"
+about = "DirectWrite で太く模倣した書体の空白の送りのゲスト (`guest/dwblank.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwbold"
 about = "DirectWrite の太字の模倣と本物の太字の順のゲスト (`guest/dwbold.c`)。"
 golden = true
