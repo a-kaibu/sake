@@ -249,7 +249,7 @@ static void drivers(void) {
     }
     /* 名前の欄の場所は hicon の幅で決まる。 */
     for (i = 0; i < 6; i++) {
-        DWORD head = sizeof(void *) == 8 ? 48 : 40;
+        DWORD head = sizeof(void *) == 8 ? 44 : 40;
         zero(words, sizeof words);
         words[0] = head + 880;
         SetLastError(MARK);

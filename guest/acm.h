@@ -10,7 +10,8 @@ typedef void *HACMDRIVER;
 /* DWORD_PTR。 */
 typedef __SIZE_TYPE__ UPTR;
 
-typedef struct {
+/* msacm.h は 1 バイトに詰める (x64 は 124 バイト)。 */
+typedef struct __attribute__((packed)) {
     DWORD size;
     DWORD status;
     UPTR user;

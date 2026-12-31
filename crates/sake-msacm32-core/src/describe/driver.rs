@@ -33,11 +33,11 @@ pub struct Head {
     pub width: Word,
 }
 
-/// 語と HICON のバイト数。x64 は hicon の欄が 8 バイトで、後ろの文字の欄は 48 バイト目から。
+/// 語と HICON のバイト数。msacm.h は詰めて並べるので、x64 は 8 バイトの hicon が 36 バイト目に、文字の欄が 44 バイト目から並ぶ。
 const fn head(width: Word) -> u32 {
     match width {
         Word::Narrow => 40,
-        Word::Wide => 48,
+        Word::Wide => 44,
     }
 }
 
@@ -61,7 +61,7 @@ pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size,
     let mut bytes = le_bytes(&[size]);
     bytes.extend(le_bytes(&driver.words));
     bytes.extend(le_bytes(&[icon]));
-    // x64 の hicon は 8 バイト (HICON の値は正なので上は 0)。
+    // x64 の hicon は 8 バイト (HICON の値は正なので上の 4 バイトは 0)。
     bytes.resize(host_len(head(width)), 0);
     for (name, room) in driver.texts.iter().zip(ROOMS) {
         bytes.extend(text(code_page, name, kind, host_len(room))?);

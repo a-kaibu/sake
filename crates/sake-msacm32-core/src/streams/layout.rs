@@ -33,12 +33,12 @@ pub struct Layout {
 /// 幅 `width` の欄の場所。
 ///
 /// # 契約
-/// - 後: MSVC の ACMSTREAMHEADER の配置。dwReservedDriver は 32 ビットで 10 語、x64 で 15 語 @test(prop_the_stream_header_fields_fit) @test(sake::guests x64acmstream::the_default_host_matches_windows)
+/// - 後: msacm.h の 1 バイトに詰めた ACMSTREAMHEADER の配置。dwReservedDriver は 32 ビットで 10 語、x64 で 15 語 @test(prop_the_stream_header_fields_fit) @test(sake::guests x64acmstream::the_default_host_matches_windows)
 #[must_use]
 pub const fn layout(width: Word) -> Layout {
     match width {
         Word::Narrow => Layout { size: 84, source: 12, given: 16, used: 20, target: 28, room: 32, wrote: 36, flags: 44, kept: 64 },
-        Word::Wide => Layout { size: 128, source: 16, given: 24, used: 28, target: 40, room: 48, wrote: 52, flags: 64, kept: 84 },
+        Word::Wide => Layout { size: 124, source: 16, given: 24, used: 28, target: 40, room: 48, wrote: 52, flags: 64, kept: 84 },
     }
 }
 
