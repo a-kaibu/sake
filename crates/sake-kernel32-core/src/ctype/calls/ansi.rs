@@ -96,7 +96,7 @@ pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) 
     match code_page {
         CodePage::Japanese => {
             let filled = encode_into(units, CodePage::Japanese, true, DEFAULT_CHAR, room);
-            Some(Narrowed { bytes: filled.bytes, short: filled.short })
+            Some(Narrowed { bytes: filled.bytes.into_vec(), short: filled.short })
         }
         CodePage::Western => {
             let mut bytes = Vec::new();
