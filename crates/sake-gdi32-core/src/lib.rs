@@ -47,6 +47,7 @@ pub mod letter;
 pub mod letters;
 pub mod lending;
 pub mod logfont;
+pub mod memfonts;
 pub mod line;
 pub mod look;
 pub mod making;
