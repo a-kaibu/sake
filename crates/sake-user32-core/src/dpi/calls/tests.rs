@@ -7,7 +7,9 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Handle, Hwnd};
 
-use super::{Awareness, Handles, View, awareness_of, dpi_of, enable_scaling, equal, get_thread, get_window, is_aware, set_aware, set_process, set_thread, system_dpi_for_process, valid};
+use super::{Aware, Awareness, DeclaredManifest, IsAware, Handles, View, awareness_of, dpi_of, enable_scaling, equal, get_thread, get_window, is_aware, set_aware, set_process, set_thread, system_dpi_for_process, valid};
+use sake_winapi::step::{Operation, Step};
+
 use crate::send::Windows;
 
 /// 番号からスレッドへの表。
@@ -34,6 +36,17 @@ fn view<'a>(awareness: &'a mut Awareness, windows: &'a Owned, next_window: u32) 
 const ARGUMENTS: [u32; 8] = [0xFFFF_FFFF, 0xFFFF_FFFE, 0xFFFF_FFFD, 0xFFFF_FFFC, 0xFFFF_FFFB, 0x8000_6010, 0x9011, 0x1234];
 
 proptest! {
+    #[test]
+    fn the_manifest_is_asked_once(aware in any::<bool>()) {
+        let (mut awareness, windows) = (Awareness::default(), Owned(BTreeMap::new()));
+        let asked = Aware::<IsAware>::start(view(&mut awareness, &windows, 2), ()).expect("止まらない");
+        prop_assert!(matches!(asked, Step::Ask(DeclaredManifest, 0)));
+        let text = aware.then(|| "<dpiAware>true</dpiAware>".to_owned());
+        let Step::Done(answer) = Aware::<IsAware>::resume(view(&mut awareness, &windows, 2), 0, text).expect("測った文") else { panic!("答える") };
+        let again = Aware::<IsAware>::start(view(&mut awareness, &windows, 2), ()).expect("止まらない");
+        prop_assert!(matches!(again, Step::Done(second) if second.value == answer.value));
+    }
+
     #[test]
     fn a_returned_context_restores_the_thread(first in 0..ARGUMENTS.len(), second in 0..ARGUMENTS.len()) {
         let (mut awareness, windows) = (Awareness::default(), Owned(BTreeMap::new()));

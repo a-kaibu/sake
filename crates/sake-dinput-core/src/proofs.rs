@@ -1,14 +1,14 @@
 //! DirectInput の装置の規則・引数の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use super::create::version_failure;
+use crate::create::version_failure;
 use sake_input_core::dinput::objects::{Filter, filter};
 use sake_input_core::dinput::guids::Instance;
-use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
-use super::ids::{DeviceGuid, device_of, wanted_face};
+use crate::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
+use crate::ids::{DeviceGuid, device_of, wanted_face};
 use sake_input_core::dinput::layout::Layout;
-use super::object::{Edition, Face, Gear, Kind};
-use sake::win::args::Hwnd;
-use sake_user32::Travel;
+use crate::object::{Edition, Face, Gear, Kind};
+use sake_winapi::args::Hwnd;
+use sake_user32_core::pointer::Travel;
 
 /// 旗の全ての値: 排他と前面のそれぞれちょうど一つと DISCL_NOWINKEY の有無だけの組の他は失敗で、据わるのは非排他の三つの組だけ。
 #[kani::proof]
@@ -234,7 +234,7 @@ fn dinput_device_guids() {
 #[kani::unwind(1)]
 fn dinput_last_errors() {
     use super::device::{Before, error_after_acquire, error_after_unacquire};
-    use sake::win::error::WinError;
+    use sake_winapi::error::WinError;
     let (classic, before_any, foreground): (bool, bool, bool) = kani::any();
     let result: u32 = kani::any();
     let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any } };

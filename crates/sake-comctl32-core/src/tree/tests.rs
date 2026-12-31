@@ -2,9 +2,11 @@ use sake_geom::{Point, Rect};
 
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
-use super::metrics::{Client, hit};
+use super::scroll::{Scroll, Wheel};
+use super::metrics::{Client, dragged, hit};
 
 mod model;
+mod reveals;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};
 
 /// guest/treeview.c の木の見える所の大きさ (高さ 100、縦のスクロールバーを除いた幅)。
@@ -44,7 +46,7 @@ fn state(tree: &Tree, item: u32) -> u32 {
 }
 
 fn press(tree: &mut Tree, key: u32) -> (Vec<Notice>, u32) {
-    let flow = tree.key(Stroke { key, shift: false, control: false }, CLIENT);
+    let flow = tree.key(Stroke { key, control: false }, CLIENT);
     quiet(tree, flow)
 }
 
@@ -117,7 +119,7 @@ fn keys_follow_the_record() {
         press(&mut tree, key);
         assert_eq!((tree.caret(), tree.first_visible()), (Some(ItemId(caret)), Some(ItemId(top))), "{key:#x}");
     }
-    let flow = tree.key(Stroke { key: 0x28, shift: false, control: true }, CLIENT);
+    let flow = tree.key(Stroke { key: 0x28, control: true }, CLIENT);
     quiet(&mut tree, flow);
     assert_eq!((tree.caret(), tree.first_visible()), (Some(ItemId(4)), Some(ItemId(4))));
     assert_eq!(press(&mut tree, 0x0D), (vec![Notice::Return], 0));
@@ -195,6 +197,7 @@ fn rectangles_and_hits_follow_the_record() {
         (200, 8, hit::TO_RIGHT, None),
         (30, -1, hit::ABOVE, None),
         (30, 100, hit::LABEL, Some(3)),
+        (30, 101, hit::BELOW, None),
     ] {
         let found = at(x, y);
         assert_eq!((found.flags, found.item), (flags, item.map(ItemId)), "{x},{y}");
@@ -209,4 +212,43 @@ fn sorting_orders_by_name() {
     }
     assert_eq!(tree.sort(None), Ok(true));
     assert_eq!(tree.roots(), [ItemId(2), ItemId(3), ItemId(1)]);
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_drag_leaves_the_square(x in -100..100_i32, y in -100..100_i32, dx in -20..20_i32, dy in -20..20_i32) {
+        let down = Point { x, y };
+        let at = Point { x: x.saturating_add(dx), y: y.saturating_add(dy) };
+        proptest::prop_assert_eq!(dragged(down, at), !((-4..4).contains(&dx) && (-4..4).contains(&dy)));
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn scroll_requests_stay_in_range(steps in proptest::collection::vec((0..7_u8, 0..20_u16), 0..20), height in 0..200_i32) {
+        let mut tree = filled();
+        let client = Client { width: 183, height };
+        for (code, row) in steps {
+            let request = [Scroll::LineUp, Scroll::LineDown, Scroll::PageUp, Scroll::PageDown, Scroll::To(row), Scroll::First, Scroll::Last];
+            if let Some(request) = request.get(usize::from(code)) {
+                tree.scroll(*request, client);
+            }
+            proptest::prop_assert!(tree.top() <= tree.rows().len().saturating_sub(tree.page(client)));
+        }
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn wheel_turns_add_up_to_whole_notches(deltas in proptest::collection::vec(-500..500_i16, 0..30)) {
+        let mut wheel = Wheel::default();
+        let mut lines = 0_i32;
+        let mut turned = 0_i32;
+        for delta in deltas {
+            lines = lines.saturating_add(wheel.turn(delta));
+            turned = turned.saturating_add(i32::from(delta));
+            let left = turned.saturating_add(lines.saturating_mul(40));
+            proptest::prop_assert!(left.abs() < 120);
+        }
+    }
 }

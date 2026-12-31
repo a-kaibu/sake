@@ -1,10 +1,12 @@
 //! DirectInput のインターフェイスと装置の GUID (DirectX 9 SDK の dinput.h)。
 
-use super::object::{Edition, Face, Kind};
-use sake::win::ole32::com::{IID_IUNKNOWN, guid, with_data1};
+use crate::object::{Edition, Face, Kind};
+use sake_num::{guid, with_data1};
 use sake_input_core::dinput::custom;
 use sake_input_core::dinput::guids::{Instance, Named, named, system_device};
 
+/// IID_IUnknown。
+const IID_IUNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
 /// IID_IDirectInput8A。
 const IID_INPUT_A: [u8; 16] = guid(0xBF798030_483A_4DA2_AA99_5D64ED369700);
 /// IID_IDirectInput8W。
@@ -46,7 +48,8 @@ const fn old_device(data1: u32) -> [u8; 16] {
 /// # 契約
 /// - 拒む: そのオブジェクトの持たないインターフェイスなら `None`
 /// - 後: IUnknown、A、W の面。dinput.dll の三つの版の IID は同じ面 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_wanted_faces)
-pub(crate) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
+#[must_use]
+pub fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
     let (ansi, wide) = match kind {
         Kind::Input(Edition::Classic) => (CLASSIC_INPUT_A, CLASSIC_INPUT_W),
         Kind::Device(Edition::Classic, _, _) => (CLASSIC_DEVICE_A, CLASSIC_DEVICE_W),
@@ -66,7 +69,7 @@ pub(crate) fn wanted_face(kind: Kind, iid: [u8; 16]) -> Option<Face> {
 
 /// CreateDevice の求める装置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DeviceGuid {
+pub enum DeviceGuid {
     /// GUID_SysKeyboard とその別名。
     Keyboard(Instance),
     /// GUID_SysMouse とその別名。
@@ -81,7 +84,8 @@ pub(super) enum DeviceGuid {
 ///
 /// # 契約
 /// - 後: GUID_SysKeyboard・GUID_SysMouse とその別名は `Keyboard`・`Mouse`、GUID_Joystick は `OtherSystem`、他は `Unknown` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputobjects::the_default_host_matches_windows) @kani(dinput_device_guids)
-pub(super) fn device_of(wanted: [u8; 16]) -> DeviceGuid {
+#[must_use]
+pub fn device_of(wanted: [u8; 16]) -> DeviceGuid {
     let [a, b, c, d, ..] = wanted;
     let data1 = u32::from_le_bytes([a, b, c, d]);
     if wanted != system_device(data1) {

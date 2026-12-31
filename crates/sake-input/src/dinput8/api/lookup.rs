@@ -5,10 +5,10 @@ use sake::win::api::unsupported;
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{Before, Device, Front, Standing};
+use sake_dinput_core::device::{Before, Device, Front, Standing};
 use sake_input_core::dinput::edition::Api as Abi;
 use sake::win::ole32::shared::BodyId;
-use super::super::object::{Edition, Gear, Kind};
+use sake_dinput_core::object::{Edition, Gear, Kind};
 use super::super::needs;
 
 /// 装置の状態を書き換えられる形で借りる。
