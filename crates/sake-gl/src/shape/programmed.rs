@@ -130,12 +130,12 @@ impl Painter<'_> {
         };
         for part in parts(primitive, vertices.len()) {
             self.pen.provoke(part.provoking(primitive));
-            // 線と大きさ 1 までの点は表。大きい点は、互換パックが四角形に直して描き、裏になる (guest/gl2coord)。
-            self.pen.turned(!matches!(part, Part::Point(_)) || self.groups.point_size <= 1.0);
             match part {
                 Part::Point(index) => {
                     let Some(corner) = at(index).filter(Corner::seen) else { continue };
                     self.pen.hold(&[index]);
+                    // 大きさ 1 までの点は表。大きい点は、互換パックが四角形に直して描き、裏になる (guest/gl2coord)。
+                    self.pen.turned(self.groups.point_size <= 1.0);
                     self.point(&weighted(corner, 0, 1), 0.0);
                 }
                 Part::Line { ends: [from, to], fresh } => {
@@ -144,6 +144,8 @@ impl Painter<'_> {
                         self.counted = 0;
                     }
                     self.pen.hold(&[from, to]);
+                    // 線は表。
+                    self.pen.turned(true);
                     self.segment([weighted(first, 0, 2), weighted(second, 1, 2)], fresh, 0.0);
                 }
                 Part::Triangle { corners, boundary } => {
