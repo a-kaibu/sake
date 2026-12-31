@@ -102,8 +102,9 @@ pub(crate) fn active(vertex: &Shader, fragment: &Shader, uniforms: &[Uniform]) -
     }
     let read = |name: &[u8]| carried.sources.contains(&Source::Attribute(name.to_vec()));
     let mut attributes = Vec::new();
-    let [first, second] = crate::fixed::UNITS;
-    for name in [second.as_bytes(), first.as_bytes(), b"gl_Color", b"gl_Normal", b"gl_Vertex"] {
+    // 座標は後の単位から並ぶ (guest/gl2units)。
+    let coords = crate::fixed::UNITS.iter().rev().map(|unit| unit.as_bytes());
+    for name in coords.chain([b"gl_Color".as_slice(), b"gl_Normal", b"gl_Vertex"]) {
         if read(name) {
             let kind = if name == b"gl_Normal" { Kind::Vec3 } else { Kind::Vec4 };
             attributes.push(Listed { name: name.to_vec(), kind, size: None });

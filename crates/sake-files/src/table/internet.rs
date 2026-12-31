@@ -108,18 +108,6 @@ impl Table {
         self.socket_of(fd).map(|socket| socket.reuse)
     }
 
-    /// ソケット `fd` が相手の確かめを頼んでいるか。
-    pub(crate) fn keepalive(&self, fd: i32) -> Answer<bool> {
-        self.socket_of(fd).map(|socket| socket.keepalive)
-    }
-
-    /// 相手の確かめの頼みを変える。
-    pub(crate) fn set_keepalive(&mut self, fd: i32, keepalive: bool) -> Answer<()> {
-        self.socket_of_mut(fd)?.keepalive = keepalive;
-        self.touch();
-        Ok(())
-    }
-
     /// 届かなかった知らせを、いつも受けるソケットか。
     pub(crate) fn reports(&self, id: u64) -> bool {
         self.internet.get(&id).is_some_and(|socket| socket.reports)

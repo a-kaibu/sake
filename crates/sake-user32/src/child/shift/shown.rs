@@ -13,7 +13,7 @@ use crate::input::api::WM_NCPAINT;
 use crate::seq::{Check, Effect, Param, Send, Step};
 use crate::{Hwnd, Rect, User};
 
-/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子で、大きさがあり、描き直しを待つ子を切り抜く親の中でないもの。大きさの無い子は子の枠と中を描く列 (guest/rebarshow.golden)。子を切り抜く親に待つ領域があれば、子の枠と中を描き直す列 (guest/formstay.golden)。切り抜かない親は待つ領域があっても
+/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子で、大きさがあり、描き直しを待つ子を切り抜く親の中でないもの。大きさの無い子は、子の無いものなら子の枠と中を描く列 (guest/rebarshow.golden)、子を持つものはこの列 (guest/movedirty.golden の grown)。子を切り抜く親に待つ領域があれば、子の枠と中を描き直す列 (guest/formstay.golden)。切り抜かない親は待つ領域があっても
 /// この列 (guest/movefocus.golden の waiting)。
 ///
 /// # 契約
@@ -21,7 +21,8 @@ use crate::{Hwnd, Rect, User};
 pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect) -> Option<Hwnd> {
     // 枠を持ち子を切り抜く子 (帯を持つ ReBar) は、子の枠と中を描く列 (guest/rebarshow.golden)。枠の無いものは他の子と同じ (guest/movedirty.golden)。
     let framed = user.window(hwnd.0).is_some_and(|window| window.window != window.client() && !window.children.is_empty());
-    user.parent_of(hwnd).filter(|parent| !(framed && super::super::clips_children(user, hwnd) || area(old).is_empty() || user.dirty(*parent) && super::super::clips_children(user, *parent)))
+    let empty = area(old).is_empty() && user.window(hwnd.0).is_some_and(|window| window.children.is_empty());
+    user.parent_of(hwnd).filter(|parent| !(framed && super::super::clips_children(user, hwnd) || empty || user.dirty(*parent) && super::super::clips_children(user, *parent)))
 }
 
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。

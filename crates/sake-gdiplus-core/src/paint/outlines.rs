@@ -39,7 +39,7 @@ pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered:
         Ok(found) => *found,
         Err(status) => return Ok(Err(status)),
     };
-    let (world, dots) = (graphics.placing(), graphics.page.dots());
+    let (world, dots) = (graphics.drawing(), graphics.page.dots());
     let nib = pen.nib(dots);
     if cornered && !cosmetic(nib, &world) {
         return Err(Halt::Refused(GdiplusCase::WidePath.into()));

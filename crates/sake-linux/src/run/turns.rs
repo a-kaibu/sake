@@ -129,6 +129,8 @@ impl<M: Machine> Processes<M> {
             }
         }
         let mut memory = memories.of(task.placed.process)?;
+        // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
+        memory.limit_stack(task.process.limits.stack());
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();

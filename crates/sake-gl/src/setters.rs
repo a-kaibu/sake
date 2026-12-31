@@ -7,10 +7,14 @@ use sake_winapi::step::{Answer, Halt};
 use crate::command::Command;
 use crate::view::View;
 
+pub mod coords;
+pub mod current;
 pub mod fragment;
 pub mod lighting;
 pub mod pixels;
+pub mod texels;
 pub mod transform;
+pub mod vertex;
 
 /// 呼び出し `command` を行う (作っているリストがあれば取っておく)。値の無い関数の答え。
 fn set(mut state: View<'_>, command: Command) -> Result<Answer, Halt> {

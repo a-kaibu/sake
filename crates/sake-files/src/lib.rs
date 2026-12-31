@@ -99,7 +99,7 @@ pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;
-pub use crate::table::{Access, Credentials, Opened, Status};
+pub use crate::table::{Access, Credentials, Opened, Status, TcpOptions};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
 pub use crate::bound::{Datagram, Reception};

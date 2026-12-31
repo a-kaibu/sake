@@ -66,6 +66,7 @@ pub const fn texels(format: u32) -> Option<Texels> {
         0x0B => Texels::Wide(Wide::Word4),
         0x10 => Texels::Wide(Wide::Single2),
         0x18 => Texels::Wide(Wide::Ten),
+        0x1A => Texels::Wide(Wide::Eleven),
         0x1C => Texels::Octets(Octets::Rgba),
         0x1D => Texels::Wide(Wide::SrgbRgba),
         0x22 => Texels::Wide(Wide::Half2),

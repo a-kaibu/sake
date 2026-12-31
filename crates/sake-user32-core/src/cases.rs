@@ -443,7 +443,7 @@ sake_core::cases! {
         ScrollDisable = "測っていない状態での SIF_DISABLENOSCROLL",
         DrawEdgeFlags = "測っていない形か旗の DrawEdge (16 以上の形、BF_DIAGONAL、二つ以上の塗り方)",
         ScrollWindowCaret = "キャレットのあるウィンドウの ScrollWindow",
-        ScrollWindowFamily = "子か、見える子のあるウィンドウの ScrollWindow",
+        ScrollWindowFamily = "見える子のあるウィンドウか、親も子である子か、上の兄弟に重なる子の ScrollWindow",
         ScrollWindowFlags = "SW_SCROLLCHILDREN・SW_INVALIDATE・SW_ERASE の他の旗の ScrollWindowEx",
         ScrollWindowOffScreen = "画面の外へ出たウィンドウの ScrollWindow",
         ScrollWindowRegion = "領域でない hrgnUpdate の ScrollWindowEx",

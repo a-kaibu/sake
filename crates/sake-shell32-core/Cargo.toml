@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "shell32 の、ゲストにも実行にも触れない計算"
+description = "shell32 の計算と処理の関数。実行の文脈は知らない"
 
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
@@ -13,7 +13,11 @@ sake-num.workspace = true
 flux-rs.workspace = true
 sake-comctl32-core.workspace = true
 sake-core.workspace = true
+sake-host.workspace = true
+sake-kernel32-core.workspace = true
+sake-text.workspace = true
 sake-winapi.workspace = true
+sake-winfiles.workspace = true
 sake-save.workspace = true
 sake-ordered.workspace = true
 

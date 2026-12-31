@@ -1406,6 +1406,7 @@ dependencies = [
  "sake-winmm",
  "sake-x64",
  "sha2",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -1925,10 +1926,9 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
  "sake-user32-core",
- "sake-usp10-core",
+ "sake-usp10-calls",
  "sake-uxtheme-core",
  "sake-winapi",
 ]
@@ -2166,6 +2166,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
@@ -2388,6 +2389,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "roxmltree",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2533,6 +2535,7 @@ dependencies = [
  "sake-tablegen",
  "sake-variant",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2612,6 +2615,7 @@ dependencies = [
  "sake-macho",
  "sake-mem",
  "sake-net-core",
+ "sake-nib",
  "sake-num",
  "sake-ordered",
  "sake-process",
@@ -3227,10 +3231,14 @@ dependencies = [
  "proptest",
  "sake-comctl32-core",
  "sake-core",
+ "sake-host",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -3420,6 +3428,25 @@ dependencies = [
  "sake-tablegen",
  "sake-text",
  "sake-win64",
+ "sake-winapi",
+]
+
+[[package]]
+name = "sake-usp10-calls"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-core",
+ "sake-font",
+ "sake-gdi32-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
+ "sake-usp10-core",
  "sake-winapi",
 ]
 
@@ -3659,7 +3686,6 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "roxmltree",
  "sake-core",
  "sake-image",
  "sake-num",

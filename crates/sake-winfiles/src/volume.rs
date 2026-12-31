@@ -8,10 +8,10 @@
 
 use sake_host::{HostPath, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::counts::Clusters;
 use sake_kernel32_core::files::drives::{Drives, Strings, mask};
 use sake_num::host_len;
-use sake_save::Save;
 use sake_winapi::args::Capacity;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -34,15 +34,6 @@ use self::place::{Place, Target, look};
 
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
-
-/// 名前の文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Chars {
-    /// 既定の ANSI コードページのバイト (A 版の関数)。
-    Ansi,
-    /// UTF-16 (W 版の関数)。
-    Wide,
-}
 
 /// 名前の指すものの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,8 +73,11 @@ pub trait Volumes: Directories {
 ///
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前
-/// - 後: 名前の単位 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-pub(crate) fn read_text(state: &mut dyn Volumes, at: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
+/// - 後: 名前の単位 @test(both_forms_read_the_same_name) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むものと、読めない名前。
+pub fn read_text(state: &mut dyn Volumes, at: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
     if at.get() == 0 {
         return Err(Halt::Refused(Kernel32Case::NullName.into()));
     }

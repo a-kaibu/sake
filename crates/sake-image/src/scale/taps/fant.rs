@@ -67,7 +67,7 @@ pub(super) fn real(value: u64) -> f32 {
 ///
 /// # 契約
 /// - 後: 最も近い単精度 (中央は偶数) @test(reals_are_the_nearest)
-pub(super) fn signed(value: i64) -> f32 {
+pub(crate) fn signed(value: i64) -> f32 {
     let size = real(value.unsigned_abs());
     if value < 0 { -size } else { size }
 }

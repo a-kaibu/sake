@@ -8,6 +8,7 @@ mod cut;
 mod groups;
 mod parser;
 mod source;
+mod thumbnail;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +26,7 @@ use zune_jpeg::{JpegDecoder, JpegScale};
 mod shrink;
 
 pub use shrink::{Shrink};
+pub use thumbnail::{Thumb, thumbnail};
 
 /// 名乗り。
 pub(super) const SIGNATURE: &[u8] = &[0xff, 0xd8];

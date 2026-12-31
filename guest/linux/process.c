@@ -1638,6 +1638,7 @@ static sword polled(sword fd) {
 #include "ppoll.h"
 #include "uring.h"
 #include "limits.h"
+#include "tcpoptions.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5497,6 +5498,10 @@ int start(word *stack) {
     else if (same(scene, "record_locks")) record_locks();
     else if (same(scene, "timed_polls")) timed_polls();
     else if (same(scene, "resource_limits")) resource_limits();
+    else if (same(scene, "stack_limit")) stack_limit();
+    else if (same(scene, "tcp_options")) tcp_options();
+    else if (same(scene, "placed")) placed();
+    else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();

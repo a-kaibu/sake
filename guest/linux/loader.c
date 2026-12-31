@@ -15,6 +15,8 @@ static word aux(const word *stack, word kind) {
 __attribute__((noreturn)) void enter(word *stack, word entry);
 #ifdef __aarch64__
 __asm__(".globl enter\nenter:\n mov sp, x0\n mov x2, x1\n mov x0, xzr\n br x2\n");
+#elif defined(__x86_64__)
+__asm__(".globl enter\nenter:\n mov %rdi, %rsp\n xor %edx, %edx\n jmp *%rsi\n");
 #else
 __asm__(".globl enter\nenter:\n mov 8(%esp), %eax\n mov 4(%esp), %esp\n xor %edx, %edx\n jmp *%eax\n");
 #endif
