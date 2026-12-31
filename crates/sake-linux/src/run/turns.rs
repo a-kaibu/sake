@@ -95,6 +95,8 @@ impl<M: Machine> Processes<M> {
             }
         }
         let mut memory = memories.of(task.placed.process)?;
+        // (命令へ戻る前に、他の変更したファイルの内容を映す)
+        memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
         let ran = host.now().nanos().saturating_sub(before);

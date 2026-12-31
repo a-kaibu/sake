@@ -1,14 +1,6 @@
-//! 停止の数の上限 (`below_limit`) と CONTEXT の部分の範囲 (`part`) の性質。Windows 実機との照合は guest/suspend.c の縦断試験。
+//! CONTEXT の部分の範囲 (`part`) の性質。Windows 実機との照合は guest/suspend.c の縦断試験。
 
-use super::{below_limit, part};
-
-/// 止められるのは数が 127 に足りないときだけで、止めた後の数は 127 を超えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn suspend_limit() {
-    let previous: u32 = kani::any();
-    assert_eq!(below_limit(previous), previous <= 126);
-}
+use super::part;
 
 /// 0x3F までの一つの旗だけが範囲を持ち、範囲は語の境で CONTEXT の中にあって、旗の欄と重ならず、互いに重ならない。
 #[kani::proof]

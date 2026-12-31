@@ -23,7 +23,7 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - 送る順は、要求の行、呼んだ側のヘッダー、User-Agent、Host、Content-Length、Connection: Keep-Alive、Cache-Control: no-cache、Cookie。
 - Content-Length は本文が空でも、GET と HEAD 以外は付ける。道の空白は %20 にする。呼んだ側の `Connection: close` は `Connection: Close` になる。
 - RELOAD の無い要求は、前に取った返事をキャッシュから返す (何も送らない)。
-- Set-Cookie は覚えて、同じ相手への次の要求に `Cookie:` で付ける。INTERNET_FLAG_NO_COOKIES は付けない。
+- Set-Cookie は覚えて、合う要求に `Cookie:` で付ける (下の「Cookie」)。
 - 返事は HTTP/ で始まらなければ HTTP/0.9 (200、全体が本文)。100 Continue は読み飛ばす。`:` の無い行と空白で始まる行と名前の空の行は捨てる。
 - chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
 - 相手がいなければ 12029。/ で始まらない道には `/` を足す。
@@ -56,3 +56,23 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - `Location` が無いと 12150。10 回を超えてたどると 12156。ポートが 65535 を超えると 12005。`ftp:` と相手の名前が空の `http://` はたどらずに返事にする。
 - 相対の行き先は、問い合わせを除いた今の道から解く。空は `/`、`?` だけなら今の道に付け、`#` から後ろは捨て、空白は `%20` にする。
 - たどる要求の末尾には `Connection: Keep-Alive` を足す。相手が変わると `Host` は `Cache-Control` の後ろに回る。
+
+## Cookie (guest/wininetcookie.golden)
+
+- INTERNET_FLAG_NO_COOKIES の無い要求は、呼んだ側の `Cookie` ヘッダーを捨てて保管庫の Cookie を最後に付ける。返事の `Set-Cookie` は書き、次の要求と移った先の要求に付ける。NO_COOKIES の要求は呼んだ側のヘッダーのまま送り、返事を書かない。
+- 行は最初の `;` の前が名前と値 (`=` が無ければ名前の無い値)。前後の空白とタブは除く。`InternetSetCookie` の名前の引数は `名前=データ` につないで同じように読む。長さが 5117 を超えると 122。
+- 属性は後のものが勝つ。`max-age` は `-` と数だけで 32 ビットに収まり `-0` でないもの (0 以下は消す) で、`expires` より勝つ。`expires` は InternetTimeToSystemTime で読み、今より前は消し、読めないか FILETIME にできなければ期限の無い Cookie。
+- `domain` は先頭の `.` を 1 つ除く。ホストがその下になく、空、公の接尾辞 (Public Suffix List、`*.kobe.jp` の `kobe.jp` も) なら 87。IPv4 の番地は同じ番地だけ。`domain` の無い Cookie もホストの下の名前へ送る。
+- `path` の無い Cookie は URL の道のディレクトリ (終わりの `/` まで)。空は `/`、`/` で始まらなければ 87、`?` と `#` から先は除く。要求の道のディレクトリがパスで始まれば送る。
+- 束は (ドメイン, パス) ごとで、初めて作った順に並び、空になっても場所を保つ。返す順はパスの長い束が先、同じ長さは束の順、束の中は作った順。
+- 一つのドメインは 180 個まで。超えると一番前に書いたものを捨てる。
+- 期限の無い Cookie は作ったプロセスだけ、期限のある Cookie は全てのプロセスが読む。
+- https でない要求は `secure` の Cookie を送らない。`HttpOnly` は `InternetGetCookie` に出ず (`InternetGetCookieEx` の 0x2000 で出る)、`InternetSetCookie` は 4317、旗 0x2000 の無い `InternetSetCookieEx` は 5。HttpOnly の Cookie は旗の無い書き込みで変わらない。
+- `InternetGetCookie` は名前の引数を見ない。大きさの無いと 87、無ければ 259 で大きさ 0、足りなければ 122 で要るバイト数。成功の大きさは終わりの 0 を含む単位の数。W は渡す大きさを単位の数で読む。
+- URL は `http` と `https`。`:` が無いかホストが無いと 12006、ホストに `\` があると 12005、他のスキームは 87。`file:` は書けて読めない。
+
+## InternetTimeToSystemTime (guest/wininetcookie.golden)
+
+- 数の並びと英字の並びを 8 個まで語にする。英字は頭の文字で曜日・月・`GMT` を決め、どれでもなければ失敗して出力に触れない。
+- 2 番目の語が英字なら曜日・月・日・時・分・秒・年、数なら曜日・日・月・年・時・分・秒。欄は 16 ビットに切り、無ければ 0。年は 80 未満が 2000 台、80 から 99 が 1900 台。
+- 語が 2 個より少なければ今の日時、4 個より少なければ時・分・秒は今の値。日 31、時 23、分と秒 59 を超えると欄は書くが失敗。文字列か出力が NULL、予約が 0 でなければ 87。成功は最後のエラーを変えない。

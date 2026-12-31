@@ -3,6 +3,7 @@
 //! `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI`・`GdipDrawImageRectRect`・`GdipDrawImageRectRectI`・`GdipDrawImagePoints`・`GdipDrawImagePointsI`・
 //! `GdipDrawImagePointsRect`・`GdipDrawImagePointsRectI`。
 
+use sake_gdiplus_rules::paint::unit::{PIXEL, Source, source_pixels};
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::paint::slant;
 use sake_gdiplus_rules::status::Status;
@@ -18,9 +19,6 @@ use crate::objects::{held, rows, whole};
 use crate::paint::calls::{Order, drawing};
 use crate::paint::{Drawn, State};
 
-/// 画素を単位にする長さの単位 (`UnitPixel`)。
-const PIXEL_UNIT: u32 = 2;
-
 /// 元の範囲を指定する呼び出しの、単位と属性と打ち切りの関数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Options {
@@ -33,7 +31,7 @@ pub struct Options {
 }
 
 /// 元の範囲の指定の無い呼び出しの指定。
-const WHOLE_IMAGE: Options = Options { unit: PIXEL_UNIT, attributes: 0, callback: 0 };
+const WHOLE_IMAGE: Options = Options { unit: PIXEL, attributes: 0, callback: 0 };
 
 /// 描く先の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -68,9 +66,15 @@ impl Picture {
     /// 単位が画素で、打ち切りの関数の無いものを描く。
     pub(crate) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
         let Picture { graphics, image, shape, part, options } = *self;
-        if options.unit != PIXEL_UNIT {
-            return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
-        }
+        // 長さの単位は画面の解像度の絵の、画素に割り切れる範囲を読む。
+        let part = match part {
+            Some(part) => match source_pixels(options.unit, part) {
+                Source::Pixels(pixels) => Some(pixels),
+                Source::Invalid => return Ok(Drawn::Done(Status::InvalidParameter)),
+                Source::Uneven => return Err(Halt::Refused(GdiplusCase::ImageUnit.into())),
+            },
+            None => None,
+        };
         if options.callback != 0 {
             return Err(Halt::Refused(GdiplusCase::ImageCallback.into()));
         }
@@ -83,8 +87,8 @@ impl Picture {
             }
         };
         let place = match shape {
-            Shape::Upright { at, size } => Place { at, size, part, adjust, slant: None },
-            Shape::Slant(slant) => Place { at: (Real::ZERO, Real::ZERO), size: None, part, adjust, slant: Some(slant) },
+            Shape::Upright { at, size } => Place { at, size, part, adjust, slant: None, lengths: options.unit != PIXEL },
+            Shape::Slant(slant) => Place { at: (Real::ZERO, Real::ZERO), size: None, part, adjust, slant: Some(slant), lengths: options.unit != PIXEL },
         };
         draw(state, (graphics, image), place)
     }
@@ -161,7 +165,7 @@ drawing! {
     /// `GdipDrawImageRectRect(描く先, 絵, 描く先の x, y, 幅, 高さ, 元の x, y, 幅, 高さ, 単位, 属性, 打ち切りの関数, その引数)`。
     ///
     /// # 契約
-    /// - 拒む: 画素でない単位なら `ImageUnit`、打ち切りの関数があれば `ImageCallback`
+    /// - 拒む: 画素に割り切れない長さの単位か、画面と違う解像度の絵への長さの単位なら `ImageUnit`、打ち切りの関数があれば `ImageCallback`
     /// - 後: 元の範囲を長方形に描いた答え @test(sake::guests gdiprr::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::an_image_is_drawn_onto_an_image)
     DrawImageRectRect((GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, Real, Real, EnumNumber, GpAttributes, Va, Va)) = |_, (graphics, image, x, y, width, height, left, top, wide, tall, unit, attributes, callback, _)| {
         let options = Options { unit: unit.0, attributes: attributes.0, callback: callback.get() };

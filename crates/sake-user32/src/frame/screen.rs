@@ -41,8 +41,22 @@ const fn least() -> Size<i32> {
 /// - 後: [`core::min_max_words`] の語の並び @test(sake::translated guest::frame::the_translated_run_matches_windows)
 #[must_use]
 pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
+    sake::guest::le_bytes(&words(screen, insets))
+}
+
+/// 子の WM_GETMINMAXINFO の初めの値: [`min_max`] の最大化の大きさを、親のクライアント `area` のものにする。
+///
+/// # 契約
+/// - 後: [`core::over_parent`] の語の並び @test(sake::guests childcaption::the_default_host_matches_windows)
+#[must_use]
+pub(crate) fn min_max_within(screen: Screen, area: Size<i32>, insets: Insets) -> Vec<u8> {
+    sake::guest::le_bytes(&core::over_parent(words(screen, insets), area, insets))
+}
+
+/// 画面 `screen` のウィンドウの MINMAXINFO の語。
+fn words(screen: Screen, insets: Insets) -> [i32; 10] {
     let limits = core::Limits { min: least(), max: Size { width: MAX_TRACK.0, height: MAX_TRACK.1 } };
-    sake::guest::le_bytes(&core::min_max_words(size(screen), insets, limits))
+    core::min_max_words(size(screen), insets, limits)
 }
 
 /// 手続きが戻した WM_GETMINMAXINFO の答え `info` で、動かす長方形 `rect` の大きさを収めたもの。

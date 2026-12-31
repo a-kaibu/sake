@@ -1296,6 +1296,17 @@ thread_locals = []
 process_globals = []
 executable = true
 
+[component.sake-tty-core]
+about = "Linux の疑似端末: 行の扱いと、元側と従属側の間の状態。入出力も番号も持たない"
+dependencies = ["flux-rs", "sake-num"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-unit]
 about = "sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験)"
 dependencies = ["sake"]
@@ -1498,7 +1509,7 @@ process_globals = []
 
 [component.sake-wininet-core]
 about = "wininet の URL の分解と HTTP の送受信の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "psl", "sake-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

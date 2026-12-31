@@ -836,6 +836,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprtb"
+about = "四分の一の回転の下で、双三次の補間で拡大縮小した絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -2299,6 +2305,36 @@ codepage = 1252
 [[guest]]
 name = "x64scrollask"
 about = "x64 の guest/scrollask.c (`guest/x64scrollask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "scrollframe"
+about = "隠れた親の下の子ウィンドウへの SetScrollInfo のゲスト (`guest/scrollframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64scrollframe"
+about = "x64 の guest/scrollframe.c (`guest/x64scrollframe.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "exedge"
+about = "隠れた親の下の子ウィンドウの拡張様式の書き換えのゲスト (`guest/exedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64exedge"
+about = "x64 の guest/exedge.c (`guest/x64exedge.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -3775,6 +3811,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "msgboxex"
+about = "MessageBoxExA・W と MessageBoxIndirectA・W の箱と戻り値のゲスト (`guest/msgboxex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "msgboxw"
 about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
 golden = true
@@ -4465,6 +4507,19 @@ name = "dsound8"
 about = "DirectSoundCreate8 の作成・照会・VerifyCertification・0x24 バイトの DSBUFFERDESC・IDirectSoundBuffer8 のゲスト (`guest/dsound8.c`、体験版 f5b8)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dsoundwidth"
+about = "DirectSound の全ての関数を、番地の幅で形の変わる構造体で呼ぶゲスト (`guest/dsoundwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dsoundwidth"
+about = "x64 の DirectSound のゲスト (`guest/x64dsoundwidth.c`、dsoundwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "swpmove"
@@ -7207,6 +7262,12 @@ about = "見えるウィンドウの中の見える子の作成・表示・大�
 golden = true
 
 [[guest]]
+name = "childcaption"
+about = "題名の欄と大きさの枠とシステムメニューのある子のウィンドウを作って見せるゲスト (`guest/childcaption.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -7411,6 +7472,11 @@ golden = true
 [[guest]]
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "drawtextex"
+about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
 golden = true
 
 [[guest]]
@@ -16266,6 +16332,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2deriv"
+about = "dFdx・dFdy・fwidth と transpose・outerProduct のゲスト (`guest/gl2deriv.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16703,6 +16775,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetcookie"
+about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
@@ -16745,8 +16824,36 @@ about = "描く先をはみ出す三角形を頂点の順を変えて描く Dire
 golden = true
 
 [[guest]]
+name = "floodfill"
+about = "FloodFill と ExtFloodFill の塗る範囲と断り方 (`guest/floodfill.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "x64floodfill"
+about = "x64 の FloodFill と ExtFloodFill (`guest/x64floodfill.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+exit = 42
+machine = "x64"
+behaviors = "none"
+
+[[guest]]
+name = "hatchmode"
+about = "透明の背景で網かけのブラシが図形の中の線の間の画素を残すか (`guest/hatchmode.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3dxfxset"
 about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfxapply"
+about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
 behaviors = "none"
 codepage = 1252
@@ -16770,7 +16877,19 @@ about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲス�
 golden = true
 
 [[guest]]
+name = "gdipiu"
+about = "元の範囲を画素でない単位で指定して絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifmeta"
+about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
 golden = true
 codepage = 1252

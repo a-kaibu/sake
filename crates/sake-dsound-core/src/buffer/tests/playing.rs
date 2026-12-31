@@ -4,6 +4,7 @@ use kome::Instant;
 use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
+use sake_winapi::portable::{WordOut};
 use sake_winapi::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
@@ -143,7 +144,8 @@ proptest! {
         let mut all = sounding(64, true);
         let mut guest = memory();
         let outs = [OUT, OUT + 4, SECOND, SECOND + 4].map(Va::new);
-        let args = (ComObject(BUFFER), Offset(offset), DataLength(length), outs[0], outs[1], outs[2], outs[3], Flags(0));
+        let [first, second] = [outs[0], outs[2]].map(WordOut::narrow);
+        let args = (ComObject(BUFFER), Offset(offset), DataLength(length), first, outs[1], second, outs[3], Flags(0));
         let (asked, answer) = run::<Lock>(&mut all, &mut guest, 0, args);
         prop_assert_eq!(answer.value, DS_OK);
         prop_assert_eq!(asked, vec![Playback::Advance(vec![BUFFER])]);
@@ -160,7 +162,8 @@ proptest! {
         let mut all = sounding(64, true);
         let mut guest = memory();
         let outs = [OUT, OUT + 4, SECOND, SECOND + 4].map(Va::new);
-        let args = (ComObject(BUFFER), Offset(offset), DataLength(length), outs[0], outs[1], outs[2], outs[3], Flags(0));
+        let [first, second] = [outs[0], outs[2]].map(WordOut::narrow);
+        let args = (ComObject(BUFFER), Offset(offset), DataLength(length), first, outs[1], second, outs[3], Flags(0));
         run::<Lock>(&mut all, &mut guest, 0, args);
         let at = Va::new(word(&mut guest, OUT));
         let rest = Va::new(word(&mut guest, SECOND));
@@ -176,7 +179,8 @@ proptest! {
         let mut all = objects(primary, level);
         let mut guest = memory();
         let outs = [OUT, OUT + 4, SECOND, SECOND + 4].map(Va::new);
-        let args = (ComObject(BUFFER), Offset(0), DataLength(4), outs[0], outs[1], outs[2], outs[3], Flags(flags));
+        let [first, second] = [outs[0], outs[2]].map(WordOut::narrow);
+        let args = (ComObject(BUFFER), Offset(0), DataLength(4), first, outs[1], second, outs[3], Flags(flags));
         let (asked, answer) = run::<Lock>(&mut all, &mut guest, 0, args);
         prop_assert!(asked.is_empty());
         prop_assert_eq!(answer.value, if crate::lock::mode(flags).is_some() { DSERR_PRIOLEVELNEEDED } else { E_INVALIDARG });

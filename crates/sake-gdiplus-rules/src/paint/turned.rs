@@ -1,10 +1,11 @@
 //! 回したり傾けたり裏返したりして置く絵の、描く画素と、画素が拾う元の画素 (guest/gdiprt.golden)。
 
+mod spanned;
 mod tap;
 #[cfg(test)]
 mod tests;
 
-pub use tap::{Cross, Source, Tap};
+pub use tap::{Cross, Source, Spot, Tap};
 
 use sake_geom::{Point as Spot2, Size};
 use sake_vector::real::Real;
@@ -99,6 +100,8 @@ pub enum Filter {
     Nearest,
     /// 囲む四つの画素を混ぜる。
     Bilinear,
+    /// 周りの 16 画素を混ぜる。
+    Cubic,
 }
 
 /// 絵を置く描く先と、元の絵の大きさ。
@@ -175,7 +178,11 @@ impl Tilted {
     }
 
     /// 装置の画素と元の画素が一対一に並ぶか (四分の一の回転と裏返し)。
-    fn one_to_one(&self) -> bool {
+    ///
+    /// # 契約
+    /// - 後: 四分の一の回転と裏返しの等倍なら true @proptest(sake_gdiplus_rules::paint::turned::tests::a_quarter_turn_of_the_same_size_is_one_to_one)
+    #[must_use]
+    pub fn one_to_one(&self) -> bool {
         matches!((self.across.lined(), self.down.lined()), (Some(across), Some(down)) if across.upright != down.upright)
     }
 
@@ -229,21 +236,23 @@ impl Tilted {
                 let inside = drawn.contains(&x) && x.checked_sub(drawn.start).and_then(|offset| usize::try_from(offset).ok()).and_then(|offset| strip.counts.get(offset)).is_some_and(|count| *count != 0);
                 let banded = |tap: &Tap| match tap {
                     Tap::Copy(Source { row, .. }) => row.checked_sub(self.rows.0).and_then(|below| u64::try_from(below).ok()).is_some_and(|below| below < self.rows.1),
-                    Tap::Mix(_) => true,
+                    Tap::Mix(_) | Tap::Cubic(_) => true,
                 };
                 let held = |tap: Tap| match tap {
                     Tap::Mix(cross) => Tap::Mix(Cross { rows: self.visible(), ..cross }),
-                    Tap::Copy(_) => tap,
+                    Tap::Copy(_) | Tap::Cubic(_) => tap,
                 };
-                inside.then(|| self.tap(drawn.start, Spot2 { x, y: line.y }, (lined, filter))).flatten().filter(banded).map(held)
+                inside.then(|| self.tap(&drawn, Spot2 { x, y: line.y }, (lined, filter))).flatten().filter(banded).map(held)
             })
             .collect()
     }
 
-    /// 行の最初の描く画素が `left` の時の、装置の画素 `at` が拾う元の画素。
-    fn tap(&self, left: u32, at: Spot2<u32>, (lined, filter): (Option<(Lined, Lined)>, Filter)) -> Option<Tap> {
+    /// 行の描く画素の範囲が `drawn` の時の、装置の画素 `at` が拾う元の画素。
+    fn tap(&self, drawn: &std::ops::Range<u32>, at: Spot2<u32>, (lined, filter): (Option<(Lined, Lined)>, Filter)) -> Option<Tap> {
         let Size { width, height } = self.source;
+        let left = drawn.start;
         match (lined, filter) {
+            (_, Filter::Cubic) => Some(Tap::Cubic(Spot { across: self.across.spanned(drawn, (at.x, at.y))?, down: self.down.spanned(drawn, (at.x, at.y))? })),
             (Some((across, down)), Filter::Nearest) => {
                 let column = self.across.mirrored(across, width, at)?.checked_add(ONE / 2)?.div_euclid(ONE);
                 let row = self.down.mirrored(down, height, at)?.checked_add(ONE / 2)?.div_euclid(ONE);

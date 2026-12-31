@@ -6,6 +6,7 @@
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
 pub mod font;
+use sake_geom::{Point, Size};
 use sake_num::{Absent, Clamped, OrAbsent};
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
@@ -15,7 +16,7 @@ pub mod fontlist;
 pub mod fontfile;
 pub(crate) mod outlinetm;
 pub(crate) mod draw;
-pub(crate) mod truetype;
+pub(crate) use sake_gdi32_core::typeface::truetype;
 mod codes;
 mod substitute;
 pub mod system;
@@ -31,7 +32,6 @@ pub(crate) mod tables;
 pub(crate) mod glyphform;
 pub mod shaping;
 pub mod leading;
-
 use sake::run::CodePage;
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
@@ -40,10 +40,10 @@ use crate::{Gdi, mapping::Mapped as _};
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
-mod wire;
-mod encoding;
+use sake_gdi32_core::typeface::wire;
+use sake_gdi32_core::typeface::encoding;
 pub mod measured;
-pub(super) mod metrics;
+pub(super) use sake_gdi32_core::typeface::metrics;
 pub mod smooth;
 mod language;
 
@@ -436,7 +436,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         abi::write_bytes(ctx.core().process, ctx.env(), partial, &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     }
     let long = |value: i64| i32::try_from(value).map_err(|_| unsupported(API, Gdi32Case::TooWide));
-    let size_bytes = wire::size_bytes(long(total)?, if len.0 == 0 { 0 } else { long(height)? });
+    let size_bytes = wire::size_bytes(Size { width: long(total)?, height: if len.0 == 0 { 0 } else { long(height)? } });
     abi::write_bytes(ctx.core().process, ctx.env(), size, &size_bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     if !text.is_empty() {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -534,7 +534,7 @@ fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, bu
     };
     let super::text::truetype::Outline { need, bx, by, ox, oy, inc, bits } = outline;
     let need = u32::try_from(need).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
-    let gmb = wire::glyphmetrics_bytes((bx, by), (ox, oy), inc).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+    let gmb = wire::glyphmetrics_bytes(wire::GlyphMetrics { black: Size { width: bx, height: by }, origin: Point { x: ox, y: oy }, advance: inc }).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     if gm.get() != 0 && abi::write_bytes(ctx.core().process, ctx.env(), gm, &gmb).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableGlyphMetrics));
     }

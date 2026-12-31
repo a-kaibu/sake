@@ -1638,3 +1638,16 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - GetShellWindow は他のプロセスの、クラス `Progman`・題 `Program Manager` の見えるウィンドウを返し、最後のエラーは変えない。FindWindowA はクラス (大文字と小文字を区別しない)、題、両方のどれでも同じハンドルを返す。
 - ポインターの機器の無い機械の GetPointerDevices は、入れ物が NULL なら数に 0 を書いて TRUE、入れ物があれば数 (0 でも 10 でも) を変えずに FALSE と 15299、数の番地が NULL なら ERROR_INVALID_PARAMETER。
 - GetPointerInfo は番号 0・1・2・0x10000 のどれも、何も書かずに FALSE と ERROR_INVALID_PARAMETER。
+
+## MessageBoxEx と MessageBoxIndirect (guest msgboxex)
+
+- MessageBoxExA・W の言語の番号は、英語版の Windows では箱を変えない (0・0x409・0x411・0x407 とも英語のボタンと、題が NULL なら Error)。
+- MessageBoxIndirectA・W は MSGBOXPARAMS の cbSize を見ない (0・36・44 でも同じ箱が出て 1 を返す)。
+- 本文と題の HIWORD が 0 の番地は hInstance の文字列の資源の番号。無い番号は空の文字列になり、題でも "Error" にならない。
+
+## DrawTextExA・W (guest/drawtextex.golden、CI の Windows)
+
+- DRAWTEXTPARAMS の cbSize が 20 でなければ 0 と ERROR_INVALID_PARAMETER で、長方形と uiLengthDrawn は変えない。
+- 左右の余白は画素で長方形の幅に足し (負なら引く)、折り返しは幅から余白を引いた残りで行う。残りが無ければ 1 で何も書かない。
+- iTabLength は DT_TABSTOP があるときだけ働き、平均の文字の幅の倍数の間隔になる (0 は 8 倍)。成功すれば uiLengthDrawn は文字の数。
+- 長さ 0 は、A 版が 0、W 版が 1 を返して何も書かない。

@@ -17,6 +17,8 @@ enum Parameter {
     Three,
     /// 行列。一つの呼び出しの中では同じ型。
     Matrix,
+    /// `vec2`・`vec3`・`vec4`。一つの呼び出しの中では同じ型。
+    Vector,
 }
 
 /// 答えの型。
@@ -26,6 +28,8 @@ enum Answer {
     Same,
     /// `float`
     Float,
+    /// 引数のベクトルと同じ大きさの正方行列。
+    Square,
 }
 
 /// 組み込み関数の受ける引数の並びの組。
@@ -55,9 +59,13 @@ enum Form {
     Crossed,
     /// (M, M)
     Matrices,
+    /// (M)
+    Flipped,
+    /// (V, V)
+    Outer,
 }
 
-use Parameter::{Float, Matrix, Same, Three};
+use Parameter::{Float, Matrix, Same, Three, Vector};
 
 /// 形の受ける引数の並び。
 const fn lists(form: Form) -> &'static [&'static [Parameter]] {
@@ -74,6 +82,8 @@ const fn lists(form: Form) -> &'static [&'static [Parameter]] {
         Form::Refracted => &[&[Same, Same, Float]],
         Form::Crossed => &[&[Three, Three]],
         Form::Matrices => &[&[Matrix, Matrix]],
+        Form::Flipped => &[&[Matrix]],
+        Form::Outer => &[&[Vector, Vector]],
     }
 }
 
@@ -119,14 +129,24 @@ const fn signature(name: &[u8]) -> Option<(&'static str, Form, Answer)> {
         b"refract" => ("refract", Form::Refracted),
         b"cross" => ("cross", Form::Crossed),
         b"matrixCompMult" => ("", Form::Matrices),
+        b"transpose" => ("transpose", Form::Flipped),
+        b"outerProduct" => return Some(("", Form::Outer, Answer::Square)),
+        b"dFdx" => ("ddx", Form::One),
+        b"dFdy" => ("ddy", Form::One),
+        b"fwidth" => ("fwidth", Form::One),
         _ => return None,
     };
     Some((called, form, Answer::Same))
 }
 
-/// `name` は組み込み関数の名前か。
-pub(crate) const fn is_builtin(name: &[u8]) -> bool {
-    signature(name).is_some()
+/// `name` は版 `version` の組み込み関数の名前か。
+pub(crate) const fn is_builtin(name: &[u8], version: Version) -> bool {
+    signature(name).is_some() && (matches!(version, Version::V120) || !matches!(name, b"transpose" | b"outerProduct"))
+}
+
+/// `name` は画素の段だけの、画面の差の関数か。
+pub(crate) const fn is_slope(name: &[u8]) -> bool {
+    matches!(name, b"dFdx" | b"dFdy" | b"fwidth")
 }
 
 /// 引数の型の並び `takes` が `given` を受けるなら、引数ごとの型と、同じ型の引数の型。
@@ -150,6 +170,7 @@ fn accepted(takes: &[Parameter], given: &[Kind], version: Version) -> Option<(Ve
             Float => (Kind::Float, true),
             Three => (Kind::Vec3, true),
             Matrix => (first, first.order().is_some()),
+            Vector => (first, first.base() == Kind::Float && first.order().is_none() && first.components() > 1),
         };
         if !allowed || converted(kind) != target {
             return None;
@@ -171,6 +192,9 @@ fn taken(value: Expr, kind: Kind) -> Expr {
 /// 合う形が無ければ [`Refused::Invalid`]。
 pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Expr, Refused> {
     let given: Vec<Kind> = parts.iter().map(|part| part.kind).collect();
+    if !is_builtin(name, version) {
+        return Err(Refused::Invalid);
+    }
     let (called, form, answer) = signature(name).ok_or(Refused::Invalid)?;
     let mut found = None;
     for takes in lists(form) {
@@ -183,6 +207,7 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
     let kind = match answer {
         Answer::Same => shared,
         Answer::Float => Kind::Float,
+        Answer::Square => [Kind::Mat2, Kind::Mat3, Kind::Mat4].into_iter().find(|made| made.order() == Some(shared.components())).ok_or(Refused::Invalid)?,
     };
     // 同じ型の引数と並ぶ `float` の引数は、HLSL では同じ型に広げる。`refract` の比は広げない。
     if !matches!(form, Form::Refracted) {
@@ -200,6 +225,14 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
     if matches!(form, Form::Matrices) {
         // 成分ごとの積は、HLSL では `*`。線形代数の積にしないように、呼び出しで書く。
         return Ok(Expr { node: Node::Componentwise(parts), kind });
+    }
+    if matches!(form, Form::Outer) {
+        return Ok(Expr { node: Node::Call(prelude::outer(shared), parts), kind });
+    }
+    if name == b"dFdy" {
+        // 窓の向きは面ごとに違うので、画素を作る側が `gl_Turned` に 1 か -1 を入れる。
+        let turned = Expr { node: Node::Name("i.gl_Turned.x".to_owned()), kind: Kind::Float };
+        return Ok(Expr { node: Node::Componentwise(vec![turned, Expr { node: Node::Call(called.to_owned(), parts), kind }]), kind });
     }
     let node = Node::Call(called.to_owned(), parts);
     // HLSL の `sign` の答えは整数。

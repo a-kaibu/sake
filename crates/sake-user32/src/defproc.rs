@@ -548,7 +548,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         // 元の手続きが自分で棒を描く欄は、見えていても測った (guest/wizmemo.ja-golden の move)。
-        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { sake_user32_core::control::calc::Bit { mask: super::api::WS_VISIBLE, on: false }.applied(window.style) } else { window.style };
+        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { sake_user32_core::control::calc::Bit { mask: super::api::WS_VISIBLE, on: false }.applied(window.style) } else { super::child::nonclient::frame_style(ctx.dll(), window) };
         super::child::insets(style, window.ex_style).map_err(|case| unsupported(api, case))?
     } else {
         super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?
@@ -563,7 +563,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。棒のあるゲストのクラスの子も同じ (guest/childwinw.golden)。RichEdit を引き継いだ欄は変えない (guest/rich20.golden・ctltwo.golden)。
     let first = ctx.dll_mut().paints.get_mut(hwnd).is_some_and(|paint| paint.border.prepare());
     if first && wparam == 0 && (captioned || barred_child) {
-        ctx.set_last_error(WinError::SUCCESS)?;
+        ctx.set_last_error(super::child::nonclient::sizing_error(style))?;
     }
     let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {
         Ok(rect) => rect,

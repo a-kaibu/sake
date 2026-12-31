@@ -5,7 +5,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
 
-use super::{After, Combos, Family, Function, Held, Next, Procedure, Request, ask, done, held, lacking, message};
+use super::{After, Combos, Family, Function, Held, Next, Procedure, Request, ask, done, edited, held, lacking, message};
 use super::super::{Asked, Item, insertable, written};
 
 /// CBEN_INSERTITEM と CBEN_DELETEITEM。
@@ -21,7 +21,7 @@ const WM_SETTEXT: u32 = 0x000C;
 const WM_NOTIFY: u32 = 0x004E;
 
 /// NMCOMBOBOXEXW の番号の欄の無い 12 語を、相手を尋ねてから親に知らせる。
-const fn notify(hwnd: Hwnd, words: [u32; 12], after: After) -> Procedure {
+pub(super) const fn notify(hwnd: Hwnd, words: [u32; 12], after: After) -> Procedure {
     ask(Request::Family(hwnd), Next::Addressing(hwnd, words, after))
 }
 
@@ -53,6 +53,7 @@ pub(super) fn after(after: After) -> Procedure {
     match after {
         After::Answer(value) => done(value),
         After::Delete(hwnd, left) => deleting(hwnd, left),
+        After::Filled { .. } => done(1),
     }
 }
 
@@ -86,7 +87,12 @@ pub(super) fn insert(state: &mut Combos<'_>, hwnd: Hwnd, at: u32) -> Procedure {
 /// - 後: 欄を書く。文字は呼び出し側の場所に終わりの NUL まで写す @test(sake::guests comboex::the_default_host_matches_windows)
 pub(super) fn get(state: &mut Combos<'_>, hwnd: Hwnd, at: u32) -> Procedure {
     let [mask, index, text, room, _, _, _, _, _] = state.guest.words::<9>(Va::new(at))?;
-    let item = held(state.combos, hwnd)?.items.items.get(host_len(index)).cloned().ok_or_else(message)?;
+    if index == edited::EDIT {
+        return edited::get(state, hwnd, at);
+    }
+    let Some(item) = held(state.combos, hwnd)?.items.items.get(host_len(index)).cloned() else {
+        return done(0);
+    };
     let (fields, texted) = written(Asked { at, mask }, &item).ok_or_else(message)?;
     for (field, value) in fields {
         state.guest.write(Va::new(field), &value.to_le_bytes()).map_err(|_| message())?;

@@ -45,6 +45,7 @@ pub mod objects;
 pub mod palette;
 pub mod pick;
 pub mod planes;
+pub mod planning;
 #[cfg(kani)]
 mod proofs;
 pub mod quads;

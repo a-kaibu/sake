@@ -12,6 +12,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
+use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent};
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc, Number};
@@ -199,7 +200,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: Code
         return Err(unsupported(api, Gdi32Case::BlankGlyphBuffer));
     }
     let (width, height, left, top) = form.as_ref().map(|form| (form.width, form.height, form.left, form.top)).absent(Absent::Empty, (1, 1, 0, 0));
-    let bytes = wire::glyphmetrics_bytes((width, height), (left, top), i64::from(advance)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let bytes = wire::glyphmetrics_bytes(wire::GlyphMetrics { black: Size { width, height }, origin: Point { x: left, y: top }, advance: i64::from(advance) }).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(metrics), &bytes).or_unsupported(api, Gdi32Case::UnwritableGlyphMetrics)?;
     if filled {
         let mut bytes: Vec<u8> = form.iter().flat_map(|form| &form.rows).flat_map(|line| packed(line, shade, stride)).collect();

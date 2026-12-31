@@ -8,6 +8,7 @@
 //!   (docs/measured/gdi32.md)。sake は覚えていたときの答えを選ぶ。
 //! - 日本語版 Windows の ＭＳ Ｐゴシック は CP932 の文字の幅の和。対応の無い二バイトと、終わりの第一バイトだけは U+30FB の幅。
 
+use sake_geom::{Size};
 use sake_save::Save;
 use crate::text::TextDc;
 use sake::end::End;
@@ -23,7 +24,6 @@ use sake::win::error::WinError;
 use crate::Gdi;
 use crate::api::dc_ref_of;
 use sake::win::kernel32::codepage::{self, cp932::{self, Encoded, Invalid}};
-
 use super::encoding::{Unit, is_trail, units};
 use super::font::Font;
 use super::raster::{self, raster_of};
@@ -381,7 +381,7 @@ fn text_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, text, len, ou
     }
     let (width, line) = size(gdi, api, dc, &bytes)?;
     let height = if len == 0 { 0 } else { line };
-    abi::write_bytes(core.process, env, out, &wire::size_bytes(width, height)).or_unsupported(api, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(core.process, env, out, &wire::size_bytes(Size { width, height })).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     if len == 0 {
         return Ok(Reply::Return(1));
     }

@@ -6,7 +6,7 @@ use sake_raster::gdi::{Rows, scan};
 use sake_winapi::step::Halt;
 
 use super::{Board, Mixing, PenDraw, broken, pen_draw, refused};
-use crate::brushing::{Pattern, fill_shape, pattern};
+use crate::brushing::{Inside, fill_shape};
 use crate::canvas::{Canvas, Target};
 use crate::cases::Gdi32Case;
 use crate::dash::Phase;
@@ -114,7 +114,7 @@ impl Board<'_, '_> {
     pub fn trace(&mut self, tracer: &Tracer, phase: Phase, figures: &[Figure]) -> Result<(), Halt> {
         if let Some(nib) = &tracer.nib {
             let trail = trail(nib, self.target, figures)?;
-            return self.fill_rows(&trail, &Pattern::Solid(tracer.pen.color), Mixing::Alone);
+            return self.fill_rows(&trail, &Inside::pen(tracer.pen.color), Mixing::Alone);
         }
         for figure in figures {
             self.stroke(&tracer.pen, phase, &line::path(&figure.outline()).ok_or(broken("線の範囲"))?)?;
@@ -132,7 +132,7 @@ impl Board<'_, '_> {
     /// [`pattern`] と [`Board::trace`] の誤り。
     pub fn enclose(&mut self, tracer: Option<&Tracer>, phase: Phase, figures: &[Figure], inside: &Rows) -> Result<(), Halt> {
         let brush = self.brush()?;
-        let Some(pat) = pattern(self.canvas, brush, self.target)? else {
+        let Some(pat) = Inside::of(self.canvas, brush, self.target)? else {
             return match tracer {
                 Some(tracer) => self.trace(tracer, phase, figures),
                 None => Ok(()),
@@ -146,7 +146,7 @@ impl Board<'_, '_> {
                 trail(nib, self.target, figures)?
             };
             self.fill_rows(&scan::outside(inside, &trail), &pat, Mixing::Together)?;
-            return self.fill_rows(&trail, &Pattern::Solid(tracer.pen.color), Mixing::Together);
+            return self.fill_rows(&trail, &Inside::pen(tracer.pen.color), Mixing::Together);
         }
         self.fill_rows(inside, &pat, Mixing::Alone)?;
         self.trace(tracer, phase, figures)
@@ -171,6 +171,6 @@ impl Board<'_, '_> {
             }
             Centre::Frame => frame_rows(area, pen_width, 0..height),
         };
-        self.fill_rows(&rows, &Pattern::Solid(pen.color), Mixing::Alone)
+        self.fill_rows(&rows, &Inside::pen(pen.color), Mixing::Alone)
     }
 }

@@ -1,15 +1,16 @@
 //! CreateSoundBuffer — 実機の行列 (dsound.golden)。
 //!
-//! - 一次: bytes 0・形式 NULL でだけ作れる。形式や大きさを足すと出力先に NULL を書いて E_INVALIDARG
-//! - 二次: 形式が要る・大きさ 0 は E_INVALIDARG・制御のフラグは通る
+//! - 一次: bytes 0・形式 NULL でだけ作れる。形式や大きさを足すと出力先に触れずに E_INVALIDARG
+//! - 二次: 形式が要る・大きさ 0 は出力先に触れずに E_INVALIDARG (guest/dsoundwidth.golden)・制御のフラグは通る
 //! - 協調レベルを据えなくても作れる (csb-nocoop)
 
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::{DsBufferDescAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
-use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, primary_flags, verdict};
+use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, algorithm_place, desc_shape_at, primary_flags, verdict};
 use super::{Shape, new_buffer, place};
 use crate::buffer::formats::{Primary, described, read_wave};
 use crate::cases::DsoundCase;
@@ -57,7 +58,7 @@ pub struct Plan {
     /// データの番地 (一次バッファは持たない)。
     pub memory: Option<u32>,
     /// 番地を書く先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 頼みの後の一手。
@@ -74,8 +75,8 @@ pub enum Making {
 /// # Errors
 ///
 /// 書けなければ拒む。
-pub(super) fn give(view: &mut Devices<'_>, out: Va, pointer: u32) -> Result<(), Halt> {
-    refuse_fault(view.guest.write(out, &pointer.to_le_bytes()), DsoundCase::UnwritableOut)
+pub(super) fn give(view: &mut Devices<'_>, out: WordOut, pointer: u32) -> Result<(), Halt> {
+    refuse_fault(view.guest.write(out.at(), &out.encoded(pointer)), DsoundCase::UnwritableOut)
 }
 
 /// 装置の版。
@@ -87,7 +88,7 @@ fn version_of(view: &Devices<'_>, device: u32) -> Result<Version, Halt> {
 }
 
 /// 記述の形式。出力先に NULL を書いて断る値の形式は `Err`。
-fn wave_of(view: &mut Devices<'_>, out: Va, wfx: u32) -> Result<Result<Wave, u32>, Halt> {
+fn wave_of(view: &mut Devices<'_>, out: WordOut, wfx: u32) -> Result<Result<Wave, u32>, Halt> {
     let given = read_wave(&mut view.guest, Va::new(wfx))?;
     let answer = match wave::verdict(given.head()) {
         wave::Verdict::Direct => return Ok(Ok(given.kept())),
@@ -107,10 +108,10 @@ pub struct Request {
     pub this: u32,
     /// 装置。
     pub device: u32,
-    /// DSBUFFERDESC の番地。
-    pub desc: Va,
+    /// DSBUFFERDESC。
+    pub desc: DsBufferDescAt,
     /// 番地を書く先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 記述を読んで作るバッファを決める。答えが決まるものは `Err`。
@@ -123,15 +124,16 @@ pub struct Request {
 /// - 後: 実機の行列通りに、作るものか断りの答え @test(prop_descriptions_are_planned_or_refused) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsformat::the_default_host_matches_windows)
 pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request) -> Result<Result<Plan, u32>, Halt> {
     let version = version_of(view, device)?;
+    let (width, desc) = (desc.width(), desc.at());
     let size = u32::from_le_bytes(refuse_fault(view.guest.read(desc), DsoundCase::UnreadableArgs)?);
-    let shape = match desc_shape(version, size) {
+    let shape = match desc_shape_at(version, width, size) {
         Desc::Taken(shape) => shape,
         Desc::Refused => return Ok(Err(E_INVALIDARG)),
         Desc::Unmeasured => return Err(refused(DsoundCase::BufferDescSize)),
     };
     let algorithm = match shape {
         DescShape::Short => Algorithm::Default,
-        DescShape::WithAlgorithm => algorithm_of(&refuse_fault(view.guest.read(desc.wrapping_add(0x14)), DsoundCase::UnreadableArgs)?),
+        DescShape::WithAlgorithm => algorithm_of(&refuse_fault(view.guest.read(desc.wrapping_add(algorithm_place(width))), DsoundCase::UnreadableArgs)?),
     };
     let [_size, flags, bytes, _reserved, wfx] = refuse_fault(view.guest.words::<5>(desc), DsoundCase::UnreadableArgs)?;
     match verdict(version, flags & CTRL3D != 0, algorithm) {
@@ -144,7 +146,6 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
     }
     let primary = flags & PRIMARYBUFFER != 0;
     if !described(Primary(primary), bytes, Va::new(wfx)) {
-        give(view, out, 0)?;
         return Ok(Err(E_INVALIDARG));
     }
     if primary {
@@ -203,7 +204,7 @@ const fn ask_face(plan: Plan) -> Step<Lifecycle, Making> {
 }
 
 impl Operation for CreateSoundBuffer {
-    type Args = (ComObject, Va, Va, ComObject);
+    type Args = (ComObject, DsBufferDescAt, WordOut, ComObject);
     type State<'a> = Devices<'a>;
     type Ask = Lifecycle;
     type Next = Making;
@@ -216,7 +217,7 @@ impl Operation for CreateSoundBuffer {
         if outer.0 != 0 {
             return Ok(Step::Done(Answer::new(CLASS_E_NOAGGREGATION)));
         }
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         let plan = match plan(&mut view, Request { this: this.0, device, desc, out })? {

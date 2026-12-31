@@ -1,5 +1,6 @@
 //! ゲストに置くブロック (文字列とシェーダーのコード) と、問い合わせの答えの語。
 
+use crate::effect::written::Values;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
@@ -123,20 +124,21 @@ impl Effect {
     /// @test(sake::guests d3dxfxset::the_default_host_matches_windows)
     pub fn place(&mut self, Blocks { block, handles }: Blocks) {
         (self.block, self.handles) = (block, handles);
-        self.values.clone_from(&self.table.values);
+        let mut values = self.table.values.clone();
         for parameter in &self.table.parameters {
             if parameter.class == CLASS_OBJECT && parameter.elements == 0 && parameter.bytes == 4
-                && let Some(value) = self.values.get_mut(sake_num::host_len(parameter.at))
+                && let Some(value) = values.get_mut(sake_num::host_len(parameter.at))
             {
                 *value = 0;
             }
         }
         for ((index, _), offset) in self.table.texts.iter().zip(&self.image.texts) {
             let at = self.table.parameters.get(sake_num::host_len(*index)).map(|found| sake_num::host_len(found.at));
-            if let Some(value) = at.and_then(|at| self.values.get_mut(at)) {
+            if let Some(value) = at.and_then(|at| values.get_mut(at)) {
                 *value = block.wrapping_add(*offset);
             }
         }
+        self.values = Values::new(values);
     }
 
     /// D3DXEFFECT_DESC の語。

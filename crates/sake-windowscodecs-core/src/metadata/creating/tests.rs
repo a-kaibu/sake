@@ -81,4 +81,14 @@ proptest! {
         prop_assert!(first);
         prop_assert_eq!(objects.add_ref::<Halt>(THIS, foreign()), Ok(4));
     }
+
+    #[test]
+    fn only_loaded_streams_have_a_reader(tap in any::<u32>(), address in any::<u32>()) {
+        let mut objects = decoder(Container::Gif);
+        let Some(Object::Decoder(decoding)) = objects.kind_mut(THIS) else { panic!("デコーダー") };
+        decoding.tap = Tap::Guest(tap);
+        let mut memory = memory();
+        let made = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), Va::new(OUT)), address);
+        prop_assert_eq!(made.err(), Some(Halt::Refused(WindowscodecsCase::ForeignStream.into())));
+    }
 }

@@ -102,6 +102,8 @@ DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
 DrawTextW@20
+DrawTextExA@24
+DrawTextExW@24
 EmptyClipboard@0
 EnableMenuItem@12
 EnableNonClientDpiScaling@4
@@ -319,6 +321,10 @@ MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
 MessageBoxA@16
+MessageBoxExA@20
+MessageBoxExW@20
+MessageBoxIndirectA@4
+MessageBoxIndirectW@4
 MessageBoxW@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20

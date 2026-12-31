@@ -177,8 +177,8 @@ impl Desk for UserDesk<'_> {
         self.user.desktop.feeds.get_mut(feed).map(|watch| watch.feed.buffer_mut().read(want, peek))
     }
 
-    fn image_base(&self, at: u32) -> bool {
-        self.core.guest_image_at(at).map(|(base, _, _)| base) == Some(at)
+    fn image_of(&self, at: u32) -> Option<u32> {
+        self.core.guest_image_at(at).map(|(base, _, _)| base)
     }
 
     fn event(&self, handle: Handle) -> Option<ObjectId> {
