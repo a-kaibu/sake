@@ -65,8 +65,8 @@ static HTTP: [Api; 20] = [
     api!(Wininet, "HttpQueryInfoW", pure(asking) query::query_w),
     api!(Wininet, "InternetQueryOptionA", pure(asking) options::query_a),
     api!(Wininet, "InternetQueryOptionW", pure(asking) options::query_w),
-    api!(Wininet, "InternetSetOptionA", pure(wire) options::set),
-    api!(Wininet, "InternetSetOptionW", pure(wire) options::set),
+    api!(Wininet, "InternetSetOptionA", pure(wire) options::set_a),
+    api!(Wininet, "InternetSetOptionW", pure(wire) options::set_w),
 ];
 
 impl sake::win::ctx::SetsLastError for Wininet {}
@@ -84,12 +84,13 @@ fn sending<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Sending<'a> {
     let now = ctx.now().nanos();
     let (wininet, net, env) = ctx.neighbours();
     let wall = env.host.wall().utc;
-    let (net, jar) = net.wire_and_jar();
+    let (net, jar, vault) = net.web();
     Sending {
         wire: Wire { guest: Guest::new(env, process), handles: &mut wininet.handles },
         exchanges: &mut wininet.exchanges,
         line: Line { net, process, now, changed: false },
         jar,
+        vault,
         wall,
     }
 }
@@ -99,7 +100,7 @@ fn cookies<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Cookies<'a> {
     let process = ctx.process();
     let (_, net, env) = ctx.neighbours();
     let now = env.host.wall().utc;
-    Cookies { guest: Guest::new(env, process), jar: net.wire_and_jar().1, process, now }
+    Cookies { guest: Guest::new(env, process), jar: net.web().1, process, now }
 }
 
 /// 日時の関数が借りる状態。

@@ -2,6 +2,7 @@
 
 pub mod calls;
 mod face;
+pub mod held;
 pub mod life;
 pub mod resize;
 pub mod streams;

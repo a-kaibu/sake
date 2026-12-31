@@ -104,7 +104,7 @@ fn ink(dll: &D2d1, brush: u32, placed: (&Canvas, &Placed)) -> Result<Source, D2d
             Ramp::radial(radial, &brush.look, placed.0).map(Source::Ramp).map_err(D2d1Case::from)
         }
         Thing::BitmapBrush(held) => super::brush::bitmap::ink(dll, held, placed),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(D2d1Case::NotObject),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Err(D2d1Case::NotObject),
     }
 }
 
@@ -133,7 +133,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) | Thing::List(_) => None,
     };
     if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
         return Ok(());

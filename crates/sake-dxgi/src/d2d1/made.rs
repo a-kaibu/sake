@@ -7,6 +7,7 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_winapi::invoke::Invoke;
 use sake_d2d1_core::made::{Blocking, Building, Factories, Kept, Keeping, Maker, Resources, Shape, Shaper};
 use sake_save::Save;
+use sake_d2d1_core::lists::List;
 
 use super::bitmap::Bitmap;
 use sake_vector::real::Real;
@@ -64,6 +65,7 @@ fn object(device: u32, kept: Kept) -> Object {
         Kept::Bitmap(brush) => Thing::BitmapBrush(brush),
         Kept::Pixels { image, dots, options } => Thing::Bitmap(Bitmap { options, ..Bitmap::plain(image, dots) }),
         Kept::Layer(size) => Thing::Layer(size),
+        Kept::List => Thing::List(List::default()),
         Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
         Kept::Context { factory } => {
             Thing::Target(Box::new(Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2])))

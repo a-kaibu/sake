@@ -148,6 +148,7 @@ impl<M: Machine> Processes<M> {
             memories.finish(space)?;
         }
         self.futexes.waiters.leave(thread);
+        self.queues.forget(thread);
         // (待っていた親は、終わっていることもある)
         if let Lease::Waited { parent } = std::mem::replace(lease, Lease::Own)
             && let Some((waiting, run)) = self.tasks.take(parent)
