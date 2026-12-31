@@ -30,12 +30,15 @@
 //! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
 use sake_save::Save;
+use core::fmt::Debug;
+use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
+use sake_user32_core::stray::Strays;
+use sake_user32_core::windowthread::{self, GetWindowThreadProcessId, Ids, Numbers};
 use sake::win::WinError;
 use sake::win::args::{Param, ThreadNumber};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use super::{Hwnd, Life, Role, Window};
@@ -57,7 +60,7 @@ pub static APIS: [Api; 8] = [
     row!(User32, "FindWindowW", pure(finding) findwindow::find_window::<true>),
     row!(User32, "FindWindowExA", narrow pure(finding) findwindow::find_window_ex::<false>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "FindWindowExW", narrow pure(finding) findwindow::find_window_ex::<true>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "GetWindowThreadProcessId", portable get_window_thread_process_id),
+    row!(User32, "GetWindowThreadProcessId", step(threads) GetWindowThreadProcessId),
     row!(User32, "IsWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::is_window),
 ];
 
@@ -244,19 +247,23 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     next(ctx, thread, enumeration, result)
 }
 
-/// # 契約
-/// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
-/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければそのスレッドのプロセス (別のプロセスのウィンドウも) の番号を書く。IME のウィンドウ ([`super::imewnd`]) もそのスレッドの番号。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (Hwnd, Va)) -> Result<Reply, End> {
-    const API: &str = "GetWindowThreadProcessId";
-    let own = ctx.dll().window(hwnd.0).map(|window| window.thread);
-    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
-    let (pid, id) = ctx.guest_ids(thread)?;
-    if process.get() != 0 && abi::write_u32(ctx.core().process, ctx.env(), process, pid).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
+/// `GetWindowThreadProcessId` の借りる状態。
+fn threads<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> windowthread::View<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    windowthread::View { windows: &user.windows, strays, ime: &user.ime_windows, guest: Caller::new(env, process) }
+}
+
+impl Carry<User> for Ids {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Numbers, N>, End> {
+        let (process, thread) = ctx.guest_ids(self.0)?;
+        Ok(Carried::Now(Numbers { process, thread }, keep))
     }
-    Ok(Reply::Return(id))
+
+    fn received(_: Arrived<'_>) -> Result<Numbers, End> {
+        Err(state("その場で済むスレッドの番号の尋ねに、済んだ知らせが届いた"))
+    }
 }
 
 /// 名前でウィンドウを探す関数の借りる状態。
