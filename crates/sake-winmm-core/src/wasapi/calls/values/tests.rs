@@ -1,5 +1,4 @@
-use super::{E_INVALIDARG, E_NOTFOUND, ID, Property, named};
-use crate::cases::WinmmCase;
+use super::*;
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -12,7 +11,7 @@ fn only_the_own_id_names_an_endpoint() {
     assert_eq!(named(&units(ID), false), Ok(E_NOTFOUND));
     assert_eq!(named(&units(&ID.replace("73616b65", "73616b66")), true), Ok(E_NOTFOUND));
     assert_eq!(named(&units("nobody"), true), Ok(E_INVALIDARG));
-    assert_eq!(named(&units("{0.0.0}"), true), Err(WinmmCase::AudioEndpointName));
+    assert_eq!(named(&units("{0.0.0}"), true), Err(AudioCase::EndpointName));
     assert_eq!(ID.len(), 0x37);
 }
 

@@ -1,7 +1,7 @@
 //! 終端を引く引数と名前の項目の証明。Windows 実機との照合は guest/wasapidev.c の縦断試験。
 
-use super::{ANY_STATE, Asked, DEVICE_KEYS, INTERFACE_KEYS, Property, listed};
-use sake::win::error::WinError;
+use super::{ANY_STATE, Asked, DEVICE_KEYS, INTERFACE_KEYS, Property, Listing, listed};
+use sake_winapi::error::WinError;
 
 /// 任意の向きと状態で: 受けないのは向きが 3 以上か状態の語が範囲の外のときだけで、入力だけを求めるのは向き 1 だけ。
 #[kani::proof]
@@ -9,7 +9,7 @@ use sake::win::error::WinError;
 fn wasapi_asked() {
     let (flow, states): (u32, u32) = (kani::any(), kani::any());
     let bad = flow >= 3 || states == 0 || states > ANY_STATE;
-    match listed(flow, states) {
+    match listed(Listing { flow, states }) {
         Ok(Asked::Refused) => assert!(bad),
         Ok(Asked::Microphones) => assert!(!bad && flow == 1),
         Ok(Asked::Speakers) => assert!(!bad && flow != 1),
