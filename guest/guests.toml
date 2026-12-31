@@ -6790,6 +6790,11 @@ about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡�
 golden = true
 
 [[guest]]
+name = "d3d9sm3flow"
+about = "3.0 の頂点シェーダーの分岐と繰り返しと述語を、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3flow.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9make"
 about = "CreateVertexShader・CreatePixelShader の答えと、作ったシェーダーの GetFunction・GetDevice のゲスト (`guest/d3d9make.c`)。"
 golden = true
