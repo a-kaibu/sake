@@ -99,28 +99,72 @@ fn x86_64_faults_end_with_the_same_signal_as_linux() {
 #[test]
 fn x86_64_transfers_fail_and_stop_where_linux_does() {
     let transfer = place(guests::TRANSFER).unwrap();
-    let input: Vec<u8> = (0..20_000u32).flat_map(|n| (n * 31).to_le_bytes()).take(50_000).collect();
     for name in [
         "write-over-end", "write-short-over-end", "write-nowhere", "write-nothing-nowhere", "write-input", "write-closed",
         "writev", "writev-over-end", "writev-none", "writev-many", "writev-negative-count", "writev-negative-len", "writev-nowhere", "writev-closed",
         "readv-output", "readv", "read-over-end", "read-short-over-end", "read-nowhere", "read-nothing-nowhere", "read-output", "read-to-end",
-        "write-past", "write-nothing-past", "write-to-last", "write-tagged", "write-wrapping", "read-past", "read-nothing-past", "read-tagged", "read-wrapping",
-        "writev-past", "writev-past-alone", "writev-long-alone", "writev-long", "readv-past", "random-past", "random-wrapping", "uname-past", "uname-tagged",
+        "write-to-last", "write-tagged", "write-wrapping", "read-tagged", "read-wrapping", "uname-tagged",
     ] {
-        transfer.compare64(&[name], &input).unwrap();
+        transfer.compare64(&[name], &input()).unwrap();
+    }
+}
+
+/// 転送の試験の標準入力。
+fn input() -> Vec<u8> {
+    (0..20_000u32).flat_map(|n| n.wrapping_mul(31).to_le_bytes()).take(50_000).collect()
+}
+
+/// この機械の Linux が 5 段のページ表を使うか。使う機械では利用者の番地が 56 ビットまであり、47 ビットの終わりを越える呼び出しの答えが違う。
+/// sake の利用者の番地は 4 段の 47 ビット。
+fn five_levels() -> Tried<bool> {
+    let cpu = std::fs::read_to_string("/proc/cpuinfo")?;
+    Ok(cpu.lines().find(|line| line.starts_with("flags")).is_some_and(|flags| flags.split_whitespace().any(|flag| flag == "la57")))
+}
+
+/// 利用者の番地の終わりに当たる呼び出しは、4 段のページ表の Linux の答え。4 段の機械では本物とも比べる。
+#[test]
+fn x86_64_the_end_of_the_addresses_is_the_one_of_four_level_linux() {
+    let transfer = place(guests::TRANSFER).unwrap();
+    let memory = place(guests::MEMORY).unwrap();
+    let (input, five) = (input(), five_levels().unwrap());
+    let identity = transfer.native_as(CPU, &["write-closed"], &input).unwrap().1;
+    // munmap の終わりが利用者の番地を越える。
+    let unmapping: Vec<u8> = [1, 0x7FFF_FFFF_E000, 4097, 0, 0, 0].iter().flat_map(|word: &u64| word.to_le_bytes()).collect();
+    let calls: [(&Placed, &[&str], &[u8], &str); 13] = [
+        (&transfer, &["write-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["write-nothing-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["read-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["read-nothing-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["writev-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["writev-past-alone"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["writev-long-alone"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["writev-long"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["readv-past"], &input, "answer 0000000000000005"),
+        (&transfer, &["random-past"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["random-wrapping"], &input, "answer fffffffffffffff2"),
+        (&transfer, &["uname-past"], &input, "answer fffffffffffffff2"),
+        (&memory, &[], &unmapping, "answer ffffffffffffffea"),
+    ];
+    for (guest, arguments, input, wanted) in calls {
+        let seen = guest.sake64(Reference, identity, arguments, input).unwrap();
+        assert_eq!(seen.out.lines().find(|line| line.starts_with("answer")), Some(wanted), "{arguments:?}");
+        if !five {
+            assert_eq!(guest.compare64(arguments, input).unwrap(), seen, "{arguments:?}");
+        }
     }
 }
 
 /// メモリの操作の並び (guest/linux/memory.c)。引数は語 (8 バイト)。番地は、互いに重なりやすい所を選ぶ。
-fn operations() -> impl Strategy<Value = Vec<[u64; 6]>> {
+fn operations(five: bool) -> impl Strategy<Value = Vec<[u64; 6]>> {
     let page = u64::from(sake_mem::guest::PAGE);
     let address = prop_oneof![
         6 => (0u64..24).prop_map(move |at| page.strict_mul(at).strict_add(0x5000_0000)),
         4 => (1u64..40).prop_map(move |at| 0x7FFF_F7FF_F000_u64.strict_sub(at.strict_mul(page))),
         1 => Just(0),
-        1 => prop::sample::select(vec![0x1000, 0xF000, 0x1_0000, 0x5000_0123, 0x7FFF_FFFF_E000, 0x7FFF_FFFF_F000, 0x8000_0000_0000, u64::MAX]),
+        // (利用者の番地の終わりの付近は、5 段の機械では比べない)
+        1 => prop::sample::select(if five { vec![0x1000, 0xF000, 0x1_0000, 0x5000_0123] } else { vec![0x1000, 0xF000, 0x1_0000, 0x5000_0123, 0x7FFF_FFFF_E000, 0x7FFF_FFFF_F000, 0x8000_0000_0000, u64::MAX] }),
     ];
-    let len = prop_oneof![6 => 1u64..0x6000, 4 => (1u64..8).prop_map(move |count| count.strict_mul(page)), 1 => Just(0), 1 => prop::sample::select(vec![0x7000_0000, 0x7FFF_FFFF_F000, u64::MAX])];
+    let len = prop_oneof![6 => 1u64..0x6000, 4 => (1u64..8).prop_map(move |count| count.strict_mul(page)), 1 => Just(0), 1 => prop::sample::select(if five { vec![0x7000_0000, u64::MAX] } else { vec![0x7000_0000, 0x7FFF_FFFF_F000, u64::MAX] })];
     let bits = prop_oneof![8 => 0u64..8, 1 => 8u64..32].prop_map(|bits| if bits & 7 == 4 { bits | 1 } else { bits });
     let flags = prop_oneof![6 => Just(0x22u64), 2 => Just(0x21), 4 => Just(0x32), 3 => Just(0x10_0022), 1 => prop::sample::select(vec![0x20, 0x23, 0x2F, 0x30, 0x2, 0x1, 0x12, 0x4022, 0x8022, 0x2_0022])];
     let file = prop_oneof![6 => Just(u64::MAX), 1 => 0u64..4];
@@ -147,7 +191,8 @@ fn operations() -> impl Strategy<Value = Vec<[u64; 6]>> {
 #[test]
 fn x86_64_memory_calls_match_linux() {
     let guests = [place(guests::MEMORY).unwrap(), place(guests::MEMORY_UNMARKED).unwrap()];
-    proptest!(ProptestConfig::with_cases(300), |(operations in operations(), which in 0usize..2)| {
+    let five = five_levels().unwrap();
+    proptest!(ProptestConfig::with_cases(300), |(operations in operations(five), which in 0usize..2)| {
         let input: Vec<u8> = operations.iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
         let (wanted, identity) = guests[which].native_as(CPU, &[], &input).unwrap();
         let seen = guests[which].sake64(Reference, identity, &[], &input).unwrap();
