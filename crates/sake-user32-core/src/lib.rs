@@ -138,6 +138,7 @@ pub mod icon;
 pub mod iconres;
 pub mod le;
 pub mod listview;
+pub mod loadstring;
 pub mod look;
 pub mod longs;
 pub mod selection;

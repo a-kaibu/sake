@@ -6,24 +6,24 @@
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
 use sake_user32_core::bits::string_block;
-use sake_num::{Absent, OrAbsent};
-use sake_num::Clamped;
-use sake::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
+use sake_user32_core::loadstring::{self, LoadString, Text};
+use sake_save::Save;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
+use core::fmt::Debug;
+use sake::win::args::{Extent, Flags, Hinstance, ValueType};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use std::num::NonZeroU32;
 
 
 use sake::win::api::{Api, unsupported};
-use sake::win::kernel32::codepage::ansi;
 use sake::win::error::WinError;
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::pe::Key;
-use sake::run::CodePage;
 
 #[cfg(kani)]
 mod proofs;
@@ -32,8 +32,8 @@ mod proofs;
 pub static APIS: [Api; 4] = [
     row!(User32, "LoadImageA", load_image_a, loads Unmeasured),
     row!(User32, "LoadImageW", load_image_w, loads Unmeasured),
-    row!(User32, "LoadStringA", portable load_string_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadStringW", portable load_string_w, crate::frame::FirstUse::WideString),
+    row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
@@ -126,82 +126,24 @@ impl StringApi {
     }
 }
 
-/// 文字列の資源を ANSI のバイトで読む。
-///
-/// # 契約
-/// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
-/// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
-fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "LoadStringA";
-    let size = i32::from_ne_bytes(size.0.to_ne_bytes());
-    let Ok(room) = u32::try_from(size) else {
-        return Err(unsupported(API, User32Case::NegativeLength));
-    };
-    let text = string_resource(StringApi::Ansi, ctx, hinst.0, id.0)?;
-    if room == 0 {
-        return match text {
-            Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
-            _ => Err(unsupported(API, User32Case::ZeroLengthMissingString)),
-        };
-    }
-    let units = text.as_deref().absent_default(Absent::Unset);
-    let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi))?;
-    let keep = usize::clamped(room.saturating_sub(1)).min(bytes.len());
-    if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
-        return Err(unsupported(API, User32Case::TruncateNonAscii932));
-    }
-    let mut written = bytes.get(..keep).absent_default(Absent::PastEnd).to_vec();
-    written.push(0);
-    if abi::write_bytes(ctx.core().process, ctx.env(), buffer, &written).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableReceiver));
-    }
-    let count = u32::try_from(keep).map_err(|_| unsupported(API, User32Case::StringOver4GiB))?;
-    match text {
-        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
-        Some(_) => Ok(Reply::Return(count)),
-    }
+/// 文字列の資源の関数の借りる状態。
+fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
+    let process = ctx.process();
+    let code_page = ctx.core().code_page;
+    let (_, _, _, env) = ctx.layers();
+    loadstring::View { code_page, guest: Caller::new(env, process) }
 }
 
-/// 文字列の資源を UTF-16 のコード単位で写す。Windows の確認元は固定版 kikizake の res-32。
-///
-/// # 契約
-/// - 拒む: 負の長さ、長さ 0 のポインター返却、無効なハンドル、資源の無いモジュール、複数の言語のある塊、壊れた塊、書けない受け取り先は `Unsupported` @test(sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest)
-/// - 後: hinst が NULL なら実行ファイル。指定した UTF-16 を最大 cch - 1 単位と終端 0 だけ写し、書いた単位数 (終端を除く) を返す。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-/// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Number, Va, DataLength)) -> Result<Reply, End>)]
-fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "LoadStringW";
-    let room = u32::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
-    let room = NonZeroU32::new(room).ok_or(unsupported(API, User32Case::ZeroLengthPointerReturn))?;
-    let text = string_resource(StringApi::Wide, ctx, hinst.0, id.0)?;
-    let units = text.as_deref().absent_default(Absent::Unset);
-    let (bytes, count) = wide_bytes(units, room);
-    abi::write_bytes(ctx.core().process, ctx.env(), buffer, &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
-    match text {
-        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
-        Some(_) => Ok(Reply::Return(count)),
+impl Carry<User> for Text {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Vec<u16>>, N>, End> {
+        let api = if self.wide { StringApi::Wide } else { StringApi::Ansi };
+        let text = string_resource(api, ctx, self.instance, self.id)?;
+        Ok(Carried::Now(text, keep))
     }
-}
 
-/// 実際に写すコード単位数。長さの単位はバイトではなく、終端のための 1 単位を空ける。
-///
-/// # 契約
-/// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
-fn wide_count(len: usize, room: NonZeroU32) -> u32 {
-    u32::clamped(len).min(room.get().saturating_sub(1))
-}
-
-/// UTF-16LE の出力と終端のバイトと、終端を除く個数。一つの範囲として書くので、書けない所があれば何も書かない
-/// (宣言された空き領域には触れない)。
-///
-/// # 契約
-/// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
-fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
-    let count = wide_count(units.len(), room);
-    let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
-    bytes.extend_from_slice(&[0, 0]);
-    (bytes, count)
+    fn received(_: Arrived<'_>) -> Result<Option<Vec<u16>>, End> {
+        Err(state("その場で済む文字列の資源の尋ねに、済んだ知らせが届いた"))
+    }
 }
 
 /// 指定モジュールの RT_STRING。塊が無ければ `None`、在る塊の空きは空の配列。
