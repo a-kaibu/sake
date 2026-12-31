@@ -9933,6 +9933,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dinterp"
+about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dcomposite"
 about = "Direct2D の DrawImage の重ね方 BOUNDED_SOURCE_COPY と MASK_INVERT のゲスト (`guest/d2dcomposite.c`)。"
 golden = true
