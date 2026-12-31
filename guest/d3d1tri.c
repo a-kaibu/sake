@@ -1,5 +1,5 @@
 /*
- * IDirect3D の最初の版の実行バッファの三角形の旗: 三辺の旗とストリップの旗を変えて、塗り (3) と線の塗り (2) で描いた画素を書き出す。
+ * IDirect3D の最初の版の実行バッファの三角形の旗: 三辺の旗とストリップの旗を変えて塗り (3) で描いた画素と、線の塗り (2) と塗りを実行の間と命令の間で変えた画素を書き出す。
  */
 #include "ddpix.h"
 #include "d3dim.h"
@@ -229,29 +229,22 @@ static void mixed(const char *name, DWORD first, DWORD second, DWORD third) {
 static void buffers(void) {
     static const DWORD FLAGS[12] = {0, 0x100, 0x200, 0x400, 0x300, 0x500, 0x600, 3, 0x1e, 0x1f, 0x71e, 0xf800};
     DWORD desc[5] = {20, 1, 0, 1024, 0};
+    static const DWORD ORDER[5] = {3, 2, 2, 3, 3};
     DWORD i;
-    DWORD fill;
     say("create", DEV(create_execute_buffer)(device, desc, &buffer, NULL));
     end_line();
-    for (fill = 2; fill <= 3; fill++) {
-        for (i = 0; i < 12; i++) {
-            word("fill", fill);
-            word("flags", FLAGS[i]);
-            end_line();
-            triangle(fill, FLAGS[i]);
-            run("run", 1);
-        }
+    for (i = 0; i < 12; i++) {
+        word("flags", FLAGS[i]);
+        end_line();
+        triangle(3, FLAGS[i]);
+        run("solid", 1);
     }
-    /* 塗り方が前の実行と同じ時と変わる時の、旗 0。 */
-    {
-        static const DWORD ORDER[8][2] = {{3, 0x700}, {3, 0}, {3, 0}, {2, 0x700}, {2, 0}, {2, 0}, {3, 0}, {3, 0}};
-        for (i = 0; i < 8; i++) {
-            word("fill", ORDER[i][0]);
-            word("flags", ORDER[i][1]);
-            end_line();
-            triangle(ORDER[i][0], ORDER[i][1]);
-            run("order", 1);
-        }
+    /* 頂点を作る命令より前に置いた塗り方は、次の実行から効く。 */
+    for (i = 0; i < 5; i++) {
+        word("fill", ORDER[i]);
+        end_line();
+        triangle(ORDER[i], 0x700);
+        run("order", 1);
     }
     mixed("solid wire solid", 3, 2, 3);
     mixed("wire solid wire", 2, 3, 2);

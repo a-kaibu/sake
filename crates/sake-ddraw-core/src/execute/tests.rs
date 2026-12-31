@@ -37,8 +37,34 @@ proptest! {
         instruction(&mut stream, 11, 0, 0);
         let done = run(&stream, &source, 8).unwrap();
         let wanted: Vec<u8> = picks.iter().flatten().flat_map(|pick| [u8::try_from(*pick).unwrap(); VERTEX]).collect();
-        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, offset: 24, bytes: wanted }]);
+        prop_assert_eq!(done.steps, vec![Step::Draw { kind: 4, offset: 24, bytes: wanted, partial: false }]);
         prop_assert_eq!(done.made.len(), 8);
+    }
+
+    /// 頂点を作る命令より前の塗り方は描画の後に回り、後で置き直せば消える。
+    #[test]
+    fn a_fill_mode_before_the_vertices_waits_for_the_next_execute(early in 1u32..4, late in prop::option::of(1u32..4)) {
+        let source = vertices(3);
+        let mut stream = Vec::new();
+        instruction(&mut stream, 8, 8, 1);
+        halves(&mut stream, &[8, 0, u16::try_from(early).unwrap(), 0]);
+        copy_all(&mut stream, 3);
+        if let Some(late) = late {
+            instruction(&mut stream, 8, 8, 1);
+            halves(&mut stream, &[8, 0, u16::try_from(late).unwrap(), 0]);
+        }
+        instruction(&mut stream, 3, 8, 1);
+        halves(&mut stream, &[0, 1, 2, 0]);
+        instruction(&mut stream, 11, 0, 0);
+        let done = run(&stream, &source, 3).unwrap();
+        let states: Vec<_> = done.steps.iter().map(|step| match step {
+            Step::State(_, value) => Some(*value),
+            Step::Draw { .. } => None,
+        }).collect();
+        match late {
+            Some(late) => prop_assert_eq!(states, vec![Some(late), None]),
+            None => prop_assert_eq!(states, vec![None, Some(early)]),
+        }
     }
 
     /// どんなバイトの並びでも、答えか拒否を返して止まる。
