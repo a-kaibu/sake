@@ -1,5 +1,6 @@
 //! IDirect3DDevice の表。
 
+use sake_ddraw_core::create::lending::interfaces;
 use sake_ddraw_core::create::lending::query as face_query;
 use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
@@ -21,7 +22,6 @@ use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_v
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::d3d::execute::{create_execute_buffer, execute};
 use super::super::d3d::pick::pick;
-use super::super::d3d::early::{query_interface_device};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -87,7 +87,7 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DDevice",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DDevice::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::QueryInterface", narrow step(surfaces) interfaces::QueryDevice)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Initialize", narrow pure(surfaces) matrix_calls::initialize_device_first)),
@@ -117,7 +117,7 @@ pub static IDIRECT3DDEVICE2: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DDevice2",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::QueryInterface", narrow step(surfaces) interfaces::QueryDevice)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetCaps", narrow pure(surfaces) early_calls::get_caps_early)),
@@ -158,7 +158,7 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DDevice3",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::QueryInterface", narrow step(surfaces) interfaces::QueryDevice)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetCaps", narrow pure(surfaces) early_calls::get_caps_early)),

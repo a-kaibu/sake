@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::create::lending::interfaces;
 use sake_ddraw_core::palette::effects as palette_effects;
 use sake_ddraw_core::cover::calls::handlers as cover_calls;
 use sake_ddraw_core::create::lending::query as face_query;
@@ -12,7 +13,6 @@ use sake_ddraw_core::gamma::calls as gamma_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
-use super::super::ask::query_interface_surface;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -190,7 +190,7 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawGammaControl",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", narrow pure(surfaces) gamma_calls::get_gamma_ramp)),

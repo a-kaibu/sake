@@ -16,6 +16,7 @@ use crate::codes::DD_OK;
 
 mod attached;
 pub mod handlers;
+pub mod interfaces;
 pub mod query;
 
 /// 渡すインターフェイスと出力先。
