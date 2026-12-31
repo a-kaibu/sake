@@ -3,7 +3,8 @@ use sake_geom::{Point, Rect};
 use super::flow::{Action, Flow, Fold, Notice, Unmeasured};
 use super::keys::Stroke;
 use super::scroll::{Scroll, Wheel};
-use super::metrics::{Client, dragged, hit};
+use super::drag::dragged;
+use super::metrics::{Client, hit};
 
 mod images;
 mod model;
