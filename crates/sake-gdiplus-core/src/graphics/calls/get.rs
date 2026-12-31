@@ -88,6 +88,15 @@ pub fn get_smoothing_mode(mut state: State<'_>, (graphics, out): (GpGraphics, Va
     state.tell(graphics, out, |held| held.smoothing)
 }
 
+/// `GdipGetPixelOffsetMode(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`get_compositing_mode`] の拒むもの
+/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は画素の中心のずらし方を書いて Ok @test(sake_gdiplus_core::graphics::calls::tests::a_setting_written_is_read_back)
+pub fn get_pixel_offset_mode(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
+    state.tell(graphics, out, |held| held.offset)
+}
+
 /// `GdipGetTextContrast(描く先, 出力先)`。
 ///
 /// # 契約
