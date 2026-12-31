@@ -8,13 +8,13 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use sake_ci::wasm::{custom_sections, size_report};
+use sake_ci::wasm::{compressed_size, custom_sections, size_report};
 use sake_guestbuild::run;
 use sake_guestbuild::tool::{at, tell};
 
-/// バイト数の上限。API を足せば大きくなるので余裕を持たせてある。超えたら、上げる前に何が増えたかを調べる (docs/measurements.md「配る wasm の
-/// 大きさ」)。
-const LIMIT: usize = 30_000_000;
+/// 配る wasm を brotli で圧縮した後 (ブラウザが受け取る量) のバイト数の上限。超えたら、上げる前に何が増えたかを調べる
+/// (docs/measurements.md「配る wasm の大きさ」)。
+const LIMIT: usize = 8_600_000;
 const WASM: &str = "target/wasm32-unknown-unknown/ship/sake_node.wasm";
 const GUESTS: &str = "target/ship-guest";
 /// headless.exe の終了コード (crates/sake-testkit の `HEADLESS_EXIT`)。
@@ -31,7 +31,7 @@ const OPTIMIZE: [&str; 8] = [
     "--enable-multivalue",
 ];
 
-/// 作って、実行に使わない節 (名前とデバッグ情報) が無く、上限より小さく、試験のゲスト headless が実機の記録と同じに動くことを確かめる。
+/// 作って、実行に使わない節 (名前とデバッグ情報) が無く、圧縮した大きさが上限より小さく、試験のゲスト headless が実機の記録と同じに動くことを確かめる。
 pub fn shipped() -> Result<bool, String> {
     let wasm32 = "wasm32-unknown-unknown";
     run(Command::new("rustup").args(["target", "add", wasm32]))?;
@@ -41,14 +41,15 @@ pub fn shipped() -> Result<bool, String> {
     run(Command::new("wasm-opt").args(OPTIMIZE).args([WASM, "-o", WASM]))?;
     let bytes = fs::read(wasm).map_err(at(wasm))?;
     report_size("postopt", size_report(&bytes));
-    let line = format!("配る sake_node.wasm: {} バイト (上限 {LIMIT} バイト)\n", bytes.len());
+    let compressed = compressed_size(&bytes)?;
+    let line = format!("配る sake_node.wasm: {} バイト、brotli で {compressed} バイト (上限 {LIMIT} バイト)\n", bytes.len());
     print!("{line}");
     tell("GITHUB_STEP_SUMMARY", &line)?;
     let unused: Vec<String> = custom_sections(&bytes)?.into_iter().filter(|name| name.starts_with(".debug") || ["name", "producers"].contains(&name.as_str())).collect();
     if !unused.is_empty() {
         return Err(format!("実行に使わない節が残っている: {}", unused.join(", ")));
     }
-    if bytes.len() > LIMIT {
+    if compressed > LIMIT {
         return Err("配る wasm が上限より大きい".to_owned());
     }
     run(Command::new("cargo").args(["run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", GUESTS]))?;

@@ -11,7 +11,7 @@ mod read;
 mod write;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use escape::{in_place, lenient, strict};
 pub use file::name as file_name;

@@ -13,9 +13,11 @@ use sake_ordered::BTreeMap;
 
 pub use lookup::{Ancestor, Unrecognized};
 
-/// インスタンス変数の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// インスタンス変数。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ivar {
+    /// 名前。
+    pub name: Vec<u8>,
     /// 位置を持つ 4 バイトの番地。
     pub slot: u64,
     /// ファイルの決めた位置。
@@ -90,6 +92,8 @@ struct Class {
     meta: u64,
     name: Vec<u8>,
     instance_size: u32,
+    /// 自分のインスタンス変数の名前と、決め直した後の位置。
+    ivars: BTreeMap<Vec<u8>, u32>,
     methods: BTreeMap<Vec<u8>, u64>,
     class_methods: BTreeMap<Vec<u8>, u64>,
 }
@@ -101,10 +105,17 @@ pub struct Runtime {
     metas: BTreeMap<u64, u64>,
 }
 
-/// 上のクラスの大きさ `inherited` に合わせて、`class` のインスタンス変数をずらす。大きさを返す。
-fn slide(class: &Definition, inherited: u32, slides: &mut Vec<Slide>) -> Option<u32> {
+/// 上のクラスに合わせて決めた、クラスの大きさと、インスタンス変数をずらすバイト数。
+#[derive(Clone, Copy)]
+struct Laid {
+    size: u32,
+    moved: u32,
+}
+
+/// 上のクラスの大きさ `inherited` に合わせて、`class` のインスタンス変数をずらす。
+fn slide(class: &Definition, inherited: u32, slides: &mut Vec<Slide>) -> Option<Laid> {
     let Some(overlap) = inherited.checked_sub(class.instance_start).filter(|overlap| *overlap > 0) else {
-        return Some(class.instance_size);
+        return Some(Laid { size: class.instance_size, moved: 0 });
     };
     let mut widest = 1_u32;
     for ivar in &class.ivars {
@@ -116,7 +127,18 @@ fn slide(class: &Definition, inherited: u32, slides: &mut Vec<Slide>) -> Option<
     for ivar in &class.ivars {
         slides.push(Slide { slot: ivar.slot, offset: ivar.offset.checked_add(overlap)? });
     }
-    class.instance_size.checked_add(overlap)
+    Some(Laid { size: class.instance_size.checked_add(overlap)?, moved: overlap })
+}
+
+/// 名前から位置。同じ名前は先のものが残る。
+fn placed(ivars: &[Ivar], moved: u32) -> Option<BTreeMap<Vec<u8>, u32>> {
+    let mut placed = BTreeMap::new();
+    for ivar in ivars {
+        if !placed.contains_key(&ivar.name) {
+            placed.insert(ivar.name.clone(), ivar.offset.checked_add(moved)?);
+        }
+    }
+    Some(placed)
 }
 
 /// 名前の表にする。同じ名前は先のものが残る。
@@ -172,11 +194,12 @@ impl Runtime {
             }
             while let Some(class) = chain.pop() {
                 let inherited = class.superclass.and_then(|superclass| classes.get(&superclass)).map(|superclass| superclass.instance_size);
-                let size = match inherited {
-                    None => class.instance_size,
+                let Laid { size, moved } = match inherited {
+                    None => Laid { size: class.instance_size, moved: 0 },
                     Some(inherited) => slide(class, inherited, &mut slides).ok_or(Unloadable::Size(class.at))?,
                 };
-                let registered = Class { superclass: class.superclass, meta: class.meta, name: class.name.clone(), instance_size: size, methods: table(&class.methods), class_methods: table(&class.class_methods) };
+                let ivars = placed(&class.ivars, moved).ok_or(Unloadable::Size(class.at))?;
+                let registered = Class { superclass: class.superclass, meta: class.meta, name: class.name.clone(), instance_size: size, ivars, methods: table(&class.methods), class_methods: table(&class.class_methods) };
                 classes.insert(class.at, registered);
             }
         }
