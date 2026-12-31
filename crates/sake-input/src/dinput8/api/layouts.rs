@@ -8,12 +8,12 @@ use sake::win::args::ComObject;
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM};
+use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM};
 use sake_input_core::dinput::described::{Described, describe};
 use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, header};
 use sake_input_core::dinput::layout::Layout;
 use sake_input_core::dinput::custom::{self, Part};
-use super::super::object::Gear;
+use sake_dinput_core::object::Gear;
 use super::*;
 
 /// IDirectInputDevice8::SetDataFormat — 状態の形を据える。
