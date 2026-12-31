@@ -1211,6 +1211,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-win16",
  "sake-winapi",
 ]
 
