@@ -11,6 +11,8 @@ use super::{Chain, Kind};
 use super::lookup::{missing, object_of};
 use super::parts::Resource;
 use super::resources::found;
+use super::device::Device;
+use crate::faces::Face;
 use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
 
@@ -53,6 +55,8 @@ pub enum Screen {
         /// 中の幅と高さ。
         size: [u32; 2],
     },
+    /// 装置と直ちの文脈を置いて、求められた面を見せる。答えは [`Seen::Opened`]。
+    Open(Box<Opening>),
     /// 鎖の裏の面を新しい面に替える。文脈に結び付いた前の面の見え方は外れる。答えは 0。
     Replace {
         /// 鎖。
@@ -62,6 +66,23 @@ pub enum Screen {
         /// 新しい裏の面。
         buffer: Box<Resource>,
     },
+}
+
+/// 置いて見せる装置。
+#[derive(Debug)]
+pub struct Opening {
+    /// 持ち主のアダプタ。無ければソフトウェアの描画器を新しい工場の下に置く。
+    pub adapter: Option<Id>,
+    /// 装置。
+    pub device: Device,
+    /// 装置の面を見せるなら、その面。
+    pub face: Option<Face>,
+    /// 直ちの文脈を見せる。
+    pub context: bool,
+    /// 装置を作ったことを記録する (後のモジュールの一覧が見る)。
+    pub mark: bool,
+    /// 装置に作る鎖と裏の面。
+    pub chain: Option<(Box<Chain>, Box<Resource>)>,
 }
 
 /// [`Screen`] の答え。
@@ -78,6 +99,15 @@ pub enum Seen {
     },
     /// 番地か 0。
     Done(u32),
+    /// 見せた装置・直ちの文脈・鎖の番地 (見せなければ 0)。
+    Opened {
+        /// 装置。
+        device: u32,
+        /// 直ちの文脈。
+        context: u32,
+        /// 鎖。
+        chain: u32,
+    },
 }
 
 impl Ask for Screen {
@@ -109,7 +139,7 @@ pub(super) fn window(seen: Seen) -> Result<(bool, [u32; 2]), Halt> {
     match seen {
         Seen::Window { visible, size } => Ok((visible, size)),
         Seen::Missing => Err(Halt::Refused(D3d11CoreCase::ChainWindow.into())),
-        Seen::Done(_) => Err(missing("窓の見え方でない答え")),
+        Seen::Done(_) | Seen::Opened { .. } => Err(missing("窓の見え方でない答え")),
     }
 }
 
