@@ -130,6 +130,13 @@ impl Tier<'_> {
                     // 比較のマスクは作業用の局所変数を通さず、番人の後で XMM へ置く。
                     Operation::Mask(relation) => {
                         self.guard(Shape::Scalar(size), op, operands, before, step);
+                        if !operands.b_known
+                            && !operands.same
+                            && let Some(source) = self.direct(k)
+                            && self.xmm_known.get(source).copied().flatten().is_none()
+                        {
+                            self.set_xmm_fact(source, Some(ScalarFact { size, from_i32: false }));
+                        }
                         return self.mask_low(size, relation, operands, dst);
                     }
                 }
@@ -140,6 +147,16 @@ impl Tier<'_> {
                     && self.xmm_from_i32(half(dst, 0)) && self.direct(k).is_some_and(|source| self.xmm_from_i32(source));
                 if !i32_product {
                     self.guard(Shape::Scalar(size), op, operands, before, step);
+                    // 確かめを抜けた実行では、確かめた二つ目の入力の半分の値は正規化数か 0 (パックと同じ)。
+                    // 確かめは周の中で読むたびに最初の一度だけ出るので、周を繰り返しても使う前に必ず確かめている。
+                    // 値の由来が分かっていないときだけ記す (i32 から作ったと分かっている値の記しを消さない)。
+                    if !operands.b_known
+                        && (matches!(op, Arith::Sqrt) || !operands.same)
+                        && let Some(source) = self.direct(k)
+                        && self.xmm_known.get(source).copied().flatten().is_none()
+                    {
+                        self.set_xmm_fact(source, Some(ScalarFact { size, from_i32: false }));
+                    }
                 }
                 self.op(Instruction::LocalGet(r));
                 self.op(kind(size).to_bits);
