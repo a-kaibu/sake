@@ -45,6 +45,7 @@ static BOOL without_callback, as_array;
 /* ページの旗。resources なら、ひな形は資源の 100 + ページの番号 */
 static DWORD page_flags = 0x89;
 static BOOL resources;
+static DWORD resource_base = 100;
 #endif
 static void *handles[5];
 static int count, step, answer, veto = -1;
@@ -622,7 +623,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
 #ifdef SHEET_VARIANTS
         page[i].flags = page_flags;
         if (resources) {
-            page[i].template_ = (const void *)(DWORD)(100 + i);
+            page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }
 #endif
     }
