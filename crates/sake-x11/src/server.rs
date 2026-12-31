@@ -12,6 +12,7 @@ mod draw;
 mod fail;
 mod id;
 mod image;
+mod line;
 mod input;
 mod property;
 mod query;
