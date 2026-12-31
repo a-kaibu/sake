@@ -16,6 +16,11 @@ pub const CURRENT_PROCESS: Handle = Handle(0xFFFF_FFFF);
 /// 呼んだスレッドの疑似ハンドル。
 pub const CURRENT_THREAD: Handle = Handle(0xFFFF_FFFE);
 
+/// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
+pub const QUERY_ANY: u32 = 0x840;
+/// スレッドの設定を変える権利のどちらか (THREAD_SET_INFORMATION・THREAD_SET_LIMITED_INFORMATION)。
+pub const SET_ANY: u32 = 0x420;
+
 /// ハンドルの持つ権利。求める権利と取り違えないよう別の型にする。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Held(pub u32);

@@ -13,6 +13,7 @@ const WM_CREATE: u32 = 0x0001;
 const WM_DESTROY: u32 = 0x0002;
 const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
+const WM_SETTEXT: u32 = 0x000C;
 const WM_GETTEXT: u32 = 0x000D;
 const WM_GETTEXTLENGTH: u32 = 0x000E;
 const WM_SHOWWINDOW: u32 = 0x0018;
@@ -72,7 +73,7 @@ impl Operation for ComboExProc {
             WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
                 default(hwnd, number, value, pointer)
             }
-            WM_GETTEXT | WM_GETTEXTLENGTH => {
+            WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH => {
                 let edit = held(state.combos, hwnd)?.edit;
                 ask(Request::Call(Function::Send, vec![edit, number, value, pointer]), Next::Defaulted)
             }

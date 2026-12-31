@@ -65,18 +65,18 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         self.narrowed(&mut cpu, sake_cpu::inst::Op::X87(op), mem)?;
         self.next.flags = cpu.regs.flags.with(Masked { mask: Flags::TF, value: old.flags.bits() });
         self.next.set_part(Width::W16, RegRef::Low(Reg::Rax), u64::from(cpu.regs.reg(sake_cpu::Reg::Eax)));
-        self.next.fpu = cpu.fpu;
+        self.vector.of(self.old).fpu = cpu.fpu;
         if replaces_pointers(op) {
-            self.next.fpu_high = High::ZERO;
+            self.vector.of(self.old).fpu_high = High::ZERO;
         } else if !op.control() {
-            self.next.fpu_high.ip = high32(old.rip);
+            self.vector.of(self.old).fpu_high.ip = high32(old.rip);
             // FDP は、隠していない例外を起こした命令だけが書く。待たずに始まった命令の後で待っていれば、この命令が起こした。
             if let Some(mem) = mem
                 && cpu.fpu.pending()
             {
                 let data = offset_of(old, after, mem);
-                self.next.fpu.last_data = low32(data);
-                self.next.fpu_high.data = high32(data);
+                self.vector.of(self.old).fpu.last_data = low32(data);
+                self.vector.of(self.old).fpu_high.data = high32(data);
             }
         }
         Ok(Done::NOTHING)

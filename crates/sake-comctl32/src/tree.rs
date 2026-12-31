@@ -83,6 +83,10 @@ impl Carry<Comctl32> for Call {
                 let args = vec![Arg::Value(hwnd.0), Arg::Block(block)];
                 return call(ctx, "EndPaint", args, keep.then()).map(Carried::Later);
             }
+            Self::ImageSize(list) => {
+                let size = crate::imagelist::shaping::size(ctx, API, list)?;
+                value(size)
+            }
             Self::Invalidate(hwnd) => {
                 let args = vec![Arg::Value(hwnd.0), Arg::Value(0), Arg::Value(0)];
                 return call(ctx, "InvalidateRect", args, keep.then()).map(Carried::Later);

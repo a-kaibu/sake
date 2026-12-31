@@ -75,6 +75,8 @@ pub enum Call {
     },
     /// 木を描く。
     Draw(Box<Canvas>),
+    /// 画像の一覧の画像の大きさ (ImageList_GetIconSize)。答えは下の語が幅、上の語が高さで、無い一覧は 0。
+    ImageSize(u32),
     /// InvalidateRect (窓の全体、地は消さない)。
     Invalidate(Hwnd),
     /// SetFocus。
@@ -168,6 +170,10 @@ pub struct Running {
 pub enum Next {
     /// 窓の様子が届いたら、メッセージを扱う。
     Start(Message),
+    /// 画像の一覧の大きさが届いたら、寸法を直して窓の様子を問う。
+    Listed(Message),
+    /// 窓の様子が届いたら、スクロールバーを合わせて前の一覧を答える。
+    Refit(Hwnd, u32),
     /// 書体を作ったら、親に知らせの形を問う。
     Fonted(Hwnd),
     /// 知らせの形が届いたら、WM_CREATE を終える。

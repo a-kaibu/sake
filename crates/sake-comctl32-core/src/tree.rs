@@ -8,6 +8,7 @@ use sake_num::OrAbsent as _;
 use sake_save::Save;
 
 pub mod flow;
+pub mod images;
 pub mod control;
 pub mod keys;
 pub mod metrics;

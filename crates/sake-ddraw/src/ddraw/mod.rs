@@ -33,7 +33,6 @@ mod refs;
 mod create_face;
 mod unlink;
 pub(crate) mod search;
-mod tables;
 mod surface;
 mod tex;
 mod transfer;
@@ -43,9 +42,7 @@ use sake_user32::desk::Desk;
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
 
-
-
-pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
+pub(crate) use sake_ddraw_core::creation::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
 /// プロセスの DirectDraw の状態: オブジェクトの表。
 #[derive(Debug, Default, Save)]

@@ -18,7 +18,7 @@ use sake_guestmem::region::VecRegion;
 use sake_linux::disk::{Disk, Executable, home};
 use sake_linux::input::Whole;
 use sake_linux::machine::{I386, Machine};
-use sake_linux::run::{Options, Processes, Progress, spaces};
+use sake_linux::run::{Options, Processes, spaces};
 use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
 use sake_scene::{Id, Scene};
@@ -27,17 +27,16 @@ use sake_x11::{Client, Server};
 use sake_dbus::bus::Peer;
 use sake_atspi::Accessibility;
 
-use super::{Press, Screen, after, millis};
+use super::{Press, Screen};
 pub(crate) use ended::Ended;
 use port::Port;
 
 mod accessibility;
+mod advance;
 mod display;
 mod ended;
 mod port;
 
-/// 一つの命令で進める仮想の時刻の上限。
-const PATIENCE: kome::Duration = millis(10_000);
 /// ゲストの利用者。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
@@ -149,57 +148,6 @@ impl<H: Clock + Console + Control, S: Store> Running<'_, H, S> {
         let shown = self.display.pump(self.disk)?;
         let told = self.accessibility.pump(self.disk)?;
         Ok(shown || told)
-    }
-
-    /// ゲストを一度進めて、口を動かす。全てのプロセスが待っていて何も運べなければ真。
-    fn step(&mut self) -> Result<bool, Box<Ended>> {
-        let idle = match self.processes.advance(&mut self.spaces, self.host, &mut no_input(), self.disk, self.options) {
-            Ok(Progress::Ran) => {
-                self.pump()?;
-                false
-            }
-            Ok(Progress::Waiting) => !self.pump()?,
-            Ok(Progress::Over(end)) | Err(end) => return Err(Box::new(Ended::Guest(end))),
-        };
-        self.time = self.host.now();
-        Ok(idle)
-    }
-
-    /// 全てのプロセスが X サーバーの返事を待つまで (`until` があれば、その時刻を過ぎてから) 進める。真偽は落ち着いたか。
-    fn run_until(&mut self, until: Instant) -> Result<bool, Box<Ended>> {
-        let since = self.host.now().max(until);
-        loop {
-            if self.step()? {
-                if self.time >= until {
-                    return Ok(true);
-                }
-                self.host.sleep_until(until);
-                self.time = self.host.now();
-            }
-            if self.time > after(since, PATIENCE) {
-                return Ok(false);
-            }
-        }
-    }
-
-    /// アクセシビリティのバスに登録したアプリの部品の木を読む。真偽は読み終えたか。
-    fn read_tree(&mut self) -> Result<bool, Box<Ended>> {
-        let since = self.host.now();
-        self.accessibility.protocol.read().map_err(|stopped| Box::new(Ended::Accessibility(stopped)))?;
-        while self.accessibility.protocol.busy() {
-            // 呼び出しを運んで、アプリが返事を書くまで進める。
-            self.pump()?;
-            let idle = self.step()?;
-            if idle {
-                let deadline = after(since, PATIENCE);
-                self.host.sleep_until(deadline);
-                self.time = self.host.now();
-            }
-            if self.time > after(since, PATIENCE) {
-                return Ok(false);
-            }
-        }
-        Ok(true)
     }
 }
 

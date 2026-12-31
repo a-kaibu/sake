@@ -32,8 +32,6 @@ use sake::win::error::WinError;
 use super::{Hwnd, User};
 use crate::inherited::Inherited;
 use sake_user32_core::stray::Handles;
-/// 様式 (WS_POPUP・WS_DISABLED・WS_CLIPSIBLINGS)。
-const STYLE: u32 = 0x8C00_0000;
 /// WM_IME_CONTROL。
 const WM_IME_CONTROL: u32 = 0x0283;
 /// WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW。
@@ -173,15 +171,6 @@ pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
     Ok(true)
 }
 
-/// GetWindowLongW の答え。
-///
-/// # 契約
-/// - 拒む: GWL_STYLE の他なら `Unsupported` (Windows で測っていない)
-/// - 後: 様式 @test(sake::guests immwnd::the_default_host_matches_windows)
-pub(super) fn long(index: u32) -> Result<Reply, End> {
-    if index == super::longs::GWL_STYLE { Ok(Reply::Return(STYLE)) } else { Err(unsupported(API, User32Case::ImeWindowOtherUse)) }
-}
-
 /// SendMessageA と SendMessageW が、呼んだスレッドの既定の IME のウィンドウへ送ったときの答え。
 ///
 /// # 契約
@@ -204,7 +193,7 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (Mess
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     let known = Known { ime: &user.ime_windows, inherited: &user.inherited };
-    sake_user32_core::stray::absent(&known, Hwnd(hwnd)).map_err(|case| unsupported(if case == User32Case::ComboListWindow { "ComboLBox" } else { API }, case))
+    sake_user32_core::stray::absent(&known, Hwnd(hwnd)).map_err(desk::refused_as)
 }
 
 /// 表に無いハンドルのうち、本当のウィンドウである番号を知る状態。

@@ -27,6 +27,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod adjtime;
 pub mod advice;
 pub mod affinity;
 pub mod clone;
@@ -64,6 +65,7 @@ pub mod stat;
 pub mod status;
 pub mod system;
 pub mod time;
+pub mod tty;
 pub mod timer;
 pub mod volume;
 pub mod waiting;

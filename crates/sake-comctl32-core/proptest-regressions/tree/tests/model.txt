@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 699fbf9af082bbc0729ffa9dc0f259393a056479eff4b9980e8806296dc9640d # shrinks to calls = [Insert(0, 0), Insert(0, 0)], height = 1, lines = true, focused = false, show_selection = false
 cc fe8b5f7506f797982e08f35e7987f645eb8d166dba657263add08b08eb568b3f # shrinks to calls = [], pick = 0, x = 0, y = 100
+cc 2eadada7235bcbc1155ee878af4248114ac3c782dfb3b6e46dedfbfd1fbaadbe # shrinks to calls = [Insert(0, 0), Insert(0, 0), Insert(0, 0)], pick = 0, x = 183, y = 0

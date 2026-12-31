@@ -53,7 +53,7 @@ use sake::win::{Reply, state};
 pub static APIS: [Api; 8] = [
     row!(User32, "EnumWindows", enum_windows),
     row!(User32, "EnumThreadWindows", enum_thread_windows),
-    row!(User32, "FindWindowA", narrow pure(finding) findwindow::find_window::<false>, crate::frame::FirstUse::CALLED),
+    row!(User32, "FindWindowA", pure(finding) findwindow::find_window::<false>, crate::frame::FirstUse::CALLED),
     row!(User32, "FindWindowW", pure(finding) findwindow::find_window::<true>),
     row!(User32, "FindWindowExA", narrow pure(finding) findwindow::find_window_ex::<false>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "FindWindowExW", narrow pure(finding) findwindow::find_window_ex::<true>, crate::frame::FirstUse::UNMEASURED),

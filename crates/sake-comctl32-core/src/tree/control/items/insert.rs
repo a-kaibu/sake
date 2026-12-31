@@ -7,7 +7,7 @@ use super::super::super::flow::Flow;
 use super::super::super::wire::{Item, MASK_CHILDREN, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE, MASK_STATE, MASK_TEXT, TEXT_CALLBACK};
 use super::super::super::{After as Spot, Content, ItemId, Text};
 use super::super::{After, Call, Message, Next, Running, Stepped, View, held, messages, refused, va};
-use super::{ROOT, FIRST, LAST, SORTED, PADDING, TEXT_LIMIT, words};
+use super::{ROOT, FIRST, LAST, SORTED, PADDING, TEXT_LIMIT, picture_number, words};
 use crate::cases::Comctl32Case;
 
 /// 足しかけの項目。
@@ -47,7 +47,7 @@ pub(super) fn read_insert(mut state: View<'_>, message: Message) -> Stepped {
     let Some(children) = messages::declared(if has(MASK_CHILDREN) { item.children } else { 0 }) else {
         return refused(Comctl32Case::TreeItem);
     };
-    if image < 0 || selected_image < 0 {
+    if picture_number(image).is_none() || picture_number(selected_image).is_none() {
         return refused(Comctl32Case::TreeItem);
     }
     let param = if has(MASK_PARAM) { item.param } else { 0 };

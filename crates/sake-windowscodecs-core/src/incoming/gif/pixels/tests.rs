@@ -72,7 +72,11 @@ fn the_order_matches_windows() {
 fn failures_and_cut_files_stop() {
     let (mut blocks, step) = Blocks::new(Start { data: 0, from: 0, window: Vec::new(), position: 1 });
     assert!(matches!(step, Step::Ask(_)));
-    assert_eq!(blocks.step(&Answer { result: INJECTED, value: 0, bytes: Vec::new() }), Step::Unmeasured);
+    let failed = Answer { result: INJECTED, value: 0, bytes: Vec::new() };
+    assert_eq!(blocks.step(&failed), Step::Unmeasured);
+    // 何も読まないうちの読みの失敗は、移動の失敗と分ける。
+    let (mut blocks, _) = Blocks::new(Start { data: 0, from: 0, window: Vec::new(), position: 0 });
+    assert_eq!(blocks.step(&failed), Step::Failed);
     let data = [3, 1, 2];
     let mut fake = Fake::new(&data);
     let (blocks, step) = Blocks::new(Start { data: 0, from: 0, window: Vec::new(), position: 1 });
@@ -91,7 +95,7 @@ proptest! {
         match pulled(&mut fake, blocks, step) {
             Step::Done(gathered) => prop_assert!(data.starts_with(&gathered)),
             Step::Unmeasured => {}
-            end @ Step::Ask(_) => prop_assert!(false, "{end:?}"),
+            end @ (Step::Ask(_) | Step::Failed) => prop_assert!(false, "{end:?}"),
         }
     }
 }
