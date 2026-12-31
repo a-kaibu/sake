@@ -44,7 +44,7 @@ fn started(name: &str, program: &[u8], folders: &[&[u8]], held: &[Placing<'_>]) 
 
 /// `name` を、束に記録の nib を置いて動かした終わり方と出力。
 fn loaded(name: &str) -> (End, String) {
-    let nib = record::recorded().bytes();
+    let nib = record::read(include_str!("../../../sake-nib/testdata/appkit-nib.nib.txt")).bytes();
     started(name, b"/private/tmp/a", &[], &[Placing { path: b"/private/tmp/appkit-nib.nib", bytes: &nib }])
 }
 
