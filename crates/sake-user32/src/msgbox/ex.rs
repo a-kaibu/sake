@@ -123,7 +123,7 @@ fn bytes(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, instance: u32, source:
         Source::Text(at) => read(ctx, encoding, at).map(Some),
         Source::Resource(id) => {
             if instance == 0 {
-                return Err(unsupported(API, User32Case::MessageBoxResourceWithoutModule));
+                return Err(unsupported(API, User32Case::NotImageHandle));
             }
             let api = match encoding {
                 Encoding::Ansi => StringApi::Ansi,
