@@ -1,58 +1,18 @@
 //! ビューポートの背景の深度面: SetBackgroundDepth・2、GetBackgroundDepth・2 と、深度の消去への写し (guest/d3d6part.golden)。
 
-pub(crate) use sake_ddraw_core::scene::Backdrop;
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_raster::geom::Point;
 use sake_raster::surface::blit::{self, Source, Transfer};
 use sake_raster::surface::plane::Rect;
 
-use super::view::viewport_mut;
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, surface};
+use crate::ddraw::api::surface;
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::SurfaceVersion;
-use crate::ddraw::refs::{core_of, drop_ref, retain, surface_face};
+use crate::ddraw::refs::core_of;
 use crate::ddraw::transfer::{read_surface_band, write_band};
-
-/// 背景の深度面を `face` にして、前に覚えたインターフェイスの参照を一つ手放す。
-fn replace(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, face: Option<u32>) -> Result<Reply, End> {
-    let viewport = viewport_mut(ctx.dll_mut(), api, this)?;
-    let before = viewport.depth;
-    viewport.depth = face.map(|face| Backdrop { face });
-    if let Some(Backdrop { face }) = before
-        && ctx.dll().objects.contains_key(&face)
-    {
-        drop_ref(ctx, face)?;
-    }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// IDirect3DViewport2・3::SetBackgroundDepth。
-pub(in crate::ddraw) fn set_background_depth(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::SetBackgroundDepth";
-    if given.0 != 0 {
-        surface(ctx.dll(), API, core_of(ctx.dll(), given.0))?;
-    }
-    replace(ctx, API, this.0, (given.0 != 0).then_some(given.0))
-}
-
-/// IDirect3DViewport3::SetBackgroundDepth2。
-pub(in crate::ddraw) fn set_background_depth2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given): (ComObject, ComObject)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DViewport3::SetBackgroundDepth2";
-    let face = if given.0 == 0 {
-        None
-    } else {
-        let face = surface_face(ctx, API, core_of(ctx.dll(), given.0), SurfaceVersion::First)?;
-        retain(ctx, API, face)?;
-        Some(face)
-    };
-    replace(ctx, API, this.0, face)
-}
 
 /// 深度の面 `target` の、ビューポートの範囲 `view` に、背景の深度面 `face` の全体を引き伸ばして写す。`areas` の外は変えない
 /// (guest/d3d6part.golden の part)。
