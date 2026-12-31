@@ -126,31 +126,3 @@ fn a_failed_fixture_never_runs_a_guest() {
     assert_eq!(fixture.with_loaded(|| Err("bad font".to_owned()), |_| Ok(1)), Err("bad font".to_owned()));
     assert_eq!(fixture.with_loaded(|| Ok(vec![]), |_| Ok(1)), Err("bad font".to_owned()));
 }
-
-#[test]
-fn measured_font_fixture_owner_abba() {
-    // 両方とも同じ、検めたフォントを受け取る。計時の前に一度だけ読む。
-    let expected = sake_testkit::machine_fonts().unwrap();
-    assert_eq!(expected.len(), 11);
-    let bytes: usize = expected.iter().map(|(_, bytes)| bytes.len()).sum();
-    assert_eq!(bytes, 20_669_376);
-    let compare = |fonts: &[sake::run::MachineFont<'_>]| -> Result<(), String> {
-        assert_eq!(fonts.len(), expected.len());
-        for (font, (name, bytes)) in fonts.iter().zip(&expected) {
-            assert!(font.name == *name && font.bytes == bytes.as_slice());
-        }
-        Ok(())
-    };
-    for shared in [false, true, true, false] {
-        let began = std::time::Instant::now();
-        let owner = MachineFonts::default();
-        for _ in 0..8 {
-            let result = if shared { owner.with(compare) } else { super::machine_fonts::with_machine_fonts(compare) };
-            assert_eq!(result, Ok(()));
-        }
-        drop(owner);
-        let elapsed = began.elapsed();
-        let loads = if shared { 1usize } else { 8 };
-        println!("font-fixture shared={shared} reads={} bytes={} elapsed_us={}", expected.len().checked_mul(loads).unwrap(), bytes.checked_mul(loads).unwrap(), elapsed.as_micros());
-    }
-}

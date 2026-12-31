@@ -37,8 +37,3 @@ path = "junit.xml"
 [profile.mutants]
 slow-timeout = { period = "10s", terminate-after = 3 }
 fail-fast = true
-
-# 一度だけ、フォントの試験の計測値を出す。
-[[profile.ci.overrides]]
-filter = 'binary_id(=sake::guests) & test(=listed::measured_font_fixture_owner_abba)'
-success-output = "immediate"
