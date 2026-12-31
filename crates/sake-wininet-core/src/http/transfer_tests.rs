@@ -59,7 +59,7 @@ impl World {
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
     fn open(&mut self) -> Option<(u32, u32)> {
         let session = self.handles.insert(Entry { parent: 0, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }).ok()?;
-        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new() };
+        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new(), owned: false };
         let connection = self.handles.insert(Entry { parent: session, timeouts: Timeouts::default(), context: 0, node }).ok()?;
         Some((session, connection))
     }

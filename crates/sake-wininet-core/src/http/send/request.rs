@@ -69,7 +69,8 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         Some(_) => return Ok(Err(WinError::code::<12018>())),
     };
     let (session, origin) = match state.wire.handles.get(connection) {
-        Some(Entry { parent, node: Node::Connect { host, port, user, password }, .. }) if user.is_empty() && password.is_empty() => (*parent, Server { host: host.clone(), port: *port }),
+        // InternetOpenUrl の URL の利用者と合言葉は、401 が返るまで送らない (401 は下で断る)
+        Some(Entry { parent, node: Node::Connect { host, port, user, password, owned }, .. }) if *owned || (user.is_empty() && password.is_empty()) => (*parent, Server { host: host.clone(), port: *port }),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let agent = match state.wire.handles.get(session) {
@@ -120,15 +121,15 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
 /// # 契約
 /// - 拒む: キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
-pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
+pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number), strings: Kind) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
         Err(error) => return Ok(Some(error)),
     };
     if headers.get() != 0 && headers_length.0 != 0 {
         let lines = match headers_length.0 {
-            UNTERMINATED => read(&mut state.wire.guest, headers, Kind::Ansi)?.absent_default(Absent::Omitted),
-            count => read_counted(&mut state.wire.guest, headers, sake_num::host_len(count), Kind::Ansi)?,
+            UNTERMINATED => read(&mut state.wire.guest, headers, strings)?.absent_default(Absent::Omitted),
+            count => read_counted(&mut state.wire.guest, headers, sake_num::host_len(count), strings)?,
         };
         add_lines(&mut plan.headers, &lines, ADD_IF_NEW).map_err(|_| case(WininetCase::UnmeasuredSend))?;
     }

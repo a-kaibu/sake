@@ -30,6 +30,7 @@ use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::status::{self, Report};
 use sake_linux_core::schedule::{self, Exit};
 use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::ioprio::IoPriority;
 use crate::stack::Identity;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::Input;
@@ -142,8 +143,10 @@ pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>
         if let Err(failure) = between(host, input, disk, &progress) {
             break broken(failure);
         }
-        if let Progress::Over(end) = progress {
-            break end;
+        match progress {
+            Progress::Over(end) => break end,
+            Progress::Dozing(until) => host.sleep_until(until),
+            Progress::Ran | Progress::Waiting => {}
         }
     };
     Outcome { end, steps: processes.steps(), peak_guest_bytes: spaces.peak_bytes() }
@@ -217,8 +220,8 @@ const fn outer(first: Identity) -> Member {
 fn outsiders(first: Identity) -> [Holder; 2] {
     let parent = outer(first);
     [
-        Holder { process: 1, group: 1, user: 0, niceness: Niceness::default() },
-        Holder { process: parent.process, group: parent.group, user: first.user, niceness: Niceness::default() },
+        Holder { process: 1, group: 1, user: 0, niceness: Niceness::default(), io: IoPriority::default() },
+        Holder { process: parent.process, group: parent.group, user: first.user, niceness: Niceness::default(), io: IoPriority::default() },
     ]
 }
 

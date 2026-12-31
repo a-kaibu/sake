@@ -52,7 +52,7 @@ fn the_order_matches_windows() {
             let right = match (&end, kind) {
                 (Step::Known, "c") => animation.frames() == index,
                 (Step::Known, "g") | (Step::Missing, "m") | (Step::Ready(_), "p") => true,
-                (Step::Ask(_) | Step::Known | Step::Missing | Step::Short | Step::Ready(_) | Step::Unmeasured, _) => false,
+                (Step::Ask(_) | Step::Known | Step::Missing | Step::Short | Step::Ready(_) | Step::Blank | Step::Unmeasured, _) => false,
             };
             if trace != expected || !right {
                 wrong.push(format!("{title} {at} {kind}{index} {end:.40?}\n  実機 {expected}\n  sake {trace}"));
@@ -90,6 +90,30 @@ fn partial_copies_of_a_large_picture_stop() {
     assert!(matches!(answered(&mut fake, &mut animation, step).1, Step::Ready(_)));
     assert_eq!(animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 1 }), Step::Unmeasured);
     assert_eq!(animation.answered(&crate::incoming::Answer::default()), Step::Unmeasured);
+    // 一つの窓に収まらないかもしれない絵の読みの失敗も測っていない。
+    let Step::Ask(_) = animation.copy(Target { index: 0, height: 200 }, Rows { top: 0, bottom: 200 }) else { panic!("読まない") };
+    assert!(matches!(animation.answered(&crate::incoming::Answer::default()), Step::Ask(_)));
+    assert_eq!(animation.answered(&crate::incoming::Answer { result: 0x8004_1234, ..crate::incoming::Answer::default() }), Step::Unmeasured);
+}
+
+/// 画素の読みの失敗は 0 の行になり、下へ進む写しは読まず、上の行の写しは読み直す (guest/wicstgiff.golden)。
+#[test]
+fn a_failed_pixel_read_leaves_zeros() {
+    let failed = crate::incoming::Answer { result: 0x8004_1234, ..crate::incoming::Answer::default() };
+    let two = file((5, 4), &PALETTE, &[comment(), image(5, 4, 0, &[])]);
+    let mut fake = Fake::new(&two);
+    let mut animation = Animation::new(created(&mut fake));
+    let all = Target { index: 0, height: 4 };
+    let top = Rows { top: 0, bottom: 1 };
+    let step = animation.copy(all, Rows { top: 0, bottom: 4 });
+    assert!(matches!(answered(&mut fake, &mut animation, step).1, Step::Ready(_)));
+    // 上の行へ戻る写しは、画素の始まりへ移ってから読む。
+    let Step::Ask(go) = animation.copy(all, top) else { panic!("読み直さない") };
+    assert!(matches!(animation.answered(&fake.answer(&go)), Step::Ask(_)));
+    assert_eq!(animation.answered(&failed), Step::Blank);
+    assert_eq!(animation.copy(all, Rows { top: 3, bottom: 4 }), Step::Blank);
+    assert_eq!(animation.count(), Step::Unmeasured);
+    assert!(matches!(animation.copy(all, top), Step::Ask(crate::incoming::Ask::Read { .. })));
 }
 
 proptest! {

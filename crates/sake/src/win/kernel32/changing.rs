@@ -3,13 +3,11 @@
 use sake_winapi::step::Halt;
 use sake_winfiles::changing::Changing;
 
-use crate::host::{Change, Create, FoldedPath, HostPath, OpenHow, StorageError};
-use crate::svc::files::Files;
+use crate::host::{Change, FoldedPath, HostPath, StorageError};
 use crate::svc::watches::Kinds;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::mapping::shell::follow_move;
-use crate::win::kernel32::stat::file_time;
 use crate::win::kernel32::{Kernel32, notify};
 use crate::win::step::stopped;
 
@@ -20,26 +18,12 @@ pub fn changing<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Changing 
 }
 
 impl Changing for Ctx<'_, '_, Kernel32> {
-    fn table(&mut self) -> &mut Files {
-        &mut self.parts().1.files
-    }
-
     fn elevated(&self) -> bool {
         self.core().start.elevated
     }
 
-    fn clock(&mut self) -> u64 {
-        file_time(self)
-    }
-
     fn apply(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         self.env().host.change(path, change)
-    }
-
-    fn stored_length(&mut self, path: &HostPath) -> Result<u64, StorageError> {
-        let opened = self.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false })?;
-        self.env().host.close(opened.file);
-        Ok(opened.len)
     }
 
     fn created(&mut self, path: &FoldedPath, kind: Kind) -> Result<(), Halt> {

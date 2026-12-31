@@ -17,7 +17,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::text::Wide;
 use sake::win::abi::{self, Guest};
-use sake::win::api::{Dll, TRUE, unsupported};
+use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -145,19 +145,11 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
     }
 }
 
-/// GetWindowLongA (GWL_WNDPROC) の答える、ウィンドウ `hwnd` の手続き。
+/// `hwnd` の手続きが user32 の Edit のものの、一行でコンボボックスの中でない Edit か (GWL_WNDPROC が user32 の入口になる)。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウは内部の不変条件の違反
-/// - 後: 手続きを替えていない一行の Edit なら EditProcA の入口、他は今の手続き @test(sake::guests editchild::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<u32, End>)]
-pub(crate) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<u32, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("手続きを問うウィンドウが無い"))?;
-    let proc = window.proc_addr;
-    let edit = matches!(ctx.dll().roles.of(hwnd), Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
-    if edit && super::own_control(ctx.dll(), hwnd).is_some() {
-        return super::super::needs::api_gate(ctx, Dll::Sakeuser32, "EditProcA");
-    }
-    Ok(proc)
+/// - 後: 上の通りなら真 @test(sake::guests dialog::the_default_host_matches_windows)
+pub(crate) fn own_edit(user: &User, hwnd: Hwnd) -> bool {
+    let edit = matches!(user.roles.of(hwnd), Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
+    edit && super::own_control(user, hwnd).is_some()
 }

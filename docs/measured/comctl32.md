@@ -154,6 +154,9 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 帯を足すときと WM_SIZE で、帯の順に RBN_CHILDSIZE を送り、親が返した rcChild に子を置く。版 6 は二行目より後の行を始める帯の RBN_AUTOBREAK を先に送る。
 - 窓の高さが行の高さと枠に合わなければ直し、行の高さが変われば RBN_HEIGHTCHANGE を送って、もう一度 RBN_CHILDSIZE を送る。版 5.82 では MoveWindow にクライアントの高さを渡すと 4 足りないので、幅を替えるたびに直す。
 - RB_GETBANDINFOW の cx は渡した値のままで、帯を広げても変わらない。
+- 親が帯でない子 (guest/rebar.golden の foreign) は SetParent で帯へ付け替える。子の手続きは WM_SHOWWINDOW (0)、WM_WINDOWPOSCHANGING、WM_CHILDACTIVATE、画面の上で動けば WM_WINDOWPOSCHANGED、WM_SHOWWINDOW (1) を受ける。親が隠れていれば描き直しはしない。
+- 子を置くのは SWP_NOZORDER の SetWindowPos で、子は WM_CHILDACTIVATE を受ける (大きさも位置も変わらなくても)。
+- ツールバーの知らせ (WM_NOTIFY と WM_COMMAND) の行き先は、付け替えた後も作成の時の親のまま (CI の Windows でボタンを押して確かめた)。
 
 ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND と WM_PAINT の wParam の DC):
 

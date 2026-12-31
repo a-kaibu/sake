@@ -26,6 +26,7 @@ sake_core::cases! {
         UnmeasuredUrl = "測っていない形の URL",
         UnmeasuredOpen = "測っていないハンドルの開き方",
         UnmeasuredSend = "測っていない形の HTTP の送受信",
+        FileTransferUrl = "InternetOpenUrl の ftp: と file:",
         UnmeasuredResponse = "測っていない形の HTTP の返事",
         CachedResponse = "キャッシュから返る要求",
         Cookies = "Cookie を覚える返事",

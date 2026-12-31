@@ -1,7 +1,7 @@
 //! 分岐、戻り先、システムの命令。
 
 use sake_arm64::exec::{LINE, fixed};
-use sake_arm64::fp::Status;
+use sake_arm64::fp::{Control, Status};
 use sake_arm64::inst::{Branch, JumpKind, MemSize, System, SystemRegister, WritableRegister};
 use sake_arm64::{Gpr, Index, Size};
 use crate::ir::{Bin, Value};
@@ -75,7 +75,12 @@ impl ArmExec<'_> {
                         self.now.status = self.b.bin_c(Bin::And, value, Status::from_register(u64::MAX).register());
                         self.settled.steady = false;
                     }
-                    WritableRegister::FloatControl => return None,
+                    WritableRegister::FloatControl => {
+                        self.now.control = self.b.bin_c(Bin::And, value, Control::from_register(u64::MAX).register());
+                        // 後の浮動小数点の命令は、書いた値を確かめ直す。
+                        self.settled.plain = false;
+                        self.settled.steady = false;
+                    }
                 }
             }
             System::DataCache { op: _, rt } => {

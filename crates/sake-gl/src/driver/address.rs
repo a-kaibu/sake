@@ -7,7 +7,8 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::calls::Wgl;
 use crate::context::Context;
-use crate::query::GlString;
+use crate::error::GlError;
+use crate::query::{DRIVER_EXTENSIONS, GlString};
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,49 @@ pub struct TextAddress(pub GlString);
 
 impl Ask for TextAddress {
     type Reply = Va;
+}
+
+/// 拡張の名前の一つの、ゲストから見える番地を殻に尋ねる頼み ([`DRIVER_EXTENSIONS`] の番号)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExtensionAddress(pub u32);
+
+impl Ask for ExtensionAddress {
+    type Reply = Va;
+}
+
+/// GL_EXTENSIONS。
+const EXTENSIONS: u32 = 0x1f03;
+
+/// glGetStringi。誤りと、文脈の無いときは NULL。
+#[derive(Debug)]
+pub struct GetStringi;
+
+impl Operation for GetStringi {
+    type Args = (GlEnum, GlEnum);
+    type State<'a> = Wgl<'a>;
+    type Ask = ExtensionAddress;
+    type Next = ();
+
+    fn start(state: Wgl<'_>, (GlEnum(name), GlEnum(index)): (GlEnum, GlEnum)) -> Result<Step<ExtensionAddress, ()>, Halt> {
+        let known = state.driver.current_state(state.thread).and_then(|(context, _)| {
+            let asked = context.outside().and_then(|()| {
+                if name != EXTENSIONS {
+                    return Err(GlError::InvalidEnum);
+                }
+                let count = DRIVER_EXTENSIONS.split(' ').count();
+                (usize::try_from(index).is_ok_and(|index| index < count)).then_some(index).ok_or(GlError::InvalidValue)
+            });
+            context.noted(asked)
+        });
+        Ok(match known {
+            Some(index) => Step::Ask(ExtensionAddress(index), ()),
+            None => Step::Done(Answer::new(0)),
+        })
+    }
+
+    fn resume(_state: Wgl<'_>, (): (), at: Va) -> Result<Step<ExtensionAddress, ()>, Halt> {
+        Ok(Step::Done(Answer::new(at.get())))
+    }
 }
 
 /// 名前を引いて、見つからなければ ERROR_PROC_NOT_FOUND。

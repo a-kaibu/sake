@@ -122,6 +122,7 @@ impl Context {
             0x883d => one(word(groups.color.modern.alpha.word())),
             0xbf0 => one(word(groups.color.logic.word())),
             0x84e8 => one(word(MOST_SIDE)),
+            0x821d => one(count(DRIVER_EXTENSIONS.split(' ').count())),
             0x8b8d => one(word(self.program)),
             0x8ca6 => one(word(self.framebuffers.bound(Way::Draw))),
             0x8caa => one(word(self.framebuffers.bound(Way::Read))),

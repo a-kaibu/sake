@@ -4,7 +4,7 @@ use core::iter::FilterMap;
 use core::ops::Range;
 use alloc::format;
 use alloc::string::String;
-use sake_arm64::fp::Status;
+use sake_arm64::fp::{Control, Status};
 use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_num::{Absent, OrAbsent as _};
 use crate::ir::vector::Datum;
@@ -112,7 +112,7 @@ impl Input {
 ///
 /// # 契約
 /// - 拒む: `value` が種類の合う値を返さないか、印の大きさが知らない値なら `None`
-/// - 後: X・SP・NZCV・`TPIDR_EL0`・排他の印・FPSR・V が `value` の値で、他は `cpu` のままの状態 @test(arm64_states_round_trip_through_their_words)
+/// - 後: X・SP・NZCV・`TPIDR_EL0`・排他の印・FPSR・FPCR・V が `value` の値で、他は `cpu` のままの状態 @test(arm64_states_round_trip_through_their_words)
 pub fn with_values<F: Fn(Input) -> Option<Datum<u64>>>(cpu: &Cpu, value: F) -> Option<Cpu> {
     let word = |input| match value(input)? {
         Datum::Word(word) => Some(word),
@@ -132,6 +132,7 @@ pub fn with_values<F: Fn(Input) -> Option<Datum<u64>>>(cpu: &Cpu, value: F) -> O
     next.nzcv = Nzcv::from_register(word(Input::Nzcv)?);
     next.tpidr = word(Input::Tpidr)?;
     next.status = Status::from_register(word(Input::FloatStatus)?);
+    next.control = Control::from_register(word(Input::FloatControl)?);
     let addr = word(Input::HeldAddr)?;
     next.reservation = match word(Input::HeldBytes)? {
         0 => None,

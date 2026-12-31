@@ -10,7 +10,7 @@ use sake::win::args::{Coord, GlBits, GlEnum};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gl::driver::address::{GetProcAddress, ProcAddress, TextAddress};
+use sake_gl::driver::address::{ExtensionAddress, GetProcAddress, ProcAddress, TextAddress};
 use sake_gl::extension::Extension;
 use sake_gl::frame::blit::{Blit, Corners};
 use sake_gl::order::Order;
@@ -54,6 +54,16 @@ impl Carry<Opengl32> for TextAddress {
 
     fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
         Err(state("文字列の番地を尋ねる頼みは、その場で済む"))
+    }
+}
+
+impl Carry<Opengl32> for ExtensionAddress {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
+        Ok(Carried::Now(needs::extension_address(ctx, self.0)?, keep))
+    }
+
+    fn received(_arrived: Arrived<'_>) -> Result<Self::Reply, End> {
+        Err(state("拡張の名前の番地を尋ねる頼みは、その場で済む"))
     }
 }
 

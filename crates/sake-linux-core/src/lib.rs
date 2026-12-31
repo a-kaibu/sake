@@ -27,6 +27,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod adjtime;
 pub mod advice;
 pub mod affinity;
 pub mod clone;
@@ -42,6 +43,7 @@ pub mod groups;
 pub mod inode;
 pub mod interface;
 pub mod ioctl;
+pub mod ioprio;
 pub mod jobcontrol;
 pub mod net;
 pub mod limits;
