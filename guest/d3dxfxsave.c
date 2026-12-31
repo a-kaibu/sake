@@ -16,29 +16,28 @@ typedef HRESULT(WINAPI *PASS)(void *, UINT);
 typedef HRESULT(WINAPI *PLAIN)(void *);
 typedef HRESULT(WINAPI *OBJECT)(void *, const char *, void *);
 
-static const char NONE[] = "technique t { pass p { ZEnable = true; } }\n";
-
-static const char FIXED[] =
-    "texture tex; texture tex2; float4x4 world = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}; float4 color = {0.25,0.5,0.75,1};\n"
-    "technique t {\n"
-    "  pass p0 { ZEnable = true; FillMode = 2; FogStart = 1.5; ClipPlaneEnable = 1; ColorOp[0] = Modulate; TexCoordIndex[3] = 1;\n"
-    "    Sampler[1] = sampler_state { Texture = <tex>; MinFilter = Linear; }; Texture[4] = <tex2>;\n"
-    "    WorldTransform[0] = <world>; ViewTransform = <world>; TextureTransform[2] = <world>; MaterialDiffuse = <color>;\n"
-    "    LightType[1] = Directional; LightEnable[1] = true; FVF = XYZ; PatchSegments = 1.5; }\n"
-    "  pass p1 { ZWriteEnable = false; ColorArg2[1] = Diffuse; AddressU[2] = Clamp; LightDiffuse[2] = <color>; } }\n";
-
-static const char SHADERS[] =
-    "float4 a : register(c10) = {1,2,3,4}; float4 k[3]; int n = 2; bool flag = true; texture tex;\n"
+#define PS(body) "float4 c; int n = 2; bool b = true; float4 ps() : COLOR { float4 o = c; " body " return o; }\n"
+#define ONE(states) "technique t { pass p { " states " } }\n"
+#define LOOPS "[loop] for (int i = 0; i < n; i++) o += c; [branch] if (b) o *= 2;"
+static const char PS20[] = PS("") ONE("PixelShader = compile ps_2_0 ps();");
+static const char PS30[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps();");
+static const char PS_F[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps(); PixelShaderConstantF[8] = <c>;");
+static const char PS_B[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps(); PixelShaderConstantB[5] = <b>;");
+static const char PS_AFTER[] = PS(LOOPS) ONE("PixelShaderConstantF[8] = <c>; PixelShader = compile ps_3_0 ps();");
+static const char VS30[] = "float4 a : register(c10); int n = 2; bool b = true; float s = 2;\n"
+    "float4 vs(float4 p : POSITION) : POSITION { float4 o = p + a + s * 3; [loop] for (int i = 0; i < n; i++) o += a;\n"
+    "  [branch] if (b) o *= 2; return o; }\n" ONE("VertexShader = compile vs_3_0 vs();");
+static const char ONLY_STATES[] = "float4 c = {1,2,3,4}; int n = 2; bool b = true;\n"
+    ONE("VertexShaderConstantF[8] = <c>; PixelShaderConstantI[2] = <n>; PixelShaderConstantB[3] = <b>;");
+static const char SAMPLED[] = ONE("MinFilter[3] = Linear;");
+static const char STAGED[] = ONE("ColorOp[2] = Modulate;");
+static const char TEXTURED[] = "texture tex;\n" ONE("Texture[3] = <tex>;");
+static const char SAMPLERS[] = "texture tex; texture tex2;\n"
     "sampler s2 : register(s2) = sampler_state { Texture = <tex>; MinFilter = Linear; };\n"
-    "sampler sv = sampler_state { Texture = <tex>; };\n"
-    "float4 vs(float4 p : POSITION) : POSITION { float4 o = p + a + k[2]; [loop] for (int i = 0; i < n; i++) o += a;\n"
-    "  if (flag) o += tex2Dlod(sv, p); return o; }\n"
-    "float4 ps(float2 t : TEXCOORD0) : COLOR { float4 c = tex2D(s2, t) + k[1]; if (flag) c *= 2; return c; }\n"
-    "technique t { pass p0 { VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps();\n"
-    "  VertexShaderConstantF[30] = <a>; PixelShaderConstantB[5] = <flag>; PixelShaderConstantI[3] = <n>; } }\n";
-
-static const char PIXEL_ONLY[] = "float4 c; float4 ps() : COLOR { return c; }\n"
-    "technique t { pass p { PixelShader = compile ps_2_0 ps(); } }\n";
+    "sampler sv = sampler_state { Texture = <tex2>; MinFilter = Linear; };\n"
+    "float4 vs(float4 p : POSITION) : POSITION { return p + tex2Dlod(sv, p); }\n"
+    "float4 ps(float2 t : TEXCOORD0) : COLOR { return tex2D(s2, t); }\n"
+    ONE("VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps();");
 
 static const DWORD VERTEX_CODE[] = {0xfffe0101, 0x0000001f, 0x80000000, 0x900f0000, 0x00000001, 0xc00f0000, 0x90e40000, 0x0000ffff};
 static const DWORD PIXEL_CODE[] = {0xffff0200, 0x02000001, 0x800f0800, 0xa0e40000, 0x0000ffff};
@@ -130,77 +129,45 @@ static void passes(void *effect, UINT count) {
     }
 }
 
-/* フラグ `flags` の Begin と End の間に全ての値を書き換え、次に全てのパスを通す。 */
-static void restored(DWORD bytes, DWORD flags) {
+static void *created_effect(DWORD bytes) {
     void *effect = NULL, *errors = NULL;
-    UINT count = 0;
-    line("flags", flags);
-    give_all(0);
-    outside(0);
-    line("create", D3DXCreateEffect(dev, effect_data, bytes, NULL, NULL, 0, NULL, &effect, &errors));
-    if (effect == NULL) {
-        return;
+    D3DXCreateEffect(dev, effect_data, bytes, NULL, NULL, 0, NULL, &effect, &errors);
+    if (effect != NULL) {
+        SLOT(OBJECT, effect, 52)(effect, "tex", textures[0]);
+        SLOT(OBJECT, effect, 52)(effect, "tex2", textures[1]);
     }
-    SLOT(OBJECT, effect, 52)(effect, "tex", textures[0]);
-    SLOT(OBJECT, effect, 52)(effect, "tex2", textures[1]);
-    refs("made");
-    line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, flags));
-    refs("begun");
-    give_all(1);
-    outside(1);
-    line("End", SLOT(PLAIN, effect, 67)(effect));
-    same_as("untouched", values[0], values[1]);
-    outside_after("untouched.outside");
-    give_all(0);
-    outside(0);
-    line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, flags));
-    passes(effect, count);
-    line("End", SLOT(PLAIN, effect, 67)(effect));
-    same_as("passed", values[0], values[1]);
-    outside_after("passed.outside");
-    refs("ended");
-    line("Release", SLOT(CALL0, effect, D3D9_RELEASE)(effect));
-    refs("released");
+    return effect;
 }
 
-/* 一度目の Begin が状態を保存しないときと、二度目で変えるとき。 */
-static void changed_flags(DWORD bytes, DWORD first, DWORD second) {
-    void *effect = NULL, *errors = NULL;
+/* Begin と End の一回。`run` はパスを通すか、そうでなければ全ての値を書き換える。 */
+static void round_of(void *effect, const char *name, int run) {
     UINT count = 0;
-    line("first", first);
-    line("second", second);
     give_all(0);
     outside(0);
-    D3DXCreateEffect(dev, effect_data, bytes, NULL, NULL, 0, NULL, &effect, &errors);
-    if (effect == NULL) {
-        return;
+    line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, 0));
+    if (run) {
+        passes(effect, count);
+    } else {
+        give_all(1);
+        outside(1);
     }
-    SLOT(OBJECT, effect, 52)(effect, "tex", textures[0]);
-    line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, first));
     line("End", SLOT(PLAIN, effect, 67)(effect));
-    refs("first.refs");
-    line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, second));
-    give_all(1);
-    outside(1);
-    line("End", SLOT(PLAIN, effect, 67)(effect));
-    same_as("second", values[0], values[1]);
-    outside_after("second.outside");
-    refs("second.refs");
-    line("Release", SLOT(CALL0, effect, D3D9_RELEASE)(effect));
+    refs("refs");
+    same_as(name, values[0], values[1]);
+    outside_after("outside");
 }
 
 static void one(const char *name, const char *source, DWORD length) {
-    static const DWORD flags[] = {0, 1, 2, 4, 6};
-    DWORD bytes = compile(name, source, length), i;
-    if (bytes == 0) {
+    DWORD bytes = compile(name, source, length);
+    void *effect;
+    if (bytes == 0 || (effect = created_effect(bytes)) == NULL) {
         return;
     }
-    for (i = 0; i < 5; i++) {
-        restored(bytes, flags[i]);
-    }
-    changed_flags(bytes, 1, 0);
-    changed_flags(bytes, 6, 0);
-    changed_flags(bytes, 0, 6);
+    round_of(effect, "first", 0);
+    round_of(effect, "passed", 1);
+    round_of(effect, "again", 0);
+    round_of(effect, "repassed", 1);
+    line("Release", SLOT(CALL0, effect, D3D9_RELEASE)(effect));
 }
 
 void entry(void) {
@@ -226,10 +193,17 @@ void entry(void) {
     line("values", take_all(values[0]));
     give_all(1);
     take_all(values[1]);
-    one("none", NONE, sizeof NONE - 1);
-    one("fixed", FIXED, sizeof FIXED - 1);
-    one("shaders", SHADERS, sizeof SHADERS - 1);
-    one("pixel", PIXEL_ONLY, sizeof PIXEL_ONLY - 1);
+    one("ps20", PS20, sizeof PS20 - 1);
+    one("ps30", PS30, sizeof PS30 - 1);
+    one("ps_f", PS_F, sizeof PS_F - 1);
+    one("ps_b", PS_B, sizeof PS_B - 1);
+    one("ps_after", PS_AFTER, sizeof PS_AFTER - 1);
+    one("vs30", VS30, sizeof VS30 - 1);
+    one("only_states", ONLY_STATES, sizeof ONLY_STATES - 1);
+    one("sampled", SAMPLED, sizeof SAMPLED - 1);
+    one("staged", STAGED, sizeof STAGED - 1);
+    one("textured", TEXTURED, sizeof TEXTURED - 1);
+    one("samplers", SAMPLERS, sizeof SAMPLERS - 1);
     put("d3dxfxsave: end\r\n");
     ExitProcess(42);
 }
