@@ -218,6 +218,15 @@ gl_enum! {
 }
 
 impl Cap {
+    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、2.0 で足された両面の色が無い。
+    ///
+    /// # 契約
+    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色を除いたもの @test(caps_have_one_group)
+    #[must_use]
+    pub fn offered(word: u32, exact: bool) -> Option<Cap> {
+        Cap::new(word).filter(|&cap| exact || cap != Cap::VertexProgramTwoSide)
+    }
+
     /// `mask` の組で戻る機能か。
     ///
     /// # 契約
