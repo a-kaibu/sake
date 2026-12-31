@@ -4,6 +4,7 @@
 //! [`Placed`] に書いて [`Screen::load`] を呼ぶ。接続 (`outlet` を入れる、動作を結ぶ) は、ゲストの
 //! メッセージとセレクタが要るので呼ぶ側が行い、動作は [`Screen::connect`] で結ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_nib::{Interface, Item, Kind as NibKind, Menu as NibMenu, Reference, Style as NibStyle, View as NibView};
 use sake_ordered::BTreeMap;
 
@@ -114,6 +115,29 @@ fn state(kind: &NibKind) -> Kind {
         }
     }
 }
+
+/// 束の中で nib を探す道の候補。`program` は実行ファイルの道。`.app` の中の実行ファイル (`…/Contents/MacOS/名前`) は
+/// `…/Contents/Resources`、他は実行ファイルのディレクトリで、そこ、`Base.lproj`、`en.lproj` の順。
+///
+/// # 契約
+/// - 後: どれも同じ名前の `.nib` で、`name` に付いた `.nib` は重ねない @test(sake-mac-core appkit::nib::tests::a_nib_is_looked_for_in_the_bundle)
+#[must_use]
+pub fn places(program: Program<'_>, name: &str) -> [Vec<u8>; 3] {
+    let directory = match program.0.iter().rposition(|byte| *byte == b'/') {
+        Some(at) => program.0.get(..at).absent(Absent::PastEnd, b".".as_slice()),
+        None => b".".as_slice(),
+    };
+    let resources = match directory.strip_suffix(b"/Contents/MacOS") {
+        Some(app) => [app, b"/Contents/Resources"].concat(),
+        None => directory.to_vec(),
+    };
+    let stem = name.strip_suffix(".nib").absent(Absent::NotFound, name);
+    [&b"/"[..], b"/Base.lproj/", b"/en.lproj/"].map(|folder| [resources.as_slice(), folder, stem.as_bytes(), b".nib"].concat())
+}
+
+/// 実行ファイルの道。
+#[derive(Clone, Copy, Debug)]
+pub struct Program<'a>(pub &'a [u8]);
 
 impl Screen {
     fn load_view(&mut self, view: &NibView, placed: &Placed) -> Result<u64, Unplaced> {

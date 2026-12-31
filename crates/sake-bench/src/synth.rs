@@ -166,6 +166,20 @@ pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
+/// 読み込み済みの DLL を名前で調べ、その関数の番地を調べるのを `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn module_loop<const TIMES: u32>() -> Vec<u8> {
+    program_prepared(
+        0,
+        &[call("GetModuleHandleA", &[Arg::Data(0)]), call("GetProcAddress", &[Arg::Result(0), Arg::Data(16)])],
+        b"KERNEL32\0\0\0\0\0\0\0\0Sleep\0",
+        times::<TIMES>(),
+    )
+}
+
 /// `C:\data.txt` の属性を調べ、開いて閉じるのを `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約

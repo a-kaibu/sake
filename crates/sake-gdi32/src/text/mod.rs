@@ -21,7 +21,6 @@ pub(crate) use sake_gdi32_core::typeface::sansserif;
 pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
-pub mod shaping;
 pub mod leading;
 use crate::cases::Gdi32Case;
 use crate::{Gdi, mapping::Mapped as _};

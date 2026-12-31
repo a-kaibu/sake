@@ -40,10 +40,13 @@ fn advapi_crypt_algorithms() {
     }
 }
 
-/// SHA-2 を持つのは RSA_AES の提供者だけ。任意の番号。
+/// SHA-2 を持つのは RSA_AES の提供者だけで、鍵が長すぎると断るのは Base の提供者の 1024 ビットより長い鍵交換の鍵だけ。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]
 fn advapi_crypt_suites() {
+    let (algorithm, bits): (u32, u32) = kani::any();
+    assert!(Suite::Base.too_long(algorithm, bits) == (algorithm == 0xA400 && bits > 1024));
+    assert!(!Suite::Aes.too_long(algorithm, bits) && !Suite::Strong.too_long(algorithm, bits));
     let id: u32 = kani::any();
     if let Some(algorithm) = Algorithm::of(id) {
         assert!(Suite::Aes.hashes(algorithm));

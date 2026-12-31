@@ -1,5 +1,6 @@
 //! 設定の受け付ける番号と、保存と入れ物の往復の性質。値の根拠は guest/gdipgfx.golden と guest/gdipstate.golden。
 
+use crate::matrix::Order;
 use proptest::prelude::*;
 
 use super::*;
@@ -31,11 +32,12 @@ proptest! {
     fn a_setting_is_kept_or_refused(target in target(), value in number(), scale in prop_oneof![Just(1.0_f32), Just(0.0), Just(-1.0), Just(1.0e10), any::<f32>()]) {
         type Set = fn(&mut Graphics, u32) -> Result<(), Status>;
         type Get = fn(&Graphics) -> u32;
-        let settings: [(Set, Get, fn(u32) -> Option<u32>); 5] = [
+        let settings: [(Set, Get, fn(u32) -> Option<u32>); 6] = [
             (Graphics::set_interpolation, |held| held.interpolation, |value| match value { 0 | 1 => Some(3), 2 => Some(7), 3..=7 => Some(value), _ => None }),
             (Graphics::set_smoothing, |held| held.smoothing, |value| match value { 0 | 1 => Some(3), 2 => Some(4), 3..=5 => Some(value), _ => None }),
             (Graphics::set_hint, |held| held.hint, |value| (value <= 5).then_some(value)),
             (Graphics::set_contrast, |held| held.contrast, |value| (value <= 12).then_some(value)),
+            (Graphics::set_offset, |held| held.offset, |value| (value <= 4).then_some(value)),
             (Graphics::set_unit, |held| held.page.unit.number(), |value| (1..=6).contains(&value).then_some(value)),
         ];
         for (set, get, kept) in settings {
@@ -54,6 +56,18 @@ proptest! {
         let found = held.set_scale(scale);
         prop_assert_eq!(found.is_ok(), Page::accepts(scale));
         prop_assert_eq!(held.page.scale.bits(), if found.is_ok() { scale.bits() } else { Real::ONE.bits() });
+    }
+
+    #[test]
+    fn a_shifted_drawing_is_half_a_dot_back(target in target(), offset in 0_u32..5) {
+        let mut held = Graphics::on(target);
+        prop_assert_eq!(held.set_offset(offset), Ok(()));
+        let shifted = offset == 2 || offset == 4;
+        prop_assert_eq!(held.shifted(), shifted);
+        prop_assert_eq!(held.settings().shifted(), shifted);
+        let back = if shifted { -0.5_f32 } else { 0.0 } / f32::from_bits(held.page.dots().bits());
+        let moved = held.placing().translated(Real::from_bits(back.to_bits()), Real::from_bits(back.to_bits()), Order::Append);
+        prop_assert_eq!(held.drawing().elements().map(Real::bits), if shifted { moved } else { held.placing() }.elements().map(Real::bits));
     }
 
     #[test]

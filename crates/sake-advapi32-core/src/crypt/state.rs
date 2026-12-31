@@ -180,6 +180,25 @@ impl Crypt {
         }
     }
 
+    /// ハッシュ `hash` と鍵 `key` で署名を確かめる前に、同じ種類の、測った提供者のものか確かめる。
+    pub(super) fn verifying(&mut self, hash: Hcrypt, key: Hcrypt) -> Result<(), Stop> {
+        let owner = self.hash(hash)?.0;
+        let suite = self.public_provider(owner)?;
+        let maker = match self.held.get(&key.0) {
+            Some(Held::Key { provider, .. } | Held::PublicKey { provider, .. } | Held::PrivateKey { provider, .. }) => Hcrypt(*provider),
+            Some(Held::Provider(_) | Held::Hash { .. }) | None => return Err(missing(key)),
+        };
+        if self.provider(maker)? == suite { Ok(()) } else { Err(unmeasured(Advapi32Case::ProviderKey)) }
+    }
+
+    /// `handle` が、公開鍵の読み込みと署名の確かめを測った提供者か確かめる。
+    fn public_provider(&self, handle: Hcrypt) -> Result<Suite, Stop> {
+        match self.provider(handle)? {
+            suite @ (Suite::Strong | Suite::Enhanced | Suite::Aes) => Ok(suite),
+            Suite::Base => Err(unmeasured(Advapi32Case::ProviderKey)),
+        }
+    }
+
     /// 開いている RC4 の鍵 `key`。
     pub(super) fn rc4(&mut self, key: Hcrypt) -> Result<&mut Rc4Key, Stop> {
         match self.held.get_mut(&key.0) {

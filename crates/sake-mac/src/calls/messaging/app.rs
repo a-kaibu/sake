@@ -31,6 +31,7 @@ mod events;
 mod files;
 mod forget;
 mod modal;
+mod nib;
 mod range;
 mod run_loop;
 mod text_style;
@@ -47,6 +48,7 @@ use notifications::Notifying;
 use events::Pumping;
 use panel::Painting;
 use files::Filings;
+use nib::Loading;
 
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
@@ -116,6 +118,8 @@ pub(super) struct App {
     painting: Painting,
     /// 開く・保存のパネルと道。
     filings: Filings,
+    /// 読んでいる nib。読み込み中の `awakeFromNib` がまた読めば、後ろに積む。`None` は束に nib の無い読み込み。
+    loading: Vec<Option<Loading>>,
 }
 
 /// 操作で送ることになったもの。
@@ -146,7 +150,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default(), loading: Vec::new() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
