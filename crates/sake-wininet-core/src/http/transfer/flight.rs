@@ -2,11 +2,12 @@
 
 use sake_net_core::inet::Endpoint;
 use sake_net_core::winsock::Denied;
+use sake_net_core::winsock::resolve::Found;
 use sake_net_core::winsock::stream::{Connected, Dial};
 use sake_save::Save;
 use sake_winapi::error::WinError;
 
-use super::{Goal, Line, Pumped};
+use super::{Destination, Goal, Line, Pumped};
 use crate::http::Timeouts;
 use crate::http::head::Broken;
 use crate::http::response::Response;
@@ -15,6 +16,8 @@ use crate::http::response::Response;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Fault {
     Timeout,
+    NameNotResolved,
+    InvalidName,
     CannotConnect,
     Aborted,
     BadResponse,
@@ -26,6 +29,8 @@ impl Fault {
     const fn error(self) -> WinError {
         match self {
             Self::Timeout => WinError::code::<12002>(),
+            Self::NameNotResolved => WinError::code::<12007>(),
+            Self::InvalidName => WinError::code::<123>(),
             Self::CannotConnect => WinError::code::<12029>(),
             Self::Aborted => WinError::code::<12030>(),
             Self::BadResponse => WinError::code::<12152>(),
@@ -40,6 +45,8 @@ const CHUNK: usize = 4096;
 /// 進み具合。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Stage {
+    /// 名前を引く答えを待つ (通信の表の問いの番号)。
+    Resolving(u64),
     /// つなぐのを待つ。`Some` はその時刻に断られる。
     Connecting(Option<u64>),
     /// 送る。
@@ -59,7 +66,9 @@ pub struct Flight {
     pub(super) socket: u32,
     /// InternetOpen のハンドル。
     pub(super) session: u32,
-    pub(super) target: Endpoint,
+    pub(super) target: Destination,
+    /// 試していない番地 (先頭が今の相手)。
+    pub(super) addresses: Vec<[u8; 4]>,
     /// 送るバイトの全て。
     pub(super) request: Vec<u8>,
     pub(super) written: u32,
@@ -83,10 +92,32 @@ fn after(now: u64, millis: u32) -> u64 {
 }
 
 impl Flight {
-    pub(super) fn connect(&mut self, line: &mut Line<'_>) {
+    /// 相手の番地を決めて、つなぎ始める。
+    ///
+    /// # 契約
+    /// - 後: よその名前は呼ぶ側が引くまで待つ。空の区切り (`a..b`) のある名前は 123、外との通信を引き受けていなければ 12007 @test(a_name_is_looked_up_and_its_addresses_are_tried)
+    pub(super) fn depart(&mut self, line: &mut Line<'_>) {
+        if let Some(address) = self.target.literal() {
+            self.addresses = vec![address];
+            self.connect(line);
+        } else if self.target.host.windows(2).any(|pair| pair == b"..") {
+            self.stage = Stage::Failed(Fault::InvalidName);
+        } else if line.net.networked() {
+            self.stage = Stage::Resolving(line.net.look_up(self.target.host.clone()));
+        } else {
+            self.stage = Stage::Failed(Fault::NameNotResolved);
+        }
+    }
+
+    fn connect(&mut self, line: &mut Line<'_>) {
+        let Some(&address) = self.addresses.first() else {
+            self.stage = Stage::Failed(Fault::CannotConnect);
+            return;
+        };
         let owner = line.owner(self.socket);
         line.changed = true;
-        self.stage = match line.net.connect(owner, Dial { to: self.target, now: line.now }) {
+        let to = Endpoint { address, port: self.target.port };
+        self.stage = match line.net.connect(owner, Dial { to, now: line.now }) {
             Ok(Connected::Joined) => Stage::Writing,
             Ok(Connected::Dialing) => Stage::Connecting(None),
             Ok(Connected::FailedAt { at, .. }) => Stage::Connecting(Some(at)),
@@ -112,6 +143,35 @@ impl Flight {
         self.connect(line);
     }
 
+    /// 名前の答えを受ける。この機械に外への IPv6 は無いので、IPv4 の番地の無い名前は 12007。
+    fn resolved(&mut self, line: &mut Line<'_>, found: Found) {
+        if found.four.is_empty() {
+            self.stage = Stage::Failed(Fault::NameNotResolved);
+            return;
+        }
+        self.addresses = found.four;
+        self.connect(line);
+    }
+
+    /// 今の番地につながらなければ次の番地を試し、無ければ失敗にする。
+    fn unreachable(&mut self, line: &mut Line<'_>, made: &mut u32, fault: Fault) {
+        if self.addresses.len() > 1 {
+            self.addresses.remove(0);
+            self.deadline = None;
+            self.again(line, made);
+        } else {
+            self.fail(line, fault);
+        }
+    }
+
+    /// 受け取り終える前に捨てる。
+    pub(super) fn abandon(&self, line: &mut Line<'_>) {
+        if let Stage::Resolving(lookup) = self.stage {
+            line.net.forget_lookup(lookup);
+        }
+        line.close(self.socket);
+    }
+
     /// 失敗にする。
     fn fail(&mut self, line: &mut Line<'_>, fault: Fault) {
         line.close(self.socket);
@@ -123,8 +183,12 @@ impl Flight {
             match self.stage {
                 Stage::Failed(fault) => return Ok(Pumped::Failed(fault.error())),
                 Stage::Released => return Ok(Pumped::Done),
+                Stage::Resolving(lookup) => match line.net.answer_of(lookup) {
+                    Some(found) => self.resolved(line, found),
+                    None => return Ok(Pumped::Blocked(None)),
+                },
                 Stage::Connecting(refused_at) => match refused_at {
-                    Some(at) if line.now >= at => self.fail(line, Fault::CannotConnect),
+                    Some(at) if line.now >= at => self.unreachable(line, made, Fault::CannotConnect),
                     Some(at) => return Ok(Pumped::Blocked(Some(at))),
                     None => {
                         let owner = line.owner(self.socket);
@@ -133,9 +197,9 @@ impl Flight {
                             if line.now < deadline {
                                 return Ok(Pumped::Blocked(Some(deadline)));
                             }
-                            self.fail(line, Fault::Timeout);
+                            self.unreachable(line, made, Fault::Timeout);
                         } else if line.net.failure_by_now(owner, line.now).is_some() {
-                            self.fail(line, Fault::CannotConnect);
+                            self.unreachable(line, made, Fault::CannotConnect);
                         } else {
                             self.deadline = None;
                             self.stage = Stage::Writing;

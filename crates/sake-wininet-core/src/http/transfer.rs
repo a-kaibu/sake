@@ -5,7 +5,6 @@
 
 use kome::ProcessId;
 use sake_kernel32_core::handles::NetOwner;
-use sake_net_core::inet::Endpoint;
 use sake_net_core::winsock::{Denied, Machine};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -15,17 +14,19 @@ use super::Timeouts;
 use super::head::Broken;
 use super::response::Response;
 
+mod destination;
 mod flight;
 
+pub use destination::Destination;
 pub use flight::Flight;
 use flight::Stage;
 
 /// 使い回せる接続。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Debug, Save)]
 struct Idle {
     socket: u32,
     session: u32,
-    target: Endpoint,
+    target: Destination,
 }
 
 /// プロセスの要求の接続。
@@ -135,11 +136,11 @@ impl Exchanges {
         }
         let Some(socket) = reused.or_else(|| self.number()) else { return false };
         let mut flight = Flight {
-            socket, session, target, request: bytes, written: 0, stage: Stage::Writing, response: Response::new(headless), headless,
+            socket, session, target, addresses: Vec::new(), request: bytes, written: 0, stage: Stage::Writing, response: Response::new(headless), headless,
             reused: reused.is_some(), retried: false, deadline: None, timeouts, asked: false,
         };
         if reused.is_none() {
-            flight.connect(line);
+            flight.depart(line);
         }
         self.flights.insert(request, flight);
         true
@@ -153,7 +154,7 @@ impl Exchanges {
         let flight = self.flights.get_mut(&request)?;
         let pumped = flight.pump(line, goal, &mut self.made);
         if flight.stage == Stage::Reading && flight.response.finished() {
-            let idle = Idle { socket: flight.socket, session: flight.session, target: flight.target };
+            let idle = Idle { socket: flight.socket, session: flight.session, target: flight.target.clone() };
             flight.stage = Stage::Released;
             if flight.keeps() {
                 self.idle.push(idle);
@@ -169,7 +170,7 @@ impl Exchanges {
         if let Some(flight) = self.flights.remove(&request)
             && flight.stage != Stage::Released
         {
-            line.close(flight.socket);
+            flight.abandon(line);
         }
     }
 
@@ -187,7 +188,7 @@ pub struct Journey {
     /// InternetOpen のハンドル。
     pub session: u32,
     /// 相手。
-    pub target: Endpoint,
+    pub target: Destination,
     /// 送るバイト。
     pub bytes: Vec<u8>,
     /// HEAD の要求。
