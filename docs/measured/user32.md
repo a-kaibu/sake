@@ -1633,6 +1633,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
 - 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。
 
+## シェルのウィンドウとポインターの機器 (guest/shellwin.golden、CI の Windows、2026-12-31)
+
+- GetShellWindow は他のプロセスの、クラス `Progman`・題 `Program Manager` の見えるウィンドウを返し、最後のエラーは変えない。FindWindowA はクラス (大文字と小文字を区別しない)、題、両方のどれでも同じハンドルを返す。
+- ポインターの機器の無い機械の GetPointerDevices は、入れ物が NULL なら数に 0 を書いて TRUE、入れ物があれば数 (0 でも 10 でも) を変えずに FALSE と 15299、数の番地が NULL なら ERROR_INVALID_PARAMETER。
+- GetPointerInfo は番号 0・1・2・0x10000 のどれも、何も書かずに FALSE と ERROR_INVALID_PARAMETER。
+
 ## MessageBoxEx と MessageBoxIndirect (guest msgboxex)
 
 - MessageBoxExA・W の言語の番号は、英語版の Windows では箱を変えない (0・0x409・0x411・0x407 とも英語のボタンと、題が NULL なら Error)。

@@ -6,6 +6,8 @@ use sake_geom::{Point, Rect};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
+use super::images::Images;
+
 use super::scroll::Scroll;
 use super::{ItemId, Tree};
 
@@ -14,7 +16,7 @@ const INDENT: i32 = 19;
 /// 設定できる字下げの下限。
 const LEAST_INDENT: i32 = 17;
 /// 既定の項目の高さ。
-const HEIGHT: i32 = 18;
+pub(super) const HEIGHT: i32 = 18;
 
 /// 木の寸法と様式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -27,11 +29,15 @@ pub struct Metrics {
     pub root_lines: bool,
     /// 開くボタンを持つか (TVS_HASBUTTONS)。
     pub buttons: bool,
+    /// 項目の画像の一覧。
+    pub images: Option<Images>,
+    /// 奇数の高さをそのまま持つか (TVS_NONEVENHEIGHT)。
+    pub odd_heights: bool,
 }
 
 impl Default for Metrics {
     fn default() -> Self {
-        Self { indent: INDENT, height: HEIGHT, root_lines: false, buttons: false }
+        Self { indent: INDENT, height: HEIGHT, root_lines: false, buttons: false, images: None, odd_heights: false }
     }
 }
 
@@ -44,7 +50,7 @@ impl Metrics {
         self.indent = indent.max(LEAST_INDENT);
     }
 
-    /// TVM_SETITEMHEIGHT。-1 は既定の高さ、奇数は一つ小さい偶数。前の高さを返す。
+    /// TVM_SETITEMHEIGHT。-1 は既定の高さ、奇数は TVS_NONEVENHEIGHT でなければ一つ小さい偶数。前の高さを返す。
     ///
     /// # 契約
     /// - 拒む: -1 でない 2 より小さい高さは `None`
@@ -52,6 +58,7 @@ impl Metrics {
     pub const fn set_height(&mut self, height: i32) -> Option<i32> {
         let next = match height {
             -1 => HEIGHT,
+            2.. if self.odd_heights => height,
             2.. => height & !1,
             _ => return None,
         };
@@ -61,6 +68,8 @@ impl Metrics {
 
 /// 当たった所 (TVHT_*)。
 pub mod hit {
+    /// 画像の上。
+    pub const ICON: u32 = 0x0002;
     /// 名前の上。
     pub const LABEL: u32 = 0x0004;
     /// 字下げの上。
@@ -216,14 +225,14 @@ impl Tree {
     /// 名前の左端。
     ///
     /// # 契約
-    /// - 後: 字下げ × (深さ + 根の線があれば 1) @test(tests::rectangles_and_hits_follow_the_record)
+    /// - 後: 字下げ × (深さ + 根の線があれば 1) に画像の幅を足す @test(tests::rectangles_and_hits_follow_the_record)
     #[must_use]
     pub fn text_left(&self, item: ItemId) -> i32 {
         let level = match i32::try_from(self.level(item)) {
             Ok(level) => level,
             Err(TryFromIntError { .. }) => i32::MAX,
         };
-        self.metrics.indent.saturating_mul(level.saturating_add(i32::from(self.metrics.root_lines)))
+        self.metrics.indent.saturating_mul(level.saturating_add(i32::from(self.metrics.root_lines))).saturating_add(self.metrics.image_slot())
     }
 
     /// 項目の行の上下の端 (見える行にない項目は `None`)。
@@ -262,7 +271,7 @@ impl Tree {
     /// - 拒む: 最後の行より下の点 (Windows で測っていない) は `None`
     /// - 後: TVHT_* と項目 @test(tests::rectangles_and_hits_follow_the_record)
     pub fn hit(&self, at: Point<i32>, client: Client, width: impl FnOnce(ItemId) -> i32) -> Option<Hit> {
-        let outside = [(at.y < 0, hit::ABOVE), (at.y > client.height, hit::BELOW), (at.x < 0, hit::TO_LEFT), (at.x >= client.width, hit::TO_RIGHT)];
+        let outside = [(at.y < 0, hit::ABOVE), (at.y > client.height, hit::BELOW), (at.x < 0, hit::TO_LEFT), (at.x > client.width, hit::TO_RIGHT)];
         for (is, flags) in outside {
             if is {
                 return Some(Hit { flags, item: None });
@@ -271,10 +280,13 @@ impl Tree {
         let below = usize::try_from(at.y.checked_div(self.metrics.height)?).ok()?;
         let item = self.rows().get(self.top.saturating_add(below)).copied()?;
         let left = self.text_left(item);
-        let flags = if at.x < left {
-            let button = self.metrics.buttons && at.x >= left.saturating_sub(self.metrics.indent) && self.node(item).is_some_and(|node| !node.children().is_empty());
+        let picture = left.saturating_sub(self.metrics.image_slot());
+        let flags = if at.x < picture {
+            let button = self.metrics.buttons && at.x >= picture.saturating_sub(self.metrics.indent) && self.node(item).is_some_and(|node| !node.children().is_empty());
             if button { hit::BUTTON } else { hit::INDENT }
-        } else if at.x < left.saturating_add(width(item)) {
+        } else if at.x < left {
+            hit::ICON
+        } else if at.x <= left.saturating_add(width(item)) {
             hit::LABEL
         } else {
             hit::RIGHT

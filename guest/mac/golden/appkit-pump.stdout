@@ -1,0 +1,20 @@
+willFinishLaunching
+launched running 0
+didFinishLaunching
+past nil
+wait nil
+timebase 1/1
+empty nil
+past returns within 50ms 1
+timeout nil
+timeout waited 200ms 1
+past-with-timer nil
+fired 0
+timer-wait nil
+fired while waiting 1
+idle nil
+idle nil
+idle nil
+polled
+quit
+willTerminate

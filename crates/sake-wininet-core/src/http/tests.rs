@@ -7,7 +7,8 @@ use sake_winapi::guest::{Guest, Va};
 use super::headers::{Refusal, apply, split};
 use super::options;
 use super::query::raw;
-use super::url::Target;
+use super::security::Mask;
+use super::url::{Target, canonical_path};
 use super::{Entry, Handles, Header, Hinternet, Node, Timeouts, Wire};
 
 fn entry(parent: u32) -> Entry {
@@ -42,6 +43,28 @@ proptest! {
                 gone.push(handle);
             }
             prop_assert_eq!(handles.get(handle).is_none(), gone.contains(&handle));
+        }
+    }
+
+    /// InternetOpenUrl の要求を閉じると接続ごと閉じ、他の要求は要求だけ閉じる。
+    #[test]
+    fn closing_an_opened_url_closes_its_connection(owned in any::<bool>()) {
+        let mut handles = Handles::default();
+        let net = handles.insert(entry(0)).map_err(|_| TestCaseError::fail("ハンドル"))?;
+        let node = Node::Connect { host: b"h".to_vec(), port: 80, user: Vec::new(), password: Vec::new(), owned };
+        let connection = handles.insert(Entry { node, ..entry(net) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: 0, security: Mask::default(), sent: None, response: None, moved: None };
+        let request = handles.insert(Entry { node, ..entry(connection) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
+        prop_assert_eq!(handles.closing(net), net);
+        prop_assert_eq!(handles.closing(connection), connection);
+        prop_assert_eq!(handles.closing(request), if owned { connection } else { request });
+    }
+
+    #[test]
+    fn a_canonical_path_is_a_fixed_point(path in "(/[a-z .]{0,4}){0,5}(\\?[a-z ./]{0,5})?") {
+        if let Ok(canonical) = canonical_path(path.as_bytes()) {
+            prop_assert!(!canonical.contains(&b' '));
+            prop_assert_eq!(canonical_path(&canonical), Ok(canonical.clone()));
         }
     }
 

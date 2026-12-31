@@ -97,18 +97,6 @@ fn user_frame_request() {
     }
 }
 
-/// GetWindowLongA・SetWindowLongA: 名前のある番号は決して追加のバイトとして断らず、コントロールの他の番号だけを断る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_control_extra_bytes() {
-    let index: u32 = kani::any();
-    let control: bool = kani::any();
-    let named = [-4i32, -6, -8, -12, -16, -20, -21];
-    let is_named = index == named[0].cast_unsigned() || index == named[1].cast_unsigned() || index == named[2].cast_unsigned()
-        || index == named[3].cast_unsigned() || index == named[4].cast_unsigned() || index == named[5].cast_unsigned() || index == named[6].cast_unsigned();
-    assert_eq!(super::longs::control_extra_bytes(index, control), control && !is_named);
-}
-
 /// SetMenu の子のウィンドウ: 任意の様式とメニューの正しさで、WS_POPUP の無い WS_CHILD だけが最後のエラーを持ち、
 /// 正しいメニューは ERROR_CHILD_WINDOW_MENU、他は ERROR_INVALID_MENU_HANDLE であること。
 #[kani::proof]

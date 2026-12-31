@@ -161,11 +161,15 @@ pub enum Function {
     Realpath,
     /// `syslog` (`$DARWIN_EXTSN` も)
     Syslog,
+    /// `mach_absolute_time`
+    MachAbsoluteTime,
+    /// `mach_timebase_info`
+    MachTimebase,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 77] = [
+    pub const ALL: [Function; 79] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -243,6 +247,8 @@ impl Function {
         Function::Vsnprintf,
         Function::Realpath,
         Function::Syslog,
+        Function::MachAbsoluteTime,
+        Function::MachTimebase,
     ];
 
     /// RAX に置く値。

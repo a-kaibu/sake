@@ -7,7 +7,8 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding, get_class_info_w, register_class_w};
+use super::class::{class_info, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding, register_class_w};
+use sake_user32_core::classes::query::GetClassInfoWide;
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -55,7 +56,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
     row!(User32, "CallWindowProcW", call_window_proc_w),
     row!(User32, "RegisterClassW", portable register_class_w, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetClassInfoW", narrow step(class_info) GetClassInfoWide<false>, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<false, crate::seq::Step>),
     row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<false, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
@@ -96,7 +97,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
-    row!(User32, "GetClassInfoExW", get_class_info_ex_w),
+    row!(User32, "GetClassInfoExW", narrow step(class_info) GetClassInfoWide<true>, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// WM_NULL。

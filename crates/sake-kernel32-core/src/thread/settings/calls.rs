@@ -19,10 +19,11 @@ use sake_winapi::step::{Answer, Halt};
 use super::{Habits, Settings};
 use crate::cases::Kernel32Case;
 use crate::handles::Object;
-use crate::thread::access::{Asking, Held, granted, own_access, thread_id};
+use crate::thread::access::{Asking, Held, QUERY_ANY as THREAD_QUERY_ANY, SET_ANY as THREAD_SET_ANY, granted, own_access, thread_id};
 use crate::thread::frames::Select;
 use crate::word::{FALSE, TRUE};
 
+pub mod class;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -40,11 +41,6 @@ pub const SET_INFORMATION: u32 = 0x200;
 /// PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION。
 pub const QUERY_ANY: u32 = 0x1400;
 
-/// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
-const THREAD_QUERY_ANY: u32 = 0x840;
-/// スレッドの設定を変える権利のどちらか (THREAD_SET_INFORMATION・THREAD_SET_LIMITED_INFORMATION)。
-const THREAD_SET_ANY: u32 = 0x420;
-
 /// 設定の関数の触る所。
 pub trait Owners {
     /// 呼んだプログラムのメモリ。
@@ -52,6 +48,9 @@ pub trait Owners {
 
     /// ハンドル `handle` の指すもの。
     fn object(&self, handle: Handle) -> Option<Object>;
+
+    /// 昇格したプロセスか。
+    fn elevated(&self) -> bool;
 
     /// プロセスの設定。
     fn settings(&mut self) -> &mut Settings;

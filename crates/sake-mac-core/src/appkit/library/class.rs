@@ -63,11 +63,15 @@ pub enum Class {
     RunLoop,
     /// `NSNotificationCenter` (Foundation)
     NotificationCenter,
+    /// `NSEvent`
+    Event,
+    /// `NSDate` (Foundation)
+    Date,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 30] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter];
+    pub(super) const ALL: [Self; 32] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -101,13 +105,15 @@ impl Class {
             Self::Timer => b"NSTimer",
             Self::RunLoop => b"NSRunLoop",
             Self::NotificationCenter => b"NSNotificationCenter",
+            Self::Event => b"NSEvent",
+            Self::Date => b"NSDate",
         }
     }
 
     /// 上のクラス。`None` は `NSObject`。
     pub(super) const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter => None,
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView => Some(Self::View),
             Self::ComboBox => Some(Self::TextField),
@@ -145,6 +151,8 @@ impl Class {
             Self::Image => Some([b"_OBJC_CLASS_$_NSImage", b"_OBJC_METACLASS_$_NSImage"]),
             Self::Menu => Some([b"_OBJC_CLASS_$_NSMenu", b"_OBJC_METACLASS_$_NSMenu"]),
             Self::MenuItem => Some([b"_OBJC_CLASS_$_NSMenuItem", b"_OBJC_METACLASS_$_NSMenuItem"]),
+            Self::Event => Some([b"_OBJC_CLASS_$_NSEvent", b"_OBJC_METACLASS_$_NSEvent"]),
+            Self::Date => Some([b"_OBJC_CLASS_$_NSDate", b"_OBJC_METACLASS_$_NSDate"]),
             Self::Notification | Self::Array | Self::Layer => None,
         }
     }

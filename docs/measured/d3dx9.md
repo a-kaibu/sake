@@ -366,3 +366,19 @@ guest/d3dxfx.c (中身は実機の ID3DXEffectCompiler で作った 2 進の形)
 - ハンドルの代わりの文字列も引ける。どの名前でもない文字列は、GetParameterDesc と GetTechniqueDesc が D3DERR_INVALIDCALL、要素・欄・名前の引き方が 0。
 - GetParameter と GetParameterElement の終わりの先、配列でない引数の要素、GetTechnique・GetPass・GetAnnotation の終わりの先は 0。
 - D3DXPASS_DESC の pVertexShaderFunction と pPixelShaderFunction は、シェーダーの版の語で始まる中身を指す。
+
+## ID3DXEffect の値の読み書き
+
+guest/d3dxfxset.c で測った。sake は `sake_d3dx9_core::effect::values` と `effect::operation::values` で同じにする。
+
+- 値は引数の型の語で、行、列の順に持つ。SetValue と GetValue はそのまま写し (BOOL の語は 0 か 1)、バイト数が足りなければ D3DERR_INVALIDCALL。
+- 型の違う書き方は変換する。単精度から整数はゼロへの切り捨てで、収まらなければ 0x80000000。BOOL は 0 でなければ 1。
+- SetBool、SetFloat、GetBool、GetFloat は配列でない 1 行 1 列だけ。SetInt と GetInt は、それに加えて単精度の 3 個か 4 個のベクトルを D3DCOLOR として扱う。
+- 整数一つの SetVector と GetVector は D3DCOLOR にまとめ、分ける。
+- *Array の数は語の数。行列は列を先に数え、呼び出し側の配列の中の場所は行、列の順の番号。多い分は使わない。
+- *VectorArray と *MatrixArray は配列だけで、要素より多い数は D3DERR_INVALIDCALL。
+- GetMatrix は行列だけ。GetMatrixTranspose は一つの数とベクトルも、入れ替えずに 1 行目に返す。
+- SetString は中身の写しを持つ。SetTexture は新しい物を AddRef してから前の物を Release し、同じ物なら何も呼ばない。GetTexture と GetValue は AddRef する。効果を忘れるときは、シェーダーを Release した後に、持っているテクスチャを Release する。
+- GetXxxArray (ベクトルと行列も) の数が 0 なら、ハンドルが指すものを見ずに成功する (Set の方は見る)。
+- SetTechnique は NULL と無い名前が D3DERR_INVALIDCALL。
+

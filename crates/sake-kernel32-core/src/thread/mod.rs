@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod affinity;
+pub mod calls;
 pub mod class;
 pub mod context;
 pub mod fls;
@@ -10,4 +11,5 @@ pub mod layout;
 pub mod priority;
 pub mod records;
 pub mod settings;
+pub mod times;
 pub mod tls;

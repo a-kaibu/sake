@@ -14,16 +14,14 @@ use sake_num::{Absent, OrAbsent as _};
 use super::metrics::Client;
 use super::{Declared, EXPANDED, ItemId, Tree};
 
-/// 開くボタンの枠の、中心からの幅。
-const BOX_REACH: i32 = 4;
-/// ボタンの中の棒の、中心からの幅。
-const BAR_REACH: i32 = 2;
-/// 行の上の端から列の中心まで。
-const MIDDLE: i32 = 10;
-/// 線があるときの最初の根の項目の、上の端から列の中心まで。
-const FIRST_MIDDLE: i32 = 8;
+/// ボタンの中の棒が枠より中心に寄る幅。
+const BAR_INSET: i32 = 2;
 /// 名前の欄の左端から文字まで。
 const TEXT_INDENT: i32 = 2;
+/// I_IMAGECALLBACK。
+const IMAGE_CALLBACK: i32 = -1;
+/// TVIS_CUT と TVIS_OVERLAYMASK。
+const DECORATED: u32 = 0x0F04;
 
 /// 絵の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +45,15 @@ pub enum Ink {
 pub enum Draw {
     /// 矩形を塗る。
     Fill(Rect<i32>, Ink),
+    /// 画像の一覧の画像を、透ける所を残して左上を `at` に描く。
+    Picture {
+        /// 画像の一覧のハンドル。
+        list: u32,
+        /// 画像の番号。
+        index: u32,
+        /// 左上。
+        at: Point<i32>,
+    },
     /// 焦点の点線の枠。二つの色は枠の下の地と文字の色。
     Focus {
         /// 枠。
@@ -93,7 +100,12 @@ const fn dot(x: i32, y: i32) -> Rect<i32> {
 
 /// `from` 以上 `to` 未満の偶数の画素の点 (縦の線)。
 fn column(out: &mut Vec<Draw>, x: i32, from: i32, to: i32) {
-    let mut y = from.saturating_add(from & 1);
+    dotted(out, x, from.saturating_add(from & 1), to);
+}
+
+/// `from` から一つおきに `to` 未満の点 (縦の線)。
+fn dotted(out: &mut Vec<Draw>, x: i32, from: i32, to: i32) {
+    let mut y = from;
     while y < to {
         out.push(Draw::Fill(dot(x, y), Ink::Line));
         y = y.saturating_add(2);
@@ -109,13 +121,13 @@ fn row(out: &mut Vec<Draw>, y: i32, from: i32, to: i32) {
     }
 }
 
-/// 中心 `middle` の開くボタン。
-fn button(out: &mut Vec<Draw>, middle: Point<i32>, open: bool) {
+/// 中心 `middle` の、中心からの幅 `half` の開くボタン。
+fn button(out: &mut Vec<Draw>, middle: Point<i32>, half: i32, open: bool) {
     let Point { x, y } = middle;
     let reach = |by: i32| Rect { left: x.saturating_sub(by), top: y.saturating_sub(by), right: x.saturating_add(by).saturating_add(1), bottom: y.saturating_add(by).saturating_add(1) };
-    out.push(Draw::Fill(reach(BOX_REACH), Ink::Line));
-    out.push(Draw::Fill(reach(BOX_REACH.saturating_sub(1)), Ink::Window));
-    let bar = reach(BAR_REACH);
+    out.push(Draw::Fill(reach(half), Ink::Line));
+    out.push(Draw::Fill(reach(half.saturating_sub(1)), Ink::Window));
+    let bar = reach(half.saturating_sub(BAR_INSET));
     out.push(Draw::Fill(Rect { top: y, bottom: y.saturating_add(1), ..bar }, Ink::Text));
     if !open {
         out.push(Draw::Fill(Rect { left: x, right: x.saturating_add(1), ..bar }, Ink::Text));
@@ -126,8 +138,11 @@ impl Tree {
     /// 項目の段の列の中心の x。列の無い段 (根の線の無い根) は `None`。
     fn column_of(&self, item: ItemId) -> Option<i32> {
         let indent = self.metrics.indent;
-        let x = self.text_left(item).saturating_sub(indent).saturating_add(indent.checked_div(2)?);
-        (self.text_left(item) >= indent).then_some(x)
+        let picture = self.text_left(item).saturating_sub(self.metrics.image_slot());
+        // 画像の一覧があるときの列は一つ左 (guest/treeimage.golden)。
+        let shift = i32::from(self.metrics.images.is_some());
+        let x = picture.saturating_sub(indent).saturating_add(indent.checked_div(2)?).saturating_sub(shift);
+        (picture >= indent).then_some(x)
     }
 
     /// 同じ親の次の項目があるか。
@@ -143,7 +158,10 @@ impl Tree {
         };
         let bottom = top.saturating_add(self.metrics.height);
         let first = self.roots.first() == Some(&item);
-        let middle = top.saturating_add(if first && lines { FIRST_MIDDLE } else { MIDDLE });
+        // 列の中心の高さは行の半ばの偶数の画素で、線のある最初の根の項目は下へ丸め、他は上へ丸める。
+        let half = self.metrics.height.checked_div(2).absent(Absent::DividedByZero, 0);
+        let centre = top.saturating_add(half);
+        let middle = if first && lines { centre & !1 } else { centre.saturating_add(centre & 1) };
         if lines {
             let mut above = node.parent();
             while let Some(ancestor) = above {
@@ -156,19 +174,51 @@ impl Tree {
         let Some(x) = self.column_of(item) else {
             return;
         };
+        let parental = !node.children().is_empty() || node.content.children == Declared::Yes;
+        let size = self.metrics.indent.saturating_sub(1).checked_div(4).absent(Absent::DividedByZero, 0);
+        let boxed = self.metrics.buttons && parental;
         if lines {
+            // ボタンのある項目の下と右の線は、枠の外の 2 画素目から始まる (guest/treeimage.golden)。
+            let clear = size.saturating_add(2);
             if !first {
                 column(out, x, top, middle);
             }
             if self.followed(item) {
-                column(out, x, middle, bottom);
+                // 最初の根の項目の下の点は、ほかの点と同じく偶数の行に揃う (guest/treeimage.golden の large)。
+                if boxed && !first {
+                    dotted(out, x, middle.saturating_add(clear), bottom);
+                } else if boxed {
+                    column(out, x, middle.saturating_add(size).saturating_add(1), bottom);
+                } else {
+                    column(out, x, middle, bottom);
+                }
             }
-            row(out, middle, x, self.text_left(item));
+            let start = if boxed { x.saturating_add(clear) } else { x };
+            row(out, middle, start, self.text_left(item).saturating_sub(self.metrics.image_slot()));
         }
-        let parental = !node.children().is_empty() || node.content.children == Declared::Yes;
-        if self.metrics.buttons && parental {
-            button(out, Point { x, y: middle }, node.state() & EXPANDED != 0);
+        if boxed {
+            button(out, Point { x, y: middle }, size, node.state() & EXPANDED != 0);
         }
+    }
+
+    /// 上の端が `top` の行の画像。番号が範囲の外の項目は何も描かない (番号の数は描く側が確かめる)。
+    fn picture(&self, out: &mut Vec<Draw>, item: ItemId, top: i32) -> Result<(), Unmeasured> {
+        let (Some(images), Some(node)) = (self.metrics.images, self.node(item)) else {
+            return Ok(());
+        };
+        // I_IMAGECALLBACK と、切り取りや重ね絵の状態の描き方は測っていない。
+        let chosen = self.caret == Some(item);
+        let number = if chosen { node.content.selected_image } else { node.content.image };
+        if number == IMAGE_CALLBACK || node.state() & DECORATED != 0 {
+            return Err(Unmeasured);
+        }
+        let Ok(index) = u32::try_from(number) else {
+            return Ok(());
+        };
+        let spare = self.metrics.height.saturating_sub(images.height).checked_div(2).absent(Absent::DividedByZero, 0);
+        let at = Point { x: self.text_left(item).saturating_sub(self.metrics.image_slot()), y: top.saturating_add(spare) };
+        out.push(Draw::Picture { list: images.list, index, at });
+        Ok(())
     }
 
     /// 上の端が `top` の行の名前の欄。
@@ -221,6 +271,7 @@ impl Tree {
                 out.push(Draw::Fill(whole, Ink::Window));
             }
             self.branches(&mut out, item, top, look.lines);
+            self.picture(&mut out, item, top)?;
             self.label(&mut out, item, top, look)?;
             top = top.saturating_add(self.metrics.height);
         }

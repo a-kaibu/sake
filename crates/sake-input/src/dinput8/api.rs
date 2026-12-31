@@ -3,7 +3,7 @@
 //! 装置の取得の規則は [`super::device`]、参照の数とポインタは [`super::object`] にあり、ここはゲストのメモリと最後のエラーを扱う。
 
 mod lookup;
-pub(crate) use self::lookup::{device, gear, edition, front, core_api, asked_size, shape};
+pub(crate) use self::lookup::{device, edition, front, core_api};
 mod creation;
 pub(crate) use self::creation::{same_face, create_device, create_device_ex};
 mod factory;

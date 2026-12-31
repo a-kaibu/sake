@@ -20,6 +20,8 @@ pub mod final_paths;
 pub mod formatting;
 pub mod images;
 pub mod owners;
+pub mod roster;
+pub mod spent;
 pub mod namespace;
 mod memcounters;
 pub(super) mod profile;

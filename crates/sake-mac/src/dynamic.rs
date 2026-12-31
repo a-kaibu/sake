@@ -8,7 +8,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
-use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Root};
+use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Pools, Root};
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers};
 use sake_mem::guest::len64;
@@ -92,7 +92,10 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     // (AppKit は Foundation の文字列を返すので、Foundation も置く)
     let frameworks = linking.libraries.iter().any(|library| [FOUNDATION, COREFOUNDATION, APPKIT].contains(&library.name));
     // (Foundation のクラスは `NSObject` の下なので、libobjc も読み込む実行ファイルだけに置く)
-    let foundation = runtime.as_ref().filter(|_| frameworks).map(|runtime| foundation::framework(FRAMEWORKS, Root(runtime.object)));
+    let foundation = runtime.as_ref().filter(|_| frameworks).and_then(|runtime| {
+        let pools = Pools { push: runtime.find(b"_objc_autoreleasePoolPush")?, pop: runtime.find(b"_objc_autoreleasePoolPop")? };
+        Some(foundation::framework(FRAMEWORKS, Root(runtime.object), pools))
+    });
     let asks = linking.libraries.iter().any(|library| library.name == APPKIT);
     let exit = library.find(b"_exit").map(|at| appkit::Exit(LIBRARY.saturating_add(len64(at))));
     let constant = foundation.as_ref().and_then(|foundation| foundation.find(b"___CFConstantStringClassReference")).map(appkit::Constant);

@@ -254,6 +254,7 @@ static void queried(const DWORD *data, DWORD length_of) {
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
+#ifndef D3DXFXSET
 void entry(void) {
     (void)plain_font;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -263,3 +264,4 @@ void entry(void) {
     put("d3dxfx: end\r\n");
     ExitProcess(42);
 }
+#endif
