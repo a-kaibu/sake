@@ -22,16 +22,13 @@ proptest! {
         let mut memory = memory();
         let asked = has_character(glyphs(&table, &[], &mut memory), (ComObject(this), Number(point), Va::new(OUT)));
         let known = if this == 5 { measured(table.0, point) } else { None };
-        match known {
-            Some(has) => {
-                prop_assert_eq!(asked, Ok(Answer::new(0)));
-                prop_assert_eq!(read(&memory, OUT, 4), u32::from(has).to_le_bytes().to_vec());
-            }
-            None => {
-                let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
-                prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
-                prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
-            }
+        if let Some(has) = known {
+            prop_assert_eq!(asked, Ok(Answer::new(0)));
+            prop_assert_eq!(read(&memory, OUT, 4), u32::from(has).to_le_bytes().to_vec());
+        } else {
+            let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
+            prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
+            prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
         }
     }
 
