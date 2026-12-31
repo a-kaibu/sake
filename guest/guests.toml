@@ -16885,6 +16885,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippgf"
+about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgs"
+about = "半透明の色と中心と小数の点の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgt"
+about = "道のグラデーションの塗りの下地への合成"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgu"
+about = "半透明の色と動かした中心の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgv"
+about = "小数の点と交わる辺の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgw"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgx"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicgifmeta"
 about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
 golden = true

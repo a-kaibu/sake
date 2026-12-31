@@ -10,6 +10,7 @@ pub mod stretch;
 pub mod lent;
 pub mod mix;
 pub mod part;
+pub mod radial;
 pub mod row;
 pub mod recolor;
 pub mod resampled;
