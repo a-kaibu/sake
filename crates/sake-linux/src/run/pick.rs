@@ -43,6 +43,8 @@ impl<M: Machine> Processes<M> {
                             Run::Ready | Run::Blocked(_) => true,
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
+                            // (追う側を待つスレッドは、SIGKILL だけが起こす)
+                            Run::Traced => entry.strand.signals.killed(&held.handlers),
                         },
                         held.number(),
                     ),
@@ -58,7 +60,7 @@ impl<M: Machine> Processes<M> {
                 self.running = thread;
                 self.used = 0;
                 match self.tasks.take(thread) {
-                    Some((task, Run::Ready)) => {
+                    Some((task, Run::Ready | Run::Traced)) => {
                         self.tasks.put(task, Run::Ready);
                         return Ok(Progress::Ran);
                     }
@@ -88,7 +90,7 @@ impl<M: Machine> Processes<M> {
                             self.seconds = now;
                             self.over(memories, disk, process, task, (end, now))?;
                         }
-                        Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
+                        Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Traced(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
                     },
                     Some((_, Run::Suspended)) | None => return Err(state("進められないプロセスを選んだ")),
                 }
@@ -191,6 +193,7 @@ impl<M: Machine> Processes<M> {
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
         let serial = self.serial()?;
         task.placed = place(memories, input, &self.machine, program, contents, (options, serial))?;
+        Self::trace_executed(task);
         Ok(())
     }
 }

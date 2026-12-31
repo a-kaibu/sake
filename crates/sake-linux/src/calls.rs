@@ -40,7 +40,7 @@ mod outcome;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
-pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Await, Information};
+pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Tracing, Await, Information};
 pub use self::process::Spawn;
 use self::process::{kill, thread_kill, spawned, unmade, await_child};
 use self::values::{answer, narrow, transfer, widen};
@@ -121,6 +121,10 @@ pub(crate) enum Interruption {
     Restartable,
     /// この値を答える。
     Answer(u64),
+    /// EINTR だが、追う側には、関数が受けなければやり直す答えを見せる。
+    Unhandled,
+    /// EINTR だが、追う側には、残りの時間を `restart_syscall` で待つ答えを見せる。
+    Sleeping,
 }
 
 /// システムコールが使うもの。

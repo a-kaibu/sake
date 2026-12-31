@@ -206,6 +206,8 @@ pub enum Due {
     Ends(Signal),
     /// ゲストの関数へ配る。
     Catch(Signal, Cause),
+    /// 追われているので、動作を行う前に追う側へ知らせる。
+    Reports(Signal, Cause),
     /// 止める。
     Stops(Signal),
 }
@@ -256,12 +258,14 @@ pub struct Signals {
     saved: Option<u64>,
     /// プロセスの列のうち、長のスレッドに任せて、このスレッドは取らないもの。
     deferred: u64,
+    /// 追われている (ptrace)。捨てるシグナルも残して、配る前に知らせる。
+    traced: bool,
 }
 
 impl Default for Signals {
     /// 何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0 }
+        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0, traced: false }
     }
 }
 

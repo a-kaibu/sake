@@ -14,7 +14,7 @@ use sake_process::space::{Ran, Why};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state};
-use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::signals::{Caught, Cause};
 use crate::mman::{Failure, ProcessMemory};
 
@@ -94,6 +94,10 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn set_thread_local(cpu: &mut Cpu, _: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
         cpu.tpidr = value;
         Ok(())
+    }
+
+    fn debuggee(_: &mut Self::Cpu) -> Option<&mut dyn Debuggee> {
+        None
     }
 
     fn pc(cpu: &Cpu) -> u64 {

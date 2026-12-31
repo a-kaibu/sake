@@ -21,6 +21,7 @@ mod program;
 mod on_sake;
 mod memory;
 mod programs;
+mod ptrace;
 mod segments;
 mod signals;
 
