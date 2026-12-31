@@ -86,6 +86,8 @@ pub enum UserThen {
     },
     /// クリップボードの関数の続き ([`super::clipboard`])。
     Clipboard(ClipStep),
+    /// LVM_SORTITEMS の比べる関数の戻り ([`super::inherited::listview::compared`])。
+    ListSort(Hwnd),
     /// EnumWindows の次のウィンドウ ([`super::enumerate`])。
     Enumerate,
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`super::derived::stream::returned`])。
@@ -132,6 +134,7 @@ impl Continues for User {
             UserThen::Create { hwnd, step } => super::create::create_step(ctx, thread, hwnd, step, result, contents),
             UserThen::FromPoint { hwnd, pt } => super::frompoint::answered(ctx, hwnd, pt, result),
             UserThen::Clipboard(step) => super::clipboard::returned(ctx, step),
+            UserThen::ListSort(hwnd) => super::inherited::listview::compared(ctx, hwnd, result),
             UserThen::Enumerate => super::enumerate::returned(ctx, thread, result),
             UserThen::Stream(streaming) => super::derived::stream::returned(ctx, streaming, result, contents),
             UserThen::Sequence => super::seq::returned(ctx, thread, result, contents),

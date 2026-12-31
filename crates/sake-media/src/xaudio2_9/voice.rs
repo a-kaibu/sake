@@ -17,12 +17,6 @@ use super::{REFUSED, S_OK, output, service};
 use sake_xaudio2_core::engine::Sender;
 use sake_xaudio2_core::format::Speakers;
 
-/// `bytes` を `out` へ書いて戻る。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va, &[u8]) -> Result<Reply, End>)]
-pub(super) fn put(ctx: &mut Ctx<'_, '_, Xaudio2>, out: Va, bytes: &[u8]) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, Reply::Return(S_OK)))
-}
-
 /// IXAudio2Voice::SetOutputVoices — 行列とフィルタは、同じ送り先でも初めに戻る。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va)) -> Result<Reply, End>)]
 pub(super) fn set_output_voices(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), list): (VoiceRef, Va)) -> Result<Reply, End> {

@@ -11,7 +11,6 @@ pub mod cases;
 pub(crate) mod create;
 mod effects;
 mod engine;
-mod legacy;
 pub(crate) mod legacy_vtables;
 mod making;
 pub(crate) mod meter;
