@@ -24,7 +24,8 @@ use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
-use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, call_window_proc_w};
+use sake_user32_core::callproc::{CallWindowProcA, CallWindowProcW};
+use super::msg::{sending, dispatch_message_a, get_message_a};
 use super::{Hwnd, Window};
 use sake::end::End;
 use sake::guest::Va;
@@ -52,10 +53,10 @@ pub static APIS: [Api; 60] = [
     row!(User32, "SendNotifyMessageW", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<true>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SendMessageTimeoutA", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<false>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SendMessageTimeoutW", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<true>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "CallWindowProcW", call_window_proc_w),
+    row!(User32, "CallWindowProcW", narrow step(crate::longs::calling) CallWindowProcW, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "RegisterClassW", step(registering) sake_user32_core::classes::register::RegisterClass<true, false>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoW", narrow step(class_info) GetClassInfoWide<false>, crate::frame::FirstUse::CALLED),
-    row!(User32, "CallWindowProcA", call_window_proc_a),
+    row!(User32, "CallWindowProcA", narrow step(crate::longs::calling) CallWindowProcA, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<false, crate::seq::Step>),
     row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<false, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetMessageA", portable get_message_a),

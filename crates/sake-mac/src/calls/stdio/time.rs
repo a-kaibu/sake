@@ -18,7 +18,7 @@ const OVERFLOW: u8 = 84;
 
 /// 実行を始めたときに、機械が起動してから経っていた時間 (ナノ秒)。`mach_absolute_time` は起動からの時間で、始めた所でも 0 に
 /// ならない。
-const BOOTED: u64 = 60_000_000_000;
+pub(crate) const BOOTED: u64 = 60_000_000_000;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// 今の時刻。

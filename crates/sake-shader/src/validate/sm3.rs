@@ -1,17 +1,21 @@
-//! 頂点シェーダー vs_3_0 の決まり (Windows 実機 guest/d3d9sm3.golden・guest/d3d9sm3flow.golden)。
+//! vs_3_0 と ps_3_0 の決まり (Windows 実機 guest/d3d9sm3.golden・guest/d3d9sm3flow.golden・guest/d3d9ps3.golden)。
 //!
-//! 2.0 と違い、出力は宣言した o# に書き、誤りの番号と文も違う。
+//! 2.0 と違い、誤りの番号と文は段ごとに違う。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Register, starred};
-use super::{COMMENT, DCL, DEF, DEFI, Fault, Step};
+use super::{COMMENT, DCL, DEF, DEFI, Fault, Stage, Step};
 
 mod arithmetic;
 mod blocks;
 mod flow;
 mod labels;
 mod predicate;
+mod compute;
+mod dynamic;
+mod pixel;
+mod vertex;
 mod declare;
 mod operand;
 
@@ -36,6 +40,8 @@ const MOST_COST: u32 = 8;
 
 /// 誤りの文の成分の名前。
 const NAMES: [&str; 4] = ["x/0", "y/1", "z/2", "w/3"];
+/// ピクセルの誤りの文の成分の名前。
+const NAMES_COLOR: [&str; 4] = ["r/x/0", "g/y/1", "b/z/2", "a/w/3"];
 
 /// 宣言したレジスタと、その使い道。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -58,9 +64,11 @@ impl Declared {
     }
 }
 
-/// 検査している vs_3_0。
+/// 検査している 3.0 のシェーダー。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Vertex3 {
+pub struct Shader3 {
+    /// 段。
+    stage: Stage,
     /// 入力の宣言。
     inputs: Declared,
     /// 出力の宣言。
@@ -87,15 +95,27 @@ pub struct Vertex3 {
     wide: bool,
     /// 繰り返しと分岐と呼び出し。
     blocks: blocks::Blocks,
+    /// 宣言した vPos の成分。
+    vpos: u32,
+    /// vFace を宣言したか。
+    vface: bool,
 }
 
-impl Vertex3 {
+impl Shader3 {
     /// まだ命令の無いシェーダー。
     ///
     /// # 契約
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-    pub const fn new() -> Vertex3 {
-        Vertex3 { inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: blocks::Blocks::new() }
+    pub const fn new(stage: Stage) -> Shader3 {
+        Shader3 { stage, inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: blocks::Blocks::new(stage), vpos: 0, vface: false }
+    }
+
+    /// 段。
+    ///
+    /// # 契約
+    /// - 後: [`Shader3::new`] に渡した段 @test(sake::guests d3d9ps3::the_default_host_matches_windows)
+    pub(super) const fn stage(&self) -> Stage {
+        self.stage
     }
 
     /// 命令 `opcode` を検査して覚える。
@@ -106,7 +126,10 @@ impl Vertex3 {
     pub(super) fn instruction(&mut self, head: u32, operands: &[u32]) -> Step {
         let opcode = head & 0xFFFF;
         if self.blocks.returned() && opcode != LABEL {
-            return Step::Stop(Fault::new(0x373, "A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.".to_owned()));
+            return Step::Stop(Fault::new(self.stage.pick(0x373, 0x371), "A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.".to_owned()));
+        }
+        if self.stage == Stage::Pixel {
+            return self.pixel_instruction(head, operands);
         }
         match (opcode, operands) {
             (DCL, [usage, register]) => self.declare(*usage, *register),
@@ -115,22 +138,51 @@ impl Vertex3 {
             (DEFB, [register, value]) if !self.body => self.define_boolean(*register, *value),
             (DCL | DEF | DEFI | DEFB | COMMENT, _) => Step::Unmeasured,
             (SUB | TEX, _) => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
-            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => {
-                self.body = true;
-                self.others = self.others.saturating_add(1);
-                self.control(opcode, head >> 16 & 0xFF, operands)
-            }
+            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => self.flow(head, operands),
             _ => {
-                self.body = true;
-                if opcode == MOV && head & PREDICATED == 0 {
-                    self.moves = self.moves.saturating_add(1);
-                } else {
-                    self.others = self.others.saturating_add(1);
-                }
+                self.take(head);
                 let rules = self.arithmetic(head, operands).map(Step::gather);
                 rules.absent(Absent::Declined, Step::Unmeasured)
             }
         }
+    }
+
+    fn pixel_instruction(&mut self, head: u32, operands: &[u32]) -> Step {
+        let opcode = head & 0xFFFF;
+        match (opcode, operands) {
+            (DCL, [usage, register]) => self.declare_pixel(*usage, *register),
+            (DEF, [register, _, _, _, _]) => self.define_pixel(*register),
+            (DEFI, [register, _, _, _, _]) if !self.body => self.define_integer(*register),
+            (DEFB, [register, value]) if !self.body => self.define_boolean(*register, *value),
+            (DCL | DEF | DEFI | DEFB | COMMENT, _) => Step::Unmeasured,
+            // slt・sge・lit・dst・sgn・mova・expp・logp は ps_3_0 に無い語。
+            (0x0C | 0x0D | 0x10 | 0x11 | 0x22 | 0x2E | 0x4E | 0x4F, _) => Step::Stop(Fault::new(0x006, "Unrecognized instruction. Aborting pixel shader validation.".to_owned())),
+            (SUB | 0x50, _) => {
+                (self.body, self.doubtful) = (true, true);
+                Step::fault(Fault::new(0x206, "Instruction not supported by version ps_3_0 shader.".to_owned()))
+            }
+            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => self.flow(head, operands),
+            _ => {
+                self.take(head);
+                self.compute(head, operands)
+            }
+        }
+    }
+
+    /// 宣言と定義でない命令 `head` を、命令の枠の数に数える。
+    const fn take(&mut self, head: u32) {
+        self.body = true;
+        if head & 0xFFFF == MOV && head & PREDICATED == 0 {
+            self.moves = self.moves.saturating_add(1);
+        } else {
+            self.others = self.others.saturating_add(1);
+        }
+    }
+
+    /// 流れの命令。
+    fn flow(&mut self, head: u32, operands: &[u32]) -> Step {
+        self.take(head);
+        self.control(head & 0xFFFF, head >> 16 & 0xFF, operands)
     }
 
     /// 装置が作らないシェーダーか。
