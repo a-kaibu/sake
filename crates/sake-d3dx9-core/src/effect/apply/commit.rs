@@ -1,10 +1,12 @@
-//! CommitChanges。書いた順の引数ごとに、その引数を使う状態を宣言の逆の順に渡す (guest/d3dxfxapply.golden の commit)。
+//! CommitChanges。書いた順の引数ごとに、その引数を使う状態を宣言の逆の順に渡し、続けて頂点と画素のシェーダーの定数を送り直す
+//! (guest/d3dxfxapply.golden の commit、guest/d3dxfxconst.golden)。
 
 use super::calls::Call;
+use super::targets::{Target, target};
 use super::value::named;
 use super::{Lighting, Place, Planner, Refusal};
 use crate::effect::expression;
-use crate::effect::{Pass, Source, State};
+use crate::effect::{Pass, Shader, Source, State};
 
 impl Planner<'_> {
     /// パス `pass` の、書いた引数を使う状態を渡す呼び出し。
@@ -20,11 +22,17 @@ impl Planner<'_> {
         for written in self.written_parameters()? {
             let mut used = Vec::new();
             for state in states.iter().rev() {
-                if self.uses(state, written)? {
+                let shader = matches!(target(state.operation), Some(Target::VertexShader | Target::PixelShader));
+                if !shader && self.uses(state, written)? {
                     used.push(state.clone());
                 }
             }
             calls.extend(self.emit(pass, &used, lighting, Place::First)?);
+            for shader in [&pass.vertex, &pass.pixel] {
+                if let Shader::Code(number) = shader {
+                    calls.extend(self.shader_commit(*number, written)?);
+                }
+            }
         }
         Ok(calls)
     }
@@ -51,7 +59,7 @@ impl Planner<'_> {
     }
 
     /// 状態の値が引数 `written` に依るか。
-    fn uses(&self, state: &State, written: u32) -> Result<bool, Refusal> {
+    pub(super) fn uses(&self, state: &State, written: u32) -> Result<bool, Refusal> {
         let words = self.words_of(written)?;
         let within = |index: u32| Ok(words.contains(&self.words_of(index)?.start));
         match &state.source {

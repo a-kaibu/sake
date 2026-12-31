@@ -4,6 +4,7 @@
 pub mod calls;
 mod commit;
 pub mod registers;
+mod shader;
 pub mod targets;
 mod value;
 #[cfg(test)]
@@ -125,7 +126,14 @@ impl Planner<'_> {
         let mut calls = Vec::new();
         for (at, state) in states.iter().enumerate() {
             let Some(into) = gathered(state) else {
-                calls.push(self.call(pass, state)?);
+                let found = target(state.operation).ok_or(Refusal::Unmeasured)?;
+                if found == Target::VertexShader {
+                    calls.extend(self.placed(&pass.vertex, Call::VertexShader(0))?);
+                } else if found == Target::PixelShader {
+                    calls.extend(self.placed(&pass.pixel, Call::PixelShader(0))?);
+                } else {
+                    calls.push(self.call(state)?);
+                }
                 continue;
             };
             if chosen.get(&into) == Some(&at) {
@@ -154,33 +162,44 @@ impl Planner<'_> {
     }
 
     /// まとめない状態一つの呼び出し。
-    fn call(&self, pass: &Pass, state: &State) -> Result<Call, Refusal> {
+    fn call(&self, state: &State) -> Result<Call, Refusal> {
         let index = state.index;
         Ok(match target(state.operation).ok_or(Refusal::Unmeasured)? {
             Target::Render(number, kind) => Call::Render(number, self.word(state, kind)?),
             Target::Stage(number, kind) => Call::Stage(index, number, self.word(state, kind)?),
-            Target::Sampler(number) => Call::Sampler(index, number, self.sampler_word(state, number)?),
+            Target::Sampler(_) | Target::Texture => self.sampler_call(state)?,
             Target::NPatch => Call::NPatch(self.word(state, Kind::Float)?),
             Target::Fvf => Call::Fvf(self.word(state, Kind::Int)?),
             Target::LightEnable => Call::LightEnable(index, self.word(state, Kind::Int)?),
-            Target::Texture => Call::Texture(index, self.object(state)?),
             Target::Transform(base) => {
                 let number = base.checked_add(index).ok_or(Refusal::Broken)?;
                 Call::Transform(number, self.matrix(state)?)
             }
-            Target::VertexShader => Call::VertexShader(Self::shader(&pass.vertex)?),
-            Target::PixelShader => Call::PixelShader(Self::shader(&pass.pixel)?),
             Target::Constant { vertex, bank } => self.constant(state, vertex, bank)?,
-            // 欄は [`Self::gather`] が貯め、サンプラーは [`Self::flat`] が開く。
-            Target::Material(_) | Target::Light(_) | Target::SamplerObject => return Err(Refusal::Broken),
+            // 欄は [`Self::gather`] が貯め、サンプラーは [`Self::flat`] が開き、シェーダーは [`Self::placed`] が置く。
+            Target::Material(_) | Target::Light(_) | Target::SamplerObject | Target::VertexShader | Target::PixelShader => return Err(Refusal::Broken),
         })
     }
 
-    const fn shader(shader: &Shader) -> Result<u32, Refusal> {
+    /// サンプラーの状態かテクスチャの状態の呼び出し。
+    fn sampler_call(&self, state: &State) -> Result<Call, Refusal> {
+        let found = target(state.operation).ok_or(Refusal::Unmeasured)?;
+        if let Target::Sampler(number) = found {
+            return Ok(Call::Sampler(state.index, number, self.sampler_word(state, number)?));
+        }
+        if found != Target::Texture {
+            return Err(Refusal::Broken);
+        }
+        Ok(Call::Texture(state.index, self.object(state)?))
+    }
+
+    /// パスのシェーダーを置く呼び出し。`empty` はシェーダーの無いときの呼び出し。
+    fn placed(&self, shader: &Shader, empty: Call) -> Result<Vec<Call>, Refusal> {
         match shader {
-            Shader::Null => Ok(0),
-            // 定数を持つシェーダーの適用は測っていない。
-            Shader::Code(_) | Shader::Computed => Err(Refusal::Unmeasured),
+            Shader::Null => Ok(vec![empty]),
+            Shader::Code(number) => self.shader_calls(*number),
+            // 式や添字で決まるシェーダーの適用は測っていない。
+            Shader::Computed => Err(Refusal::Unmeasured),
         }
     }
 

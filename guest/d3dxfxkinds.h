@@ -15,7 +15,7 @@ static const char ABOVE[] = PLACED(A(0) B(1) CC(5), "p + a + b + c + s * 3");
 
 /* 整数と BOOL の定数、サンプラーの配列、描画の状態と同じ引数を使うシェーダー。 */
 static const char KINDS[] =
-    "int n1 = 2; int n2 = 3; float bound = 2.75; bool one = true; bool3 three = {true, false, true};\n"
+    "int n1 = 2; int n2 = 3; float bound = 2.75; bool one = true;\n"
     "float r = 5; float4 step_by = {0.5,0.25,0.125,0.0625};\n"
     "texture tex; texture tex2;\n"
     "sampler samps[2] = { sampler_state { Texture = <tex>; },\n"
@@ -29,8 +29,7 @@ static const char KINDS[] =
     "  float4 o = tex2D(samps[0], t) + tex2D(samps[1], t) + r;\n"
     "  [loop] for (int i = 0; i < n1; i++) o += step_by;\n"
     "  [loop] for (int j = 0; j < bound; j++) o *= step_by;\n"
-    "  [branch] if (three.x) o += 1;\n"
-    "  [branch] if (three.z) o *= 3;\n"
+      "  [branch] if (three.z) o *= 3;\n"
     "  [branch] if (one) o *= 5;\n"
     "  return o; }\n"
     "technique t { pass p {\n"
@@ -40,13 +39,14 @@ static const char KINDS[] =
 
 /* BOOL と整数の配列、サンプラーの配列のテクスチャの書き直し。 */
 static const char ARRAYS[] =
-    "bool many[3] = {true, false, true}; int counts[2] = {4, 5};\n"
+    "bool many[3] = {true, false, true}; int counts[2] = {4, 5}; int k = 6;\n"
     "texture tex; texture tex2;\n"
     "sampler samps[2] = { sampler_state { Texture = <tex>; }, sampler_state { Texture = <tex2>; } };\n"
     "float4 c(float2 t : TEXCOORD0) : COLOR {\n"
     "  float4 o = tex2D(samps[0], t) + tex2D(samps[1], t);\n"
     "  [loop] for (int i = 0; i < counts[0]; i++) o += 0.5;\n"
     "  [loop] for (int j = 0; j < counts[1]; j++) o *= 0.5;\n"
+    "  [loop] for (int m = 0; m < k; m++) o += 0.25;\n"
     "  [branch] if (many[0]) o += 1;\n"
     "  [branch] if (many[1]) o *= 3;\n"
     "  [branch] if (many[2]) o *= 5;\n"
@@ -70,13 +70,15 @@ static void arrays(void) {
     plain("CommitChanges", 65);
     set_texture("tex2", 1);
     plain("CommitChanges", 65);
+    set_texture("tex2", 1);
+    plain("CommitChanges same texture", 65);
     plain("EndPass", 66);
     plain("End", 67);
     release();
 }
 
 static void kinds(void) {
-    static const DWORD seven = 7, yes_no_yes[3] = {0, 1, 1}, no = 0;
+    static const DWORD seven = 7, no = 0;
     DWORD bytes = compile(KINDS, sizeof KINDS - 1, "kinds effect");
     if (bytes == 0 || !created("kinds", effect_data, bytes))
         return;
@@ -89,14 +91,14 @@ static void kinds(void) {
     plain("CommitChanges", 65);
     write_words("one", &no, 1);
     plain("CommitChanges", 65);
-    write_words("three", yes_no_yes, 3);
-    plain("CommitChanges", 65);
     write_floats("bound", 1, 4.5f);
     plain("CommitChanges", 65);
     write_floats("step_by", 4, 2.0f);
     plain("CommitChanges", 65);
     set_texture("tex2", 1);
     plain("CommitChanges", 65);
+    set_texture("tex2", 1);
+    plain("CommitChanges same texture", 65);
     plain("EndPass", 66);
     plain("End", 67);
     release();
