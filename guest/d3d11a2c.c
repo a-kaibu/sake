@@ -141,11 +141,14 @@ void entry(void) {
     drop(&other);
     drop(&to);
     to = target(32, 32, 28);
-    for (x = 0; x < 256; x++) {
+    for (x = 0; x < 64 * 3; x++) {
+        union { float value; DWORD word; } edge;
+        edge.value = (float)(67 + 6 * (x / 3)) / 512.0f;
+        edge.word += x % 3 - 1;
         clear(&to, 0, 0, 0, 0);
         paint(cover, 0xffffffffu);
         use(given);
-        whole(0.5f, 0, 0, 1, 1, (float)x / 255.0f, 0);
+        whole(0.5f, 0, 0, 1, 1, edge.value, 0);
         bits("sweep", &to);
     }
     put("d3d11a2c: end\r\n");
