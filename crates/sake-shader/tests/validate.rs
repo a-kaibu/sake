@@ -91,7 +91,7 @@ mod validate {
 
         /// 長さの合わない命令は測っていない。どんな語でも止まらない。
         #[test]
-        fn torn_instructions_are_unmeasured(model in prop::sample::select(vec![Model::Vertex11, Model::Vertex20, Model::Pixel11, Model::Pixel20]), words in prop::collection::vec(prop_oneof![any::<u32>(), 0..0x60u32, (0..0x60u32, 0..6u32).prop_map(|(opcode, length)| length << 24 | opcode)], 0..7)) {
+        fn torn_instructions_are_unmeasured(model in prop::sample::select(vec![Model::Vertex11, Model::Vertex20, Model::Vertex30, Model::Pixel11, Model::Pixel20]), words in prop::collection::vec(prop_oneof![any::<u32>(), 0..0x60u32, (0..0x60u32, 0..6u32).prop_map(|(opcode, length)| length << 24 | opcode)], 0..7)) {
             let mut program = Program::new(model);
             let step = program.instruction(&words);
             let fits = words.split_first().is_some_and(|(head, given)| operands(model, *head).map(usize::try_from) == Some(Ok(given.len())));
