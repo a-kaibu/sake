@@ -187,7 +187,8 @@ impl Draw {
     /// - 後: CPU の [`Draw::paint`] の覆う列と平面 @test(cases_run_on_the_cpu)
     #[must_use]
     pub fn work(&self) -> Option<Work> {
-        let Coloring { surface, pixels, merge } = self.color.as_ref()?;
+        // `draw.wgsl` が書くのは、出力の 0 番の描く先の一つ。ほかの組み合わせは CPU で塗る。
+        let Coloring { surface, pixels, merge, .. } = self.single()?;
         let kind = gpu_kind(*pixels)?;
         if self.samplers.iter().any(|(_, sampler)| sampler.anisotropy > 1 || sampler.reduction != Reduction::Weighted) {
             return None;

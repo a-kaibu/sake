@@ -4,6 +4,7 @@
 
 use crate::signed;
 
+pub mod object;
 #[cfg(test)]
 mod tests;
 

@@ -816,6 +816,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "sake-winfiles",
  "sha1",
  "sha2",
 ]
@@ -1384,9 +1385,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-host",
+ "sake-kernel32-core",
  "sake-num",
  "sake-pe",
+ "sake-save",
+ "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -1822,6 +1828,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save-macros",
+ "smallvec",
 ]
 
 [[package]]
@@ -1863,6 +1870,7 @@ dependencies = [
  "sake-user32",
  "sake-version-core",
  "sake-winapi",
+ "sake-winfiles",
  "sake-wininet-core",
  "sake-wtsapi32-core",
  "sha1",
@@ -1955,6 +1963,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -2077,9 +2086,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
+ "sake-pe",
+ "sake-save",
  "sake-shell32-core",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
@@ -2224,6 +2238,7 @@ dependencies = [
  "sake-save",
  "sake-text",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]

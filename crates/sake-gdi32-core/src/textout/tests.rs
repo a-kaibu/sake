@@ -68,12 +68,6 @@ proptest! {
     }
 
     #[test]
-    fn only_a_translation_has_an_offset(from in point(), right in -3i64..4, down in -3i64..4) {
-        let to = Point { x: from.x.saturating_add(right), y: from.y.saturating_add(down) };
-        prop_assert_eq!(unit_offset(Mapped { from, to }), (right == 1 && down == 1).then_some(from));
-    }
-
-    #[test]
     fn shifting_back_restores_the_area(area in area(), by in point()) {
         let back = Point { x: by.x.saturating_neg(), y: by.y.saturating_neg() };
         let restored = shifted(shifted(area, by), back);

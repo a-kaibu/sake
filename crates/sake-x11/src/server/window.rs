@@ -1,5 +1,6 @@
 //! ウィンドウの木と、見えている所。
 
+use super::screen::Background;
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::{Point, Rect, Size};
 use sake_ordered::BTreeMap as Map;
@@ -50,6 +51,7 @@ pub(super) struct Window {
     pub(super) mapped: bool,
     pub(super) override_redirect: bool,
     pub(super) kept: Kept,
+    pub(super) background: Background,
     /// 色の表の番号。`InputOnly` と、表を捨てられたウィンドウは 0。
     pub(super) colormap: u32,
     /// 接続ごとの、選んだ出来事。
@@ -113,6 +115,7 @@ impl Windows {
                 at: Point { x: 0, y: 0 },
                 size: Size { width: i32::from(screen.width), height: i32::from(screen.height) },
                 border: 0,
+                background: Background::None,
                 input_only: false,
                 depth: 24,
                 mapped: true,

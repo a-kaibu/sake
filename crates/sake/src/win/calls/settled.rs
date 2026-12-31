@@ -82,6 +82,10 @@ impl Windows {
                     let reply = super::super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
+                if matches!(reader, Whole::Step | Whole::Opened(_)) {
+                    let reply = step::whole::finished(loans, (&mut *self, &mut *env), entered)?;
+                    return self.reply(env, thread, frame, reply);
+                }
                 if matches!(reader, Whole::Update | Whole::Profile)
                     && let Some(reply) = (self.kernel32_steps()?.reread)(&mut ctx::Ctx::new(self, env, at), reader, io)?
                 {
@@ -120,6 +124,8 @@ impl Windows {
                 Whole::Profile | Whole::Section | Whole::Update => (self.kernel32_steps()?.read)(&mut ctx::Ctx::new(self, env, at), reader, Finished { io: waited, file, outcome, data })?,
                 Whole::Library => super::super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
+                Whole::Step => step::whole::settled(self, env, thread, Finished { io: waited, file, outcome, data })?,
+                Whole::Opened(doing) => step::rework::settled(self, env, at, doing, Finished { io: waited, file, outcome, data })?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -278,7 +284,8 @@ impl Windows {
                 self.own.kernel32.section_reads.remove(&io);
                 false
             }
-            Whole::Library => true,
+            Whole::Library | Whole::Step => true,
+            Whole::Opened(_) => false,
             Whole::Update => {
                 self.own.kernel32.updates.forget(io);
                 true

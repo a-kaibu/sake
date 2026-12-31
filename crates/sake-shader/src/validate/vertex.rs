@@ -3,8 +3,12 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
-use super::{CRS, DCL, DEF, DEFI, ENDIF, IF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+use super::{CALL, CRS, DCL, DEF, DEFI, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+mod arithmetic;
+mod calls;
+mod defines;
 mod flow;
+pub use calls::Subroutines;
 pub use flow::Flow;
 mod registers;
 
@@ -27,6 +31,8 @@ const REP: u32 = 0x26;
 const ENDREP: u32 = 0x27;
 /// 分岐のもう一方 else。
 const ELSE: u32 = 0x2A;
+/// 条件の呼び出し callnz。
+const CALLNZ: u32 = 0x1A;
 /// 真偽の定数を決める defb。
 const DEFB: u32 = 0x2F;
 /// vs_2_0 の分岐の入れ子の限り。
@@ -87,6 +93,15 @@ impl Edition {
     }
 }
 
+/// 二つ目の元の番号 `index` が 15 を超えた誤り。
+///
+/// # 契約
+/// - 後: 同じ文の二つの誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
+fn second_out_of_range(index: u32) -> Vec<Fault> {
+    let text = format!("Invalid reg num: {index} for second source param. Max allowed for this type is 15.");
+    vec![Fault::new(0x2AA, text.clone()), Fault::new(0x169, text)]
+}
+
 /// 一つ目の元の番号 `index` が、種類の最も大きい番号 `most` を超えた誤り。
 ///
 /// # 契約
@@ -123,6 +138,8 @@ pub struct Vertex {
     deepest: usize,
     /// defb の決めた真偽の定数の集まり。
     booleans: u32,
+    /// 呼び出しと呼び出し先。
+    subroutines: Subroutines,
     /// 使った命令の枠。
     slots: u32,
     /// 宣言と定義でない命令があったか。
@@ -150,6 +167,7 @@ impl Vertex {
             open: Vec::new(),
             deepest: 0,
             booleans: 0,
+            subroutines: Subroutines::new(),
             slots: 0,
             body: false,
             doubtful: false,
@@ -162,6 +180,9 @@ impl Vertex {
     /// - 後: [`super::Program::instruction`] の答え @test(sake::guests d3d9rule::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
     pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+        if self.subroutines.returned && opcode != LABEL {
+            return Step::Stop(Fault::new(0x372, "A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.".to_owned()));
+        }
         match (opcode, operands) {
             (DEFI, _) if self.edition == Edition::One => Step::fault(Fault::new(0x13A, "Instruction not supported by version vs_1_1 shader.".to_owned())),
             (DCL | DEF | DEFI | DEFB, _) if self.body => match self.edition {
@@ -177,17 +198,9 @@ impl Vertex {
             (DEF, [register, _, _, _, _]) => Step::fits(*register & 0xFFFF_FF00 == 0xA00F_0000),
             (DEFI, [register, _, _, _, _]) => self.define_integer(*register),
             (DEFB, [register, value]) if self.edition == Edition::Two => self.define_boolean(*register, *value),
-            (IF | ELSE | ENDIF, _) if self.edition == Edition::Two => {
+            (REP | ENDREP | IF | ELSE | ENDIF | LOOP | ENDLOOP | CALL | CALLNZ | LABEL | RET, _) if self.edition == Edition::Two => {
                 self.body = true;
-                match opcode {
-                    IF => self.branch(operands),
-                    ELSE => self.otherwise(operands),
-                    _ => self.join(operands),
-                }
-            }
-            (REP | ENDREP, _) if self.edition == Edition::Two => {
-                self.body = true;
-                if opcode == REP { self.open(operands) } else { self.close(operands) }
+                self.control(opcode, operands)
             }
             (SUB, _) if self.edition == Edition::Two => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
             _ => {
@@ -234,28 +247,6 @@ impl Vertex {
         Step::fault(Fault::new(0x320, "dcl must specify full writemask in this shader version (same as not specifying mask) for v# registers.".to_owned()))
     }
 
-    /// 整数の定数の定義 (defi) を覚える。
-    ///
-    /// # 契約
-    /// - 後: 番号が範囲の外か二度目ならその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Step)]
-    fn define_integer(&mut self, word: u32) -> Step {
-        let Some(Target { register, mask: 15, saturate: false }) = Target::from_word(word) else {
-            return Step::Unmeasured;
-        };
-        if register.file != File::Integer {
-            return Step::Unmeasured;
-        }
-        if register.index > 15 {
-            return Step::fault(Fault::new(0x3DC, format!("Invalid constant integer (i#) register num: {}. Max allowed is 15.", register.index)));
-        }
-        if self.integers >> register.index & 1 != 0 {
-            return Step::fault(Fault::new(0x257, format!("i{} already def'd in the shader. ", register.index)));
-        }
-        self.integers |= 1 << register.index;
-        Step::fits(true)
-    }
-
     /// 終わりの決まり。
     ///
     /// # 契約
@@ -268,17 +259,7 @@ impl Vertex {
         if self.edition == Edition::One && !self.output {
             return Step::Unmeasured;
         }
-        let repeating = self.open.contains(&Flow::Repeat);
-        let repeat = if repeating {
-            vec![Fault::shader(0x38B, "End of shader reached and 'rep' construct was not completed with a 'endrep'. ".to_owned())]
-        } else {
-            Vec::new()
-        };
-        let branch = if self.open.iter().any(|flow| *flow != Flow::Repeat) {
-            vec![Fault::shader(0x38C, "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned())]
-        } else {
-            Vec::new()
-        };
+        let [repeat, branch] = self.unclosed();
         let deep = if self.deepest > MOST_IFS {
             vec![Fault::limit(Place::Shader, 0x265, "Shader has too much flow control complexity for the target (vs_2_0). ".to_owned())]
         } else {
@@ -289,6 +270,6 @@ impl Vertex {
         } else {
             Vec::new()
         };
-        Step::gather(vec![repeat, branch, deep, long])
+        Step::gather(vec![repeat, branch, deep, long, self.subroutines.unresolved()])
     }
 }

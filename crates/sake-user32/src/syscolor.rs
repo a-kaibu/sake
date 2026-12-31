@@ -4,16 +4,19 @@
 mod proofs;
 
 use sake_num::{Absent, OrAbsent};
-use sake::win::args::Index;
+use core::fmt::Debug;
+
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::end::End;
 use sake::win::api::Api;
-use sake::win::Reply;
 use sake_gdi32::surface::Rgb;
 
 pub(crate) use sake_user32_core::color::SYSTEM_COLORS;
-use sake_user32_core::color::{get_sys_color, known};
+use sake_user32_core::color::{GetSysColorBrush, SystemBrush, get_sys_color};
 
 /// システムの色の番号 `index` の色。
 ///
@@ -28,14 +31,17 @@ pub fn system_color(index: u8) -> Rgb {
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
     row!(User32, "GetSysColor", pure(crate::desktop::nothing) get_sys_color, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetSysColorBrush", portable get_sys_color_brush),
+    row!(User32, "GetSysColorBrush", step(crate::desktop::nothing) GetSysColorBrush),
 ];
 
-/// # 契約
-/// - 後: 表の番号なら、その色の、番号ごとに同じ消えないブラシ。表の外 (負も) は NULL。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
-fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
-    Ok(Reply::Return(known(index.0).map(|index| super::needs::system_brush(ctx, index)).absent(Absent::NotFound, 0)))
+impl Carry<User> for SystemBrush {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(super::needs::system_brush(ctx, self.0), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済むブラシの頼みに、済んだ知らせが届いた"))
+    }
 }
 
 pub use sake_user32_core::color::Color;

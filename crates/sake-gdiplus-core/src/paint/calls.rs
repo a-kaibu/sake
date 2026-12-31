@@ -12,16 +12,17 @@ use sake_gdiplus_rules::stroke::turned;
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
-use sake_winapi::args::{Coord, Extent, GpBrush, GpGraphics, Number};
+use sake_winapi::args::{Coord, DataLength, Extent, GpBrush, GpGraphics, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
-use crate::objects::{answer, held};
+use crate::objects::{answer, held, rows};
 use crate::paint::picture::calls::Picture;
 use crate::paint::ellipse::Ellipse;
 use crate::paint::filled;
+use crate::paint::curves::Curve;
 use crate::paint::outlines::Lines;
 use crate::paint::shaped::{Prepared, prepared};
 use crate::paint::polygon::Polygon;
@@ -61,6 +62,17 @@ pub enum Order {
     },
     /// ペンで線を引く。
     Lines(Lines),
+    /// ペンで曲線や道の枠線を引く。
+    Curve(Curve),
+    /// 長方形の並びを順に塗る。
+    Rects {
+        /// 描く先。
+        graphics: u32,
+        /// 筆。
+        brush: u32,
+        /// x, y, 幅, 高さの並び。
+        rects: Vec<[Real; 4]>,
+    },
     /// 絵を置く。
     Picture(Picture),
 }
@@ -81,6 +93,8 @@ impl Order {
             Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), *path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Lines(lines) => lines.run(state),
+            Order::Curve(curve) => curve.run(state),
+            Order::Rects { graphics, brush, rects } => fill_each(state, (*graphics, *brush), rects),
             Order::Picture(picture) => picture.run(state),
         }
     }
@@ -154,6 +168,16 @@ fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn
     cover_with(state, &Canvas { gdi_fill, ..canvas }, &brush, place)
 }
 
+fn fill_each(state: &mut State<'_>, ids: (u32, u32), rects: &[[Real; 4]]) -> Result<Drawn, Halt> {
+    for &rect in rects {
+        match fill(state, ids, rect)? {
+            Drawn::Done(Status::Ok) => {}
+            other @ (Drawn::Done(_) | Drawn::Split(_)) => return Ok(other),
+        }
+    }
+    Ok(Drawn::Done(Status::Ok))
+}
+
 /// 合成の仕方と変換と滑らかさによらず、切り抜きの中の全ての画素を色で置き換える。
 fn clear(state: &mut State<'_>, graphics: u32, color: u32) -> Result<Drawn, Halt> {
     let held_graphics = match held(state.image.graphics, graphics)? {
@@ -184,6 +208,35 @@ drawing! {
     /// # 契約
     /// - 後: 四つの値を単精度の数に直した [`FillRectangle`] の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_fill_colors_the_pixels_of_an_image)
     FillRectangleI((GpGraphics, GpBrush, Coord, Coord, Extent, Extent)) = |_, (graphics, brush, x, y, width, height)| Ok(Ok(Order::Fill { graphics: graphics.0, brush: brush.0, rect: [x.0, y.0, width.0, height.0].map(Real::from_int) }))
+}
+
+/// 長方形の並びを読んで、順に塗る注文にする。
+///
+/// # 契約
+/// - 後: 描く先か筆か並びが NULL か、数が 1 より少なければ InvalidParameter @test(sake::guests gdipoutc::the_default_host_matches_windows)
+fn parse_fills(state: &mut State<'_>, (graphics, brush): (u32, u32), (at, count): (Va, i32), real: fn(u32) -> Real) -> Result<Result<Order, Status>, Halt> {
+    let Ok(count) = usize::try_from(count) else { return Ok(Err(Status::InvalidParameter)) };
+    if graphics == 0 || brush == 0 || at.get() == 0 || count == 0 {
+        return Ok(Err(Status::InvalidParameter));
+    }
+    let rects = rows(&mut state.image.guest, at, count)?.into_iter().map(|rect: [u32; 4]| rect.map(real)).collect();
+    Ok(Ok(Order::Rects { graphics, brush, rects }))
+}
+
+drawing! {
+    /// `GdipFillRectangles(描く先, 筆, 長方形, 数)`。
+    ///
+    /// # 契約
+    /// - 後: [`parse_fills`] の答え @test(sake::guests gdipoutc::the_default_host_matches_windows)
+    FillRectangles((GpGraphics, GpBrush, Va, DataLength)) = |state, (graphics, brush, at, count)| parse_fills(state, (graphics.0, brush.0), (at, count.0.cast_signed()), Real::from_bits)
+}
+
+drawing! {
+    /// `GdipFillRectanglesI`。[`FillRectangles`] の整数の版。
+    ///
+    /// # 契約
+    /// - 後: 整数の長方形の [`parse_fills`] の答え @test(sake::guests gdipoutc::the_default_host_matches_windows)
+    FillRectanglesI((GpGraphics, GpBrush, Va, DataLength)) = |state, (graphics, brush, at, count)| parse_fills(state, (graphics.0, brush.0), (at, count.0.cast_signed()), |word| Real::from_int(word.cast_signed()))
 }
 
 drawing! {

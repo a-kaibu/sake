@@ -1,0 +1,3 @@
+# シナリオ	数の名前	増え幅	理由
+empty.baseline	instructions	240000	PR 3168 の起動の高速化と直しで起動の命令が増えた (coordinator 2026-12-31 認めた)
+empty.optimizing	instructions	240000	PR 3168 の起動の高速化と直しで起動の命令が増えた (coordinator 2026-12-31 認めた)
