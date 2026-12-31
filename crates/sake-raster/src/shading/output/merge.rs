@@ -99,6 +99,10 @@ impl Merge {
     /// # 契約
     /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま、半精度の並びは [`drawn_half`] の語 @test(half_targets_keep_the_masked_parts) @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(in crate::shading) fn pixel(&self, pixels: Pixels, source: Four<u32>, line: &mut [u8]) {
+        if let Some([color, alpha]) = &self.mixes && let Some(format) = pixels.real() {
+            self.floating(format, [color, alpha], source, line);
+            return;
+        }
         let bytes = match (pixels, line.first_chunk::<4>()) {
             (Pixels::Rgba, Some(under)) => self.bytes(source.map(f32::from_bits), *under),
             (Pixels::Bgra, Some(under)) => {
