@@ -71,7 +71,7 @@ proptest! {
     fn integer_ends_move_by_the_shift(x in -1000i32..1000, y in -1000i32..1000, by in -100i32..100) {
         let number = Real::from_int;
         let shift = Point { x: number(by), y: number(by) };
-        let [from, to] = moved_ends([(x, y), (y, x)], (number(1), shift));
+        let [from, to] = moved_ends([(x, y), (y, x)].map(|(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }), (number(1), shift));
         prop_assert!(from.x.equals(number(x.wrapping_add(by))) && from.y.equals(number(y.wrapping_add(by))));
         prop_assert!(to.x.equals(from.y) && to.y.equals(from.x));
     }

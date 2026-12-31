@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod filled;
+pub mod outlines;
 pub mod ellipse;
 mod canvas;
 mod cover;
@@ -160,14 +161,14 @@ impl Fill<'_> {
             let count = span.count();
             let mut row = vec![0; self.plane.span(count)];
             store.read(memory, at, &mut row)?;
-            let lay = Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start) };
+            let lay = Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start), counts: &strip.counts };
             if depth == Deep::Coarse && self.compose == Compose::Copy {
                 scatter_copy(self.plane.format, &mut row, (&colors, &strip), Scattered { origin: self.scatter, column: columns.start, line: y });
             } else if depth == Deep::Coarse {
                 let phase = Scattered { origin: self.scatter, column: columns.start, line: y };
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), phase));
             } else if self.compose == Compose::Copy {
-                replace_row(mixer, &mut row, lay, &strip.counts);
+                replace_row(mixer, &mut row, lay);
             } else {
                 lay_row(mixer, &mut row, lay);
             }
@@ -198,7 +199,7 @@ fn remix(memory: &mut Guest<'_>, (plane, store): (&Plane, &mut Store), mixer: &m
         let count = Touched(0..plane.width).count();
         let mut row = vec![0; plane.span(count)];
         store.read(memory, at, &mut row)?;
-        lay_row(mixer, &mut row, Lay { format: plane.format, count, colors: &[], first: 0 });
+        lay_row(mixer, &mut row, Lay { format: plane.format, count, colors: &[], first: 0, counts: &[] });
         store.write(memory, at, &row)?;
     }
     Ok(())

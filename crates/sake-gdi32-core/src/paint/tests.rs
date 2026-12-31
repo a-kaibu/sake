@@ -3,6 +3,12 @@ use sake_geom::{Point, Size};
 
 use super::*;
 
+/// [`runs`] の行の頭と列を合わせた、行ごとの画素の範囲。
+fn painted(found: Option<(core::iter::StepBy<core::ops::Range<usize>>, core::ops::Range<usize>)>) -> Option<Vec<core::ops::Range<usize>>> {
+    let (rows, columns) = found?;
+    Some(rows.map(|row| row.saturating_add(columns.start)..row.saturating_add(columns.end)).collect())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -59,7 +65,7 @@ proptest! {
         prop_assume!(right <= width);
         let cells = first.saturating_mul(width)..first.saturating_add(rows).saturating_mul(width);
         let area = Area { left: i64::try_from(left).unwrap(), top: i64::try_from(first).unwrap(), right: i64::try_from(right).unwrap(), bottom: i64::try_from(first.saturating_add(rows)).unwrap() };
-        let found = runs(cells.clone(), width, area).unwrap();
+        let found = painted(runs(cells.clone(), width, area)).unwrap();
         prop_assert_eq!(found.len(), rows);
         for (row, run) in found.iter().enumerate() {
             prop_assert_eq!(run.len(), columns);
@@ -67,7 +73,7 @@ proptest! {
         }
         let line = Area { bottom: area.top.saturating_add(1), ..area };
         let one = first..first.saturating_add(columns);
-        prop_assert_eq!(runs(one.clone(), width, line), Some(vec![one]));
+        prop_assert_eq!(painted(runs(one.clone(), width, line)), Some(vec![one]));
         prop_assert_eq!(words(cells.start.saturating_mul(4)..cells.end.saturating_mul(4)), cells);
     }
 
