@@ -48,6 +48,8 @@ static void round(const char *label, BOOL disable, int base) {
     ShowWindow(owner, 5);
     drain();
     if (disable) {
+        /* フォーカスのある窓は先に外してから止める。 */
+        SetFocus(NULL);
         EnableWindow(owner, FALSE);
     }
     popup = make("popup", base + 1, owner, 0x80000000u);
