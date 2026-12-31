@@ -7,6 +7,10 @@
 //! - 実行ファイル自身のパスと番号 0 は、最初のアイコンの組から共有でない新しいアイコンを作って返し、最後のエラーは
 //!   ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を番号の所で止める)。
 //!
+//! guest/iconnumbers.golden と guest/iconnone.golden で番号の意味を測った: -1 は組の数、0 以上はディレクトリの順の組、他の負の数は
+//! その番号の資源の組。無い番号は 0 で、自分の実行ファイルは最後のエラーを変えず、他のファイルは 0 にする。組の無い資源は
+//! ERROR_RESOURCE_TYPE_NOT_FOUND。
+//!
 //! guest/exticon.golden で測った呼び方: 資源の無い実行ファイル自身はどの番号も 0 と ERROR_RESOURCE_DATA_NOT_FOUND、
 //! ディレクトリは 0 と ERROR_ACCESS_DENIED、アイコンの無い中身のファイルは 0 と 0。
 
@@ -26,9 +30,12 @@ use sake::win::api::Dll;
 use sake_kernel32::file::answer_whole;
 use sake_kernel32::folders::Named;
 use sake_shell32_core::extract::{Content, content};
+use self::picking::Found;
+use sake_shell32_core::extract::icons::Place;
 use sake::win::error::WinError;
 use crate::shell32::{Shell32, needs};
 
+mod picking;
 #[cfg(kani)]
 mod proofs;
 
@@ -65,21 +72,11 @@ const fn system_icon(index: u32) -> Result<SystemIcon, Shell32Case> {
     }
 }
 
-/// 実行ファイル自身のアイコンの番号 `index` を受けるか。
-///
-/// # 契約
-/// - 拒む: 0 でなければ `ExtractIconIndex` (Windows で測っていない)
-/// - 後: 0 は受ける @kani(shell_extracts_own_first_icon)
-#[flux_rs::spec(fn(u32) -> Result<(), Shell32Case>)]
-const fn own_icon(index: u32) -> Result<(), Shell32Case> {
-    if index == 0 { Ok(()) } else { Err(Shell32Case::ExtractIconIndex) }
-}
-
 /// `ExtractIconA(インスタンス, ファイル, 番号)`。インスタンスは答えを変えない。
 ///
 /// # 契約
-/// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の [`own_icon`] の拒む番号と
-///   [`needs::first_group`] の拒む実行ファイル、開けないファイル、尽きたハンドルは `Unsupported`
+/// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、[`of_own`] と [`of_file`] の拒むもの、尽きたハンドルは
+///   `Unsupported`
 /// - 後: このファイルの頭の規則の答え。imageres.dll なら [`sake_shell32_core::folders::Shown::Icon`] の組を覚えさせる。他のファイルは
 ///   全体の読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hinstance, Va, Index)) -> Result<Reply, End>)]
@@ -90,14 +87,10 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name)) {
-        let Some(group) = needs::first_group(ctx).map_err(|case| unsupported(API, case))? else {
-            return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0);
-        };
-        let icon = own_icon(index.0).and_then(|()| needs::icon_of(ctx, group)).map_err(|case| unsupported(API, case))?;
-        return ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon);
+        return of_own(ctx, index.0);
     }
     if !super::fileinfo::is_location(&name) {
-        return of_file(ctx, file);
+        return of_file(ctx, file, index.0);
     }
     let icon = system_icon(index.0).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().lookups.shown(sake_shell32_core::folders::Shown::Icon);
@@ -110,14 +103,72 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
     }
 }
 
+/// 実行ファイル自身の ExtractIconA。
+///
+/// # 契約
+/// - 拒む: 読めない資源、尽きたハンドルは `Unsupported`
+/// - 後: 資源が無ければ 0 と ERROR_RESOURCE_DATA_NOT_FOUND、組が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND。組の数と無い番号は
+///   最後のエラーを変えない。組は新しいアイコンと ERROR_RESOURCE_ENUM_USER_STOP @test(sake::guests iconnumbers::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
+fn of_own(ctx: &mut Ctx<'_, '_, Shell32>, index: u32) -> Result<Reply, End> {
+    let Some((base, resources)) = needs::own_resources(ctx) else {
+        return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0);
+    };
+    let found = picking::from_resources(&resources, index, |data| {
+        let at = Place { rva: data.rva, size: data.size }.loaded_at(base);
+        abi::read_vec(ctx.process(), ctx.env(), Va::new(at), usize::try_from(data.size).ok()?).ok()
+    });
+    match found.ok_or(unsupported(API, Shell32Case::UnreadableIconFile))? {
+        Found::NoGroups => ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0),
+        Found::Count(count) => Ok(Reply::Return(count)),
+        Found::Out => Ok(Reply::Return(0)),
+        Found::Icon(name, planes) => {
+            let name = name.ok_or(unsupported(API, Shell32Case::ExtractIconFile))?;
+            let icon = needs::icon_of(ctx, name, planes).map_err(|case| unsupported(API, case))?;
+            ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon)
+        }
+    }
+}
+
+/// ファイルの中身 `bytes` の番号 `index` のアイコンの答え。
+///
+/// # 契約
+/// - 拒む: 読めない PE、アイコンのファイルでない絵、像が二つ以上のアイコンのファイル、尽きたハンドルは `ExtractIconFile` か
+///   [`Shell32Case::IconHandlesExhausted`]
+/// - 後: アイコンの無い中身は 0、PE は資源の無いと ERROR_RESOURCE_DATA_NOT_FOUND、組が無いと ERROR_RESOURCE_TYPE_NOT_FOUND、組は
+///   新しいアイコンと ERROR_RESOURCE_ENUM_USER_STOP。他の答えは最後のエラー 0 @test(sake::guests iconnumbers::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
+fn of_bytes(ctx: &mut Ctx<'_, '_, Shell32>, bytes: &[u8], index: u32) -> Result<Answered, End> {
+    let refused = || unsupported(API, Shell32Case::ExtractIconFile);
+    let (found, executable) = match content(bytes) {
+        Content::Plain => return Ok(Answered { value: 0, error: WinError::SUCCESS }),
+        Content::Picture => (picking::from_ico(bytes, index).ok_or_else(refused)?, false),
+        Content::Executable => {
+            let (contents, resources) = picking::image_of(bytes).ok_or_else(refused)?;
+            let Some(resources) = resources else {
+                return Ok(Answered { value: 0, error: WinError::RESOURCE_DATA_NOT_FOUND });
+            };
+            let found = picking::from_resources(&resources, index, |data| Place { rva: data.rva, size: data.size }.bytes_in(&contents).map(<[u8]>::to_vec));
+            (found.ok_or_else(refused)?, true)
+        }
+    };
+    Ok(match found {
+        Found::NoGroups => Answered { value: 0, error: WinError::RESOURCE_TYPE_NOT_FOUND },
+        Found::Count(count) => Answered { value: count, error: WinError::SUCCESS },
+        Found::Out => Answered { value: 0, error: WinError::SUCCESS },
+        Found::Icon(_, planes) => {
+            let value = needs::file_icon(ctx, planes).map_err(|case| unsupported(API, case))?;
+            Answered { value, error: if executable { WinError::RESOURCE_ENUM_USER_STOP } else { WinError::SUCCESS } }
+        }
+    })
+}
+
 /// 実行ファイル自身でも imageres.dll でもないファイル `file` の ExtractIconA。
 ///
 /// # 契約
 /// - 拒む: 開けないファイルは `ExtractIconFile`
 /// - 後: 無ければ 0 と ERROR_FILE_NOT_FOUND、ディレクトリは 0 と ERROR_ACCESS_DENIED、空のファイルは 0 と 0、他は全体の読み込みを
 ///   出してスレッドを止める @test(sake::guests exticon::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va) -> Result<Reply, End>)]
-fn of_file(ctx: &mut Ctx<'_, '_, Shell32>, file: Va) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va, u32) -> Result<Reply, End>)]
+fn of_file(ctx: &mut Ctx<'_, '_, Shell32>, file: Va, index: u32) -> Result<Reply, End> {
     match needs::path_kind(ctx, API, file.get())? {
         Err(WinError::FILE_NOT_FOUND | WinError::PATH_NOT_FOUND) => return ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Kind::Directory) => return ctx.fail(WinError::ACCESS_DENIED, 0),
@@ -131,29 +182,26 @@ fn of_file(ctx: &mut Ctx<'_, '_, Shell32>, file: Va) -> Result<Reply, End> {
         Ok(Started::Empty) => ctx.fail(WinError::SUCCESS, 0),
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().reads.insert(io);
+            ctx.dll_mut().reads.insert(io, index);
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Shell32), answer: None }))
         }
         Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, Shell32Case::ExtractIconFile)),
     }
 }
 
-/// 読み込みが終端した。中身にアイコンが無ければ 0 と 0 を答えて、ファイルを閉じる。
+/// 読み込みが終端した。[`of_bytes`] で答えて、ファイルを閉じる。
 ///
 /// # 契約
-/// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、実行ファイルと絵のファイルは
+/// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、[`of_bytes`] の拒むものは
 ///   `ExtractIconFile`
-/// - 後: 0 と最後のエラー 0 @test(sake::guests exticon::the_default_host_matches_windows)
+/// - 後: [`of_bytes`] の答え @test(sake::guests exticon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 /// - 順序: 答えてからファイルを閉じる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Shell32>, finished: Finished<'_>) -> Result<Answered, End> {
-    if !ctx.dll_mut().reads.remove(&finished.io) {
+    let Some(index) = ctx.dll_mut().reads.remove(&finished.io) else {
         return Err(state("登録の無いアイコンの読み込み"));
-    }
+    };
     let ends = (state("アイコンを読んでいるファイルが表に無い"), unsupported(API, Shell32Case::ExtractIconFile));
-    answer_whole(ctx, finished, ends, |_, bytes| match content(bytes) {
-        Content::Plain => Ok(Answered { value: 0, error: WinError::SUCCESS }),
-        Content::Executable | Content::Picture => Err(unsupported(API, Shell32Case::ExtractIconFile)),
-    })
+    answer_whole(ctx, finished, ends, |ctx, bytes| of_bytes(ctx, bytes, index))
 }
