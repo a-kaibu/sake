@@ -37,7 +37,7 @@ pub(super) fn prepared(state: &State<'_>, (graphics, brush): (u32, u32)) -> Resu
         Ok(canvas) => canvas,
         Err(status) => return Ok(Err(status)),
     };
-    let world = graphics.placing();
+    let world = graphics.drawing();
     let brush = if world.is_identity() { brush } else { brush.under(&world) };
     Ok(Ok(Prepared { graphics, brush, canvas }))
 }
@@ -55,7 +55,7 @@ pub(super) fn shaped(state: &mut State<'_>, (graphics, brush): (u32, u32), place
         Ok(found) => found,
         Err(status) => return Ok(Drawn::Done(status)),
     };
-    let world = held_graphics.placing();
+    let world = held_graphics.drawing();
     let Some(place) = place(&world, held_graphics.page.dots(), held_graphics.smoothing) else { return Err(Halt::Refused(GdiplusCase::OddCorner.into())) };
     cover_with(state, &Canvas { gdi_fill: false, ..canvas }, &brush, place)
 }

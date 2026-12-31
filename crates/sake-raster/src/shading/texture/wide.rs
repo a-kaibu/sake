@@ -16,6 +16,8 @@ pub enum Wide {
     SrgbBgra,
     /// 10 ビットが三つと 2 ビットのアルファ。
     Ten,
+    /// 指数を持つ 11・11・10 ビットの赤・緑・青 (R11G11B10_FLOAT)。
+    Eleven,
     /// 赤だけの 16 ビット。
     Word1,
     /// 赤と緑の 16 ビット。
@@ -76,7 +78,7 @@ impl Wide {
     pub const fn size(self) -> usize {
         match self {
             Wide::Half1 | Wide::Word1 => 2,
-            Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Word2 | Wide::Half2 | Wide::Single1 | Wide::Deep24 => 4,
+            Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Eleven | Wide::Word2 | Wide::Half2 | Wide::Single1 | Wide::Deep24 => 4,
             Wide::Word4 | Wide::Half4 | Wide::Single2 | Wide::DeepSingle => 8,
             Wide::Single4 => 16,
         }
@@ -90,6 +92,7 @@ impl Wide {
         match self {
             Wide::Word1 | Wide::Half1 | Wide::Single1 | Wide::Deep24 | Wide::DeepSingle => [true, false, false, false],
             Wide::Word2 | Wide::Half2 | Wide::Single2 => [true, true, false, false],
+            Wide::Eleven => [true, true, true, false],
             Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Word4 | Wide::Half4 | Wide::Single4 => [true; 4],
         }
     }
@@ -111,6 +114,15 @@ impl Wide {
                 let word = u32::from_le_bytes([a, b, c, d]);
                 let part = |from: u32| math::from_int(i32::from(math::short(i64::from(word >> from & 0x3FF)))) / 1023.0;
                 [part(0), part(10), part(20), math::from_int(i32::from(math::short(i64::from(word >> 30)))) / 3.0]
+            }
+            Wide::Eleven => {
+                let word = u32::from_le_bytes([a, b, c, d]);
+                // 符号の無い半精度の、仮数の短い形。
+                let part = |from: u32, width: u32| {
+                    let bits = word.unbounded_shr(from) & 1u32.unbounded_shl(width.wrapping_add(5)).wrapping_sub(1);
+                    half(math::short(i64::from(bits.unbounded_shl(10u32.wrapping_sub(width)))))
+                };
+                [part(0, 6), part(11, 6), part(22, 5), 1.0]
             }
             Wide::Word1 | Wide::Word2 | Wide::Word4 => words.map(|word| f32::from(word) / 65_535.0),
             Wide::Half1 | Wide::Half2 | Wide::Half4 => {

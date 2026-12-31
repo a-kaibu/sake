@@ -2,7 +2,6 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake::win::word::Word;
-use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::{Key, Resources};
@@ -21,14 +20,6 @@ use super::Shell32;
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<u32, End>)]
 pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     malloc::the_malloc(&mut ctx.base())
-}
-
-/// 実行ファイルのパス (kernel32 の GetModuleFileNameW と同じ、UTF-16、終わりの 0 を含めない)。
-///
-/// # 契約
-/// - 後: 実行ファイルの完全なパス @test(sake::guests cmdargv::the_default_host_matches_windows)
-pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
-    ctx.view().exe_path_wide()
 }
 
 /// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
@@ -134,37 +125,6 @@ pub(super) const fn word(ctx: &Ctx<'_, '_, Shell32>) -> Word {
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
     sake::win::kernel32::folders::present(ctx.env(), parts)
-}
-
-/// kernel32 に、ゲストの名前 `name` の単位を読ませる (SHCreateDirectory の類)。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::folders::tree::read_units`] の拒むもの
-/// - 後: 名前の単位 (読めなければ `Err` の答え) @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, sake_kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End>)]
-pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32, chars: sake_kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End> {
-    sake_kernel32::folders::tree::read_units(&mut ctx.base(), api, name, chars)
-}
-
-/// kernel32 に、ディレクトリを作る関数のセキュリティ属性を確かめさせる。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
-/// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, SecurityIn) -> Result<(), End>)]
-pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
-    sake_kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
-}
-
-/// kernel32 に、単位の名前 `units` のディレクトリを一つ作らせる。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::folders::tree::create_directory_units`] の拒むもの
-/// - 後: 作れたかのエラー @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
-pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
-    sake_kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
 }
 
 /// このスレッドが COM を初期化しているか (ole32 の状態)。

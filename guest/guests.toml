@@ -2424,6 +2424,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollkid"
+about = "子のウィンドウの ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollkid.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showbar"
 about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
 golden = true
@@ -6390,6 +6396,11 @@ about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8cubetie"
+about = "立方体の面の境目に補間した向きが乗る画素を測る Direct3D 8 のゲスト (`guest/d3d8cubetie.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6782,6 +6793,11 @@ golden = true
 [[guest]]
 name = "d3d9sm3"
 about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm3flow"
+about = "3.0 の頂点シェーダーの分岐と繰り返しと述語を、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3flow.c`)。"
 golden = true
 
 [[guest]]
@@ -7781,6 +7797,13 @@ golden = true
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "wrapa"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextA の DT_CALCRECT と DT_WORDBREAK、`guest/wrapa.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "drawtextex"
@@ -9876,6 +9899,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptaessig"
+about = "PROV_RSA_AES などの提供者で RSA の公開鍵を読み SHA-2 の署名を確かめるゲスト (`guest/cryptaessig.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptsha2"
 about = "暗号のサービスの SHA-256・SHA-384・SHA-512 と名前のある提供者を確かめるゲスト (`guest/cryptsha2.c`)。"
 golden = true
@@ -10532,6 +10561,12 @@ exit = 42
 [[guest]]
 name = "d2dtransfer"
 about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtile"
+about = "Direct2D の Tile と Border のエフェクトを DrawImage するゲスト (`guest/d2dtile.c`)。"
 golden = true
 exit = 42
 
@@ -15962,6 +15997,11 @@ about = "IDirect3D の最初の版の実行バッファの三角形の旗のゲ�
 golden = true
 
 [[guest]]
+name = "d3d1xf"
+about = "IDirect3D の最初の版の実行バッファの変換と光のゲスト (`guest/d3d1xf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -17796,6 +17836,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicthumb"
+about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicxmpfile"
 about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
 golden = true
@@ -17849,6 +17895,11 @@ golden = true
 [[guest]]
 name = "d3d11blendf"
 about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲスト (`guest/d3d11blendf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11fetch"
+about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダーの標本を調べるゲスト (`guest/d3d11fetch.c`)。"
 golden = true
 
 [[guest]]
@@ -17978,6 +18029,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前の x64 のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippenset"
 about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
 golden = true
@@ -17987,6 +18053,20 @@ behaviors = "none"
 [[guest]]
 name = "gdipbezs"
 about = "GDI+ の続きのベジエの枠線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippo"
+about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗りと線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippix"
+about = "GDI+ の画素の中心をずらした絵の拡大縮小"
 golden = true
 codepage = 1252
 behaviors = "none"

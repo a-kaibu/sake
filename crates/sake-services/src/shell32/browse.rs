@@ -3,23 +3,22 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::host::{HostPath, fold_unit};
 use sake::win::Reply;
 use sake::win::api::{Api, Dll, api, unsupported};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::ansi;
-use sake::win::kernel32::look::Kind;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
-use sake_kernel32::shellfile::{child, children};
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, ended};
 use sake_save::Save;
-use sake_shell32_core::browse::{Ask, Boxes, Browse, Entry, Export, Returns, Target, Told};
+use sake_shell32_core::browse::{Ask, Boxes, Browse, Export, Returns, Target, Told};
+use sake_shell32_core::item::found::entries;
+use sake_shell32_core::shell::heap_copy;
+use sake_winapi::step::Halt;
 
 use crate::shell32::Shell32;
+use crate::shell32::calls::lent;
 use crate::shell32::cases::Shell32Case;
-use crate::shell32::item::facts::facts_of;
-use crate::shell32::itemlist::heap_copy;
 
 const API: &str = "SHBrowseForFolderA";
 /// 箱を開く関数。
@@ -43,27 +42,9 @@ fn give_back(ctx: &mut Ctx<'_, '_, Shell32>, free: Returns) -> Result<(), End> {
     Ok(())
 }
 
-/// C: から `parts` の道筋を引く。
-fn walk(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<HostPath, End> {
-    let mut path = HostPath::new(Vec::new());
-    for part in parts {
-        let listed = children(&mut ctx.base(), &path)?;
-        let found = listed.into_iter().find(|(name, kind)| *kind == Kind::Directory && name.to_units().into_iter().map(fold_unit).eq(part.iter().map(|&unit| fold_unit(unit))));
-        let (name, _) = found.ok_or(unsupported(API, Shell32Case::ItemGone))?;
-        path = child(&path, &name);
-    }
-    Ok(path)
-}
-
-/// `parts` のフォルダーの中身。
-fn entries(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> Result<Vec<Entry>, End> {
-    let path = walk(ctx, parts)?;
-    let mut found = Vec::new();
-    for (name, kind) in children(&mut ctx.base(), &path)? {
-        let facts = facts_of(ctx, &child(&path, &name), kind)?;
-        found.push(Entry { name: name.to_units(), folder: facts.folder, hidden: facts.hidden, system: facts.system, subfolders: facts.subfolders });
-    }
-    Ok(found)
+/// 頼みを運べない失敗。
+fn refused(halt: Halt) -> End {
+    ended(API, halt)
 }
 
 impl Carry<Shell32> for Ask {
@@ -82,14 +63,14 @@ impl Carry<Shell32> for Ask {
             }
             Self::Allocate { free, bytes } => {
                 give_back(ctx, free)?;
-                Told::Value(heap_copy(ctx, API, &bytes)?)
+                Told::Value(heap_copy(&mut lent(ctx), &bytes).map_err(refused)?)
             }
             Self::Procedure => Told::Value(ctx.whole().0.api_gate(Dll::Sakeshell32, "BrowseDlgProc")?),
-            Self::List(parts) => Told::Entries(entries(ctx, &parts)?),
+            Self::List(parts) => Told::Entries(entries(&mut lent(ctx), &parts).map_err(refused)?),
             Self::Ansi(units) => {
                 let mut bytes = ansi(&units, ctx.core().code_page).ok_or(unsupported(API, Shell32Case::UnreadableExecuteText))?;
                 bytes.push(0);
-                Told::Value(heap_copy(ctx, API, &bytes)?)
+                Told::Value(heap_copy(&mut lent(ctx), &bytes).map_err(refused)?)
             }
             Self::Free(free) => {
                 give_back(ctx, free)?;

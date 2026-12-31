@@ -96,3 +96,98 @@ static void resource_limits(void) {
     number("stack hard down", set_limit(LIMIT_STACK, before.soft, 1ULL << 30));
     number("stack hard", got_limit(LIMIT_STACK).hard);
 }
+
+// スタックの上限を替える場面。
+
+static sword six(word number, word a, word b, word c, word d, word e, word f);
+
+// `depth` 枚のページ分だけ、スタックを深くする。下の段が上の段の内容を読むので、段ごとに別のページになる。
+static __attribute__((noinline)) word dig_below(word depth, volatile unsigned char *above) {
+    volatile unsigned char page[4096];
+    page[0] = (unsigned char)(*above + 1);
+    if (!depth) return page[0];
+    word below = dig_below(depth - 1, page);
+    return below + page[0] - page[0];
+}
+
+static word dig(word depth) {
+    volatile unsigned char top = 0;
+    return dig_below(depth, &top);
+}
+
+// `placed` の場面を、今の上限で実行する。
+static void run_placed(void) {
+    static const char *arguments[] = {"process", "placed", 0};
+    static const char *handed[] = {0};
+    number("failed", call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, (word)handed));
+}
+
+// 実行した先で、上限と、新しい対応づけの番地を書く。
+static void placed(void) {
+    number("placed soft", got_limit(LIMIT_STACK).soft);
+    sword at = six(CALL_MMAP, 0, 4096, 3, 0x22, (word)-1, 0);
+    number("mapped near", (word)at >> 20);
+    number("dug", dig(64));
+}
+
+// 上限を `soft` にした子で `placed` を実行する。
+static void placed_under(unsigned long long soft) {
+    unsigned long long hard = got_limit(LIMIT_STACK).hard;
+    if (fork_process() == 0) {
+        number("set", set_limit(LIMIT_STACK, soft, hard));
+        run_placed();
+        leave(1);
+    }
+    reap(-1);
+}
+
+// `bytes` 本の 100000 バイトの引数を渡して実行した答え。実行できれば、その先は `placed` を書かずに終わる。
+static void argued(const char *name, unsigned long long soft, int count) {
+    static char long_text[100000];
+    static const char *arguments[40];
+    static const char *handed[] = {0};
+    unsigned long long hard = got_limit(LIMIT_STACK).hard;
+    for (int i = 0; i < 99999; i++) long_text[i] = 'x';
+    if (fork_process() == 0) {
+        set_limit(LIMIT_STACK, soft, hard);
+        arguments[0] = "process", arguments[1] = "quiet";
+        for (int i = 0; i < count; i++) arguments[2 + i] = long_text;
+        arguments[2 + count] = 0;
+        number(name, call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, (word)handed));
+        leave(1);
+    }
+    reap(-1);
+}
+
+static void stack_limit(void) {
+    struct wide_limit before = got_limit(LIMIT_STACK);
+    number("soft", before.soft);
+    if (fork_process() == 0) {
+        number("past default", dig(4096));
+        leave(0);
+    }
+    reap(-1);
+    number("raise", set_limit(LIMIT_STACK, 64 << 20, before.hard));
+    number("raised", got_limit(LIMIT_STACK).soft);
+    if (fork_process() == 0) {
+        number("deep", dig(4096));
+        leave(0);
+    }
+    reap(-1);
+    if (fork_process() == 0) {
+        number("lower", set_limit(LIMIT_STACK, 1 << 20, before.hard));
+        number("within", dig(128));
+        number("beyond", dig(512));
+        leave(0);
+    }
+    reap(-1);
+    placed_under(1 << 20);
+    placed_under(200 << 20);
+    placed_under(1ULL << 30);
+    placed_under(~0ULL);
+    argued("arguments past default", before.soft, 31);
+    argued("arguments under raised", 16 << 20, 31);
+    argued("arguments past quarter", 16 << 20, 39);
+    argued("arguments past small", 1 << 16, 1);
+    number("kept", got_limit(LIMIT_STACK).soft);
+}

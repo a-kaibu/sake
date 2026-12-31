@@ -1,10 +1,14 @@
 //! 特別なフォルダーの番号と道筋の表と、尋ねた後の最後のエラーの覚え (Windows 実機 guest/folderw.golden・guest/oncefolder*.golden・
 //! guest/oncepairs.golden・guest/oncemarks.golden・guest/knownfolders.golden で測った)。
 
+pub mod calls;
 mod groups;
 mod lookups;
 mod numbers;
 mod places;
+pub(crate) mod standing;
+
+use sake_winapi::error::WinError;
 
 use self::groups::{EVERY, PERSONAL, PROFILE};
 pub use self::lookups::{Asked, Lookups, Shown};
@@ -18,6 +22,18 @@ pub enum Told {
     AlreadyExists,
     /// ERROR_NO_TOKEN。
     NoToken,
+}
+
+impl Told {
+    /// Win32 のエラー。
+    #[must_use]
+    pub const fn error(self) -> WinError {
+        match self {
+            Told::Success => WinError::SUCCESS,
+            Told::AlreadyExists => WinError::ALREADY_EXISTS,
+            Told::NoToken => WinError::NO_TOKEN,
+        }
+    }
 }
 
 /// 道筋の分かっている特別なフォルダー。

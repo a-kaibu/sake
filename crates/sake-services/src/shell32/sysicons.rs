@@ -20,7 +20,7 @@ pub static APIS: [Api; 1] = [api!(Shell32, "SHGetFileInfoW", step(view) GetFileI
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> View<'a> {
     let process = ctx.process();
     let (shell, _, env) = ctx.parts();
-    View { guest: Guest::new(env, process), documents: &mut shell.documents_listed, namespace: &mut shell.namespace }
+    View { guest: Guest::new(env, process), documents: &mut shell.known.documents_listed, namespace: &mut shell.known.namespace }
 }
 
 impl Carry<Shell32> for MakeList {

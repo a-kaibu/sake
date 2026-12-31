@@ -122,6 +122,8 @@ pub struct Span {
     origin: i32,
     /// 元の画素の数。
     source: u32,
+    /// 画素の中心どうしを対応させるか (`PixelOffsetMode` の HighQuality と Half)。
+    centred: bool,
 }
 
 impl Span {
@@ -134,7 +136,23 @@ impl Span {
         let start = fixed(laid.start)?;
         let length = fixed(laid.length).filter(|length| *length > 0)?;
         let end = ceiling(fixed(laid.start + laid.length)?)?;
-        Some(Span { start, length, first: ceiling(start)?, end, origin: taken.origin, source: taken.length })
+        Some(Span { start, length, first: ceiling(start)?, end, origin: taken.origin, source: taken.length, centred: false })
+    }
+
+    /// 画素の中心どうしを対応させる描き方の対応。描く先は左上へ半画素ずれ、元の位置は `(X + 0.5 - x) × 元 / 描く長さ - 0.5` になる
+    /// (guest/gdippix.golden)。
+    ///
+    /// # 契約
+    /// - 後: 半画素手前の描く先の画素を描き、写す大きさはそのまま @proptest(sake_gdiplus_rules::paint::sample::tests::a_centred_span_maps_pixel_centres)
+    #[must_use]
+    pub fn centred(Laid { start, length }: Laid, taken: Taken) -> Option<Span> {
+        let start = start - Real::from_bits(0x3f00_0000);
+        Span::new(Laid { start, length }, taken).map(|span| Span { centred: true, ..span })
+    }
+
+    /// 中心を対応させるときの、元の位置の半画素 (16.16)。
+    const fn half(self) -> i64 {
+        if self.centred { ONE / 2 } else { 0 }
     }
 
     /// 描く画素の範囲 (始まりと次)。
@@ -162,7 +180,7 @@ impl Span {
 
     /// 始まりの分 `start × source / length` を 16.16 に丸めた値。
     fn lead(self) -> Option<i64> {
-        rounded(self.start.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)
+        rounded(self.start.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)?.checked_add(self.half())
     }
 
     /// 描く先の画素 `pixel` が写す、最近傍の元の画素の番号。元の外にもなる。描く先の外は `None`。
@@ -173,7 +191,7 @@ impl Span {
     pub fn nearest(self, pixel: u32) -> Option<i64> {
         let pixel = self.drawn(pixel)?;
         let step = self.step()?;
-        let lead = if self.start.checked_rem_euclid(WHOLE)? == 0 { self.lead()? } else { i64::try_from(self.start.checked_mul(i128::from(step))?.checked_div_euclid(WHOLE)?).ok()? };
+        let lead = if self.start.checked_rem_euclid(WHOLE)? == 0 { self.lead()? } else { i64::try_from(self.start.checked_mul(i128::from(step))?.checked_div_euclid(WHOLE)?).ok()?.checked_add(self.half())? };
         let position = pixel.checked_mul(step)?.checked_sub(lead)?;
         position.checked_add(ONE / 2)?.div_euclid(ONE).checked_add(i64::from(self.origin))
     }
@@ -183,7 +201,7 @@ impl Span {
     #[must_use]
     pub fn nearest_row(self, pixel: u32) -> Option<i64> {
         let offset = i128::from(self.drawn(pixel)?).checked_mul(WHOLE)?.checked_sub(self.start)?;
-        let position = rounded(offset.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)?;
+        let position = rounded(offset.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)?.checked_sub(self.half())?;
         position.checked_add(ONE / 2)?.div_euclid(ONE).checked_add(i64::from(self.origin))
     }
 

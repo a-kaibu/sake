@@ -3,10 +3,10 @@
 //! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::client::{get_buffer, get_service, initialize, release_buffer, start, stop};
+use super::client::{initialize};
 use super::pacer::set_event_handle;
 use super::outside::endpoints;
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -97,11 +97,11 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::IsFormatSupported", narrow step(endpoints) formats::IsFormatSupported)),
         Slot::Api(api!(Winmm, "IAudioClient::GetMixFormat", narrow step(endpoints) formats::GetMixFormat, loads SoundMix)),
         Slot::Api(api!(Winmm, "IAudioClient::GetDevicePeriod", narrow step(endpoints) formats::GetDevicePeriod)),
-        Slot::Api(api!(Winmm, "IAudioClient::Start", start)),
-        Slot::Api(api!(Winmm, "IAudioClient::Stop", stop)),
+        Slot::Api(api!(Winmm, "IAudioClient::Start", narrow step(endpoints) control::Start)),
+        Slot::Api(api!(Winmm, "IAudioClient::Stop", narrow step(endpoints) control::Stop)),
         Slot::Api(api!(Winmm, "IAudioClient::Reset", narrow step(endpoints) streaming::Reset)),
         Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", set_event_handle)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetService", get_service)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetService", narrow step(endpoints) control::GetService)),
     ],
 };
 
@@ -113,8 +113,8 @@ pub static IAUDIORENDERCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioRenderClient::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IAudioRenderClient::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::GetBuffer", get_buffer)),
-        Slot::Api(api!(Winmm, "IAudioRenderClient::ReleaseBuffer", release_buffer)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::GetBuffer", narrow step(endpoints) render::GetBuffer)),
+        Slot::Api(api!(Winmm, "IAudioRenderClient::ReleaseBuffer", narrow step(endpoints) render::ReleaseBuffer)),
     ],
 };
 

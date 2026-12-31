@@ -42,20 +42,6 @@ impl Vertices {
     }
 }
 
-/// 標本しない段の、標本の答え。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Nothing;
-
-impl Sampling for Nothing {
-    /// 標本。
-    ///
-    /// # 契約
-    /// - 後: 0
-    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
-        [NONE; PARTS]
-    }
-}
-
 /// 開いたテクスチャと取り方。
 #[derive(Debug)]
 pub(super) struct Sheets<'a> {
@@ -73,6 +59,15 @@ impl Sampling for Sheets<'_> {
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level, reference)
+    }
+
+    /// テクセル。
+    ///
+    /// # 契約
+    /// - 後: 結び付けていない口は 0 @test(sake::guests d3d11fetch::the_default_host_matches_windows)
+    fn texel(&self, view: usize, at: &Register) -> Register {
+        let Some(Some((texture, bytes))) = self.textures.get(view) else { return [NONE; PARTS] };
+        texture.texels_at(bytes, at)
     }
 }
 

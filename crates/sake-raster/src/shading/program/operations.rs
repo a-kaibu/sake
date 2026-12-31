@@ -147,6 +147,23 @@ pub(in crate::shading) struct Sample {
 }
 
 
+/// テクスチャのテクセルを整数の番地で読む命令 (ld)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::shading) struct TexelLoad {
+    /// 書く先。
+    pub(in crate::shading) to: Write,
+    /// 番地。要素は列・行・奥行きか枚・段。
+    pub(in crate::shading) at: Read,
+    /// 資源の口。
+    pub(in crate::shading) view: usize,
+    /// テクセルの並べ替え。
+    pub(in crate::shading) parts: [usize; PARTS],
+    /// 列・行・奥行きに足すずれ。
+    pub(in crate::shading) offset: [i32; 3],
+    /// 資源の口の宣言した次元。
+    pub(in crate::shading) form: Form,
+}
+
 /// システムの作る入力の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) enum System {

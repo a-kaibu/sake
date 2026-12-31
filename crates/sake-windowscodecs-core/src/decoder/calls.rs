@@ -1,30 +1,17 @@
 //! 読んだファイルで答える、デコーダーと絵の方法。
 
 use sake_image::Palette;
-use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled, told_guid};
 use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
 #[cfg(test)]
 mod tests;
-
-/// 絵の縮小の絵が、ファイルのどこにありうるか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Thumbnail {
-    /// 縮小の絵を持たない形式。
-    Formless,
-    /// JPEG で、ファイルに縮小の絵が無い。
-    Missing,
-    /// ファイルに縮小の絵がある。
-    Present,
-}
 
 /// 絵の色のコンテキストを決めるもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,8 +30,6 @@ pub enum Contexts {
 pub trait Decoders {
     /// 番地 `at` のデコーダーが読んだ入れ物の形式の GUID。デコーダーでなければ `None`。
     fn container(&self, at: u32) -> Option<[u8; 16]>;
-    /// 番地 `at` の絵の縮小の絵。絵でなければ `None`。
-    fn thumbnail(&self, at: u32) -> Option<Thumbnail>;
     /// 番地 `at` のデコーダーの全体のパレット (無い形式と無いファイルは中が `None`)。デコーダーでなければ `None`。
     fn palette(&self, at: u32) -> Option<Option<Palette>>;
     /// 番地 `at` のパレットの中身を入れ替える。パレットでなければ偽。
@@ -73,16 +58,6 @@ impl State<'_> {
     fn declined(&self, this: ComObject, refusal: Refusal) -> Result<Answer, Halt> {
         self.container(this)?;
         settled(Err(Stop::Refused(refusal)))
-    }
-
-    /// 出力先へ NULL を書いて、縮小の絵が無いと答える。
-    fn bare(&mut self, thumbnail: Thumbnail, out: WordOut) -> Result<(), Stop> {
-        given(out.at().get())?;
-        if thumbnail == Thumbnail::Present {
-            return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::FileThumbnail.into())));
-        }
-        pointed(&mut self.guest, out, 0)?;
-        Err(Stop::Refused(Refusal::NoThumbnail))
     }
 
     /// パレットの物 `out` へ全体のパレットを写す。
@@ -126,18 +101,6 @@ pub fn get_color_contexts(state: State<'_>, (this, ..): (ComObject, DataLength, 
 /// - 後: WINCODEC_ERR_CODECNOTHUMBNAIL @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::the_decoder_answers_by_its_container)
 pub fn get_thumbnail(state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
     state.declined(this, Refusal::NoThumbnail)
-}
-
-/// IWICBitmapFrameDecode::GetThumbnail。
-///
-/// # 契約
-/// - 拒む: 絵でなければ `NotWicObject` で止まる。縮小の絵のある JPEG は `FileThumbnail` で止まる。書けなければ access violation
-/// - 後: JPEG でなければ出力先を見ず WINCODEC_ERR_CODECNOTHUMBNAIL。JPEG は NULL が E_INVALIDARG、他は NULL を書いて WINCODEC_ERR_CODECNOTHUMBNAIL @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::only_jpeg_frames_clear_the_thumbnail)
-pub fn get_frame_thumbnail(mut state: State<'_>, (this, out): (ComObject, WordOut)) -> Result<Answer, Halt> {
-    match state.decoders.thumbnail(this.0).ok_or_else(foreign)? {
-        Thumbnail::Formless => settled(Err(Stop::Refused(Refusal::NoThumbnail))),
-        thumbnail @ (Thumbnail::Missing | Thumbnail::Present) => settled(state.bare(thumbnail, out)),
-    }
 }
 
 /// IWICBitmapDecoder::CopyPalette。

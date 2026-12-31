@@ -16,7 +16,7 @@ mod stages;
 pub use self::stages::{Linkage, Picture, Shaded};
 
 pub(super) use self::vertices::field;
-use self::vertices::{Vertices, Nothing, Sheets};
+use self::vertices::{Vertices, Sheets};
 
 mod inputs;
 
@@ -62,7 +62,7 @@ impl Action {
     pub(super) fn depth(&self) -> usize {
         match self {
             Action::Fill(..) => 0,
-            Action::Draw(draw) => draw.textures.iter().map(|(_, texture)| texture.memory.depth()).max().absent(Absent::Empty, 0),
+            Action::Draw(draw) => draw.textures.iter().chain(&draw.vertex_textures).map(|(_, texture)| texture.memory.depth()).max().absent(Absent::Empty, 0),
         }
     }
 

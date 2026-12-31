@@ -175,3 +175,16 @@
 - 一回の呼び出しで同じ行き先を二度避けると、二度目は ` - Copy (2)` を飛ばす。名前を変えるときは ` (2)` から。
 - FOF_NORECURSION・NOCOPYSECURITYATTRIBS・NO_CONNECTED_ELEMENTS・NORECURSEREPARSE・CONFIRMMOUSE は答えを変えない。
 - 対応表 (FOF_WANTMAPPINGHANDLE) は避けた名前があるときだけ返り、A 版でも名前は UTF-16。
+
+## SHGetFileInfoA の表示する名前と型の名前 (guest/shinfo.golden・guest/x64shinfo.golden、CI の windows-2025)
+
+- SHGFI_DISPLAYNAME・SHGFI_TYPENAME は hIcon と dwAttributes に 0 を書き、iIcon は書かない。問わない方の欄は空の文字列。成功の最後のエラーは 0。
+- 見るのは最後の `\` の後ろから終わりの `.` を除いた部分で、`/` では分けない。型は、初めからある拡張子はその名前、他は大文字にした拡張子と ` File`、拡張子が無ければ `File`、ディレクトリは `File folder`、根は `Local Disk`。
+- 表示する名前は、型の登録のある拡張子を隠す (`.dll`・`.sys` のように隠さないものもある)。在るものは在る名前の大文字と小文字で答える。
+- 何も問わない呼び出しは 1 と ERROR_INVALID_PARAMETER で、hIcon 0 と空の二つの名前を書く。
+- 無いものは 0 で、何も書かない。最後のエラーは 2 (途中のディレクトリが無ければ 3)。
+- 利用者が登録した拡張子は、型のキーがあれば隠し (`AlwaysShowExt` があれば隠さない)、型の名前が無ければ「拡張子 File」。sake は Software\Classes の下のキーを作らせないので、ゲストは種類を登録できない。
+- 属性 (SHGFI_ATTRIBUTES) の測り: ファイル 0x40400177、読み取り専用 0x40440177、隠し 0x40588177、zip 0x68400177、lnk 0x40410177、空のディレクトリ 0x7280017f、下にディレクトリがあると 0xf280017f、根 0xf080015d。
+- 一覧の番号 (SHGFI_SYSICONINDEX) の測り: テキスト 0x32、ディレクトリ 3、知らない拡張子 0。
+- 実行形式の種類 (SHGFI_EXETYPE): コンソールの PE は 0x4550、ウィンドウの PE は 0x0a004550、PE でないものは 0 (最後のエラーは変えない)、無いものは 0 と 2。
+

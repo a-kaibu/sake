@@ -167,7 +167,7 @@ fn key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: 
                 Ok(text) => text,
                 Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
             };
-            decode(&text, name_page(ctx)).map_err(|error| crate::folders::tree::refused(api, error))?
+            decode(&text, name_page(ctx)).map_err(|error| crate::folders::refused(api, error))?
         }
         Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), given, NAME_LIMIT.saturating_add(1)).or_fault()? {
             Ok(Some(text)) => text.units().to_vec(),

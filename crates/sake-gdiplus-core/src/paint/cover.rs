@@ -22,6 +22,10 @@ pub(super) fn cover_with(state: &mut State<'_>, canvas: &Canvas, brush: &Brush, 
     if matches!(ink, Ink::Radial(_) | Ink::Gouraud(_)) && !held.placing().is_identity() {
         return Err(Halt::Refused(GdiplusCase::PathGradientFill.into()));
     }
+    // 画素の中心をずらす描き込みは一色の筆を測った。
+    if held.shifted() && !matches!(ink, Ink::Even(_) | Ink::Void) {
+        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+    }
     cover_ink(state, canvas, &ink, reach)
 }
 

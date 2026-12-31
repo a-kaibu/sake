@@ -63,6 +63,10 @@ impl Sampling for Seven {
     fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         [[7; LANES]; 4]
     }
+
+    fn texel(&self, _view: usize, _at: &Register) -> Register {
+        [[7; LANES]; 4]
+    }
 }
 
 /// 一つの命令の列で、並びごとに違う回数の輪と枝を進める。

@@ -3,15 +3,18 @@
 use sake_cpu::Reg;
 use sake_cpu::exec::Exit;
 use sake_cpu::inst::Trap;
+use sake_harness::END;
 use sake_wasm::dispatch::Limits;
 use crate::harness::{CODE, Ram, jit, program, same_for};
 use super::{jmp, put, rel32};
 
-/// 互いに 8 バイト以上離れた、つなぎの表の同じ所に落ちる `count` 個の番地 (`key` が同じ。CODE+0x40 から
-/// コードの領域の終わりの 8 バイト手前まで)。
+/// 衝突する番地を探すために足す命令の領域の長さ。
+const FAR: u32 = 0x4_0000;
+
+/// 互いに 8 バイト以上離れた、つなぎの表の同じ所に落ちる `count` 個の番地 (`key` が同じ。足した命令の領域の中)。
 pub(super) fn colliding(count: usize, key: fn(u32) -> u32) -> Vec<u32> {
     let mut groups: sake_ordered::BTreeMap<u32, Vec<u32>> = sake_ordered::BTreeMap::new();
-    for at in CODE + 0x40..crate::harness::DATA - 8 {
+    for at in END..END + FAR - 8 {
         let group = groups.entry(key(at)).or_default();
         if group.last().is_none_or(|last| at.wrapping_sub(*last) >= 8) {
             group.push(at);
@@ -48,6 +51,7 @@ pub(super) fn put_loop(ram: &mut Ram, entry: u32, blocks: &[u32], rounds: u32) {
 /// CODE から [`put_loop`] の `rounds` 周の繰り返しを走らせるメモリと CPU。
 pub(super) fn round_trip(blocks: &[u32], rounds: u32) -> (Ram, sake_cpu::Cpu) {
     let (mut ram, cpu) = program(&[]);
+    ram.mem = sake_harness::Ram::with_far_code(true, FAR);
     put_loop(&mut ram, CODE, blocks, rounds);
     (ram, cpu)
 }

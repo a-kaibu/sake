@@ -27,6 +27,7 @@ use crate::cases::Kernel32Case;
 
 pub mod arena;
 pub mod calls;
+pub mod entry;
 pub mod global;
 pub mod walk;
 
@@ -92,7 +93,7 @@ pub struct Heaps {
 }
 
 /// ハンドルと旗。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target {
     /// `hHeap`。
     pub heap: u32,
