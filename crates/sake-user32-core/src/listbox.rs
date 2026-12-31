@@ -9,6 +9,8 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
+use core::cmp::Ordering;
+
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -139,11 +141,11 @@ impl ListBox {
             return None;
         }
         self.items.remove(at);
-        self.selected = match self.selected {
-            Some(chosen) if chosen == at => None,
-            Some(chosen) if chosen > at => Some(chosen.saturating_sub(1)),
-            other => other,
-        };
+        self.selected = self.selected.and_then(|chosen| match chosen.cmp(&at) {
+            Ordering::Less => Some(chosen),
+            Ordering::Equal => None,
+            Ordering::Greater => Some(chosen.saturating_sub(1)),
+        });
         self.top = self.top.min(self.items.len().saturating_sub(rows));
         Some(self.items.len())
     }

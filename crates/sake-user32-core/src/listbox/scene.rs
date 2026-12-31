@@ -28,7 +28,7 @@ pub struct Scene<'a> {
 }
 
 /// クライアントの絵の一筆 (描く順)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Stroke<'a> {
     /// 全体の背景を親のブラシで塗る。
     Back(Area),
