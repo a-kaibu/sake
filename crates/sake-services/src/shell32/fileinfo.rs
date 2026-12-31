@@ -131,7 +131,7 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
             }
             match (super::needs::path_kind(ctx, API, path)?, found) {
                 (Err(WinError::FILE_NOT_FOUND), _) => {
-                    ctx.dll_mut().lookups.shown(Shown::Icon);
+                    ctx.dll_mut().known.lookups.shown(Shown::Icon);
                     return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
                 }
                 (Ok(_), Some((_, index, error))) => (index, error, if error == WinError::NO_TOKEN { Shown::Localized } else { Shown::Icon }),
@@ -139,8 +139,8 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
             }
         }
     };
-    ctx.dll_mut().namespace.load();
-    ctx.dll_mut().lookups.shown(shown);
+    ctx.dll_mut().known.namespace.load();
+    ctx.dll_mut().known.lookups.shown(shown);
     let filled = Filled { index, name: LOCATION, kind: &[0] };
     for (address, bytes) in filled.writes(info.at().get(), info.width()) {
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(address), &bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;

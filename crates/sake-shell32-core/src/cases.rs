@@ -1,6 +1,6 @@
 //! shell32 の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// shell32 の、扱わない使い方。
     Shell32Case {
         CreateFlag = "作る指定",
