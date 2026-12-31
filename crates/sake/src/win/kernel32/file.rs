@@ -28,6 +28,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::pipe::EndKey;
 use crate::win::kernel32::mapping::written;
 use request::Request;
+pub use sake_winfiles::whole::Writers;
 
 mod request;
 
@@ -281,15 +282,6 @@ pub enum Unstarted {
     TooLarge,
     /// kome の要求か待機を作れない。
     NoResources,
-}
-
-/// ファイル全体を読むあいだの、ほかの書き手の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Writers {
-    /// 書くために開いているものとも並べる (初期化ファイル・ファイルのフォント・実行中に読み込む DLL・動画など。Windows の共有の条件は測っていない)。
-    Allowed,
-    /// 書くために開いているものとは並べない (ファイルのカーソル、guest/curfile.golden の write_open)。
-    Refused,
 }
 
 /// 道筋 `path` のファイルを読むために開き、空でなければ全体の読み込みを出して呼び出し元のスレッドを止める

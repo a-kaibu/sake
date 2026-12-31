@@ -13,7 +13,7 @@ use crate::value::Value;
 fn element(values: &[[u32; 4]], register: usize, kind: Kind) -> Vec<Value> {
     let columns = usize::from(kind.registers());
     // 行列の一つの列は辺の長さ、他は全ての成分。
-    let rows = usize::from(kind.order().absent(Absent::Unset, kind.components()));
+    let rows = usize::from(kind.shape().map(|(_, rows)| rows).absent(Absent::Unset, kind.components()));
     let mut made = Vec::new();
     for column in values.iter().skip(register).take(columns) {
         for &word in column.iter().take(rows) {
@@ -37,7 +37,7 @@ impl Shaders {
         let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
         let built = linked.built.as_ref().ok_or(GlError::InvalidOperation)?;
         let place = usize::try_from(location).map_err(|_| GlError::InvalidOperation)?;
-        let target = targeted(&built.uniforms, place).ok_or(GlError::InvalidOperation)?;
+        let target = targeted(&built.uniforms, built.active.as_ref(), place).ok_or(GlError::InvalidOperation)?;
         let Uniform { name, kind, length: _ } = target.uniform;
         if fixed(name) {
             return Err(GlError::InvalidOperation);
@@ -57,7 +57,7 @@ mod tests {
         /// 要素の成分は型の数だけで、知らないプログラムと場所は断る。
         #[test]
         fn uniform_values_are_read_back(words in proptest::array::uniform4(any::<[u32; 4]>()), program in 0u32..4, location in -2i32..4) {
-            for kind in [Kind::Int, Kind::Float, Kind::Vec3, Kind::Mat2, Kind::Mat3, Kind::Mat4] {
+            for kind in [Kind::Int, Kind::Float, Kind::Vec3, Kind::Mat2, Kind::Mat3, Kind::Mat4, Kind::Mat2x3, Kind::Mat4x2, Kind::Mat3x4] {
                 prop_assert_eq!(element(&words, 0, kind).len(), usize::from(kind.components()));
             }
             prop_assert_eq!(element(&words, 1, Kind::Int), vec![Value::Int(words[1][0].cast_signed())]);

@@ -75,7 +75,6 @@ pub(super) fn turn(ctx: &mut Ctx<'_, '_, Winmm>, client: u32, turn: Turn) -> Res
     match turn {
         Turn::Start => pacer.beat.start(now),
         Turn::Stop => pacer.beat.stop(now),
-        Turn::Gone => pacer.client = None,
     }
     let wake = pacer.wake;
     env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
@@ -89,8 +88,6 @@ pub(super) enum Turn {
     Start,
     /// 止めた。
     Stop,
-    /// クライアントを手放した。
-    Gone,
 }
 
 /// 知らせのスレッドの一回分: 境を過ぎていれば流れを進めてイベントを立て、次の境まで待つ。手放したクライアントのスレッドは終える。

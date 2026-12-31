@@ -21,6 +21,7 @@ sake_core::cases! {
         UnknownHandle = "渡していないハンドル",
         UnreadablePointer = "読めない番地",
         UnreadCertificate = "並べ方を測っていない証明書",
+        HandlesExhausted = "渡すハンドルが尽きた",
         HeapExhausted = "CERT_CONTEXT のヒープが取れない",
         UnreadSearch = "CERT_FIND_SUBJECT_CERT でない探し方",
         UnreadName = "測っていない名前の読み方",

@@ -208,7 +208,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, parked: None, callbacks: Vec::new(), locale: None, impersonation: None });
+        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, parked: None, reading: None, callbacks: Vec::new(), locale: None, impersonation: None });
         self.core.records.open(id, thread, exit, self.own.kernel32.settings.habits(), env.host.wall().utc);
         Ok(Ok(id))
     }

@@ -72,7 +72,7 @@ impl Row {
     #[must_use]
     pub const fn missing(self) -> u32 {
         match self.mode() {
-            Mode::Modal => u32::MAX,
+            Mode::Modal | Mode::Sheet => u32::MAX,
             Mode::Modeless => 0,
         }
     }

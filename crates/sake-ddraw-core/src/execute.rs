@@ -3,6 +3,7 @@
 //! バッファの中の命令の並びを読み、描く順の仕事に直す。画面の座標の頂点 (D3DTLVERTEX) を写す PROCESSVERTICES と、三角形・線・点と、
 //! 描画の状態を扱う。ほかの命令と形は実機の答えを測っていないので、呼び手は [`Refusal`] で実行を止める。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::Clamped;
 
 /// D3DTLVERTEX の大きさ。
@@ -239,7 +240,7 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
             steps.push(Step::Draw { kind, offset: first, bytes: drawn, partial });
         }
     }
-    Ok(Run { steps: deferred(steps, built.unwrap_or(0)), made: made.places })
+    Ok(Run { steps: deferred(steps, built.absent(Absent::Unset, 0)), made: made.places })
 }
 
 /// 頂点を作る命令より前 (`built` 番目より前) の塗り方は、この実行の描画には効かず、次の実行から効く (guest/d3d1tri.golden の order)。

@@ -3,6 +3,7 @@
 //! 送られた処理の型 `S` と、キーボードのフォーカスの型 `F` は、列を使う側が決める。
 
 pub mod calls;
+pub mod reply;
 mod entry;
 mod last;
 mod replies;

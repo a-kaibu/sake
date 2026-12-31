@@ -8,6 +8,7 @@ repository.workspace = true
 description = "ゲストの UTF-16 の文字列と、ホストへ渡す WTF-8 の名前。値だけを見る"
 
 [dependencies]
+smallvec.workspace = true
 flux-rs.workspace = true
 sake-save.workspace = true
 

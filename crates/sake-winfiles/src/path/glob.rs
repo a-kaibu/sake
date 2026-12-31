@@ -4,6 +4,9 @@ use sake_host::fold_code_point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::{CodePoint, Wtf8};
 
+/// 型紙と名前の符号点の並び (よくある長さの名前は置き場を確保しない)。
+pub(super) type Short<T> = smallvec::SmallVec<[T; 64]>;
+
 /// 型紙の一文字 (Windows の FindFirstFile が NT の型紙へ変えたもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Glob {
@@ -23,12 +26,12 @@ pub(super) enum Glob {
 ///
 /// # 契約
 /// - 後: 各々の文字を変えた型紙 @test(dos_wildcards_match_like_windows)
-pub(super) fn globs(pattern: &Wtf8) -> Vec<Glob> {
-    let codes: Vec<CodePoint> = pattern.code_points();
+pub(super) fn globs(pattern: &Wtf8) -> Short<Glob> {
+    let codes: Short<CodePoint> = pattern.codes().collect();
     if codes.iter().map(|code| code.ascii()).eq([Some(b'*'), Some(b'.'), Some(b'*')]) {
-        return vec![Glob::Star];
+        return core::iter::once(Glob::Star).collect();
     }
-    let mut out = Vec::with_capacity(codes.len());
+    let mut out = Short::with_capacity(codes.len());
     for (at, code) in codes.iter().enumerate() {
         let next = codes.get(at.saturating_add(1)).and_then(|next| next.ascii());
         out.push(match (code.ascii(), next) {
@@ -85,6 +88,6 @@ pub(super) fn glob_matches(globs: &[Glob], name: &[CodePoint]) -> bool {
 /// - 後: 型紙を NT の型紙にして名前に合えば真 (guest/findfile.golden の all・txt・five・dotted・none) @test(dos_wildcards_match_like_windows)
 #[must_use]
 pub fn matches(pattern: &Wtf8, name: &Wtf8) -> bool {
-    let name: Vec<CodePoint> = name.code_points();
+    let name: Short<CodePoint> = name.codes().collect();
     glob_matches(&globs(pattern), &name)
 }

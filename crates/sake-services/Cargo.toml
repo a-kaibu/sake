@@ -25,6 +25,7 @@ sake.workspace = true
 sake-ole32.workspace = true
 sake-wininet-core.workspace = true
 sake-winapi.workspace = true
+sake-winfiles.workspace = true
 sake-net-core.workspace = true
 sake-rpcrt4-core.workspace = true
 sake-wtsapi32-core.workspace = true

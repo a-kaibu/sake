@@ -69,3 +69,27 @@ pub fn under(ends: [Point; 2], nib: Nib, by: &Matrix, (dots, smoothing): (Real, 
     };
     (reach, block)
 }
+
+/// 変換 `by` の下で、ペン `nib` の線が一画素の線になるか。折れ線の角は、この太さのときだけ辺ごとの線を重ねた形になる。
+///
+/// # 契約
+/// - 後: 装置の太さの大きい方が 1.5 画素以下か @proptest(sake_gdiplus_rules::stroke::tests::a_thin_pen_is_cosmetic_under_the_identity)
+#[must_use]
+pub fn cosmetic(nib: Nib, by: &Matrix) -> bool {
+    let (_, most) = stretches(by);
+    let thickness = if nib.scales { nib.thickness * most } else { nib.thickness };
+    thickness.at_most(THIN)
+}
+
+/// 変換 `by` で装置へ移した点の線を引くペン `nib`。一画素の線 ([`cosmetic`]) にだけ使う。
+///
+/// # 契約
+/// - 後: 太さは拡大が縦横同じならその倍、違えば小さい方の伸びの倍。太さを変換で変えないペンは `nib` のまま @proptest(sake_gdiplus_rules::stroke::tests::the_identity_keeps_the_nib)
+#[must_use]
+pub fn placed_nib(nib: Nib, by: &Matrix) -> Nib {
+    match by.uniform() {
+        Some((scale, _)) => nib.magnified(scale),
+        None if nib.scales => Nib { thickness: nib.thickness * stretches(by).0, ..nib },
+        None => nib,
+    }
+}

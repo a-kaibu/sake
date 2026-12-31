@@ -61,10 +61,8 @@ proptest! {
             Step::State(_, value) => Some(*value),
             Step::Draw { .. } => None,
         }).collect();
-        match late {
-            Some(late) => prop_assert_eq!(states, vec![Some(late), None]),
-            None => prop_assert_eq!(states, vec![None, Some(early)]),
-        }
+        let wanted = if late.is_some() { vec![late, None] } else { vec![None, Some(early)] };
+        prop_assert_eq!(states, wanted);
     }
 
     /// どんなバイトの並びでも、答えか拒否を返して止まる。

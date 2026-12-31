@@ -11,7 +11,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::ansi;
 use sake::win::kernel32::look::Kind;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_kernel32::shellfile::{child, children};
 use sake_save::Save;
@@ -106,10 +105,6 @@ impl Carry<Shell32> for Ask {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        match arrived {
-            Arrived::Returned(result, _) => Ok(Told::Value(result)),
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        arrived.result().map(Told::Value)
     }
 }

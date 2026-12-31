@@ -73,6 +73,8 @@ pub enum Export {
     LoadResource,
     /// sakeuser32 の FinishDialog。
     FinishDialog,
+    /// sakeuser32 の SheetDialog。
+    SheetDialog,
     /// sakeuser32 の EraseAgain。
     EraseAgain,
 }
@@ -114,6 +116,7 @@ impl Export {
             Self::SizeofResource => "SizeofResource",
             Self::LoadResource => "LoadResource",
             Self::FinishDialog => "FinishDialog",
+            Self::SheetDialog => "SheetDialog",
             Self::EraseAgain => "EraseAgain",
         }
     }
@@ -125,7 +128,7 @@ impl Export {
     #[must_use]
     pub const fn library(self) -> Library {
         match self {
-            Self::FinishDialog | Self::EraseAgain => Library::Sakeuser32,
+            Self::FinishDialog | Self::SheetDialog | Self::EraseAgain => Library::Sakeuser32,
             Self::CreatePage { .. } => Library::Comctl32,
             Self::FindResource { .. } | Self::SizeofResource | Self::LoadResource => Library::Kernel32,
             Self::SetWindowText { .. }

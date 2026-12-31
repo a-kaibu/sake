@@ -30,7 +30,7 @@ fn read(ctx: &mut Ctx<'_, '_, User>, source: Source) -> Result<Result<Vec<u8>, R
 /// 持ち主を止めて (モーダルのみ) ダイアログを作る。
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: Opening) -> Result<Reply, End> {
     match opening.mode {
-        Mode::Modal => super::owner::disable_then_create(ctx, opening),
+        Mode::Modal | Mode::Sheet => super::owner::disable_then_create(ctx, opening),
         Mode::Modeless => super::create(ctx, &opening),
     }
 }

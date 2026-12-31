@@ -8,7 +8,6 @@ use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::Reply;
 use sake_comctl32_core::subclass::calls::{DefSubclassProc, RemoveWindowSubclass, Request, Sent, SetWindowSubclass, SubclassProc, Subclasses, Told, get_window_subclass};
@@ -84,10 +83,7 @@ impl Carry<Comctl32> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
-        match arrived {
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Returned(value, blocks) => Ok(Told::Returned(Returned { value, blocks: blocks.to_vec() })),
-            Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        let (value, blocks) = arrived.returned()?;
+        Ok(Told::Returned(Returned { value, blocks: blocks.to_vec() }))
     }
 }
