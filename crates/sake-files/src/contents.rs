@@ -7,7 +7,7 @@ use crate::tree::{Body, NodeId};
 use crate::{Answer, Case, Failure, Files};
 
 /// 一つの普通のファイル。閉じても名前が無くなっても、他のファイルを指すことは無い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileId(pub(crate) NodeId);
 
 impl<S: Store> Files<S> {
@@ -19,7 +19,7 @@ impl<S: Store> Files<S> {
     pub fn file(&self, fd: i32) -> Answer<Option<FileId>> {
         match self.table.description(fd)?.target {
             Target::Node(id) => Ok((self.tree.node(id)?.body == Body::File).then_some(FileId(id))),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Ok(None),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Ok(None),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }

@@ -50,14 +50,15 @@ impl Declared {
     /// - 失敗: 変えうる words — 途中まで読む
     pub(super) fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
         Some(match token & 0x7FF {
-            // 資源は 2D (次元 3) か 3D (次元 5) か 2D の枚の並び (次元 8) で、四つの要素とも標本は小数。
-            88 if matches!(bits(token, 11, 5), 3 | 5 | 8) && stage != Stage::Compute => {
+            // 資源は 2D (次元 3) か 3D (次元 5) か立方体 (次元 6) か 2D の枚の並び (次元 8) で、四つの要素とも標本は小数。
+            88 if matches!(bits(token, 11, 5), 3 | 5 | 6 | 8) && stage != Stage::Compute => {
                 let slot = Operand::read(words)?.slot()?;
                 if words.next()? != 0x5555 {
                     return None;
                 }
                 let form = match bits(token, 11, 5) {
                     5 => Form::Volume,
+                    6 => Form::Cube,
                     8 => Form::Planes,
                     _ => Form::Plane,
                 };

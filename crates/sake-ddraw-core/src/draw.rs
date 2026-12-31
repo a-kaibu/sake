@@ -14,6 +14,8 @@ use crate::transfer::band::{self, Band};
 
 pub mod clear;
 pub mod depths;
+mod image;
+pub mod render;
 
 /// 描いた後に外へ頼むこと。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
