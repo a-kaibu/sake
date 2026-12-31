@@ -100,14 +100,17 @@ const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
+/// 矩形ごとの画素の並び。矩形一つ (clip が一つ) なら並びの置き場を確保しない。
+pub type Parts = smallvec::SmallVec<[(Area, Vec<u32>); 1]>;
+
 /// 転送先 `target` の clip と `area` が重なる矩形ごとに、転送元の画素を全て読んだ並び (書くのは呼び手)。
 ///
 /// # Errors
 ///
 /// 転送元のビットマップの外に写る矩形と、[`source_pixels`] の誤り。
-pub fn read_parts(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, area: Area, source: Source<'_>) -> Result<Vec<(Area, Vec<u32>)>, Halt> {
+pub fn read_parts(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, area: Area, source: Source<'_>) -> Result<Parts, Halt> {
     let Source { pixels, mix, shift: (dx, dy) } = source;
-    let mut parts = Vec::new();
+    let mut parts = Parts::new();
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(Point { x: dx, y: dy });
         if from.intersect(pixels.layout().bounds()) != from {
