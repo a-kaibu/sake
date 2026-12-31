@@ -31,12 +31,14 @@ IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int room);
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT HINSTANCE WINAPI GetModuleHandleA(const char *name);
 
 #define MARK 1234u
 #define DM_GETDEFID 0x0400u
 #define WM_COMMAND 0x0111u
 
 static UINT press;
+static UINT timer;
 
 static void number(const char *name, DWORD value) {
     put(name);
@@ -78,12 +80,14 @@ static void opening(const char *name, UINT button) {
     put(name);
     put("\r\n");
     press = button;
-    SetTimer(NULL, 0, 200, close_box);
+    timer = SetTimer(NULL, 0, 200, close_box);
     SetLastError(MARK);
 }
 
 static void closed(int result) {
     DWORD error = GetLastError();
+    /* 箱を開かずに戻った呼び出しのタイマーは、次の箱を閉じる前に止める。 */
+    KillTimer(NULL, timer);
     number("  returned=", (DWORD)result);
     number(" error=", error);
     put("\r\n");
@@ -134,5 +138,21 @@ void entry(void) {
         put("\r\n");
         closed(MessageBoxIndirectA(&params));
     }
+    /* 本文と題に文字列の資源の番号を渡す。 */
+    params.size = sizeof params;
+    params.instance = GetModuleHandleA(NULL);
+    params.text = (const void *)101;
+    params.caption = (const void *)102;
+    opening("indirect_resource", 2);
+    closed(MessageBoxIndirectA(&params));
+    opening("indirect_resource_wide", 2);
+    closed(MessageBoxIndirectW(&params));
+    params.text = (const void *)103;
+    opening("indirect_missing_text", 2);
+    closed(MessageBoxIndirectA(&params));
+    params.text = "Body";
+    params.caption = (const void *)103;
+    opening("indirect_missing_caption", 2);
+    closed(MessageBoxIndirectA(&params));
     ExitProcess(42);
 }
