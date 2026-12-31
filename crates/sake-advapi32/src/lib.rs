@@ -30,7 +30,7 @@ pub mod userenv;
 #[derive(Debug, Default, Save)]
 pub struct Advapi32 {
     /// レジストリ。
-    pub(crate) registry: registry::Registry,
+    registry: sake_registry_core::Registry,
     /// 暗号のサービスの提供者とハッシュ。
     crypt: crypt::Crypt,
     /// 資格情報の置き場。
@@ -65,10 +65,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &unicode::APIS,
     &named::APIS,
     &registry::APIS,
-    &registry::values::APIS,
-    &registry::get::APIS,
-    &registry::info::APIS,
-    &registry::listing::APIS,
     &sid::APIS,
     &token::APIS,
 ];
