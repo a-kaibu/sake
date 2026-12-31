@@ -152,7 +152,9 @@ impl Thing {
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
-            Thing::Effect(Effect::ColorMatrix { input, .. }) if *input != 0 => vec![*input],
+            Thing::Effect(Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. }) if *input != 0 => vec![*input],
+            Thing::Effect(Effect::Composite { inputs: [first, second], .. }) if *first != 0 && *second != 0 => vec![*first, *second],
+            Thing::Effect(Effect::Composite { inputs: [one, 0] | [0, one], .. }) if *one != 0 => vec![*one],
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Vec::new(),
         }
     }

@@ -1,6 +1,7 @@
 //! エフェクトの作り方と値と出力の性質。
 
 use proptest::prelude::*;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_vector::effect::Recolor;
 
@@ -20,6 +21,10 @@ struct World {
 impl Effects for World {
     fn effect(&mut self, at: u32) -> Option<&mut Effect> {
         (at == 1).then_some(&mut self.effect)
+    }
+
+    fn flooded(&mut self, at: u32) -> bool {
+        self.shown && at == 2 && matches!(self.effect, Effect::Flood(_))
     }
 }
 
@@ -48,15 +53,53 @@ fn bound(input: u32) -> Effect {
 proptest! {
     #[test]
     fn effects_start_with_their_defaults(clsid in any::<[u8; 16]>()) {
-        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes()];
+        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes()];
         prop_assert_eq!(Effect::of(clsid).is_some(), known.contains(&clsid));
-        prop_assert_eq!(known.map(Effect::of), [Some(Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE])), Some(bound(0))]);
+        let whole = [i32::MIN, i32::MIN, i32::MAX, i32::MAX];
+        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, input: 0 }];
+        prop_assert_eq!(known.map(Effect::of), defaults.map(Some));
     }
 
     #[test]
-    fn only_bound_matrices_hold_an_input(input in any::<u32>()) {
-        prop_assert_eq!(bound(input).input(), (input != 0).then_some(input));
-        prop_assert_eq!(Effect::Flood([Real::ONE; 4]).input(), None);
+    fn only_bound_effects_hold_inputs(first in any::<u32>(), second in any::<u32>()) {
+        prop_assert_eq!(bound(first).inputs(), [first, 0]);
+        prop_assert_eq!(Effect::Crop { area: [0; 4], input: first }.inputs(), [first, 0]);
+        prop_assert_eq!(Effect::Composite { mode: Composite::Xor, inputs: [first, second] }.inputs(), [first, second]);
+        prop_assert_eq!(Effect::Flood([Real::ONE; 4]).inputs(), [0, 0]);
+    }
+
+    #[test]
+    fn each_effect_has_its_own_inputs(index in 0u32..4, held in 1u32..100) {
+        let effects = [(bound(0), 1), (Effect::Crop { area: [0; 4], input: 0 }, 1), (Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, 2), (Effect::Flood([Real::ONE; 4]), 0)];
+        for (mut effect, count) in effects {
+            let slotted = effect.slot(index).map(|slot| *slot = held).is_some();
+            prop_assert_eq!(slotted, index < count);
+            let mut inputs = [0; 2];
+            if let Some(input) = usize::try_from(index).ok().and_then(|index| inputs.get_mut(index)).filter(|_| slotted) {
+                *input = held;
+            }
+            prop_assert_eq!(effect.inputs(), inputs);
+        }
+    }
+
+    #[test]
+    fn composite_and_crop_values_are_checked(number in 0u32..16, size in prop::sample::select(vec![4u32, 16])) {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x150).map(|at| (at, 0)).collect();
+        put(&mut memory, 0x100, &[number]);
+        let mut world = World { effect: Effect::Composite { mode: Composite::Over, inputs: [3, 4] }, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(size)));
+        prop_assert_eq!(answer.is_ok(), size == 4 && number < 13);
+        let mode = usize::try_from(number).ok().and_then(|number| Composite::ALL.get(number).copied()).filter(|_| size == 4);
+        let kept = Effect::Composite { mode: mode.absent(Absent::PastEnd, Composite::Over), inputs: [3, 4] };
+        prop_assert_eq!(world.effect, kept);
+        put(&mut memory, 0x100, &[4.0f32.to_bits(), 3.0f32.to_bits(), 1.0f32.to_bits(), 0]);
+        let mut world = World { effect: Effect::Crop { area: [0; 4], input: 5 }, shown: false, refs: 0 };
+        let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+        let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(size)));
+        prop_assert_eq!(answer.is_ok(), size == 16);
+        let kept = Effect::Crop { area: if size == 16 { [1, 0, 4, 3] } else { [0; 4] }, input: 5 };
+        prop_assert_eq!(world.effect, kept);
     }
 
     #[test]

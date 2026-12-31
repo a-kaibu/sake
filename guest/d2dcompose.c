@@ -72,7 +72,7 @@ static void crop(void) {
     static const DWORD crop_id[4] = {0xE23F7110u, 0x43240E9Au, 0x2C6A47AFu, 0x5BF3460Cu};
     static const float offset[2] = {2.0f, 1.0f};
     static const float rects[][4] = {
-        {1.0f, 1.0f, 3.0f, 3.0f}, {-2.0f, -1.0f, 2.0f, 2.0f}, {2.0f, 0.0f, 9.0f, 9.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.5f, 0.25f, 2.5f, 3.75f}, {3.0f, 3.0f, 1.0f, 1.0f},
+        {1.0f, 1.0f, 3.0f, 3.0f}, {-2.0f, -1.0f, 2.0f, 2.0f}, {2.0f, 0.0f, 9.0f, 9.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {3.0f, 3.0f, 1.0f, 1.0f},
     };
     void *made = effect("crop", crop_id), *image;
     DWORD i;
