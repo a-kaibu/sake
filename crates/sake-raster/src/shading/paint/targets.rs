@@ -18,6 +18,14 @@ pub struct Coloring {
 }
 
 impl Draw {
+    /// 画素シェーダーがテクセルを整数の番地で読むか。
+    ///
+    /// # 契約
+    /// - 後: [`Recipe::loads`] の答え @test(sake::guests d3d11fetch::the_default_host_matches_windows)
+    pub(in crate::shading) fn loads(&self) -> bool {
+        self.pixel.code.loads()
+    }
+
     /// 色の描く先の中身の数。深さの面の中身は、この次の番号。
     ///
     /// # 契約

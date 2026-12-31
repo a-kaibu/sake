@@ -4,7 +4,7 @@
 
 mod operations;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System};
+pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad};
 
 mod step;
 
@@ -133,6 +133,15 @@ impl Recipe {
         u32::try_from(register).ok().and_then(|at| self.declared.checked_shr(at)).is_some_and(|rest| rest & 1 != 0)
     }
 
+    /// テクスチャのテクセルを整数の番地で読むか。
+    ///
+    /// # 契約
+    /// - 後: `ld` の命令があれば真 @test(sake::guests d3d11fetch::the_default_host_matches_windows)
+    #[must_use]
+    pub fn loads(&self) -> bool {
+        self.steps.iter().any(|step| matches!(step, Step::Texel(_)))
+    }
+
     /// 読む定数のバッファの口と、読む数。
     ///
     /// # 契約
@@ -179,7 +188,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {
