@@ -39,10 +39,10 @@ pub enum Stage {
     Itemized { sheet: Sheet, hwnd: u32, index: u32 },
     /// タブの TCM_INSERTITEM が戻った。`item` は TCITEMA。
     Inserted { sheet: Sheet, hwnd: u32, item: u32, index: u32 },
-    /// 0 でない始めのページのタブを TCM_SETCURSEL で選んだ。
-    Picked { sheet: Sheet, hwnd: u32 },
     /// PSCB_INITIALIZED が戻った。
     Initialized { sheet: Sheet, hwnd: u32 },
+    /// 0 でない始めのページのタブを TCM_SETCURSEL で選んだ。
+    Picked { sheet: Sheet, hwnd: u32 },
     /// ページの PSPCB_CREATE が戻った。
     Allowed { sheet: Sheet, hwnd: u32 },
     /// CreateDialogIndirectParam がページを作った。
@@ -99,14 +99,14 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             if next < sheet.pages {
                 return insert_tab(state, free, sheet, hwnd, next);
             }
-            if sheet.start != 0 {
-                let args = vec![hwnd, template::TAB_ID, TCM_SETCURSEL, sheet.start, 0];
-                return call_after(free, Target::Export(Export::SendItem { wide: sheet.wide }), args, Stage::Picked { sheet, hwnd }.into());
-            }
             call_after(free, Target::Guest(sheet.callback), vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized { sheet, hwnd }.into())
         }
-        Stage::Picked { sheet, hwnd } => guest_call(sheet.callback, vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized { sheet, hwnd }),
-        Stage::Initialized { sheet, hwnd } => {
+        // 始めのページのタブは PSCB_INITIALIZED の後に選ぶ (guest/sheetpages.golden の started)。
+        Stage::Initialized { sheet, hwnd } if sheet.start != 0 => {
+            let args = vec![hwnd, template::TAB_ID, TCM_SETCURSEL, sheet.start, 0];
+            call(Export::SendItem { wide: sheet.wide }, args, Stage::Picked { sheet, hwnd })
+        }
+        Stage::Initialized { sheet, hwnd } | Stage::Picked { sheet, hwnd } => {
             let [_, _, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, sheet.page)?;
             guest_call(callback, vec![0, PSPCB_CREATE, sheet.page], Stage::Allowed { sheet, hwnd })
         }
