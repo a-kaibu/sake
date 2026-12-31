@@ -7,7 +7,7 @@ use sake_winapi::args::{Capacity, Flags};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
-use super::api::{undecorate_symbol_name, undecorate_symbol_name_w};
+use super::api::undecorate_symbol_name;
 use super::{undecorate, undname};
 
 /// 型の修飾と、その読める形。指し直しを持たない。
@@ -78,22 +78,5 @@ proptest! {
         prop_assert_eq!(written, Some(plain.clone()));
         let after = to.saturating_add(sake_num::len32(plain.len()).absent(Absent::OutOfRange, u32::MAX)).saturating_add(1);
         prop_assert_eq!(memory.get(&after), Some(&0xee));
-    }
-}
-
-proptest! {
-    /// W は同じ字を UTF-16 で、入れ物の字の数より 1 少ない字まで書く。
-    #[test]
-    fn the_wide_call_writes_utf16(name in "[a-z][a-z0-9_]{0,12}", room in 1_u32..40) {
-        let symbol = format!("?{name}@@YAXXZ");
-        let (from, to) = (0x100_u32, 0x200_u32);
-        let mut memory: BTreeMap<u32, u8> = (from..from.saturating_add(0x80)).chain(to..to.saturating_add(0x100)).map(|at| (at, 0)).collect();
-        memory.extend((from..).zip(symbol.encode_utf16().flat_map(u16::to_le_bytes)));
-        let answer = undecorate_symbol_name_w(Guest::sole(&mut memory), (Va::new(from), Va::new(to), Capacity(room), Flags(0)));
-        let mut plain: Vec<u16> = format!("void __cdecl {name}(void)").encode_utf16().collect();
-        plain.truncate(sake_num::host_len(room.saturating_sub(1)));
-        prop_assert_eq!(answer, Ok(Answer::new(sake_num::len32(plain.len()).absent(Absent::OutOfRange, u32::MAX))));
-        let written = Guest::sole(&mut memory).wide_string(Va::new(to), 0x80).ok().flatten();
-        prop_assert_eq!(written, Some(plain));
     }
 }

@@ -18,6 +18,5 @@ sake_core::cases! {
         DigestOverlapped = "節の表がオプションの見出しに重なる像の ImageGetDigestStream",
         DigestHeapExhausted = "署名の対象を置くヒープが無い",
         LongDecoratedName = "65536 字より長い修飾名",
-        WideDecoratedName = "ASCII でない字を持つ UTF-16 の修飾名",
     }
 }

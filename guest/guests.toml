@@ -17277,14 +17277,14 @@ machine = "x64"
 
 [[guest]]
 name = "undname"
-about = "imagehlp: UnDecorateSymbolName・W の修飾名の戻し方 (`guest/undname.c`)。"
+about = "imagehlp: UnDecorateSymbolName の修飾名の戻し方 (`guest/undname.c`)。"
 golden = true
 exit = 0
 codepage = 1252
 
 [[guest]]
 name = "x64undname"
-about = "x64 の imagehlp: UnDecorateSymbolName・W (`guest/x64undname.c`)。"
+about = "x64 の imagehlp: UnDecorateSymbolName (`guest/x64undname.c`)。"
 golden = true
 exit = 0
 machine = "x64"

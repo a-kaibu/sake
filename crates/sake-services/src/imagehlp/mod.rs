@@ -14,7 +14,7 @@ use sake_winapi::invoke::Invoke;
 use sake_winfiles::rework::{Rework, Reworking};
 use sake_winfiles::searching::Searching;
 use sake_imagehlp_core::tree::calls::{make_sure_directory_path_exists, search_tree_for_file};
-use sake_imagehlp_core::undname::api::{undecorate_symbol_name, undecorate_symbol_name_w};
+use sake_imagehlp_core::undname::api::{undecorate_symbol_name};
 
 /// imagehlp の状態。
 #[derive(Debug, Default, Save)]
@@ -26,7 +26,7 @@ sake::win::leaf::leaf!(Imagehlp, Imagehlp);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 11] = [
+static APIS: [Api; 10] = [
     api!(Imagehlp, "CheckSumMappedFile", pure(guest) calls::check_sum_mapped_file),
     api!(Imagehlp, "ImageAddCertificate", step(files) Asking<Add>),
     api!(Imagehlp, "ImageEnumerateCertificates", step(files) Asking<Enumerate>),
@@ -37,7 +37,6 @@ static APIS: [Api; 11] = [
     api!(Imagehlp, "MakeSureDirectoryPathExists", pure(directories) make_sure_directory_path_exists),
     api!(Imagehlp, "SearchTreeForFile", pure(directories) search_tree_for_file),
     api!(Imagehlp, "UnDecorateSymbolName", pure(guest) undecorate_symbol_name),
-    api!(Imagehlp, "UnDecorateSymbolNameW", pure(guest) undecorate_symbol_name_w),
 ];
 
 /// 呼んだプロセスのメモリ。

@@ -12,4 +12,3 @@ ImageGetDigestStream@16
 ImageLoad@8
 ImageUnload@4
 UnDecorateSymbolName@16
-UnDecorateSymbolNameW@16
