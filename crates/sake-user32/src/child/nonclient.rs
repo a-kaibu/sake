@@ -83,6 +83,17 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
     if ctx.dll().window(hwnd.0).is_some_and(frames) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
 }
 
+/// 子 `window` の枠を決める様式。隠れた親の中の子は何も描かないので、WS_VISIBLE の無い子と同じ形 (guest/scrollframe.golden)。
+///
+/// # 契約
+/// - 後: 隠れた親の中の子なら WS_VISIBLE を外した様式、他はそのままの様式 @test(sake::guests scrollframe::the_default_host_matches_windows)
+pub(crate) fn frame_style(user: &User, window: &Window) -> u32 {
+    match window.family {
+        Family::Child { parent, .. } if !user.windows.shown(parent) => window.style & !WS_VISIBLE,
+        Family::Child { .. } | Family::Owned { .. } | Family::Top => window.style,
+    }
+}
+
 /// `window` の枠が、子なら [`insets`]、ほかは [`crate::frame::window_insets`] の測った形か。
 ///
 /// # 契約
@@ -90,7 +101,7 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
 /// - 後: 測った形 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests childframe::the_default_host_matches_windows)
 pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, (hwnd, window): (Hwnd, &Window)) -> Result<(), End> {
     if matches!(window.family, Family::Child { .. }) {
-        insets(window.style, window.ex_style).map_err(|case| unsupported(api, case))?;
+        insets(frame_style(ctx.dll(), window), window.ex_style).map_err(|case| unsupported(api, case))?;
     } else {
         crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     }
