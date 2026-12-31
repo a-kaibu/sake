@@ -41,7 +41,7 @@ pub(super) fn halt(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, at: u32) -> Result<(),
 /// - 後: 位置のバイト (ファイルの無い装置は 0) @test(sake::guests mciwave::the_default_host_matches_windows)
 pub(super) fn position(ctx: &Ctx<'_, '_, Winmm>, id: u32) -> Result<u32, End> {
     let now = ctx.now();
-    let deck = ctx.dll().decks.decks.get(&id).ok_or(state("WAVE の装置が無い"))?;
+    let deck = ctx.dll().decks.get(id).ok_or(state("WAVE の装置が無い"))?;
     Ok(deck.media.as_ref().map(|media| deck.player().position(media.clip.pcm, now)).absent(Absent::Windows("mciwave"), 0))
 }
 
