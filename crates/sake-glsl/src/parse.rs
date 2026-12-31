@@ -175,7 +175,7 @@ impl Parser {
 ///
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
-    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, coords: 0, fronted: false, multi: [false; 2], colored: false, positioned: false, reads: Vec::new() };
+    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, coords: 0, fronted: false, multi: [false; 2], located: false, sided: false, outputs: [false; 2], colored: false, positioned: false, reads: Vec::new() };
     let (version, tokens) = tokens(source)?;
     // 一方に書くシェーダーは、他方に書けない。
     let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));

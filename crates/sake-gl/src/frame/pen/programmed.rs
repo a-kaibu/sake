@@ -3,10 +3,20 @@
 use sake_geom::Point;
 use sake_glsl::Built;
 use sake_num::{Absent, OrAbsent as _};
+use core::num::TryFromIntError;
+
 use sake_raster::shading::paint::{Linkage, Picture};
 
 use super::{Fragment, Keeps, Pen, Rounding};
 use crate::shape::loom::Sheeted;
+
+/// 窓の画素 `at` の中心。窓の画素は 16 ビットに収まる。
+fn centre(at: u32) -> f32 {
+    match u16::try_from(at) {
+        Ok(at) => f32::from(at) + 0.5,
+        Err(TryFromIntError { .. }) => f32::from(u16::MAX),
+    }
+}
 
 /// 一度に画素の段に通す数 (シェーダーの機械の並びの数)。
 const BATCH: usize = 16;
@@ -43,6 +53,11 @@ pub(crate) struct Programmed<'a> {
     /// 平らな色にする値の位置と、今の図形の色を決める頂点。
     level: Vec<usize>,
     provoking: usize,
+    /// `gl_FragCoord` と `gl_FrontFacing` を入れる値の位置と要素。
+    located: Vec<(usize, usize)>,
+    sided: Vec<(usize, usize)>,
+    /// 今の図形が表か。
+    front: bool,
     /// 今の図形の、角の重みを切り取りの座標の割る数で割った値と、割る数の逆数の平面。
     plane: Sheeted,
     /// 待っている画素。
@@ -57,7 +72,7 @@ impl<'a> Programmed<'a> {
     /// # 契約
     /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, pictures: Vec<Picture>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
-        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+        Programmed { built, constants, pictures, varyings, corners: Vec::new(), level: Vec::new(), provoking: 0, located: Vec::new(), sided: Vec::new(), front: true, plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
     }
 }
 
@@ -68,6 +83,14 @@ impl<'a> Programmed<'a> {
     /// - 後: その位置の値は図形の中で変わらない @test(sake::guests gl2fixed::the_default_host_matches_windows)
     pub(crate) fn flattened(self, level: Vec<usize>) -> Programmed<'a> {
         Programmed { level, ..self }
+    }
+
+    /// 値の位置 `located` に窓の座標を、`sided` に表裏を画素ごとに入れるもの。
+    ///
+    /// # 契約
+    /// - 後: 画素の段はその位置に画素の値を読む @test(sake::guests gl2coord::the_default_host_matches_windows)
+    pub(crate) fn windowed(self, located: Vec<(usize, usize)>, sided: Vec<(usize, usize)>) -> Programmed<'a> {
+        Programmed { located, sided, ..self }
     }
 }
 
@@ -83,6 +106,18 @@ impl Programmed<'_> {
             let held = self.varyings.get(self.provoking).and_then(|vertex| vertex.get(at));
             if let (Some(value), Some(&held)) = (values.get_mut(at), held) {
                 *value = held;
+            }
+        }
+        // `gl_FragCoord.xy` は画素の中心。
+        let window = [fragment.x, fragment.y].map(centre);
+        for &(at, part) in &self.located {
+            if let (Some(value), Some(&made)) = (values.get_mut(at), window.get(part)) {
+                *value = made;
+            }
+        }
+        for &(at, _) in &self.sided {
+            if let Some(value) = values.get_mut(at) {
+                *value = if self.front { 1.0 } else { 0.0 };
             }
         }
         self.values.push(values);
@@ -135,6 +170,16 @@ impl<'a> Pen<'a> {
     pub(crate) fn provoke(&mut self, vertex: usize) {
         for program in self.program.as_mut_slice() {
             program.provoking = vertex;
+        }
+    }
+
+    /// 次に描く図形の表裏を `front` にする。
+    ///
+    /// # 契約
+    /// - 後: プログラムで書くときだけ、表裏が替わる @test(sake::guests gl2coord::the_default_host_matches_windows)
+    pub(crate) fn turned(&mut self, front: bool) {
+        for program in self.program.as_mut_slice() {
+            program.front = front;
         }
     }
 

@@ -16072,6 +16072,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2coord"
+about = "GLSL の gl_FragCoord などを確かめるゲスト (`guest/gl2coord.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2wave"
 about = "GLSL の sin と cos と tan を確かめるゲスト (`guest/gl2wave.c`)。"
 golden = true

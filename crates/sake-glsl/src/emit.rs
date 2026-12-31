@@ -62,6 +62,10 @@ pub struct Linked {
     pub positioned: bool,
     /// 段の間に色 `gl_FrontColor` を渡すか。
     pub fronted: bool,
+    /// `gl_FragCoord` を入れる画素の段の入力のレジスタ。読まなければ無い。
+    pub located: Option<usize>,
+    /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
+    pub sided: Option<usize>,
     /// 有効な一様変数と属性。決めきれない式があれば無い。
     pub active: Option<Active>,
 }
@@ -208,6 +212,17 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         between.push_str("    float4 gl_FrontColor : VARY0;\n");
         at = 1;
     }
+    // 画素を作る側が画素ごとに入れる値。頂点の段は書かない。
+    let mut drawn = [None; 2];
+    for (made, (used, name)) in drawn.iter_mut().zip([(fragment.located, "float2 gl_FragCoord"), (fragment.sided, "float4 gl_FrontFacing")]) {
+        if used {
+            between.push_str(&format!("    {name} : VARY{at};\n"));
+            // 位置の次が段の間の値の初めのレジスタ。
+            *made = Some(at.saturating_add(1));
+            at = at.saturating_add(1);
+        }
+    }
+    let [located, sided] = drawn;
     let coords = vertex.coords.max(fragment.coords);
     if coords != 0 {
         between.push_str(&format!("    float4 gl_TexCoord[{coords}] : VARY{at};\n"));
@@ -251,10 +266,15 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
         code(vertex)?
     );
+    let (declared, cleared, returned) = if fragment.outputs == [false, true] {
+        ("static float4 o_data[8];\n", "    o_data = (float4[8])0;\n", "o_data[0]")
+    } else {
+        ("static float4 o_color;\n", "    o_color = (float4)0;\n", "o_color")
+    };
     let second = format!(
-        "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
+        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{cleared}    glsl_main();\n    return {returned};\n}}\n",
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, active })
 }

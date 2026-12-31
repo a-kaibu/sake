@@ -11,6 +11,7 @@ mod construct;
 mod emit;
 mod expression;
 mod fixed;
+mod fragment;
 mod functions;
 mod globals;
 mod names;
