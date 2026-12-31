@@ -37,13 +37,14 @@ use sake::host::HostPath;
 use sake::svc::files::FileKey;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::text::Wtf8;
-use sake_kernel32::language::{self, Form, language_name};
+use sake::win::kernel32::language_names::language_names;
+use sake_kernel32_core::language::calls::{ver_language_name_a, ver_language_name_w};
 
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 8] = [
-    api!(Version, "VerLanguageNameA", portable ver_language_name_a),
-    api!(Version, "VerLanguageNameW", portable ver_language_name_w),
+    api!(Version, "VerLanguageNameA", pure(language_names::<Version>) ver_language_name_a),
+    api!(Version, "VerLanguageNameW", pure(language_names::<Version>) ver_language_name_w),
     api!(Version, "GetFileVersionInfoSizeA", portable get_file_version_info_size_a),
     api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", portable get_file_version_info_a),
@@ -57,14 +58,6 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
     let process = ctx.process();
     let (_, shell, env) = ctx.neighbours();
     Querying { guest: sake_winapi::guest::Guest::new(env, process), lookups: &mut shell.lookups }
-}
-
-fn ver_language_name_a(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Ansi, args)
-}
-
-fn ver_language_name_w(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Wide, args)
 }
 
 /// 版の情報の資源の種類 (RT_VERSION)。

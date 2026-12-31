@@ -88,18 +88,6 @@ pub enum Resting {
         /// エンジン。
         engine: u32,
     },
-    /// IXAudio2::UnregisterForCallbacks。
-    Unregister {
-        /// エンジン。
-        engine: u32,
-        /// 受け手。
-        listener: u32,
-    },
-    /// IXAudio2::StopEngine。
-    Stop {
-        /// エンジン。
-        engine: u32,
-    },
     /// IXAudio2Voice::DestroyVoice。
     Destroy {
         /// エンジン。

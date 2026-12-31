@@ -5,6 +5,7 @@ pub use held::Kept;
 pub mod objects;
 pub mod queries;
 pub mod run;
+pub mod saving;
 pub mod script;
 pub mod values;
 
@@ -39,8 +40,8 @@ sake_core::cases! {
         UnmeasuredName = "NULL の名前か長すぎる名前",
         UnmeasuredArgument = "NULL の答えの場所、配列の欄、一番上の要素など、測っていない引数",
         ComputedShader = "式で決まるシェーダーを持つパスの問い合わせ",
-        DeviceFailed = "装置がシェーダーを作れない効果",
-        BeginFlags = "状態を保存する ID3DXEffect::Begin",
+        DeviceFailed = "装置がシェーダーか状態のブロックを作れない効果",
+        BeginFlags = "測っていないフラグの ID3DXEffect::Begin",
         UnmeasuredState = "測っていない状態かシェーダーを持つパスの適用",
     }
 }
@@ -123,8 +124,8 @@ pub struct Next {
     pub publish: u32,
     /// 関数の答え。
     pub answer: u32,
-    /// 戻りで番地を受け取るシェーダーの番号。
-    pub made: Option<u32>,
+    /// 戻りで番地を受け取るもの。
+    pub made: Option<script::Made>,
 }
 
 /// 一手の結果。
@@ -239,7 +240,7 @@ impl Operation for Create {
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
         let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
+        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
@@ -275,7 +276,7 @@ impl Function for Release {
         if left != 0 {
             return Ok(Begun::Answer(left));
         }
-        effect.script = script::released(effect.created.len(), &effect.textures()).ok_or(refused(EffectCase::BrokenEffect))?;
+        effect.script = script::released(effect.created.len(), &effect.textures(), saving::dropped(&effect.blocks)).ok_or(refused(EffectCase::BrokenEffect))?;
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }

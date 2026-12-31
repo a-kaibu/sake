@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Device, Kind, Shown, Stat};
 use sake_guestmem::region::Region;
+use sake_linux_core::maps::Tracked;
 
 use crate::calls::Service;
 use crate::calls::files::failure;
@@ -60,10 +61,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.memory.map_file(request, mapped.map(|file| Source { file, shown: None }), &part)
     }
 
-    /// 普通のファイルの `MAP_SHARED`。書けないように開いたものだけで、後のファイルの変更は [`ProcessMemory::refresh`] が映す。
+    /// 普通のファイルの `MAP_SHARED` のうち、書けない権限のもの。後のファイルの変更は [`ProcessMemory::refresh`] が映す。
     ///
     /// # 契約
-    /// - 拒む: 書ける権限を書けないファイルに求めるか、読めるように開いていなければ EACCES。書けるように開いたものと、引いた名前の
+    /// - 拒む: 書ける権限を書けないファイルに求めるか、読めるように開いていなければ EACCES。書ける権限と、引いた名前の
     ///   無いものは扱わない使い方。他は [`ProcessMemory::map_file`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
     pub(in crate::calls) fn map_shown(&mut self, request: FileMap) -> Result<u64, Failure> {
@@ -72,10 +73,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !access.writes() && request.bits & PROT_WRITE != 0 || !access.reads() {
             return Err(Errno::Access.into());
         }
-        let Some(file) = self.disk.files.keep_mapped_open(fd).map_err(failure)?.filter(|_| !access.writes()) else {
+        let Some(file) = self.disk.files.keep_mapped_open(fd).map_err(failure)?.filter(|_| request.bits & PROT_WRITE == 0) else {
             return Err(Failure::Unsupported(Case::FileMapping));
         };
-        let shown = Some(self.disk.files.mapped_version(file).map_err(failure)?);
+        let shown = Some(Tracked { version: self.disk.files.mapped_version(file).map_err(failure)?, writable: access.writes() });
         let part = self.part(&request)?;
         self.memory.map_file(request, Some(Source { file, shown }), &part)
     }

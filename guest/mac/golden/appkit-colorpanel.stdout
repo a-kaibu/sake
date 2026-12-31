@@ -23,25 +23,25 @@ contents
           NSStackView
             NSView hidden
               NSSlider title  value -1 in -1..1
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922dc1413SliderWrapper_
-                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff8192304a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d923c1413SliderWrapper_
+                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff80d9264a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
                     _TtC6AppKitP33_3163C09D58C8C57067DCBFBB784729CE14LiftPortalView
                       _TtGC6AppKit18_NSCoreHostingViewGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect__
               NSColorPickerSelectingTextField string 100%
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                 AppKit.NSSimpleLabel
               NSTextField string HDR Boost
                 _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
             NSView
               NSSlider title  value 1 in 0..1
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922dc1413SliderWrapper_
-                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff8192304a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d923c1413SliderWrapper_
+                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff80d9264a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
                     _TtC6AppKitP33_3163C09D58C8C57067DCBFBB784729CE14LiftPortalView
                       _TtGC6AppKit18_NSCoreHostingViewGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect__
               NSTextField string Opacity
                 _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
               NSColorPickerSelectingTextField string 100%
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                 AppKit.NSSimpleLabel
         NSView
       NSView
@@ -112,45 +112,45 @@ rgb mode
                   NSColorScaleSlider title  value 0.5 in 0..1
                   NSColorScaleSlider title  value 0.75 in 0..1
                   NSColorPickerSelectingTextField string 64
-                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                     AppKit.NSSimpleLabel
                   NSColorPickerSelectingTextField string 191
-                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                     AppKit.NSSimpleLabel
                   NSTextField string Blue
                     _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
                   NSColorPickerSelectingTextField string 128
-                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                    _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                     AppKit.NSSimpleLabel
                   NSColorScaleSlider title  value 0.25 in 0..1
                   NSStackView
                     NSTextField string Hex Color #
                       _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
                     NSColorPickerSelectingTextField string 407FBF
-                      _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                      _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                       AppKit.NSSimpleLabel
           NSStackView
             NSView hidden
               NSSlider title  value -1 in -1..1
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922dc1413SliderWrapper_
-                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff8192304a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d923c1413SliderWrapper_
+                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff80d9264a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
                     _TtC6AppKitP33_3163C09D58C8C57067DCBFBB784729CE14LiftPortalView
                       _TtGC6AppKit18_NSCoreHostingViewGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect__
               NSColorPickerSelectingTextField string 100%
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                 AppKit.NSSimpleLabel
               NSTextField string HDR Boost
                 _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
             NSView
               NSSlider title  value 1 in 0..1
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922dc1413SliderWrapper_
-                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff8192304a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d923c1413SliderWrapper_
+                  _TtGC6AppKit22NSCorePlatformViewHostGVS_32PlatformViewRepresentableAdaptorGVS_P13$7ff80d9264a412WindowPortalGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect____
                     _TtC6AppKitP33_3163C09D58C8C57067DCBFBB784729CE14LiftPortalView
                       _TtGC6AppKit18_NSCoreHostingViewGV7SwiftUI21_ViewModifier_ContentVS_16LiftPortalEffect__
               NSTextField string Opacity
                 _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
               NSColorPickerSelectingTextField string 100%
-                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff81922e3c815AppKitTextField_
+                _TtGC6AppKit18_NSCoreHostingViewVS_P13$7ff80d9243c815AppKitTextField_
                 AppKit.NSSimpleLabel
         NSView
       NSView
@@ -215,4 +215,7 @@ color sRGB IEC61966-2.1 colorspace 0 1 0.501961 1
 after fields 0 128 255 00FF80 100% 100%
 color sRGB IEC61966-2.1 colorspace 0 1 0.501961 1
 after junk fields 0 128 255 00FF80 100% 100%
-closed 0 color sRGB IEC61966-2.1 colorspace 0 1 0.501961 1
+changeColor NSColorPanel Catalog color: System controlTextColor
+text Catalog color: System controlTextColor
+text fields 0 0 0 000000 100% 85%
+closed 0 color Catalog color: System controlTextColor

@@ -25,15 +25,3 @@ pub(in crate::ddraw) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static st
         Err(_) => Err(unsupported(api, DdrawCase::UnwritableOut)),
     }
 }
-
-/// RECT を読む (NULL なら `None`)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<Option<Rect>, End>)]
-pub(in crate::ddraw) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<Option<Rect>, End> {
-    if addr == 0 {
-        return Ok(None);
-    }
-    let bytes = read_in(ctx, api, addr, 16)?;
-    let mut sixteen = [0u8; 16];
-    sixteen.copy_from_slice(bytes.get(..16).ok_or(state("RECT の長さ"))?);
-    Ok(Some(Rect::from_bytes(sixteen)))
-}

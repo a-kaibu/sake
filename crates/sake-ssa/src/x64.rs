@@ -110,6 +110,8 @@ pub struct State {
 const WORDS: usize = 18;
 
 impl Statepoint for State {
+    const FLAG_INDEX: usize = 16;
+    const FLAG_LAYOUT: crate::isa::FlagLayout = crate::isa::FlagLayout::X86;
     type Values = Chain<Chain<IntoIter<Value, 16>, IntoIter<Value, 2>>, IntoIter<Value, 16>>;
 
     fn values(self) -> Self::Values {
@@ -140,10 +142,17 @@ impl LazyOp<Width> {
     /// - 後: `prior` の defines の外のビットと、sake-x64 の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub const fn apply(self, sake_isa::Operands { a, b }: sake_isa::Operands<u64>, prior: u32) -> u32 {
+        let carry = prior & Flags::CF != 0;
         let update = match self.kind {
             LazyKind::Add => alu::add(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Sub => alu::sub(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Logic => alu::logic(self.width, a).1,
+            LazyKind::Adc => alu::add(self.width, sake_isa::Operands { a, b }, carry).1,
+            LazyKind::Sbb => alu::sub(self.width, sake_isa::Operands { a, b }, carry).1,
+            // シフトの回数 b は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。
+            LazyKind::Shl => alu::shift(alu::Shift::Shl, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
+            LazyKind::Shr => alu::shift(alu::Shift::Shr, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
+            LazyKind::Sar => alu::shift(alu::Shift::Sar, self.width, a, sake_cpu::alu::low32(b), Flags::from_bits(prior)).1,
         };
         let defined = update.within(self.defines()).apply(Flags::from_bits(prior)).bits();
         (prior & !self.defines()) | (defined & self.defines())
@@ -154,12 +163,21 @@ impl LazyOp<Width> {
 const WIDTHS: [Width; 4] = [Width::W8, Width::W16, Width::W32, Width::W64];
 
 impl LazyFlags for LazyOp<Width> {
+    fn recipe(self) -> crate::isa::FlagRecipe {
+        crate::isa::FlagRecipe::X86(self.kind, self.width.bits())
+    }
+
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         let kind: u32 = match self.kind {
             LazyKind::Add => 1,
             LazyKind::Sub => 9,
             LazyKind::Logic => 17,
+            LazyKind::Adc => 25,
+            LazyKind::Sbb => 33,
+            LazyKind::Shl => 41,
+            LazyKind::Shr => 49,
+            LazyKind::Sar => 57,
         };
         let width: u32 = match (self.width, self.keeps_carry) {
             (Width::W8, false) => 0,
@@ -178,7 +196,7 @@ impl LazyFlags for LazyOp<Width> {
     /// (翻訳したコードがフラグを計算させるたびに通る)。
     fn from_code(code: u32) -> Option<Self> {
         let at = code.checked_sub(1)?;
-        let kind = *[LazyKind::Add, LazyKind::Sub, LazyKind::Logic].get(usize::try_from(at >> 3).ok()?)?;
+        let kind = *[LazyKind::Add, LazyKind::Sub, LazyKind::Logic, LazyKind::Adc, LazyKind::Sbb, LazyKind::Shl, LazyKind::Shr, LazyKind::Sar].get(usize::try_from(at >> 3).ok()?)?;
         let width = *WIDTHS.get(usize::try_from((at >> 1) & 3).ok()?)?;
         Some(LazyOp { kind, width, keeps_carry: at & 1 == 1 })
     }

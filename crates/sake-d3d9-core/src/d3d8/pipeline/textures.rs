@@ -5,7 +5,7 @@ use super::super::draw::Held;
 use super::super::state::{Key, State};
 use super::super::update::Layout as Kind;
 use sake_num::host_len;
-use sake_raster::fixed3d::{Address, Body, Filter, FilterCodes, Format, Generation, Level, Mips, Side, Solid, Texture};
+use sake_raster::fixed3d::{PixelProgram, Address, Body, Filter, FilterCodes, Format, Generation, Level, Mips, Side, Solid, Texture};
 
 /// 段 `stage` に据えたテクスチャ `held` の標本の元。`colors` は今のパレット。
 ///
@@ -72,6 +72,14 @@ pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) ->
     // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
     let generated = matches!(word(stage, 11) >> 16, 1 | 2);
     bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
+}
+
+/// 画素シェーダー `program` が段 `stage` の立方体か体積 `held` を読む組が、測ったものか。
+///
+/// # 契約
+/// - 後: 小さい段の無い立方体を、段の座標か三つの内積の向きで読むなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows)
+pub(super) fn is_measured_in_shader(state: &State, stage: u32, held: &Held<'_>, program: &PixelProgram) -> bool {
+    held.layout == Kind::Cube && state.word(Key::Stage(stage, 18), 0) == 0 && program.reads_cube(host_len(stage))
 }
 
 /// 画素を測った体積テクスチャの形式 (D3DFORMAT): A8R8G8B8、X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、L8、A8L8。

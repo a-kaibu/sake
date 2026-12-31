@@ -26,8 +26,8 @@ impl Windows {
             Ok(stack) => stack,
             Err(fault) => return Ok(Err(fault)),
         };
-        let classes = (spec.classes)();
-        let mut values = call::integer_values(count, registers(cpu, &classes), &stack).ok_or(state("引数の数"))?;
+        let classes = spec.classes;
+        let mut values = call::integer_values(count, registers(cpu, classes), &stack).ok_or(state("引数の数"))?;
         let Some((at, value)) = classes.iter().zip(values.iter_mut()).enumerate().find_map(|(at, (class, value))| (*class == Class::VaList).then_some((at, value))) else { return Ok(Ok(values)) };
         let home = near(cpu.rip, cpu.reg(sake_x64::Reg::Rsp).wrapping_add(8))?;
         let spilled: Vec<u8> = INTEGER_ARGS.iter().flat_map(|reg| cpu.reg(*reg).to_le_bytes()).collect();

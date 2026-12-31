@@ -7,7 +7,7 @@ const SIZE: u64 = 32;
 
 /// 一つの操作 (忘れるか、写すか)。
 fn operation() -> impl Strategy<Value = (Range<u64>, Option<Backing>)> {
-    (0..SIZE, 0..SIZE, proptest::option::of((0..4u32, 0..100u64, proptest::option::of(0..3u64)))).prop_map(|(a, b, backing)| (a.min(b)..a.max(b), backing.map(|(file, offset, shown)| Backing { file, offset, shown })))
+    (0..SIZE, 0..SIZE, proptest::option::of((0..4u32, 0..100u64, proptest::option::of((0..3u64, any::<bool>()))))).prop_map(|(a, b, backing)| (a.min(b)..a.max(b), backing.map(|(file, offset, shown)| Backing { file, offset, shown: shown.map(|(version, writable)| Tracked { version, writable }) })))
 }
 
 proptest! {

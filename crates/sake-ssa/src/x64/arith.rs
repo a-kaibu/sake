@@ -111,6 +111,17 @@ impl Exec<'_> {
     /// SHL・SHR・SAR。
     fn shift(&mut self, op: Shift3, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
+        // 回数が 0 でない定数ならフラグは遅延できる (0 ならフラグを変えないので遅延の形にできない)。
+        if let Count::Imm(imm) = count {
+            let most = if width == Width::W64 { 63 } else { 31 };
+            let count = u32::from(imm) & most;
+            if count != 0 {
+                let count = self.b.c(u64::from(count));
+                let result = self.flags.shift_lazy(self.b, op, width, a, count);
+                self.write(width, dst, result);
+                return;
+            }
+        }
         let count = self.count(width, count);
         let (result, flags) = self.b.shift(op, width, a, count);
         self.flags.set_if_counted(self.b, Flags::STATUS, flags, count);

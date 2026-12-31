@@ -90,24 +90,30 @@ pub(crate) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, h
     Ok(())
 }
 
-/// 見えるゲストのクラスの子の無い、最上位のウィンドウ `hwnd` を見えるものにする ([`reveal_family`])。
+/// 最上位のウィンドウ `hwnd` を見えるものにする ([`reveal_family`])。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、クライアントに面積のある WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
-/// - 後: [`reveal_family`] @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows) @test(sake::guests showpopinit::the_default_host_matches_windows)
+/// - 拒む: クライアントに面積のある WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
+/// - 後: [`reveal_family`] @test(sake::guests showtree::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows) @test(sake::guests showpopinit::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
-    if super::super::family::has_shown_guest_child(user, hwnd) {
-        return Err(unsupported("ShowWindow", User32Case::ShowWithShownChild));
-    }
     let window = user.windows.get(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
     // 子を切り抜くかは、クライアントに面積があるときだけ描くものを変える (guest/showpopinit.golden)。
     let clipped = window.style & super::super::frame::WS_CLIPCHILDREN != 0 && !window.client().is_empty();
     if clipped && window.children.iter().any(|child| user.window(child.0).is_some_and(super::super::Window::visible)) {
         return Err(unsupported("ShowWindow", User32Case::ClippedChildren));
     }
-    reveal_family(user, surfaces, hwnd)
+    reveal_family(user, surfaces, hwnd)?;
+    // ShowWindow で見せたゲストのクラスの子孫は、最初の WM_PAINT の始めに WM_NCPAINT を受ける (guest/showtree.golden)。
+    for child in user.windows.descendants(hwnd) {
+        if *user.roles.of(child) == crate::Role::Guest
+            && let Some(paint) = user.paints.get_mut(child)
+        {
+            paint.border.shown(true);
+        }
+    }
+    Ok(())
 }
 
 /// 最上位のウィンドウ `hwnd` を、子孫のクラスを問わず、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。

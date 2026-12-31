@@ -3,23 +3,21 @@
 
 mod codes;
 mod guest;
-pub(super) use codes::{DD_OK, E_NOTIMPL, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_SURFACEBUSY, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND};
-pub(super) use guest::{read_in, read_words, write_out, read_rect};
+pub(super) use codes::{DD_OK, E_INVALIDARG};
+pub(super) use guest::{read_in, read_words, write_out};
 
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
-use sake_raster::surface::plane::Rect;
 use sake_ddraw_core::create::Create;
 use sake_ddraw_core::create::direct_draw::{DirectDrawCreate, DirectDrawCreateEx, FreeClipper};
 use super::refs::core_of;
-use super::{Device, Kind, Palette, Surface};
+use super::{Device, Kind, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::state;
 
 use super::surface::surfaces;
 
@@ -34,12 +32,6 @@ pub static APIS: [Api; 4] = [
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
     ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
-}
-
-/// そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Kind, End>)]
-pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
-    ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
 /// その DirectDraw の本体の状態。Initialize の前でも返すのは、QueryInterface と参照の数のように物の形だけを扱う所のため。
@@ -65,19 +57,3 @@ pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
     let Kind::Surface(surface) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(surface)
 }
-
-/// その面の状態を書き換えられる形で返す (自らは変えない)。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Surface, End>)]
-pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Surface, End> {
-    let core = core_of(ddraw, this);
-    let Kind::Surface(surface) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(surface)
-}
-
-/// その色表の状態を書き換えられる形で返す (自らは変えない)。
-#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Palette, End>)]
-pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Palette, End> {
-    let Kind::Palette(palette) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
-    Ok(palette)
-}
-

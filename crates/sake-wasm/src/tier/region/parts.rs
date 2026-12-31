@@ -58,8 +58,16 @@ impl Tier<'_> {
             ),
             FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => ([Some((state.flags, ENTRY_FLAGS)), None, None], Some(0)),
         };
-        for (value, _) in flags.into_iter().flatten() {
-            self.value(value);
+        // full で遅延した形のとき、欄の値は形を env.flags で作ったもの (値は積む順だけ合わせる)。
+        let rematerialize = match flags_write(block, &step) {
+            FlagsWrite::Lazy(lazy) if full => Some(lazy),
+            FlagsWrite::Unchanged | FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => None,
+        };
+        for (at, (value, _)) in flags.into_iter().flatten().enumerate() {
+            match rematerialize.filter(|_| at == 0) {
+                Some(lazy) => self.reconstruct(lazy),
+                None => self.value(value),
+            }
         }
         for (_, target) in flags.into_iter().rev().flatten() {
             self.op(Instruction::LocalSet(target));

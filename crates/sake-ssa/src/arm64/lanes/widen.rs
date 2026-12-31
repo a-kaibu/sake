@@ -48,7 +48,7 @@ impl ArmExec<'_> {
             }
             LongOp::PolyMul => {
                 let (n, m) = (self.widened_half(false, shape.lane, high, n)?, self.widened_half(false, shape.lane, high, m)?);
-                self.carryless_product(to.lane, n, m)
+                self.carryless_product(to.lane, shape.lane, n, m)
             }
         })
     }

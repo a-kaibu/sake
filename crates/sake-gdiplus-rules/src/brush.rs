@@ -1,19 +1,32 @@
 //! 塗りの筆 (GpBrush) の中身。一色と網かけの筆の欄と、グラデーションと絵の筆の中身を持つ。
 
+use crate::loaded::Resolution;
 use sake_save::Save;
 
 use crate::line::Line;
-use crate::matrix::Matrix;
+use crate::matrix::{Matrix, Order};
 use crate::path_gradient::PathGradient;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 絵。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Image {
     /// 画素の番号。
     pub sheet: u32,
+    /// `GdipBitmapSetResolution` で指定した解像度。無ければ画素の解像度。
+    pub set: Option<Resolution>,
+}
+
+impl Image {
+    /// 画素 `sheet` の、解像度を指定していない絵。
+    #[must_use]
+    pub const fn of(sheet: u32) -> Image {
+        Image { sheet, set: None }
+    }
 }
 
 /// 絵の筆。
@@ -95,6 +108,21 @@ impl Brush {
             Brush::PathGradient(_) => 3,
             Brush::Line(_) => 4,
         }
+    }
+
+    /// 変換 `world` の下で塗る筆。網かけと一色は装置の画素に固定で、絵と線のグラデーションは筆の行列の後に `world` を掛ける。
+    ///
+    /// # 契約
+    /// - 後: 絵と線のグラデーションの他は変わらない (guest/gdipfillw.golden) @proptest(sake_gdiplus_rules::brush::tests::only_pictures_and_ramps_follow_the_world)
+    #[must_use]
+    pub fn under(&self, world: &Matrix) -> Brush {
+        let mut brush = self.clone();
+        match &mut brush {
+            Brush::Texture(texture) => texture.matrix = texture.matrix.multiplied(world, Order::Append),
+            Brush::Line(line) => line.matrix = line.matrix.multiplied(world, Order::Append),
+            Brush::Solid { .. } | Brush::Hatch { .. } | Brush::PathGradient(_) => {}
+        }
+        brush
     }
 
     /// 網かけの関数に答える値。

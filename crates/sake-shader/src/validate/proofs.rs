@@ -58,7 +58,7 @@ fn d3d9_register_words() {
     let word: u32 = kani::any();
     let kind = word >> 28 & 7 | word >> 8 & 0x18;
     let Some(register) = Register::from_word(word) else {
-        assert!(kind > 10);
+        assert!(kind > 10 && kind != 14);
         assert!(Target::from_word(word).is_none() && Source::from_word(word).is_none());
         return;
     };
@@ -74,6 +74,7 @@ fn d3d9_register_words() {
         File::Pixel => 8,
         File::Depth => 9,
         File::Sampler => 10,
+        File::Boolean => 14,
     };
     assert!(number == kind && register.index == word & 0x7FF);
     let base = 0x8000_0000 | word & 0x7000_1FFF;
