@@ -159,15 +159,6 @@ impl Dcs {
         self.given.iter().find(|(_, dc)| dc.kind == kind && (shared || dc.hwnd == hwnd)).map(|(handle, dc)| (*handle, dc.hwnd))
     }
 
-    /// クラス `atom` の分け合う DC を渡しているか。
-    ///
-    /// # 契約
-    /// - 後: 渡していれば真 @test(sake::guests classdc::the_default_host_matches_windows)
-    #[must_use]
-    pub fn shares(&self, atom: u16) -> bool {
-        self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
-    }
-
     /// DC を返す。
     fn release(&mut self, dc: Hgdi) {
         if let Some(window) = self.given.remove(&dc) {
@@ -645,5 +636,11 @@ pub(crate) fn update_view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> invalidate::Vie
 impl invalidate::Screens for crate::roles::Roles {
     fn is_screen(&self, hwnd: Hwnd) -> bool {
         *self.of(hwnd) == super::Role::Screen
+    }
+}
+
+impl sake_user32_core::unregister::SharedDcs for Dcs {
+    fn shares(&self, atom: u16) -> bool {
+        self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
     }
 }
