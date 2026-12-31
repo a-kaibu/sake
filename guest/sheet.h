@@ -38,6 +38,9 @@ typedef struct { HWND from; UINT id; int code; LPARAM param; } NOTIFY;
 enum { SETCURSEL = PSM(101), CHANGED = PSM(104), QUERYSIBLINGS = PSM(108), SETWIZBUTTONS = PSM(112), PRESS = PSM(113), GETTAB = PSM(116), CURRENTPAGE = PSM(118), HWNDTOINDEX = PSM(129) };
 enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 
+/* 0 でなければ、ページはこの知らせに refused_with を答える */
+static int refused_code;
+static LONG refused_with;
 static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
@@ -361,7 +364,7 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     }
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
-        SetWindowLongA(hwnd, 0, i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
+        SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
         return TRUE;
     }
     return FALSE;

@@ -5,7 +5,7 @@ use sake_save::Save;
 use sake_winapi::step::Step;
 
 use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDHELP, IDOK, PSN_QUERYINITIALFOCUS, PSP_HASHELP, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
-use super::{After, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, allocate, apply, bytes_of, call, call_after, done, mismatched, refused, switching, value, open_of, page_fields};
+use super::{After, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, allocate, apply, bytes_of, call, call_after, done, mismatched, paging, refused, switching, value, open_of, page_fields};
 use crate::cases::Comctl32Case;
 
 /// 呼んだ関数の戻りを待つ段。
@@ -37,6 +37,8 @@ pub enum Stage {
     Numbered { frame: Frame },
     /// ページへの DM_SETDEFID が戻った。
     Defaulted,
+    /// ウィザードの題名の SetWindowText が戻った。
+    Retitled { frame: Frame },
     /// ヘルプのボタンの GetDlgItem が戻った。
     Helping { frame: Frame },
     /// ヘルプのボタンの EnableWindow が戻った。
@@ -66,7 +68,7 @@ fn settled(after: After) -> Next {
     match after {
         After::Opening => Stage::Defaulted.into(),
         After::Applying { closing } => apply::Stage::Reactivated { closing }.into(),
-        After::Switching { closing } => switching::Stage::Switched { closing }.into(),
+        After::Switching { closing, answer } => switching::Stage::Switched { closing, answer }.into(),
     }
 }
 
@@ -87,6 +89,17 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             let enabled = u32::from(helps(state, frame)?);
             call(Export::Enable, vec![button, enabled], Stage::Helped { frame })
         }
+        // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
+        (Stage::Selected { frame, header }, reply) if frame.sheet.wizard() => {
+            // ページが他の番号を答えれば別のページへ移る (測っていない)。
+            if value(reply)? != 0 {
+                return Err(refused(Comctl32Case::SheetNotify));
+            }
+            let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+            let (title, wide) = paging::title(state, frame.sheet, index)?;
+            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
+            call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into())
+        }
         (stage, reply) => answered(stage, value(reply)?),
     }
 }
@@ -100,6 +113,14 @@ fn helps(state: &mut Sheets<'_>, frame: Frame) -> Result<bool, sake_winapi::step
     let copy = open_of(state.sheets, frame.hwnd)?.pages.iter().find(|page| page.window == frame.page).map(|page| page.copy).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
     let [_, flags, ..] = page_fields(&mut state.guest, copy)?;
     Ok(flags & PSP_HASHELP != 0)
+}
+
+/// ヘルプのボタンがあれば使えるかを合わせてから、ページを見せる。
+fn shown(free: Returns, frame: Frame) -> Procedure {
+    if frame.sheet.help {
+        return call_after(free, Target::Export(Export::Item), vec![frame.hwnd, IDHELP], Stage::Helping { frame }.into());
+    }
+    call_after(free, Target::Export(Export::Show), vec![frame.page, SW_SHOW], Stage::Shown { frame }.into())
 }
 
 /// 値を返す呼び出しの後の段。
@@ -118,14 +139,12 @@ fn answered(stage: Stage, result: u32) -> Procedure {
                 return Err(unmeasured());
             }
             let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            if frame.sheet.help {
-                return call_after(free, Target::Export(Export::Item), vec![frame.hwnd, IDHELP], Stage::Helping { frame }.into());
-            }
-            call_after(free, Target::Export(Export::Show), vec![frame.page, SW_SHOW], Stage::Shown { frame }.into())
+            shown(free, frame)
         }
+        Stage::Retitled { frame } => shown(Vec::new(), frame),
         Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
         Stage::Shown { frame } => match frame.after {
-            After::Switching { closing } => call(Export::Show, vec![closing.page, 0], switching::Stage::Covered { frame }),
+            After::Switching { closing, .. } => call(Export::Show, vec![closing.page, 0], switching::Stage::Covered { frame }),
             After::Opening | After::Applying { .. } => choose(frame),
         },
         Stage::Chosen { frame } => call(Export::Send, vec![result, WM_GETDLGCODE, 0, 0], Stage::Coded { frame, control: result }),

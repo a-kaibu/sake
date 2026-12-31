@@ -160,6 +160,8 @@ pub fn info(number: u8, cause: Cause) -> [u8; INFO_LEN] {
         // (SI_KERNEL)
         Cause::Kernel => (0x80, [0; 4]),
         Cause::Child { code, process, user, status, ticks } => (code, [pair(process, user), status.into(), ticks.into(), 0]),
+        // (ptrace の停止は、止まったプロセスの番号と利用者)
+        Cause::Trapped { code, process, user } => (code, [pair(process, user), 0, 0, 0]),
         Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [pair(stamp.id, overrun), value, 0, 0]),

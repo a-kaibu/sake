@@ -6,11 +6,10 @@ use crate::appkit::Notice;
 
 /// クラスの構造体の大きさ。
 pub(super) const STRUCT: usize = 40;
-/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、二つのオブジェクト、`NSApp`、セレクタの名前。
+/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、一つのオブジェクト、`NSApp`、セレクタの名前。
 pub(super) const CACHE: usize = Class::ALL.len() * 2 * STRUCT;
 pub(super) const SHARED: usize = CACHE + 16;
-pub(super) const NOTE: usize = SHARED + 8;
-pub(super) const APP: usize = NOTE + 8;
+pub(super) const APP: usize = SHARED + 8;
 pub(super) const MANAGER: usize = APP + 8;
 pub(super) const LOOP: usize = MANAGER + 8;
 /// 取り込む定数の文字列を指す変数と、その定数の文字列。
@@ -54,9 +53,7 @@ pub(super) struct Filled {
 pub(super) fn fill(data: &mut Vec<u8>, placed: Placed, isa: impl Fn(Class) -> u64) -> Filled {
     let place = |offset: usize| placed.base.wrapping_add(sake_num::len64(offset));
     data.resize(SHARED, 0);
-    for class in [Class::Application, Class::Notification] {
-        data.extend_from_slice(&isa(class).to_le_bytes());
-    }
+    data.extend_from_slice(&isa(Class::Application).to_le_bytes());
     // (`NSApp` は `sharedApplication` までは nil)
     data.resize(MANAGER, 0);
     data.extend_from_slice(&isa(Class::FontManager).to_le_bytes());

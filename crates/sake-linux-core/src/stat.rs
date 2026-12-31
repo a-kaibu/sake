@@ -59,6 +59,8 @@ pub enum Activity {
     Uninterruptible,
     /// ジョブ制御で止まっている (T)。
     Stopped,
+    /// 追う側を待って止まっている (t)。
+    Traced,
 }
 
 /// 生きているか、終わったか。
@@ -130,6 +132,7 @@ pub fn line(status: &Status<'_>) -> Vec<u8> {
         Life::Alive(Activity::Sleeping, memory) => (b'S', forked, memory, true, 0),
         Life::Alive(Activity::Uninterruptible, memory) => (b'D', forked, memory, true, 0),
         Life::Alive(Activity::Stopped, memory) => (b'T', forked, memory, true, 0),
+        Life::Alive(Activity::Traced, memory) => (b't', forked, memory, true, 0),
         Life::Ended(exit) => {
             let signaled = match exit {
                 Exit::Code(_) => 0,
