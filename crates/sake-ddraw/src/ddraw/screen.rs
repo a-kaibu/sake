@@ -5,13 +5,10 @@
 
 use sake_ddraw_core::display::{self, Depth};
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::geom::{Point, Size};
-use sake_raster::surface::blit;
-use sake_raster::surface::plane::{Format, Plane, Rect};
+use sake_raster::geom::Size;
+use sake_raster::surface::plane::{Format, Plane};
 use sake::end::End;
 use sake::guest::host_len;
-use sake::win::api::unsupported;
-use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 
@@ -21,56 +18,13 @@ use super::create::{Body, Pixels, Plan};
 use super::formats::{DDPF_RGB, DISPLAY, colors};
 use super::refs::{drop_ref, retain};
 use super::transfer::read_surface_band;
-use super::{Chain, Clipper, DDSCAPS_PRIMARYSURFACE, Entries, Kind};
+use super::{Chain, DDSCAPS_PRIMARYSURFACE, Entries, Kind};
 use crate::ddraw::Ddraw;
-use crate::ddraw::cases::DdrawCase;
 use sake_raster::pixels::Masks;
 use sake_ddraw_core::creation::DDSD_PIXELFORMAT;
 
 const API_MODE: &str = "IDirectDraw7::SetDisplayMode";
 const DDPF_PALETTEINDEXED8: u32 = 0x20;
-
-/// 主面への書き込みが届く、見えているウィンドウの部分。
-#[derive(Clone, Copy)]
-pub(super) struct Shown {
-    pub(super) hwnd: Hwnd,
-    /// ウィンドウの面の並び (青・緑・赤・0)。
-    pub(super) face: Plane,
-    /// クライアントの左上の画面の位置。
-    pub(super) corner: Point<i32>,
-    /// 書いてよい矩形。左上はクライアントの左上から数える。
-    pub(super) part: Rect,
-}
-
-/// 主面 `this` に付けたクリッパのウィンドウのうち、画面の矩形 `to` に重なる見える部分。
-pub(super) fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
-    const API: &str = "IDirectDrawSurface7::Blt";
-    let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, owner: _, list: _, pending: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
-    let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
-    let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
-    if !window.visible() {
-        return Ok(None);
-    }
-    let client = window.client();
-    let Some(part) = to.overlap(client) else { return Ok(None) };
-    let (width, height) = client.size();
-    let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    let corner = Point { x: client.left, y: client.top };
-    let part = part.moved_back(corner).ok_or(state("クライアントの中の矩形"))?;
-    Ok(Some(Shown { hwnd, face, corner, part }))
-}
-
-/// ウィンドウの部分 `shown` を `write` で書き換え、ホストへ見せる。`write` は、面の画素を受け取る。
-#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Shown, F) -> Result<(), End>)]
-pub(super) fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, shown: Shown, write: F) -> Result<(), End> {
-    let Shown { hwnd, face, corner: _, part } = shown;
-    super::needs::draw_on_window(ctx, hwnd, |surface| {
-        surface.resize(host_len(face.bytes()), 0);
-        write(surface).ok_or(state("確かめた転送ができない"))?;
-        blit::clear_high_bits(surface, face, part).ok_or(state("ウィンドウの面の画素"))
-    })
-}
 
 /// 本体 `this` の表示モードの深さ。
 pub(super) fn depth_of(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Depth, End> {

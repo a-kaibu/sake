@@ -51,4 +51,14 @@ proptest! {
             }
         }
     }
+
+    /// 子ウィンドウの作成は、様式にスクロールバーがあるときだけ、両方のバーに既定の範囲を置く。
+    #[test]
+    fn a_born_child_has_ranges_only_with_bars(style in any::<u32>()) {
+        let mut scrolls = Scrolls::default();
+        scrolls.born_child(Hwnd(1), style);
+        let expected = if style & 0x0030_0000 == 0 { Memory::Absent } else { Memory::Held(Ranges::DEFAULT) };
+        prop_assert!(scrolls.of(Hwnd(1)).memory == expected);
+        prop_assert!(scrolls.of(Hwnd(1)).trail == Trail::Clears);
+    }
 }

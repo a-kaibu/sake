@@ -5,6 +5,9 @@
 //! クラス) になる。
 
 use crate::libsystem::PAGE;
+mod pool;
+
+pub use pool::Pools;
 pub use crate::objc::library::Root;
 use crate::objc::library::{named, Call, Code};
 use crate::objc::{Definition, Methods};
@@ -75,7 +78,9 @@ const PROCESS: usize = CONSTANT_META + STRUCT;
 const PROCESS_META: usize = PROCESS + STRUCT;
 const BUNDLE: usize = PROCESS_META + STRUCT;
 const BUNDLE_META: usize = BUNDLE + STRUCT;
-const CACHE: usize = BUNDLE_META + STRUCT;
+const POOL: usize = BUNDLE_META + STRUCT;
+const POOL_META: usize = POOL + STRUCT;
+const CACHE: usize = POOL_META + STRUCT;
 const END: usize = CACHE + 16;
 
 /// Foundation の頁の中身。
@@ -87,8 +92,8 @@ pub struct Framework {
     pub data: Vec<u8>,
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
-    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`)。
-    pub classes: [Definition; 4],
+    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`)。
+    pub classes: [Definition; 5],
 }
 
 impl Framework {
@@ -102,12 +107,12 @@ impl Framework {
     }
 }
 
-/// `base` に置く Foundation。`object` は libobjc の `NSObject` のクラス。
+/// `base` に置く Foundation。`object` は libobjc の `NSObject` のクラス、`pools` は libobjc の待ち行列の関数。
 ///
 /// # 契約
 /// - 後: 取り込める名前と、`NSObject` の下の `NSString` と定数の文字列のクラス @test(sake-mac-core foundation::library::tests::every_name_has_its_place)
 #[must_use]
-pub fn framework(base: u64, object: Root) -> Framework {
+pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
     let mut code = Code { bytes: Vec::new(), base };
     let place = |offset: usize| base.wrapping_add(sake_num::len64(PAGE)).wrapping_add(sake_num::len64(offset));
     let mut methods = Methods::new();
@@ -132,7 +137,7 @@ pub fn framework(base: u64, object: Root) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -163,6 +168,7 @@ pub fn framework(base: u64, object: Root) -> Framework {
     };
     let process = plain(PROCESS, PROCESS_META, b"NSProcessInfo", (b"processName", process_name), (b"processInfo", process_info));
     let bundle = plain(BUNDLE, BUNDLE_META, b"NSBundle", (b"localizedStringForKey:value:table:", localized), (b"mainBundle", main_bundle));
+    let pool = Definition { at: place(POOL), meta: place(POOL_META), superclass: Some(object.0), name: b"NSAutoreleasePool".to_vec(), instance_start: 8, instance_size: 16, methods: pool::methods(&mut code, pools), ..Definition::default() };
     let symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
@@ -172,8 +178,10 @@ pub fn framework(base: u64, object: Root) -> Framework {
         (b"_OBJC_CLASS_$_NSString", place(STRING)),
         (b"_OBJC_METACLASS_$_NSString", place(STRING_META)),
         (b"___CFConstantStringClassReference", place(CONSTANT)),
+        (b"_OBJC_CLASS_$_NSAutoreleasePool", place(POOL)),
+        (b"_OBJC_METACLASS_$_NSAutoreleasePool", place(POOL_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool] }
 }
 
 #[cfg(test)]

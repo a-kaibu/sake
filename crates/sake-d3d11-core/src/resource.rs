@@ -138,6 +138,19 @@ pub struct Part {
     pub offset: u32,
 }
 
+impl Part {
+    /// 立体の段の、奥行き `z` の面。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットを越えれば `None`
+    /// - 後: 先頭を面の歩幅の `z` 倍だけ進めたもの。段は同じ @test(a_deeper_slice_is_whole_pitches_further)
+    #[must_use]
+    pub fn deeper(self, z: u32) -> Option<Self> {
+        let offset = self.level.slice.checked_mul(z).and_then(|z| self.offset.checked_add(z))?;
+        Some(Self { offset, ..self })
+    }
+}
+
 impl<M> Resource<M> {
     /// 番の数。
     ///

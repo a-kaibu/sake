@@ -28,7 +28,9 @@ pub enum Step {
     Ask(Ask),
     /// 終わりの 0 まで読んだ。小塊の並びは、長さと終わりの 0 を含む。
     Done(Vec<u8>),
-    /// 呼び出しが失敗したか、流れが途中で終わった。この形の答えは測っていない。
+    /// 画素を一つも読まないうちに読みが失敗した。
+    Failed,
+    /// ほかの呼び出しが失敗したか、流れが途中で終わった。この形の答えは測っていない。
     Unmeasured,
 }
 
@@ -80,10 +82,11 @@ impl Blocks {
     /// 呼び出しの答え `answer` の後。
     ///
     /// # 契約
-    /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows) @test(sake_windowscodecs_core::incoming::gif::pixels::tests::failures_and_cut_files_stop)
+    /// - 後: 次の呼び出しか、結果。最初の画素の読みの失敗は `Failed` @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows) @test(sake_windowscodecs_core::incoming::gif::pixels::tests::failures_and_cut_files_stop)
     pub fn step(&mut self, answer: &Answer) -> Step {
         if answer.result & 0x8000_0000 != 0 {
-            return Step::Unmeasured;
+            let first = self.stage == Stage::Read && self.gathered.is_empty() && self.pending.is_none();
+            return if first { Step::Failed } else { Step::Unmeasured };
         }
         match self.stage {
             Stage::Sought => {

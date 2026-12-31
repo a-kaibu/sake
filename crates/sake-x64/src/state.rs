@@ -8,9 +8,11 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::sse::Mxcsr;
 
 mod register;
+mod staged;
 mod width;
 pub use register::{ByteHigh, Reg, RegRef, XmmReg};
 pub use width::Width;
+pub(crate) use staged::{Core, Vector};
 
 /// `value` が 48 ビットの正準の番地 (ビット 47 から 63 が全て同じ) か。
 ///
@@ -21,6 +23,14 @@ pub const fn canonical(value: u64) -> bool {
     const TOP: u64 = 1 << 47;
     const LOW: u64 = 0xFFFF_FFFF_FFFF;
     ((value & LOW) ^ TOP).wrapping_sub(TOP) == value
+}
+
+/// XMM レジスタの組の `reg` へ `value` を書く。
+#[flux_rs::spec(fn(&mut [u128; 16], XmmReg, u128))]
+fn put_xmm(xmm: &mut [u128; 16], reg: XmmReg, value: u128) {
+    if let Some(slot) = xmm.get_mut(usize::from(reg.number())) {
+        *slot = value;
+    }
 }
 
 /// 一つのスレッドの CPU の状態。
@@ -171,9 +181,7 @@ impl Cpu {
     /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128))]
     pub fn set_xmm(&mut self, reg: XmmReg, value: u128) {
-        if let Some(slot) = self.xmm.get_mut(usize::from(reg.number())) {
-            *slot = value;
-        }
+        put_xmm(&mut self.xmm, reg, value);
     }
 
     /// 幅 `width` のレジスタの部分の値 (上は 0)。
@@ -182,10 +190,7 @@ impl Cpu {
     /// - 後: 下の部分なら下の `width` のビット、上位のバイトならビット 8 から 15 @test(writes_keep_or_clear_the_upper_bits)
     #[must_use]
     pub const fn part(&self, width: Width, reg: RegRef) -> u64 {
-        match reg {
-            RegRef::Low(reg) => self.reg(reg) & width.mask(),
-            RegRef::High(high) => (self.reg(high.owner()) >> 8) & 0xFF,
-        }
+        self.regs.part(width, reg)
     }
 
     /// 幅 `width` のレジスタの部分へ書く。32 ビットの書き込みは上の 32 ビットを 0 にし、8・16 ビットの書き込みは
@@ -195,18 +200,34 @@ impl Cpu {
     /// - 後: 部分が `value` の下の `width` のビット。幅が 32 なら上の 32 ビットは 0、8・16 なら他のビットは同じ @test(writes_keep_or_clear_the_upper_bits)
     #[flux_rs::spec(fn(&mut Self, Width, RegRef, u64))]
     pub const fn set_part(&mut self, width: Width, reg: RegRef, value: u64) {
+        self.regs.set_part(width, reg, value);
+    }
+}
+
+impl Bank<u64> {
+    /// 幅 `width` のレジスタの部分の値 (上は 0)。
+    const fn part(&self, width: Width, reg: RegRef) -> u64 {
+        match reg {
+            RegRef::Low(reg) => self.get(reg) & width.mask(),
+            RegRef::High(high) => (self.get(high.owner()) >> 8) & 0xFF,
+        }
+    }
+
+    /// 幅 `width` のレジスタの部分へ書く ([`Cpu::set_part`])。
+    #[flux_rs::spec(fn(&mut Self, Width, RegRef, u64))]
+    const fn set_part(&mut self, width: Width, reg: RegRef, value: u64) {
         let value = value & width.mask();
         match reg {
             RegRef::Low(reg) => {
                 let kept = match width {
-                    Width::W8 | Width::W16 => self.reg(reg) & !width.mask(),
+                    Width::W8 | Width::W16 => self.get(reg) & !width.mask(),
                     Width::W32 | Width::W64 => 0,
                 };
-                self.set_reg(reg, kept | value);
+                self.set(reg, kept | value);
             }
             RegRef::High(high) => {
-                let kept = self.reg(high.owner()) & !0xFF00;
-                self.set_reg(high.owner(), kept | ((value & 0xFF) << 8));
+                let kept = self.get(high.owner()) & !0xFF00;
+                self.set(high.owner(), kept | ((value & 0xFF) << 8));
             }
         }
     }
