@@ -6454,6 +6454,14 @@ about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデッ
 golden = true
 
 [[guest]]
+name = "d3dxfxsave"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxsave.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "d3d9block"
 about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
 golden = true
