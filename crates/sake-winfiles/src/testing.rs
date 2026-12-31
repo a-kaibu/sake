@@ -20,6 +20,11 @@ pub(crate) const NUL: u32 = 8;
 /// 何も指さないハンドル。
 pub(crate) const CONSOLE_LESS: u32 = 12;
 
+/// 根からの部分 `parts` の道筋。
+pub(crate) fn path(parts: &[&str]) -> HostPath {
+    HostPath::new(parts.iter().map(|part| sake_text::Wtf8::from(*part)).collect())
+}
+
 /// `at` から `into` の長さだけ読む (書いていない番地は 0)。
 pub(crate) fn load(memory: &BTreeMap<u32, u8>, at: Va, into: &mut [u8]) {
     for (byte, address) in into.iter_mut().zip(at.get()..) {

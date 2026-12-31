@@ -39,9 +39,7 @@ pub(crate) struct World {
     pub(crate) finds: crate::searching::finds::Finds,
 }
 
-pub(crate) fn path(parts: &[&str]) -> HostPath {
-    HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect())
-}
+pub(crate) use crate::testing::path;
 
 impl World {
     pub(crate) fn new(name: &str, found: Result<Kind, WinError>) -> World {

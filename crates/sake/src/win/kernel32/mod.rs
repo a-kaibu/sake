@@ -2,6 +2,7 @@
 
 pub mod atoms;
 pub mod relocating;
+pub mod search_paths;
 pub mod searching;
 pub mod tempnaming;
 pub mod looking;

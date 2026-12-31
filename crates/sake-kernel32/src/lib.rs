@@ -83,7 +83,7 @@ mod hfile;
 mod interlocked;
 pub mod language;
 mod longname;
-pub mod lookup;
+mod lookup;
 mod machine;
 pub use machine::NAME as COMPUTER_NAME;
 mod memory;

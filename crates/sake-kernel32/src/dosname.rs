@@ -18,8 +18,9 @@ use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
 use crate::folders::Chars;
-use crate::lookup::read_units;
 use sake::win::kernel32::names::NamePage;
+use sake::win::abi::{self, Guest};
+use sake::win::kernel32::path::{PathError, decode};
 
 /// 8.3 の名前を調べる関数。
 pub static APIS: [Api; 2] = [
@@ -28,6 +29,48 @@ pub static APIS: [Api; 2] = [
 ];
 
 
+/// 読む文字列の長さの上限 (Windows の UNICODE_STRING に収まる単位の数)。
+const MAX_TEXT: usize = 0x7FFF;
+
+/// 関数 `api` の文字列の引数 `text` を UTF-16 の単位にして読む。
+///
+/// # 契約
+/// - 拒む: [`MAX_TEXT`] を超える長さか、[`decode`] の扱わない文字なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 単位の並び (A 版は `page` で読む)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NamePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, page: NamePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+    if text == 0 {
+        return Ok(Ok(None));
+    }
+    let at = ctx.at();
+    match chars {
+        Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT).or_raise(at)? {
+            Ok(units) => Ok(Ok(Some(units.ok_or_else(|| unsupported(api, Kernel32Case::TextTooLong))?.units().to_vec()))),
+            Err(reply) => Ok(Err(reply)),
+        },
+        Chars::Ansi => match read_name_bytes(ctx, api, text)? {
+            Ok(bytes) => match decode(&bytes, page) {
+                Ok(units) => Ok(Ok(Some(units))),
+                Err(PathError::Guest(_)) => Err(unsupported(api, Kernel32Case::InvalidName)),
+                Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+            },
+            Err(reply) => Ok(Err(reply)),
+        },
+    }
+}
+
+/// 関数 `api` の ANSI の文字列の引数 `text` (NULL でない) のバイト。
+///
+/// # 契約
+/// - 拒む: [`MAX_TEXT`] を超える長さなら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 終わりの 0 の前のバイトの並び。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn read_name_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let at = ctx.at();
+    abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT, unsupported(api, Kernel32Case::TextTooLong)).or_raise(at)
+}
+
+/// SearchPathA・SearchPathW の引数。
 /// 名前 `name` の、大文字の OEM のバイト。
 ///
 /// # 契約
