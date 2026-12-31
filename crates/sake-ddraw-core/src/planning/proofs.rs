@@ -1,13 +1,12 @@
 //! CreateSurface の計画 ([`super::plan`]) の検査。面を作ることとゲストの読み書きは確かめない。
 
-use crate::ddraw::faces::DrawVersion;
-use crate::ddraw::proofs::any_draw;
-use sake_ddraw_core::creation::{DDSCAPS_LOCALVIDMEM, DDSCAPS_NONLOCALVIDMEM, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY};
+use crate::faces::DrawVersion;
+use crate::creation::{DDSCAPS_LOCALVIDMEM, DDSCAPS_NONLOCALVIDMEM, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY};
 
 /// 試しの記述: 大きさ 16×16 の R5G6B5 の面を、性質 `caps` で頼む。作る面の性質か、エラー。
 fn planned(caps: u32) -> Result<u32, u32> {
-    use crate::ddraw::desc::{Caps2, PixelFormat, SurfaceDesc};
-    let format = PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: crate::ddraw::formats::colors(sake_raster::pixels::Masks::RGB565, 0) };
+    use crate::wire::{Caps2, PixelFormat, SurfaceDesc};
+    let format = PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: super::formats::colors(sake_raster::pixels::Masks::RGB565, 0) };
     let desc = SurfaceDesc { flags: 0x1007, caps: Caps2 { caps, caps2: 0, caps3: 0, caps4: 0 }, width: 16, height: 16, format, ..SurfaceDesc::default() };
     super::plan(DrawVersion::Seventh, &desc, false).map(|plan| plan.caps.caps)
 }
@@ -56,12 +55,12 @@ fn ddraw_surface_kind() {
 #[kani::unwind(36)]
 fn ddraw_surface_plans_are_consistent() {
     use super::{Body, Group, Pixels, plan};
-    use crate::ddraw::desc::{Caps2, ColorKey, PixelFormat, SurfaceDesc};
+    use crate::wire::{Caps2, ColorKey, PixelFormat, SurfaceDesc};
     let version = any_draw();
     let (flags, caps, caps2, width, height): (u32, u32, u32, u32, u32) = kani::any();
     let (back_buffers, mipmaps, low, high): (u32, u32, u32, u32) = kani::any();
     let format = match kani::any::<u8>() {
-        0 => PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: crate::ddraw::formats::colors(sake_raster::pixels::Masks::RGB565, 0) },
+        0 => PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: super::formats::colors(sake_raster::pixels::Masks::RGB565, 0) },
         _other => PixelFormat { size: 32, flags: 0x400, four_cc: 0, bits: 16, masks: [0, 0xffff, 0, 0] },
     };
     let desc = SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3: 0, caps4: 0 }, width, height, back_buffers, mipmaps, src_blt: ColorKey { low, high }, format, ..SurfaceDesc::default() };
@@ -77,5 +76,15 @@ fn ddraw_surface_plans_are_consistent() {
         Group::One => {}
         Group::Chain(backs) => assert!(backs > 0),
         Group::Parts { levels, faces } => assert!(levels > 0 && faces & !0xfc00 == 0 && (faces == 0 || made.caps.caps2 & 0xfc00 == faces & faces.wrapping_neg())),
+    }
+}
+
+/// 任意の版。
+fn any_draw() -> DrawVersion {
+    match kani::any::<u8>() {
+        0 => DrawVersion::First,
+        1 => DrawVersion::Second,
+        2 => DrawVersion::Fourth,
+        _other => DrawVersion::Seventh,
     }
 }
