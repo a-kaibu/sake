@@ -4,7 +4,7 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_a
 use proptest::sample::Index;
 use sake_raster::geom::Rect;
 
-use super::{Slot, apart, covers, move_to, there};
+use super::{Slot, apart, covers, move_to, remeasure_flags, there};
 
 /// 互いに違う名前の兄弟の並び (0〜7 の一部の順列)。
 fn siblings() -> impl Strategy<Value = Vec<u8>> {
