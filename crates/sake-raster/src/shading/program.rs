@@ -70,6 +70,8 @@ pub struct Recipe {
     pub(super) pickers: Vec<u32>,
     /// 2D の資源の口。
     pub(super) views: Vec<u32>,
+    /// `views` のうち、2D の枚の並びとして宣言した口。
+    pub(super) stacked: Vec<u32>,
     /// 深さを書くか。
     pub(super) depth: bool,
     /// 画素を捨てるか。
@@ -102,7 +104,7 @@ impl Recipe {
     /// - 後: 命令も入出力も無い @test(sake::guests d3d11shadow::the_default_host_matches_windows)
     #[must_use]
     pub const fn nothing(stage: Stage) -> Self {
-        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), stacked: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
     }
 
     /// 読む定数のバッファの口と、読む数。
@@ -121,6 +123,15 @@ impl Recipe {
     #[must_use]
     pub fn views(&self) -> &[u32] {
         &self.views
+    }
+
+    /// 口 `slot` の資源を、2D の枚の並びとして宣言したか。
+    ///
+    /// # 契約
+    /// - 後: 宣言の次元が texture2darray の口は真 @test(the_used_shaders_are_read) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
+    #[must_use]
+    pub fn stacked(&self, slot: u32) -> bool {
+        self.stacked.contains(&slot)
     }
 
     /// 使う取り方の口。
