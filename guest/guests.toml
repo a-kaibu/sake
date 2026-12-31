@@ -16757,3 +16757,9 @@ name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicgifmeta"
+about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
+golden = true
+codepage = 1252
