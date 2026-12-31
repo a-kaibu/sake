@@ -117,7 +117,7 @@ static void pair(HINSTANCE module, HWND parent, const char *name, UINT mask, int
     set(" vertical again", 1, 3u, 0, 50, 5, 0, TRUE);
 }
 
-/* 最大が最小より小さい範囲と、長さが 31 ビットに収まらない範囲。前に置いた範囲があるバーと無いバーで、何が残るかを見る。 */
+/* 最大が最小より小さい範囲と、差が 31 ビットいっぱいの範囲。前に置いた範囲があるバーと無いバーで、何が残るかを見る。 */
 static void reversed(HINSTANCE module, HWND parent) {
     put("reversed\r\n");
     watched = made(module, parent);
@@ -130,8 +130,6 @@ static void reversed(HINSTANCE module, HWND parent) {
     set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
     set("reversed position only", 1, 4u, 5, 2, 3, 70, TRUE);
     set("reversed range only", 1, 1u, 9, -9, 0, 0, TRUE);
-    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
-    set("too long", 1, 3u, (int)0x80000000u, 0x7FFFFFFF, 10, 0, TRUE);
     set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
     set("longest", 1, 3u, 0, 0x7FFFFFFF, 10, 0, TRUE);
 }

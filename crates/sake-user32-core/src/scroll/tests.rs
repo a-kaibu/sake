@@ -110,6 +110,12 @@ proptest! {
 
     /// 出し入れの決めは、バーごとに最後の値を読み返せて、もう一方は変わらない。
     #[test]
+    fn an_upright_range_never_ends_before_it_starts(min in any::<i32>(), max in any::<i32>(), page in any::<u32>(), pos in any::<i32>()) {
+        let found = Range { min, max, page, pos }.upright();
+        prop_assert_eq!((found.min, found.max, found.page, found.pos), (min, max.max(min), page, pos));
+    }
+
+    #[test]
     fn wanting_remembers_each_bar(horizontal in any::<bool>(), vertical in any::<bool>(), side in side(), show in any::<bool>()) {
         let before = Wanted::default().with(Side::Horizontal, horizontal).with(Side::Vertical, vertical);
         let after = before.with(side, show);
