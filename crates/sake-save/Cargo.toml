@@ -12,6 +12,7 @@ description = "どこでも保存の形式。状態の型を、ホストにも s
 kome = ["dep:kome"]
 
 [dependencies]
+smallvec.workspace = true
 kome = { workspace = true, optional = true }
 sake-num.workspace = true
 sake-ordered.workspace = true

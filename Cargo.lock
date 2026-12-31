@@ -3095,6 +3095,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save-macros",
+ "smallvec",
 ]
 
 [[package]]
@@ -3257,6 +3258,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -3637,6 +3639,7 @@ dependencies = [
  "sake-testkit",
  "sake-text",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
