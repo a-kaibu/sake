@@ -7,6 +7,7 @@ use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use crate::cases::DsoundCase;
@@ -21,7 +22,7 @@ pub struct Creating {
     /// 版。
     pub version: Version,
     /// 番地を書く先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 版 `version` の装置を作り始める。
@@ -32,8 +33,8 @@ pub struct Creating {
 ///
 /// # 契約
 /// - 後: 出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION、音を出す装置を指さない GUID は出力先に触れずに DSERR_NODRIVER と最後のエラー 0 @test(prop_a_created_device_is_ready) @test(sake::guests dsguid::the_default_host_matches_windows)
-fn start(mut view: Devices<'_>, version: Version, (guid, out, outer): (Va, Va, ComObject)) -> Result<Step<Lifecycle, Creating>, Halt> {
-    if out.get() == 0 {
+fn start(mut view: Devices<'_>, version: Version, (guid, out, outer): (Va, WordOut, ComObject)) -> Result<Step<Lifecycle, Creating>, Halt> {
+    if out.at().get() == 0 {
         return Ok(Step::Done(Answer::new(E_INVALIDARG)));
     }
     if outer.0 != 0 {
@@ -52,7 +53,7 @@ fn start(mut view: Devices<'_>, version: Version, (guid, out, outer): (Va, Va, C
 /// 作った区画に装置を置き、番地を出力先に書く。
 fn finish(mut view: Devices<'_>, Creating { version, out }: Creating, address: u32) -> Result<Step<Lifecycle, Creating>, Halt> {
     view.objects.insert(address, super::fresh_device(version, Stage::Ready));
-    refuse_fault(view.guest.write(out, &address.to_le_bytes()), DsoundCase::UnwritableOut)?;
+    refuse_fault(view.guest.write(out.at(), &out.encoded(address)), DsoundCase::UnwritableOut)?;
     Ok(Step::Done(Answer::fail(WinError::SUCCESS, DS_OK)))
 }
 
@@ -63,7 +64,7 @@ fn finish(mut view: Devices<'_>, Creating { version, out }: Creating, address: u
 pub struct DirectSoundCreate<const EIGHT: bool>;
 
 impl<const EIGHT: bool> Operation for DirectSoundCreate<EIGHT> {
-    type Args = (Va, Va, ComObject);
+    type Args = (Va, WordOut, ComObject);
     type State<'a> = Devices<'a>;
     type Ask = Lifecycle;
     type Next = Creating;
