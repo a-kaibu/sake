@@ -20,24 +20,19 @@ typedef HRESULT(WINAPI *OBJECT)(void *, const char *, void *);
 #define ONE(states) "technique t { pass p { " states " } }\n"
 #define LOOPS "[loop] for (int i = 0; i < n; i++) o += c; [branch] if (b) o *= 2;"
 static const char PS20[] = PS("") ONE("PixelShader = compile ps_2_0 ps();");
-static const char PS30[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps();");
-static const char PS_F[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps(); PixelShaderConstantF[8] = <c>;");
-static const char PS_B[] = PS(LOOPS) ONE("PixelShader = compile ps_3_0 ps(); PixelShaderConstantB[5] = <b>;");
-static const char PS_AFTER[] = PS(LOOPS) ONE("PixelShaderConstantF[8] = <c>; PixelShader = compile ps_3_0 ps();");
-static const char VS30[] = "float4 a : register(c10); int n = 2; bool b = true; float s = 2;\n"
-    "float4 vs(float4 p : POSITION) : POSITION { float4 o = p + a + s * 3; [loop] for (int i = 0; i < n; i++) o += a;\n"
-    "  [branch] if (b) o *= 2; return o; }\n" ONE("VertexShader = compile vs_3_0 vs();");
-static const char ONLY_STATES[] = "float4 c = {1,2,3,4}; int n = 2; bool b = true;\n"
-    ONE("VertexShaderConstantF[8] = <c>; PixelShaderConstantI[2] = <n>; PixelShaderConstantB[3] = <b>;");
-static const char SAMPLED[] = ONE("MinFilter[3] = Linear;");
-static const char STAGED[] = ONE("ColorOp[2] = Modulate;");
-static const char TEXTURED[] = "texture tex;\n" ONE("Texture[3] = <tex>;");
-static const char SAMPLERS[] = "texture tex; texture tex2;\n"
-    "sampler s2 : register(s2) = sampler_state { Texture = <tex>; MinFilter = Linear; };\n"
-    "sampler sv = sampler_state { Texture = <tex2>; MinFilter = Linear; };\n"
-    "float4 vs(float4 p : POSITION) : POSITION { return p + tex2Dlod(sv, p); }\n"
-    "float4 ps(float2 t : TEXCOORD0) : COLOR { return tex2D(s2, t); }\n"
-    ONE("VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps();");
+static const char PS30F[] = PS("") ONE("PixelShader = compile ps_3_0 ps();");
+static const char PS20B[] = PS("if (b) o *= 2;") ONE("PixelShader = compile ps_2_a ps();");
+static const char PS20S[] = PS("") ONE("PixelShader = compile ps_2_0 ps(); PixelShaderConstantB[1] = <b>;");
+static const char VS20F[] = "float4 a : register(c4); float4 vs(float4 p : POSITION) : POSITION { return p + a; }\n"
+    ONE("VertexShader = compile vs_2_0 vs();");
+static const char VS30F[] = "float4 a : register(c4); float4 vs(float4 p : POSITION) : POSITION { return p + a; }\n"
+    ONE("VertexShader = compile vs_3_0 vs();");
+static const char FIXED_F[] = "float4 c; bool b = true;\n" ONE("PixelShaderConstantF[2] = <c>;");
+static const char TWO[] = "float4 c; float4 d : register(c6); float4 p0() : COLOR { return c; } float4 p1() : COLOR { return d; }\n"
+    "technique t { pass a { PixelShader = compile ps_3_0 p0(); } pass b { PixelShader = compile ps_3_0 p1(); } }\n";
+static const char SAMPLER0[] = "texture tex;\n"
+    "sampler s0 = sampler_state { Texture = <tex>; };\n"
+    "float4 ps(float2 t : TEXCOORD0) : COLOR { return tex2D(s0, t); }\n" ONE("PixelShader = compile ps_2_0 ps();");
 
 static const DWORD VERTEX_CODE[] = {0xfffe0101, 0x0000001f, 0x80000000, 0x900f0000, 0x00000001, 0xc00f0000, 0x90e40000, 0x0000ffff};
 static const DWORD PIXEL_CODE[] = {0xffff0200, 0x02000001, 0x800f0800, 0xa0e40000, 0x0000ffff};
@@ -194,16 +189,14 @@ void entry(void) {
     give_all(1);
     take_all(values[1]);
     one("ps20", PS20, sizeof PS20 - 1);
-    one("ps30", PS30, sizeof PS30 - 1);
-    one("ps_f", PS_F, sizeof PS_F - 1);
-    one("ps_b", PS_B, sizeof PS_B - 1);
-    one("ps_after", PS_AFTER, sizeof PS_AFTER - 1);
-    one("vs30", VS30, sizeof VS30 - 1);
-    one("only_states", ONLY_STATES, sizeof ONLY_STATES - 1);
-    one("sampled", SAMPLED, sizeof SAMPLED - 1);
-    one("staged", STAGED, sizeof STAGED - 1);
-    one("textured", TEXTURED, sizeof TEXTURED - 1);
-    one("samplers", SAMPLERS, sizeof SAMPLERS - 1);
+    one("ps30f", PS30F, sizeof PS30F - 1);
+    one("ps20b", PS20B, sizeof PS20B - 1);
+    one("ps20s", PS20S, sizeof PS20S - 1);
+    one("vs20f", VS20F, sizeof VS20F - 1);
+    one("vs30f", VS30F, sizeof VS30F - 1);
+    one("fixed_f", FIXED_F, sizeof FIXED_F - 1);
+    one("two", TWO, sizeof TWO - 1);
+    one("sampler0", SAMPLER0, sizeof SAMPLER0 - 1);
     put("d3dxfxsave: end\r\n");
     ExitProcess(42);
 }
