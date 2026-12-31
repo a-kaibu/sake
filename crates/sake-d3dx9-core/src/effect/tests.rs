@@ -87,7 +87,7 @@ proptest! {
     #[test]
     fn the_script_makes_and_drops_each_shader_once(count in 0_usize..20) {
         let made = script::created(count).unwrap_or_default();
-        let dropped = script::released(count, &[]).unwrap_or_default();
+        let dropped = script::released(count, &[], Vec::new()).unwrap_or_default();
         for index in 0..u32::try_from(count).unwrap_or_default() {
             prop_assert_eq!(made.iter().filter(|item| **item == Called::Create(index)).count(), 1);
             prop_assert_eq!(dropped.iter().filter(|item| **item == Called::Drop(index)).count(), 1);
