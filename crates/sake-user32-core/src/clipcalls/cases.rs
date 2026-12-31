@@ -1,6 +1,6 @@
 //! クリップボードの関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// クリップボードの、扱わない使い方。
     ClipboardCase {
         DelayedWithoutOwner = "持ち主のいないクリップボードの遅い描画",

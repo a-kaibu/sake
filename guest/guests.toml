@@ -15974,6 +15974,11 @@ about = "IDirect3D の最初の版の実行バッファの三角形の旗のゲ�
 golden = true
 
 [[guest]]
+name = "d3d1xf"
+about = "IDirect3D の最初の版の実行バッファの変換と光のゲスト (`guest/d3d1xf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -17965,6 +17970,11 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "smalldc"
+about = "DC の小さな関数の答え (`guest/smalldc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "shellmask"
 about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
 golden = true
@@ -18039,6 +18049,20 @@ behaviors = "none"
 [[guest]]
 name = "gdippix"
 about = "GDI+ の画素の中心をずらした絵の拡大縮小"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippr"
+about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipfrg"
+about = "GDI+ の領域の塗り"
 golden = true
 codepage = 1252
 behaviors = "none"

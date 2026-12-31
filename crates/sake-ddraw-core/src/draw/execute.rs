@@ -1,33 +1,36 @@
 //! Direct3D 2 の実行 (IDirect3DDevice::Execute) と、命令を辿る Pick。
 //!
-//! 命令の読みは [`crate::execute`]。
+//! 命令の読みは [`crate::execute`]、命令を順に実行するのは [`walk`]。
 
 use sake_num::Clamped as _;
 use sake_raster::soft3d::paint::Fill;
-use sake_winapi::args::{ComObject, Flags, Number, ValueType};
+use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::early::ready_with;
 use super::meshed::{Flat, TLVERTEX, gathered_bytes};
+use super::render::{Drawing, render};
 use super::{Painting, Shown};
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
-use crate::codes::DD_OK;
-use crate::device7::early::set_render_state_early;
-use crate::execute::{Data, Parts, Run, Step, run, vertex_count};
-use crate::figures::Asked;
-use crate::pick::{At, hits};
+use crate::codes::{DD_OK, E_FAIL};
+use crate::execute::slots::Gathered;
+use crate::execute::{Data, Parts, vertex_count};
+use crate::figures::{Asked, Figures, Reading};
+use crate::pick::{At, Hit, hits};
 use crate::states::fill_of;
-use crate::tracking::holds;
 
-/// 実行の後の dsStatus.dwStatus (D3DSTATUS_ZNOTVISIBLE)。
-const AFTER_STATUS: u32 = 0x0100_0000;
+mod process;
+mod walk;
+
+use walk::{Drawn, Event, Mode, Program, Walk};
+
 /// D3DEXECUTE_CLIPPED と D3DEXECUTE_UNCLIPPED。
 const CLIPPED: u32 = 1;
 const UNCLIPPED: u32 = 2;
 /// 描くときに、装置のクリップの状態と範囲を書き換えない旗 (D3DDP_DONOTCLIP と DONOTUPDATEEXTENTS)。
-const UNTRACKED: u32 = 0xc;
+pub(super) const UNTRACKED: u32 = 0xc;
 /// 三角形の列の D3DPRIMITIVETYPE。
 const TRIANGLES: u32 = 4;
 
@@ -35,14 +38,7 @@ fn refused() -> Halt {
     Halt::Refused(DdrawCase::OtherExecuteBuffer.into())
 }
 
-/// 装置のビューポートで読んだ実行バッファの命令。
-struct Program {
-    done: Run,
-    /// ビューポートの範囲 (x, y, 幅, 高さ)。
-    area: [u32; 4],
-}
-
-/// Execute と Pick が読む命令。実行バッファ `given` は Unlock してあり、ビューポート `view` は装置 `core` に付いていること。
+/// 実行バッファ `given` の命令と源の頂点。バッファは Unlock してあり、ビューポート `view` は装置 `core` に付いていること。
 fn program(state: &mut Surfaces<'_>, core: u32, (given, view): (u32, u32)) -> Result<Program, Halt> {
     let buffer = state.table.execute_buffer(given)?;
     let (memory, size, locked, data) = (buffer.memory, buffer.size, buffer.locked, buffer.data);
@@ -52,18 +48,43 @@ fn program(state: &mut Surfaces<'_>, core: u32, (given, view): (u32, u32)) -> Re
     let [_, vertex_offset, vertices, instruction_offset, instruction_length, ..] = data;
     let bytes = state.read(Va::new(memory), usize::clamped(size))?;
     let Some(Parts { stream, source, count }) = (Data { vertex_offset, vertex_count: vertices, instruction_offset, instruction_length }).parts(&bytes) else { return Err(refused()) };
-    let done = run(stream, source, count).map_err(|_refusal| refused())?;
-    // ビューポートの外に作った頂点の範囲は、実機の答えを測っていない。
-    if !holds(window.area, &done.made) {
-        return Err(refused());
-    }
-    Ok(Program { done, area: window.area })
+    Ok(Program { stream: stream.to_vec(), source: source.to_vec(), count, view, area: window.area })
 }
 
-/// 装置 `core` の状態 `index` を `value` にして、IDirect3DDevice3::SetRenderState の戻り値を返す。
-fn set_state(state: &mut Surfaces<'_>, core: u32, (index, value): (u32, u32)) -> Result<u32, Halt> {
-    let borrowed = Surfaces { table: &mut *state.table, guest: state.guest.reborrow() };
-    Ok(set_render_state_early(borrowed, (ComObject(core), ValueType(index), Number(value)))?.value)
+/// 描く命令一つを描く。
+fn draw(state: &mut Surfaces<'_>, core: u32, drawn: Drawn, shown: &mut Shown) -> Result<(), Halt> {
+    let Drawn { kind, gathered, partial, view, .. } = drawn;
+    // 辺の旗の違う三角形の線と点は、描く辺を測った通りに選べないので受けない。
+    if partial && !matches!(fill_of(&state.table.any_device7(core)?.states), Fill::Solid) {
+        return Err(refused());
+    }
+    if ready_with(state.table, (core, view), (TLVERTEX, UNTRACKED))?.is_some() {
+        return Err(refused());
+    }
+    let answer = match gathered {
+        Gathered::Screen(bytes) => gathered_bytes(state, core, Asked { kind, count: vertex_count(&bytes) }, Flat { fvf: TLVERTEX, bytes: &bytes, unused: &[] }, shown)?,
+        Gathered::Clip(vertices) => {
+            let count = u32::clamped(vertices.len());
+            let Some(read) = Reading::of(Asked { kind, count }, None) else { return Ok(()) };
+            render(state, core, Drawing::Projected(Figures::of(read.topology, &vertices), Vec::new()), shown)?
+        }
+    };
+    if answer != DD_OK {
+        return Err(refused());
+    }
+    Ok(())
+}
+
+/// 描く命令のうち、点 `at` を覆う三角形。
+fn covered(drawn: Drawn, at: At) -> Result<Vec<Hit>, Halt> {
+    if drawn.kind != TRIANGLES {
+        return Ok(Vec::new());
+    }
+    let Gathered::Screen(bytes) = drawn.gathered else { return Err(refused()) };
+    if drawn.partial {
+        return Err(refused());
+    }
+    hits(&bytes, drawn.offset, at).map_err(|_uneven| refused())
 }
 
 /// IDirect3DDevice::Execute。場面の中で、装置に付けたビューポートに描く。
@@ -78,33 +99,23 @@ impl Painting for Execute {
         if !in_scene || (flags.0 != CLIPPED && flags.0 != UNCLIPPED) {
             return Err(refused());
         }
-        let Program { done, area } = program(state, core, (given.0, view.0))?;
-        for step in done.steps {
-            let answer = match step {
-                Step::State(index, value) => set_state(state, core, (index, value))?,
-                Step::Draw { kind, bytes, partial, .. } => {
-                    // 辺の旗の違う三角形の線と点は、描く辺を測った通りに選べないので受けない。
-                    if partial && !matches!(fill_of(&state.table.any_device7(core)?.states), Fill::Solid) {
-                        return Err(refused());
-                    }
-                    if ready_with(state.table, (core, view.0), (TLVERTEX, UNTRACKED))?.is_some() {
-                        return Err(refused());
-                    }
-                    let asked = Asked { kind, count: vertex_count(&bytes) };
-                    gathered_bytes(state, core, asked, Flat { fvf: TLVERTEX, bytes: &bytes, unused: &[] }, shown)?
-                }
-            };
-            if answer != DD_OK {
-                return Err(refused());
+        let program = program(state, core, (given.0, view.0))?;
+        let mode = Mode::Execute { clipped: flags.0 == CLIPPED };
+        let area = program.area;
+        let mut walk = Walk::new(core, &program, mode);
+        loop {
+            match walk.next(state)? {
+                Event::Draw(drawn) => draw(state, core, drawn, shown)?,
+                Event::Exit => break,
+                // MATRIXLOAD は写した後に実行を打ち切って E_FAIL を返し、dsStatus は書かない (guest/d3d1xf.golden の load)。
+                Event::Failed => return Ok(E_FAIL),
             }
         }
-        let executed = &mut state.table.early_mut(core)?.executed;
-        executed.add(&done.made);
-        let after = executed.rect(area);
+        let executed = state.table.early_of(core)?.executed;
         let [.., flag_word, status, left, top, right, bottom] = &mut state.table.execute_buffer_mut(given.0)?.data;
         *flag_word = 0;
-        *status = AFTER_STATUS;
-        [*left, *top, *right, *bottom] = after;
+        *status = executed.status;
+        [*left, *top, *right, *bottom] = executed.rect(area);
         Ok(DD_OK)
     }
 }
@@ -121,25 +132,17 @@ pub fn pick(mut state: Surfaces<'_>, (this, given, view, flags, rect): (ComObjec
         return Err(refused());
     }
     let [column, row, ..]: [u32; 4] = state.words(rect)?;
-    let Program { done, .. } = program(&mut state, core, (given.0, view.0))?;
+    let program = program(&mut state, core, (given.0, view.0))?;
     let at = At { column: column.cast_signed(), row: row.cast_signed() };
     let mut found = Vec::new();
-    for step in done.steps {
-        match step {
-            Step::State(index, value) => {
-                if set_state(&mut state, core, (index, value))? != DD_OK {
-                    return Err(refused());
-                }
-            }
-            Step::Draw { kind: TRIANGLES, offset, bytes, partial: false } => {
-                found.extend(hits(&bytes, offset, at).map_err(|_uneven| refused())?);
-            }
-            Step::Draw { kind: TRIANGLES, .. } => return Err(refused()),
-            Step::Draw { .. } => {}
+    let mut walk = Walk::new(core, &program, Mode::Pick);
+    loop {
+        match walk.next(&mut state)? {
+            Event::Draw(drawn) => found.extend(covered(drawn, at)?),
+            Event::Exit => break,
+            Event::Failed => return Err(refused()),
         }
     }
-    let early = state.table.early_mut(core)?;
-    early.executed.add(&done.made);
-    early.picked = found;
+    state.table.early_mut(core)?.picked = found;
     Ok(Answer::new(DD_OK))
 }

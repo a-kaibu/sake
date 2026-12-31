@@ -46,8 +46,6 @@ pub struct State<'a> {
     pub families: &'a mut BTreeMap<u32, Family>,
     /// 初めの文章で決まった、既定の滑らかさの意味。
     pub system_hint: &'a mut Option<Hint>,
-    /// 領域の表。
-    pub regions: &'a mut BTreeMap<u32, Region>,
 }
 
 /// 状態 `status` の答えで、最後のエラーを `error` にする。
@@ -134,7 +132,7 @@ pub fn measure_character_ranges(mut state: State<'_>, (graphics, text, length, f
     for (&[first, many], [handle]) in ranges.iter().zip(handles) {
         let found = span(Asked { first, count: many }, length);
         let made = found.clone().map(|range| region(&pieces(&found_rows, range), clip, dots)).absent_with(Absent::Empty, || Region::Rects(Vec::new()));
-        let Ok(held) = held_mut(state.regions, handle)? else { return Ok(told(Status::InvalidParameter, set.error)) };
+        let Ok(held) = held_mut(state.paint.regions, handle)? else { return Ok(told(Status::InvalidParameter, set.error)) };
         *held = made;
         if found.is_none() {
             return Ok(told(Status::InvalidParameter, set.error));
