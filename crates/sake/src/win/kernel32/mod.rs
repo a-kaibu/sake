@@ -21,6 +21,7 @@ pub mod formatting;
 pub mod images;
 pub mod owners;
 pub mod roster;
+pub mod slot_owner;
 pub mod spent;
 pub mod namespace;
 mod memcounters;

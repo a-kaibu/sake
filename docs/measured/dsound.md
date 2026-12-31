@@ -110,3 +110,4 @@
 - 8 の装置の複製は IDirectSoundBuffer8 の照会に自身を返し、7 の装置の複製は E_NOINTERFACE
 - 音量・パン・周波数の制御の旗 (0x80・0x40・0x20) の無いバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL で、出力先に触れない。
   範囲の外の値と NULL の出力先の E_INVALIDARG が先
+- SetSpeakerConfig は構成 0〜9 (ステレオの 4 は開き 5〜180 度つきも) で DS_OK を返し、値は変えない。他は E_INVALIDARG。CreateSoundBuffer が記述の形式とバイト数の組で断るときは、出力先に触れない (guest/dsoundwidth.golden、32 ビットと x64)。

@@ -9,6 +9,7 @@ use sake_save::Save;
 use super::super::Ask;
 use super::pixels::Blocks;
 use super::bytes::wide;
+use super::loading::Listed;
 use super::{Found, Held, Loaded, Walk};
 
 mod copying;
@@ -94,6 +95,8 @@ pub struct Animation {
     later: Vec<Found>,
     /// 終わりの印まで調べた。
     counted: bool,
+    /// OnLoad で読んだ塊の中身の並び。
+    listed: Option<Vec<Listed>>,
     /// 読み手の窓。まだ読み進めていなければ、作成の窓。
     held: Option<Held>,
     /// `gathered` か `fetching` の絵の番号。
@@ -140,7 +143,7 @@ impl Animation {
     /// - 後: 画素は読んでいない @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new(found: Found) -> Self {
-        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, held: None, target: 0, walking: None, failed: false, loading: false }
+        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, listed: None, held: None, target: 0, walking: None, failed: false, loading: false }
     }
 
     /// OnLoad の作成を終えたばかりの状態。
@@ -152,9 +155,19 @@ impl Animation {
         let mut animation = Self::new(loaded.first);
         animation.later = loaded.later;
         animation.counted = loaded.counted;
+        animation.listed = loaded.listed;
         animation.held = Some(loaded.held);
         animation.loading = true;
         animation
+    }
+
+    /// OnLoad で読んだ塊の中身の並び。OnDemand か、終わりまで調べていなければ無い。
+    ///
+    /// # 契約
+    /// - 後: 並び @test(sake::guests wicgifmeta::the_default_host_matches_windows)
+    #[must_use]
+    pub fn listed(&self) -> Option<&[Listed]> {
+        self.listed.as_deref()
     }
 
     /// 知っている絵の数。

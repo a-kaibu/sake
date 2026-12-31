@@ -34,10 +34,12 @@ use sake_user32_core::scrollread;
 use sake_user32_core::stray::Strays;
 use super::family::WS_CHILD;
 use super::Hwnd;
+mod child;
 mod memory;
 #[cfg(kani)]
 mod proofs;
 
+use child::{hidden_child_range, quiet_range};
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
 
@@ -79,8 +81,8 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar, Va, Bool
 /// SetScrollInfo の処理 (`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: SB_HORZ・SB_VERT 以外のバー、大きさが 28 でない SCROLLINFO、[`quiet_range`] か [`framed_range`] の拒むもの、題名の欄の無い、隠れた子でないウィンドウなら `End`
-/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。SCROLLINFO に触れられなければ access violation。クライアントを決める前のウィンドウと隠れた子は [`quiet_range`]、他は [`framed_range`] の答え @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 拒む: SB_HORZ・SB_VERT 以外のバー、大きさが 28 でない SCROLLINFO、[`quiet_range`] か [`framed_range`] の拒むもの、題名の欄の無い、子でないか見える親の中の見えるウィンドウなら `End`
+/// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。SCROLLINFO に触れられなければ access violation。クライアントを決める前のウィンドウと隠れた子は [`quiet_range`]、隠れた親の中の子は [`hidden_child_range`]、他は [`framed_range`] の答え @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests scrollframe::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let (hwnd, bar, info, redraw) = (hwnd.0, bar.0, info.get(), redraw.0);
@@ -100,24 +102,12 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
         return quiet_range(ctx, api, Hwnd(hwnd), side, (mask, given), creating);
     }
     if !super::frame::captioned(window.style) {
-        return Err(unsupported(api, User32Case::ScrollOtherWindow));
+        return match window.family {
+            super::Family::Child { parent, .. } if !ctx.dll().windows.shown(parent) => hidden_child_range(ctx, api, Hwnd(hwnd), side, (mask, given)),
+            super::Family::Child { .. } | super::Family::Top | super::Family::Owned { .. } => Err(unsupported(api, User32Case::ScrollOtherWindow)),
+        };
     }
     framed_range(ctx, api, Hwnd(hwnd), side, (mask, given), redraw != 0)
-}
-
-/// クライアントを決める前 (`creating`) か隠れた子の、枠を変えないウィンドウ `hwnd` の範囲を置く。
-///
-/// # 契約
-/// - 拒む: SIF_ALL でない mask と [`Scroll::quiet`] の拒むものなら `End`
-/// - 後: 範囲を覚えて 0。子は最後のエラーを ERROR_INVALID_HANDLE にし、クライアントを決める前は変えない @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
-fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range), creating: bool) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    let (scroll, style) = (ctx.dll().scrolls.of(hwnd), window.style);
-    let range = given.fitted().filter(|_| mask == SIF_ALL).ok_or(unsupported(api, User32Case::ScrollOtherCall))?;
-    let after = scroll.quiet(side, range, style, !creating).map_err(|case| unsupported(api, refused(case)))?;
-    remember(ctx, hwnd, after, style)?;
-    if creating { Ok(Reply::Return(0)) } else { ctx.fail(WinError::INVALID_HANDLE, 0) }
 }
 
 /// 題名の欄のあるウィンドウ `hwnd` の範囲か位置を置く (`redraw` は描き直しを求めるか)。

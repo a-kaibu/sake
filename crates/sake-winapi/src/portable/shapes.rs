@@ -67,6 +67,10 @@ width_shaped! {
     WaveHeaderAt,
     /// STATSTG の書き戻し先。pwcsName が番地の幅なので、後ろの欄の場所は幅で決まる。
     StatStgAt,
+    /// DSBUFFERDESC を指す引数。lpwfxFormat が番地の幅なので、後ろの欄の場所と大きさは幅で決まる。
+    DsBufferDescAt,
+    /// DSBPOSITIONNOTIFY の列を指す引数。hEventNotify が番地の幅なので、一組の大きさは幅で決まる。
+    DsNotifiesAt,
     /// ACMSTREAMHEADER を指す引数。dwUser・pbSrc・pbDst などが番地の幅で、後ろの欄の場所は幅で決まる。
     StreamHeaderAt,
     /// acmFormatSuggest の写す先。形式の形は同じだが、x64 は 0 バイトの写す先を引数の検めで断る。

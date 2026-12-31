@@ -55,7 +55,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &input::track::APIS,
     &menu::APIS,
     &menu::items::APIS,
-    &msgbox::APIS,
+    &msgbox::ex::APIS,
     &msgstate::APIS,
     &menu::resource::APIS,
     &menu::rect::APIS,

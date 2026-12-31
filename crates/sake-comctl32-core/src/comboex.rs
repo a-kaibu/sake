@@ -12,8 +12,8 @@ pub mod calls;
 mod fields;
 mod items;
 
-pub use fields::{Asked, Command, edit_change, insertable, written};
-pub use items::{Item, Items};
+pub use fields::{Asked, Command, Numbers, asked_of_parent, changed, edit_change, insertable, written};
+pub use items::{Change, Edited, IMAGE_CALLBACK, Item, Items};
 
 /// 記録した作成の様式 (WS_CHILD | WS_VISIBLE | WS_BORDER | CBS_DROPDOWN | CBS_AUTOHSCROLL)。
 const MEASURED: u32 = 0x5080_0042;

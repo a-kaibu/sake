@@ -29,7 +29,7 @@ use crate::retrieve::WM_NCHITTEST;
 use crate::frame::{FrameEra, Insets};
 use crate::{Family, Hwnd, Point, User, Window, desktop, family, frame};
 use sake_geom::Size;
-use sake_user32_core::hit::{Bounds, Frame, asks, frame_hit, measured_frame};
+use sake_user32_core::hit::{Bar, child_hit, Bounds, Frame, asks, frame_hit, measured_frame};
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
@@ -74,8 +74,13 @@ const fn inside(window: &Window, pt: Point) -> (Size<i32>, Point) {
 ///
 /// # 契約
 /// - 拒む: [`measured_frame`] の `Fixed` でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
-/// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
-pub(super) const fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point) -> Option<u32> {
+/// - 後: [`frame_hit`]、題名の欄と大きさの枠のある子は [`child_hit`] @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows)
+pub(super) fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point) -> Option<u32> {
+    if matches!(window.family, Family::Child { .. }) && crate::child::nonclient::captioned_child(window.style, window.ex_style) {
+        let (size, at) = inside(window, pt);
+        let bar = if window.style & crate::frame::WS_VSCROLL != 0 { Bar::Vertical } else { Bar::None };
+        return child_hit(bar, size, at);
+    }
     if menu || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
     }

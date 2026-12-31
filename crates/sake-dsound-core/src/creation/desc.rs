@@ -1,5 +1,7 @@
 //! CreateSoundBuffer が受ける DSBUFFERDESC と、版ごとの違い — Windows 実機 guest/dsound8.golden・guest/dsdesc.golden。
 
+use sake_winapi::word::Word;
+
 use crate::object::Version;
 
 /// 版 `version` の装置の、一次バッファか `primary` のバッファが IDirectSoundBuffer8 か。
@@ -32,6 +34,30 @@ pub enum Desc {
     Refused,
     /// Windows で測っていない。
     Unmeasured,
+}
+
+/// 番地の幅 `width` の DSBUFFERDESC の大きさ `size` の形。x64 は lpwfxFormat が 8 バイトで、0x18 が DirectX 7 の形、0x28 が
+/// guid3DAlgorithm のある形。
+///
+/// # 契約
+/// - 後: 32 ビットは [`desc_shape`]、x64 は 0x18 が `Short`、0x28 が `WithAlgorithm`、他は `Unmeasured` @test(a_wide_description_has_the_two_sizes)
+#[must_use]
+pub const fn desc_shape_at(version: Version, width: Word, size: u32) -> Desc {
+    match (width, size) {
+        (Word::Narrow, _) => desc_shape(version, size),
+        (Word::Wide, 0x18) => Desc::Taken(DescShape::Short),
+        (Word::Wide, 0x28) => Desc::Taken(DescShape::WithAlgorithm),
+        (Word::Wide, _) => Desc::Unmeasured,
+    }
+}
+
+/// guid3DAlgorithm の場所。
+#[must_use]
+pub const fn algorithm_place(width: Word) -> u32 {
+    match width {
+        Word::Narrow => 0x14,
+        Word::Wide => 0x18,
+    }
 }
 
 /// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版で違うのは断る大きさ)。
