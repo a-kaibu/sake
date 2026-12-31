@@ -70,6 +70,10 @@ impl Machine<'_> {
             let last = self.length(&name).saturating_sub(1);
             let at = known.map(|at| at.min(last)).absent(Absent::Unset, last);
             vec![Cell::input(Source::Uniform(name, at)); width]
+        } else if name == crate::TEXTURE_MATRIX.0 {
+            let last = crate::TEXTURE_MATRIX.1.saturating_sub(1);
+            let at = known.map(|at| at.min(last)).absent(Absent::Unset, last);
+            vec![Cell::input(Source::Uniform(name.as_bytes().to_vec(), at)); width]
         } else if let Some(varying) = passed(name) {
             vec![Cell::input(Source::Varying(varying.as_bytes().to_vec())); width]
         } else {

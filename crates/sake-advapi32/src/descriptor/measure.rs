@@ -13,7 +13,7 @@ use sake_advapi32_core::sid::size;
 
 use crate::Advapi32;
 use crate::acl::valid_acl;
-use crate::sid::memory::{part_count, read_valid};
+use crate::sid::{part_count, read_valid};
 
 /// 番地 `sid` の SID の長さ (NULL なら 0)。
 ///

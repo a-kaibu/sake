@@ -1,7 +1,6 @@
 //! 文章の三つの関数。
 
 use sake_gdiplus_rules::bounds::PerUnit;
-use sake_gdiplus_rules::brush::Brush;
 use sake_gdiplus_rules::format::Format;
 use sake_gdiplus_rules::graphics::Graphics;
 use sake_gdiplus_rules::page::Shift;
@@ -207,10 +206,9 @@ fn written(state: &mut State<'_>, (graphics, text, length, font, rect, format, b
         Ok(None) => return Ok(Printed { drawn: Drawn::Done(Status::Ok), error }),
         Err(status) => return Ok(Printed { drawn: Drawn::Done(status), error }),
     };
-    // 一色でない筆の下地は変換に従う。塗りと同じに、変換のある描く先では断る
-    if !graphics.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
-        return Err(refused(GdiplusCase::TransformedDrawing));
-    }
+    // 一色でない筆の下地は、塗りと同じに変換に従う (guest/gdippx.golden)
+    let placing = graphics.placing();
+    let brush = if placing.is_identity() { brush } else { brush.under(&placing) };
     let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
     Ok(Printed { drawn: print(&mut state.paint, &graphics, &Print { figure, brush, clip })?, error })
 }
@@ -238,7 +236,7 @@ fn settle(mut state: State<'_>, args: Drawing, before: Option<WinError>) -> Resu
 ///
 /// # 契約
 /// - 拒む: [`held`] と [`set_text`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
-///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆で描く先に変換があれば `TransformedDrawing`
+///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 pub struct DrawString;

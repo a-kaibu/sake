@@ -187,6 +187,8 @@ pub struct Shader {
     pub(crate) body: Vec<Statement>,
     /// `main` の呼ぶ関数の番号。
     pub(crate) calls: Vec<usize>,
+    /// テクスチャの行列の配列 [`crate::TEXTURE_MATRIX`] を読む。
+    pub(crate) textured: bool,
     /// 固定の行列 ([`crate::MATRICES`]) のうち使うもの。
     pub(crate) matrices: [bool; 4],
     /// `gl_TexCoord` の要素の数。使わなければ 0。

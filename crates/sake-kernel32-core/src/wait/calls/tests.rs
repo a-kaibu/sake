@@ -13,7 +13,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
 
 use super::many::{WaitForMultipleObjects, WaitForMultipleObjectsEx};
-use super::single::{SignalObjectAndWait, Sleep, SleepEx, WaitForSingleObject, WaitForSingleObjectEx};
+use super::single::{SignalObjectAndWait, Sleep, SleepEx, WaitForSingleObject, WaitForSingleObjectEx, release_mutex};
 use super::{Clock, deadline_after};
 use crate::cases::Kernel32Case;
 use rule::{Caller, Thing};
@@ -34,6 +34,7 @@ const fn value(place: u32) -> Handle {
 #[derive(Clone, Debug)]
 enum Act {
     Single { handle: u32 },
+    Release { handle: u32 },
     SignalAndWait { signal: u32, handle: u32 },
     Several { handles: Vec<u32>, all: bool },
     Exit,
@@ -56,6 +57,7 @@ fn act() -> impl Strategy<Value = Act> {
     let listed = prop_oneof![40 => 1..6u32, 1 => 6..8u32];
     prop_oneof![
         6 => handle().prop_map(|handle| Act::Single { handle }),
+        4 => (1..8u32).prop_map(|handle| Act::Release { handle }),
         6 => (handle(), handle()).prop_map(|(signal, handle)| Act::SignalAndWait { signal, handle }),
         6 => (prop::collection::vec(listed, 0..5), any::<bool>()).prop_map(|(handles, all)| Act::Several { handles, all }),
         1 => (64..66usize, 1..6u32).prop_map(|(count, handle)| Act::Several { handles: vec![handle; count], all: false }),
@@ -109,6 +111,10 @@ proptest! {
             world.me = how.me;
             let caller = Caller { me: how.me, alerted: how.alertable && how.queued };
             let ((answer, waited), want) = match act {
+                Act::Release { handle } => {
+                    let answer = release_mutex(world.signaler(), (value(handle),)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+                    ((answer, None), rule::release(&mut things, handle, how.me))
+                }
                 Act::Single { handle } => (waited(handle, how, &mut world), rule::single(&mut things, opened(handle), caller)),
                 Act::SignalAndWait { signal, handle } => (signaled((signal, handle), how, &mut world), rule::signal_and_wait(&mut things, opened(signal), opened(handle), caller)),
                 Act::Several { handles, all } => (gathered(&handles, all, how, &mut world), rule::several(&mut things, &handles, all, caller)),
