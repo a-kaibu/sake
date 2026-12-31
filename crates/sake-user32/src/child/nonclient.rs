@@ -118,6 +118,16 @@ const fn framed_itself(window: &Window, role: &Role) -> bool {
     matches!(window.family, Family::Child { .. }) && matches!(role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
 }
 
+/// 見える棒のある、縁と棒を自分で描く子 ([`framed_itself`]) で、隠れていれば [`insets`] の測った形か。
+///
+/// # 契約
+/// - 後: 上の形で親も見えるなら真 @test(sake::guests paneshown::the_default_host_matches_windows)
+pub(crate) fn barred(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| {
+        framed_itself(window, user.roles.of(hwnd)) && window.style & WS_BARS != 0 && frame_style(user, window) == window.style && insets(sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style), window.ex_style).is_ok()
+    })
+}
+
 /// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。
 ///
 /// # 契約
