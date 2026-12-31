@@ -165,5 +165,38 @@ void entry(void) {
     ANSWER("random.big", GetRandomRgn(dc, got, 0x101));
     clip(1, 1, 3, 3);
     ANSWER("random.null.region.clip", GetRandomRgn(dc, NULL, 1));
+
+    /* 二つの長方形の meta の下で、切り抜きを変える関数の答え。 */
+    SelectClipRgn(dc, NULL);
+    ANSWER("save.codes", SaveDC(dc));
+    two = CreateRectRgn(1, 1, 6, 6);
+    SetRectRgn(other, 8, 4, 14, 11);
+    CombineRgn(two, two, other, 2);
+    SelectClipRgn(dc, two);
+    ANSWER("set.codes", SetMetaRgn(dc));
+    SetRectRgn(other, 2, 2, 5, 5);
+    ANSWER("select.inside", SelectClipRgn(dc, other));
+    ANSWER("intersect.existing", IntersectClipRect(dc, 3, 3, 4, 4));
+    ANSWER("offset.existing", OffsetClipRgn(dc, 1, 0));
+    ANSWER("and.existing", ExtSelectClipRgn(dc, other, 1));
+    SetRectRgn(other, 0, 0, 16, 12);
+    ANSWER("select.whole", SelectClipRgn(dc, other));
+    ANSWER("select.null.codes", SelectClipRgn(dc, NULL));
+    SetRectRgn(other, 6, 0, 8, 12);
+    ANSWER("select.outside", SelectClipRgn(dc, other));
+    ANSWER("set.outside", SetMetaRgn(dc));
+    ANSWER("select.after.empty", SelectClipRgn(dc, two));
+    ANSWER("intersect.after.empty", IntersectClipRect(dc, 0, 0, 16, 12));
+    ANSWER("set.after.empty", SetMetaRgn(dc));
+    RestoreDC(dc, -1);
+    ANSWER("save.simple", SaveDC(dc));
+    clip(1, 1, 6, 6);
+    SetMetaRgn(dc);
+    ANSWER("select.complex.over.simple", SelectClipRgn(dc, two));
+    ANSWER("offset.complex.over.simple", OffsetClipRgn(dc, 2, 0));
+    ANSWER("exclude.complex.over.simple", ExcludeClipRect(dc, 0, 0, 1, 1));
+    ANSWER("set.complex.over.simple", SetMetaRgn(dc));
+    state("after.set.complex.over.simple");
+    RestoreDC(dc, -1);
     ExitProcess(42);
 }
