@@ -264,8 +264,18 @@ fn without_a_change_everything_runs() {
 #[test]
 fn what_was_selected_runs_its_jobs() {
     let names = |names: &[&str]| Choice::Some(names.iter().map(|name| (*name).to_owned()).collect());
-    let selected = Selected { tests: Choice::Some(701), proofs: 0, c_proofs: 1, flux: Choice::Some(Checked { packages: vec!["a".to_owned()], flags: String::new() }), guests: Compared { native: names(&["b", "c"]), hosted: names(&["b"]) } };
+    let selected = Selected { tests: Choice::Some(301), proofs: 0, c_proofs: 1, flux: Choice::Some(Checked { packages: vec!["a".to_owned()], flags: String::new() }), guests: Compared { native: names(&["b", "c"]), hosted: names(&["b"]) } };
     let plan = plan(Some(&Change::default()), &selected, JOBS);
     assert_eq!(plan.iter().filter(|(_, value)| *value == "true").map(|(name, _)| *name).collect::<Vec<_>>(), ["flux", "kani", "sake-windows", "test", "windows"]);
     assert_eq!([plan.get("test-shares").map(String::as_str), plan.get("native-guests").map(String::as_str)], [Some("[1,2]"), Some("b c")]);
+}
+
+#[test]
+fn a_selection_too_long_for_one_runner_is_split() {
+    let split = |count| {
+        let guests = Compared { native: Choice::All, hosted: Choice::All };
+        let selected = Selected { tests: Choice::Some(count), proofs: 0, c_proofs: 0, flux: Choice::All, guests };
+        plan(Some(&Change::default()), &selected, JOBS).remove("test-shares")
+    };
+    assert_eq!([split(300), split(301), split(639)], ["[1]", "[1,2]", "[1,2,3]"].map(|shares| Some(shares.to_owned())));
 }

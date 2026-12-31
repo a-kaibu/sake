@@ -12,8 +12,9 @@ use crate::pick::Choice;
 
 /// 仕事の定義。
 pub const CI: &str = ".github/workflows/ci.yml";
-/// 一つの runner で走らせる試験の数。sake を最適化しない PR の試験は、四つの CPU で一本に 0.5 秒かかる。
-const TESTS_PER_JOB: usize = 700;
+/// 一つの runner で走らせる試験の数。これより多い選択は試験の実行だけで 2 分を超え、ビルドと合わせて PR の 5 分に収まらないので分ける
+/// (300 個を超える PR の test の step は、分けないと最長 386 秒だった)。
+const TESTS_PER_JOB: usize = 300;
 /// 一つの runner で解く証明の数。一つで平均 2 秒だが 3 分近いものもあり、runner は crate を順に一つずつ解くので、数が多いと長い証明が後ろを待たせる
 /// (500 個を一つの runner で解くと 16 分かかった)。
 const PROOFS_PER_JOB: usize = 100;
