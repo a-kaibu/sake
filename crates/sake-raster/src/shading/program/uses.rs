@@ -27,8 +27,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::{Recipe, Step};
-    use crate::shading::Stage;
-    use crate::shading::program::{Exit, Form, Read, TexelLoad, Value, Write};
+    use crate::shading::program::{Exit, Form, Read, Stage, TexelLoad, Value, Write};
 
     proptest! {
         #[test]
