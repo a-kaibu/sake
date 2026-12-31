@@ -200,6 +200,7 @@ pub(crate) struct Table {
     /// 記述子の指すものが変わった回数。
     changes: u64,
     mappings: mapped::Mappings,
+    pub(crate) locks: crate::lock::Locks,
 }
 
 /// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。

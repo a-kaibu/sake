@@ -45,6 +45,7 @@ impl FileCall {
             37 => FileCall::LinkAt,
             38 => FileCall::RenameAt,
             82 | 83 => FileCall::Flush,
+            32 => FileCall::Lock,
             267 => FileCall::FlushVolume,
             54 => FileCall::OwnerAt,
             55 => FileCall::OwnerOpen,

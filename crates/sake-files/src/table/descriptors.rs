@@ -89,6 +89,12 @@ impl Table {
         self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
+    /// 記述子の指す、開いたものの番号と指す先。名前の指す所だけを開いた記述子は、断る。
+    pub(crate) fn holder(&self, fd: i32) -> Answer<(u64, Target)> {
+        let target = self.description(fd)?.target;
+        Ok((self.descriptor(fd)?.description, target))
+    }
+
     /// 記述子の指す、開いたもの。名前の指す所だけを開いた記述子は、断る。
     pub(crate) fn description(&self, fd: i32) -> Answer<Description> {
         let description = self.located(fd)?;
@@ -146,6 +152,7 @@ impl Table {
         let (target, access) = (description.target, description.opened.access);
         self.descriptions.remove(&id);
         self.kept.remove(&id);
+        self.unlock(id, target);
         for interests in self.watchers.values_mut() {
             interests.forget(id);
         }
