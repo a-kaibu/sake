@@ -7,6 +7,7 @@ use sake_vector::effect::Recolor;
 
 use sake_vector::effect::transfer::{Curve, Line, Steps};
 use sake_vector::effect::spread::Edge;
+use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
 use super::classes::*;
 use super::*;
 use crate::tests::put;
@@ -56,10 +57,10 @@ fn bound(input: u32) -> Effect {
 proptest! {
     #[test]
     fn effects_start_with_their_defaults(clsid in any::<[u8; 16]>()) {
-        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes(), AFFINE.to_le_bytes(), ARITHMETIC.to_le_bytes(), SATURATION.to_le_bytes(), OPACITY.to_le_bytes(), INVERT.to_le_bytes(), GRAYSCALE.to_le_bytes(), HUE.to_le_bytes(), BLEND.to_le_bytes(), LINEAR.to_le_bytes(), GAMMA.to_le_bytes(), DISCRETE.to_le_bytes(), PREMULTIPLY.to_le_bytes(), UNPREMULTIPLY.to_le_bytes(), TILE.to_le_bytes(), BORDER.to_le_bytes()];
+        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes(), AFFINE.to_le_bytes(), ARITHMETIC.to_le_bytes(), SATURATION.to_le_bytes(), OPACITY.to_le_bytes(), INVERT.to_le_bytes(), GRAYSCALE.to_le_bytes(), HUE.to_le_bytes(), BLEND.to_le_bytes(), LINEAR.to_le_bytes(), GAMMA.to_le_bytes(), DISCRETE.to_le_bytes(), PREMULTIPLY.to_le_bytes(), UNPREMULTIPLY.to_le_bytes(), TILE.to_le_bytes(), BORDER.to_le_bytes(), MORPHOLOGY.to_le_bytes(), CONVOLVE.to_le_bytes()];
         prop_assert_eq!(Effect::of(clsid).is_some(), known.contains(&clsid));
         let whole = [i32::MIN, i32::MIN, i32::MAX, i32::MAX];
-        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, hard: false, input: 0 }, Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }, Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 0 }, Effect::Tone { tone: Tone::Opacity(Real::ONE), input: 0 }, Effect::Tone { tone: Tone::Invert, input: 0 }, Effect::Tone { tone: Tone::Grayscale, input: 0 }, Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }, Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }, Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Gamma([Curve::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Discrete([Steps::DEFAULT; 4]), input: 0 }, Effect::Tone { tone: Tone::Premultiply, input: 0 }, Effect::Tone { tone: Tone::Unpremultiply, input: 0 }, Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }, Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }];
+        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, hard: false, input: 0 }, Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }, Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 0 }, Effect::Tone { tone: Tone::Opacity(Real::ONE), input: 0 }, Effect::Tone { tone: Tone::Invert, input: 0 }, Effect::Tone { tone: Tone::Grayscale, input: 0 }, Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }, Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }, Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Gamma([Curve::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Discrete([Steps::DEFAULT; 4]), input: 0 }, Effect::Tone { tone: Tone::Premultiply, input: 0 }, Effect::Tone { tone: Tone::Unpremultiply, input: 0 }, Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }, Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Morphology { dilate: false, size: [1, 1] }, input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }];
         prop_assert_eq!(known.map(Effect::of), defaults.map(Some));
     }
 
@@ -237,5 +238,28 @@ proptest! {
         let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
         let answer = set_value(tuning, (ComObject(1), Index(0), EnumNumber(0), DATA, Capacity(16)));
         prop_assert_eq!(answer.is_ok(), right > 0.0 && right.fract() == 0.0);
+    }
+
+    #[test]
+    fn neighbor_values_are_checked(index in 0u32..12, value in 0u32..120) {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x150).map(|at| (at, 0)).collect();
+        put(&mut memory, 0x100, &[value]);
+        let morphology = Neighborhood::Morphology { dilate: false, size: [1, 1] };
+        for neighborhood in [morphology, Neighborhood::Convolve(Convolve::IDENTITY)] {
+            let effect = Effect::Neighbor { neighborhood, input: 5 };
+            let mut world = World { effect, shown: false, refs: 0 };
+            let tuning = Tuning { effects: &mut world, guest: Guest::sole(&mut memory) };
+            let answer = set_value(tuning, (ComObject(1), Index(index), EnumNumber(0), DATA, Capacity(4)));
+            let fits = if neighborhood == morphology {
+                (index == 0 && value < 2) || ((index == 1 || index == 2) && (1..=100).contains(&value))
+            } else {
+                // 重みは 36 バイト。割る数は 0 でない数、足す数は 0、二つの指定は 0 か 1。
+                (index == 5 && value != 0) || (index == 6 && value == 0) || ((index == 8 || index == 9) && value < 2)
+            };
+            prop_assert_eq!(answer.is_ok(), fits);
+            if answer.is_err() {
+                prop_assert_eq!(world.effect, effect);
+            }
+        }
     }
 }

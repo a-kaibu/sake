@@ -1,5 +1,6 @@
 //! レジストリの関数が借りるもの、途中で決まる答え、引数の読み方。キーのハンドルを閉じる関数もここにある。
 
+use sake_kernel32_core::codepage::{self, CodePage};
 use sake_core::end::Broken;
 use sake_kernel32_core::files::chars::Chars;
 pub use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
@@ -94,6 +95,8 @@ pub struct Keys<'a> {
     pub wide: bool,
     /// 見せる CPU。
     pub processor: Processor,
+    /// A の版の文字列の ANSI のコードページ。
+    pub code_page: CodePage,
 }
 
 impl Keys<'_> {
@@ -162,7 +165,7 @@ impl Keys<'_> {
     ///
     /// # Errors
     ///
-    /// 読めない名前、255 文字 (A 版はバイト) を超える名前、A 版の ASCII でない名前。
+    /// 読めない名前、255 文字 (A 版はバイト) を超える名前、A 版のコードページで変換できない名前。
     pub(crate) fn name(&mut self, chars: Chars, at: Va) -> Result<Vec<u16>, Halt> {
         if at.get() == 0 {
             return Ok(Vec::new());
@@ -170,8 +173,7 @@ impl Keys<'_> {
         let room = MAX_NAME.saturating_add(1);
         let name = match chars {
             Chars::Ansi => match refuse_fault(self.guest.c_string(at, room), RegistryCase::UnreadableName)? {
-                Some(bytes) if !bytes.is_ascii() => return Err(refused(RegistryCase::NonAsciiName)),
-                Some(bytes) => Some(bytes.into_iter().map(u16::from).collect()),
+                Some(bytes) => Some(codepage::wide(&bytes, self.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))?),
                 None => None,
             },
             Chars::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
