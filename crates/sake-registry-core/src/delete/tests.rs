@@ -7,7 +7,7 @@ use crate::tree::REG_SZ;
 
 /// キー `under` の下の `name` を消した答え。
 fn deleted(machine: &mut Machine, under: Hkey, name: &str) -> u32 {
-    machine.spell(Chars::Ansi, NAME, name);
+    machine.spell(Encoding::Ansi, NAME, name);
     reg_delete_key::<Ansi>(machine.keys(), (under, NAME)).unwrap().value
 }
 
@@ -41,7 +41,7 @@ proptest! {
         prop_assert_eq!(machine.store(top, "v", (REG_SZ, "x")), 0);
         machine.now = 9;
         let (key, _) = machine.create(base, "top", rights);
-        machine.spell(Chars::Ansi, NAME, "top");
+        machine.spell(Encoding::Ansi, NAME, "top");
         let done = reg_delete_tree::<Ansi>(machine.keys(), if named { (base, NAME) } else { (key, NULL) }).unwrap().value;
         let user = machine.keys().resolve(base).unwrap().unwrap().id;
         let left = machine.registry.child(user, &crate::tree::units("top"));

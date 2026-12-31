@@ -1,7 +1,8 @@
 //! 力の返りの方法と、装置と一覧の Initialize・GetDeviceStatus・FindDevice。値の規則は [`sake_input_core::dinput::force`]。
 
 use sake_input_core::dinput::edition::{self, Records};
-use sake_input_core::dinput::force::{self, Callback, DIERR_DEVICENOTREG, Text};
+use sake_winapi::encoding::Encoding;
+use sake_input_core::dinput::force::{self, Callback, DIERR_DEVICENOTREG};
 use sake_input_core::dinput::property::DIERR_UNSUPPORTED;
 use sake_winapi::args::{ComObject, DataLength, Flags, Hinstance, Revision};
 use sake_winapi::guest::Va;
@@ -179,8 +180,8 @@ pub fn get_effect_info<D: Desk>(mut view: View<'_, D>, (this, info, effect): (Co
         return Err(Halt::Refused(Dinput8Case::NullInterfaceOut.into()));
     }
     let text = match same_face(view.objects, this.0) {
-        Face::Wide => Text::Wide,
-        Face::Ansi | Face::Unknown => Text::Ansi,
+        Face::Wide => Encoding::Wide,
+        Face::Ansi | Face::Unknown => Encoding::Ansi,
     };
     let size = u32::from_le_bytes(view.guest.read::<4>(info)?);
     Ok(Answer::new(force::effect_info(text, size)))

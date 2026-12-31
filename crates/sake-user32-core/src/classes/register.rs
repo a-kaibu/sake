@@ -8,8 +8,8 @@ mod proofs;
 mod tests;
 
 use sake_core::end::{Broken, Case};
-use sake_kernel32_core::encoding::Encoding;
-use sake_kernel32_core::resources::names::{Hash, Width, ascii_key, key_at};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::resources::names::{Hash, ascii_key, key_at};
 use sake_ordered::BTreeMap;
 use sake_pe::Key;
 use sake_save::Save;
@@ -102,7 +102,7 @@ fn menu_name<const WIDE: bool>(guest: &mut Guest<'_>, at: u32) -> Result<Option<
         return Ok(None);
     }
     if WIDE {
-        return key_at(guest.reborrow(), (Width::Wide, at), Hash::Refuse).map(|key| Some(MenuName::Key(key)));
+        return key_at(guest.reborrow(), (Encoding::Wide, at), Hash::Refuse).map(|key| Some(MenuName::Key(key)));
     }
     Ok(Some(match name(guest, Va::new(at))? {
         Ok(text) if text.is_ascii() => MenuName::Key(ascii_key(&text, Hash::Refuse)?),

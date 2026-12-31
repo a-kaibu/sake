@@ -694,7 +694,7 @@ process_globals = []
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

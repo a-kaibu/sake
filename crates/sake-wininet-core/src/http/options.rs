@@ -1,5 +1,6 @@
 //! `InternetQueryOption` と `InternetSetOption`。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -7,7 +8,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::query::Asking;
-use super::strings::{Kind, Output, deliver, deliver_bytes, deliver_word, put, read_counted, shaped, word};
+use super::strings::{Output, deliver, deliver_bytes, deliver_word, put, read_counted, shaped, word};
 use super::url::Target;
 use super::{Hinternet, Node, Timeouts, Wire, case, done, refuse};
 use crate::WininetCase;
@@ -46,7 +47,7 @@ enum Value {
 }
 
 /// ハンドル `handle` のオプション `id` の値か、失敗。
-fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<Value, WinError>, Halt> {
+fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Encoding) -> Result<Result<Value, WinError>, Halt> {
     let handles = &*state.wire.handles;
     if handle == 0 {
         let defaults = handles.defaults;
@@ -97,7 +98,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
                 let target = Target { secure: *secure, host, port: *port, path };
                 let url = target.url().map_err(|_| case(WininetCase::UnmeasuredUrl))?;
                 // W は ASCII でない名前を %xx にせず UTF-16 にする。形は測っていない
-                if kind == Kind::Wide && !host.is_ascii() {
+                if kind == Encoding::Wide && !host.is_ascii() {
                     return Err(case(WininetCase::NonAsciiText));
                 }
                 text(&url)
@@ -116,7 +117,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
 /// - 後: 知らないハンドルは ERROR_INVALID_HANDLE、そのハンドルの種類に無いオプションは ERROR_INTERNET_INCORRECT_HANDLE_TYPE (失敗は大きさに 0 を書く)。数は 4 バイトで書く。文字列は
 ///   入れ物が終わりの 0 を含むバイト数に足りなければその大きさを書いて ERROR_INSUFFICIENT_BUFFER、足りれば文字列と終わりの 0 と、文字の数を書く
 ///   @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn query(mut state: Asking<'_>, (handle, id, output, size): (Hinternet, Number, WordOut, Va), kind: Kind) -> Result<Answer, Halt> {
+fn query(mut state: Asking<'_>, (handle, id, output, size): (Hinternet, Number, WordOut, Va), kind: Encoding) -> Result<Answer, Halt> {
     if size.get() == 0 {
         return Err(case(WininetCase::UnmeasuredOption));
     }
@@ -144,7 +145,7 @@ fn query(mut state: Asking<'_>, (handle, id, output, size): (Hinternet, Number, 
             }
         }
         Value::Text(text) => {
-            if kind == Kind::Wide && !text.is_ascii() {
+            if kind == Encoding::Wide && !text.is_ascii() {
                 return Err(case(WininetCase::NonAsciiText));
             }
             let bytes = shaped(&text, kind, state.code_page)?;
@@ -159,12 +160,12 @@ fn query(mut state: Asking<'_>, (handle, id, output, size): (Hinternet, Number, 
 
 /// `InternetQueryOptionA`。
 pub fn query_a(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Result<Answer, Halt> {
-    query(state, args, Kind::Ansi)
+    query(state, args, Encoding::Ansi)
 }
 
 /// `InternetQueryOptionW`。
 pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Result<Answer, Halt> {
-    query(state, args, Kind::Wide)
+    query(state, args, Encoding::Wide)
 }
 
 /// `InternetSetOption(ハンドル, 番号, 値, 大きさ)` (時間切れの三つ、INTERNET_OPTION_SECURITY_FLAGS、利用者の名前と合言葉)。
@@ -176,7 +177,7 @@ pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Res
 /// - 後: INTERNET_OPTION_SECURITY_FLAGS は要求のハンドルに指定を足し、要求でないハンドル (NULL を含む) と大きさの違いは 203 で失敗する @test(set_flags_accumulate)
 /// - 後: 時間切れは、NULL の値は ERROR_INVALID_PARAMETER、大きさが 4 でなければ ERROR_INTERNET_BAD_OPTION_LENGTH。ハンドルが NULL なら後で開くハンドルが写す値を、
 ///   他はそのハンドルの値を変える @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number), kind: Kind) -> Result<Answer, Halt> {
+fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number), kind: Encoding) -> Result<Answer, Halt> {
     if id.0 == SECURITY_FLAGS {
         return set_security(state, handle.0, buffer, size.0);
     }
@@ -204,16 +205,16 @@ fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, 
 
 /// `InternetSetOptionA`。
 pub fn set_a(state: Wire<'_>, args: (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
-    set(state, args, Kind::Ansi)
+    set(state, args, Encoding::Ansi)
 }
 
 /// `InternetSetOptionW`。
 pub fn set_w(state: Wire<'_>, args: (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
-    set(state, args, Kind::Wide)
+    set(state, args, Encoding::Wide)
 }
 
 /// 利用者の名前 (`user`) か合言葉を接続か要求のハンドルに覚える。
-fn set_login(mut state: Wire<'_>, handle: u32, user: bool, (buffer, size): (Va, u32), kind: Kind) -> Result<Answer, Halt> {
+fn set_login(mut state: Wire<'_>, handle: u32, user: bool, (buffer, size): (Va, u32), kind: Encoding) -> Result<Answer, Halt> {
     if buffer.get() == 0 || size == 0 {
         return Err(case(WininetCase::UnmeasuredOption));
     }

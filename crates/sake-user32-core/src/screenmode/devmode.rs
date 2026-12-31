@@ -1,6 +1,7 @@
 //! 番号ごとの設定と、DEVMODE の並び。
 
-use super::{BARE, CURRENT, DEPTHS, REGISTRY, SIZES, Screens, Text};
+use sake_winapi::encoding::Encoding;
+use super::{written, BARE, CURRENT, DEPTHS, REGISTRY, SIZES, Screens};
 
 /// dmFields: 今と登録の設定、番号の順の設定、大きさと周波数だけの設定。
 const CURRENT_FIELDS: u32 = 0x207C_00A0;
@@ -78,7 +79,7 @@ fn words(values: &[u32]) -> Vec<u8> {
 /// # 契約
 /// - 後: 欄はどれも `len` の内側で、重ならず、位置の順 @test(pieces_stay_inside)
 #[must_use]
-pub fn pieces(setting: Setting, text: Text, len: u32) -> Vec<(u32, Vec<u8>)> {
+pub fn pieces(setting: Setting, text: Encoding, len: u32) -> Vec<(u32, Vec<u8>)> {
     let (versions, fields, name, pixels) = match setting.kind {
         Kind::Current => (VERSIONS, CURRENT_FIELDS, &b"CDD"[..], LOG_PIXELS),
         Kind::Registry => (VERSIONS, CURRENT_FIELDS, &b"CDD"[..], 0),
@@ -88,7 +89,7 @@ pub fn pieces(setting: Setting, text: Text, len: u32) -> Vec<(u32, Vec<u8>)> {
     let head = words(&[versions, len, fields]);
     let tail = words(&[setting.bits, setting.size.0, setting.size.1, 0, FREQUENCY]);
     let mut all = match text {
-        Text::Narrow => {
+        Encoding::Ansi => {
             let mut head = head;
             // dmPosition から dmCollate までと、dmFormName の終端。
             head.extend_from_slice(&[0; 27]);
@@ -96,7 +97,7 @@ pub fn pieces(setting: Setting, text: Text, len: u32) -> Vec<(u32, Vec<u8>)> {
             name.push(0);
             vec![(0, name), (32, head), (104, tail)]
         }
-        Text::Wide => {
+        Encoding::Wide => {
             let mut bytes: Vec<u8> = name.iter().flat_map(|&unit| [unit, 0]).collect();
             bytes.resize(64, 0);
             bytes.extend(head);
@@ -108,7 +109,7 @@ pub fn pieces(setting: Setting, text: Text, len: u32) -> Vec<(u32, Vec<u8>)> {
         }
     };
     // dmICMMethod から後は 0。
-    all.push((text.written(), (text.written()..len).map(|_| 0).collect()));
+    all.push((written(text), (written(text)..len).map(|_| 0).collect()));
     for (at, bytes) in &mut all {
         *bytes = (*at..len).zip(bytes.iter()).map(|(_, &byte)| byte).collect();
     }

@@ -7,6 +7,7 @@
 //!
 //! 処理は [`sake_kernel32_core::resources::enumerate`] にある。
 
+use sake::win::encoding::Encoding;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -15,7 +16,7 @@ use sake::win::args::Hinstance;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::images::{Width, modules};
+use sake::win::kernel32::images::modules;
 use sake::win::series::{self, OnZero};
 use sake::win::step::{Halt, concluded};
 use sake_kernel32_core::resources::enumerate::{Enumeration, Listed, Passed, languages, names, types};
@@ -58,7 +59,7 @@ fn replied(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, listed: Result<Li
 /// - 後: ANSI の名前の [`types`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_types_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Ansi, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Ansi, module, proc, param: param.get() };
     let listed = types(modules(ctx), call);
     replied(ctx, "EnumResourceTypesA", listed)
 }
@@ -68,7 +69,7 @@ fn enum_resource_types_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param):
 /// - 後: ANSI の名前の [`names`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_names_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, param): (Hinstance, Va, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Ansi, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Ansi, module, proc, param: param.get() };
     let listed = names(modules(ctx), call, kind);
     replied(ctx, "EnumResourceNamesA", listed)
 }
@@ -78,7 +79,7 @@ fn enum_resource_names_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, p
 /// - 後: ANSI の名前の [`languages`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_languages_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, proc, param): (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Ansi, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Ansi, module, proc, param: param.get() };
     let listed = languages(modules(ctx), call, (kind, name));
     replied(ctx, "EnumResourceLanguagesA", listed)
 }
@@ -88,7 +89,7 @@ fn enum_resource_languages_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, nam
 /// - 後: UTF-16 の名前の [`types`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_types_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Wide, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Wide, module, proc, param: param.get() };
     let listed = types(modules(ctx), call);
     replied(ctx, "EnumResourceTypesW", listed)
 }
@@ -98,7 +99,7 @@ fn enum_resource_types_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, proc, param):
 /// - 後: UTF-16 の名前の [`names`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_names_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, param): (Hinstance, Va, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Wide, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Wide, module, proc, param: param.get() };
     let listed = names(modules(ctx), call, kind);
     replied(ctx, "EnumResourceNamesW", listed)
 }
@@ -108,7 +109,7 @@ fn enum_resource_names_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, proc, p
 /// - 後: UTF-16 の名前の [`languages`] @test(sake::guests enumres::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn enum_resource_languages_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, proc, param): (Hinstance, Va, Va, Va, Va)) -> Result<Reply, End> {
-    let call = Enumeration { width: Width::Wide, module, proc, param: param.get() };
+    let call = Enumeration { width: Encoding::Wide, module, proc, param: param.get() };
     let listed = languages(modules(ctx), call, (kind, name));
     replied(ctx, "EnumResourceLanguagesW", listed)
 }

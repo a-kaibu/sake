@@ -15,7 +15,7 @@ pub mod set;
 mod tests;
 
 use sake_core::end::Case;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_ordered::BTreeMap;
 use sake_pe::Key;

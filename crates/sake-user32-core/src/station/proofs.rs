@@ -1,7 +1,7 @@
 //! デスクトップとウィンドウステーションの名前の答え方の検査。Windows 実機との照合は guest/deskname.c の縦断試験。
 
 use super::{NAME, Named, TYPE, sized};
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 名前と種類だけに答え、どれも終わりの 0 を含めて 14 文字に収まる ASCII。
 #[kani::proof]

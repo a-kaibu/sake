@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::guest::{Guest, Ptr, Va};
@@ -10,7 +11,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::blocks::{Field, Width};
+use super::blocks::Field;
 use super::call::{Block, INVALID_HANDLE, Lsa, Pending, access, finish, give, point, unknown, width};
 use super::domains::{Domain, domain_of, index_of, list};
 use super::names::INVALID_SERVER_STATE;
@@ -123,10 +124,10 @@ pub fn translate(names: &[String]) -> Option<(Vec<Domain>, Vec<Translated>)> {
 }
 
 /// `count` 個の `LSA_UNICODE_STRING` の並びを読む。
-fn read_names(guest: &mut Guest<'_>, at: Va, count: u32, pointers: Width) -> Result<Vec<String>, Halt> {
+fn read_names(guest: &mut Guest<'_>, at: Va, count: u32, pointers: Word) -> Result<Vec<String>, Halt> {
     let (size, buffer_at) = match pointers {
-        Width::Narrow => (8_u32, 4_u32),
-        Width::Wide => (16, 8),
+        Word::Narrow => (8_u32, 4_u32),
+        Word::Wide => (16, 8),
     };
     let mut names = Vec::new();
     for index in 0..count {

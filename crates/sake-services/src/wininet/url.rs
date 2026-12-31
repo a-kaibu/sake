@@ -1,5 +1,6 @@
 //! URL の関数 (InternetCrackUrl・InternetCanonicalizeUrl)。計算は `sake-wininet-core`。
 
+use sake_winapi::encoding::Encoding;
 use sake::end::End;
 use sake::win::Reply;
 use sake::guest::Va;
@@ -11,7 +12,6 @@ use sake::win::step::concluded;
 use sake_winapi::guest::Guest;
 use sake_wininet_core::canon::api::{Call as CanonCall, canonicalize_url};
 use sake_wininet_core::crack::api::{Call, crack_url, scratch_size};
-use sake_wininet_core::http::Kind;
 
 use crate::wininet::Wininet;
 use sake_wininet_core::WininetCase;
@@ -30,7 +30,7 @@ pub static APIS: [Api; 4] = [
 /// - 後: [`canonicalize`] の通り @test(sake::guests canonurl::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Va, Va, Flags)) -> Result<Reply, End>)]
 fn internet_canonicalize_url_a(ctx: &mut Ctx<'_, '_, Wininet>, (url, buffer, length, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
-    canonicalize(ctx, "InternetCanonicalizeUrlA", CanonCall { url, buffer, length, flags, kind: Kind::Ansi })
+    canonicalize(ctx, "InternetCanonicalizeUrlA", CanonCall { url, buffer, length, flags, kind: Encoding::Ansi })
 }
 
 /// `InternetCanonicalizeUrlW`。
@@ -39,7 +39,7 @@ fn internet_canonicalize_url_a(ctx: &mut Ctx<'_, '_, Wininet>, (url, buffer, len
 /// - 後: [`canonicalize`] の通り @test(sake::guests canonurl::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Va, Va, Flags)) -> Result<Reply, End>)]
 fn internet_canonicalize_url_w(ctx: &mut Ctx<'_, '_, Wininet>, (url, buffer, length, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
-    canonicalize(ctx, "InternetCanonicalizeUrlW", CanonCall { url, buffer, length, flags, kind: Kind::Wide })
+    canonicalize(ctx, "InternetCanonicalizeUrlW", CanonCall { url, buffer, length, flags, kind: Encoding::Wide })
 }
 
 /// 二つの関数の本体。

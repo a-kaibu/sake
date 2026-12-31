@@ -14,6 +14,7 @@ pub mod args;
 pub mod bstr;
 pub mod cases;
 pub mod dllversion;
+pub mod encoding;
 pub mod error;
 pub mod guest;
 pub mod invoke;

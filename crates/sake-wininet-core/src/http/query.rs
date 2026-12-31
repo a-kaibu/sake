@@ -1,5 +1,6 @@
 //! `HttpQueryInfo`。送る前は、応答の側には版と状態の番号と空の生の見出ししか無い。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Number;
@@ -8,7 +9,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::head::Head;
-use super::strings::{Kind, Output, deliver, deliver_word, put, read, shaped, word};
+use super::strings::{Output, deliver, deliver_word, put, read, shaped, word};
 use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, done, refuse};
 use crate::WininetCase;
 
@@ -87,7 +88,7 @@ fn nth_named(headers: &[Header], name: &[u8], index: u32) -> Option<Vec<u8>> {
 }
 
 /// 答えになる値。`index` はヘッダーの何番目か。
-fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32, kind: Kind) -> Result<Result<Found, WinError>, Halt> {
+fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32, kind: Encoding) -> Result<Result<Found, WinError>, Halt> {
     let not_found = WinError::code::<12150>();
     let code = info & 0xffff;
     let request_side = info & REQUEST_SIDE != 0;
@@ -130,7 +131,7 @@ fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32,
 }
 
 /// ヘッダーの名前の種類か `HTTP_QUERY_CUSTOM` の値。
-fn named(state: &mut Asking<'_>, code: u32, buffer: Va, (headers, index): (&[Header], u32), kind: Kind) -> Result<Result<Found, WinError>, Halt> {
+fn named(state: &mut Asking<'_>, code: u32, buffer: Va, (headers, index): (&[Header], u32), kind: Encoding) -> Result<Result<Found, WinError>, Halt> {
     if code >= UNKNOWN && code != CUSTOM {
         return Ok(Err(WinError::INVALID_PARAMETER));
     }
@@ -155,7 +156,7 @@ fn named(state: &mut Asking<'_>, code: u32, buffer: Va, (headers, index): (&[Hea
 /// - 後: 要求でないハンドルは ERROR_INVALID_HANDLE か ERROR_INTERNET_INCORRECT_HANDLE_TYPE、大きさの番地が NULL なら ERROR_INVALID_PARAMETER。入れ物が NULL か
 ///   小さければ要る大きさ (終わりの 0 を含むバイト) を書いて ERROR_INSUFFICIENT_BUFFER。他は値と大きさ (終わりの 0 を含まないバイト) を書き、ヘッダーなら位置を
 ///   一つ進める @test(raw_headers_end_every_line) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Hinternet, Number, Va, Va, Va), kind: Kind) -> Result<Answer, Halt> {
+fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Hinternet, Number, Va, Va, Va), kind: Encoding) -> Result<Answer, Halt> {
     match state.wire.handles.get(request.0) {
         None => return Ok(refuse(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Request { .. }, .. }) => {}
@@ -180,7 +181,7 @@ fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Hinternet
         let bytes = shaped(&found.value, kind, state.code_page)?;
         let length = sake_num::len32(bytes.len()).ok_or_else(|| case(WininetCase::LongText))?;
         // W は大きさ (バイト) の内部の ANSI の入れ物に取ってから UTF-16 にするので、その入れ物に入れば、UTF-16 が入らなくても位置を進める
-        let taken = kind == Kind::Wide && found.header && buffer.get() != 0 && sake_num::len32(found.value.len()).is_some_and(|bytes| bytes < room);
+        let taken = kind == Encoding::Wide && found.header && buffer.get() != 0 && sake_num::len32(found.value.len()).is_some_and(|bytes| bytes < room);
         if !deliver(guest, Output { buffer, size, room }, bytes, kind, length)? {
             if taken && index.get() != 0 {
                 put(guest, index, &at.saturating_add(1).to_le_bytes())?;
@@ -196,10 +197,10 @@ fn query(mut state: Asking<'_>, (request, info, buffer, size, index): (Hinternet
 
 /// `HttpQueryInfoA`。
 pub fn query_a(state: Asking<'_>, args: (Hinternet, Number, Va, Va, Va)) -> Result<Answer, Halt> {
-    query(state, args, Kind::Ansi)
+    query(state, args, Encoding::Ansi)
 }
 
 /// `HttpQueryInfoW`。
 pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, Va, Va, Va)) -> Result<Answer, Halt> {
-    query(state, args, Kind::Wide)
+    query(state, args, Encoding::Wide)
 }

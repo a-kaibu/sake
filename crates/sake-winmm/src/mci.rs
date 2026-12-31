@@ -10,7 +10,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_kernel32::folders::Chars;
+use sake::win::encoding::Encoding;
 use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 
@@ -155,8 +155,8 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, rea
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える名前、装置の種類の名前、別のスレッドが開いた装置は `Unsupported`
 /// - 後: 名前の合う装置の番号、all は全ての装置の番号、無ければ 0。最後のエラーは変えない @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, u32) -> Result<Reply, End>)]
-fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Encoding, u32) -> Result<Reply, End>)]
+fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, name: u32) -> Result<Reply, End> {
     let name = match needs::command_text(ctx, api, name, chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
@@ -178,7 +178,7 @@ fn device_id(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, name
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
 fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDA", Chars::Ansi, name.get())
+    device_id(ctx, "mciGetDeviceIDA", Encoding::Ansi, name.get())
 }
 
 /// `mciGetDeviceIDW`。
@@ -189,7 +189,7 @@ fn mci_get_device_id_a(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<R
 /// - 失敗: 変えうる ctx — [`device_id`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va,)) -> Result<Reply, End>)]
 fn mci_get_device_id_w(ctx: &mut Ctx<'_, '_, Winmm>, (name,): (Va,)) -> Result<Reply, End> {
-    device_id(ctx, "mciGetDeviceIDW", Chars::Wide, name.get())
+    device_id(ctx, "mciGetDeviceIDW", Encoding::Wide, name.get())
 }
 
 #[cfg(test)]

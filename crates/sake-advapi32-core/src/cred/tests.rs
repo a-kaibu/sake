@@ -1,5 +1,6 @@
 //! 資格情報の関数の性質。Windows との照合は guest/credstore.c・guest/credmarshal.c の縦断試験。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::alloc::{Blocks, SoleHeap};
@@ -16,7 +17,6 @@ use super::marshaling::{
 };
 use super::storing::{cred_delete_a, cred_delete_w, cred_read_a, cred_read_w, cred_write_a, cred_write_w};
 use super::{DONE, Vault};
-use crate::account::text::Chars;
 use crate::marshal;
 use crate::store::Store;
 use crate::store::image::{Credential, Sizes, image};
@@ -51,21 +51,21 @@ impl Model {
         self.heap.read(Va::new(at), size)
     }
 
-    fn write(&mut self, chars: Chars, credential: &Credential) -> Result<Answer, Halt> {
+    fn write(&mut self, chars: Encoding, credential: &Credential) -> Result<Answer, Halt> {
         let bytes = image(PLACE, core::slice::from_ref(credential), false, Sizes::of(self.wide)).unwrap();
         self.heap.guest().write(Va::new(PLACE), &bytes).unwrap();
         let args = (CredentialAt::narrow(Va::new(PLACE)), Number(0));
-        if chars == Chars::Wide { cred_write_w(self, args) } else { cred_write_a(self, args) }
+        if chars == Encoding::Wide { cred_write_w(self, args) } else { cred_write_a(self, args) }
     }
 
-    fn read(&mut self, chars: Chars, out: Va) -> Result<Answer, Halt> {
+    fn read(&mut self, chars: Encoding, out: Va) -> Result<Answer, Halt> {
         let args = (NAME, Number(1), Number(0), WordOut::narrow(out));
-        if chars == Chars::Wide { cred_read_w(self, args) } else { cred_read_a(self, args) }
+        if chars == Encoding::Wide { cred_read_w(self, args) } else { cred_read_a(self, args) }
     }
 
-    fn delete(&mut self, chars: Chars, name: Va) -> Result<Answer, Halt> {
+    fn delete(&mut self, chars: Encoding, name: Va) -> Result<Answer, Halt> {
         let args = (name, Number(1), Number(0));
-        if chars == Chars::Wide { cred_delete_w(self, args) } else { cred_delete_a(self, args) }
+        if chars == Encoding::Wide { cred_delete_w(self, args) } else { cred_delete_a(self, args) }
     }
 }
 
@@ -91,8 +91,8 @@ impl Vault for &mut Model {
     }
 }
 
-fn chars() -> impl Strategy<Value = Chars> {
-    prop_oneof![Just(Chars::Ansi), Just(Chars::Wide)]
+fn chars() -> impl Strategy<Value = Encoding> {
+    prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]
 }
 
 fn failed(error: WinError) -> Result<Answer, Halt> {
@@ -100,18 +100,18 @@ fn failed(error: WinError) -> Result<Answer, Halt> {
 }
 
 /// 汎用の資格情報。
-fn generic(chars: Chars, target: &str, comment: Option<&str>, blob: Vec<u8>) -> Credential {
+fn generic(chars: Encoding, target: &str, comment: Option<&str>, blob: Vec<u8>) -> Credential {
     Credential {
         flags: 0,
         kind: 1,
-        target: chars.bytes(target),
-        comment: comment.map(|comment| chars.bytes(comment)),
+        target: chars.spelled(target),
+        comment: comment.map(|comment| chars.spelled(comment)),
         written: NOW,
         blob,
         persist: 2,
         attributes: Vec::new(),
         alias: None,
-        user: Some(chars.bytes("someone")),
+        user: Some(chars.spelled("someone")),
     }
 }
 
@@ -122,7 +122,7 @@ proptest! {
         let mut model = Model::new(wide);
         let credential = generic(chars, &target, comment.as_deref(), blob);
         prop_assert_eq!(model.write(chars, &credential), Ok(DONE));
-        model.heap.guest().write(NAME, &chars.bytes(&target)).unwrap();
+        model.heap.guest().write(NAME, &chars.spelled(&target)).unwrap();
         prop_assert_eq!(model.read(chars, OUT), Ok(DONE));
         let at = model.out();
         prop_assert_eq!(Some(model.block(at)), image(at, &[credential], false, Sizes::of(wide)));
@@ -140,10 +140,10 @@ proptest! {
         let bad = failed(WinError::INVALID_PARAMETER);
         for at in [Va::new(0), FAR] {
             let args = (CredentialAt::narrow(at), Number(0));
-            prop_assert_eq!(if chars == Chars::Wide { cred_write_w(&mut model, args) } else { cred_write_a(&mut model, args) }, bad);
+            prop_assert_eq!(if chars == Encoding::Wide { cred_write_w(&mut model, args) } else { cred_write_a(&mut model, args) }, bad);
         }
         prop_assert_eq!(model.delete(chars, FAR), bad);
-        model.heap.guest().write(NAME, &chars.bytes("name")).unwrap();
+        model.heap.guest().write(NAME, &chars.spelled("name")).unwrap();
         prop_assert_eq!(model.read(chars, Va::new(0)), bad);
         prop_assert_eq!(&model.store, &Store::default());
         prop_assert_eq!(cred_free(&mut model.heap, (FAR,)), Ok(Answer::fail(WinError::FREED_UNREADABLE, FAR.get())));
@@ -158,7 +158,7 @@ proptest! {
             prop_assert_eq!(model.write(chars, &generic(chars, target, None, vec![1])), Ok(DONE));
         }
         let args = (Va::new(0), Number(0), COUNT, WordOut::narrow(OUT));
-        let done = if chars == Chars::Wide { cred_enumerate_w(&mut model, args) } else { cred_enumerate_a(&mut model, args) };
+        let done = if chars == Encoding::Wide { cred_enumerate_w(&mut model, args) } else { cred_enumerate_a(&mut model, args) };
         let count = u32::try_from(targets.len()).unwrap();
         prop_assert_eq!(model.heap.guest().words(COUNT), Ok([count]));
         let at = model.out();
@@ -171,10 +171,10 @@ proptest! {
             prop_assert_eq!(first, count.checked_mul(if wide { 8 } else { 4 }).and_then(|table| at.checked_add(table)));
         }
         // 汎用の資格情報は domain の問いに出ない。
-        model.heap.guest().write(NAME, &chars.bytes("server")).unwrap();
+        model.heap.guest().write(NAME, &chars.spelled("server")).unwrap();
         model.heap.guest().write_words(Va::new(PLACE), &[NAME.get(), 0]).unwrap();
         let args = (TargetInformationAt::narrow(Va::new(PLACE)), Number(0), COUNT, WordOut::narrow(OUT));
-        let done = if chars == Chars::Wide { cred_read_domain_credentials_w(&mut model, args) } else { cred_read_domain_credentials_a(&mut model, args) };
+        let done = if chars == Encoding::Wide { cred_read_domain_credentials_w(&mut model, args) } else { cred_read_domain_credentials_a(&mut model, args) };
         prop_assert_eq!((done, model.heap.guest().words(COUNT), model.out()), (failed(WinError::code::<1168>()), Ok([0]), 0));
     }
 
@@ -190,11 +190,11 @@ proptest! {
         };
         model.heap.guest().write(Va::new(PLACE), &credential.stored(PLACE, wide).unwrap()).unwrap();
         let args = (Number(kind), Va::new(PLACE), WordOut::narrow(OUT));
-        let done = if chars == Chars::Wide { cred_marshal_credential_w(&mut model, args) } else { cred_marshal_credential_a(&mut model, args) };
+        let done = if chars == Encoding::Wide { cred_marshal_credential_w(&mut model, args) } else { cred_marshal_credential_a(&mut model, args) };
         prop_assert_eq!(done, Ok(Answer::new(1)));
         let name = Va::new(model.out());
         let args = (name, COUNT, WordOut::narrow(OUT));
-        let done = if chars == Chars::Wide { cred_unmarshal_credential_w(&mut model, args) } else { cred_unmarshal_credential_a(&mut model, args) };
+        let done = if chars == Encoding::Wide { cred_unmarshal_credential_w(&mut model, args) } else { cred_unmarshal_credential_a(&mut model, args) };
         prop_assert_eq!(done, Ok(Answer::new(1)));
         prop_assert_eq!(model.heap.guest().words(COUNT), Ok([kind]));
         let at = model.out();
@@ -208,15 +208,15 @@ proptest! {
     #[test]
     fn a_broken_name_has_no_credential(chars in chars(), text in "[a-z]{0,12}", far: bool) {
         let mut model = Model::new(false);
-        model.heap.guest().write(NAME, &chars.bytes(&text)).unwrap();
+        model.heap.guest().write(NAME, &chars.spelled(&text)).unwrap();
         let name = if far { FAR } else { NAME };
         let args = (name, COUNT, WordOut::narrow(OUT));
-        let (asked, read) = if chars == Chars::Wide {
+        let (asked, read) = if chars == Encoding::Wide {
             (cred_is_marshaled_credential_w(&mut model, (name,)), cred_unmarshal_credential_w(&mut model, args))
         } else {
             (cred_is_marshaled_credential_a(&mut model, (name,)), cred_unmarshal_credential_a(&mut model, args))
         };
-        if far && chars == Chars::Wide {
+        if far && chars == Encoding::Wide {
             prop_assert!(matches!((asked, read), (Err(Halt::Fault(_)), Err(Halt::Fault(_)))));
         } else {
             let bad = failed(WinError::INVALID_PARAMETER);

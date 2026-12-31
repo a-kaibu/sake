@@ -74,7 +74,7 @@ proptest! {
     fn a_name_is_read_in_both_forms(letter in b'a'..=b'z') {
         let name = format!(r"\\.\pipe\{}", char::from(letter));
         let mut desk = desk(&name);
-        prop_assert_eq!(read_units(&mut desk, Va::new(NAME), Chars::Ansi), read_units(&mut desk, Va::new(WIDE), Chars::Wide));
+        prop_assert_eq!(read_units(&mut desk, Va::new(NAME), Encoding::Ansi), read_units(&mut desk, Va::new(WIDE), Encoding::Wide));
         let first = create_named_pipe_a(&mut desk, created(NAME)).unwrap();
         prop_assert_eq!(first.error, Some(WinError::SUCCESS));
         let second = create_named_pipe_w(&mut desk, created(WIDE)).unwrap();
@@ -87,18 +87,18 @@ proptest! {
         let name = format!(r"\\.\pipe\{}", char::from(letter));
         let mut desk = desk(&name);
         create_named_pipe_a(&mut desk, created(NAME)).unwrap();
-        let opened = open(&mut desk, Chars::Ansi, asked(NAME, how)).unwrap().unwrap();
+        let opened = open(&mut desk, Encoding::Ansi, asked(NAME, how)).unwrap().unwrap();
         prop_assert!(opened.value != INVALID_HANDLE_VALUE);
-        let again = open(&mut desk, Chars::Ansi, asked(NAME, how)).unwrap().unwrap();
+        let again = open(&mut desk, Encoding::Ansi, asked(NAME, how)).unwrap().unwrap();
         prop_assert_eq!(again.value, INVALID_HANDLE_VALUE);
-        prop_assert!(look(&mut desk, Va::new(WIDE), Chars::Wide).unwrap().unwrap().is_err());
+        prop_assert!(look(&mut desk, Va::new(WIDE), Encoding::Wide).unwrap().unwrap().is_err());
     }
 
     #[test]
     fn a_name_that_is_no_pipe_is_left_to_files(name in "[a-z]{1,8}") {
         let mut desk = desk(&name);
-        prop_assert_eq!(open(&mut desk, Chars::Ansi, asked(NAME, 3)), Ok(None));
-        prop_assert_eq!(look(&mut desk, Va::new(NAME), Chars::Ansi), Ok(None));
+        prop_assert_eq!(open(&mut desk, Encoding::Ansi, asked(NAME, 3)), Ok(None));
+        prop_assert_eq!(look(&mut desk, Va::new(NAME), Encoding::Ansi), Ok(None));
     }
 
     #[test]

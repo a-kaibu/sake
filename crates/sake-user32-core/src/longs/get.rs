@@ -11,7 +11,7 @@ use core::marker::PhantomData;
 
 use kome::ThreadId;
 use sake_core::end::Case;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::Halves;
 use sake_winapi::args::{Hwnd, Index};
 use sake_winapi::error::WinError;

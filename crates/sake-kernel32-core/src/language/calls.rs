@@ -6,6 +6,7 @@
 mod tests;
 
 use sake_winapi::args::Number;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -30,15 +31,6 @@ pub trait Languages {
     fn guest(&mut self) -> Guest<'_>;
 }
 
-/// 呼んだ形 (A か W)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Form {
-    /// ANSI コードページのバイト。
-    Ansi,
-    /// UTF-16 の単位。
-    Wide,
-}
-
 /// UTF-16 の単位を、コードページ `code_page` の一文字ずつのバイトにする。
 fn ansi(code_page: CodePage, units: &[u16]) -> Vec<Encoded> {
     units
@@ -51,7 +43,7 @@ fn ansi(code_page: CodePage, units: &[u16]) -> Vec<Encoded> {
 }
 
 /// 名前を受け取り先に書き、書いた長さを返す。大きさが足りなくて何も書けなければ 0。
-fn language_name(state: &mut dyn Languages, form: Form, (id, out, size): Arguments) -> Result<Answer, Halt> {
+fn language_name(state: &mut dyn Languages, form: Encoding, (id, out, size): Arguments) -> Result<Answer, Halt> {
     let code_page = state.code_page();
     let [low, high, _, _] = id.0.to_le_bytes();
     let id = u16::from_le_bytes([low, high]);
@@ -62,9 +54,9 @@ fn language_name(state: &mut dyn Languages, form: Form, (id, out, size): Argumen
     let units: Vec<u16> = name.encode_utf16().collect();
     state.load_names()?;
     let filled = match form {
-        Form::Wide => wide(&units, size.0),
+        Encoding::Wide => wide(&units, size.0),
         // 測った名前は ASCII かひらがな・漢字だけで、コードページに無い文字は無い (tests の表の照合)。
-        Form::Ansi => narrow(&ansi(code_page, &units), size.0),
+        Encoding::Ansi => narrow(&ansi(code_page, &units), size.0),
     };
     let Some(filled) = filled else { return Ok(Answer::new(0)) };
     state.guest().write(out, &filled.bytes)?;
@@ -79,7 +71,7 @@ fn language_name(state: &mut dyn Languages, form: Form, (id, out, size): Argumen
 /// # Errors
 /// 受け取り先に書けない。
 pub fn ver_language_name_a(state: &mut dyn Languages, args: Arguments) -> Result<Answer, Halt> {
-    language_name(state, Form::Ansi, args)
+    language_name(state, Encoding::Ansi, args)
 }
 
 /// `VerLanguageNameW(wLang, szLang, cchLang)`。
@@ -90,5 +82,5 @@ pub fn ver_language_name_a(state: &mut dyn Languages, args: Arguments) -> Result
 /// # Errors
 /// 受け取り先に書けない。
 pub fn ver_language_name_w(state: &mut dyn Languages, args: Arguments) -> Result<Answer, Halt> {
-    language_name(state, Form::Wide, args)
+    language_name(state, Encoding::Wide, args)
 }

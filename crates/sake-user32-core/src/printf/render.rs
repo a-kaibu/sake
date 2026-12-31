@@ -3,7 +3,7 @@
 use sake_core::end::{Broken, Case};
 use sake_kernel32_core::codepage::cp932::Invalid;
 use sake_kernel32_core::codepage::{CodePage, ansi, is_lead, widen};
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Short, Va};
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;

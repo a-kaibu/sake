@@ -1,9 +1,10 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::*;
 
-fn widths() -> impl Strategy<Value = Width> {
-    prop_oneof![Just(Width::Narrow), Just(Width::Wide)]
+fn widths() -> impl Strategy<Value = Word> {
+    prop_oneof![Just(Word::Narrow), Just(Word::Wide)]
 }
 
 fn names() -> impl Strategy<Value = Vec<String>> {
@@ -29,7 +30,7 @@ proptest! {
     #[test]
     fn texts_read_back_through_their_pointers(names in names(), base in 0x1000_u32..0x7000_0000, width in widths()) {
         let block = encode(&table(&names), base, width).unwrap();
-        let step = if width == Width::Narrow { 4 } else { 8 };
+        let step = if width == Word::Narrow { 4 } else { 8 };
         let at = |pointer: u32| usize::try_from(pointer.checked_sub(base).unwrap()).unwrap();
         // 見出しは数と行の番地。行は文字列の構造体と SID の番地。
         let rows = at(word(&block, step));

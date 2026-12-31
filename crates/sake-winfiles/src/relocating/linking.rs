@@ -9,7 +9,7 @@
 //! 止まる。
 
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -30,7 +30,7 @@ const MAX_UNICODE_UNITS: usize = 32_767;
 ///
 /// # Errors
 /// [`read_path`] の拒むもの、名前の無い道筋 (根)、ディレクトリの変化の通知があること、[`move_error`] の写さない記憶域の失敗。
-fn hard_link(state: &mut dyn Relocating, chars: Chars, (name, existing): (Va, Va)) -> Result<Answer, Halt> {
+fn hard_link(state: &mut dyn Relocating, chars: Encoding, (name, existing): (Va, Va)) -> Result<Answer, Halt> {
     let (existing, ending) = match read_path(state, existing, chars)? {
         Ok(read) => read,
         Err(error) => return Ok(answer(error)),
@@ -70,7 +70,7 @@ fn hard_link(state: &mut dyn Relocating, chars: Chars, (name, existing): (Va, Va
 /// # Errors
 /// [`read_path`] の拒むものと、根・変化の通知・写さない記憶域の失敗。
 pub fn create_hard_link_a(state: &mut dyn Relocating, (name, existing, _security): (Va, Va, Va)) -> Result<Answer, Halt> {
-    hard_link(state, Chars::Ansi, (name, existing))
+    hard_link(state, Encoding::Ansi, (name, existing))
 }
 
 /// `CreateHardLinkW`。
@@ -78,18 +78,18 @@ pub fn create_hard_link_a(state: &mut dyn Relocating, (name, existing, _security
 /// # Errors
 /// [`create_hard_link_a`] と同じ。
 pub fn create_hard_link_w(state: &mut dyn Relocating, (name, existing, _security): (Va, Va, Va)) -> Result<Answer, Halt> {
-    hard_link(state, Chars::Wide, (name, existing))
+    hard_link(state, Encoding::Wide, (name, existing))
 }
 
 /// リンクの名前 `name` と指す先 `target` のシンボリックリンクを作る答え。どちらかが NULL なら
 /// ERROR_INVALID_PARAMETER (他方は読まない)。ANSI で読めなければ access violation。他は道筋と旗によらず
 /// ERROR_PRIVILEGE_NOT_HELD。
-fn symbolic_link(state: &mut dyn Relocating, chars: Chars, (name, target): (Va, Va)) -> Result<Answer, Halt> {
+fn symbolic_link(state: &mut dyn Relocating, chars: Encoding, (name, target): (Va, Va)) -> Result<Answer, Halt> {
     if name.get() == 0 || target.get() == 0 {
         return Ok(answer(WinError::INVALID_PARAMETER));
     }
     // ANSI 版は特権を調べる前に二つの名前を変換するので、読めなければ例外になる。W 版は名前を読まずに特権を調べる。
-    if chars == Chars::Ansi {
+    if chars == Encoding::Ansi {
         for text in [name, target] {
             state.guest().c_string(text, MAX_UNICODE_UNITS)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
         }
@@ -105,7 +105,7 @@ fn symbolic_link(state: &mut dyn Relocating, chars: Chars, (name, target): (Va, 
 /// # Errors
 /// 長すぎる名前と、特権を持つ (管理者に上げた) プロセス。
 pub fn create_symbolic_link_a(state: &mut dyn Relocating, (name, target, _flags): (Va, Va, Flags)) -> Result<Answer, Halt> {
-    symbolic_link(state, Chars::Ansi, (name, target))
+    symbolic_link(state, Encoding::Ansi, (name, target))
 }
 
 /// `CreateSymbolicLinkW`。
@@ -113,5 +113,5 @@ pub fn create_symbolic_link_a(state: &mut dyn Relocating, (name, target, _flags)
 /// # Errors
 /// 特権を持つ (管理者に上げた) プロセス。
 pub fn create_symbolic_link_w(state: &mut dyn Relocating, (name, target, _flags): (Va, Va, Flags)) -> Result<Answer, Halt> {
-    symbolic_link(state, Chars::Wide, (name, target))
+    symbolic_link(state, Encoding::Wide, (name, target))
 }

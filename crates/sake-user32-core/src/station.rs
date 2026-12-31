@@ -12,7 +12,7 @@ mod proofs;
 mod tests;
 
 use sake_core::end::Case;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::{Object, Session};
 use sake_save::Save;
 use sake_winapi::args::{DataLength, Handle, Index, ThreadNumber};

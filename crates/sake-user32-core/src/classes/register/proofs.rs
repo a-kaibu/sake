@@ -1,6 +1,6 @@
 //! WNDCLASSEX の欄の並べ替え。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 48 バイトの記述子の答えは、cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べたものと hIconSm。
 fn assert_split(got: ([u32; 10], u32), fields: [u32; 12]) {

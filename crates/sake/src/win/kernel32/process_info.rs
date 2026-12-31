@@ -1,9 +1,10 @@
 //! プロセスの名前と起動の情報の処理 ([`sake_kernel32_core::process::info`]) の触る所を、呼び出しの文脈にする。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Short;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::process::info::{CommandLines, ProcessFacts, TablePath};
-use sake_kernel32_core::process::{Startup, Width};
+use sake_kernel32_core::process::Startup;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Hinstance;
 use sake_winapi::guest::Guest;
@@ -48,11 +49,11 @@ impl ProcessFacts for Ctx<'_, '_, Kernel32> {
         self.core().code_page
     }
 
-    fn startup(&self, width: Width) -> Startup {
+    fn startup(&self, width: Encoding) -> Startup {
         let text = &self.dll().process_text;
         let (desktop, title) = match width {
-            Width::Ansi => (text.desktop, text.title),
-            Width::Wide => (text.desktop_wide, text.title_wide),
+            Encoding::Ansi => (text.desktop, text.title),
+            Encoding::Wide => (text.desktop_wide, text.title_wide),
         };
         let [input, output, error] = self.dll().std_handles;
         let Started { flags, show } = self.dll().started.absent(Absent::Unset, Started { flags: USE_STD_HANDLES, show: 0 });

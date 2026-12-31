@@ -1,6 +1,6 @@
 //! レジストリの関数の答えの決め方 (ゲストのメモリやキーの木に触らない部分)。性質の証明は [`crate`] の proofs。
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{AccessMask, Capacity, Hkey};
 use sake_winapi::guest::Va;
 use sake_winapi::text::ascii;
@@ -71,10 +71,10 @@ pub(crate) enum Room {
 ///
 /// # 契約
 /// - 後: 0 まで入れば `Fits`、A 版で名前の長さと同じ大きさなら `Cut`、他は `Short` (guest/regenum.golden) @kani(registry_open_answers)
-pub(crate) const fn name_room(chars: Chars, Capacity(room): Capacity, length: u32) -> Room {
+pub(crate) const fn name_room(chars: Encoding, Capacity(room): Capacity, length: u32) -> Room {
     if room > length {
         Room::Fits
-    } else if matches!(chars, Chars::Ansi) && room == length && length > 0 {
+    } else if matches!(chars, Encoding::Ansi) && room == length && length > 0 {
         Room::Cut
     } else {
         Room::Short
@@ -171,10 +171,10 @@ pub(crate) fn le_bytes(units: &[u16]) -> Vec<u8> {
 }
 
 /// 版の文字の単位。
-pub(crate) const fn unit_of(chars: Chars) -> Unit {
+pub(crate) const fn unit_of(chars: Encoding) -> Unit {
     match chars {
-        Chars::Ansi => Unit::Byte,
-        Chars::Wide => Unit::Word,
+        Encoding::Ansi => Unit::Byte,
+        Encoding::Wide => Unit::Word,
     }
 }
 
@@ -183,14 +183,14 @@ pub(crate) const fn unit_of(chars: Chars) -> Unit {
 /// # 契約
 /// - 拒む: A 版で ASCII でない文字列の値
 /// - 後: 種類と、版の中身 (文字列は 0 で終わらせた ANSI か UTF-16)、A 版の文字列 なら前に書く UTF-16 のバイト @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
-pub(crate) fn read_as(chars: Chars, data: &Data) -> Result<Reading, Halt> {
+pub(crate) fn read_as(chars: Encoding, data: &Data) -> Result<Reading, Halt> {
     Ok(match (data, chars) {
-        (Data::Text(kind, units), Chars::Ansi) => {
+        (Data::Text(kind, units), Encoding::Ansi) => {
             let units = ended(units);
             let bytes = ascii(&units).ok_or_else(|| refused(RegistryCase::NonAsciiStringValue))?;
             Reading { kind: kind.code(), bytes, under: Some(le_bytes(&units)) }
         }
-        (Data::Text(kind, units), Chars::Wide) => Reading { kind: kind.code(), bytes: le_bytes(&ended(units)), under: None },
-        (Data::Bytes(code, bytes), Chars::Ansi | Chars::Wide) => Reading { kind: *code, bytes: bytes.clone(), under: None },
+        (Data::Text(kind, units), Encoding::Wide) => Reading { kind: kind.code(), bytes: le_bytes(&ended(units)), under: None },
+        (Data::Bytes(code, bytes), Encoding::Ansi | Encoding::Wide) => Reading { kind: *code, bytes: bytes.clone(), under: None },
     })
 }

@@ -1,7 +1,8 @@
 //! セッションの一覧と問い合わせ。答えはヒープのブロックに置いて渡す。
 
+use sake_winapi::encoding::Encoding;
 use sake_advapi32_core::account::{MACHINE_NAME, USER_NAME};
-use sake_kernel32_core::sessions::{Asked, Clock, Form, Listing, Names, Refusal, Server, Told, query};
+use sake_kernel32_core::sessions::{Asked, Clock, Listing, Names, Refusal, Server, Told, query};
 use sake_save::Save;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
@@ -26,8 +27,8 @@ pub struct Querying<'a> {
     pub clock: Clock,
 }
 
-const fn form<const WIDE: bool>() -> Form {
-    if WIDE { Form::Wide } else { Form::Ansi }
+const fn form<const WIDE: bool>() -> Encoding {
+    if WIDE { Encoding::Wide } else { Encoding::Ansi }
 }
 
 /// 出力先 `at` に書く。

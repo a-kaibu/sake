@@ -1,7 +1,9 @@
 use proptest::prelude::*;
+use sake_mem::guest::Va;
+use sake_winapi::portable::{ProcessInformationOut, ShellExecuteAt};
 use sake_winapi::word::Word;
 
-use super::{Handover, exe_names, handover_of, startup_size, with_extension};
+use super::{Answer, Given, Handover, exe_names, handover_of, startup_size, with_extension};
 
 /// 測った形の STARTUPINFO を組み立てる。
 fn built(width: Word, flags: u32, streams: [u64; 3]) -> Vec<u8> {
@@ -64,5 +66,17 @@ proptest! {
         }
         let extended = with_extension(line);
         prop_assert!(extended.starts_with(line));
+    }
+
+    /// 止めるときに載る名前は、A と W の対ごとに終わりの一文字だけが違う。
+    #[test]
+    fn the_two_widths_are_named_by_their_last_letter(at in any::<u32>(), process: bool, pending: bool) {
+        let given = Given { process, pending };
+        let (process, shell) = (ProcessInformationOut::narrow(Va::new(at)), ShellExecuteAt::narrow(Va::new(at)));
+        for (narrow, wide) in [(Answer::Process(process), Answer::WideProcess(process)), (Answer::Shell(shell, given), Answer::ShellWide(shell, given)), (Answer::Instance, Answer::InstanceWide)] {
+            let stem = narrow.api().strip_suffix('A');
+            prop_assert!(stem.is_some());
+            prop_assert_eq!(stem, wide.api().strip_suffix('W'));
+        }
     }
 }

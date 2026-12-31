@@ -3,6 +3,7 @@
 //! DROPFILES は 20 バイトで、名前の並びの始まり (pFiles)、落とした位置、クライアント領域の外か (fNC)、名前が UTF-16 か
 //! (fWide)。名前は 0 で終わる文字列の並びで、空の文字列で終わる。
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 

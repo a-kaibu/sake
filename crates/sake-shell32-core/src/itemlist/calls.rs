@@ -11,7 +11,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Csidl, Flags, Handle, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -144,11 +144,11 @@ fn path_of(state: &mut dyn Shell, list: Va) -> Result<Vec<u8>, Halt> {
 ///
 /// # 契約
 /// - 後: バイトごとに一つの字と、終わりの 0 @test(a_located_folder_reads_back_and_is_freed)
-fn text(path: &[u8], chars: Chars) -> Vec<u8> {
+fn text(path: &[u8], chars: Encoding) -> Vec<u8> {
     let mut bytes = Vec::new();
     for &byte in path.iter().chain(&[0]) {
         bytes.push(byte);
-        if chars == Chars::Wide {
+        if chars == Encoding::Wide {
             bytes.push(0);
         }
     }
@@ -161,7 +161,7 @@ fn text(path: &[u8], chars: Chars) -> Vec<u8> {
 /// - 拒む: [`path_of`] の拒むものと書けない入れ物
 /// - 後: NULL の ITEMIDLIST は入れ物の先頭に 0 を書いて FALSE、最後のエラーは変えない。他は道筋と終わりの 0 を書いて最後のエラーを 0 に
 ///   し、道筋があれば TRUE、無ければ FALSE @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
-fn path_from(state: &mut dyn Shell, chars: Chars, (list, buffer): (Va, Va)) -> Result<Answer, Halt> {
+fn path_from(state: &mut dyn Shell, chars: Encoding, (list, buffer): (Va, Va)) -> Result<Answer, Halt> {
     let path = if list.get() == 0 { Vec::new() } else { path_of(state, list)? };
     refuse_fault(guest(state).write(buffer, &text(&path, chars)), Shell32Case::UnwritableBuffer)?;
     Ok(match (list.get(), path.is_empty()) {
@@ -176,7 +176,7 @@ fn path_from(state: &mut dyn Shell, chars: Chars, (list, buffer): (Va, Va)) -> R
 /// # Errors
 /// [`path_from`] の拒むもの。
 pub fn sh_get_path_from_id_list_a(state: &mut dyn Shell, args: (Va, Va)) -> Result<Answer, Halt> {
-    path_from(state, Chars::Ansi, args)
+    path_from(state, Encoding::Ansi, args)
 }
 
 /// `SHGetPathFromIDListW(ITEMIDLIST, 入れ物)`。
@@ -184,7 +184,7 @@ pub fn sh_get_path_from_id_list_a(state: &mut dyn Shell, args: (Va, Va)) -> Resu
 /// # Errors
 /// [`path_from`] の拒むもの。
 pub fn sh_get_path_from_id_list_w(state: &mut dyn Shell, args: (Va, Va)) -> Result<Answer, Halt> {
-    path_from(state, Chars::Wide, args)
+    path_from(state, Encoding::Wide, args)
 }
 
 /// `ILFree(ITEMIDLIST)`。

@@ -19,6 +19,7 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
+use sake_winapi::encoding::Encoding;
 use crate::{codepage::{self, CodePage}, counts::Word, thread::frames::Select};
 
 pub mod calls;
@@ -314,63 +315,6 @@ pub const fn given_of(flags: u32) -> Option<Given> {
     Some(Given { allocate: flags & ALLOCATE_BUFFER != 0, raw: flags & IGNORE_INSERTS != 0, array: flags & ARGUMENT_ARRAY != 0 })
 }
 
-/// 置くのに使う要素の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Width {
-    /// A 版 (バイト)。
-    Narrow,
-    /// W 版 (UTF-16 の単位)。
-    Wide,
-}
-
-impl Width {
-    /// この幅の関数の名前。
-    ///
-    /// # 契約
-    /// - 後: 幅ごとの名前 @test(blocks_hold_the_text_its_nul_and_the_asked_size)
-    #[must_use]
-    pub const fn api(self) -> &'static str {
-        match self {
-            Width::Narrow => "FormatMessageA",
-            Width::Wide => "FormatMessageW",
-        }
-    }
-
-    /// 一つの要素のバイトの数。
-    ///
-    /// # 契約
-    /// - 後: A 版は 1、W 版は 2 @test(blocks_hold_the_text_its_nul_and_the_asked_size)
-    #[must_use]
-    pub const fn bytes(self) -> u32 {
-        match self {
-            Width::Narrow => 1,
-            Width::Wide => 2,
-        }
-    }
-
-    /// 終わりの 0 の要素。
-    ///
-    /// # 契約
-    /// - 後: 要素一つ分の 0 のバイト @test(blocks_hold_the_text_its_nul_and_the_asked_size)
-    #[must_use]
-    pub const fn nul(self) -> &'static [u8] {
-        match self {
-            Width::Narrow => &[0],
-            Width::Wide => &[0, 0],
-        }
-    }
-
-    /// 長さ `len` の文と終わりの 0 を入れる、頼んだ大きさ `asked` 要素より小さくしないブロックのバイトの数。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに入らなければ `None`
-    /// - 後: (`len` + 1 と `asked` の大きい方) 個の要素のバイトの数 @test(blocks_hold_the_text_its_nul_and_the_asked_size)
-    #[must_use]
-    pub fn block(self, Measured { len, size: asked }: Measured) -> Option<u32> {
-        len.checked_add(1).map(|count| count.max(asked)).and_then(|count| count.checked_mul(self.bytes()))
-    }
-}
-
 /// 文の長さと、入れ物の大きさ (どちらも要素の数)。
 #[derive(Clone, Copy, Debug)]
 pub struct Measured {
@@ -473,3 +417,13 @@ mod tests;
 
 #[cfg(kani)]
 mod proofs;
+
+/// 長さ `len` の文と終わりの 0 を入れる、頼んだ大きさ `asked` 要素より小さくしないブロックのバイトの数。
+///
+/// # 契約
+/// - 拒む: 32 ビットに入らなければ `None`
+/// - 後: (`len` + 1 と `asked` の大きい方) 個の要素のバイトの数 @test(blocks_hold_the_text_its_nul_and_the_asked_size)
+#[must_use]
+pub fn block_bytes(encoding: Encoding, Measured { len, size: asked }: Measured) -> Option<u32> {
+    len.checked_add(1)?.max(asked).checked_mul(encoding.pick(1, 2))
+}

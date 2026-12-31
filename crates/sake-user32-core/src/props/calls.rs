@@ -18,7 +18,7 @@ use sake_core::end::Case;
 use sake_kernel32_core::atoms::calls::read_name;
 use sake_kernel32_core::atoms::{Atoms, Named};
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;

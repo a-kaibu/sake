@@ -10,6 +10,7 @@ mod writing;
 
 use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::args::{DataLength, Hdc};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -84,15 +85,6 @@ pub struct Describing<'a> {
     pub code_page: CodePage,
 }
 
-/// A と W。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Form {
-    /// GetObjectA。
-    Ansi,
-    /// GetObjectW。
-    Wide,
-}
-
 /// GetObject の引数: オブジェクト、出力先の大きさ、出力先。
 type Arguments = (Hdc, DataLength, Va);
 
@@ -107,7 +99,7 @@ fn refused(case: Gdi32Case) -> Halt {
 ///
 /// [`get_object`] の拒むもの。
 pub fn get_object_a(lent: Describing<'_>, arguments: Arguments) -> Result<Answer, Halt> {
-    get_object(lent, Form::Ansi, arguments)
+    get_object(lent, Encoding::Ansi, arguments)
 }
 
 /// `GetObjectW`。
@@ -116,7 +108,7 @@ pub fn get_object_a(lent: Describing<'_>, arguments: Arguments) -> Result<Answer
 ///
 /// [`get_object`] の拒むもの。
 pub fn get_object_w(lent: Describing<'_>, arguments: Arguments) -> Result<Answer, Halt> {
-    get_object(lent, Form::Wide, arguments)
+    get_object(lent, Encoding::Wide, arguments)
 }
 
 /// オブジェクトの種類の構造体を書く。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、
@@ -126,7 +118,7 @@ pub fn get_object_w(lent: Describing<'_>, arguments: Arguments) -> Result<Answer
 /// 拒むもの: GDI が作ったことのある値でオブジェクトでないもの (消したものの答えのあるものを除く)、種類ごとの測っていない大きさ
 /// (ブラシは 1 から 7、4・8 ビットの DIB の 84 以上、パレットは 124 より大きい、色空間は 0・124・A か W の大きさでない)、
 /// 書けない出力先。
-fn get_object(mut lent: Describing<'_>, form: Form, (object, size, out): Arguments) -> Result<Answer, Halt> {
+fn get_object(mut lent: Describing<'_>, form: Encoding, (object, size, out): Arguments) -> Result<Answer, Halt> {
     let (object, size) = (Hgdi(object.0), size.0);
     match lent.table.shape(object) {
         Shape::Missing => writing::gone(lent.table, object, size, out),

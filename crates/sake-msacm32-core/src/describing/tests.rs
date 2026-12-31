@@ -1,5 +1,6 @@
 //! 説明の関数の性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_ordered::BTreeMap;
@@ -9,7 +10,6 @@ use sake_winapi::portable::DriverDetailsAt;
 use sake_winapi::step::{Halt, Operation as _, Step};
 
 use super::{Described, DetailsA, DetailsW, TagA, TagW, hand};
-use crate::describe::Text;
 use crate::state::handles::Handles;
 
 /// 説明を書く番地と、そこの大きさ。
@@ -45,7 +45,7 @@ proptest! {
     #[test]
     fn prop_the_description_is_cut_to_the_callers_size(told in prop::collection::vec(any::<u8>(), 0..64), size in 0_u32..80, wide in any::<bool>()) {
         let mut memory = memory();
-        let kind = if wide { Text::Wide } else { Text::Ansi };
+        let kind = if wide { Encoding::Wide } else { Encoding::Ansi };
         let value = hand(&mut Guest::sole(&mut memory), Va::new(OUT), told.clone(), size, kind).unwrap();
         prop_assert_eq!(value, u32::from(wide && size < 28));
         let written = told.len().min(sake_num::host_len(size));

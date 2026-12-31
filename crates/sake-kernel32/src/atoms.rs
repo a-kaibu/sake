@@ -15,7 +15,7 @@ use sake_kernel32_core::atoms::calls::{
     init_atom_table, read_name,
 };
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake::win::encoding::Encoding;
 
 /// アトムの関数。
 pub static APIS: [Api; 15] = [

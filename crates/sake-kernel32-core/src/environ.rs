@@ -16,4 +16,4 @@ pub mod expand;
 mod store;
 
 pub use cut::whole_before;
-pub use store::{Entry, Environment, Form, Placed, Text};
+pub use store::{Entry, Environment, Placed, Text};

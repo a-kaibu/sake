@@ -1,7 +1,7 @@
 //! クラスを消す関数の性質。
 
 use proptest::prelude::*;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;

@@ -4,14 +4,15 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::Psid;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::account::text::{name_at, this_machine};
 use super::Account;
-use super::text::Chars;
 use crate::cases::Advapi32Case;
 use crate::privilege;
 use crate::sid::memory::part_count;
@@ -57,8 +58,8 @@ type SidArgs = (Va, Psid, Va, Va, Va, Va, Va);
 /// - 後: 壊れた SID は ERROR_INVALID_PARAMETER、知らない SID は ERROR_NONE_MAPPED で大きさに触れない。名前か領域が入れ物に収まらなければ、両方の大きさに
 ///   0 を含めた長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば番地が NULL でない文字列を書き、長さと種類を書いて TRUE (最後のエラーは変えない)
 ///   @test(an_account_goes_through_its_sid) @test(sake::guests accounts::the_default_host_matches_windows)
-fn lookup_account_sid(machine: &mut dyn Blocks, chars: Chars, (system, sid, name, name_size, domain, domain_size, kind): SidArgs) -> Result<Answer, Halt> {
-    chars.this_machine(machine, system)?;
+fn lookup_account_sid(machine: &mut dyn Blocks, chars: Encoding, (system, sid, name, name_size, domain, domain_size, kind): SidArgs) -> Result<Answer, Halt> {
+    this_machine(chars, machine, system)?;
     if sid.0 == 0 {
         return failed(WinError::INVALID_PARAMETER);
     }
@@ -81,7 +82,7 @@ fn lookup_account_sid(machine: &mut dyn Blocks, chars: Chars, (system, sid, name
     guest.write_words(kind, &[account.kind.code()])?;
     for (at, text) in [(name, account.name), (domain, account.domain)] {
         if at.get() != 0 {
-            guest.write(at, &chars.bytes(text))?;
+            guest.write(at, &chars.spelled(text))?;
         }
     }
     guest.write_words(name_size, &[name_length])?;
@@ -99,7 +100,7 @@ fn lookup_account_sid(machine: &mut dyn Blocks, chars: Chars, (system, sid, name
 ///
 /// 上の拒むもの。
 pub fn lookup_account_sid_a(machine: &mut dyn Blocks, args: SidArgs) -> Result<Answer, Halt> {
-    lookup_account_sid(machine, Chars::Ansi, args)
+    lookup_account_sid(machine, Encoding::Ansi, args)
 }
 
 /// `LookupAccountSidW`。
@@ -112,7 +113,7 @@ pub fn lookup_account_sid_a(machine: &mut dyn Blocks, args: SidArgs) -> Result<A
 ///
 /// 上の拒むもの。
 pub fn lookup_account_sid_w(machine: &mut dyn Blocks, args: SidArgs) -> Result<Answer, Halt> {
-    lookup_account_sid(machine, Chars::Wide, args)
+    lookup_account_sid(machine, Encoding::Wide, args)
 }
 
 /// `LookupAccountName(機械, 名前, SID, SID の大きさ, 領域, 領域の大きさ, 種類)` の引数。
@@ -125,11 +126,11 @@ type NameArgs = (Va, Va, Psid, Va, Va, Va, Va);
 /// - 後: 知らない名前は ERROR_NONE_MAPPED で大きさに触れない。SID か領域が入れ物に収まらなければ、SID の大きさと 0 を含めた領域の長さを書いて
 ///   ERROR_INSUFFICIENT_BUFFER。収まれば SID と領域と領域の長さと種類を書いて TRUE (SID の大きさと最後のエラーは変えない)
 ///   @test(an_account_goes_through_its_sid) @test(sake::guests accounts::the_default_host_matches_windows)
-fn lookup_account_name(machine: &mut dyn Blocks, chars: Chars, (system, name, sid, sid_size, domain, domain_size, kind): NameArgs) -> Result<Answer, Halt> {
-    chars.this_machine(machine, system)?;
+fn lookup_account_name(machine: &mut dyn Blocks, chars: Encoding, (system, name, sid, sid_size, domain, domain_size, kind): NameArgs) -> Result<Answer, Halt> {
+    this_machine(chars, machine, system)?;
     let mut guest = memory(machine);
     // NULL の名前は空の名前と同じ。
-    let wanted = if name.get() == 0 { Some(String::new()) } else { chars.text(&mut guest, name)? };
+    let wanted = if name.get() == 0 { Some(String::new()) } else { name_at(chars, &mut guest, name)? };
     let Some(account) = wanted.as_deref().and_then(Account::by_name) else { return failed(NONE_MAPPED) };
     let (sid_room, domain_room) = rooms(&mut guest, sid_size, domain_size)?;
     let bytes = account.sid();
@@ -140,7 +141,7 @@ fn lookup_account_name(machine: &mut dyn Blocks, chars: Chars, (system, name, si
         return failed(WinError::INSUFFICIENT_BUFFER);
     }
     guest.write(Va::new(sid.0), &bytes)?;
-    guest.write(domain, &chars.bytes(account.domain))?;
+    guest.write(domain, &chars.spelled(account.domain))?;
     guest.write_words(domain_size, &[domain_length])?;
     guest.write_words(kind, &[account.kind.code()])?;
     Ok(Answer::new(1))
@@ -156,7 +157,7 @@ fn lookup_account_name(machine: &mut dyn Blocks, chars: Chars, (system, name, si
 ///
 /// 上の拒むもの。
 pub fn lookup_account_name_a(machine: &mut dyn Blocks, args: NameArgs) -> Result<Answer, Halt> {
-    lookup_account_name(machine, Chars::Ansi, args)
+    lookup_account_name(machine, Encoding::Ansi, args)
 }
 
 /// `LookupAccountNameW`。
@@ -169,7 +170,7 @@ pub fn lookup_account_name_a(machine: &mut dyn Blocks, args: NameArgs) -> Result
 ///
 /// 上の拒むもの。
 pub fn lookup_account_name_w(machine: &mut dyn Blocks, args: NameArgs) -> Result<Answer, Halt> {
-    lookup_account_name(machine, Chars::Wide, args)
+    lookup_account_name(machine, Encoding::Wide, args)
 }
 
 /// `LookupPrivilegeName(機械, 番号の番地, 名前, 大きさ)` の引数。
@@ -181,9 +182,9 @@ type PrivilegeArgs = (Va, Va, Va, Va);
 /// - 拒む: 別の機械。触れない番地は `Fault`
 /// - 後: 特権の番号でなければ ERROR_NO_SUCH_PRIVILEGE で大きさに触れない。収まらなければ 0 を含めた長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば名前と
 ///   長さを書いて TRUE で最後のエラーは 0 @test(a_privilege_is_named) @test(sake::guests accounts::the_default_host_matches_windows)
-fn lookup_privilege_name(machine: &mut dyn Blocks, chars: Chars, (system, luid, name, size): PrivilegeArgs) -> Result<Answer, Halt> {
+fn lookup_privilege_name(machine: &mut dyn Blocks, chars: Encoding, (system, luid, name, size): PrivilegeArgs) -> Result<Answer, Halt> {
     // W 版でも機械の名前は同じに扱う (UTF-16)。
-    chars.this_machine(machine, system)?;
+    this_machine(chars, machine, system)?;
     if luid.get() == 0 {
         return failed(NULL_REFERENCE);
     }
@@ -196,7 +197,7 @@ fn lookup_privilege_name(machine: &mut dyn Blocks, chars: Chars, (system, luid, 
         guest.write_words(size, &[found_length.saturating_add(1)])?;
         return failed(WinError::INSUFFICIENT_BUFFER);
     }
-    guest.write(name, &chars.bytes(found))?;
+    guest.write(name, &chars.spelled(found))?;
     guest.write_words(size, &[found_length])?;
     Ok(Answer::fail(WinError::SUCCESS, 1))
 }
@@ -211,7 +212,7 @@ fn lookup_privilege_name(machine: &mut dyn Blocks, chars: Chars, (system, luid, 
 ///
 /// 上の拒むもの。
 pub fn lookup_privilege_name_a(machine: &mut dyn Blocks, args: PrivilegeArgs) -> Result<Answer, Halt> {
-    lookup_privilege_name(machine, Chars::Ansi, args)
+    lookup_privilege_name(machine, Encoding::Ansi, args)
 }
 
 /// `LookupPrivilegeNameW`。
@@ -224,5 +225,5 @@ pub fn lookup_privilege_name_a(machine: &mut dyn Blocks, args: PrivilegeArgs) ->
 ///
 /// 上の拒むもの。
 pub fn lookup_privilege_name_w(machine: &mut dyn Blocks, args: PrivilegeArgs) -> Result<Answer, Halt> {
-    lookup_privilege_name(machine, Chars::Wide, args)
+    lookup_privilege_name(machine, Encoding::Wide, args)
 }

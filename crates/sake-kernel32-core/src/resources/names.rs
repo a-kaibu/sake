@@ -1,6 +1,7 @@
 //! 資源の名前と種類の引数を鍵にする。
 
 use sake_pe::Key;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
@@ -20,15 +21,6 @@ pub enum Hash {
     Refuse,
 }
 
-/// 名前の列の単位の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Width {
-    /// ANSI (A の関数)。
-    Ansi,
-    /// UTF-16 (W の関数)。
-    Wide,
-}
-
 /// 名前の長さの上限 (単位)。
 const NAME_LIMIT: usize = 255;
 
@@ -40,21 +32,21 @@ const NAME_LIMIT: usize = 255;
 ///
 /// # Errors
 /// 読めない番地は [`Halt::Fault`]、扱わない名前は扱わない使い方。
-pub fn key_at(mut guest: Guest<'_>, (width, name): (Width, u32), hash: Hash) -> Result<Key, Halt> {
+pub fn key_at(mut guest: Guest<'_>, (width, name): (Encoding, u32), hash: Hash) -> Result<Key, Halt> {
     if let [low, high, 0, 0] = name.to_le_bytes() {
         return Ok(Key::Id(u16::from_le_bytes([low, high])));
     }
     let limit = NAME_LIMIT.saturating_add(1);
     let too_long = || refused(Kernel32Case::ResourceNameTooLong);
     let text = match width {
-        Width::Ansi => {
+        Encoding::Ansi => {
             let text = guest.c_string(Va::new(name), limit)?.ok_or_else(too_long)?;
             if !text.is_ascii() {
                 return Err(refused(Kernel32Case::NonAsciiResourceName));
             }
             text
         }
-        Width::Wide => {
+        Encoding::Wide => {
             let units = guest.wide_string(Va::new(name), limit)?.ok_or_else(too_long)?;
             units.iter().map(|unit| ascii_unit(*unit)).collect::<Option<_>>().ok_or(refused(Kernel32Case::NonAsciiResourceName))?
         }

@@ -3,6 +3,7 @@
 pub mod info;
 pub mod toolhelp;
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 #[cfg(kani)]
 mod proofs;
@@ -11,15 +12,6 @@ mod tests;
 
 /// `STARTUPINFOA`・`STARTUPINFOW` の大きさ。
 const STARTUP_INFO_LEN: usize = 68;
-
-/// モジュールのパスの文字の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Width {
-    /// ANSI のバイト (GetModuleFileNameA)。
-    Ansi,
-    /// UTF-16 の単位 (GetModuleFileNameW)。
-    Wide,
-}
 
 /// GetModuleFileNameA・W がバッファへ書くものと、その結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,14 +29,14 @@ pub struct ModulePath {
 /// - 後: `units` が `size` より短ければ全ての文字と 0、そうでなければ先頭の `size - 1` 文字と 0 を、文字の幅のバイトで並べる。`size` が 0 なら収まらず、0 の一文字だけ (呼び手は書かない) @test(module_paths_end_in_one_zero_and_keep_the_front) @kani(module_path_written)
 /// - 拒む: `units` の長さが 32 ビットに収まらないか、`size` が番地の幅に収まらなければ `None`
 #[must_use]
-pub fn module_path(units: &[u16], width: Width, size: u32) -> Option<ModulePath> {
+pub fn module_path(units: &[u16], width: Encoding, size: u32) -> Option<ModulePath> {
     let length = u32::try_from(units.len()).ok()?;
     let fits = length < size;
     let kept = if fits { units } else { units.get(..usize::try_from(size.saturating_sub(1)).ok()?).absent(Absent::PastEnd, units) };
     let units = kept.iter().copied().chain([0]);
     let bytes = match width {
-        Width::Ansi => units.map(u16::to_le_bytes).map(|[low, _]| low).collect(),
-        Width::Wide => units.flat_map(u16::to_le_bytes).collect(),
+        Encoding::Ansi => units.map(u16::to_le_bytes).map(|[low, _]| low).collect(),
+        Encoding::Wide => units.flat_map(u16::to_le_bytes).collect(),
     };
     Some(ModulePath { bytes, length: fits.then_some(length) })
 }

@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 
 use super::*;
 use crate::testing::{DATA, Machine, NAME};
@@ -10,8 +10,8 @@ proptest! {
     fn postponed_pairs_queue_in_order(pairs in prop::collection::vec(("[a-z]{1,5}", "[a-z]{0,5}", 0u32..2), 1..4)) {
         let mut machine = Machine::new();
         for (source, target, present) in &pairs {
-            machine.spell(Chars::Wide, NAME, source);
-            machine.spell(Chars::Wide, DATA, target);
+            machine.spell(Encoding::Wide, NAME, source);
+            machine.spell(Encoding::Wide, DATA, target);
             prop_assert_eq!(postpone_rename(machine.keys(), (NAME, DATA, Flags(*present))), Ok(Answer::new(*present)));
         }
         let root = machine.keys().root(Root::Machine);

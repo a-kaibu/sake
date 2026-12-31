@@ -1,6 +1,7 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
-use super::{Environment, Form, Placed, Text};
+use super::{Environment, Placed, Text};
 use crate::codepage::CodePage;
 
 proptest! {
@@ -41,7 +42,7 @@ proptest! {
 
     #[test]
     fn placed_blocks_are_freed_once(base in any::<u32>(), len in 1u32..100, wide in any::<bool>()) {
-        let (form, other) = if wide { (Form::Wide, Form::Narrow) } else { (Form::Narrow, Form::Wide) };
+        let (form, other) = if wide { (Encoding::Wide, Encoding::Ansi) } else { (Encoding::Ansi, Encoding::Wide) };
         let mut environment = Environment::default();
         environment.placed(form, Placed { base, len });
         prop_assert!(environment.holds(form, base));

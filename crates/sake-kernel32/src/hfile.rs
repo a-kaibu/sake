@@ -18,7 +18,7 @@ use sake::win::kernel32::Kernel32;
 use crate::close::close_handle;
 use sake::win::kernel32::file::{Asked, transfer};
 use crate::file::resize;
-use crate::folders::Chars;
+use sake::win::encoding::Encoding;
 use crate::open::create_file;
 use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
@@ -63,7 +63,7 @@ const fn closed(closed: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
     let Opening { access, share } = open_mode(mode.0);
-    create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
+    create_file(ctx, "_lopen", Encoding::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
 }
 
 /// ファイルを作るか空にして、読み書きに開く。
@@ -76,7 +76,7 @@ fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<R
 fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "_lcreat";
     let attributes = created_attributes(attributes.0).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
-    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
+    create_file(ctx, API, Encoding::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// 開いたファイルを閉じる。

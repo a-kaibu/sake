@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::Psid;
@@ -5,8 +6,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 
+use crate::account::text::name_at;
 use super::{NONE_MAPPED, lookup_account_name_a, lookup_account_name_w, lookup_account_sid_a, lookup_account_sid_w, lookup_privilege_name_a, lookup_privilege_name_w};
-use crate::account::text::Chars;
 use crate::account::{ACCOUNTS, Account};
 use crate::privilege;
 
@@ -32,7 +33,7 @@ proptest! {
     /// 知っている SID は名前と領域になり、その組で引けば同じ種類の持ち主の SID が戻る。足りない入れ物には要る大きさだけを書く。
     #[test]
     fn an_account_goes_through_its_sid(account in prop::sample::select(ACCOUNTS.iter().collect::<Vec<&Account>>()), wide: bool, name_room in 0u32..60, domain_room in 0u32..60) {
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         let mut heap = SoleHeap::new();
         heap.guest().write(Va::new(SID), &account.sid()).unwrap();
         heap.guest().write_words(NAME_SIZE, &[name_room, domain_room]).unwrap();
@@ -47,12 +48,12 @@ proptest! {
         prop_assert_eq!(done, Answer::new(1));
         prop_assert_eq!((word(&mut heap, NAME_SIZE), word(&mut heap, DOMAIN_SIZE)), (len(account.name), len(account.domain)));
         prop_assert_eq!(word(&mut heap, KIND), account.kind.code());
-        prop_assert_eq!(chars.text(&mut heap.guest(), NAME).unwrap(), Some(account.name.to_owned()));
-        prop_assert_eq!(chars.text(&mut heap.guest(), DOMAIN).unwrap(), Some(account.domain.to_owned()));
+        prop_assert_eq!(name_at(chars, &mut heap.guest(), NAME).unwrap(), Some(account.name.to_owned()));
+        prop_assert_eq!(name_at(chars, &mut heap.guest(), DOMAIN).unwrap(), Some(account.domain.to_owned()));
 
         let full = format!("{}\\{}", account.domain, account.name);
         let found = Account::by_name(&full);
-        heap.guest().write(NAME, &chars.bytes(&full)).unwrap();
+        heap.guest().write(NAME, &chars.spelled(&full)).unwrap();
         heap.guest().write_words(SID_SIZE, &[0]).unwrap();
         let by_name = if wide { lookup_account_name_w } else { lookup_account_name_a };
         let args = (NONE, NAME, Psid(SID), SID_SIZE, DOMAIN, DOMAIN_SIZE, KIND);
@@ -71,7 +72,7 @@ proptest! {
     /// 特権の番号だけに名前があり、上の半分が 0 でない番号には無い。
     #[test]
     fn a_privilege_is_named(low in 0u32..50, high in 0u32..2, room in 0u32..60, wide: bool) {
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         let mut heap = SoleHeap::new();
         heap.guest().write_words(KIND, &[low, high]).unwrap();
         heap.guest().write_words(NAME_SIZE, &[room]).unwrap();
@@ -84,7 +85,7 @@ proptest! {
             }
             Some(name) => {
                 prop_assert_eq!((done, word(&mut heap, NAME_SIZE)), (Answer::fail(WinError::SUCCESS, 1), len(name)));
-                prop_assert_eq!(chars.text(&mut heap.guest(), NAME).unwrap(), Some(name.to_owned()));
+                prop_assert_eq!(name_at(chars, &mut heap.guest(), NAME).unwrap(), Some(name.to_owned()));
             }
         }
     }

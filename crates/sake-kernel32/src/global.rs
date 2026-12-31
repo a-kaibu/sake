@@ -188,12 +188,17 @@ pub fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<(), End>
 /// ブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
-/// - 拒む: ブロックでない手なら `End`
+/// - 拒む: ブロックでない手と、他のスレッドが錠を持つヒープなら `End`
 /// - 後: [`free`] と同じに解放する。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
 pub fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
     is_moveable(ctx, api, handle)?;
-    free(ctx, Family::Global, handle).map(|_| ())
+    match free(ctx, Family::Global, handle)? {
+        Reply::Return(_) => Ok(()),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => {
+            Err(unsupported(api, Kernel32Case::HeapLockedByOther))
+        }
+    }
 }
 
 /// [`alloc`] (Global の組)。

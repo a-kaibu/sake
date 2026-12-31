@@ -1,5 +1,6 @@
 //! アプリが足した駆動部への仕事の手順。知らせの答えを順に受けて、終わりを出す。ゲストもホストも持たない。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::portable::HandleOut;
 
@@ -98,7 +99,7 @@ pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             Done::Answer(NOERROR)
         }
         Operation::Details { whom, .. } => {
-            let size = crate::describe::driver::size(crate::describe::Text::Wide, whom.width);
+            let size = crate::describe::driver::size(Encoding::Wide, whom.width);
             let asked = crate::script::block(&[size], host_len(size));
             let told = script.show(*whom, crate::script::DETAILS, Shown { block: asked, second: 0 })?;
             if told.value == NOERROR { Done::Described(told.block) } else { Done::Answer(told.value) }

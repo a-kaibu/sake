@@ -3,7 +3,7 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は覚えている題名を写す。
 
 use kome::ThreadId;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Hwnd, Lresult, MessageNumber};
 use sake_winapi::portable::MessageWparam;
 use sake_winapi::guest::Va;

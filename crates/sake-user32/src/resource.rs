@@ -8,6 +8,7 @@ use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
 use core::fmt::Debug;
 use sake_user32_core::iconload::{Images, Load};
 use crate::cases::User32Case;
+use sake_winapi::encoding::Encoding;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
@@ -33,23 +34,6 @@ const BLOCK: u32 = 16;
 /// 文字列の表の塊として読む大きさの上限 (16 個の、長さ 65535 の文字列)。
 const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
 
-/// 資源を共有する二つの入り口。新しい W だけは塊の 16 個すべての境界を確かめる。
-#[derive(Clone, Copy)]
-pub(crate) enum StringApi {
-    Ansi,
-    Wide,
-}
-
-impl StringApi {
-    /// 止まった理由に載せる入り口の名前。
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Ansi => "LoadStringA",
-            Self::Wide => "LoadStringW",
-        }
-    }
-}
-
 /// 文字列の資源の関数の借りる状態。
 fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
     let process = ctx.process();
@@ -60,7 +44,7 @@ fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
 
 impl Carry<User> for Text {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Vec<u16>>, N>, End> {
-        let api = if self.wide { StringApi::Wide } else { StringApi::Ansi };
+        let api = if self.wide { Encoding::Wide } else { Encoding::Ansi };
         let text = string_resource(api, ctx, self.instance, self.id)?;
         Ok(Carried::Now(text, keep))
     }
@@ -75,9 +59,9 @@ impl Carry<User> for Text {
 /// # 契約
 /// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
 /// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-#[flux_rs::spec(fn(StringApi, &mut Ctx<User>, u32, u32) -> Result<Option<Vec<u16>>, End>)]
-pub(crate) fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
-    let name = api.name();
+#[flux_rs::spec(fn(Encoding, &mut Ctx<User>, u32, u32) -> Result<Option<Vec<u16>>, End>)]
+pub(crate) fn string_resource(api: Encoding, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
+    let name = api.pick("LoadStringA", "LoadStringW");
     let module = if hinst == 0 { ctx.core().image_base } else { hinst };
     let Ok(resources) = ctx.core().resources_of(module) else {
         return Err(unsupported(name, User32Case::NotImageHandle));
@@ -103,9 +87,9 @@ pub(crate) fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst
 /// - 前: `data` の RVA と大きさは読み込まれた `module` の PE イメージ内に収まる @caller
 /// - 拒む: 塊が大きすぎる、読めない、A は対象まで、W は 16 個すべての境界を順に読めないなら `Unsupported`
 /// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::guests loadstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(StringApi, &mut Ctx<User>, u32, sake::pe::Data, u32) -> Result<Vec<u16>, End>)]
-fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: sake::pe::Data, index: u32) -> Result<Vec<u16>, End> {
-    let name = api.name();
+#[flux_rs::spec(fn(Encoding, &mut Ctx<User>, u32, sake::pe::Data, u32) -> Result<Vec<u16>, End>)]
+fn block_string(api: Encoding, ctx: &mut Ctx<'_, '_, User>, module: u32, data: sake::pe::Data, index: u32) -> Result<Vec<u16>, End> {
+    let name = api.pick("LoadStringA", "LoadStringW");
     if data.size > BLOCK_LIMIT {
         return Err(unsupported(name, User32Case::StringBlockTooLarge));
     }
@@ -117,13 +101,13 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
         return Err(unsupported(name, User32Case::UnreadableStringBlock));
     }
     let (pairs, remainder) = bytes.as_chunks::<2>();
-    if matches!(api, StringApi::Wide) && !remainder.is_empty() {
+    if matches!(api, Encoding::Wide) && !remainder.is_empty() {
         return Err(unsupported(name, User32Case::BrokenStringBlock));
     }
     let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     let slots = match api {
-        StringApi::Ansi => index.saturating_add(1),
-        StringApi::Wide => BLOCK,
+        Encoding::Ansi => index.saturating_add(1),
+        Encoding::Wide => BLOCK,
     };
     let text = block_entry(&units, index, slots).ok_or(unsupported(name, User32Case::BrokenStringBlock))?;
     Ok(text.to_vec())

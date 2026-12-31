@@ -8,6 +8,7 @@ mod tests;
 use sake_core::end::{Broken, Case};
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{Handle, Number};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::{Side, WinError};
 use sake_winapi::guest::{Guest, OrFault, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -176,16 +177,9 @@ pub fn get_raw_input_buffer(mut view: View<'_>, (data, size, header): (Ptr, Va, 
     counted(read.len()).map(Answer::new)
 }
 
-/// 名前の文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Text {
-    Narrow,
-    Wide,
-}
-
 /// 問い合わせ一つ。
 struct Query {
-    text: Text,
+    text: Encoding,
     handle: u32,
     command: u32,
     data: Va,
@@ -206,15 +200,15 @@ fn counted(units: usize) -> Result<u32, Halt> {
     u32::try_from(units).map_err(|_| Halt::Broken(Broken::State("生の入力の中身の長さが 32 ビットを超える")))
 }
 
-fn held(device: Device, text: Text, command: u32) -> Result<Option<Held>, Halt> {
+fn held(device: Device, text: Encoding, command: u32) -> Result<Option<Held>, Halt> {
     Ok(match command {
         DEVICE_NAME => {
             let units: Vec<u16> = device.name().encode_utf16().chain([0]).collect();
             let length = counted(units.len())?;
             Some(match text {
-                Text::Wide => Held { bytes: units.iter().flat_map(|unit| unit.to_le_bytes()).collect(), least: length, needed: length },
+                Encoding::Wide => Held { bytes: units.iter().flat_map(|unit| unit.to_le_bytes()).collect(), least: length, needed: length },
                 // ANSI 版の要る大きさは UTF-16 のバイト数 (中身はその半分で入る)。
-                Text::Narrow => Held { bytes: device.name().bytes().chain([0]).collect(), least: length, needed: length.wrapping_mul(2) },
+                Encoding::Ansi => Held { bytes: device.name().bytes().chain([0]).collect(), least: length, needed: length.wrapping_mul(2) },
             })
         }
         DEVICE_INFO => Some(Held { bytes: device.info().iter().flat_map(|word| word.to_le_bytes()).collect(), least: INFO_LEN, needed: INFO_LEN }),
@@ -258,7 +252,7 @@ fn query(mut view: View<'_>, asked: Query) -> Result<Answer, Halt> {
 /// - 拒む: 読み書きできない大きさか入れ物は access violation
 /// - 後: NULL の大きさは ERROR_NOACCESS、知らないハンドルは ERROR_INVALID_HANDLE、知らない指示は ERROR_INVALID_PARAMETER で -1。NULL の入れ物は要る大きさ (名前は UTF-16 のバイト数) を書いて 0、足りない大きさは要る大きさを書いて ERROR_INSUFFICIENT_BUFFER で -1、他は中身を書いてその長さ (大きさは変えない) @test(sake::guests rawinfo::the_default_host_matches_windows) @test(queries_keep_the_rules)
 pub fn get_raw_input_device_info_a(view: View<'_>, (device, command, data, size): (Handle, Number, Va, Va)) -> Result<Answer, Halt> {
-    query(view, Query { text: Text::Narrow, handle: device.0, command: command.0, data, size })
+    query(view, Query { text: Encoding::Ansi, handle: device.0, command: command.0, data, size })
 }
 
 /// GetRawInputDeviceInfoW。
@@ -267,5 +261,5 @@ pub fn get_raw_input_device_info_a(view: View<'_>, (device, command, data, size)
 /// - 拒む: [`get_raw_input_device_info_a`] と同じ
 /// - 後: 名前は UTF-16 で大きさは文字の数、他は [`get_raw_input_device_info_a`] と同じ @test(sake::guests rawinfo::the_default_host_matches_windows) @test(queries_keep_the_rules)
 pub fn get_raw_input_device_info_w(view: View<'_>, (device, command, data, size): (Handle, Number, Va, Va)) -> Result<Answer, Halt> {
-    query(view, Query { text: Text::Wide, handle: device.0, command: command.0, data, size })
+    query(view, Query { text: Encoding::Wide, handle: device.0, command: command.0, data, size })
 }

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::key::{KeyId, MAXIMUM_ALLOWED};
 use sake_winapi::args::{AccessMask, Hkey, Options};
 use sake_winapi::error::WinError;
@@ -64,17 +64,17 @@ impl Keys<'_> {
 ///
 /// 上の拒むもの。
 pub fn reg_open_key_ex<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Answer, Halt> {
-    finish(open_ex(&mut keys, F::CHARS, args))
+    finish(open_ex(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_open_key_ex`] の中身。
-fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<(), Stop> {
+fn open_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<(), Stop> {
     if options.0 != 0 {
         return Err(refused(RegistryCase::NonzeroOptions).into());
     }
     let view = view_of(key, access).ok_or_else(|| refused(RegistryCase::Wow64KeyView))?;
     let name = keys.name(chars, name)?;
-    if chars == Chars::Ansi && name.is_empty() && key.0 >= PREDEFINED_FIRST {
+    if chars == Encoding::Ansi && name.is_empty() && key.0 >= PREDEFINED_FIRST {
         return Err(refused(RegistryCase::PredefinedKeyEmptyName).into());
     }
     let from = keys.opened_into(key, result)?.id;
@@ -84,7 +84,7 @@ fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, resul
         return Ok(keys.put_handle(result, same)?);
     }
     // `\` だけの名前も含む (guest/regslash.golden の lead_*・slash_only・two_slashes)。W 版は測っていないので `walk` が止める。
-    if chars == Chars::Ansi && name.first() == Some(&BACKSLASH) {
+    if chars == Encoding::Ansi && name.first() == Some(&BACKSLASH) {
         return Err(keys.cleared(result, WinError::BAD_PATHNAME));
     }
     let from = keys.viewed(view, from).map_err(|error| keys.cleared(result, error))?;
@@ -102,11 +102,11 @@ fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, resul
 ///
 /// 上の拒むもの。
 pub fn reg_open_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, HandleOut)) -> Result<Answer, Halt> {
-    finish(open(&mut keys, F::CHARS, args))
+    finish(open(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_open_key`] の中身。
-fn open(keys: &mut Keys<'_>, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
+fn open(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let from = keys.opened_into(key, result)?.id;
     if name.is_empty() {

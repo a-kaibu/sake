@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 
 use super::{Rank, Registration, atomic, found, named};

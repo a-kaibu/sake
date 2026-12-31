@@ -1,12 +1,12 @@
 //! `InternetCanonicalizeUrlA`・`InternetCanonicalizeUrlW` の処理。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{KNOWN_FLAGS, canonicalize};
 use crate::WininetCase;
-use crate::http::Kind;
 use crate::http::strings::{put, read, word};
 
 /// 呼び出しの引数。
@@ -21,7 +21,7 @@ pub struct Call {
     /// `dwFlags`。
     pub flags: u32,
     /// 文字列の形。
-    pub kind: Kind,
+    pub kind: Encoding,
 }
 
 /// `InternetCanonicalizeUrl`。
@@ -41,7 +41,7 @@ pub fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt
         return Err(Halt::Refused(WininetCase::UnmeasuredUrl.into()));
     }
     let Some(url) = read(&mut guest, call.url, call.kind)? else { return invalid };
-    if call.kind == Kind::Wide && !url.is_ascii() {
+    if call.kind == Encoding::Wide && !url.is_ascii() {
         return Err(Halt::Refused(WininetCase::NonAsciiText.into()));
     }
     let room = word(&mut guest, call.length)?;
@@ -57,8 +57,8 @@ pub fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt
     }
     answer.push(0);
     let bytes: Vec<u8> = match call.kind {
-        Kind::Ansi => answer,
-        Kind::Wide => answer.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
+        Encoding::Ansi => answer,
+        Encoding::Wide => answer.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
     };
     put(&mut guest, call.buffer, &bytes)?;
     put(&mut guest, call.length, &length.to_le_bytes())?;

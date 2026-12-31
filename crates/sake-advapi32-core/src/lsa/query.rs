@@ -6,12 +6,13 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::blocks::{Field, Width};
+use super::blocks::Field;
 use super::call::{Block, Lsa, Pending, finish, give, granted, point, width};
 use super::domains::machine_sid;
 use crate::account::MACHINE_NAME;
@@ -58,7 +59,7 @@ pub const fn class_of(class: u32) -> Option<Class> {
 }
 
 /// 読める区分 `class` の中身。
-fn fields(class: u32, width: Width) -> Option<Vec<Field>> {
+fn fields(class: u32, width: Word) -> Option<Vec<Field>> {
     let text = |name: &str| Field::Text(Some(name.to_owned()));
     Some(match class {
         3 => vec![text(WORKGROUP), Field::Null],
@@ -74,8 +75,8 @@ fn fields(class: u32, width: Width) -> Option<Vec<Field>> {
             Field::Long(0x0F00_0000),
             Field::Long(0),
             Field::Zeros(match width {
-                Width::Narrow => 12,
-                Width::Wide => 8,
+                Word::Narrow => 12,
+                Word::Wide => 8,
             }),
         ],
         // ドメインに入っていない機械の機械アカウントは、番号が 0 で SID が無い。
@@ -83,12 +84,12 @@ fn fields(class: u32, width: Width) -> Option<Vec<Field>> {
         // 名前の無い区分。中身は 0 と、同じ塊の中を指す三つの番地。
         16 => {
             let (zeros, first, third) = match width {
-                Width::Narrow => (72, 48, 72),
-                Width::Wide => (104, 72, 104),
+                Word::Narrow => (72, 48, 72),
+                Word::Wide => (104, 72, 104),
             };
             let tail = match width {
-                Width::Narrow => 4,
-                Width::Wide => 8,
+                Word::Narrow => 4,
+                Word::Wide => 8,
             };
             vec![Field::Zeros(zeros), Field::Within(first), Field::Within(0), Field::Within(third), Field::Zeros(tail)]
         }

@@ -1,7 +1,7 @@
 //! 字に分けた列の長さと位置の性質。
 
+use sake_winapi::encoding::Encoding;
 use super::{Extent, Piece, units_of};
-use crate::family::Family;
 
 /// 字の列の長さは、終わりの字の初めと幅の和。
 #[kani::proof]
@@ -23,7 +23,7 @@ fn find_last_offsets() {
     let (text, last): (u32, u32) = (kani::any(), kani::any());
     let len: usize = kani::any_where(|&len: &usize| len <= 0x1000_0000);
     let wide: bool = kani::any();
-    if let Some(at) = (Extent { text, family: if wide { Family::Wide } else { Family::Ansi }, len }).offset(last) {
+    if let Some(at) = (Extent { text, family: if wide { Encoding::Wide } else { Encoding::Ansi }, len }).offset(last) {
         assert!(at <= len);
         let bytes = if wide { at * 2 } else { at };
         assert!(u64::from(text) + bytes as u64 == u64::from(last));

@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 guest/sendtimeout.golden。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Flags, Hwnd, Lresult, MessageNumber, Millis};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::error::WinError;

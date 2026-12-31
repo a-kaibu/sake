@@ -8,6 +8,7 @@
 //! - ANSI は終わりの 0 までの名前とパスを書き、W は欄の全てを書く。ANSI の `Module32Next` は th32ProcessID を書かない。
 //! - 成功は最後のエラーを変えない。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -18,7 +19,6 @@ use super::{Snapshots, SnapshotKey, entry_bytes, file_name, filled_units, number
 use crate::cases::Kernel32Case;
 use crate::codepage::{CodePage, wide};
 use crate::handles::Object;
-use crate::process::Width;
 use crate::word::{FALSE, TRUE};
 
 #[cfg(test)]
@@ -113,10 +113,10 @@ fn put(state: &mut dyn Walking, entry: Va, offset: u32, bytes: &[u8]) -> Result<
 }
 
 /// 次のプロセスの項目を書く。
-fn process(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Result<Answer, Halt> {
+fn process(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> Result<Answer, Halt> {
     let least = match width {
-        Width::Ansi => PROCESS_LEN,
-        Width::Wide => WIDE_PROCESS_LEN,
+        Encoding::Ansi => PROCESS_LEN,
+        Encoding::Wide => WIDE_PROCESS_LEN,
     };
     let key = match opened(state, args, least, WinError::BAD_LENGTH)? {
         Ok(key) => key,
@@ -126,18 +126,18 @@ fn process(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Re
         return Ok(Answer::fail(WinError::NO_MORE_FILES, FALSE));
     };
     let bytes = match width {
-        Width::Ansi => entry_bytes(&process),
-        Width::Wide => wide_entry_bytes(&process, &wide(&process.name, state.code_page()).ok_or(broken("ANSI の名前を UTF-16 にできない"))?),
+        Encoding::Ansi => entry_bytes(&process),
+        Encoding::Wide => wide_entry_bytes(&process, &wide(&process.name, state.code_page()).ok_or(broken("ANSI の名前を UTF-16 にできない"))?),
     };
     put(state, args.1, 4, &bytes)?;
     Ok(Answer::new(TRUE))
 }
 
 /// 次のモジュールの項目を書く。
-fn module(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Result<Answer, Halt> {
+fn module(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> Result<Answer, Halt> {
     let (least, short) = match width {
-        Width::Ansi => (MODULE_LEN, WinError::INVALID_PARAMETER),
-        Width::Wide => (WIDE_MODULE_LEN, WinError::BAD_LENGTH),
+        Encoding::Ansi => (MODULE_LEN, WinError::INVALID_PARAMETER),
+        Encoding::Wide => (WIDE_MODULE_LEN, WinError::BAD_LENGTH),
     };
     let key = match opened(state, args, least, short)? {
         Ok(key) => key,
@@ -149,7 +149,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Res
     let entry = args.1;
     let mut bytes = numbers(&module, state.pid());
     match width {
-        Width::Wide => {
+        Encoding::Wide => {
             let code_page = state.code_page();
             let path = wide(&module.path, code_page).ok_or(broken("ANSI のパスを UTF-16 にできない"))?;
             let name = wide(file_name(&module.path), code_page).ok_or(broken("ANSI の名前を UTF-16 にできない"))?;
@@ -157,7 +157,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Res
             bytes.extend(filled_units(&path, PATH_LEN));
             put(state, entry, 4, &bytes)?;
         }
-        Width::Ansi => {
+        Encoding::Ansi => {
             if first {
                 put(state, entry, 4, &bytes)?;
             } else {
@@ -179,7 +179,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Width) -> Res
 /// # Errors
 /// 項目を読み書きできなければアクセス違反。小さい dwSize と写しでないハンドルの組は扱わない使い方。
 pub fn process32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, true, Width::Ansi)
+    process(state, args, true, Encoding::Ansi)
 }
 
 /// `Process32Next(写し, 項目)`。
@@ -187,7 +187,7 @@ pub fn process32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Ha
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, false, Width::Ansi)
+    process(state, args, false, Encoding::Ansi)
 }
 
 /// `Process32FirstW(写し, 項目)`。
@@ -195,7 +195,7 @@ pub fn process32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Hal
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, true, Width::Wide)
+    process(state, args, true, Encoding::Wide)
 }
 
 /// `Process32NextW(写し, 項目)`。
@@ -203,7 +203,7 @@ pub fn process32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answe
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, false, Width::Wide)
+    process(state, args, false, Encoding::Wide)
 }
 
 /// `Module32First(写し, 項目)`。
@@ -211,7 +211,7 @@ pub fn process32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, true, Width::Ansi)
+    module(state, args, true, Encoding::Ansi)
 }
 
 /// `Module32Next(写し, 項目)`。
@@ -219,7 +219,7 @@ pub fn module32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Hal
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, false, Width::Ansi)
+    module(state, args, false, Encoding::Ansi)
 }
 
 /// `Module32FirstW(写し, 項目)`。
@@ -227,7 +227,7 @@ pub fn module32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, true, Width::Wide)
+    module(state, args, true, Encoding::Wide)
 }
 
 /// `Module32NextW(写し, 項目)`。
@@ -235,5 +235,5 @@ pub fn module32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, false, Width::Wide)
+    module(state, args, false, Encoding::Wide)
 }

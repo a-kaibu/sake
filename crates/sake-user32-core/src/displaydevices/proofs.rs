@@ -1,7 +1,7 @@
 //! 画面の装置の列挙の証明。Windows 実機との照合は guest/enumdev.c の縦断試験。
 
 use super::{ADAPTER, Asked, MONITOR, MONITOR_INTERFACE, device, filled};
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 装置があるのは、知っている名の番号 0 だけ。旗 1 は DeviceID だけ、旗 2 は画面の装置の StateFlags だけを変え、他のビットは何も
 /// 変えない。任意の番号と旗。

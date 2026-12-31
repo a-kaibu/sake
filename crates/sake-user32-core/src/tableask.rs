@@ -1,6 +1,7 @@
 //! モジュールの資源の表 (メニュー・アクセラレータの表) の内容を呼び出し元に尋ねる頼み。
 
-use sake_kernel32_core::resources::names::{Hash, Width, key_at};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::resources::names::{Hash, key_at};
 use sake_pe::Key;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Ask, Halt};
@@ -34,6 +35,6 @@ impl Ask for TableResource {
 /// # 契約
 /// - 後: 上の規則の鍵 @test(only_the_wide_version_reads_a_hashed_name_as_a_number)
 pub fn name_at<const WIDE: bool>(guest: Guest<'_>, name: Va) -> Result<Key, Halt> {
-    let (width, hash) = if WIDE { (Width::Wide, Hash::Number) } else { (Width::Ansi, Hash::Refuse) };
+    let (width, hash) = if WIDE { (Encoding::Wide, Hash::Number) } else { (Encoding::Ansi, Hash::Refuse) };
     key_at(guest, (width, name.get()), hash)
 }

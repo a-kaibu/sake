@@ -3,13 +3,14 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_save::Save;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::blocks::{Field, Width, encode};
+use super::blocks::{Field, encode};
 use super::{Access, Policies};
 use crate::cases::LsaCase;
 
@@ -81,8 +82,8 @@ pub struct Pending {
 
 /// 呼んだプログラムの番地の幅。
 #[must_use]
-pub const fn width(out: WordOut) -> Width {
-    if out.is_narrow() { Width::Narrow } else { Width::Wide }
+pub const fn width(out: WordOut) -> Word {
+    if out.is_narrow() { Word::Narrow } else { Word::Wide }
 }
 
 /// `out` へ番地 `value` を書く。

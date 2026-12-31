@@ -15,7 +15,7 @@ use sake::win::kernel32::look::Kind;
 use sake_winfiles::looking::{self as looked, get_file_attributes_a, get_file_attributes_w};
 pub use sake_winfiles::looking::Seen;
 
-use crate::folders::Chars;
+use sake::win::encoding::Encoding;
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
@@ -37,7 +37,7 @@ pub enum Looked {
 ///
 /// # Errors
 /// [`looked::look`] の拒むもの。
-pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<Looked, End> {
     match looked::look(looking(ctx), Va::new(name), chars) {
         Ok(Ok(seen)) => Ok(Looked::There(seen)),
         Ok(Err(error)) => Ok(Looked::Fail(error)),
@@ -53,7 +53,7 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
 pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
-    match look(ctx, api, name, Chars::Ansi)? {
+    match look(ctx, api, name, Encoding::Ansi)? {
         Looked::There(seen) => Ok(Ok(seen.kind)),
         Looked::Fail(error) => Ok(Err(error)),
         Looked::Raise(_) => Err(sake::win::state("読めた名前が読めない")),

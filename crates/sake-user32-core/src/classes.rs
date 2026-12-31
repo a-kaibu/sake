@@ -2,7 +2,7 @@
 
 use sake_pe::Key;
 use sake_save::Save;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 use crate::classscope;
 use crate::windowwords::calls::{exchanged, piece_at};

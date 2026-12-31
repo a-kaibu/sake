@@ -8,10 +8,9 @@ mod calls;
 pub mod host;
 pub use sake_shell32_core::cases;
 mod change;
-mod com;
 pub(super) mod malloc;
 mod needs;
-pub(super) mod drag;
+mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
 mod item;
@@ -31,8 +30,6 @@ pub struct Shell32 {
     pub(crate) known: sake_shell32_core::shell::Known,
     /// 開いているフォルダーの箱。
     boxes: sake_ordered::BTreeMap<u32, sake_shell32_core::browse::Open>,
-    /// ウィンドウのプロパティの保管所。
-    pub(crate) stores: sake_shell32_core::store::Stores,
     /// ExtractIconA がファイルを読んでいる要求。
     reads: sake_ordered::BTreeMap<kome::IoId, u32>,
 }
@@ -61,7 +58,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &malloc::APIS,
     &drag::APIS,
     &execute::APIS,
-    &store::APIS,
     &fileinfo::APIS,
     &icon::APIS,
     &operation::APIS,

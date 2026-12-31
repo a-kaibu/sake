@@ -1,5 +1,6 @@
 //! 資格情報を一つ書き、読み、消す (`CredWrite`・`CredRead`・`CredDelete`)。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -8,11 +9,10 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::reading::{Shape, Told, arranged, draft};
 use super::{DONE, Vault, declined, failed, guest, text, touched};
-use crate::account::text::Chars;
 use crate::store::Named;
 
 /// A 版か W 版の `CredWrite`。
-fn write(vault: &mut dyn Vault, chars: Chars, (credential, flags): (CredentialAt, Number)) -> Result<Answer, Halt> {
+fn write(vault: &mut dyn Vault, chars: Encoding, (credential, flags): (CredentialAt, Number)) -> Result<Answer, Halt> {
     if credential.at().get() == 0 {
         return Ok(failed(WinError::INVALID_PARAMETER));
     }
@@ -36,7 +36,7 @@ fn write(vault: &mut dyn Vault, chars: Chars, (credential, flags): (CredentialAt
 ///
 /// 上の拒むもの。
 pub fn cred_write_a<V: Vault>(mut vault: V, args: (CredentialAt, Number)) -> Result<Answer, Halt> {
-    write(&mut vault, Chars::Ansi, args)
+    write(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredWriteW`。
@@ -48,11 +48,11 @@ pub fn cred_write_a<V: Vault>(mut vault: V, args: (CredentialAt, Number)) -> Res
 ///
 /// [`cred_write_a`] と同じ。
 pub fn cred_write_w<V: Vault>(mut vault: V, args: (CredentialAt, Number)) -> Result<Answer, Halt> {
-    write(&mut vault, Chars::Wide, args)
+    write(&mut vault, Encoding::Wide, args)
 }
 
 /// A 版か W 版の `CredRead`。
-fn read(vault: &mut dyn Vault, chars: Chars, (target, kind, flags, out): (Va, Number, Number, WordOut)) -> Result<Answer, Halt> {
+fn read(vault: &mut dyn Vault, chars: Encoding, (target, kind, flags, out): (Va, Number, Number, WordOut)) -> Result<Answer, Halt> {
     let target = text(vault, chars, target);
     let target = match touched(target)? {
         Some(target) if out.at().get() != 0 => target,
@@ -84,7 +84,7 @@ fn read(vault: &mut dyn Vault, chars: Chars, (target, kind, flags, out): (Va, Nu
 ///
 /// 上の拒むもの。
 pub fn cred_read_a<V: Vault>(mut vault: V, args: (Va, Number, Number, WordOut)) -> Result<Answer, Halt> {
-    read(&mut vault, Chars::Ansi, args)
+    read(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredReadW`。
@@ -96,11 +96,11 @@ pub fn cred_read_a<V: Vault>(mut vault: V, args: (Va, Number, Number, WordOut)) 
 ///
 /// [`cred_read_a`] と同じ。
 pub fn cred_read_w<V: Vault>(mut vault: V, args: (Va, Number, Number, WordOut)) -> Result<Answer, Halt> {
-    read(&mut vault, Chars::Wide, args)
+    read(&mut vault, Encoding::Wide, args)
 }
 
 /// A 版か W 版の `CredDelete`。
-fn delete(vault: &mut dyn Vault, chars: Chars, (target, kind, flags): (Va, Number, Number)) -> Result<Answer, Halt> {
+fn delete(vault: &mut dyn Vault, chars: Encoding, (target, kind, flags): (Va, Number, Number)) -> Result<Answer, Halt> {
     let target = text(vault, chars, target);
     let Some(target) = touched(target)? else { return Ok(failed(WinError::INVALID_PARAMETER)) };
     Ok(match vault.store().delete(Named { target: target.as_deref(), kind: kind.0, flags: flags.0 }) {
@@ -120,7 +120,7 @@ fn delete(vault: &mut dyn Vault, chars: Chars, (target, kind, flags): (Va, Numbe
 ///
 /// 上の拒むもの。
 pub fn cred_delete_a<V: Vault>(mut vault: V, args: (Va, Number, Number)) -> Result<Answer, Halt> {
-    delete(&mut vault, Chars::Ansi, args)
+    delete(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredDeleteW`。
@@ -132,5 +132,5 @@ pub fn cred_delete_a<V: Vault>(mut vault: V, args: (Va, Number, Number)) -> Resu
 ///
 /// [`cred_delete_a`] と同じ。
 pub fn cred_delete_w<V: Vault>(mut vault: V, args: (Va, Number, Number)) -> Result<Answer, Halt> {
-    delete(&mut vault, Chars::Wide, args)
+    delete(&mut vault, Encoding::Wide, args)
 }

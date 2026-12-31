@@ -1,5 +1,6 @@
 //! 資格情報を並べて返す (`CredEnumerate`・`CredReadDomainCredentials`)。
 
+use sake_winapi::encoding::Encoding;
 use sake_core::end::Broken;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
@@ -9,7 +10,6 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::reading::{Shape, Told, arranged};
 use super::{DONE, Vault, declined, failed, guest, pointer, text, touched};
-use crate::account::text::Chars;
 use crate::store::image::Credential;
 use crate::store::{Found, Refusal};
 
@@ -47,7 +47,7 @@ fn answer(vault: &mut dyn Vault, list: Result<Vec<Credential>, Refusal>, (count,
 }
 
 /// A 版か W 版の `CredEnumerate`。
-fn enumerate(vault: &mut dyn Vault, chars: Chars, (filter, flags, count, out): (Va, Number, Va, WordOut)) -> Result<Answer, Halt> {
+fn enumerate(vault: &mut dyn Vault, chars: Encoding, (filter, flags, count, out): (Va, Number, Va, WordOut)) -> Result<Answer, Halt> {
     clear(vault, (count, out))?;
     let filter = text(vault, chars, filter);
     let Some(filter) = touched(filter)? else { return Ok(failed(WinError::INVALID_PARAMETER)) };
@@ -68,7 +68,7 @@ fn enumerate(vault: &mut dyn Vault, chars: Chars, (filter, flags, count, out): (
 ///
 /// 上の拒むもの。
 pub fn cred_enumerate_a<V: Vault>(mut vault: V, args: (Va, Number, Va, WordOut)) -> Result<Answer, Halt> {
-    enumerate(&mut vault, Chars::Ansi, args)
+    enumerate(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredEnumerateW`。
@@ -80,11 +80,11 @@ pub fn cred_enumerate_a<V: Vault>(mut vault: V, args: (Va, Number, Va, WordOut))
 ///
 /// [`cred_enumerate_a`] と同じ。
 pub fn cred_enumerate_w<V: Vault>(mut vault: V, args: (Va, Number, Va, WordOut)) -> Result<Answer, Halt> {
-    enumerate(&mut vault, Chars::Wide, args)
+    enumerate(&mut vault, Encoding::Wide, args)
 }
 
 /// A 版か W 版の `CredReadDomainCredentials`。
-fn domain(vault: &mut dyn Vault, chars: Chars, (info, flags, count, out): (TargetInformationAt, Number, Va, WordOut)) -> Result<Answer, Halt> {
+fn domain(vault: &mut dyn Vault, chars: Encoding, (info, flags, count, out): (TargetInformationAt, Number, Va, WordOut)) -> Result<Answer, Halt> {
     clear(vault, (count, out))?;
     // TARGET_INFORMATION の先頭が TargetName。NULL の構造体は名前が無いのと同じ。
     let name = if info.at().get() == 0 { Ok(Some(info.at())) } else { pointer(vault, info.at()) };
@@ -107,7 +107,7 @@ fn domain(vault: &mut dyn Vault, chars: Chars, (info, flags, count, out): (Targe
 ///
 /// 上の拒むもの。
 pub fn cred_read_domain_credentials_a<V: Vault>(mut vault: V, args: (TargetInformationAt, Number, Va, WordOut)) -> Result<Answer, Halt> {
-    domain(&mut vault, Chars::Ansi, args)
+    domain(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredReadDomainCredentialsW`。
@@ -119,5 +119,5 @@ pub fn cred_read_domain_credentials_a<V: Vault>(mut vault: V, args: (TargetInfor
 ///
 /// [`cred_read_domain_credentials_a`] と同じ。
 pub fn cred_read_domain_credentials_w<V: Vault>(mut vault: V, args: (TargetInformationAt, Number, Va, WordOut)) -> Result<Answer, Halt> {
-    domain(&mut vault, Chars::Wide, args)
+    domain(&mut vault, Encoding::Wide, args)
 }

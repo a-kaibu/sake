@@ -3,6 +3,7 @@
 //!
 //! 駆動部の説明の ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_winapi::args::{AcmHandle, Flags};
@@ -14,7 +15,6 @@ use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE};
 use crate::builtin::AcmDriver;
 use crate::cases::Msacm32Case;
-use crate::describe::Text;
 use crate::describe::driver::{Head, details, size as room_of};
 use crate::describe::tag::{Asked, Query, anywhere, bytes, of, query, size as full};
 use crate::driven::{Call, Drive, Driven, Turn, put};
@@ -52,14 +52,14 @@ pub struct Described<'a> {
 ///
 /// # 契約
 /// - 後: MMSYSERR_NOERROR。UTF-16 で fdwSupport の終わりに満たなければ写した上で MMSYSERR_ERROR @test(prop_the_description_is_cut_to_the_callers_size) @test(sake::guests acmedge::the_default_host_matches_windows)
-pub fn hand(guest: &mut Guest<'_>, out: Va, mut told: Vec<u8>, size: u32, kind: Text) -> Result<u32, Halt> {
+pub fn hand(guest: &mut Guest<'_>, out: Va, mut told: Vec<u8>, size: u32, kind: Encoding) -> Result<u32, Halt> {
     told.truncate(host_len(size));
     put(guest, out, &told)?;
-    Ok(if kind == Text::Wide && size < WIDE_LEAST { ERROR } else { NOERROR })
+    Ok(if kind == Encoding::Wide && size < WIDE_LEAST { ERROR } else { NOERROR })
 }
 
 /// `out` の cbStruct から、写すバイト数。四バイトに満たなければ `None`。
-fn room(guest: &mut Guest<'_>, out: DriverDetailsAt, kind: Text) -> Result<Option<u32>, Halt> {
+fn room(guest: &mut Guest<'_>, out: DriverDetailsAt, kind: Encoding) -> Result<Option<u32>, Halt> {
     let [given] = refuse_fault(guest.words::<1>(out.at()), Msacm32Case::UnreadableArgs)?;
     Ok((given >= 4).then_some(given.min(room_of(kind, out.width()))))
 }
@@ -89,7 +89,7 @@ impl<const WIDE: bool> Call for DetailsCall<WIDE> {
     type Args = (AcmHandle, DriverDetailsAt, Flags);
 
     fn start(mut view: Described<'_>, (id, out, flags): Self::Args) -> Result<Turn, Halt> {
-        let kind = if WIDE { Text::Wide } else { Text::Ansi };
+        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
         if out.at().get() == 0 && !WIDE {
             return answer(false, INVALPARAM);
         }
@@ -121,7 +121,7 @@ impl<const WIDE: bool> Call for DetailsCall<WIDE> {
 }
 
 /// Windows に入っている駆動部 `driver` の説明を写す。別のファイルの駆動部は最後のエラーを 0 にする。
-fn built_in(guest: &mut Guest<'_>, (code_page, icon): (CodePage, u32), driver: &AcmDriver, out: DriverDetailsAt, kind: Text) -> Result<Turn, Halt> {
+fn built_in(guest: &mut Guest<'_>, (code_page, icon): (CodePage, u32), driver: &AcmDriver, out: DriverDetailsAt, kind: Encoding) -> Result<Turn, Halt> {
     let Some(size) = room(guest, out, kind)? else { return answer(false, INVALPARAM) };
     let told = details(code_page, driver, kind, Head { size, icon, width: out.width() }).ok_or(Halt::Refused(Msacm32Case::UnmeasuredText.into()))?;
     let value = hand(guest, out.at(), told, size, kind)?;
@@ -148,7 +148,7 @@ impl<const WIDE: bool> Call for TagCall<WIDE> {
     type Args = (AcmHandle, Va, Flags);
 
     fn start(mut view: Described<'_>, (handle, out, flags): Self::Args) -> Result<Turn, Halt> {
-        let kind = if WIDE { Text::Wide } else { Text::Ansi };
+        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
         if out.get() == 0 {
             return answer(false, INVALPARAM);
         }

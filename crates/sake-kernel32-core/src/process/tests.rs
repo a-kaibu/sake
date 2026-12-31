@@ -1,6 +1,7 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
-use super::{Startup, Width, append_wide, module_path, startup_record, wide_startup_record};
+use super::{Startup, append_wide, module_path, startup_record, wide_startup_record};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -10,7 +11,7 @@ proptest! {
         let length = u32::try_from(units.len()).map_err(|_| TestCaseError::fail("長さ"))?;
         let fits = length < size;
         let kept = if fits { units.len() } else { units.len().min(usize::try_from(size.saturating_sub(1)).map_err(|_| TestCaseError::fail("大きさ"))?) };
-        for (width, each) in [(Width::Ansi, 1), (Width::Wide, 2)] {
+        for (width, each) in [(Encoding::Ansi, 1), (Encoding::Wide, 2)] {
             let got = module_path(&units, width, size).ok_or_else(|| TestCaseError::fail("短いパス"))?;
             prop_assert_eq!(got.length, fits.then_some(length));
             let mut expected: Vec<u8> = units[..kept].iter().flat_map(|unit| unit.to_le_bytes().into_iter().take(each)).collect();

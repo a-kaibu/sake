@@ -3,6 +3,7 @@
 //! sake は利用者がコンソールで使っている Windows と同じく、切れているサービスのセッション 0 と、つながっているコンソールの
 //! セッション 1 を持ち、プロセスはセッション 1 で動く。答えの形と失敗は Windows 実機 (guest/wtsquery.golden) で測った。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 /// サービスのセッションの番号。
@@ -100,40 +101,6 @@ impl Server {
     }
 }
 
-/// 文字列の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Form {
-    /// ANSI。
-    Ansi,
-    /// UTF-16。
-    Wide,
-}
-
-impl Form {
-    /// 一文字の単位のバイト数。
-    #[must_use]
-    pub const fn unit(self) -> usize {
-        match self {
-            Form::Ansi => 1,
-            Form::Wide => 2,
-        }
-    }
-
-    /// ASCII の `text` と終わりの 0。
-    ///
-    /// # 契約
-    /// - 後: 単位ごとに一文字で、0 で終わる
-    #[must_use]
-    pub fn text(self, text: &str) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for byte in text.bytes().chain([0]) {
-            bytes.push(byte);
-            bytes.resize(bytes.len().next_multiple_of(self.unit()), 0);
-        }
-        bytes
-    }
-}
-
 /// 利用者と機械の名前。
 pub struct Names<'a> {
     /// 利用者の名前。
@@ -158,7 +125,7 @@ pub struct Asked {
     /// 種類 (WTS_INFO_CLASS)。
     pub kind: u32,
     /// 文字列の形。
-    pub form: Form,
+    pub form: Encoding,
 }
 
 /// 成功した問い合わせの後の最後のエラー。
@@ -209,9 +176,9 @@ fn padded(bytes: &mut Vec<u8>, len: usize) {
 }
 
 /// `len` バイトの欄の文字列を `bytes` に足す。
-fn field(bytes: &mut Vec<u8>, form: Form, text: &str, chars: usize) {
-    let end = bytes.len().saturating_add(chars.saturating_mul(form.unit()));
-    bytes.extend(form.text(text));
+fn field(bytes: &mut Vec<u8>, form: Encoding, text: &str, chars: usize) {
+    let end = bytes.len().saturating_add(chars.saturating_mul(form.pick(1, 2)));
+    bytes.extend(form.spelled(text));
     padded(bytes, end);
 }
 
@@ -224,7 +191,7 @@ const fn owner<'a>(session: Session, names: &Names<'a>) -> [&'a str; 2] {
 }
 
 /// WTSINFO (種類 24)。
-fn info(session: Session, form: Form, names: &Names<'_>, clock: &Clock) -> Vec<u8> {
+fn info(session: Session, form: Encoding, names: &Names<'_>, clock: &Clock) -> Vec<u8> {
     let [user, domain] = owner(session, names);
     let mut bytes = words(&[session.state(), session.id(), 0, 0, 0, 0, 0, 0]);
     field(&mut bytes, form, session.station(), 32);
@@ -249,7 +216,7 @@ fn stamp(bytes: &mut Vec<u8>, times: [u64; 5]) {
 }
 
 /// WTSINFOEX の水準 1 (種類 25)。
-fn extended(session: Session, form: Form, names: &Names<'_>, clock: &Clock) -> Vec<u8> {
+fn extended(session: Session, form: Encoding, names: &Names<'_>, clock: &Clock) -> Vec<u8> {
     let [user, domain] = owner(session, names);
     // SessionFlags は、コンソールが施錠していない (1)、サービスは分からない (-1)。
     let (flags, started) = match session {
@@ -268,9 +235,9 @@ fn extended(session: Session, form: Form, names: &Names<'_>, clock: &Clock) -> V
 }
 
 /// WTSCLIENT (種類 23)。コンソールは暗号の水準と画面の大きさだけを持つ。
-fn client(session: Session, form: Form) -> Vec<u8> {
+fn client(session: Session, form: Encoding) -> Vec<u8> {
     // ClientName[21]、Domain[18]、UserName[21]、WorkDirectory[261]、InitialProgram[261] の後。
-    let level = 582_usize.saturating_mul(form.unit());
+    let level = 582_usize.saturating_mul(form.pick(1, 2));
     let mut bytes = vec![0; level];
     bytes.push(if session == Session::Console { 3 } else { 0 });
     // EncryptionLevel の後は 4 バイト境界の ClientAddressFamily と ClientAddress[31]。
@@ -282,25 +249,25 @@ fn client(session: Session, form: Form) -> Vec<u8> {
         }
     }
     let whole = match form {
-        Form::Ansi => 0x4B0,
-        Form::Wide => 0x900,
+        Encoding::Ansi => 0x4B0,
+        Encoding::Wide => 0x900,
     };
     padded(&mut bytes, whole);
     bytes
 }
 
 /// 在るセッションの、種類 `kind` の中身。
-fn content(session: Session, kind: u32, form: Form, names: &Names<'_>, clock: &Clock) -> Result<Vec<u8>, Refusal> {
+fn content(session: Session, kind: u32, form: Encoding, names: &Names<'_>, clock: &Clock) -> Result<Vec<u8>, Refusal> {
     let [user, computer] = owner(session, names);
     let console = session == Session::Console;
     Ok(match kind {
         // WTSInitialProgram と WTSApplicationName はサービスのセッションに無い。
         0 | 1 if !console => return Err(Refusal::InvalidParameter),
-        0 | 1 | 2 | 3 | 10 | 11 => form.text(""),
+        0 | 1 | 2 | 3 | 10 | 11 => form.spelled(""),
         4 => words(&[session.id()]),
-        5 => form.text(user),
-        6 => form.text(session.station()),
-        7 => form.text(computer),
+        5 => form.spelled(user),
+        6 => form.spelled(session.station()),
+        7 => form.spelled(computer),
         8 => words(&[session.state()]),
         9 | 13 => words(&[0]),
         12 | 16 => vec![0; 2],
@@ -313,15 +280,15 @@ fn content(session: Session, kind: u32, form: Form, names: &Names<'_>, clock: &C
         26 => {
             let mut bytes = words(&[1]);
             let whole = match form {
-                Form::Ansi => 0x350,
-                Form::Wide => 0x684,
+                Encoding::Ansi => 0x350,
+                Encoding::Wide => 0x684,
             };
             padded(&mut bytes, whole);
             bytes
         }
         29 => vec![0],
         // WTSSessionActivityId (GUID)。ANSI には写せない。
-        30 if form == Form::Ansi => return Err(Refusal::Silent),
+        30 if form == Encoding::Ansi => return Err(Refusal::Silent),
         30 => words(&[0x5A4B_0001, 0x4E57_8A7C, 0x1093_B2C4, session.id()]),
         17..=22 | 27 => return Err(Refusal::NotSupported),
         28 => return Err(Refusal::Unavailable),

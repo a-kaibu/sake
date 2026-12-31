@@ -1,20 +1,27 @@
 //! 性質の試験の模型: 記憶域の木とヒープを持つ一つのプロセス。
 
+use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::memory::heaps::global::Contents;
+use sake_ordered::BTreeMap;
 use sake_text::Wtf8;
 use sake_winapi::alloc::{Blocks, SoleHeap};
+use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
 use sake_winfiles::searching::Searching;
 use sake_winfiles::searching::sole::SoleTree;
 
-use super::{Known, Shell};
+use super::{Known, Shell, Window};
 use crate::com::Interface;
 
 /// 引数の文字列を置く番地 (ヒープの後ろ)。
 pub(crate) const TEXT: u32 = 0x6000;
 /// 出力先の番地。
 pub(crate) const OUT: u32 = 0x7000;
+/// 模型のデスクトップのウィンドウ。
+pub(crate) const DESKTOP: u32 = 0x1_0010;
 /// 模型の実行ファイルのパス。
 pub(crate) const PROGRAM: &str = "C:\\app\\program.exe";
 
@@ -28,12 +35,16 @@ pub(crate) struct Alone {
     pub com: bool,
     /// 空けていない COM の区画。
     pub made: Vec<u32>,
+    /// 在るウィンドウ。
+    pub windows: Vec<u32>,
+    /// 動かせるブロック (ハンドルと中身)。
+    pub blocks: BTreeMap<u32, Contents>,
 }
 
 impl Alone {
     /// 記憶域が空のもの。
     pub(crate) fn new(word: Word) -> Self {
-        Alone { tree: SoleTree::new(SoleHeap::new()), known: Known::default(), word, com: true, made: Vec::new() }
+        Alone { tree: SoleTree::new(SoleHeap::new()), known: Known::default(), word, com: true, made: Vec::new(), windows: Vec::new(), blocks: BTreeMap::new() }
     }
 
     /// `at` に `bytes` を置く。
@@ -97,6 +108,26 @@ impl Shell for Alone {
 
     fn com_ready(&mut self) -> bool {
         self.com
+    }
+
+    fn window(&mut self, hwnd: Hwnd) -> Window {
+        match hwnd.0 {
+            DESKTOP => Window::Desktop,
+            other if self.windows.contains(&other) => Window::Alive,
+            _ => Window::Absent,
+        }
+    }
+
+    fn code_page(&self) -> CodePage {
+        CodePage::Japanese
+    }
+
+    fn block(&mut self, handle: Handle) -> Result<Contents, Halt> {
+        self.blocks.get(&handle.0).copied().ok_or(Halt::Refused(Kernel32Case::NotGlobalBlock.into()))
+    }
+
+    fn free_block(&mut self, handle: Handle) -> Result<(), Halt> {
+        self.blocks.remove(&handle.0).map(|_| ()).ok_or(Halt::Refused(Kernel32Case::NotGlobalBlock.into()))
     }
 
     fn create(&mut self, _: Interface) -> Result<u32, Halt> {

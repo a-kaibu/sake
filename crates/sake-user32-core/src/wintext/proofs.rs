@@ -1,6 +1,6 @@
 //! 題名を写す数と、文字を運ぶメッセージの証明。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 題名を写す単位の数: 大きさ 0 は写さず、A 版の負は 0、他は入れ物の終わりの 0 の分を除いて収まるだけ。任意の文字種・長さ・大きさ。
 #[kani::proof]

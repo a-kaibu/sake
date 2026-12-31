@@ -18,12 +18,12 @@ proptest! {
         let base = machine.base();
         let (key, _) = machine.create(base, "k", 0x3);
         machine.store(key, "v", (if expands { REG_EXPAND_SZ } else { REG_SZ }, &text));
-        machine.spell(Chars::Wide, NAME, "v");
+        machine.spell(Encoding::Wide, NAME, "v");
         machine.set(SIZE, room);
         let flags = Options(ONLY_TEXT | if zeroes { ZERO_ON_FAILURE } else { 0 });
         let done = reg_get_value::<Wide, _>(&mut machine, (key, NULL, NAME, flags, OUT, READ, SIZE)).unwrap().value;
         let expected = if expands { text.repeat(2) } else { text };
-        let size = machine.spell(Chars::Wide, DATA, &expected);
+        let size = machine.spell(Encoding::Wide, DATA, &expected);
         let read = machine.heap.guest().read_vec(READ, host_len(room.max(size))).unwrap();
         if done == 0 {
             prop_assert!(size <= room);

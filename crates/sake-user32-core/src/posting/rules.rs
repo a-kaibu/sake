@@ -10,7 +10,7 @@
 //! - スレッドへの CB_GETLBTEXT と LB_GETTEXT は ERROR_INVALID_WINDOW_HANDLE のまま TRUE で、何も積まない。
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 
 use crate::cases::User32Case;

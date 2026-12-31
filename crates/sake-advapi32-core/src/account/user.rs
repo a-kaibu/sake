@@ -3,11 +3,11 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::text::Chars;
 use super::{USER_NAME, user_name_wide};
 
 /// 利用者の名前の長さ (終わりの 0 を含む)。
@@ -33,7 +33,7 @@ pub fn get_user_name_a(mut guest: Guest<'_>, (buffer, size): (Va, Va)) -> Result
         guest.write_words(size, &[SHORT_SIZE])?;
         return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    guest.write(buffer, &Chars::Ansi.bytes(USER_NAME))?;
+    guest.write(buffer, &Encoding::Ansi.spelled(USER_NAME))?;
     guest.write_words(size, &[NAME_SIZE])?;
     Ok(Answer::new(1))
 }

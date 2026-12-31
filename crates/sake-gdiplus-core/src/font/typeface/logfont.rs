@@ -6,6 +6,7 @@ use sake_kernel32_core::codepage::{CodePage, wide};
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 use sake_winapi::args::{GpFont, GpGraphics, Hdc};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -41,15 +42,6 @@ pub struct LogFont {
     marks: [u8; 4],
     /// lfFaceName (NUL の前まで)。
     face: Vec<u16>,
-}
-
-/// LOGFONT の名前の文字。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Letters {
-    /// LOGFONTA: 既定のコードページのバイト。
-    Narrow,
-    /// LOGFONTW: UTF-16。
-    Wide,
 }
 
 /// 名前を LOGFONT の欄の、NUL までのバイトにする関数 ([`write_wide`] と [`write_narrow`])。
@@ -152,7 +144,7 @@ fn not_true_type(guest: &mut Guest<'_>, out: Va, error: Option<WinError>) -> Res
 }
 
 /// `GdipCreateFontFromLogfontA`・`W` の共通: `letters` の LOGFONT を `dc` で選んだ書体のフォントを作る。
-fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters) -> Result<Answer, Halt> {
+fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Encoding) -> Result<Answer, Halt> {
     if let Some(status) = refused(state.running, &[out]) {
         return Ok(answer(status));
     }
@@ -165,8 +157,8 @@ fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters)
         None => return not_true_type(&mut state.guest, out, Some(WinError::INVALID_HANDLE)),
     }
     let log = match letters {
-        Letters::Narrow => read_narrow_log(&mut state.guest, log, state.tables.code_page)?,
-        Letters::Wide => read_wide_log(&mut state.guest, log)?,
+        Encoding::Ansi => read_narrow_log(&mut state.guest, log, state.tables.code_page)?,
+        Encoding::Wide => read_wide_log(&mut state.guest, log)?,
     };
     let (_, error) = state.tables.installed_collection()?;
     let machine = state.tables.machine();
@@ -199,7 +191,7 @@ fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters)
 ///   ERROR_INVALID_HANDLE にし、使えない書体と同じく NULL を書いて NotTrueTypeFont。他は、単位が UnitWorld で大きさが選んだ em のフォントのポインタを
 ///   書いて Ok @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
 pub fn create_font_narrow(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answer, Halt> {
-    create(state, args, Letters::Narrow)
+    create(state, args, Encoding::Ansi)
 }
 
 /// `GdipCreateFontFromLogfontW(DC, LOGFONTW, 出力先)`。
@@ -208,7 +200,7 @@ pub fn create_font_narrow(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answe
 /// - 拒む: [`create_font_narrow`] の拒むもの
 /// - 後: LOGFONTW についての [`create_font_narrow`] の答え @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
 pub fn create_font_wide(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answer, Halt> {
-    create(state, args, Letters::Wide)
+    create(state, args, Encoding::Wide)
 }
 
 /// 書式 `style` に書式 `bit` があれば 1、無ければ 0。

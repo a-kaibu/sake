@@ -1,5 +1,6 @@
 //! 説明の文字と行の性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
@@ -7,21 +8,21 @@ use sake_winapi::word::Word;
 
 use super::driver::{Head, converted as described, details, size as driver_size};
 use super::tag::{Asked, Query, anywhere, bytes, converted as tagged, of, size as tag_size};
-use super::{Fields, Text, narrowed, text};
+use super::{Fields, narrowed, text};
 use crate::builtin::every;
 
-fn kind() -> impl Strategy<Value = Text> {
-    prop_oneof![Just(Text::Ansi), Just(Text::Wide)]
+fn kind() -> impl Strategy<Value = Encoding> {
+    prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]
 }
 
 fn page() -> impl Strategy<Value = CodePage> {
     prop_oneof![Just(CodePage::Western), Just(CodePage::Japanese)]
 }
 
-fn width(kind: Text) -> usize {
+fn width(kind: Encoding) -> usize {
     match kind {
-        Text::Ansi => 1,
-        Text::Wide => 2,
+        Encoding::Ansi => 1,
+        Encoding::Wide => 2,
     }
 }
 
@@ -45,7 +46,7 @@ proptest! {
         let told = details(code_page, driver, kind, Head { size, icon, width: Word::Narrow }).unwrap();
         prop_assert_eq!(told.len(), usize::try_from(driver_size(kind, Word::Narrow)).unwrap());
         prop_assert_eq!(told.get(..4), Some(&size.to_le_bytes()[..]));
-        let wide = details(code_page, driver, Text::Wide, Head { size, icon, width: Word::Narrow }).unwrap();
+        let wide = details(code_page, driver, Encoding::Wide, Head { size, icon, width: Word::Narrow }).unwrap();
         let again = described(code_page, wide, kind, Word::Narrow).unwrap();
         prop_assert_eq!(again.len(), told.len());
     }
@@ -60,7 +61,7 @@ proptest! {
             let told = bytes(code_page, row, kind).unwrap();
             prop_assert_eq!(told.len(), usize::try_from(tag_size(kind)).unwrap().saturating_sub(4));
             let mut wide = vec![0; 4];
-            wide.extend(bytes(code_page, row, Text::Wide).unwrap());
+            wide.extend(bytes(code_page, row, Encoding::Wide).unwrap());
             prop_assert_eq!(tagged(code_page, wide, kind).unwrap(), told);
         }
     }

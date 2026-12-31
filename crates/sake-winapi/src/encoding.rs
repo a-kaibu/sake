@@ -13,12 +13,12 @@ pub enum Encoding {
 }
 
 impl Encoding {
-    /// A 版と W 版の二つから、この文字種のものを選ぶ (関数の名前など)。
+    /// A 版と W 版の二つから、この文字種のものを選ぶ (関数の名前、構造体の大きさなど)。
     ///
     /// # 契約
     /// - 後: `Ansi` なら `ansi`、`Wide` なら `wide` @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_encoding_words)
     #[must_use]
-    pub const fn pick(self, ansi: &'static str, wide: &'static str) -> &'static str {
+    pub const fn pick<T: Copy>(self, ansi: T, wide: T) -> T {
         match self {
             Encoding::Ansi => ansi,
             Encoding::Wide => wide,
@@ -50,10 +50,57 @@ impl Encoding {
         }
     }
 
+    /// `units` 単位のバイトの数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: A 版は単位の数、W 版はその 2 倍 @test(units_take_their_width)
+    #[must_use]
+    pub fn bytes(self, units: usize) -> Option<u32> {
+        let units = u32::try_from(units).ok()?;
+        match self {
+            Encoding::Ansi => Some(units),
+            Encoding::Wide => units.checked_mul(2),
+        }
+    }
+
+    /// 番地 `text` からの文字列の、`units` 単位目の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 位置が 32 ビットに収まらなければ `None`
+    /// - 後: `text` から [`Encoding::bytes`] だけ先 (2^32 で回る) @test(units_take_their_width)
+    #[must_use]
+    pub fn place(self, text: u32, units: usize) -> Option<u32> {
+        Some(text.wrapping_add(self.bytes(units)?))
+    }
+
+    /// `units` 単位の文字列と終わりの 0 のバイトの数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 一つ多い単位の [`Encoding::bytes`] @test(units_take_their_width)
+    #[must_use]
+    pub fn terminated(self, units: usize) -> Option<u32> {
+        self.bytes(units.checked_add(1)?)
+    }
+
+    /// `text` のバイト (ASCII の名前) を一単位ずつにして、終わりの 0 を足したバイト。
+    ///
+    /// # 契約
+    /// - 後: 単位の数は `text` の長さより一つ多く、W 版の上の桁は 0 @test(a_spelled_name_reads_back)
+    #[must_use]
+    pub fn spelled(self, text: &str) -> Vec<u8> {
+        let units = text.bytes().chain([0]);
+        match self {
+            Encoding::Ansi => units.collect(),
+            Encoding::Wide => units.flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
+        }
+    }
+
     /// 読んだ一単位 `one` (A 版なら先頭の 1 バイトだけを見る) が終わりの 0 か。
     ///
     /// # 契約
-    /// - 後: 単位の全てのバイトが 0 なら真 @kani(lstrcpy_unit_ends)
+    /// - 後: 単位の全てのバイトが 0 なら真 @kani(user_encoding_words)
     #[must_use]
     pub const fn ends(self, one: [u8; 2]) -> bool {
         let [low, high] = one;
@@ -94,5 +141,21 @@ impl Encoding {
     }
 }
 
+/// 関数の版を表す型 ([`crate::args::Ansi`] か [`crate::args::Wide`])。A 版と W 版の行を、一つの処理から作る。
+pub trait Form {
+    /// 文字種。
+    const ENCODING: Encoding;
+}
+
+impl Form for crate::args::Ansi {
+    const ENCODING: Encoding = Encoding::Ansi;
+}
+
+impl Form for crate::args::Wide {
+    const ENCODING: Encoding = Encoding::Wide;
+}
+
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;

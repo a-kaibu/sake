@@ -2,6 +2,7 @@
 //!
 //! Windows 実機で測った (docs/measured/wininet.md)。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::{Flags, Number};
@@ -10,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::super::strings::{Kind, read};
+use super::super::strings::read;
 use super::super::url::canonical_path;
 use super::super::{Entry, FALSE, Hinternet, Node, case};
 use super::{NetAsk, SendRequestA, Sending, Sent, request};
@@ -84,7 +85,7 @@ fn destination(url: &[u8]) -> Result<Result<Destination, WinError>, Halt> {
 }
 
 /// 接続と要求のハンドルを作る。断るなら最後のエラー。
-fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strings: Kind) -> Result<Result<u32, WinError>, Halt> {
+fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strings: Encoding) -> Result<Result<u32, WinError>, Halt> {
     let timeouts = match state.wire.handles.get(net.0) {
         None => return Ok(Err(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Internet { .. }, timeouts, .. }) => *timeouts,
@@ -126,7 +127,7 @@ fn answered(state: Sending<'_>, step: Step<NetAsk, Sent>, request: u32) -> Step<
     }
 }
 
-fn start(mut state: Sending<'_>, args: Args, strings: Kind) -> Result<Step<NetAsk, Opening>, Halt> {
+fn start(mut state: Sending<'_>, args: Args, strings: Encoding) -> Result<Step<NetAsk, Opening>, Halt> {
     let request = match opened(&mut state, args, strings)? {
         Ok(request) => request,
         Err(error) => return Ok(Step::Done(Answer::fail(error, FALSE))),
@@ -155,7 +156,7 @@ impl<const WIDE: bool> Operation for OpenUrl<WIDE> {
     type Next = Opening;
 
     fn start(state: Sending<'_>, args: Args) -> Result<Step<NetAsk, Opening>, Halt> {
-        start(state, args, if WIDE { Kind::Wide } else { Kind::Ansi })
+        start(state, args, if WIDE { Encoding::Wide } else { Encoding::Ansi })
     }
 
     fn resume(state: Sending<'_>, next: Opening, (): ()) -> Result<Step<NetAsk, Opening>, Halt> {

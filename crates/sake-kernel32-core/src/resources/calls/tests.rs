@@ -1,5 +1,6 @@
 //! 資源の関数を偽のイメージとメモリで呼ぶ。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_pe::{Data, Key, Resources};
 use sake_winapi::args::{Hglobal, Hinstance, Hrsrc, Number};
@@ -10,7 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::{Images, Modules, find_resource_a, find_resource_ex_a, find_resource_ex_w, find_resource_w, free_resource, load_resource, lock_resource, lookup, sizeof_resource};
 use crate::codepage::CodePage;
 use crate::resources::Wanted;
-use crate::resources::names::{Hash, Width, ascii_key, key_at};
+use crate::resources::names::{Hash, ascii_key, key_at};
 use crate::testing::Bytes;
 
 const BASE: u32 = 0x40_0000;
@@ -109,7 +110,7 @@ proptest! {
     fn a_name_that_does_not_end_is_refused(byte in 1_u8..0x80) {
         let mut memory = Bytes::default();
         memory.put(NAME.saturating_mul(16), &[byte; 300]);
-        let read = key_at(Guest::sole(&mut memory), (Width::Ansi, NAME.saturating_mul(16)), Hash::Number);
+        let read = key_at(Guest::sole(&mut memory), (Encoding::Ansi, NAME.saturating_mul(16)), Hash::Number);
         prop_assert!(matches!(read, Err(Halt::Refused(_))));
     }
 }

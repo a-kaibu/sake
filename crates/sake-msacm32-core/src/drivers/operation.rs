@@ -1,12 +1,12 @@
 //! ドライバの手続きへ頼む仕事の種類と、終わったもの。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::portable::HandleOut;
 
 use super::flow::{Beginning, StreamHead};
 use super::manage::Suggestion;
 use super::OpenArgs;
-use crate::describe::Text;
 use crate::script::Whom;
 use crate::state::{Begun, Buffers};
 
@@ -26,7 +26,7 @@ pub enum Operation {
         /// HACMDRIVERID を書く先。
         out: HandleOut,
         /// 関数の文字の種類。
-        kind: Text,
+        kind: Encoding,
     },
     /// acmDriverRemove。
     Remove {
@@ -69,7 +69,7 @@ pub enum Operation {
         /// バイト数。
         size: u32,
         /// 仕事の種類か文字の種類。
-        kind: Text,
+        kind: Encoding,
     },
     /// acmFormatTagDetailsA/W。
     Tag {
@@ -84,7 +84,7 @@ pub enum Operation {
         /// 写す先と文字の種類。
         out: u32,
         /// 仕事の種類か文字の種類。
-        kind: Text,
+        kind: Encoding,
         /// 駆動部の一覧を初めて使うので、知らせる前に最後のエラーを 0 にするか。
         quiet: bool,
     },
@@ -156,16 +156,16 @@ impl Operation {
     #[must_use]
     pub const fn api(&self) -> &'static str {
         match self {
-            Operation::Add { kind: Text::Ansi, .. } => "acmDriverAddA",
-            Operation::Add { kind: Text::Wide, .. } => "acmDriverAddW",
+            Operation::Add { kind: Encoding::Ansi, .. } => "acmDriverAddA",
+            Operation::Add { kind: Encoding::Wide, .. } => "acmDriverAddW",
             Operation::Remove { .. } => "acmDriverRemove",
             Operation::Leave { .. } => "ExitProcess",
             Operation::Open { .. } => "acmDriverOpen",
             Operation::Close { .. } => "acmDriverClose",
-            Operation::Details { kind: Text::Ansi, .. } => "acmDriverDetailsA",
-            Operation::Details { kind: Text::Wide, .. } => "acmDriverDetailsW",
-            Operation::Tag { kind: Text::Ansi, .. } => "acmFormatTagDetailsA",
-            Operation::Tag { kind: Text::Wide, .. } => "acmFormatTagDetailsW",
+            Operation::Details { kind: Encoding::Ansi, .. } => "acmDriverDetailsA",
+            Operation::Details { kind: Encoding::Wide, .. } => "acmDriverDetailsW",
+            Operation::Tag { kind: Encoding::Ansi, .. } => "acmFormatTagDetailsA",
+            Operation::Tag { kind: Encoding::Wide, .. } => "acmFormatTagDetailsW",
             Operation::Suggest(_) => "acmFormatSuggest",
             Operation::Begin { .. } => "acmStreamOpen",
             Operation::Size { .. } => "acmStreamSize",

@@ -1,22 +1,13 @@
 //! 駆動部と形式の種類の説明のバイトと、その文字の直し方。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{CodePage, ansi, wide};
 use sake_num::{Absent, OrAbsent as _, host_len};
-use sake_save::Save;
 
 pub mod driver;
 pub mod tag;
 #[cfg(test)]
 mod tests;
-
-/// 構造体の文字列の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Text {
-    /// 既定の ANSI のコードページ。
-    Ansi,
-    /// UTF-16。
-    Wide,
-}
 
 /// 構造体の語のバイト数と、後ろに並ぶ欄の文字の数。
 #[derive(Clone, Copy, Debug)]
@@ -33,15 +24,15 @@ pub struct Fields<'a> {
 /// - 拒む: 既定のコードページに直せなければ `None`
 /// - 後: 後ろを 0 で埋めた欄 @test(prop_the_texts_fill_their_rooms) @test(sake::guests acmadmin::the_default_host_matches_windows)
 #[must_use]
-pub fn text(code_page: CodePage, bytes: &[u8], text: Text, room: usize) -> Option<Vec<u8>> {
+pub fn text(code_page: CodePage, bytes: &[u8], text: Encoding, room: usize) -> Option<Vec<u8>> {
     let mut units = wide(bytes, CodePage::Western)?;
     match text {
-        Text::Ansi => {
+        Encoding::Ansi => {
             let mut bytes = ansi(&units, code_page)?;
             bytes.resize(room, 0);
             Some(bytes)
         }
-        Text::Wide => {
+        Encoding::Wide => {
             units.resize(room, 0);
             Some(units.into_iter().flat_map(u16::to_le_bytes).collect())
         }

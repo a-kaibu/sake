@@ -8,7 +8,7 @@ mod tests;
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -31,7 +31,7 @@ pub trait Looking: Marking {
     ///
     /// # Errors
     /// パイプを調べるときに拒むもの。
-    fn pipe_attributes(&mut self, name: Va, chars: Chars) -> Result<Option<Result<u32, WinError>>, Halt>;
+    fn pipe_attributes(&mut self, name: Va, chars: Encoding) -> Result<Option<Result<u32, WinError>>, Halt>;
 }
 
 /// 有った名前。
@@ -58,7 +58,7 @@ fn refused(case: Kernel32Case) -> Halt {
 ///
 /// # Errors
 /// NULL の名前、MAX_PATH を超える引数、扱わない道筋、無い・途中が無い以外の記憶域の失敗。読めなければ [`Halt::Fault`]。
-pub fn look(state: &mut dyn Marking, name: Va, chars: Chars) -> Result<Result<Seen, WinError>, Halt> {
+pub fn look(state: &mut dyn Marking, name: Va, chars: Encoding) -> Result<Result<Seen, WinError>, Halt> {
     let (path, ending) = match spelled(state, name, chars)? {
         Ok(read) => read,
         Err(PathError::Guest(error)) => return Ok(Err(error)),
@@ -95,7 +95,7 @@ pub(crate) fn look_at(state: &mut (impl Marking + ?Sized), path: HostPath, endin
 
 /// A 版か W 版の GetFileAttributes。パイプの名前はパイプの答え。無いか名前の誤りはそのエラーで
 /// INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*)。
-fn attributes(state: &mut dyn Looking, name: Va, chars: Chars) -> Result<Answer, Halt> {
+fn attributes(state: &mut dyn Looking, name: Va, chars: Encoding) -> Result<Answer, Halt> {
     let found = match state.pipe_attributes(name, chars)? {
         Some(pipe) => pipe,
         None => look(state, name, chars)?.map(|seen| seen.attributes),
@@ -111,7 +111,7 @@ fn attributes(state: &mut dyn Looking, name: Va, chars: Chars) -> Result<Answer,
 /// # Errors
 /// [`look`] の拒むものとパイプの拒むもの。
 pub fn get_file_attributes_a(state: &mut dyn Looking, (name,): (Va,)) -> Result<Answer, Halt> {
-    attributes(state, name, Chars::Ansi)
+    attributes(state, name, Encoding::Ansi)
 }
 
 /// `GetFileAttributesW`。
@@ -119,5 +119,5 @@ pub fn get_file_attributes_a(state: &mut dyn Looking, (name,): (Va,)) -> Result<
 /// # Errors
 /// [`get_file_attributes_a`] と同じ。
 pub fn get_file_attributes_w(state: &mut dyn Looking, (name,): (Va,)) -> Result<Answer, Halt> {
-    attributes(state, name, Chars::Wide)
+    attributes(state, name, Encoding::Wide)
 }

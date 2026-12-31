@@ -5,7 +5,7 @@ use sake_winapi::error::WinError;
 use super::Scope;
 use super::names::{Plan, copy_plan};
 use crate::atoms::NAME_MAX;
-use crate::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 全ての表・文字の形・名前の長さ・大きさで、書く文字は入れ物と名前に収まり、終わりの 0 も入れ物に収まる。成功なら書くのは
 /// 名前の前からで、足りる大きさなら全て。

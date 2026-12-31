@@ -16,7 +16,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::DataLength;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake_kernel32::folders::Chars;
+use sake::win::encoding::Encoding;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 
@@ -82,7 +82,7 @@ impl Said {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Talk {
     api: &'static Api,
-    chars: Chars,
+    chars: Encoding,
     at: Va,
     /// 入れ物の文字数。
     size: u32,
@@ -98,7 +98,7 @@ impl Talk {
     /// - 後: NULL でなく、A 版で大きさ 0 でもなければ、`text` と終わりの 0 が関数の文字の形で入る @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::guests mcistring::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Talk, &mut Ctx<Winmm>, &str) -> Result<(), End>)]
     fn put(self, ctx: &mut Ctx<'_, '_, Winmm>, text: &str) -> Result<(), End> {
-        if self.at.get() == 0 || self.chars == Chars::Ansi && self.size == 0 {
+        if self.at.get() == 0 || self.chars == Encoding::Ansi && self.size == 0 {
             return Ok(());
         }
         let bytes = needs::answer_text(ctx, self.api.name, text, self.chars)?;
@@ -133,7 +133,7 @@ impl Talk {
         let text = said.text();
         let kept = needs::shortened(ctx, self.api.name, &text, self.chars, sake::guest::host_len(last))?;
         self.put(ctx, kept.absent(Absent::Declined, text.as_str()))?;
-        if said.informs() && self.chars == Chars::Wide {
+        if said.informs() && self.chars == Encoding::Wide {
             let end = WideBuffer { at: self.at.get(), last }.last_at();
             let (_, core, env) = ctx.parts();
             abi::write_bytes(core.process, env, Va::new(end), &[0, 0]).or_fault()?.map_err(|_| unsupported(self.api.name, WinmmCase::UnwritableAnswerBuffer))?;
@@ -195,8 +195,8 @@ impl Talk {
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える命令、測っていない命令や語、開いていない装置の種類の名前、別のスレッドが開いた装置、書けない答えの入れ物は `Unsupported`
 /// - 後: 読む段の誤りはその番号で、最後のエラーを変えない。開いていない別名は MCIERR_INVALID_DEVICE_NAME (知らせを求めれば MCIERR_NOTIFY_ON_AUTO_OPEN) で、プロセスで初めてのものだけが最後のエラーを 0 にする。装置へ届いた命令は最後のエラーを 0 にして (ファイルの名前への play が開いた装置なら変えずに) [`device`] の答え @test(sake::guests mcistring::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
-fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (command, at, size, callback): (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Encoding, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
+fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, (command, at, size, callback): (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     let talk = Talk { api: called(crate::TABLES, api)?, chars, at, size: size.0, silent: false };
     let text = match needs::command_text(ctx, api, command.get(), chars)? {
         Ok(text) => text,
@@ -254,7 +254,7 @@ const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
-    send_string(ctx, "mciSendStringA", Chars::Ansi, args)
+    send_string(ctx, "mciSendStringA", Encoding::Ansi, args)
 }
 
 /// `mciSendStringW`。
@@ -265,7 +265,7 @@ fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hw
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
-    send_string(ctx, "mciSendStringW", Chars::Wide, args)
+    send_string(ctx, "mciSendStringW", Encoding::Wide, args)
 }
 
 #[cfg(test)]

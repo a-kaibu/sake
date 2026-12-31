@@ -16,7 +16,7 @@ pub use self::setting::{set_named_security_info_a, set_named_security_info_w, se
 use sake_advapi32_core::cases::Advapi32Case;
 use sake_advapi32_core::inherit::{Node, Record};
 use sake_host::FoldedPath;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::Object;
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::alloc::Blocks;
@@ -55,7 +55,7 @@ pub trait Securing {
     /// # Errors
     ///
     /// [`crate::looking::look`] の拒むもの。
-    fn seen(&mut self, name: Va, chars: Chars) -> Result<Result<Seen, WinError>, Halt>;
+    fn seen(&mut self, name: Va, chars: Encoding) -> Result<Result<Seen, WinError>, Halt>;
 
     /// ハンドルの指すもの。開いていなければ `None`。
     fn object(&self, handle: Handle) -> Option<Object>;
@@ -128,11 +128,11 @@ fn of_file(kind: Number, info: Flags, parts: u32) -> Result<(), Stop> {
 }
 
 /// 名前 `name` のファイルかフォルダー。名前の誤りと無い名前は戻り値にする。
-fn found(state: &mut dyn Securing, chars: Chars, name: Va) -> Result<(FoldedPath, Node), Stop> {
+fn found(state: &mut dyn Securing, chars: Encoding, name: Va) -> Result<(FoldedPath, Node), Stop> {
     // 空の名前は ERROR_INVALID_NAME。
     let empty = match chars {
-        Chars::Ansi => guest(state).read::<1>(name)? == [0],
-        Chars::Wide => guest(state).read::<2>(name)? == [0; 2],
+        Encoding::Ansi => guest(state).read::<1>(name)? == [0],
+        Encoding::Wide => guest(state).read::<2>(name)? == [0; 2],
     };
     if empty {
         return Err(told(WinError::INVALID_NAME));

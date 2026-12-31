@@ -1,5 +1,6 @@
 //! 道筋の先を調べる関数 (PathIsDirectory・PathFileExists)。
 
+use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
 use sake_save::Save;
@@ -7,7 +8,6 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer as Reply, Ask, Halt, Operation, Step};
 
-use crate::family::Family;
 
 #[cfg(kani)]
 mod proofs;
@@ -68,7 +68,7 @@ pub trait Look {
     /// 関数の名前。
     const API: &'static str;
     /// 引数の文字列の族。
-    const FAMILY: Family;
+    const FAMILY: Encoding;
     /// 何を答えるか。
     const QUESTION: Question;
 }
@@ -80,7 +80,7 @@ macro_rules! look {
 
         impl Look for $name {
             const API: &'static str = $api;
-            const FAMILY: Family = Family::$family;
+            const FAMILY: Encoding = Encoding::$family;
             const QUESTION: Question = Question::$question;
         }
     };
@@ -114,10 +114,10 @@ impl<L: Look> Operation for LookOp<L> {
         }
         // 読めない名前は、調べる前にアクセス違反になる。
         match L::FAMILY {
-            Family::Ansi => drop(guest.c_string(name, usize::MAX)?),
-            Family::Wide => drop(guest.wide_string(name, usize::MAX)?),
+            Encoding::Ansi => drop(guest.c_string(name, usize::MAX)?),
+            Encoding::Wide => drop(guest.wide_string(name, usize::MAX)?),
         }
-        Ok(Step::Ask(Probe { api: L::API, name: name.get(), wide: L::FAMILY == Family::Wide }, Looking))
+        Ok(Step::Ask(Probe { api: L::API, name: name.get(), wide: L::FAMILY == Encoding::Wide }, Looking))
     }
 
     fn resume(_: Guest<'_>, Looking: Looking, seen: Result<u32, WinError>) -> Result<Step<Probe, Looking>, Halt> {

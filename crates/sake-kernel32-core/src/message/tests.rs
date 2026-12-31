@@ -1,7 +1,8 @@
 //! 日本語版 Windows (808、ACP 932) で測った FormatMessageA・FormatMessageW の答えとの照合。
 //! 値は guest/formatmsg.c を 808 で動かした出力 (SHA-256 b7c0cf2d355733bac5822d086076b807928a029c07253e1c50fa5b37d878b48d) から写した。
 
-use super::{Chosen, Ending, Found, Language, Laid, Measured, Placed, Uncut, Width, ended, find, language_of, Slot, lay_narrow, lay_wide, request_of, slot, speaks};
+use sake_winapi::encoding::Encoding;
+use super::{Chosen, Ending, Found, Language, Laid, Measured, Placed, Uncut, block_bytes, ended, find, language_of, Slot, lay_narrow, lay_wide, request_of, slot, speaks};
 use crate::codepage::{CodePage, Encoded, cp932};
 use proptest::prelude::*;
 
@@ -141,11 +142,9 @@ proptest! {
 
     #[test]
     fn blocks_hold_the_text_its_nul_and_the_asked_size(len in any::<u32>(), size in any::<u32>()) {
-        for (width, api) in [(Width::Narrow, "FormatMessageA"), (Width::Wide, "FormatMessageW")] {
-            prop_assert_eq!(width.api(), api);
-            prop_assert_eq!(width.nul(), vec![0; usize::from(width == Width::Wide).saturating_add(1)]);
-            let expected = u64::from(len).saturating_add(1).max(u64::from(size)).saturating_mul(u64::from(width.bytes()));
-            prop_assert_eq!(width.block(Measured { len, size }), u32::try_from(expected).ok().filter(|_| len < u32::MAX));
+        for (encoding, unit) in [(Encoding::Ansi, 1), (Encoding::Wide, 2)] {
+            let expected = u64::from(len).saturating_add(1).max(u64::from(size)).saturating_mul(unit);
+            prop_assert_eq!(block_bytes(encoding, Measured { len, size }), u32::try_from(expected).ok().filter(|_| len < u32::MAX));
         }
     }
 

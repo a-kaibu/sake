@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Short;
 use sake_winapi::args::{DataLength, Hinstance};
 use sake_winapi::error::WinError;
@@ -22,7 +23,7 @@ use sake_winapi::word::Word;
 
 use crate::cases::Kernel32Case;
 use crate::codepage::{CodePage, wide};
-use crate::process::{Startup, Width, module_path, startup_record, wide_startup_record};
+use crate::process::{Startup, module_path, startup_record, wide_startup_record};
 use crate::thread::access::CURRENT_PROCESS;
 
 /// 読み込んだ表の DLL としてのパス。
@@ -80,7 +81,7 @@ pub trait ProcessFacts {
     /// 既定の ANSI コードページ。
     fn code_page(&self) -> CodePage;
     /// 起動の情報の欄。`width` の文字のデスクトップと題を指す。
-    fn startup(&self, width: Width) -> Startup;
+    fn startup(&self, width: Encoding) -> Startup;
 }
 
 /// 置いたコマンド行の番地。
@@ -113,7 +114,7 @@ fn refused(case: Kernel32Case) -> Halt {
 }
 
 /// `GetModuleFileName` の共通の手順。
-fn module_file_name(state: &mut dyn ProcessFacts, width: Width, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Answer, Halt> {
+fn module_file_name(state: &mut dyn ProcessFacts, width: Encoding, (module, buffer, size): (Hinstance, Va, DataLength)) -> Result<Answer, Halt> {
     let image = state.image_path(module);
     let text = match path_source(image.as_deref(), state.table_path(module)) {
         PathSource::Image(path) => Short::from_slice(path),
@@ -122,9 +123,9 @@ fn module_file_name(state: &mut dyn ProcessFacts, width: Width, (module, buffer,
         PathSource::Missing => return Ok(Answer::fail(WinError::MOD_NOT_FOUND, 0)),
     };
     let units: Short<u16> = match width {
-        Width::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
-        Width::Wide if module.0 == 0 || module.0 == state.image_base() => state.exe_path().encode_utf16().collect(),
-        Width::Wide => wide(&text, state.code_page()).map(Short::from_vec).ok_or(Halt::Broken(sake_core::end::Broken::State("ANSI のパスを UTF-16 にできない")))?,
+        Encoding::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
+        Encoding::Wide if module.0 == 0 || module.0 == state.image_base() => state.exe_path().encode_utf16().collect(),
+        Encoding::Wide => wide(&text, state.code_page()).map(Short::from_vec).ok_or(Halt::Broken(sake_core::end::Broken::State("ANSI のパスを UTF-16 にできない")))?,
     };
     let written = module_path(&units, width, size.0).ok_or(Halt::Broken(sake_core::end::Broken::State("パスの長さ")))?;
     if size.0 != 0 {
@@ -145,7 +146,7 @@ fn module_file_name(state: &mut dyn ProcessFacts, width: Width, (module, buffer,
 /// # Errors
 /// 測っていないパス、書けない入れ物。
 pub fn get_module_file_name_a(state: &mut dyn ProcessFacts, args: (Hinstance, Va, DataLength)) -> Result<Answer, Halt> {
-    module_file_name(state, Width::Ansi, args)
+    module_file_name(state, Encoding::Ansi, args)
 }
 
 /// `GetModuleFileNameW(モジュール, 入れ物, 大きさ)`。
@@ -157,11 +158,11 @@ pub fn get_module_file_name_a(state: &mut dyn ProcessFacts, args: (Hinstance, Va
 /// # Errors
 /// [`get_module_file_name_a`] と同じ。
 pub fn get_module_file_name_w(state: &mut dyn ProcessFacts, args: (Hinstance, Va, DataLength)) -> Result<Answer, Halt> {
-    module_file_name(state, Width::Wide, args)
+    module_file_name(state, Encoding::Wide, args)
 }
 
 /// `GetStartupInfo` の共通の手順。
-fn startup_info(state: &mut dyn ProcessFacts, width: Width, info: StartupInfoOut) -> Result<Answer, Halt> {
+fn startup_info(state: &mut dyn ProcessFacts, width: Encoding, info: StartupInfoOut) -> Result<Answer, Halt> {
     let startup = state.startup(width);
     let bytes = match info.width() {
         Word::Narrow => startup_record(startup).to_vec(),
@@ -176,7 +177,7 @@ fn startup_info(state: &mut dyn ProcessFacts, width: Width, info: StartupInfoOut
 /// # Errors
 /// 書けない構造。
 pub fn get_startup_info_a(state: &mut dyn ProcessFacts, (info,): (StartupInfoOut,)) -> Result<Answer, Halt> {
-    startup_info(state, Width::Ansi, info)
+    startup_info(state, Encoding::Ansi, info)
 }
 
 /// `GetStartupInfoW(構造)`。
@@ -184,7 +185,7 @@ pub fn get_startup_info_a(state: &mut dyn ProcessFacts, (info,): (StartupInfoOut
 /// # Errors
 /// 書けない構造。
 pub fn get_startup_info_w(state: &mut dyn ProcessFacts, (info,): (StartupInfoOut,)) -> Result<Answer, Halt> {
-    startup_info(state, Width::Wide, info)
+    startup_info(state, Encoding::Wide, info)
 }
 
 /// `SetHandleCount(数)` は受け取った数を返す。

@@ -13,7 +13,7 @@ use kome::{Instant, ThreadId};
 use sake_core::end::{Broken, Case};
 use sake_geom::Point;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::ThreadIds;
 use sake_save::Save;
 use sake_winapi::args::{Hwnd, MessageNumber, ThreadNumber};

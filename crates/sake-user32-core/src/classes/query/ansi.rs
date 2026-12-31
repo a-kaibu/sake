@@ -5,7 +5,7 @@
 
 use core::marker::PhantomData;
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::Hinstance;

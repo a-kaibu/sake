@@ -14,7 +14,7 @@ mod tests;
 use core::marker::PhantomData;
 
 use sake_host::FoldedPath;
-use sake_kernel32_core::files::chars::{Chars, Form};
+use sake_winapi::encoding::{Encoding, Form};
 use sake_num::{Clamped as _, host_len};
 use sake_pe::Resources;
 use sake_save::Save;
@@ -86,7 +86,7 @@ pub enum Query {
     /// 中身 (GetFileVersionInfoA・W)。
     Info {
         /// 名前の文字。
-        chars: Chars,
+        chars: Encoding,
         /// 入れ物の大きさ。
         size: u32,
         /// 入れ物。
@@ -141,7 +141,7 @@ fn answer(files: &mut Files<'_>, info: Found, query: Query) -> Result<Answer, Ha
         // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
         // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。
         // 縮め方の規則は測りきっていないので、測った 64 バイト以下の A 版の他は止める。
-        if measured_short(chars == Chars::Ansi, size) {
+        if measured_short(chars == Encoding::Ansi, size) {
             return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
         }
         return Err(refused(VersionCase::TruncatingBuffer));
@@ -156,7 +156,7 @@ fn answer(files: &mut Files<'_>, info: Found, query: Query) -> Result<Answer, Ha
 
 /// 名前 `name` (`chars` の文字) のファイルを探す。動いている実行ファイル自身 (大文字と小文字を区別しない) ならすぐに答え、他のファイルは読む。
 /// `handle` が NULL でなければ、答えの前に 0 を書く。
-fn look(files: &mut Files<'_>, (chars, name, handle): (Chars, Va, Va), query: Query) -> Result<Step<ReadWhole, Query>, Halt> {
+fn look(files: &mut Files<'_>, (chars, name, handle): (Encoding, Va, Va), query: Query) -> Result<Step<ReadWhole, Query>, Halt> {
     let Ok((path, _)) = read_path(files.names, name, chars)? else { return Err(refused(VersionCase::InvalidName)) };
     // NULL のハンドルの出力は書かずに同じ答え (guest/krkrpaths.golden の null_handle.*、guest/verw.golden の own_null)。
     let found = if path.folded() == files.own.file { Some(own_info(files)?) } else { None };
@@ -188,7 +188,7 @@ pub trait Question {
     type Args: PortableArgs;
 
     /// `chars` の文字の版の引数 `args` の、名前、ハンドルの出力 (無ければ NULL)、問い合わせ。
-    fn asked(chars: Chars, args: Self::Args) -> (Va, Va, Query);
+    fn asked(chars: Encoding, args: Self::Args) -> (Va, Va, Query);
 }
 
 /// 入れ物の大きさを問う (`GetFileVersionInfoSizeA`・`GetFileVersionInfoSizeW`)。
@@ -198,7 +198,7 @@ pub struct Size;
 impl Question for Size {
     type Args = (Va, Va);
 
-    fn asked(_: Chars, (name, handle): (Va, Va)) -> (Va, Va, Query) {
+    fn asked(_: Encoding, (name, handle): (Va, Va)) -> (Va, Va, Query) {
         (name, handle, Query::Size)
     }
 }
@@ -210,7 +210,7 @@ pub struct Info;
 impl Question for Info {
     type Args = (Va, Reserved, Capacity, Va);
 
-    fn asked(chars: Chars, (name, _, size, data): (Va, Reserved, Capacity, Va)) -> (Va, Va, Query) {
+    fn asked(chars: Encoding, (name, _, size, data): (Va, Reserved, Capacity, Va)) -> (Va, Va, Query) {
         (name, Va::new(0), Query::Info { chars, size: size.0, data })
     }
 }
@@ -226,8 +226,8 @@ impl<F: Form, Q: Question> Operation for Ask<F, Q> {
     type Next = Query;
 
     fn start(mut files: Files<'_>, args: Q::Args) -> Result<Step<ReadWhole, Query>, Halt> {
-        let (name, handle, query) = Q::asked(F::CHARS, args);
-        look(&mut files, (F::CHARS, name, handle), query)
+        let (name, handle, query) = Q::asked(F::ENCODING, args);
+        look(&mut files, (F::ENCODING, name, handle), query)
     }
 
     fn resume(mut files: Files<'_>, query: Query, reply: Result<Vec<u8>, Unread>) -> Result<Step<ReadWhole, Query>, Halt> {

@@ -6,6 +6,7 @@ mod received;
 
 pub(super) use received::{Verdict, received};
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
@@ -20,7 +21,7 @@ use super::super::cache::Lookup;
 use super::super::head::Head;
 use super::super::status::Event;
 use super::super::response::Response;
-use super::super::strings::{Kind, read, read_counted};
+use super::super::strings::{read, read_counted};
 use super::super::transfer::{Destination, Journey};
 use super::super::{Entry, Header, Hinternet, Node, case};
 use super::Sending;
@@ -241,7 +242,7 @@ fn leg(state: &Sending<'_>, request: u32, plan: &Plan) -> Leg {
 /// # 契約
 /// - 拒む: リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めるか覚えた返事を持たせて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read) @test(a_fresh_answer_is_served_again)
-pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number), strings: Kind) -> Result<Option<WinError>, Halt> {
+pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number), strings: Encoding) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
         Err(error) => return Ok(Some(error)),

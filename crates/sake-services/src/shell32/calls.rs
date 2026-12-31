@@ -4,18 +4,26 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::stopped;
 use sake::win::word::Word;
+use sake_kernel32::global;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::memory::heaps::global::Contents;
 use sake_shell32_core::com::Interface;
-use sake_shell32_core::shell::{Known, Shell};
-use sake_shell32_core::{argv, folders, item, itemlist, mkdir, prepare};
+use sake_shell32_core::shell::{Known, Shell, Window};
+use sake_shell32_core::{argv, dropfiles, folders, item, itemlist, mkdir, prepare, store};
 use sake_winapi::alloc::Blocks;
+use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::step::Halt;
 use sake_winfiles::searching::Searching;
 
 use super::{Shell32, needs};
 
 /// この表の関数。
-pub(super) static APIS: [Api; 19] = [
+pub(super) static APIS: [Api; 24] = [
     api!(Shell32, "CommandLineToArgvW", address_answer pure(mut lent) argv::calls::command_line_to_argv_w, loads CommandLine),
+    api!(Shell32, "DragFinish", pure(mut lent) dropfiles::calls::drag_finish, loads ShellMalloc),
+    api!(Shell32, "DragQueryFileA", pure(mut lent) dropfiles::calls::drag_query_file_a, loads ShellMalloc),
+    api!(Shell32, "DragQueryFileW", pure(mut lent) dropfiles::calls::drag_query_file_w, loads ShellMalloc),
+    api!(Shell32, "DragQueryPoint", pure(mut lent) dropfiles::calls::drag_query_point, loads ShellMalloc),
     api!(Shell32, "ILCreateFromPathW", narrow pure(mut lent) item::parsing::il_create_from_path_w, loads Unmeasured),
     api!(Shell32, "ILFree", pure(mut lent) itemlist::calls::il_free),
     api!(Shell32, "IsUserAnAdmin", pure(mut lent) folders::calls::is_user_an_admin),
@@ -29,6 +37,7 @@ pub(super) static APIS: [Api; 19] = [
     api!(Shell32, "SHGetKnownFolderPath", pure(mut lent) folders::calls::sh_get_known_folder_path, loads FolderPath),
     api!(Shell32, "SHGetPathFromIDListA", pure(mut lent) itemlist::calls::sh_get_path_from_id_list_a),
     api!(Shell32, "SHGetPathFromIDListW", pure(mut lent) itemlist::calls::sh_get_path_from_id_list_w),
+    api!(Shell32, "SHGetPropertyStoreForWindow", narrow pure(mut lent) store::calls::sh_get_property_store_for_window, loads Unmeasured),
     api!(Shell32, "SHGetSpecialFolderLocation", pure(mut lent) itemlist::calls::sh_get_special_folder_location, loads FolderList),
     api!(Shell32, "SHGetSpecialFolderPathA", pure(mut lent) folders::calls::sh_get_special_folder_path_a, loads FolderPath),
     api!(Shell32, "SHGetSpecialFolderPathW", pure(mut lent) folders::calls::sh_get_special_folder_path_w, loads FolderPath),
@@ -69,10 +78,28 @@ impl Shell for Lent<'_, '_, '_> {
         needs::com_initialized(self.0)
     }
 
+    fn window(&mut self, hwnd: Hwnd) -> Window {
+        needs::window(self.0, hwnd)
+    }
+
+    fn code_page(&self) -> CodePage {
+        self.0.core().code_page
+    }
+
+    fn block(&mut self, handle: Handle) -> Result<Contents, Halt> {
+        global::contents(&mut self.0.base(), "GlobalLock", handle.0).map_err(stopped)
+    }
+
+    fn free_block(&mut self, handle: Handle) -> Result<(), Halt> {
+        global::free_block(&mut self.0.base(), "GlobalFree", handle.0).map_err(stopped)
+    }
+
     fn create(&mut self, interface: Interface) -> Result<u32, Halt> {
         let interface = match interface {
             Interface::Item => &super::item::ISHELLITEM,
             Interface::ItemUnknown => &super::item::IUNKNOWN,
+            Interface::Store => &super::store::IPROPERTYSTORE,
+            Interface::StoreUnknown => &super::store::IUNKNOWN,
         };
         self.0.com_object(interface).map_err(stopped)
     }
