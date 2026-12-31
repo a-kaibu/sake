@@ -35,7 +35,8 @@ impl Reader<'_> {
         let linkage: &[u8] = if self.eat_str(b"$$J0") { b"extern \"C\" " } else { b"" };
         let Some(code) = self.next() else {
             // 名前の後が欠けている
-            return Some([b" ?? ".as_slice(), &name].concat());
+            let lead: &[u8] = if self.flag(NAME_ONLY) { b"" } else { b" ?? " };
+            return Some([lead, &name].concat());
         };
         let declared = match code {
             b'0'..=b'4' => self.variable(code, name),

@@ -59,7 +59,7 @@ pub fn undname(mangled: &[u8], flags: u32) -> Option<Vec<u8>> {
     let mut reader = Reader::new(mangled, flags);
     let out = if flags & flag::TYPE_ONLY != 0 {
         reader.data_type()?
-    } else if let Some(cut) = cut_short(mangled) {
+    } else if let Some(cut) = cut_short(mangled, reader.flag(flag::NAME_ONLY)) {
         return Some(cut);
     } else {
         reader.symbol()?
@@ -67,15 +67,16 @@ pub fn undname(mangled: &[u8], flags: u32) -> Option<Vec<u8>> {
     reader.done().then_some(out)
 }
 
-/// 名前の途中で終わる修飾名の答え (`??` と `?名前`)。
-fn cut_short(mangled: &[u8]) -> Option<Vec<u8>> {
+/// 名前の途中で終わる修飾名の答え (`??` と `?名前`)。名前だけの指定は欠けた所の `??` を書かない。
+fn cut_short(mangled: &[u8], name_only: bool) -> Option<Vec<u8>> {
     if mangled == b"??" {
-        return Some(b" ?? ?? ".to_vec());
+        return Some(if name_only { b" ?? ".to_vec() } else { b" ?? ?? ".to_vec() });
     }
     let name = mangled.strip_prefix(b"?")?;
     let first = name.first()?;
     let plain = !first.is_ascii_digit() && name.iter().all(|&byte| byte.is_ascii_alphanumeric() || byte == b'_');
-    plain.then(|| [b" ?? ".as_slice(), name].concat())
+    let lead: &[u8] = if name_only { b"" } else { b" ?? " };
+    plain.then(|| [lead, name].concat())
 }
 
 /// 戻した名前。読めない名前はそのまま、空の名前は ` ?? `。
