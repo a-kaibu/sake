@@ -81,6 +81,21 @@ pub enum Pixels {
 }
 
 impl Pixels {
+    /// 浮動小数の要素を持つ並びの DXGI_FORMAT。
+    ///
+    /// # 契約
+    /// - 後: 16・11・10・32 ビットの浮動小数の並びなら形の番号 @test(float_blending_keeps_the_measured_rules)
+    #[must_use]
+    pub const fn real(self) -> Option<u32> {
+        match self {
+            Pixels::Singles => Some(0x02),
+            Pixels::Halves => Some(0x0A),
+            Pixels::Single => Some(0x29),
+            Pixels::Coded(format @ (0x10 | 0x1A | 0x22 | 0x36)) => Some(format),
+            Pixels::Rgba | Pixels::Bgra | Pixels::Uints | Pixels::Coded(_) => None,
+        }
+    }
+
     /// 一画素のバイト数。
     ///
     /// # 契約

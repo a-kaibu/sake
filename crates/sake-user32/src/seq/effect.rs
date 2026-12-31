@@ -156,6 +156,8 @@ pub enum Effect {
         hwnd: Hwnd,
         /// 前の長方形 (画面の座標)。
         old: crate::Rect,
+        /// 大きさを替える前に描き直しを待っていたか。
+        waited: bool,
     },
     /// 最小化したものにし、画面の外を移す先にする ([`crate::iconic::park`])。
     Park {

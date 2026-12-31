@@ -9739,6 +9739,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "movedirty"
+about = "user32: resize a child with shown children and pending updates"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -11473,6 +11480,21 @@ codepage = 1252
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "menulazy"
+about = "並べた後で項目を足したメニューの行が DrawMenuBar なしでいつ並び直るかを問うゲスト (`guest/menulazy.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64menulazy"
+about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -17705,6 +17727,11 @@ golden = true
 [[guest]]
 name = "d3d11mrt"
 about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11blendf"
+about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲスト (`guest/d3d11blendf.c`)。"
 golden = true
 
 [[guest]]
