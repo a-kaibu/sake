@@ -1,0 +1,7 @@
+// guest/msgboxex.c の MSGBOXPARAMS が番号で指す文字列の資源。
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    101 "From resource"
+    102 "Resource title"
+END

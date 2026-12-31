@@ -95,6 +95,9 @@ fn asked(golden: &str) -> usize {
                         Value::Shorts(_) => "vt=0x00001012".to_owned(),
                         Value::Blob(_) => "vt=0x00000041".to_owned(),
                         Value::Wide(_) => "vt=0x0000001f".to_owned(),
+                        Value::Number(scalar, _) => format!("vt=0x{:08x}", scalar.kind()),
+                        Value::Numbers(scalar, _) => format!("vt=0x{:08x}", 0x1000 | u32::from(scalar.kind())),
+                        Value::Texts(_) => "vt=0x0000101e".to_owned(),
                         Value::Empty | Value::Flag(_) | Value::Block(_) => panic!("{name}"),
                     };
                     assert!(rest.contains(&kind), "{name} {rest} {kind}");

@@ -15,7 +15,9 @@ impl Level {
             Some(held) => reading.palette.map(|palette| palette.color_by(held, |part| f32::from(part) / 255.0)).absent(Absent::NotFound, Some([1.0; 4]))?,
             None => self.texel_by(if pair && reading.absent.is_some() { column / 2 } else { column }, row, |part| f32::from(part) / 255.0)?,
         };
-        let [red, _, _, alpha] = texel;
+        let [red, green, blue, alpha] = texel;
+        let alpha = if reading.opaque && base == Base::Rgb { 1.0 } else { alpha };
+        let texel = [red, green, blue, alpha];
         let texel = match reading.absent {
             Some(_) if pair && column.is_multiple_of(2) => [red; 4],
             Some(_) if pair => [alpha; 4],

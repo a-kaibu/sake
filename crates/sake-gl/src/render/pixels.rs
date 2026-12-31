@@ -203,9 +203,9 @@ pub(super) fn draw(active: &Active, Stage { context, shared, frame }: Stage<'_>)
         }
         Job::Read(reading) => return Made::Pixels(reading::taken(context, frame, *reading)),
         Job::Whole(new, corner) => {
-            if let Ok(whole) = Whole::copied(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size) {
+            if let Ok(whole) = Whole::copied(new.target, Spot { word: new.word, level: new.level }, new.internal, new.size, context.groups.sides()) {
                 context.settle_transfer();
-                let rows = window_rows(frame, &context.groups, &context.maps, Area { x: corner[0], y: corner[1], width: whole.looks.width, height: whole.looks.height });
+                let rows = window_rows(frame, &context.groups, &context.maps, Area { x: corner[0].saturating_add_unsigned(whole.margin[0]), y: corner[1].saturating_add_unsigned(whole.margin[1]), width: whole.looks.width, height: whole.looks.height });
                 context.copy_into(shared, new.target, &whole, &rows);
             }
         }
