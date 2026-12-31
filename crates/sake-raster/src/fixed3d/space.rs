@@ -14,10 +14,8 @@ use super::texgen::{Matrix, product, solved, through, turned, undone};
 /// 変換する頂点の空間。
 #[derive(Clone, Debug, PartialEq)]
 pub struct Space {
-    /// D3DTS_WORLDMATRIX(0) から、混ぜる行列。番号で選ぶ混ぜ方では 256 個の全て。
+    /// D3DTS_WORLDMATRIX(0) から、混ぜる行列。
     pub worlds: Vec<Matrix>,
-    /// D3DRS_INDEXEDVERTEXBLENDENABLE で混ぜる重みの数。番号は使う重みのすぐ後ろの語の 4 バイトで、番号の順に混ぜるなら `None`。
-    pub indexed: Option<usize>,
     /// D3DTS_VIEW。
     pub view: Matrix,
     /// D3DTS_PROJECTION。
@@ -104,40 +102,29 @@ impl Space {
         Frames { whole: whole.collect() }
     }
 
-    /// 行列の番号 `k` の置いた値を `spot` が返す、重みの語 `weights` の和。
+    /// 行列ごとに置いた値 `spots` に、重みの語 `weights` を掛けた和。
     ///
     /// # 契約
-    /// - 後: 最後の値の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8process::the_default_host_matches_windows) @test(sake::guests d3d8blend::the_default_host_matches_windows)
-    pub(super) fn blended<F: Fn(usize) -> Option<[f32; 4]>>(&self, weights: &[u32], spot: F) -> [f32; 4] {
+    /// - 後: 最後の値の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8process::the_default_host_matches_windows)
+    pub(super) fn blended<I: Iterator<Item = [f32; 4]>>(&self, weights: &[u32], spots: I) -> [f32; 4] {
         let mut made = [0.0; 4];
-        for (number, weight) in self.shares(weights) {
-            made.iter_mut().zip(spot(number).absent(Absent::PastEnd, [0.0; 4])).for_each(|(sum, value)| *sum += weight * value);
+        for (weight, spot) in self.shares(weights).into_iter().zip(spots) {
+            made.iter_mut().zip(spot).for_each(|(sum, value)| *sum += weight * value);
         }
         made
     }
 
-    /// 頂点の持たねばならない重みの語の数。
-    ///
-    /// # 契約
-    /// - 後: 番号で選ぶ混ぜ方では、重みの数と番号の語の一つ @test(sake::guests d3d8blend::the_default_host_matches_windows)
-    pub(super) fn needed(&self) -> usize {
-        self.indexed.map(|count| count.saturating_add(1)).absent(Absent::Omitted, self.worlds.len().saturating_sub(1))
-    }
-
-    /// 混ぜる行列の番号と重み。
+    /// 行列ごとの重み。
     ///
     /// # 契約
     /// - 後: 頂点の重みの後に、1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
-    fn shares(&self, weights: &[u32]) -> impl Iterator<Item = (usize, f32)> {
-        let count = self.indexed.absent(Absent::Omitted, self.worlds.len().saturating_sub(1));
-        let numbers = self.indexed.and_then(|count| weights.get(count)).map(|word| word.to_le_bytes());
+    fn shares(&self, weights: &[u32]) -> [f32; 4] {
+        let last = self.worlds.len().saturating_sub(1);
         let mut rest = 1.0;
-        (0..=count.min(3)).map(move |index| {
-            let weight = if index == count { rest } else { weights.get(index).copied().map(f32::from_bits).absent(Absent::PastEnd, 0.0) };
+        std::array::from_fn(|index| {
+            let weight = if index == last { rest } else { weights.get(index).copied().map(f32::from_bits).absent(Absent::PastEnd, 0.0) };
             rest -= weight;
-            let chosen = numbers.and_then(|numbers| numbers.get(index).copied());
-            let number = chosen.map(usize::from).absent(Absent::Omitted, index);
-            (number, weight)
+            weight
         })
     }
 
@@ -147,7 +134,7 @@ impl Space {
     /// - 後: 行列ごとに置いた値に重みを掛けた和。最後の行列の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
     pub(super) fn seat(&self, frames: &Frames, [x, y, z]: [f32; 3], weights: &[u32], normal: Option<[f32; 3]>) -> Seat {
         let mut made = Seat { camera: [0.0; 4], clip: [0.0; 4], normal: [0.0; 3] };
-        for (frame, weight) in self.shares(weights).filter_map(|(number, weight)| Some((frames.whole.get(number)?, weight))) {
+        for (weight, frame) in self.shares(weights).into_iter().zip(&frames.whole) {
             let add = |sums: &mut [f32], values: &[f32]| sums.iter_mut().zip(values).for_each(|(sum, value)| *sum += weight * value);
             add(&mut made.camera, &through([x, y, z, 1.0], &frame.seen));
             add(&mut made.clip, &through([x, y, z, 1.0], &frame.clip));

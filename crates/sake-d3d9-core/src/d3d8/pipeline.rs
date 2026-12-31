@@ -5,6 +5,7 @@ mod lighting;
 use self::lighting::fog_mode;
 
 use self::lighting::unmoved;
+pub(super) use self::lighting::refused_blend;
 
 use self::lighting::space;
 
@@ -27,8 +28,6 @@ const LIGHTING: u32 = 137;
 const PROJECTION: u32 = 3;
 /// D3DTS_WORLD。
 const WORLD: u32 = 256;
-/// D3DTS_WORLDMATRIX の数。
-const MATRICES: u32 = 256;
 /// D3DFMT_D24S8。
 pub const D24S8: u32 = 75;
 /// D3DTS_TEXTURE0。
@@ -167,6 +166,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         }
         None => None,
     };
+    if let Some(refusal) = layout.and_then(|layout| refused_blend(state, layout)) {
+        return Err(refusal);
+    }
     let idle = off().ok_or(Refusal::State)?;
     let mut stages = std::array::from_fn(|_| idle.clone());
     // 画素シェーダーは段の演算を読まず、どの段のテクスチャも標本する。

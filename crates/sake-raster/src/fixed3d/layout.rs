@@ -10,6 +10,8 @@ pub struct Layout {
     placed: bool,
     /// 行列を混ぜる重みの数。
     weights: u32,
+    /// D3DFVF_LASTBETA_UBYTE4: 最後の重みの語が 4 バイトの番号。
+    numbered: bool,
     /// 法線を持つか。
     normal: bool,
     /// 点の大きさを持つか。
@@ -50,7 +52,7 @@ impl Layout {
         if sets > 8 {
             return None;
         }
-        Some(Layout { placed, weights, normal: fvf & 0x10 != 0, size: fvf & 0x20 != 0, diffuse: fvf & 0x40 != 0, specular: fvf & 0x80 != 0, sets, counts: fvf >> 16 })
+        Some(Layout { placed, weights, numbered: fvf & 0x1000 != 0, normal: fvf & 0x10 != 0, size: fvf & 0x20 != 0, diffuse: fvf & 0x40 != 0, specular: fvf & 0x80 != 0, sets, counts: fvf >> 16 })
     }
 
     /// 反射の色を持つか。
@@ -80,6 +82,15 @@ impl Layout {
     /// - 後: XYZB1 から XYZB3 の数 @kani(fixed3d_layouts)
     pub(super) const fn weights(self) -> u32 {
         self.weights
+    }
+
+    /// 順に混ぜる `count` 個の重みが、番号の語にかかるか。
+    ///
+    /// # 契約
+    /// - 後: D3DFVF_LASTBETA_UBYTE4 で、`count` が重みの語の数以上なら真 @test(layout::numbers_are_read_as_a_weight_only_at_the_last_word)
+    #[must_use]
+    pub const fn reads_numbers_as_weight(self, count: u32) -> bool {
+        self.numbered && count >= self.weights
     }
 
     /// 変換した位置か。

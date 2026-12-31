@@ -143,7 +143,7 @@ impl Pipeline<'_> {
     /// - 後: 描く先が、覆った画素だけ変わった。混ぜる重みが頂点に足りなければ何も描かず `Some(false)` @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Option<bool>)]
     pub fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Option<bool> {
-        if !layout.is_placed() && self.space.needed() > host_len(layout.weights()) {
+        if !layout.is_placed() && self.space.worlds.len().saturating_sub(1) > host_len(layout.weights()) {
             return Some(false);
         }
         let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);

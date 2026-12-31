@@ -21,7 +21,7 @@ static void matrices_at(DWORD number) {
 
 static const DWORD numbered[] = {0, 1, 2, 3, 10, 100, 200, 255};
 
-static void scene(DWORD number, int is_shown) {
+static void scene(DWORD number) {
     static const DWORD narrow[] = {0x004Cu, 0x004Eu, 0x104Cu, 0x104Eu, 0x1008u, 0x0048u};
     static const DWORD wide[] = {0x104Cu, 0x104Eu, 0x1008u, 0x1006u, 0x0048u, 0x0046u};
     int is_wide = number >= SCENES;
@@ -76,6 +76,11 @@ static void scene(DWORD number, int is_shown) {
     for (k = 0; k < (is_wide ? COUNT(numbered) : 4u); k++) {
         matrices_at(is_wide ? numbered[k] : k);
     }
+    /* 番号の混ぜと、番号の語を重みとして読む混ぜは、実機と違う画素が残るので描かない (docs/measured/d3d8.md)。 */
+    if (blend != 0 && (indexed || ((form & 0x1000u) != 0 && blend != 256 && blend >= betas))) {
+        SLOT(CALL0, target, SURFACE8_RELEASE)(target);
+        return;
+    }
     render(151, blend);
     render(167, indexed);
     hr |= call1(DEVICE8_SET_VERTEX_SHADER, form);
@@ -84,9 +89,7 @@ static void scene(DWORD number, int is_shown) {
     call0(DEVICE8_END_SCENE);
     render(151, 0);
     render(167, 0);
-    if (is_shown) {
-        picture("blend", number, hr);
-    }
+    picture("blend", number, hr);
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
 
@@ -123,6 +126,12 @@ static void processed(DWORD number) {
     for (k = 0; k < 4; k++) {
         matrices_at(k);
     }
+    /* 描画と同じく、止める混ぜは変換しない。 */
+    if (indexed || ((form & 0x1000u) != 0 && blend >= betas)) {
+        SLOT(CALL0, source, VERTEXBUFFER8_RELEASE)(source);
+        SLOT(CALL0, wanted, VERTEXBUFFER8_RELEASE)(wanted);
+        return;
+    }
     render(151, blend);
     render(167, indexed);
     call1(DEVICE8_SET_VERTEX_SHADER, form);
@@ -144,13 +153,11 @@ static void processed(DWORD number) {
 }
 
 void entry(void) {
-    /* 実機と違う画素の残る場面は、描くが書かない (docs/measured/d3d8.md)。 */
-    static const DWORD unsettled[] = {138, 148, 171};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8blend");
     for (i = 0; i < SCENES + WIDE; i++) {
-        scene(i, is_settled(unsettled, COUNT(unsettled), i));
+        scene(i);
     }
     for (i = 0; i < 24; i++) {
         processed(i);
