@@ -16,6 +16,11 @@ const ROOT: &str = "/org/a11y/atspi/accessible/root";
 const EVENTS: &str = "/org/a11y/atspi/registry";
 /// キー入力を聞く相手の表の道。
 const KEYS: &str = "/org/a11y/atspi/registry/deviceeventcontroller";
+/// アクセシビリティのバスの番地を答える、セッションバスの名と道。Qt はここに聞いてから、部品の木を出し始める。
+const LAUNCHER: &str = "org.a11y.Bus";
+const LAUNCHER_PATH: &str = "/org/a11y/bus";
+/// アクセシビリティが要るかを答える性質の持ち主。
+const STATUS: &str = "org.a11y.Status";
 /// バスの名。
 const DRIVER: &str = "org.freedesktop.DBus";
 
@@ -53,6 +58,11 @@ impl Accessibility {
     pub(super) fn watch(&mut self) -> Result<(), Stopped> {
         let rule = format!("type='signal',sender='{DRIVER}',interface='{DRIVER}',member='NameOwnerChanged'");
         self.call(DRIVER, "/org/freedesktop/DBus", DRIVER, "AddMatch", vec![string(&rule)]).map(drop)
+    }
+
+    /// セッションバスの役として、[`LAUNCHER`] の名を持つ。
+    pub(super) fn launch(&mut self) -> Result<(), Stopped> {
+        self.call(DRIVER, "/org/freedesktop/DBus", DRIVER, "RequestName", vec![string(LAUNCHER), Value::Atom(Atom::Uint32(0))]).map(drop)
     }
 
     /// 登録先に届いた伝文に応える。
@@ -101,6 +111,16 @@ impl Accessibility {
             (EVENTS, REGISTRY, "GetRegisteredEvents", []) => vec![empty("(ss)")?],
             (KEYS, "org.a11y.atspi.DeviceEventController", "GetKeystrokeListeners", []) => vec![empty("(souua(iisi)u(bbb))")?],
             (KEYS, "org.a11y.atspi.DeviceEventController", "GetDeviceEventListeners", []) => vec![empty("(sou)")?],
+            (LAUNCHER_PATH, LAUNCHER, "GetAddress", []) => vec![string(&self.address)],
+            (LAUNCHER_PATH, "org.freedesktop.DBus.Properties", "Get", [Value::Atom(Atom::String(owner)), Value::Atom(Atom::String(property))]) if owner == STATUS => {
+                // 画面は読むが、読み上げはしない。
+                let enabled = match property.as_str() {
+                    "IsEnabled" => true,
+                    "ScreenReaderEnabled" => false,
+                    _ => return Err(unhandled()),
+                };
+                vec![Value::Variant(Box::new(Value::Atom(Atom::Boolean(enabled))))]
+            }
             _ => return Err(unhandled()),
         };
         if call.flags & NO_REPLY_EXPECTED == 0 {

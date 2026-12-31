@@ -111,3 +111,30 @@ fn a_client_message_is_reordered_by_its_format() {
     // 受ける接続はウィンドウを一つ作っただけなので、要求の番号は 1。
     assert_eq!(server.take(big)[..16], [0xA1, 16, 0, 1, 4, 3, 2, 1, 8, 7, 6, 5, 10, 9, 12, 11]);
 }
+
+/// 長さのおかしい長い要求は長さの誤りにして、名乗る分だけを捨てる。届き切る前の要求は待つ。
+#[test]
+fn a_long_request_of_an_impossible_length_is_skipped() {
+    const ENABLE: u8 = 133;
+    let (mut server, client) = running();
+    server.receive(client, &request(ENABLE, 0, &[])).unwrap().unwrap();
+    server.take(client);
+    // ヘッダより短い長さと、上限を超える長さ。後ろの要求は読める。
+    for units in [1, super::super::extension::LONGEST + 1] {
+        let mut bytes = vec![FOCUS, 0, 0, 0];
+        bytes.extend(units.to_le_bytes());
+        server.receive(client, &bytes).unwrap().unwrap();
+        let answer = server.take(client);
+        assert_eq!(answer[..2], [0, 16], "{units}");
+        let rest = sake_num::host_len(units).saturating_mul(4).saturating_sub(8);
+        let mut left = rest;
+        while left > 0 {
+            let part = left.min(1 << 20);
+            server.receive(client, &vec![0; part]).unwrap().unwrap();
+            left -= part;
+        }
+        assert!(server.take(client).is_empty());
+        server.receive(client, &request(FOCUS, 0, &[])).unwrap().unwrap();
+        assert_eq!(server.take(client).first(), Some(&1));
+    }
+}

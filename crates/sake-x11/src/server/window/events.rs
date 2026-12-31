@@ -53,6 +53,7 @@ pub(in crate::server) mod mask {
     pub(in crate::server) const DRAG: EventMask = EventMask(0x3F00);
     pub(in crate::server) const KEYMAP: EventMask = EventMask(1 << 14);
     pub(in crate::server) const EXPOSURE: EventMask = EventMask(1 << 15);
+    pub(in crate::server) const COLORMAP_CHANGE: EventMask = EventMask(1 << 23);
     pub(in crate::server) const VISIBILITY: EventMask = EventMask(1 << 16);
     pub(in crate::server) const STRUCTURE: EventMask = EventMask(1 << 17);
     pub(in crate::server) const RESIZE_REDIRECT: EventMask = EventMask(1 << 18);

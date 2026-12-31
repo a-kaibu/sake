@@ -53,6 +53,8 @@ struct End {
     gone: Vec<u8>,
     /// 相手が、届いた内容を読み残して閉じた (次の読みが一度だけ ECONNRESET)。
     reset: bool,
+    /// ホストが持つ端。ホストは届いた内容をすぐに読むので、持てる量の上限が無い。
+    hosted: bool,
 }
 
 impl End {
@@ -81,6 +83,16 @@ impl Pairs {
         let Ends { first, second } = ends;
         self.0.insert(first, End { peer: second, shut, ..End::default() });
         self.0.insert(second, End { peer: first, ..End::default() });
+    }
+
+    /// `id` をホストの持つ端にする。
+    ///
+    /// # 契約
+    /// - 拒む: 組が無ければ `Trouble::Broken`
+    /// - 後: 相手は、上限なしに送れる @test(sake-files hosted::tests::a_guest_sends_a_host_more_than_the_budget)
+    pub fn host(&mut self, id: u64) -> Answer<()> {
+        self.end_mut(id)?.hosted = true;
+        Ok(())
     }
 
     /// `id` の向きを閉じる。開いている相手は、入れ替えた向きが閉じる。
@@ -139,7 +151,7 @@ impl Pairs {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
         let added = data.chunks(CHUNK).fold(0usize, |sum, chunk| sum.saturating_add(charge(chunk.len())));
-        if other.charged().saturating_add(added) > BUDGET {
+        if !other.hosted && other.charged().saturating_add(added) > BUDGET {
             return Err(Trouble::Unmeasured);
         }
         for chunk in data.chunks(CHUNK) {

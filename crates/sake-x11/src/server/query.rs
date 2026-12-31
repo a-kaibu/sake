@@ -14,7 +14,8 @@ impl Server {
         let window = self.window(id)?;
         let kept = window.kept;
         // 1 は InputOutput、2 は InputOnly。InputOnly は色の表を持たない。
-        let (class, colormap) = if window.input_only { (2, 0) } else { (1, COLORMAP) };
+        let class = if window.input_only { 2 } else { 1 };
+        let colormap = window.colormap;
         // 0 は見せていない、1 は先祖が見せていない、2 は見えうる。
         let state = if !window.mapped { 0 } else if self.windows.viewable(id) { 2 } else { 1 };
         let redirect = u8::from(window.override_redirect);
@@ -30,7 +31,7 @@ impl Server {
                 .u32(kept.backing_planes)
                 .u32(kept.backing_pixel)
                 .u8(kept.save_under)
-                .u8(u8::from(colormap != 0))
+                .u8(u8::from(colormap == COLORMAP))
                 .u8(state)
                 .u8(redirect)
                 .u32(colormap)

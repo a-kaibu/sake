@@ -17,6 +17,8 @@ pub(super) struct Attributes {
     pub(super) events: Option<EventMask>,
     pub(super) do_not_propagate: Option<EventMask>,
     pub(super) override_redirect: Option<bool>,
+    /// 0 は親から写す。
+    pub(super) colormap: Option<u32>,
     /// 指定された属性のうち、残して返すもの。
     pub(super) kept: Vec<Keep>,
 }
@@ -95,7 +97,12 @@ pub(super) fn attributes(resources: &Resources, list: &[(u32, u32)], opcode: u8)
                 }
                 found.do_not_propagate = Some(EventMask(value));
             }
-            13 if value != 0 && value != COLORMAP => return Err(Fail::Error(Code::Colormap, value)),
+            13 => {
+                if value != 0 && value != COLORMAP && !resources.colormap(value) {
+                    return Err(Fail::Error(Code::Colormap, value));
+                }
+                found.colormap = Some(value);
+            }
             14 if value != 0 && !resources.cursor(value) => return Err(Fail::Error(Code::Cursor, value)),
             _ => {}
         }

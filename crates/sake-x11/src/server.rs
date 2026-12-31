@@ -5,10 +5,12 @@
 
 use sake_num::{Absent, OrAbsent as _};
 mod configure;
+mod colormap;
 mod crossing;
 mod focus;
 mod grab;
 mod draw;
+mod extension;
 mod fail;
 mod id;
 mod image;
@@ -88,6 +90,10 @@ struct Connection {
     held: bool,
     /// 掴まれている間に閉じた。放されたら後始末をする。
     leaving: bool,
+    /// BIG-REQUESTS を有効にした。
+    long_requests: bool,
+    /// 上限を超えた要求の、まだ届いていない捨てるバイト数。
+    discarding: usize,
 }
 
 /// X サーバー。
@@ -99,6 +105,7 @@ pub struct Server {
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    focus: focus::InputFocus,
     /// ポインタとキーボードの掴み。
     grabs: grab::Grabs,
     /// `GrabServer` でサーバーを掴んでいる接続。他の接続の要求は、放されるまで実行しない。
@@ -112,13 +119,13 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
     pub fn connect(&mut self) -> Option<Client> {
         let number = (1..=CLIENTS).find(|number| !self.clients.contains_key(&Client(*number)))?;
-        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false });
+        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0 });
         Some(Client(number))
     }
 
@@ -145,6 +152,9 @@ impl Server {
         self.release_grabs(client);
         self.clients.remove(&client);
         self.selections.drop_client(client);
+        for colormap in self.resources.colormaps(client) {
+            self.drop_colormap(colormap);
+        }
         self.resources.forget(client);
         self.windows.forget(client);
         for id in self.windows.made_by(client) {
@@ -212,17 +222,31 @@ impl Server {
                     }
                 },
                 Phase::Open(order) => {
+                    let skipped = connection.discarding.min(connection.pending.len());
+                    connection.pending.drain(..skipped);
+                    connection.discarding = connection.discarding.saturating_sub(skipped);
                     let Some(&[opcode, data, first, second]) = connection.pending.first_chunk::<4>() else { return Ok(Ok(())) };
                     let units = order.u16([first, second]);
-                    // (長さ 0 は BIG-REQUESTS の形。拡張を持たないので、長さの誤りにして 4 バイトだけ捨てる)
-                    let length = usize::from(units.max(1)).saturating_mul(4);
-                    if connection.pending.len() < length {
+                    // 長さ 0 は、拡張を有効にした接続では、次の 4 バイトが長さ。
+                    let long = units == 0 && connection.long_requests;
+                    let (units, header) = if long {
+                        let Some(&[_, _, _, _, a, b, c, d]) = connection.pending.first_chunk::<8>() else { return Ok(Ok(())) };
+                        (order.u32([a, b, c, d]), 8_usize)
+                    } else {
+                        (u32::from(units), 4)
+                    };
+                    // 長さがヘッダより短ければ長さの誤りにして、ヘッダだけ捨てる。
+                    let length = sake_num::host_len(units).saturating_mul(4).max(header);
+                    let whole = sake_num::host_len(units).saturating_mul(4) >= header && units <= extension::LONGEST;
+                    if whole && connection.pending.len() < length {
                         return Ok(Ok(()));
                     }
-                    let request: Vec<u8> = connection.pending.drain(..length).collect();
+                    let taken = length.min(connection.pending.len());
+                    let request: Vec<u8> = connection.pending.drain(..taken).collect();
+                    connection.discarding = length.saturating_sub(taken);
                     connection.sequence = connection.sequence.wrapping_add(1);
-                    let body = request.get(4..).absent(Absent::PastEnd, &[]);
-                    let done = if units == 0 { Err(Fail::Error(Code::Length, 0)) } else { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) };
+                    let body = request.get(header..).absent(Absent::PastEnd, &[]);
+                    let done = if whole { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) } else { Err(Fail::Error(Code::Length, 0)) };
                     match done {
                         Ok(()) => {}
                         Err(Fail::Error(code, value)) => self.error(client, code, value, opcode),

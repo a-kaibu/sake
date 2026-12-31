@@ -68,6 +68,8 @@ pub(super) enum Resource {
     Pixmap(Pixmap),
     /// カーソルは画面の木に出ないので、番号のほかに持つものは無い。
     Cursor,
+    /// 色の表。中身は見た目で決まるので、番号のほかに持つものは無い。
+    Colormap,
 }
 
 #[derive(Debug, Default)]
@@ -85,29 +87,38 @@ impl Resources {
     pub(super) fn font(&self, id: FontId) -> Option<Face> {
         match self.0.get(&id.0) {
             Some(Resource::Font(face)) => Some(*face),
-            Some(Resource::Context(_) | Resource::Pixmap(_) | Resource::Cursor) | None => None,
+            Some(Resource::Context(_) | Resource::Pixmap(_) | Resource::Cursor | Resource::Colormap) | None => None,
         }
     }
 
     pub(super) fn context(&self, id: ContextId) -> Option<&Context> {
         match self.0.get(&id.0) {
             Some(Resource::Context(context)) => Some(context),
-            Some(Resource::Font(_) | Resource::Pixmap(_) | Resource::Cursor) | None => None,
+            Some(Resource::Font(_) | Resource::Pixmap(_) | Resource::Cursor | Resource::Colormap) | None => None,
         }
     }
 
     pub(super) fn pixmap(&self, id: PixmapId) -> Option<&Pixmap> {
         match self.0.get(&id.0) {
             Some(Resource::Pixmap(pixmap)) => Some(pixmap),
-            Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor) | None => None,
+            Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor | Resource::Colormap) | None => None,
         }
     }
 
     pub(super) fn pixmap_mut(&mut self, id: PixmapId) -> Option<&mut Pixmap> {
         match self.0.get_mut(&id.0) {
             Some(Resource::Pixmap(pixmap)) => Some(pixmap),
-            Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor) | None => None,
+            Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor | Resource::Colormap) | None => None,
         }
+    }
+
+    pub(super) fn colormap(&self, id: u32) -> bool {
+        matches!(self.0.get(&id), Some(Resource::Colormap))
+    }
+
+    /// `client` の作った色の表の番号。
+    pub(super) fn colormaps(&self, client: Client) -> Vec<u32> {
+        self.0.iter().filter(|(id, resource)| owner(**id) == Some(client) && matches!(resource, Resource::Colormap)).map(|(id, _)| *id).collect()
     }
 
     pub(super) fn cursor(&self, id: u32) -> bool {
