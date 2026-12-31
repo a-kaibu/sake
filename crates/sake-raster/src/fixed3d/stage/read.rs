@@ -27,6 +27,12 @@ fn read_solid<V: Varied>(texture: &Texture<'_>, solid: &Solid<'_>, input: &V, st
     texture.sample_solid(solid, [u, v, f64::from(input.third(stage))], (|| input.footprint(stage), || input.around(stage)), sums)
 }
 
+/// 段 `stage` の座標の初めの二つを `by` だけ動かした向き。
+fn shifted<V: Varied>(input: &V, stage: usize, [du, dv]: [f64; 2]) -> [f32; 3] {
+    let [u, v] = input.coordinates(stage);
+    [narrow(u + du), narrow(v + dv), input.third(stage)]
+}
+
 /// 画素シェーダーの読み方 `place` の、段 `stage` のテクスチャ `texture` の標本。
 pub(super) fn placed<V: Varied>(texture: &Texture<'_>, input: &V, (stage, place): (usize, Place), sums: Sums) -> Rgba {
     let [u, v] = input.coordinates(stage);
@@ -36,9 +42,11 @@ pub(super) fn placed<V: Varied>(texture: &Texture<'_>, input: &V, (stage, place)
     match (&texture.body, place) {
         (Body::Volume(solid), Place::Own) => read_solid(texture, solid, input, stage, sums),
         (Body::Volume(solid), Place::Toward(direction)) => volume(solid, direction),
+        (Body::Volume(solid), Place::Moved(by)) => volume(solid, shifted(input, stage, by)),
         (Body::Cube(_), Place::Own) => cube(toward(input, stage)),
         (Body::Cube(_), Place::Toward(direction)) => cube(direction),
-        // 立方体を動かした座標や決めた座標で読む命令は、装置の側が拒む。
+        (Body::Cube(_), Place::Moved(by)) => cube(shifted(input, stage, by)),
+        // 立方体を決めた座標で読む命令は、装置の側が拒む。
         (_, Place::Own) => flat([u, v]),
         (_, Place::Moved([du, dv])) => flat([u + du, v + dv]),
         (_, Place::At(at)) => flat(at),
