@@ -81,11 +81,43 @@ static void one(DWORD form, DWORD vertex_colour) {
     }
 }
 
+struct shaded {
+    float at[3];
+    float normal[3];
+    DWORD specular;
+};
+
+/* 法線と鏡面の色だけの頂点。 */
+static void only_specular(void) {
+    struct shaded vertex = {{0.25f, -0.25f, 0.5f}, {0.0f, 0.0f, -1.0f}, 0};
+    static const DWORD COLOURS[3] = {0xff406080u, 0x80c04020u, 0};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        vertex.specular = COLOURS[i];
+        word("form", 0x92);
+        word("specular", vertex.specular);
+        shown(0x92, &vertex);
+        put("\r\n");
+    }
+}
+
+/* 出た色のアルファは、青の地との混ぜ具合で分かる。 */
+static void blended(void) {
+    DEVICE(set_render_state)(device, 19, 5);
+    DEVICE(set_render_state)(device, 20, 6);
+    DEVICE(set_render_state)(device, 27, 1);
+    one(0x52, 1);
+    one(0xd2, 1);
+    DEVICE(set_render_state)(device, 27, 0);
+}
+
 static void passes(const char *name) {
     put(name);
     put("\r\n");
     one(0x52, 1);
     one(0xd2, 1);
+    only_specular();
+    blended();
 }
 
 static void version_of(DWORD version) {
