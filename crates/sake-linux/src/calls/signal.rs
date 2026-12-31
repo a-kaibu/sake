@@ -43,6 +43,29 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_in(at, &mut bytes)? < len { Err(Errno::BadAddress.into()) } else { Ok(Some(bytes)) }
     }
 
+    /// ゲストの `at` の `len` バイト。`at` が 0 でも読もうとする。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられない番地なら EFAULT
+    /// - 後: `len` バイト @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<Vec<u8>, Failure>)]
+    pub(super) fn read_all(&mut self, at: u64, len: usize) -> Result<Vec<u8>, Failure> {
+        let mut bytes = vec![0; len];
+        if self.memory.copy_in(at, &mut bytes)? < len { Err(Errno::BadAddress.into()) } else { Ok(bytes) }
+    }
+
+    /// `bytes` をゲストの `at` へ書く。`at` が 0 でも書こうとする。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられない番地なら EFAULT
+    /// - 後: `at` に `bytes` がある @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
+    #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<(), Failure>)]
+    pub(super) fn write_all(&mut self, at: u64, bytes: &[u8]) -> Result<(), Failure> {
+        if self.memory.copy_out(at, bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(()) }
+    }
+
     /// 前の設定の並び `bytes` をゲストの `at` へ書く。`at` が 0 なら書かない。
     ///
     /// # 契約

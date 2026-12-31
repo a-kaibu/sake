@@ -1,3 +1,8 @@
+use sake_vector::blend;
+use sake_vector::figure::Outline;
+use sake_winapi::args::{ComObject, Hbitmap};
+use crate::lists::{List, Lists};
+use sake_vector::image::Pixel;
 use proptest::prelude::*;
 use sake_winapi::args::EnumNumber;
 use sake_ordered::BTreeMap;
@@ -48,7 +53,19 @@ impl Targets for World {
     }
 }
 
+impl Lists for World {
+    fn list(&mut self, _at: u32) -> Option<&mut List> {
+        None
+    }
+
+    fn unpin(&mut self, _at: u32) {}
+}
+
 impl Painting for World {
+    fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {
+        if brush == BRUSH.0 { Ok(blend::solid([Real::ONE; 4], Real::ONE)) } else { Err(D2d1Case::UnmeasuredList) }
+    }
+
     fn device_of(&self, at: u32) -> Option<u32> {
         (1..=5).contains(&at).then_some(if at == FOREIGN.0 { 11 } else { 10 })
     }
@@ -208,7 +225,7 @@ proptest! {
     }
 
     #[test]
-    fn bitmaps_and_images_queue_steps(begun in any::<bool>(), sampling in 0u32..3, composite in 0u32..2) {
+    fn bitmaps_and_images_queue_steps(begun in any::<bool>(), sampling in 0u32..7, composite in 0u32..2) {
         let shown = (TARGET, BRUSH, NONE, Real::ONE, EnumNumber(sampling), NONE);
         let drawn = begun && sampling <= 1;
         let (mut held, mut memory) = world(begun);
@@ -218,7 +235,8 @@ proptest! {
 
         let (mut held, mut memory) = world(begun);
         let asked = (TARGET, BRUSH, RECT, Real::ONE, EnumNumber(sampling), RECT, NONE);
-        prop_assert_eq!(draw_interpolated_bitmap(painter(&mut held, &mut memory), asked).is_ok(), sampling <= 1);
+        // 置く所と元の所が同じ大きさなので、多点の線形 (3) と知らない番号だけを断る。
+        prop_assert_eq!(draw_interpolated_bitmap(painter(&mut held, &mut memory), asked).is_ok(), sampling <= 2 || sampling == 4 || sampling == 5);
         let viewed = (TARGET, BRUSH, RECT, Real::ONE, EnumNumber(0), RECT, RECT);
         prop_assert!(draw_interpolated_bitmap(painter(&mut held, &mut memory), viewed).is_err());
 

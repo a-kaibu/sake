@@ -1,0 +1,319 @@
+label name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+text color Catalog color: System controlTextColor
+helvetica name Helvetica family Helvetica display Helvetica size 18
+unknown nil
+same 1 target nil action changeFont:
+before nil
+panel 0
+after name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+multiple 0
+convert name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+panel 1 class NSFontPanel title Fonts visible 1
+send 0
+contents
+  NSSplitView
+    _NSSplitViewItemViewWrapper
+      NSView
+        NSSplitView
+          _NSSplitViewItemViewWrapper
+            NSView
+              NSScrollView
+                _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                NSClipView
+                  _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD518FontPanelTableView string 
+                NSScrollPocket
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask hidden
+                    NSView
+                      NSView
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur hidden
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView
+                  NSHardPocketView
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment hidden
+                    NSView
+                      NSView
+                        _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                        _NSScrollViewContentBackgroundView
+                      NSView
+                        NSView
+                        NSView
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView
+                  NSView hidden
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView
+                NSScroller string 
+              NSTextField string Please select a font.
+                _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+    NSSplitDividerView
+    NSTitlebarBackgroundView
+    _NSSplitViewItemViewWrapper
+      NSTitlebarBackgroundView
+      NSBlurryAlleywayView
+        _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+      NSContainerConcentricGlassEffectView
+        _TtCE6AppKitCSo17NSGlassEffectViewP33_92F0BB6107B916AA04C9A991F505A16417ContentHolderView
+          NSView
+            NSView
+              NSScrollView
+                _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                NSClipView
+                  _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD520FontPanelOutlineView string 
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510HeaderCell
+                        NSTextField string A
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                      NSButton title  hidden
+                        NSButtonImageView
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Academy Engraved LET
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string American Typewriter
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Andale Mono
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Apple Chancery
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Arial
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Arial Black
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                    NSTableRowView
+                      _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD510FamilyCell
+                        NSView
+                          NSTextField string Aa
+                            _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                        NSTextField string Arial Narrow
+                          _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel
+                NSScrollPocket
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask hidden
+                    NSView
+                      NSView hidden
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur hidden
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView
+                  NSHardPocketView
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                  _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment hidden
+                    NSView
+                      NSView
+                        _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView
+                        _NSScrollViewContentBackgroundView
+                      NSView
+                        NSView
+                        NSView
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView
+                  NSView hidden
+                    _TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView
+                NSScroller string 
+        _TtGC6AppKit18_NSCoreHostingViewVES_CSo17NSGlassEffectViewP13$7ff80d9273388RootView_
+    _NSSplitViewCollapsedInteractionsView
+    _NSSplitViewCollapsedInteractionsView
+families rows 82 selected -1: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+table rows 0 selected -1:
+arial row 5
+picked family
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+table rows 0 selected -1:
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family action updateSelectedFamilyName target _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD522FamiliesViewController delegate _TtC6AppKitP33_3E10BF4A3CE530F1247E8FB13C5F4FD522FamiliesViewController
+changeFont NSFontManager
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted inside name ArialMT family Arial display Arial size 13
+converted other name ArialMT family Arial display Arial size 13
+sent 1
+converted name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+table rows 4 selected 0: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+after family name ArialMT family Arial display Arial size 13
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+courier row 29
+changeFont NSFontManager
+selected name ArialMT family Arial display Arial size 13
+converted inside name CourierNewPSMT family Courier New display Courier New size 13
+converted other name CourierNewPSMT family Courier New display Courier New size 13
+after courier name CourierNewPSMT family Courier New display Courier New size 13
+face
+face action updateSelectedFontName
+changeFont NSFontManager
+selected name CourierNewPSMT family Courier New display Courier New size 13
+converted inside name CourierNewPS-BoldMT family Courier New display Courier New Bold size 13
+converted other name CourierNewPS-BoldMT family Courier New display Courier New Bold size 13
+after face name CourierNewPS-BoldMT family Courier New display Courier New Bold size 13
+families rows 82 selected 29: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family Arial row 5
+changeFont NSFontManager
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted inside name ArialMT family Arial display Arial size 13
+converted other name ArialMT family Arial display Arial size 13
+picked name ArialMT family Arial display Arial size 13
+faces rows 4 selected 0: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+changeFont NSFontManager
+selected name ArialMT family Arial display Arial size 13
+converted inside name ArialMT family Arial display Arial size 13
+converted other name ArialMT family Arial display Arial size 13
+face 0 is name ArialMT family Arial display Arial size 13
+changeFont NSFontManager
+selected name ArialMT family Arial display Arial size 13
+converted inside name Arial-ItalicMT family Arial display Arial Italic size 13
+converted other name Arial-ItalicMT family Arial display Arial Italic size 13
+face 1 is name Arial-ItalicMT family Arial display Arial Italic size 13
+changeFont NSFontManager
+selected name Arial-ItalicMT family Arial display Arial Italic size 13
+converted inside name Arial-BoldMT family Arial display Arial Bold size 13
+converted other name Arial-BoldMT family Arial display Arial Bold size 13
+face 2 is name Arial-BoldMT family Arial display Arial Bold size 13
+changeFont NSFontManager
+selected name Arial-BoldMT family Arial display Arial Bold size 13
+converted inside name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+converted other name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+face 3 is name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family Courier row -1
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family Helvetica row 41
+changeFont NSFontManager
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted inside name Helvetica family Helvetica display Helvetica size 13
+converted other name Helvetica family Helvetica display Helvetica size 13
+picked name Helvetica family Helvetica display Helvetica size 13
+faces rows 6 selected 0: 0 [Regular] [0] 1 [Oblique] [0] 2 [Light] [0] 3 [Light Oblique] [0] 4 [Bold] [0] 5 [Bold Oblique] [0]
+changeFont NSFontManager
+selected name Helvetica family Helvetica display Helvetica size 13
+converted inside name Helvetica family Helvetica display Helvetica size 13
+converted other name Helvetica family Helvetica display Helvetica size 13
+face 0 is name Helvetica family Helvetica display Helvetica size 13
+changeFont NSFontManager
+selected name Helvetica family Helvetica display Helvetica size 13
+converted inside name Helvetica-Oblique family Helvetica display Helvetica Oblique size 13
+converted other name Helvetica-Oblique family Helvetica display Helvetica Oblique size 13
+face 1 is name Helvetica-Oblique family Helvetica display Helvetica Oblique size 13
+changeFont NSFontManager
+selected name Helvetica-Oblique family Helvetica display Helvetica Oblique size 13
+converted inside name Helvetica-Light family Helvetica display Helvetica Light size 13
+converted other name Helvetica-Light family Helvetica display Helvetica Light size 13
+face 2 is name Helvetica-Light family Helvetica display Helvetica Light size 13
+changeFont NSFontManager
+selected name Helvetica-Light family Helvetica display Helvetica Light size 13
+converted inside name Helvetica-LightOblique family Helvetica display Helvetica Light Oblique size 13
+converted other name Helvetica-LightOblique family Helvetica display Helvetica Light Oblique size 13
+face 3 is name Helvetica-LightOblique family Helvetica display Helvetica Light Oblique size 13
+changeFont NSFontManager
+selected name Helvetica-LightOblique family Helvetica display Helvetica Light Oblique size 13
+converted inside name Helvetica-Bold family Helvetica display Helvetica Bold size 13
+converted other name Helvetica-Bold family Helvetica display Helvetica Bold size 13
+face 4 is name Helvetica-Bold family Helvetica display Helvetica Bold size 13
+changeFont NSFontManager
+selected name Helvetica-Bold family Helvetica display Helvetica Bold size 13
+converted inside name Helvetica-BoldOblique family Helvetica display Helvetica Bold Oblique size 13
+converted other name Helvetica-BoldOblique family Helvetica display Helvetica Bold Oblique size 13
+face 5 is name Helvetica-BoldOblique family Helvetica display Helvetica Bold Oblique size 13
+families rows 82 selected 41: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family Menlo row 52
+changeFont NSFontManager
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted inside name Menlo-Regular family Menlo display Menlo Regular size 13
+converted other name Menlo-Regular family Menlo display Menlo Regular size 13
+picked name Menlo-Regular family Menlo display Menlo Regular size 13
+faces rows 4 selected 0: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+changeFont NSFontManager
+selected name Menlo-Regular family Menlo display Menlo Regular size 13
+converted inside name Menlo-Regular family Menlo display Menlo Regular size 13
+converted other name Menlo-Regular family Menlo display Menlo Regular size 13
+face 0 is name Menlo-Regular family Menlo display Menlo Regular size 13
+changeFont NSFontManager
+selected name Menlo-Regular family Menlo display Menlo Regular size 13
+converted inside name Menlo-Italic family Menlo display Menlo Italic size 13
+converted other name Menlo-Italic family Menlo display Menlo Italic size 13
+face 1 is name Menlo-Italic family Menlo display Menlo Italic size 13
+changeFont NSFontManager
+selected name Menlo-Italic family Menlo display Menlo Italic size 13
+converted inside name Menlo-Bold family Menlo display Menlo Bold size 13
+converted other name Menlo-Bold family Menlo display Menlo Bold size 13
+face 2 is name Menlo-Bold family Menlo display Menlo Bold size 13
+changeFont NSFontManager
+selected name Menlo-Bold family Menlo display Menlo Bold size 13
+converted inside name Menlo-BoldItalic family Menlo display Menlo Bold Italic size 13
+converted other name Menlo-BoldItalic family Menlo display Menlo Bold Italic size 13
+face 3 is name Menlo-BoldItalic family Menlo display Menlo Bold Italic size 13
+families rows 82 selected 52: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+family Times New Roman row 75
+changeFont NSFontManager
+selected name .AppleSystemUIFont family .AppleSystemUIFont display System Font Regular size 13
+converted inside name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+converted other name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+picked name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+faces rows 4 selected 0: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+changeFont NSFontManager
+selected name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+converted inside name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+converted other name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+face 0 is name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+changeFont NSFontManager
+selected name TimesNewRomanPSMT family Times New Roman display Times New Roman size 13
+converted inside name TimesNewRomanPS-ItalicMT family Times New Roman display Times New Roman Italic size 13
+converted other name TimesNewRomanPS-ItalicMT family Times New Roman display Times New Roman Italic size 13
+face 1 is name TimesNewRomanPS-ItalicMT family Times New Roman display Times New Roman Italic size 13
+changeFont NSFontManager
+selected name TimesNewRomanPS-ItalicMT family Times New Roman display Times New Roman Italic size 13
+converted inside name TimesNewRomanPS-BoldMT family Times New Roman display Times New Roman Bold size 13
+converted other name TimesNewRomanPS-BoldMT family Times New Roman display Times New Roman Bold size 13
+face 2 is name TimesNewRomanPS-BoldMT family Times New Roman display Times New Roman Bold size 13
+changeFont NSFontManager
+selected name TimesNewRomanPS-BoldMT family Times New Roman display Times New Roman Bold size 13
+converted inside name TimesNewRomanPS-BoldItalicMT family Times New Roman display Times New Roman Bold Italic size 13
+converted other name TimesNewRomanPS-BoldItalicMT family Times New Roman display Times New Roman Bold Italic size 13
+face 3 is name TimesNewRomanPS-BoldItalicMT family Times New Roman display Times New Roman Bold Italic size 13
+bold then another family
+families rows 82 selected 75: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+changeFont NSFontManager
+selected name TimesNewRomanPS-BoldItalicMT family Times New Roman display Times New Roman Bold Italic size 13
+converted inside name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+converted other name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+changeFont NSFontManager
+selected name Arial-BoldItalicMT family Arial display Arial Bold Italic size 13
+converted inside name Arial-BoldMT family Arial display Arial Bold size 13
+converted other name Arial-BoldMT family Arial display Arial Bold size 13
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+changeFont NSFontManager
+selected name Arial-BoldMT family Arial display Arial Bold size 13
+converted inside name Menlo-Bold family Menlo display Menlo Bold size 13
+converted other name Menlo-Bold family Menlo display Menlo Bold size 13
+then name Menlo-Bold family Menlo display Menlo Bold size 13
+faces rows 4 selected 2: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+set a listed font
+family row 5 face row 1
+faces rows 4 selected 1: 0 [Regular] [0] 1 [Italic] [0] 2 [Bold] [0] 3 [Bold Italic] [0]
+families rows 82 selected 5: 0 [A] 1 [Aa] [Academy Engraved LET] 2 [Aa] [American Typewriter] 3 [Aa] [Andale Mono] 4 [Aa] [Apple Chancery] 5 [Aa] [Arial] 6 [Aa] [Arial Black] 7 [Aa] [Arial Narrow] 8 [Aa] [Arial Rounded MT Bold] 9 [Aa] [Arial Unicode MS] 10 [Aa] [Avenir] 11 [Aa] [Avenir Next]
+changeFont NSFontManager
+selected name Arial-ItalicMT family Arial display Arial Italic size 18
+converted inside name Menlo-Italic family Menlo display Menlo Italic size 18
+converted other name Menlo-Italic family Menlo display Menlo Italic size 18
+then name Menlo-Italic family Menlo display Menlo Italic size 18
+set name Helvetica family Helvetica display Helvetica size 18

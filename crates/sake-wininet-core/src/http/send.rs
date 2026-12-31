@@ -17,6 +17,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::strings::{Kind, put};
 use super::transfer::{Exchanges, Goal, Line, Pumped};
+use crate::auth::Vault;
 use crate::cookie::Jar;
 use request::Verdict;
 use super::{Entry, FALSE, Hinternet, Node, TRUE, Wire, case, done, refuse};
@@ -45,6 +46,8 @@ pub struct Sending<'a> {
     pub line: Line<'a>,
     /// Cookie の保管庫。
     pub jar: &'a mut Jar,
+    /// 認証の覚え。
+    pub vault: &'a mut Vault,
     /// 今 (FILETIME)。
     pub wall: u64,
 }
@@ -57,6 +60,7 @@ impl Sending<'_> {
             exchanges: self.exchanges,
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
             jar: self.jar,
+            vault: self.vault,
             wall: self.wall,
         }
     }
@@ -82,11 +86,36 @@ pub struct Sent {
     request: u32,
     /// たどった回数。
     hops: u32,
-    /// 今の返事の本文を読み切っている。
-    draining: bool,
-    /// 読み切ったら失敗で返すエラー。
-    failure: Option<WinError>,
+    /// 利用者と合言葉を付けて送り直した回数。
+    answers: u32,
+    /// 返事の本文を読み切った後にすること (返事の見出しを待つ間は `None`)。
+    after: Option<After>,
+    /// 送り直すときに読み直す本文の番地。
+    body: Va,
+    /// 本文の長さ。
+    length: u32,
 }
+
+impl Sent {
+    /// 送り始めた要求の続き。
+    const fn first(request: u32, body: Va, length: u32) -> Self {
+        Self { request, hops: 0, answers: 0, after: None, body, length }
+    }
+}
+
+/// 返事の本文を読み切った後にすること。
+#[derive(Clone, Copy, Debug, Save)]
+enum After {
+    /// 移った先へ送る。
+    Follow,
+    /// 利用者と合言葉を付けて同じ要求を送る。
+    Answer,
+    /// 失敗で返す。
+    Fail(WinError),
+}
+
+/// 一回の呼び出しで認証に答える回数の上限。これより多く問い直す相手は測っていない。
+const MOST_ANSWERS: u32 = 8;
 
 impl Operation for SendRequestA {
     type Args = (Hinternet, Va, Number, Va, Number);
@@ -95,31 +124,39 @@ impl Operation for SendRequestA {
     type Next = Sent;
 
     fn start(mut state: Sending<'_>, args: Self::Args) -> Result<Step<NetAsk, Sent>, Halt> {
-        let request = args.0.0;
+        let (request, _, _, body, length) = args;
         if let Some(error) = request::begin(&mut state, args, Kind::Ansi)? {
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
-        Self::resume(state, Sent { request, hops: 0, draining: false, failure: None }, ())
+        Self::resume(state, Sent::first(request.0, body, length.0), ())
     }
 
     fn resume(mut state: Sending<'_>, mut next: Sent, (): ()) -> Result<Step<NetAsk, Sent>, Halt> {
         loop {
-            let goal = if next.draining { Goal::Body(usize::MAX) } else { Goal::Head };
+            let goal = if next.after.is_some() { Goal::Body(usize::MAX) } else { Goal::Head };
             match driven(&mut state, next.request, goal, next)? {
                 Err(step) => return Ok(step),
                 Ok(Pumped::Failed(error)) => return Ok(Step::Done(Answer::fail(error, FALSE))),
-                Ok(_) if next.draining => {
-                    if let Some(error) = next.failure {
+                Ok(_) => match next.after {
+                    Some(After::Fail(error)) => {
                         state.exchanges.drop_flight(&mut state.line, next.request);
                         return Ok(Step::Done(Answer::fail(error, FALSE)));
                     }
-                    request::follow(&mut state, next.request)?;
-                    next = Sent { draining: false, ..next };
-                }
-                Ok(_) => match request::received(&mut state, next.request, next.hops)? {
-                    Verdict::Respond => return Ok(Step::Done(done())),
-                    Verdict::Follow => next = Sent { hops: next.hops.saturating_add(1), draining: true, ..next },
-                    Verdict::Fail(error) => next = Sent { draining: true, failure: Some(error), ..next },
+                    Some(After::Follow) => {
+                        request::follow(&mut state, next.request)?;
+                        next = Sent { after: None, ..next };
+                    }
+                    Some(After::Answer) => {
+                        request::again(&mut state, next.request, next.body, next.length)?;
+                        next = Sent { after: None, ..next };
+                    }
+                    None => match request::received(&mut state, next.request, next.hops, next.answers == 0)? {
+                        Verdict::Respond => return Ok(Step::Done(done())),
+                        Verdict::Follow => next = Sent { hops: next.hops.saturating_add(1), after: Some(After::Follow), ..next },
+                        Verdict::Fail(error) => next = Sent { after: Some(After::Fail(error)), ..next },
+                        Verdict::Answer if next.answers >= MOST_ANSWERS => return Err(case(WininetCase::Authentication)),
+                        Verdict::Answer => next = Sent { answers: next.answers.saturating_add(1), after: Some(After::Answer), ..next },
+                    },
                 },
             }
         }

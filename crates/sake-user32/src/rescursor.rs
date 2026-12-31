@@ -13,10 +13,9 @@
 //! 測った像は 32x32 の白黒か 256 色 (guest/cursor8.golden、資源は guest/cursor8.rc) の一つだけの組 (BITMAPINFOHEADER、色の表、
 //! 像の面、AND の面)。カーソルの形は CreateCursor と同じ形 (上から下への行、2 バイトの境) で覚える。
 
-use sake_user32_core::classes::MenuName;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
-use sake_kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
+use sake_kernel32::resname::{Hash, key_of, one_language, wide_key_of};
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use sake_gdi32::surface::Depth;
@@ -25,11 +24,10 @@ use sake_user32_core::le::word;
 use sake::end::End;
 use sake::guest::Va;
 use sake::pe::{Data, Key};
-use sake::win::api::{At, unsupported};
+use sake::win::api::unsupported;
 use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
 use sake::win::{Core, Env, Reply};
-use kome::ProcessId;
 use super::{Encoding, User};
 
 /// RT_CURSOR。
@@ -40,31 +38,6 @@ const RT_GROUP_CURSOR: u16 = 12;
 const RT_GROUP_ICON: u16 = 14;
 /// RT_CURSOR の内容の初めの熱点の大きさ。
 const HOTSPOT: usize = 4;
-
-/// クラスのメニューの名前を読む。
-///
-/// # 契約
-/// - 拒む: 256 バイトを超える名前、"#" で始まる ASCII の名前なら `End`
-/// - 後: HIWORD が 0 なら番号の鍵、ASCII の名前は大文字にした名前の鍵、他は名前のバイト。読めなければ access violation の答え @test(sake::guests classmenu::the_default_host_matches_windows) @test(sake::guests classnomenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<MenuName, Reply>, End>)]
-pub(crate) fn menu_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<MenuName, Reply>, End> {
-    Ok(Ok(match super::api::guest_name(process, env, at, api, name)? {
-        Ok(Ok(text)) if text.is_ascii() => MenuName::Key(ascii_key(api, &text, Hash::Refuse)?),
-        Ok(Ok(text)) => MenuName::NonAscii(text),
-        Ok(Err(id)) => MenuName::Key(Key::Id(id)),
-        Err(reply) => return Ok(Err(reply)),
-    }))
-}
-
-/// W 版で登録するクラスのメニューの名前を読む。
-///
-/// # 契約
-/// - 拒む: [`wide_key_of`] の拒む名前 ("#" で始まる名前も) なら `End`
-/// - 後: HIWORD が 0 なら番号の鍵、他は大文字にした名前の鍵。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<MenuName, Reply>, End>)]
-pub(crate) fn wide_menu_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<MenuName, Reply>, End> {
-    Ok(wide_key_of(process, env, at, api, name, Hash::Refuse)?.map(MenuName::Key))
-}
 
 /// 文脈のスレッドから読む、文字種 `encoding` の資源の名前 ([`key_of`]・[`wide_key_of`]。`#` で始まる名前は断る)。
 ///

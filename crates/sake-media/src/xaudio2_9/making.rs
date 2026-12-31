@@ -2,20 +2,23 @@
 
 mod mastering;
 pub(super) use self::mastering::{create_mastering_voice, create_mastering_voice_legacy, mastered};
-use super::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
+pub(super) use sake_xaudio2_core::voice::{NO_PITCH, NO_SRC, USE_FILTER};
+use sake_xaudio2_core::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
-use sake::guest::{Item, Va};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, guid, with_data1};
-use sake_xaudio2_core::engine::{Sender, SendsError, Target};
+use sake_xaudio2_core::engine::Sender;
 use sake_xaudio2_core::adpcm::Adpcm;
 use sake_xaudio2_core::format::{Compression, EXTENSIBLE, Format, Speakers, Verdict, Wave, Wide};
 use sake_xaudio2_core::units::{Channels, Rate, Ratio};
-use sake_xaudio2_core::voice::{Kind, Listener, Send, SendFiltering, Source, Voice, VoiceId};
+use sake_xaudio2_core::voice::{Kind, Listener, Send, Source, Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
+use sake::win::step::Guest;
+use sake_xaudio2_core::control::routing::sends_at;
 use super::chain::{self, After};
 use super::effects;
 use sake_xaudio2_core::effects::Leaving;
@@ -23,14 +26,6 @@ use super::state::{Generation, Xaudio2, caller, owner, time};
 use super::{REFUSED, S_OK, vtables};
 use sake_xaudio2_core::engine::Caller;
 
-/// XAUDIO2_VOICE_NOPITCH。
-pub(super) const NO_PITCH: u32 = 2;
-/// XAUDIO2_VOICE_NOSRC。
-pub(super) const NO_SRC: u32 = 4;
-/// XAUDIO2_VOICE_USEFILTER。
-pub(super) const USE_FILTER: u32 = 8;
-/// XAUDIO2_SEND_USEFILTER。
-const SEND_USE_FILTER: u32 = 0x80;
 /// 混ぜる声の、説明の無い旗。
 const SUBMIX_MORE: u32 = 0x400;
 /// 主の声の、音の種類 (AUDIO_STREAM_CATEGORY) の数。
@@ -108,38 +103,15 @@ fn tag_of(subtype: [u8; 16]) -> Option<u16> {
     (subtype == with_data1(guid(0x00000000_0000_0010_8000_00AA00389B71), u32::from(tag))).then_some(tag)
 }
 
-/// 送り先の列 `list` を読んで確かめる。NULL なら主の声だけ。受けない列は XAUDIO2_E_INVALID_CALL の答え。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, &str, Va, u32, Sender) -> Result<Result<Vec<Send>, Reply>, End>)]
-pub(super) fn sends_at(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: Va, engine: u32, sender: Sender) -> Result<Result<Vec<Send>, Reply>, End> {
-    let refused = Ok(Err(Reply::Return(REFUSED)));
-    let mut targets = Vec::new();
-    if list.get() != 0 {
-        let [count, first] = match ctx.read_or_raise::<[u32; 2]>(list)? {
-            Ok(words) => words,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        // 同じ声へは二度送れないので、声の数より多い列は受けない。
-        let voices = ctx.dll().instance(engine)?.engine.count();
-        if !usize::try_from(count).is_ok_and(|count| count <= voices) {
-            return refused;
-        }
-        for index in 0..count {
-            let [flags, to] = match ctx.read_or_raise::<[u32; 2]>(Va::new(first).item(Item { index, size: 8 }))? {
-                Ok(words) => words,
-                Err(reply) => return Ok(Err(reply)),
-            };
-            if flags & !SEND_USE_FILTER != 0 {
-                return refused;
-            }
-            let filtering = if flags == 0 { SendFiltering::Without } else { SendFiltering::With };
-            targets.push(Target { to: VoiceId(to), filtering });
-        }
-    }
-    let asked = (list.get() != 0).then_some(targets.as_slice());
-    match ctx.dll().instance(engine)?.engine.sends(sender, asked) {
+/// 送り先の列 `list` を読んで確かめる ([`sends_at`])。読めない番地は例外の答え。
+fn sends_of(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: Va, engine: u32, sender: Sender) -> Result<Result<Option<Vec<Send>>, Reply>, End> {
+    let process = ctx.process();
+    let at = ctx.at();
+    let (audio, _, env) = ctx.parts();
+    let held = audio.instance(engine)?;
+    match sends_at(&mut Guest::new(env, process), &held.engine, list, sender) {
         Ok(sends) => Ok(Ok(sends)),
-        Err(SendsError::Refused) => refused,
-        Err(SendsError::NotVoice) => Err(unsupported(api, Xaudio2Case::NotVoice)),
+        Err(halt) => sake::win::step::halted(api, at, halt).map(Err),
     }
 }
 
@@ -181,8 +153,9 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
         Verdict::Compressed(Compression::Wma) => return Err(unsupported(API, Xaudio2Case::WmaSource)),
     };
     let sender = Sender { stage: None, channels: format.channels(), speakers: format.speakers(), fixed: (flags & NO_SRC != 0).then_some(format.rate()) };
-    let sends = match sends_at(ctx, API, list, engine, sender)? {
-        Ok(sends) => sends,
+    let sends = match sends_of(ctx, API, list, engine, sender)? {
+        Ok(Some(sends)) => sends,
+        Ok(None) => return Ok(Reply::Return(REFUSED)),
         Err(reply) => return Ok(reply),
     };
     let listener = (callback != 0).then_some(Listener(callback));
@@ -204,8 +177,9 @@ pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     if flags & SUBMIX_MORE != 0 {
         return Err(unsupported(API, Xaudio2Case::SubmixFlag));
     }
-    let sends = match sends_at(ctx, API, list, engine, Sender { stage: Some(stage), channels, speakers: Speakers::Usual, fixed: None })? {
-        Ok(sends) => sends,
+    let sends = match sends_of(ctx, API, list, engine, Sender { stage: Some(stage), channels, speakers: Speakers::Usual, fixed: None })? {
+        Ok(Some(sends)) => sends,
+        Ok(None) => return Ok(Reply::Return(REFUSED)),
         Err(reply) => return Ok(reply),
     };
     let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);

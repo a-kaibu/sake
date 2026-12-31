@@ -70,6 +70,15 @@ pub enum Life {
     Ended(Exit),
 }
 
+/// プロセスの制御端末。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Terminal {
+    /// 装置の番号。
+    pub device: u32,
+    /// 前面のプロセスグループ。
+    pub foreground: u32,
+}
+
 /// 一行にするプロセスの様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Status<'a> {
@@ -85,6 +94,8 @@ pub struct Status<'a> {
     pub group: u32,
     /// セッション。
     pub session: u32,
+    /// 制御端末。
+    pub terminal: Option<Terminal>,
     /// 写されてから、実行するファイルを入れ替えたか。
     pub executed: bool,
     /// 自分と受け取った子の、ページを置いて続けた失敗の数。
@@ -107,7 +118,7 @@ pub struct Status<'a> {
     pub threads: u64,
 }
 
-/// `status` の一行 (改行まで)。欄は 52 で、端末は無い。
+/// `status` の一行 (改行まで)。欄は 52。
 ///
 /// # 契約
 /// - 後: Linux の欄の並び。名前はそのまま括弧に入れる @test(processes_behave_like_linux) @test(sake-linux-core stat::tests::a_line_has_every_field)
@@ -138,7 +149,11 @@ pub fn line(status: &Status<'_>) -> Vec<u8> {
         out.extend_from_slice(format!(" {field}").as_bytes());
     }
     // (tty_nr と tpgid)
-    out.extend_from_slice(b" 0 -1");
+    let terminal = match status.terminal {
+        Some(Terminal { device, foreground }) => format!(" {device} {foreground}"),
+        None => " 0 -1".to_owned(),
+    };
+    out.extend_from_slice(terminal.as_bytes());
     let counts = [flags, faults, children_faults, 0, 0, ticks, 0, children_ticks, 0];
     for field in counts {
         out.extend_from_slice(format!(" {field}").as_bytes());

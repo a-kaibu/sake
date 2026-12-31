@@ -35,7 +35,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let solid = match thing(ctx.dll(), API, run.brush)?.1 {
         Thing::Solid(solid) => Some(*solid),
         Thing::Linear(_) | Thing::Radial(_) => None,
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => return Err(unmeasured()),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => return Err(unmeasured()),
     };
     let held = target(ctx.dll(), API, run.target)?;
     // レイヤーの中の字は、透けを持つ面の滑らかさが分かっていない。

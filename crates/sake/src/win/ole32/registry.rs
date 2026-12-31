@@ -2,12 +2,10 @@
 
 use sake_ole32_core::activate::Aggregation;
 use sake_ole32_core::guid::Clsid;
-use sake_ole32_core::registry::{self, Catalog, Registry};
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::word::Word;
+use sake_ole32_core::registry::{Catalog, Registry};
+use sake_winapi::guest::Guest;
 
 use super::Ole32;
-use super::flow::Streams;
 use crate::win::ctx::Ctx;
 use crate::win::leaf::Shelf;
 
@@ -17,16 +15,10 @@ impl Catalog for Shelf {
     }
 }
 
-impl registry::Streams for Streams {
-    fn owns(&self, stream: Va) -> bool {
-        self.views.counted_value(stream.get()).is_some()
-    }
-}
-
 /// 呼んだスレッドから見える ole32 の状態。
 pub fn registry<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Registry<'a> {
     let (process, thread) = (ctx.process(), ctx.thread());
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (win, env) = ctx.whole();
     let ole32 = &mut win.own.ole32;
     Registry {

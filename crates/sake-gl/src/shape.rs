@@ -21,6 +21,7 @@ pub mod thread;
 #[cfg(test)]
 mod tests;
 
+use crate::framebuffer::Way;
 use sake_save::Save;
 use crate::texture::cloth::Cloth;
 use std::borrow::Cow;
@@ -99,9 +100,10 @@ impl Context {
     /// 形を状態 `groups` で描いて、今の色を落ち着かせる。命令を持たないプログラムを使うときは何も描かない。
     fn painted(&mut self, shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         if self.program == 0 {
-            let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
+            let cloths = Context::woven(self.format, &self.groups, &self.textures, shared, self.framebuffers.current(Way::Draw).is_some());
             let vertices = Context::moved(&cloths, vertices);
-            Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
+            let offscreen = self.framebuffers.current(Way::Draw).is_some();
+            Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).onto(offscreen).draw(primitive, &vertices);
         } else if let Some((built, values)) = shared.shaders.built(self.program) {
             self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }

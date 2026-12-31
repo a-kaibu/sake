@@ -19,7 +19,7 @@ pub(super) fn cover_with(state: &mut State<'_>, canvas: &Canvas, brush: &Brush, 
         Reach::TooLarge | Reach::Outside => Ink::Void,
     };
     // 道のグラデーションの筆は、世界の変換の無い形を測った。
-    if matches!(ink, Ink::Radial(_)) && !held.placing().is_identity() {
+    if matches!(ink, Ink::Radial(_) | Ink::Gouraud(_)) && !held.placing().is_identity() {
         return Err(Halt::Refused(GdiplusCase::PathGradientFill.into()));
     }
     cover_ink(state, canvas, &ink, reach)

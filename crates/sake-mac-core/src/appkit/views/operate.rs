@@ -108,6 +108,9 @@ impl Screen {
         if let Some(pressed) = self.press_list(serial) {
             return pressed;
         }
+        if let Some(pressed) = self.press_chooser(serial) {
+            return pressed;
+        }
         if let Some((tabs, index)) = self.heading(serial) {
             if self.behind_sheet(tabs) {
                 return Err(Refused::BehindSheet);

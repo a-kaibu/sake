@@ -506,7 +506,7 @@ process_globals = []
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-win16"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -517,7 +517,7 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-font", "sake-gdi32", "sake-gdi32-core", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32", "sake-kernel32-core", "sake-num", "sake-ole32", "sake-ordered", "sake-raster", "sake-save", "sake-tablegen", "sake-user32", "sake-vector", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-font", "sake-gdi32", "sake-gdi32-core", "sake-gdiplus-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32", "sake-kernel32-core", "sake-num", "sake-ole32", "sake-ordered", "sake-raster", "sake-save", "sake-shlwapi", "sake-tablegen", "sake-user32", "sake-vector", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1509,7 +1509,7 @@ process_globals = []
 
 [component.sake-wininet-core]
 about = "wininet の URL の分解と HTTP の送受信の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["flux-rs", "kome", "psl", "sake-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "md-5", "psl", "sake-core", "sake-crypt32-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1583,7 +1583,7 @@ process_globals = []
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered", "sake-core", "sake-winapi", "sake-host", "kome"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered", "sake-core", "sake-winapi", "sake-host", "sake-vector", "kome"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

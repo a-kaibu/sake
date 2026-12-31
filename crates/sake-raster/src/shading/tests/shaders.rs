@@ -1,6 +1,7 @@
 //! シェーダーの語の読み方と、並びの実行の試験。
 
 use super::*;
+use crate::shading::program::{Binary, Lod, Place, Read, Sample, Step, Unary, Value, Write, PARTS};
 use crate::shading::run::Lane;
 
 /// 語を読んだシェーダーの宣言と、受けない語。
@@ -84,7 +85,7 @@ fn a_shader_runs_every_lane() {
 /// 2×1 と 1×1 の二段の、赤が 0・200 と 100 のテクスチャ。
 fn ramp() -> (Texture, Vec<u8>) {
     let bytes = vec![0, 0, 0, 255, 200, 0, 0, 255, 100, 0, 0, 255];
-    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), levels: vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }] }, bytes)
+    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }]], truncates: false }, bytes)
 }
 
 /// 座標 `u` と段 `lod` の標本の赤。
@@ -129,7 +130,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let [near, far] = alphas;
         let bytes = [near, first.to_vec(), far, second.to_vec()].concat();
         let level = Slab { offset: 0, row: bytes.len() / 2, width: 4, height: 8 };
-        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), levels: vec![level] };
+        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), layers: vec![vec![level]], truncates: false };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
             let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None);
@@ -182,5 +183,56 @@ proptest! {
         let (low, high) = (offset & 31, (offset & 31).saturating_add(width & 31));
         let bits = (0..32_u32).filter(|at| (low..high).contains(at)).fold(0_u32, |made, at| made | 1_u32.wrapping_shl(at));
         prop_assert_eq!(field_mask(width | 32, offset | 64), bits);
+    }
+}
+
+/// 標本の結果をそのまま出力に書くシェーダーは真。出力に計算の結果を書くか、分岐があれば偽。
+#[test]
+fn a_shader_that_only_samples_passes_through() {
+    let all = [true; PARTS];
+    let to = |place| Write { place: Some(place), moved: None, mask: all, saturate: false };
+    let read = |place| Read { value: Value::Register { place, moved: None, parts: [2, 1, 0, 3] }, absolute: false, negative: false };
+    let literal = |value: f32| Read { value: Value::Literal([value.to_bits(); PARTS]), absolute: false, negative: false };
+    let sample = |place| Step::Sample(Sample { to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None });
+    let passes = |steps: Vec<Step>| {
+        let mut code = Recipe::nothing(Stage::Pixel);
+        code.steps = steps;
+        code.passes_through()
+    };
+    let (out, temp) = (Place::Output(0), Place::Temp(0));
+    let moved = |to_place, from| Step::One(Unary::Move, to(to_place), from);
+    assert!(passes(vec![sample(out), Step::Return]));
+    assert!(passes(vec![sample(out), moved(out, literal(1.0)), Step::Return]));
+    assert!(passes(vec![sample(temp), moved(out, read(temp)), Step::Return]));
+    assert!(passes(vec![moved(temp, read(Place::Input(0))), sample(temp), moved(out, read(temp))]));
+    for refused in [
+        vec![Step::Return],
+        vec![moved(out, literal(1.0))],
+        vec![sample(temp), moved(out, literal(0.0))],
+        vec![sample(out), moved(out, literal(0.5))],
+        vec![sample(out), moved(out, read(Place::Input(0)))],
+        vec![sample(temp), moved(temp, read(Place::Input(0))), moved(out, read(temp))],
+        vec![sample(temp), Step::Two(Binary::Mul, to(out), read(temp), literal(1.0))],
+        vec![sample(out), Step::EndIf],
+    ] {
+        assert!(!passes(refused.clone()), "{refused:?}");
+    }
+}
+
+proptest::proptest! {
+    /// 座標の計算と標本の並びは、並べ方によらず、出力への標本があるときだけ真。出力への計算が一つでも混じれば偽。
+    #[test]
+    fn arithmetic_into_an_output_never_passes_through(kinds in proptest::collection::vec(0_usize..3, 0..8), at in 0_usize..9) {
+        let to = |place| Write { place: Some(place), moved: None, mask: [true; PARTS], saturate: false };
+        let read = Read { value: Value::Register { place: Place::Input(0), moved: None, parts: [0, 1, 2, 3] }, absolute: false, negative: false };
+        let mut code = Recipe::nothing(Stage::Pixel);
+        code.steps = kinds.iter().map(|kind| match kind {
+            0 => Step::Sample(Sample { to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
+            1 => Step::Sample(Sample { to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
+            _ => Step::Two(Binary::Mul, to(Place::Temp(0)), read, read),
+        }).collect();
+        proptest::prop_assert_eq!(code.passes_through(), kinds.contains(&0));
+        code.steps.insert(at.min(code.steps.len()), Step::Two(Binary::Mul, to(Place::Output(0)), read, read));
+        proptest::prop_assert!(!code.passes_through());
     }
 }

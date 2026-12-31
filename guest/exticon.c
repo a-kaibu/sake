@@ -11,6 +11,8 @@ IMPORT BOOL WINAPI DestroyIcon(HANDLE icon);
 IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *into, DWORD size);
 IMPORT HANDLE WINAPI CreateFileA(LPCSTR path, DWORD access, DWORD share, void *security, DWORD disposition, DWORD flags, HANDLE model);
 
+IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
+
 #define MARK 1234u
 
 static void write_file(const char *path, const void *bytes, DWORD size) {
@@ -48,6 +50,8 @@ void entry(void) {
     put("exticon: start\r\n");
     GetModuleFileNameA(NULL, self, sizeof self);
     ask("self", self);
+    line("copied", (DWORD)CopyFileA(self, "copy.exe", 0));
+    ask("copy", "copy.exe");
     write_file("plain.txt", "plain text\r\n", 12);
     ask("text", "plain.txt");
     write_file("empty.dat", "", 0);

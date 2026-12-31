@@ -4,7 +4,7 @@ use crate::names::Primitive;
 
 /// 分けた一つ。番号は頂点の並びの中のもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Part {
+pub(in crate::shape) enum Part {
     /// 点。
     Point(usize),
     /// 線。
@@ -28,7 +28,7 @@ impl Part {
     ///
     /// # 契約
     /// - 後: この一つの角か、同じ四角形の角 @test(parts_name_only_given_vertices)
-    pub(super) fn provoking(self, primitive: Primitive) -> usize {
+    pub(in crate::shape) fn provoking(self, primitive: Primitive) -> usize {
         match self {
             Part::Point(at) => at,
             Part::Line { ends: [_, to], .. } => to,
@@ -63,7 +63,7 @@ const fn quad([a, b, c, d]: [usize; 4]) -> [Part; 2] {
 ///
 /// # 契約
 /// - 後: 仕様の並びの順。番号は `count` より小さく、足りない頂点の形は無い。多角形と四角形の中の対角線は辺でない @test(parts_name_only_given_vertices)
-pub(super) fn parts(primitive: Primitive, count: usize) -> Vec<Part> {
+pub(in crate::shape) fn parts(primitive: Primitive, count: usize) -> Vec<Part> {
     let line = |from: usize, to: usize, fresh: bool| Part::Line { ends: [from, to], fresh };
     let next = |at: usize| at.saturating_add(1);
     let after = |at: usize| at.saturating_add(2);

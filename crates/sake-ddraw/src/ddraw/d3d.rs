@@ -20,7 +20,7 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::device::{create_device, load, get_device_caps};
+pub(super) use self::device::load;
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
 pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
 
@@ -33,14 +33,6 @@ use crate::ddraw::Ddraw;
 use sake::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-
-const E_NOINTERFACE: u32 = 0x8000_4002;
-
-/// 実機: HAL・T&L HAL の装置は、ビデオメモリに無い描画先では作れない (d3d7hal.golden の system、d3d7dev.golden の dev-hal・dev-tnl)。
-pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
-
-/// 実機: DDSCAPS_3DDEVICE の無い面では装置を作れない (d3d7dev.golden の dev-plain)。
-pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {

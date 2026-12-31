@@ -17,7 +17,7 @@ use crate::planes::{Clipper, Entries, Owner, Palette};
 
 impl Table {
     /// DirectDraw `this` から作る面・色表・クリッパの持ち主。版が参照を持つなら `this` の参照を一つ増やす。
-    fn owned_by(&mut self, this: ComObject) -> Result<Owner, Halt> {
+    pub(crate) fn owned_by(&mut self, this: ComObject) -> Result<Owner, Halt> {
         let refs = u32::from(self.draw_version(this.0)?.held());
         self.retain(this, refs)?;
         Ok(Owner { face: this.0, refs })

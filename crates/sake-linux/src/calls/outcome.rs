@@ -71,6 +71,13 @@ pub enum JobCall {
     },
     /// 新しいセッションを作る。
     Lead,
+    /// 端末 `number` の前面のグループを `group` にする。
+    Foreground {
+        /// 端末の番号。
+        number: u32,
+        /// グループ。
+        group: u32,
+    },
 }
 
 /// シグナルを送る頼み。

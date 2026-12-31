@@ -55,8 +55,8 @@ pub(in crate::d3d11) fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage:
 /// 画素シェーダの読むテクスチャと取り方。
 ///
 /// # 契約
-/// - 拒む: 2D でない資源、答えを確かめていない形か取り方なら `End`
-/// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 拒む: 2D の一枚か枚の並びでない資源、宣言と合わない見え方、答えを確かめていない形か取り方なら `End`
+/// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
 pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
@@ -68,13 +68,19 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
         let view = dxgi.view_of(id).ok_or(state("資源の口の見え方が無い"))?;
         let ((first, count), (slice, slices)) = (view.range.mips, view.range.slices);
         let resource = dxgi.resource_of(view.resource)?;
-        let texels = texels(view.format).filter(|_| view.dimension == Dimension::Plane && slices == 1 && resource.samples == 1).ok_or_else(refused)?;
-        let mut levels = Vec::new();
-        for mip in (Slots { start: first, count }).range() {
-            levels.push(resource.at(Subresource { level: mip, slice }).and_then(surface).ok_or_else(refused)?);
+        // 宣言が枚の並びなら見え方も並び、そうでなければ一枚。
+        let wanted = if code.stacked(slot) { Dimension::Planes } else { Dimension::Plane };
+        let texels = texels(view.format).filter(|_| view.dimension == wanted && resource.samples == 1).ok_or_else(refused)?;
+        let mut layers = Vec::new();
+        for slice in (Slots { start: slice, count: slices }).range() {
+            let mut levels = Vec::new();
+            for mip in (Slots { start: first, count }).range() {
+                levels.push(resource.at(Subresource { level: mip, slice }).and_then(surface).ok_or_else(refused)?);
+            }
+            layers.push(levels);
         }
         let memory = store::contents(ctx, view.resource)?;
-        textures.push((slot, Texture { memory, texels, levels }));
+        textures.push((slot, Texture { memory, texels, layers, truncates: false }));
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;

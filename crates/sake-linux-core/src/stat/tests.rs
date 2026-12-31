@@ -35,11 +35,14 @@ proptest! {
         counts in any::<[u64; 6]>(),
         signals in any::<[u64; 4]>(),
         nice in -20_i8..=19,
+        held in proptest::option::of(any::<[u32; 2]>()),
     ) {
         let [process, parent, group, session] = ids;
         let [faults, children_faults, ticks, children_ticks, started, threads] = counts;
         let [pending, blocked, ignored, caught] = signals;
-        let status = Status { process, name: &name, life, parent, group, session, executed, faults: [faults, children_faults], ticks: [ticks, children_ticks], started, pending, blocked, ignored, caught, nice, threads };
+        let terminal = held.map(|[device, foreground]| Terminal { device, foreground });
+        let [device, foreground] = held.map_or(["0".to_owned(), "-1".to_owned()], |numbers| numbers.map(|number| number.to_string()));
+        let status = Status { process, name: &name, life, parent, group, session, terminal, executed, faults: [faults, children_faults], ticks: [ticks, children_ticks], started, pending, blocked, ignored, caught, nice, threads };
         let line = line(&status);
         let mut head = format!("{process} (").into_bytes();
         head.extend_from_slice(&name);
@@ -62,7 +65,7 @@ proptest! {
         };
         let flags = flags | if executed { 0 } else { 0x40 };
         let expected = [
-            (3, state.to_owned()), (4, parent.to_string()), (5, group.to_string()), (6, session.to_string()), (7, "0".to_owned()), (8, "-1".to_owned()),
+            (3, state.to_owned()), (4, parent.to_string()), (5, group.to_string()), (6, session.to_string()), (7, device), (8, foreground),
             (9, flags.to_string()), (10, faults.to_string()), (11, children_faults.to_string()), (14, ticks.to_string()), (16, children_ticks.to_string()),
             (18, 20_i32.saturating_add(nice.into()).to_string()), (19, nice.to_string()), (20, threads.to_string()), (22, started.to_string()), (23, memory.size.to_string()), (24, memory.resident.to_string()),
             (25, u64::MAX.to_string()), (26, memory.code.start.to_string()), (27, memory.code.end.to_string()), (28, memory.stack.to_string()),

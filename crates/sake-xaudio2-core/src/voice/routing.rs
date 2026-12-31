@@ -7,7 +7,7 @@ use crate::levels::Matrix;
 use super::*;
 
 /// フィルタを使う声の旗 (XAUDIO2_VOICE_USEFILTER)。
-pub(crate) const USE_FILTER: u32 = 8;
+pub const USE_FILTER: u32 = 8;
 
 /// Q の逆数の上限 (XAUDIO2_MAX_FILTER_ONEOVERQ)。
 pub(super) const MOST_DAMPING: f32 = 1.5;

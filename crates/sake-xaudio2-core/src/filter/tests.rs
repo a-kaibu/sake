@@ -1,17 +1,13 @@
 use proptest::prelude::*;
 
 use super::Memory;
-use crate::format::{Verdict, Wave};
-use crate::units::{Channels, Ratio, Rate};
-use crate::voice::{Filter, Kind, Source, Voice};
+use crate::voice::tests::pcm_source;
+use crate::voice::Filter;
 
 /// フィルタの状態が残る鳴らし中の声は、標本が尽きても、状態を戻す拍までは静かでない。止めた声は状態を持ったまま静か。
 #[test]
 fn a_starved_voice_with_filter_state_is_not_quiet() {
-    let (stereo, rate) = (Channels::new(2).expect("2"), Rate::new(48_000).expect("rate"));
-    let wave = Wave { tag: 1, channels: 2, rate: 48_000, average: 192_000, align: 4, bits: 16, extra: 0, wide: None, adpcm: None };
-    let Verdict::Accepted(format) = wave.verdict() else { panic!("16 ビットの PCM") };
-    let mut voice = Voice::new(8, stereo, rate, Vec::new(), Kind::Source(Box::new(Source::new(format, Ratio::ONE, None))));
+    let mut voice = pcm_source(8);
     voice.source_mut().expect("source").running = true;
     assert!(voice.quiet());
     voice.memory = vec![Memory::default(); 2];

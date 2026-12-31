@@ -16,7 +16,7 @@ impl Check {
             Check::Nothing
             | Check::Succeed
             | Check::Answer
-            | Check::ListText
+            | Check::ListText(..)
             | Check::Erase(_)
             | Check::FramePainted(_)
             | Check::ZeroUnsupported
@@ -31,6 +31,7 @@ impl Check {
             | Check::Control { .. }
             | Check::Fill { .. }
             | Check::Equals(_)
+            | Check::ParentHandles
             | Check::MenuInit(_)
             | Check::Icon { .. }
             | Check::Colored { .. }

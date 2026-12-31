@@ -131,7 +131,7 @@ fn front(state: &Sheets<'_>, switch: Switch, window: u32, first: bool) -> Proced
     let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
     let frame = Frame { page: window, after: After::Switching { closing: switch.closing }, ..shown };
     let args = if first {
-        let area = layout::moves(&placing::plan(frame.template), frame.window)
+        let area = layout::moves(&placing::plan(frame), frame.window)
             .iter()
             .find_map(|next| match (next.target, next.act) {
                 (layout::Target::Page, layout::Act::Raise(area)) => Some(area),

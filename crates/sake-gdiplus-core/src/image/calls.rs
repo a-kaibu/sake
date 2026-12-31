@@ -2,12 +2,14 @@
 
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::graphics::Graphics;
+use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::pixel::plane::palette_bytes;
 use sake_gdiplus_rules::status::Status;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::{DataLength, GpImage};
 use sake_winapi::guest::{Guest, Va};
+use sake_vector::real::Real;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::image::leave::{lost, share};
@@ -59,6 +61,68 @@ pub(crate) fn keyed<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handl
         },
         Err(status) => Ok(Err(status)),
     }
+}
+
+/// ポインタ `handle` の絵の解像度。
+pub(crate) fn resolution_of(images: &BTreeMap<u32, Image>, sheets: &Sheets, handle: u32) -> Result<Result<Resolution, Status>, Halt> {
+    match held(images, handle)? {
+        Ok(image) => match sheets.held.get(&image.sheet) {
+            Some(sheet) => Ok(Ok(image.set.absent(Absent::Unset, sheet.resolution))),
+            None => Err(Halt::Broken(lost())),
+        },
+        Err(status) => Ok(Err(status)),
+    }
+}
+
+/// `GdipGetImageHorizontalResolution(絵, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、書けなければ access violation
+/// - 後: 絵か出力先が NULL なら InvalidParameter、他は横の dpi を書いて Ok @test(sake::guests gdipres::the_default_host_matches_windows)
+pub fn get_horizontal_resolution(mut state: State<'_>, args: (GpImage, Va)) -> Result<Answer, Halt> {
+    tell_resolution(&mut state, args, 0)
+}
+
+/// `GdipGetImageVerticalResolution(絵, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`get_horizontal_resolution`] の拒むもの
+/// - 後: 絵か出力先が NULL なら InvalidParameter、他は縦の dpi を書いて Ok @test(sake::guests gdipres::the_default_host_matches_windows)
+pub fn get_vertical_resolution(mut state: State<'_>, args: (GpImage, Va)) -> Result<Answer, Halt> {
+    tell_resolution(&mut state, args, 1)
+}
+
+/// 解像度の `axis` (0 は横、1 は縦) を `out` へ書く。
+fn tell_resolution(state: &mut State<'_>, (image, out): (GpImage, Va), axis: usize) -> Result<Answer, Halt> {
+    if out.get() == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let resolution = match resolution_of(state.images, state.sheets, image.0)? {
+        Ok(resolution) => resolution,
+        Err(status) => return Ok(answer(status)),
+    };
+    let [across, down] = resolution.dots();
+    let word = if axis == 0 { across } else { down };
+    state.guest.write(out, &word.bits().to_le_bytes())?;
+    Ok(answer(Status::Ok))
+}
+
+/// `GdipBitmapSetResolution(絵, 横の dpi, 縦の dpi)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: 絵が NULL か、どちらかが正の数でなければ InvalidParameter。他はこの絵だけの解像度を替えて Ok (分け合う写しは変わらない。画素を貸し出していてもよい) @test(sake::guests gdipres::the_default_host_matches_windows)
+pub fn set_resolution(state: State<'_>, (image, across, down): (GpImage, Real, Real)) -> Result<Answer, Halt> {
+    if let Err(status) = held(state.images, image.0)? {
+        return Ok(answer(status));
+    }
+    if !(Real::ZERO.below(across) && Real::ZERO.below(down)) {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    if let Some(held) = state.images.get_mut(&image.0) {
+        held.set = Some(Resolution::of_dots([across, down]));
+    }
+    Ok(answer(Status::Ok))
 }
 
 /// ポインタ `handle` の絵の画素。

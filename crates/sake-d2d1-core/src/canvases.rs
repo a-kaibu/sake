@@ -43,6 +43,8 @@ pub enum Place {
     Bitmap(u32),
     /// 装置の文脈。描く先は無い。
     Context,
+    /// 描く先の描画命令の記録のポインタ。
+    Recording(u32),
     /// 描く先のビットマップ (面のビットマップ) のある装置の文脈。
     Bound(u32),
     /// WIC のビットマップの描画先。
@@ -77,7 +79,7 @@ impl Place {
     #[must_use]
     pub const fn bitmap(&self) -> Option<u32> {
         match self {
-            Place::Dc { bitmap: 0, .. } | Place::Context => None,
+            Place::Dc { bitmap: 0, .. } | Place::Context | Place::Recording(_) => None,
             Place::Window { bitmap, .. } | Place::Dc { bitmap, .. } | Place::Wic { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
         }
     }
@@ -165,6 +167,9 @@ impl Target {
     /// - 拒む: 上に重ねる代わりの混ぜ方の、測っていない命令と描画先は `UnmeasuredModes`
     /// - 後: 命令が溜めた命令の終わりにある。塗る命令は混ぜ方を持つ @test(sake_d2d1_core::canvases::tests::blends_change_only_fills) @test(sake::guests d2dmodes::the_default_host_matches_windows)
     pub fn add(&mut self, step: Step) -> Result<(), D2d1Case> {
+        if matches!(self.place, Place::Recording(_)) {
+            return Err(D2d1Case::UnmeasuredList);
+        }
         let Some(blend) = self.modes.blend() else {
             self.queue.add(step);
             return Ok(());

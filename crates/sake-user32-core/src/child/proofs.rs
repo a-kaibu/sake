@@ -2,7 +2,7 @@
 
 use sake_geom::Point;
 
-use super::{Asked, Notice, notification, placed};
+use super::{Asked, Notice, born, defaulted, notification, placed};
 
 /// 長方形は親のクライアントの左上に位置を足し、渡した大きさを持つ。任意の左上・位置・大きさ。
 #[kani::proof]
@@ -21,6 +21,19 @@ fn user_child_rect() {
         }
         None => assert!(!measured),
     }
+}
+
+/// 作る子は負でない大きさを持ち、CW_USEDEFAULT の x は位置の、cx は大きさの両方を 0 にする。任意の左上・位置・大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_child_born() {
+    let given = Asked { x: kani::any(), y: kani::any(), cx: kani::any(), cy: kani::any() };
+    let asked = defaulted(given);
+    assert_eq!((asked.x, asked.y), if given.x == 0x8000_0000 { (0, 0) } else { (given.x, given.y) });
+    assert_eq!((asked.cx, asked.cy), if given.cx == 0x8000_0000 { (0, 0) } else { (given.cx, given.cy) });
+    let rect = born(Point { x: kani::any(), y: kani::any() }, asked);
+    assert_eq!(rect.right.wrapping_sub(rect.left), asked.cx.cast_signed().max(0));
+    assert_eq!(rect.bottom.wrapping_sub(rect.top), asked.cy.cast_signed().max(0));
 }
 
 /// WM_PARENTNOTIFY の wParam は、下の語が知らせ、上の語が番号の下の 16 ビット。任意の知らせと番号。

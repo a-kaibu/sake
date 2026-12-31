@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, real, whole};
 use crate::shape::corner::zip;
 use crate::texture::Target;
+use crate::texture::direct::Direct;
 use crate::texture::level::{Base, Level};
 use crate::texture::object::{Grow, Object, Params, Step, Wrap};
 use crate::texture::palette::Palette;
@@ -106,6 +107,16 @@ impl<'a> Weave<'a> {
         let mut levels = object.chain(&params)?.into_iter();
         let first = levels.next()?;
         Some(Weave { first, rest: levels.collect(), palette: object.palette.as_ref(), params, line: object.target == Target::Line })
+    }
+
+    /// ドライバーのある機械で引くテクスチャ。[`Direct::new`] の拒む段は `None`。
+    ///
+    /// # 契約
+    /// - 後: 使う段と見つけ方を持つ @test(sake::guests gl2round::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn direct(&self) -> Option<Direct> {
+        let levels: Vec<&Level> = core::iter::once(self.first).chain(self.rest.iter().copied()).collect();
+        Direct::new(&levels, self.palette, &self.params, self.line)
     }
 
     /// 初めの段。

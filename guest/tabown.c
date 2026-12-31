@@ -229,6 +229,14 @@ static void narrowest(HWND parent, HANDLE instance, const WCHAR *face, int heigh
     rects("narrow", tab, 1);
 }
 
+/* 見出しの無いタブの行の数。 */
+static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, style, 0, 0, 200, 100, parent, NULL, instance, NULL);
+    line(label, (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
+}
+
 void entry(void) {
     static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
@@ -291,6 +299,8 @@ void entry(void) {
             narrowest(parent, wc.instance, SEGOE, -size);
         }
     }
+    vacant("vacant", parent, wc.instance, TAB_STYLE);
+    vacant("vacant plain", parent, wc.instance, 0x40000000u);
     put("tabown: end\r\n");
     ExitProcess(42);
 }

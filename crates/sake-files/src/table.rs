@@ -25,7 +25,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Failure, Refusal};
 use crate::counter::Counter;
-use crate::terminal::Terminal;
+use crate::terminal::{Raised, Terminal};
 use crate::program::Program;
 use sake_tty_core::End;
 use crate::interest::Interests;
@@ -174,6 +174,8 @@ pub(crate) struct Table {
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。
     pub(crate) unplugged: Vec<Program>,
+    /// 端末の起こした、まだ配っていないシグナル。
+    pub(crate) raised: Vec<Raised>,
     /// epoll の見張る物。
     watchers: BTreeMap<u64, Interests>,
     networked: Option<[u8; 4]>,

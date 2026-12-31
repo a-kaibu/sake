@@ -2,7 +2,7 @@
 
 use sake::end::End;
 use sake::win::api::unsupported;
-use sake_kernel32::codepage::drawn_japanese;
+use sake_kernel32_core::codepage::drawn_japanese;
 
 use super::{font, system};
 use crate::Gdi;

@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{Flags, Number, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation};
@@ -65,9 +66,9 @@ proptest! {
                     let Some(row) = rows.iter_mut().rev().find(|row| row.class == class && !row.spent) else { continue };
                     let made = matches!(turn, Turn::Create(_));
                     let answer = if made {
-                        world.run::<CoCreateInstance>((CLSID, Va::new(0), ValueType(1), IID, OUT), World::errand)
+                        world.run::<CoCreateInstance>((CLSID, Va::new(0), ValueType(1), IID, WordOut::narrow(OUT)), World::errand)
                     } else {
-                        world.run::<CoGetClassObject>((CLSID, ValueType(1), Va::new(0), IID, OUT), World::plain)
+                        world.run::<CoGetClassObject>((CLSID, ValueType(1), Va::new(0), IID, WordOut::narrow(OUT)), World::plain)
                     };
                     prop_assert_eq!((answer.value, world.error), (0, Some(0x36B7)));
                     let given = world.word(OUT);

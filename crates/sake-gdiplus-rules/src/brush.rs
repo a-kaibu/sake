@@ -1,5 +1,6 @@
 //! 塗りの筆 (GpBrush) の中身。一色と網かけの筆の欄と、グラデーションと絵の筆の中身を持つ。
 
+use crate::loaded::Resolution;
 use sake_save::Save;
 
 use crate::line::Line;
@@ -14,6 +15,16 @@ mod proofs;
 pub struct Image {
     /// 画素の番号。
     pub sheet: u32,
+    /// `GdipBitmapSetResolution` で指定した解像度。無ければ画素の解像度。
+    pub set: Option<Resolution>,
+}
+
+impl Image {
+    /// 画素 `sheet` の、解像度を指定していない絵。
+    #[must_use]
+    pub const fn of(sheet: u32) -> Image {
+        Image { sheet, set: None }
+    }
 }
 
 /// 絵の筆。

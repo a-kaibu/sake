@@ -84,9 +84,16 @@ impl Pen<'_> {
         let small = red_bits < 8;
         let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, self.frame.down(fragment.y)));
         let written = state.mask.map(|mask| mask != 0);
-        let storing = Storing { rounding: fragment.rounding, threshold, color: self.frame.format.color, whole: written == [true; 4] };
+        // ドライバーのある機械の 8 ビットの面は、どの図形の色も単精度の積の最も近い整数 (guest/gl2round.golden)。
+        let exact = self.groups.exact && red_bits == 8;
+        let rounding = if exact { Rounding::Program } else { fragment.rounding };
+        let storing = Storing { rounding, threshold, color: self.frame.format.color, whole: written == [true; 4] };
         let blending = self.groups.enables.has(Cap::Blend);
-        let drawn = (!blending).then(|| if thick { stored_thick(color, bits, threshold) } else { storing.stored(color, bits) });
+        let drawn = (!blending).then(|| match (thick, exact) {
+            (true, true) => nearest_thick(color, bits),
+            (true, false) => stored_thick(color, bits, threshold),
+            (false, _) => storing.stored(color, bits),
+        });
         for plane in self.planes {
             let Some(held) = self.frame.pixels_mut(*plane).get_mut(at) else { continue };
             let [red, green, blue] = self.channels.unpack(*held);

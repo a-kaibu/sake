@@ -7,7 +7,7 @@ pub use self::source::{Source};
 pub(super) use self::source::{Course};
 mod routing;
 pub use self::routing::{Filter, SendFiltering, Send};
-pub(super) use self::routing::{USE_FILTER};
+pub use self::routing::USE_FILTER;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::narrow;
 use sake_save::Save;
@@ -15,6 +15,11 @@ use sake_save::Save;
 use crate::filter::Memory;
 use crate::rack::Rack;
 use crate::units::{Channels, Rate};
+
+/// XAUDIO2_VOICE_NOPITCH。
+pub const NO_PITCH: u32 = 2;
+/// XAUDIO2_VOICE_NOSRC。
+pub const NO_SRC: u32 = 4;
 
 /// 声の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -97,6 +102,16 @@ impl Voice {
         &self.sends
     }
 
+    /// `to` への送り。`to` が 0 なら、一つだけの送り。
+    #[must_use]
+    pub fn send_to(&self, to: u32) -> Option<&Send> {
+        match (to, self.sends()) {
+            (0, [only]) => Some(only),
+            (0, _) => None,
+            (_, sends) => sends.iter().find(|send| send.to().0 == to),
+        }
+    }
+
     /// 頼まれた音量 (GetVolume の答え)。
     #[must_use]
     pub const fn volume(&self) -> f32 {
@@ -177,3 +192,6 @@ impl Voice {
         Some(matrix.gains().iter().zip(row.cycle()).map(|(gain, level)| narrow(level * f64::from(*gain) * f64::from(target.volume))).collect())
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

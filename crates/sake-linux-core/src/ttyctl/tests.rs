@@ -29,12 +29,10 @@ fn requests_answer_like_linux() {
     assert_eq!(perform(&mut pseudo, End::Master, 0x8004_5439, 0, &[]), word(1));
     assert_eq!(perform(&mut pseudo, End::Master, 0x4004_5431, 0, &0_u32.to_le_bytes()), Ok(Vec::new()));
     assert_eq!(perform(&mut pseudo, End::Master, 0x8004_5430, 0, &[]), word(3));
-    for master_only in [0x8004_5430, 0x8004_5438, 0x8004_5439, 0x540F, 0x4004_5431, 0x4004_5436, 0x5420] {
+    for master_only in [0x8004_5430, 0x8004_5438, 0x8004_5439, 0x4004_5431, 0x4004_5436, 0x5420] {
         assert_eq!(perform(&mut pseudo, End::Slave, master_only, 0, &[0; 4]), Err(Errno::NotTerminal), "{master_only:x}");
     }
-    assert_eq!(perform(&mut pseudo, End::Master, 0x540F, 0, &[]), word(0));
     assert_eq!(perform(&mut pseudo, End::Slave, 0x5412, 0, &[]), Err(Errno::NotPermitted));
-    assert_eq!(perform(&mut pseudo, End::Slave, 0x5410, 0, &[]), Err(Errno::NotTerminal));
     assert_eq!(perform(&mut pseudo, End::Slave, 0x540B, 3, &[]), Err(Errno::Invalid));
     assert_eq!(perform(&mut pseudo, End::Slave, 0x540A, 9, &[]), Err(Errno::Invalid));
     assert_eq!(perform(&mut pseudo, End::Slave, 0x8004_5432, 0, &[]), word(0x8803));

@@ -17,6 +17,8 @@ pub enum Family {
     Courier,
     /// Arial
     Arial,
+    /// Helvetica の細い書体 (家族の名前は Helvetica)。
+    HelveticaLight,
 }
 
 /// `NSFontTraitMask` のうち、変換を測ったもの。
@@ -60,7 +62,7 @@ impl Face {
     }
 
     /// 測った全ての書体。
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 26] = [
         Self { family: Family::System, bold: false, italic: false },
         Self { family: Family::System, bold: true, italic: false },
         Self { family: Family::System, bold: false, italic: true },
@@ -85,6 +87,8 @@ impl Face {
         Self { family: Family::Arial, bold: true, italic: false },
         Self { family: Family::Arial, bold: false, italic: true },
         Self { family: Family::Arial, bold: true, italic: true },
+        Self { family: Family::HelveticaLight, bold: false, italic: false },
+        Self { family: Family::HelveticaLight, bold: false, italic: true },
     ];
 
     /// `+fontWithName:size:` の名前の書体。名前は書体の `fontName` で、システムのフォントは細字だけ。家族の名前は、
@@ -138,6 +142,9 @@ impl Face {
             (Family::Arial, true, false) => "Arial-BoldMT",
             (Family::Arial, false, true) => "Arial-ItalicMT",
             (Family::Arial, true, true) => "Arial-BoldItalicMT",
+            // (細い書体に太字は無い: 作る所 (`convert`) が拒む)
+            (Family::HelveticaLight, _, false) => "Helvetica-Light",
+            (Family::HelveticaLight, _, true) => "Helvetica-LightOblique",
         }
     }
 
@@ -146,7 +153,7 @@ impl Face {
     pub const fn family_name(self) -> &'static str {
         match self.family {
             Family::System => ".AppleSystemUIFont",
-            Family::Helvetica => "Helvetica",
+            Family::Helvetica | Family::HelveticaLight => "Helvetica",
             Family::Times => "Times New Roman",
             Family::Menlo => "Menlo",
             Family::Courier => "Courier",
@@ -162,23 +169,26 @@ impl Face {
     pub const fn traits(self) -> u64 {
         let fixed = match self.family {
             Family::Menlo | Family::Courier => 0x400,
-            Family::System | Family::Helvetica | Family::Times | Family::Arial => 0,
+            Family::System | Family::Helvetica | Family::HelveticaLight | Family::Times | Family::Arial => 0,
         };
         let italic = if self.italic { 1 } else { 0 };
         let bold = if self.bold { 2 } else { 0 };
         fixed | italic | bold
     }
 
-    /// `convertFont:toHaveTrait:` の書体。
+    /// `convertFont:toHaveTrait:` の書体。細い書体の変換は測っていないので `None`。
     ///
     /// # 契約
     /// - 後: その特徴を持ち、家族ともう一方は変わらない @test(sake-mac-core appkit::fonts::tests::a_trait_is_added_once)
     #[must_use]
-    pub const fn with(self, added: Trait) -> Self {
-        match added {
+    pub const fn with(self, added: Trait) -> Option<Self> {
+        if matches!(self.family, Family::HelveticaLight) {
+            return None;
+        }
+        Some(match added {
             Trait::Italic => Self { italic: true, ..self },
             Trait::Bold => Self { bold: true, ..self },
-        }
+        })
     }
 }
 

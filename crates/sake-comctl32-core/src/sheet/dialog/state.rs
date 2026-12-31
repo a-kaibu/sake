@@ -20,8 +20,16 @@ pub struct Sheet {
     pub list: u32,
     /// ページの数。
     pub pages: u32,
+    /// 始めのページの番号 (nStartPage)。
+    pub start: u32,
+    /// 全てのページのひな形の大きい方の cx と cy (ダイアログの単位の 4 バイト)。始めのページと同じなら 0。
+    pub larger: u32,
     /// PropertySheetW で開いたか。
     pub wide: bool,
+    /// 適用のボタンを出すか (PSH_NOAPPLYNOW が無い)。
+    pub apply: bool,
+    /// PSH_PROPSHEETPAGE のページから作ったハンドルの配列のブロック。閉じる時に返す。無ければ 0。
+    pub owned: u32,
 }
 
 /// ページを作った後の、置き直すシート。

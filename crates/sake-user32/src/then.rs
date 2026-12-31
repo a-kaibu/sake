@@ -16,7 +16,6 @@ use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
 use super::{Destruction, Filter, Hwnd, Point, User};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::Dll;
 use sake::win::callback::Then;
 use super::desk::Desk;
@@ -87,6 +86,8 @@ pub enum UserThen {
     },
     /// クリップボードの関数の続き ([`super::clipboard`])。
     Clipboard(ClipStep),
+    /// LVM_SORTITEMS の比べる関数の戻り ([`super::inherited::listview::compared`])。
+    ListSort(Hwnd),
     /// EnumWindows の次のウィンドウ ([`super::enumerate`])。
     Enumerate,
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`super::derived::stream::returned`])。
@@ -108,11 +109,6 @@ pub enum UserThen {
     Hook(HookAfter),
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
     MenuLoop,
-    /// SendMessageTimeoutA・W の手続きの戻り ([`super::msg::timeout_returned`])。
-    Timeout {
-        /// 手続きの答えを書く番地 (NULL なら書かない)。
-        out: Va,
-    },
     /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
     PressLoop(Hwnd),
     /// 一覧の像のリストのために comctl32 を呼んだ戻り ([`super::inherited::listview`])。
@@ -138,6 +134,7 @@ impl Continues for User {
             UserThen::Create { hwnd, step } => super::create::create_step(ctx, thread, hwnd, step, result, contents),
             UserThen::FromPoint { hwnd, pt } => super::frompoint::answered(ctx, hwnd, pt, result),
             UserThen::Clipboard(step) => super::clipboard::returned(ctx, step),
+            UserThen::ListSort(hwnd) => super::inherited::listview::compared(ctx, hwnd, result),
             UserThen::Enumerate => super::enumerate::returned(ctx, thread, result),
             UserThen::Stream(streaming) => super::derived::stream::returned(ctx, streaming, result, contents),
             UserThen::Sequence => super::seq::returned(ctx, thread, result, contents),
@@ -149,7 +146,6 @@ impl Continues for User {
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
-            UserThen::Timeout { out } => super::msg::timeout_returned(ctx, out, result),
         }
     }
 }

@@ -21,12 +21,15 @@ use sake_winapi::args::ValueType;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, KeepError, Operation, Step};
+use sake_winapi::word::Word;
 
 use crate::cases::Ole32Case;
-use crate::classobj::calls::{REGDB_E_CLASSNOTREG, give, refuse_proxy, refused, returned, take};
+use crate::classobj::calls::{REGDB_E_CLASSNOTREG, refuse_proxy, refused, returned, take};
 use crate::classobj::{self, Instance, Wanted};
 use crate::guid::Clsid;
+use crate::out::give_pointer;
 use crate::guid::calls::{S_OK, read_guid};
 use crate::registry::{Done, Errand, Registry};
 use crate::request::{Request, Told};
@@ -81,7 +84,7 @@ pub enum Next {
     /// 作り手が答えた。
     Made {
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// WebBrowser を作る前の最後のエラーを置いた。
     Browser(Instance),
@@ -103,8 +106,8 @@ fn registered(flow: classobj::calls::Flow) -> Flow {
 }
 
 /// 出力先に `object` を書いて `answer` を返す。
-fn conclude(state: &mut Registry<'_>, out: Va, object: u32, answer: Answer) -> Result<Flow, Halt> {
-    give(&mut state.guest, out, object)?;
+fn conclude(state: &mut Registry<'_>, out: WordOut, object: u32, answer: Answer) -> Result<Flow, Halt> {
+    give_pointer(&mut state.guest, out, object)?;
     Ok(Step::Done(answer))
 }
 
@@ -113,21 +116,23 @@ fn own(state: &mut Registry<'_>, class: Class, wanted: Instance) -> Result<Flow,
     let iid = read_guid(&mut state.guest, wanted.iid)?;
     let made = Next::Made { out: wanted.out };
     match class {
+        // ゲストの中で動く部品 (WebBrowser と quartz) は 32 ビットの DLL なので、x64 のプログラムは読み込めない。
+        Class::WebBrowser | Class::Quartz(_) if wanted.out.width() == Word::Wide => Err(refused(Ole32Case::UnmeasuredActivation)),
         Class::WebBrowser => {
-            give(&mut state.guest, wanted.out, 0)?;
+            give_pointer(&mut state.guest, wanted.out, 0)?;
             Ok(Step::Ask(Errand::Plain(Request::Error(KeepError(WinError::SXS_KEY_NOT_FOUND.number()))), Next::Browser(wanted)))
         }
         Class::WbemLocator => Ok(Step::Ask(Errand::Make { maker: Maker::Locator, iid }, made)),
         Class::TaskbarList => Ok(Step::Ask(Errand::Make { maker: Maker::Taskbar, iid }, made)),
         // 答えも出力先も最後のエラーも、quartz.dll が書く。
-        Class::Quartz(quartz) => Ok(Step::Ask(Errand::Load(Part::Quartz(quartz)), Next::Loaded(vec![quartz.kind(), wanted.iid.get(), wanted.out.get()]))),
+        Class::Quartz(quartz) => Ok(Step::Ask(Errand::Load(Part::Quartz(quartz)), Next::Loaded(vec![quartz.kind(), wanted.iid.get(), wanted.out.at().get()]))),
     }
 }
 
 /// クラス `id` を作り始める。`aggregated` は外側のオブジェクトを渡されたか。
 fn create(state: &mut Registry<'_>, id: Clsid, context: ValueType, aggregated: bool, wanted: Instance) -> Result<Flow, Halt> {
     if !aggregated {
-        give(&mut state.guest, wanted.out, 0)?;
+        give_pointer(&mut state.guest, wanted.out, 0)?;
         if let Some(flow) = take(state, &id, Wanted::Instance(wanted))? {
             return Ok(registered(flow));
         }
@@ -166,14 +171,14 @@ fn create(state: &mut Registry<'_>, id: Clsid, context: ValueType, aggregated: b
 pub struct CoCreateInstance;
 
 impl Operation for CoCreateInstance {
-    type Args = (Va, Va, ValueType, Va, Va);
+    type Args = (Va, Va, ValueType, Va, WordOut);
     type State<'a> = Registry<'a>;
     type Ask = Errand;
     type Next = Next;
 
     fn start(mut state: Self::State<'_>, (clsid, outer, context, iid, out): Self::Args) -> Result<Flow, Halt> {
         let state = &mut state;
-        let asked = Asked { initialized: state.com.initialized(state.thread), null_out: out.get() == 0, context: context.0, aggregated: outer.get() != 0 };
+        let asked = Asked { initialized: state.com.initialized(state.thread), null_out: out.at().get() == 0, context: context.0, aggregated: outer.get() != 0 };
         let refusal = refusal(asked).map_err(refused)?;
         let first = state.com.first_activation();
         match refusal {
@@ -205,7 +210,7 @@ impl Operation for CoCreateInstance {
                 let answer = if made.is_some() { S_OK } else { E_NOINTERFACE };
                 conclude(&mut state, out, made.absent(Absent::Declined, 0), Answer::fail(WinError::SXS_KEY_NOT_FOUND, answer))
             }
-            (Next::Browser(Instance { iid, out }), Done::Plain(Told::Kept)) => Ok(Step::Ask(Errand::Load(Part::Browser), Next::Loaded(vec![iid.get(), out.get()]))),
+            (Next::Browser(Instance { iid, out }), Done::Plain(Told::Kept)) => Ok(Step::Ask(Errand::Load(Part::Browser), Next::Loaded(vec![iid.get(), out.at().get()]))),
             (Next::Loaded(args), Done::Loaded(target)) => {
                 let args = args.into_iter().map(Argument::Value).collect();
                 Ok(Step::Ask(Errand::Plain(Request::Call(Invoke { target, args })), Next::Finished))

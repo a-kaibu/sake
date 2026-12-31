@@ -23,6 +23,8 @@ pub(crate) struct Own {
     pub(crate) identity: Identity,
     /// 作るものから外す権限 (umask)。
     pub(crate) mask: u16,
+    /// 持っている制御端末の番号と、持ったときのセッション。
+    pub(crate) terminal: Option<(u32, u32)>,
 }
 
 /// 居ないプロセスを指している。
@@ -45,6 +47,14 @@ impl<S: Store> Files<S> {
         self.others.insert(child, (self.own, descriptors));
         let program = self.program();
         self.tree.run(child, program).map(|_| ())
+    }
+
+    /// 今のプロセスの記述子の表の大きさ (Linux の `max_fds`)。`select` は、これより上の番号を見ない。
+    ///
+    /// # 契約
+    /// - 後: 64 から始まり、開いた番号に合わせて広がった大きさ @test(select_waits_like_linux)
+    pub const fn table_size(&self) -> u32 {
+        self.table.held_size()
     }
 
     /// プロセス `process` の、作るものから外す権限と、記述子の表の大きさ。居ないか終わっていれば `None`。
@@ -86,6 +96,10 @@ impl<S: Store> Files<S> {
         }
         self.close_all()?;
         let ended = self.tree.process();
+        // (受け取られるまで、`/proc` は制御端末を見せる)
+        if let Some(terminal) = self.own.terminal {
+            self.departed.insert(ended, terminal);
+        }
         self.table.touch();
         self.switch(next)?;
         self.others.remove(&ended).ok_or(ABSENT)?;
@@ -104,7 +118,19 @@ impl<S: Store> Files<S> {
         if self.lives(process) {
             return Err(Failure::Broken("終わっていないプロセス"));
         }
+        self.departed.remove(&process);
         self.tree.hide(&self.rules, process)
+    }
+
+    /// プロセス `process` の持つ端末の番号と、持ったときのセッション。
+    pub(crate) fn terminal_held_by(&self, process: Process) -> Option<(u32, u32)> {
+        if process == self.tree.process() {
+            return self.own.terminal;
+        }
+        match self.others.get(&process) {
+            Some((own, _)) => own.terminal,
+            None => self.departed.get(&process).copied(),
+        }
     }
 
     /// 居て、終わっていないプロセスか。

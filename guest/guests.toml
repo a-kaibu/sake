@@ -942,6 +942,27 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipms"
+about = "SHCreateMemStream の流れから絵を読む関数の、状態・形式・画素と流れの参照と位置を測るゲスト (`guest/gdipms.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipexif"
+about = "密度と Exif の解像度を持つ JPEG を読んだ絵の、解像度の旗と大きさを省いた描画を測るゲスト (`guest/gdipexif.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipres"
+about = "画像の解像度の取得と指定の答え、写しと流れから読んだ絵の解像度を測るゲスト (`guest/gdipres.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipfile"
 about = "ファイルから絵を読む関数の、状態・最後のエラー・開いている間の共有の条件・読んだ絵の値を測るゲスト (`guest/gdipfile.c`)。"
 golden = true
@@ -2341,6 +2362,36 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "setfont"
+about = "組み込みのコントロールへの WM_SETFONT と WM_GETFONT のゲスト (`guest/setfont.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64setfont"
+about = "x64 の guest/setfont.c (`guest/x64setfont.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "childdef"
+about = "子ウィンドウの位置と大きさに CW_USEDEFAULT と負の値を渡すゲスト (`guest/childdef.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64childdef"
+about = "x64 の guest/childdef.c (`guest/x64childdef.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -2844,6 +2895,11 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "knownfolders"
+about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -3120,6 +3176,19 @@ name = "olestream"
 about = "HGLOBAL の上の流れ (CreateStreamOnHGlobal) の全ての方法と GetHGlobalFromStreamを確かめるゲスト (`guest/olestream.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "hstreamwidth"
+about = "ole32 の HGLOBAL の上の流れの全ての関数を、番地の幅に依らない形で呼ぶゲスト (`guest/hstreamwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64hstreamwidth"
+about = "x64 の HGLOBAL の上の流れのゲスト (`guest/x64hstreamwidth.c`、hstreamwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "olepicpos"
@@ -5802,6 +5871,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -5994,6 +6075,12 @@ gui = true
 name = "propclear"
 about = "PropVariantClear の型ごとの後始末を確かめるゲスト (`guest/propclear.c`)。"
 golden = true
+
+[[guest]]
+name = "x64propclear"
+about = "guest/propclear.c の x64 版。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "waitcycle"
@@ -7274,6 +7361,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childscroll"
+about = "見える印のある題名の欄つきの子の SetScrollRange と SetScrollPos のゲスト (`guest/childscroll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -7346,6 +7439,11 @@ golden = true
 [[guest]]
 name = "ownedtool"
 about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "showtree"
+about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
 
 [[guest]]
@@ -8267,6 +8365,18 @@ exit = 42
 [[guest]]
 name = "exticon"
 about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnumbers"
+about = "実行ファイルとアイコンのファイルの、番号ごとの ExtractIconA のゲスト (`guest/iconnumbers.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnone"
+about = "アイコンの組の無い資源を持つ実行ファイルの ExtractIconA のゲスト (`guest/iconnone.c`)。"
 golden = true
 exit = 42
 
@@ -9367,6 +9477,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listorder"
+about = "SysListView32 の列の並び順を問うゲスト (`guest/listorder.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "listicon"
+about = "SysListView32 の項目の像の番号を問うゲスト (`guest/listicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "listsort"
+about = "SysListView32 の LVM_SORTITEMS を問うゲスト (`guest/listsort.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -10094,6 +10225,18 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlist"
+about = "Direct2D の描画命令の記録 (command list) を DrawImage で再生するゲスト (`guest/d2dlist.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dinterp"
+about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
 golden = true
 exit = 42
 
@@ -12466,6 +12609,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errinfo"
+about = "guest/errinfo.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dragdrop"
 about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
 golden = true
@@ -12522,10 +12672,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64errgive"
+about = "guest/errgive.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "errtouch"
 about = "oleaut32: 初めてエラーの情報に触れる呼び出しと COM の関数の順のゲスト (`guest/errtouch.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64errtouch"
+about = "guest/errtouch.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "errorder"
@@ -12936,6 +13100,14 @@ name = "taskbar"
 about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64taskbar"
+about = "x64 の CoCreateInstance とタスクバーの一覧のゲスト (`guest/x64taskbar.c`、taskbar と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -14411,6 +14583,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comerrs"
+about = "guest/comerrs.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "ncrypt"
 about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
 golden = true
@@ -14566,10 +14745,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64comarshal"
+about = "guest/comarshal.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cocls"
+about = "guest/cocls.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "glflat"
@@ -14592,6 +14785,20 @@ tests = "gdipbold"
 [[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipdot"
+about = "削った所に点を置く行を描く"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipitp"
+about = "比例の書体の灰色と三色の斜体の字 (行に割り付ける書式)"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -15055,6 +15262,13 @@ about = "見える一行の入力欄の描き方と文字の入力のゲスト (
 golden = true
 
 [[guest]]
+name = "menuex"
+about = "TrackPopupMenuEx の避ける長方形と戻り値のゲスト (`guest/menuex.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true
@@ -15400,8 +15614,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetforms"
+about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetpage"
 about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetpages"
+about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
 golden = true
 codepage = 1252
 
@@ -16344,6 +16570,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2round"
+about = "固定機能の色と線形フィルターの丸めのゲスト (`guest/gl2round.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16781,6 +17013,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetauth"
+about = "wininet の HTTP の認証: Basic と Digest の問いへの答え、覚えた利用者と合言葉、ハンドルの利用者と合言葉 (`guest/wininetauth.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -16858,6 +17097,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
@@ -16895,8 +17142,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "polydraw"
+about = "PolyDraw の描く線と断り方 (`guest/polydraw.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
 golden = true
 codepage = 1252
 
@@ -16953,6 +17218,16 @@ name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d11sheets"
+about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11filterfine"
+about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
+golden = true
 
 [[guest]]
 name = "wicexnest"

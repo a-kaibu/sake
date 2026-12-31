@@ -10,6 +10,7 @@
 //! - 同じ要求のハンドルで送り直す要求も、INTERNET_FLAG_KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
 //! - 形の既定のポート (80 か 443) は `Host` に書かない。
 //! - INTERNET_FLAG_NO_COOKIES が無ければ呼んだ側の `Cookie` は送らず、保管庫の Cookie を全てのヘッダーの後ろに付ける。
+//! - 認証の `Authorization` は Cookie の後ろに付ける。
 
 use super::Header;
 use super::redirect::default_port;
@@ -43,6 +44,8 @@ pub struct Composed<'a> {
     pub resent: bool,
     /// Cookie の付け方。
     pub cookies: Cookies<'a>,
+    /// こちらで付ける `Authorization` の値。あれば呼んだ側の `Authorization` は送らない。
+    pub authorization: Option<&'a [u8]>,
 }
 
 /// `Cookie` ヘッダーの付け方。
@@ -76,7 +79,7 @@ const fn plain(byte: u8) -> bool {
 }
 
 /// 道のバイト。
-fn path_bytes(path: &[u8]) -> Result<Vec<u8>, Unmeasured> {
+pub(super) fn path_bytes(path: &[u8]) -> Result<Vec<u8>, Unmeasured> {
     let mut out = Vec::new();
     if !path.starts_with(b"/") {
         out.push(b'/');
@@ -105,7 +108,10 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     let mut out = [request.verb, b" ", path_bytes(request.path)?.as_slice(), b" HTTP/1.1\r\n"].concat();
     let mut agent = false;
     let mut host = false;
-    let sent = request.headers.iter().filter(|header| request.cookies == Cookies::Caller || !header.name.eq_ignore_ascii_case(b"cookie"));
+    let sent = request.headers.iter().filter(|header| {
+        let replaced = request.authorization.is_some() && header.name.eq_ignore_ascii_case(b"authorization");
+        !replaced && (request.cookies == Cookies::Caller || !header.name.eq_ignore_ascii_case(b"cookie"))
+    });
     for header in sent {
         agent = agent || header.name.eq_ignore_ascii_case(b"user-agent");
         host = host || header.name.eq_ignore_ascii_case(b"host");
@@ -159,6 +165,9 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
         && !value.is_empty()
     {
         line(&mut out, b"Cookie", value);
+    }
+    if let Some(value) = request.authorization {
+        line(&mut out, b"Authorization", value);
     }
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(request.body);
