@@ -157,7 +157,7 @@ impl Shaders {
                 Ok(Compiled::Answered)
             }
             Err(Refused::Invalid) => Ok(Compiled::Answered),
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation) => Ok(Compiled::Unread),
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Unassigned) => Ok(Compiled::Unread),
         }
     }
 
@@ -181,7 +181,7 @@ impl Shaders {
                 let locations = attributes::located(&built.attributes, bindings, built.positioned, built.active.as_ref())?;
                 Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count], locations })
             }
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
+            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Unassigned | Refused::Invalid) => Some(Stages::default()),
         }
     }
 

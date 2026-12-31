@@ -14,6 +14,7 @@ mod construct;
 mod emit;
 mod expression;
 mod fixed;
+mod flow;
 mod fragment;
 mod functions;
 mod globals;
@@ -60,6 +61,8 @@ pub enum Refused {
     Mismatch,
     /// 読めた組を、Direct3D の翻訳器が命令にできない。
     Translation,
+    /// 値を書く前の変数を読みうる。言語では不定で、実機の値は翻訳器の最適化で決まる (guest/gl2undef)。
+    Unassigned,
     /// 言語の決まりで、必ずコンパイルに失敗する (guest/gl2types.golden)。
     Invalid,
 }

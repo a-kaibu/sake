@@ -16191,6 +16191,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2undef"
+about = "GLSL の初めの値の無い変数を確かめるゲスト (`guest/gl2undef.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2matrix"
 about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
 golden = true
