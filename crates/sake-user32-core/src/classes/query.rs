@@ -1,8 +1,9 @@
-//! W のクラスの照会 (`GetClassInfoW` と `GetClassInfoExW`)。
+//! クラスの照会 (`GetClassInfoA`・`W`・`ExA`・`ExW`)。
 //!
-//! 照会するのは同じ実行ファイルが登録した通常の W のクラス。名前が無いときに、コモンコントロール・システム・`RichEdit` の
-//! クラスの名前かは DLL に尋ねる。
+//! W の版が照会するのは同じ実行ファイルが登録した通常の W のクラスで、名前が無いときに、コモンコントロール・システム・
+//! `RichEdit` のクラスの名前かは DLL に尋ねる。A の版は [`ansi`]。
 
+pub mod ansi;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -109,15 +110,15 @@ impl View<'_> {
         refuse_fault(self.guest.write_words(wc, &[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name]), User32Case::UnwritableWndClassA)
     }
 
-    /// cbSize が 48 の WNDCLASSEXW の残りの 11 語を `wc` へ書く。
-    fn write_long(&mut self, wc: Va, fields: [u32; 12]) -> Result<(), Halt> {
+    /// cbSize が 48 の WNDCLASSEX の残りの 11 語を `wc` へ書く。
+    fn write_long(&mut self, wc: Va, fields: [u32; 12], unwritable: User32Case) -> Result<(), Halt> {
         let size = refuse_fault(self.guest.words::<1>(wc), User32Case::UnreadableOrWrongCbSize)?;
         if size != [WNDCLASSEX_LEN] {
             return Err(refused(User32Case::UnreadableOrWrongCbSize));
         }
-        let body = wc.checked_add(4).ok_or(refused(User32Case::UnwritableWndClassExW))?;
+        let body = wc.checked_add(4).ok_or(refused(unwritable))?;
         let [_, style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, small] = fields;
-        refuse_fault(self.guest.write_words(body, &[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, small]), User32Case::UnwritableWndClassExW)
+        refuse_fault(self.guest.write_words(body, &[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, small]), unwritable)
     }
 }
 
@@ -139,7 +140,7 @@ impl<const EX: bool> Operation for GetClassInfoWide<EX> {
             Looked::Unknown(owned) => Ok(Step::Ask(owned, ())),
             Looked::Found(atom, fields) => {
                 if EX {
-                    state.write_long(wc, fields)?;
+                    state.write_long(wc, fields, User32Case::UnwritableWndClassExW)?;
                 } else {
                     state.write_short(wc, fields)?;
                 }

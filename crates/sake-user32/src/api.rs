@@ -2,15 +2,14 @@
 
 use sake::win::step::MessageAnswer;
 use sake_num::Clamped;
-use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{class_info, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding, register_class_w};
+use super::class::{class_info, register_class_a, register_class_ex_a, register_class_ex_w, register_class_w};
 use sake_user32_core::classes::query::GetClassInfoWide;
+use sake_user32_core::classes::query::ansi::{GetClassInfoAnsi, GetClassInfoExAnsi};
 use super::group::set_active_window;
-use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
@@ -26,14 +25,13 @@ use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
 use super::msg::{sending, call_window_proc_a, dispatch_message_a, get_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, send_message_timeout_a, send_message_timeout_w};
-use super::{Encoding, Hwnd, Window, class_key};
+use super::{Hwnd, Window};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, At, TRUE, unsupported};
 use sake_user32_core::unregister::unregister_class;
 use sake_gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 use sake::win::callback::{Arg, Callback, Then};
-use sake::win::error::WinError;
 use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
@@ -43,7 +41,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "RegisterClassExA", portable register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<false>),
     row!(User32, "UnregisterClassW", pure(unregistering) unregister_class::<true>),
-    row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetClassInfoA", narrow step(class_info) GetClassInfoAnsi, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExA", portable create_window_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExW", portable create_window_ex_w, crate::frame::FirstUse::BOTH),
     row!(User32, "DestroyWindow", portable destroy_window),
@@ -96,7 +94,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetUpdateRect", narrow pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetClassInfoExA", get_class_info_ex_a),
+    row!(User32, "GetClassInfoExA", narrow step(class_info) GetClassInfoExAnsi, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClassInfoExW", narrow step(class_info) GetClassInfoWide<true>, crate::frame::FirstUse::UNMEASURED),
 ];
 
@@ -195,60 +193,6 @@ pub(crate) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
         return Err(unsupported(api, User32Case::GlobalClassLookup));
     }
     Ok(found)
-}
-
-/// # 契約
-/// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、[`super::sysclass::fields`] の拒むシステムのクラス、実行ファイルでないモジュールに問うた RichEdit と版 6 のコモンコントロールのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(sake::translated guest::delphiapp::the_translated_run_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetClassInfoA";
-    let (instance, class_name, wc) = (instance.0, class_name.get(), wc.get());
-    let asked = match name(ctx, API, class_name)? {
-        Ok(asked) => asked.map(class_key),
-        Err(reply) => return Ok(reply),
-    };
-    let found = match &asked {
-        Ok(key) => ctx.dll().find_class(key, instance),
-        Err(_) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
-        Err(atom) => ctx.dll().atom_class(*atom, instance),
-    };
-    let guest = found.and_then(|atom| ctx.dll().local.classes.get(&atom)).filter(|class| class.instance != 0);
-    let (fields, atom) = match (guest, asked) {
-        (Some(class), _) => {
-            require_encoding(API, Encoding::Ansi, class.encoding)?;
-            if class.icons.replaced {
-                return Err(unsupported(API, User32Case::ClassIconReplaced));
-            }
-            if class.menu_name.is_some() {
-                return Err(unsupported(API, User32Case::ClassMenuNameInfo));
-            }
-            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
-        }
-        (None, Err(_)) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
-        (None, Ok(key)) => {
-            let known = super::derived::class::Known::named(&key);
-            let rich = super::richedit::present(ctx, &key);
-            let elsewhere = instance != 0 && instance != ctx.core().image_base;
-            if elsewhere && (rich.is_some() || known.is_some() && super::derived::class::common_controls_6(ctx, API)?) {
-                return Err(unsupported(API, User32Case::GlobalClassLookup));
-            }
-            match (known, rich) {
-                (Some(class), _) => super::derived::class::describe(ctx, API, class, instance, class_name)?,
-                (None, Some(class)) => super::derived::class::describe_rich(ctx, class, instance, class_name)?,
-                (None, None) => match super::sysclass::fields(ctx, API, &key, instance, class_name)? {
-                    Some(found) => found,
-                    None => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
-                },
-            }
-        }
-    };
-    let bytes: Vec<u8> = sake::guest::le_bytes(&fields);
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
-        return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
-    }
-    Ok(Reply::Return(u32::from(atom)))
 }
 
 /// 壊し始め、壊し終えたら TRUE を返す。

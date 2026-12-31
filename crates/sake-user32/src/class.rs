@@ -4,7 +4,6 @@
 mod read;
 
 use sake::win::portable::WndClassIn;
-use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
@@ -257,16 +256,6 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
 }
 
 pub(crate) mod icon;
-
-impl super::Local {
-    /// クラス `atom` の追加のバイト数。
-    ///
-    /// # 契約
-    /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
-    pub(super) fn class_extra(&self, atom: u16) -> u32 {
-        self.class_bytes.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0)
-    }
-}
 
 impl User {
     /// アトム `atom` のクラスがモジュール `instance` から引けるならそのアトム (全体のクラスはどのモジュールからも。guest/globalclass.golden)。
