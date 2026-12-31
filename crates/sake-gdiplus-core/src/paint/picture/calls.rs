@@ -13,7 +13,7 @@ use sake_winapi::args::{Coord, DataLength, EnumNumber, Extent, GpAttributes, GpG
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Place, draw};
+use super::{Place, draw, resolution_of};
 use crate::cases::GdiplusCase;
 use crate::objects::{held, rows, whole};
 use crate::paint::calls::{Order, drawing};
@@ -42,6 +42,11 @@ pub enum Shape {
         at: (Real, Real),
         /// 大きさ。
         size: Option<(Real, Real)>,
+    },
+    /// 始まりだけを指定し、大きさは元の範囲の画素の数。
+    Natural {
+        /// 始まり。
+        at: (Real, Real),
     },
     /// 長方形でない平行四辺形。
     Slant(slant::Slant),
@@ -88,6 +93,16 @@ impl Picture {
         };
         let place = match shape {
             Shape::Upright { at, size } => Place { at, size, part, adjust, slant: None, lengths: options.unit != PIXEL },
+            Shape::Natural { at } => {
+                // 画面と違う解像度の絵の大きさは、解像度の比で変わる (guest/gdippr.golden)。
+                match resolution_of(state.image.images, state.image.sheets, image)? {
+                    Ok(resolution) if !resolution.is_screen() => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
+                    Ok(_) => {}
+                    Err(status) => return Ok(Drawn::Done(status)),
+                }
+                let size = part.map(|[_, _, width, height]| (width, height));
+                Place { at, size, part, adjust, slant: None, lengths: options.unit != PIXEL }
+            }
             Shape::Slant(slant) => Place { at: (Real::ZERO, Real::ZERO), size: None, part, adjust, slant: Some(slant), lengths: options.unit != PIXEL },
         };
         draw(state, (graphics, image), place)
@@ -227,5 +242,17 @@ drawing! {
         let options = Options { unit: unit.0, attributes: attributes.0, callback: callback.get() };
         let part = Some([left.0, top.0, wide.0, tall.0].map(Real::from_int));
         points(state, (graphics, image), PointList { at, count: count.0.cast_signed(), real: whole }, part, options)
+    }
+}
+
+drawing! {
+    /// `GdipDrawImagePointRect(描く先, 絵, x, y, 元の x, y, 幅, 高さ, 単位)`。
+    ///
+    /// # 契約
+    /// - 拒む: [`DrawImageRectRect`] の拒むもの、画面と違う解像度の絵は `ImageDpi`
+    /// - 後: 元の範囲の画素の数の大きさで描いた答え @test(sake::guests gdippr::the_default_host_matches_windows)
+    DrawImagePointRect((GpGraphics, GpImage, Real, Real, Real, Real, Real, Real, EnumNumber)) = |_, (graphics, image, x, y, left, top, wide, tall, unit)| {
+        let options = Options { unit: unit.0, attributes: 0, callback: 0 };
+        Ok(Ok(Order::Picture(Picture { graphics: graphics.0, image: image.0, shape: Shape::Natural { at: (x, y) }, part: Some([left, top, wide, tall]), options })))
     }
 }

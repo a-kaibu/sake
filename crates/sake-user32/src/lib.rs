@@ -513,7 +513,7 @@ fn saw(loans: &mut sake::win::leaf::Loans<'_>, win: &sake::win::Windows, first: 
 /// - 失敗: 変えうる desk, win, env — 表から除いた後で止まる
 fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::win::Env<'_>, thread: ThreadId, alive: bool) -> Result<(), sake::end::End> {
     if clipboard::thread_quits(&mut desk.user, thread) && alive {
-        return Err(sake::win::api::unsupported("CloseClipboard", crate::clipboard::cases::ClipboardCase::ThreadEnded));
+        return Err(sake::win::api::unsupported("CloseClipboard", sake_user32_core::clipcalls::cases::ClipboardCase::ThreadEnded));
     }
     let (queue, props) = desk.user.thread_exited(&mut desk.gdi.windows, thread);
     sent::thread_exited(&mut desk.user, env, thread, queue.as_ref(), alive)?;

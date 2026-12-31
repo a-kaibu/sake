@@ -96,6 +96,7 @@ DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
 DrawEdge@16
+DrawFrameControl@16
 DrawFocusRect@8
 DrawIcon@16
 DrawIconEx@36

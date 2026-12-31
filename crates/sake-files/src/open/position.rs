@@ -120,6 +120,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
+                self.within_growth(id, size)?;
                 let reached = self.reach_open(fd, id)?;
                 self.cut(&reached, size)
             }
@@ -162,13 +163,24 @@ impl<S: Store> Files<S> {
         let allocation = Allocation::of(mode)?;
         let (at, end) = (place(offset)?, place(end)?);
         match allocation {
-            Allocation::Reserve { grow } => self.store.reserve(id.get(), at, end, grow),
+            Allocation::Reserve { grow } => {
+                // (長さを保つ取り置きは、上限より先でもできる)
+                if grow {
+                    self.within_growth(id, end)?;
+                }
+                self.store.reserve(id.get(), at, end, grow)
+            }
             Allocation::Punch => self.store.punch(id.get(), at, end),
         }
         .map_err(stored)?;
         self.disown(id)?;
         let reached = self.reach_open(fd, id)?;
         self.tree.modified(&reached)
+    }
+
+    /// ファイル `id` の長さを `size` にすることを、上限が許すか。縮めるのと同じ長さは、上限より上でも許す。
+    pub(crate) fn within_growth(&self, id: NodeId, size: u64) -> Answer<()> {
+        if size > self.store.size(id.get()).map_err(stored)? { self.within_size_limit(size) } else { Ok(()) }
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。

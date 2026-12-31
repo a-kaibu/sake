@@ -11,8 +11,8 @@ use crate::paint::tests::World;
 /// フォントも並べ方も無い世界で `call` を呼ぶ。
 fn run<T>(call: impl FnOnce(State<'_>) -> T) -> T {
     let mut world = World::new(0);
-    let (fonts, formats, mut families, mut hint, mut regions) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), None, BTreeMap::new());
-    call(State { paint: world.state(), fonts: &fonts, formats: &formats, families: &mut families, system_hint: &mut hint, regions: &mut regions })
+    let (fonts, formats, mut families, mut hint) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), None);
+    call(State { paint: world.state(), fonts: &fonts, formats: &formats, families: &mut families, system_hint: &mut hint })
 }
 
 proptest! {

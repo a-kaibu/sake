@@ -4,7 +4,8 @@ use sake_winapi::args::{AccessMask, ComObject};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
-use super::enumeration::{Pending, device, done, operation, resumed};
+use super::enumeration::{device, done};
+use super::pending::{operation, Pending, resumed};
 use super::values::{ACTIVE, ID, Property};
 use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::objects::Thing;

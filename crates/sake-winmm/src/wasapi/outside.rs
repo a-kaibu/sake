@@ -56,6 +56,11 @@ impl Carry<Winmm> for Wanting {
             Wanting::Make(thing) => ctx.com_object(interface_of(thing))?,
             Wanting::MakeSecond(thing) => ctx.com_object(second_interface_of(thing))?,
             Wanting::Block { bytes, of } => needs::task_block(ctx, name(of), &bytes)?,
+            Wanting::Wake(wake) => {
+                let process = ctx.process();
+                ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
+                0
+            }
             Wanting::Play { client, at, bytes } => {
                 ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(client), at, bytes }));
                 0
