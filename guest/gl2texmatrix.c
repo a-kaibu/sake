@@ -150,17 +150,6 @@ static void asked(DWORD program) {
     }
 }
 
-static void limits(void) {
-    static const DWORD NAMES[] = {0x84E2, 0x8871, 0x8872};
-    static int held;
-    int i;
-    for (i = 0; i < 3; i++) {
-        held = 0;
-        glGetIntegerv(NAMES[i], &held);
-        line("limit", (DWORD)held);
-    }
-}
-
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
     HWND window;
@@ -183,7 +172,6 @@ void entry(void) {
     if (find() && found()) {
         multi = (coords_2f)wglGetProcAddress("glMultiTexCoord2f");
         glViewport(0, 0, 64, 64);
-        limits();
         placed(0);
         placed(1);
         for (i = 0; i < (int)(sizeof CASES / sizeof CASES[0]); i++) {

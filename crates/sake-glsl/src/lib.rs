@@ -6,6 +6,9 @@
 /// 固定の行列の名前と型。順に、法線の行列、投影とモデルビューの積、投影、モデルビュー (有効な一様変数の一覧の順、guest/gl2normal)。
 pub const MATRICES: [(&str, Kind); 4] = [("gl_NormalMatrix", Kind::Mat3), ("gl_ModelViewProjectionMatrix", Kind::Mat4), ("gl_ProjectionMatrix", Kind::Mat4), ("gl_ModelViewMatrix", Kind::Mat4)];
 
+/// テクスチャの行列の配列の名前と長さ (互換パックの GL_MAX_TEXTURE_COORDS)。有効な一覧の長さは、読む一番後ろの番号まで (guest/gl2texmatrix)。
+pub const TEXTURE_MATRIX: (&str, u16) = ("gl_TextureMatrix", 8);
+
 mod active;
 mod build;
 mod arrays;
