@@ -137,6 +137,34 @@ proptest! {
         }
     }
 
+    /// 符号を混ぜた飽和の足し算 (SUQADD・USQADD) と整数の逆数の見積もり (URECPE・URSQRTE) の持ち上げは、値も QC も参照実行器と同じ。
+    #[test]
+    fn arm64_vector_mixed_adds_and_estimates_match_the_reference(old in any::<u128>(), n in any::<u128>(), edge in any::<bool>()) {
+        // 飽和の境目に当たるように、バイトを端の値へ寄せた組も使う。
+        let [old, n] = [old, n].map(|value| if edge { u128::from_le_bytes(value.to_le_bytes().map(|byte| [0, 1, 0x7F, 0x80, 0xFF][usize::from(byte % 5)])) } else { value });
+        // SUQADD と USQADD (bit 29) の v0, v1 の全ての幅とスカラの形、URECPE と URSQRTE の .2s と .4s。
+        let adds = (0..4).flat_map(|size| [0x0E20_3820u32, 0x4E20_3820, 0x5E20_3820].map(|word| word | size << 22)).flat_map(|word| [word, word | 1 << 29]);
+        let estimates = [0x0EA1_C820, 0x4EA1_C820, 0x2EA1_C820, 0x6EA1_C820];
+        let mut ran = Vec::new();
+        for word in adds.chain(estimates) {
+            let ram = program(&[word]);
+            if step(&mut Cpu::new(CODE), &mut ram.clone()).is_err() {
+                continue;
+            }
+            ran.push(word);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            let mut cpu = Cpu::new(CODE);
+            cpu.set_vector(Vreg::new(0), old);
+            cpu.set_vector(Vreg::new(1), n);
+            let entry = cpu;
+            step(&mut cpu, &mut ram.clone()).unwrap();
+            prop_assert_eq!(eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{:#010x}", word);
+        }
+        // 予約の形 (64 ビットの要素の 8 バイトの形) の二つの他は全て動く。
+        prop_assert_eq!(ran.len(), 26);
+    }
+
     /// CRC32 と CRC32C の全ての幅の持ち上げは、簡約の後も参照実行器と同じ値になる。
     #[test]
     fn arm64_crc32_matches_the_reference(crc in any::<u64>(), value in any::<u64>()) {
@@ -160,7 +188,7 @@ proptest! {
 fn the_arm64_reach_is_where_the_lifter_ends() {
     let mut rng = Rng::new(0xA64);
     let (mut inside, mut last, mut before) = (0, 0, 0);
-    for _ in 0..800_000 {
+    for _ in 0..1_200_000 {
         let Some(reach) = reach_ends(&mut rng) else { continue };
         *match reach {
             Reach::Inside => &mut inside,
