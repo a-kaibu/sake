@@ -9,7 +9,6 @@ use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Class, Named};
 use sake_mac_core::appkit::timers::Timers;
-use sake_mac_core::objc::objects::Objects;
 use sake_mac_core::appkit::fonts::{Face, Font, Srgb};
 use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Rgb, Screen, Target, Toggle};
 use sake_mac_core::appkit::{Lifecycle, scene};
@@ -30,6 +29,7 @@ mod tabs;
 mod dispatch;
 mod events;
 mod files;
+mod forget;
 mod modal;
 mod range;
 mod run_loop;
@@ -211,35 +211,6 @@ impl App {
     fn class(&self, class: Class) -> Result<u64, Stop> {
         let [at, _] = self.page.class(class).ok_or_else(|| Stop::End(crate::end::state("AppKit のクラスが表に無い")))?;
         Ok(at)
-    }
-
-    /// 解放するオブジェクト `at` の状態を捨てる。
-    ///
-    /// # 契約
-    /// - 拒む: 窓と、下の部品を持つ部品の解放は `Unsupported` @test(sake-mac::messaging a_view_with_subviews_is_not_deallocated)
-    /// - 後: `at` の状態は無い
-    pub(super) fn forget(&mut self, at: u64, objects: &mut Objects) -> Result<(), Stop> {
-        if self.screen.windows.contains_key(&at) || self.screen.views.get(&at).is_some_and(|view| !view.subviews.is_empty()) {
-            return Err(receiver());
-        }
-        self.screen.views.remove(&at);
-        self.timers.forget(at);
-        self.colors.remove(&at);
-        self.alerts.remove(&at);
-        self.notifying.forget(at);
-        self.screen.tab_items.remove(&at);
-        self.screen.menus.menus.remove(&at);
-        self.screen.menus.items.remove(&at);
-        self.pumping.forget(at);
-        self.painting.backgrounds.remove(&at);
-        // (持っていた中のオブジェクトを手放す)
-        let held = self.arrays.remove(&at);
-        if self.filings.forget(at) {
-            for object in held.into_iter().flatten() {
-                objects.autorelease(object);
-            }
-        }
-        Ok(())
     }
 }
 
