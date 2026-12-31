@@ -303,10 +303,8 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     if ctx.dll().window(hwnd.0).is_none() {
         return Ok(());
     }
-    if matches!(control(ctx.dll(), hwnd)?.1.kind, Kind::ListBox { .. }) {
-        return super::listbox::draw(ctx, hwnd, dc, Hgdi(brush));
-    }
     let (window, control) = control(ctx.dll(), hwnd)?;
+    if matches!(control.kind, Kind::ListBox { .. }) { return super::listbox::draw(ctx, hwnd, dc, Hgdi(brush)); }
     let (kind, pressed, font, words, style, ex_style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style, window.ex_style);
     let units = words.units().len();
     let words = sake::win::kernel32::codepage::ansi(words.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;

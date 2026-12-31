@@ -12,7 +12,7 @@ use sake_user32_core::control::Hold;
 use super::{change, rows, run, standard, text};
 use crate::control::paint::repaint_steps;
 use crate::control::button::WM_LBUTTONDBLCLK;
-use crate::derived::command;
+use crate::derived::view::command;
 use crate::seq::{Effect, Step};
 use crate::{Hwnd, User};
 

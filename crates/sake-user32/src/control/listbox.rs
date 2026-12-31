@@ -132,7 +132,7 @@ fn refit(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let visible = rows(ctx.dll(), hwnd)?;
     let wanted = standard(ctx.dll(), hwnd)?.overflows(visible);
     let styled = sake_user32_core::listbox::with_bar(style, wanted);
-    let mut steps = if styled == style { Vec::new() } else { crate::derived::restyle_steps(ctx, hwnd, styled)? };
+    let mut steps = if styled == style { Vec::new() } else { crate::derived::edges::restyle_steps(ctx, hwnd, styled)? };
     if ctx.dll().windows.shown(hwnd) {
         steps.push(Step::Effect(Effect::Redraw { hwnd, erase: true }));
     }
