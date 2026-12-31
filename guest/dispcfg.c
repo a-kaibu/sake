@@ -160,6 +160,57 @@ static void source_name(void) {
     put("\r\n");
 }
 
+static UINT32 raw[128];
+
+static void dump(const char *name, const UINT32 *words, int count) {
+    int index;
+    put(name);
+    for (index = 0; index < count; index++) {
+        put_value(" ", words[index]);
+    }
+    put("\r\n");
+}
+
+static void info(const char *name, UINT32 type, UINT32 size, UINT32 id, int shown_words) {
+    Header *header = (Header *)raw;
+    int index;
+    LONG answer;
+    for (index = 0; index < 128; index++) {
+        raw[index] = 0;
+    }
+    header->type = type;
+    header->size = size;
+    header->adapter = path[0].source.adapter;
+    header->id = id;
+    answer = DisplayConfigGetDeviceInfo(header);
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put("\r\n");
+    dump(name, raw + 5, shown_words);
+}
+
+static void probe(void) {
+    UINT32 paths = 0, modes = 0;
+    query("probe.active", 2, 8, 16, NULL);
+    dump("probe.path", (const UINT32 *)&path[0], 18);
+    dump("probe.mode0", (const UINT32 *)&mode[0], 16);
+    dump("probe.mode1", (const UINT32 *)&mode[1], 16);
+    info("probe.target", 2, 420, path[0].target.id, 100);
+    info("probe.preferred", 3, 80, path[0].target.id, 15);
+    info("probe.adapter", 4, 276, path[0].source.id, 40);
+    info("probe.color", 9, 32, path[0].target.id, 3);
+    sizes("sizes.all", 1);
+    put_value("sizes.active.aware answer", (DWORD)GetDisplayConfigBufferSizes(0x12, &paths, &modes));
+    put_value(" paths", paths);
+    put_value(" modes", modes);
+    put("\r\n");
+    query("probe.aware", 0x12, 8, 16, NULL);
+    dump("probe.aware.path", (const UINT32 *)&path[0], 18);
+    dump("probe.aware.mode0", (const UINT32 *)&mode[0], 16);
+    dump("probe.aware.mode1", (const UINT32 *)&mode[1], 16);
+    dump("probe.aware.mode2", (const UINT32 *)&mode[2], 16);
+}
+
 void entry(void) {
     UINT32 topology = 0x77, np = 1;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -183,6 +234,7 @@ void entry(void) {
     put_value("topology", topology);
     put("\r\n");
     query("query.database.null", 4, 8, 16, NULL);
+    probe();
     put("dispcfg: end\r\n");
     ExitProcess(42);
 }
