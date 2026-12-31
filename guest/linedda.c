@@ -26,7 +26,7 @@ static void CALLBACK visit(int x, int y, LPARAM data) {
     }
 }
 
-static void line(int x1, int y1, int x2, int y2, int each) {
+static void walk(int x1, int y1, int x2, int y2, int each) {
     BOOL answer;
     DWORD error, ends[4];
     show = 0;
@@ -62,20 +62,20 @@ void mainCRTStartup(void) {
     int dx, dy;
     for (dy = -5; dy <= 5; dy++) {
         for (dx = -5; dx <= 5; dx++) {
-            line(0, 0, dx, dy, 1);
-            line(-3, 7, -3 + dx, 7 + dy, 0);
+            walk(0, 0, dx, dy, 1);
+            walk(-3, 7, -3 + dx, 7 + dy, 0);
         }
     }
-    line(0, 0, 17, 7, 1);
-    line(17, 7, 0, 0, 1);
-    line(0, 0, 7, 17, 1);
-    line(5, -2, -12, 4, 1);
-    line(0, 0, 100000, 3, 0);
-    line(0, 0, -3, 100000, 0);
-    line(1000000000, -1000000000, 1000000037, -999999981, 1);
-    line(0x7FFFFFFC, 0, 0x7FFFFFFF, 2, 1);
-    line((int)0x80000000, 0, (int)0x80000003, 2, 1);
-    line((int)0x80000003, 0, (int)0x80000000, 2, 1);
+    walk(0, 0, 17, 7, 1);
+    walk(17, 7, 0, 0, 1);
+    walk(0, 0, 7, 17, 1);
+    walk(5, -2, -12, 4, 1);
+    walk(0, 0, 100000, 3, 0);
+    walk(0, 0, -3, 100000, 0);
+    walk(1000000000, -1000000000, 1000000037, -999999981, 1);
+    walk(0x7FFFFFFC, 0, 0x7FFFFFFF, 2, 1);
+    walk((int)0x80000000, 0, (int)0x80000003, 2, 1);
+    walk((int)0x80000003, 0, (int)0x80000000, 2, 1);
     ANSWER("null.proc", LineDDA(0, 0, 3, 3, NULL, 0));
     ANSWER("null.proc.empty", LineDDA(1, 1, 1, 1, NULL, 0));
     ExitProcess(0);

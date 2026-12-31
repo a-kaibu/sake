@@ -59,11 +59,11 @@ static HBITMAP section(HDC dc, int bits) {
     static BITMAPINFO256 info;
     LPVOID at;
     int i;
-    info.header.biSize = sizeof(BITMAPINFOHEADER);
-    info.header.biWidth = 8;
-    info.header.biHeight = 8;
-    info.header.biPlanes = 1;
-    info.header.biBitCount = (WORD)bits;
+    info.header.size = sizeof(BITMAPINFOHEADER);
+    info.header.width = 8;
+    info.header.height = 8;
+    info.header.planes = 1;
+    info.header.bit_count = (WORD)bits;
     for (i = 0; i < 256; i++) {
         info.colors[i].red = (BYTE)i;
         info.colors[i].green = (BYTE)(i / 2);
