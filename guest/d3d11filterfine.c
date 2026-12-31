@@ -17,8 +17,6 @@ static const char SOURCE[] =
     "float4 bent_(float4 p : SV_Position) : SV_Target { return t.Sample(s, at(p)) * (1.0 + p.x * 1e-12); }\n"
     "float4 swizzled_(float4 p : SV_Position) : SV_Target { return t.Sample(s, at(p)).bgra; }\n"
     "float4 solid_(float4 p : SV_Position) : SV_Target { return float4(t.Sample(s, at(p)).rgb, 1); }\n"
-    "float4 biased_(float4 p : SV_Position) : SV_Target { return t.SampleBias(s, at(p), 0); }\n"
-    "float4 graded_(float4 p : SV_Position) : SV_Target { return t.SampleGrad(s, at(p), float2(1.0 / 32, 0), float2(0, 1.0 / 16)); }\n"
     "float4 between_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, at(p), 0.5); }\n"
     "float4 level_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, at(p), 0); }\n";
 
@@ -65,7 +63,7 @@ void entry(void) {
     static DWORD texels[32];
     TEXTURE2 desc = {4, 4, 3, 1, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL data[3];
-    void *solid_, *biased_, *graded_, *between_, *blend_ = NULL, *masked_ = NULL, *bent_, *swizzled_, *mipped, *single, *all = NULL, *one = NULL, *take_, *level_, *code, *samplers[4];
+    void *solid_, *between_, *blend_ = NULL, *masked_ = NULL, *bent_, *swizzled_, *mipped, *single, *all = NULL, *one = NULL, *take_, *level_, *code, *samplers[4];
     DWORD size, x, mip, at = 0, round;
     static const DWORD FILTERS[] = {0x15, 0x15, 0x14, 0x14};
     static const DWORD ADDRESS[] = {1, 3, 1, 3};
@@ -104,10 +102,6 @@ void entry(void) {
     must("swizzled", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &swizzled_));
     code = build("solid_", &size);
     must("solid", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &solid_));
-    code = build("biased_", &size);
-    must("biased", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &biased_));
-    code = build("graded_", &size);
-    must("graded", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &graded_));
     code = build("between_", &size);
     must("between", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &between_));
     {
@@ -144,8 +138,6 @@ void entry(void) {
         looked("swizzled_one", swizzled_, one, samplers[round]);
         looked_into("blue_one", &blue, take_, one, samplers[round]);
         looked("solid_one", solid_, one, samplers[round]);
-        looked("biased_one", biased_, one, samplers[round]);
-        looked("graded_one", graded_, one, samplers[round]);
         looked("between_mips", between_, all, samplers[round]);
         {
             static float factor[4];

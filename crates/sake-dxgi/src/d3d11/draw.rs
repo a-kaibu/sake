@@ -27,7 +27,7 @@ use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, unfit, Unfit, viewport, width};
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::output::Depths;
-use sake_raster::shading::paint::{self, Action, Element, Numbering, Stream, Slab};
+use sake_raster::shading::paint::{self, Action, Element, Numbering, Pixels, Stream, Slab};
 use sake_raster::shading::program::Recipe;
 use sake_raster::shading::texture::{Sampler, Texture};
 use sake::win::state;
@@ -259,7 +259,10 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     }
     let numbering = Numbering { vertex: Numbered { first: indices.1, uncounted: order.uncounted() }.base(), instance: instance.number };
     let (elements, streams, indices) = vertices(ctx, api, context, &vertex, indices, instance)?;
-    let (textures, samplers) = sheets(ctx, api, context, &pixel)?;
+    let (mut textures, samplers) = sheets(ctx, api, context, &pixel)?;
+    // 標本を写すだけのシェーダーで 8 ビットの描く先へ混ぜずに書くと、端数を切り捨てる (guest/d3d11filterfine.golden)。
+    let truncates = pixel.passes_through() && color.as_ref().is_some_and(|(_, coloring)| matches!(coloring.pixels, Pixels::Rgba | Pixels::Bgra) && coloring.merge.mixes.is_none() && coloring.merge.logic.is_none());
+    textures.iter_mut().for_each(|(_, texture)| texture.truncates = truncates);
     let action = paint::Draw {
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,

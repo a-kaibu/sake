@@ -134,6 +134,27 @@ impl Recipe {
         self.stacked.contains(&slot)
     }
 
+    /// 標本の結果を、そのまま出力に書くだけか。出力に書くのは、標本の結果か 0 か 1 の即値だけ。
+    ///
+    /// 実機 (Microsoft Basic Render Driver) は、このシェーダーで 8 ビットの描く先へ混ぜずに書くと、8 ビットのテクスチャの
+    /// 線形の標本の端数を四捨五入せず切り捨てる (guest/d3d11filterfine.golden)。
+    ///
+    /// # 契約
+    /// - 後: 標本が一つ以上あり、他の命令が出力への即値の写しと終わりだけなら真 @test(a_shader_that_only_samples_passes_through) @test(sake::guests d3d11filterfine::the_default_host_matches_windows)
+    #[must_use]
+    pub fn passes_through(&self) -> bool {
+        let output = |to: &Write| matches!(to.place, Some(Place::Output(_))) && to.moved.is_none() && !to.saturate;
+        let plain = |step: &Step| match step {
+            Step::Sample(sample) => output(&sample.to),
+            Step::One(Unary::Move, to, Read { value: Value::Literal(words), absolute: false, negative: false }) => {
+                output(to) && words.iter().zip(to.mask).all(|(word, written)| !written || *word == 0 || *word == 1.0f32.to_bits())
+            }
+            Step::Return => true,
+            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::Choose(..) | Step::Dot(..) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => false,
+        };
+        self.steps.iter().any(|step| matches!(step, Step::Sample(_))) && self.steps.iter().all(plain)
+    }
+
     /// 使う取り方の口。
     ///
     /// # 契約

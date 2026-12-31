@@ -161,6 +161,7 @@ impl Texture {
     /// # 契約
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen) -> Four<f32> {
+        let cut = self.truncates;
         let edge = wide::filled(self.texels.present(), sampler.border);
         // 小さい値か大きい値を選ぶ取り方は、8 ビットの形でも単精度の値で選び、縁の色を 8 ビットに丸めない (guest/d3d11compare.golden)。
         let picked = matches!(sampler.reduction, Reduction::Minimum | Reduction::Maximum);
@@ -171,18 +172,18 @@ impl Texture {
             }),
             Texels::Octets(Octets::Rgba) => {
                 let edge = edge.map(super::output::byte);
-                Self::bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, edge))
+                Self::bytes(bytes, (sampler, cut), at, chosen, |sheet, place| place.map(|(x, y)| sheet.texel(x, y)).absent(Absent::Omitted, edge))
             }
             Texels::Octets(octets) => {
                 let edge = edge.map(super::output::byte);
-                Self::bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.octets(octets, x, y)).absent(Absent::Omitted, edge))
+                Self::bytes(bytes, (sampler, cut), at, chosen, |sheet, place| place.map(|(x, y)| sheet.octets(octets, x, y)).absent(Absent::Omitted, edge))
             }
             Texels::Packed(kind) if picked => Self::mixed(bytes, sampler, at, chosen, |sheet, place| {
                 place.map(|(x, y)| sheet.packed(kind, x, y).map(|part| f32::from(part) / 255.0)).absent(Absent::Omitted, edge)
             }),
             Texels::Packed(kind) => {
                 let edge = edge.map(super::output::byte);
-                Self::bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge))
+                Self::bytes(bytes, (sampler, cut), at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge))
             }
         }
     }
@@ -214,11 +215,11 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の整数で混ぜる。最も近いテクセルを線形の段で混ぜるときだけ、単精度で混ぜる @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    fn bytes<F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<u8>>(bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen, load: F) -> Four<f32> {
+    fn bytes<F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<u8>>(bytes: &[u8], (sampler, cut): (&Sampler, bool), at: Spot, chosen: Chosen, load: F) -> Four<f32> {
         if sampler.blends == [false, false, true] {
             return Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| f32::from(part) / 255.0));
         }
-        Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7)).map(share)
+        Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7)).map(|mixed| share(if cut { mixed >> 7 << 7 } else { mixed }))
     }
 
     /// 選んだ段と次の段の標本を混ぜた値。

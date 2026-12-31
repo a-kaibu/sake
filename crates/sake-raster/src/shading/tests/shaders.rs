@@ -84,7 +84,7 @@ fn a_shader_runs_every_lane() {
 /// 2×1 と 1×1 の二段の、赤が 0・200 と 100 のテクスチャ。
 fn ramp() -> (Texture, Vec<u8>) {
     let bytes = vec![0, 0, 0, 255, 200, 0, 0, 255, 100, 0, 0, 255];
-    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }]] }, bytes)
+    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }]], truncates: false }, bytes)
 }
 
 /// 座標 `u` と段 `lod` の標本の赤。
@@ -129,7 +129,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let [near, far] = alphas;
         let bytes = [near, first.to_vec(), far, second.to_vec()].concat();
         let level = Slab { offset: 0, row: bytes.len() / 2, width: 4, height: 8 };
-        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), layers: vec![vec![level]] };
+        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), layers: vec![vec![level]], truncates: false };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
             let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None);
