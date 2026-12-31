@@ -1,6 +1,5 @@
 //! 再生・一時停止・停止と、状態と完了の待ち。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, Millis};
 use kome::{Deadline, Instant, Interruptible, WaitMode, WaitStart};
@@ -8,13 +7,13 @@ use sake::end::{End, or_limit};
 use sake::guest::Va;
 use sake::host::{Output, Sound};
 use sake::win::api::{Dll, unsupported};
-use crate::cases::QuartzCase;
+use sake_quartz_core::cases::QuartzCase;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::{Pending, Reply, state};
-use super::super::playback::FilterState;
+use sake_quartz_core::playback::FilterState;
 use super::super::events::{self, Out};
-use super::super::notices::{EC_COMPLETE, EC_PAUSED};
+use sake_quartz_core::notices::{EC_COMPLETE, EC_PAUSED};
 use super::super::{Quartz, needs};
 use super::*;
 
@@ -84,38 +83,6 @@ pub(crate) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
         FilterState::Stopped => Ok(Reply::Return(S_OK)),
         FilterState::Paused | FilterState::Running => cleared(ctx, S_OK),
     }
-}
-
-/// IMediaControl::GetState。
-///
-/// # 契約
-/// - 拒む: フィルタグラフでないポインタは `End`
-/// - 後: 出力先が NULL なら E_POINTER。他は今の状態 (止まっている 0、一時停止 1、再生中 2。終わりまで鳴っても 2、音楽を読み込んでいなければ 0) を書いて、待たずに S_OK。最後のエラーは変えない @test(sake::guests graphmidi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_state(ctx: &mut Ctx<'_, '_, Quartz>, (this, _timeout, out): (ComObject, Millis, Va)) -> Result<Reply, End> {
-    let state = graph(ctx, "IMediaControl::GetState", this.0)?.song.map(|(_, playback)| playback.state()).absent(Absent::Unset, FilterState::Stopped);
-    let word = match state {
-        FilterState::Stopped => 0,
-        FilterState::Paused => 1,
-        FilterState::Running => 2,
-    };
-    answer(ctx, out, word, S_OK)
-}
-
-/// 出力先 `out` に `word` を書いて `value` を返す。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。書けなければ呼び出し元の access violation @test(sake::guests graphmidi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, u32, u32) -> Result<Reply, End>)]
-pub(super) fn answer(ctx: &mut Ctx<'_, '_, Quartz>, out: Va, word: u32, value: u32) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    Ok(match ctx.write_or_raise(out, &word.to_le_bytes())? {
-        Ok(()) => Reply::Return(value),
-        Err(reply) => reply,
-    })
 }
 
 /// IMediaEvent::WaitForCompletion。

@@ -3,7 +3,7 @@
 //! 規則は Windows 実機 (docs/measured/quartz.md)。終わりまで鳴っても状態は再生中のままで、終わりの知らせは一度の再生に一度だけ
 //! 受け取れる。途中の停止は頭に戻り、終わった後の停止は終わりに留まる (続く再生はすぐに終わる)。一時停止は今の所で待つ。
 
-use sake_quartz_core::time::Running;
+use crate::time::Running;
 use sake_save::Save;
 use kome::{Duration, Instant};
 
@@ -36,7 +36,7 @@ enum Motion {
 
 /// FILTER_STATE。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum FilterState {
+pub enum FilterState {
     /// State_Stopped。
     Stopped,
     /// State_Paused。
@@ -47,16 +47,16 @@ pub(super) enum FilterState {
 
 /// 動きを変える前の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Left {
+pub struct Left {
     /// 前の状態。
-    pub(super) state: FilterState,
+    pub state: FilterState,
     /// 鳴っている途中だったか (ホストの音を止める)。
-    pub(super) sounding: bool,
+    pub sounding: bool,
 }
 
 /// 終わりの待ちの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Completion {
+pub enum Completion {
     /// 再生中でないか、知らせを受け取り済み。
     Wrong,
     /// 終わっている。
@@ -67,7 +67,7 @@ pub(super) enum Completion {
 
 /// 一つの音楽の再生。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Playback {
+pub struct Playback {
     /// 終わりの時刻。
     length: Duration,
     /// 動き。
@@ -79,7 +79,8 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 頭で止まっている @kani(midi_playback_steps)
-    pub(super) const fn new(length: Duration) -> Playback {
+    #[must_use]
+    pub const fn new(length: Duration) -> Playback {
         Playback { length, motion: Motion::Stopped { from: Duration::from_nanos(0) } }
     }
 
@@ -103,7 +104,8 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 終わりまで鳴った後も `Running` @kani(midi_playback_steps)
-    pub(super) const fn state(&self) -> FilterState {
+    #[must_use]
+    pub const fn state(&self) -> FilterState {
         match self.motion {
             Motion::Stopped { .. } => FilterState::Stopped,
             Motion::Paused { .. } => FilterState::Paused,
@@ -115,7 +117,8 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 鳴っている途中なのは、再生中で終わりに着いていないときだけ @kani(midi_playback_steps)
-    pub(super) fn left(&self, now: Instant) -> Left {
+    #[must_use]
+    pub fn left(&self, now: Instant) -> Left {
         let state = self.state();
         Left { state, sounding: state == FilterState::Running && self.position(now) < self.length }
     }
@@ -124,7 +127,7 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 再生中なら何も変えない。他は次に鳴る所から鳴り、終わりの知らせを受け取っていない。前の状態と、鳴り始める所を返す (再生中だったなら `None`) @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    pub(super) const fn run(&mut self, now: Instant) -> (FilterState, Option<Duration>) {
+    pub const fn run(&mut self, now: Instant) -> (FilterState, Option<Duration>) {
         let before = self.state();
         let from = match self.motion {
             Motion::Running { .. } => return (before, None),
@@ -138,7 +141,7 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 今の所で一時停止する。前の状態を返す @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    pub(super) fn pause(&mut self, now: Instant) -> Left {
+    pub fn pause(&mut self, now: Instant) -> Left {
         let before = self.left(now);
         self.motion = Motion::Paused { from: self.position(now) };
         before
@@ -148,7 +151,7 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 終わりに着いていれば終わりで、他は頭で止まる。前の状態を返す @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    pub(super) fn stop(&mut self, now: Instant) -> Left {
+    pub fn stop(&mut self, now: Instant) -> Left {
         let before = self.left(now);
         let at = self.position(now);
         let from = if at == self.length { at } else { Duration::from_nanos(0) };
@@ -157,7 +160,8 @@ impl Playback {
     }
 
     /// 終わりの知らせがまだ受け取られていなければ、終わりの時刻。再生中でないか受け取り済みなら `None`。
-    pub(super) const fn due(&self) -> Option<Instant> {
+    #[must_use]
+    pub const fn due(&self) -> Option<Instant> {
         let Motion::Running { anchor, from, told: false } = self.motion else { return None };
         Some(Instant::from_nanos(self.running(anchor, from).end()))
     }
@@ -166,7 +170,7 @@ impl Playback {
     ///
     /// # 契約
     /// - 後: 再生中で受け取っていなければ、着いていれば `Reached` で受け取ったと覚え、他は終わりの時刻の `Due`。再生中でないか受け取り済みなら `Wrong` で何も変えない @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
-    pub(super) fn completion(&mut self, now: Instant) -> Completion {
+    pub fn completion(&mut self, now: Instant) -> Completion {
         let Motion::Running { anchor, from, told: false } = self.motion else { return Completion::Wrong };
         if self.position(now) < self.length {
             return Completion::Due(Instant::from_nanos(self.running(anchor, from).end()));
