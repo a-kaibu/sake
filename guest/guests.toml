@@ -6345,6 +6345,11 @@ about = "D3DRS_LINEPATTERN を据えた描画を測る Direct3D 8 のゲスト (
 golden = true
 
 [[guest]]
+name = "d3d8pscubemip"
+about = "画素シェーダーが小さい段のある立方体を読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscubemip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
