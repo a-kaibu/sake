@@ -14,6 +14,7 @@ use sake_save::Save;
 use sake_user32_core::dialog::sunken_border;
 use sake_user32_core::template::{ItemClass, Name, Styles};
 use crate::inherited::listview::CLASS_KEY as LIST_VIEW;
+use crate::inherited::tab::CLASS_KEY as TAB;
 use kome::ThreadId;
 use self::system::Item;
 use super::super::control::{self};
@@ -113,11 +114,11 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<R
     Ok(None)
 }
 
-/// 項目を CreateWindowEx と同じに作るクラス (ゲストの登録したクラスと SysListView32) なら、その名前の UTF-16 と作る様式。
+/// 項目を CreateWindowEx と同じに作るクラス (ゲストの登録したクラスと SysListView32 と SysTabControl32) なら、その名前の UTF-16 と作る様式。
 ///
 /// # 契約
 /// - 拒む: ダイアログが無ければ内部の不変条件の違反
-/// - 後: SysListView32 はその名前と枠を置き替えた様式、システムのクラスの名前でなくダイアログのモジュールに登録してある名前ならその名前と項目の様式 @test(sake::guests dlgownclass::the_default_host_matches_windows) @test(sake::guests dlglist::the_default_host_matches_windows)
+/// - 後: SysListView32 はその名前と枠を置き替えた様式、SysTabControl32 はその名前と項目の様式 @test(sake::guests tabbottom::the_default_host_matches_windows)、システムのクラスの名前でなくダイアログのモジュールに登録してある名前ならその名前と項目の様式 @test(sake::guests dlgownclass::the_default_host_matches_windows) @test(sake::guests dlglist::the_default_host_matches_windows)
 fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Option<(Vec<u16>, Styles)>, End> {
     let ItemClass::Named(units) = item.class else {
         return Ok(None);
@@ -130,6 +131,9 @@ fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Op
     let styles = Styles { style: item.style, ex_style: item.ex_style };
     if key == LIST_VIEW {
         return Ok(Some((units.clone(), sunken_border(styles))));
+    }
+    if key == TAB {
+        return Ok(Some((units.clone(), styles)));
     }
     let guest = !SYSTEM_CLASSES.contains(&key.as_slice()) && ctx.dll().find_class(&key, instance).is_some();
     Ok(guest.then(|| (units.clone(), styles)))
@@ -169,11 +173,11 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
     let Styles { style, ex_style } = guestchild::made(Styles { style: item.style, ex_style: item.ex_style });
     let args = [ex_style, blocks.0, blocks.1, style, x.cast_unsigned(), y.cast_unsigned(), cx.cast_unsigned(), cy.cast_unsigned(), hwnd.0, item.id, instance, 0];
     let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
-    // SysListView32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。
-    let reply = if ansi(&class, ctx.core().code_page).is_some_and(|name| class_key(name) == LIST_VIEW) {
-        crate::inherited::listview::create_window(ctx, encoding, args)?
-    } else {
-        super::super::child::create(ctx, encoding, args)?
+    // SysListView32 と SysTabControl32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。
+    let reply = match ansi(&class, ctx.core().code_page).map(class_key).as_deref() {
+        Some(LIST_VIEW) => crate::inherited::listview::create_window(ctx, encoding, args)?,
+        Some(TAB) => crate::inherited::tab::create_window(ctx, encoding, args)?,
+        _ => super::super::child::create(ctx, encoding, args)?,
     };
     let dialog = ctx.dll().window(hwnd.0).ok_or(state("ダイアログが無い"))?;
     if dialog.children.len() <= before {

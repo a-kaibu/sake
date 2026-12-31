@@ -164,6 +164,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/toolframe.c"),
     include_str!("../../../../guest/statuswide.c"),
     include_str!("../../../../guest/setfont.c"),
+    include_str!("../../../../guest/tabbottom.c"),
+    include_str!("../../../../guest/x64tabbottom.c"),
     include_str!("../../../../guest/tabown.c"),
     include_str!("../../../../guest/x64tabown.c"),
     include_str!("../../../../guest/regaccess.c"),
