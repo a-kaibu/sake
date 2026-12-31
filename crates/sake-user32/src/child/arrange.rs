@@ -32,6 +32,9 @@ const REFRAME: Reframe = Reframe { requested: 0x37, after: 0, calc: 0x183F, plac
 /// [`REFRAME`] の SWP_NOACTIVATE の無い形。WM_NCCALCSIZE の後に WM_CHILDACTIVATE が来る。
 const REFRAME_ACTIVATING: Reframe = Reframe { requested: 0x27, after: 0, calc: 0x182F, placed: 0x2F, cleared: false };
 
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
+
 /// 兄弟の並びの中の行き先。
 pub type Slot = order::Slot<Hwnd>;
 
@@ -173,17 +176,29 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
             Some(if asked == Arrangement::Reveal { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })
         }
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
-        // 隠れた親の中の題名の欄のある子を、活性にせず一番上に見せる (guest/childraise.golden)。
-        Arrangement::RaiseReveal if inside || !super::nonclient::captioned_child(window.style, window.ex_style) => return Err(refuse(User32Case::ChildInShownParent)),
-        Arrangement::RaiseReveal => match (reordering(siblings, hwnd, Slot::Top).map_err(refuse)?, window.visible()) {
-            // もう一番上で見える印のある子は、尋ねるだけで終わる。片方だけの済んだ形は Windows で測っていない。
-            (None, true) => None,
-            (Some(reorder), false) => {
-                steps.push(Step::Effect(reorder));
-                Some(Effect::ShowChild(hwnd))
+        // 活性にせず一番上に見せる: 隠れた親の中の題名の欄のある子と、見える親の中の題名の欄の無い子 (guest/childraise.golden)。
+        Arrangement::RaiseReveal => {
+            let captioned = super::nonclient::captioned_child(window.style, window.ex_style);
+            match (reordering(siblings, hwnd, Slot::Top).map_err(refuse)?, window.visible()) {
+                // もう一番上で見える印のある子は、尋ねるだけで終わる。
+                (None, true) => None,
+                (reorder, false) if !inside && captioned => {
+                    // 並びの変わらない形は SWP_NOZORDER が足される。
+                    if reorder.is_none() {
+                        done |= SWP_NOZORDER;
+                    }
+                    steps.extend(reorder.map(Step::Effect));
+                    Some(Effect::ShowChild(hwnd))
+                }
+                (Some(reorder), false) if inside && !captioned && above.style & WS_CLIPCHILDREN == 0 => {
+                    steps.push(Step::Effect(reorder));
+                    done = flags | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
+                    bare = true;
+                    Some(Effect::ShowChild(hwnd))
+                }
+                _ => return Err(refuse(User32Case::ChildInShownParent)),
             }
-            (None, false) | (Some(_), true) => return Err(refuse(User32Case::ChildInShownParent)),
-        },
+        }
         Arrangement::Conceal => return Err(refuse(User32Case::ChildWindowPos)),
         // 見える親の中で、見える子を活性にして置く形は測っていない。隠れた子ダイアログはプロパティシートのページの切り替えで置く (guest/sheettabs.golden)。
         Arrangement::PlaceRaised if inside && window.visible() || !matches!(user.roles.of(hwnd), Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
@@ -211,7 +226,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
             steps.extend([Step::Effect(Effect::Uncover { hwnd: parent, rect }), super::erase(parent)]);
         }
         steps.push(pos(WM_WINDOWPOSCHANGED, place, done));
-        if asked == Arrangement::RaiseReveal {
+        if asked == Arrangement::RaiseReveal && !inside {
             steps.extend(super::nonclient::remeasure_steps(ctx.dll(), hwnd, done));
             steps.push(Step::Succeed);
         }
