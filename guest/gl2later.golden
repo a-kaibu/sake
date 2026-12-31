@@ -1,0 +1,267 @@
+format=0x00000001
+current=0x00000001
+glGenFramebuffers=0x00000001
+glGenFramebuffersEXT=0x00000001
+glDeleteFramebuffers=0x00000001
+glDeleteFramebuffersEXT=0x00000001
+glBindFramebuffer=0x00000001
+glBindFramebufferEXT=0x00000001
+glIsFramebuffer=0x00000001
+glIsFramebufferEXT=0x00000001
+glGenRenderbuffers=0x00000001
+glGenRenderbuffersEXT=0x00000001
+glDeleteRenderbuffers=0x00000001
+glDeleteRenderbuffersEXT=0x00000001
+glBindRenderbuffer=0x00000001
+glBindRenderbufferEXT=0x00000001
+glIsRenderbuffer=0x00000001
+glIsRenderbufferEXT=0x00000001
+glRenderbufferStorage=0x00000001
+glRenderbufferStorageEXT=0x00000001
+glGetRenderbufferParameteriv=0x00000001
+glGetRenderbufferParameterivEXT=0x00000001
+glCheckFramebufferStatus=0x00000001
+glCheckFramebufferStatusEXT=0x00000001
+glFramebufferTexture2D=0x00000001
+glFramebufferTexture2DEXT=0x00000001
+glFramebufferRenderbuffer=0x00000001
+glFramebufferRenderbufferEXT=0x00000001
+glGetFramebufferAttachmentParameteriv=0x00000001
+glGetFramebufferAttachmentParameterivEXT=0x00000001
+glAttachObjectARB=0x00000001
+glAttachObject=0x00000000
+glCreateProgramObjectARB=0x00000001
+glCreateProgramObject=0x00000000
+glCreateShaderObjectARB=0x00000001
+glCreateShaderObject=0x00000000
+glDeleteObjectARB=0x00000001
+glDeleteObject=0x00000000
+glGetInfoLogARB=0x00000001
+glGetInfoLog=0x00000000
+glGetObjectParameterivARB=0x00000001
+glGetObjectParameteriv=0x00000000
+glUseProgramObjectARB=0x00000001
+glUseProgramObject=0x00000000
+glGetHandleARB=0x00000001
+glClearDepthf=0x00000001
+glClearDepthfARB=0x00000000
+glDrawRangeElements=0x00000001
+glDrawRangeElementsEXT=0x00000001
+glFramebufferTexture=0x00000001
+glFramebufferTextureARB=0x00000000
+glFramebufferTextureEXT=0x00000001
+glGenerateMipmap=0x00000001
+glGenerateMipmapEXT=0x00000001
+glGetStringi=0x00000001
+made objects=0x00000001
+error=0x00000000
+bad kind=0x00000000
+error=0x00000500
+shader type=0x00008b48
+error=0x00000000
+shader subtype=0x00008b31
+error=0x00000000
+program type=0x00008b40
+error=0x00000000
+program subtype=0xffffffff
+error=0x00000500
+compiled=0x00000001
+error=0x00000000
+log length=0x00000000
+error=0x00000000
+source length=0x00000029
+error=0x00000000
+attach=0x00000000
+error=0x00000000
+attach twice=0x00000000
+error=0x00000502
+attached=0x00000002
+error=0x00000000
+shader asked a program thing=0xffffffff
+error=0x00000500
+program asked a shader thing=0xffffffff
+error=0x00000500
+linked=0x00000001
+error=0x00000000
+program log=0x00000000
+error=0x00000000
+use=0x00000000
+error=0x00000000
+handle is the program=0x00000001
+error=0x00000000
+handle of nothing=0x00000000
+error=0x00000500
+drawn=0x0000ff00
+error=0x00000000
+delete in use=0x00000000
+error=0x00000000
+program delete status=0x00000001
+error=0x00000000
+delete attached=0x00000000
+error=0x00000000
+shader delete status=0x00000001
+error=0x00000000
+use none=0x00000000
+error=0x00000000
+handle of none=0x00000000
+error=0x00000000
+program gone=0xffffffff
+error=0x00000501
+shader gone=0xffffffff
+error=0x00000501
+delete zero=0x00000000
+error=0x00000000
+delete unknown=0x00000000
+error=0x00000501
+unknown object=0xffffffff
+error=0x00000501
+unknown log=0x00000000
+error=0x00000502
+use a shader=0x00000000
+error=0x00000502
+range draw=0x00000000
+error=0x00000000
+range drawn=0x000000ff
+error=0x00000000
+range end before start=0x00000000
+error=0x00000501
+range end before start, none=0x00000000
+error=0x00000501
+range bad count=0x00000000
+error=0x00000501
+range bad mode=0x00000000
+error=0x00000500
+range bad type=0x00000000
+error=0x00000500
+clear depth=0x3e800000
+error=0x00000000
+clear depth above=0x3f800000
+error=0x00000000
+clear depth below=0x00000000
+error=0x00000000
+generate without an image=0x00000000
+error=0x00000502
+generate bad target=0x00000000
+error=0x00000500
+generate=0x00000000
+error=0x00000000
+level 1=0x00000004
+error=0x00000000
+level 2=0x00000002
+error=0x00000000
+level 3=0x00000001
+error=0x00000000
+level 4=0x00000000
+error=0x00000000
+level 1 texel=0xff00ff00
+error=0x00000000
+level 1 last texel=0xff00ff00
+error=0x00000000
+square=0x00000000
+error=0x00000000
+square 7D6DAB378565938F
+square 9D8D8B97658533AF
+square 81797F83
+wide=0x00000000
+error=0x00000000
+wide 8565934F8D5D7BA79595A37F5D8D4B97
+wide 8961877B7991778B
+wide 81797F83
+tall=0x00000000
+error=0x00000000
+tall 7535835F
+tall 7D2DEBB7
+tall 7931B78B
+colors only=0x00000000
+error=0x00000000
+colors only 7D6DABFF856593FF
+colors only 9D8D8BFF658533FF
+colors only 81797FFF
+gray=0x00000000
+error=0x00000000
+gray 7D0000378500008F
+gray 9D000097650000AF
+gray 81000083
+alpha=0x00000000
+error=0x00000000
+alpha 000000370000008F
+alpha 00000097000000AF
+alpha 00000083
+intensity=0x00000000
+error=0x00000000
+intensity 7D0000FF850000FF
+intensity 9D0000FF650000FF
+intensity 810000FF
+luminance=0x00000000
+error=0x00000000
+luminance 7D0000FF850000FF
+luminance 9D0000FF650000FF
+luminance 810000FF
+luminance8=0x00000000
+error=0x00000000
+luminance8 7D0000FF850000FF
+luminance8 9D0000FF650000FF
+luminance8 810000FF
+one component=0x00000000
+error=0x00000000
+one component 7D0000FF850000FF
+one component 9D0000FF650000FF
+one component 810000FF
+alpha8=0x00000000
+error=0x00000000
+alpha8 000000370000008F
+alpha8 00000097000000AF
+alpha8 00000083
+both8=0x00000000
+error=0x00000000
+both8 7D0000378500008F
+both8 9D000097650000AF
+both8 81000083
+intensity8=0x00000000
+error=0x00000000
+intensity8 7D0000FF850000FF
+intensity8 9D0000FF650000FF
+intensity8 810000FF
+framebuffer texture=0x00000000
+error=0x00000000
+whole texture=0x00008cd5
+error=0x00000000
+whole type=0x00001702
+error=0x00000000
+whole level=0x00000000
+error=0x00000000
+whole no texture=0x00000000
+error=0x00000501
+whole detach=0x00000000
+error=0x00000000
+detached=0x00008cd7
+error=0x00000000
+whole bad level=0x00000000
+error=0x00000501
+whole bad point=0x00000000
+error=0x00000500
+whole bad target=0x00000000
+error=0x00000500
+whole on the window=0x00000000
+error=0x00000502
+line attach=0x00000000
+error=0x00000000
+line texture=0x00008cd5
+error=0x00000000
+line type=0x00001702
+error=0x00000000
+string bad name=0x00000001
+error=0x00000500
+string of the version=0x00000001
+error=0x00000500
+extension far=0x00000001
+error=0x00000501
+extension first=0x00000001
+error=0x00000000
+extension count=0x00000001
+error=0x00000000
+extension past=0x00000001
+error=0x00000501
+extension inside begin=0x00000001
+error=0x00000502
+gl2later: exit

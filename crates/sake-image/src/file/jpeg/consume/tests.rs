@@ -23,6 +23,16 @@ fn rows_need_more_of_the_file_as_they_go_down() {
     assert_eq!(read_at(include_bytes!("data/big420.jpg"), 96), [30, 62]);
 }
 
+/// 4:2:2 は前後の行を見ないので、解読した MCU の行 (8 行) は全て数える。実機の次の読みは 64 行目より下の写しで起きた。
+#[test]
+fn horizontally_halved_colours_need_no_rows_below() {
+    let data = include_bytes!("data/big422.jpg");
+    assert!(matches!(read_at(data, 96).as_slice(), &[row] if row >= 64));
+    let mut consumed = Consumed::default();
+    assert_eq!(consumed.advance(data, true, 9, Shrink::Whole), Reached::Ready);
+    assert_eq!(consumed.ready(data, Shrink::Whole), 16);
+}
+
 #[test]
 fn a_shrunk_decode_needs_no_rows_below() {
     let data = include_bytes!("data/big420.jpg");

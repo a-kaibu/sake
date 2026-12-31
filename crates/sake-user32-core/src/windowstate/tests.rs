@@ -1,12 +1,13 @@
 use kome::ThreadId;
 use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
+use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 use sake_gdi32_core::windowed::{Reach, WindowSurfaces};
 use sake_host::screen::Screen;
 
-use super::{ImeThreads, View, get_dlg_ctrl_id, get_parent, is_iconic, is_window, is_window_visible, is_zoomed};
+use super::{ImeThreads, View, get_dlg_ctrl_id, get_dpi_for_window, get_parent, is_iconic, is_window, is_window_visible, is_zoomed};
 use crate::styles::{WS_MAXIMIZE, WS_MINIMIZE};
 use crate::testing::{no_strays, thread_of, windows_in};
 use crate::window::Family;
@@ -40,6 +41,14 @@ fn styled(style: u32) -> Windows {
 }
 
 proptest! {
+    /// DPI を答えるのは在るウィンドウだけ。
+    #[test]
+    fn only_windows_have_a_dpi(hwnd in any::<u32>()) {
+        let windows = styled(0);
+        let expected = if hwnd == WINDOW.0 || hwnd == DESKTOP.0 { Answer::new(96) } else { Answer::fail(WinError::INVALID_PARAMETER, 0) };
+        prop_assert!(get_dpi_for_window(view(&windows, &WindowMenus::default()), (Hwnd(hwnd),)) == Ok(expected));
+    }
+
     /// ウィンドウとデスクトップだけがある。
     #[test]
     fn only_windows_and_the_desktop_exist(hwnd in any::<u32>()) {

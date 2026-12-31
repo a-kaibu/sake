@@ -24,10 +24,18 @@ pub static LEAF: Leaf = Leaf {
             if ctx.dll().meta_writes.contains_key(&finished.io) {
                 super::metafile::written(&mut ctx, finished.io, finished.file, finished.outcome)
             } else {
-                super::text::fontfile::settled(&mut ctx, finished.io, finished.file, finished.outcome, finished.data)
+                super::text::fontfile::settled(&mut ctx, finished)
             }
         },
-        resumed: None,
+        resumed: Some(|loans, process, at, io| {
+            let reading = {
+                let mut ctx: Ctx<'_, '_, Gdi> = enter(loans, (&mut *process.0, &mut *process.1), at)?;
+                ctx.dll_mut().font_reads.remove(&io)
+            };
+            let Some(reading) = reading else { return Ok(None) };
+            let (resume, blocks) = reading.arrived()?;
+            sake::win::step::arrived(resume, loans, process, at, &blocks).map(Some)
+        }),
         forget: |loans, win, io| {
             let gdi = <Gdi as Beneath>::lend(loans.gui(), win.process()).ok_or(state("gdi32 の状態"))?;
             gdi.font_reads.remove(&io);

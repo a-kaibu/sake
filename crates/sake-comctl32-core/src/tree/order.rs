@@ -145,3 +145,9 @@ fn order_key(text: &Text) -> Result<Vec<u8>, Refusal> {
         Text::Held(_) | Text::Asked => Err(Refusal::UnmeasuredOrder),
     }
 }
+
+/// 並びの `at` 番目 (並びより後ろなら末尾) に足す。
+pub(super) fn place(list: &mut Vec<ItemId>, at: usize, item: ItemId) {
+    let at = at.min(list.len());
+    list.insert(at, item);
+}

@@ -77,6 +77,16 @@ fn path_form(out: &mut Vec<u8>, path: &[u8]) -> Result<(), Unmeasured> {
     Ok(())
 }
 
+/// 要求の道を、URL に書く形 (`.`・`..` を解き、空白は `%20`) にする。
+///
+/// # 契約
+/// - 後: もう一度通しても変わらない @test(a_canonical_path_is_a_fixed_point)
+pub(super) fn canonical_path(path: &[u8]) -> Result<Vec<u8>, Unmeasured> {
+    let mut out = Vec::new();
+    path_form(&mut out, path)?;
+    Ok(out)
+}
+
 /// 要求の行き先。
 pub struct Target<'a> {
     /// INTERNET_FLAG_SECURE。

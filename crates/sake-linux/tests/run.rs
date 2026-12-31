@@ -105,7 +105,7 @@ fn a_yielding_run_returns_to_the_caller_until_input_arrives() {
     let mut waited = 0;
     let end = loop {
         match processes.advance(&mut spaces, &mut host, &mut input, &mut disk, options).unwrap() {
-            Progress::Ran => {}
+            Progress::Ran | Progress::Dozing(_) => {}
             Progress::Waiting => waited += 1,
             Progress::Over(end) => break end,
         }
@@ -233,7 +233,7 @@ fn a_host_peer_is_served_between_the_turns() {
     let mut received = Vec::new();
     let end = loop {
         match processes.advance(&mut kernel, &mut host, &mut input, &mut disk, options).unwrap() {
-            Progress::Ran => {}
+            Progress::Ran | Progress::Dozing(_) => {}
             Progress::Waiting => {
                 if accepted.is_none() {
                     accepted = disk.host_accept(&listener).unwrap();

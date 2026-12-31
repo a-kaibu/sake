@@ -4,9 +4,10 @@
 //! 不正確の印 (IXC) が立っているという仮定が外れていれば、命令の前で抜ける ([`ArmExec::plain`]・[`ArmExec::steady`])。立っていない
 //! という仮定 ([`crate::Rounding::Exact`]) では、誤差のある計算の前で抜ける ([`Lossless`])。NaN は、NaN の答えと無効の印の
 //! 決まりが CPU ごとに違うので、入力でも結果でも抜ける。比較・最大・最小と正確な変換は、NaN でなければ印に関わらない。
-//! 半精度の計算と、表で決まる見積もりの命令 (FRECPE・FRSQRTE など)、奇数へ丸める FCVTXN は持ち上げない。
+//! 見積もりの命令 (FRECPE・FRSQRTE・FRECPX) は、答えが印を立てない正規化数になる入力だけをブロックの中で求める。
+//! 半精度の計算は持ち上げない。
 
-use sake_arm64::fp::Precision;
+use sake_arm64::fp::{Precision, Rounding};
 use sake_arm64::inst::{Float, FloatUnary, Lane, Shape};
 use sake_cpu::ieee::Size;
 
@@ -21,6 +22,7 @@ use super::vector::{sign, small};
 
 mod arithmetic;
 mod convert;
+mod estimate;
 mod unary;
 
 /// FPCR の、既定では 0 の欄: 丸めの向き (22・23) と、非正規化数を 0 にする印 (24)。
@@ -68,10 +70,13 @@ pub(super) const fn lifted(inst: Float) -> bool {
         Float::Select { .. } => true,
         Float::Unary { op, precision, .. } => match op {
             FloatUnary::Move | FloatUnary::Abs | FloatUnary::Neg => true,
-            FloatUnary::Reciprocal | FloatUnary::ReciprocalRoot | FloatUnary::ReciprocalExponent => false,
-            FloatUnary::Root | FloatUnary::Round { .. } | FloatUnary::Compare(_) | FloatUnary::ToFixed(..) | FloatUnary::FromFixed(_) => size_of(precision).is_some(),
+            FloatUnary::Reciprocal
+            | FloatUnary::ReciprocalRoot
+            | FloatUnary::ReciprocalExponent
+            | FloatUnary::Root
+            | FloatUnary::Round { .. } | FloatUnary::Compare(_) | FloatUnary::ToFixed(..) | FloatUnary::FromFixed(_) => size_of(precision).is_some(),
         },
-        Float::Convert { from, to, rounding, .. } => size_of(from).is_some() && size_of(to).is_some() && rounding.is_none(),
+        Float::Convert { from, to, .. } => size_of(from).is_some() && size_of(to).is_some(),
         Float::Lanes { precision, .. }
         | Float::Pairs { precision, .. }
         | Float::Across { precision, .. }
@@ -172,9 +177,12 @@ impl ArmExec<'_> {
             }
             Float::Convert { from, to, rounding, count, high, rd, rn } => {
                 let (source, form) = (size_of(from)?, Form::new(to, count)?);
-                if rounding.is_some() {
-                    return None;
-                }
+                // 丸め方を命令が決めるのは、倍精度から単精度へ奇数へ丸める FCVTXN だけ。
+                let odd = match rounding {
+                    None => false,
+                    Some(Rounding::Odd) => true,
+                    Some(Rounding::Nearest | Rounding::Up | Rounding::Down | Rounding::Zero | Rounding::Away) => return None,
+                };
                 self.plain();
                 let n = self.v(rn);
                 match source {
@@ -187,6 +195,7 @@ impl ArmExec<'_> {
                         self.steady();
                         let value = self.demoted(form.extent, n);
                         self.kept_narrow(form.extent, n, value);
+                        let value = if odd { self.toward_odd(n, value) } else { value };
                         self.set_narrow(form.shape, high, rd, value);
                     }
                 }

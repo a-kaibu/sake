@@ -204,7 +204,7 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (Mess
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     let known = Known { ime: &user.ime_windows, inherited: &user.inherited };
-    sake_user32_core::stray::absent(&known, Hwnd(hwnd)).map_err(|case| unsupported(if case == User32Case::ComboListWindow { "ComboLBox" } else { API }, case))
+    sake_user32_core::stray::absent(&known, Hwnd(hwnd)).map_err(desk::refused_as)
 }
 
 /// 表に無いハンドルのうち、本当のウィンドウである番号を知る状態。

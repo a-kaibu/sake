@@ -16,6 +16,7 @@ const WM_SIZE: u32 = 0x0005;
 const WM_GETTEXT: u32 = 0x000D;
 const WM_GETTEXTLENGTH: u32 = 0x000E;
 const WM_SHOWWINDOW: u32 = 0x0018;
+const WM_CHILDACTIVATE: u32 = 0x0022;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_NOTIFYFORMAT: u32 = 0x0055;
@@ -68,7 +69,7 @@ impl Operation for ComboExProc {
                 held(state.combos, hwnd)?;
                 ask(Request::Window(hwnd), Next::Measuring(hwnd, Sizing::Moved(number, value, pointer)))
             }
-            WM_DESTROY | WM_MOVE | WM_SIZE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
+            WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
                 default(hwnd, number, value, pointer)
             }
             WM_GETTEXT | WM_GETTEXTLENGTH => {

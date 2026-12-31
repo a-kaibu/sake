@@ -1,7 +1,7 @@
 //! 要素ごとの整数の命令の持ち上げ。意味は参照実行器 (sake-arm64 の `exec/vector.rs` と `simd`) と同じ。
 
 use sake_arm64::Vreg;
-use sake_arm64::inst::{AddSub, Lane, LaneOp, LaneUnary, Second, Shape, Vector};
+use sake_arm64::inst::{AddSub, Lane, LaneOp, Second, Shape, Vector};
 use sake_cpu::inst::sse::Shift;
 
 use crate::ir::V128;
@@ -11,35 +11,10 @@ use super::exec::ArmExec;
 use super::vector::{doubled, width};
 
 mod bitwise;
+mod estimate;
 mod lanewise;
 mod variable;
 mod widen;
-
-/// 持ち上げる命令か。符号を混ぜた飽和の足し算・逆数の見積もりは参照実行器が動かす。
-///
-/// # 契約
-/// - 後: [`ArmExec::vector`] が拒まない命令なら真 @test(the_arm64_reach_is_where_the_lifter_ends)
-#[must_use]
-pub(super) const fn lifted(inst: Vector) -> bool {
-    match inst {
-        Vector::Unary { op, .. } => match op {
-            LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => false,
-            LaneUnary::LeadingSigns | LaneUnary::LeadingZeros | LaneUnary::Ones | LaneUnary::Not | LaneUnary::ReverseBits | LaneUnary::Abs { .. } | LaneUnary::Neg { .. } | LaneUnary::Compare(_) => true,
-        },
-        Vector::Lanes { .. }
-        | Vector::Pairs { .. }
-        | Vector::Across { .. }
-        | Vector::Long { .. }
-        | Vector::Logic { .. }
-        | Vector::AcrossLong { .. }
-        | Vector::PairsLong { .. }
-        | Vector::Shift { .. }
-        | Vector::Narrow { .. }
-        | Vector::NarrowHigh { .. }
-        | Vector::Widen { .. }
-        | Vector::Wide { .. } => true,
-    }
-}
 
 /// 足し算か引き算の、要素ごとの演算。
 const fn add_or_sub(op: AddSub, lane: Lane) -> VectorBin {
@@ -58,7 +33,7 @@ impl ArmExec<'_> {
     /// 要素ごとの整数の命令。
     ///
     /// # 契約
-    /// - 拒む: 持ち上げない命令 ([`lifted`] が偽) なら `None`
+    /// - 拒む: 要素の長さが命令に無いものなら `None`
     /// - 後: 参照実行器の vector::execute と同じ @test(arm64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn vector(&mut self, inst: Vector) -> Option<()> {
         match inst {
@@ -99,8 +74,8 @@ impl ArmExec<'_> {
                 self.finish(to, rd, value);
             }
             Vector::Unary { op, shape, rd, rn } => {
-                let n = self.v(rn);
-                let value = self.lane_unary(op, shape, n)?;
+                let values = [self.v(rd), self.v(rn)];
+                let value = self.lane_unary(op, shape, values)?;
                 self.finish(shape, rd, value);
             }
             Vector::Shift { op, amount, shape, rd, rn } => {

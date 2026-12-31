@@ -16,6 +16,9 @@ gl_enum! {
     }
 }
 
+/// ドライバーのある機械の拡張の名前。glGetString はこれを一つに、glGetStringi は一つずつ答える。
+pub const DRIVER_EXTENSIONS: &str = "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture GL_ARB_vertex_buffer_object";
+
 impl GlString {
     /// 文字列 (終わりの 0 は含まない)。
     ///

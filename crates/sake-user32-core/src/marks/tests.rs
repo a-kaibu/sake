@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
 
-use super::WindowMarks;
+use super::{Cues, WindowMarks};
 use crate::pointer::{Moves, Travel};
 
 /// 表への一つの操作。
@@ -30,7 +30,7 @@ fn op() -> impl Strategy<Value = Op> {
 /// 模型の一つのウィンドウ: 四つの印、活性でなくなった回数と、その時の右への動き。
 #[derive(Clone, Copy, Default)]
 struct Window {
-    cues: bool,
+    cues: (bool, bool),
     shutdown: bool,
     status: bool,
     sizing: bool,
@@ -47,8 +47,8 @@ proptest! {
         for op in ops {
             match op {
                 Op::Cues(hwnd, value) => {
-                    table.set_cues_hidden(Hwnd(u32::from(hwnd)), value);
-                    model[usize::from(hwnd)].cues = value;
+                    table.set_cues(Hwnd(u32::from(hwnd)), Cues { focus: value, accel: !value });
+                    model[usize::from(hwnd)].cues = (value, !value);
                 }
                 Op::Shutdown(hwnd, value) => {
                     table.set_shutdown_reason(Hwnd(u32::from(hwnd)), value);
@@ -76,7 +76,7 @@ proptest! {
             }
             for (hwnd, window) in (0..3_u32).zip(&model) {
                 let hwnd = Hwnd(hwnd);
-                prop_assert_eq!((table.cues_hidden(hwnd), table.shutdown_reason(hwnd), table.ime_status_open(hwnd)), (window.cues, window.shutdown, window.status));
+                prop_assert_eq!((table.cues(hwnd), table.shutdown_reason(hwnd), table.ime_status_open(hwnd)), (Cues { focus: window.cues.0, accel: window.cues.1 }, window.shutdown, window.status));
                 prop_assert_eq!(table.size_pending(hwnd), window.sizing);
                 prop_assert_eq!((table.deactivations(hwnd), table.left(hwnd).all.x), (window.losses, window.x));
             }

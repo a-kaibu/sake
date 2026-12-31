@@ -16,17 +16,10 @@
 //!   変えずに NULL。W の関数が書いた名前の欄は NUL の後ろまで覚え、GetObjectW がそのまま返す (guest/objectw.golden)。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
-use sake::win::args::{DataLength, Reserved};
-use crate::cases::Gdi32Case;
-use sake::win::abi::{self, Guest};
 use crate::{Life, Object};
-use sake::end::End;
-use sake::guest::Va;
 use sake::run::CodePage;
 use super::system::Choice;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::Reply;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use crate::{Gdi, Hgdi};
 
@@ -37,14 +30,15 @@ pub static APIS: [Api; 7] = [
     api!(Gdi32, "CreateFontIndirectW", pure(making) calls::create_font_indirect_w),
     api!(Gdi32, "CreateFontA", narrow pure(making) calls::create_font_a),
     api!(Gdi32, "CreateFontW", pure(making) calls::create_font_w),
-    api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
-    api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
+    api!(Gdi32, "AddFontMemResourceEx", narrow pure(registering) memfonts::add_font_mem_resource_ex),
+    api!(Gdi32, "RemoveFontMemResourceEx", narrow pure(registering) memfonts::remove_font_mem_resource_ex),
 ];
 
 use sake_gdi32_core::baseunits::{Overhang, base_across, total};
 use sake_gdi32_core::faces::kept_face;
 pub use sake_gdi32_core::logfont::{Bound, FACE_LEN, Font, Glyphs, LOGFONT_LEN, before_nul};
 use sake_gdi32_core::logfont::Plain;
+use sake_gdi32_core::memfonts::{self, Registering};
 use sake_gdi32_core::logfont::calls::{self, Fonts, Making};
 
 /// 論理フォント `font` の名前 (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
@@ -54,7 +48,7 @@ use sake_gdi32_core::logfont::calls::{self, Fonts, Making};
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 pub(crate) fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u16> = before_nul(font.face()).iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
-    for registered in &gdi.memfonts {
+    for registered in &gdi.registry {
         let have: Vec<u16> = before_nul(&registered.ttf.family).iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
         if !have.is_empty() && have == want {
             return Bound::Memory(registered.id);
@@ -83,46 +77,11 @@ impl Fonts for Gdi {
     }
 }
 
-/// GDI の AddFontMemResourceEx: メモリにあるフォントを登録する。
-///
-/// 実機で測った規則 (guest/gdifont.golden): NULL か大きさ 0 なら NULL。登録できればハンドルと、
-/// 数の出力先にフォントの数 (cp932 のカバレッジがなければ 1、あれば charset つきの face を数えて 2)。同じフォントを重ねて登録できる (外すのは登録の数だけ要る)。
-///
-/// # 契約
-/// - 前: `font` に大きさの分だけゲストのメモリがある
-/// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
-/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, DataLength, Reserved, Va)) -> Result<Reply, End>)]
-fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (Va, DataLength, Reserved, Va)) -> Result<Reply, End> {
-    const API: &str = "AddFontMemResourceEx";
-    if font.get() == 0 || size.0 == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let len = sake::guest::host_len(size.0);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), font, len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
-    let parsed = crate::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
-    if count.get() == 0 {
-        return Err(unsupported(API, Gdi32Case::NullCountOut));
-    }
-    let count_value = face_count(&parsed);
-    let handle = ctx.dll_mut().register(Source::Memory, parsed, &bytes);
-    abi::write_bytes(ctx.core().process, ctx.env(), count, &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    Ok(Reply::Return(handle))
-}
-
-/// GDI の RemoveFontMemResourceEx: 登録したフォントを外す。重ねた登録はその数だけ外すまで残る。
-///
-/// # 契約
-/// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — なし
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
-fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
-    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle.0 && registered.source == Source::Memory) {
-        ctx.dll_mut().memfonts.remove(at);
-        return Ok(Reply::Return(TRUE));
-    }
-    Ok(Reply::Return(FALSE))
+/// メモリのフォントの関数の借りる状態。
+fn registering<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Registering<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    Registering { registry: &mut gdi.registry, guest: sake::win::step::Guest::new(env, process) }
 }
 
 /// ダイアログの基準の単位を決める英字 (GetTextExtentPoint の幅を 26 で割って半分上に丸める)。
@@ -278,94 +237,15 @@ impl Gdi {
 
 }
 
-/// 登録したフォントの出どころ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Source {
-    /// AddFontMemResourceEx (ハンドルで外す)。
-    Memory,
-    /// AddFontResource・AddFontResourceEx のファイル (道筋と登録の範囲が同じもので外す)。
-    File(sake::host::FoldedPath, Scope),
-}
-
-/// ファイルのフォントの登録の範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Scope {
-    /// 旗が 0 (AddFontResource): システム全体の登録。
-    Public,
-    /// FR_PRIVATE: このプロセスだけの登録。
-    Private,
-}
-
-/// 登録したフォント。
-#[derive(Debug, Save)]
-pub struct Registered {
-    /// 登録の番号 (メモリのフォントのハンドル)。
-    pub id: u32,
-    /// 出どころ。
-    pub source: Source,
-    /// 読んだフォント。
-    pub ttf: super::ttf::Ttf,
-    /// 中身 (GetFontData が表のまま答える)。
-    pub(super) bytes: std::rc::Rc<[u8]>,
-}
-
-/// 登録の数え方: OS/2 に cp932 のカバレッジのあるフォントは文字集合つきの面が別に数えられて 2、他は 1
-/// (Windows 実機 guest/gdifont.golden の mf.count、guest/fontfilew.ja-golden の add)。
-///
-/// # 契約
-/// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
-pub(crate) fn face_count(ttf: &super::ttf::Ttf) -> u32 {
-    if ttf.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 }
-}
-
 impl Gdi {
-    /// 中身が `bytes` のフォント `ttf` を出どころ `source` で登録し、登録の番号を返す。
-    ///
-    /// # 契約
-    /// - 後: 次の番号で最後に足して、その番号を返す (番号は 1 始まりで減らない) @test(sake::guests gdifont::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, Source, super::ttf::Ttf, &[u8]) -> u32)]
-    pub(crate) fn register(&mut self, source: Source, ttf: super::ttf::Ttf, bytes: &[u8]) -> u32 {
-        let id = self.next_memfont;
-        self.next_memfont = self.next_memfont.wrapping_add(1);
-        self.memfonts.push(Registered { id, source, ttf, bytes: bytes.into() });
-        id
-    }
-
     /// 登録の番号 `id` のフォント。
     ///
     /// # 契約
     /// - 拒む: 外したか無い番号なら `None`
     /// - 後: 外していない登録ならそのフォント、なければ `None` @test(sake::guests gdifont::the_default_host_matches_windows)
     pub(crate) fn registered(&self, id: u32) -> Option<&super::ttf::Ttf> {
-        self.registration(id).map(|registered| &registered.ttf)
+        self.registry.get(id).map(|registered| &registered.ttf)
     }
 
-    /// 登録の番号 `id` の登録。
-    ///
-    /// # 契約
-    /// - 拒む: 外したか無い番号なら `None`
-    /// - 後: 外していない登録ならその登録 @test(sake::guests texttable::the_default_host_matches_windows)
-    pub(super) fn registration(&self, id: u32) -> Option<&Registered> {
-        self.memfonts.iter().find(|registered| registered.id == id)
-    }
 }
 pub mod held;
-
-#[cfg(test)]
-mod name_tests {
-    use super::before_nul;
-    use proptest::prelude::*;
-
-    proptest! {
-        #![proptest_config(ProptestConfig::with_cases(500))]
-
-        /// 名前は最初の NUL の前までで、NUL を含まず、欄の始まりと一致する。
-        #[test]
-        fn the_name_stops_at_the_first_nul(units in prop::collection::vec(0u8..4, 0..16)) {
-            let name = before_nul(&units);
-            prop_assert!(!name.contains(&0));
-            prop_assert!(units.starts_with(name));
-            prop_assert!(name.len() == units.len() || units.get(name.len()) == Some(&0));
-        }
-    }
-}
