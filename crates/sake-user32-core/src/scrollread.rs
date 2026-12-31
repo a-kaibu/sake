@@ -28,7 +28,7 @@ const SIF_DISABLENOSCROLL: u32 = 0x8;
 const SIF_MEASURED: u32 = SIF_ALL | SIF_DISABLENOSCROLL;
 
 /// `mask` が尋ねる欄の、SCROLLINFO の先頭からの位置と値。つまみの位置は位置と同じ。
-pub(crate) fn asked(range: Range, mask: u32) -> impl Iterator<Item = (u32, u32)> {
+pub(crate) fn asked(range: Range, mask: u32) -> [Option<(u32, u32)>; 5] {
     let Range { min, max, page, pos } = range;
     let pos = pos.cast_unsigned();
     [
@@ -38,9 +38,7 @@ pub(crate) fn asked(range: Range, mask: u32) -> impl Iterator<Item = (u32, u32)>
         (SIF_POS, 20, pos),
         (SIF_TRACKPOS, 24, pos),
     ]
-    .into_iter()
-    .filter(move |&(flag, ..)| mask & flag != 0)
-    .map(|(_, at, value)| (at, value))
+    .map(|(flag, at, value)| (mask & flag != 0).then_some((at, value)))
 }
 
 /// ScrollBar コントロールの持つ範囲。
@@ -150,7 +148,7 @@ pub fn get_scroll_info(mut view: View<'_>, (hwnd, bar, info): (Hwnd, ScrollBar, 
     if mask & SIF_ALL == 0 {
         return Ok(Answer::new(FALSE));
     }
-    for (at, value) in asked(ranges.get(side), mask) {
+    for (at, value) in asked(ranges.get(side), mask).into_iter().flatten() {
         view.guest.write(info.wrapping_add(at), &value.to_le_bytes())?;
     }
     Ok(Answer::new(TRUE))

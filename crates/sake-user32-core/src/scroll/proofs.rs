@@ -176,7 +176,7 @@ fn user_scroll_set_empty() {
 fn user_scroll_info_asked() {
     let range = any_range();
     let mask: u32 = kani::any();
-    for (at, value) in crate::scrollread::asked(range, mask) {
+    for (at, value) in crate::scrollread::asked(range, mask).into_iter().flatten() {
         let (flag, held) = match at {
             8 => (0x1, range.min.cast_unsigned()),
             12 => (0x1, range.max.cast_unsigned()),
