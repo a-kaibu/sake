@@ -153,6 +153,43 @@ static void every_state(const Source *source) {
     release();
 }
 
+static void set_texture(const char *name, int which) {
+    D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, name);
+    put("set ");
+    put(name);
+    put("\r\n");
+    METHOD(effect, 52, OBJECT_AT)(effect, at, &textures[which]);
+}
+
+/* 引数を一つか二つ書くごとに、CommitChanges が何をどの順に送り直すか。 */
+static void changes(void) {
+    static const char *const ONE[] = {"color", "size", "flag", "low"};
+    DWORD bytes = compile(&COMMIT), i, j;
+    if (bytes == 0 || !created(COMMIT.name, material, bytes)) {
+        return;
+    }
+    begin("Begin", 1);
+    pass(0);
+    for (i = 0; i < 4; i++) {
+        set_float(ONE[i], 1.5f);
+        plain("CommitChanges one", 65);
+        for (j = i + 1; j < 4; j++) {
+            set_float(ONE[j], 0.5f);
+            set_float(ONE[i], 0.25f);
+            plain("CommitChanges two", 65);
+        }
+    }
+    set_texture("tex", 1);
+    plain("CommitChanges texture", 65);
+    set_texture("tex2", 0);
+    plain("CommitChanges texture unused", 65);
+    plain("EndPass", 66);
+    pass(0);
+    plain("EndPass", 66);
+    plain("End", 67);
+    release();
+}
+
 void entry(void) {
     DWORD i;
     (void)plain_font;
@@ -164,6 +201,7 @@ void entry(void) {
     for (i = 0; i < sizeof SOURCES / sizeof SOURCES[0]; i++) {
         every_state(&SOURCES[i]);
     }
+    changes();
     fixed_function("states", PASS_STATES, sizeof PASS_STATES, "fog", "stencil");
     fixed_function("fixed", PASS_FIXED, sizeof PASS_FIXED, "fog", NULL);
     put("d3dxfxapply: end\r\n");

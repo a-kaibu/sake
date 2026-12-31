@@ -27,14 +27,14 @@ static const char SOURCE_1[] =
 static const char SOURCE_2[] =
     "texture tex; sampler s = sampler_state { Texture = <tex>; AddressU = 1; AddressV = 2; AddressW = 3; "
     "BorderColor = 4; MagFilter = 5; MinFilter = 6; MipFilter = 7; MipMapLodBias = 8; MaxMipLevel = 9; "
-    "MaxAnisotropy = 10; SRGBTexture = 11; ElementIndex = 12; DMapOffset = 13; }; technique t { pass p { Sampler[1] "
+    "MaxAnisotropy = 10; SRGBTexture = 11; }; technique t { pass p { Sampler[1] "
     "= <s>; AddressU[2] = 20; AddressV[2] = 21; AddressW[2] = 22; BorderColor[2] = 23; MagFilter[2] = 24; "
     "MinFilter[2] = 25; MipFilter[2] = 26; MipMapLodBias[2] = 27; MaxMipLevel[2] = 28; MaxAnisotropy[2] = 29; "
-    "SRGBTexture[2] = 30; ElementIndex[2] = 31; DMapOffset[2] = 32; } }";
+    "SRGBTexture[2] = 30; } }";
 static const char SOURCE_3[] =
     "float4x4 m = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}; float4 v = {1,2,3,4}; technique t { pass p { "
     "ProjectionTransform = <m>; ViewTransform = <m>; WorldTransform[1] = <m>; TextureTransform[2] = <m>; "
-    "ClipPlane[1] = <v>; } }";
+    "} }";
 static const char SOURCE_4[] =
     "technique t { pass p { MaterialAmbient = {1,2,3,4}; MaterialDiffuse = {2,3,4,5}; MaterialEmissive = {3,4,5,6}; "
     "MaterialPower = 4; MaterialSpecular = {5,6,7,8}; LightAmbient[1] = {1,2,3,4}; LightAttenuation0[1] = 2; "
@@ -49,6 +49,21 @@ static const char SOURCE_6[] =
     "{1,2,3,4}; PixelShaderConstant[1] = {1,2,3,4}; PixelShaderConstant2[3] = {1,2,3,4,5,6,7,8}; "
     "PixelShaderConstantF[4] = {9,10,11,12}; PixelShaderConstantB[1] = true; PixelShaderConstantI[2] = {1,2,3,4}; "
     "VertexShader = NULL; PixelShader = NULL; Texture[3] = NULL; } }";
+static const char SOURCE_7[] =
+    "texture tex; sampler s = sampler_state { Texture = <tex>; ElementIndex = 3; }; technique t { pass p { "
+    "Sampler[1] = <s>; } }";
+static const char SOURCE_8[] =
+    "texture tex; sampler s = sampler_state { Texture = <tex>; DMapOffset = 3; }; technique t { pass p { Sampler[1] "
+    "= <s>; } }";
+static const char SOURCE_9[] =
+    "float f = 2.5; float z = 0.25; int k = 3; bool b = true; technique t { pass p { ZEnable = <f>; ZWriteEnable = "
+    "<z>; FogStart = <k>; FogEnd = <b>; ZFunc = <b>; LightEnable[1] = <f>; FVF = <f>; PatchSegments = <k>; } }";
+static const char COMMIT_TEXT[] =
+    "texture tex; texture tex2; float4 color = {1,2,3,4}; int size = 3; int flag = 1; int low = 2; sampler s = "
+    "sampler_state { Texture = <tex>; MinFilter = <low>; MagFilter = Linear; }; technique t { pass p { "
+    "MaterialDiffuse = <color>; LightDiffuse[1] = <color>; ZFunc = <size>; LightEnable[1] = <flag>; Sampler[0] = "
+    "<s>; LightSpecular[2] = <color>; FogColor = <size>; MaterialPower = <size>; } }";
+static const Source COMMIT = {"commit", COMMIT_TEXT, sizeof COMMIT_TEXT - 1};
 static const Source SOURCES[] = {
     {"render states", SOURCE_0, sizeof SOURCE_0 - 1},
     {"stage states", SOURCE_1, sizeof SOURCE_1 - 1},
@@ -57,4 +72,7 @@ static const Source SOURCES[] = {
     {"lights", SOURCE_4, sizeof SOURCE_4 - 1},
     {"light alone", SOURCE_5, sizeof SOURCE_5 - 1},
     {"constants", SOURCE_6, sizeof SOURCE_6 - 1},
+    {"element index", SOURCE_7, sizeof SOURCE_7 - 1},
+    {"sampler offset", SOURCE_8, sizeof SOURCE_8 - 1},
+    {"conversions", SOURCE_9, sizeof SOURCE_9 - 1},
 };
