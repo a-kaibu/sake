@@ -7470,6 +7470,11 @@ about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 
 golden = true
 
 [[guest]]
+name = "drawtextex"
+about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
+golden = true
+
+[[guest]]
 name = "qlieconf"
 about = "隠れた親の中のタブとコンボボックスを引き継いだウィンドウのゲスト (`guest/qlieconf.c`、体験版 b502 の設定のフォーム)。"
 golden = true
@@ -16755,6 +16760,13 @@ exit = 42
 [[guest]]
 name = "httpopenurl"
 about = "wininet の InternetOpenUrl: URL の分け方、送る要求、返るハンドル、断る URL (`guest/httpopenurl.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "wininetcookie"
+about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
 codepage = 1252
 exit = 42
