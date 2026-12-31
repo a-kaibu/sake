@@ -28,6 +28,13 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define WM_NCACTIVATE 0x0086u
 #define CLASS_NAME "SakeMenuLazy"
 
+/* WM_UAHINITMENU と WM_UAHDRAWMENU の UAHMENU。 */
+typedef struct {
+    HMENU menu;
+    HANDLE dc;
+    DWORD flags;
+} UAH_MENU;
+
 static HMENU created;
 static int logging;
 
@@ -51,9 +58,14 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (logging && (msg == WM_NCCALCSIZE || msg == WM_NCPAINT || msg == WM_NCACTIVATE || (msg >= 0x0091u && msg <= 0x0095u) || msg == 0x002Cu)) {
         put_value("  msg", msg);
         if (msg == 0x0091u || msg == 0x0093u) {
-            put_value(" menu_same", *(const HMENU *)lparam == created);
+            const UAH_MENU *menu = (const UAH_MENU *)lparam;
+            put_value(" menu_same", menu->menu == created);
+            put_value(" flags", menu->flags);
         }
 #ifndef _WIN64
+        if (msg == 0x0094u) {
+            put_value(" flags", ((const DWORD *)lparam)[8]);
+        }
         if (msg == 0x0092u) {
             const DWORD *words = (const DWORD *)lparam;
             put_value(" position", words[15]);
