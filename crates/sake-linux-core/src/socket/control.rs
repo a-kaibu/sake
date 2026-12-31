@@ -113,7 +113,8 @@ impl<'a> Messages<'a> {
         if self.rest.len() < header {
             return None;
         }
-        let rest = core::mem::take(&mut self.rest);
+        let rest = self.rest;
+        self.rest = &[];
         let (size, after) = rest.split_at_checked(self.word)?;
         let level = after.get(..4).map(narrow);
         let kind = after.get(4..8).map(narrow);
