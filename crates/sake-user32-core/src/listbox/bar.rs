@@ -2,6 +2,7 @@
 
 use sake_gdi32_core::surface::Area;
 use sake_geom::{Point, Size};
+use core::num::TryFromIntError;
 
 /// 矢印の分の、上下の余白。
 const ARROW: u32 = 17;
@@ -29,13 +30,24 @@ pub struct Thumb {
     pub length: u32,
 }
 
-/// 高さ `height` の棒の、`total` 項目のうち `page` 行が見え、先頭が `first` のつまみ。
+/// 一覧のスクロールの様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scrolled {
+    /// 項目の数。
+    pub total: usize,
+    /// 見える行の数。
+    pub page: usize,
+    /// 一番上の項目。
+    pub first: usize,
+}
+
+/// 高さ `height` の棒の、様子 `scrolled` のつまみ。
 ///
 /// # 契約
 /// - 拒む: 溢れないか、上下の矢印の分より低い棒は `None`
 /// - 後: 矢印の間の長さを、項目の数の比で分けたつまみ @test(the_thumb_stays_between_the_arrows)
 #[must_use]
-pub fn thumb(height: u32, total: usize, page: usize, first: usize) -> Option<Thumb> {
+pub fn thumb(height: u32, Scrolled { total, page, first }: Scrolled) -> Option<Thumb> {
     let track = u64::from(height.checked_sub(ARROW.saturating_mul(2))?);
     let total = u64::try_from(total).ok()?;
     let page = u64::try_from(page).ok()?;
@@ -67,4 +79,18 @@ pub fn bar_paint(bar: Area, thumb: Option<Thumb>) -> Vec<(Area, u32)> {
         }
     }
     fills
+}
+
+/// 棒の長方形 `bar` の、様子 `scrolled` の一覧の棒の塗り。
+///
+/// # 契約
+/// - 後: 棒の高さの [`thumb`] を [`bar_paint`] したもの。高さが負なら高さ 0 の棒 @test(the_thumb_stays_between_the_arrows)
+#[must_use]
+pub fn scroll_bar(bar: Area, scrolled: Scrolled) -> Vec<(Area, u32)> {
+    // 高さが u32 に収まらない (負の) 棒は、つまみの無い高さ 0。
+    let height = match u32::try_from(bar.bottom.saturating_sub(bar.top)) {
+        Ok(height) => height,
+        Err(TryFromIntError { .. }) => 0,
+    };
+    bar_paint(bar, thumb(height, scrolled))
 }

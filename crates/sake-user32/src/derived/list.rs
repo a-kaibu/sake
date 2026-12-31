@@ -288,7 +288,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
 /// - 拒む: 台帳の外のページなら `End`
 /// - 後: 書いて `value`。書けなければ access violation @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, &[u8], u32) -> Result<Reply, End>)]
-fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Result<Reply, End> {
+pub(crate) fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(Va::new(to), bytes)? {
         Ok(()) => Reply::Return(value),
         Err(reply) => reply,

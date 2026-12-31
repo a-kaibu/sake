@@ -1,15 +1,14 @@
 //! 一覧の項目のメッセージ (LB_*)。
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::{Reply, state};
-use sake_user32_core::listbox::Key;
+use sake_user32_core::listbox::{Key, Row, Rows};
 
-use super::{LB_ERR, change, refit, rows, run, standard};
+use super::{LB_ERR, change, light, refit, rows, run, standard};
 use crate::control::paint::repaint_steps;
-use crate::derived::list::{Note, note_step};
+use crate::derived::list::{Note, note_step, write};
 use crate::seq::Step;
 use crate::{Hwnd, User};
 
@@ -109,25 +108,13 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
             let found = standard(ctx.dll(), hwnd)?;
             let (top, height, count) = (found.list.top(), found.height, found.list.items().len());
             let width = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0;
-            let rect = sake_user32_core::listbox::item_rect(index, top, sake_geom::Size { width, height }).filter(|_| index == 0 || index < count);
+            let rect = sake_user32_core::listbox::item_rect(Row { index, top }, sake_geom::Size { width, height }).filter(|_| index == 0 || index < count);
             let Some(rect) = rect else { return missing(ctx) };
             write(ctx, lparam, &rect.bytes(), 1).map(Some)
         }
         LB_SETCURSEL => select(ctx, hwnd, (wparam != LB_ERR).then_some(index)).map(Some),
         _ => Ok(None),
     }
-}
-
-/// 中身 `bytes` をゲストの番地 `to` に書いて `value` を返す。
-///
-/// # 契約
-/// - 拒む: 台帳の外のページなら `End`
-/// - 後: 書いて `value`。書けなければ access violation @test(sake::guests listplain::the_default_host_matches_windows)
-fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u32) -> Result<Reply, End> {
-    Ok(match ctx.write_or_raise(Va::new(to), bytes)? {
-        Ok(()) => Reply::Return(value),
-        Err(reply) => reply,
-    })
 }
 
 /// 文字 `text` の項目を番号 `at` (`None` は終わり) に足す。
@@ -160,7 +147,7 @@ fn add(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, at: Option<usize>, text: u32) ->
 fn delete(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: usize) -> Result<Option<Reply>, End> {
     let visible = rows(ctx.dll(), hwnd)?;
     let data = standard(ctx.dll(), hwnd)?.list.items().get(index).map(|item| item.data);
-    let Some(left) = change(ctx.dll_mut(), hwnd, |found| found.list.delete(index, visible))? else { return missing(ctx) };
+    let Some(left) = change(ctx.dll_mut(), hwnd, |found| found.list.delete(index, Rows(visible)))? else { return missing(ctx) };
     let mut steps = Vec::new();
     if left > 0 {
         let data = data.ok_or(state("消した項目のデータ"))?;
@@ -182,6 +169,7 @@ fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, chosen: Option<usize>) -> Res
     if !change(ctx.dll_mut(), hwnd, |found| found.list.select(chosen, visible))? {
         return Ok(Reply::Return(LB_ERR));
     }
+    light(ctx, hwnd)?;
     let steps = repaint_steps(ctx.dll(), hwnd)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     let value = match chosen {
@@ -198,6 +186,7 @@ fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, chosen: Option<usize>) -> Res
 /// - 後: 選びが変われば真 @test(sake::guests listplain::the_default_host_matches_windows)
 pub(super) fn pressed_key(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, key: Key) -> Result<bool, End> {
     let visible = rows(ctx.dll(), hwnd)?;
+    light(ctx, hwnd)?;
     change(ctx.dll_mut(), hwnd, |found| {
         let to = found.list.moved(key, visible);
         to.is_some() && to != found.list.selected() && found.list.select(to, visible)

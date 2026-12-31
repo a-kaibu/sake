@@ -9,11 +9,12 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-pub use bar::{Thumb, bar_paint, thumb};
-pub use control::Standard;
-pub use scene::{Scene, Stroke, bar_area, has_bar, item_rect, point_row, relative_area, strokes, with_bar};
+pub use bar::{Scrolled, Thumb, bar_paint, scroll_bar, thumb};
+pub use control::{Press, Standard};
+pub use scene::{Row, Scene, Stroke, bar_area, has_bar, item_rect, point_row, relative_area, strokes, with_bar};
 
 /// 一覧の項目。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -23,6 +24,14 @@ pub struct Item {
     /// LB_SETITEMDATA の値。
     pub data: u32,
 }
+
+/// 見える行の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rows(pub usize);
+
+/// 一行の高さ (画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line(pub u32);
 
 /// 一覧を動かすキー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,10 +106,7 @@ impl ListBox {
     /// - 後: 選びか先頭 @test(the_marked_row_follows_the_selection)
     #[must_use]
     pub fn marked(&self) -> usize {
-        match self.selected {
-            Some(at) => at,
-            None => self.top,
-        }
+        self.selected.absent(Absent::Unset, self.top)
     }
 
     /// 番号 `at` (`None` は終わり) に `text` を足し、足した番号を返す。
@@ -121,14 +127,14 @@ impl ListBox {
         Some(at)
     }
 
-    /// 番号 `at` の項目を消し、残りの数を返す。`rows` は見える行の数。
+    /// 番号 `at` の項目を消し、残りの数を返す。
     ///
     /// # 契約
     /// - 拒む: 無い番号は `None`
     /// - 後: 消して残りの数。消した項目の選びは無くなり、後ろの選びはずれ、先頭は入り切る所まで戻る @test(deletion_keeps_or_drops_the_selection)
     /// - 失敗: 何も変えない @test(deletion_keeps_or_drops_the_selection)
-    #[flux_rs::spec(fn(&mut Self, usize, usize) -> Option<usize>)]
-    pub fn delete(&mut self, at: usize, rows: usize) -> Option<usize> {
+    #[flux_rs::spec(fn(&mut Self, usize, Rows) -> Option<usize>)]
+    pub fn delete(&mut self, at: usize, Rows(rows): Rows) -> Option<usize> {
         if at >= self.items.len() {
             return None;
         }
@@ -196,8 +202,8 @@ impl ListBox {
         let from = self.marked();
         let page = rows.max(2).saturating_sub(1);
         let to = match key {
-            Key::Up => self.selected.map_or(0, |at| at.saturating_sub(1)),
-            Key::Down => self.selected.map_or(0, |at| at.saturating_add(1)),
+            Key::Up => self.selected.map(|at| at.saturating_sub(1)).absent(Absent::Unset, 0),
+            Key::Down => self.selected.map(|at| at.saturating_add(1)).absent(Absent::Unset, 0),
             Key::Home => 0,
             Key::End => last,
             Key::PageUp if from > self.top => self.top,
@@ -217,18 +223,18 @@ impl ListBox {
     #[flux_rs::spec(fn(&Self, u8) -> Option<usize>)]
     pub fn found(&self, typed: u8) -> Option<usize> {
         let count = self.items.len();
-        let start = self.selected.map_or(0, |at| at.saturating_add(1));
+        let start = self.selected.map(|at| at.saturating_add(1)).absent(Absent::Unset, 0);
         (start..count).chain(0..start.min(count)).find(|at| self.items.get(*at).and_then(|item| item.text.first()).is_some_and(|first| first.eq_ignore_ascii_case(&typed)))
     }
 
-    /// クライアントの高さ `y` の行にある項目。`height` は行の高さ。
+    /// クライアントの高さ `y` の行にある項目。
     ///
     /// # 契約
     /// - 拒む: 項目の無い所は `None`
     /// - 後: その行の項目 @test(a_row_maps_back_to_its_item)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<usize>)]
-    pub fn at(&self, y: u32, height: u32) -> Option<usize> {
+    #[flux_rs::spec(fn(&Self, u32, Line) -> Option<usize>)]
+    pub fn at(&self, y: u32, Line(height): Line) -> Option<usize> {
         let row = usize::try_from(y.checked_div(height)?).ok()?;
         let at = self.top.saturating_add(row);
         (at < self.items.len()).then_some(at)

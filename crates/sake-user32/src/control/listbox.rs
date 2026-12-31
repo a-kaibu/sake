@@ -71,6 +71,19 @@ fn rows(user: &User, hwnd: Hwnd) -> Result<usize, End> {
     Ok(standard(user, hwnd)?.rows(height))
 }
 
+/// 一覧 `hwnd` のフォーカスか選びが動いた後で、フォーカスのある見える一覧なら点線の印を出し始める。
+///
+/// # 契約
+/// - 拒む: 一覧でないウィンドウは内部の不変条件の違反
+/// - 後: 印を出すかの覚え @test(sake::guests listplain::the_default_host_matches_windows)
+fn light(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let user = ctx.dll();
+    let window = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?;
+    let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
+    let seen = focused && user.windows.shown(hwnd);
+    change(ctx.dll_mut(), hwnd, |found| found.light(seen))
+}
+
 /// 段 `steps` を動かして `value` を返す。
 ///
 /// # 契約
@@ -103,7 +116,6 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
         crate::retrieve::WM_NCHITTEST
         | crate::retrieve::WM_SETCURSOR
         | crate::retrieve::WM_MOUSEACTIVATE
-        | crate::defproc::WM_NCPAINT
         | crate::defproc::WM_SHOWWINDOW
         | crate::input::WM_WINDOWPOSCHANGING
         | crate::input::WM_WINDOWPOSCHANGED
@@ -111,8 +123,10 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
         | crate::api::WM_MOVE
         | crate::api::WM_SIZE
         | crate::api::WM_UAHDESTROYWINDOW
+        | crate::derived::WM_QUERYUISTATE
         | super::WM_GETTEXT
         | super::WM_GETTEXTLENGTH => crate::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
+        crate::defproc::WM_NCPAINT => draw::frame(ctx, hwnd).map(|()| Reply::Return(0)),
         crate::derived::WM_UPDATEUISTATE => {
             crate::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))?;
             let steps = repaint_steps(ctx.dll(), hwnd)?;

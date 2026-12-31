@@ -1,5 +1,8 @@
 //! 一覧のクライアントの絵と、長方形の計算。
 
+use core::num::TryFromIntError;
+
+use sake_num::{Absent, OrAbsent};
 use sake_gdi32_core::surface::Area;
 use sake_geom::{Point, Rect, Size};
 
@@ -44,13 +47,22 @@ pub enum Stroke<'a> {
     Mark(Area),
 }
 
-/// 番号 `index` の項目の、先頭が `top` の一覧 (幅 `width`・行の高さ `height`) での長方形。
+/// 項目と、先頭の項目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// 項目の番号。
+    pub index: usize,
+    /// 一番上の項目。
+    pub top: usize,
+}
+
+/// 項目 `row` の、幅 `width`・行の高さ `height` の一覧での長方形。
 ///
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 幅いっぱいの行 @test(an_item_rect_is_a_whole_row)
 #[must_use]
-pub fn item_rect(index: usize, top: usize, Size { width, height }: Size<u32>) -> Option<Rect<i32>> {
+pub fn item_rect(Row { index, top }: Row, Size { width, height }: Size<u32>) -> Option<Rect<i32>> {
     let row = i32::try_from(i64::try_from(index).ok()?.checked_sub(i64::try_from(top).ok()?)?).ok()?;
     let height = i32::try_from(height).ok()?;
     let top = row.checked_mul(height)?;
@@ -65,9 +77,18 @@ pub fn item_rect(index: usize, top: usize, Size { width, height }: Size<u32>) ->
 pub fn strokes<'a>(scene: &Scene<'a>) -> Vec<Stroke<'a>> {
     let width = i64::from(scene.size.width);
     let height = i64::from(scene.height);
-    let row = |at: usize| Area::at(Point { x: 0, y: i64::try_from(at).map_or(i64::MAX, |at| at).saturating_mul(height) }, Size { width, height });
+    let row = |at: usize| {
+        let at = match i64::try_from(at) {
+            Ok(at) => at,
+            Err(TryFromIntError { .. }) => i64::MAX,
+        };
+        Area::at(Point { x: 0, y: at.saturating_mul(height) }, Size { width, height })
+    };
     let mut strokes = vec![Stroke::Back(Area::at(Point { x: 0, y: 0 }, Size { width, height: i64::from(scene.size.height) }))];
-    let shown = usize::try_from(scene.size.height.checked_div(scene.height).map_or(0, |rows| rows)).map_or(0, |rows| rows);
+    let shown = match usize::try_from(scene.size.height.checked_div(scene.height).absent(Absent::DividedByZero, 0)) {
+        Ok(rows) => rows,
+        Err(TryFromIntError { .. }) => usize::MAX,
+    };
     for (at, item) in scene.list.items().iter().enumerate().skip(scene.list.top()).take(shown) {
         let area = row(at.saturating_sub(scene.list.top()));
         let chosen = scene.list.selected() == Some(at);
@@ -88,7 +109,7 @@ pub fn strokes<'a>(scene: &Scene<'a>) -> Vec<Stroke<'a>> {
 /// # 契約
 /// - 後: クライアントの右隣の、同じ高さの幅 17 の長方形 @test(the_bar_sits_beside_the_client)
 #[must_use]
-pub fn bar_area(client: Area) -> Area {
+pub const fn bar_area(client: Area) -> Area {
     Area::at(Point { x: client.right, y: client.top }, Size { width: BAR, height: client.bottom.saturating_sub(client.top) })
 }
 

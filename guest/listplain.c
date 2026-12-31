@@ -32,6 +32,12 @@ static HWND dialog;
 static HWND list;
 static int step;
 
+/* 命令の数を抑えるため、画面を書くのは二つのゲストに分ける: listplain は前半の段、listplain2 は後半の段。操作はどちらも全て行う。 */
+#ifndef LATER
+#define LATER 0
+#endif
+#define HALF 16
+
 static void number(int value) {
     put_hex((DWORD)value);
 }
@@ -107,6 +113,9 @@ static void picture(void) {
     DWORD others[10];
     int found = 0;
     int i;
+    if ((step >= HALF) != LATER) {
+        return;
+    }
     for (i = 0; i < 8; i++) {
         colors[i] = GetSysColor(INDICES[i]);
     }
@@ -122,6 +131,9 @@ static void picture(void) {
     for (y = 0; y < height; y++) {
         char last = 0;
         int run = 0;
+        /* 同じ色の続きは引き直さない (命令の数を抑える)。 */
+        DWORD seen = 0xffffffffu;
+        char seen_letter = 0;
         put("  ");
         for (x = 0; x <= width; x++) {
             char letter = 0;
@@ -130,11 +142,10 @@ static void picture(void) {
                 int py = r.top + y;
                 int in = px >= client.left && px < client.right && py >= client.top && py < client.bottom;
                 DWORD color = in ? GetPixel(inside, px - client.left, py - client.top) : GetPixel(dc, px, py);
-                letter = '?';
-                for (i = 0; i < 8; i++) {
+                letter = color == seen ? seen_letter : '?';
+                for (i = 0; letter == '?' && i < 8; i++) {
                     if (colors[i] == color) {
                         letter = LETTERS[i];
-                        break;
                     }
                 }
                 if (letter == '?') {
@@ -147,6 +158,8 @@ static void picture(void) {
                         letter = (char)('A' + i);
                     }
                 }
+                seen = color;
+                seen_letter = letter;
             }
             if (letter != last && run != 0) {
                 char text[8];

@@ -66,8 +66,8 @@ pub fn laid(item: Item) -> Laid {
         Kind::ComboBox { list, .. } => (down.saturating_add(COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: height }),
         // 一覧は、行がちょうど入る高さに詰める。
         Kind::ListBox { mut state } => {
-            state.height = u32::try_from(down).map_or(0, |down| down);
-            (whole_lines(height, edge.saturating_mul(2), down), Kind::ListBox { state })
+            state.height = down.max(0).unsigned_abs();
+            (whole_lines(height, Lines { edges: edge.saturating_mul(2), line: down }), Kind::ListBox { state })
         }
         other @ (Kind::MessageText
         | Kind::TextStatic
@@ -89,12 +89,21 @@ pub fn laid(item: Item) -> Laid {
     Laid { class: plan.class, kind, style: plan.style, ex_style, window, client: inset(window, edge) }
 }
 
-/// 高さ `height` の一覧を、上下の枠 `edges` の内側に行 (`line` 画素) がちょうど入る高さにしたもの。
+/// 一覧の上下の枠の幅の和と、一行の高さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lines {
+    /// 上下の枠の幅の和。
+    pub edges: i32,
+    /// 一行の高さ。
+    pub line: i32,
+}
+
+/// 高さ `height` の一覧を、上下の枠の内側に行がちょうど入る高さにしたもの。
 ///
 /// # 契約
 /// - 後: `height` 以下で、枠と行の整数倍の和。行より低ければそのまま @test(a_list_box_holds_whole_lines)
 #[must_use]
-pub fn whole_lines(height: i32, edges: i32, line: i32) -> i32 {
+pub fn whole_lines(height: i32, Lines { edges, line }: Lines) -> i32 {
     let inside = height.saturating_sub(edges);
     match inside.checked_rem(line).filter(|_| inside >= line) {
         Some(over) => height.saturating_sub(over),

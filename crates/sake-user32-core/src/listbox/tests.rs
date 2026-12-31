@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_gdi32_core::surface::Area;
 use sake_geom::{Point, Size};
 
-use super::{Key, ListBox, Scene, Standard, Stroke, Thumb, bar_area, bar_paint, has_bar, item_rect, point_row, relative_area, strokes, thumb, with_bar};
+use super::{Key, Line, ListBox, Row, Rows, Scene, Scrolled, Standard, Stroke, Thumb, bar_area, bar_paint, has_bar, item_rect, point_row, relative_area, scroll_bar, strokes, thumb, with_bar};
 use sake_geom::Rect;
 
 fn filled(count: usize) -> ListBox {
@@ -33,15 +33,14 @@ proptest! {
     #[test]
     fn insertion_keeps_the_selected_item(count in 1usize..30, chosen in 0usize..30, at in 0usize..40) {
         let mut list = filled(count);
-        list.select(Some(chosen % count), 5);
+        list.select(Some(chosen.checked_rem(count).unwrap_or(0)), 5);
         let before = list.clone();
-        let text = before.items().get(chosen % count).map(|item| item.text.clone());
-        match list.insert(Some(at), b"new".to_vec()) {
-            Some(placed) => {
-                prop_assert_eq!(placed, at);
-                prop_assert_eq!(list.selected().and_then(|now| list.items().get(now)).map(|item| item.text.clone()), text);
-            }
-            None => prop_assert_eq!(list, before),
+        let text = before.items().get(chosen.checked_rem(count).unwrap_or(0)).map(|item| item.text.clone());
+        if let Some(placed) = list.insert(Some(at), b"new".to_vec()) {
+            prop_assert_eq!(placed, at);
+            prop_assert_eq!(list.selected().and_then(|now| list.items().get(now)).map(|item| item.text.clone()), text);
+        } else {
+            prop_assert_eq!(list, before);
         }
     }
 
@@ -49,15 +48,14 @@ proptest! {
     #[test]
     fn deletion_keeps_or_drops_the_selection(count in 1usize..30, chosen in 0usize..30, at in 0usize..40, rows in 1usize..12) {
         let mut list = filled(count);
-        list.select(Some(chosen % count), rows);
+        list.select(Some(chosen.checked_rem(count).unwrap_or(0)), rows);
         let before = list.clone();
-        match list.delete(at, rows) {
-            Some(left) => {
+        if let Some(left) = list.delete(at, Rows(rows)) {
                 prop_assert_eq!(left, count.saturating_sub(1));
-                prop_assert_eq!(list.selected().is_none(), at == chosen % count);
+                prop_assert_eq!(list.selected().is_none(), at == chosen.checked_rem(count).unwrap_or(0));
                 prop_assert!(list.top() <= left.saturating_sub(rows));
-            }
-            None => prop_assert_eq!(list, before),
+        } else {
+            prop_assert_eq!(list, before);
         }
     }
 
@@ -88,9 +86,10 @@ proptest! {
     fn keys_stay_inside_the_list(count in 0usize..30, chosen in proptest::option::of(0usize..30), pressed in key(), rows in 1usize..12) {
         let mut list = filled(count);
         list.select(chosen, rows);
-        match list.moved(pressed, rows) {
-            Some(to) => prop_assert!(to < count),
-            None => prop_assert_eq!(count, 0),
+        if let Some(to) = list.moved(pressed, rows) {
+            prop_assert!(to < count);
+        } else {
+            prop_assert_eq!(count, 0);
         }
     }
 
@@ -108,8 +107,8 @@ proptest! {
     fn a_row_maps_back_to_its_item(count in 0usize..30, row in 0u32..40, inside in 0u32..16) {
         let list = filled(count);
         let y = row.saturating_mul(16).saturating_add(inside);
-        prop_assert_eq!(list.at(y, 16), usize::try_from(row).ok().filter(|at| *at < count));
-        prop_assert_eq!(list.at(y, 0), None);
+        prop_assert_eq!(list.at(y, Line(16)), usize::try_from(row).ok().filter(|at| *at < count));
+        prop_assert_eq!(list.at(y, Line(0)), None);
     }
 }
 
@@ -154,11 +153,15 @@ proptest! {
     #[test]
     fn the_thumb_stays_between_the_arrows(height in 0u32..600, total in 0usize..200, page in 1usize..40, first in 0usize..200) {
         let bar = Area::at(Point { x: 3, y: 5 }, Size { width: 17, height: i64::from(height) });
-        let found = thumb(height, total, page, first);
+        let scrolled = Scrolled { total, page, first };
+        let found = thumb(height, scrolled);
         if let Some(Thumb { top, length }) = found {
             prop_assert!(total > page && top >= 17 && top.saturating_add(length) <= height.saturating_sub(17).saturating_add(1));
         } else {
             prop_assert!(total <= page || height < 34);
+        }
+        if bar.bottom.saturating_sub(bar.top) == i64::from(height) {
+            prop_assert_eq!(scroll_bar(bar, scrolled), bar_paint(bar, found));
         }
         for (area, _) in bar_paint(bar, found) {
             prop_assert!(area.left >= bar.left && area.right <= bar.right && area.top >= bar.top && area.bottom <= bar.bottom);
@@ -169,9 +172,9 @@ proptest! {
 #[test]
 fn an_item_rect_is_a_whole_row() {
     let size = Size { width: 252, height: 16 };
-    assert_eq!(item_rect(3, 1, size), Some(Rect { left: 0, top: 32, right: 252, bottom: 48 }));
-    assert_eq!(item_rect(0, 1, size), Some(Rect { left: 0, top: -16, right: 252, bottom: 0 }));
-    assert_eq!(item_rect(usize::MAX, 0, size), None);
+    assert_eq!(item_rect(Row { index: 3, top: 1 }, size), Some(Rect { left: 0, top: 32, right: 252, bottom: 48 }));
+    assert_eq!(item_rect(Row { index: 0, top: 1 }, size), Some(Rect { left: 0, top: -16, right: 252, bottom: 0 }));
+    assert_eq!(item_rect(Row { index: usize::MAX, top: 0 }, size), None);
 }
 
 #[test]
@@ -210,4 +213,66 @@ fn only_the_bar_bit_changes() {
 #[test]
 fn a_point_gives_its_row() {
     assert_eq!((point_row(0x0028_0014), point_row(0xFFFF_0014)), (Some(40), None));
+}
+
+proptest! {
+    #[test]
+    fn the_caret_lights_only_where_it_is_seen(acts in proptest::collection::vec(proptest::option::of(proptest::bool::ANY), 0..12)) {
+        let mut found = Standard::new(16, true);
+        let mut lit = false;
+        for act in acts {
+            if let Some(seen) = act {
+                found.light(seen);
+                lit |= seen;
+            } else {
+                found.douse();
+                lit = false;
+            }
+            prop_assert_eq!(found.caret(), lit);
+        }
+    }
+}
+
+proptest! {
+    /// 動かすキーは矢印と改ページと端だけ。
+    #[test]
+    fn only_movement_keys_move(vk in any::<u32>()) {
+        prop_assert_eq!(Key::from_vk(vk).is_some(), (0x21..=0x28).contains(&vk));
+    }
+
+    /// 棒は、出せて、項目が行に入らないときだけ。
+    #[test]
+    fn only_a_long_list_overflows(count in 0usize..30, rows in 0usize..30, scrolls in any::<bool>()) {
+        let mut found = Standard::new(16, scrolls);
+        found.list = filled(count);
+        prop_assert_eq!(found.overflows(rows), scrolls && count > rows);
+    }
+
+    /// 絵は背景から始まり、文字は見える行の数まで、印は描くときだけ一つ。
+    #[test]
+    fn a_picture_holds_the_visible_rows(count in 0usize..30, chosen in proptest::option::of(0usize..30), height in 0u32..200, marked in any::<bool>()) {
+        let mut list = filled(count);
+        list.select(chosen, 4);
+        let drawn = strokes(&Scene { list: &list, height: 16, size: Size { width: 100, height }, marked });
+        prop_assert!(matches!(drawn.first(), Some(Stroke::Back(_))));
+        let labels = drawn.iter().filter(|stroke| matches!(stroke, Stroke::Label { .. })).count();
+        prop_assert!(labels <= usize::try_from(height >> 4).unwrap_or(0));
+        prop_assert!(drawn.iter().filter(|stroke| matches!(stroke, Stroke::Mark(_))).count() <= usize::from(marked));
+    }
+
+    /// 棒はクライアントの右隣で同じ高さ。原点を引いた長方形は大きさが変わらない。
+    #[test]
+    fn a_bar_keeps_the_client_height(left in -100i32..100, top in -100i32..100, width in 0i32..300, height in 0i32..300, x in -100i32..100, y in -100i32..100) {
+        let rect = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let client = relative_area(rect, Point { x, y });
+        prop_assert_eq!((client.right.saturating_sub(client.left), client.bottom.saturating_sub(client.top)), (i64::from(width), i64::from(height)));
+        let bar = bar_area(client);
+        prop_assert_eq!((bar.left, bar.top, bar.bottom), (client.right, client.top, client.bottom));
+    }
+
+    /// 棒の様式の有無は、付けたり外したりした通り。
+    #[test]
+    fn a_bar_bit_reads_back(style in any::<u32>(), bar in any::<bool>()) {
+        prop_assert_eq!(has_bar(with_bar(style, bar)), bar);
+    }
 }
