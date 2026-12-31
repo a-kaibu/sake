@@ -1,360 +1,63 @@
-//! メニューの雛形を読んでメニューを作る: LoadMenuA・W (資源 RT_MENU)・LoadMenuIndirectA・W (メモリ) と、クラスのメニュー (CreateWindowExA)。
-//!
-//! Windows 実機 (guest/menuload.golden・menuodd.golden) で測った規則:
-//! - 雛形の初めは版と、その後の 4 バイトから最初の項目までの距離の二語。版は 0 (古い形) と 1 (拡張の形) だけで、他の版は NULL (最後のエラーは
-//!   変えない)。A と W は同じ (名前はどちらも UTF-16)。
-//! - 古い形の項目は、旗 (種類・状態・MF_POPUP・MF_END)・番号 (サブメニューの項目には無く、番号はサブメニューのハンドル)・名前。
-//! - 拡張の形の項目は (番地によらず雛形の初めから数えて) 4 バイトの境から、fType・fState・番号・印 (1: サブメニュー、0x80: 段の最後)・名前。サブメニューの項目は、名前の後の
-//!   4 バイトの境に文脈の番号があり、その後にサブメニューの項目が続く。サブメニューの項目も自分の番号を持つ。
-//! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
-//! - 名前の空の項目は名前の無い項目 (区切り) になる。
+//! 雛形からメニューを作る関数の表の行と借りる状態、資源の表を引く頼み、クラスのメニュー (CreateWindowExA)。雛形の読み方は
+//! [`sake_user32_core::menu::template`]、関数の処理は [`sake_user32_core::menu::load`]。
 
-use sake_user32_core::{classes::MenuName, menutemplate::{Marks, Masks, Old, aligned, extended, justified, old, skipped}, paging::{Page, Within, address, to_page_end}};
-use sake_num::{Absent, OrAbsent};
-use sake::win::args::Hinstance;
-use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_OWNERDRAW, MFT_RIGHTORDER, ItemState};
-use super::{Item, Menu, Menus};
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::guest::{PAGE, Va};
 use sake::pe::Key;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
-use crate::frame::FirstUse;
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, ended};
+use sake_save::Save;
+use sake_user32_core::classes::MenuName;
+use sake_user32_core::menu::load::{self, Found, LoadMenu, Loading, MenuResource};
+use sake_user32_core::menu::template;
+
 use crate::User;
-use crate::rescursor::{resource_key, table_bytes, wide_resource_key};
+use crate::cases::User32Case;
+use crate::frame::FirstUse;
+use crate::rescursor::table_bytes;
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
-    row!(User32, "LoadMenuW", portable load_menu_w, FirstUse::CALLED),
-    row!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
-    row!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
+    row!(User32, "LoadMenuA", narrow step(loading) LoadMenu<false>, FirstUse::CALLED),
+    row!(User32, "LoadMenuW", step(loading) LoadMenu<true>, FirstUse::CALLED),
+    row!(User32, "LoadMenuIndirectA", narrow pure(loading) load::load_menu_indirect, FirstUse::CALLED),
+    row!(User32, "LoadMenuIndirectW", narrow pure(loading) load::load_menu_indirect, FirstUse::CALLED),
 ];
 
 /// メニューの資源の種類 (RT_MENU)。
 const RT_MENU: u16 = 4;
-/// サブメニューの入れ子の最も深い段。
-const DEPTH_LIMIT: usize = 8;
-/// メモリの雛形を読む最も大きいバイト数。
-const TEMPLATE_LIMIT: usize = 0x1_0000;
-
-/// 雛形の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Form {
-    /// 古い形 (版 0)。
-    Old,
-    /// 拡張の形 (版 1)。
-    Extended,
+/// 雛形からメニューを作る関数の借りる状態。
+fn loading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Loading<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    Loading { menus: &mut user.menus, guest: Guest::new(env, process) }
 }
 
-impl Form {
-    /// 版 `version` の形。
-    ///
-    /// # 契約
-    /// - 拒む: 0 と 1 の他の版は `None`
-    /// - 後: 0 は古い形、1 は拡張の形 @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
-    const fn of(version: u16) -> Option<Form> {
-        match version {
-            0 => Some(Form::Old),
-            1 => Some(Form::Extended),
-            _ => None,
-        }
+impl Carry<User> for MenuResource {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Found>, N>, End> {
+        let module = if self.module == 0 { ctx.core().image_base } else { self.module };
+        let (_, core, env) = ctx.parts();
+        let found = table_bytes(core, env, keep.api(), module, RT_MENU, &self.key)?;
+        Ok(Carried::Now(found, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Option<Found>, End> {
+        Err(state("その場で済むメニューの資源の尋ねに、済んだ知らせが届いた"))
     }
 }
 
-/// 雛形の項目の見出し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Header {
-    /// 種類。
-    kind: Kind,
-    /// 状態。
-    state: ItemState,
-    /// サブメニューの項目か。
-    popup: bool,
-    /// 段の最後の項目か。
-    last: bool,
-}
-
-impl Header {
-    /// この見出しと番号 `id`・名前 `text` (番地 `at`) の項目の欄。
-    ///
-    /// # 契約
-    /// - 後: 渡したとおりの欄。持ち主が描く項目のデータは名前の番地 @test(sake::guests menuodd::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
-    fn fields(self, id: Option<u32>, text: Option<Vec<u16>>, at: u32) -> Fields {
-        let data = self.kind.has(MFT_OWNERDRAW).then_some(at);
-        Fields { id, kind: Some(self.kind), state: Some(self.state), text: Some(Label::of(text)), data, ..Fields::default() }
-    }
-}
-
-/// 古い形の項目の旗 `flags` の見出し。
-///
-/// # 契約
-/// - 拒む: 種類・状態・MF_POPUP・MF_END の他のビットと、右から左へ並べる種類は `None`
-/// - 後: 旗のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
-fn old_header(flags: u32) -> Option<Header> {
-    const STATES: u32 = MFS_GRAYED | MFS_DISABLED | MFS_CHECKED;
-    let Old { kind, state, marks } = old(flags, Masks { kinds: KINDS, states: STATES })?;
-    header(kind, state, marks)
-}
-
-/// 拡張の形の項目の種類 `kind`・状態 `state`・印 `info` の見出し。
-///
-/// # 契約
-/// - 拒む: 知らない種類・状態・印のビットと、右から左へ並べる種類は `None`
-/// - 後: 欄のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
-fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
-    header(kind, state, extended(info)?)
-}
-
-/// 種類と状態のビットの見出し。
-///
-/// # 契約
-/// - 拒む: 知らない種類と状態のビットと、右から左へ並べる種類は `None`
-/// - 後: 渡したとおりの見出し。ビットマップの種類のビット (0x0004) は右寄せと読む @kani(menu_template_words) @test(sake::guests menuflag::the_default_host_matches_windows)
-fn header(kind: u32, state: u32, Marks { popup, last }: Marks) -> Option<Header> {
-    let kind = Kind::of(justified(kind)).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
-    Some(Header { kind, state: ItemState::of(state)?, popup, last })
-}
-
-/// 雛形を読む位置。
-struct Reader<'a> {
-    api: &'static str,
-    /// 雛形のゲストの番地。
-    base: u32,
-    bytes: &'a [u8],
-    at: usize,
-}
-
-impl Reader<'_> {
-    /// 尽きた雛形。
-    ///
-    /// # 契約
-    /// - 後: 呼んだ関数の壊れた雛形の `End` @test(a_cut_template_is_refused)
-    fn broken(&self) -> End {
-        unsupported(self.api, User32Case::BrokenMenuResource)
-    }
-
-    /// 16 ビットを一つ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 雛形の終わりを越えれば `End` @test(a_cut_template_is_refused)
-    /// - 後: 次の 16 ビット (little endian) @test(sake::guests menu::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self) -> Result<u16, End>)]
-    fn word(&mut self) -> Result<u16, End> {
-        let end = self.at.checked_add(2).ok_or(self.broken())?;
-        let [low, high] = *self.bytes.get(self.at..end).and_then(|pair| <&[u8; 2]>::try_from(pair).ok()).ok_or(self.broken())?;
-        self.at = end;
-        Ok(u16::from_le_bytes([low, high]))
-    }
-
-    /// 32 ビットを一つ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 雛形の終わりを越えれば `End`
-    /// - 後: 次の 32 ビット (little endian) @test(sake::guests menuload::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self.at — 前の半分だけ読んで止まる
-    #[flux_rs::spec(fn(&mut Self) -> Result<u32, End>)]
-    fn long(&mut self) -> Result<u32, End> {
-        let low = self.word()?;
-        let ([a, b], [c, d]) = (low.to_le_bytes(), self.word()?.to_le_bytes());
-        Ok(u32::from_le_bytes([a, b, c, d]))
-    }
-
-    /// 0 で終わる UTF-16 の名前を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 終わりの 0 の前に雛形が尽きれば `End` @test(a_cut_template_is_refused)
-    /// - 後: 終わりの 0 を除いた名前。空なら `None` @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<u16>>, End>)]
-    fn text(&mut self) -> Result<Option<Vec<u16>>, End> {
-        let mut text = Vec::new();
-        loop {
-            match self.word()? {
-                0 => return Ok(Some(text).filter(|text| !text.is_empty())),
-                unit => text.push(unit),
-            }
-        }
-    }
-
-    /// 読む位置のゲストの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに入らない位置なら `End`
-    /// - 後: 雛形の番地に、読む位置を足したもの @test(sake::guests menuload::the_default_host_matches_windows)
-    fn here(&self) -> Result<u32, End> {
-        let at = u32::try_from(self.at).map_err(|_| unsupported(self.api, User32Case::BrokenMenuResource))?;
-        Ok(address(Within { base: self.base, at }))
-    }
-
-    /// 次の 4 バイトの境へ進む。
-    ///
-    /// # 契約
-    /// - 後: 位置は 4 の倍数で、前の位置より 4 以上は進まない @test(sake::guests menuload::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self))]
-    const fn align(&mut self) {
-        self.at = aligned(self.at);
-    }
-
-    /// 項目の見出しと番号と名前を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 尽きた雛形と、[`old_header`]・[`extended_header`] の拒む項目なら `End`
-    /// - 後: 見出しと、項目の番号 (古い形のサブメニューの項目は `None`)・名前・種類・状態・データの欄。拡張の形のサブメニューの項目は、文脈の番号も読み飛ばす @test(sake::guests menuload::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, Form) -> Result<(Header, Fields), End>)]
-    fn item(&mut self, form: Form) -> Result<(Header, Fields), End> {
-        let refused = unsupported(self.api, User32Case::UnmeasuredItemMark);
-        match form {
-            Form::Old => {
-                let header = old_header(u32::from(self.word()?)).ok_or(refused)?;
-                let id = if header.popup { None } else { Some(u32::from(self.word()?)) };
-                let at = self.here()?;
-                let text = self.text()?.filter(|_| !header.kind.has(MFT_OWNERDRAW));
-                Ok((header, header.fields(id, text, at)))
-            }
-            Form::Extended => {
-                self.align();
-                let (kind, state, id) = (self.long()?, self.long()?, self.long()?);
-                let header = extended_header(kind, state, u32::from(self.word()?)).ok_or(refused)?;
-                let at = self.here()?;
-                let text = self.text()?;
-                if header.popup {
-                    self.align();
-                    self.long()?;
-                }
-                Ok((header, header.fields(Some(id), text, at)))
-            }
-        }
-    }
-}
-
-/// 雛形の一つの段 (と入れ子のサブメニュー) を読み、メニューを作る。
-///
-/// # 契約
-/// - 拒む: [`Reader::item`] の拒むもの、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
-/// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
-/// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
-#[flux_rs::spec(fn(&mut Reader, &mut Menus, Form, usize) -> Result<u32, End>)]
-fn parse(reader: &mut Reader<'_>, menus: &mut Menus, form: Form, depth: usize) -> Result<u32, End> {
-    if depth > DEPTH_LIMIT {
-        return Err(unsupported(reader.api, User32Case::SubmenusTooDeep));
-    }
-    let mut menu = Menu::default();
-    loop {
-        let (header, fields) = reader.item(form)?;
-        let sub = if header.popup { Some(parse(reader, menus, form, depth.saturating_add(1))?) } else { None };
-        menu.items.push(Item::new(Fields { id: fields.id.or(sub), sub: Some(sub.absent(Absent::Unset, 0)), ..fields }));
-        if header.last {
-            break;
-        }
-    }
-    menus.insert(menu).map(core::num::NonZeroU32::get).ok_or(unsupported(reader.api, User32Case::MenuHandlesExhausted))
-}
-
-/// 番地 `base` の雛形 `bytes` から新しいメニューを作る。
-///
-/// # 契約
-/// - 拒む: 尽きた雛形と [`parse`] の拒むものなら `End` @test(a_cut_template_is_refused)
-/// - 後: 新しいメニュー (サブメニューも新しく作る) のハンドル。知らない版なら `None` @test(sake::guests menuload::the_default_host_matches_windows)
-/// - 失敗: 変えうる menus — サブメニューを作った後で止まる
-#[flux_rs::spec(fn(&mut Menus, &str, u32, &[u8]) -> Result<Option<u32>, End>)]
-fn build(menus: &mut Menus, api: &'static str, base: u32, bytes: &[u8]) -> Result<Option<u32>, End> {
-    let mut reader = Reader { api, base, bytes, at: 0 };
-    let (version, skip) = (reader.word()?, reader.word()?);
-    let Some(form) = Form::of(version) else { return Ok(None) };
-    reader.at = skipped(reader.at, skip);
-    parse(&mut reader, menus, form, 0).map(Some)
-}
-
-/// # 契約
-/// - 拒む: [`resource_key`] と [`load`] の拒むものなら `End`
-/// - 後: 名前を ANSI で読む [`load`] @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
-    const API: &str = "LoadMenuA";
-    match resource_key(ctx, API, args)? {
-        Ok((module, key)) => load(ctx, API, module, &key),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// # 契約
-/// - 拒む: [`wide_resource_key`] と [`load`] の拒むものなら `End`
-/// - 後: 名前を UTF-16 で読む [`load`] @test(sake::guests menuload::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_menu_w(ctx: &mut Ctx<'_, '_, User>, args: (Hinstance, Va)) -> Result<Reply, End> {
-    const API: &str = "LoadMenuW";
-    match wide_resource_key(ctx, API, args)? {
-        Ok((module, key)) => load(ctx, API, module, &key),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// 資源のメニューを読む。
-///
-/// # 契約
-/// - 拒む: [`load_resource_menu`] の拒むものなら `End`
-/// - 後: 在るメニューは新しいメニュー (サブメニューも新しく作る) のハンドルを返し、最後のエラーは変えない。無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuload::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &Key) -> Result<Reply, End>)]
-fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, module: u32, key: &Key) -> Result<Reply, End> {
-    match load_resource_menu(ctx, api, module, key)? {
-        Some(handle) => Ok(Reply::Return(handle)),
-        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
-    }
-}
-
-/// # 契約
-/// - 拒む: [`indirect`] の拒むもの
-/// - 後: [`indirect`] と同じ @test(sake::guests menuload::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`indirect`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn load_menu_indirect_a(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectA", template.get())
-}
-
-/// # 契約
-/// - 拒む: [`indirect`] の拒むもの
-/// - 後: [`indirect`] と同じ @test(sake::guests menuload::the_default_host_matches_windows) @test(sake::guests menuodd::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`indirect`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn load_menu_indirect_w(ctx: &mut Ctx<'_, '_, User>, (template,): (Va,)) -> Result<Reply, End> {
-    indirect(ctx, "LoadMenuIndirectW", template.get())
-}
-
-/// メモリの雛形 `template` からメニューを作る。
-///
-/// # 契約
-/// - 拒む: 読めない雛形、[`build`] の拒むもの、kome の失敗なら `End`
-/// - 後: [`build`] のメニュー。知らない版なら NULL (最後のエラーは変えない) @test(sake::guests menuload::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Reply, End>)]
-fn indirect(ctx: &mut Ctx<'_, '_, User>, api: &'static str, template: u32) -> Result<Reply, End> {
-    let bytes = readable(ctx, template)?;
-    let made = build(&mut ctx.dll_mut().menus, api, template, &bytes)?;
-    Ok(Reply::Return(made.absent(Absent::NotFound, 0)))
-}
-
-/// `at` から続けて読めるバイト (多くても [`TEMPLATE_LIMIT`])。雛形の大きさは中身を読むまで分からないので、ページごとに読めるだけ読む。
+/// `at` から続けて読める雛形のバイト (ダイアログの雛形)。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 読めない番地か限りまでのバイト @test(sake::guests menuload::the_default_host_matches_windows) @test(sake::guests dlgindirect::the_default_host_matches_windows) @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
+/// - 後: [`load::readable`] のバイト @test(sake::guests dlgindirect::the_default_host_matches_windows) @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, End> {
-    let process = ctx.core().process;
-    let mut bytes = Vec::new();
-    let mut next = at;
-    while bytes.len() < TEMPLATE_LIMIT {
-        let Ok(mut page) = abi::read_vec(process, ctx.env(), Va::new(next), sake::guest::host_len(to_page_end(next, Page(PAGE)))).or_fault()? else {
-            break;
-        };
-        let Some(after) = u32::try_from(page.len()).ok().and_then(|len| sake_user32_core::masks::Span { start: next, len }.end()) else { break };
-        bytes.append(&mut page);
-        next = after;
-    }
-    Ok(bytes)
+    let process = ctx.process();
+    load::readable(&mut Guest::new(ctx.env(), process), at).map_err(|halt| ended("DialogBoxIndirectParam", halt))
 }
 
 /// モジュール `module` のメニューの資源 `key` から新しいメニューを作る (LoadMenuA とクラスのメニュー)。
@@ -368,7 +71,7 @@ pub(crate) fn load_resource_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     let Some((base, bytes)) = table_bytes(core, env, api, module, RT_MENU, key)? else {
         return Ok(None);
     };
-    build(&mut ctx.dll_mut().menus, api, base, &bytes)?.map(Some).ok_or(unsupported(api, User32Case::UnknownMenuVersion))
+    template::build(&mut ctx.dll_mut().menus, base, &bytes).map_err(|case| unsupported(api, case))?.map(Some).ok_or(unsupported(api, User32Case::UnknownMenuVersion))
 }
 
 /// クラス (モジュール `module`) のメニューの名前 `name` のメニューを作る (CreateWindowExA)。
@@ -394,9 +97,3 @@ pub(crate) fn load_class_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mo
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
-
-#[cfg(kani)]
-mod proofs;
