@@ -71,29 +71,6 @@ impl Metrics {
         self.fixed = fixed;
         Some(core::mem::replace(&mut self.height, next))
     }
-
-    /// 決めていない高さ: 書体の高さと画像の高さの大きい方。
-    pub(super) const fn fit(&self) -> i32 {
-        match self.images {
-            // 奇数の画像の高さは偶数に切り上げる (guest/treefont.golden の 17 画素)。
-            Some(found) if found.height.saturating_add(found.height & 1) > self.natural => found.height.saturating_add(found.height & 1),
-            Some(_) | None => self.natural,
-        }
-    }
-
-    /// 書体を替えた。`tall` は書体の tmHeight。項目の高さは 3 を足して偶数に切り下げた値と画像の高さの大きい方で、
-    /// TVM_SETITEMHEIGHT で決めた高さは残る (guest/treefont.golden)。
-    ///
-    /// # 契約
-    /// - 後: 高さは上の値 @test(tests::metrics_follow_the_font)
-    pub const fn set_font(&mut self, tall: i32) {
-        self.tall = tall;
-        let natural = tall.saturating_add(3);
-        self.natural = if self.odd_heights { natural } else { natural & !1 };
-        if !self.fixed {
-            self.height = self.fit();
-        }
-    }
 }
 
 /// 当たった所 (TVHT_*)。
