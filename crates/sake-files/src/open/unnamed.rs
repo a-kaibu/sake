@@ -40,3 +40,6 @@ impl<S: Store> Files<S> {
         Ok(fd)
     }
 }
+
+#[cfg(test)]
+mod tests;

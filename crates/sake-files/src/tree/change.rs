@@ -9,7 +9,7 @@ use crate::notice::{Change, Entry};
 use crate::times::Times;
 
 use super::{Collected, named, NewBody, NodeId, Reached, STICKY, Tree, WRITE};
-use super::node::{Body, Found, Node, Origin};
+use super::node::{Body, Found, Node};
 
 impl Tree {
     /// 名前の導いた、何も無い所に新しいものを置く。

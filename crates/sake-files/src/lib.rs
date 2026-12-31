@@ -213,6 +213,11 @@ pub(crate) mod tests {
     use crate::store::InMemory;
     use crate::{Files, Identity, Process, Rules, Start, Time};
 
+    /// 読み書きの向きで、名前の指すものをそのまま開く開き方。
+    pub(crate) const fn read_write() -> crate::Open {
+        crate::Open { access: crate::Access::ReadWrite, status: crate::Status::NONE, create: crate::Create::No, link: crate::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 }
+    }
+
     /// 試験で使う、空の Linux のファイル系。
     pub(crate) fn files() -> Files<InMemory> {
         let identity = Identity { user: 1000, group: 1000 };
