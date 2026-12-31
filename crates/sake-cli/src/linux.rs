@@ -141,7 +141,8 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
 /// 外との通信を運ぶ側に伝える進み具合。
 const fn guest(progress: &Progress) -> Guest {
     match progress {
-        Progress::Ran => Guest::Ran,
+        // (時刻まで待つのは `run_between` がする)
+        Progress::Ran | Progress::Dozing(_) => Guest::Ran,
         Progress::Waiting => Guest::Waiting,
         Progress::Over(_) => Guest::Over,
     }

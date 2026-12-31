@@ -44,13 +44,13 @@ enum Reader {
 }
 
 /// `args` の sake を動かし、読み手が `reader` の状態になってから標準入力に `input` を渡す。
-fn given_input(args: &[&std::ffi::OsStr], reader: Reader) -> std::io::Result<std::process::Output> {
+fn given_input(args: &[&std::ffi::OsStr], reader: Reader, input: &[u8]) -> std::io::Result<std::process::Output> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_sake")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     if matches!(reader, Reader::Left) {
         drop(child.stdout.take());
     }
-    if let Some(mut input) = child.stdin.take() {
-        input.write_all(b"input")?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(input)?;
     }
     child.wait_with_output()
 }
@@ -62,7 +62,7 @@ fn a_command_whose_reader_left_ends_like_the_system() {
     let Commands { dir, linux, windows, exit } = commands("unread").unwrap();
     // 標準出力の読み手を閉じてから標準入力を渡すので、コマンドは必ず閉じた後に書く。
     let closed = |args: &[&std::ffi::OsStr]| {
-        let output = given_input(args, Reader::Left).unwrap();
+        let output = given_input(args, Reader::Left, b"input").unwrap();
         (output.status.code(), String::from_utf8_lossy(&output.stderr).into_owned())
     };
     assert_eq!(closed(&["linux".as_ref(), &linux]), (Some(141), "sake: Signal(13)\n".to_owned()));
@@ -90,7 +90,7 @@ fn a_pipe_joins_linux_mac_and_windows_in_any_order() {
     let piped = |commands: &[&std::ffi::OsStr]| {
         let stages = commands.iter().enumerate().flat_map(|(at, exe)| (at > 0).then(|| std::ffi::OsStr::new("--")).into_iter().chain([*exe]));
         let args: Vec<_> = std::iter::once(std::ffi::OsStr::new("pipe")).chain(stages).collect();
-        let output = given_input(&args, Reader::Stays).unwrap();
+        let output = given_input(&args, Reader::Stays, b"input").unwrap();
         (output.status.code(), String::from_utf8_lossy(&output.stdout).into_owned())
     };
     let (status, said) = piped(&[&linux, &mac, &windows]);
@@ -102,6 +102,14 @@ fn a_pipe_joins_linux_mac_and_windows_in_any_order() {
     assert!(status == Some(0) && said.starts_with("arguments="), "{status:?} {said}");
     exits(&["pipe".as_ref(), &linux], 2).unwrap();
     exits(&["pipe".as_ref(), &linux, "--".as_ref()], 2).unwrap();
+}
+
+/// `args` の sake に `input` を渡して動かし、終了コードが 0 で、標準出力が `said` であることを確かめる。
+fn says(args: &[&std::ffi::OsStr], input: &[u8], said: &str) -> std::io::Result<()> {
+    let output = given_input(args, Reader::Stays, input)?;
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!((output.status.code(), String::from_utf8_lossy(&output.stdout).as_ref()), (Some(0), said), "{errors}");
+    Ok(())
 }
 
 /// GUI の段は、入力の一行ごとに agent の命令の手順を実行して、読んだ値を一行で次の段へ渡す。
@@ -118,10 +126,35 @@ fn a_gui_stage_passes_each_line_through_the_application() {
         args.extend(["-c".into(), command.into()]);
     }
     args.extend([app, "--".into(), linux]);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sake")).args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(b"hello\nsake pipe").unwrap();
-    let output = child.wait_with_output().unwrap();
+    says(&args.iter().map(std::ffi::OsString::as_os_str).collect::<Vec<_>>(), b"hello\nsake pipe", "HELLO\nSAKE PIPE\n").unwrap();
     drop(dir);
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert_eq!((output.status.code(), String::from_utf8_lossy(&output.stdout).as_ref()), (Some(0), "HELLO\nSAKE PIPE\n"), "{said}");
+}
+
+/// Linux の GUI の段は、時限で起き続けるアプリにも一行ごとの手順を実行する。
+#[test]
+fn a_linux_gui_stage_passes_each_line_through_the_application() {
+    let dir = sake_harness::Scratch::new("pipe-gui-linux").unwrap();
+    let linux = placed(&dir, "cat", sake_testkit::linux::CAT).unwrap();
+    let app = placed(&dir, "atspi", sake_testkit::linux::ATSPI).unwrap();
+    let mut args: Vec<&std::ffi::OsStr> = vec!["pipe".as_ref(), &linux, "--".as_ref(), "gui".as_ref()];
+    for command in ["set #4", "click button \"Greet\"", "read #3"] {
+        args.extend(["-c".as_ref(), std::ffi::OsStr::new(command)]);
+    }
+    args.extend([app.as_os_str(), "blink".as_ref()]);
+    says(&args, b"ab\ncd\n", "hello ab\nhello cd\n").unwrap();
+    drop(dir);
+}
+
+/// Linux の GUI の段にも `--mount` でホストのものを渡せる (動的リンカが要る実行ファイルは、渡すと始まって終わりの値を返す)。
+#[test]
+fn a_linux_gui_stage_mounts_the_dynamic_loader() {
+    let dir = sake_harness::Scratch::new("pipe-gui-mount").unwrap();
+    let loader = placed(&dir, "loader", sake_testkit::linux::LOADER).unwrap();
+    let app = placed(&dir, "dynamic", sake_testkit::linux::DYNAMIC).unwrap();
+    let mut mount = std::ffi::OsString::from(format!("{}=", sake_testkit::linux::LOADER_PLACE));
+    mount.push(&loader);
+    let linux = placed(&dir, "cat", sake_testkit::linux::CAT).unwrap();
+    let output = given_input(&["pipe".as_ref(), &linux, "--".as_ref(), "gui".as_ref(), "--mount".as_ref(), &mount, "-c".as_ref(), "read #1".as_ref(), &app], Reader::Stays, b"input").unwrap();
+    drop(dir);
+    assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
 }
