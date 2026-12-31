@@ -255,23 +255,20 @@ pub(super) fn sign_operators<I: Arch<Word = u64>>(block: &Block<I>, head: &Head)
         let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
         let mut reader = body.get_operators_reader().unwrap();
         while !reader.eof() {
-            let index = match reader.read().unwrap() {
-                Operator::I64Extend8S => 0,
-                Operator::I64Extend16S => 1,
-                Operator::I64Extend32S => 2,
-                Operator::I64Shl => 3,
-                Operator::I64ShrS => 4,
-                Operator::I64ShrU => 5,
-                _ => continue,
-            };
-            counts[index] = counts[index].strict_add(1);
+            let op = reader.read().unwrap();
+            for (index, found) in [
+                matches!(&op, Operator::I64Extend8S), matches!(&op, Operator::I64Extend16S),
+                matches!(&op, Operator::I64Extend32S), matches!(&op, Operator::I64Shl),
+                matches!(&op, Operator::I64ShrS), matches!(&op, Operator::I64ShrU),
+            ].into_iter().enumerate() {
+                if found { counts[index] = counts[index].strict_add(1); }
+            }
         }
     }
     counts
 }
 
-/// Verify the actual emitted operator and complete reference behavior at sign boundaries,
-/// retaining both raw and simplified blocks and short/full budgets.
+/// 符号境界で生成した命令と参照実行を照合する。最適化の前後で、実行量の境も確かめる。
 pub(super) fn check_sign_extension<I: Arch<Word = u64, Cpu: Guest>>(case: &mut Case<I::Cpu>, expected: [usize; 6], set: impl Fn(&mut I::Cpu, u64)) {
     let (engine, head) = (Engine::default(), Head::new());
     let raw = lifted::<I>(case);
