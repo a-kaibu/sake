@@ -45,11 +45,19 @@ pub enum Kind {
     Image,
     /// GIF の絵の扱いの拡張。
     Control,
+    /// JPEG の Exif の塊。
+    App1,
+    /// Exif の初めの IFD。
+    Ifd,
+    /// Exif の IFD。
+    Exif,
+    /// GPS の IFD。
+    Gps,
 }
 
 impl Kind {
     /// 全ての種類。
-    pub const ALL: [Kind; 20] = [
+    pub const ALL: [Kind; 24] = [
         Kind::Srgb,
         Kind::Gama,
         Kind::Chrm,
@@ -70,6 +78,10 @@ impl Kind {
         Kind::Comment,
         Kind::Image,
         Kind::Control,
+        Kind::App1,
+        Kind::Ifd,
+        Kind::Exif,
+        Kind::Gps,
     ];
 
     /// 問い合わせで使う名前。
@@ -99,13 +111,17 @@ impl Kind {
             Kind::Comment => "commentext",
             Kind::Image => "imgdesc",
             Kind::Control => "grctlext",
+            Kind::App1 => "app1",
+            Kind::Ifd => "ifd",
+            Kind::Exif => "exif",
+            Kind::Gps => "gps",
         }
     }
 
     /// 塊の GUID (メモリの並び)。
     ///
     /// # 契約
-    /// - 後: Windows の塊の GUID (guest/wickinds.golden) @test(kinds_have_the_guids_of_windows)
+    /// - 後: Windows の塊の GUID (guest/wickinds.golden・guest/wicexif.golden) @test(kinds_have_the_guids_of_windows)
     #[must_use]
     pub const fn guid(self) -> [u8; 16] {
         match self {
@@ -129,6 +145,15 @@ impl Kind {
             Kind::Comment => [0xe0, 0xe0, 0xb6, 0xc4, 0xb4, 0xcf, 0xd3, 0x4a, 0xab, 0x33, 0x9a, 0xad, 0x23, 0x55, 0xa3, 0x4a],
             Kind::Image => [0x86, 0xb0, 0x2b, 0xbd, 0x52, 0x4d, 0xdd, 0x48, 0x96, 0x77, 0xdb, 0x48, 0x3e, 0x85, 0xae, 0x8f],
             Kind::Control => [0xd8, 0xca, 0x25, 0x2a, 0xeb, 0xde, 0x69, 0x4c, 0xa7, 0x88, 0x0e, 0xc2, 0x26, 0x6d, 0xca, 0xfd],
+            Kind::App1 => [0xc3, 0xdf, 0xd3, 0x8f, 0x51, 0xf9, 0x2b, 0x49, 0x81, 0x7f, 0x69, 0xc2, 0xe6, 0xd9, 0xa5, 0xb0],
+            Kind::Ifd => [0xc6, 0x96, 0x73, 0x53, 0x8a, 0x2d, 0xb6, 0x4b, 0x9b, 0xf8, 0x2f, 0x0a, 0x8e, 0x2a, 0x3a, 0xdf],
+            Kind::Exif => [0x9d, 0x4f, 0x3c, 0x1c, 0x4a, 0xb8, 0x7d, 0x46, 0x94, 0x93, 0x36, 0xcf, 0xbd, 0x59, 0xea, 0x57],
+            Kind::Gps => [0x8a, 0xab, 0x34, 0x71, 0x51, 0x93, 0xad, 0x44, 0xaf, 0x62, 0x44, 0x8d, 0xb6, 0xb5, 0x02, 0xec],
         }
+    }
+
+    /// Exif の塊とその中の IFD か。
+    pub(super) const fn of_exif(self) -> bool {
+        matches!(self, Kind::App1 | Kind::Ifd | Kind::Exif | Kind::Gps)
     }
 }

@@ -18,6 +18,7 @@ mod path;
 mod walk;
 
 use path::step;
+use super::exif;
 use walk::{Step};
 
 /// 名前を ANSI のコードページに変換する関数。
@@ -63,6 +64,19 @@ pub enum Place {
     Entry(usize),
     /// 番目の塊の中の XMP。
     Xmp(usize),
+    /// 番目の塊の中の Exif の IFD の一つ。
+    Directory(usize, Nest),
+}
+
+/// Exif の塊の中の IFD。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+pub enum Nest {
+    /// 初めの IFD。
+    Image,
+    /// Exif の IFD。
+    Exif,
+    /// GPS の IFD。
+    Gps,
 }
 
 /// 見つかったもの。
@@ -105,8 +119,8 @@ enum Word {
 }
 
 /// 塊の名前のうち、このファイルの入れ物に現れないもの。
-const ELSEWHERE: [&str; 25] = [
-    "app1", "app13", "ifd", "exif", "gps", "interop", "thumb", "irb", "8bimiptc", "8bimiptcdigest", "8bimresinfo", "iptc", "xmpbag", "xmpseq", "xmpalt", "xmpstruct",
+const ELSEWHERE: [&str; 21] = [
+    "app13", "interop", "thumb", "irb", "8bimiptc", "8bimiptcdigest", "8bimresinfo", "iptc", "xmpbag", "xmpseq", "xmpalt", "xmpstruct",
     "dds", "heif", "heifhdr", "heifprops", "anim", "anmf", "tiff", "text", "xmp",
 ];
 

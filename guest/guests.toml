@@ -16688,3 +16688,9 @@ name = "wicstgiff"
 about = "ゲストの作った流れの GIF: 絵を写す読みの失敗と、その後の写し"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicexif"
+about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
+golden = true
+codepage = 1252
