@@ -137,13 +137,14 @@ impl<S: Store> Files<S> {
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
     fn show_settings(&mut self, system: Identity) -> Answer<()> {
-        for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
         for (name, fixed, rights) in [
             (&b"/proc/sys/fs/inotify/max_user_watches"[..], Fixed::MostWatches, SETTING_RIGHTS),
             (b"/proc/sys/fs/inotify/max_user_instances", Fixed::MostInstances, SETTING_RIGHTS),
             (b"/proc/sys/fs/inotify/max_queued_events", Fixed::MostEvents, SETTING_RIGHTS),
+            (b"/proc/sys/vm/overcommit_memory", Fixed::Overcommit, SETTING_RIGHTS),
             (b"/proc/sys/kernel/version", Fixed::Build, TOLD_RIGHTS),
             (b"/proc/sys/kernel/tainted", Fixed::Tainted, SETTING_RIGHTS),
             (b"/proc/sys/kernel/ostype", Fixed::SystemName, TOLD_RIGHTS),
