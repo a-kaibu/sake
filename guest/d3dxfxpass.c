@@ -108,6 +108,9 @@ static DWORD compile(const char *name, const char *source, DWORD length) {
     const DWORD *from;
     said("compiler", D3DXCreateEffectCompiler(source, length, NULL, NULL, 0, &compiler, &errors));
     if (compiler == NULL) {
+        if (errors != NULL) {
+            put((const char *)METHOD(errors, 3, POINTER_OF)(errors));
+        }
         return 0;
     }
     errors = NULL;
