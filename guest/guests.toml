@@ -17986,3 +17986,10 @@ about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗�
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippix"
+about = "GDI+ の画素の中心をずらした絵の拡大縮小"
+golden = true
+codepage = 1252
+behaviors = "none"
