@@ -129,8 +129,8 @@ pub(super) const fn record_command(abi: Abi, command: u32) -> Option<RecordComma
         (Abi::I386, 5..=7) => (5, RecordOwner::Process, Layout::Narrow),
         (Abi::I386, 12..=14) => (12, RecordOwner::Process, Layout::Packed),
         (Abi::I386, 36..=38) => (36, RecordOwner::Open, Layout::Packed),
-        (Abi::Arm64, 5..=7) => (5, RecordOwner::Process, Layout::Wide),
-        (Abi::Arm64, 36..=38) => (36, RecordOwner::Open, Layout::Wide),
+        (Abi::Arm64 | Abi::X64, 5..=7) => (5, RecordOwner::Process, Layout::Wide),
+        (Abi::Arm64 | Abi::X64, 36..=38) => (36, RecordOwner::Open, Layout::Wide),
         _ => return None,
     };
     let kind = command.saturating_sub(first);

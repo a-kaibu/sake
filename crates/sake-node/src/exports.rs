@@ -20,7 +20,7 @@ use sake_jit::WideJit;
 use sake_linux::abi::Abi;
 use sake_linux::disk::{Executable, home as linux_home};
 use sake_linux::end::End as LinuxEnd;
-use sake_linux::machine::{Arm64, I386};
+use sake_linux::machine::{Arm64, I386, X64 as X64Machine};
 use sake_linux::run::{Options as LinuxOptions, Outcome as LinuxOutcome};
 use sake_linux::stack as linux;
 use sake_mac::end::End as MacEnd;

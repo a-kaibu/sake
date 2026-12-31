@@ -63,7 +63,7 @@ impl Shape {
         let (seconds, rest) = (words.next().absent(Absent::PastEnd, 0), words.next().absent(Absent::PastEnd, 0));
         match abi {
             Abi::I386 => (if self == Shape::Long { i64::from(low32(seconds).cast_signed()) } else { seconds.cast_signed() }, low32(rest).into()),
-            Abi::Arm64 => (seconds.cast_signed(), rest),
+            Abi::Arm64 | Abi::X64 => (seconds.cast_signed(), rest),
         }
     }
 }
@@ -144,9 +144,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     pub(super) fn seconds(&mut self, at: u64) -> Result<u64, Failure> {
-        let seconds = low32(since_1970(self.host.wall()).seconds);
-        self.give(at, &seconds.to_le_bytes())?;
-        Ok(seconds.into())
+        let seconds = since_1970(self.host.wall()).seconds;
+        self.give(at, &self.abi.encode(&[seconds]))?;
+        Ok(seconds)
     }
 
     /// gettimeofday(2)。カーネルの持つ地域のずれは、誰も入れていないので 0。

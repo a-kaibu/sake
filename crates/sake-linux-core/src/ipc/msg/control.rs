@@ -20,6 +20,8 @@ pub enum Way {
     Multiplexed,
     /// 64 ビットの `msgctl`。
     Wide,
+    /// x86-64 の `semctl` (64 ビットの呼び方で、`semid64_ds` の形だけが違う)。
+    Padded,
 }
 
 /// `msgctl` の命令。
@@ -66,7 +68,7 @@ impl Command {
     /// - 後: 命令と構造体の並び。`ipc` にまとめた呼び出しは版の印で並びを選ぶ。i386 の `msgctl` は版の印のある `IPC_STAT` を `MSG_STAT` と同じにする @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
     pub const fn requested(command: u32, way: Way) -> Result<Command, Errno> {
         let (command, layout) = match way {
-            Way::Wide => (command, Layout::Wide),
+            Way::Wide | Way::Padded => (command, Layout::Wide),
             Way::Multiplexed if command & VERSIONED != 0 => (command & !VERSIONED, Layout::Narrow),
             Way::Multiplexed => (command, Layout::Old),
             Way::Direct => match command {
@@ -95,7 +97,7 @@ pub const fn size(layout: Layout) -> usize {
     match layout {
         Layout::Old => 56,
         Layout::Narrow => 88,
-        Layout::Wide => 120,
+        Layout::Wide | Layout::Padded => 120,
     }
 }
 
@@ -112,7 +114,7 @@ pub fn settings(layout: Layout, record: &[u8]) -> Result<Settings, Errno> {
             if capacity == 0 { take(record, 40).map(u32::from_le_bytes)?.into() } else { capacity.into() }
         }
         Layout::Narrow => take(record, 68).map(u32::from_le_bytes)?.into(),
-        Layout::Wide => take(record, 88).map(u64::from_le_bytes)?,
+        Layout::Wide | Layout::Padded => take(record, 88).map(u64::from_le_bytes)?,
     };
     Ok(Settings { ownership, capacity })
 }
@@ -137,7 +139,7 @@ pub fn state(layout: Layout, entry: &Entry<Queue>) -> Vec<u8> {
                 put(to, at, &short(value).to_le_bytes());
             }
         }
-        Layout::Narrow | Layout::Wide => {
+        Layout::Narrow | Layout::Wide | Layout::Padded => {
             let (times, counts, processes): ([usize; 3], [usize; 3], [usize; 2]) = if matches!(layout, Layout::Narrow) { ([36, 44, 52], [60, 64, 68], [72, 76]) } else { ([48, 56, 64], [72, 80, 88], [96, 100]) };
             for (at, value) in times.into_iter().zip([queue.sent.time, queue.received.time, queue.changed]) {
                 put(to, at, &value.to_le_bytes());
