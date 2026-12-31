@@ -1,5 +1,6 @@
 //! BUTTON の手続きを受け継いだウィンドウ (体験版 c02c の TNewButton。guest/stdctl.golden)。
 
+use sake_user32_core::derived::Restyle;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -73,22 +74,11 @@ pub(super) const fn answer(default: bool, message: u32, wparam: u32, lparam: u32
 /// 様式 `style` のボタンが既定の押しボタンか。
 ///
 /// # 契約
-/// - 後: BS_DEFPUSHBUTTON があれば真 @kani(user_button_restyled)
+/// - 後: BS_DEFPUSHBUTTON があれば真 @kani(user_button_default)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn default(style: u32) -> bool {
     style & BS_DEFPUSHBUTTON != 0
-}
-
-/// 様式 `style` のボタンの、BM_SETSTYLE の後の様式。
-///
-/// # 契約
-/// - 拒む: BS_PUSHBUTTON と BS_DEFPUSHBUTTON の間の変化で、描き直しを求めるもの (guest/wizrich.ja-golden) でなければ `None`
-/// - 後: 下の語だけを替えた様式 @kani(user_button_restyled)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
-const fn restyled(style: u32, wparam: u32, lparam: u32) -> Option<u32> {
-    if lparam == 1 && wparam <= BS_DEFPUSHBUTTON && style & 0xFFFF == wparam ^ BS_DEFPUSHBUTTON { Some(style ^ BS_DEFPUSHBUTTON) } else { None }
 }
 
 /// 子 `hwnd` の親が見えているか (子が自分で隠れていても)。
@@ -108,7 +98,7 @@ fn seated(user: &User, hwnd: Hwnd) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let old = ctx.dll().window(hwnd.0).ok_or(state("様式を替えるボタンが無い"))?.style;
-    let new = restyled(old, wparam, lparam).filter(|_| seated(ctx.dll(), hwnd)).ok_or(unsupported(BUTTON_PROC, User32Case::UnmeasuredDerivedMessage))?;
+    let new = Restyle { style: old, wparam, lparam }.restyled().filter(|_| seated(ctx.dll(), hwnd)).ok_or(unsupported(BUTTON_PROC, User32Case::UnmeasuredDerivedMessage))?;
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
     let mut steps = vec![
         send(WM_STYLECHANGING),

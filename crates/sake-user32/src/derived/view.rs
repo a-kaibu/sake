@@ -8,6 +8,7 @@
 //! - WM_SETFOCUS は最後のエラーを 5 にして EN_SETFOCUS を送り、(1, 1) に挿入点を置く。WM_KILLFOCUS は最後のエラーを変えずに
 //!   EN_KILLFOCUS を送る。
 
+use sake_user32_core::control::calc::{Bit, Command};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -143,7 +144,8 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read
     if bar == barred {
         return ctx.fail(WinError::INVALID_HANDLE, read);
     }
-    let style = ctx.dll().window(hwnd.0).ok_or(state("棒を変える欄が無い"))?.style ^ WS_VSCROLL;
+    let before = ctx.dll().window(hwnd.0).ok_or(state("棒を変える欄が無い"))?.style;
+    let style = Bit { mask: WS_VSCROLL, on: before & WS_VSCROLL == 0 }.applied(before);
     ctx.set_last_error(WinError::INVALID_HANDLE)?;
     let steps = super::edges::restyle_steps(ctx, hwnd, style)?;
     let thread = ctx.thread();
@@ -160,7 +162,7 @@ pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("子でない欄"));
     };
-    Ok(Step::Send(Send { hwnd: parent, message: WM_COMMAND, wparam: Param::Value(id & 0xFFFF | code << 16), lparam: Param::Value(hwnd.0), check: Check::Nothing }))
+    Ok(Step::Send(Send { hwnd: parent, message: WM_COMMAND, wparam: Param::Value(Command { code, id }.wparam()), lparam: Param::Value(hwnd.0), check: Check::Nothing }))
 }
 
 /// 欄 `hwnd` の WM_PAINT。

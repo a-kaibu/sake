@@ -17,6 +17,7 @@
 //!   エラーを 0 にする (guest/wizmemo.ja-golden)。
 //! - フォーカスが移ると、どちらのボタンも消去を求めずに全体を描き直す。
 
+use sake_user32_core::extents::{negated, wide_room};
 use sake_geom::{Point, Size};
 use sake_save::Save;
 use sake::end::End;
@@ -113,7 +114,7 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
     let bytes = super::super::wintext::ansi(ctx, API, text)?;
     let length = u32::try_from(bytes.len()).ok().filter(|length| *length != 0).ok_or_else(refuse)?;
     let room = length.checked_add(1).ok_or_else(refuse)?;
-    let wide_room = u32::try_from(text.units().len()).ok().and_then(|units| units.checked_add(1)?.checked_mul(2)).ok_or_else(refuse)?;
+    let wide_room = wide_room(text.units().len()).ok_or_else(refuse)?;
     let ask = |room: u32| Step::Send(Send { hwnd, message: WM_GETTEXT, wparam: Param::Value(room), lparam: Param::Text { hwnd, room }, check: Check::Equals(length) });
     let count = ask_length(hwnd, length);
     let mut steps = Vec::new();
@@ -438,7 +439,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
                 super::ink::hollow(ctx, hwnd, field, dc)?;
             }
             let at = super::super::family::relative(ctx.dll(), family, outer).ok_or(state("描くコントロールの親が無い"))?;
-            needs::move_origin(ctx, dc, Point { x: at.x.wrapping_neg(), y: at.y.wrapping_neg() });
+            needs::move_origin(ctx, dc, negated(at));
         }
         (Stage::Front, Some(_)) => needs::move_origin(ctx, dc, Point { x: 0, y: 0 }),
         (Stage::Font, Some((_, _, Derived::Button { font }))) => needs::select_font(ctx, dc, font),

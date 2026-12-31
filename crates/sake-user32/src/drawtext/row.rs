@@ -7,6 +7,7 @@
 //!   進みの幅と高さの長方形を背景の色で塗る。
 //! - `&` の下線は、DT_HIDEPREFIX があれば引かない。DT_NOPREFIX では `&` も文字。
 
+use sake_user32_core::extents::width_between;
 use sake_geom::{Point, Size};
 use super::super::User;
 use super::super::needs;
@@ -70,7 +71,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     let units = codepage::wide(&bytes, code_page).ok_or(refused(User32Case::UnreadableDrawText))?;
     let at = ctx.at();
     let Ok([left, top, right, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(refused(User32Case::UnreadableRect)) };
-    let room = right.checked_sub(left).filter(|room| *room > 0 && !units.is_empty()).ok_or(refused(User32Case::UnmeasuredDrawTextRoom))?;
+    let room = width_between(sake_geom::Point { x: left, y: right }).filter(|room| *room > 0 && !units.is_empty()).ok_or(refused(User32Case::UnmeasuredDrawTextRoom))?;
     if style.calculate {
         return settle(ctx, (dc, rect), (left, top), (&units, style.marks), Some(room));
     }

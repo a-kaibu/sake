@@ -9,6 +9,7 @@
 //! - WM_SETFOCUS は選んだ項目に印を描かせて LBN_SETFOCUS を、WM_KILLFOCUS は印を外させて LBN_KILLFOCUS を親に知らせる。
 //!   どちらもクライアントの全体の描き直しを、消去無しで求める。
 
+use sake_user32_core::extents::row_bottom;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_gdi32::surface::Region;
@@ -143,7 +144,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
     let mut draws = Vec::with_capacity(list.entries.len());
     let mut top = 0i64;
     for (index, entry) in (0u32..).zip(&list.entries) {
-        let bottom = top.saturating_add(i64::from(entry.height));
+        let bottom = row_bottom(top, entry.height);
         if part.top < bottom && top < part.bottom {
             draws.push((index, ENTIRE, if list.selected == Some(index) { SELECTED } else { 0 }));
         }

@@ -7,6 +7,8 @@
 //! - RTF でない SF_RTF の後の EM_GETMODIFY は、RICHEDIT は -1、RichEdit20A は前のまま。
 //! - 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
 
+use sake_user32_core::control::calc::Bit;
+use sake_user32_core::derived::{length_with_pairs, paired_lines};
 use core::num::TryFromIntError;
 use sake_save::Save;
 use sake::end::End;
@@ -310,7 +312,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, 
 /// - 後: 上の段。三つの後の最後のエラーは ERROR_NO_SCROLLBARS @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<WinError>) -> Result<Vec<Step>, End>)]
 fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) -> Result<Vec<Step>, End> {
-    let style = MEASURED_STYLE & !WS_VSCROLL;
+    let style = Bit { mask: WS_VSCROLL, on: false }.applied(MEASURED_STYLE);
     let mut steps = super::edges::restyle_steps(ctx, hwnd, style)?;
     let changed = steps.pop().ok_or(state("枠を変える列が空"))?;
     steps.extend(measured.map(Step::Error));
@@ -364,39 +366,6 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
     let after = *rich;
     window.text = title;
     Ok(after)
-}
-
-/// 改行が CR LF の組だけか (他の改行を含む文書の WM_GETTEXT は測っていない)。
-///
-/// # 契約
-/// - 後: 一つだけの CR も LF も無ければ真 @test(only_paired_line_ends_are_read_back)
-#[must_use]
-#[flux_rs::spec(fn(&[u8]) -> bool)]
-fn paired_lines(text: &[u8]) -> bool {
-    let mut previous = 0;
-    for byte in text {
-        if (*byte == b'\n') != (previous == b'\r') {
-            return false;
-        }
-        previous = *byte;
-    }
-    previous != b'\r'
-}
-
-/// 一つだけの CR と LF を CR LF に数えた `text` の長さ (RichEdit20A の WM_GETTEXTLENGTH。guest/rich20.golden の second.text)。
-///
-/// # 契約
-/// - 拒む: CR CR LF のある文書 (Windows で測っていない) は `None`
-/// - 後: 長さに、一つだけの CR と LF の数を足す @test(only_paired_line_ends_are_read_back)
-#[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
-fn length_with_pairs(text: &[u8]) -> Option<usize> {
-    if text.windows(3).any(|three| three == b"\r\r\n") {
-        return None;
-    }
-    let ends = text.iter().filter(|byte| matches!(byte, b'\r' | b'\n')).count();
-    let paired = text.windows(2).filter(|two| *two == b"\r\n").count().checked_mul(2)?;
-    text.len().checked_add(ends.checked_sub(paired)?)
 }
 
 /// RichEdit `hwnd` のメッセージ (状態は `rich`)。
@@ -485,25 +454,6 @@ fn seen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wpara
         WM_ERASEBKGND => Ok(Reply::Return(sake::win::api::TRUE)),
         WM_PAINT => super::view::paint(ctx, hwnd),
         _ => super::view::focus(ctx, hwnd, message == WM_SETFOCUS),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{length_with_pairs, paired_lines};
-
-    /// CR LF の組だけの改行の文書だけを、そのまま読み戻す。
-    #[test]
-    fn only_paired_line_ends_are_read_back() {
-        for text in [b"".as_slice(), b"one", b"one\r\ntwo\r\n", b"\r\n\r\n"] {
-            assert!(paired_lines(text), "{text:?}");
-        }
-        for text in [b"one\ntwo".as_slice(), b"one\r", b"one\rtwo", b"\r\r\n", b"\n"] {
-            assert!(!paired_lines(text), "{text:?}");
-        }
-        assert_eq!(length_with_pairs(b"one\ntwo\rthree"), Some(15));
-        assert_eq!(length_with_pairs(b"one\r\ntwo\r"), Some(10));
-        assert_eq!(length_with_pairs(b"one\r\r\n"), None);
     }
 }
 
