@@ -140,7 +140,7 @@ fn every_lock_outside_the_workspace_is_checked_whatever_changed() {
 
 fn nothing() -> Selected {
     let none = || Choice::Some(BTreeSet::new());
-    Selected { tests: Choice::Some(0), proofs: 0, c_proofs: 0, flux: Choice::Some(Checked::default()), guests: Compared { native: none(), hosted: none() } }
+    Selected { tests: Choice::Some(0), proofs: 0, c_proofs: 0, flux: Choice::Some(Checked::default()), guests: Compared { native: none(), hosted: none() }, kikizake: BTreeSet::new() }
 }
 
 /// 走らせるジョブ。
@@ -256,7 +256,7 @@ fn only_the_changed_trials_run() {
 #[test]
 fn without_a_change_everything_runs() {
     let guests = Compared { native: Choice::All, hosted: Choice::All };
-    let plan = plan(None, &Selected { tests: Choice::All, proofs: 250, c_proofs: 3, flux: Choice::All, guests }, JOBS);
+    let plan = plan(None, &Selected { tests: Choice::All, proofs: 250, c_proofs: 3, flux: Choice::All, guests, kikizake: BTreeSet::new() }, JOBS);
     assert!(plan.values().all(|value| value != "false"));
     assert_eq!(["kani-shares", "test-shares", "chosen-trials", "native-guests"].map(|name| plan.get(name).map(String::as_str)), [Some("[1,2,3]"), Some("[1,2,3,4]"), Some("ALL"), Some("ALL")]);
 }
@@ -264,7 +264,7 @@ fn without_a_change_everything_runs() {
 #[test]
 fn what_was_selected_runs_its_jobs() {
     let names = |names: &[&str]| Choice::Some(names.iter().map(|name| (*name).to_owned()).collect());
-    let selected = Selected { tests: Choice::Some(701), proofs: 0, c_proofs: 1, flux: Choice::Some(Checked { packages: vec!["a".to_owned()], flags: String::new() }), guests: Compared { native: names(&["b", "c"]), hosted: names(&["b"]) } };
+    let selected = Selected { tests: Choice::Some(701), proofs: 0, c_proofs: 1, flux: Choice::Some(Checked { packages: vec!["a".to_owned()], flags: String::new() }), guests: Compared { native: names(&["b", "c"]), hosted: names(&["b"]) }, kikizake: BTreeSet::new() };
     let plan = plan(Some(&Change::default()), &selected, JOBS);
     assert_eq!(plan.iter().filter(|(_, value)| *value == "true").map(|(name, _)| *name).collect::<Vec<_>>(), ["flux", "kani", "sake-windows", "test", "windows"]);
     assert_eq!([plan.get("test-shares").map(String::as_str), plan.get("native-guests").map(String::as_str)], [Some("[1,2]"), Some("b c")]);
