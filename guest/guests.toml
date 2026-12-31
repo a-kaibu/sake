@@ -15285,6 +15285,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6ncol"
+about = "Direct3D 6 の法線と色の両方を持つ頂点の光のゲスト (`guest/d3d6ncol.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6shine"
 about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
 golden = true
