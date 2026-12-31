@@ -201,9 +201,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
         }
         WM_KILLFOCUS => {
             let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
-            if ctx.dll().windows.shown(hwnd) {
-                steps.push(Step::Effect(Effect::Redraw { hwnd, erase: false }));
-            }
+            steps.extend(ctx.dll().windows.shown(hwnd).then_some(Step::Effect(Effect::Redraw { hwnd, erase: false })));
             steps
         }
         BM_CLICK => {

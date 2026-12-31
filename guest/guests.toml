@@ -15891,6 +15891,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgdeep"
+about = "モーダルのダイアログを持ち主にもう一つのモーダルのダイアログを開く二段重ねで、送るメッセージの順と前後の並びを問うゲスト (`guest/dlgdeep.c`、Castle of the Winds のキャラクター作成)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgsibling"
 about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
 golden = true
