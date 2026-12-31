@@ -7,12 +7,14 @@
 //! - 属性は、種類と読み取り専用・隠し・システムの印から決まる。
 
 mod attributes;
+mod errors;
 pub(crate) mod names;
 mod order;
 mod parse;
 #[cfg(kani)]
 mod proofs;
 
+pub use self::errors::{Call, Left, Read, last_error};
 pub use self::attributes::{Facts, Kind, Mask, answer, attributes};
 pub use self::names::{Form, NameError, display_name};
 pub use self::order::{Hint, order};
@@ -88,9 +90,9 @@ impl Item {
             Item::Node(parts) => {
                 let mut names = Vec::with_capacity(parts.len());
                 for part in parts {
-                    let name = String::from_utf16(part).ok()?;
-                    if !name.is_ascii() {
-                        return None;
+                    let mut name = String::with_capacity(part.len());
+                    for &unit in part {
+                        name.push(u8::try_from(unit).ok().filter(u8::is_ascii).map(char::from)?);
                     }
                     names.push(name);
                 }

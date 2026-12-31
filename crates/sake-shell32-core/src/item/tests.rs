@@ -112,4 +112,14 @@ proptest! {
         prop_assert_eq!(Item::Desktop.id_list(), None);
         prop_assert_eq!(Item::Node(vec![vec![0x3042]]).id_list(), None);
     }
+
+    #[test]
+    fn a_missing_item_keeps_its_error(nested in any::<bool>(), com in any::<bool>()) {
+        let missing = if nested { Left::PathNotFound } else { Left::FileNotFound };
+        for call in [Call::Parse, Call::Create] {
+            prop_assert_eq!(last_error(call, Read::Missing { nested }, com), Some(missing));
+            prop_assert_eq!(last_error(call, Read::Malformed(missing), false), Some(Left::NoToken));
+        }
+        prop_assert_eq!(last_error(Call::Parse, Read::Malformed(missing), true), Some(missing));
+    }
 }

@@ -1,1 +1,109 @@
-measure
+== before ole
+folder mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+file create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+drive create error=0x00001234 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon create error=0x00001234 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+leaf create error=0x00000002 null=0x00000001
+middle mask=0x00000000 result=0x80070002 error=0x00000003 attributes=0x00000000 null=0x00000001
+middle create error=0x00000003 null=0x00000001
+relative mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+relative create error=0x00000002 null=0x00000001
+slash mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+slash create error=0x000003f0 null=0x00000001
+dots mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+dots create error=0x000003f0 null=0x00000001
+star mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+star create error=0x000003f0 null=0x00000001
+other drive mask=0x00000000 result=0x8007000f error=0x00000103 attributes=0x00000000 null=0x00000001
+other drive create error=0x00001234 null=0x00000001
+empty mask=0x00000000 result=0x00000000 error=0x00001234 attributes=0x00000000 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+empty create error=0x00001234 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+under file mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+under file create error=0x000003f0 null=0x00000001
+folder bits mask=0x20000000 result=0x00000000 error=0x000000ea attributes=0x20000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x7080017f null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x40400177 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0xf080015d null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf all mask=0xffffffff result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+ole=0x00000000
+== after ole
+folder mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+file create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+drive create error=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon create error=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+leaf create error=0x00000002 null=0x00000001
+middle mask=0x00000000 result=0x80070002 error=0x00000003 attributes=0x00000000 null=0x00000001
+middle create error=0x00000003 null=0x00000001
+relative mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+relative create error=0x00000002 null=0x00000001
+slash mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+slash create error=0x000000ea null=0x00000001
+dots mask=0x00000000 result=0x80070057 error=0x000000ea attributes=0x00000000 null=0x00000001
+dots create error=0x000000ea null=0x00000001
+star mask=0x00000000 result=0x80070057 error=0x000000ea attributes=0x00000000 null=0x00000001
+star create error=0x000000ea null=0x00000001
+other drive mask=0x00000000 result=0x8007000f error=0x00000000 attributes=0x00000000 null=0x00000001
+other drive create error=0x00000000 null=0x00000001
+empty mask=0x00000000 result=0x00000000 error=0x00000000 attributes=0x00000000 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+empty create error=0x00000000 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+under file mask=0x00000000 result=0x80070057 error=0x000000ea attributes=0x00000000 null=0x00000001
+under file create error=0x000000ea null=0x00000001
+folder bits mask=0x20000000 result=0x00000000 error=0x000000ea attributes=0x20000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x7080017f null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x40400177 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0xf080015d null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf all mask=0xffffffff result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+== uninitialized again
+folder mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+case create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+trailing create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+file create error=0x00000057 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+drive create error=0x00001234 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon mask=0x00000000 result=0x00000000 error=0x000000ea attributes=0x00000000 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+colon create error=0x00001234 null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+leaf create error=0x00000002 null=0x00000001
+middle mask=0x00000000 result=0x80070002 error=0x00000003 attributes=0x00000000 null=0x00000001
+middle create error=0x00000003 null=0x00000001
+relative mask=0x00000000 result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
+relative create error=0x00000002 null=0x00000001
+slash mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+slash create error=0x000003f0 null=0x00000001
+dots mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+dots create error=0x000003f0 null=0x00000001
+star mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+star create error=0x000003f0 null=0x00000001
+other drive mask=0x00000000 result=0x8007000f error=0x00001234 attributes=0x00000000 null=0x00000001
+other drive create error=0x00001234 null=0x00000001
+empty mask=0x00000000 result=0x00000000 error=0x00001234 attributes=0x00000000 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+empty create error=0x00001234 null=0x00000000 items=0x00000001 got=0x00000000 path=[]
+under file mask=0x00000000 result=0x80070057 error=0x000003f0 attributes=0x00000000 null=0x00000001
+under file create error=0x000003f0 null=0x00000001
+folder bits mask=0x20000000 result=0x00000000 error=0x000000ea attributes=0x20000000 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+folder all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x7080017f null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\Sub]
+file all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0x40400177 null=0x00000000 items=0x00000004 got=0x00000001 path=[C:\sakepn\File.txt]
+drive all mask=0xffffffff result=0x00000000 error=0x000000ea attributes=0xf080015d null=0x00000000 items=0x00000002 got=0x00000001 path=[C:\]
+leaf all mask=0xffffffff result=0x80070002 error=0x00000002 attributes=0x00000000 null=0x00000001
