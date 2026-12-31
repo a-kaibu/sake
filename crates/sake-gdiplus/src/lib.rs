@@ -30,6 +30,7 @@ use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use sake::win::leaf::{Reads, enter};
+use sake_shlwapi::Shlwapi;
 
 /// gdiplus の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default, Save)]
@@ -77,7 +78,7 @@ const READS: Reads = Reads {
     },
 };
 
-sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
+sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, beside Shlwapi, reads READS);
 
 /// この DLL の関数の表。win/gdiplus/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

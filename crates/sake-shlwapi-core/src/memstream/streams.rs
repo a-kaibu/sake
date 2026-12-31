@@ -65,7 +65,7 @@ impl Now {
 
 /// 参照を一つ減らした結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Dropped {
+pub enum Dropped {
     /// 流れは残る (残りの参照の数)。
     Kept(u32),
     /// 流れは消えた。中身は他の流れが持つ。

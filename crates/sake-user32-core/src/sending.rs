@@ -10,6 +10,8 @@ use sake_winapi::step::Ask;
 use crate::cases::User32Case;
 
 pub mod calls;
+pub mod notices;
+pub mod timeout;
 #[cfg(test)]
 mod tests;
 
