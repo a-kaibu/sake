@@ -8322,6 +8322,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "iconnumbers"
+about = "実行ファイルとアイコンのファイルの、番号ごとの ExtractIconA のゲスト (`guest/iconnumbers.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnone"
+about = "アイコンの組の無い資源を持つ実行ファイルの ExtractIconA のゲスト (`guest/iconnone.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
