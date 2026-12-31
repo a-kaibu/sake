@@ -7,7 +7,7 @@ use crate::appkit::views::{Opening, Pressed, Screen};
 
 fn opened() -> Screen {
     let mut screen = Screen::default();
-    screen.open_chooser(Opening { window: 1, content: 2, style: 3 });
+    screen.open_chooser(Opening { window: 1, content: 2, style: 3 }, None);
     screen.show(1);
     screen
 }
@@ -21,8 +21,9 @@ proptest! {
         let at = FAMILIES.iter().position(|&known| known == family).unwrap();
         let listed = faces(family);
         prop_assert_eq!(screen.press(chooser.family_item(at)), Ok(Pressed::Chose(listed[0])));
-        let face = listed.get(index % listed.len()).copied().unwrap();
-        prop_assert_eq!(screen.press(chooser.face_item(index % listed.len())), Ok(Pressed::Chose(face)));
+        let at_face = index.checked_rem(listed.len()).unwrap();
+        let face = listed.get(at_face).copied().unwrap();
+        prop_assert_eq!(screen.press(chooser.face_item(at_face)), Ok(Pressed::Chose(face)));
         let to = FAMILIES.iter().position(|&known| known == next).unwrap();
         let pressed = screen.press(chooser.family_item(to));
         if family == next {
@@ -39,6 +40,9 @@ proptest! {
     fn a_set_font_is_shown_when_listed(face in select(Face::ALL.to_vec())) {
         let mut screen = opened();
         screen.follow(face);
+        let mut opened_with = Screen::default();
+        opened_with.open_chooser(Opening { window: 1, content: 2, style: 3 }, Some(face));
+        prop_assert_eq!(opened_with.chooser.unwrap().chosen, screen.chooser.unwrap().chosen);
         let shown = screen.chooser.unwrap().chosen;
         prop_assert_eq!(shown, (!faces(face.family).is_empty()).then_some(face));
         if let Some(shown) = shown {

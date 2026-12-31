@@ -127,10 +127,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let content = self.owned(messaging, Class::View)?;
         let state = app(messaging)?;
         // (`NSWindowStyleMaskTitled | NSWindowStyleMaskClosable`)
-        state.screen.open_chooser(Opening { window, content, style: 3 });
-        if let Some(font) = state.painting.selected {
-            state.screen.follow(font.face);
-        }
+        let selected = state.painting.selected;
+        state.screen.open_chooser(Opening { window, content, style: 3 }, selected.map(|font| font.face));
         Ok(())
     }
 

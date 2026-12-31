@@ -121,8 +121,8 @@ impl Chooser {
 const SERIALS: usize = 2 + FAMILIES.len() + MOST_FACES;
 
 impl Screen {
-    /// 出ていないフォントのパネルを作る。
-    pub fn open_chooser(&mut self, opening: Opening) {
+    /// 出ていないフォントのパネルを作り、`selected` の書体が一覧にあれば選んでおく。
+    pub fn open_chooser(&mut self, opening: Opening, selected: Option<Face>) {
         let Opening { window, content, .. } = opening;
         self.open(opening);
         if let Some(found) = self.windows.get_mut(&window) {
@@ -133,6 +133,9 @@ impl Screen {
             self.number();
         }
         self.chooser = Some(Chooser { window, content, chosen: None, serials });
+        if let Some(face) = selected {
+            self.follow(face);
+        }
     }
 
     /// アプリが `setSelectedFont:` で決めた書体を一覧で選ぶ。一覧に無い家族の書体では、選んでいるものを変えない。

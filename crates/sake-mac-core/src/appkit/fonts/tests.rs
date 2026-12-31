@@ -16,7 +16,7 @@ proptest! {
         prop_assert_eq!(found, (!face.name().starts_with(".SFNS")).then_some(face));
         let family: Vec<u16> = face.family_name().encode_utf16().collect();
         if let Some(named) = Face::named(&family) {
-            prop_assert_eq!(named.family, face.family);
+            prop_assert_eq!(named.family_name(), face.family_name());
             prop_assert!(!named.bold && !named.italic);
         }
     }
