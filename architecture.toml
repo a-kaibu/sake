@@ -1455,7 +1455,7 @@ process_globals = []
 
 [component.sake-winapi]
 about = "Windows の関数の処理が使う型: 引数、エラー、ゲストのメモリの口、答えと一手。DLL の純粋な crate はこの型だけで処理を書く"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-geom", "sake-isa", "sake-mem", "sake-ordered", "sake-save", "sake-vector", "sake-win64"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "sake-geom", "sake-isa", "sake-mem", "sake-ordered", "sake-save", "sake-vector", "sake-win64"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -3507,6 +3507,7 @@ dependencies = [
  "sake-save",
  "sake-vector",
  "sake-win64",
+ "smallvec",
 ]
 
 [[package]]
