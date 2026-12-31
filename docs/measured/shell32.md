@@ -63,6 +63,16 @@
 - 子の起動の情報は dwFlags 1 (STARTF_USESHOWWINDOW) で、wShowWindow は nShow (0・1・3・4・10 で確かめた)。
 - 知らない窓のハンドル (0x12345) でも結果は同じ。
 
+## ShellExecuteExA の構造体の形と旗 (guest/shellmask.golden・guest/x64shellmask.golden、CI の windows-2025)
+
+- cbSize が 60 (x64 は 112) でなければ FALSE、最後のエラー 5、hInstApp 5。hProcess は書かない。
+- fMask の 0x40・0x100・0x200・0x400・0x4000・0x8000・0x100000・0x800000・0x2000000・0x4000000 は起こせる。旗を立てていない lpIDList・lpClass・hkeyClass・dwHotKey・hIcon と hwnd に値があっても結果は同じ。
+- SEE_MASK_NOCLOSEPROCESS が無ければ hProcess に NULL を書く。SEE_MASK_NOASYNC の無い SEE_MASK_ASYNCOK は、起こせても最後のエラーが 0x8000000A で、SEE_MASK_NOCLOSEPROCESS があっても hProcess は NULL。
+- nShow は下位 16 ビットが子の wShowWindow になる。
+- SEE_MASK_DOENVSUBST は lpFile と lpDirectory の `%名前%` を展開し、lpParameters は展開しない。
+- 有る実行ファイルの sakeverb・print・edit は FALSE、最後のエラー 1155、hInstApp 31 (ShellExecuteA も 31 と 1155)。無いファイルは動詞に関わらず 2。空の動詞は NULL と同じ。
+- 拡張子の無いファイルと知らない拡張子のファイルは、TRUE を返して「このファイルを開く方法」の窓を出すプロセスを残すので、ゲストには入れない (残った窓が次の実行を止めた)。
+
 ## ウィンドウのプロパティの保管所 (guest/winprops.golden、CI の windows-2025)
 
 - SHGetPropertyStoreForWindow は CoInitialize の前でも成功し、問うたびに新しいオブジェクトを返す。NULL のウィンドウは E_INVALIDARG、IPersist は E_NOINTERFACE で出力先を NULL にする。無いウィンドウは S_OK で、最後のエラーが 1400。
@@ -153,4 +163,28 @@
 - 木の書体はダイアログの書体と同じで、項目の高さは 18。根は開いて選んでいる。
 - 呼び返しは BFFM_INITIALIZED (1)、続けて根の BFFM_SELCHANGED (2)。BFFM_SETSELECTION は 0 を答える。
 - OK の後は表示名が選んだフォルダーの名前、iImage が 3、最後のエラーが 0。Cancel は NULL と空の表示名で、iImage は変わらない。
+
+
+## SHFileOperationA の行き先と旗 (guest/shfileop2.golden、CI の windows-2025、2026-12-31)
+
+- 写すと移すの行き先が NULL なら、それぞれの元の場所そのものが行き先。空の並びは今のディレクトリの中。名前を変えるときはどちらも 0x73。
+- 行き先の末尾の名前がワイルドカードなら、何も置かずに 0x7B。その前の行き先のディレクトリは作る。
+- FOF_MULTIDESTFILES は元と行き先を前から組にする (行き先が一つでも)。並びの終わりの次の元は今のディレクトリへ行く。
+- 同じ場所へは、ファイルが 0x71、ディレクトリが 0x7D。名前を避ける旗があると、写すのは新しい名前、移すのと名前を変えるのは何もせず成功する。
+- 名前を避ける旗があると、ディレクトリを自分の中へ写すのは成功し、移すのは 0x85。
+- 一回の呼び出しで同じ行き先を二度避けると、二度目は ` - Copy (2)` を飛ばす。名前を変えるときは ` (2)` から。
+- FOF_NORECURSION・NOCOPYSECURITYATTRIBS・NO_CONNECTED_ELEMENTS・NORECURSEREPARSE・CONFIRMMOUSE は答えを変えない。
+- 対応表 (FOF_WANTMAPPINGHANDLE) は避けた名前があるときだけ返り、A 版でも名前は UTF-16。
+
+## SHGetFileInfoA の表示する名前と型の名前 (guest/shinfo.golden・guest/x64shinfo.golden、CI の windows-2025)
+
+- SHGFI_DISPLAYNAME・SHGFI_TYPENAME は hIcon と dwAttributes に 0 を書き、iIcon は書かない。問わない方の欄は空の文字列。成功の最後のエラーは 0。
+- 見るのは最後の `\` の後ろから終わりの `.` を除いた部分で、`/` では分けない。型は、初めからある拡張子はその名前、他は大文字にした拡張子と ` File`、拡張子が無ければ `File`、ディレクトリは `File folder`、根は `Local Disk`。
+- 表示する名前は、型の登録のある拡張子を隠す (`.dll`・`.sys` のように隠さないものもある)。在るものは在る名前の大文字と小文字で答える。
+- 何も問わない呼び出しは 1 と ERROR_INVALID_PARAMETER で、hIcon 0 と空の二つの名前を書く。
+- 無いものは 0 で、何も書かない。最後のエラーは 2 (途中のディレクトリが無ければ 3)。
+- 利用者が登録した拡張子は、型のキーがあれば隠し (`AlwaysShowExt` があれば隠さない)、型の名前が無ければ「拡張子 File」。sake は Software\Classes の下のキーを作らせないので、ゲストは種類を登録できない。
+- 属性 (SHGFI_ATTRIBUTES) の測り: ファイル 0x40400177、読み取り専用 0x40440177、隠し 0x40588177、zip 0x68400177、lnk 0x40410177、空のディレクトリ 0x7280017f、下にディレクトリがあると 0xf280017f、根 0xf080015d。
+- 一覧の番号 (SHGFI_SYSICONINDEX) の測り: テキスト 0x32、ディレクトリ 3、知らない拡張子 0。
+- 実行形式の種類 (SHGFI_EXETYPE): コンソールの PE は 0x4550、ウィンドウの PE は 0x0a004550、PE でないものは 0 (最後のエラーは変えない)、無いものは 0 と 2。
 

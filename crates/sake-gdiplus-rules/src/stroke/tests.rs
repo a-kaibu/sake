@@ -4,7 +4,9 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, stretches, stroke, under};
+use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, spent, stretches, stroke, stroke_to, under};
+use crate::paint::shape::{Cut, Quadrant, Shape};
+use crate::paint::cover::Line;
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -30,6 +32,35 @@ proptest! {
         let segments = traced(&nodes).unwrap_or_default();
         prop_assert_eq!(segments.len(), count);
         prop_assert_eq!(segments.last().map(|ends| ends[1]), corners.first().map(|&at| point(at)));
+    }
+
+    #[test]
+    fn a_spent_segment_cuts_its_neighbours(corners in proptest::collection::vec((-60i32..60, -60i32..60), 3..6)) {
+        let lines: Vec<[Point; 2]> = corners.windows(2).map(|pair| [point(pair[0]), point(pair[1])]).filter(|[from, to]| from != to).collect();
+        prop_assume!(lines.len() > 1);
+        let joint = lines.first().map(|[_, to]| [*to, *to]);
+        let kept = spent(lines.iter().copied().take(1).chain(joint).chain(lines.iter().copied().skip(1)).collect());
+        prop_assert_eq!(kept.iter().map(|(ends, _)| *ends).collect::<Vec<_>>(), lines.clone());
+        prop_assert!(kept.first().is_some_and(|(_, cut)| cut.head.is_none()));
+        prop_assert_eq!(kept.get(1).map(|(_, cut)| cut.head), kept.first().map(|(_, cut)| cut.tail));
+        prop_assert!(spent(lines.clone()).iter().all(|(_, cut)| *cut == Cut::default()));
+    }
+
+    #[test]
+    fn a_cut_end_covers_no_more(from in (16i32..600, 16i32..600), to in (16i32..600, 16i32..600)) {
+        let size = Size { width: 48, height: 48 };
+        let ends = [point(from), point(to)].map(|at| Point { x: at.x * Real::from_bits(0x3d80_0000), y: at.y * Real::from_bits(0x3d80_0000) });
+        let nib = Nib { opaque: false, ..HAIR };
+        let sum = |cut: Cut| match stroke_to(ends, nib, (Real::ONE, 4, cut), size) {
+            Reach::Touches(Some(Cover::Shape(shape))) => (0..48).map(|y| shape.strip(Line { y, width: 48 }).counts.iter().sum::<u32>()).sum::<u32>(),
+            Reach::Touches(None | Some(Cover::Trace(_) | Cover::Area(_))) | Reach::Outside | Reach::TooLarge => 0,
+        };
+        for quadrant in [Quadrant::LowerLeft, Quadrant::LowerRight] {
+            let (cut, whole) = (sum(Cut { head: Some(quadrant), tail: Some(quadrant) }), sum(Cut::default()));
+            prop_assert!(cut <= whole);
+        }
+        let swept = Shape::swept_to((from.0, from.1), (to.0, to.1), 4, Cut::default());
+        prop_assert_eq!(swept.full(), 32);
     }
 
     #[test]

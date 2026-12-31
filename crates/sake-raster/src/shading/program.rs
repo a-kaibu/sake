@@ -4,9 +4,11 @@
 
 mod operations;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System};
+pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad};
 
 mod step;
+
+mod uses;
 
 pub(super) use self::step::{Exit, Step};
 
@@ -69,6 +71,8 @@ pub struct Recipe {
     pub(super) inputs: usize,
     /// 出力のレジスタの数。
     pub(super) outputs: usize,
+    /// 宣言した出力のレジスタの印 (番号 0 が最下位)。
+    pub(super) declared: u32,
     /// 画素シェーダーの読む、頂点から来る入力のレジスタと要素。
     pub(super) reads: Vec<(usize, usize)>,
     /// 画素の段の、補間しない入力 (レジスタと要素)。
@@ -119,7 +123,7 @@ impl Recipe {
     /// - 後: 命令も入出力も無い @test(sake::guests d3d11shadow::the_default_host_matches_windows)
     #[must_use]
     pub const fn nothing(stage: Stage) -> Self {
-        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, declared: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
     }
 
     /// 読む定数のバッファの口と、読む数。
@@ -168,7 +172,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {

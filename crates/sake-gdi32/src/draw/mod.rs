@@ -14,7 +14,9 @@ mod rect;
 mod strip;
 pub(crate) mod texts;
 
-pub use self::blend::{alpha_blend, fill_gradient, over, transparent_blt};
+pub(crate) use self::blend::alpha_blend;
+pub use self::blend::over;
+pub use self::dib_blit::blitting_of;
 use self::blit::blit;
 pub use self::dib_blit::stretch_di_bits;
 pub(super) use self::clip::*;
@@ -89,16 +91,6 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
         Pixels::Window { pane: Pane::Whole(_), .. } => Err(unsupported(api, Gdi32Case::WholeWindowRead)),
         Pixels::Guest(_) | Pixels::Window { .. } | Pixels::Device { .. } => Ok(source),
     }
-}
-
-/// DC が、作ったばかりの DC の既定の 1x1 のビットマップを選んでいるか。
-///
-/// 0 の幅か高さで作るビットマップもこの標準のビットマップになる。
-///
-/// # 契約
-/// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
-pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
-    drawing::transfer::selects_default_bitmap(gdi, Hdc(handle))
 }
 
 /// 論理の点と大きさの装置の矩形 ([`signed_area`])。

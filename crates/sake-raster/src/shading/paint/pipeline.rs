@@ -2,17 +2,6 @@
 
 use super::*;
 
-/// 色の描く先と、そこへの書き方。
-#[derive(Debug, Save)]
-pub struct Coloring {
-    /// 描く先の面。
-    pub surface: Slab,
-    /// 画素の並び。
-    pub pixels: Pixels,
-    /// 書き方。
-    pub merge: Merge,
-}
-
 /// 三角形を描く命令。
 #[derive(Debug, Save)]
 pub struct Draw {
@@ -24,6 +13,10 @@ pub struct Draw {
     pub textures: Vec<(u32, Texture)>,
     /// 取り方の口の番号と取り方。
     pub samplers: Vec<(u32, Sampler)>,
+    /// 頂点シェーダーの読む、資源の口の番号とテクスチャ。
+    pub vertex_textures: Vec<(u32, Texture)>,
+    /// 頂点シェーダーの取り方の口の番号と取り方。
+    pub vertex_samplers: Vec<(u32, Sampler)>,
     /// 頂点の要素。
     pub elements: Vec<Element>,
     /// 頂点のバイト。
@@ -40,8 +33,8 @@ pub struct Draw {
     pub counter: bool,
     /// 手前と奥でも切るか。
     pub clips: bool,
-    /// 色の描く先。深さだけの描画では `None`。
-    pub color: Option<Coloring>,
+    /// 色の描く先。深さだけの描画では空。
+    pub colors: Vec<Coloring>,
     /// 深さの面と、試し方。
     pub deep: Option<(Slab, Test)>,
     /// 頂点シェーダーに渡す番号。
@@ -61,6 +54,10 @@ impl Draw {
         let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
         let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len(), held: Vec::with_capacity(count.saturating_mul(holds.len())), held_width: holds.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
+        let sheets = Sheets {
+            textures: placed(self.vertex_textures.iter().map(|(slot, texture)| (*slot, Some((texture, texture.memory.bytes())))).collect()),
+            samplers: placed(self.vertex_samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
+        };
         let mut base = self.numbering.vertex;
         for start in (0..count).step_by(LANES) {
             for (register, system) in &self.vertex.code.systems {
@@ -87,7 +84,7 @@ impl Draw {
                     }
                 }
             }
-            machine.run(&Nothing);
+            machine.run(&sheets);
             base = base.wrapping_add(BATCH);
             let word = |register: usize, part: usize, lane: usize| {
                 let lanes = machine.outputs.get(register).and_then(|register| register.get(part));
@@ -134,39 +131,11 @@ impl Draw {
         }
     }
 
-    /// 少ない三角形で、描く先の色の全ての画素を塗り替えるか。
-    ///
-    /// # 契約
-    /// - 後: 真なら、前の色は答えに現れない @test(a_drawn_square_samples_an_unpainted_target)
-    #[must_use]
-    pub fn covers(&self) -> bool {
-        /// 確かめる三角形の番号の数の限り。
-        const FEW: usize = 6;
-        let Some(Coloring { surface, merge, .. }) = &self.color else { return false };
-        let [across, down] = &self.bounds;
-        let tested = self.deep.as_ref().is_some_and(|(_, test)| !test.always());
-        if self.indices.len() > FEW || !merge.replaces() || self.pixel.code.discards || tested || *across != (0..surface.width) || *down != (0..surface.height) {
-            return false;
-        }
-        let mut spans = vec![Vec::new(); usize::from(surface.height)];
-        self.each(|face, _| {
-            for (spans, y) in spans.iter_mut().zip(0i64..) {
-                let span = face.outline.span(y, i64::from(surface.width));
-                spans.push((span.start, span.end));
-            }
-        });
-        spans.into_iter().all(|mut spans| {
-            spans.sort_unstable();
-            // 左から続けて塗れた所の端。
-            spans.into_iter().fold(0, |reached, (start, end)| if start <= reached { reached.max(end) } else { reached }) >= i64::from(surface.width)
-        })
-    }
-
-    /// 色の面 `color` と深さの面 `deep` に描く。
+    /// 色の面 `colors` と深さの面 `deep` に描く。
     ///
     /// # 契約
     /// - 後: 覆った画素だけを、三角形の順に、深さの試しと画素シェーダーと混ぜを通して塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(in crate::shading) fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
+    pub(in crate::shading) fn paint(&self, painter: &mut Painter, colors: &mut [Vec<u8>], deep: &mut [u8]) {
         let sheets = Sheets {
             textures: placed(self.textures.iter().map(|(slot, texture)| (*slot, Some((texture, painter.bytes(&texture.memory))))).collect()),
             samplers: placed(self.samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
@@ -191,7 +160,7 @@ impl Draw {
                     (false, false) => one.start.min(other.start)..one.end.max(other.end),
                 };
                 for left in (reach.start & !7..reach.end).step_by(ACROSS) {
-                    self.block((face, firsts), ([left, top], &spans), &sheets, &mut machine, color, deep);
+                    self.block((face, firsts), ([left, top], &spans), &sheets, &mut machine, colors, deep);
                 }
             }
         });
@@ -201,7 +170,7 @@ impl Draw {
     ///
     /// # 契約
     /// - 後: 覆って、試しを通り、捨てられない画素だけを塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) fn block(&self, (face, firsts): (&Face, &[u32]), (corner, spans): ([u16; 2], &[Range<u16>; 2]), sheets: &Sheets<'_>, machine: &mut Machine<'_>, color: &mut [u8], deep: &mut [u8]) {
+    pub(super) fn block(&self, (face, firsts): (&Face, &[u32]), (corner, spans): ([u16; 2], &[Range<u16>; 2]), sheets: &Sheets<'_>, machine: &mut Machine<'_>, colors: &mut [Vec<u8>], deep: &mut [u8]) {
         let front = face.clockwise != self.counter;
         let places = Quads(corner);
         let mut wanted = [false; LANES];
@@ -262,15 +231,6 @@ impl Draw {
         if !early {
             test(&mut wanted, if code.depth { machine.depth.map(f32::from_bits) } else { places.each().map(|[x, y]| face.depth.at(x, y)) });
         }
-        let Some([red, green, blue, alpha]) = machine.outputs.first() else { return };
-        let Some(Coloring { surface, pixels, merge }) = &self.color else { return };
-        let sources = red.iter().zip(green).zip(blue.iter().zip(alpha));
-        for ((wanted, [x, y]), ((red, green), (blue, alpha))) in wanted.into_iter().zip(places.each()).zip(sources) {
-            if wanted {
-                let column = usize::from(x);
-                let line = surface.line(color, usize::from(y), column..column.saturating_add(1), pixels.size());
-                merge.pixel(*pixels, [*red, *green, *blue, *alpha], line);
-            }
-        }
+        self.color(places, wanted, &machine.outputs, colors);
     }
 }

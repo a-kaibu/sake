@@ -10,7 +10,7 @@ use sake_ssa::x64::X64;
 use sake_wasm::dispatch::Limits;
 use sake_x64::{Cpu as X86, Reg};
 
-use super::wide_pair::{Pair, Subject, jit, memory};
+use super::wide_pair::{COLD, Pair, Subject, jit, memory};
 
 /// 呼び出しの次の番地の、CODE からの位置。
 const RETURN_TO: u64 = 5;
@@ -92,11 +92,18 @@ fn x(number: u8) -> Gpr {
 
 /// X1 が回る数の Arm64 の組。
 fn arm64_pair(words: &[u32], rounds: u64) -> Pair<Arm64> {
+    arm64_counting(0, words, &[(1, rounds)])
+}
+
+/// `values` の番号のレジスタを置き、冷たい入口を `translate_after` 回数える Arm64 の組。
+fn arm64_counting(translate_after: u32, words: &[u32], values: &[(u8, u64)]) -> Pair<Arm64> {
     let code: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     let bytes = memory::<Arm64>(&mut Rng::new(1), &code);
     let mut cpu = Arm::new(CODE);
-    cpu.set(x(1), Size::X, rounds);
-    Pair::new(jit(0, Limits::DEFAULT), &bytes, cpu, true, true)
+    for (number, value) in values {
+        cpu.set(x(*number), Size::X, *value);
+    }
+    Pair::new(jit(translate_after, Limits::DEFAULT), &bytes, cpu, true, true)
 }
 
 /// Arm64 の呼び出しを含むループは、呼び出し先が高い番地でも低い番地でも一つの module になり、呼び出し先が X30 を変えても
@@ -173,4 +180,72 @@ fn a_wide_recursion_is_one_module() {
     pair.run("再帰", None, 1_000_000);
     let stats = pair.jit.stats();
     assert!(stats.translated == 1 && stats.calls < 10, "{stats:?}");
+}
+
+/// X3 と X4 の行き先を、`choose` の条件で選んで呼ぶ Arm64 のループ (X1 回)。行き先は 0x18 の add x2,x2,x1; ret と 0x20 の sub x2,x2,x1; ret。
+fn arm64_indirect(choose: u32, rounds: u64) -> Pair<Arm64> {
+    // choose; csel x5,x3,x4,ne; blr x5; subs x1,x1,#1; b.ne 0; brk
+    let words = [choose, 0x9A84_1065, 0xD63F_00A0, 0xF100_0421, 0x54FF_FF81, 0xD420_0000, 0x8B01_0042, 0xD65F_03C0, 0xCB01_0042, 0xD65F_03C0];
+    arm64_counting(COLD, &words, &[(1, rounds), (3, CODE + 0x18), (4, CODE + 0x20)])
+}
+
+/// x64 の call rsi が、R8 の add rax,rcx; ret か R9 の add rbx,rcx; ret を呼ぶループ (RCX 回)。
+fn x64_indirect(rounds: u64) -> Pair<X64> {
+    // mov rsi,r8; test rcx,1; cmovnz rsi,r9; call rsi; dec rcx; jne 0; hlt
+    let code = [
+        0x4C, 0x89, 0xC6, 0x48, 0xF7, 0xC1, 0x01, 0x00, 0x00, 0x00, 0x49, 0x0F, 0x45, 0xF1, 0xFF, 0xD6, 0x48, 0xFF, 0xC9, 0x75, 0xEB, 0xF4, //
+        0x48, 0x01, 0xC8, 0xC3, //
+        0x48, 0x01, 0xCB, 0xC3,
+    ];
+    let bytes = memory::<X64>(&mut Rng::new(1), &code);
+    let mut cpu = X86::new(CODE);
+    cpu.set_reg(Reg::Rsp, DATA + 0x2000);
+    cpu.set_reg(Reg::Rcx, rounds);
+    cpu.set_reg(Reg::R8, CODE + 22);
+    cpu.set_reg(Reg::R9, CODE + 26);
+    Pair::new(jit(COLD, Limits::DEFAULT), &bytes, cpu, true, true)
+}
+
+/// 二つの行き先を呼び分ける間接の呼び出しのループは、冷たい実行で行き先を覚えて、呼び先を含む一つの関数で周を続ける。
+#[test]
+fn a_wide_indirect_call_loop_is_one_module() {
+    // tst x1,#1
+    let mut pair = arm64_indirect(0xF240_003F, 10_000);
+    pair.run("Arm64 の間接呼び出し", None, 1_000_000);
+    let stats = pair.jit.stats();
+    // 行き先を覚えなければ、ループ・二つの呼び先・継続先の四つに分かれる。
+    assert!(stats.translated <= 2 && stats.calls < 5, "{stats:?}");
+    let mut pair = x64_indirect(10_000);
+    pair.run("x64 の間接呼び出し", None, 1_000_000);
+    let stats = pair.jit.stats();
+    // 行き先を覚えなければ、ループ・二つの呼び先・継続先の四つに分かれる。
+    assert!(stats.translated <= 2 && stats.calls < 5, "{stats:?}");
+}
+
+/// 翻訳した後に初めて現れる行き先も、どの実行量でも参照実行器と同じに呼ぶ。
+#[test]
+fn wide_indirect_calls_reach_targets_seen_late_or_never() {
+    // tst x1,#1 と、cmp x1,#8 (8 以下になると、冷たい間に見ていない行き先へ移る)。
+    for choose in [0xF240_003F, 0xF100_203F] {
+        for rounds in [1, 2, 9, 40] {
+            let mut pair = arm64_indirect(choose, rounds);
+            let start = pair.cpu;
+            for budget in 1..=60 {
+                pair.cpu = start;
+                pair.run(&format!("{choose:x} 周 {rounds} 実行量 {budget}"), None, budget);
+            }
+            pair.cpu = start;
+            pair.run("最後まで", None, 10_000);
+        }
+    }
+    for rounds in [1, 2, 9, 40] {
+        let mut pair = x64_indirect(rounds);
+        let start = pair.cpu;
+        for budget in 1..=60 {
+            pair.cpu = start;
+            pair.run(&format!("x64 周 {rounds} 実行量 {budget}"), None, budget);
+        }
+        pair.cpu = start;
+        pair.run("最後まで", None, 10_000);
+    }
 }

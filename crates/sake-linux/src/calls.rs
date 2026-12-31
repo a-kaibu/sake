@@ -55,6 +55,7 @@ mod interrupted;
 mod listing;
 mod limits;
 mod locks;
+mod namespaces;
 mod netlink;
 mod opening;
 pub mod numbers;

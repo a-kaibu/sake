@@ -8,11 +8,13 @@ fn units(text: &str) -> Vec<u16> {
 
 proptest! {
     #[test]
-    fn open_in_any_case_is_the_default_verb(verb in "[oO][pP][eE][nN]", other in "[a-z]{5,8}") {
-        prop_assert_eq!(verb_of(Some(&units(&verb))), Some(Verb::Default));
+    fn verbs_are_read_in_any_case(open in "[oO][pP][eE][nN]", runas in "[rR][uU][nN][aA][sS]", other in "z[a-z]{0,8}", handled in "[pP][rR][oO][pP][eE][rR][tT][iI][eE][sS]") {
+        prop_assert_eq!(verb_of(Some(&units(&open))), Some(Verb::Default));
         prop_assert_eq!(verb_of(None), Some(Verb::Default));
-        let other = units(&other);
-        prop_assert_eq!(verb_of(Some(&other)), None);
+        prop_assert_eq!(verb_of(Some(&[])), Some(Verb::Default));
+        prop_assert_eq!(verb_of(Some(&units(&runas))), Some(Verb::RunAs));
+        prop_assert_eq!(verb_of(Some(&units(&other))), Some(Verb::Unregistered));
+        prop_assert_eq!(verb_of(Some(&units(&handled))), None);
     }
 
     #[test]
@@ -35,9 +37,8 @@ proptest! {
     }
 
     #[test]
-    fn measured_show_values_pass_through(show in any::<u32>()) {
-        let measured = [0, 1, 3, 4, 10].contains(&show);
-        prop_assert_eq!(shown(show).map(u32::from), measured.then_some(show));
+    fn the_low_half_of_the_show_value_reaches_the_child(low in any::<u16>(), high in any::<u16>()) {
+        prop_assert_eq!(shown(u32::from(high) << 16 | u32::from(low)), low);
     }
 
     #[test]

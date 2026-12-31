@@ -91,7 +91,7 @@ fn checked(world: &World, size: u32, name: &[u8], length: u32, answer: Result<An
 
 proptest! {
     #[test]
-    fn current_directory_is_written_when_it_fits(dir in "[a-z]{1,8}", size in 0_u32..32) {
+    fn current_directory_is_written_when_it_fits(dir in "d[a-z]{0,7}", size in 0_u32..32) {
         let name = format!("C:\\{dir}");
         let table: [(Sized, Vec<u8>); 2] = [(get_current_directory_a, ansi(&name)), (get_current_directory_w, wide(&name))];
         for (function, text) in table {
@@ -118,7 +118,7 @@ proptest! {
     }
 
     #[test]
-    fn temp_path_follows_the_variables(dir in "[a-z]{1,8}", first in 0_usize..3, size in 32_u32..64) {
+    fn temp_path_follows_the_variables(dir in "d[a-z]{0,7}", first in 0_usize..3, size in 32_u32..64) {
         let mut world = World::new("base");
         let names = ["TMP", "TEMP", "USERPROFILE"];
         for (name, value) in names.iter().enumerate().skip(first).map(|(at, name)| (name, format!("D:\\{dir}{at}"))) {
@@ -157,7 +157,7 @@ proptest! {
     }
 
     #[test]
-    fn a_relative_name_is_joined_to_the_current_directory(dir in "[a-z]{1,8}", stem in "[a-z]{1,8}", size in 1_u32..48) {
+    fn a_relative_name_is_joined_to_the_current_directory(dir in "d[a-z]{0,7}", stem in "d[a-z]{0,7}", size in 1_u32..48) {
         let expected = format!("C:\\{dir}\\{stem}");
         let length = u32::try_from(expected.len()).unwrap();
         let asked = Va::new(BUFFER.saturating_add(128));
@@ -190,7 +190,7 @@ proptest! {
     }
 
     #[test]
-    fn the_ansi_full_name_is_the_folded_units(dir in "[a-z]{1,8}", stem in "[a-z]{1,8}") {
+    fn the_ansi_full_name_is_the_folded_units(dir in "d[a-z]{0,7}", stem in "d[a-z]{0,7}") {
         let current = HostPath::new(vec![Wtf8::from(dir.as_str())]);
         let page = NamePage::ansi(CodePage::Western);
         let units: Vec<u16> = stem.encode_utf16().collect();

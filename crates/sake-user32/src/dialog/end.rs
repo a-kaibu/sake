@@ -3,6 +3,8 @@
 use sake::win::step::MessageAnswer;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::WM_NCACTIVATE;
+use crate::control::{Control, Kind};
+use crate::Role;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -19,21 +21,32 @@ use crate::cases::User32Case;
 use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos, Words};
 use crate::{Hwnd, User};
+use sake_user32_core::dialog::state::Mode;
 use super::{Modal, modal, modal_mut};
 
 /// モーダルのダイアログ `hwnd` を、隠さず何も送らずに、値 `result` で終わったものにする。輪は次にメッセージを渡し終えたときに、
 /// 見えるまま壊す (comctl32 のプロパティシートの輪は EndDialog を呼ばずに DestroyWindow する。Windows 実機 guest/sheetone.golden)。
 ///
 /// # 契約
-/// - 拒む: 持ち主の無いモーダルのダイアログでなければ `End`
+/// - 拒む: モーダルのダイアログでないか、プロパティシートでない持ち主のあるダイアログなら `End`
 /// - 後: 値を覚えて TRUE @test(sake::guests sheetone::the_default_host_matches_windows)
 pub(crate) fn finish_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lresult)) -> Result<Reply, End> {
     const API: &str = "FinishDialog";
-    if modal(ctx.dll(), hwnd).is_none_or(|modal| modal.owner.is_some()) {
+    if modal(ctx.dll(), hwnd).is_none_or(|modal| modal.owner.is_some() && modal.mode != Mode::Sheet) {
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
     let modal = modal_mut(ctx.dll_mut(), hwnd)?;
     *modal = modal.ended_with(MessageAnswer::short(result.0));
+    Ok(Reply::Return(TRUE))
+}
+
+/// comctl32 のプロパティシートの手続きが、持ち主のあるモーダルのダイアログをシートにする。
+///
+/// # 契約
+/// - 拒む: モーダルのダイアログでなければ `End`
+/// - 後: 持ち主へ WM_ENTERIDLE を送らず、終わるときに持ち主へ活性を返してから動かすダイアログにして TRUE @test(sake::guests sheetowned::the_default_host_matches_windows)
+pub(crate) fn sheet_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    modal_mut(ctx.dll_mut(), hwnd)?.mode = Mode::Sheet;
     Ok(Reply::Return(TRUE))
 }
 
@@ -61,6 +74,13 @@ impl Session for User {
 
     fn holds_focus(&self, hwnd: Hwnd) -> bool {
         crate::family::holds_focus(self, hwnd)
+    }
+
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
+        match self.window(hwnd.0).map(|_| self.roles.of(hwnd)) {
+            Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
+            Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
+        }
     }
 }
 
@@ -95,6 +115,7 @@ pub(super) fn step(act: Act) -> Step {
         Act::Present(hwnd) => Step::Effect(Effect::Present(hwnd)),
         Act::ShowFamily(hwnd) => Step::Effect(Effect::ShowFamily(hwnd)),
         Act::Expose(hwnd) => Step::Effect(Effect::Expose(hwnd)),
+        Act::Flush(hwnd) => Step::Paint(hwnd),
         Act::Unfocus => Step::Unfocus,
         Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
         Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),

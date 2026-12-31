@@ -6,6 +6,7 @@ use crate::{Identity, Refusal};
 use crate::descriptors::Unnamed;
 use crate::directory::Directory;
 use crate::name::Name;
+use crate::namespace::Namespace;
 use crate::processes::Process;
 use crate::program::Program;
 use crate::shown::Device;
@@ -32,6 +33,8 @@ pub(crate) enum Body {
     Socket,
     /// OS の層の様子を書いた `/proc` のファイル。内容は持たず、読むときに OS の層が作る。
     Told(Told),
+    /// 名前空間そのもの (nsfs)。内容は持たない。
+    Namespace(Namespace),
 }
 
 /// 動いているプロセスで指す先の決まるリンク。
@@ -47,6 +50,8 @@ pub(crate) enum Magic {
     Root,
     /// 記述子の開いた先 (`/proc/<番号>/fd/<記述子>`)。名前を通らずに、開いた先そのものを指す。
     Descriptor(Held),
+    /// プロセスの属する名前空間 (`/proc/<番号>/ns/<種類>`)。
+    Namespace(Namespace),
 }
 
 /// 記述子の開いた先。
@@ -78,6 +83,10 @@ pub(crate) enum Origin {
     Shared,
     /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
     Descriptors(Process),
+    /// プロセスの名前空間のディレクトリ (`/proc/<番号>/ns`)。並ぶ名前の他は無い。
+    NamespaceLinks,
+    /// 名前空間そのものを置く所 (nsfs)。
+    Namespaces,
 }
 
 /// 木の中の一つのもの。

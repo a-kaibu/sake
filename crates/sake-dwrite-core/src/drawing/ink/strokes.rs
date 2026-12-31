@@ -90,12 +90,14 @@ pub(super) fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<
 pub(in crate::drawing) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, Halt> {
     let shifted = is_shifted(layout, composed);
     let marks = marks(layout, composed, origin, shifted)?;
+    // 詰める組を持てるグリフのあるレイアウトは、位置ずれの配列を渡す。並びの分け方は変えない。
+    let listed = shifted || composed.pieces.iter().any(|piece| piece.paired);
     let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
     let mut ink = Ink::default();
     let text = ink.units(&layout.text)?;
     for run in &runs {
         let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or_else(|| Halt::Refused(DwriteCase::Unmeasured.into()))?.1;
-        glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
+        glyphs(&mut ink, run, (text, face), (listed, !composed.turned.is_empty()))?;
     }
     objects(&mut ink, &marks);
     let lined: Vec<Lined<'_>> = runs.iter().filter_map(|run| Lined::of(run)).collect();

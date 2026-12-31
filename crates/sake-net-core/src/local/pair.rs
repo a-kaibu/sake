@@ -9,6 +9,9 @@ use std::collections::VecDeque;
 use super::{Answer, Shut, Trouble};
 
 mod ask;
+mod flow;
+
+pub use self::flow::Taken;
 
 /// 送り側の持てる量の上限 (`sk_sndbuf` の既定)。
 pub(super) const BUDGET: usize = 212_992;
@@ -23,6 +26,8 @@ struct Chunk {
     data: Vec<u8>,
     /// 読み終えた長さ。
     read: usize,
+    /// この塊に添えて渡す、開いたものの番号 (`SCM_RIGHTS`)。初めて読むときに受け手へ移る。
+    carried: Vec<u64>,
 }
 
 /// `len` バイトの塊に数える量 (実の大きさより大きい)。
@@ -109,25 +114,6 @@ impl Pairs {
         Ok(())
     }
 
-    /// 届いている内容を、塊をまたいで写す。読んだことにはしない。
-    ///
-    /// # 契約
-    /// - 拒む: [`Pairs::look`] と同じ
-    /// - 後: 写した長さ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    pub fn peek(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
-        let end = self.end(at)?;
-        if end.inbox.is_empty() {
-            return self.look(at, out);
-        }
-        let waiting = end.inbox.iter().flat_map(|chunk| chunk.data.iter().skip(chunk.read));
-        let mut count = 0usize;
-        for (to, from) in out.iter_mut().zip(waiting) {
-            *to = *from;
-            count = count.saturating_add(1);
-        }
-        Ok(count)
-    }
-
     /// つながったことのあるソケットか。
     #[must_use]
     pub fn holds(&self, id: u64) -> bool {
@@ -142,105 +128,6 @@ impl Pairs {
         self.0.get_mut(&id).ok_or(Trouble::Broken("組が無い"))
     }
 
-    /// `from` から相手へ送る。
-    ///
-    /// # 契約
-    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`、持てる量に届きうるなら `Trouble::Unmeasured`
-    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
-        let peer = self.open_peer(from)?;
-        let other = self.end_mut(peer)?;
-        let added = data.chunks(CHUNK).fold(0usize, |sum, chunk| sum.saturating_add(charge(chunk.len())));
-        if !other.hosted && other.charged().saturating_add(added) > BUDGET {
-            return Err(Trouble::Unmeasured);
-        }
-        for chunk in data.chunks(CHUNK) {
-            other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0 });
-        }
-        Ok(())
-    }
-
-    /// `from` から相手へ、持てる量に数えずに送る (ホストの相手)。
-    ///
-    /// # 契約
-    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`
-    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-files hosted::tests::a_host_answers_a_guest)
-    pub fn deliver(&mut self, from: u64, data: &[u8]) -> Answer<()> {
-        let peer = self.open_peer(from)?;
-        let other = self.end_mut(peer)?;
-        for chunk in data.chunks(CHUNK) {
-            other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0 });
-        }
-        Ok(())
-    }
-
-    /// `from` から送れる相手。
-    fn open_peer(&self, from: u64) -> Answer<u64> {
-        let end = self.end(from)?;
-        let peer = end.peer;
-        if end.hung || end.shut.write || self.0.get(&peer).is_some_and(|other| other.shut.read) {
-            return Err(Trouble::NoReader);
-        }
-        Ok(peer)
-    }
-
-    /// 先頭の塊の残りを写す。読んだことにはしない。
-    ///
-    /// # 契約
-    /// - 拒む: 何も無くて相手が開いていれば `Trouble::WouldBlock`、読み残して閉じられていれば `Trouble::ConnectionReset`
-    /// - 後: 写した長さ。相手が閉じるか受ける向きを閉じて何も無ければ 0 @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    pub fn look(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
-        let end = self.end(at)?;
-        if out.is_empty() {
-            return Ok(0);
-        }
-        let Some(chunk) = end.inbox.front() else {
-            return match (end.reset, end.hung || end.shut.read) {
-                (true, _) => Err(Trouble::ConnectionReset),
-                (false, true) => Ok(0),
-                (false, false) => Err(Trouble::WouldBlock),
-            };
-        };
-        let mut count = 0usize;
-        for (to, from) in out.iter_mut().zip(chunk.data.iter().skip(chunk.read)) {
-            *to = *from;
-            count = count.saturating_add(1);
-        }
-        Ok(count)
-    }
-
-    /// 前から読む。
-    ///
-    /// # 契約
-    /// - 拒む: [`Pairs::look`] と同じ。`Trouble::ConnectionReset` は一度だけ
-    /// - 後: 読んだ長さ。塊をまたいで `out` に入るだけ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    pub fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
-        let mut done = 0usize;
-        loop {
-            let Some(rest) = out.get_mut(done..) else { return Ok(done) };
-            let count = match self.look(at, rest) {
-                Ok(count) => count,
-                Err(_) if done > 0 => return Ok(done),
-                Err(failure @ Trouble::ConnectionReset) => {
-                    self.end_mut(at)?.reset = false;
-                    return Err(failure);
-                }
-                Err(failure) => return Err(failure),
-            };
-            if count == 0 {
-                return Ok(done);
-            }
-            let end = self.end_mut(at)?;
-            if let Some(chunk) = end.inbox.front_mut() {
-                chunk.read = chunk.read.saturating_add(count);
-                if chunk.read >= chunk.data.len() {
-                    end.inbox.pop_front();
-                }
-            }
-            done = done.saturating_add(count);
-        }
-    }
-
     /// まだ知らせていない切断があれば、知らせたことにして `true` (`SO_ERROR`)。
     ///
     /// # 契約
@@ -249,18 +136,45 @@ impl Pairs {
         self.0.get_mut(&id).is_some_and(|end| std::mem::take(&mut end.reset))
     }
 
-    /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。
-    pub fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) {
+    /// 開いたもの `id` が、届く途中の内容に添えられている数。
+    #[must_use]
+    pub fn in_flight(&self, id: u64) -> usize {
+        let mut found = 0usize;
+        for end in self.0.values() {
+            for chunk in &end.inbox {
+                for carried in &chunk.carried {
+                    found = found.saturating_add(usize::from(*carried == id));
+                }
+            }
+        }
+        found
+    }
+
+    /// `id` へ届く途中の内容が、開いたものを運んでいるか。
+    #[must_use]
+    pub fn carrying(&self, id: u64) -> bool {
+        self.0.get(&id).is_some_and(|end| end.inbox.iter().any(|chunk| !chunk.carried.is_empty()))
+    }
+
+    /// `id` の次に読む塊が、開いたものを運んでいるか。
+    #[must_use]
+    pub fn front_carries(&self, id: u64) -> bool {
+        self.0.get(&id).and_then(|end| end.inbox.front()).is_some_and(|chunk| !chunk.carried.is_empty())
+    }
+
+    /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。届かなくなった開いたものを返す。
+    pub fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) -> Vec<u64> {
         let peer = self.0.get(&id).map(|end| end.peer);
-        self.leave(id, name);
+        let dropped = self.leave(id, name);
         if let Some(end) = peer.and_then(|peer| self.0.get_mut(&peer)) {
             end.reset = true;
         }
+        dropped
     }
 
-    /// `id` の開いたものが無くなった。`name` はその名前。
-    pub fn leave(&mut self, id: u64, name: Option<Vec<u8>>) {
-        let Some(gone) = self.0.remove(&id) else { return };
+    /// `id` の開いたものが無くなった。`name` はその名前。読まれなかった内容の運んでいた開いたものを返す。
+    pub fn leave(&mut self, id: u64, name: Option<Vec<u8>>) -> Vec<u64> {
+        let Some(gone) = self.0.remove(&id) else { return Vec::new() };
         if let Some(peer) = self.0.get_mut(&gone.peer) {
             peer.hung = true;
             if let Some(name) = name {
@@ -268,6 +182,7 @@ impl Pairs {
             }
             peer.reset |= !gone.inbox.is_empty();
         }
+        gone.inbox.into_iter().flat_map(|chunk| chunk.carried).collect()
     }
 }
 

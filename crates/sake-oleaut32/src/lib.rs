@@ -2,17 +2,12 @@
 
 use sake_gdi32::Gdi;
 use sake_save::Save;
-use sake::end::End;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::api::api;
-use sake::guest::Va;
 use needs::guest;
 use sake::run::CodePage;
 use sake_oleaut32_core::compare::Comparing;
 use sake_variant::locale::Locale;
-use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
-use sake::win::step::concluded;
 use sake_oleaut32_core::errand::Calling;
 use sake_oleaut32_core::holding::{self, retype};
 use sake_oleaut32_core::safearray::{access, calls, copy, destroy, make, redim};
@@ -57,7 +52,7 @@ fn heap<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> make::Heap<'a> {
 static STRINGS: [sake::win::api::Api; 4] = [
     api!(Oleaut32, "VarBstrCat", pure(speaking) strings::var_bstr_cat),
     api!(Oleaut32, "VarBstrFromBool", pure(speaking) strings::var_bstr_from_bool),
-    api!(Oleaut32, "VarBstrFromR8", var_bstr_from_r8),
+    api!(Oleaut32, "VarBstrFromR8", pure(speaking) strings::var_bstr_from_r8),
     api!(Oleaut32, "VarParseNumFromStr", pure(speaking) strings::var_parse_num_from_str),
 ];
 
@@ -67,16 +62,6 @@ fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Speaking<'a> {
     Speaking { machine: ctx, default }
 }
 
-/// `VarBstrFromR8(値の二語, ロケール, 旗, 答え)`。処理は [`strings::var_bstr_from_r8`]。倍精度の値を二語で受ける形は x64 に無いので、表の行は 32 ビットだけ。
-///
-/// # 契約
-/// - 拒む: 測っていないロケールと旗は `Unsupported`、kome の失敗なら `End`
-/// - 後: core の答え @test(sake::guests varbstr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End>)]
-fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End> {
-    let done = strings::var_bstr_from_r8(speaking(ctx), args);
-    concluded(ctx, "VarBstrFromR8", done)
-}
 
 /// VARIANT の計算の関数。処理は sake-oleaut32-core。
 static ARITHMETIC: [sake::win::api::Api; 7] = [

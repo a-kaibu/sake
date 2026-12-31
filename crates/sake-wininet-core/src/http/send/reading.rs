@@ -30,7 +30,7 @@ pub struct ReadFile;
 /// [`ReadFile`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Reading {
-    request: u32,
+    pub(super) request: u32,
     buffer: Va,
     length: u32,
     count: Va,
@@ -83,7 +83,7 @@ pub struct QueryDataAvailable;
 /// [`QueryDataAvailable`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Waiting {
-    request: u32,
+    pub(super) request: u32,
     count: Va,
 }
 

@@ -1,6 +1,7 @@
 //! 型の付いた式と文。
 
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::records::Spec;
 
 /// シェーダーの段。
@@ -197,8 +198,8 @@ pub struct Shader {
     pub(crate) fronted: bool,
     /// 頂点の段で裏の色 `gl_BackColor` を使う。
     pub(crate) backed: bool,
-    /// 使う `gl_MultiTexCoord0` と `gl_MultiTexCoord1`。
-    pub(crate) multi: [bool; 2],
+    /// 使う `gl_MultiTexCoord0` から `gl_MultiTexCoord7`。
+    pub(crate) multi: [bool; 8],
     /// 画素の段が `gl_FragCoord` を読むか。
     pub(crate) located: bool,
     /// 画素の段が `gl_FrontFacing` を読むか。

@@ -12,11 +12,47 @@ use crate::real::Real;
 #[cfg(test)]
 mod tests;
 
+pub mod blends;
 pub mod colors;
 pub mod shapes;
+pub mod spread;
+pub mod tones;
+pub mod transfer;
 
-/// 一バイトの最も大きい値。
-const FULL: Real = Real::of(255.0);
+/// `image` の全ての画素を `change` にかけた、同じ大きさの画。
+fn mapped(image: &Image, change: impl Fn(Pixel) -> Pixel) -> Image {
+    let mut made = image.clone();
+    let [width, height] = image.pixels();
+    for y in 0..height {
+        for x in 0..width {
+            let at = Point { x, y };
+            if let Some(pixel) = image.color(at) {
+                made.paint(at, change(pixel));
+            }
+        }
+    }
+    made
+}
+
+/// 同じ大きさの二つの画の画素を `join` にかけた画。大きさの違う画は測っていないので `None`。
+fn zipped(colors::Pair { first, second }: colors::Pair<'_>, join: impl Fn(Pixel, Pixel) -> Pixel) -> Option<Image> {
+    (first.pixels() == second.pixels()).then_some(())?;
+    let [width, height] = first.pixels();
+    let mut made = Image::new([width, height], first.format())?;
+    for y in 0..height {
+        for x in 0..width {
+            let at = Point { x, y };
+            made.paint(at, join(first.color(at).absent(Absent::PastEnd, [0; 4]), second.color(at).absent(Absent::PastEnd, [0; 4])));
+        }
+    }
+    Some(made)
+}
+
+/// 透けを掛けた画素 (青、緑、赤、透け) の透けと、透けで割った赤、緑、青 (透けが 0 の色は 0)。
+fn parted(pixel: Pixel) -> (Real, [Real; 3]) {
+    let [blue, green, red, alpha] = pixel.map(tones::unit);
+    (alpha, [red, green, blue].map(|held| if alpha.is_zero() { Real::ZERO } else { held / alpha }))
+}
 
 /// ColorMatrix の 5 行 4 列の行列。行は赤、緑、青、透け、定数の順で、列は出力の赤、緑、青、透け。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -45,9 +81,8 @@ impl Recolor {
     /// - 後: 色を変えない行列は画素を変えない。透けが 0 の行列の答えは透けた黒 @test(sake_vector::effect::tests::identity_keeps_premultiplied_pixels) @test(sake::guests d2deffect::the_default_host_matches_windows)
     #[must_use]
     pub fn applied(&self, pixel: Pixel) -> Pixel {
-        let [blue, green, red, alpha] = pixel.map(|held| Real::from_int(i32::from(held)) / FULL);
-        let straight = |held: Real| if alpha.is_zero() { Real::ZERO } else { held / alpha };
-        let input = [straight(red), straight(green), straight(blue), alpha, Real::ONE];
+        let (alpha, [red, green, blue]) = parted(pixel);
+        let input = [red, green, blue, alpha, Real::ONE];
         let mut output = [Real::ZERO; 4];
         for (value, row) in input.iter().zip(&self.0) {
             for (sum, weight) in output.iter_mut().zip(row) {
@@ -65,17 +100,7 @@ impl Recolor {
     /// - 後: 同じ大きさと形式で、画素ごとに [`Recolor::applied`] @test(sake_vector::effect::tests::images_are_recolored_pixel_by_pixel)
     #[must_use]
     pub fn recolored(&self, image: &Image) -> Image {
-        let mut made = image.clone();
-        let [width, height] = image.pixels();
-        for y in 0..height {
-            for x in 0..width {
-                let at = sake_geom::Point { x, y };
-                if let Some(pixel) = image.color(at) {
-                    made.paint(at, self.applied(pixel));
-                }
-            }
-        }
-        made
+        mapped(image, |pixel| self.applied(pixel))
     }
 }
 

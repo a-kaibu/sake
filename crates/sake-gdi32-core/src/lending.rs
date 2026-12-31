@@ -74,6 +74,7 @@ pub fn lend_unclipped(table: &dyn Table, sheet: Sheet) -> Result<Lent, Halt> {
         Sheet::Dc(dc) => {
             let mut current = held(table, dc)?.clone();
             current.clip = None;
+            current.meta = None;
             drawn_on(table, &current)
         }
         Sheet::Client(_) => lend(table, sheet),

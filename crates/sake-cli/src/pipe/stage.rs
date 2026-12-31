@@ -16,7 +16,7 @@ use sake_guestmem::region::VecRegion;
 use sake_host_native::{NativeHost, Pipe};
 use sake_linux::Spaces;
 use sake_linux::elf::machine;
-use sake_linux::machine::{Arm64, I386};
+use sake_linux::machine::{Arm64, I386, X64};
 use sake_mac::Remembering;
 use sake_mac::input::{Input, Span};
 use sake_files::store::InMemory;
@@ -70,6 +70,7 @@ pub(super) enum Step {
 pub(super) enum Stage<'r> {
     Linux(Box<Linux<I386<'r, Reference>>>),
     LinuxArm64(Box<Linux<Arm64<'r, Reference>>>),
+    LinuxX64(Box<Linux<X64<'r, Reference>>>),
     Mac(Box<Mac<'r>>),
     Windows(Windows),
     GuiLinux(Box<Gui<crate::agent::linux::Running<'static, NativeHost, InMemory>>>),
@@ -83,6 +84,7 @@ impl Stage<'_> {
         match self {
             Stage::Linux(stage) => stage.step(shared, input),
             Stage::LinuxArm64(stage) => stage.step(shared, input),
+            Stage::LinuxX64(stage) => stage.step(shared, input),
             Stage::Mac(stage) => stage.step(shared, input),
             Stage::Windows(stage) => stage.step(input),
             Stage::GuiLinux(stage) => stage.step(input),
@@ -125,6 +127,7 @@ pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<R
         let host = host(PathBuf::new());
         return match abi {
             sake_linux::abi::Abi::Arm64 => linux(shared, Arm64::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::LinuxArm64),
+            sake_linux::abi::Abi::X64 => linux(shared, X64::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::LinuxX64),
             sake_linux::abi::Abi::I386 => linux(shared, I386::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::Linux),
         };
     }

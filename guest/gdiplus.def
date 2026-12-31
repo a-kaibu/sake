@@ -343,3 +343,36 @@ GdipDrawImagePointsRectI@48
   GdipDrawEllipse@24
   GdipDrawBezier@40
   GdipDrawPath@12
+  GdipStartPathFigure@4
+  GdipClosePathFigure@4
+  GdipClosePathFigures@4
+  GdipAddPathLine@20
+  GdipAddPathLineI@20
+  GdipAddPathLine2@12
+  GdipAddPathLine2I@12
+  GdipAddPathBezier@36
+  GdipAddPathBezierI@36
+  GdipAddPathBeziers@12
+  GdipAddPathBeziersI@12
+  GdipAddPathArc@28
+  GdipAddPathPie@28
+  GdipAddPathArcI@28
+  GdipAddPathPieI@28
+  GdipDrawArc@32
+  GdipDrawArcI@32
+  GdipDrawPie@32
+  GdipDrawPieI@32
+  GdipFillPie@32
+  GdipFillPieI@32
+  GdipClonePen@8
+  GdipSetPenColor@8
+  GdipGetPenColor@8
+  GdipSetPenWidth@8
+  GdipGetPenWidth@8
+  GdipSetPenUnit@8
+  GdipGetPenUnit@8
+  GdipGetPenFillType@8
+  GdipDrawBeziers@16
+  GdipDrawBeziersI@16
+  GdipSetPixelOffsetMode@8
+  GdipGetPixelOffsetMode@8

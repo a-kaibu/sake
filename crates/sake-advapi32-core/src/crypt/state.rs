@@ -7,6 +7,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 
 use super::digest::Hashing;
+use super::provider::Suite;
 use super::{Stop, TRUE, unmeasured};
 use crate::cases::Advapi32Case;
 use crate::handle::crypt_handle;
@@ -18,7 +19,7 @@ use crate::public_key::RsaPublic;
 #[derive(Clone, Debug, Save)]
 pub(super) enum Held {
     /// 提供者。
-    Provider,
+    Provider(Suite),
     /// 提供者 `provider` のハッシュ。
     Hash {
         /// 作った提供者のハンドル。
@@ -114,7 +115,7 @@ impl Held {
     /// 作った提供者 (提供者なら `None`)。
     const fn owner(&self) -> Option<u32> {
         match self {
-            Held::Provider => None,
+            Held::Provider(_) => None,
             Held::Hash { provider, .. } | Held::Key { provider, .. } | Held::PublicKey { provider, .. } | Held::PrivateKey { provider, .. } => Some(*provider),
         }
     }
@@ -122,9 +123,9 @@ impl Held {
 
 impl Crypt {
     /// `handle` が開いている提供者か確かめる。
-    pub(super) fn provider(&self, handle: Hcrypt) -> Result<(), Stop> {
+    pub(super) fn provider(&self, handle: Hcrypt) -> Result<Suite, Stop> {
         match self.held.get(&handle.0) {
-            Some(Held::Provider) => Ok(()),
+            Some(Held::Provider(suite)) => Ok(*suite),
             Some(Held::Hash { .. } | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(handle)),
         }
     }
@@ -160,7 +161,41 @@ impl Crypt {
     pub(super) fn hash(&mut self, hash: Hcrypt) -> Result<(Hcrypt, &mut Hashing), Stop> {
         match self.held.get_mut(&hash.0) {
             Some(Held::Hash { provider, hashing }) => Ok((Hcrypt(*provider), hashing)),
-            Some(Held::Provider | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(hash)),
+            Some(Held::Provider(_) | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(hash)),
+        }
+    }
+
+    /// 鍵を使う処理に渡すハッシュ `hash` と、その提供者。鍵の操作は [`Suite::Strong`] の提供者でだけ測った。
+    pub(super) fn keyed_hash(&mut self, hash: Hcrypt) -> Result<(Hcrypt, &mut Hashing), Stop> {
+        let owner = self.hash(hash)?.0;
+        self.keyed_provider(owner)?;
+        self.hash(hash)
+    }
+
+    /// `handle` が鍵を作れる (鍵の操作を測った) 提供者か確かめる。
+    pub(super) fn keyed_provider(&self, handle: Hcrypt) -> Result<(), Stop> {
+        match self.provider(handle)? {
+            Suite::Strong => Ok(()),
+            Suite::Aes | Suite::Base | Suite::Enhanced => Err(unmeasured(Advapi32Case::ProviderKey)),
+        }
+    }
+
+    /// ハッシュ `hash` と鍵 `key` で署名を確かめる前に、同じ種類の、測った提供者のものか確かめる。
+    pub(super) fn verifying(&mut self, hash: Hcrypt, key: Hcrypt) -> Result<(), Stop> {
+        let owner = self.hash(hash)?.0;
+        let suite = self.public_provider(owner)?;
+        let maker = match self.held.get(&key.0) {
+            Some(Held::Key { provider, .. } | Held::PublicKey { provider, .. } | Held::PrivateKey { provider, .. }) => Hcrypt(*provider),
+            Some(Held::Provider(_) | Held::Hash { .. }) | None => return Err(missing(key)),
+        };
+        if self.provider(maker)? == suite { Ok(()) } else { Err(unmeasured(Advapi32Case::ProviderKey)) }
+    }
+
+    /// `handle` が、公開鍵の読み込みと署名の確かめを測った提供者か確かめる。
+    fn public_provider(&self, handle: Hcrypt) -> Result<Suite, Stop> {
+        match self.provider(handle)? {
+            suite @ (Suite::Strong | Suite::Enhanced | Suite::Aes) => Ok(suite),
+            Suite::Base => Err(unmeasured(Advapi32Case::ProviderKey)),
         }
     }
 
@@ -168,7 +203,7 @@ impl Crypt {
     pub(super) fn rc4(&mut self, key: Hcrypt) -> Result<&mut Rc4Key, Stop> {
         match self.held.get_mut(&key.0) {
             Some(Held::Key { key, .. }) => Ok(key),
-            Some(Held::Provider | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(key)),
         }
     }
 
@@ -178,7 +213,7 @@ impl Crypt {
             Some(Held::Key { key, .. }) => Ok(AnyKey::Rc4(key)),
             Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
             Some(Held::PrivateKey { key, .. }) => Ok(AnyKey::Private(key)),
-            Some(Held::Provider | Held::Hash { .. }) | None => Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. }) | None => Err(missing(key)),
         }
     }
 

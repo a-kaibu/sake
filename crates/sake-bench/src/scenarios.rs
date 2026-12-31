@@ -97,7 +97,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 54] = [
+pub const SCENARIOS: [Scenario; 58] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -151,6 +151,10 @@ pub const SCENARIOS: [Scenario; 54] = [
     Scenario { name: "readloop.2x.optimizing", exe: Exe::Made(synth::read_loop::<{ synth::CALLS * 2 }>), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
     made("blitloop.1x.optimizing", synth::blit_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("blitloop.2x.optimizing", synth::blit_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("openloop.1x.optimizing", synth::open_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("openloop.2x.optimizing", synth::open_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("moduleloop.1x.optimizing", synth::module_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("moduleloop.2x.optimizing", synth::module_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
     made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
     made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),

@@ -4,6 +4,7 @@ pub mod calls;
 pub mod curves;
 pub mod filled;
 pub mod outlines;
+pub mod pies;
 pub mod ellipse;
 mod canvas;
 mod cover;
@@ -11,6 +12,7 @@ mod ink;
 pub mod picture;
 pub mod polygon;
 pub mod print;
+pub mod visible;
 mod shaped;
 #[cfg(test)]
 pub(crate) mod tests;

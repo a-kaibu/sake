@@ -1,0 +1,1092 @@
+d3d9sm3: start
+client.cx=0x00000040
+client.cy=0x00000030
+device=0x00000000
+memory=0x00000000
+basic
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+no_output_dcl
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002c0 context=0x00000001 Attempt to write undeclared components of output register o0 (*): *x/0 *y/1 *z/2 *w/3. Components of o# registers to be written must be declared by a dcl statement.
+ end=0x80004005
+no_position
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+position_partial
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+position_mask
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+opos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002ce context=0x00000001 Invalid reg type for dest param.
+ end=0x80004005
+od
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002ce context=0x00000001 Invalid reg type for dest param.
+ end=0x80004005
+output_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002c0 context=0x00000001 Attempt to write undeclared components of output register o1 (*): *x/0 *y/1 *z/2 *w/3. Components of o# registers to be written must be declared by a dcl statement.
+ end=0x80004005
+output_unwritten
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+output_partly
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+output_wider
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002c0 context=0x00000001 Attempt to write undeclared components of output register o1 (*): x/0 y/1 *z/2 *w/3. Components of o# registers to be written must be declared by a dcl statement.
+ end=0x80004005
+semantic_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000027f context=0x00000001 dcl usage+index: position,0 has already been specified for an output register.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002c0 context=0x00000001 Attempt to write undeclared components of output register o1 (*): *x/0 *y/1 *z/2 *w/3. Components of o# registers to be written must be declared by a dcl statement.
+ end=0x80004005
+register_split
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+register_overlap
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000279 context=0x00000001 Declaration for register o1 overlaps previous declaration for the following component(s) of the same register (*): *x/0 *y/1 *z/2 *w/3
+ end=0x80004005
+input_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v1 (*): *x/0 *y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+input_semantic_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000027e context=0x00000001 dcl usage+index: position,0 has already been specified for an input register.
+ end=0x80004005
+input_register_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000279 context=0x00000001 Declaration for register v0 overlaps previous declaration for the following component(s) of the same register (*): *x/0 *y/1 *z/2 *w/3
+ end=0x80004005
+input_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+input_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000275 context=0x00000001 Invalid register number: 16. Max allowed for v# register is 15.
+ end=0x80004005
+output_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+output_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000275 context=0x00000001 Invalid register number: 12. Max allowed for o# register is 11.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002d1 context=0x00000001 Invalid dest reg num: 12. Max allowed for this reg type is 11.
+ end=0x80004005
+dcl_late
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000026f context=0x00000001 def and dcl instructions must appear before other instructions.
+ end=0x80004005
+psize_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d5 context=0x00000001 Output register dcl'd with usage+index psize0 takes as special meaning as a scalar, so no writemask must be specified (identical to full write mask). In addition, no other semantics may declared for the same output register as one assigned to psize0. 
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002c0 context=0x00000001 Attempt to write undeclared component of output register o1 (*): *x/0 y/1 z/2 w/3. Components of o# registers to be written must be declared by a dcl statement.
+ end=0x80004005
+psize_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000308 context=0x00000001 When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+fog
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+depth
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+temp_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+temp_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002d1 context=0x00000001 Invalid dest reg num: 32. Max allowed for this reg type is 31.
+ end=0x80004005
+const_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+const_range
+ create=0x8876086c
+ begin=0x00000000
+ end=0x00000000
+mova
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+sincos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+sampler_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000241 context=0x00000001 Sampler register s0 has not been declared.
+ end=0x80004005
+sampler_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+sampler_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000275 context=0x00000001 Invalid register number: 4. Max allowed for s# register is 3.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002ab context=0x00000001 Invalid reg num: 4 for second source param. Max allowed for this type is 3.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002af context=0x00000001 Invalid reg num: 4 for second source param. Max allowed for this type is 3.
+ end=0x80004005
+op_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_sub
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000128 context=0x00000001 Unrecognized instruction. Aborting vertex shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+op_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_slt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_sge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_lit
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_dst
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_lrp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_pow
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_crs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_sgn
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_nrm
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_expp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+op_logp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+frc_full
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+two_constants
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+three_constants
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002f0 context=0x00000001 3 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+two_inputs
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002ef context=0x00000001 2 different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. 
+ end=0x80004005
+scalar_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031b context=0x00000001 rcp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+unwritten_temp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+saturate
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+source_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+source_negabs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+relative_a0_unwritten
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+mova_float
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002c8 context=0x00000001 Only the mova instruction is allowed to write to the address register.
+ end=0x80004005
+usage_blendweight
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+usage_blendindices
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+usage_normal
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+usage_tangent
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+usage_binormal
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+usage_color
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+input_partial
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+input_partial_over
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+output_two_writes
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+negate3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+mova_relative
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld3
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000128 context=0x00000001 Unrecognized instruction. Aborting vertex shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+sampler_cube
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+sampler_volume
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+psize_replicate
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mov_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mov_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mov_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mov_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_add_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_add_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_add_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_add_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mul_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mul_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mul_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mul_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mad_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mad_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mad_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_mad_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp3_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp3_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp3_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp3_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp4_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp4_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp4_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dp4_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lrp_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lrp_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lrp_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lrp_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_pow_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_pow_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_pow_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_pow_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_frc_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_frc_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_frc_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_frc_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_nrm_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000310 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+ end=0x80004005
+m_nrm_yz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000310 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+ end=0x80004005
+m_nrm_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000310 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+ end=0x80004005
+m_nrm_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+same_constant
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+relative_and_constant
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002ed context=0x00000001 Absolute and relative addressing of constant registers cannot be combined in one instruction.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f0 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. 
+ end=0x80004005
+def_alone
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+defi_defb
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rcp_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rcp_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rcp_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rcp_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rsq_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rsq_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rsq_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_rsq_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_min_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_min_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_min_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_min_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_max_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_max_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_max_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_max_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_slt_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_slt_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_slt_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_slt_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sge_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sge_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sge_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sge_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_exp_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_exp_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_exp_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_exp_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_log_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_log_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_log_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_log_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lit_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lit_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lit_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_lit_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dst_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dst_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dst_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_dst_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sgn_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sgn_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sgn_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_sgn_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_abs_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_abs_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_abs_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_abs_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_crs_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_crs_y
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_crs_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_crs_z
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_expp_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_expp_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_expp_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_expp_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_logp_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_logp_yz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_logp_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_logp_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+mova_partial
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+m_m4x4_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000327 context=0x00000001 M4x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+m_m4x3_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000327 context=0x00000001 M4x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+m_m3x4_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000327 context=0x00000001 M3x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+m_m3x3_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000327 context=0x00000001 M3x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+m_m3x2_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000327 context=0x00000001 M3x2 instruction must use destination writemask: .xy
+ end=0x80004005
+o_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+o_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+o_nrm
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000317 context=0x00000001 Dest register type for NRM must be temp (r#).
+ end=0x80004005
+mad_two_same
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+scalar_rsq_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031b context=0x00000001 rsq requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+scalar_exp_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031b context=0x00000001 exp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+scalar_pow_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031b context=0x00000001 pow requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+pow_same_source
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000315 context=0x00000001 Dest register for POW cannot be the same as second source register.
+ end=0x80004005
+crs_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000312 context=0x00000001 Dest register for CRS cannot be the same as a source register.
+ end=0x80004005
+m4x4_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000328 context=0x00000001 Dest register cannot be the same as first source register for m*x* instructions.
+ end=0x80004005
+lrp_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000316 context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+ end=0x80004005
+nrm_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000030f context=0x00000001 Src and dest registers for NRM cannot be the same.
+ end=0x80004005
+sincos_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000300 context=0x00000001 Dest register for SINCOS cannot be the same as first source register.
+ end=0x80004005
+texldl_late_free
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_mov
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_slt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_sge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_lit
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_dst
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_sgn
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_crs
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000311 context=0x00000001 Dest register type for CRS must be temp (r#).
+ end=0x80004005
+out_expp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_logp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_lrp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031c context=0x00000001 Dest register type for LRP must be temp (r#).
+ end=0x80004005
+out_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_pow
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000318 context=0x00000001 Dest register type for POW must be temp (r#).
+ end=0x80004005
+out_sincos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000434 context=0x00000001 Dest for SINCOS must be a temp (r#) register.
+ end=0x80004005
+out_texldl
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+out_sat
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+temp_pp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002d3 context=0x00000001 Invalid dst modifier for vertex shader.
+ end=0x80004005
+lrp_second_same
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+pow_first_same
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+dcl_texcoord_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+long_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+long_over
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+long_far
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+long_32767
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+long_32768
+ create=0x8876086c
+ begin=0x00000000
+ end=0x00000000
+d3d9sm3: end

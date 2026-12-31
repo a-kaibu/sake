@@ -20,6 +20,8 @@ use crate::end;
 pub(super) struct Shared {
     /// 実行ファイルの名前 (道の最後)。
     pub(super) program: Vec<u8>,
+    /// 実行ファイルの道。
+    pub(super) path: Vec<u8>,
     /// `+processInfo` のオブジェクト (無ければ 0)。
     process: u64,
     /// `+mainBundle` のオブジェクト (無ければ 0)。
@@ -34,6 +36,7 @@ impl Messaging {
 
     /// 実行ファイルの道 `path` の最後をプロセスの名前にする。
     pub(crate) fn named(mut self, path: &[u8]) -> Messaging {
+        self.shared.path = path.to_vec();
         self.shared.program = path.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, path).to_vec();
         self
     }

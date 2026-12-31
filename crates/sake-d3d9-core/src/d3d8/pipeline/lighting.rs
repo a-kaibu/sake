@@ -38,6 +38,23 @@ fn lighting(state: &State, layout: Layout) -> Option<Lighting> {
     })
 }
 
+/// 形 `layout` の頂点の混ぜを止める訳。番号で行列を選ぶ混ぜは実機と画素が 1 違う場面があり、番号の語を重みとして読む混ぜは
+/// 三角形の辺の画素が違う (docs/measured/d3d8.md)。
+///
+/// # 契約
+/// - 後: 変換した位置でなく、D3DRS_VERTEXBLEND が 0 でなく D3DRS_INDEXEDVERTEXBLENDENABLE なら番号の混ぜ、順に混ぜる重みが番号の語にかかれば番号の語の重み @test(crate::d3d8::draw::tests::only_blends_that_differ_from_windows_are_refused)
+pub(in crate::d3d8) fn refused_blend(state: &State, layout: Layout) -> Option<Refusal> {
+    let word = |index: u32| state.word(Key::Render(index), 0);
+    match word(151) {
+        0 => None,
+        // 変換した位置の頂点は混ぜない。
+        _ if layout.is_placed() => None,
+        _ if word(167) != 0 => Some(Refusal::IndexedBlend),
+        count @ 1..=3 => layout.reads_numbers_as_weight(count).then_some(Refusal::PackedWeight),
+        _ => None,
+    }
+}
+
 /// 変換する頂点の空間。
 ///
 /// # 契約

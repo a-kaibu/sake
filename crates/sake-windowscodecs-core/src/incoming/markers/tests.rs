@@ -4,7 +4,7 @@ mod profiles;
 use proptest::prelude::*;
 
 
-use crate::incoming::xmp;
+use sake_image::xmp;
 use super::super::fake::Fake;
 use super::*;
 

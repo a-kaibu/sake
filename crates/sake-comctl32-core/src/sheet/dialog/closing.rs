@@ -22,6 +22,8 @@ pub enum Intent {
     Apply,
     /// ページの切り替え。
     Switch(u32),
+    /// ヘルプのボタン。
+    Help,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -37,6 +39,8 @@ pub enum Stage {
     Applying { closing: Closing, index: u32 },
     /// 適用の後の知らせ (-211) が戻った。
     Applied { closing: Closing, index: u32 },
+    /// PSN_HELP が戻った。`header` は PSHNOTIFY。
+    Helped { header: u32 },
     /// sakeuser32 の FinishDialog が戻った。
     Ended,
     /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParam の答え、`left` はまだ解いていない前の方のページの数。
@@ -89,6 +93,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     if let Stage::Released { result } = stage {
         return done(result);
     }
+    // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON と WM_COMMAND の答えも 0 (guest/sheetone.golden の answered)。
+    if stage == Stage::Ended {
+        return done(0);
+    }
     if let (Stage::Releasing { page, result, list, left, owned }, Told::Done) = (stage, &reply) {
         let free = released(state, page)?;
         return release(state, free, Listing { list, left, owned }, result);
@@ -126,9 +134,9 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             reset_from(state, closing, 0)
         }
         Stage::Reset { closing, index } => reset_from(state, closing, index.saturating_add(1)),
-        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Ended => done(0),
-        Stage::Released { .. } => Err(mismatched()),
+        // PSN_HELP の答えは見ず、WM_COMMAND の答えは 0 (guest/sheethelp.golden の answered)。
+        Stage::Helped { header } => give_back(vec![(header, "PSN_HELP の PSHNOTIFY")], Stage::Ended),
+        Stage::Released { .. } | Stage::Ended => Err(mismatched()),
     }
 }
 
@@ -142,6 +150,7 @@ fn headed(state: &mut Sheets<'_>, closing: Closing, intent: Intent) -> Procedure
         Intent::Accept => tell(state, free, closing, Notice::KillActive, Stage::Leaving { closing }),
         Intent::Cancel => tell(state, free, closing, Notice::QueryCancel, Stage::Cancelling { closing }),
         Intent::Apply => tell(state, free, closing, Notice::KillActive, apply::Stage::Checking { closing }),
+        Intent::Help => tell(state, free, closing, Notice::Help, Stage::Helped { header: closing.header }),
         Intent::Switch(index) => tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch: Switch { closing, index } }),
     }
 }
@@ -157,7 +166,7 @@ fn release_page(state: &mut Sheets<'_>, free: Returns, copy: u32, next: Stage) -
     };
     let args = invoke.args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Ok(value),
-        Argument::LongPtr(_) | Argument::Block(_) => Err(mismatched()),
+        Argument::LongPtr(_) | Argument::Double(_) | Argument::Block(_) => Err(mismatched()),
     });
     call_after(free, Target::Guest(invoke.target), args.collect::<Result<_, _>>()?, next.into())
 }
@@ -238,7 +247,7 @@ fn apply_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
 /// - 後: SendMessageA か FinishDialog @test(sake::guests sheettabs::the_default_host_matches_windows)
 fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedure {
     let Some((index, page)) = created_before(open_of(state.sheets, closing.hwnd)?, end) else {
-        return finish(state, closing, 1);
+        return finish(closing, 1);
     };
     let closing = Closing { page, ..closing };
     tell(state, Vec::new(), closing, Notice::Applied, Stage::Applied { closing, index })
@@ -253,7 +262,7 @@ fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
     let open = open_of(state.sheets, closing.hwnd)?;
     let Some((index, page)) = created_from(open, from) else {
         let applied = u32::from(open.applied);
-        return finish(state, closing, applied);
+        return finish(closing, applied);
     };
     let closing = Closing { page, ..closing };
     tell(state, Vec::new(), closing, Notice::Reset, Stage::Reset { closing, index })
@@ -263,8 +272,8 @@ fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
 ///
 /// # 契約
 /// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
-fn finish(state: &mut Sheets<'_>, closing: Closing, result: u32) -> Procedure {
-    state.sheets.remove(&closing.hwnd);
+fn finish(closing: Closing, result: u32) -> Procedure {
+    // 開いたシートの覚えは WM_DESTROY で捨てる (閉じる間の非活性の知らせは今のページへ送る)。
     let free = vec![(closing.header, "閉じるシートの PSHNOTIFY")];
     call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, result], Stage::Ended.into())
 }

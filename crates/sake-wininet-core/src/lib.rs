@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod auth;
+pub mod canon;
 pub mod proxy;
 pub mod cookie;
 pub mod crack;
@@ -33,7 +34,7 @@ sake_core::cases! {
         UnmeasuredResponse = "測っていない形の HTTP の返事",
         Redirects = "たどる先のある返事",
         Authentication = "認証を求める返事",
-        AsynchronousSession = "INTERNET_FLAG_ASYNC の送受信",
+        BusyHandle = "非同期の操作を待っているハンドルの別の操作",
         HighCallback = "4 GiB より上の状態の知らせの手続き",
     }
 }

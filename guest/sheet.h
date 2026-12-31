@@ -40,10 +40,13 @@ enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 
 static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
-/* ヘッダーの変種: 呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
+/* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
+static HWND owner;
 static BOOL without_callback, as_array;
 /* ページの旗。resources なら、ひな形は資源の 100 + ページの番号 */
 static DWORD page_flags = 0x89;
+/* 0 でなければ、二番目のページの旗 */
+static DWORD second_flags;
 static BOOL resources;
 static DWORD resource_base = 100;
 #endif
@@ -402,6 +405,13 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     number(now);
     error();
     if (step == 1) {
+#ifdef SHEET_VARIANTS
+        if (owner != NULL) {
+            put("owned by ");
+            put((HWND)GetWindowLongA(sheet, -8) == owner ? "owner" : "other");
+            put(IsWindowEnabled(owner) ? " owner enabled\r\n" : " owner disabled\r\n");
+        }
+#endif
         dump();
 #ifdef WATCH_ERROR
         /* 呼び返しの中で呼んだ関数の後の値 */
@@ -631,7 +641,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         pages[i] = NULL;
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
 #ifdef SHEET_VARIANTS
-        page[i].flags = page_flags;
+        page[i].flags = i == 1 && second_flags != 0 ? second_flags : page_flags;
         if (resources) {
             page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }
@@ -650,7 +660,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
 #endif
     }
 #ifdef SHEET_VARIANTS
-    header = (HEADER){sizeof(HEADER), flags | (without_callback ? 0 : 0x100) | (as_array ? 0x8 : 0), NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start,
+    header = (HEADER){sizeof(HEADER), flags | (without_callback ? 0 : 0x100) | (as_array ? 0x8 : 0), owner, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start,
                       as_array ? (void *)page : (void *)handles, without_callback ? NULL : (void *)sheet_call};
 #else
     header = (HEADER){sizeof(HEADER), flags | 0x100, NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start, handles, (void *)sheet_call};

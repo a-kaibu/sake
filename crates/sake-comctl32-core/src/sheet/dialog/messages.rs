@@ -12,6 +12,18 @@ pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 pub(super) const RT_DIALOG: u32 = 5;
 /// 資源のひな形のページのあるシートで、PSCB_INITIALIZED の前に残る最後のエラー (ERROR_MUI_FILE_NOT_FOUND)。
 pub(super) const RESOURCE_ERROR: WinError = WinError::code::<15106>();
+/// PSH_PROPTITLE。
+pub(super) const PSH_PROPTITLE: u32 = 0x0001;
+/// PSH_HASHELP。
+pub(super) const PSH_HASHELP: u32 = 0x0200;
+/// PSH_NOCONTEXTHELP。
+pub(super) const PSH_NOCONTEXTHELP: u32 = 0x0200_0000;
+/// PSP_HASHELP。
+pub(super) const PSP_HASHELP: u32 = 0x0020;
+/// PSN_HELP。
+pub(super) const PSN_HELP: u32 = 0xFFFF_FF33;
+/// IDHELP。
+pub(super) const IDHELP: u32 = 9;
 /// PSH_PROPSHEETPAGE。
 pub(super) const PSH_PROPSHEETPAGE: u32 = 0x0008;
 /// PSH_NOAPPLYNOW。
@@ -76,6 +88,10 @@ pub(super) const APPLY_ID: u32 = 0x3021;
 pub(super) const SWP_NOSIZE: u32 = 0x0001;
 /// SWP_NOMOVE。
 pub(super) const SWP_NOMOVE: u32 = 0x0002;
+/// WM_ACTIVATE。
+pub(super) const WM_ACTIVATE: u32 = 0x0006;
+/// WM_DESTROY。
+pub(super) const WM_DESTROY: u32 = 0x0002;
 /// BM_SETSTYLE。
 pub(super) const BM_SETSTYLE: u32 = 0x00F4;
 /// WM_ERASEBKGND。

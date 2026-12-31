@@ -97,13 +97,14 @@ impl<S: Store> Files<S> {
                 Body::Device(Device::Ptmx) if !named => self.new_terminal(id)?,
                 Body::Device(Device::Tty) if !named => self.join_controlling(id)?,
                 Body::Device(Device::Terminal(number)) if !named => self.join_terminal(id, number)?,
-                Body::File | Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Target::Node(id),
+                Body::File | Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Target::Node(id),
             }
         };
         self.tree.hold(id);
         let description = self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
         // (`/proc/<番号>/fd` は Linux だけにある)
-        if self.rules.manner == Manner::Linux && !self.tree.is_directory(id)? {
+        // (名前空間の記述子は、引いた名前でなく名前空間を指す)
+        if self.rules.manner == Manner::Linux && !self.tree.is_directory(id)? && !matches!(self.tree.node(id)?.body, Body::Namespace(_)) {
             let reference = match last {
                 Last::Named(name) => Program { node: id, parent, name, gone: false },
                 Last::Program(program) | Last::Opened(program) => program,
@@ -210,6 +211,7 @@ impl<S: Store> Files<S> {
     /// 閉じたソケットの名前の節と、元側を閉じた端末の名前を放す。
     pub(crate) fn discard_released(&mut self) -> Answer<()> {
         self.discard_unplugged()?;
+        self.discard_orphaned()?;
         for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;

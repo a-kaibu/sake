@@ -17,14 +17,13 @@ sake.workspace = true
 sake-comdlg32-core.workspace = true
 sake-uxtheme-core.workspace = true
 sake-winapi.workspace = true
-sake-usp10-core.workspace = true
+sake-usp10-calls.workspace = true
 sake-num.workspace = true
 sake-gdi32.workspace = true
+sake-gdi32-core.workspace = true
 sake-user32.workspace = true
+sake-user32-core.workspace = true
 sake-save.workspace = true
-
-[build-dependencies]
-sake-tablegen.workspace = true
 
 [lints]
 workspace = true

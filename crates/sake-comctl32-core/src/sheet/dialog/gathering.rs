@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::messages::{PSP_DLGINDIRECT, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG};
+use super::messages::{PSH_HASHELP, PSH_NOCONTEXTHELP, PSP_DLGINDIRECT, PSP_HASHELP, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG};
 use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, handles, opening, paging, refused, value, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -28,6 +28,10 @@ pub struct Given {
     pub apply: bool,
     /// PropertySheetW か。
     pub wide: bool,
+    /// hwndParent。持ち主が無ければ 0。
+    pub parent: u32,
+    /// dwFlags。
+    pub options: u32,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -60,6 +64,8 @@ pub struct Place {
     pub block: u32,
     /// 資源のひな形のページがあったか。
     pub resources: bool,
+    /// PSP_HASHELP のページがあるか。
+    pub helped: bool,
 }
 
 /// PSH_PROPSHEETPAGE のシート: ハンドルの並びを置くブロックを取る。
@@ -93,7 +99,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             }
             framed(state, Given { list: block, ..given }, block)
         }
-        Stage::Templated { given, owned } => locate(state, Place { given, owned, block: result, resources: false }, 0),
+        Stage::Templated { given, owned } => locate(state, Place { given, owned, block: result, resources: false, helped: false }, 0),
         Stage::Found { place, index, instance } => {
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
@@ -141,7 +147,7 @@ pub(super) fn framed(state: &mut Sheets<'_>, given: Given, owned: u32) -> Proced
 /// `index` 番目のページのひな形を探す。資源のひな形は FindResource から引き、終われば [`sized`]。
 ///
 /// # 契約
-/// - 拒む: PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK の他の旗
+/// - 拒む: PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK・PSP_HASHELP の他の旗
 /// - 後: FindResource か次のページ @test(sake::guests sheetres::the_default_host_matches_windows)
 fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
     let mut index = index;
@@ -149,9 +155,10 @@ fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
     while index < place.given.pages {
         let all = handles(&mut state.guest, place.given.list, place.given.pages)?;
         let (_, [_, flags, instance, pointer, ..]) = paging::page_at(state, &all, index)?;
-        if flags & !(PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK) != 0 {
+        if flags & !(PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK | PSP_HASHELP) != 0 {
             return Err(refused(Comctl32Case::SheetPageShape));
         }
+        place.helped |= flags & PSP_HASHELP != 0;
         if flags & PSP_DLGINDIRECT == 0 {
             place.resources = true;
             let args = vec![instance, pointer, RT_DIALOG];
@@ -174,8 +181,9 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// # 契約
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
-fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start, apply, wide } = given;
+fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
+    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options } = given;
+    let help = helped || options & PSH_HASHELP != 0;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
     let size = paging::extent(state, block, start)?;
     let mut largest = size;
@@ -185,6 +193,6 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources }: Place
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources };
-    allocate(Vec::new(), template::frame(), opening::Stage::Framed { sheet })
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help };
+    allocate(Vec::new(), template::frame(options & PSH_NOCONTEXTHELP == 0), opening::Stage::Framed { sheet })
 }

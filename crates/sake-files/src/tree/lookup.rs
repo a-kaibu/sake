@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use crate::{Answer, Failure, Identity, Manner, Refusal, Rules};
 use crate::name::{Part, parts, Step};
 
+use super::Origin;
 use super::{NodeId, SEARCH, Tree};
 use super::node::{Body, End, Found, Held, Last, Magic};
 
@@ -36,7 +37,12 @@ impl Tree {
                         None => true,
                     };
                     if named_itself {
-                        self.plain(at)?;
+                        // (`ns` の中は並ぶ名前だけで、無い名前は作れない。在る名前への操作は、ディレクトリの権限が断る)
+                        if self.node(at)?.origin != Origin::NamespaceLinks {
+                            self.plain(at)?;
+                        } else if node.is_none() {
+                            return Err(Refusal::NoEntry.into());
+                        }
                     }
                     (Last::Named(name), node)
                 }
@@ -69,6 +75,10 @@ impl Tree {
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
+                    Body::Magic(Magic::Namespace(namespace)) => {
+                        let node = self.namespace_node(*namespace)?;
+                        return if is_last && !slash { Ok(Found { parent: Tree::ROOT, node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
+                    }
                     Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
                     Body::Magic(Magic::Descriptor(Held::Unnamed(what))) => {
                         return if is_last && !slash { Err(Failure::Unnamed(*what)) } else { Err(Refusal::NotDirectory.into()) };
@@ -85,6 +95,9 @@ impl Tree {
                         if !is_last || slash {
                             return Err(Refusal::NotDirectory.into());
                         }
+                        if let Body::Namespace(_) = self.node(node)?.body {
+                            return Ok(Found { parent: Tree::ROOT, node: Some(node), last: Last::Here, slash });
+                        }
                         let reference = self.opening(description).cloned().ok_or(Failure::Broken("開いたものを引いた名前が無い"))?;
                         return Ok(Found { parent: reference.parent, node: Some(node), last: Last::Opened(reference), slash });
                     }
@@ -96,7 +109,7 @@ impl Tree {
                         at = place;
                         continue;
                     }
-                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => None,
+                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => None,
                 }
             } else {
                 None

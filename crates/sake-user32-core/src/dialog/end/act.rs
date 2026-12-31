@@ -52,6 +52,8 @@ pub enum Act {
     Activate(Hwnd),
     /// 重なりの順の先頭に置く。
     Raise(Hwnd),
+    /// 見えていて更新の領域があれば、WM_PAINT を送る。
+    Flush(Hwnd),
     /// 活性もフォーカスも何も送らずに失わせる。
     Retire(Hwnd),
     /// 値の引数のメッセージを送り、答えを次の [`Act::Follow`] へ渡す。

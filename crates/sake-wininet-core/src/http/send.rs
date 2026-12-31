@@ -3,12 +3,14 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md)。通信は通信の表の上だけで行い、表を変えた後は鈴を鳴らすように頼み ([`NetAsk::Ring`])、
 //! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
 
+mod jobs;
 mod made;
 mod open_url;
 mod reading;
 mod request;
 mod told;
 
+pub use jobs::{Jobs, Turn, Work, Worker, turn};
 pub use made::{ConnectA, ConnectW, Made, OpenRequestA, OpenRequestW};
 pub use told::{Request, Telling, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
 
@@ -38,6 +40,8 @@ pub enum NetAsk {
     Ring,
     /// 通信の表が変わるか、期限 (ナノ秒) まで待つ。
     Wait(Option<u64>),
+    /// 非同期の仕事を足したか取り消した。裏のスレッドを (無ければ作って) 起こす。
+    Wake,
 }
 
 impl Ask for NetAsk {
@@ -50,6 +54,8 @@ pub struct Sending<'a> {
     pub wire: Wire<'a>,
     /// 要求の接続。
     pub exchanges: &'a mut Exchanges,
+    /// 非同期の仕事。
+    pub jobs: &'a mut Jobs,
     /// 通信の表。
     pub line: Line<'a>,
     /// Cookie の保管庫。
@@ -70,6 +76,7 @@ impl Sending<'_> {
         Sending {
             wire: Wire { guest: self.wire.guest.reborrow(), handles: self.wire.handles },
             exchanges: self.exchanges,
+            jobs: self.jobs,
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
             jar: self.jar,
             vault: self.vault,
@@ -208,10 +215,18 @@ impl Operation for CloseHandle {
     /// - 後: ハンドルとそこから作ったハンドルを閉じ、その接続を閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(closing_drops_the_connections) @test(sake::guests wininethandles::the_default_host_matches_windows)
     fn start(mut state: Sending<'_>, (handle,): (Hinternet,)) -> Result<Step<NetAsk, Closed>, Halt> {
         let root = state.wire.handles.closing(handle.0);
+        let gone = state.wire.handles.subtree(root);
+        let cancelled = jobs::cancel(&mut state, &gone);
         let Some(gone) = state.wire.handles.close(root) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
         for handle in gone {
             state.exchanges.drop_flight(&mut state.line, handle);
             state.exchanges.drop_session(&mut state.line, handle);
+        }
+        if cancelled {
+            // 待っていた操作のあるハンドルは、裏のスレッドが閉じたことまで知らせる
+            let mut told = state.wire.handles.take_notices();
+            state.jobs.outbox.append(&mut told);
+            return Ok(Step::Ask(NetAsk::Wake, Closed));
         }
         if state.line.changed { Ok(Step::Ask(NetAsk::Ring, Closed)) } else { Ok(Step::Done(done())) }
     }

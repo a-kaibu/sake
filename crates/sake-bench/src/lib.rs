@@ -10,6 +10,7 @@
 //! | `sites` | 回数とともに増えた確保の場所 (DHAT) |
 //! | [`tally`] | ホストの境界の呼び出しと運んだバイトを数えるホスト |
 //! | [`table`] | 計数の表と、変更前を測った表との照らし合わせ (増えれば落ちる) |
+//! | [`waivers`] | 理由つきで認めた増加の行 |
 //!
 //! 時間ではなく、決まった入力から決まる数 (ゲストの命令・ホストの CPU の命令・確保・翻訳・参照実行器へ
 //! 落ちた理由・ホストの境界・段と kome の操作の回数) で退行を見る。使い方は docs/perf.md。
@@ -23,6 +24,7 @@ mod sites;
 pub mod synth;
 pub mod table;
 pub mod tally;
+pub mod waivers;
 
 #[cfg(test)]
 mod tests;

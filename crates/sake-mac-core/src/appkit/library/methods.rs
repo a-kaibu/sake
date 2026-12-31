@@ -109,33 +109,6 @@ pub enum Application {
     IsRunning,
 }
 
-/// メッセージを送るメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sending {
-    /// `-[NSApplication run]`
-    Run,
-    /// `-[NSApplication terminate:]`
-    Terminate,
-    /// `-[NSApplication finishLaunching]`
-    FinishLaunching,
-    /// `-[NSWindow performClose:]`。閉じてよいかを聞くものがあれば、それを送る。
-    PerformClose,
-    /// `performClose:` の問いの答え。
-    ShouldClose,
-    /// `-[NSButton performClick:]`
-    PerformClick,
-    /// `-[NSMenu performActionForItemAtIndex:]`
-    PerformItem,
-    /// `-[NSNotificationCenter postNotificationName:object:]` の次の配り先。
-    Post,
-    /// イベントの取り出しが、次に送るもの。送るものが無ければ、答えのイベント。
-    Await,
-    /// `-[NSApplication sendEvent:]`
-    SendEvent,
-    /// 走っているパネルが、次に送るもの。送るものが無ければ、`runModal` の答え。
-    Modal,
-}
-
 /// `NSWindow` のメソッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Window {

@@ -170,7 +170,7 @@ fn lines_take_their_course() {
     let strip = [(RED, [1.5, 1.5, 0.0]), (RED, [2.5, 1.5, 0.0]), (RED, [6.5, 1.5, 0.0])];
     assert_eq!([dashed().draw(1, &strip)[6].clone(), dashed().draw(3, &strip)[6].clone()], [".R......", ".RR..R.."]);
     // 太さは丸めて、横切る向きに並べる。
-    for scene in [flat(), Scene::new(1)] {
+    for scene in [Box::new(flat()), Box::new(Scene::new(1))] {
         let mut wide = scene.with(&[Command::LineWidth(2.6)]);
         let picture = wide.draw(1, &ends);
         assert_eq!((picture[5].len(), wide.lit()), (8, 15), "{picture:?}");

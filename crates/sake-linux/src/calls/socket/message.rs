@@ -3,12 +3,12 @@
 use super::*;
 use sake_mem::guest::len64;
 use crate::end::state;
-use sake_files::{Family, Refusal, SocketKind};
+use sake_files::{Carried, Refusal, SocketKind};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Message};
 use crate::calls::files::failure;
 use sake_cpu::alu::low32;
-use super::{Header, total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
+use super::{Header, total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, CONTROL_TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 流れのソケットの送り受けの旗を読む。伝文のソケットと扱わない旗は扱わない使い方。
@@ -63,13 +63,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(got)
     }
 
-    /// 流れのソケットから `pieces` へ受ける。
+    /// 流れのソケットから `pieces` へ受ける。添えて届いた記述子は閉じる (`recv`・`read`)。
     ///
     /// # 契約
     /// - 拒む: つながっていなければ EINVAL、何も無くて待たないなら EAGAIN、写せなければ EFAULT
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<u64, Failure>)]
     pub(super) fn receive_stream(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<u64, Failure> {
+        let (got, carried) = self.receive_stream_carrying(fd, pieces, message)?;
+        self.disk.files.release(carried).map_err(failure)?;
+        Ok(got)
+    }
+
+    /// 流れのソケットから `pieces` へ受け、添えて届いた記述子も受け取る。
+    fn receive_stream_carrying(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<(u64, Carried), Failure> {
         if self.disk.files.socket_piece(fd).is_none() {
             return Err(Errno::Invalid.into());
         }
@@ -77,14 +84,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if asked == 0 {
             // (何も受けない呼び出しも、内容が無ければ待つ)
             return match self.disk.files.look(fd, &mut [0]) {
-                Ok(_) => Ok(0),
+                Ok(_) => Ok((0, Carried::default())),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => Err(Errno::Again.into()),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(fd, 0)?),
                 Err(other) => Err(failure(other)),
             };
         }
         if !message.peek {
-            return self.read_pipe(fd, pieces, message.nonblocking);
+            return self.read_pipe_carrying(fd, pieces, message.nonblocking);
+        }
+        // (覗くと記述子が複製される使い方は扱わない)
+        if self.disk.files.carries(fd) {
+            return Err(Failure::Unsupported(Case::SocketOperation));
         }
         let mut data = room(asked)?;
         let count = match self.disk.files.peek(fd, &mut data) {
@@ -93,7 +104,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             other => other.map_err(failure)?,
         };
         self.scatter(data.get(..count).ok_or_else(|| state("見た長さ"))?, pieces)?;
-        Ok(len64(count))
+        Ok((len64(count), Carried::default()))
     }
 
     /// `data` を `pieces` の順に写す。
@@ -139,30 +150,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(Header { name, name_length, pieces, control, control_length })
     }
 
-    /// `header` の補助の内容を確かめる。相手に見える違いの無いものだけを受け付ける。
-    ///
-    /// # 契約
-    /// - 拒む: 読めなければ EFAULT、長すぎれば ENOBUFS、合わなければ EINVAL、自分のものでない資格なら EPERM、
-    ///   AF_UNIX の外の補助の内容と、記述子を渡すのと、特権で他の資格を名乗るのは扱わない使い方
-    /// - 後: 確かめた @test(processes_behave_like_linux)
-    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, i32, &Header) -> Result<(), Failure>)]
-    fn check_ancillary(&mut self, fd: i32, header: &Header) -> Result<(), Failure> {
-        if self.disk.files.socket_facts(fd).map_err(failure)?.family != Family::Local {
-            return Err(Failure::Unsupported(Case::SocketOperation));
-        }
-        let mut bytes = vec![0; socket::control_length(header.control_length)?];
-        if self.memory.copy_in(header.control, &mut bytes)? < bytes.len() {
-            return Err(Errno::BadAddress.into());
-        }
-        let identity = self.identity();
-        let sender = socket::Sender { process: identity.process, user: identity.user, group: identity.group };
-        match socket::ancillary(&bytes, self.abi.word(), sender)? {
-            socket::Ancillary::Nothing => Ok(()),
-            socket::Ancillary::Descriptors | socket::Ancillary::Impersonation => Err(Failure::Unsupported(Case::SocketOperation)),
-        }
-    }
-
     /// sendmsg(2)。
     ///
     /// # 契約
@@ -173,10 +160,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn send_message(&mut self, fd: i32, at: Address, flags: u32) -> Result<u64, Failure> {
         let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
         let header = self.header(fd, at)?;
-        if header.control_length != 0 {
-            self.check_ancillary(fd, &header)?;
-        }
+        let carried = if header.control_length == 0 { Vec::new() } else { self.check_ancillary(fd, &header)? };
         let address = if header.name_length == 0 { None } else { Some(self.address(header.name, header.name_length.min(STORAGE_LENGTH))?) };
+        if !carried.is_empty() {
+            return self.send_carrying(fd, &header, address.is_some(), (self.stream_message(fd, flags)?, &carried));
+        }
         if self.internet_stream(fd) {
             let message = internet_message(flags)?;
             return self.send_internet(fd, &header.pieces, message);
@@ -223,7 +211,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(sent)
     }
 
-    /// recvmsg(2): 送り手の名前、補助の内容の長さ (何も添えないので 0)、旗を `msghdr` に書く。
+    /// recvmsg(2): 送り手の名前、届いた記述子の補助の内容とその長さ、旗を `msghdr` に書く。
     ///
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、ソケットでなければ ENOTSOCK、[`Service::header`] と受けの理由、書けなければ EFAULT
@@ -234,6 +222,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let header = self.header(fd, at)?;
         let internet = self.internet_stream(fd);
         let socket::Receiving { flags, returned } = socket::receiving(flags);
+        let mut carried = Carried::default();
         let (got, from, truncated) = match kind {
             // (TCP は送り手の番地を答えない)
             SocketKind::Stream if internet => (self.receive_internet(fd, &header.pieces, internet_message(flags)?)?, Vec::new(), false),
@@ -244,7 +233,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             SocketKind::Stream | SocketKind::Packet => {
                 let message = self.stream_message(fd, flags)?;
-                let got = self.receive_stream(fd, &header.pieces, message)?;
+                let (got, arrived) = self.receive_stream_carrying(fd, &header.pieces, message)?;
+                carried = arrived;
                 let name = if header.name == 0 || got == 0 { Vec::new() } else { self.disk.files.peer_name(fd).map_err(failure)? };
                 let from = if name.is_empty() { name } else { local_address(&name)? };
                 (got, from, false)
@@ -259,9 +249,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.write_address(&from, header.name, size)?;
             }
         }
-        let empty = vec![0; self.abi.word()];
-        let told = if truncated { TRUNCATED } else { 0 } | returned;
-        for (field, bytes) in [(CONTROL_LENGTH_FIELD, empty.as_slice()), (FLAGS_FIELD, told.to_le_bytes().as_slice())] {
+        let (control_length, cut) = self.hand_over(&header, carried, returned != 0)?;
+        let written: Vec<u8> = control_length.to_le_bytes().into_iter().take(self.abi.word()).collect();
+        let told = if truncated { TRUNCATED } else { 0 } | if cut { CONTROL_TRUNCATED } else { 0 } | returned;
+        for (field, bytes) in [(CONTROL_LENGTH_FIELD, written.as_slice()), (FLAGS_FIELD, told.to_le_bytes().as_slice())] {
             if self.memory.copy_out(at.wrapping_add(word.saturating_mul(field)), bytes)? < bytes.len() {
                 return Err(Errno::BadAddress.into());
             }

@@ -136,24 +136,6 @@ pub fn advanced(align: u32, start: Point<i64>, end: Size<i64>, current: Point<i3
     Some(Point { x: i32::try_from(x).ok()?, y: i32::try_from(start.y.wrapping_add(end.height)).ok()? })
 }
 
-/// 論理の (0, 0) と (1, 1) が移る装置の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Mapped {
-    /// (0, 0) の移る位置。
-    pub from: Point<i64>,
-    /// (1, 1) の移る位置。
-    pub to: Point<i64>,
-}
-
-/// 論理の (0, 0) と (1, 1) が移る装置の位置が、ずらすだけの写像なら、そのずれ。
-///
-/// # 契約
-/// - 後: 拡大があれば `None`、他は原点の移る位置 @test(only_a_translation_has_an_offset)
-#[must_use]
-pub fn unit_offset(Mapped { from, to }: Mapped) -> Option<Point<i64>> {
-    (to.x.wrapping_sub(from.x) == 1 && to.y.wrapping_sub(from.y) == 1).then_some(from)
-}
-
 /// 矩形を `by` だけずらす。
 ///
 /// # 契約

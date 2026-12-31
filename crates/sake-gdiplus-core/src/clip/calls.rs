@@ -46,6 +46,9 @@ fn reclip(graphics: &mut BTreeMap<u32, Graphics>, handle: u32, change: impl FnOn
 fn set_rect(state: State<'_>, graphics: GpGraphics, rect: [Real; 4], mode: EnumNumber) -> Result<Answer, Halt> {
     let Some(how) = Combine::of(mode.0) else { return Ok(answer(Status::InvalidParameter)) };
     reclip(state.graphics, graphics.0, |settings| {
+        if settings.shifted() {
+            return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+        }
         let Some(block) = placed(rect, &settings.placing(), settings.page.dots()) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into())) };
         Ok(settings.clip.combined(&Area::of(block), how))
     })
@@ -85,6 +88,9 @@ pub fn reset_clip(state: State<'_>, (graphics,): (GpGraphics,)) -> Result<Answer
 /// - 後: 描く先が NULL なら InvalidParameter、他は変換と長さの単位で画素にした量だけ切り抜きをずらして Ok。限りの無い切り抜きは変わらない @test(sake_gdiplus_core::clip::calls::tests::a_clip_is_set_moved_and_told)
 pub fn translate_clip(state: State<'_>, (graphics, x, y): (GpGraphics, Real, Real)) -> Result<Answer, Halt> {
     reclip(state.graphics, graphics.0, |settings| {
+        if settings.shifted() {
+            return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+        }
         let world = settings.placing();
         let [_, m12, m21, ..] = world.elements();
         if !(m12.equals(Real::ZERO) && m21.equals(Real::ZERO)) {
@@ -108,6 +114,9 @@ pub fn get_clip_bounds(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) 
         Ok(found) => found.settings(),
         Err(status) => return Ok(answer(status)),
     };
+    if settings.shifted() {
+        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+    }
     let Some(bounds) = bounds_of(settings.clip.bounds(), &settings.placing(), settings.page.dots()) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into())) };
     state.guest.write(out, bounds.map(|value| value.bits().to_le_bytes()).as_flattened())?;
     Ok(answer(Status::Ok))

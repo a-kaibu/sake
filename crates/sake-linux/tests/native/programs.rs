@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use sake_harness::Scratch;
 use sake_testkit::linux;
-use crate::{Placed, place, compile};
+use crate::{Placed, compile, place, shuffled};
 use crate::real::{Finish, Tried};
 
 #[test]
@@ -24,7 +24,7 @@ fn cat_copies_like_linux() {
 #[test]
 fn sort_orders_like_linux() {
     let sort = place(linux::SORT).unwrap();
-    let lines = (0..20_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n") + "\n";
+    let lines = shuffled(20_000) + "\n";
     let mut wanted: Vec<&str> = lines.lines().collect();
     wanted.sort_unstable();
     assert_eq!(sort.compare(&[], lines.as_bytes()).unwrap().out, wanted.join("\n") + "\n");
@@ -82,7 +82,7 @@ fn transfers_fail_and_stop_where_linux_does() {
 #[test]
 fn a_command_on_a_real_runtime_runs_like_linux() {
     let command = compile("runtime").unwrap();
-    let lines = (0..2_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n");
+    let lines = shuffled(2_000);
     let seen = command.compare(&["one", "", "とても長い引数"], lines.as_bytes()).unwrap();
     assert_eq!((seen.end, seen.out.ends_with("捕まえた true\n")), (Finish::Exited(7), true), "{}", seen.out);
     assert_eq!(command.compare(&[], b"b\n\na").unwrap().end, Finish::Exited(7));
@@ -127,5 +127,14 @@ fn select_waits_like_linux() {
     let guest = place(linux::CAUGHT).unwrap();
     for scene in ["selected", "selected_signals"] {
         guest.compare(&[scene], &[]).unwrap();
+    }
+}
+
+#[test]
+fn namespaces_look_like_linux() {
+    let process = place(linux::PROCESS).unwrap();
+    // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
+    if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
+        process.compare(&["namespaces"], &[]).unwrap();
     }
 }

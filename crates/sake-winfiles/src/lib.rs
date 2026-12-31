@@ -13,11 +13,14 @@ pub mod marking;
 pub mod path;
 pub mod opening;
 pub mod pipes;
+pub mod protection;
 pub mod relocating;
+pub mod rework;
 pub mod searching;
 pub mod searchpath;
 pub mod securing;
 pub mod seek;
+pub mod spelled;
 pub mod stamps;
 pub mod tempnaming;
 #[cfg(test)]

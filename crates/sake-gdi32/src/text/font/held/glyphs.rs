@@ -15,7 +15,7 @@ use crate::Gdi;
 use sake_gdi32_core::scaling::{Rows, Span};
 use sake_gdi32_core::glyphform::{self, Form, LineBox, Shade};
 use sake_gdi32_core::glyphoutline;
-use crate::text::shaping::machine_kerns;
+use sake_gdi32_core::shaping::machine_kerns;
 use crate::text::{TextDc, system, sysfont_of};
 
 #[cfg(test)]

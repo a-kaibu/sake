@@ -28,9 +28,7 @@ impl<D: DllState> Carry<D> for ReadWhole {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Result<Vec<u8>, Unread>, N>, End> {
         let why = match read_whole(ctx, &self.path, self.writers)? {
             Ok(Started::Reading(io, file)) => {
-                let thread = ctx.thread();
-                let entry = ctx.parts().1.threads.get_mut(&thread).ok_or(state("ファイルを読むスレッドの状態が無い"))?;
-                entry.reading = Some(Reading { resume: keep.resume(), read: None });
+                parked(ctx, keep.resume())?;
                 return Ok(Carried::Later(Reply::Block(Pending::Whole { io, file, reader: Whole::Step, answer: None })));
             }
             Ok(Started::Missing) => Unread::Missing,
@@ -54,6 +52,19 @@ pub(in crate::win) fn settled(win: &mut Windows, env: &mut Env<'_>, thread: Thre
     let expected = win.core.files.length(file).ok_or(state("読んでいるファイルが表に無い"))?;
     let read = whole_bytes(outcome, expected, data)?.map(<[u8]>::to_vec).ok_or(Unread::Changed);
     win.core.files.finish_reading(file, expected, env.host);
+    arrived(win, thread, read)
+}
+
+/// 呼んだスレッドの続き `resume` を、ファイルを待つ間覚える。
+pub(super) fn parked<D: DllState>(ctx: &mut Ctx<'_, '_, D>, resume: Resume) -> Result<(), End> {
+    let thread = ctx.thread();
+    let entry = ctx.parts().1.threads.get_mut(&thread).ok_or(state("ファイルを待つスレッドの状態が無い"))?;
+    entry.reading = Some(Reading { resume, read: None });
+    Ok(())
+}
+
+/// スレッド `thread` の待つ中身か、読めない訳 `read` を覚える。関数の答えは、待ちが解けてから続きが決める。
+pub(super) fn arrived(win: &mut Windows, thread: ThreadId, read: Result<Vec<u8>, Unread>) -> Result<Answered, End> {
     let reading = win.core.threads.get_mut(&thread).and_then(|entry| entry.reading.as_mut()).ok_or(state("読み込みの続きを持たないスレッド"))?;
     reading.read = Some(read);
     Ok(Answered { value: 0, error: WinError::SUCCESS })

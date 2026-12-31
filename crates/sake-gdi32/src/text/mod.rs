@@ -8,7 +8,6 @@
 pub mod font;
 pub use sake_font::{design, sysface, ttf};
 pub use sake_font::bytecode::Ppem;
-use sake_font::{cleartype, strike};
 pub mod fontfile;
 pub(crate) mod draw;
 pub(crate) use sake_gdi32_core::typeface::truetype;
@@ -22,7 +21,6 @@ pub(crate) use sake_gdi32_core::typeface::sansserif;
 pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
-pub mod shaping;
 pub mod leading;
 use crate::cases::Gdi32Case;
 use crate::{Gdi, mapping::Mapped as _};
@@ -37,7 +35,6 @@ pub mod measured;
 pub(super) use sake_gdi32_core::typeface::metrics;
 pub mod smooth;
 
-use self::rasters::raster_of;
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 
@@ -98,9 +95,4 @@ pub(super) fn sysfont_of(gdi: &Gdi, dc: TextDc) -> Option<(system::SystemFace, &
 ///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End {
     sake::win::step::ended(api, sake_gdi32_core::lettering::system_halt(error))
-}
-
-/// 既定のフォントが選ばれているか。
-fn default_font(gdi: &Gdi, api: &'static str, dc: TextDc) -> Result<(), End> {
-    fonted::default_font(gdi, dc.handle()).map_err(|halt| sake::win::step::ended(api, halt))
 }

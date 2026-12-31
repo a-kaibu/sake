@@ -1,6 +1,8 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
-use super::{Path, admits, ellipse_points};
+use super::{CLOSE, KIND, Path, START, admits, ellipse_points};
+use crate::Point;
+use crate::status::Status;
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -89,5 +91,97 @@ proptest! {
     fn an_ellipse_starts_and_ends_at_the_right_middle(x in -100i32..100, y in -100i32..100, width in 0i32..100, height in 0i32..100) {
         let points = ellipse_points([x, y, width, height].map(Real::from_int));
         prop_assert_eq!(points.first(), points.last());
+    }
+}
+
+fn points(at: &[(i32, i32)]) -> Vec<Point> {
+    at.iter().map(|&(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }).collect()
+}
+
+fn started(path: &Path) -> usize {
+    path.nodes.iter().filter(|node| node.kind & KIND == START).count()
+}
+
+proptest! {
+    #[test]
+    fn a_started_figure_begins_anew(at in proptest::collection::vec((-9i32..9, -9i32..9), 1..5)) {
+        let mut path = Path::new(0);
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        path.start_figure();
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        prop_assert_eq!(started(&path), 2);
+    }
+
+    #[test]
+    fn a_closed_path_starts_the_next_figure(at in proptest::collection::vec((-9i32..9, -9i32..9), 1..5)) {
+        let mut path = Path::new(0);
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        path.close_figure();
+        prop_assert!(path.is_closed());
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        prop_assert_eq!(path.nodes.len(), at.len().wrapping_mul(2));
+        prop_assert_eq!(started(&path), 2);
+    }
+
+    #[test]
+    fn closing_all_closes_every_figure(figures in 1usize..4, at in proptest::collection::vec((-9i32..9, -9i32..9), 2..5)) {
+        let mut path = Path::new(0);
+        for _ in 0..figures {
+            path.start_figure();
+            prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        }
+        path.close_figures();
+        prop_assert_eq!(path.nodes.iter().filter(|node| node.kind & CLOSE != 0).count(), figures);
+    }
+
+    #[test]
+    fn lines_keep_their_points(at in proptest::collection::vec((-9i32..9, -9i32..9), 0..6)) {
+        let mut path = Path::new(0);
+        let status = path.add_lines(&points(&at));
+        prop_assert_eq!(status == Status::Ok, !at.is_empty());
+        prop_assert_eq!(path.points(), points(&at));
+    }
+
+    #[test]
+    fn beziers_come_in_threes(at in proptest::collection::vec((-9i32..9, -9i32..9), 0..11)) {
+        let mut path = Path::new(0);
+        let status = path.add_beziers(&points(&at));
+        prop_assert_eq!(status == Status::Ok, at.len() >= 4 && at.len().checked_rem(3) == Some(1));
+        prop_assert_eq!(path.nodes.len(), if status == Status::Ok { at.len() } else { 0 });
+    }
+}
+
+fn arc(at: (i32, i32, i32, i32), start: i32, sweep: i32) -> super::arc::Arc {
+    let (x, y, width, height) = at;
+    super::arc::Arc { rect: [x, y, width, height].map(Real::from_int), start: Real::from_int(start), sweep: Real::from_int(sweep) }
+}
+
+proptest! {
+    #[test]
+    fn a_full_turn_closes_the_arc(start in -720i32..720, sweep in -720i32..720) {
+        prop_assert_eq!(arc((0, 0, 10, 10), start, sweep).closes(), sweep.unsigned_abs() >= 360);
+    }
+
+    #[test]
+    fn an_arc_has_whole_beziers(width in -3i32..40, height in -3i32..40, start in -720i32..720, sweep in -720i32..720) {
+        let points = arc((0, 0, width, height), start, sweep).points();
+        prop_assert_eq!(points.is_some(), width > 0 && height > 0);
+        let count = points.map_or(0, |points| points.len());
+        prop_assert!(count == 0 || (count.checked_rem(3) == Some(1) && count <= 13));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_pie_starts_at_the_center(width in 0i32..40, height in 1i32..40, start in -720i32..720, sweep in -359i32..360) {
+        let mut pie = Path::new(0);
+        let status = if width > 0 { Status::Ok } else { Status::InvalidParameter };
+        prop_assert_eq!(pie.add_pie(&arc((0, 0, width, height), start, sweep)), status);
+        let center = Point { x: Real::from_int(width) * Real::HALF, y: Real::from_int(height) * Real::HALF };
+        prop_assert_eq!(pie.nodes.first().map(|node| node.at), Some(center));
+        prop_assert!(pie.is_closed());
+        let mut bare = Path::new(0);
+        prop_assert_eq!(bare.add_arc(&arc((0, 0, width, height), start, sweep)), status);
+        prop_assert_eq!(bare.is_closed(), false);
     }
 }

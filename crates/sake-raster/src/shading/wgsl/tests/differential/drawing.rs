@@ -23,13 +23,13 @@ const SHADERS: usize = 6;
 fn vertex() -> Recipe {
     let all = [true; 4];
     let copied = |at| Step::One(Unary::Move, to(Place::Output(at), all), register(Place::Input(at), [0, 1, 2, 3]));
-    Recipe { outputs: 2, position: Some(0), ..recipe(Stage::Vertex, vec![copied(0), copied(1), Step::Return]) }
+    Recipe { outputs: 2, declared: 3, position: Some(0), ..recipe(Stage::Vertex, vec![copied(0), copied(1), Step::Return]) }
 }
 
 /// 何も読まないシェーダー。
 fn recipe(stage: Stage, steps: Vec<Step>) -> Recipe {
     Recipe {
-        stage, steps, temps: 2, arrays: Vec::new(), inputs: 3, outputs: 1, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None,
+        stage, steps, temps: 2, arrays: Vec::new(), inputs: 3, outputs: 1, declared: 1, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None,
         table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     }
 }
@@ -103,12 +103,18 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
     let bounds = pick(runner, prop_oneof![Just([0..width, 0..height]), Just([left.min(width)..right.min(width), top.min(height)..bottom.min(height)])]);
     let (corner_x, corner_y) = pick(runner, (-4i8..4, -4i8..4));
     let depth_range = pick(runner, prop_oneof![Just([0.0f32, 1.0]), Just([0.25, 0.75]), Just([1.0, 0.0])]);
-    let merge = pick(runner, merges());
+    let mut merge = pick(runner, merges());
+    // 浮動小数の描く先へ混ぜる描画は GPU に渡さない。
+    if pixels.real().is_some() {
+        merge.mixes = None;
+    }
     let draw = Draw {
         vertex: Program::new(Rc::new(vertex()), Vec::new()),
         pixel: Program::new(Rc::clone(&code), Vec::new()),
         textures,
         samplers,
+        vertex_textures: Vec::new(),
+        vertex_samplers: Vec::new(),
         elements: vec![
             Element { register: 0, stream: 0, offset: 0, field: Field::Singles(4) },
             Element { register: 1, stream: 0, offset: 16, field: Field::Singles(4) },
@@ -120,7 +126,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         cull,
         counter,
         clips,
-        color: Some(Coloring { surface, pixels, merge }),
+        colors: vec![Coloring { register: 0, plane: 0, surface, pixels, merge }],
         deep,
         numbering: crate::shading::paint::Numbering::default(),
     };
@@ -138,13 +144,13 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
     };
     let (color_before, deep_before) = (packed(&color), spread(&deep));
     let work = draw.work().unwrap();
-    draw.paint(&mut Painter::default(), &mut color, &mut deep);
+    draw.paint(&mut Painter::default(), core::slice::from_mut(&mut color), &mut deep);
     let textured = draw.textures.first().map(|(_, texture)| Bindings::new(&[Viewed { slot: 0, texture, bytes: &from.bytes }], &[(0, from.sampler)]));
     let textured = textured.map_or_else(String::new, |bound| format!(",\"texels\":{:?},\"tables\":{:?}", bound.texels, bound.tables));
     let floats = matches!(pixels, Pixels::Singles | Pixels::Single);
     let mut want = packed(&color);
     want.extend(spread(&deep));
-    let steps = format!("{shader} {pixels:?} {width}x{height} {:?}", draw.color.as_ref().map(|color| &color.merge));
+    let steps = format!("{shader} {pixels:?} {width}x{height} {:?}", draw.colors.first().map(|color| &color.merge));
     format!(
         "{{\"code\":{:?},\"steps\":{steps:?},\"frame\":{:?},\"groups\":{},\"color\":{color_before:?},\"deep\":{deep_before:?},\"floats\":{floats},\"want\":{want:?}{textured}}}",
         module(&code), work.frame, work.groups

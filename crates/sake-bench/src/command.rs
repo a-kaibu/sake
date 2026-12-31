@@ -1,7 +1,7 @@
 //! `sake-bench` のコマンド。実行ファイル (src/main.rs) が引数を [`main`] へ渡す。
 //!
 //! ```text
-//! sake-bench [--table <表のディレクトリ> [--update | --allow-increase] [--summary <Markdown の出力>]] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
+//! sake-bench [--table <表のディレクトリ> [--update | --allow-increase] [--waivers <理由つきの行のファイル>]... [--summary <Markdown の出力>]] [--only <シナリオ>] [--no-instructions] [--contracts <JSON の行の出力>]
 //! sake-bench --run-one <シナリオ>
 //! ```
 //!
@@ -24,6 +24,7 @@ use std::process::{Command, ExitCode};
 use crate::codegen::{self, FIXTURES, Fixture};
 use crate::contracts::evaluate;
 use crate::scenarios::{SCENARIOS, Scenario, find, measure, plain_run};
+use crate::waivers;
 use std::collections::BTreeSet;
 
 use crate::report::broken;
@@ -44,6 +45,7 @@ const USAGE: u8 = 2;
 struct Args {
     update: bool,
     allow_increase: bool,
+    waivers: Vec<PathBuf>,
     table: Option<PathBuf>,
     summary: Option<PathBuf>,
     only: Option<String>,
@@ -61,6 +63,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
         match arg.as_str() {
             "--update" => parsed.update = true,
             "--allow-increase" => parsed.allow_increase = true,
+            "--waivers" => parsed.waivers.push(PathBuf::from(value("--waivers")?)),
             "--summary" => parsed.summary = Some(PathBuf::from(value("--summary")?)),
             "--no-instructions" => parsed.instructions = false,
             "--table" => parsed.table = Some(PathBuf::from(value("--table")?)),
@@ -70,7 +73,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
             other => return Err(format!("知らない引数: {other}")),
         }
     }
-    if parsed.table.is_none() && (parsed.update || parsed.allow_increase || parsed.summary.is_some()) {
+    if parsed.table.is_none() && (parsed.update || parsed.allow_increase || parsed.summary.is_some() || !parsed.waivers.is_empty()) {
         return Err("--update・--allow-increase・--summary は --table <表のディレクトリ> と使う".to_owned());
     }
     if parsed.update && parsed.allow_increase {
@@ -163,7 +166,12 @@ fn execute(args: &Args) -> Result<u8, String> {
         before.retain(|(_, name), _| name != INSTRUCTIONS);
     }
     let increase = if args.allow_increase { Increase::Allowed } else { Increase::Refused };
-    let mut comparison = compare(&before, &measured, args.only.as_deref(), increase);
+    let mut waived = Table::new();
+    for file in &args.waivers {
+        let text = std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
+        waivers::read(&file.display().to_string(), &text, &mut waived)?;
+    }
+    let mut comparison = compare(&before, &measured, &waived, args.only.as_deref(), increase);
     for (fixture, text) in &listings {
         let file = listings_dir.join(format!("{}.txt", fixture.name));
         match std::fs::read_to_string(&file) {
@@ -185,7 +193,7 @@ fn execute(args: &Args) -> Result<u8, String> {
         println!("sake-bench: {} のシナリオと {} の命令の列で、変更前より増えた数は無い (報告 {} 件)", scenarios.len(), fixtures.len(), comparison.notes.len());
         Ok(0)
     } else {
-        eprintln!("sake-bench: 性能の数のゲートに落ちた (変更前より増えた。認めるなら PR にラベル perf-increase):");
+        eprintln!("sake-bench: 性能の数のゲートに落ちた (変更前より増えた。認めるなら docs/perf-waivers に理由つきの行を足すか、PR にラベル perf-increase):");
         for failure in &comparison.failures {
             eprintln!("  {failure}");
         }
@@ -196,6 +204,17 @@ fn execute(args: &Args) -> Result<u8, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_waiver_file_in_the_repository_reads() {
+        // 読めない行は main の bench で初めて落ちるので、PR の試験で先に読む。
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/perf-waivers");
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            waivers::read(&path.display().to_string(), &text, &mut Table::new()).unwrap();
+        }
+    }
 
     #[test]
     fn counts_follow_the_order_of_names() {

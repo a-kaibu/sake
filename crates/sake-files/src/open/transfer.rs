@@ -18,7 +18,7 @@ impl<S: Store> Files<S> {
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
-            Body::Device(_) | Body::Fifo | Body::Socket => Err(Refusal::Invalid.into()),
+            Body::Device(_) | Body::Fifo | Body::Socket | Body::Namespace(_) => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
             Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
@@ -67,10 +67,11 @@ impl<S: Store> Files<S> {
             Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
-            Target::Socket(id) if self.table.paired(fd).is_some() => {
-                let taken = self.table.pairs_mut().take(id, out)?;
-                self.table.drained(id, taken);
-                Ok(taken)
+            Target::Socket(_) if self.table.paired(fd).is_some() => {
+                // (添えて届いた開いたものは、`read` では受け取れずに閉じる)
+                let (count, carried) = self.read_carrying(fd, out)?;
+                self.release(carried)?;
+                Ok(count)
             }
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),

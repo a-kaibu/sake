@@ -26,22 +26,19 @@ pub(super) const FLAGS: u32 = 0x440;
 /// - 後: 空でなく、制御文字 (0x00 から 0x1F と 0x7F) も `&` も含まなければ真 @test(sake::guests drawtext::the_default_host_matches_windows) @kani(user_measured_text_plain)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> bool)]
-fn plain(text: &[u8]) -> bool {
+pub(super) fn plain(text: &[u8]) -> bool {
     !text.is_empty() && text.iter().all(|byte| !byte.is_ascii_control() && *byte != b'&')
 }
 
 /// 旗 [`FLAGS`] の DrawTextA。
 ///
 /// # 契約
-/// - 拒む: [`plain`] でない文字 (Windows で測っていない)、[`read`] と [`needs::text_extent`] の拒むもの、読めないか書けない長方形
+/// - 拒む: [`read`] と [`needs::text_extent`] の拒むもの、読めないか書けない長方形
 /// - 後: 長方形を [`wrapped`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 長方形を書いた後で最後のエラーを書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let bytes = read(ctx, text, count)?;
-    if !plain(&bytes) {
-        return Err(unsupported(API, User32Case::UnmeasuredDrawTextFlags));
-    }
     let at = ctx.at();
     let Ok([left, top, _, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
     let size = needs::text_extent(ctx, API, dc, &bytes)?;

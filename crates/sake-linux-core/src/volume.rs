@@ -28,6 +28,8 @@ pub enum Mount {
     Sockets,
     /// 名前の無い節 (anon_inodefs)。
     Anonymous,
+    /// 名前空間の節 (nsfs)。
+    Namespaces,
 }
 
 impl Mount {
@@ -39,6 +41,7 @@ impl Mount {
             Mount::Pipes => 0x5049_5045,
             Mount::Sockets => 0x534F_434B,
             Mount::Anonymous => 0x0904_1934,
+            Mount::Namespaces => 0x6E73_6673,
         }
     }
 
@@ -53,6 +56,7 @@ impl Mount {
             Mount::Pipes => 14,
             Mount::Sockets => 9,
             Mount::Anonymous => 15,
+            Mount::Namespaces => 4,
         }
     }
 
@@ -60,7 +64,7 @@ impl Mount {
     const fn flags(self) -> u64 {
         match self {
             Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared => VALID | RELATIME,
-            Mount::Pipes | Mount::Sockets | Mount::Anonymous => VALID,
+            Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => VALID,
         }
     }
 }
@@ -208,7 +212,7 @@ pub fn mount_info(room: Room) -> Vec<u8> {
         let parent = match mount {
             Mount::Root => 1,
             Mount::Shared => FIRST_MOUNT.saturating_add(2),
-            Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous => FIRST_MOUNT,
+            Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => FIRST_MOUNT,
         };
         format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
     };

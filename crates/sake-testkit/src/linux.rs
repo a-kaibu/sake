@@ -94,3 +94,31 @@ pub mod arm64 {
     /// [`super::CALLS`] と同じもの (システムコールの番号と引数は Arm64 のもの)。
     pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-calls.elf"));
 }
+
+/// x86-64 の Linux のゲスト。i386 のものと同じ元の、x86-64 の実行ファイル。
+pub mod x64 {
+    /// [`super::ECHO`] の x86-64 の実行ファイル。
+    pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-echo.elf"));
+    /// [`super::CAT`] の x86-64 の実行ファイル。
+    pub const CAT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-cat.elf"));
+    /// [`super::SORT`] の x86-64 の実行ファイル。
+    pub const SORT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-sort.elf"));
+    /// [`super::STACK`] の x86-64 の実行ファイル。
+    pub const STACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-stack.elf"));
+    /// [`super::FAULT`] の x86-64 の実行ファイル。
+    pub const FAULT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-fault.elf"));
+    /// [`super::TRANSFER`] の x86-64 の実行ファイル。
+    pub const TRANSFER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-transfer.elf"));
+    /// [`super::MEMORY`] の x86-64 の実行ファイル。
+    pub const MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-memory.elf"));
+    /// [`super::MEMORY_UNMARKED`] の x86-64 の実行ファイル。
+    pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-memory-unmarked.elf"));
+    /// [`super::STARTUP`] の x86-64 の実行ファイル。
+    pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-startup.elf"));
+    /// [`super::RUNTIME`] の x86-64 の実行ファイル。
+    pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-runtime.elf"));
+    /// [`super::CALLS`] の x86-64 の実行ファイル。
+    pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-calls.elf"));
+    /// シグナルを関数で受ける x86-64 の場面を動かす (guest/linux/caught64.c)。
+    pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-caught.elf"));
+}

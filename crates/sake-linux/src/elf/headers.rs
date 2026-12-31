@@ -3,7 +3,7 @@
 use kome::AddrWidth;
 
 use crate::abi::Abi;
-use super::{CLASS_32, CLASS_64, DATA_LITTLE, EM_386, EM_AARCH64};
+use super::{CLASS_32, CLASS_64, DATA_LITTLE, EM_386, EM_AARCH64, EM_X86_64};
 
 /// `bytes` の `at` から 16 ビット。
 pub(super) fn half(bytes: &[u8], at: usize) -> Option<u16> {
@@ -90,12 +90,13 @@ pub(super) fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Optio
 /// `abi` の、ELF のクラスと CPU の番号。
 ///
 /// # 契約
-/// - 後: i386 は 32 ビットの 3、Arm64 は 64 ビットの 183 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
-#[flux_rs::spec(fn(Abi) -> (u8{v: v == 1 || v == 2}, u16{v: v == 3 || v == 183}))]
+/// - 後: i386 は 32 ビットの 3、Arm64 は 64 ビットの 183、x86-64 は 64 ビットの 62 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+#[flux_rs::spec(fn(Abi) -> (u8{v: v == 1 || v == 2}, u16{v: v == 3 || v == 62 || v == 183}))]
 pub(super) const fn identity(abi: Abi) -> (u8, u16) {
     match abi {
         Abi::I386 => (CLASS_32, EM_386),
         Abi::Arm64 => (CLASS_64, EM_AARCH64),
+        Abi::X64 => (CLASS_64, EM_X86_64),
     }
 }
 
@@ -109,7 +110,7 @@ pub fn machine(exe: &[u8]) -> Option<Abi> {
     if exe.get(..4) != Some(b"\x7FELF") || exe.get(5) != Some(&DATA_LITTLE) {
         return None;
     }
-    [Abi::I386, Abi::Arm64].into_iter().find(|abi| {
+    [Abi::I386, Abi::Arm64, Abi::X64].into_iter().find(|abi| {
         let (class, number) = identity(*abi);
         exe.get(4) == Some(&class) && half(exe, 18) == Some(number)
     })

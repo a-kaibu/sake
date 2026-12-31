@@ -55,7 +55,8 @@ fn definition(plan: &Plan, number: usize) -> Definition {
     for (index, alignment) in shape.ivars.iter().enumerate() {
         offset = offset.next_multiple_of(1 << alignment);
         let slot = at(number).saturating_add(0x10_0000).saturating_add(u64::try_from(index).unwrap().saturating_mul(4));
-        ivars.push(Ivar { slot, offset, alignment: *alignment });
+        // (名前は 2 つを使い回すので、上のクラスと同じ名前も現れる)
+        ivars.push(Ivar { name: format!("_v{}", index.checked_rem(2).unwrap()).into_bytes(), slot, offset, alignment: *alignment });
         offset = offset.saturating_add(1 << alignment);
     }
     Definition {
@@ -158,6 +159,7 @@ proptest! {
             prop_assert_eq!(runtime.meta(at(number)), Some(meta(number)));
             let named = definition(&plan, number);
             prop_assert_eq!(runtime.name(at(number)), named.name.as_slice());
+            prop_assert_eq!(runtime.named(&named.name).map(|found| runtime.name(found)), Some(named.name.as_slice()));
 
             // インスタンス変数は、揃っていて、上のクラスより後ろで、大きさの中
             let definition = definition(&plan, number);
@@ -171,6 +173,15 @@ proptest! {
                 prop_assert!(moved.saturating_add(1 << ivar.alignment) <= size);
                 // ずれる量はクラスの中で同じ
                 prop_assert_eq!(moved.saturating_sub(ivar.offset), size.saturating_sub(definition.instance_size));
+            }
+            // 名前で引くと、自分から上へ辿って最初の、同じ名前の中では先のインスタンス変数の位置
+            for name in ["_v0", "_v1", "_v2"] {
+                let expected = lineage(&plan, number).into_iter().find_map(|number| {
+                    let held = self::definition(&plan, number);
+                    let ivar = held.ivars.iter().find(|ivar| ivar.name == name.as_bytes())?;
+                    Some(slides.iter().find(|slide| slide.slot == ivar.slot).map_or(ivar.offset, |slide| slide.offset))
+                });
+                prop_assert_eq!(runtime.ivar(at(number), name.as_bytes()), expected);
             }
         }
     }

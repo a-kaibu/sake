@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::messages::{PSN_APPLIED, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET};
+use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET};
 use crate::sheet::layout;
 
 /// PROPSHEETHEADERA の、後で使う欄。
@@ -30,6 +30,12 @@ pub struct Sheet {
     pub apply: bool,
     /// PSH_PROPSHEETPAGE のページから作ったハンドルの配列のブロック。閉じる時に返す。無ければ 0。
     pub owned: u32,
+    /// hwndParent。持ち主が無ければ 0。
+    pub parent: u32,
+    /// dwFlags。
+    pub options: u32,
+    /// ヘルプのボタンを出すか (PSH_HASHELP か PSP_HASHELP のページがある)。
+    pub help: bool,
     /// ページのひな形の番地と大きさ (8 バイトずつ) を並べたブロック。閉じる時に返す。
     pub templates: u32,
     /// 資源のひな形のページがあるか。
@@ -131,6 +137,7 @@ pub enum Notice {
     Applied,
     QueryCancel,
     Reset,
+    Help,
 }
 
 impl Notice {
@@ -142,6 +149,7 @@ impl Notice {
             Self::Applied => PSN_APPLIED,
             Self::QueryCancel => PSN_QUERYCANCEL,
             Self::Reset => PSN_RESET,
+            Self::Help => PSN_HELP,
         }
     }
 
@@ -149,7 +157,7 @@ impl Notice {
     pub(super) const fn lparam(self) -> u32 {
         match self {
             Self::Apply | Self::Applied => 1,
-            Self::KillActive | Self::ApplyNow | Self::QueryCancel | Self::Reset => 0,
+            Self::KillActive | Self::ApplyNow | Self::QueryCancel | Self::Reset | Self::Help => 0,
         }
     }
 }

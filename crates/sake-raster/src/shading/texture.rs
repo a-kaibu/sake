@@ -26,6 +26,8 @@ pub(in crate::shading) use self::kinds::Stack;
 
 mod volume;
 
+mod fetching;
+
 mod cube;
 pub(in crate::shading) use self::cube::Face;
 
@@ -192,7 +194,7 @@ impl Texture {
         let reference = match kind {
             Wide::Word1 | Wide::Deep24 if reference.is_nan() => 0.0,
             Wide::Word1 | Wide::Deep24 => reference.clamp(0.0, 1.0),
-            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::SrgbRgba | Wide::SrgbBgra | Wide::DeepSingle => reference,
+            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::Eleven | Wide::SrgbRgba | Wide::SrgbBgra | Wide::DeepSingle => reference,
         };
         let [edge, ..] = sampler.border;
         Self::mixed(bytes, sampler, at, chosen, |sheet, place| {
@@ -209,7 +211,10 @@ impl Texture {
         if sampler.blends == [false, false, true] {
             return Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| f32::from(part) / 255.0));
         }
-        Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7)).map(|mixed| share(if cut { mixed >> 7 << 7 } else { mixed }))
+        // 配列の map は展開されず画素ごとに呼び出しが残るので、要素を書き下す。
+        let [red, green, blue, alpha] = Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7));
+        let one = |mixed: i32| share(if cut { mixed >> 7 << 7 } else { mixed });
+        [one(red), one(green), one(blue), one(alpha)]
     }
 
     /// 選んだ段と次の段の標本を混ぜた値。

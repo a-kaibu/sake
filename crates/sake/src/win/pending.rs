@@ -1,6 +1,7 @@
 //! スレッドが止まっている理由と、待ちが解けてから答えるのに要るもの。
 
 use sake_save::Save;
+use sake_winfiles::rework::Doing;
 use kome::IoId;
 
 use super::error::WinError;
@@ -140,6 +141,8 @@ pub enum Whole {
     Leaf(super::api::Dll),
     /// 純粋な形の関数の頼んだファイル ([`sake_winfiles::whole::ReadWhole`])。続きは [`super::step`] の読み込みが持つ。
     Step,
+    /// 純粋な形の関数が、ゲストの開いたファイルに頼んだこと ([`sake_winfiles::rework::Rework`])。ファイルはゲストのもの。
+    Opened(Doing),
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。

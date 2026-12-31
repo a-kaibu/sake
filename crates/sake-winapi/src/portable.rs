@@ -60,6 +60,8 @@ pub enum Class {
     Full,
     /// 単精度の小数のビット列。x64 の呼び出しの初めの四つは同じ番の XMM レジスタで渡り、下の 32 ビットだけを読む。
     Single,
+    /// 倍精度の小数のビット列。x64 の呼び出しの初めの四つは同じ番の XMM レジスタで渡り、32 ビットの呼び出しは下の語が先の二語。
+    Double,
     /// x64 の呼び出しの可変長引数の列の番地。呼び出しの口が、レジスタの値を呼び出し元の置き場に書き戻して番地を作る。
     VaList,
 }
@@ -77,7 +79,7 @@ impl Class {
         }
         narrow_word(match self {
             Self::Low => Kind::Handle,
-            Self::Address | Self::Full | Self::Single | Self::VaList => Kind::Pointer,
+            Self::Address | Self::Full | Self::Single | Self::Double | Self::VaList => Kind::Pointer,
         }, slot)
     }
 }
@@ -140,6 +142,19 @@ macro_rules! portable_address {
 
 crate::portable_as!(Single; SingleBits, sake_vector::real::Real);
 
+/// 倍精度の小数の引数のビット列。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoubleBits(pub u64);
+
+impl Portable for DoubleBits {
+    const CLASS: Class = Class::Double;
+    const WORDS: usize = 2;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(Self(slot))
+    }
+}
+
 /// x64 の可変長引数の列の番地 (一つの引数は 8 バイト)。処理の関数の引数の終わりに置く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VaList(pub Va);
@@ -165,7 +180,7 @@ crate::portable_low! {
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PropertyPage, FloodKind,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
-    GlBits, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber,
+    GlBits, Shade, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber,
 }
 // HDRAWDIB と HPAINTBUFFER は型の表でポインタの幅の符号付きの整数なので、64 ビットの全部を読み、下の 32 ビットの符号を広げた値だけを受ける。
 macro_rules! signed_handles {
