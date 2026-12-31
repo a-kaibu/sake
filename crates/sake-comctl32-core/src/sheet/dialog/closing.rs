@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 
-use super::messages::WM_NOTIFY;
+use super::messages::{WM_ENABLE, WM_NOTIFY};
 use super::{
     Asked, Closing, Export, Next, Notice, Procedure, Returns, Sheets, Switch, Target, Told, Way, allocate, apply, bytes_of, call, call_after, copy_of, created_before, created_from, done, give_back, handles, mismatched, open_of, refused, stepping, switching, value, words,
 };
@@ -160,8 +160,8 @@ fn headed(state: &mut Sheets<'_>, closing: Closing, intent: Intent) -> Procedure
         Intent::Switch(index) => tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch: Switch { closing, index, answer: Asked::Selection } }),
         Intent::Back => tell(state, free, closing, Notice::WizardBack, stepping::Stage::Stepped { closing, way: Way::Back }),
         Intent::Next => tell(state, free, closing, Notice::WizardNext, stepping::Stage::Stepped { closing, way: Way::Forward }),
-        // 完了の知らせの前に、今のページを使えなくする (guest/sheetwizard.golden の WM_ENABLE)。
-        Intent::Finish => call(Export::Enable, vec![closing.page, 0], stepping::Stage::Disabled { closing }),
+        // 完了の知らせの前に、今のページへ WM_ENABLE の FALSE を送る。WM_CANCELMODE は来ない (guest/sheetwizard.golden)。
+        Intent::Finish => call(Export::Send, vec![closing.page, WM_ENABLE, 0, 0], stepping::Stage::Disabled { closing }),
     }
 }
 

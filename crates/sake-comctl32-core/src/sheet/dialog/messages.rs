@@ -138,3 +138,5 @@ pub(super) const PSN_WIZBACK: u32 = 0xFFFF_FF32;
 pub(super) const PSN_WIZNEXT: u32 = 0xFFFF_FF31;
 /// PSN_WIZFINISH。
 pub(super) const PSN_WIZFINISH: u32 = 0xFFFF_FF30;
+/// WM_ENABLE。
+pub(super) const WM_ENABLE: u32 = 0x000A;

@@ -33,7 +33,7 @@ pub struct Wizard {
     pub client: Extent,
     /// ページ。
     pub page: Area,
-    /// 見えないタブのコントロール。
+    /// 見えないタブのコントロール。大きいページでも広げない。
     pub tab: Area,
     /// ページと下のボタンの間の線。
     pub line: Area,
@@ -58,7 +58,7 @@ pub fn layout(template: Extent, help: bool) -> Wizard {
     Wizard {
         client: Extent { width: size.width.saturating_add(MARGIN.width), height: size.height.saturating_add(MARGIN.height) },
         page: Area { x: 11, y: 11, size },
-        tab: Area { x: 11, y: 11, size: Extent { width: size.width, height: 5 } },
+        tab: Area { x: 11, y: 11, size: Extent { width: SMALLEST_PAGE.width, height: 5 } },
         line: Area { x: 11, y: size.height.saturating_add(23), size: Extent { width: size.width, height: 2 } },
         buttons_y: size.height.saturating_add(37),
         buttons_x: [next.saturating_sub(BUTTON.width), next, cancel, HELP_X.saturating_add(shift)],
@@ -106,8 +106,10 @@ const DISABLED_FINISH: u32 = 8;
 /// PSM_SETWIZBUTTONS の後のボタンの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Buttons {
-    /// 戻る・次へ・完了のボタンが使えるか。
-    pub enabled: [bool; 3],
+    /// 戻る・次へのボタンが使えるか。
+    pub enabled: [bool; 2],
+    /// 完了のボタンが使えるか。完了の旗がどちらも無ければ前のままにする。
+    pub finish: Option<bool>,
     /// 次への代わりに完了のボタンを出すか。
     pub finishing: bool,
     /// 既定にして焦点を置くボタンの番号。
@@ -118,7 +120,7 @@ pub struct Buttons {
 ///
 /// # 契約
 /// - 拒む: 4 つの旗の外の旗は `None`
-/// - 後: 戻ると次へは旗のとおり、完了は「使えない完了」だけの時に使えず、既定は完了・次へ・戻る・Cancel の順で使えるもの
+/// - 後: 戻ると次へは旗のとおり、完了は旗があれば PSWIZB_FINISH の時だけ使え、既定は完了・次へ・戻る・Cancel の順で使えるもの
 ///   (@test(sake_comctl32_core::sheet::wizard::tests::the_chosen_button_is_enabled) @test(sake::guests sheetwizard::the_default_host_matches_windows))
 #[must_use]
 pub const fn buttons(flags: u32) -> Option<Buttons> {
@@ -128,7 +130,7 @@ pub const fn buttons(flags: u32) -> Option<Buttons> {
     let back = flags & BACK != 0;
     let next = flags & NEXT != 0;
     let finishing = flags & (FINISH | DISABLED_FINISH) != 0;
-    let finish = flags & FINISH != 0 || flags & DISABLED_FINISH == 0;
+    let finish = if finishing { Some(flags & FINISH != 0) } else { None };
     let chosen = if flags & FINISH != 0 {
         FINISH_ID
     } else if next && !finishing {
@@ -138,7 +140,7 @@ pub const fn buttons(flags: u32) -> Option<Buttons> {
     } else {
         2
     };
-    Some(Buttons { enabled: [back, next, finish], finishing, chosen })
+    Some(Buttons { enabled: [back, next], finish, finishing, chosen })
 }
 
 #[cfg(test)]

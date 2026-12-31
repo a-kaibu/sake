@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::messages::DM_SETDEFID;
+use super::messages::{DM_SETDEFID, SW_SHOW, WM_ENABLE};
 use super::{Asked, Closing, Export, Notice, Procedure, Sheets, Switch, Told, call, closing, done, open_of, refused, switching, value};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{self, BACK_ID, FINISH_ID, NEXT_ID};
@@ -21,24 +21,24 @@ pub enum Way {
 pub enum Stage {
     /// PSN_WIZBACK か PSN_WIZNEXT が戻った。
     Stepped { closing: Closing, way: Way },
-    /// 完了の前に今のページを使えなくした。
+    /// 完了の前に今のページへ WM_ENABLE の FALSE を送った。
     Disabled { closing: Closing },
     /// PSN_WIZFINISH が戻った。
     Finishing { closing: Closing },
+    /// 閉じさせないページを使えるように戻した。
+    Kept { closing: Closing },
     /// 進まずにとどまるシートの PSHNOTIFY を返した。
     Stayed,
     /// `step` 番目のボタンの GetDlgItem が戻った。
     Found { hwnd: u32, flags: u32, step: u32 },
     /// `step` 番目のボタンの状態を置いた。
     Set { hwnd: u32, flags: u32, step: u32 },
-    /// 既定にするボタンの GetDlgItem が戻った。
-    Choosing { hwnd: u32, flags: u32 },
-    /// 既定にするボタンへ焦点を置いた。
-    Focused { hwnd: u32, flags: u32 },
-    /// DM_SETDEFID が戻った。
-    Defaulted,
+    /// `step` 番目の、既定にするボタンへ焦点を置いた。
+    Focused { hwnd: u32, flags: u32, step: u32 },
 }
 
+/// ページが完了を閉じさせない答え (TRUE)。
+const REFUSE: u32 = 1;
 /// ページが答える「とどまる」(-1)。
 const STAY: u32 = u32::MAX;
 
@@ -51,31 +51,48 @@ pub(super) fn set_buttons(hwnd: u32, flags: u32) -> Procedure {
     step(hwnd, flags, 0)
 }
 
-/// ボタンの状態。
-fn state_of(flags: u32) -> Result<wizard::Buttons, sake_winapi::step::Halt> {
-    wizard::buttons(flags).ok_or_else(|| refused(Comctl32Case::SheetMessage))
+/// ボタン一つへの操作。
+#[derive(Clone, Copy)]
+struct Change {
+    /// ボタンの番号。
+    id: u32,
+    /// すること。
+    act: Act,
 }
 
-/// `step` 番目に触るボタンの番号と、呼ぶ関数と値。使えるかを三つ置いた後、次へと完了を見せ隠しする。
-fn change(flags: u32, step: u32) -> Result<Option<(u32, Export, u32)>, sake_winapi::step::Halt> {
-    let state = state_of(flags)?;
-    let [back, next, finish] = state.enabled.map(u32::from);
-    let show = |seen: bool| if seen { super::messages::SW_SHOW } else { 0 };
-    Ok(match step {
-        0 => Some((BACK_ID, Export::Enable, back)),
-        1 => Some((NEXT_ID, Export::Enable, next)),
-        2 => Some((FINISH_ID, Export::Enable, finish)),
-        3 => Some((NEXT_ID, Export::Show, show(!state.finishing))),
-        4 => Some((FINISH_ID, Export::Show, show(state.finishing))),
-        _ => None,
-    })
+/// ボタンにすること。
+#[derive(Clone, Copy)]
+enum Act {
+    /// 使えるかを置く。
+    Enable(u32),
+    /// 見せ隠しする。
+    Show(u32),
+    /// 焦点を置いて既定にする。
+    Choose,
 }
 
-/// `step` 番目のボタンを探す。終わりなら既定にするボタンを探す。
+/// 旗 `flags` の操作の順。ボタンの使えるか (完了は旗があるときだけ)、出すボタン、隠すボタン、焦点を置くボタンの順。使えなくしたボタンは焦点を失う
+/// だけで、焦点を持つ使えるボタンを隠すと焦点はシートへ移り、シートがページの最初の部品へ渡す (guest/sheetwizard.golden の
+/// ページの WM_CTLCOLORBTN)。
+fn changes(flags: u32) -> Result<Vec<Change>, sake_winapi::step::Halt> {
+    let state = wizard::buttons(flags).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    let (shown, hidden) = if state.finishing { (FINISH_ID, NEXT_ID) } else { (NEXT_ID, FINISH_ID) };
+    let usable = [BACK_ID, NEXT_ID].into_iter().zip(state.enabled).chain(state.finish.map(|finish| (FINISH_ID, finish)));
+    let mut out: Vec<Change> = usable.map(|(id, usable)| Change { id, act: Act::Enable(u32::from(usable)) }).collect();
+    out.extend([Change { id: shown, act: Act::Show(SW_SHOW) }, Change { id: hidden, act: Act::Show(0) }, Change { id: state.chosen, act: Act::Choose }]);
+    Ok(out)
+}
+
+/// `step` 番目の操作。
+fn change(flags: u32, step: u32) -> Result<Option<Change>, sake_winapi::step::Halt> {
+    Ok(changes(flags)?.get(sake_num::host_len(step)).copied())
+}
+
+/// `step` 番目の操作のボタンを探す。終わりなら 0 を答える。
 fn step(hwnd: u32, flags: u32, step: u32) -> Procedure {
     match change(flags, step)? {
-        Some((id, ..)) => call(Export::Item, vec![hwnd, id], Stage::Found { hwnd, flags, step }),
-        None => call(Export::Item, vec![hwnd, state_of(flags)?.chosen], Stage::Choosing { hwnd, flags }),
+        Some(next) => call(Export::Item, vec![hwnd, next.id], Stage::Found { hwnd, flags, step }),
+        None => done(0),
     }
 }
 
@@ -92,19 +109,30 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     match stage {
         Stage::Stepped { closing, way } => stepped(state, closing, way, result),
         Stage::Disabled { closing } => closing::tell(state, Vec::new(), closing, Notice::WizardFinish, Stage::Finishing { closing }),
+        Stage::Finishing { closing } if result == REFUSE => {
+            // 閉じさせないページは使えるように戻す (guest/sheetwizard.golden の finish refused)。
+            call(Export::Send, vec![closing.page, WM_ENABLE, 1, 0], Stage::Kept { closing })
+        }
         Stage::Finishing { closing } => {
-            // ページが閉じさせない形は測っていない。
+            // 0 と TRUE の他の答え (焦点を置くウィンドウ) は測っていない。
             closing::accepted(result)?;
             closing::finish(closing, 1)
         }
+        Stage::Kept { closing } => super::give_back(vec![(closing.header, "ウィザードの PSHNOTIFY")], Stage::Stayed),
         Stage::Found { hwnd, flags, step } => {
-            let (_, export, given) = change(flags, step)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-            call(export, vec![result, given], Stage::Set { hwnd, flags, step })
+            let next = change(flags, step)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+            match next.act {
+                Act::Enable(usable) => call(Export::Enable, vec![result, usable], Stage::Set { hwnd, flags, step }),
+                Act::Show(how) => call(Export::Show, vec![result, how], Stage::Set { hwnd, flags, step }),
+                Act::Choose => call(Export::Focus, vec![result], Stage::Focused { hwnd, flags, step }),
+            }
         }
         Stage::Set { hwnd, flags, step: at } => step(hwnd, flags, at.saturating_add(1)),
-        Stage::Choosing { hwnd, flags } => call(Export::Focus, vec![result], Stage::Focused { hwnd, flags }),
-        Stage::Focused { hwnd, flags } => call(Export::Send, vec![hwnd, DM_SETDEFID, state_of(flags)?.chosen, 0], Stage::Defaulted),
-        Stage::Defaulted | Stage::Stayed => done(0),
+        Stage::Focused { hwnd, flags, step } => {
+            let next = change(flags, step)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+            call(Export::Send, vec![hwnd, DM_SETDEFID, next.id, 0], Stage::Set { hwnd, flags, step })
+        }
+        Stage::Stayed => done(0),
     }
 }
 

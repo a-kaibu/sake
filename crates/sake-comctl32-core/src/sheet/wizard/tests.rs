@@ -24,11 +24,11 @@ proptest! {
 
     #[test]
     fn the_chosen_button_is_enabled(flags in 0..16u32) {
-        let found = buttons(flags).map(|state| (state.chosen, state.enabled, state.finishing));
-        let usable = found.is_some_and(|(chosen, [back, next, finish], finishing)| match chosen {
+        let found = buttons(flags).map(|state| (state.chosen, state.enabled, state.finish, state.finishing));
+        let usable = found.is_some_and(|(chosen, [back, next], finish, finishing)| match chosen {
             BACK_ID => back,
             NEXT_ID => next && !finishing,
-            FINISH_ID => finish && finishing,
+            FINISH_ID => finish == Some(true) && finishing,
             _ => true,
         });
         prop_assert!(usable);

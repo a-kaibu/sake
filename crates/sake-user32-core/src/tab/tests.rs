@@ -55,11 +55,11 @@ proptest! {
                 }
             }
         }
-        let labels: Vec<usize> = draws.iter().filter_map(|draw| match draw { Draw::Label { index, .. } => Some(*index), Draw::Fill(..) | Draw::Dots(..) => None }).collect();
+        let labels: Vec<usize> = draws.iter().filter_map(|draw| match draw { Draw::Label { index, .. } => Some(*index), Draw::Fill(..) | Draw::Dots(..) | Draw::Within(..) => None }).collect();
         prop_assert_eq!(labels.len(), found.len());
         prop_assert_eq!(labels.last(), Some(&selected));
         // 点線はフォーカスがあるときに一つだけ、選んだ見出しの内側。
-        let dotted: Vec<[i32; 4]> = draws.iter().filter_map(|draw| match draw { Draw::Dots(rect, _) => Some(*rect), Draw::Fill(..) | Draw::Label { .. } => None }).collect();
+        let dotted: Vec<[i32; 4]> = draws.iter().filter_map(|draw| match draw { Draw::Dots(rect, _) => Some(*rect), Draw::Fill(..) | Draw::Label { .. } | Draw::Within(..) => None }).collect();
         let [left, top, right, bottom] = found[selected];
         let inside = [left.saturating_add(1), top.saturating_add(1), right.saturating_sub(1), bottom.saturating_sub(1)];
         prop_assert_eq!(dotted, if focused { vec![inside] } else { Vec::new() });
