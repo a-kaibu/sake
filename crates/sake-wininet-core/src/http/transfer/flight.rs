@@ -5,39 +5,12 @@ use sake_net_core::winsock::Denied;
 use sake_net_core::winsock::resolve::Found;
 use sake_net_core::winsock::stream::{Connected, Dial};
 use sake_save::Save;
-use sake_winapi::error::WinError;
 
+use super::fault::Fault;
 use super::{Destination, Goal, Line, Pumped};
 use crate::http::Timeouts;
 use crate::http::head::Broken;
 use crate::http::response::Response;
-
-/// 接続が失敗した訳。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Fault {
-    Timeout,
-    NameNotResolved,
-    InvalidName,
-    CannotConnect,
-    Aborted,
-    BadResponse,
-    Internal,
-}
-
-impl Fault {
-    /// 最後のエラー。
-    const fn error(self) -> WinError {
-        match self {
-            Self::Timeout => WinError::code::<12002>(),
-            Self::NameNotResolved => WinError::code::<12007>(),
-            Self::InvalidName => WinError::code::<123>(),
-            Self::CannotConnect => WinError::code::<12029>(),
-            Self::Aborted => WinError::code::<12030>(),
-            Self::BadResponse => WinError::code::<12152>(),
-            Self::Internal => WinError::code::<12004>(),
-        }
-    }
-}
 
 /// 一度に受け取るバイトの数。
 const CHUNK: usize = 4096;
@@ -117,7 +90,17 @@ impl Flight {
         let owner = line.owner(self.socket);
         line.changed = true;
         let to = Endpoint { address, port: self.target.port };
-        self.stage = match line.net.connect(owner, Dial { to, now: line.now }) {
+        let dial = Dial { to, now: line.now };
+        let connected = if self.target.secure {
+            let Ok(name) = core::str::from_utf8(&self.target.host) else {
+                self.stage = Stage::Failed(Fault::InvalidName);
+                return;
+            };
+            line.net.connect_secure(owner, dial, name.to_owned())
+        } else {
+            line.net.connect(owner, dial)
+        };
+        self.stage = match connected {
             Ok(Connected::Joined) => Stage::Writing,
             Ok(Connected::Dialing) => Stage::Connecting(None),
             Ok(Connected::FailedAt { at, .. }) => Stage::Connecting(Some(at)),
@@ -198,6 +181,9 @@ impl Flight {
                                 return Ok(Pumped::Blocked(Some(deadline)));
                             }
                             self.unreachable(line, made, Fault::Timeout);
+                        } else if let Some(why) = line.net.distrust_of(owner) {
+                            // 証明書は相手のものなので、別の番地は試さない
+                            self.fail(line, Fault::Distrusted(why));
                         } else if line.net.failure_by_now(owner, line.now).is_some() {
                             self.unreachable(line, made, Fault::CannotConnect);
                         } else {
