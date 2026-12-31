@@ -26,7 +26,7 @@ static const char SOURCE[] =
     "float4 turn_(float4 p : SV_Position) : SV_Target { return t.Sample(s, float3((p.x - 8.0) / 6.0, 1.0 - abs(p.x - 8.0) / 9.0, (p.y - 2.0) / 3.0)); }\n";
 
 static COMPILE compile;
-static TARGET into;
+static TARGET into, wide;
 
 static void *build(const char *entry, DWORD *size) {
     void *code = NULL, *errors = NULL;
@@ -47,16 +47,18 @@ static void *sampler_of(DWORD filter, DWORD address) {
     return made;
 }
 
-static void looked(const char *name, void *shader_, void *srv, void *sampler) {
+static void looked_into(const char *name, TARGET *to, void *shader_, void *srv, void *sampler) {
     float view[6] = {0, 0, 16, 4, 0, 1};
-    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &into.view, NULL);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &to->view, NULL);
     CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &sampler);
     use(shader_);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
-    show(name, &into, 1);
+    show(name, to, 1);
 }
+
+static void looked(const char *name, void *shader_, void *srv, void *sampler) { looked_into(name, &into, shader_, srv, sampler); }
 
 void entry(void) {
     static DWORD texels[6][16 + 4 + 1];
@@ -94,12 +96,18 @@ void entry(void) {
         must(SHADERS[which], DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &shaders[which]));
     }
     into = target(16, 4, 28);
+    wide = target(16, 4, 2);
     for (round = 0; round < 4; round++) {
         void *sampler = sampler_of(FILTERS[round], ADDRESS[round]);
         put(NAMES[round]);
         done();
         for (which = 0; which < 11; which++) {
             looked(SHADERS[which], shaders[which], view, sampler);
+        }
+        if (round == 1) {
+            for (which = 0; which < 7; which++) {
+                looked_into(SHADERS[which], &wide, shaders[which], view, sampler);
+            }
         }
     }
     put("d3d11cube: end\r\n");
