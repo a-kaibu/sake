@@ -9,7 +9,6 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::step::Guest;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::Step as Outcome;
 use sake_windowscodecs_core::incoming::copying::{self, Goal, Look, Supplied, Wanted};
@@ -84,9 +83,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: copying::Next
 /// - 後: WIC の物とゲストのメモリ @test(sake::guests wicpixels::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 借りる
 fn lending<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> copying::State<'a> {
-    let process = ctx.process();
-    let (dll, _, _, env) = ctx.layers();
-    copying::State { objects: &mut dll.objects, guest: Guest::new(env, process) }
+    let (dll, guest, word) = crate::reached(ctx);
+    copying::State { objects: &mut dll.objects, guest, word }
 }
 
 /// 頼みがゲストの呼び出しになるか、呼び出しが答えるまで進める。

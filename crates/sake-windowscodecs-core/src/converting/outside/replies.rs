@@ -33,7 +33,7 @@ pub(super) fn made(state: &mut State<'_>, next: Next, address: u32) -> Stepped {
         }
         Next::Source(plan, from, size) => {
             let step = Next::Palette { plan, from, size, palette: address };
-            called(&mut state.guest, plan.init.source, COPY_PALETTE, vec![Argument::Value(address)], step)
+            called(&mut state.guest, (plan.init.source, state.word), COPY_PALETTE, vec![Argument::Value(address)], step)
         }
         Next::Transform(_) | Next::First(_) | Next::Size(..) | Next::Target(..) | Next::Bitmap(..) | Next::Inking(_) | Next::Again(_) | Next::Sized(..) | Next::Palette { .. } | Next::Colored { .. } | Next::Clear(..) | Next::Inked(..) | Next::Measured(..) | Next::Turned(_) | Next::Colors(_) | Next::Ready(_) | Next::Holding { .. } => Err(misplaced()),
     }
@@ -51,13 +51,13 @@ pub(super) fn format(state: &mut State<'_>, next: Next, found: Result<Format, u3
     }
     // CMYK の源は、bgra32 にする準備をする。
     if first == Format::Cmyk32 {
-        return ask_format(&mut state.guest, init.source, Next::Inked(init, to));
+        return ask_format(&mut state.guest, (init.source, state.word), Next::Inked(init, to));
     }
     if !sampling_of(init, to) {
         return converting_from(state, init, first, to);
     }
     if init.asked.threshold > 0.0 {
-        return ask_format(&mut state.guest, init.source, Next::Clear(init, first, to));
+        return ask_format(&mut state.guest, (init.source, state.word), Next::Clear(init, first, to));
     }
     sample_colors(Resume { init, size, first, to, clear: false })
 }
@@ -78,14 +78,14 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
     match next {
         Next::Transform(init) => {
             alone(value)?;
-            ask_format(&mut state.guest, init.source, Next::First(init))
+            ask_format(&mut state.guest, (init.source, state.word), Next::First(init))
         }
         Next::First(init) => {
             if failed(value) {
                 return refused(state, init, value);
             }
             let first = format_in(returned)?;
-            ask_size(&mut state.guest, init.source, Next::Size(init, first))
+            ask_size(&mut state.guest, (init.source, state.word), Next::Size(init, first))
         }
         Next::Size(init, first) => {
             if failed(value) {
@@ -107,7 +107,7 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
                 return broken(state, init, value);
             }
             let from = format_in(returned)?;
-            ask_size(&mut state.guest, init.source, Next::Measured(init, from, to))
+            ask_size(&mut state.guest, (init.source, state.word), Next::Measured(init, from, to))
         }
         Next::Measured(init, from, to) => {
             if failed(value) {
@@ -129,7 +129,7 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
             let plan = Plan { init, to };
             match chosen_dither(first, to, init.asked) {
                 Ok(_) if to == Format::Cmyk32 => Ok(Step::Ask(Wanted::Inked, Next::Inking(plan))),
-                Ok(_) => ask_format(&mut state.guest, init.source, Next::Again(plan)),
+                Ok(_) => ask_format(&mut state.guest, (init.source, state.word), Next::Again(plan)),
                 Err(refused) => broken(state, init, code(refused)),
             }
         }
@@ -138,7 +138,7 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
                 return broken(state, plan.init, value);
             }
             let from = format_in(returned)?;
-            ask_size(&mut state.guest, plan.init.source, Next::Sized(plan, from))
+            ask_size(&mut state.guest, (plan.init.source, state.word), Next::Sized(plan, from))
         }
         Next::Sized(plan, from) => {
             if failed(value) {
@@ -168,7 +168,7 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
 pub(super) fn done_asking(state: &mut State<'_>, next: Next) -> Stepped {
     match next {
         Next::Holding { source, left, code } => holding(state, source, left, code),
-        Next::Inking(plan) => ask_format(&mut state.guest, plan.init.source, Next::Again(plan)),
+        Next::Inking(plan) => ask_format(&mut state.guest, (plan.init.source, state.word), Next::Again(plan)),
         // CMYK の源は、bgra32 にする準備の後でディザと種類を確かめる。
         Next::Ready(resume) => match chosen_dither(resume.first, resume.to, resume.init.asked) {
             Ok(_) => finished(state, resume.init, resume.size, (resume.first, resume.to), None),

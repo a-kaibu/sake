@@ -216,7 +216,7 @@ impl Operation for CopyPalette {
                 if checked && out == 0 {
                     return refused(Refusal::InvalidArgument);
                 }
-                let call = method(&mut state.guest, source, COPY_PALETTE, vec![Argument::Value(source), Argument::Value(out)])?;
+                let call = method(&mut state.guest, (source, state.word), COPY_PALETTE, vec![Argument::Value(source), Argument::Value(out)])?;
                 Ok(Step::Ask(Wanted::Call(call), Next::Relayed))
             }
             Route::Fill(source) => Ok(Step::Ask(Wanted::Fill { this, source, out }, Next::Filled)),
