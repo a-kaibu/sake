@@ -12,6 +12,7 @@ IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
 IMPORT BOOL WINAPI Pie(HDC dc, int left, int top, int right, int bottom, int x1, int y1, int x2, int y2);
 IMPORT BOOL WINAPI FillRgn(HDC dc, HRGN region, HBRUSH brush);
 IMPORT BOOL WINAPI PaintRgn(HDC dc, HRGN region);
+IMPORT BOOL WINAPI FrameRgn(HDC dc, HRGN region, HBRUSH brush, int width, int height);
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI BeginPath(HDC dc);
 IMPORT BOOL WINAPI EndPath(HDC dc);
@@ -59,8 +60,10 @@ static COLORREF colour_of(char c) {
     return c == '#' ? EDGE : c == 'o' ? (mono ? EDGE : OTHER) : GROUND;
 }
 
+/* SetPixel も描き方 (ROP2) に従うかもしれないので、絵は R2_COPYPEN で置く。 */
 static void reset(void) {
     int x, y;
+    int mode = SetROP2(dc, 13);
     GdiFlush();
     for (y = 0; y < TALL; y++) {
         for (x = 0; x < WIDE; x++) {
@@ -68,6 +71,7 @@ static void reset(void) {
         }
     }
     GdiFlush();
+    SetROP2(dc, mode);
 }
 
 static void picture(void) {
@@ -136,6 +140,9 @@ static void shapes(const char *mode) {
     EndPath(dc);
     ANSWER("fillpath", FillPath(dc));
     picture();
+    reset();
+    ANSWER("framergn", FrameRgn(dc, region, hatch, 3, 2));
+    picture();
 }
 
 void entry(void) {
@@ -161,6 +168,8 @@ void entry(void) {
         SetBkMode(dc, 1);
         SetROP2(dc, 7);
         shapes("transparent.xor");
+        SetBkMode(dc, 2);
+        shapes("opaque.xor");
         SetROP2(dc, 13);
     }
     ExitProcess(42);
