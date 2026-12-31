@@ -38,6 +38,9 @@ typedef struct { HWND from; UINT id; int code; LPARAM param; } NOTIFY;
 enum { SETCURSEL = PSM(101), CHANGED = PSM(104), QUERYSIBLINGS = PSM(108), SETWIZBUTTONS = PSM(112), PRESS = PSM(113), GETTAB = PSM(116), CURRENTPAGE = PSM(118), HWNDTOINDEX = PSM(129) };
 enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 
+/* 0 でなければ、ページはこの知らせに refused_with を答える */
+static int refused_code;
+static LONG refused_with;
 static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
@@ -282,9 +285,6 @@ static void watch_on(int i, HWND hwnd) {
 
 #ifdef SHEET_VARIANTS
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time);
-/* 0 でなければ、ページはこの知らせに refused_with を答える */
-static int refused_code;
-static LONG refused_with;
 #endif
 
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
