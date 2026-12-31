@@ -106,7 +106,7 @@ impl<M: Machine> Processes<M> {
                 let own = Credentials { user: child.own.user(), group: child.own.group() };
                 // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
                 disk.enter(pid, own, spawn.entering).map_err(unentered)?;
-                self.tasks.insert(pid, Slot::Live(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) }));
+                self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
         Ok(Ok(pid))

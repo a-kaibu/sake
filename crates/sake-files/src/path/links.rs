@@ -165,6 +165,7 @@ impl<S: Store> Files<S> {
             self.disown(id)?;
             self.tree.tell(&reached, Change::Modified)
         } else {
+            self.within_growth(id, size)?;
             self.cut(&reached, size)
         }
     }

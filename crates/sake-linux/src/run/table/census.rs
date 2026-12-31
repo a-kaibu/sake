@@ -174,14 +174,17 @@ impl<C> Table<C> {
         for (child, slot) in &self.0 {
             // (受け取れるかは、終わったか、頼む変化があるか)
             let (member, ended, changed) = match slot {
-                Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some()),
+                Slot::Live(process) => {
+                    let changed = process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some();
+                    (process.state.member(), false, changed || process.tracee(pid).is_some_and(|tracee| tracee.unreported().is_some()))
+                }
                 Slot::Zombie(zombie) => (zombie.process.member(), true, false),
                 // (順番の来ているプロセスは、自分の子ではない)
                 Slot::Lent(_) => continue,
             };
             // (終わった子を知らせない頼みには、終わった子は当たらない)
             let shown = !ended || wanted.information.is_none_or(|information| information.exited);
-            if wanted.child.covers(&member, Waiter { process: pid, group: own_group }) && !wanted.cloned_only && shown {
+            if wanted.child.covers(&member, Waiter { process: pid, group: own_group }) && (!wanted.cloned_only || slot.traced_by(pid)) && shown {
                 children.push((*child, ended || changed));
             }
         }

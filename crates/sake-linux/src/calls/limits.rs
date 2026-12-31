@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::limits::{DESCRIPTOR_COUNT, Declined, Limit, STACK, UNLIMITED};
+use sake_linux_core::limits::{DESCRIPTOR_COUNT, Declined, FILE_SIZE, Limit, STACK, UNLIMITED};
 
 use crate::calls::Service;
 use crate::end::{Case, state};
@@ -81,6 +81,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if resource == DESCRIPTOR_COUNT {
             self.disk.files.set_descriptor_limit(wanted.soft);
+        }
+        if resource == FILE_SIZE {
+            self.disk.files.set_file_size_limit(wanted.soft);
         }
         if resource == STACK {
             self.memory.limit_stack(self.process.limits.stack());

@@ -7,6 +7,10 @@ use std::ffi::CStr;
 use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::Niceness;
 use sake_linux_core::ioprio::IoPriority;
+use sake_linux_core::ptrace::{Onward, Tracee};
+
+use crate::calls::Request;
+use crate::mman::Waits;
 
 use crate::errno::Errno;
 use crate::usage::Usage;
@@ -52,6 +56,18 @@ pub(crate) struct Thread {
     pub(crate) persona: Persona,
     /// このスレッドの使った量 (RUSAGE_THREAD)。メモリの最大はプロセスが数える。
     pub(crate) used: Usage,
+    /// 追われていれば (ptrace)、その様子。
+    pub(crate) trace: Option<Tracee>,
+    /// 追う側が再開で注ぎ込んだシグナルの、まだ行っていない扱い。
+    pub(crate) onward: Option<Onward>,
+    /// 追われている間にシグナルが呼び出しを中断して、やり直すかをまだ決めていない。
+    pub(crate) interrupted: bool,
+    /// 一命令の実行を終えたことを、まだ知らせていない (PTRACE_SINGLESTEP)。
+    pub(crate) stepped: bool,
+    /// 入りで止まっている間に追うのをやめられ、これから行うシステムコールがあるか。
+    pub(crate) entered: bool,
+    /// 中断した時間の待ちを `restart_syscall` で続けるときの、元の呼び出し。
+    pub(crate) resumable: Option<(Request, Waits)>,
 }
 
 /// `text` を名前の欄に収める。
@@ -87,7 +103,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default() }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -120,6 +136,8 @@ impl Thread {
         thread.cleared_at = cleared_at;
         thread.robust = 0;
         thread.used = Usage::default();
+        // (子は追われない)
+        (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable) = (None, None, false, false, false, None);
         thread
     }
 

@@ -3,7 +3,7 @@
 //! 他のモジュールの操作は、いつも今のプロセスとして働く。どのプロセスとして働くかは [`Files::switch`] で替える。
 
 use crate::store::Store;
-use crate::{Answer, Failure, Files, Identity};
+use crate::{Answer, Failure, Files, Identity, Refusal};
 
 /// プロセスの番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,6 +27,8 @@ pub(crate) struct Own {
     pub(crate) terminal: Option<(u32, u32)>,
     /// 利用者の名前空間の権限で、許しを越えられる持ち主 (Linux の `capable_wrt_inode_uidgid`)。
     pub(crate) overridden: Option<Identity>,
+    /// 普通のファイルを伸ばせる大きさの上限 (Linux の `RLIMIT_FSIZE`)。`u64::MAX` は上限なし。
+    pub(crate) size_limit: u64,
 }
 
 /// 居ないプロセスを指している。
@@ -154,5 +156,24 @@ impl<S: Store> Files<S> {
     /// - 後: この後に開く記述子の番号は `limit` より小さい。写した子が継ぐ @test(sake-linux::native processes_behave_like_linux)
     pub fn set_descriptor_limit(&mut self, limit: u64) {
         self.table.set_descriptor_limit(limit);
+    }
+
+    /// 今のプロセスが普通のファイルを伸ばせる大きさの上限。`u64::MAX` は上限なし。
+    #[must_use]
+    pub const fn file_size_limit(&self) -> u64 {
+        self.own.size_limit
+    }
+
+    /// 今のプロセスが普通のファイルを伸ばせる大きさの上限を `limit` にする。
+    ///
+    /// # 契約
+    /// - 後: これより先へ書くか伸ばす操作は `Refusal::OverFileSizeLimit`。写した子が継ぐ @test(sake-linux::native processes_behave_like_linux)
+    pub const fn set_file_size_limit(&mut self, limit: u64) {
+        self.own.size_limit = limit;
+    }
+
+    /// 普通のファイルの終わりが `end` になることを、上限が許すか。
+    pub(crate) fn within_size_limit(&self, end: u64) -> Answer<()> {
+        if end > self.own.size_limit { Err(Refusal::OverFileSizeLimit.into()) } else { Ok(()) }
     }
 }

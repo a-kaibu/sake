@@ -1,0 +1,60 @@
+wicvariant: start
+factory=0
+stream=0
+memory=0
+decoder=0
+frame=0
+reader=0
+first absent 3 answer=80070057 error=4d2 kind=3 value=0
+first absent 0 answer=88982f40 kind=0 value=0
+first absent 0 answer=88982f40 kind=0 value=0
+stream=0
+memory=0
+decoder=0
+frame=0
+reader=0
+second absent 0 answer=88982f40 kind=0 value=0
+second found 0 answer=0 kind=11 value=1
+second absent 0 answer=88982f40 kind=0 value=0
+second found 0 answer=0 kind=13 value=8f
+second found 0 answer=0 kind=13 value=8f
+stream=0
+memory=0
+decoder=0
+frame=0
+reader=0
+found 0 answer=0 kind=11 value=1
+absent 0 answer=88982f40 kind=0 value=0
+found 1 answer=80070057 error=4d2 kind=1 value=0
+absent 1 answer=80070057 error=4d2 kind=1 value=0
+found 3 answer=80070057 error=4d2 kind=3 value=0
+absent 3 answer=80070057 error=4d2 kind=3 value=0
+found 8 answer=80070057 error=4d2 kind=8 value=0
+absent 8 answer=80070057 error=4d2 kind=8 value=0
+found c answer=80070057 error=4d2 kind=c value=0
+absent c answer=80070057 error=4d2 kind=c value=0
+found e answer=80070057 error=4d2 kind=e value=0
+absent e answer=80070057 error=4d2 kind=e value=0
+found f answer=80070057 error=4d2 kind=f value=0
+absent f answer=80070057 error=4d2 kind=f value=0
+found 1e answer=80070057 error=4d2 kind=1e value=0
+absent 1e answer=80070057 error=4d2 kind=1e value=0
+found 40 answer=80070057 error=4d2 kind=40 value=0
+absent 40 answer=80070057 error=4d2 kind=40 value=0
+found 48 answer=80070057 error=4d2 kind=48 value=0
+absent 48 answer=80070057 error=4d2 kind=48 value=0
+found 49 answer=80070057 error=4d2 kind=49 value=0
+absent 49 answer=80070057 error=4d2 kind=49 value=0
+found 1000 answer=80070057 error=4d2 kind=1000 value=0
+absent 1000 answer=80070057 error=4d2 kind=1000 value=0
+found 1003 answer=80070057 error=4d2 kind=1003 value=0
+absent 1003 answer=80070057 error=4d2 kind=1003 value=0
+found 2003 answer=80070057 error=4d2 kind=2003 value=0
+absent 2003 answer=80070057 error=4d2 kind=2003 value=0
+found 4003 answer=80070057 error=4d2 kind=4003 value=0
+absent 4003 answer=80070057 error=4d2 kind=4003 value=0
+found dddd answer=80070057 error=4d2 kind=dddd value=0
+absent dddd answer=80070057 error=4d2 kind=dddd value=0
+found ffff answer=80070057 error=4d2 kind=ffff value=0
+absent ffff answer=80070057 error=4d2 kind=ffff value=0
+wicvariant: end

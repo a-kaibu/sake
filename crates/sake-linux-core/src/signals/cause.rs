@@ -22,6 +22,15 @@ pub enum Cause {
     },
     /// カーネルが送った (SI_KERNEL。タイマーの SIGALRM)。
     Kernel,
+    /// 追われているスレッドの停止 (ptrace の SIGTRAP)。
+    Trapped {
+        /// si_code。
+        code: u32,
+        /// 止まったプロセス。
+        process: u32,
+        /// 止まったプロセスの利用者。
+        user: Global,
+    },
     /// 子が終わった (SIGCHLD)。
     Child {
         /// si_code (CLD_EXITED か CLD_KILLED)。

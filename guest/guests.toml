@@ -14615,6 +14615,29 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "wicvariant"
+about = "IWICMetadataQueryReader に渡す PROPVARIANT の呼ぶ前の種類ごとの答えのゲスト (`guest/wicvariant.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64wicvariant"
+about = "wicvariant の x64 版 (`guest/x64wicvariant.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wicmeta"
+about = "x64 の IWICMetadataQueryReader の値の PROPVARIANT のゲスト (`guest/x64wicmeta.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64wicproxy"
 about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
 golden = true
@@ -17104,6 +17127,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2ends"
+about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17897,6 +17926,11 @@ golden = true
 [[guest]]
 name = "d3d11fetch"
 about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダーの標本を調べるゲスト (`guest/d3d11fetch.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11nanmix"
+about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を調べるゲスト (`guest/d3d11nanmix.c`)。"
 golden = true
 
 [[guest]]

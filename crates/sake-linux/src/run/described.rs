@@ -4,12 +4,11 @@ use sake_files::store::Store;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::stat::Activity;
 
-use super::table::{self, Slot, Task, View};
+use super::table::{Slot, Task, View};
 use super::{Memories, Processes, broken};
 use crate::disk::Disk;
 use crate::end::{End, state};
 use crate::machine::Machine;
-use crate::thread::ProcessState;
 
 impl<M: Machine> Processes<M> {
     /// プロセス `process` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。居なければ `None`。
@@ -72,7 +71,7 @@ impl<M: Machine> Processes<M> {
         } else {
             match self.tasks.get(process)? {
                 Slot::Zombie(zombie) => zombie.own.name(),
-                Slot::Live(table::Process { state: ProcessState { departed: Some(departed), .. }, .. }) => departed.name(),
+                Slot::Live(live) if let Some(departed) = live.state.departed => departed.name(),
                 Slot::Live(_) | Slot::Lent(_) => self.tasks.thread(self.tasks.leader(process)?)?.1.strand.own.name(),
             }
         };

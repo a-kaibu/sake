@@ -1,5 +1,6 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+mod limits;
 mod map;
 mod positioned;
 mod read;

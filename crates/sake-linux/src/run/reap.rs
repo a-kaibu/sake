@@ -51,11 +51,10 @@ impl<M: Machine> Processes<M> {
                 }
                 waited
             }
-            Some(Slot::Live(_) | Slot::Lent(_)) => {
+            Some(Slot::Live(_) | Slot::Lent(_)) | None => {
                 let waited = self.tasks.waited(child, wanted, kept).ok_or(state("知らせる変化が無い"))?;
-                (waited.change.word(), waited.change.child(), waited.user, waited.usage)
+                (waited.word, waited.child, waited.user, waited.usage)
             }
-            None => return Err(state("知らせる子が無い")),
         };
         if wanted.status_at != 0 {
             let mut memory = memories.of(task.placed.process)?;
@@ -126,6 +125,7 @@ impl<M: Machine> Processes<M> {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
             self.notify.settle(&mut disk.files);
         }
+        self.release_tracees(pid)?;
         self.orphan(disk, pid)?;
         self.hang_up(&attached);
         self.deliver_raised(None, disk);
@@ -150,7 +150,7 @@ impl<M: Machine> Processes<M> {
             None => false,
         };
         if kept {
-            self.tasks.insert(pid, Slot::Zombie(Zombie { own, process: task.process, signals: task.signals, end }));
+            self.tasks.insert(pid, Slot::Zombie(Box::new(Zombie { own, process: task.process, signals: task.signals, end })));
         } else if alive.is_some() {
             disk.forget(pid).map_err(broken)?;
         }

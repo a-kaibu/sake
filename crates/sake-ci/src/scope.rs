@@ -1,5 +1,6 @@
 //! CI のこの run の、変更の起点と、走らせるジョブ。
 
+use std::collections::BTreeMap;
 use std::process::Command;
 
 use sake_ci::again::Again;
@@ -82,21 +83,21 @@ pub fn quiet(workflow: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-/// 変更を数え始めるコミット (無ければ、全ての検査を走らせる) と、前の run で落ちて足すもの。
-fn base(event: &str) -> Result<(Option<String>, Again), String> {
+/// 変更を数え始めるコミット (無ければ、全ての検査を走らせる)、性能のゲートが比べるコミット、前の run で落ちて足すもの。
+fn base(event: &str) -> Result<(Option<String>, Option<String>, Again), String> {
     let commit = |name: &str| output(Command::new("git").args(["rev-parse", "--verify", &format!("{name}^{{commit}}")])).map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned());
     match event {
         // 試す合流のコミットの、main の側の親。イベントの base は、PR を開いたときの古い main のままのことがある。
-        "pull_request" => commit("HEAD^2").and_then(|_| commit("HEAD^1")).map(|base| (Some(base), Again::default())),
+        "pull_request" => commit("HEAD^2").and_then(|_| commit("HEAD^1")).map(|base| (Some(base.clone()), Some(base), Again::default())),
         HOURLY => checked_up_to(),
-        _ => Ok((None, Again::default())),
+        _ => Ok((None, None, Again::default())),
     }
 }
 
 mod history;
 
 /// 毎時の起点は、取り消した run の数ではなく、実際に確かめた run から選ぶ。
-fn checked_up_to() -> Result<(Option<String>, Again), String> {
+fn checked_up_to() -> Result<(Option<String>, Option<String>, Again), String> {
     let own = from("GITHUB_RUN_ID").parse().map_err(|error| format!("hourly base: run id: {error}"))?;
     let ours = |commit: &str| Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
     history::checked(own, ours, api, read_log)
@@ -126,13 +127,22 @@ fn ready(event: &str) -> Result<(bool, bool), String> {
     Ok((ready, ready))
 }
 
+/// 性能のゲートのジョブの要否だけを、性能の起点から数えた `older` に置き換える。
+fn hold_bench(planned: &mut BTreeMap<&'static str, String>, older: &BTreeMap<&'static str, String>) {
+    for name in ["bench", "bench-parts"] {
+        if let Some(value) = older.get(name) {
+            planned.insert(name, value.clone());
+        }
+    }
+}
+
 /// この run の答えを `GITHUB_OUTPUT` に書く。
 pub fn write() -> Result<bool, String> {
     let event = if from("SAKE_HOURLY") == "true" { HOURLY.to_owned() } else { from("GITHUB_EVENT_NAME") };
     if event == HOURLY {
         yield_to_recent()?;
     }
-    let (base, again) = base(&event)?;
+    let (base, bench_base, again) = base(&event)?;
     let (heavy, light) = ready(&event)?;
     let change = base.as_deref().map(git::change).transpose()?;
     // 前に通ってから何も入っていなければ、毎時の run は何も確かめない。
@@ -170,10 +180,17 @@ pub fn write() -> Result<bool, String> {
             },
         },
     };
-    let mut text = format!("base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), again.written());
+    let ci = read(std::path::Path::new(CI))?;
+    let mut planned = plan(change.as_ref(), &selected, &ci);
+    // 性能のゲートの起点が古ければ、走らせるかもその起点からの変更で決める。飛ばした run は成功になり、性能の起点が退行を越えて進む。
+    if bench_base != base {
+        let older = bench_base.as_deref().map(git::change).transpose()?;
+        hold_bench(&mut planned, &plan(older.as_ref(), &selected, &ci));
+    }
+    let mut text = format!("base={}\nbench-base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), bench_base.unwrap_or_default(), again.written());
     let windows = sake_ci::guests::windows::matrix(&selected.guests.native, &repo, event == "pull_request")?;
     text.push_str(&format!("windows-groups={windows}\n"));
-    for (name, value) in plan(change.as_ref(), &selected, &read(std::path::Path::new(CI))?) {
+    for (name, value) in planned {
         text.push_str(&format!("{name}={value}\n"));
     }
     println!("{text}証明 {} 件、試験 {:?}", selected.proofs, selected.tests);
