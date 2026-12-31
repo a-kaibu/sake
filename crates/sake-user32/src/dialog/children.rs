@@ -174,10 +174,13 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
     let args = [ex_style, blocks.0, blocks.1, style, x.cast_unsigned(), y.cast_unsigned(), cx.cast_unsigned(), cy.cast_unsigned(), hwnd.0, item.id, instance, 0];
     let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
     // SysListView32 と SysTabControl32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。
-    let reply = match ansi(&class, ctx.core().code_page).map(class_key).as_deref() {
-        Some(LIST_VIEW) => crate::inherited::listview::create_window(ctx, encoding, args)?,
-        Some(TAB) => crate::inherited::tab::create_window(ctx, encoding, args)?,
-        _ => super::super::child::create(ctx, encoding, args)?,
+    let key = ansi(&class, ctx.core().code_page).map(class_key);
+    let reply = if key.as_deref() == Some(LIST_VIEW) {
+        crate::inherited::listview::create_window(ctx, encoding, args)?
+    } else if key.as_deref() == Some(TAB) {
+        crate::inherited::tab::create_window(ctx, encoding, args)?
+    } else {
+        super::super::child::create(ctx, encoding, args)?
     };
     let dialog = ctx.dll().window(hwnd.0).ok_or(state("ダイアログが無い"))?;
     if dialog.children.len() <= before {
