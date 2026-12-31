@@ -22,9 +22,9 @@ static const char SOURCE[] =
 static COMPILE compile;
 static TARGET into;
 
-static void *build(const char *entry, DWORD *size) {
+static void *build(const char *entry, const char *target, DWORD *size) {
     void *code = NULL, *errors = NULL;
-    DWORD answer = compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_0", 0, 0, &code, &errors);
+    DWORD answer = compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, target, 0, 0, &code, &errors);
     if (answer != 0 && errors != NULL) {
         put(SLOT(BLOB_DATA, errors, 3)(errors));
     }
@@ -106,11 +106,11 @@ void entry(void) {
     behind = texture(&deep, deep_data);
     must("srv3", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, behind, deep_desc, &deep_view));
     must("srv2", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, some_desc, &some_view));
-    code = build("take_", &size);
+    code = build("take_", "ps_4_0", &size);
     must("take", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &take_));
-    code = build("level_", &size);
+    code = build("level_", "ps_4_0", &size);
     must("level", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &level_));
-    code = build("cmp_", &size);
+    code = build("cmp_", "ps_4_1", &size);
     must("cmp", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &cmp_));
     into = target(16, 4, 28);
     samplers[0] = sampler_of(0, 1);

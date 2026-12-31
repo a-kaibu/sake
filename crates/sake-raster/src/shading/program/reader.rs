@@ -77,16 +77,16 @@ struct Reader {
 /// 命令の区画の語 `words` を読む。
 ///
 /// # 契約
-/// - 拒む: 段 の版 4.0 でない、受けない宣言か命令、置き場所が宣言の外、終わりの無い並びなら `None`
+/// - 拒む: 段の版 4.0 か 4.1 (計算は 5.0) でない、受けない宣言か命令、置き場所が宣言の外、終わりの無い並びなら `None`
 /// - 後: 読んだシェーダー。番号で引かない置き場所は全て宣言の中 @test(the_used_shaders_are_read)
 #[must_use]
 pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     let mut rest = Tokens(words);
-    let version = match stage {
-        Stage::Vertex | Stage::Pixel => 0x40,
-        Stage::Compute => 0x50,
+    let versions: &[u32] = match stage {
+        Stage::Vertex | Stage::Pixel => &[0x40, 0x41],
+        Stage::Compute => &[0x50],
     };
-    if rest.next()? & 0xFF != version || rest.number()? != rest.0.len().checked_add(2)? {
+    if !versions.contains(&(rest.next()? & 0xFF)) || rest.number()? != rest.0.len().checked_add(2)? {
         return None;
     }
     let code = Recipe {
