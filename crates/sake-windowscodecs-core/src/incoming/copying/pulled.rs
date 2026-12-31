@@ -70,7 +70,9 @@ pub(super) fn started(state: &mut State<'_>, under: u32, call: Call) -> Stepped 
     };
     let Some(Object::Decoder(decoding)) = state.objects.kind_ref(under) else { return Err(broken("変換の源の絵")) };
     let Tap::Guest(stream) = decoding.tap else { return Err(broken("変換の源の流れ")) };
-    jpg::stream_of(state, under)?.scaled(shrink);
+    let source = jpg::stream_of(state, under)?;
+    source.relay();
+    source.scaled(shrink);
     let pull = Pull { consumer: this, rect, shrink, bands, read: Vec::new() };
     next(state, Copying { stride: call.stride, pull: Some(pull), ..Copying::at(under, stream, call.out) })
 }

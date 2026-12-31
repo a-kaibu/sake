@@ -29,6 +29,8 @@ use sake_linux_core::system::Load;
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::status::{self, Report};
 use sake_linux_core::schedule::{self, Exit};
+use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::ioprio::IoPriority;
 use crate::stack::Identity;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::Input;
@@ -90,6 +92,8 @@ pub struct Processes<M: Machine> {
     first: u32,
     /// 始めのプロセスの親 (実行の外)。グループの判断にだけ現れる。
     outer: Member,
+    /// 実行の外のプロセス (番号 1 と始めの親) の、nice 値の判断に要るもの。
+    outsiders: [Holder; 2],
     /// 次に写すプロセスの番号。
     next: u32,
     /// 始めのプロセスの終わり方。
@@ -185,7 +189,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
@@ -208,6 +212,15 @@ const fn outer(first: Identity) -> Member {
     let group = if first.process_group == first.process { process } else { first.process_group };
     let session = if first.session == first.process { process } else { first.session };
     Member { process, parent: 0, group, session, executed: true }
+}
+
+/// 始めのプロセスより前から居る二つ。番号 1 は root の init で、始めの親は始めのプロセスと同じ利用者が持つ。
+fn outsiders(first: Identity) -> [Holder; 2] {
+    let parent = outer(first);
+    [
+        Holder { process: 1, group: 1, user: 0, niceness: Niceness::default(), io: IoPriority::default() },
+        Holder { process: parent.process, group: parent.group, user: first.user, niceness: Niceness::default(), io: IoPriority::default() },
+    ]
 }
 
 /// 新しいアドレス空間に `program` と最初のスタックを置き、入口から始まる実行待ちのスレッドを作る。

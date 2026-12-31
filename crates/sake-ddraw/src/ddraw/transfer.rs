@@ -14,7 +14,7 @@ use sake::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
 use super::api::*;
-use super::between::{self, Fold, Refusal, Shape, Side, Way};
+use sake_ddraw_core::between::{self, Fold, Refusal, Shape, Side, Way};
 use sake_raster::surface::blit::{self, Means, Mirror, Source, Transfer, Within};
 use sake_raster::surface::plane::{Plane, Rect};
 use super::desc::{BltFx, Layout};

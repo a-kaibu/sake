@@ -1,7 +1,8 @@
 use sake_winapi::word::Word;
 use proptest::prelude::*;
 
-use super::{Asked, CONSOLE, CURRENT, Clock, Form, Listing, Names, Processes, Refusal, SERVICES, Server, Session, query};
+use super::calls::Processes;
+use super::{Asked, CONSOLE, CURRENT, Clock, Form, Listing, Names, Refusal, SERVICES, Server, Session, query};
 
 const NAMES: Names<'static> = Names { user: "sake", computer: "SAKE" };
 const CLOCK: Clock = Clock { started: 1, now: 2 };

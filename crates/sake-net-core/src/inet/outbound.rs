@@ -95,12 +95,75 @@ pub enum Distrust {
     Handshake,
     /// 相手の返事が TLS でない。
     Garbled,
+    /// 証明書がサーバーの用途のものでない。
+    Usage,
+}
+
+/// 相手の証明書の検査の組。確かめなくてよい指定と、通らなかった検査の両方を表す。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Checks {
+    /// 発行元を信じられること。
+    pub issuer: bool,
+    /// サーバーの用途であること。
+    pub usage: bool,
+    /// 期限の中であること。
+    pub date: bool,
+    /// 相手の名前のものであること。
+    pub name: bool,
+}
+
+impl Checks {
+    /// 通らなかった検査 `failed` のうち、この指定で無視しない初めのものの訳。調べる順は発行元、用途、期限、名前。
+    ///
+    /// # 契約
+    /// - 後: 無視しない検査がすべて通れば `None` @test(the_first_unignored_check_is_reported)
+    #[must_use]
+    pub fn refusal(self, failed: Checks) -> Option<Distrust> {
+        let order = [
+            (failed.issuer && !self.issuer, Distrust::Issuer),
+            (failed.usage && !self.usage, Distrust::Usage),
+            (failed.date && !self.date, Distrust::Date),
+            (failed.name && !self.name, Distrust::Name),
+        ];
+        order.into_iter().find_map(|(refused, why)| refused.then_some(why))
+    }
+}
+
+/// TLS の相手に求めること。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Secure {
+    /// 証明書を照らす相手の名前。
+    pub name: String,
+    /// 確かめない検査。
+    pub ignored: Checks,
 }
 
 /// TLS で包む接続も引き受ける呼ぶ側の口。TLS は呼ぶ側が話し、ゲストの側は平文を運ぶ。
 pub trait SecureOutbound: Outbound {
-    /// まだ受け取っていない、TLS でつないでほしい接続と番地と、証明書を照らす名前。
-    fn secure_dials(&mut self) -> Vec<(Self::Dialer, Endpoint, String)>;
+    /// まだ受け取っていない、TLS でつないでほしい接続と番地と、相手に求めること。
+    fn secure_dials(&mut self) -> Vec<(Self::Dialer, Endpoint, Secure)>;
     /// 相手を信じられなかった。
     fn distrusted(&mut self, dialer: Self::Dialer, why: Distrust);
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    fn checks() -> impl Strategy<Value = Checks> {
+        any::<[bool; 4]>().prop_map(|[issuer, usage, date, name]| Checks { issuer, usage, date, name })
+    }
+
+    proptest! {
+        /// 実機の順 (docs/measured/wininet.md)。無視の指定は自分の検査だけを外す。
+        #[test]
+        fn the_first_unignored_check_is_reported(ignored in checks(), failed in checks()) {
+            let left = [failed.issuer && !ignored.issuer, failed.usage && !ignored.usage, failed.date && !ignored.date, failed.name && !ignored.name];
+            let order = [Distrust::Issuer, Distrust::Usage, Distrust::Date, Distrust::Name];
+            let first = left.iter().zip(order).find(|(left, _)| **left).map(|(_, why)| why);
+            prop_assert_eq!(ignored.refusal(failed), first);
+        }
+    }
 }

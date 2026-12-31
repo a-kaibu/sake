@@ -1490,7 +1490,6 @@ dependencies = [
  "proptest",
  "rcgen",
  "rustls",
- "rustls-native-certs",
  "sake",
  "sake-atspi",
  "sake-dbus",
@@ -1511,6 +1510,7 @@ dependencies = [
  "sake-prof",
  "sake-scene",
  "sake-testkit",
+ "sake-tls",
  "sake-trace",
  "sake-windows",
  "sake-x11",
@@ -1670,6 +1670,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-kernel32-core",
  "sake-mem",
  "sake-num",
  "sake-ordered",
@@ -1838,6 +1839,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dinput-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-input-core",
+ "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
+ "sake-save",
+ "sake-user32-core",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-display"
 version = "0.1.0"
 dependencies = [
@@ -2001,6 +2019,7 @@ dependencies = [
  "sake-gdi32",
  "sake-geom",
  "sake-kernel32",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -2352,6 +2371,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dinput-core",
  "sake-imm32-core",
  "sake-input-core",
  "sake-num",
@@ -3187,6 +3207,17 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-save",
+]
+
+[[package]]
+name = "sake-tls"
+version = "0.1.0"
+dependencies = [
+ "rustls",
+ "rustls-native-certs",
+ "rustls-webpki",
+ "sake-crypt32-core",
+ "sake-net-core",
 ]
 
 [[package]]

@@ -189,6 +189,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         116 => Call::System,
         96 => Call::Priority,
         97 => Call::SetPriority,
+        289 => Call::SetIoPriority,
+        290 => Call::IoPriority,
         241 => Call::SetAffinity,
         242 => Call::Affinity,
         43 => Call::Times,

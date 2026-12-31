@@ -7,7 +7,7 @@
 //! - 属性は、種類と読み取り専用・隠し・システムの印から決まる。
 
 mod attributes;
-mod names;
+pub(crate) mod names;
 mod order;
 mod parse;
 #[cfg(kani)]

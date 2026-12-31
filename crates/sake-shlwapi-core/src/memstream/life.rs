@@ -3,6 +3,7 @@
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::FIRST_CAPACITY;
@@ -74,21 +75,21 @@ pub struct Cloning {
     /// 位置。
     position: u32,
     /// 出力先。
-    out: Va,
+    out: WordOut,
 }
 
 /// `IStream::Clone(this, ppstm)`。同じ中身を分け合い、同じ位置の流れを作る。
 pub struct Twin;
 
 impl Operation for Twin {
-    type Args = (ComObject, Va);
+    type Args = (ComObject, WordOut);
     type State<'a> = Streams<'a>;
     type Ask = Want;
     type Next = Cloning;
 
-    fn start(view: Streams<'_>, (this, out): (ComObject, Va)) -> Result<Step<Want, Cloning>, Halt> {
+    fn start(view: Streams<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Want, Cloning>, Halt> {
         let now = view.streams.now(this.0)?;
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Err(Halt::Refused(ShlwapiCase::NullStreamOut.into()));
         }
         Ok(Step::Ask(Want::Open, Cloning { id: now.id, position: now.position, out }))
@@ -97,7 +98,7 @@ impl Operation for Twin {
     fn resume(mut view: Streams<'_>, next: Cloning, got: Got) -> Result<Step<Want, Cloning>, Halt> {
         let addr = got.address()?.ok_or(Halt::Refused(ShlwapiCase::OutOfHeap.into()))?;
         view.streams.open(addr, next.id, next.position)?;
-        view.guest.write_optional_words(next.out, &[addr])?;
+        view.guest.write(next.out.at(), &next.out.encoded(addr))?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }
