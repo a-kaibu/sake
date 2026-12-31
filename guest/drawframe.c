@@ -103,5 +103,12 @@ void entry(void) {
         one(dc, ground, 3, 0x200, 1, NARROW[j][0], NARROW[j][1]);
         one(dc, ground, 3, 8, 1, NARROW[j][0], NARROW[j][1]);
     }
+    for (j = 1; j <= 17; j++) {
+        one(dc, ground, 3, 8, 1, j, j);
+        one(dc, ground, 3, 0x10, 1, j, j);
+        for (i = 0; i < 4; i++) {
+            one(dc, ground, 3, i, 1, j, j);
+        }
+    }
     ExitProcess(42);
 }
