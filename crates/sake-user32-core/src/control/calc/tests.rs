@@ -85,4 +85,10 @@ proptest! {
         image.splice(14.., bits.to_le_bytes());
         prop_assert_eq!(dib_bit_count(&image), Some(bits));
     }
+
+    #[test]
+    fn a_size_packs_into_words(width: u32, height: u32) {
+        let word = size_word(Size { width, height });
+        prop_assert_eq!((low_word(word), high_word(word)), (low_word(width), low_word(height)));
+    }
 }

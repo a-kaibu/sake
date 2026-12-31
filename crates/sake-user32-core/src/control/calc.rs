@@ -208,3 +208,12 @@ pub fn dib_bit_count(image: &[u8]) -> Option<u16> {
     let head = image.first_chunk::<16>()?;
     Some(u16::from_le_bytes([head[14], head[15]]))
 }
+
+/// WM_SIZE の lParam。
+///
+/// # 契約
+/// - 後: 下位の語が幅の下位の語、上位の語が高さの下位の語 @test(a_size_packs_into_words) @test(sake::guests childmove::the_default_host_matches_windows)
+#[must_use]
+pub const fn size_word(size: Size<u32>) -> u32 {
+    low_word(size.height) << 16 | low_word(size.width)
+}
