@@ -113,7 +113,7 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: コントロール、子のダイアログの HWND_TOP の他の形、[`arrangement`] の拒む形、並びの変わる見える子の並べ替え、並びの変わる活性化つきの HWND_BOTTOM、並びに無い兄弟の後ろ、見えると印のある子を見せること、見える親の中の [`bares`] の拒む出し入れ、隠れた親の中で隠すこと、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
-/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::guests japan::wiznext::the_japanese_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
+/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは、SWP_NOACTIVATE と SWP_SHOWWINDOW で一番上に見せる形 (隠れた親の中の題名の欄のある子) で題名の欄を測り直すと 0、他は変えない @test(sake::guests childraise::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::guests japan::wiznext::the_japanese_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
 /// - 順序: 並びか様式を替えてから WM_WINDOWPOSCHANGED を送る
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
@@ -173,6 +173,17 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
             Some(if asked == Arrangement::Reveal { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })
         }
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
+        // 隠れた親の中の題名の欄のある子を、活性にせず一番上に見せる (guest/childraise.golden)。
+        Arrangement::RaiseReveal if inside || !super::nonclient::captioned_child(window.style, window.ex_style) => return Err(refuse(User32Case::ChildInShownParent)),
+        Arrangement::RaiseReveal => match (reordering(siblings, hwnd, Slot::Top).map_err(refuse)?, window.visible()) {
+            // もう一番上で見える印のある子は、尋ねるだけで終わる。片方だけの済んだ形は Windows で測っていない。
+            (None, true) => None,
+            (Some(reorder), false) => {
+                steps.push(Step::Effect(reorder));
+                Some(Effect::ShowChild(hwnd))
+            }
+            (None, false) | (Some(_), true) => return Err(refuse(User32Case::ChildInShownParent)),
+        },
         Arrangement::Conceal => return Err(refuse(User32Case::ChildWindowPos)),
         // 見える親の中で、見える子を活性にして置く形は測っていない。隠れた子ダイアログはプロパティシートのページの切り替えで置く (guest/sheettabs.golden)。
         Arrangement::PlaceRaised if inside && window.visible() || !matches!(user.roles.of(hwnd), Role::Dialog(_)) => return Err(refuse(User32Case::ChildInShownParent)),
@@ -200,6 +211,10 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
             steps.extend([Step::Effect(Effect::Uncover { hwnd: parent, rect }), super::erase(parent)]);
         }
         steps.push(pos(WM_WINDOWPOSCHANGED, place, done));
+        if asked == Arrangement::RaiseReveal {
+            steps.extend(super::nonclient::remeasure_steps(ctx.dll(), hwnd, done));
+            steps.push(Step::Succeed);
+        }
     }
     Ok(steps)
 }
