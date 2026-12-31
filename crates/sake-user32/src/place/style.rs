@@ -6,7 +6,7 @@ mod proofs;
 use sake_user32_core::longs::Reach;
 use sake_user32_core::tab::TabStyles;
 use crate::inherited::Inherited;
-use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, Tie, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
+use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, Tie, child_rewrite, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use super::offscreen;
@@ -99,7 +99,7 @@ pub(crate) const fn restyle(window: &mut Window, value: u32) {
 /// SetWindowLongA の GWL_EXSTYLE: WM_STYLECHANGING (後の様式は渡した値) と WM_STYLECHANGED (後の様式は変わった後の値) を送る。
 ///
 /// # 契約
-/// - 拒む: [`ex_style_rewrite`] の拒む形なら `End`
+/// - 拒む: [`child_rewrite`] と [`ex_style_rewrite`] の拒む形なら `End`
 /// - 後: 上の列 (GWL_EXSTYLE、前と後の拡張様式) を始め、前の拡張様式を返す。最後のエラーは変えない @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
@@ -108,7 +108,8 @@ pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd:
     let change = Change { old, new: value };
     let unseen = ctx.dll().window(hwnd.0).and_then(|window| unseen_child(ctx.dll(), window));
     let edged = unseen.and_then(|_| edge_rewrite(change));
-    let ExStyles { told, stored } = edged.or_else(|| ex_style_rewrite(change)).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
+    let childed = || ctx.dll().window(hwnd.0).and_then(|window| child_rewrite(change, window.style));
+    let ExStyles { told, stored } = edged.or_else(childed).or_else(|| ex_style_rewrite(change)).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)];
     match edged.and(unseen) {

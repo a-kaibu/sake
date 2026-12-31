@@ -11,6 +11,14 @@ restyled
   style=0x44000000 ex=0x00010080
   window=0x0000001e,0x00000028,0x000000e6,0x000000be client=0x00000000,0x00000000,0x000000b8,0x0000006f
   parent=other ancestor=other owned=owner child=0x00000000
+restyle extended
+  msg=0x0000007c wparam=0xffffffec old=0x00010080 new=0x00000000
+  msg=0x0000007d wparam=0xffffffec old=0x00010080 new=0x00000000
+  before=0x00010080 error=0x000004d2
+plain
+  style=0x44000000 ex=0x00000000
+  window=0x0000001e,0x00000028,0x000000e6,0x000000be client=0x00000000,0x00000000,0x000000b8,0x0000006f
+  parent=other ancestor=other owned=owner child=0x00000000
 reparent
   msg=0x00000046 wparam=0x00000000 flags=0x00000005
   msg=0x00000022 wparam=0x00000000
@@ -18,7 +26,7 @@ reparent
   msg=0x00000003 wparam=0x00000000
   before=other error=0x000004d2
 reparented
-  style=0x44000000 ex=0x00010080
+  style=0x44000000 ex=0x00000000
   window=0x00000030,0x0000005b,0x000000f8,0x000000f1 client=0x00000000,0x00000000,0x000000b8,0x0000006f
   parent=owner ancestor=owner owned=owner child=0x00000001
 restyle
@@ -26,7 +34,7 @@ restyle
   msg=0x0000007d wparam=0xfffffff0 old=0x44000000 new=0x50000000
   before=0x44000000 error=0x000004d2
 shown by style
-  style=0x50000000 ex=0x00010080
+  style=0x50000000 ex=0x00000000
   window=0x00000030,0x0000005b,0x000000f8,0x000000f1 client=0x00000000,0x00000000,0x000000b8,0x0000006f
   parent=owner ancestor=owner owned=owner child=0x00000001
 restylechild: end
