@@ -10,8 +10,8 @@
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
-use super::events::get_event;
-use super::music::{render_file, wait_for_completion};
+use sake_quartz_core::waiting;
+use super::music::render_file;
 use super::view::controls;
 use sake_quartz_core::com;
 use sake_quartz_core::making;
@@ -93,8 +93,8 @@ pub static IMEDIAEVENT: Interface = Interface {
         Slot::Missing("IMediaEvent::GetIDsOfNames"),
         Slot::Missing("IMediaEvent::Invoke"),
         Slot::Missing("IMediaEvent::GetEventHandle"),
-        Slot::Api(api!(Quartz, "IMediaEvent::GetEvent", get_event)),
-        Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", wait_for_completion)),
+        Slot::Api(api!(Quartz, "IMediaEvent::GetEvent", narrow step(controls) waiting::Listening<waiting::Getting>)),
+        Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", narrow step(controls) waiting::Listening<waiting::Completing>)),
         Slot::Missing("IMediaEvent::CancelDefaultHandling"),
         Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
         Slot::Missing("IMediaEvent::FreeEventParams"),
