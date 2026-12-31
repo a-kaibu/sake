@@ -165,6 +165,9 @@ pub fn get_font_height(mut state: State<'_>, (font, graphics, out): (GpFont, GpG
         Real::ONE
     } else {
         let Ok(graphics) = held(state.graphics, graphics.0)? else { return Err(Halt::Refused(GdiplusCase::NullGraphics.into())) };
+        if !graphics.converts(font.unit) {
+            return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
+        }
         graphics.page.dots()
     };
     tell(&mut state.guest, cells.height(font.sized(dots)).bits(), out, error)

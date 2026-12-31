@@ -13,6 +13,9 @@ GdipAddPathRectangleI@20
 GdipAlloc@4
 GdipBeginContainer2@8
 GdipBitmapGetPixel@16
+GdipGetImageVerticalResolution@8
+GdipGetImageHorizontalResolution@8
+GdipBitmapSetResolution@12
 GdipBitmapLockBits@20
 GdipBitmapSetPixel@16
 GdipBitmapUnlockBits@8

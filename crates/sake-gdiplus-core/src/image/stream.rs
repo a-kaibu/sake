@@ -181,7 +181,7 @@ fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: 
 
 /// 画素 `sheet` の絵のポインタを `out` へ渡す。
 fn given(mut state: State<'_>, sheet: u32, out: Va) -> Result<Answer, Halt> {
-    give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet }, out)
+    give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image::of(sheet), out)
 }
 
 /// `GdipLoadImageFromStream(流れ, 出力先)`、`GdipLoadImageFromStreamICM`、`GdipCreateBitmapFromStream`、`GdipCreateBitmapFromStreamICM`。

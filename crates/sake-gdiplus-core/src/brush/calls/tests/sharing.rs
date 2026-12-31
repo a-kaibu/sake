@@ -27,7 +27,7 @@ proptest! {
         let (mut images, mut sheets, mut pixels) = (BTreeMap::new(), Sheets::default(), BTreeSet::from([block]));
         let plane = Plane { format: PixelFormat::Pargb32, width: 2, height: 2, stride: 8, scan0: block };
         let Some(sheet) = sheets.add(plane, Palette::default(), true) else { return Err(TestCaseError::fail("番号が無い")) };
-        let image = Image { sheet };
+        let image = Image::of(sheet);
         world.brushes.insert(900, Brush::Texture(Texture { image, wrap, matrix: Matrix::IDENTITY }));
         world.brushes.insert(901, Brush::Solid { color: solid });
         world.brushes.insert(902, Brush::Hatch { color: solid, hatch: Hatch { style: 1, fore: solid, back: 0 } });
