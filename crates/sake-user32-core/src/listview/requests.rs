@@ -7,6 +7,7 @@ use super::{Mask, Plan, Target, Wanted, set_state};
 use crate::cases::User32Case;
 
 const LVIF_TEXT: u32 = 0x0001;
+const LVIF_IMAGE: u32 = 0x0002;
 const LVIF_PARAM: u32 = 0x0004;
 const LVIF_STATE: u32 = 0x0008;
 
@@ -24,7 +25,7 @@ pub struct Fields {
 /// # 契約
 /// - 拒む: 文字の無いもの、文字・値・状態の他の欄、副項目は `ListItemForm` @test(the_fields_of_each_request_are_checked)
 pub const fn insertable(Fields { mask, subitem }: Fields) -> Result<(), User32Case> {
-    if mask & LVIF_TEXT == 0 || mask & !(LVIF_TEXT | LVIF_PARAM | LVIF_STATE) != 0 || subitem != 0 {
+    if mask & LVIF_TEXT == 0 || mask & !(LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM | LVIF_STATE) != 0 || subitem != 0 {
         return Err(User32Case::ListItemForm);
     }
     Ok(())
@@ -35,7 +36,7 @@ pub const fn insertable(Fields { mask, subitem }: Fields) -> Result<(), User32Ca
 /// # 契約
 /// - 拒む: 欄の無いもの、文字と値の他の欄、副項目の値は `ListItemForm` @test(the_fields_of_each_request_are_checked)
 pub const fn settable(Fields { mask, subitem }: Fields) -> Result<(), User32Case> {
-    if mask == 0 || mask & !(LVIF_TEXT | LVIF_PARAM) != 0 || (subitem != 0 && mask != LVIF_TEXT) {
+    if mask == 0 || mask & !(LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM) != 0 || (subitem != 0 && mask != LVIF_TEXT) {
         return Err(User32Case::ListItemForm);
     }
     Ok(())
@@ -46,7 +47,7 @@ pub const fn settable(Fields { mask, subitem }: Fields) -> Result<(), User32Case
 /// # 契約
 /// - 拒む: 文字・値・状態の他の欄は `ListItemForm` @test(the_fields_of_each_request_are_checked)
 pub const fn readable(mask: u32) -> Result<(), User32Case> {
-    if mask & !(LVIF_TEXT | LVIF_PARAM | LVIF_STATE) != 0 {
+    if mask & !(LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM | LVIF_STATE) != 0 {
         return Err(User32Case::ListItemForm);
     }
     Ok(())

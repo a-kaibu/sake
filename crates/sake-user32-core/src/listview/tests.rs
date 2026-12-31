@@ -1,7 +1,7 @@
 use super::rows;
 use proptest::prelude::*;
 
-use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, count, delete, edited, held as only_held, inserted, next, set_state, Mask, style, mark_inserted, mark_deleted, Removed};
+use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, count, delete, Differs, edited, held as only_held, inserted, next, set_state, Mask, style, mark_inserted, mark_deleted, Removed};
 
 /// 親が全て許したときに、組の並びを状態に当てる。
 fn run(states: &mut [u32], plans: &[Plan]) {
@@ -118,11 +118,12 @@ proptest! {
     }
 
     #[test]
-    fn an_edit_reports_text_always_and_the_value_only_when_it_differs(mask in 0u32..8, differs in any::<bool>()) {
-        let changed = edited(mask, differs);
+    fn an_edit_reports_text_always_and_the_value_only_when_it_differs(mask in 0u32..8, image in any::<bool>(), param in any::<bool>()) {
+        let changed = edited(mask, Differs { image, param });
         prop_assert_eq!(changed & 1, mask & 1);
-        prop_assert_eq!(changed & 4 != 0, differs && mask & 4 != 0);
-        prop_assert_eq!(changed & !5, 0);
+        prop_assert_eq!(changed & 2 != 0, image && mask & 2 != 0);
+        prop_assert_eq!(changed & 4 != 0, param && mask & 4 != 0);
+        prop_assert_eq!(changed & !7, 0);
     }
 
     #[test]
@@ -174,7 +175,7 @@ proptest! {
 
     #[test]
     fn cells_keep_what_was_set_last(sets in proptest::collection::vec((0_u32..6, proptest::option::of(proptest::collection::vec(any::<u16>(), 0..4))), 0..20), asked in 0_u32..8) {
-        let mut row = rows::Row { cells: Vec::new(), state: 0, param: 0 };
+        let mut row = rows::Row { cells: Vec::new(), state: 0, param: 0, image: 0 };
         for (subitem, text) in &sets {
             row.set_cell(*subitem, text.clone());
         }

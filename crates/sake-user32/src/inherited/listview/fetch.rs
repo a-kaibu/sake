@@ -18,7 +18,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
 use sake_user32_core::listview::rows::converted;
 
-use sake_user32_core::listview::notice::Ask;
+use sake_user32_core::listview::notice::{Ask, answered, image_answered};
 use sake_user32_core::listview::act::{Act, Wanted};
 use super::{API, WM_NOTIFY, state_of, text, then};
 use crate::cases::User32Case;
@@ -33,7 +33,7 @@ use crate::{Encoding, User};
 /// - 失敗: 変えうる ctx — 入れ物を取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Ask, (Wanted, Encoding)) -> Result<Reply, End>)]
 pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, (wanted, encoding): (Wanted, Encoding)) -> Result<Reply, End> {
-    let Ask { item, subitem, buffer, room } = ask;
+    let Ask { item, subitem, buffer, room, image, .. } = ask;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let parent = Hwnd(list.parent);
     let id = list.id;
@@ -44,6 +44,9 @@ pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, (wanted, 
     }
     if let Some(held) = row.cell(subitem).cloned() {
         let length = text::write(ctx, &held, buffer, room, encoding)?;
+        if image != 0 {
+            return ask_image(ctx, hwnd, Ask { text: false, ..ask });
+        }
         return Ok(Reply::Return(match wanted {
             Wanted::Text => length,
             Wanted::Item(_) => TRUE,
@@ -60,8 +63,34 @@ pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, (wanted, 
     if lent == 0 {
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0, 0]).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     }
-    let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask: Ask { item, subitem, buffer: asked, room } }, check: Check::ListText });
+    let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask: Ask { buffer: asked, ..ask } }, check: Check::ListText(image, true) });
     seq::answering(ctx, vec![send, then(hwnd, Act::Copy { buffer, room, wanted, wide: encoding == Encoding::Wide, lent })], 0)
+}
+
+/// 像の番号だけを親に問い、答えを呼び出し側の欄に書いて TRUE を返す。
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Ask) -> Result<Reply, End>)]
+pub(super) fn ask_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask) -> Result<Reply, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let (parent, id) = (Hwnd(list.parent), list.id);
+    let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText(ask.image, false) });
+    seq::answering(ctx, vec![send, Step::Finish(TRUE)], TRUE)
+}
+
+/// 親の戻した NMLVDISPINFO `block` を受ける。像の番号は呼び出し側の欄 `image` に書き、文字を問うたなら pszText を返す。
+///
+/// # 契約
+/// - 拒む: 中身が短いか、親が文字を指さないか、欄に書けなければ `End`
+/// - 後: 上の通り @test(sake::guests listicon::the_default_host_matches_windows)
+pub(crate) fn received(ctx: &mut Ctx<'_, '_, User>, block: Option<&[u8]>, (image, text): (u32, bool)) -> Result<u32, End> {
+    let block = block.ok_or(sake::win::state("知らせの中身が無い"))?;
+    if image != 0 {
+        let number = image_answered(block).ok_or(sake::win::state("知らせの中身が短い"))?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(image), &le_bytes(&[number])).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
+    }
+    if !text {
+        return Ok(0);
+    }
+    answered(block).ok_or(unsupported(API, User32Case::NonDefaultAnswer))
 }
 
 /// 親の指した文字 `given` を呼び出し側に渡し、呼び出しの答えを返す。貸した入れ物 `lent` は返す。

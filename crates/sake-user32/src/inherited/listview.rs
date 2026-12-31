@@ -37,6 +37,7 @@ mod header;
 mod note;
 mod act;
 mod fetch;
+mod columns;
 mod images;
 mod items;
 mod keyboard;
@@ -56,7 +57,8 @@ pub(crate) use header::header_proc;
 pub use sake_user32_core::listview::notice::{Ask, Note};
 pub use sake_user32_core::listview::state::ListView;
 pub(crate) use note::{ask_bytes, note_bytes};
-pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER, answered};
+pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER};
+pub(crate) use fetch::received;
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
@@ -188,6 +190,10 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
         LVM_GETSTRINGWIDTHW => header::string_width(ctx, hwnd, lparam.0),
         LVM_GETHEADER => header::window_of(ctx.dll_mut(), hwnd),
+        // 項目を親に問わない一覧では場所を用意するだけで、項目は替わらない (guest/listorder.golden)。
+        LVM_SETITEMCOUNT => Ok(Reply::Return(TRUE)),
+        LVM_SETCOLUMNORDERARRAY => columns::set_order_array(ctx, hwnd, wparam.0, lparam.0),
+        LVM_GETCOLUMNORDERARRAY => columns::order_array(ctx, hwnd, wparam.0, lparam.0),
         LVM_SETCOLUMNWIDTH => header::set_width(ctx, hwnd, wparam.0, lparam.0),
         WM_GETDLGCODE => Ok(Reply::Return(DLGC_WANTS)),
         WM_KEYDOWN => key_down(ctx, hwnd, wparam.0),
