@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{frame, head, page_style, restyle, without_tab};
+use super::{frame, head, page_style, restyle, without_tab, kept, wizard};
 
 fn words(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect()
