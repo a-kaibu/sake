@@ -95,12 +95,24 @@ impl Sheet<'_> {
         let (left, right) = (sideways.index(x >> 8, width), sideways.index((x >> 8).saturating_add(1), width));
         let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
-        let down = |column: Option<u32>| {
-            let above = load(self, place(column, top));
-            if height > 1 || top != bottom { across(reduction, above, load(self, place(column, bottom)), y & 255) } else { above }
-        };
-        let near = down(left);
-        if width > 1 || left != right { across(reduction, near, down(right), x & 255) } else { near }
+        let mix = (height > 1 || top != bottom).then_some((reduction, y & 255));
+        let near = self.down(left, [top, bottom], mix, &load);
+        if width > 1 || left != right { across(reduction, near, self.down(right, [top, bottom], mix, &load), x & 255) } else { near }
+    }
+
+    /// 列 `column` の、上の行のテクセル。`mix` があれば、下の行とその混ぜ方と端数で混ぜる。
+    ///
+    /// 画素ごとに二度呼ぶので呼び出し元へ展開する (クロージャにすると展開されず、テクセルを読むたびに呼び出しが残る)。
+    ///
+    /// # 契約
+    /// - 後: `mix` が無ければ上の行のテクセル @test(texels_are_mixed_in_order)
+    #[inline(always)]
+    fn down<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, column: Option<u32>, [top, bottom]: [Option<u32>; 2], mix: Option<(Reduction, i32)>, load: &F) -> Four<T> {
+        let above = load(self, place(column, top));
+        match mix {
+            Some((reduction, share)) => across(reduction, above, load(self, place(column, bottom)), share),
+            None => above,
+        }
     }
 }
 

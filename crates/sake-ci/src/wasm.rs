@@ -103,7 +103,7 @@ pub fn size_report(bytes: &[u8]) -> Result<String, String> {
 /// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
 ///
 /// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
-/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
+/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)、テクセルの縦の混ぜ `Sheet::down`。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
 ///
 /// # 契約
 /// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found) @test(a_texel_mix_left_in_the_shader_is_found)
@@ -112,7 +112,7 @@ pub fn unfolded_calls(bytes: &[u8]) -> Vec<String> {
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))
         .filter_map(|word| std::str::from_utf8(word).ok())
         .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums")))
-        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl"))
+        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || word.contains("5Sheet4down"))
         .map(str::to_owned)
         .collect()
 }
@@ -176,5 +176,7 @@ mod tests {
         let elsewhere = "_RINvNtNtNtCs1_11sake_raster7shading7texture6mixing6acrossfEB8_";
         let names = format!("\x01\x7f{left}\x05{elsewhere}");
         assert_eq!(unfolded_calls(names.as_bytes()), vec![left.to_owned()]);
+        let down = "_RINvMNtNtNtCs1_11sake_raster7shading7texture5sheetNtB3_5Sheet4downlEB9_";
+        assert_eq!(unfolded_calls(format!("\x01{down}").as_bytes()), vec![down.to_owned()]);
     }
 }

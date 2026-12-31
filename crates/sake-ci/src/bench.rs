@@ -129,7 +129,7 @@ pub fn node() -> Result<bool, String> {
     built_node(wasm)?;
     let left = unfolded_calls(&std::fs::read(wasm).map_err(|error| format!("{wasm}: {error}"))?);
     if !left.is_empty() {
-        return Err(format!("画素を描く所に、展開されていない呼び出しがある。配列の map は要素を書き下し、テクセルを混ぜる関数は #[inline] を保つこと:\n{}", left.join("\n")));
+        return Err(format!("画素を描く所に、展開されていない呼び出しがある。配列の map は要素を書き下し、テクセルを混ぜる関数は展開の指定 (#[inline]) を保つこと:\n{}", left.join("\n")));
     }
     let gate = Command::new("node").args(["node/bench.mjs", wasm, GUESTS, "--against", BEFORE]).args(allowed()?).status();
     let passed = gate.map_err(|error| format!("node: {error}"))?.success();
