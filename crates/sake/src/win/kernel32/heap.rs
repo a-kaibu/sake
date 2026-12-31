@@ -26,10 +26,15 @@ impl Windows {
     /// # Errors
     /// `act` の失敗。
     pub fn with_arena<T>(&mut self, env: &mut Env<'_>, api: &'static str, word: Word, act: impl FnOnce(&mut Arena<'_>) -> Result<T, Halt>) -> Result<T, End> {
+        self.arena_step(env, word, act).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
+    }
+
+    /// [`Windows::with_arena`] で、止まる訳を [`Halt`] のまま返す。
+    pub(crate) fn arena_step<T>(&mut self, env: &mut Env<'_>, word: Word, act: impl FnOnce(&mut Arena<'_>) -> Result<T, Halt>) -> Result<T, Halt> {
         let id = self.core.process;
         let kernel32 = &mut self.own.kernel32;
         let mut maps = Maps::new(env, id, &mut kernel32.usage);
-        act(&mut Arena { heaps: &mut kernel32.heaps, space: &mut kernel32.space, process: &mut maps, id, word }).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
+        act(&mut Arena { heaps: &mut kernel32.heaps, space: &mut kernel32.space, process: &mut maps, id, word })
     }
 
     /// 動かせるブロックの表とプロセスのヒープを借りて、`act` を一手行う。

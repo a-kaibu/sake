@@ -1,4 +1,6 @@
 //! 仮想関数の表: Direct3D 10 のデバイスと排他。
+use sake_d3d11_core::object::sharing::OpenSharedResource;
+use crate::dxgi::views::sharing;
 use sake_d3d11_core::object::locking::{Enter, Leave};
 use crate::dxgi::views::locking;
 use sake_d3d11_core::object::creating::{CreateBuffer10, CreateTexture1D10, CreateTexture2D10, CreateTexture3D10};
@@ -118,7 +120,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounterInfo", narrow pure(described) check_counter_info)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CheckCounter", narrow pure(described) check_counter)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetCreationFlags", narrow pure(described) get_creation_flags)),
-        Slot::Missing("ID3D10Device1::OpenSharedResource"),
+        Slot::Api(api!(D3d11, "ID3D10Device1::OpenSharedResource", narrow step(sharing) OpenSharedResource)),
         Slot::Api(api!(D3d11, "ID3D10Device1::SetTextFilterSize", narrow pure(described) set_text_filter_size10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetTextFilterSize", narrow pure(described) get_text_filter_size10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView1", narrow step(creating) CreateShaderResourceView101)),
