@@ -86,7 +86,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: `at` を偶数丸めして、0 と最後の枚の番号の間に止めた枚。NaN は 0、枚が無ければ空 @test(a_layer_is_rounded_to_even_and_kept_inside) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
-    pub(super) fn layer(&self, at: f32) -> &[Slab] {
+    pub(in crate::shading) fn layer(&self, at: f32) -> &[Slab] {
         let rounded = if at.is_nan() { 0 } else { trunc_i32(at.round_ties_even()) };
         let index = sake_num::host_len(rounded.max(0).cast_unsigned()).min(self.layers.len().saturating_sub(1));
         self.layers.get(index).map_or(&[], Vec::as_slice)

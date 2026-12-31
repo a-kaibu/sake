@@ -215,8 +215,8 @@ proptest! {
         let found = texture.layer(at).first().map(|slab| slab.offset);
         // 四分の一ずつの座標の偶数丸め。
         let (whole, rest) = (step.div_euclid(4), step.rem_euclid(4));
-        let even = whole + i16::from(rest == 3 || (rest == 2 && whole.rem_euclid(2) == 1));
-        let expected = usize::try_from(even.max(0)).unwrap_or(0).min(count - 1);
+        let even = whole.saturating_add(i16::from(rest == 3 || (rest == 2 && whole.rem_euclid(2) == 1)));
+        let expected = usize::try_from(even.max(0)).unwrap_or(0).min(count.saturating_sub(1));
         prop_assert_eq!(found, Some(expected));
     }
 }
