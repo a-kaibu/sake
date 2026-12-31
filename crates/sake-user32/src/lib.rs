@@ -282,8 +282,6 @@ pub struct User {
     pub ime_contexts: BTreeMap<Hwnd, u32>,
     /// メニュー。
     pub menus: menu::Menus,
-    /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
-    pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
     /// スレッドごとの、フォーカスのある Edit のキャレット。
     blinks: BTreeMap<ThreadId, control::caret::Blink>,
     /// 最後に取り除いたメッセージが WM_INPUT のスレッドの、そのハンドルと中身 (GetRawInputData)。
