@@ -129,6 +129,17 @@ impl Planner<'_> {
         Ok(Span { start: index, count: registers, words })
     }
 
+    /// 種類 `set` の定数の中身。`only` があれば、その引数の定数だけ。
+    fn spans(&self, bound: &Bound, matched: &[Matched<'_>], set: Set, only: Option<u32>) -> Result<Vec<Span>, Refusal> {
+        let mut found = Vec::new();
+        for one in matched {
+            if Set::of(one.constant.set) == Some(set) && only.is_none_or(|wanted| wanted == one.parameter) {
+                found.push(self.span(bound, one, set)?);
+            }
+        }
+        Ok(found)
+    }
+
     /// 整数と BOOL の定数の、値一つずつを型 `to` にした語。ベクトルと行列は、実機の BOOL が値の外の初期化していない語を
     /// 渡すので扱わない。
     fn scalars(&self, parameter: &Parameter, to: Kind) -> Result<Vec<u32>, Refusal> {
@@ -187,7 +198,7 @@ impl Planner<'_> {
         let mut calls = vec![if bound.vertex { Call::VertexShader(bound.handle) } else { Call::PixelShader(bound.handle) }];
         let matched = self.matched(&bound)?;
         for set in [Set::Float, Set::Int, Set::Bool] {
-            let spans = matched.iter().filter(|one| Set::of(one.constant.set) == Some(set)).map(|one| self.span(&bound, one, set)).collect::<Result<Vec<_>, _>>()?;
+            let spans = self.spans(&bound, &matched, set, None)?;
             let spans = match set {
                 Set::Float => floats(self.prepared(&bound)?, spans),
                 Set::Int | Set::Bool => whole_or_each(spans),
@@ -213,8 +224,7 @@ impl Planner<'_> {
             {
                 Self::sent(&bound, set, self.prepared(&bound)?.into_iter().collect(), &mut calls);
             }
-            let own = matched.iter().filter(|one| one.parameter == written && Set::of(one.constant.set) == Some(set));
-            let spans = own.map(|one| self.span(&bound, one, set)).collect::<Result<Vec<_>, _>>()?;
+            let spans = self.spans(&bound, &matched, set, Some(written))?;
             Self::sent(&bound, set, spans, &mut calls);
         }
         for state in self.samplers(&bound)? {
