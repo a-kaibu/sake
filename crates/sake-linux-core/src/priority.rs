@@ -183,4 +183,4 @@ pub fn change(holders: &[Holder], user: u32, which: Which, wanted: Niceness) -> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

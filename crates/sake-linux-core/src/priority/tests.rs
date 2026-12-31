@@ -8,7 +8,7 @@ fn holder() -> impl Strategy<Value = Holder> {
     (1_u32..6, 1_u32..4, 0_u32..3, -20_i32..=19).prop_map(|(process, group, user, nice)| Holder { process, group, user, niceness: Niceness::clamped(nice), io: IoPriority::default() })
 }
 
-fn which() -> impl Strategy<Value = Which> {
+pub(crate) fn which() -> impl Strategy<Value = Which> {
     prop_oneof![(1_u32..8).prop_map(Which::Process), (1_u32..5).prop_map(Which::Group), (0_u32..4).prop_map(Which::User)]
 }
 

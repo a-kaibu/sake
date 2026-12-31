@@ -2,14 +2,11 @@ use proptest::prelude::*;
 
 use super::{assigned, reported, whom, IoPriority};
 use crate::errno::Errno;
+use crate::priority::tests::which;
 use crate::priority::{Holder, Named, Niceness, Which};
 
 fn holder() -> impl Strategy<Value = Holder> {
     (1_u32..6, 1_u32..4, 0_u32..3, -20_i32..=19, any::<u16>()).prop_map(|(process, group, user, nice, io)| Holder { process, group, user, niceness: Niceness::clamped(nice), io: IoPriority(io) })
-}
-
-fn which() -> impl Strategy<Value = Which> {
-    prop_oneof![(1_u32..8).prop_map(Which::Process), (1_u32..5).prop_map(Which::Group), (0_u32..4).prop_map(Which::User)]
 }
 
 proptest! {
