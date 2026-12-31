@@ -152,8 +152,8 @@ impl Thing {
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
-            Thing::Effect(effect) => effect.input().into_iter().collect(),
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Vec::new(),
+            Thing::Effect(Effect::ColorMatrix { input, .. }) if *input != 0 => vec![*input],
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Vec::new(),
         }
     }
 }
