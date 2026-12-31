@@ -41,5 +41,6 @@ pub fn steps(name: &[u16]) -> Vec<&[u16]> {
     steps
 }
 
+pub mod calls;
 #[cfg(test)]
 mod tests;

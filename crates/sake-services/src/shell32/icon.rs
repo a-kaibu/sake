@@ -93,7 +93,7 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
         return of_file(ctx, file, index.0);
     }
     let icon = system_icon(index.0).map_err(|case| unsupported(API, case))?;
-    ctx.dll_mut().lookups.shown(sake_shell32_core::folders::Shown::Icon);
+    ctx.dll_mut().known.lookups.shown(sake_shell32_core::folders::Shown::Icon);
     match icon {
         SystemIcon::Absent => ctx.fail(WinError::SUCCESS, 0),
         SystemIcon::Folder => {

@@ -9,7 +9,7 @@ use sake_net_core::inet::attempts::{Attempt, Unreached};
 use crate::{Answer, Failure, Files, Refusal, SocketKind};
 use crate::route::RouteKind;
 use crate::store::Store;
-use crate::table::{Status, Target};
+use crate::table::{Status, Target, TcpOptions};
 
 /// 届かなかったわけに当たる断り方。
 pub(crate) const fn unreached(why: Unreached) -> Refusal {
@@ -168,6 +168,24 @@ impl<S: Store> Files<S> {
     /// - 後: [`Files::socket_facts`] の `keepalive` は頼んだ値 @test(processes_behave_like_linux)
     pub fn set_keepalive(&mut self, fd: i32, keepalive: bool) -> Answer<()> {
         self.table.set_keepalive(fd, keepalive)
+    }
+
+    /// ソケット `fd` の TCP の設定。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 頼んだ値。受け付けた側は、待ち受ける側の、つないだ時の値 @test(sake-linux::native processes_behave_like_linux)
+    pub fn tcp_options(&self, fd: i32) -> Answer<TcpOptions> {
+        self.table.tcp_options(fd)
+    }
+
+    /// ソケット `fd` の TCP の設定を変える。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: [`Files::tcp_options`] は `options` @test(sake-linux::native processes_behave_like_linux)
+    pub fn set_tcp_options(&mut self, fd: i32, options: TcpOptions) -> Answer<()> {
+        self.table.set_tcp_options(fd, options)
     }
 
     /// `AF_INET` の表に並ぶソケット。

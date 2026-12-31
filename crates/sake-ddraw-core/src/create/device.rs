@@ -218,7 +218,7 @@ pub(crate) fn open(state: &mut Surfaces<'_>, Opening { rasterizer, root, target,
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true), matrices: Matrices::default(), executed: Executed::default(), picked: Vec::new() });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true), matrices: Matrices::default(), executed: Executed::default(), picked: Vec::new(), bound: [0; 3] });
     state.table.insert(at, Kind::Device7(Box::new(device)));
     Ok(())
 }

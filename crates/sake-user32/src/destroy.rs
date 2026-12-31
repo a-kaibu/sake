@@ -9,7 +9,6 @@ pub(super) use self::turn::{SWP_HIDE, hiding_steps};
 use sake::win::step::MessageAnswer;
 use self::turn::{Next, Turn};
 use super::api::{send, window_or_fail};
-use super::clipboard::Announced;
 use super::seq::Done;
 use super::{Hwnd, User};
 use sake::end::End;
@@ -125,7 +124,7 @@ fn perform(ctx: &mut Ctx<'_, '_, User>, turn: Turn) -> Result<Reply, End> {
             let thread = ctx.thread();
             super::seq::run(ctx, thread, steps, Done::Destroy(then))
         }
-        Next::Announce { notice, then } => super::clipboard::announce(ctx, notice, Announced::Disowned(then)),
+        Next::Announce { notice, then } => super::clipboard::announce(ctx, notice, then),
         Next::Finished(done) => Ok(finished(done)),
     }
 }

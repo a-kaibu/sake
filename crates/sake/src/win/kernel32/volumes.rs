@@ -2,7 +2,7 @@
 
 use sake_winapi::step::Halt;
 pub use sake_winfiles::volume::{
-    Chars, Volumes, get_disk_free_space_a, get_disk_free_space_ex_a, get_disk_free_space_ex_w, get_disk_free_space_w, get_drive_type_a, get_drive_type_w, get_logical_drive_strings_a, get_logical_drive_strings_w, get_logical_drives, get_volume_information_a,
+    Volumes, get_disk_free_space_a, get_disk_free_space_ex_a, get_disk_free_space_ex_w, get_disk_free_space_w, get_drive_type_a, get_drive_type_w, get_logical_drive_strings_a, get_logical_drive_strings_w, get_logical_drives, get_volume_information_a,
     get_volume_information_w,
 };
 

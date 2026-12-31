@@ -119,6 +119,7 @@ pub(crate) struct World {
     pens: BTreeMap<u32, Pen>,
     attributes: BTreeMap<u32, Attributes>,
     paths: BTreeMap<u32, sake_gdiplus_rules::path::Path>,
+    regions: BTreeMap<u32, sake_gdiplus_rules::region::Region>,
     gdi: NoGdi,
     memory: Mapped,
 }
@@ -143,6 +144,7 @@ impl World {
             pens: BTreeMap::from([(1, Pen::of(Spec { color, width: Real::ONE, unit: PIXEL }).expect("ペン"))]),
             attributes: BTreeMap::new(),
             paths: BTreeMap::new(),
+            regions: BTreeMap::new(),
             gdi: NoGdi(WindowSurfaces::new(Screen::default())),
             memory,
         }
@@ -150,7 +152,7 @@ impl World {
 
     pub(crate) fn state(&mut self) -> State<'_> {
         let image = images::State { running: true, pixels: &mut self.pixels, made: &mut self.made, graphics: &self.graphics, images: &mut self.images, sheets: &mut self.sheets, guest: self.memory.guest() };
-        State { image, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, paths: &self.paths, gdi: &mut self.gdi }
+        State { image, brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, paths: &self.paths, regions: &mut self.regions, gdi: &mut self.gdi }
     }
 
     /// 描く先の絵の左上の画素。

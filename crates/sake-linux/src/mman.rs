@@ -24,6 +24,7 @@ use crate::errno::Errno;
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod force;
 mod observe;
 mod change;
 mod map;

@@ -13,8 +13,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use crate::folders::tree::refused;
-use crate::folders::{Chars, change_path, read_name, read_name_units};
+use crate::folders::{Chars, change_path, read_name, read_name_units, refused};
 use sake::win::kernel32::look::Kind;
 use crate::look::kind_of;
 use crate::names::name_page;
@@ -106,7 +105,7 @@ pub fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16
     let mut found = Vec::new();
     for (name, kind) in children(ctx, &search.dir)? {
         if matches(&search.pattern, &name) {
-            found.push((child(&search.dir, &name), kind));
+            found.push((search.dir.child(name), kind));
         }
     }
     Ok(found)
@@ -130,26 +129,6 @@ pub fn children(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath) -> Result<Vec<(
         children.push((entry.name, kind));
     }
     Ok(children)
-}
-
-/// 道筋 `path` (種類 `kind`) の GetFileAttributes の答え。
-///
-/// # 契約
-/// - 後: ファイルはファイルの印、ディレクトリはディレクトリの印の属性 @test(sake::guests shellitem::the_default_host_matches_windows)
-pub fn attribute_bits(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, kind: Kind) -> u32 {
-    let marks = sake::win::kernel32::look::marks_of_name(ctx, &path.folded());
-    match kind {
-        Kind::File => crate::folders::file_bits(marks),
-        Kind::Directory => crate::folders::directory_bits(marks),
-    }
-}
-
-/// ディレクトリ `dir` の中の名前 `name` の道筋。
-#[must_use]
-pub fn child(dir: &HostPath, name: &Wtf8) -> HostPath {
-    let mut parts = dir.parts().to_vec();
-    parts.push(name.clone());
-    HostPath::new(parts)
 }
 
 /// 道筋 `path` のファイルかディレクトリ (無ければ `None`)。
