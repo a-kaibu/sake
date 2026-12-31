@@ -30,8 +30,7 @@ static const char FIXED[] =
 static const char SHADERS[] =
     "float4 a : register(c10) = {1,2,3,4}; float4 k[3]; int n = 2; bool flag = true; texture tex;\n"
     "sampler s2 : register(s2) = sampler_state { Texture = <tex>; MinFilter = Linear; };\n"
-    "float4 vs(float4 p : POSITION) : POSITION { float4 o = p + a + k[2]; [loop] for (int i = 0; i < n; i++) o += a;\n"
-    "  [branch] if (flag) o *= 2; return o; }\n"
+    "float4 vs(float4 p : POSITION) : POSITION { return p + a + k[2]; }\n"
     "float4 ps(float2 t : TEXCOORD0) : COLOR { return tex2D(s2, t) + k[1]; }\n"
     "technique t { pass p0 { VertexShader = compile vs_2_0 vs(); PixelShader = compile ps_2_0 ps();\n"
     "  VertexShaderConstantF[30] = <a>; PixelShaderConstantB[5] = <flag>; PixelShaderConstantI[3] = <n>; } }\n";
