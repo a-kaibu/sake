@@ -36,6 +36,27 @@ pub(crate) fn draw_clear(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (ha
     }
 }
 
+/// 並び `handle` の画像の大きさ: 下の語が幅、上の語が高さ。無い並びは 0。
+///
+/// # 契約
+/// - 後: 大きさの語 @test(sake::guests treeimage::the_default_host_matches_windows)
+pub(crate) fn size(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Result<u32, End> {
+    Ok(sake_comctl32_core::tree::images::packed(list_of(ctx, api, handle)?.map(|list| list.size)))
+}
+
+/// 並び `handle` に `index` 番目の画像があれば [`draw_clear`] し、無ければ何も描かない。
+///
+/// # 契約
+/// - 拒む: [`draw_clear`] の拒むもの
+/// - 後: 範囲の外の番号は何も描かない @test(sake::guests treeimage::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描く途中の失敗
+pub(crate) fn draw_present(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, (i32, i32))) -> Result<(), End> {
+    if list_of(ctx, api, handle)?.is_some_and(|list| index < list.count) {
+        draw_clear(ctx, api, (handle, index), (dc, at))?;
+    }
+    Ok(())
+}
+
 /// 並び `handle` の `index` 番目の画像の、透けず白くもない画素 (幅と、行の順の真偽)。
 ///
 /// # 契約
