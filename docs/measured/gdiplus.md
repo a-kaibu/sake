@@ -281,6 +281,8 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 - GdipGetPathGradientPath は、どの引数でも NotImplemented。
 - 関数の中で落ちた呼び出しは筆の錠を持ったままになり、ハンドラで続けると、同じ筆への後の呼び出しは ObjectBusy になる。
 
+- 塗りの画素 (guest/gdippgf・gdippgs・gdippgt など)。点の並びから作り、囲む色が一色で、変換・混ぜ方・倍率・光の強さが既定で塗り方が Clamp の筆を測った。中心と辺の二点を 1/16 画素へ丸めた三角形を辺の順に塗り、重なる所は後の辺が残る。行の塗る列は左右の交点を切り上げた範囲。割合 t は画素の整数の位置から辺を双一次に引いた中心 0・辺 1 の値。色は ceil(2 × 点を囲む長方形の対角線) を段の数 N にして、番号 floor(t × N + 0.5) の段の、中心と囲む色の不透明度を掛けた値を混ぜて半分を足して切り下げた色。他の形の筆と、世界の変換の下と、文字は断る。
+
 ## 合成モードと GdipGraphicsClear (gdipmode・gdipmodeb・gdipmodet・gdipmodeu・gdipmodew・gdipmodex・gdipmodey の golden、CI の windows-2025)
 
 - GdipSetCompositingMode はどの値も受けて、GdipGetCompositingMode はそのまま返す。初めは 0。SaveGraphics は覚えて戻し、入れ物の中は 0 に戻って、閉じると外の値になる。

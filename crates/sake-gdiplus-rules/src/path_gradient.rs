@@ -16,6 +16,8 @@ use sake_vector::real::Real;
 pub struct PathGradient {
     /// 点を囲む長方形 (x, y, 幅, 高さ)。
     pub rect: [Real; 4],
+    /// 点の並びから作ったときの点。道から作った筆では空。
+    pub outline: Vec<Point>,
     /// 中心の点。
     pub center: Point,
     /// 中心の色 (ARGB)。
@@ -92,6 +94,7 @@ impl PathGradient {
         }
         Some(PathGradient {
             rect,
+            outline: Vec::new(),
             center: middle(points)?,
             color,
             surround: vec![SURROUND; points.len()],
@@ -101,6 +104,15 @@ impl PathGradient {
             focus: [Real::ZERO; 2],
             blend: Blend::One(Real::ONE),
         })
+    }
+
+    /// 点の並びから作った筆として、点を持つ。
+    ///
+    /// # 契約
+    /// - 後: 点が `points` になる @proptest(sake_gdiplus_rules::paint::radial::tests::the_center_takes_its_color_and_outside_stays_clear)
+    #[must_use]
+    pub fn outlined(self, points: Vec<Point>) -> PathGradient {
+        PathGradient { outline: points, ..self }
     }
 
     /// 塗り方の番号を替える (GdipSetPathGradientWrapMode)。
