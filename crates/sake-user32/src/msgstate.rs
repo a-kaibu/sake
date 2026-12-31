@@ -9,22 +9,19 @@
 //! - GetInputState は、キーかボタンの新しい印があれば 1 で、その二つを降ろす。GetQueueStatus で降ろした後は 0。
 //! - 時刻・位置・追加の語は、取り出す (取り除かなくても) たびに替わる。まだ取り出していなければ 0。SetMessageExtraInfo は前の値を返す。
 
-use sake::win::args::Flags;
 use sake_user32_core::queued;
 use kome::{Instant, ThreadId};
 
-use super::{Hwnd, User};
-use sake_user32_core::changes::{QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
+use super::User;
 use super::input::late;
 use super::queue::Last;
 use sake_user32_core::fixed;
 use sake_user32_core::queue::calls;
+use sake_user32_core::queuestatus::{GetQueueStatus, Seen, View};
 use sake::end::End;
-use sake::win::api::{Api, unsupported};
-use crate::cases::User32Case;
+use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::{Reply, state};
+use sake::win::state;
 
 #[cfg(kani)]
 mod proofs;
@@ -37,24 +34,9 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetMessageExtraInfo", pure(last) calls::get_message_extra_info),
     row!(User32, "GetMessagePos", pure(last) calls::get_message_pos),
     row!(User32, "GetMessageTime", pure(last) calls::get_message_time),
-    row!(User32, "GetQueueStatus", get_queue_status),
+    row!(User32, "GetQueueStatus", narrow step(status_view) GetQueueStatus<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SetMessageExtraInfo", narrow step(crate::msg::queued::queuing) queued::SetMessageExtraInfo<crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
 ];
-
-/// GetQueueStatus の知っている種類。
-const KNOWN: u32 = 0x5DFF;
-
-/// GetQueueStatus の答え: 列にあるもの `waiting` と新しいもの `fresh` のうち、尋ねた種類 `flags`。
-///
-/// # 契約
-/// - 拒む: 知らない種類があれば `None` @kani(user_queue_status_flags)
-/// - 後: 上位の語が列にあるもの、下位の語がそのうち新しいもの。どちらも尋ねた種類だけ @kani(user_queue_status_flags)
-const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
-    if flags & !KNOWN != 0 {
-        return None;
-    }
-    Some(sake_user32_core::bits::Pair { high: sake_user32_core::masks::Mask(flags).kept(waiting), low: sake_user32_core::masks::Mask(flags).kept(fresh) }.value())
-}
 
 /// `thread` の列に時刻 `now` にあるものの種類 (QS_*)。
 ///
@@ -62,10 +44,7 @@ const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
 /// - 拒む: 列が無ければ内部の不変条件の違反
 /// - 後: 列の持つもの ([`super::queue::Queue::waiting`])、まだ見ていない出せるタイマ、更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows)
 pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
-    let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-    let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now);
-    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.dirty(*hwnd) && user.windows.shown(*hwnd));
-    Ok(queue.waiting() | if timer { QS_TIMER } else { 0 } | if paint { QS_PAINT } else { 0 })
+    Ok(seen(user, thread, now)?.waiting())
 }
 
 /// `thread` の列に、最後に確かめた後で時刻 `now` までに入ったものの種類 (QS_*)。
@@ -74,61 +53,13 @@ pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32
 /// - 拒む: 列が無ければ内部の不変条件の違反
 /// - 後: 列の立っている印、最後に確かめた後で出せるようになったタイマ、まだ見ていない更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
 pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
-    let changes = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?.changes();
-    let timer = user.timers.iter().any(|timer| timer.thread == thread && timer.fires() <= now && changes.timer(timer.fires()));
-    let paint = user.windows.iter().any(|(hwnd, window)| window.thread == thread && user.newly_dirty(*hwnd) && user.windows.shown(*hwnd));
-    Ok(changes.pending(u32::MAX) | if timer { QS_TIMER } else { 0 } | if paint { QS_PAINT } else { 0 })
+    Ok(seen(user, thread, now)?.fresh())
 }
 
-/// `thread` の見えるウィンドウの更新の領域を見たとする (描き直しの新しい印を降ろす)。
-///
-/// # 契約
-/// - 後: 見えるウィンドウの更新の領域が新しくない。領域は変えない @test(sake::guests inputstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut User, ThreadId))]
-pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
-    // 見つけたウィンドウは表にあり、印が降りて次は見つからないので、繰り返しは終わる。
-    while let Some(hwnd) = freshly_painted(user, thread) {
-        if let Some(paint) = user.paints.get_mut(hwnd) {
-            paint.update.noticed();
-        }
-    }
-}
-
-/// 更新の領域が新しい、`thread` の見えるウィンドウの一つ。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: 更新の領域の新しい印がある見えるウィンドウ @test(sake::guests inputstate::the_default_host_matches_windows)
-fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
-    for (hwnd, window) in &user.windows {
-        if window.thread == thread && user.newly_dirty(*hwnd) && user.windows.shown(*hwnd) {
-            return Some(*hwnd);
-        }
-    }
-    None
-}
-
-/// # 契約
-/// - 拒む: マウスの動きを尋ねたときにまだ積んでいない動き ([`late`]。動いた直後の印は Windows で測っていない) があるか、列を作れないか、最後のエラーを書けなければ `End`
-/// - 後: 期限の来たマウスの動きを積んでから、[`status`] の答えで、尋ねた種類の新しい印を降ろす。知らない種類があれば何も降ろさず ERROR_INVALID_FLAGS で 0 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests inputstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Flags,)) -> Result<Reply, End>)]
-fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (Flags,)) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    super::msg::ensure_queue_in(ctx, thread)?;
-    let now = ctx.now();
-    let (user, _, env) = ctx.parts();
-    late::overdue(user, env)?;
-    if flags.0 & QS_MOUSEMOVE != 0 && late::awaited(user, thread) {
-        return Err(unsupported("GetQueueStatus", User32Case::UnmeasuredQueueStatus));
-    }
-    let Some(answer) = status(flags.0, waiting(user, thread, now)?, fresh(user, thread, now)?) else {
-        return ctx.fail(WinError::INVALID_FLAGS, 0);
-    };
-    super::msg::queue(user, thread)?.asked(flags.0, now);
-    if flags.0 & QS_PAINT != 0 {
-        painted_noticed(user, thread);
-    }
-    Ok(Reply::Return(answer))
+/// 列の種類を数えるのに読むもの。
+fn seen(user: &User, thread: ThreadId, now: Instant) -> Result<Seen<'_, crate::seq::Step>, End> {
+    let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
+    Ok(Seen { queue, timers: &user.timers, windows: &user.windows, paints: &user.paints, thread, now })
 }
 
 /// # 契約
@@ -137,3 +68,11 @@ fn last(ctx: &Ctx<'_, '_, User>) -> Last {
     ctx.dll().queues.get(&ctx.thread()).map_or_default(|queue| queue.last)
 }
 
+/// GetQueueStatus の借りる状態。
+fn status_view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a, crate::seq::Step> {
+    let (thread, now) = (ctx.thread(), ctx.now());
+    let user = ctx.dll_mut();
+    let awaited = late::awaited(user, thread);
+    let User { queues, timers, windows, paints, .. } = user;
+    View { queues, timers, windows, paints, thread, now, awaited }
+}

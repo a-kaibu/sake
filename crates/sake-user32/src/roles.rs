@@ -96,15 +96,6 @@ impl User {
         self.paints.get(hwnd).is_some_and(|paint| !paint.update.is_empty())
     }
 
-    /// `hwnd` の描き直しを待つ領域を、まだ見ていないか。
-    ///
-    /// # 契約
-    /// - 後: 無いウィンドウは偽 @test(sake::guests inputstate::the_default_host_matches_windows)
-    #[must_use]
-    pub(crate) fn newly_dirty(&self, hwnd: Hwnd) -> bool {
-        self.paints.get(hwnd).is_some_and(|paint| paint.update.fresh())
-    }
-
     /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。
     ///
     /// # 契約
