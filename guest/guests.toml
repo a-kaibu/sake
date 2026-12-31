@@ -2859,6 +2859,11 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "knownfolders"
+about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -14666,6 +14671,13 @@ tests = "gdipbold"
 [[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipdot"
+about = "削った所に点を置く行を描く"
 golden = true
 codepage = 1252
 behaviors = "none"

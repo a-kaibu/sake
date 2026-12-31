@@ -59,6 +59,8 @@ const PILCROW: u16 = 0xb6;
 const ELLIPSIS: u16 = 0x2026;
 /// 三点リーダーの無い書体で三つ並べる字 (`.`)。
 const STOP: u16 = 0x2e;
+/// 道の削り方 (StringTrimmingEllipsisPath) の番号。
+const PATH: u32 = 5;
 
 /// 行に割り付けた文章。
 #[derive(Debug, Default)]

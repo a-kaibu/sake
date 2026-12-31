@@ -91,6 +91,16 @@
 - ITEMIDLIST から引いたシステムのフォルダーは `C:\Windows\System32`、道筋の関数は `C:\Windows\system32`。
 - IsUserAnAdmin は昇格していれば TRUE で、最後のエラーを変えない。
 
+## お気に入り・ダウンロードなどの特別なフォルダー (guest/knownfolders.golden、CI の windows-2025、2026-12-31)
+
+- 利用者のもの (お気に入り、スタートアップ、最近使ったもの、送る、ミュージック、ビデオ、ピクチャ、ダウンロード、ネットワークとプリンターのショートカット、ひな形、インターネットの一時ファイル・Cookie・履歴) と全員のミュージック・ピクチャ・ビデオは、文書と同じ組。CSIDL_COMMON_FAVORITES と CSIDL_ALTSTARTUP と CSIDL_COMMON_ALTSTARTUP は、それぞれお気に入り、スタートアップ、全員のスタートアップと同じ。
+- 管理ツール (利用者と全員) と Burn は、今の道筋を初めて尋ねても ERROR_NO_TOKEN。
+- 保存したゲームは自分の組で、尋ねると文書の組も覚える。C:\Windows\resources は自分だけの組。
+- スタートアップと全員のスタートアップの既定の道筋は、最後の部分が `StartUp`。
+- インターネット・コントロール パネル・プリンター・ごみ箱・近くのコンピューターは、SHGetFolderPath が E_FAIL と 0、ITEMIDLIST は 1・2・2・1・1 項目で道筋は FALSE。作る指定を付けても最後のエラーは変わらない (ドライブの一覧も同じ)。
+- CSIDL_DESKTOP の ITEMIDLIST は項目が無く、道筋はデスクトップ。初めての問い合わせの最後のエラーは 0x7E、以後は 0x3F0、作る指定は 0xB7。
+- どのフォルダーの ITEMIDLIST を引いても、文書の組を尋ねたことになる。
+
 ## システムのイメージ一覧と SHGetFileInfoW (guest/sysicons.golden、CI の windows-2025)
 
 - SHGFI_SYSICONINDEX は大きさごとに一つのイメージ一覧のハンドルを返す (大きいほうは 32×32、小さいほうは 16×16)。
