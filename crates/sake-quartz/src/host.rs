@@ -1,7 +1,7 @@
 //! ゲストの quartz.dll (guest/crt/quartz.c) だけが呼ぶ口の DLL (guest/sakequartz.def)。状態は quartz のもの。
 
-use super::movie::{music_graph, music_graph_on};
-use super::view::movies;
+use super::view::{controls, movies};
+use sake_quartz_core::making;
 use sake_quartz_core::movie::{self, output};
 use sake::win::api::{Api, api};
 
@@ -12,8 +12,8 @@ static TABLES: &[&[Api]] = &[&APIS];
 
 /// 動画の復号と、音楽だけのフィルタグラフ。
 pub static APIS: [Api; 14] = [
-    api!(Sakequartz, "MusicGraph", music_graph),
-    api!(Sakequartz, "MusicGraphOn", music_graph_on),
+    api!(Sakequartz, "MusicGraph", narrow step(controls) making::MusicGraph),
+    api!(Sakequartz, "MusicGraphOn", narrow step(controls) making::MusicGraphOn),
     api!(Sakequartz, "MpegOpen", narrow pure(movies) movie::open),
     api!(Sakequartz, "MpegClose", narrow pure(movies) movie::close),
     api!(Sakequartz, "MpegFeed", narrow pure(movies) movie::feed),
