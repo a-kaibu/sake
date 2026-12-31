@@ -82,7 +82,14 @@ impl<R: Region> Spaces<R> {
     /// 共有メモリの組の置いた量の合計。
     #[must_use]
     pub fn segment_total(&self) -> u64 {
-        self.sparse.objects.keys().filter(|object| matches!(object, Object::Segment(_))).fold(0_u64, |total, object| total.saturating_add(self.sparse.resident(*object)))
+        let mut total = 0_u64;
+        for object in self.sparse.objects.keys() {
+            match object {
+                Object::Segment(_) => total = total.saturating_add(self.sparse.resident(*object)),
+                Object::Queue { .. } => {}
+            }
+        }
+        total
     }
 
     /// 内容 `object` の区切りを手放す。内容が一つも無くなれば、持つプロセスも終わらせる。
