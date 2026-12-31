@@ -49,16 +49,7 @@ pub struct Executable<'a> {
     pub contents: &'a [u8],
 }
 
-/// ホストが木に置くもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Hosted<'a> {
-    /// ディレクトリ。
-    Folder,
-    /// 誰でも読めて実行できるファイルと、その内容。
-    Program(&'a [u8]),
-    /// シンボリックリンクと、指す名前。
-    Link(&'a [u8]),
-}
+pub use sake_files::Hosted;
 
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,8 +80,6 @@ const ROOT_MODE: u16 = 0o755;
 /// 根のディレクトリと実行ファイルの持ち主。
 const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 
-/// ホストの渡すプログラムの権限。
-const PROGRAM_MODE: u16 = 0o755;
 /// 利用者の名前の並びの権限。
 const ACCOUNTS_MODE: u16 = 0o644;
 
@@ -142,16 +131,7 @@ impl<S: Store> Disk<S> {
     /// - 後: `path` は `what` のもの。ファイルとディレクトリは誰でも読めて実行できる @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
     /// - 失敗: 変えうる self.files — 途中のディレクトリを作った後で断る
     pub fn host_put(&mut self, path: &[u8], what: Hosted<'_>) -> Answer<()> {
-        match what {
-            Hosted::Folder => {
-                let made = self.files.furnish(path, SYSTEM, PROGRAM_MODE);
-                // (在るディレクトリは、そのまま使う)
-                let there = self.files.stat(sake_files::Path::here(path), false).is_ok_and(|shown| shown.kind == sake_files::Kind::Directory);
-                if there { Ok(()) } else { made }
-            }
-            Hosted::Program(contents) => self.files.supply(path, SYSTEM, PROGRAM_MODE, contents),
-            Hosted::Link(to) => self.files.supply_link(path, SYSTEM, to),
-        }
+        self.files.host_put(path, SYSTEM, what)
     }
 
     /// 外との通信の口 ([`Files::wire`])。`run` を [`Options::yields`](crate::run::Options) で回す呼ぶ側が使う。

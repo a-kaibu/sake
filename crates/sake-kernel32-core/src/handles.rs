@@ -4,6 +4,7 @@
 //! 再利用する。内部の ID の世代とは別の契約である。
 
 pub mod key;
+pub mod information;
 pub mod keys;
 mod object;
 pub mod rights;
@@ -12,7 +13,7 @@ mod tests;
 pub mod token;
 
 pub use self::keys::{ChangeWatch, ChildProcess, ChildThread, FileKey, PortKey, SectionRights, WatchKey};
-pub use self::object::{MutexRef, NetOwner, Object, Signal, SocketKey, ThreadRef};
+pub use self::object::{MutexRef, NetOwner, Object, SharedRef, Signal, SocketKey, ThreadRef};
 pub use crate::sync::EndKey;
 pub use sake_winapi::args::Handle;
 

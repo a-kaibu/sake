@@ -64,7 +64,7 @@ const fn broken(what: &'static str) -> Halt {
 pub fn existing_name(space: &mut dyn Sections, shared: Shared) -> Result<Answer, Halt> {
     match shared {
         Shared::Section(key) => Ok(Answer::fail(WinError::ALREADY_EXISTS, section_handle(space, key, SectionRights::All)?.0)),
-        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) => Ok(Answer::fail(WinError::INVALID_HANDLE, 0)),
+        Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) | Shared::Resource(_) => Ok(Answer::fail(WinError::INVALID_HANDLE, 0)),
     }
 }
 
@@ -81,7 +81,7 @@ fn open(space: &mut dyn Sections, (access, inherit): (AccessMask, Bool32), name:
     };
     match space.objects().find(&name) {
         None => Ok(Answer::fail(WinError::FILE_NOT_FOUND, 0)),
-        Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_)) => Ok(Answer::fail(WinError::INVALID_HANDLE, 0)),
+        Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Timer(_) | Shared::Resource(_)) => Ok(Answer::fail(WinError::INVALID_HANDLE, 0)),
         Some(Shared::Section(key)) => Ok(Answer::new(section_handle(space, key, rights)?.0)),
     }
 }

@@ -5,7 +5,8 @@
 
 pub(crate) use sake_d3d11_core::object::{Acquiring, Entering};
 use sake_user32::desk::Desk;
-use sake_d3d11_core::sharing::{Handles, Mutex};
+use sake_d3d11_core::sharing::{Handles, Mutex, Shares};
+use sake_kernel32_core::sync::ShareKey;
 use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
 use kome::ThreadId;
@@ -38,6 +39,8 @@ pub struct Dxgi {
     pub(crate) discarded: Option<Id>,
     /// GetSharedHandle で渡したハンドルと、資源の番号。
     pub(crate) shared: Handles<Id>,
+    /// NT ハンドルを作った資源。
+    pub(crate) shares: Shares<ShareKey, Id>,
     /// 錠付きの共有の資源の番号と、その錠。
     pub(crate) mutexes: BTreeMap<Id, Mutex<Id, ThreadId>>,
     /// IDXGIKeyedMutex::AcquireSync で止めているスレッド。

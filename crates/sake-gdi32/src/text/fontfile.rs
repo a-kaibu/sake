@@ -38,7 +38,7 @@ use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_b
 use sake_kernel32::folders::Chars;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
-use super::font::{Scope, Source, face_count};
+use sake_gdi32_core::memfonts::{Scope, Source, face_count};
 
 /// ファイルのフォントの関数。
 pub static APIS: [Api; 8] = [
@@ -154,7 +154,7 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
     let Some(bytes) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api.name, Gdi32Case::FontFileReadFailed)) };
     let ttf = super::ttf::parse(bytes).ok_or(unsupported(read.api.name, Gdi32Case::UnreadableTrueTypeFont))?;
     let count = face_count(&ttf);
-    ctx.dll_mut().register(Source::File(read.path, read.scope), ttf, bytes);
+    ctx.dll_mut().registry.register(Source::File(read.path, read.scope), ttf, bytes);
     let first_public = read.scope == Scope::Public && !std::mem::replace(&mut ctx.dll_mut().public_font_added, true);
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
@@ -174,10 +174,9 @@ fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32
         Ok((path, scope)) => Source::File(path.folded(), scope),
         Err(reply) => return Ok(reply),
     };
-    let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.source == path) else {
+    if !ctx.dll_mut().registry.remove_source(&path) {
         return ctx.fail(WinError::FILE_NOT_FOUND, 0);
-    };
-    ctx.dll_mut().memfonts.remove(at);
+    }
     ctx.fail(WinError::FILE_NOT_FOUND, TRUE)
 }
 
