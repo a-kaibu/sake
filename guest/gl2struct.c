@@ -30,6 +30,27 @@ static const char *const LOCALS =
     "    gl_FragColor = vec4(both.one.color.r, kept.color.g, both.two.color.b + zero.amount, 1.0);\n"
     "}\n";
 
+#define TYPES "struct Tone { vec3 color; float amount; };\n" "struct Pair { Tone one; Tone two; };\n" "uniform float first;\n" "const Tone base = Tone(vec3(0.25, 0.5, 0.75), 1.0);\n"
+#define BUILT TYPES "void main() {\n    Pair both = Pair(base, Tone(vec3(first), 0.5));\n"
+#define SHOWN "    gl_FragColor = vec4(both.one.color.b, both.two.color.b, both.two.amount, 1.0);\n}\n"
+
+/* 全体の代入と組み立ての、一つずつの組。 */
+static const char *const COPIES[] = {
+    BUILT SHOWN,
+    BUILT "    Tone kept = both.one;\n    both.one = both.two;\n    both.two = kept;\n" SHOWN,
+    BUILT "    both = Pair(both.two, both.one);\n" SHOWN,
+    BUILT "    both.one = both.two;\n" SHOWN,
+    BUILT "    Pair other = both;\n    other.two.color = vec3(0.125);\n    both = other;\n" SHOWN,
+    BUILT "    Tone kept = both.two;\n    kept.color.b += 0.25;\n    both.two = kept;\n" SHOWN,
+};
+
+/* 使う欄の違う、構造体の一様変数の組。 */
+static const char *const PARTS[] = {
+    "struct S { float a; float b[4]; vec2 c; };\nuniform S one;\nuniform S two;\nuniform float alone;\nvoid main() { gl_FragColor = vec4(one.b[1]); }\n",
+    "struct S { float a; float b[4]; vec2 c; };\nuniform S one;\nvoid main() { gl_FragColor = vec4(one.a); }\n",
+    "struct T { float x; float y; };\nstruct S { T in1; T in2; };\nuniform S one;\nvoid main() { gl_FragColor = vec4(one.in2.y); }\n",
+};
+
 /* 場所を尋ねる名前。 */
 static const char *const ASKED[] = {"first", "lamp", "lamp.tone", "lamp.tone.color", "lamp.tone.amount", "lamp.weight", "lamp.weight[0]", "lamp.weight[2]",
                                     "lamp.lost", "pair.a", "pair.b_c", "other.a", "other.b_c"};
@@ -165,6 +186,16 @@ void entry(void) {
         use_program(program);
         uniform1f(location_of(program, "first"), 0.375f);
         pixel("local pixel");
+        for (i = 0; i < (int)(sizeof COPIES / sizeof COPIES[0]); i++) {
+            program = built(PLACED, COPIES[i]);
+            list(program);
+            use_program(program);
+            uniform1f(location_of(program, "first"), 0.375f);
+            pixel("copy");
+        }
+        for (i = 0; i < (int)(sizeof PARTS / sizeof PARTS[0]); i++) {
+            list(built(PLACED, PARTS[i]));
+        }
     }
     wglMakeCurrent(NULL, NULL);
     put("gl2struct: exit\r\n");
