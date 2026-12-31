@@ -41,6 +41,30 @@ static const char SOURCE[] =
     "technique t { pass p0 { VertexShader = compile vs_3_0 vs(true); PixelShader = compile ps_3_0 ps(); }\n"
     "  pass p1 { VertexShader = compile vs_3_0 vs(false); PixelShader = NULL; } }\n";
 
+/* レジスタの詰まり方と前処理の置き場を変えたシェーダー。 */
+static const char REGISTERS[] =
+    "float4 a : register(c0) = {1,2,3,4}; float4 b : register(c1) = {2,3,4,5};\n"
+    "float4 c : register(c3) = {3,4,5,6}; float4 d : register(c1) = {4,5,6,7};\n"
+    "float4 e : register(c2) = {5,6,7,8}; float4 f : register(c0) = {6,7,8,9};\n"
+    "bool x : register(b0) = true; bool y : register(b1) = false; float s = 2; int n = 3;\n"
+    "float4 dense(float4 p : POSITION) : POSITION { return p + a + b; }\n"
+    "float4 gap(float4 p : POSITION) : POSITION { return p + a + c; }\n"
+    "float4 late(float4 p : POSITION) : POSITION { return p + a + d + s * 3; }\n"
+    "float4 middle(float4 p : POSITION) : POSITION { return p + f + e + s * 3; }\n"
+    "float4 late_gap(float4 p : POSITION) : POSITION { return p + f + c + s * 3; }\n"
+    "float4 offset(float4 p : POSITION) : POSITION { return p + d + e; }\n"
+    "float4 two(float4 p : POSITION) : POSITION { float4 o = p; if (x) o += a; if (y) o += b; return o; }\n"
+    "float4 loop() : COLOR { float4 o = 0; [loop] for (int k = 0; k < n; k++) o += a; return o; }\n"
+    "technique t {\n"
+    "  pass dense { VertexShader = compile vs_3_0 dense(); PixelShader = NULL; }\n"
+    "  pass gap { VertexShader = compile vs_3_0 gap(); }\n"
+    "  pass late { VertexShader = compile vs_3_0 late(); }\n"
+    "  pass middle { VertexShader = compile vs_3_0 middle(); }\n"
+    "  pass late_gap { VertexShader = compile vs_3_0 late_gap(); }\n"
+    "  pass offset { VertexShader = compile vs_3_0 offset(); }\n"
+    "  pass two { VertexShader = compile vs_3_0 two(); }\n"
+    "  pass loop { VertexShader = NULL; PixelShader = compile ps_3_0 loop(); } }\n";
+
 static DWORD effect_data[8192];
 
 static void dump(const char *name, const DWORD *data, DWORD count) {
@@ -60,11 +84,11 @@ static void failed(void *errors) {
     }
 }
 
-static DWORD compile(void) {
+static DWORD compile(const char *source, DWORD length, const char *name) {
     void *compiler = NULL, *errors = NULL, *made = NULL;
     DWORD i, count;
     const DWORD *from;
-    said("compiler", D3DXCreateEffectCompiler(SOURCE, sizeof SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
+    said("compiler", D3DXCreateEffectCompiler(source, length, NULL, NULL, 0, &compiler, &errors));
     if (compiler == NULL) {
         failed(errors);
         return 0;
@@ -80,7 +104,7 @@ static DWORD compile(void) {
     for (i = 0; i < count && i < 8192; i++) {
         effect_data[i] = from[i];
     }
-    dump("shader effect", effect_data, count);
+    dump(name, effect_data, count);
     return count * 4;
 }
 
@@ -165,7 +189,12 @@ void entry(void) {
     (void)set_whole;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
-    bytes = compile();
+    bytes = compile(REGISTERS, sizeof REGISTERS - 1, "register effect");
+    if (bytes != 0 && created("registers", effect_data, bytes)) {
+        every_pass();
+        release();
+    }
+    bytes = compile(SOURCE, sizeof SOURCE - 1, "shader effect");
     if (bytes != 0 && created("shaders", effect_data, bytes)) {
         every_pass();
         every_pass();
