@@ -1,0 +1,188 @@
+/*
+ * 画面の構成を問う関数 (GetDisplayConfigBufferSizes・QueryDisplayConfig・DisplayConfigGetDeviceInfo)。機械ごとに違う値
+ * (アダプターの LUID、出力の型、周波数の数) は書かず、戻り値と数と、画面の大きさ・装置名との関係を書く。
+ */
+#include "winlog.h"
+
+typedef unsigned int UINT32;
+typedef struct {
+    DWORD low;
+    LONG high;
+} LUID;
+typedef struct {
+    LUID adapter;
+    UINT32 id;
+    UINT32 mode;
+    UINT32 status;
+} SourcePath;
+typedef struct {
+    LUID adapter;
+    UINT32 id;
+    UINT32 mode;
+    UINT32 technology;
+    UINT32 rotation;
+    UINT32 scaling;
+    UINT32 numerator;
+    UINT32 denominator;
+    UINT32 ordering;
+    BOOL available;
+    UINT32 status;
+} TargetPath;
+typedef struct {
+    SourcePath source;
+    TargetPath target;
+    UINT32 flags;
+} PathInfo;
+typedef struct {
+    UINT32 type;
+    UINT32 id;
+    LUID adapter;
+    UINT32 words[12];
+} ModeInfo;
+typedef struct {
+    UINT32 type;
+    UINT32 size;
+    LUID adapter;
+    UINT32 id;
+} Header;
+typedef struct {
+    Header header;
+    unsigned short name[32];
+} SourceName;
+
+IMPORT LONG WINAPI GetDisplayConfigBufferSizes(UINT32 flags, UINT32 *paths, UINT32 *modes);
+IMPORT LONG WINAPI QueryDisplayConfig(UINT32 flags, UINT32 *paths, PathInfo *path, UINT32 *modes, ModeInfo *mode, UINT32 *topology);
+IMPORT LONG WINAPI DisplayConfigGetDeviceInfo(Header *header);
+IMPORT int WINAPI GetSystemMetrics(int index);
+
+static PathInfo path[8];
+static ModeInfo mode[16];
+
+static void sizes(const char *name, UINT32 flags) {
+    UINT32 paths = 0x77, modes = 0x77;
+    LONG answer;
+    SetLastError(1234);
+    answer = GetDisplayConfigBufferSizes(flags, &paths, &modes);
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put_value(" paths", paths);
+    put_value(" modes", modes);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
+static void query(const char *name, UINT32 flags, UINT32 paths, UINT32 modes, UINT32 *topology) {
+    UINT32 np = paths, nm = modes;
+    LONG answer;
+    SetLastError(1234);
+    answer = QueryDisplayConfig(flags, &np, path, &nm, mode, topology);
+    put(name);
+    put_value(" answer", (DWORD)answer);
+    put_value(" paths", np);
+    put_value(" modes", nm);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
+static void shown(void) {
+    DWORD width = (DWORD)GetSystemMetrics(0), height = (DWORD)GetSystemMetrics(1);
+    SourcePath *source = &path[0].source;
+    TargetPath *target = &path[0].target;
+    UINT32 index;
+    put_value("path.flags", path[0].flags);
+    put_value(" source.id", source->id);
+    put_value(" source.mode", source->mode);
+    put_value(" source.status", source->status);
+    put("\r\n");
+    put_value("target.mode", target->mode);
+    put_value(" rotation", target->rotation);
+    put_value(" scaling", target->scaling);
+    put_value(" available", (DWORD)target->available);
+    put_value(" rate", target->numerator != 0 && target->denominator != 0);
+    put_value(" status", target->status & 1);
+    put_value(" adapter", source->adapter.low == target->adapter.low && source->adapter.high == target->adapter.high);
+    put("\r\n");
+    for (index = 0; index < 2; index++) {
+        put_value("mode.type", mode[index].type);
+        put_value(" id.source", mode[index].id == source->id);
+        put_value(" id.target", mode[index].id == target->id);
+        put_value(" adapter", mode[index].adapter.low == source->adapter.low);
+        if (mode[index].type == 1) {
+            /* 元の画素: 幅、高さ、画素の形、位置。 */
+            put_value(" width", mode[index].words[0] == width);
+            put_value(" height", mode[index].words[1] == height);
+            put_value(" format", mode[index].words[2]);
+            put_value(" x", mode[index].words[3]);
+            put_value(" y", mode[index].words[4]);
+        } else {
+            /* 信号: 画素の速さ (2 語)、水平と垂直の周波数 (4 語)、有効の大きさ、全体の大きさ、規格、走査。 */
+            put_value(" active.width", mode[index].words[6] == width);
+            put_value(" active.height", mode[index].words[7] == height);
+            put_value(" total", mode[index].words[8] >= width && mode[index].words[9] >= height);
+            put_value(" vsync", mode[index].words[4] == target->numerator && mode[index].words[5] == target->denominator);
+        }
+        put("\r\n");
+    }
+}
+
+static void source_name(void) {
+    SourceName name;
+    LONG answer;
+    char narrow[40];
+    int index;
+    for (index = 0; index < 32; index++) {
+        name.name[index] = 0;
+    }
+    name.header.type = 1;
+    name.header.size = sizeof name;
+    name.header.adapter = path[0].source.adapter;
+    name.header.id = path[0].source.id;
+    SetLastError(1234);
+    answer = DisplayConfigGetDeviceInfo(&name.header);
+    for (index = 0; index < 32 && name.name[index] != 0; index++) {
+        narrow[index] = (char)name.name[index];
+    }
+    narrow[index] = 0;
+    put_value("source.name answer", (DWORD)answer);
+    put(" name=");
+    put(narrow);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    name.header.size = sizeof name - 1;
+    put_value("source.name.short answer", (DWORD)DisplayConfigGetDeviceInfo(&name.header));
+    put("\r\n");
+    name.header.size = sizeof name;
+    name.header.id = 0x777;
+    put_value("source.name.unknown answer", (DWORD)DisplayConfigGetDeviceInfo(&name.header));
+    put("\r\n");
+    name.header.type = 0x777;
+    put_value("type.unknown answer", (DWORD)DisplayConfigGetDeviceInfo(&name.header));
+    put("\r\n");
+}
+
+void entry(void) {
+    UINT32 topology = 0x77, np = 1;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("dispcfg: start\r\n");
+    sizes("sizes.active", 2);
+    sizes("sizes.all.none", 0);
+    sizes("sizes.bad", 0x80000000u);
+    sizes("sizes.two", 3);
+    put_value("sizes.null answer", (DWORD)GetDisplayConfigBufferSizes(2, NULL, &np));
+    put("\r\n");
+    query("query.active", 2, 8, 16, NULL);
+    shown();
+    source_name();
+    query("query.exact", 2, 1, 2, NULL);
+    query("query.short.paths", 2, 0, 16, NULL);
+    query("query.short.modes", 2, 8, 1, NULL);
+    query("query.bad", 0x80000000u, 8, 16, NULL);
+    query("query.active.topology", 2, 8, 16, &topology);
+    topology = 0x77;
+    query("query.database", 4, 8, 16, &topology);
+    put_value("topology", topology);
+    put("\r\n");
+    query("query.database.null", 4, 8, 16, NULL);
+    put("dispcfg: end\r\n");
+    ExitProcess(42);
+}
