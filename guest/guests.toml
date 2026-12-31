@@ -6380,6 +6380,11 @@ about = "体積テクスチャのほかの形式を描く Direct3D 8 のゲス�
 golden = true
 
 [[guest]]
+name = "d3d8blend"
+about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3D 8 のゲスト (`guest/d3d8blend.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
