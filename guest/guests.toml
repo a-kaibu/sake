@@ -9158,6 +9158,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "treepaint"
+about = "SysTreeView32 が何を描くかを問うゲスト (`guest/treepaint.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "treemouse"
+about = "SysTreeView32 がマウスと縦の送りで何をするかを問うゲスト (`guest/treemouse.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listtype"
 about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
 golden = true
