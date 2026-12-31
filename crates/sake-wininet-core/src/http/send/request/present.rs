@@ -65,7 +65,17 @@ pub(super) fn present(state: &mut Sending<'_>, request: u32, authority: &Authori
 /// - 拒む: 利用者と合言葉があるときの、測っていない認証の方式は `Refused`
 /// - 後: 401 でない返事は送った認証を通ったことにする。401 は、送ったのと違う利用者と合言葉があるか、nonce が古いだけなら送り直す
 ///   @test(a_challenge_is_answered) @test(sake::guests wininetauth::the_default_host_matches_windows)
-pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<bool, Halt> {
+pub(super) fn answered(state: &mut Sending<'_>, request: u32, head: &Head, first: bool) -> Result<bool, Halt> {
+    let again = challenged(state, request, head)?;
+    // 401 を待たずに付けた認証が断られて返す接続は、要求のハンドルが持ったまま他の要求に使わせない
+    if !again && first && head.status == 401 && matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { auth, .. }, .. }) if auth.sent.is_some()) {
+        state.exchanges.hold(request);
+    }
+    Ok(again)
+}
+
+/// [`answered`] の、覚えへの写しと送り直すかの判断。
+fn challenged(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<bool, Halt> {
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let authority = plan.authority(state);
     let Some(Entry { node: Node::Request { auth, flags, .. }, .. }) = state.wire.handles.get(request) else { return Ok(false) };

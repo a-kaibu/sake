@@ -195,15 +195,19 @@ proptest! {
     }
 
     #[test]
-    fn exchanges_reuse_the_connection(first in prop::collection::vec(any::<u8>(), 0..30), second in prop::collection::vec(any::<u8>(), 0..30)) {
+    fn exchanges_reuse_the_connection(first in prop::collection::vec(any::<u8>(), 0..30), second in prop::collection::vec(any::<u8>(), 0..30), held in any::<bool>()) {
         let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
         let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
         for body in [first, second] {
             let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
             prop_assert_eq!(send(&mut world, request, &body, Vec::new()), Some(1));
             prop_assert_eq!(world.read_all(request), Some(body));
+            // 要求が持つ接続は次の要求に使われない
+            if held {
+                world.exchanges.hold(request);
+            }
         }
-        prop_assert_eq!(world.accepted, 1);
+        prop_assert_eq!(world.accepted, if held { 2 } else { 1 });
     }
 
     #[test]

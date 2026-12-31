@@ -230,15 +230,11 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32, first: 
     {
         remember(state, request, &head)?;
     }
-    let answer = present::answered(state, request, &head)?;
-    let Some(Entry { node: Node::Request { response, flags, auth, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
+    let answer = present::answered(state, request, &head, first)?;
+    let Some(Entry { node: Node::Request { response, flags, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
     if answer {
         *response = Some(head);
         return Ok(Verdict::Answer);
-    }
-    // 401 を待たずに付けた認証が断られて返す接続は、要求のハンドルが持ったまま他の要求に使わせない
-    if first && head.status == 401 && auth.sent.is_some() {
-        state.exchanges.hold(request);
     }
     let follows = moving(head.status) && *flags & NO_AUTO_REDIRECT == 0;
     let location = head.value(b"location").map(<[u8]>::to_vec);
