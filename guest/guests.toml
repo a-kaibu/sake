@@ -17903,6 +17903,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicctx"
+about = "色のプロファイルを持つ絵の GetColorContexts の数"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicthumb"
 about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
 golden = true

@@ -1,6 +1,6 @@
 
 use proptest::prelude::*;
-use sake_image::Palette;
+use sake_image::{Palette, Profiles};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
@@ -14,6 +14,9 @@ const THIS: ComObject = ComObject(0x1000);
 const OUT: u32 = 0x4000;
 const FORMAT: [u8; 16] = [7; 16];
 
+const PLAIN: Contexts = Contexts::Listed { profiles: Profiles::Listed(0), fresh: false };
+const FRESH: Contexts = Contexts::Listed { profiles: Profiles::Listed(0), fresh: true };
+
 struct One {
     palette: Option<Palette>,
     contexts: Contexts,
@@ -25,7 +28,7 @@ const PALETTE: ComObject = ComObject(0x2000);
 
 impl One {
     fn new() -> Self {
-        Self { palette: None, contexts: Contexts::Plain, filled: None }
+        Self { palette: None, contexts: PLAIN, filled: None }
     }
 }
 
@@ -51,7 +54,7 @@ impl Decoders for One {
     }
 
     fn answered_contexts(&mut self, _at: u32) {
-        self.contexts = Contexts::Plain;
+        self.contexts = PLAIN;
     }
 }
 
@@ -95,11 +98,11 @@ proptest! {
     #[test]
     fn a_fresh_jpeg_frame_clears_the_error_once(given in any::<bool>()) {
         let out = Va::new(if given { OUT } else { 0 });
-        let mut one = One { contexts: Contexts::Fresh, ..One::new() };
+        let mut one = One { contexts: FRESH, ..One::new() };
         let mut world = World::new();
         let answered = world.call(&mut one, |state| get_frame_color_contexts(state, (THIS, DataLength(0), Va::new(0), out)));
         prop_assert_eq!(answered, Ok(if given { 0 } else { 0x8007_0057 }));
-        prop_assert_eq!(one.contexts, if given { Contexts::Plain } else { Contexts::Fresh });
+        prop_assert_eq!(one.contexts, if given { PLAIN } else { FRESH });
         prop_assert_eq!(word(&world.0, OUT), if given { 0 } else { 0xcccc_cccc });
     }
 
