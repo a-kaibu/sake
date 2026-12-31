@@ -42,11 +42,11 @@ proptest! {
         if soft == UNLIMITED && bottom_up {
             prop_assert_eq!(top, 0);
         } else {
-            prop_assert_eq!(top % 4096, 0);
-            prop_assert!(top <= task_end - (128 << 20));
+            prop_assert_eq!(top.checked_rem(4096), Some(0));
+            prop_assert!(top <= task_end.saturating_sub(128 << 20));
             prop_assert!(top >= task_end / 6);
             if (127 << 20..3 << 30).contains(&soft) {
-                prop_assert_eq!(top, (task_end - soft - (1 << 20)).next_multiple_of(4096));
+                prop_assert_eq!(top, task_end.saturating_sub(soft).saturating_sub(1 << 20).next_multiple_of(4096));
             }
         }
     }

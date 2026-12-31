@@ -17,7 +17,6 @@ use sake_process::space::Spaces;
 
 use crate::abi::Abi;
 use crate::calls::time::since_1970;
-use sake_linux_core::futex::Order;
 use crate::calls::{self, Futexes, Await};
 use sake_linux_core::ipc::Namespace;
 use crate::disk::Disk;
@@ -26,7 +25,7 @@ use crate::program::{self, Unreadable};
 use crate::groups::Member;
 use sake_linux_core::limits::StackLimit;
 use sake_linux_core::robust;
-use sake_linux_core::futex::{Key, Wake};
+use sake_linux_core::futex::{Key, Order, Wake};
 use sake_linux_core::system::Load;
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::status::{self, Report};

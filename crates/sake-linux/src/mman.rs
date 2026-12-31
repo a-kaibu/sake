@@ -7,15 +7,13 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::limits::StackLimit;
 use sake_linux_core::maps::Backings;
 use sake_linux_core::stat::Span;
-use kome::{Access, Prot, Resource};
+use kome::{Prot, Resource};
 use sake_guestmem::region::Region;
-use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
 use sake_linux_core::ipc::shm::Change;
 mod attach;
 pub(crate) use attach::{Placement, Segment as SharedSegment};
-use sake_process::demand::Growth;
-use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible};
+use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
 
 use crate::abi::Abi;
 use crate::elf::StackMark;
@@ -33,6 +31,8 @@ mod listed;
 mod request;
 mod place;
 mod refresh;
+mod growing;
+use self::growing::Growing;
 
 pub use self::request::{Direction, Failure, FileMap, Mapping, Source, Waits};
 
@@ -162,35 +162,6 @@ const fn highest_aligned(start: u64, unit: u64) -> u64 {
     match end.checked_rem(unit) {
         Some(over) => end.saturating_sub(over),
         None => end,
-    }
-}
-
-/// スタックの伸び。
-struct Growing {
-    /// 伸びられる最も低い番地。
-    raised: u64,
-    /// スタックの大きさの上限。
-    limit: StackLimit,
-}
-
-impl Growth for Growing {
-    /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
-    ///
-    /// # 契約
-    /// - 後: 下へ伸びる範囲で、大きさの上限と下の隙間を守れるなら、`to` まで伸ばして真 @test(faults_end_with_the_same_signal_as_linux)
-    #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
-    fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
-        let crowded = areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
-        if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > self.limit.bytes() || crowded {
-            return false;
-        }
-        areas.extend_down(&(to..area.start));
-        true
-    }
-
-    /// 内容を置く所は無い。
-    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
-        Ok(false)
     }
 }
 
