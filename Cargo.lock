@@ -3173,6 +3173,7 @@ dependencies = [
  "flux-rs",
  "harfrust",
  "proptest",
+ "read-fonts",
  "sake-font",
  "sake-testkit",
 ]
