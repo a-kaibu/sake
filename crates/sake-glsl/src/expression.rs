@@ -1,6 +1,6 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
-mod column;
+mod postfix;
 
 use crate::relational;
 pub(crate) use crate::spelling::{spelled, unspelled};
@@ -283,25 +283,6 @@ impl Parser {
         self.shader.positioned = true;
         let vertex = Expr { node: Node::Name("i.gl_Vertex".to_owned()), kind: Kind::Vec4 };
         Ok(Expr { node: Node::Binary(Operator::Multiply, Box::new(matrix), Box::new(vertex)), kind: Kind::Vec4 })
-    }
-
-    /// 後ろに成分の取り出しを書ける式。
-    pub(crate) fn postfix(&mut self, depth: u8) -> Result<Expr, Refused> {
-        let mut value = self.primary(depth)?;
-        loop {
-            if value.kind.order().is_some() && self.eat(b"[") {
-                value = self.column(value, depth)?;
-                continue;
-            }
-            if !self.eat(b".") {
-                break;
-            }
-            let vector = value.kind.is_vector();
-            let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
-            let kind = Kind::sized(value.kind, picked.len()).ok_or(Refused::Invalid)?;
-            value = Expr { node: Node::Pick(Box::new(value), picked), kind };
-        }
-        Ok(value)
     }
 
 }
