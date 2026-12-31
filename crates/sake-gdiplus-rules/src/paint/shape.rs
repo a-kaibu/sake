@@ -78,7 +78,7 @@ impl Shape {
     /// 角の並び `contours` をそれぞれ順に結んで閉じた形を合わせた形。
     ///
     /// # 契約
-    /// - 後: 各並びの [`Shape::of`] の辺を集めた形 @test(sake::guests gdippath2::the_default_host_matches_windows)
+    /// - 後: 各並びの [`Shape::of`] の辺を集めた形 @proptest(sake_gdiplus_rules::paint::tests::one_contour_is_the_shape_of_its_corners)
     #[must_use]
     pub fn contours(contours: &[Vec<Spot>], smoothing: u32) -> Shape {
         let edges = contours.iter().flat_map(|contour| Shape::of(contour, smoothing).edges).collect();
