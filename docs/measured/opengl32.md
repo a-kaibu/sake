@@ -267,6 +267,6 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 ## `gl_FragCoord`・`gl_FrontFacing`・`gl_FragData` (guest/gl2coord)
 
 - `gl_FragCoord.x`・`.y` は画素の中心 (左下が原点)。点と線の画素も同じ。
-- `gl_FrontFacing` は多角形の面の表裏。点と線は表。
+- `gl_FrontFacing` は多角形の面の表裏 (点や線で塗る形も同じ)。線と大きさ 1 までの点は表、1 より大きい点は裏。
 - `gl_FragData[0]` は `gl_FragColor` と同じ面に書く。
 - `gl_FragCoord.z`・`.w` は、割る数の違う角の三角形で下の 1〜2 ulp を出す規則が分かっていない。読むシェーダーは断る。

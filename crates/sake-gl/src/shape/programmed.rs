@@ -130,8 +130,8 @@ impl Painter<'_> {
         };
         for part in parts(primitive, vertices.len()) {
             self.pen.provoke(part.provoking(primitive));
-            // 点と線は表。
-            self.pen.turned(true);
+            // 線と大きさ 1 までの点は表。大きい点は、互換パックが四角形に直して描き、裏になる (guest/gl2coord)。
+            self.pen.turned(!matches!(part, Part::Point(_)) || self.groups.point_size <= 1.0);
             match part {
                 Part::Point(index) => {
                     let Some(corner) = at(index).filter(Corner::seen) else { continue };
