@@ -213,7 +213,12 @@ impl Server {
         for id in self.windows.subtree(super::ROOT) {
             self.notice_visibility(id);
         }
-        let moved: Vec<WindowId> = before.iter().filter(|(id, _, placed)| preserved.contains_key(id) || self.placement(*id) != *placed).map(|(id, _, _)| *id).collect();
+        let mut moved = Vec::new();
+        for (id, _, placed) in &before {
+            if preserved.contains_key(id) || self.placement(*id) != *placed {
+                moved.push(*id);
+            }
+        }
         self.forget_pixels(&moved);
         for id in self.windows.subtree(super::ROOT) {
             let now = self.windows.visible(id);
