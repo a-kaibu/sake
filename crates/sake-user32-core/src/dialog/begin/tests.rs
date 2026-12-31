@@ -43,17 +43,16 @@ proptest! {
     }
 
     #[test]
-    fn the_first_tab_stop_is_passed(param in any::<u32>()) {
-        let mut fake = stopping(2)?;
-        fake.modal.param = param;
-        let init = failed(initial(&fake, DIALOG, 0))?;
+    fn the_first_tab_stop_is_passed(param in any::<u64>()) {
+        let fake = stopping(2)?;
+        let init = failed(initial(&fake, DIALOG, 0, param))?;
         prop_assert_eq!((init.wparam, init.lparam), (child(0).0, param));
-        prop_assert_eq!(initial(&Fake::new(2), DIALOG, 0), Err(User32Case::DialogWithoutTabStop));
+        prop_assert_eq!(initial(&Fake::new(2), DIALOG, 0, param), Err(User32Case::DialogWithoutTabStop));
     }
 
     #[test]
     fn a_child_dialog_passes_no_focus(count in 0u32..4) {
-        prop_assert_eq!(failed(initial(&Fake::new(count), DIALOG, crate::restyle::WS_CHILD))?.wparam, 0);
+        prop_assert_eq!(failed(initial(&Fake::new(count), DIALOG, crate::restyle::WS_CHILD, 0))?.wparam, 0);
     }
 
     #[test]

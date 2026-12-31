@@ -16,7 +16,8 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::direct::TURNED_COPY;
-use super::guest::{Stepped, rect_block};
+use super::guest::Stepped;
+use crate::guestly::rect_block;
 use crate::guestly::called;
 use super::{Next, State, Wanted, pasted, row_len};
 use crate::answering::{Stop, given, settled};

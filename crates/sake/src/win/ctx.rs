@@ -176,6 +176,16 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
+    /// DLL `module` の関数 `name` の、ウィンドウの手続きとして呼ぶ入口。x64 のプログラムには x64 の呼び出しを受ける入口。
+    ///
+    /// # Errors
+    ///
+    /// `module` にその名前の関数が無いか、入口が尽きた。
+    pub fn procedure_address(&mut self, module: Dll, name: &str) -> Result<u32, End> {
+        let target = GateTarget::procedure(self.win.core.leaves.find(module, name).ok_or(state("入口を求めた関数が表に無い"))?, self.win.is_wide());
+        self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
     /// 葉の DLL `module` の、export しない入口 `name` ([`crate::win::leaf::Leaf::entries`]) の番地 (同じ入口なら同じ番地)。
     ///
     /// # Errors

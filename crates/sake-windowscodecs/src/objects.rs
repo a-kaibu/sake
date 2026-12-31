@@ -178,18 +178,6 @@ pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
     if let Object::Palette(palette) = object(ctx, api, addr)? { Ok(palette.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
 }
 
-/// 引数の IWICPalette の中身を `palette` にする。
-///
-/// # 契約
-/// - 拒む: パレットでなければ `NotWicObject` で止まる
-/// - 後: パレットの中身は `palette` @test(sake::guests wicpalette::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Palette) -> Result<(), Halt>)]
-pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32, palette: Palette) -> Result<(), Halt> {
-    let Object::Palette(held) = object_mut(ctx, api, addr)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
-    *held = palette;
-    Ok(())
-}
-
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
 pub static INTERFACES: [&Interface; 17] = [
     &super::bitmap::IWICBITMAP,

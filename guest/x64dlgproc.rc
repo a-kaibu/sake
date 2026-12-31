@@ -1,0 +1,9 @@
+// guest/x64dlgproc.c の資源: WS_TABSTOP のボタンが一つの、見えない書体の無いダイアログ。
+
+LANGUAGE 0, 0
+
+EMPTY DIALOG 0, 0, 100, 50
+STYLE 0x80000000
+BEGIN
+    CONTROL "", 5, "Button", 0x50010000, 10, 10, 40, 14
+END

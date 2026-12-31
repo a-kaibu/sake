@@ -89,3 +89,16 @@ pub(crate) fn kinds() -> impl proptest::strategy::Strategy<Value = crate::holds:
     use crate::holds::Kind;
     prop_oneof![Just(Kind::Bitmap), Just(Kind::Clipper), Just(Kind::Filter)]
 }
+
+/// 源の方法の呼び出し `invoke` の戻り。呼び先の番号を `asked` に覚え、QueryInterface は E_NOINTERFACE、CopyPixels は
+/// `copied`、他は 0 を返す。置き場の中身は、番号と置き場の順と長さから `filled` が作る。
+pub(crate) fn source_answered(invoke: &sake_winapi::invoke::Invoke, asked: &mut Vec<u32>, copied: u32, filled: impl Fn(u32, usize, usize) -> Vec<u8>) -> sake_winapi::invoke::Returned {
+    let slot = invoke.target.checked_sub(TARGETS).unwrap();
+    asked.push(slot);
+    let value = if slot == 0 { 0x8000_4002 } else if slot == 7 { copied } else { 0 };
+    let lengths = invoke.args.iter().skip(1).filter_map(|argument| match argument {
+        sake_winapi::invoke::Argument::Block(block) => Some(block.len()),
+        sake_winapi::invoke::Argument::Value(_) | sake_winapi::invoke::Argument::LongPtr(_) => None,
+    });
+    sake_winapi::invoke::Returned { value, blocks: lengths.enumerate().map(|(at, len)| filled(slot, at, len)).collect() }
+}

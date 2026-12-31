@@ -75,14 +75,22 @@ pub(super) fn refused_all(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, outs: 
 /// 古い形の鎖の説明 (`desc`) の鎖を作る段取りを立てる。拒む説明なら、装置を作らずに返す答えを最後のエラーと共に決める。
 ///
 /// # 契約
-/// - 拒む: 読めない番地か、測っていない説明なら `End`
+/// - 拒む: 読めない番地か、全画面の、測っていない説明か窓なら `End`
 /// - 後: 受ける説明は段取り、拒む説明は答え @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
-pub(super) fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Result<Plan, u32>, End> {
+pub(super) fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Result<Chain, u32>, End> {
     let words: [u32; 15] = abi::read_value(ctx.process(), ctx.env(), Va::new(desc)).or_unsupported(api, D3d11Case::BadPointer)?;
     let Legacy { window, desc, full } = legacy(words);
-    let planned = if window == 0 { Err(Flaw::Early(INVALID_CALL)) } else { plan(ctx, api, Hwnd(window), desc, full, ALPHA_IGNORE)? };
+    let planned = if window == 0 {
+        Err(Flaw::Early(INVALID_CALL))
+    } else {
+        if full[4] != 1 {
+            return Err(unsupported(api, D3d11CoreCase::ChainFullscreen));
+        }
+        let (WindowFace::Hidden(client) | WindowFace::Shown(client)) = needs::window_face(ctx, Hwnd(window)).ok_or(unsupported(api, D3d11CoreCase::ChainWindow))?;
+        settled(desc, ALPHA_IGNORE, client).map_err(|halt| ended(api, halt))?
+    };
     Ok(match planned {
-        Ok(plan) => Ok(plan),
+        Ok(desc) => Ok(Chain { window: sake_winapi::args::Hwnd(window), desc, full, presents: 0 }),
         Err(flaw) => {
             ctx.set_last_error(WinError::SUCCESS)?;
             Err(match flaw {
@@ -102,12 +110,10 @@ pub(super) fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: 
 /// # 契約
 /// - 拒む: 大きすぎる鎖なら `End`
 /// - 後: 段取りがあれば鎖の番地、なければ `None` @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
-pub(super) fn planned_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, made: Id, planned: Option<Plan>) -> Result<Option<u32>, End> {
-    let Some(plan) = planned else { return Ok(None) };
-    match chain_on(ctx, api, made, plan)? {
-        Ok(addr) => Ok(Some(addr)),
-        Err(_) => Err(unsupported(api, D3d11Case::HugeChain)),
-    }
+pub(super) fn planned_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, made: Id, planned: Option<Chain>) -> Result<Option<u32>, End> {
+    let Some(chain) = planned else { return Ok(None) };
+    let Ok(buffer) = back(&chain.desc).map_err(|halt| ended(api, halt))? else { return Err(unsupported(api, D3d11Case::HugeChain)) };
+    found_chain(ctx, made, Box::new(chain), Box::new(buffer)).map(Some)
 }
 
 /// 装置と直ちの文脈を作り、渡した出力先に書く。`chain` があれば窓へ写す鎖も作る。

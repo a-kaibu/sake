@@ -1,5 +1,6 @@
 //! 尋ねる方法の試験が使う、表とゲストのメモリ。
 
+use sake_winapi::args::Hwnd;
 use crate::describe::buffer;
 use crate::object::parts::Memory;
 use sake_raster::shading::contents::Contents;
@@ -81,4 +82,23 @@ pub(super) fn a_buffer(objects: &mut Objects<Kind>, at: u32, misc: u32) -> Id {
     let id = objects.place(Kind::Child(Child::Resource(Box::new(made))), vec![device], Vec::new()).expect("資源");
     objects.show(id, Face::Main, at).expect("面");
     id
+}
+
+/// 中の寸法が `size` の RGBA の裏の面を持つ鎖を面 [`THIS`] に持つ表。
+pub(super) fn a_swap_chain([width, height]: [u32; 2]) -> Objects<Kind> {
+    let desc = [width, height, 0x1C, 0, 1, 0, 0x20, 1, 0, 0, 0, 0];
+    let mut objects = Objects::default();
+    let device = objects.place(a_device(), Vec::new(), Vec::new()).expect("装置");
+    let chain = Kind::SwapChain(Box::new(crate::object::Chain { window: Hwnd(7), desc, full: [0, 1, 0, 0, 1], presents: 0 }));
+    let chain = objects.place(chain, vec![device], Vec::new()).expect("鎖");
+    objects.show(chain, Face::Main, THIS).expect("面");
+    let resource = crate::object::chain::founding::chain_buffer(crate::object::chain::founding::Backing { size: [width, height], format: 0x1C, bind: 0x20, samples: 1 }).expect("裏の面");
+    let buffer = objects.place(Kind::Child(Child::Resource(Box::new(resource))), vec![chain], Vec::new()).expect("裏の面");
+    objects.keep(chain, buffer).expect("持たせる");
+    objects
+}
+
+/// 知らせと鎖の方法の借用。
+pub(super) fn watching<'a>(objects: &'a mut Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) -> crate::object::watching::Watching<'a> {
+    crate::object::watching::Watching { objects, guest: Guest::sole(memory) }
 }
