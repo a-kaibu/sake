@@ -35,6 +35,7 @@ pub mod proxy;
 mod proofs;
 pub mod pulled;
 pub mod rect;
+pub mod sampling;
 pub mod scaling;
 pub mod refusal;
 pub mod relay;
