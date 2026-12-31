@@ -14,48 +14,61 @@ use kome::Access;
 /// 無名の共有ページの装置の番号 (tmpfs は 0 の組の 1 番)。
 const SHARED_DEVICE: u32 = 1;
 
+/// `/proc/<番号>/maps` の一行になる範囲。
+struct Entry {
+    area: Area,
+    start: u64,
+    end: u64,
+    rights: Rights,
+    backing: Option<Backing>,
+}
+
+impl Entry {
+    /// `after` が、同じ権限で同じファイルの続きを写した所か。内容の無いページで分けた範囲は、Linux では一行。
+    fn continued_by(&self, after: &Entry) -> bool {
+        match (self.backing, after.backing) {
+            (Some(from), Some(backing)) => self.end == after.start && self.rights == after.rights && from.file == backing.file && from.offset.saturating_add(self.end.saturating_sub(self.start)) == backing.offset,
+            (Some(_) | None, Some(_) | None) => false,
+        }
+    }
+}
+
 impl Layout {
-    /// 対応の並び。`file` は、写したファイルの番号の今の様子。
-    ///
-    /// # 契約
-    /// - 後: 番地の順に、範囲ごと (写したファイルの違う所は分ける) の一行 @test(processes_behave_like_linux)
-    pub(crate) fn listed(&self, mut file: impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
-        let mut text = Vec::new();
-        // ファイルを写した所の、まだ続きが来るかもしれない一行。内容の無いページで分けた範囲は、Linux では一行。
-        let mut held: Option<(Range<u64>, Rights, Backing)> = None;
+    /// 対応の並びの、行になる範囲。
+    fn entries(&self) -> Vec<Entry> {
+        let mut entries: Vec<Entry> = Vec::new();
         for area in self.areas.as_slice() {
             for piece in self.backings.split(&(area.start..area.end)) {
                 let shared = matches!(area.kind, Kind::Shared(_) | Kind::Shown(_)) || piece.backing.is_some_and(|backing| backing.shown.is_some());
                 let rights = Rights { read: area.prot.allows(Access::Read), write: area.prot.allows(Access::Write), execute: area.prot.allows(Access::Execute), shared };
-                let range = piece.range;
-                if let (Some((before, granted, from)), Some(backing)) = (&mut held, piece.backing)
-                    && before.end == range.start
-                    && *granted == rights
-                    && from.file == backing.file
-                    && from.offset.saturating_add(before.end.saturating_sub(before.start)) == backing.offset
-                {
-                    before.end = range.end;
-                    continue;
-                }
-                if let Some((range, rights, backing)) = held.take() {
-                    text.extend(Self::mapped_line(range, rights, backing, &mut file)?);
-                }
-                match piece.backing {
-                    Some(backing) => held = Some((range, rights, backing)),
-                    None => text.extend(self.anonymous(area, range, rights)),
+                let entry = Entry { area: *area, start: piece.range.start, end: piece.range.end, rights, backing: piece.backing };
+                match entries.last_mut() {
+                    Some(last) if last.continued_by(&entry) => last.end = entry.end,
+                    Some(_) | None => entries.push(entry),
                 }
             }
         }
-        if let Some((range, rights, backing)) = held {
-            text.extend(Self::mapped_line(range, rights, backing, &mut file)?);
-        }
-        Ok(text)
+        entries
     }
 
-    /// ファイルを写した範囲 `range` の一行。
-    fn mapped_line(range: Range<u64>, rights: Rights, backing: Backing, file: &mut impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
-        let found = file(backing.file)?;
-        Ok(Line { range, rights, offset: backing.offset, device: DEVICE, inode: inode_of(found.inode), name: &found.name }.text())
+    /// 対応の並び。`file` は、写したファイルの番号の今の様子。
+    ///
+    /// # 契約
+    /// - 後: 番地の順に、範囲ごと (写したファイルの違う所は分ける) の一行 @test(processes_behave_like_linux) @test(file_mappings_match_linux)
+    pub(crate) fn listed(&self, mut file: impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
+        let mut text = Vec::new();
+        for Entry { area, start, end, rights, backing } in self.entries() {
+            let range = start..end.max(start);
+            let line = match backing {
+                Some(backing) => {
+                    let found = file(backing.file)?;
+                    Line { range, rights, offset: backing.offset, device: DEVICE, inode: inode_of(found.inode), name: &found.name }.text()
+                }
+                None => self.anonymous(&area, range, rights),
+            };
+            text.extend(line);
+        }
+        Ok(text)
     }
 
     /// ファイルの無い範囲 `range` (`area` の中) の一行。

@@ -42,14 +42,19 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// `range` を、先頭からの内容が `part` のファイルのページにする。範囲ごとの権限は変えない。
     fn show(&mut self, range: &Range<u64>, part: &[u8]) -> Result<(), End> {
         let middle = range.start.saturating_add(page_up(len64(part.len()))).min(range.end);
-        let areas: Vec<(Range<u64>, Prot)> = self.layout.areas.as_slice().iter().filter(|area| area.start < range.end && range.start < area.end).map(|area| (area.start.max(range.start)..area.end.min(range.end), area.prot)).collect();
+        let mut areas: Vec<(Range<u64>, Prot)> = Vec::new();
+        for area in self.layout.areas.as_slice() {
+            if area.start < range.end && range.start < area.end {
+                areas.push((area.start.max(range.start)..area.end.min(range.end), area.prot));
+            }
+        }
         for (area, prot) in areas {
             self.space.unmap(&area)?.map_err(Abort::Limit)?;
             self.layout.areas.remove(&area);
             let held = area.start..area.end.min(middle);
             if held.start < held.end {
                 let skipped = usize::try_from(held.start.saturating_sub(range.start)).map_err(|_| state("映す位置がホストの番地を超える"))?;
-                let mut contents: Vec<u8> = part.iter().copied().skip(skipped).collect();
+                let mut contents = part.get(skipped..).ok_or(state("映す内容より先の位置"))?.to_vec();
                 contents.resize(usize::try_from(held.end.saturating_sub(held.start)).map_err(|_| state("映す長さがホストの番地を超える"))?, 0);
                 self.space.place(&held, prot, &contents)?.map_err(Abort::Limit)?;
                 let number = self.layout.number();
