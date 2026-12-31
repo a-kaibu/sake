@@ -61,7 +61,7 @@ pub struct Work {
 #[derive(Debug, Save)]
 pub enum Phase {
     /// ファイルを読んでいる。
-    Fetch(Fetch),
+    Fetch(Box<Fetch>),
     /// 置いた DLL の DllMain を DLL_PROCESS_ATTACH で呼んでいる。
     Attach {
         /// 読み込んだ DLL の名前。

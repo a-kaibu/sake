@@ -34,7 +34,7 @@ pub enum ReplayError {
     /// 記録した設定と違う。
     Options,
     /// ランタイムの要求が記録と食い違った。
-    Diverged(Divergence),
+    Diverged(Box<Divergence>),
     /// 終わり方が違う。
     End {
         /// 記録。

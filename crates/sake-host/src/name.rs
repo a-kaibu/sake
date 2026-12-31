@@ -10,7 +10,7 @@ use super::*;
 pub struct HostPath(Parts);
 
 /// 道筋の名前の列。よくある深さの道筋は置き場を確保しない。
-pub type Parts = smallvec::SmallVec<[Wtf8; 4]>;
+pub type Parts = smallvec::SmallVec<[Wtf8; 3]>;
 
 impl HostPath {
     /// 区切った名前の列から作る。
