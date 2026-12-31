@@ -13,7 +13,10 @@ use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
 use crate::dialog::end::Act;
-use crate::dialog::keyboard::{DM_GETDEFID, WM_GETDLGCODE};
+use crate::dialog::keyboard::{DM_GETDEFID, Input, Keyboard, WM_GETDLGCODE, dispatch, refused};
+use crate::dialog::navigate::{pressed, typed};
+use crate::dialog::walk;
+use sake_winapi::step::Halt;
 use crate::dialog::show::Stage;
 use crate::dialog::state::Modal;
 use crate::message::Msg;
@@ -119,6 +122,8 @@ pub fn press(stage: &dyn Stage, hwnd: Hwnd, target: Hwnd) -> Result<Vec<Act>, Us
 pub enum Route {
     /// メッセージボックスのキー。
     Box,
+    /// 他のダイアログのキー。[`keys`] で扱う。
+    Keys,
     /// 子の上の左ボタン。[`press`] の後で子へ渡す。
     Press,
     /// 宛先の手続きへ送る。
@@ -138,18 +143,41 @@ pub struct Where {
 ///
 /// # Errors
 ///
-/// WM_QUIT、メッセージボックスでないダイアログのキー。
+/// WM_QUIT。
 ///
 /// # 契約
-/// - 後: メッセージボックスのキーは `Box`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_go_to_message_boxes_only) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: メッセージボックスのキーは `Box`、他のダイアログのキーは `Keys`、ダイアログの中の左ボタンは `Press`、他は `Dispatch` @test(dialog::modal::tests::keys_go_to_message_boxes_only) @test(sake::guests dxmenu::the_default_host_matches_windows)
 pub const fn route(message: &Msg, Where { boxed, inside }: Where) -> Result<Route, User32Case> {
     if message.message == WM_QUIT {
         return Err(User32Case::ModalQuit);
     }
     if message.message >= *KEYS.start() && message.message <= *KEYS.end() {
-        return if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) };
+        return Ok(if boxed { Route::Box } else { Route::Keys });
     }
     Ok(if message.message == WM_LBUTTONDOWN && inside { Route::Press } else { Route::Dispatch })
+}
+
+/// ダイアログ `dialog` の輪が取り出したキーのメッセージの段。Windows の輪は IsDialogMessage と同じに扱う (guest/dlgkeys.golden)。
+/// 手続きへ配るだけのものは `None`。
+///
+/// # Errors
+///
+/// 測っていないキーと、[`crate::dialog::navigate`] の拒むもの。
+///
+/// # 契約
+/// - 後: ダイアログの外への宛先は TranslateMessage して配る段、押したキーと文字は IsDialogMessage の段、他は `None` @test(dialog::modal::tests::keys_are_asked_with_a_copy_of_the_message) @test(sake::guests dlgkeys::the_default_host_matches_windows)
+pub fn keys(state: &dyn Keyboard, dialog: Hwnd, message: Msg) -> Result<Option<Vec<Act>>, Halt> {
+    let target = Hwnd(message.hwnd);
+    if target != dialog && !state.windows().descendants(dialog).contains(&target) {
+        return Ok(Some(vec![Act::Translate(message), dispatch(message)?]));
+    }
+    let input = Input { dialog, message, msg: None };
+    match walk::route(message.message) {
+        walk::Route::Unmeasured => Err(refused(User32Case::DialogInputMessage)),
+        walk::Route::Key => pressed(state, input).map(Some),
+        walk::Route::Char => typed(state, input).map(Some),
+        walk::Route::Click | walk::Route::Dispatch => Ok(None),
+    }
 }
 
 /// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る相手と段。送り済みか、持ち主が無ければ `None`。

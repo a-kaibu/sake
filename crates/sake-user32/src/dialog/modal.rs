@@ -11,6 +11,8 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::halted;
 use crate::User;
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::msg::Dispatcher;
@@ -87,6 +89,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
         ctx.dll_mut().message_boxes.remove(&hwnd);
+        ctx.dll_mut().loop_keys.remove(&hwnd);
         return crate::destroy::begin_destroy(ctx, hwnd.0, MessageAnswer::from_halves(value));
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
@@ -95,16 +98,27 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
 /// 取り出したメッセージ `message` を、ダイアログ `hwnd` の輪として渡す。
 ///
 /// # 契約
-/// - 拒む: WM_QUIT、キー、ダイアログそのものの上の左ボタン、既定が DM_GETDEFID のボタンから移っている間の、押しボタンでない子の上の左ボタン なら `End` (測っていない)
-/// - 後: 子の上の左ボタンはモジュールの説明の順で渡し、他は宛先の手続きへ送る。戻れば [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 拒む: WM_QUIT、[`plan::keys`] の拒むキー、ダイアログそのものの上の左ボタン、既定が DM_GETDEFID のボタンから移っている間の、押しボタンでない子の上の左ボタン なら `End` (測っていない)
+/// - 後: キーは [`plan::keys`] の段で扱い、子の上の左ボタンはモジュールの説明の順で渡し、他は宛先の手続きへ送る。戻れば [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgkeys::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 送り始めた後で止まる
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
     let target = Hwnd(message.hwnd);
     let boxed = ctx.dll().message_boxes.contains_key(&hwnd);
     let route = plan::route(&message, Where { boxed, inside: ctx.dll().root(target) == Some(hwnd) }).map_err(|case| unsupported(API, case))?;
     super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
+    if route == Route::Keys {
+        ctx.dll_mut().loop_keys.insert(hwnd, message);
+    }
     match route {
         Route::Box => crate::msgbox::key(ctx, thread, hwnd, message),
+        Route::Keys => match plan::keys(ctx.dll(), hwnd, message) {
+            Ok(Some(acts)) => seq::run(ctx, thread, acts.into_iter().map(super::end::step).collect(), Done::Modal(hwnd)),
+            Ok(None) => dispatch_to(ctx, thread, hwnd, message),
+            Err(halt) => match halted(API, ctx.at(), halt) {
+                Err(end) => Err(end),
+                Ok(_) => Err(state("キーの段を決めるときに番地に触れた")),
+            },
+        },
         Route::Press => {
             let acts = plan::press(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
             let mut steps: Vec<Step> = acts.into_iter().map(super::end::step).collect();

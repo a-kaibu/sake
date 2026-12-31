@@ -65,8 +65,8 @@ pub struct Input {
     pub dialog: Hwnd,
     /// メッセージ。
     pub message: Msg,
-    /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。
-    pub msg: u32,
+    /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。ダイアログの輪が取り出したメッセージは番地を持たず、送る間だけ写しを置く。
+    pub msg: Option<u32>,
 }
 
 /// 既定の押しボタンの移し先。
@@ -150,6 +150,16 @@ pub(crate) fn word(value: u64) -> Result<u32, Halt> {
 /// `hwnd` へ値の引数で送り、答えを `follow` へ渡す二段。
 pub(crate) const fn asked(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, follow: Follow) -> [Act; 2] {
     [Act::Ask { hwnd, message, wparam, lparam }, Act::Follow(follow)]
+}
+
+/// `input` のメッセージを渡して `hwnd` の符号を聞き、答えを `follow` へ渡す二段。
+pub(crate) fn asked_key(hwnd: Hwnd, input: Input, follow: Follow) -> Result<[Act; 2], Halt> {
+    let Input { dialog, message, msg } = input;
+    let wparam = word(message.wparam)?;
+    Ok(match msg {
+        Some(msg) => asked(hwnd, WM_GETDLGCODE, wparam, msg, follow),
+        None => [Act::AskKey { hwnd, dialog, wparam }, Act::Follow(follow)],
+    })
 }
 
 /// 値の引数で送る段。

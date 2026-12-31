@@ -26,7 +26,7 @@ use crate::dialog::calls::child_by_id;
 use crate::dialog::command_id;
 use crate::dialog::defid;
 use crate::dialog::end::Act;
-use crate::dialog::keyboard::{BM_SETDONTCLICK, BM_SETSTYLE, DEFAULT, DLGC_BUTTON, DLGC_DEFPUSHBUTTON, DLGC_HASSETSEL, DLGC_RADIOBUTTON, DLGC_STATIC, DLGC_UNDEFPUSHBUTTON, DLGC_WANTCHARS, DM_GETDEFID, Follow, IDCANCEL, IDOK, Input, Keyboard, PLAIN, PUSH, Shift, VK_SPACE, WM_GETDLGCODE, asked, dispatch, refused, shift_acts, tell, word};
+use crate::dialog::keyboard::{BM_SETDONTCLICK, BM_SETSTYLE, DEFAULT, DLGC_BUTTON, DLGC_DEFPUSHBUTTON, DLGC_HASSETSEL, DLGC_RADIOBUTTON, DLGC_STATIC, DLGC_UNDEFPUSHBUTTON, DLGC_WANTCHARS, DM_GETDEFID, Follow, IDCANCEL, IDOK, Input, Keyboard, PLAIN, PUSH, Shift, VK_SPACE, WM_GETDLGCODE, asked, asked_key, dispatch, refused, shift_acts, tell, word};
 use crate::dialog::walk::{Key, Stop, Way, key, next_in_group, next_tab, wanted};
 use crate::keys::VK_SHIFT;
 use crate::message::Msg;
@@ -79,7 +79,7 @@ fn selectable(code: u32) -> Result<(), Halt> {
 
 /// フォーカスのコントロールの符号 `code` を受けて、押したキーを扱う。
 fn pressed_with(state: &dyn Keyboard, thread: ThreadId, input: Input, code: u32) -> Result<Vec<Act>, Halt> {
-    let Input { dialog, message, msg } = input;
+    let Input { dialog, message, .. } = input;
     let focus = Hwnd(message.hwnd);
     let kind = key(word(message.wparam)?);
     if wanted(code, kind) || kind == Key::Other {
@@ -101,7 +101,7 @@ fn pressed_with(state: &dyn Keyboard, thread: ThreadId, input: Input, code: u32)
             if to == focus {
                 return Ok(Vec::new());
             }
-            Ok(asked(to, WM_GETDLGCODE, word(message.wparam)?, msg, Follow::Arrowed(Shift { dialog, from: focus, to })).to_vec())
+            Ok(asked_key(to, input, Follow::Arrowed(Shift { dialog, from: focus, to }))?.to_vec())
         }
     }
 }
@@ -224,7 +224,7 @@ pub(crate) fn pressed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Ha
     if state.windows().get(&focus).is_none_or(|window| !matches!(window.family, Family::Child { parent, .. } if parent == input.dialog)) {
         return Err(refused(User32Case::DialogKeyOutsideControl));
     }
-    Ok(asked(focus, WM_GETDLGCODE, word(input.message.wparam)?, input.msg, Follow::Pressed(input)).to_vec())
+    Ok(asked_key(focus, input, Follow::Pressed(input))?.to_vec())
 }
 
 /// 文字のメッセージの段。
@@ -241,5 +241,5 @@ pub(crate) fn typed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Halt
     } else {
         return Err(refused(User32Case::DialogInputMessage));
     };
-    Ok(asked(target, WM_GETDLGCODE, word(input.message.wparam)?, input.msg, follow).to_vec())
+    Ok(asked_key(target, input, follow)?.to_vec())
 }

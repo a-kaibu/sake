@@ -40,11 +40,23 @@ fn a_press_on_the_dialog_is_refused() {
 
 proptest! {
     #[test]
-    fn keys_go_to_message_boxes_only(message in 0x0100u32..=0x0109, boxed in any::<bool>(), inside in any::<bool>()) {
+    fn keys_are_routed_by_the_kind_of_dialog(message in 0x0100u32..=0x0109, boxed in any::<bool>(), inside in any::<bool>()) {
         let sent = crate::dialog::fake::msg(DIALOG, message);
-        prop_assert_eq!(route(&sent, Where { boxed, inside }), if boxed { Ok(Route::Box) } else { Err(User32Case::ModalKeyboard) });
+        prop_assert_eq!(route(&sent, Where { boxed, inside }), Ok(if boxed { Route::Box } else { Route::Keys }));
         let press = crate::dialog::fake::msg(DIALOG, WM_LBUTTONDOWN);
         prop_assert_eq!(route(&press, Where { boxed, inside }), Ok(if inside { Route::Press } else { Route::Dispatch }));
+    }
+
+    #[test]
+    fn keys_are_asked_with_a_copy_of_the_message(at in 0u32..3, vk in 0u64..256) {
+        let fake = Fake::new(3);
+        let mut down = crate::dialog::fake::msg(child(at), 0x0100);
+        down.wparam = vk;
+        let acts = keys(&fake, DIALOG, down).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let asked = matches!(acts.as_deref(), Some([Act::AskKey { hwnd, dialog: DIALOG, wparam }, Act::Follow(_)]) if *hwnd == child(at) && u64::from(*wparam) == vk);
+        prop_assert!(asked);
+        let released = crate::dialog::fake::msg(child(at), 0x0101);
+        prop_assert!(matches!(keys(&fake, DIALOG, released), Ok(None)));
     }
 
     #[test]
