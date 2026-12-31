@@ -510,6 +510,98 @@ static void tables(void) {
     end();
 }
 
+/* 二回目の答えで分かれ目が残った形: 同じ場所へのディレクトリ、当たりが一つのワイルドカードと組、名前を変える
+ * ときの衝突の名前、同じ行き先の組、区切りで終わる行き先の途中が無いとき。 */
+static void same_place(void) {
+    CreateDirectoryA("sp", NULL);
+    CreateDirectoryA("sp\\dir", NULL);
+    CreateDirectoryA("sp\\two", NULL);
+    make("sp\\dir\\in");
+    make("sp\\file");
+    operate("dir into own parent", 2, "sp\\dir", "sp", 0);
+    end();
+    operate("dir move into own parent", 1, "sp\\dir", "sp", 0);
+    there("sp\\dir\\in");
+    end();
+    operate("dir move null", 1, "sp\\dir", NULL, 0);
+    there("sp\\dir\\in");
+    end();
+    operate("dir move onto itself", 1, "sp\\dir", "sp\\dir", 0);
+    there("sp\\dir\\in");
+    there("sp\\dir\\dir");
+    end();
+    operate("dir null renaming", 2, "sp\\dir", NULL, 8);
+    there("sp\\dir - Copy\\in");
+    end();
+    operate("file move null renaming", 1, "sp\\file", NULL, 8);
+    there("sp\\file");
+    there("sp\\file - Copy");
+    end();
+    operate("file move renaming onto itself", 1, "sp\\file", "sp\\file", 8);
+    there("sp\\file - Copy");
+    end();
+    operate("null several", 2, "sp\\file|sp\\two", NULL, 0);
+    end();
+    operate("trailing missing parent", 2, "sp\\file", "sp\\no\\t\\", 0);
+    there("sp\\no");
+    there("sp\\no\\t");
+    end();
+    operate("clean same", 3, "sp", NULL, 0);
+    end();
+}
+
+static void paired(void) {
+    uneven("one wild and name", 2, "un\\tw*|un\\one", "un\\x|un\\y", 1);
+    uneven("name and one wild", 2, "un\\one|un\\tw*", "un\\x|un\\y", 1);
+    uneven("name then wild target", 2, "un\\one|un\\two", "un\\x|un\\*", 1);
+    uneven("wild target then name", 2, "un\\one|un\\two", "un\\*|un\\y", 1);
+    uneven("pairs one missing", 2, "un\\one|un\\none", "un\\x|un\\y", 1);
+}
+
+static void renamed(void) {
+    CreateDirectoryA("rn", NULL);
+    make("rn\\a.txt");
+    make("rn\\b.txt");
+    make("rn\\c.txt");
+    make("rn\\d.txt");
+    mapped("rename collision", 4, "rn\\a.txt", "rn\\b.txt", 8);
+    there("rn\\a.txt");
+    there("rn\\b (2).txt");
+    end();
+    mapped("rename collision again", 4, "rn\\c.txt", "rn\\b.txt", 8);
+    there("rn\\b (3).txt");
+    end();
+    mapped("rename to itself", 4, "rn\\d.txt", "rn\\d.txt", 8);
+    there("rn\\d.txt");
+    there("rn\\d (2).txt");
+    end();
+    operate("rename one to two", 4, "rn\\b.txt", "rn\\x|rn\\y", 1);
+    there("rn\\x");
+    there("rn\\b.txt");
+    end();
+    operate("rename two to one", 4, "rn\\b.txt|rn\\none", "rn\\x", 0);
+    there("rn\\x");
+    end();
+    operate("rename missing below file", 4, "rn\\none", "rn\\b.txt\\sub", 0);
+    end();
+    make("rn\\a");
+    make("rn\\b");
+    make("rn\\k");
+    make("rn\\g");
+    mapped("map same target", 2, "rn\\a|rn\\b", "rn\\k|rn\\k", 9);
+    end();
+    mapped("map three same", 2, "rn\\a|rn\\a|rn\\a", "rn\\g|rn\\g|rn\\g", 9);
+    end();
+    CreateDirectoryA("rn\\dd", NULL);
+    mapped("map two onto dir", 2, "rn\\a|rn\\b", "rn\\dd|rn\\dd", 9);
+    end();
+    CreateDirectoryA("rn\\self", NULL);
+    mapped("map then into itself", 2, "rn\\a|rn\\self", "rn\\k|rn\\self\\sub", 9);
+    end();
+    operate("clean renamed", 3, "rn", NULL, 0);
+    end();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shfileop2: start\r\n");
@@ -530,6 +622,9 @@ void entry(void) {
     counts();
     below();
     tables();
+    same_place();
+    paired();
+    renamed();
     put("\r\nshfileop2: end\r\n");
     ExitProcess(42);
 }
