@@ -122,7 +122,7 @@ fn step(state: &mut Calling<'_>, work: &mut Errand, op: Op) -> Result<Option<Inv
         Op::Clear { at, quiet } => holding::clear(state, work, at, quiet)?,
         Op::Place { to, from } => holding::place(state, work, to, from)?,
         Op::Follow { to, from, nested } => holding::follow(state, work, to, from, nested)?,
-        Op::Store { to, words } => state.memory().write(Va::new(to), &words.map(u32::to_le_bytes).concat())?,
+        Op::Store { to, words } => holding::deliver(state, to, words)?,
         Op::Drop(words) => holding::release(state, work, words)?,
         Op::Ask { object, kind, to } => {
             work.asked = Some((kind, to));

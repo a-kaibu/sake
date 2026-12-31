@@ -19,7 +19,7 @@ use crate::errand::{Calling, Errand, Op, errand};
 use crate::safearray::elements::word_at;
 use crate::kind::{BYREF, DISP_E_BADVARTYPE, Held, Target, class_id, held, referred, target};
 use crate::safearray::{E_INVALIDARG, Fail, copy, destroy};
-use crate::variant::{DATA, Reference, Stored};
+use crate::variant::{DATA, Reference, Stored, TAIL};
 
 pub mod retype;
 
@@ -114,6 +114,26 @@ fn store(state: &mut Calling<'_>, to: u32, kind: u16, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
+/// 番地 `to` の VARIANT へ、作った答えの四語を書く。64 ビットの VARIANT の後ろの 8 バイトは 0。
+pub(crate) fn deliver(state: &mut Calling<'_>, to: u32, words: [u32; 4]) -> Result<(), Halt> {
+    state.memory().write(Va::new(to), &words.map(u32::to_le_bytes).concat())?;
+    if state.word == Word::Wide {
+        state.memory().write(after(to, TAIL), &[0; 8])?;
+    }
+    Ok(())
+}
+
+/// 番地 `from` の VARIANT の全体を番地 `to` へ写す。32 ビットは 16 バイト (`words`)、64 ビットは後ろの 8 バイトも。
+fn whole(state: &mut Calling<'_>, to: u32, from: u32, words: [u32; 4]) -> Result<(), Halt> {
+    state.memory().write(Va::new(to), &words.map(u32::to_le_bytes).concat())?;
+    if state.word == Word::Wide {
+        let mut memory = state.memory();
+        let tail = memory.read_vec(after(from, TAIL), 8)?;
+        memory.write(after(to, TAIL), &tail)?;
+    }
+    Ok(())
+}
+
 /// 中身の無いレコード (中身と IRecordInfo の番地が 0) を番地 `to` の空の VARIANT へ書く。
 fn record(state: &mut Calling<'_>, to: u32, kind: u16) -> Result<(), Fail> {
     let mut bytes = state.word.address(0);
@@ -134,8 +154,7 @@ pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u
     }
     match held {
         Held::Plain | Held::Object => {
-            let bytes: Vec<u8> = value.words.0.iter().flat_map(|word| word.to_le_bytes()).collect();
-            state.memory().write(Va::new(to), &bytes)?;
+            whole(state, to, from, value.words.0)?;
             if held == Held::Object {
                 work.next(&[Op::Keep(low)]);
             }
