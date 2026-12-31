@@ -41,6 +41,25 @@ fn lazy_codes_round_trip() {
     assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 64);
 }
 
+/// Arm64 の遅延演算の番号は、演算・幅の六通りに一対一。
+#[test]
+fn arm64_lazy_codes_are_exactly_the_six_legal_recipes() {
+    use sake_arm64::Size;
+    use sake_ssa::arm64::{LazyNzcv, LazyNzcvKind};
+    let expected = [
+        (LazyNzcvKind::Add, Size::W),
+        (LazyNzcvKind::Add, Size::X),
+        (LazyNzcvKind::Sub, Size::W),
+        (LazyNzcvKind::Sub, Size::X),
+        (LazyNzcvKind::Logic, Size::W),
+        (LazyNzcvKind::Logic, Size::X),
+    ].map(|(kind, size)| LazyNzcv { kind, size });
+    assert_eq!(LazyNzcv::ALL, expected);
+    assert_eq!(every_code::<LazyNzcv>(), expected.to_vec());
+    assert_eq!(LazyNzcv::from_code(0), None);
+    assert_eq!(LazyNzcv::from_code(7), None);
+}
+
 /// 遅延したフラグを作るブロックの値は、参照実行器の alu (inc・dec・neg・add・sub・logic) と同じ。
 #[test]
 fn lazy_flags_match_the_reference_alu() {
