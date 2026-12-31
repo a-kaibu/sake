@@ -27,6 +27,11 @@ proptest! {
         textures.place_held(&cleared);
         textures.place_held(&saved);
         prop_assert_eq!(&textures.all_held(), &saved);
+        // 今の単位だけを戻すものは、他の単位に触れない。
+        let own = textures.bound_at(later).held;
+        textures.bind(&mut shared, Target::Plane, 9).map_err(|_| TestCaseError::fail("bind"))?;
+        prop_assert!(textures.give_back(&mut shared, &own).is_ok());
+        prop_assert_eq!(&textures.all_held(), &saved);
         textures.switch_unit(7);
         textures.bind(&mut shared, Target::Plane, 9).map_err(|_| TestCaseError::fail("bind"))?;
         prop_assert!(textures.give_back_all(&mut shared, &saved).is_ok());
