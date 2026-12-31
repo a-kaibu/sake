@@ -2,12 +2,14 @@
 //! そのパスで最後に書く欄の位置で一度だけ渡す。
 
 pub mod calls;
+mod commit;
 pub mod registers;
 pub mod targets;
 mod value;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
@@ -32,6 +34,15 @@ pub enum Refusal {
     Broken,
     /// 測っていない形の状態。
     Unmeasured,
+}
+
+/// まとめて渡す欄を、どの状態の位置で渡すか。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Place {
+    /// そのパスで最後に書く状態。
+    Last,
+    /// 並びで最初に書く状態 (CommitChanges は逆の順に並べる)。
+    First,
 }
 
 /// 呼び出しを作る元。
@@ -60,7 +71,7 @@ fn gathered(state: &State) -> Option<Gathered> {
     matches!(found, Target::Light(_)).then_some(Gathered::Light(state.index))
 }
 
-fn place<const N: usize>(into: &mut [u32; N], Field { at, words, .. }: Field, from: &[u32]) -> Result<(), Refusal> {
+fn set<const N: usize>(into: &mut [u32; N], Field { at, words, .. }: Field, from: &[u32]) -> Result<(), Refusal> {
     let slots = at.checked_add(words).and_then(|end| into.get_mut(at..end)).ok_or(Refusal::Broken)?;
     for (slot, word) in slots.iter_mut().zip(from) {
         *slot = *word;
@@ -77,17 +88,47 @@ impl Planner<'_> {
     ///
     /// @test(effect::apply::tests::material_and_lights_go_out_at_their_last_state)
     pub fn pass(&self, pass: &Pass, lighting: &mut Lighting) -> Result<Vec<Call>, Refusal> {
-        let mut last = BTreeMap::new();
-        for (at, state) in pass.states.iter().enumerate() {
-            if let Some(into) = gathered(state) {
-                last.insert(into, at);
+        let states = self.flat(pass)?;
+        self.emit(pass, &states, lighting, Place::Last)
+    }
+
+    /// パスの状態の並び。サンプラーの状態は、その引数の状態を段に置いたものにする。
+    pub(super) fn flat(&self, pass: &Pass) -> Result<Vec<State>, Refusal> {
+        let mut found = Vec::new();
+        for state in &pass.states {
+            if target(state.operation).ok_or(Refusal::Unmeasured)? != Target::SamplerObject {
+                found.push(state.clone());
+                continue;
+            }
+            let sampler = self.table.parameters.get(sake_num::host_len(named(state))).ok_or(Refusal::Broken)?;
+            for inner in &sampler.states {
+                let into = target(inner.operation).ok_or(Refusal::Unmeasured)?;
+                if !matches!(into, Target::Sampler(_) | Target::Texture) {
+                    return Err(Refusal::Unmeasured);
+                }
+                found.push(State { index: state.index, ..inner.clone() });
+            }
+        }
+        Ok(found)
+    }
+
+    /// `states` の順に呼び出しを作る。材質とライトは全ての欄を貯めてから、`place` の位置で一度だけ渡す。
+    pub(super) fn emit(&self, pass: &Pass, states: &[State], lighting: &mut Lighting, place: Place) -> Result<Vec<Call>, Refusal> {
+        let mut chosen = BTreeMap::new();
+        for (at, state) in states.iter().enumerate() {
+            self.gather(state, lighting)?;
+            let Some(into) = gathered(state) else { continue };
+            if place == Place::Last || !chosen.contains_key(&into) {
+                chosen.insert(into, at);
             }
         }
         let mut calls = Vec::new();
-        for (at, state) in pass.states.iter().enumerate() {
-            self.state(pass, state, lighting, &mut calls)?;
-            let Some(into) = gathered(state) else { continue };
-            if last.get(&into) == Some(&at) {
+        for (at, state) in states.iter().enumerate() {
+            let Some(into) = gathered(state) else {
+                calls.push(self.call(pass, state)?);
+                continue;
+            };
+            if chosen.get(&into) == Some(&at) {
                 calls.push(match into {
                     Gathered::Material => Call::Material(lighting.material),
                     Gathered::Light(index) => Call::Light(index, *lighting.lights.get(&index).ok_or(Refusal::Broken)?),
@@ -97,42 +138,42 @@ impl Planner<'_> {
         Ok(calls)
     }
 
-    fn state(&self, pass: &Pass, state: &State, lighting: &mut Lighting, calls: &mut Vec<Call>) -> Result<(), Refusal> {
-        let index = state.index;
+    /// 材質かライトの欄なら貯める。
+    fn gather(&self, state: &State, lighting: &mut Lighting) -> Result<(), Refusal> {
         let found = target(state.operation).ok_or(Refusal::Unmeasured)?;
-        match found {
-            Target::Material(field) => {
-                let words = self.words(state, field.kind, field.words)?;
-                place(&mut lighting.material, field, &words)?;
-            }
-            Target::Light(field) => {
-                let words = self.words(state, field.kind, field.words)?;
-                let light = match lighting.lights.get(&index) {
-                    Some(light) => *light,
-                    None => [0; 26],
-                };
-                let mut light = light;
-                place(&mut light, field, &words)?;
-                lighting.lights.insert(index, light);
-            }
-            Target::Render(number, kind) => calls.push(Call::Render(number, self.word(state, kind)?)),
-            Target::Stage(number, kind) => calls.push(Call::Stage(index, number, self.word(state, kind)?)),
-            Target::Sampler(number) => calls.push(Call::Sampler(index, number, self.sampler_word(state, number)?)),
-            Target::NPatch => calls.push(Call::NPatch(self.word(state, Kind::Float)?)),
-            Target::Fvf => calls.push(Call::Fvf(self.word(state, Kind::Int)?)),
-            Target::LightEnable => calls.push(Call::LightEnable(index, self.word(state, Kind::Int)?)),
-            Target::Texture => calls.push(Call::Texture(index, self.object(state)?)),
-            Target::Transform(base) => {
-                let number = base.checked_add(index).ok_or(Refusal::Broken)?;
-                let matrix = self.words(state, Kind::Float, 16)?.try_into().map_err(|_| Refusal::Unmeasured)?;
-                calls.push(Call::Transform(number, matrix));
-            }
-            Target::VertexShader => calls.push(Call::VertexShader(Self::shader(&pass.vertex)?)),
-            Target::PixelShader => calls.push(Call::PixelShader(Self::shader(&pass.pixel)?)),
-            Target::Constant { vertex, bank } => calls.push(self.constant(state, vertex, bank)?),
-            Target::SamplerObject => self.sampler(state, calls)?,
+        if let Target::Material(field) = found {
+            let words = self.words(state, field.kind, field.words)?;
+            set(&mut lighting.material, field, &words)?;
+        } else if let Target::Light(field) = found {
+            let words = self.words(state, field.kind, field.words)?;
+            let mut light = lighting.lights.get(&state.index).copied().absent(Absent::Unset, [0; 26]);
+            set(&mut light, field, &words)?;
+            lighting.lights.insert(state.index, light);
         }
         Ok(())
+    }
+
+    /// まとめない状態一つの呼び出し。
+    fn call(&self, pass: &Pass, state: &State) -> Result<Call, Refusal> {
+        let index = state.index;
+        Ok(match target(state.operation).ok_or(Refusal::Unmeasured)? {
+            Target::Render(number, kind) => Call::Render(number, self.word(state, kind)?),
+            Target::Stage(number, kind) => Call::Stage(index, number, self.word(state, kind)?),
+            Target::Sampler(number) => Call::Sampler(index, number, self.sampler_word(state, number)?),
+            Target::NPatch => Call::NPatch(self.word(state, Kind::Float)?),
+            Target::Fvf => Call::Fvf(self.word(state, Kind::Int)?),
+            Target::LightEnable => Call::LightEnable(index, self.word(state, Kind::Int)?),
+            Target::Texture => Call::Texture(index, self.object(state)?),
+            Target::Transform(base) => {
+                let number = base.checked_add(index).ok_or(Refusal::Broken)?;
+                Call::Transform(number, self.matrix(state)?)
+            }
+            Target::VertexShader => Call::VertexShader(Self::shader(&pass.vertex)?),
+            Target::PixelShader => Call::PixelShader(Self::shader(&pass.pixel)?),
+            Target::Constant { vertex, bank } => self.constant(state, vertex, bank)?,
+            // 欄は [`Self::gather`] が貯め、サンプラーは [`Self::flat`] が開く。
+            Target::Material(_) | Target::Light(_) | Target::SamplerObject => return Err(Refusal::Broken),
+        })
     }
 
     const fn shader(shader: &Shader) -> Result<u32, Refusal> {
@@ -143,27 +184,12 @@ impl Planner<'_> {
         }
     }
 
-    fn sampler(&self, state: &State, calls: &mut Vec<Call>) -> Result<(), Refusal> {
-        let sampler = self.table.parameters.get(sake_num::host_len(named(state))).ok_or(Refusal::Broken)?;
-        for inner in &sampler.states {
-            let found = target(inner.operation).ok_or(Refusal::Unmeasured)?;
-            if let Target::Sampler(number) = found {
-                calls.push(Call::Sampler(state.index, number, self.sampler_word(inner, number)?));
-            } else if found == Target::Texture {
-                calls.push(Call::Texture(state.index, self.object(inner)?));
-            } else {
-                return Err(Refusal::Unmeasured);
-            }
-        }
-        Ok(())
-    }
-
     fn constant(&self, state: &State, vertex: bool, bank: Bank) -> Result<Call, Refusal> {
         let values = match bank {
             Bank::Float => Constants::Float(self.registers(state, None)?),
             Bank::Int => Constants::Int(self.registers(state, None)?),
             Bank::Bool => Constants::Bool(vec![self.word(state, Kind::Bool)?]),
-            Bank::Rows(count) => Constants::Float(self.registers(state, Some(count))?),
+            Bank::Columns(count) => Constants::Float(self.registers(state, Some(count))?),
             Bank::Shaped => Constants::Float(self.registers(state, Some(1))?),
         };
         Ok(Call::Constant { vertex, start: state.index, values })

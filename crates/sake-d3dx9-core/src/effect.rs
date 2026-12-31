@@ -171,6 +171,8 @@ pub struct Effect {
     pub technique: u32,
     /// SetString の写しを置いた番地 (値の語の場所ごと)。
     pub copies: BTreeMap<u32, u32>,
+    /// Begin の後の状態。
+    pub run: operation::run::Run,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

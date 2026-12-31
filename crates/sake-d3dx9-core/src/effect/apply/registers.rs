@@ -64,7 +64,7 @@ impl Source<'_> {
             let inside = row < of.rows.max(1) && column < of.columns.max(1);
             let at = row.checked_mul(of.columns.max(1)).and_then(|at| at.checked_add(column));
             let word = at.filter(|_| inside).and_then(|at| words.get(sake_num::host_len(at))).copied();
-            word.map_or(0, |word| convert(word, kind, Kind::Float))
+            word.map(|word| convert(word, kind, Kind::Float)).absent(Absent::PastEnd, 0)
         };
         for number in 0..shape.registers {
             let lanes = core::array::from_fn(|lane| {

@@ -1,16 +1,17 @@
 //! 状態の操作の番号から、装置のどこに何の型で渡すか (guest/d3dxfxapply.golden)。
 //!
-//! 番号は状態の名前ごとの並びで、D3DRS_* の番号と順が違う所がある。実機は CCW_StencilFail を D3DRS_STENCILFAIL に、
+//! 番号は状態の名前ごとの並びで、D3DRS_* の番号と順が違う所がある (62 番は 156 で、63 から 71 番より後の値)。実機は CCW_StencilFail を D3DRS_STENCILFAIL に、
 //! BlendOpAlpha を D3DRS_BLENDOP に渡す。
 
 use crate::effect::values::Kind;
 
 /// 0 から 102 の状態の D3DRS_*。
 const RENDER: [u32; 103] = [
-    7, 8, 9, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 34, 35, 36, 37, 38, 48, 52, 53, 54, 55, 56, 57, 58, 59, 60, 128,
-    129, 130, 131, 132, 133, 134, 135, 198, 199, 200, 201, 202, 203, 204, 205, 136, 137, 139, 140, 141, 142, 143, 145, 146, 147,
-    148, 151, 152, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 172, 173, 174, 175, 176, 178,
-    179, 180, 181, 182, 183, 184, 185, 53, 187, 188, 189, 190, 191, 192, 193, 194, 195, 206, 207, 208, 171,
+    7, 8, 9, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 34, 35, 36, 37, 38, 48, 52, 53, 54, 55, 56, 57, 58, 59,
+    60, 128, 129, 130, 131, 132, 133, 134, 135, 198, 199, 200, 201, 202, 203, 204, 205, 136, 137, 139, 140, 141, 142, 143,
+    145, 146, 147, 148, 151, 152, 154, 155, 166, 156, 157, 158, 159, 160, 161, 162, 163, 165, 167, 168, 170, 171, 172,
+    173, 174, 175, 176, 178, 179, 180, 181, 182, 183, 184, 185, 53, 187, 188, 189, 190, 191, 192, 193, 194, 195, 206, 207,
+    208, 171,
 ];
 /// 103 から 120 の状態の D3DTSS_*。
 const STAGE: [u32; 18] = [1, 26, 2, 3, 4, 27, 5, 6, 28, 7, 8, 9, 10, 11, 22, 23, 24, 32];
@@ -65,8 +66,8 @@ pub enum Bank {
     Bool,
     /// int4。
     Int,
-    /// float4 を `0` 本並べる (ShaderConstant1 から 4)。
-    Rows(u32),
+    /// 値の一列を一本にして `0` 本並べる (ShaderConstant1 から 4)。
+    Columns(u32),
     /// 値の形のまま (ShaderConstant)。
     Shaped,
 }
@@ -125,10 +126,10 @@ const fn bank(number: u32) -> Bank {
         1 => Bank::Bool,
         2 => Bank::Int,
         3 => Bank::Shaped,
-        4 => Bank::Rows(1),
-        5 => Bank::Rows(2),
-        6 => Bank::Rows(3),
-        _ => Bank::Rows(4),
+        4 => Bank::Columns(1),
+        5 => Bank::Columns(2),
+        6 => Bank::Columns(3),
+        _ => Bank::Columns(4),
     }
 }
 
@@ -171,7 +172,7 @@ mod tests {
         assert_eq!(target(102), Some(Target::Render(171, Kind::Int)));
         assert_eq!(target(112), Some(Target::Stage(7, Kind::Float)));
         assert_eq!(target(125), Some(Target::Transform(256)));
-        assert_eq!(target(152), Some(Target::Constant { vertex: true, bank: Bank::Rows(1) }));
+        assert_eq!(target(152), Some(Target::Constant { vertex: true, bank: Bank::Columns(1) }));
         assert_eq!(target(157), Some(Target::Constant { vertex: false, bank: Bank::Bool }));
         assert_eq!(target(165), Some(Target::Sampler(1)));
         assert_eq!(target(179), None);

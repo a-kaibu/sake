@@ -13,10 +13,10 @@ pub struct Kept {
 }
 
 impl Effect {
-    /// 持っているテクスチャ (引数の順)。
+    /// 持っているテクスチャ (引数の逆の順、guest/d3dxfxapply.golden)。
     pub(super) fn textures(&self) -> Vec<u32> {
         let mut held = Vec::new();
-        for (index, parameter) in (0..).zip(&self.table.parameters) {
+        for (index, parameter) in (0..).zip(&self.table.parameters).collect::<Vec<(u32, _)>>().into_iter().rev() {
             if self.table.sort(index) == Sort::Texture {
                 let at = sake_num::host_len(parameter.at);
                 held.extend(self.values.all().get(at).copied().filter(|object| *object != 0));

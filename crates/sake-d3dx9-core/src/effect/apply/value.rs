@@ -1,5 +1,7 @@
 //! 状態の値の語。引数の型から状態の型へ変える (guest/d3dxfxapply.golden の conversions)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::registers::Source as Packing;
 use super::targets::target;
 use super::{Planner, Refusal, Target};
@@ -9,6 +11,20 @@ use crate::effect::{CLASS_OBJECT, Parameter, Source, State};
 
 /// D3DSAMP_MIPMAPLODBIAS。単精度を受け取る。
 const LOD_BIAS: u32 = 8;
+/// D3DXPARAMETER_CLASS の列が先の行列。
+const COLUMN_MATRIX: u32 = 3;
+
+/// 式の結果。
+struct Computed {
+    words: Vec<u32>,
+    /// 入力が列が先の行列。
+    columns: bool,
+}
+
+const fn transposed(words: [u32; 16]) -> [u32; 16] {
+    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = words;
+    [a, e, i, m, b, f, j, n, c, g, k, o, d, h, l, p]
+}
 
 /// 状態の値を持つ引数の番号。
 pub(super) const fn named(state: &State) -> u32 {
@@ -33,13 +49,13 @@ impl Planner<'_> {
                 let from = Shape::of(parameter).kind.ok_or(Refusal::Unmeasured)?;
                 Ok(self.held(parameter)?.iter().map(|word| convert(*word, from, kind)).collect())
             }
-            Source::Expression(blob) => Ok(self.computed(blob)?.into_iter().map(|word| convert(word, Kind::Float, kind)).collect()),
+            Source::Expression(blob) => Ok(self.computed(blob)?.words.into_iter().map(|word| convert(word, Kind::Float, kind)).collect()),
             Source::Selector(_) => Err(Refusal::Unmeasured),
         }
     }
 
     /// 式の結果 (単精度の語)。
-    fn computed(&self, blob: &[u8]) -> Result<Vec<u32>, Refusal> {
+    fn computed(&self, blob: &[u8]) -> Result<Computed, Refusal> {
         let found = expression::parse(blob).map_err(refused)?;
         let mut inputs = sake_ordered::BTreeMap::new();
         if let Some(constants) = &found.inputs {
@@ -58,7 +74,8 @@ impl Planner<'_> {
             }
         }
         let outputs = found.evaluate(&inputs).map_err(refused)?;
-        Ok(outputs.values().map(|value| sake_raster::single::narrow(*value).to_bits()).collect())
+        let columns = found.inputs.as_ref().is_some_and(|constants| constants.constants.iter().any(|one| one.shape.class == COLUMN_MATRIX));
+        Ok(Computed { words: outputs.values().map(|value| sake_raster::single::narrow(*value).to_bits()).collect(), columns })
     }
 
     /// `count` 語の値。
@@ -69,6 +86,16 @@ impl Planner<'_> {
         }
         words.truncate(count);
         Ok(words)
+    }
+
+    /// 4 行 4 列の行列の値 (行の順)。列が先の行列を入力にする式の結果は列の順なので、並べ直す。
+    pub(super) fn matrix(&self, state: &State) -> Result<[u32; 16], Refusal> {
+        let words: [u32; 16] = self.words(state, Kind::Float, 16)?.try_into().map_err(|_| Refusal::Unmeasured)?;
+        let columns = match &state.source {
+            Source::Expression(blob) => self.computed(blob)?.columns,
+            Source::Own | Source::Parameter(_) | Source::Selector(_) => false,
+        };
+        Ok(if columns { transposed(words) } else { words })
     }
 
     /// 一語の値。
@@ -84,32 +111,39 @@ impl Planner<'_> {
     /// テクスチャの番地。
     pub(super) fn object(&self, state: &State) -> Result<u32, Refusal> {
         let parameter = self.table.parameters.get(sake_num::host_len(named(state))).ok_or(Refusal::Broken)?;
-        if parameter.class != CLASS_OBJECT || !matches!(state.source, Source::Own | Source::Parameter(_)) {
+        if !matches!(state.source, Source::Own | Source::Parameter(_)) {
             return Err(Refusal::Unmeasured);
         }
-        self.held(parameter)?.first().copied().ok_or(Refusal::Broken)
+        let held = self.held(parameter)?.first().copied().ok_or(Refusal::Broken)?;
+        // 状態に NULL と書いた値は、整数の 0 になる。
+        if parameter.class != CLASS_OBJECT && held != 0 {
+            return Err(Refusal::Unmeasured);
+        }
+        Ok(held)
     }
 
-    /// 定数の状態の、レジスタに並べた語。`rows` があれば、一行を一本にして `rows` 本。
-    pub(super) fn registers(&self, state: &State, rows: Option<u32>) -> Result<Vec<u32>, Refusal> {
+    /// 定数の状態の、レジスタに並べた語。`columns` があれば、値の一列を一本にして `columns` 本。
+    pub(super) fn registers(&self, state: &State, columns: Option<u32>) -> Result<Vec<u32>, Refusal> {
         let parameter = self.table.parameters.get(sake_num::host_len(named(state))).ok_or(Refusal::Broken)?;
         let kind = if matches!(target(state.operation), Some(Target::Constant { bank: super::Bank::Int, .. })) { Kind::Int } else { Kind::Float };
         let words = self.converted(state, kind)?;
         let width = sake_num::host_len(parameter.columns.max(1));
-        let count = match rows {
-            Some(rows) => sake_num::host_len(rows),
+        let rows = sake_num::host_len(parameter.rows.max(1));
+        let count = match columns {
+            Some(columns) => sake_num::host_len(columns),
             None => words.len().div_ceil(4),
         };
         let mut found = Vec::new();
         for register in 0..count {
-            let start = register.checked_mul(if rows.is_some() { width } else { 4 }).ok_or(Refusal::Broken)?;
-            let taken = if rows.is_some() { width.min(4) } else { 4 };
             for lane in 0..4 {
-                let word = start.checked_add(lane).filter(|_| lane < taken).and_then(|at| words.get(at)).copied();
-                found.push(match word {
-                    Some(word) => word,
-                    None => 0,
-                });
+                let at = if columns.is_some() {
+                    let inside = register < width && lane < rows;
+                    lane.checked_mul(width).and_then(|at| at.checked_add(register)).filter(|_| inside)
+                } else {
+                    register.checked_mul(4).and_then(|at| at.checked_add(lane))
+                };
+                let word = at.and_then(|at| words.get(at)).copied();
+                found.push(word.absent(Absent::PastEnd, 0));
             }
         }
         Ok(found)
