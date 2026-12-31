@@ -199,6 +199,39 @@ static void mipmaps(void) {
     glDeleteTextures(1, &texture);
 }
 
+static void chain(const char *name, int width, int height, DWORD internal) {
+    static BYTE texels[256];
+    static BYTE got[256];
+    DWORD texture = 0;
+    int level;
+    int i;
+    for (i = 0; i < width * height * 4; i++) {
+        ((volatile BYTE *)texels)[i] = (BYTE)((i * i * 7 + i * 29 + 3) & 0xFF);
+    }
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE1, texture);
+    glTexImage2D(0x0DE1, 0, internal, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels);
+    generate_mipmap(0x0DE1);
+    value(name, 0);
+    for (level = 1; level < 6 && ((width >> level) || (height >> level)); level++) {
+        int wide = (width >> level) ? width >> level : 1;
+        int high = (height >> level) ? height >> level : 1;
+        glGetTexImage(0x0DE1, level, GL_RGBA, GL_UNSIGNED_BYTE, got);
+        dump(name, got, wide * 4, high);
+    }
+    glBindTexture(0x0DE1, 0);
+    glDeleteTextures(1, &texture);
+}
+
+static void filtered(void) {
+    chain("square", 4, 4, GL_RGBA);
+    chain("wide", 8, 2, GL_RGBA);
+    chain("odd", 5, 3, GL_RGBA);
+    chain("tall", 1, 4, GL_RGBA);
+    chain("colors only", 4, 4, 0x1907);
+    chain("gray", 4, 4, 0x190A);
+}
+
 static void whole_textures(void) {
     DWORD texture = 0;
     DWORD frame = 0;
@@ -252,6 +285,12 @@ static void multisamples(void) {
     sampled("none", 0, RGBA8);
     sampled("negative", -1, RGBA8);
     sampled("too many", 1000, RGBA8);
+    sampled("one", 1, RGBA8);
+    sampled("two", 2, RGBA8);
+    sampled("four", 4, RGBA8);
+    sampled("eight", 8, RGBA8);
+    sampled("four depth", 4, DEPTH_COMPONENT24);
+    integer("max samples", 0x8D57);
 }
 
 static void *proc(const char *name) {
@@ -294,6 +333,7 @@ static void all(void) {
     }
     if (generate_mipmap) {
         mipmaps();
+        filtered();
     }
     if (framebuffer_texture) {
         whole_textures();
