@@ -69,9 +69,6 @@ impl Folder {
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u16)]
     pub(super) const fn marks(self) -> u16 {
-        match self {
-            Folder::LocalLow | Folder::SavedGames => self.group() | PERSONAL,
-            _ => self.group(),
-        }
+        if matches!(self, Folder::LocalLow | Folder::SavedGames) { self.group() | PERSONAL } else { self.group() }
     }
 }

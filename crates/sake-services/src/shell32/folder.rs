@@ -9,7 +9,6 @@
 //!   フォルダーは E_FAIL と最後のエラー 0 (guest/shdir.golden・guest/knownfolders.golden)。
 //! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
-use sake::win::word::Word;
 use sake::win::portable::WordOut;
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::args::Hwnd;

@@ -73,10 +73,7 @@ impl Folder {
     /// - 後: [`Folder::parts`] か、システムのフォルダーの名前空間の名前 @test(sake::guests shpaths::the_default_host_matches_windows)
     #[must_use]
     pub const fn listed(self, word: Word) -> &'static [&'static str] {
-        match self {
-            Folder::System => &["Windows", "System32"],
-            _ => self.parts(word),
-        }
+        if matches!(self, Folder::System) { &["Windows", "System32"] } else { self.parts(word) }
     }
 
     /// 既定の道筋 (SHGFP_TYPE_DEFAULT): スタートアップの二つは最後の部分が `StartUp` で、他は [`Folder::path`]。
@@ -86,10 +83,7 @@ impl Folder {
     #[must_use]
     pub fn default_path(self, word: Word) -> String {
         let path = self.path(word);
-        match self {
-            Folder::Startup | Folder::CommonStartup => path.replace("\\Startup", "\\StartUp"),
-            _ => path,
-        }
+        if matches!(self, Folder::Startup | Folder::CommonStartup) { path.replace("\\Startup", "\\StartUp") } else { path }
     }
 
     /// 完全な道筋 (ASCII の字だけ)。
