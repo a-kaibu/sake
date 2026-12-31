@@ -8,13 +8,13 @@ use sake::win::args::{ComObject, DataLength};
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{DI_OK, DIERR_INVALIDPARAM};
+use sake_dinput_core::device::{DI_OK, DIERR_INVALIDPARAM};
 use sake_user32::Travel;
 use sake_input_core::dinput::layout::{Layout, Moves};
 use sake_input_core::dinput::custom::{self, Value};
 use sake_input_core::dinput::{caps, mouse};
 use sake_num::{Absent, OrAbsent};
-use super::super::object::{Edition, Gear};
+use sake_dinput_core::object::{Edition, Gear};
 use super::super::needs;
 use super::*;
 

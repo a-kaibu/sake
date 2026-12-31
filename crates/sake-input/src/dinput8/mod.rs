@@ -6,21 +6,17 @@
 
 pub mod api;
 pub mod cases;
-mod appdata;
-pub(crate) mod create;
-pub(crate) mod device;
 pub(crate) mod enumerate;
 pub(crate) mod force;
-pub(crate) mod ids;
 mod needs;
-pub(crate) mod object;
-#[cfg(kani)]
-mod proofs;
 pub mod vtables;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake::win::ole32::shared::SharedObjects;
+use sake_dinput_core::{appdata, object};
+use sake_dinput_core::device::Device;
+use sake_user32::Travel;
 
 /// dinput8.dll と dinput.dll の状態。
 #[derive(Debug, Default, Save)]
@@ -33,6 +29,28 @@ pub struct Dinput8 {
     pub(crate) formats: Vec<sake_input_core::dinput::custom::Custom>,
     /// DIPROP_APPDATA で据えた値。
     pub(crate) app: appdata::AppData,
+}
+
+impl Dinput8 {
+    /// ポインタ `addr` の装置の状態。
+    pub(crate) fn device(&mut self, addr: u32) -> Option<&mut Device> {
+        object::device(&mut self.objects, addr)
+    }
+
+    /// ポインタ `addr` のマウスの動きの起点を `travel` にする ([`object::mark_at`])。
+    pub(crate) fn mark_at(&mut self, addr: u32, travel: Travel) {
+        object::mark_at(&mut self.objects, addr, travel);
+    }
+
+    /// ポインタ `addr` のマウスを `travel` まで読む ([`object::read_to`])。
+    pub(crate) fn read_to(&mut self, addr: u32, travel: Travel) -> Option<(Travel, Travel)> {
+        object::read_to(&mut self.objects, addr, travel)
+    }
+
+    /// 自作の形式の表に置く ([`object::intern`])。
+    pub(crate) fn intern(&mut self, custom: sake_input_core::dinput::custom::Custom) -> usize {
+        object::intern(&mut self.formats, custom)
+    }
 }
 
 sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);
