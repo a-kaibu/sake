@@ -55,6 +55,25 @@ static void *scattered(DWORD start) {
     return view;
 }
 
+/* 大きさ `width` x `height`・段 1 の、無限大と非数を並べたテクスチャ。テクセル i の要素は +∞・-∞・1・非数を i だけ回した並び。 */
+static void *lone(DWORD width, DWORD height) {
+    TEXTURE2 desc = {width, height, 1, 1, 2, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL data[1];
+    DWORD x, part;
+    void *view = NULL;
+    static const DWORD VALUES[] = {0x7f800000, 0xff800000, 0x3f800000, 0x7fc00100};
+    for (x = 0; x < width * height; x++) {
+        for (part = 0; part < 4; part++) {
+            pool[x * 4 + part] = VALUES[(x + part) % 4];
+        }
+    }
+    data[0].memory = pool;
+    data[0].pitch = width * 16;
+    data[0].slice = width * height * 16;
+    must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture(&desc, data), NULL, &view));
+    return view;
+}
+
 void entry(void) {
     static const DWORD FILTERS[] = {0x15, 0x14, 0x11, 0x10, 0x04, 0x01, 0x00, 0x55};
     static const char *const NAMES[] = {"f15", "f14", "f11", "f10", "f04", "f01", "f00", "f55"};
@@ -85,6 +104,18 @@ void entry(void) {
             use(spread);
             whole(0.5f, 0, 0, 1, 1, 0, 0);
             show(NAMES[filter], &to, 1);
+        }
+    }
+    for (start = 0; start < 3; start++) {
+        static const DWORD SIZES[3][2] = {{1, 1}, {4, 1}, {1, 4}};
+        view = lone(SIZES[start][0], SIZES[start][1]);
+        CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &view);
+        for (filter = 0; filter < MANY(FILTERS); filter++) {
+            CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &samplers[filter]);
+            clear(&to, 7, 7, 7, 7);
+            use(spread);
+            whole(0.5f, 0, 0, 1, 1, 0, 0);
+            show("lone", &to, 1);
         }
     }
     put("d3d11nanmix: end\r\n");
