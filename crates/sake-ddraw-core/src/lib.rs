@@ -28,6 +28,7 @@ pub mod effects;
 pub mod execute;
 pub mod faces;
 pub mod figures;
+pub mod flip;
 pub mod fog;
 pub mod gamma;
 pub mod hal;

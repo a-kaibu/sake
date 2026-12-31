@@ -96,7 +96,7 @@ fn opened(state: &mut dyn Walking, (handle, entry): Args, least: u32, short: Win
     let key = match state.held(handle) {
         Some(Object::Snapshot(key)) => Some(key),
         Some(
-            Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Directory(_) | Object::Key(..) | Object::Desktop | Object::Station,
+            Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Directory(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Shared(_),
         )
         | None => None,
     };

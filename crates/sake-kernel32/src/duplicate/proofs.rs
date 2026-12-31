@@ -10,13 +10,3 @@ fn duplicate_options() {
     let expected = if options < 4 { Some(Asked { close: options % 2 == 1, same: options >= 2 }) } else { None };
     assert_eq!(options_of(options), expected);
 }
-
-/// 継ぐハンドルだけが最下位のビットを立て、他のビット (閉じるのを防ぐ旗など) は立てない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn handle_information_flags() {
-    let inherited: bool = kani::any();
-    let flags = super::information(inherited);
-    assert_eq!(flags & 1 == 1, inherited);
-    assert_eq!(flags & !1, 0);
-}

@@ -29,7 +29,7 @@
 //!   実行ファイルが ELF なら、X11 を使う i386 の Linux の GUI アプリとして動かす (選択肢は `--mount` だけで、`--` の後がゲストの引数)。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
-//! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
+//! - `sake mac [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
 //! - `sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]`: 一つのカーネルでパイプにつなぐ ([`pipe`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
 //!
@@ -141,22 +141,15 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             }
             Ok(finish(&outcome))
         }),
-        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) => {
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) || agent::mac::is_macho(&exe.path) => {
             if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
-                eprintln!("sake: Linux の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
+                eprintln!("sake: Linux と Mac の実行ファイルの agent の選択肢は --mount だけ (引数は -- の後に書く)");
                 return Err(ExitCode::from(USAGE));
             }
-            screen::linux(&exe, &mounts)
-        }
-        Command::Agent { exe, root, code_page, screen, mounts } if agent::mac::is_macho(&exe.path) => {
-            if root.is_some() || code_page.is_some() || screen.is_some() || !mounts.is_empty() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
-                eprintln!("sake: Mac の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
-                return Err(ExitCode::from(USAGE));
-            }
-            screen::mac(&exe)
+            if agent::linux::is_elf(&exe.path) { screen::linux(&exe, &mounts) } else { screen::mac(&exe, &mounts) }
         }
         Command::Agent { mounts, .. } if !mounts.is_empty() => {
-            eprintln!("sake: --mount は Linux の実行ファイルだけで使う");
+            eprintln!("sake: --mount は Linux と Mac の実行ファイルだけで使う");
             Err(ExitCode::from(USAGE))
         }
         Command::Agent { exe, root, code_page, screen, .. } => with_program(&exe, |program| {

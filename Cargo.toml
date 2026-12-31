@@ -15,6 +15,7 @@ dns-lookup = "4"
 # sake コマンドがゲストの代わりに外と話す TLS と、OS の信頼する根の証明書。
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-native-certs = "0.8"
+rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "std"] }
 # 試験の TLS の相手の証明書。
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "aws_lc_rs"] }
 # ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
@@ -43,6 +44,7 @@ sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
 sake-dbus = { path = "crates/sake-dbus" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
+sake-dinput-core = { path = "crates/sake-dinput-core" }
 sake-display = { path = "crates/sake-display" }
 sake-dnsapi-core = { path = "crates/sake-dnsapi-core" }
 sake-drive = { path = "crates/sake-drive" }
@@ -128,6 +130,7 @@ sake-ssa = { path = "crates/sake-ssa" }
 sake-tablegen = { path = "crates/sake-tablegen" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-text = { path = "crates/sake-text" }
+sake-tls = { path = "crates/sake-tls" }
 sake-trace = { path = "crates/sake-trace" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }

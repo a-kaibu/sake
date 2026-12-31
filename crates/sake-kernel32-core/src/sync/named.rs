@@ -89,7 +89,7 @@ const fn kind_of(shared: Shared) -> Option<Kind> {
         Shared::Semaphore(_) => Some(Kind::Semaphore),
         Shared::Mutex(_) => Some(Kind::Mutex),
         Shared::Timer(_) => Some(Kind::Timer),
-        Shared::Section(_) => None,
+        Shared::Section(_) | Shared::Resource(_) => None,
     }
 }
 
@@ -107,7 +107,7 @@ pub fn signal(space: &mut dyn Namespace, shared: Shared) -> Result<ObjectId, Hal
     match shared {
         Shared::Event(object) | Shared::Semaphore(object) | Shared::Timer(object) => Ok(object),
         Shared::Mutex(key) => space.mutex_signal(key),
-        Shared::Section(_) => Err(NOT_WAITABLE),
+        Shared::Section(_) | Shared::Resource(_) => Err(NOT_WAITABLE),
     }
 }
 
@@ -117,7 +117,7 @@ const fn pointing(shared: Shared, rights: Rights) -> Result<Object, Halt> {
         Shared::Semaphore(object) => Ok(Object::Semaphore(Signal { object, rights })),
         Shared::Timer(object) => Ok(Object::Timer(Signal { object, rights })),
         Shared::Mutex(key) => Ok(Object::Mutex(MutexRef { key, rights })),
-        Shared::Section(_) => Err(NOT_WAITABLE),
+        Shared::Section(_) | Shared::Resource(_) => Err(NOT_WAITABLE),
     }
 }
 
@@ -252,6 +252,11 @@ pub fn open(space: &mut dyn Namespace, Opening { name, kind, asked, inherited }:
 /// # 契約
 /// - 後: 合図の保持を一つ放す。最後のハンドルなら名前が消える @test(a_name_lives_until_its_last_handle)
 pub fn close(space: &mut dyn Namespace, shared: Shared) -> Result<(), Halt> {
+    // 共有の資源は合図を持たず、数だけを減らす。
+    if let Shared::Resource(_) = shared {
+        let _last = space.objects().closed(shared).map_err(state)?;
+        return Ok(());
+    }
     let signal = signal(space, shared)?;
     if space.objects().closed(shared).map_err(state)? == Closed::Last {
         space.forget(shared)?;
