@@ -15954,6 +15954,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetowned"
+about = "comctl32 の PropertySheetA の持ち主のあるシートのゲスト (`guest/sheetowned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetforms"
 about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
 golden = true
@@ -16913,6 +16919,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2rect"
+about = "GLSL の正方でない行列と glUniformMatrix*x*fv を確かめるゲスト (`guest/gl2rect.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17407,6 +17419,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetasync"
+about = "wininet の非同期の送受信: 戻り値と ERROR_IO_PENDING、裏のスレッドの知らせと完了、取り消し、InternetOpenUrl (`guest/wininetasync.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -17644,6 +17663,11 @@ behaviors = "none"
 [[guest]]
 name = "d3d11volume"
 about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`guest/d3d11volume.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11mrt"
+about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt.c`)。"
 golden = true
 
 [[guest]]

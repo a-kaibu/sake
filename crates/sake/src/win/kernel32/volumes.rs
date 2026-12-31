@@ -7,7 +7,7 @@ pub use sake_winfiles::volume::{
 };
 
 use crate::host::HostPath;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::look::{Kind, kind_of};
@@ -18,8 +18,8 @@ pub fn volumes<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Volumes {
     ctx
 }
 
-impl Volumes for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Volumes for Ctx<'_, '_, D> {
     fn kind_of(&mut self, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, Halt> {
-        kind_of(self, path, ending)
+        kind_of(&mut self.base(), path, ending)
     }
 }

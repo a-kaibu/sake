@@ -69,6 +69,8 @@ pub struct Recipe {
     pub(super) inputs: usize,
     /// 出力のレジスタの数。
     pub(super) outputs: usize,
+    /// 宣言した出力のレジスタの印 (番号 0 が最下位)。
+    pub(super) declared: u32,
     /// 画素シェーダーの読む、頂点から来る入力のレジスタと要素。
     pub(super) reads: Vec<(usize, usize)>,
     /// 画素の段の、補間しない入力 (レジスタと要素)。
@@ -119,7 +121,16 @@ impl Recipe {
     /// - 後: 命令も入出力も無い @test(sake::guests d3d11shadow::the_default_host_matches_windows)
     #[must_use]
     pub const fn nothing(stage: Stage) -> Self {
-        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, declared: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+    }
+
+    /// 出力のレジスタ `register` を書くか (画素の段では、その番号の描く先を書くか)。
+    ///
+    /// # 契約
+    /// - 後: 宣言した出力だけが真 @test(sake::guests d3d11mrt::the_default_host_matches_windows)
+    #[must_use]
+    pub fn writes(&self, register: usize) -> bool {
+        u32::try_from(register).ok().and_then(|at| self.declared.checked_shr(at)).is_some_and(|rest| rest & 1 != 0)
     }
 
     /// 読む定数のバッファの口と、読む数。
