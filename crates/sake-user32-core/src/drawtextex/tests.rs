@@ -30,10 +30,10 @@ proptest! {
     /// タブの間隔は指定の文字数分で、無いか 0 なら 8 文字分。
     #[test]
     fn the_tab_step_follows_the_length(average in 1i32..1000, chars in 1i32..1000) {
-        prop_assert_eq!(tab_step(average, Some(chars)), Some(TabStep::pixels(average * chars)));
+        prop_assert_eq!(tab_step(average, Some(chars)), Some(TabStep::pixels(average.saturating_mul(chars))));
         prop_assert_eq!(tab_step(average, Some(0)), tab_step(average, None));
         prop_assert_eq!(tab_step(average, None), TabStep::of(average));
-        prop_assert_eq!(tab_step(average, Some(-chars)), None);
+        prop_assert_eq!(tab_step(average, chars.checked_neg()), None);
     }
 
     /// 余白を引いた幅に足し戻すと元の幅になる。
