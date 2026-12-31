@@ -129,9 +129,9 @@ pub struct Walk {
 pub enum Next {
     /// 呼んだ関数の答えを返す。
     Defaulted,
-    /// 親へ送ったメッセージ (WM_NOTIFYFORMAT と、中継する WM_COMMAND と WM_DRAWITEM と WM_MEASUREITEM) が戻った。0 を返す。
+    /// 親への知らせと、回した WM_COMMAND・WM_DRAWITEM・WM_MEASUREITEM が戻った。0 を返す。
     Notified,
-    /// 子から受けたメッセージを中継するために帯の親を尋ねた。値はメッセージと wParam と lParam。
+    /// 子の知らせを回す親を尋ねた。値は番号と wParam と lParam。
     Forwarding(u32, u32, u32),
     /// WM_NCCREATE の版を尋ねた。値は帯、wParam、CREATESTRUCT の番地、様式。
     Born(Hwnd, u32, u32, u32),

@@ -78,6 +78,10 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, canvas: &Canvas) -> Result<(
                 ops.extend(focus(ctx, dc, at, dotted(ground, letters))?);
                 ops
             }
+            Draw::Picture { list, index, at } => {
+                crate::imagelist::shaping::draw_present(ctx, API, (list, index), (dc, (at.x, at.y)))?;
+                continue;
+            }
             Draw::Label { item, at, ink } => {
                 let Name { text, .. } = canvas.names.iter().find(|name| name.item == item).ok_or_else(refuse)?;
                 let start = area(ctx, dc, Rect { left: at.x, top: at.y, right: at.x, bottom: at.y })?;

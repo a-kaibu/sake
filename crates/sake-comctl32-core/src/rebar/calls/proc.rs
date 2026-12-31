@@ -81,6 +81,7 @@ impl Operation for RebarProc {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, message_number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => walk::arrange(hwnd, true, 0),
+            // 子の知らせは親へ回す (guest/rebar.golden の foreign、guest/rebarshow.golden の around)。
             WM_COMMAND | WM_DRAWITEM | WM_MEASUREITEM | WM_NOTIFY => ask(Request::Seen(hwnd), Next::Forwarding(message_number, value, pointer)),
             WM_NCHITTEST => painting::tested(state.bars, hwnd, pointer),
             WM_RBUTTONUP => painting::released(state.bars, hwnd, (value, pointer)),
@@ -108,6 +109,12 @@ impl Operation for RebarProc {
         match (next, reply) {
             (Next::Defaulted, Told::Value(value)) => done(value),
             (Next::Notified, Told::Value(_)) => done(0),
+            (Next::Forwarding(number, value, pointer), Told::Seen(seen)) => {
+                let parent = seen.ok_or_else(lacking)?.parent;
+                // WM_NOTIFY の答えは親の答え。WM_COMMAND・WM_DRAWITEM・WM_MEASUREITEM は親の答えによらず 0。
+                let then = if number == WM_NOTIFY { Next::Defaulted } else { Next::Notified };
+                ask(Request::Call(Function::Send, vec![parent.0, number, value, pointer]), then)
+            }
             (Next::Erased, Told::Done) => done(1),
             (Next::Born(hwnd, value, structure, created), Told::Yes(version6)) => born(hwnd, (value, structure), created, version6),
             (Next::Restyled(hwnd, value, structure, version6), Told::Yes(true)) => {
@@ -129,12 +136,6 @@ impl Operation for RebarProc {
             (Next::Sent(walking, header, band), Told::Value(_)) => walk::sent(&mut state.guest, walking, header, band),
             (Next::Returned(walking, index, rect), Told::Done) => walk::place(state.bars, walking, index, rect),
             (Next::Erasing(hwnd, dc), Told::Client(size)) => erase(state.bars, hwnd, dc, size),
-            // WM_NOTIFY は親の答えを返し、WM_COMMAND と WM_DRAWITEM と WM_MEASUREITEM は親の答えによらず 0 (guest/rebarshow.golden の around)。
-            (Next::Forwarding(number, wparam, lparam), Told::Seen(seen)) => {
-                let parent = seen.ok_or_else(lacking)?.parent;
-                let after = if number == WM_NOTIFY { Next::Defaulted } else { Next::Notified };
-                ask(Request::Call(Function::Send, vec![parent.0, number, wparam, lparam]), after)
-            }
             (Next::Screen(screen), reply) => painting::step(&mut state, screen, reply),
             _ => Err(mismatched()),
         }
