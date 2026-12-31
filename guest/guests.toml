@@ -16101,6 +16101,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2later"
+about = "2.x より後の版と ARB_shader_objects の OpenGL の関数を確かめるゲスト (`guest/gl2later.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2program"
 about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
 golden = true
