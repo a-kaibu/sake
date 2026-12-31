@@ -19,7 +19,7 @@ mod operand_kinds;
 pub(super) use self::operand_kinds::{Place, Moved, Value, Read, Write};
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 pub mod reader;
 mod binding;
@@ -142,7 +142,7 @@ impl Recipe {
     /// 線形の標本の端数を四捨五入せず切り捨てる。出力に書く前に計算すると四捨五入する (guest/d3d11filterfine.golden)。
     ///
     /// # 契約
-    /// - 後: 出力に標本の結果を書き、出力への他の書き込みが 0 か 1 の写しだけで、分岐も捨てる命令も無ければ真 @test(a_shader_that_only_samples_passes_through) @test(sake::guests d3d11filterfine::the_default_host_matches_windows)
+    /// - 後: 出力に標本の結果を書き、出力への他の書き込みが 0 か 1 の写しだけで、分岐も捨てる命令も無ければ真 @test(a_shader_that_only_samples_passes_through) @test(arithmetic_into_an_output_never_passes_through) @test(sake::guests d3d11filterfine::the_default_host_matches_windows)
     #[must_use]
     pub fn passes_through(&self) -> bool {
         // 標本の結果のままの、一時のレジスタの要素。

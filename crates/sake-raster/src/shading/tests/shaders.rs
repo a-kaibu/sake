@@ -218,3 +218,21 @@ fn a_shader_that_only_samples_passes_through() {
         assert!(!passes(refused.clone()), "{refused:?}");
     }
 }
+
+proptest::proptest! {
+    /// 座標の計算と標本の並びは、並べ方によらず、出力への標本があるときだけ真。出力への計算が一つでも混じれば偽。
+    #[test]
+    fn arithmetic_into_an_output_never_passes_through(kinds in proptest::collection::vec(0_usize..3, 0..8), at in 0_usize..9) {
+        let to = |place| Write { place: Some(place), moved: None, mask: [true; PARTS], saturate: false };
+        let read = Read { value: Value::Register { place: Place::Input(0), moved: None, parts: [0, 1, 2, 3] }, absolute: false, negative: false };
+        let mut code = Recipe::nothing(Stage::Pixel);
+        code.steps = kinds.iter().map(|kind| match kind {
+            0 => Step::Sample(Sample { to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
+            1 => Step::Sample(Sample { to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
+            _ => Step::Two(Binary::Mul, to(Place::Temp(0)), read, read),
+        }).collect();
+        proptest::prop_assert_eq!(code.passes_through(), kinds.contains(&0));
+        code.steps.insert(at.min(code.steps.len()), Step::Two(Binary::Mul, to(Place::Output(0)), read, read));
+        proptest::prop_assert!(!code.passes_through());
+    }
+}

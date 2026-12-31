@@ -262,7 +262,9 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     let (mut textures, samplers) = sheets(ctx, api, context, &pixel)?;
     // 標本を写すだけのシェーダーで 8 ビットの描く先へ混ぜずに書くと、端数を切り捨てる (guest/d3d11filterfine.golden)。
     let truncates = pixel.passes_through() && color.as_ref().is_some_and(|(_, coloring)| matches!(coloring.pixels, Pixels::Rgba | Pixels::Bgra) && coloring.merge.mixes.is_none() && coloring.merge.logic.is_none());
-    textures.iter_mut().for_each(|(_, texture)| texture.truncates = truncates);
+    for (_, texture) in &mut textures {
+        texture.truncates = truncates;
+    }
     let action = paint::Draw {
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
