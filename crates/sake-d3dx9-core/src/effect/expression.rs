@@ -80,6 +80,8 @@ struct Instruction {
 pub struct Expression {
     /// 入力の定数の表。
     pub inputs: Option<constants::Table>,
+    /// 表の名前を指す、CTAB の本体。
+    pub names: Vec<u8>,
     literals: Vec<f64>,
     code: Vec<Instruction>,
 }
@@ -124,7 +126,7 @@ fn literals(words: &[u32]) -> Result<Vec<f64>, Refusal> {
 /// @test(effect::expression::tests::any_bytes_are_read_or_refused)
 pub fn parse(blob: &[u8]) -> Result<Expression, Refusal> {
     let words: Vec<u32> = blob.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four)).collect();
-    let mut found = Expression { inputs: None, literals: Vec::new(), code: Vec::new() };
+    let mut found = Expression { inputs: None, names: Vec::new(), literals: Vec::new(), code: Vec::new() };
     for item in shader::items(&words) {
         if item.token & 0xFFFF != COMMENT {
             continue;
@@ -134,6 +136,7 @@ pub fn parse(blob: &[u8]) -> Result<Expression, Refusal> {
             b"CTAB" => {
                 let bytes: Vec<u8> = body.iter().flat_map(|word| word.to_le_bytes()).collect();
                 found.inputs = Some(constants::read(&bytes).map_err(|_| Refusal::Broken)?);
+                found.names = bytes;
             }
             b"CLIT" => found.literals = literals(body)?,
             b"FXLC" => found.code = instructions(body)?,
