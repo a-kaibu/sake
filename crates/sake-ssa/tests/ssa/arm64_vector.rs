@@ -11,6 +11,16 @@ use sake_ssa::simplify::simplify;
 
 use super::arm64::{block, program};
 
+/// `n` の 32 ビットの欄の指数を、`exponent` の下位の 3 ビットで選ぶ端の値の近くにする。
+fn edges(n: u128, exponent: u32) -> u128 {
+    let choices = [0u32, 1, 2, 126, 127, 252, 253, 255];
+    let chosen = choices.into_iter().cycle().nth(usize::try_from(exponent).unwrap_or_default()).unwrap_or_default();
+    (0..4u32).map(|at| at.wrapping_mul(32)).fold(0, |whole, at| {
+        let word = u32::try_from(n.wrapping_shr(at) & u128::from(u32::MAX)).unwrap_or_default();
+        whole | u128::from((word & 0x807F_FFFF) | chosen << 23).wrapping_shl(at)
+    })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -85,5 +95,28 @@ proptest! {
         }
         // 予約の形 (64 ビットの要素の 8 バイトの形) の二つの他は全て動く。
         prop_assert_eq!(ran.len(), 26);
+    }
+
+    /// FRECPE・FRSQRTE・FRECPX の単精度と倍精度の全ての形の持ち上げは、ブロックの中で終わるなら参照実行器と同じ値になる。
+    #[test]
+    fn arm64_float_estimates_match_the_reference(n in any::<u128>(), exponent in 0u32..2048, near in any::<bool>()) {
+        // 範囲の端に当たるように、各欄の指数を端の近くへ寄せた値も使う。
+        let n = if near { edges(n, exponent) } else { n };
+        // v0 へ v1 から: ベクトルの .2s・.4s・.2d とスカラの s・d。
+        let vector = [0x0EA1_D820u32, 0x4EA1_D820, 0x4EE1_D820].into_iter().flat_map(|word| [word, word | 1 << 29]);
+        let scalar = [0x5EA1_D820u32, 0x5EE1_D820].into_iter().flat_map(|word| [word, word | 1 << 29]);
+        for word in vector.chain(scalar).chain([0x5EA1_F820, 0x5EE1_F820]) {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            let mut cpu = Cpu::new(CODE);
+            cpu.set_vector(Vreg::new(1), n);
+            let entry = cpu;
+            let left = eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu;
+            if left != entry {
+                step(&mut cpu, &mut ram.clone()).unwrap();
+                prop_assert_eq!(left, cpu, "{:#010x}", word);
+            }
+        }
     }
 }
