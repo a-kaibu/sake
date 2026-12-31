@@ -16682,3 +16682,9 @@ name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicstgiff"
+about = "ゲストの作った流れの GIF: 絵を写す読みの失敗と、その後の写し"
+golden = true
+codepage = 1252
