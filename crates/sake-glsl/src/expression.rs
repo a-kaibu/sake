@@ -197,6 +197,10 @@ impl Parser {
         }
         if self.calls_function(word) {
             let invocation = self.invocation_of(word, depth)?;
+            // 構造体の答えは、全体の値を置く所の他では読まない。
+            if invocation.record.is_some() {
+                return Err(Refused::Syntax);
+            }
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
             return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
