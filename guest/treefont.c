@@ -60,6 +60,15 @@ static void images(HWND tree, HANDLE font) {
     report("unimaged", tree);
 }
 
+static void reset(HWND tree, HANDLE font) {
+    LRESULT first = SendMessageA(tree, WM_GETFONT, 0, 0);
+    line("first_null", first == 0);
+    SendMessageA(tree, WM_SETFONT, (WPARAM)font, 0);
+    SendMessageA(tree, WM_SETFONT, 0, 0);
+    line("back", SendMessageA(tree, WM_GETFONT, 0, 0) == first);
+    report("reset", tree);
+}
+
 static HWND make(HWND parent) {
     return CreateWindowExA(0, "SysTreeView32", "", 0x40000000u | 0x0001u | 0x0002u | 0x0004u, 0, 0, 200, 200, parent, NULL, NULL, NULL);
 }
@@ -108,6 +117,16 @@ void entry(void) {
                 report("nullfont", tree);
             }
             images(tree, font);
+            DestroyWindow(tree);
+            tree = make(parent);
+            reset(tree, font);
+            DestroyWindow(tree);
+            tree = CreateWindowExA(0, "SysTreeView32", "", 0x40000000u | 0x4007u, 0, 0, 200, 200, parent, NULL, NULL, NULL);
+            report("odd_before", tree);
+            SendMessageA(tree, WM_SETFONT, (WPARAM)font, 0);
+            report("odd_after", tree);
+            SendMessageA(tree, TVM_SETIMAGELIST, 0, (LPARAM)ImageList_Create(17, 17, 0x20u, 1, 1));
+            report("odd_imaged", tree);
             DestroyWindow(tree);
             DeleteObject(font);
         }
