@@ -91,7 +91,6 @@ sake-linux-core = { path = "crates/sake-linux-core" }
 sake-mac = { path = "crates/sake-mac" }
 sake-mac-core = { path = "crates/sake-mac-core" }
 sake-macho = { path = "crates/sake-macho" }
-sake-nib = { path = "crates/sake-nib" }
 sake-media = { path = "crates/sake-media" }
 sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }
@@ -101,6 +100,7 @@ sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }
+sake-nib = { path = "crates/sake-nib" }
 sake-node-core = { path = "crates/sake-node-core" }
 sake-num = { path = "crates/sake-num" }
 sake-ole32 = { path = "crates/sake-ole32" }
