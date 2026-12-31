@@ -4,6 +4,7 @@
 
 use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
+mod chooser;
 mod menu;
 
 use super::range::Amount;
@@ -104,6 +105,7 @@ pub fn scene(screen: &Screen) -> Scene {
     let mut bar = menu::bar(&screen.menus);
     let mut windows: Vec<Element> = shown.into_iter().map(|(at, window)| {
         let mut children: Vec<_> = element(screen, window.content, 0).map(|content| content.children).into_iter().flatten().collect();
+        children.extend(chooser::contents(screen, *at));
         // (付いたシートは窓の下の対話の枠。読み上げの名前は "alert")
         if let Some(sheet) = screen.sheets.get(at) {
             children.push(dialog(screen, sheet));

@@ -949,6 +949,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipexif"
+about = "密度と Exif の解像度を持つ JPEG を読んだ絵の、解像度の旗と大きさを省いた描画を測るゲスト (`guest/gdipexif.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipfile"
 about = "ファイルから絵を読む関数の、状態・最後のエラー・開いている間の共有の条件・読んだ絵の値を測るゲスト (`guest/gdipfile.c`)。"
 golden = true
@@ -2357,6 +2364,21 @@ codepage = 1252
 [[guest]]
 name = "x64setfont"
 about = "x64 の guest/setfont.c (`guest/x64setfont.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "childdef"
+about = "子ウィンドウの位置と大きさに CW_USEDEFAULT と負の値を渡すゲスト (`guest/childdef.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64childdef"
+about = "x64 の guest/childdef.c (`guest/x64childdef.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -8331,6 +8353,18 @@ exit = 42
 [[guest]]
 name = "exticon"
 about = "資源の無い実行ファイル、アイコンの無い中身のファイル、ディレクトリからの ExtractIconA のゲスト (`guest/exticon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnumbers"
+about = "実行ファイルとアイコンのファイルの、番号ごとの ExtractIconA のゲスト (`guest/iconnumbers.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconnone"
+about = "アイコンの組の無い資源を持つ実行ファイルの ExtractIconA のゲスト (`guest/iconnone.c`)。"
 golden = true
 exit = 42
 
@@ -15564,6 +15598,12 @@ golden = true
 [[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetforms"
+about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
 golden = true
 codepage = 1252
 

@@ -1,7 +1,8 @@
 //! フォントの表の長さの規則の証明。
 
-use super::{end_name, roomless, signature, told_glyph};
-use crate::text::ttf::Reader;
+use super::naming::{end_name, signature};
+use super::{roomless, told_glyph};
+use sake_font::ttf::Reader;
 
 /// 任意の番号と旗で、印の旗のあるときの無い字だけが 0xFFFF、他は番号のまま。
 #[kani::proof]

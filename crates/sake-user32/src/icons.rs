@@ -287,7 +287,7 @@ pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case>
         Standing::Stock => Copied::Made(Some(WinError::INVALID_HANDLE)),
         Standing::Loaded => Copied::Made(Some(WinError::SUCCESS)),
         Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Resource(..))) => Copied::Made(Some(WinError::INVALID_HANDLE)),
-        Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Indirect(_) | super::picture::Picture::Stock(_))) => return Err(User32Case::UnmeasuredIconPicture),
+        Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Indirect(_) | super::picture::Picture::Stock(_) | super::picture::Picture::Extracted(_))) => return Err(User32Case::UnmeasuredIconPicture),
         Standing::Created => Copied::Made(None),
         Standing::Made | Standing::Cursor | Standing::Nothing => Copied::Nothing,
         Standing::Held => return Err(User32Case::DestroyedClassIcon),
@@ -430,7 +430,7 @@ fn copy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, En
             let picture = match kind {
                 Standing::Created => cursors.picture(handle).cloned().ok_or(sake::win::state("作ったアイコンが表に無い"))?,
                 Standing::Stock | Standing::Cursor => super::picture::Picture::Stock(handle),
-                Standing::Loaded => cursors.icon_group(handle).map(|(module, name)| super::picture::Picture::Resource(module, name)).ok_or(sake::win::state("資源のアイコンの組が無い"))?,
+                Standing::Loaded => cursors.icon_group(handle).map(|(module, name)| super::picture::Picture::Resource(module, name, None)).ok_or(sake::win::state("資源のアイコンの組が無い"))?,
                 Standing::Held | Standing::Made | Standing::Nothing => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
             };
             ctx.dll_mut().cursors.create_icon(picture)

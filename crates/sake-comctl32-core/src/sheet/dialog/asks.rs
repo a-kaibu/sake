@@ -56,6 +56,11 @@ pub enum Export {
     Enable,
     /// SetWindowLongA。
     SetLong,
+    /// CreatePropertySheetPageA か CreatePropertySheetPageW。
+    CreatePage {
+        /// W の関数か。
+        wide: bool,
+    },
     /// sakeuser32 の FinishDialog。
     FinishDialog,
     /// sakeuser32 の EraseAgain。
@@ -92,6 +97,8 @@ impl Export {
             Self::ControlId => "GetDlgCtrlID",
             Self::Enable => "EnableWindow",
             Self::SetLong => "SetWindowLongA",
+            Self::CreatePage { wide: false } => "CreatePropertySheetPageA",
+            Self::CreatePage { wide: true } => "CreatePropertySheetPageW",
             Self::FinishDialog => "FinishDialog",
             Self::EraseAgain => "EraseAgain",
         }
@@ -105,6 +112,7 @@ impl Export {
     pub const fn library(self) -> Library {
         match self {
             Self::FinishDialog | Self::EraseAgain => Library::Sakeuser32,
+            Self::CreatePage { .. } => Library::Comctl32,
             Self::SetWindowText { .. }
             | Self::MapDialogRect
             | Self::CreateWindow

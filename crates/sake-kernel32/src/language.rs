@@ -1,85 +1,11 @@
-//! 言語の名前 (kernel32 と version の `VerLanguageNameA`・`W`)。
-//!
-//! 画面の言語は既定の ANSI コードページの地域の言語で、名前の表と書き方は [`sake_kernel32_core::language`]。
+//! 言語の名前 (kernel32 の `VerLanguageNameA`・`W`)。処理は [`sake_kernel32_core::language::calls`]。
 
-use sake_kernel32_core::codepage::Encoded;
-use sake_kernel32_core::codepage::western;
-use sake_kernel32_core::language::{english, japanese, narrow, wide};
-
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::kernel32::needs;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::args::Number;
-use sake::win::ctx::{Ctx, SetsLastError};
-use sake::win::error::WinError;
-use sake::win::kernel32::Kernel32;
-use sake::run::CodePage;
-use sake::win::kernel32::codepage::cp932;
+use sake::win::kernel32::language_names::language_names;
+use sake_kernel32_core::language::calls::{ver_language_name_a, ver_language_name_w};
 
 /// kernel32 の言語の名前の関数。
-pub static APIS: [Api; 2] = [api!(Kernel32, "VerLanguageNameA", name_a), api!(Kernel32, "VerLanguageNameW", name_w)];
-
-/// `VerLanguageName(言語 ID, 受け取り先, 大きさ)` の引数。
-pub type Arguments = (Number, Va, Number);
-
-/// 呼んだ形 (A か W)。
-#[derive(Clone, Copy, Debug)]
-pub enum Form {
-    /// ANSI コードページのバイト。
-    Ansi,
-    /// UTF-16。
-    Wide,
-}
-
-/// # 契約
-/// - 後: 言語 ID の下の 16 ビットの名前を大きさに収まるだけ書き、書いた長さを返す。最後のエラーは、プロセスで初めての呼び出しだけ 0 にし
-///   (guest/verlangids.golden の first・guest/verlangfirst.golden)、他は変えない。受け取り先に書けなければ
-///   access violation @test(sake::guests verlangids::the_default_host_matches_windows) @test(sake::guests verlang::the_default_host_matches_windows) @test(sake::guests verlangfirst::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
-pub fn language_name<L: SetsLastError>(ctx: &mut Ctx<'_, '_, L>, form: Form, (id, out, size): Arguments) -> Result<Reply, End> {
-    let code_page = ctx.core().code_page;
-    let [low, high, _, _] = id.0.to_le_bytes();
-    let id = u16::from_le_bytes([low, high]);
-    let name = match code_page {
-        CodePage::Western => english(id),
-        CodePage::Japanese => japanese(id),
-    };
-    let units: Vec<u16> = name.encode_utf16().collect();
-    if needs::load_language_names(ctx) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    let filled = match form {
-        Form::Wide => wide(&units, size.0),
-        Form::Ansi => {
-            narrow(&ansi(code_page, &units), size.0)
-        }
-    };
-    let Some(filled) = filled else { return Ok(Reply::Return(0)) };
-    if let Err(reply) = ctx.write_or_raise(out, &filled.bytes)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(filled.count))
-}
-
-/// 名前の UTF-16 の単位の、ANSI コードページの文字ごとのバイト。CP1252 は似た文字にする。
-fn ansi(code_page: CodePage, units: &[u16]) -> Vec<Encoded> {
-    units
-        .iter()
-        .map(|&unit| match code_page {
-            CodePage::Western => western::encode(unit, true),
-            CodePage::Japanese => cp932::encode(unit, false),
-        })
-        .collect()
-}
-
-fn name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Ansi, args)
-}
-
-fn name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: Arguments) -> Result<Reply, End> {
-    language_name(ctx, Form::Wide, args)
-}
-
-#[cfg(test)]
-mod tests;
+pub static APIS: [Api; 2] = [
+    api!(Kernel32, "VerLanguageNameA", narrow pure(language_names::<sake::win::kernel32::Kernel32>) ver_language_name_a),
+    api!(Kernel32, "VerLanguageNameW", narrow pure(language_names::<sake::win::kernel32::Kernel32>) ver_language_name_w),
+];
