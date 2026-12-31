@@ -119,6 +119,8 @@ impl<M: Machine> Processes<M> {
             }
         }
         let mut memory = memories.of(task.placed.process)?;
+        // (同じメモリを借りる vfork の子は、上限が親と違いうる)
+        memory.bound_stack(task.process.limits.stack());
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();

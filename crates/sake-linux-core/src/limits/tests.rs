@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{DESCRIPTOR_COUNT, Declined, Limit, Limits, MOST_DESCRIPTORS, default_limit};
+use super::{DESCRIPTOR_COUNT, Declined, Limit, Limits, MOST_DESCRIPTORS, STACK, StackLimit, UNLIMITED, default_limit};
 use crate::errno::Errno;
 
 proptest! {
@@ -25,5 +25,19 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_stack_limit_is_what_linux_grows_to(soft in any::<u64>()) {
+        let mut limits = Limits::default();
+        let answer = limits.set(STACK, Limit { soft, hard: UNLIMITED }, false);
+        // (128 MiB の隙間に収まる大きさまでは守らせる)
+        prop_assert_eq!(answer.is_ok(), soft <= 127 << 20);
+        prop_assert_eq!(limits.stack().bytes(), if answer.is_ok() { soft } else { StackLimit::default().bytes() });
+        let room = StackLimit(soft).arguments();
+        prop_assert!((128 << 10..=6 << 20).contains(&room));
+        prop_assert!(room == 128 << 10 || room <= soft / 4);
     }
 }

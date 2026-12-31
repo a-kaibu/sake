@@ -1,5 +1,6 @@
 //! 実行ファイルと最初のスタックを置く。
 
+use sake_linux_core::limits::StackLimit;
 use sake_guestmem::region::Region;
 use sake_linux_core::maps::Backing;
 use sake_mem::guest::len64;
@@ -9,7 +10,7 @@ use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
 use kome::{Access, Prot};
 
-use super::{ProcessMemory, STACK_EXTRA, STACK_LIMIT, Strings, align_down, read_executes};
+use super::{ProcessMemory, STACK_EXTRA, Strings, align_down, read_executes};
 use crate::elf::{Addressing, Image, Malformed, Program, Segment, StackMark};
 use crate::end::{End, state};
 use crate::program::Sources;
@@ -102,16 +103,17 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(())
     }
 
-    /// 最初のスタック `stack` を置く。`mark` は実行ファイルのスタックの印。
+    /// 最初のスタック `stack` を置き、大きさを `limit` までにする。`mark` は実行ファイルのスタックの印。
     ///
     /// # 契約
     /// - 拒む: 実行ファイルと重なるか資源の上限か kome の失敗なら `End`
     /// - 後: 文字列のページから 128 KiB 下から利用者の番地の終わりまでが下へ伸びるスタックで、内容がある @test(the_first_stack_is_the_one_linux_makes)
     /// - 失敗: 変えうる self — 置いた後で書けずに止まる
-    pub(crate) fn place_stack(&mut self, stack: &Stack, mark: StackMark) -> Result<(), End> {
+    pub(crate) fn place_stack(&mut self, stack: &Stack, mark: StackMark, limit: StackLimit) -> Result<(), End> {
+        self.bound_stack(limit);
         let end = self.layout.abi.task_end();
         let wanted = page_down(stack.strings).saturating_sub(STACK_EXTRA);
-        let start = wanted.max(end.saturating_sub(STACK_LIMIT)).min(page_down(stack.pointer));
+        let start = wanted.max(end.saturating_sub(page_down(self.layout.stack_limit.bytes()))).min(page_down(stack.pointer));
         let runs = self.layout.read_executes || mark == StackMark::Executable;
         let prot = if runs { Prot::READ_WRITE_EXECUTE } else { Prot::READ_WRITE };
         if self.layout.areas.overlaps(&(start..end)) {

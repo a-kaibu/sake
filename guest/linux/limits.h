@@ -21,6 +21,23 @@ static struct wide_limit got_limit(word resource) {
     return got;
 }
 
+// 64 KiB の枠を `left` 段重ねて、スタックを下へ伸ばす。
+__attribute__((noinline)) static word descend(word left) {
+    volatile char frame[65536];
+    frame[0] = 1;
+    return left ? descend(left - 1) + (word)frame[0] : 0;
+}
+
+// 子でスタックの今の上限を `soft` にして、`frames` 段重ねる。
+static void deepened(unsigned long long soft, word frames) {
+    if (fork_process() == 0) {
+        number("stack set", set_limit(LIMIT_STACK, soft, got_limit(LIMIT_STACK).hard));
+        number("descended", descend(frames));
+        leave(0);
+    }
+    reap(-1);
+}
+
 static void resource_limits(void) {
     static struct wide_limit before, both[2];
     struct wide_limit files = got_limit(LIMIT_FILES);
@@ -95,4 +112,7 @@ static void resource_limits(void) {
     number("same stack", set_limit(LIMIT_STACK, before.soft, before.hard));
     number("stack hard down", set_limit(LIMIT_STACK, before.soft, 1ULL << 30));
     number("stack hard", got_limit(LIMIT_STACK).hard);
+    // 上げた上限まで伸び、下げた上限の先はシグナルになる。
+    deepened(64ULL << 20, 512);
+    deepened(1ULL << 20, 64);
 }

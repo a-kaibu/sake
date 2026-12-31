@@ -3,6 +3,7 @@
 //! 番地の無作為化を切った Linux (`setarch -R`) と同じ並びに置く。高い方から、実行ファイルの名前、環境、引数の文字列、
 //! CPU の名前、16 バイトの乱数、その下の 16 バイトの境から、引数の数・引数の番地・環境の番地・auxv が並ぶ。
 
+use sake_linux_core::limits::StackLimit;
 use std::ffi::CStr;
 
 use sake_mem::guest::len64;
@@ -74,8 +75,6 @@ pub struct Stack {
 const TOP_GAP: usize = 8;
 /// 一つの文字列の長さの上限 (終わりの 0 を含む。MAX_ARG_STRLEN)。
 pub(crate) const STRING_LIMIT: usize = 32 * 4096;
-/// 文字列とその番地に使える合計 (スタックの上限 8 MiB の 4 分の 1)。
-const TOTAL_LIMIT: u64 = 2 * 1024 * 1024;
 /// 合計に数える、番地一つの大きさ (64 ビットのカーネルのポインタ)。
 const POINTER_COST: u64 = 8;
 /// 時刻の刻み (AT_CLKTCK)。
@@ -144,14 +143,14 @@ impl Aux {
 pub(crate) struct Room(u64);
 
 impl Room {
-    /// 引数が `arguments` 個、環境が `environment` 個のプロセスの、何も入れていない所。
+    /// 引数が `arguments` 個、環境が `environment` 個で、スタックの上限が `limit` のプロセスの、何も入れていない所。
     ///
     /// # 契約
     /// - 拒む: 番地だけで上限に達すれば `None`
     /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
-    pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
+    pub(crate) fn new((arguments, environment): (usize, usize), limit: StackLimit) -> Option<Room> {
         let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
-        TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
+        limit.arguments().checked_sub(pointers).filter(|left| *left > 0).map(Room)
     }
 
     /// 文字列 `text` を入れる。
@@ -178,10 +177,10 @@ impl Room {
     ///
     /// # 契約
     /// - 後: 名前と引数と環境が、一つずつの上限にも合計の上限にも収まれば真 @test(sake-linux stack::tests::too_long_arguments_are_refused)
-    pub(crate) fn holds(contents: Contents<'_>) -> bool {
+    pub(crate) fn holds(contents: Contents<'_>, limit: StackLimit) -> bool {
         let Contents { path, arguments, environment, .. } = contents;
         let mut texts = std::iter::once(&path).chain(environment).chain(arguments);
-        Room::new(arguments.len(), environment.len()).is_some_and(|mut room| texts.all(|text| room.take(text).is_some()))
+        Room::new((arguments.len(), environment.len()), limit).is_some_and(|mut room| texts.all(|text| room.take(text).is_some()))
     }
 }
 

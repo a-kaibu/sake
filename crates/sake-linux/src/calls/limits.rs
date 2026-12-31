@@ -82,6 +82,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if resource == DESCRIPTOR_COUNT {
             self.disk.files.set_descriptor_limit(wanted.soft);
         }
+        let stack = self.process.limits.stack();
+        self.memory.bound_stack(stack);
         Ok(())
     }
 }

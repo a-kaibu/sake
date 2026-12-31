@@ -61,7 +61,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
     pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised } }
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
