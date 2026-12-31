@@ -1,5 +1,6 @@
 //! GIF の絵の数、絵の選び方、画素の写し。流れを読む順は [`crate::incoming::gif::animation`] が決め、揃った絵の行を写す。
 
+use sake_winapi::portable::WordOut;
 use std::rc::Rc;
 
 use sake_image::File;
@@ -22,7 +23,7 @@ fn animation_of<'s>(state: &'s mut State<'_>, this: u32) -> Result<&'s mut Anima
 
 /// `goal` を調べ始める。
 pub(super) fn looked(state: &mut State<'_>, Look { this, goal, out }: Look) -> Stepped {
-    given(out.get())?;
+    given(out.at().get())?;
     let decoding = decoding_of(state.objects, this)?;
     let Tap::Guest(stream) = decoding.tap else { return Err(broken("GIF の流れ")) };
     let animation = animation_of(state, this)?;
@@ -30,11 +31,11 @@ pub(super) fn looked(state: &mut State<'_>, Look { this, goal, out }: Look) -> S
         Goal::Count => animation.count(),
         Goal::Frame(number) => animation.seek(number),
     };
-    pursued(state, Copying { goal: Some(goal), ..Copying::at(this, stream, out) }, step)
+    pursued(state, Copying { goal: Some((goal, out)), ..Copying::at(this, stream, out.at()) }, step)
 }
 
 /// 調べ終えた答えを書く。知った絵はデコーダーのファイルへ足す。
-fn found(state: &mut State<'_>, copying: &Copying, goal: Goal) -> Stepped {
+fn found(state: &mut State<'_>, copying: &Copying, (goal, out): (Goal, WordOut)) -> Stepped {
     let animation = animation_of(state, copying.this)?;
     let frames = animation.frames();
     let outline = animation.outline();
@@ -51,7 +52,7 @@ fn found(state: &mut State<'_>, copying: &Copying, goal: Goal) -> Stepped {
             put(&mut state.guest, copying.out, &frames.to_le_bytes())?;
             Ok(ended(0))
         }
-        Goal::Frame(number) => Ok(Step::Ask(Wanted::Show { decoder: copying.this, number, out: copying.out }, Next::Shown)),
+        Goal::Frame(number) => Ok(Step::Ask(Wanted::Show { decoder: copying.this, number, out }, Next::Shown)),
     }
 }
 
@@ -74,7 +75,7 @@ pub(super) fn returned(state: &mut State<'_>, copying: Copying, answer: &Answer)
 fn pursued(state: &mut State<'_>, copying: Copying, step: Read) -> Stepped {
     match (step, copying.goal) {
         (Read::Ask(ask), _) => asked(&mut state.guest, state.word, copying, ask),
-        (Read::Known, Some(goal)) => found(state, &copying, goal),
+        (Read::Known, Some(sought)) => found(state, &copying, sought),
         (Read::Missing, Some(_)) => Err(Refusal::FrameMissing.into()),
         (Read::Short, Some(_)) => Err(Refusal::StreamRead.into()),
         (Read::Ready(made), None) => {

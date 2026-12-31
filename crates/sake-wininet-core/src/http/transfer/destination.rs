@@ -18,8 +18,13 @@ pub struct Destination {
 
 impl Destination {
     /// 名前を引かずに番地の決まる相手 (IPv4 の番地の文字列と `localhost`)。
+    /// `localhost` を指す。
+    pub(super) fn local(&self) -> bool {
+        self.host.eq_ignore_ascii_case(b"localhost")
+    }
+
     pub(super) fn literal(&self) -> Option<[u8; 4]> {
-        if self.host == b"localhost" {
+        if self.local() {
             return Some([127, 0, 0, 1]);
         }
         let text = core::str::from_utf8(&self.host).ok()?;

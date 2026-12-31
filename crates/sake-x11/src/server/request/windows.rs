@@ -45,6 +45,7 @@ impl Server {
             return Err(mismatch);
         }
         let found = attributes(&self.resources, &list, 1)?;
+        let colormap = if input_only { 0 } else { self.colormap_of(Some(parent), found.colormap.absent(Absent::Omitted, 0))? };
         let mut selected = Map::new();
         if let Some(events) = found.events.filter(|events| !events.is_empty()) {
             selected.insert(client, events);
@@ -60,6 +61,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             kept: found.kept.iter().fold(Kept::default(), |kept, keep| keep.apply(kept)),
+            colormap,
             selected,
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Map::new(),
@@ -111,6 +113,10 @@ impl Server {
                 return Err(Fail::Error(Code::Access, 0));
             }
         }
+        let colormap = match found.colormap {
+            Some(chosen) => Some(self.colormap_of(window.parent, chosen)?),
+            None => None,
+        };
         let Some(window) = self.windows.get_mut(id) else { return Ok(()) };
         match found.events {
             Some(events) if events.is_empty() => {
@@ -128,6 +134,9 @@ impl Server {
             window.override_redirect = redirect;
         }
         window.kept = found.kept.iter().fold(window.kept, |kept, keep| keep.apply(kept));
+        if let Some(colormap) = colormap {
+            self.set_colormap(id, colormap);
+        }
         Ok(())
     }
 

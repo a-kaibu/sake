@@ -1,5 +1,6 @@
 //! IWICBitmapLock と、ロックの取得と返し。
 
+use sake_winapi::portable::WordOut;
 use crate::objects::{counting, releasing};
 use sake_windowscodecs_core::object::releasing;
 use sake_windowscodecs_core::object::calls as unknown;
@@ -93,7 +94,7 @@ impl Carry<Windowscodecs> for Wanted {
 /// - 拒む: [`LockBitmap`] の拒むもの
 /// - 後: [`LockBitmap`] の答え @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
-pub(crate) fn lock_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: (ComObject, Va, Flags, Va)) -> Result<Reply, Halt> {
+pub(crate) fn lock_filled(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: (ComObject, Va, Flags, WordOut)) -> Result<Reply, Halt> {
     let mut step = LockBitmap::start(counting(ctx), args);
     loop {
         match step {

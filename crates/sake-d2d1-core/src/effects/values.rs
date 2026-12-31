@@ -1,0 +1,82 @@
+//! SetValue で渡した値を持つエフェクトを作る。
+
+use sake_vector::blit::Composite;
+use sake_vector::effect::Recolor;
+use sake_vector::effect::shapes::{Given, Warp, cropping};
+use sake_vector::real::Real;
+use sake_winapi::args::Capacity;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::Halt;
+
+use super::Effect;
+use crate::cases::D2d1Case;
+use crate::drawing::{refused, words};
+
+/// 測っていない値。
+fn unmeasured() -> Halt {
+    refused(D2d1Case::UnmeasuredEffect)
+}
+
+/// 番地 `data` の `size` バイトを `N` 個の DWORD として読む。大きさが違えば拒む。
+fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Capacity)) -> Result<[u32; N], Halt> {
+    if usize::try_from(size.0).ok() != N.checked_mul(4) {
+        return Err(unmeasured());
+    }
+    words::<N>(guest, data)
+}
+
+/// 番地 `data` の 0 か 1 の値。
+fn switch(guest: &mut Guest<'_>, value: (Va, Capacity)) -> Result<bool, Halt> {
+    match sized::<1>(guest, value)? {
+        [0] => Ok(false),
+        [1] => Ok(true),
+        _ => Err(unmeasured()),
+    }
+}
+
+/// エフェクト `held` の `index` 番の値を番地の値にしたもの。
+///
+/// # 契約
+/// - 拒む: そのエフェクトに無い番号か、大きさの違う値か、有限でない行列か、知らない重ね方か、測っていない長方形・変換・引き方・縁
+/// - 後: 渡した値を持ち、他の値と入力はそのまま @test(sake_d2d1_core::effects::tests::values_are_checked_and_kept) @test(sake::guests d2daffine::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒む場合と、読めないメモリ。
+pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (Va, Capacity)) -> Result<Effect, Halt> {
+    match (held, index) {
+        (Effect::Flood(_), 0) => Ok(Effect::Flood(sized::<4>(guest, value)?.map(Real::from_bits))),
+        (Effect::ColorMatrix { input, .. }, 0) => recoloring(guest, value, input),
+        (Effect::Composite { inputs, .. }, 0) => {
+            let [number] = sized::<1>(guest, value)?;
+            let mode = usize::try_from(number).ok().and_then(|number| Composite::ALL.get(number).copied()).ok_or_else(unmeasured)?;
+            Ok(Effect::Composite { mode, inputs })
+        }
+        (Effect::Crop { hard, input, .. }, 0) => {
+            let area = cropping(sized::<4>(guest, value)?.map(Real::from_bits)).ok_or_else(unmeasured)?;
+            Ok(Effect::Crop { area, hard, input })
+        }
+        (Effect::Crop { area, input, .. }, 1) => Ok(Effect::Crop { area, hard: switch(guest, value)?, input }),
+        // 線形 (1) が既定で、0 が最も近い画素。
+        (Effect::Affine { warp, hard, input, .. }, 0) => Ok(Effect::Affine { warp, nearest: !switch(guest, value)?, hard, input }),
+        (Effect::Affine { warp, nearest, input, .. }, 1) => Ok(Effect::Affine { warp, nearest, hard: switch(guest, value)?, input }),
+        (Effect::Affine { nearest, hard, input, .. }, 2) => {
+            let warp = Warp::of(Given { matrix: sized::<6>(guest, value)?.map(Real::from_bits) }).ok_or_else(unmeasured)?;
+            Ok(Effect::Affine { warp, nearest, hard, input })
+        }
+        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. }, _) => Err(unmeasured()),
+    }
+}
+
+/// 番地 `data` の行列を持つ、入力が `input` の ColorMatrix。
+fn recoloring(guest: &mut Guest<'_>, value: (Va, Capacity), input: u32) -> Result<Effect, Halt> {
+    let values = sized::<20>(guest, value)?;
+    let mut matrix = Recolor::IDENTITY;
+    for (held, value) in matrix.0.iter_mut().flatten().zip(values) {
+        *held = Real::from_bits(value);
+    }
+    if !matrix.is_finite() {
+        return Err(unmeasured());
+    }
+    Ok(Effect::ColorMatrix { matrix, input })
+}

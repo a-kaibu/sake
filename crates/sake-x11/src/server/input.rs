@@ -3,6 +3,7 @@
 use sake_geom::Point;
 use sake_geom::Size;
 
+use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
@@ -59,7 +60,7 @@ impl Server {
             self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
             return Ok(());
         }
-        let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS) else { return Ok(()) };
+        let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS, None) else { return Ok(()) };
         // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
         for client in self.listeners(event, mask::BUTTON_PRESS) {
             self.pointer_event(client, (4, 1), Delivery { event, child, state: 0 });
@@ -104,30 +105,46 @@ impl Server {
             Device::Pointer => self.grabs.pointer,
             Device::Keyboard => self.grabs.keyboard,
         };
+        let receiver = |server: &Server| match device {
+            Device::Pointer => server.receiver(source, events, None),
+            Device::Keyboard => server.key_receiver(source, events),
+        };
         let Some(grab) = held else {
-            if let Some((event, child)) = self.receiver(source, events) {
+            if let Some((event, child)) = receiver(self) {
                 for client in self.listeners(event, events) {
                     self.pointer_event(client, code, Delivery { event, child, state });
                 }
             }
             return;
         };
-        let own = self.receiver(source, events).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
+        let own = receiver(self).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
         let chosen = grab.events.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
         if let Some((event, child)) = own.or(chosen) {
             self.pointer_event(grab.client, code, Delivery { event, child, state });
         }
     }
 
-    /// `source` から上へ、`events` を選んだ最初のウィンドウと、そこから `source` への道の子。
-    fn receiver(&self, source: WindowId, events: EventMask) -> Option<(WindowId, Option<WindowId>)> {
+    /// キーの出来事の届け先。焦点の中で起きれば焦点まで上へ伝わり、外で起きれば焦点のウィンドウに届く (Xorg の
+    /// `DeliverFocusedEvent`)。
+    fn key_receiver(&self, source: WindowId, events: EventMask) -> Option<(WindowId, Option<WindowId>)> {
+        let focus = match self.focus.at {
+            Focus::Nothing => return None,
+            Focus::PointerRoot => return self.receiver(source, events, None),
+            Focus::Window(focus) => focus,
+        };
+        let inside = self.focused(source).then(|| self.receiver(source, events, Some(focus))).flatten();
+        inside.or_else(|| self.windows.get(focus).is_some_and(|window| window.selects(events)).then(|| (focus, self.child_towards(focus, source))))
+    }
+
+    /// `source` から上へ (`last` まで)、`events` を選んだ最初のウィンドウと、そこから `source` への道の子。
+    fn receiver(&self, source: WindowId, events: EventMask, last: Option<WindowId>) -> Option<(WindowId, Option<WindowId>)> {
         let mut child = None;
         for id in self.windows.lineage(source) {
             let window = self.windows.get(id)?;
             if window.selects(events) {
                 return Some((id, child));
             }
-            if window.do_not_propagate.intersects(events) {
+            if window.do_not_propagate.intersects(events) || last == Some(id) {
                 return None;
             }
             child = Some(id);

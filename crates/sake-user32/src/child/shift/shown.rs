@@ -13,14 +13,15 @@ use crate::input::api::WM_NCPAINT;
 use crate::seq::{Check, Effect, Param, Send, Step};
 use crate::{Hwnd, Rect, User};
 
-/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子で、大きさがあり、親に描き直しを待つ領域の無いもの。大きさの無い子は子の枠と中を描く列 (guest/rebarshow.golden)。待つ領域のある親の中の子は、子の枠と中を描き直す列 (guest/formstay.golden)。
+/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子で、大きさがあり、描き直しを待つ子を切り抜く親の中でないもの。大きさの無い子は子の枠と中を描く列 (guest/rebarshow.golden)。子を切り抜く親に待つ領域があれば、子の枠と中を描き直す列 (guest/formstay.golden)。切り抜かない親は待つ領域があっても
+/// この列 (guest/movefocus.golden の waiting)。
 ///
 /// # 契約
 /// - 後: 上の形なら親、他は `None` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect) -> Option<Hwnd> {
     // 子を切り抜く子 (帯を持つ ReBar) は、子の枠と中を描く列 (guest/rebarshow.golden)。
     let clipped = super::super::clips_children(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.children.is_empty());
-    user.parent_of(hwnd).filter(|parent| !clipped && !area(old).is_empty() && !user.dirty(*parent))
+    user.parent_of(hwnd).filter(|parent| !(clipped || area(old).is_empty() || user.dirty(*parent) && super::super::clips_children(user, *parent)))
 }
 
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。

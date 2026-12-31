@@ -194,6 +194,7 @@ impl Server {
             .collect();
         let preserved = change(self);
         self.release_unviewable();
+        self.revert_focus();
         // Xorg は、覆われ方を全て知らせてから `Expose` を送る。
         for id in self.windows.subtree(super::ROOT) {
             self.notice_visibility(id);

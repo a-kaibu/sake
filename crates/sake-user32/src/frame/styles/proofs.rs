@@ -24,16 +24,19 @@ fn user_visible_popup() {
 
 /// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOPMOST か WS_EX_TOOLWINDOW)、題名の欄だけ、それにシステムメニュー、
 /// それに最小化のボタン (ここまでの三つは WS_EX_DLGMODALFRAME も、最後のものは WS_EX_APPWINDOW も)、それに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE を足し、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
+/// 足したものだけを受ける。道具のウィンドウ (WS_EX_TOOLWINDOW) は題名の欄のあるものと、大きさを変える枠だけのものも受ける。題名の欄があれば WS_EX_WINDOWEDGE を足し、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_popup_frame() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
     let full = body & !(0x0001_0000 | 0x0004_0000) == 0x00CA_0000;
-    let known = body == 0 || body == 0x0080_0000 || body == 0x00C0_0000 || body == 0x00C8_0000 || full;
+    let tool = ex_style & !0x100 == 0x80;
+    let thick_tool = body == 0x0004_0000 && tool;
+    let resizable = body & !0x0001_0000 == 0x00CC_0000;
+    let known = body == 0 || body == 0x0080_0000 || body == 0x00C0_0000 || body == 0x00C8_0000 || full || resizable || thick_tool;
     let modal = body & 0x0005_0000 == 0;
-    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else if body == 0x0080_0000 { ex_style == 0 } else { ex_style & !0x100 == 0 || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
+    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else if body == 0x0080_0000 { ex_style == 0 } else { ex_style & !0x100 == 0 || tool || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
     match crate::frame::popup_frame(style, ex_style) {
         Ok((edges, min_max)) => {
             assert!(known && accepted);

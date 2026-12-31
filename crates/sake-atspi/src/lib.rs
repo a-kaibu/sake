@@ -1,4 +1,4 @@
-//! アクセシビリティ (AT-SPI) のバス。アプリはこのバスにつないで、登録先 (`org.a11y.atspi.Registry`) に自分の根を知らせる。
+//! アクセシビリティ (AT-SPI) のバス。セッションバスを兼ねる。アプリはこのバスにつないで、登録先 (`org.a11y.atspi.Registry`) に自分の根を知らせる。
 //! バスは [`sake_dbus::bus`] で、登録先は同じプロセスの中のサービス。バイト列を受けてバイト列を返すだけで、
 //! ソケットもゲストも知らない。
 //!
@@ -50,15 +50,18 @@ pub struct Accessibility {
     /// アプリに付けた番号の数。
     numbered: i32,
     walk: walk::Walk,
+    /// このバスの番地。
+    address: String,
 }
 
 impl Accessibility {
-    /// 利用者 `user` の接続を受ける、番号 `guid` のバス。
-    pub fn new(user: u32, guid: u128) -> Result<Accessibility, Stopped> {
+    /// 利用者 `user` の接続を受ける、番号 `guid` のバス。`address` は、接続を受ける番地。
+    pub fn new(user: u32, guid: u128, address: &str) -> Result<Accessibility, Stopped> {
         let mut bus = Bus::new(user, guid);
         let registry = bus.local(&registry::name()?);
-        let mut found = Accessibility { bus, registry, serial: 0, applications: Vec::new(), numbered: 0, walk: walk::Walk::default() };
+        let mut found = Accessibility { bus, registry, serial: 0, applications: Vec::new(), numbered: 0, walk: walk::Walk::default(), address: address.to_owned() };
         found.watch()?;
+        found.launch()?;
         found.serve()?;
         Ok(found)
     }

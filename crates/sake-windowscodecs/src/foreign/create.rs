@@ -1,5 +1,6 @@
 //! ゲストの作った源からのビットマップの殻: core の [`sake_windowscodecs_core::making`] の頼みを運ぶ。
 
+use sake_winapi::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -27,8 +28,8 @@ const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
 /// - 拒む: core の [`making::start`] の拒むもの
 /// - 後: 始めの源の呼び出し @test(sake::guests wicguestbmp::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: Va, part: Part) -> Result<Reply, Halt> {
-    let step = making::start(counting(ctx), Start { source, out: out.get(), part });
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: WordOut, part: Part) -> Result<Reply, Halt> {
+    let step = making::start(counting(ctx), Start { source, out, part });
     drive(ctx, step)
 }
 
@@ -39,7 +40,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, out: Va, 
 /// - 後: 変換の元のインターフェイスを尋ねる @test(sake::guests wiclazy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 pub(super) fn filling(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, fill: Fill) -> Result<Reply, Halt> {
-    let step = making::start(counting(ctx), Start { source, out: 0, part: Part::Fill(fill) });
+    let step = making::start(counting(ctx), Start { source, out: WordOut::narrow(Va::new(0)), part: Part::Fill(fill) });
     drive(ctx, step)
 }
 
