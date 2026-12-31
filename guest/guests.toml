@@ -2746,6 +2746,11 @@ about = "性能カウンターの提供側と利用側のゲスト (`guest/perfc
 golden = true
 
 [[guest]]
+name = "treeimage"
+about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/treeimage.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
