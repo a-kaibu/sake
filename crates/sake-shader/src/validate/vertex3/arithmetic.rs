@@ -78,13 +78,13 @@ impl Vertex3 {
     pub(super) fn arithmetic(&mut self, opcode: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
         let shape = shape(opcode)?;
         let (&word, rest) = operands.split_first()?;
-        let target = Target::from_word(word).filter(|_| word & 0x0060_0000 == 0)?;
+        let target = Target::from_word(word).filter(|_| word & 0x0040_0000 == 0)?;
         let found = sources(rest, shape.sources)?;
         let file = target.register.file;
-        if (opcode == SINCOS && target.mask > 3) || (target.saturate && file != File::Temp) || (opcode == MOVA && file != File::Address) {
+        if (opcode == SINCOS && target.mask > 3) || (target.saturate && !matches!(file, File::Temp | File::Texcoord)) || (opcode == MOVA && file != File::Address) {
             return None;
         }
-        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target)];
+        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(word)];
         for (at, source) in found.iter().enumerate() {
             let sampled = opcode == TEXLDL && at == 1;
             let places = if shape.reading == Reading::Same { target.mask } else { 15 };
@@ -224,34 +224,47 @@ fn scalars(opcode: u32, reading: Reading, sources: &[Operand]) -> Option<Vec<Fau
 /// 幾つかの枠を使う命令が、書く先と元に同じレジスタを使えない決まり。
 ///
 /// # 契約
-/// - 拒む: 報告の文の挙げない元が書く先と同じなら (測っていないので) `None`
-/// - 後: 挙げる元が書く先と同じならその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
+/// - 拒む: 同じレジスタでよいか測っていない元が書く先と同じなら `None`
+/// - 後: 報告の文の挙げる元が書く先と同じならその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
 fn shared(opcode: u32, target: Target, sources: &[Operand]) -> Option<Vec<Fault>> {
-    let (named, id, text): (&[usize], u32, &str) = match opcode {
-        POW => (&[1], 0x315, "Dest register for POW cannot be the same as second source register."),
-        CRS => (&[0, 1], 0x312, "Dest register for CRS cannot be the same as a source register."),
-        M4X4..=M3X2 => (&[0], 0x328, "Dest register cannot be the same as first source register for m*x* instructions."),
-        LRP => (&[0, 2], 0x316, "Dest register for LRP cannot be the same as first or third source register."),
-        NRM => (&[0], 0x30F, "Src and dest registers for NRM cannot be the same."),
-        SINCOS => (&[0], 0x300, "Dest register for SINCOS cannot be the same as first source register."),
+    // 挙げる元、挙げないが同じでよい元 (pow_first_same・lrp_second_same)、番号と文。
+    let (named, free, id, text): (&[usize], &[usize], u32, &str) = match opcode {
+        POW => (&[1], &[0], 0x315, "Dest register for POW cannot be the same as second source register."),
+        CRS => (&[0, 1], &[], 0x312, "Dest register for CRS cannot be the same as a source register."),
+        M4X4..=M3X2 => (&[0], &[], 0x328, "Dest register cannot be the same as first source register for m*x* instructions."),
+        LRP => (&[0, 2], &[1], 0x316, "Dest register for LRP cannot be the same as first or third source register."),
+        NRM => (&[0], &[], 0x30F, "Src and dest registers for NRM cannot be the same."),
+        SINCOS => (&[0], &[], 0x300, "Dest register for SINCOS cannot be the same as first source register."),
         _ => return Some(Vec::new()),
     };
     let mut broken = false;
     for (at, source) in sources.iter().enumerate() {
         if source.register == target.register {
-            if !named.contains(&at) {
+            if named.contains(&at) {
+                broken = true;
+            } else if !free.contains(&at) {
                 return None;
             }
-            broken = true;
         }
     }
     Some(if broken { vec![Fault::new(id, text.to_owned())] } else { Vec::new() })
 }
 
-/// 行列の積と nrm の、書く先の決まり。
+/// 書く先の修飾の決まり。
 ///
 /// # 契約
-/// - 後: 行列の積が決まった成分の外を書くか、nrm が .xyz でも .xyzw でもない成分か一時レジスタでない先へ書けばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
+/// - 後: 精度を落とす _pp ならその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
+fn modified(word: u32) -> Vec<Fault> {
+    if word & 0x0020_0000 == 0 {
+        return Vec::new();
+    }
+    vec![Fault::new(0x2D3, "Invalid dst modifier for vertex shader.".to_owned())]
+}
+
+/// 行列の積と、一時レジスタにしか書けない命令の、書く先の決まり。
+///
+/// # 契約
+/// - 後: 行列の積が決まった成分の外を書くか、nrm が .xyz でも .xyzw でもない成分へ書くか、nrm・crs・pow・lrp・sincos が一時レジスタでない先へ書けばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
 fn shaped(opcode: u32, target: Target) -> Vec<Fault> {
     let (needed, name, written) = match opcode {
         0x14 => (15, "M4x4", ".xyzw (same as not specifying mask)"),
@@ -263,10 +276,22 @@ fn shaped(opcode: u32, target: Target) -> Vec<Fault> {
         NRM if target.mask != 7 && target.mask != 15 => {
             return vec![Fault::new(0x310, "Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)".to_owned())];
         }
+        CRS | POW | LRP | SINCOS if target.register.file != File::Temp => return only_temp(opcode),
         _ => return Vec::new(),
     };
     if target.mask == needed {
         return Vec::new();
     }
     vec![Fault::new(0x327, format!("{name} instruction must use destination writemask: {written}"))]
+}
+
+/// 一時レジスタにしか書けない命令 `opcode` が、他の先へ書いた誤り。
+fn only_temp(opcode: u32) -> Vec<Fault> {
+    let (id, text) = match opcode {
+        CRS => (0x311, "Dest register type for CRS must be temp (r#)."),
+        POW => (0x318, "Dest register type for POW must be temp (r#)."),
+        LRP => (0x31C, "Dest register type for LRP must be temp (r#)."),
+        _ => (0x434, "Dest for SINCOS must be a temp (r#) register."),
+    };
+    vec![Fault::new(id, text.to_owned())]
 }
