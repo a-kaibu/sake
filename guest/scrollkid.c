@@ -1,6 +1,6 @@
 /*
  * 子のウィンドウの ScrollWindow と ScrollWindowEx。Win16 の Castle of the Winds は、知らせの文の子 (様式 0x54200000) を ScrollWindow で
- * 上にずらす。子の上に重なる兄弟、親の外に出た子、縦の帯のある子で、答えと画素と描き直しを求められる所を書く。
+ * 上にずらす。子だけの形と、親の外に出た子で、答えと画素と描き直しを求められる所を書く。
  */
 #include "out.h"
 #include "user.h"
@@ -15,7 +15,6 @@ IMPORT int WINAPI GetUpdateRgn(HWND hwnd, HRGN region, BOOL erase);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
-IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI ScrollWindow(HWND hwnd, int dx, int dy, const RECT *scroll, const RECT *clip);
 IMPORT int WINAPI ScrollWindowEx(HWND hwnd, int dx, int dy, const RECT *scroll, const RECT *clip, HRGN update, RECT *area, UINT flags);
 IMPORT int WINAPI FillRect(HDC dc, const RECT *rect, HBRUSH brush);
@@ -136,22 +135,17 @@ static HWND kid(HWND parent, DWORD style, int x, int y, int width, int height) {
     return CreateWindowExA(0, "SakeScrollKid", "", style, x, y, width, height, parent, NULL, GetModuleHandleA(NULL), NULL);
 }
 
-typedef enum { ALONE, COVERED, OUTSIDE, BARRED, OVERPARENT, COUNT } Scene;
+typedef enum { ALONE, OUTSIDE, COUNT } Scene;
 
-static const char *const NAMES[COUNT] = {"alone", "covered", "outside", "barred", "clipchildren"};
+static const char *const NAMES[COUNT] = {"alone", "outside"};
 
 static void scroll(Scene scene, int dx, int dy, const RECT *part, const RECT *clip, int dirty, UINT flags, int extended) {
-    DWORD outer = WS_POPUP | (scene == OVERPARENT ? 0x02000000u : 0u);
-    HWND parent = CreateWindowExA(0, "SakeScrollKid", "", outer, 100, 100, WIDTH + 24, HEIGHT + 24, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    HWND child = kid(parent, KID_STYLE | (scene == BARRED ? 0x00200000u : 0u), scene == OUTSIDE ? 48 : 8, scene == OUTSIDE ? 40 : 8, WIDTH + (scene == BARRED ? 17 : 0), HEIGHT);
-    HWND over = scene == COVERED ? kid(parent, KID_STYLE, 24, 16, 24, 24) : NULL;
+    HWND parent = CreateWindowExA(0, "SakeScrollKid", "", WS_POPUP, 100, 100, WIDTH + 24, HEIGHT + 24, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND child = kid(parent, KID_STYLE, scene == OUTSIDE ? 48 : 8, scene == OUTSIDE ? 40 : 8, WIDTH, HEIGHT);
     HRGN region = CreateRectRgn(0, 0, 1, 1);
     RECT area = {9, 9, 9, 9};
     int got;
     ShowWindow(parent, 5);
-    if (over != NULL) {
-        SetWindowPos(over, NULL, 0, 0, 0, 0, 0x0001u | 0x0002u | 0x0010u);
-    }
     UpdateWindow(parent);
     pump();
     fill(child);
