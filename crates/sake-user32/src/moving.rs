@@ -203,7 +203,7 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 /// - 拒む: 無いウィンドウ、[`target`] の拒む形なら `End`
 /// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32, Option<Step>) -> Result<Reply, End>)]
 pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32, then: Option<Step>) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
     let target = target(ctx.dll(), api, (handle, window), given)?;
