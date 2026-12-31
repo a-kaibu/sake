@@ -2,6 +2,7 @@
 
 use sake_host::{FoldedPath, HostPath, ListedKind, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::Wtf8;
 use sake_winapi::error::WinError;
@@ -12,7 +13,6 @@ use super::finds::Found;
 use super::{Searching, dot_entries, refused};
 use crate::info::layout::{directory_bits, file_bits};
 use crate::path::{MAX_PATH_CHARS, PathError, matches, ntfs_order, search, search_units};
-use crate::volume::Chars;
 
 /// 見つけた名前 `entry` の属性を覚えている道筋 (`.` はディレクトリ `dir` そのもの、`..` はその親。根の親は根)。
 #[must_use]

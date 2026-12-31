@@ -74,7 +74,7 @@ pub fn us_layout(hkl: Hkl) -> Result<(), Halt> {
 /// # 契約
 /// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は扱わない
 /// - 後: 米国の配列の HKL。最後のエラーを 0 にする (Windows 実機) @test(sake::guests keyboard::the_default_host_matches_windows) @test(only_the_us_layout_is_loaded)
-pub fn load_layout(guest: &mut Guest<'_>, (name, flags): (Va, Flags)) -> Result<Answer, Halt> {
+pub fn load_layout(mut guest: Guest<'_>, (name, flags): (Va, Flags)) -> Result<Answer, Halt> {
     if flags.0 & !KLF_KNOWN != 0 {
         return Err(refused(User32Case::OtherLayoutFlags));
     }

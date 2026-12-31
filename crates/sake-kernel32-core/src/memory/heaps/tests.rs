@@ -1,6 +1,8 @@
 //! ヒープの操作の列についての性質。使っているブロックは重ならず、中身は解放するまで残る。
 
+mod entry;
 mod global;
+mod global_entry;
 mod machine;
 
 use proptest::prelude::*;

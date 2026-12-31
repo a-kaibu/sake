@@ -111,7 +111,7 @@ impl Raw {
     fn new(bytes: &[u8], compact_exits: bool) -> Self {
         let engine = wasmi::Engine::default();
         let mut store = wasmi::Store::new(&engine, (0u32, None));
-        let state = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
+        let state = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).unwrap();
         let guest = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
         for chunk in guest.data_mut(&mut store).as_chunks_mut::<4>().0.iter_mut().take(sake_guestmem::tlb::TLB_WORDS) {
             chunk.copy_from_slice(&sake_guestmem::tlb::TLB_NEVER.to_le_bytes());

@@ -2,19 +2,12 @@
 
 /// `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}` (PC)。
 pub const COMPUTER: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+use sake_winapi::error::WinError;
+
 use crate::is_word;
 
 /// MAX_PATH (終わりの 0 を含む)。
 const MAX_PATH: usize = 260;
-
-/// 名前の誤りの答え: HRESULT と最後のエラー (`None` は変えない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Malformed {
-    /// HRESULT。
-    pub result: u32,
-    /// 最後のエラーの番号。
-    pub error: Option<u32>,
-}
 
 /// 名前の読み取りの結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,18 +27,10 @@ pub enum Parsed {
     },
     /// 無いドライブ。
     NoDrive,
-    /// 誤った名前。
-    Malformed(Malformed),
+    /// 誤った名前。答えは E_INVALIDARG で、最後のエラーはこの値。
+    Malformed(WinError),
     /// 測っていない形の名前。
     Unmeasured,
-}
-
-/// `.`・`..` の部分と `*`・`?` の名前の後の最後のエラー (ERROR_MORE_DATA)。
-const MORE_DATA: u32 = 234;
-
-/// E_INVALIDARG の誤り。
-const fn refused(error: Option<u32>) -> Parsed {
-    Parsed::Malformed(Malformed { result: super::E_INVALIDARG, error })
 }
 
 /// 単位 `unit` が ASCII の英字か。
@@ -96,10 +81,10 @@ pub fn parse(name: &[u16]) -> Parsed {
         return Parsed::Unmeasured;
     }
     if name.iter().any(|&unit| is(unit, b'/')) {
-        return refused(Some(1008));
+        return Parsed::Malformed(WinError::NO_TOKEN);
     }
     if name.iter().any(|&unit| is(unit, b'*') || is(unit, b'?')) {
-        return refused(Some(MORE_DATA));
+        return Parsed::Malformed(WinError::MORE_DATA);
     }
     let (drive, rest) = drive_prefix(name);
     if drive.is_some() && rest.first().is_some_and(|&unit| !is(unit, b'\\')) {
@@ -114,7 +99,7 @@ pub fn parse(name: &[u16]) -> Parsed {
         parts.pop();
     }
     if parts.iter().any(|part| is_word(part, ".") || is_word(part, "..")) {
-        return refused(Some(MORE_DATA));
+        return Parsed::Malformed(WinError::MORE_DATA);
     }
     if parts.iter().any(|part| part.is_empty() || part.last().is_some_and(|&unit| is(unit, b' ') || is(unit, b':')) || part.iter().any(|&unit| is(unit, b':'))) {
         return Parsed::Unmeasured;

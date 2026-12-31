@@ -9,6 +9,8 @@ pub const SUPPLEMENTARY_GROUPS_MAX: u32 = 65536;
 pub const UNLIMITED: u64 = u64::MAX;
 /// 資源の数 (`RLIM_NLIMITS`)。
 pub const RESOURCES: usize = 16;
+/// スタックの資源の番号 (`RLIMIT_STACK`)。
+pub const STACK: u32 = 3;
 /// 記述子の数の資源の番号 (`RLIMIT_NOFILE`)。
 pub const DESCRIPTOR_COUNT: u32 = 7;
 /// 記述子の数の上限として置ける最大 (`fs.nr_open`)。
@@ -16,9 +18,70 @@ pub const MOST_DESCRIPTORS: u64 = 1024 * 1024;
 /// 待っているシグナルの数の上限 (`RLIMIT_SIGPENDING`)。メモリが 4 GiB の機械の既定。
 pub const SIGNALS: u64 = 16_384;
 /// コア・置いている大きさ・ファイルの鍵の資源の番号。
+/// ファイルの大きさの資源の番号 (`RLIMIT_FSIZE`)。
+pub const FILE_SIZE: u32 = 1;
 const CORE: u32 = 4;
 const RESIDENT: u32 = 5;
 const LOCKS: u32 = 10;
+/// スタックの上限の既定 (`_STK_LIM`)。
+const DEFAULT_STACK: u64 = 8 * 1024 * 1024;
+/// 引数と環境の合計の、上限の下の端 (`ARG_MAX`) と上の端 (`_STK_LIM` の 4 分の 3)。
+const ARGUMENTS_LEAST: u64 = 128 * 1024;
+const ARGUMENTS_MOST: u64 = DEFAULT_STACK / 4 * 3;
+/// 下へ伸びるスタックの下の隙間と、番地の置き始めより上に残す最小。
+const STACK_GUARD: u64 = 1024 * 1024;
+const LEAST_ABOVE_MAPPINGS: u64 = 128 * 1024 * 1024;
+const PAGE: u64 = 4096;
+
+/// 上限の無いスタックでの、新しい対応づけの置き方 (CPU の種類で違う)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unlimited {
+    /// 上限のあるスタックと同じく、上から下へ置く (x86)。
+    TopDown,
+    /// 下から上へ置く (Arm64)。
+    BottomUp,
+}
+
+/// 一つのプロセスのスタックの今の上限 (`RLIMIT_STACK`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StackLimit(u64);
+
+impl Default for StackLimit {
+    fn default() -> StackLimit {
+        StackLimit(DEFAULT_STACK)
+    }
+}
+
+impl StackLimit {
+    /// スタックが伸びられる最も大きいバイト数。
+    #[must_use]
+    pub const fn bytes(self) -> u64 {
+        self.0
+    }
+
+    /// 実行するファイルに渡せる、引数と環境の合計のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 上限の 4 分の 1 を 128 KiB から 6 MiB の間にした値で、上限より大きくない @test(sake-linux-core limits::tests::the_stack_limit_places_things_like_linux)
+    #[must_use]
+    pub fn argument_bytes(self) -> u64 {
+        (self.0 / 4).clamp(ARGUMENTS_LEAST, ARGUMENTS_MOST).min(self.0)
+    }
+
+    /// この上限で実行を始めたプロセスの、新しい対応づけを下へ置き始める番地。上から下へ置かないなら 0。`task_end` は利用者の番地の終わり。
+    ///
+    /// # 契約
+    /// - 後: `task_end` から、上限と下の隙間 1 MiB の和 (128 MiB から `task_end` の 6 分の 5 の間) を引いた所を、ページの境へ上げた番地 @test(sake-linux-core limits::tests::the_stack_limit_places_things_like_linux)
+    #[must_use]
+    pub fn mappings_top(self, task_end: u64, unlimited: Unlimited) -> u64 {
+        if self.0 == UNLIMITED && unlimited == Unlimited::BottomUp {
+            return 0;
+        }
+        let most = (task_end / 6).saturating_mul(5);
+        let top = task_end.saturating_sub(self.0.saturating_add(STACK_GUARD).max(LEAST_ABOVE_MAPPINGS).min(most));
+        (top.saturating_add(PAGE - 1) / PAGE).saturating_mul(PAGE).min(task_end)
+    }
+}
 
 /// 一つの資源の、今の上限と上げられる上限。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +102,7 @@ pub const fn default_limit(resource: u32) -> Option<Limit> {
         // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。
         0..=2 | 5 | 9 | 10 | 15 => (UNLIMITED, UNLIMITED),
         // スタック。
-        3 => (8 * 1024 * 1024, UNLIMITED),
+        3 => (DEFAULT_STACK, UNLIMITED),
         // コア。
         4 => (0, UNLIMITED),
         // プロセスの数、待っているシグナルの数。
@@ -89,6 +152,13 @@ impl Limits {
         self.0.get(usize::try_from(resource).ok()?).copied()
     }
 
+    /// スタックの今の上限。
+    #[must_use]
+    pub const fn stack(&self) -> StackLimit {
+        let [_, _, _, stack, ..] = self.0;
+        StackLimit(stack.soft)
+    }
+
     /// 資源 `resource` の上限を `wanted` にする。特権 (ユーザー 0) があれば `privileged`。
     ///
     /// # 契約
@@ -104,8 +174,8 @@ impl Limits {
         if resource == DESCRIPTOR_COUNT && wanted.hard > MOST_DESCRIPTORS || wanted.hard > held.hard && !privileged {
             return Err(Declined::Errno(Errno::NotPermitted));
         }
-        // (記述子の数は守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
-        let enforced = matches!(resource, DESCRIPTOR_COUNT | RESIDENT | LOCKS) || (resource == CORE && wanted.soft == 0);
+        // (ファイルとスタックの大きさと記述子の数は守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
+        let enforced = matches!(resource, FILE_SIZE | STACK | DESCRIPTOR_COUNT | RESIDENT | LOCKS) || (resource == CORE && wanted.soft == 0);
         if wanted.soft != held.soft && !enforced {
             return Err(Declined::Unenforced);
         }

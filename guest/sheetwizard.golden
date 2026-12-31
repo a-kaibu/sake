@@ -1,0 +1,1525 @@
+sheetwizard: start
+walk
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+  call2 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  call1 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page1 0x00000110 0 * e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000083 1 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x00000003 0 * e=0
+  page1 0x00000005 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-207/0 e=0
+  page1 0x0000004e 0 sheet/0/-201/0 e=0
+  call2 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page2 0x00000110 0 * e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000083 1 * e=0
+  page2 0x00000022 0 0 e=0
+  page2 0x00000047 0 * e=0
+  page2 0x00000003 0 * e=0
+  page2 0x00000005 0 * e=0
+  page2 0x0000004e 0 sheet/0/-200/0 e=0
+  page2 0x00000018 1 0 e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000047 0 * e=0
+  page1 0x00000018 0 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page2 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page2 0x00000135 * Button#300 e=0
+  page2 0x00000401 300 0 e=0
+  answered 0 e=0
+  page1 0x00000085 1 0 e=0
+  page2 0x0000000f 0 0 e=0
+  page2 0x00000085 1 0 e=0
+  page2 0x00000014 * 0 e=0
+  page2 0x00000136 * page2 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 185 e=0
+  send 112
+  page2 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "two"
+    page2 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page2 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page1 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 0 e=0
+  send 113
+  page2 0x0000004e 0 sheet/0/-206/0 e=0
+  page2 0x0000004e 0 sheet/0/-201/0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page2 0x00000018 0 0 e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page2 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 189 e=0
+  send 112
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12323
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page2 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page2 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010001 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-207/0 e=0
+  page1 0x0000004e 0 sheet/0/-201/0 e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000022 0 0 e=0
+  page2 0x00000047 0 * e=0
+  page2 0x0000004e 0 sheet/0/-200/0 e=0
+  page2 0x00000018 1 0 e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000047 0 * e=0
+  page1 0x00000018 0 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page2 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page2 0x00000135 * Button#300 e=0
+  page2 0x00000401 300 0 e=0
+  answered 0 e=0
+  page1 0x00000085 1 0 e=0
+  page2 0x0000000f 0 0 e=0
+  page2 0x00000085 1 0 e=0
+  page2 0x00000014 * 0 e=0
+  page2 0x00000136 * page2 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 185 e=0
+  send 112
+  page2 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 2 e=0
+  send 113
+  page2 0x0000000a 0 0 e=0
+  page2 0x0000004e 0 sheet/0/-208/0 e=0
+  answered 0 e=0
+  page2 0x00000002 0 0 e=0
+  page1 0x00000002 0 0 e=0
+  page0 0x00000002 0 0 e=0
+  page2 0x00000082 0 0 e=0
+  page1 0x00000082 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call2 1 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 1 e=0
+click
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+  call2 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 12524 e=0
+  command 12324
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  call1 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page1 0x00000110 0 * e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000083 1 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x00000003 0 * e=0
+  page1 0x00000005 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 12523 e=0
+  command 12323
+  page1 0x0000004e 0 sheet/0/-206/0 e=0
+  page1 0x0000004e 0 sheet/0/-201/0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x00000018 0 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000135 * Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  answered 0 e=0
+  page1 0x00000085 1 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 12524 e=0
+  command 12324
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 12524 e=0
+  command 12324
+  page1 0x0000004e 0 sheet/0/-207/0 e=0
+  page1 0x0000004e 0 sheet/0/-201/0 e=0
+  call2 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page2 0x00000110 0 * e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000083 1 * e=0
+  page2 0x00000022 0 0 e=0
+  page2 0x00000047 0 * e=0
+  page2 0x00000003 0 * e=0
+  page2 0x00000005 0 * e=0
+  page2 0x0000004e 0 sheet/0/-200/0 e=0
+  page2 0x00000018 1 0 e=0
+  page2 0x00000046 0 * e=0
+  page2 0x00000047 0 * e=0
+  page1 0x00000018 0 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page2 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page2 0x00000135 * Button#300 e=0
+  page2 0x00000401 300 0 e=0
+  answered 0 e=0
+  page1 0x00000085 1 0 e=0
+  page2 0x0000000f 0 0 e=0
+  page2 0x00000085 1 0 e=0
+  page2 0x00000014 * 0 e=0
+  page2 0x00000136 * page2 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 185 e=0
+  send 112
+  page2 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page2 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "two"
+    page2 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page2 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page1 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 12525 e=0
+  command 12325
+  page2 0x0000000a 0 0 e=0
+  page2 0x0000004e 0 sheet/0/-208/0 e=0
+  answered 0 e=0
+  page2 0x00000002 0 0 e=0
+  page1 0x00000002 0 0 e=0
+  page0 0x00000002 0 0 e=0
+  page2 0x00000082 0 0 e=0
+  page1 0x00000082 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call2 1 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 1 e=0
+cancel
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+disabled finish
+  call0 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 192 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 180 e=0
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#2
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010001 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 181 e=0
+  send 112
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12323
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010001 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+wider second
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  call1 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page1 0x00000110 0 * e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000083 1 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x00000003 0 * e=0
+  page1 0x00000005 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  page1 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page1 0x00000002 0 0 e=0
+  page0 0x00000002 0 0 e=0
+  page1 0x00000082 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+help
+  call0 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 112,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 187,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 187,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,263 75x23 client 75x23 seen "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 112,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 187,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 187,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,263 75x23 client 75x23 seen "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 209 e=0
+  command 9
+  page0 0x0000004e 0 sheet/0/-205/0 e=0
+  answered 0 e=0
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+enable
+  call0 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 189 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12323
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010001 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 183 e=0
+  send 112
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 187 e=0
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 189 e=0
+  send 112
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12323
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010001 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 191 e=0
+  send 112
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12323
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010001 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x58010000 0x00000004 at 273,263 75x23 client 75x23 seen disabled "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+bigger second
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 487x353 client 471x314 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 450x244 client 450x244 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,298 450x2 client 448x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 234,312 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 309,312 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 309,312 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 394,312 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 480,312 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 487x353 client 471x314 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 450x244 client 450x244 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,298 450x2 client 448x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 234,312 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 309,312 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 309,312 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 394,312 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 480,312 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  call1 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page1 0x00000110 0 * e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x00000003 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 487x353 client 471x314 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 450x244 client 450x244 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page0 0x40010444 0x00010000 at 19,42 450x244 client 450x244 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,298 450x2 client 448x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 234,312 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 309,312 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 309,312 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 394,312 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 480,312 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  page1 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page1 0x00000002 0 0 e=0
+  page0 0x00000002 0 0 e=0
+  page1 0x00000082 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+next refused
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 1 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x58010000 0x00000004 at 198,263 75x23 client 75x23 seen disabled "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+back refused
+  call0 0 0 e=1234
+  call1 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 182 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 1 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-207/0 e=0
+  page0 0x0000004e 0 sheet/0/-201/0 e=0
+  call1 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page1 0x00000110 0 * e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000083 1 * e=0
+  page1 0x00000022 0 0 e=0
+  page1 0x00000047 0 * e=0
+  page1 0x00000003 0 * e=0
+  page1 0x00000005 0 * e=0
+  page1 0x0000004e 0 sheet/0/-200/0 e=0
+  page1 0x00000018 1 0 e=0
+  page1 0x00000046 0 * e=0
+  page1 0x00000047 0 * e=0
+  page0 0x00000018 0 0 e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000047 0 * e=0
+  page1 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page1 0x00000135 * Button#300 e=0
+  page1 0x00000401 300 0 e=0
+  answered 0 e=0
+  page0 0x00000085 1 0 e=0
+  page1 0x0000000f 0 0 e=0
+  page1 0x00000085 1 0 e=0
+  page1 0x00000014 * 0 e=0
+  page1 0x00000136 * page1 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 183 e=0
+  send 112
+  page1 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page1 0x00000135 * Button#300 e=0
+ tick 0 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-206/0 e=0
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12324
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "one"
+    page1 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page1 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    page0 0x40010444 0x00010000 at 19,42 414x195 client 414x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 hidden "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page1 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  page1 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page1 0x00000002 0 0 e=0
+  page0 0x00000002 0 0 e=0
+  page1 0x00000082 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call1 1 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+finish refused
+  call0 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c800c4 0x00000000 20 20 290 46 "" "" "" 8 "MS Shell Dlg"
+    0x58020000 0x00000000 7 7 276 3 12320 "SysTabControl32" "" 0
+    0x50001000 0x00000000 7 17 276 1 12326 #130 "" 0
+    0x50010000 0x00000000 12 26 50 14 12323 #128 "< &Back" 0
+    0x50010001 0x00000000 62 26 50 14 12324 #128 "&Next >" 0
+    0x50010000 0x00000000 119 26 50 14 12325 #128 "Finish" 0
+    0x50010000 0x00000000 176 26 50 14 2 #128 "Cancel" 0
+    0x50030000 0x00000000 233 26 50 14 9 #128 "Help" 0
+    0x50001000 0x00000000 0 35 290 1 12327 #130 "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c800c4 0x00010101 at 0,0 451x114 client 435x75 hidden ""
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 hidden disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,59 414x2 client 412x0 hidden ""
+    Button#12323 0x50010000 0x00000004 at 26,73 75x23 client 75x23 hidden "< &Back"
+    Button#12324 0x50010001 0x00000004 at 101,73 75x23 client 75x23 hidden "&Next >"
+    Button#12325 0x50010000 0x00000004 at 187,73 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 272,73 75x23 client 75x23 hidden "Cancel"
+    Button#9 0x50030000 0x00000004 at 358,73 75x23 client 75x23 hidden "Help"
+    Static#12327 0x50001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  page0 0x00000018 1 0 e=0
+  page0 0x0000004e 0 sheet/0/-213/Button#300 e=0
+  page0 0x00000401 300 0 e=0
+  page0 0x0000000f 0 0 e=0
+  page0 0x00000085 1 0 e=0
+  page0 0x00000014 * 0 e=0
+  page0 0x00000136 * page0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 185 e=0
+  focus Button#300
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010001 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x50010000 0x00000004 at 273,263 75x23 client 75x23 seen "&Next >"
+    Button#12325 0x40010000 0x00000004 at 273,263 75x23 client 75x23 hidden "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+  send 112
+  page0 0x00000135 * Button#300 e=0
+  answered 0 e=0
+  page0 0x00000135 * Button#300 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 2 e=0
+  send 113
+  page0 0x0000000a 0 0 e=0
+  page0 0x0000004e 0 sheet/0/-208/0 e=0
+  page0 0x0000000a 1 0 e=0
+  answered 0 e=0
+ tick 195 e=0
+  focus Button#12325
+    sheet in 0 0x94c800c4 0x00010101 at 0,0 451x304 client 435x265 seen "zero"
+    page0 0x50010444 0x00010000 at 19,42 414x195 client 414x195 seen "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 34,75 75x23 client 75x23 seen "Go"
+    SysTabControl32#12320 0x5c020000 0x00000004 at 19,42 414x5 client 414x5 seen disabled ""
+    Static#12326 0x50001000 0x00020004 at 19,249 414x2 client 412x0 seen ""
+    Button#12323 0x50010000 0x00000004 at 198,263 75x23 client 75x23 seen "< &Back"
+    Button#12324 0x48010000 0x00000004 at 273,263 75x23 client 75x23 hidden disabled "&Next >"
+    Button#12325 0x50010001 0x00000004 at 273,263 75x23 client 75x23 seen "Finish"
+    Button#2 0x50010000 0x00000004 at 358,263 75x23 client 75x23 seen "Cancel"
+    Button#9 0x40030000 0x00000004 at 444,263 75x23 client 75x23 hidden "Help"
+    Static#12327 0x40001000 0x00020004 at 8,88 435x2 client 433x0 hidden ""
+ tick 5 e=0
+  send 113
+  page0 0x0000004e 0 sheet/0/-209/0 e=0
+  page0 0x0000004e 0 sheet/0/-203/0 e=0
+  answered 0 e=0
+  page0 0x00000002 0 0 e=0
+  page0 0x00000082 0 0 e=0
+  call0 1 0 e=0
+ returned 0 e=0
+sheetwizard: end

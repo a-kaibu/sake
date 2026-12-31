@@ -3,7 +3,7 @@
 use crate::{Interpreter, LinuxCpu, StackMark};
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 44] = [
+pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 45] = [
     (LinuxCpu::I386, "mapped", "mapped", StackMark::Data),
     (LinuxCpu::I386, "xwindow", "xwindow", StackMark::Data),
     (LinuxCpu::I386, "atspi", "atspi", StackMark::Data),
@@ -22,6 +22,7 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 44] = [
     (LinuxCpu::I386, "runtime", "runtime", StackMark::Data),
     (LinuxCpu::I386, "calls", "calls", StackMark::Data),
     (LinuxCpu::I386, "process", "process", StackMark::Data),
+    (LinuxCpu::I386, "ptrace", "ptrace", StackMark::Data),
     (LinuxCpu::I386, "caught", "caught", StackMark::Data),
     (LinuxCpu::Arm64, "echo", "arm64-echo", StackMark::Data),
     (LinuxCpu::Arm64, "cat", "arm64-cat", StackMark::Data),
@@ -54,11 +55,14 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 44] = [
 pub const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";
 
 /// 番地の決まっていない Linux のゲストと、作る実行ファイルの名前と動的リンカ。
-pub const RELATIVE: [(LinuxCpu, &str, &str, Interpreter<'static>); 6] = [
+pub const RELATIVE: [(LinuxCpu, &str, &str, Interpreter<'static>); 9] = [
     (LinuxCpu::I386, "loader", "loader", Interpreter::Absent),
     (LinuxCpu::I386, "dynamic", "dynamic", Interpreter::Named(LOADER_PLACE)),
     (LinuxCpu::I386, "dynamic", "static-pie", Interpreter::Absent),
     (LinuxCpu::Arm64, "loader", "arm64-loader", Interpreter::Absent),
     (LinuxCpu::Arm64, "dynamic", "arm64-dynamic", Interpreter::Named(LOADER_PLACE)),
     (LinuxCpu::Arm64, "dynamic", "arm64-static-pie", Interpreter::Absent),
+    (LinuxCpu::X64, "loader", "x64-loader", Interpreter::Absent),
+    (LinuxCpu::X64, "dynamic", "x64-dynamic", Interpreter::Named(LOADER_PLACE)),
+    (LinuxCpu::X64, "dynamic", "x64-static-pie", Interpreter::Absent),
 ];

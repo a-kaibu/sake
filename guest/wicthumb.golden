@@ -1,0 +1,1000 @@
+good
+ decoder=0x00000000 error=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ faces
+  references=0x00000001
+  unknown=0x00000000 out=0x00000001 same=0x00000000 references=0x00000002 error=0x000004d2
+  factory=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  factory2=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  components=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  source=0x00000000 out=0x00000001 same=0x00000001 references=0x00000002 error=0x000004d2
+  bitmap=0x00000000 out=0x00000001 same=0x00000001 references=0x00000002 error=0x000004d2
+  converter=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  scaler=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  clipper=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  flip=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  palette=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  lock=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  copy-palette=0x88982f45
+  set-palette=0x00000000
+  set-resolution=0x00000000
+  after-set
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40240000
+  y.low=0x00000000
+  y.high=0x40340000
+  lock=0x00000000
+  stride=0x00000000
+  stride-value=0x00000018
+  data=0x00000000
+  data-size=0x00000003
+  references=0x00000002
+  convert=0x00000000
+  converted=0x88982f8c
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+res-none
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+res-cm
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4087d000
+  y.low=0x00000000
+  y.high=0x4077d000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+unit1-jfif
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40690000
+  y.low=0x00000000
+  y.high=0x40590000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+nounit-jfif
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40690000
+  y.low=0x00000000
+  y.high=0x40590000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+x-zero-jfif
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40690000
+  y.low=0x00000000
+  y.high=0x40590000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+y-den-zero
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+fraction
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40522000
+  y.low=0x00000000
+  y.high=0x40080000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+seven
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0xa0000000
+  x.high=0x4002aaaa
+  y.low=0x20000000
+  y.high=0x402c9249
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+negative
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0xc0000000
+  y.low=0x00000000
+  y.high=0xc0080000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+large
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40f86a00
+  y.low=0x00000000
+  y.high=0x3ff00000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+no-compression
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+compression-1
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+gray
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=gray8
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=0008091d19252b2ecccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=364148455458606fcccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=6b817c82939796a1cccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=aaabbebec6c3dbd5cccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=dfe9e8f4f6060d11cccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=1a23262f39384444cccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ faces
+  references=0x00000001
+  unknown=0x00000000 out=0x00000001 same=0x00000000 references=0x00000002 error=0x000004d2
+  factory=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  factory2=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  components=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  source=0x00000000 out=0x00000001 same=0x00000001 references=0x00000002 error=0x000004d2
+  bitmap=0x00000000 out=0x00000001 same=0x00000001 references=0x00000002 error=0x000004d2
+  converter=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  scaler=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  clipper=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  flip=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  palette=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  lock=0x80004002 out=0x00000000 same=0x00000000 error=0x000004d2
+  copy-palette=0x88982f45
+  set-palette=0x00000000
+  set-resolution=0x00000000
+  after-set
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=gray8
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40240000
+  y.low=0x00000000
+  y.high=0x40340000
+  lock=0x00000000
+  stride=0x00000000
+  stride-value=0x00000008
+  data=0x00000000
+  data-size=0x00000001
+  references=0x00000002
+  convert=0x00000000
+  converted=0x88982f8c
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+cmyk
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=cmyk
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=0027517a082c577e083761881d3e648e18476f94254773992b5078a32e5c7fa7cccccccc
+  row=356684ae405f8cb4487294bd45789fcb5471a6c7588da1d5608ec0de6f8bb9e4cccccccc
+  row=6b94c3ea81a4c8f57ca3d1f282acd0fc92b8d90497b8e70e96c1e10ba1c6f516cccccccc
+  row=aad3f91cabd4f728bedf082fbee10d32c6f3183fc3ee1d42dbff2749d5062454cccccccc
+  row=df07325fe9113658e8143f68f423406df61f4a750527527a0d2f568a10366183cccccccc
+  row=1a4167892345719c2549789b2f5680a5396483ab37658db5446e90b344709cc6cccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+progressive
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+s420
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000007
+  h=0x00000005
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=422500532f076f3910773b11754113774d2076552ecccccccccccccccccccccccccccccc
+  row=795d3487643c93623aa370489e764c957c528f8660cccccccccccccccccccccccccccccc
+  row=a58c60b3976eb8946ec0a27fb8ac8aa4b08c96bd97cccccccccccccccccccccccccccccc
+  row=a3c497abc3a1c7cabbc6c0c5c6c7dba6b4d093b8d4cccccccccccccccccccccccccccccc
+  row=54e6bc6de7d587cdeb213d8a28269e3b29bc3c2ec9cccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+size-8x8
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000008
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=54230360361353330f583f15654a1e6843178e582f91532bcccccccccccccccccccccccc
+  row=8e613c82613a81754d7a7b517e7f57988e6ca5846abe927bcccccccccccccccccccccccc
+  row=c29e70b4a57793ad7f8cbe9483bc9d89b5a4b7c0c4bcb3c0cccccccccccccccccccccccc
+  row=ecc9bce5d4c7a8c0ae92c2b09ed4c7abd6d3ccd8e4444256cccccccccccccccccccccccc
+  row=5f2f716b45815c4a795e57786e687b2f222a3b23234d302bcccccccccccccccccccccccc
+  row=4e1c62572a695d3769613c5e6d475976575679675680755acccccccccccccccccccccccc
+  row=976f719b7270a37470b4877cbc9481ad9c8189a47c81b284cccccccccccccccccccccccc
+  row=d3b08fd9b391f3c2a2eebe9cf8cea9dad3a89bcc9a8ad8a2cccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+size-9x1
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000009
+  h=0x00000001
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=512801582f085f360f653c156e451e744b247b522b825932896039cccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+size-9x8
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44 error=0x00000000
+ placed=0x00000000
+ again=0x88982f44 error=0x00000000
+ again-placed=0x00000000
+size-8x9
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44 error=0x00000000
+ placed=0x00000000
+ again=0x88982f44 error=0x00000000
+ again-placed=0x00000000
+offset-off
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+offset-beyond
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+length-zero
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+length-half
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+length-cut2
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+length-tiff
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+length-over
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+short-type
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+no-length
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+no-offset
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+no-soi
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+lossless-mark
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44 error=0x00000000
+ placed=0x00000000
+ again=0x88982f44 error=0x00000000
+ again-placed=0x00000000
+no-scan
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+cut-entropy
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=464646b2b2b26969698787877d7d7d8282827c7c7c818181cccccccccccccccccccccccc
+  row=b3b3b36464648888887c7c7c828282808080818181818181cccccccccccccccccccccccc
+  row=6262628989897b7b7b8686867c7c7c8383838080807f7f7fcccccccccccccccccccccccc
+  row=9191917f7f7f8282828080808383837f7f7f7f7f7f818181cccccccccccccccccccccccc
+  row=7474748484847e7e7e8181817e7e7e8181817f7f7f818181cccccccccccccccccccccccc
+  row=8787878080808080807f7f7f818181818181808080808080cccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+bad-entropy
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+  copy=0x00000000
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=808080808080808080808080808080808080808080808080cccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+app0-first
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+two-exif
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x00000000 error=0x00000000
+ placed=0x00000001
+ again=0x00000000 error=0x00000000
+ again-placed=0x00000001
+ same=0x00000000
+ references=0x00000001
+ frame-references=0x00000002
+ source
+  size=0x00000000
+  w=0x00000008
+  h=0x00000006
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x4072c000
+  y.low=0x00000000
+  y.high=0x4062c000
+  copy=0x00000000
+  row=462706502f0e5f36156437127d491b824d1b835421875a27cccccccccccccccccccccccc
+  row=84623e8468457f6b488676518e7e549a865da48967af9374cccccccccccccccccccccccc
+  row=c09b6fad9c719cb18a8eba9583ba9991bfa9acbfbcb7bdc4cccccccccccccccccccccccc
+  row=eec7bee4d3caa9c1b792c2b699d4c6a5d6cec6d8df3f434ecccccccccccccccccccccccc
+  row=59327661448355477d5b567d6a647730232542291f523423cccccccccccccccccccccccc
+  row=36107a47238748267d5b397a6a4567784e559d6f5d9d6e4fcccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  row=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ left=0x00000000
+jfxx
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000
+jfif-rgb
+ decoder=0x00000000
+ frame=0x00000000
+ null=0x80070057
+ get=0x88982f44
+ placed=0x00000000
+ again=0x88982f44
+ again-placed=0x00000000

@@ -4,7 +4,7 @@ use sake_save::Save;
 
 use super::messages::{DWLP_MSGRESULT, PSP_USECALLBACK, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
 use super::{
-    After, Closing, Export, Frame, Procedure, Sheet, Sheets, Slot, Switch, Target, Told, activation, apply, call, call_after, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
+    After, Asked, Closing, Export, Frame, Procedure, Sheet, Sheets, Slot, Switch, Target, Told, activation, apply, call, call_after, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -27,7 +27,7 @@ pub enum Stage {
     /// 前のページを ShowWindow で隠した。
     Covered { frame: Frame },
     /// 切り替えの後の既定のボタンの DM_SETDEFID が戻った。
-    Switched { closing: Closing },
+    Switched { closing: Closing, answer: Asked },
     /// 隠したページへの WM_NCPAINT が戻った。
     Framed,
     /// シートの消去を求め直した。
@@ -109,7 +109,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             activation::activate(Vec::new(), frame)
         }
         Stage::Covered { frame } => {
-            if let (Some(open), After::Switching { closing }) = (state.sheets.get_mut(&frame.hwnd), frame.after) {
+            if let (Some(open), After::Switching { closing, .. }) = (state.sheets.get_mut(&frame.hwnd), frame.after) {
                 open.switching = false;
                 open.hidden = closing.page;
             }
@@ -118,9 +118,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         Stage::Exposed { frame } => activation::choose(frame),
         // PSM_SETCURSEL の答えは TRUE。
-        Stage::Switched { closing } => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
+        Stage::Switched { closing, answer: Asked::Selection } => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Framed => done(0),
+        // ウィザードの戻る・次への切り替えの答えも 0。
+        Stage::Framed | Stage::Switched { answer: Asked::Button, .. } => done(0),
     }
 }
 
@@ -137,9 +138,9 @@ fn create_shown(state: &mut Sheets<'_>, switch: Switch, copy: u32) -> Procedure 
 /// - 後: SetWindowPos の呼び出し @test(sake::guests sheettabs::the_default_host_matches_windows)
 fn front(state: &Sheets<'_>, switch: Switch, window: u32, first: bool) -> Procedure {
     let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    let frame = Frame { page: window, after: After::Switching { closing: switch.closing }, ..shown };
+    let frame = Frame { page: window, after: After::Switching { closing: switch.closing, answer: switch.answer }, ..shown };
     let args = if first {
-        let area = layout::moves(&placing::plan(frame), frame.window)
+        let area = placing::moves(frame)
             .iter()
             .find_map(|next| match (next.target, next.act) {
                 (layout::Target::Page, layout::Act::Raise(area)) => Some(area),

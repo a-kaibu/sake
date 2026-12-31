@@ -1,9 +1,11 @@
 //! 文字の形式 (CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT) の番号、作る元の選び方、終わりの 0。中身の変換は `sake-user32`。
 
+use sake_save::Save;
+
 use super::Format;
 
 /// 文字の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum TextFormat {
     /// CF_TEXT。
     Ansi,
@@ -14,7 +16,7 @@ pub enum TextFormat {
 }
 
 /// 作る文字の形式の元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Source {
     /// 元の形式。
     pub from: TextFormat,

@@ -1,6 +1,6 @@
 //! 状態の記憶の中の欄の位置。
 
-use super::{LINK_SLOTS, LINK_TAGS};
+use super::{LINK_SLOTS, LINK_TAGS, STATE_PAGES};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
@@ -161,7 +161,7 @@ const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態
 
 const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュの上のビット");
 
-const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= 65536, "印は状態の記憶の一頁に収める");
+const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= STATE_PAGES * 65536, "印は状態の記憶に収める");
 
 /// 64 ビットの番地のつなぎの表の欄の印 (8 バイトずつ、[`crate::wide::abi`] の状態の記憶の中) の終わり。
-const _: () = assert!(LINK_TAGS + LINK_SLOTS * 8 <= 65536, "64 ビットの印も状態の記憶の一頁に収める");
+const _: () = assert!(LINK_TAGS + LINK_SLOTS * 8 <= STATE_PAGES * 65536, "64 ビットの印も状態の記憶に収める");

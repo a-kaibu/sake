@@ -64,6 +64,8 @@ pub enum Next {
         size: Size,
         /// 画素の形式。
         format: Format,
+        /// 横と縦の解像度 (double の小さい桁の語から)。
+        resolution: [u32; 4],
         /// 行の幅。
         stride: u32,
         /// 呼んだ側の画素。
@@ -98,7 +100,7 @@ pub struct State<'a> {
 type Stepped = Result<Step<Wanted, Next>, Halt>;
 
 /// 途中の拒みの答え。`fresh` なら部品の表を初めて読んだので最後のエラーを 0 にする。
-pub(super) fn answered(stop: Stop, fresh: bool) -> Result<Answer, Halt> {
+pub(crate) fn answered(stop: Stop, fresh: bool) -> Result<Answer, Halt> {
     let answer = settled(Err(stop))?;
     Ok(if fresh { Answer::fail(WinError::SUCCESS, answer.value) } else { answer })
 }
@@ -141,7 +143,7 @@ fn making(size: Size, format: Format, palette: Option<Palette>, held: Held, out:
 }
 
 /// ブロックを取った後と、物を作った後。
-fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
+pub(crate) fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
     let Some(reply) = reply else { return answered(Stop::Refused(Refusal::OutOfMemory), false).map(Step::Done) };
     match next {
         Next::Blank { size, format, stride, now, out } => {
@@ -153,9 +155,10 @@ fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
             }
             Ok(making(size, format, palette, held, out))
         }
-        Next::Filled { size, format, stride, pixels, out } => {
+        Next::Filled { size, format, resolution, stride, pixels, out } => {
             state.guest.write(Va::new(reply), &pixels)?;
-            Ok(making(size, format, None, Held { at: reply, stride }, out))
+            let bitmap = Bitmap { size, format, resolution, palette: None, locks: Locks::Free, pixels: Pixels::Held(Held { at: reply, stride }) };
+            Ok(Step::Ask(Wanted::Object(Box::new(Object::Bitmap(bitmap))), Next::Made(out)))
         }
         Next::Load { bitmap, out } => Ok(Step::Ask(Wanted::Object(Box::new(Object::Bitmap(bitmap))), Next::Made(out))),
         Next::Made(out) => {
@@ -223,7 +226,7 @@ impl Operation for CreateBitmapFromMemory {
             lines.long_enough(size.0)?;
             let bytes = u32::try_from(lines.span()).map_err(|_| Refusal::ValueOverflow)?;
             let pixels = state.guest.read_vec(data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
-            Ok((Wanted::Zeroed(bytes), Next::Filled { size: picture, format, stride: stride.0, pixels, out }))
+            Ok((Wanted::Zeroed(bytes), Next::Filled { size: picture, format, resolution: [0; 4], stride: stride.0, pixels, out }))
         });
         match planned {
             Ok((wanted, next)) => Ok(Step::Ask(wanted, next)),

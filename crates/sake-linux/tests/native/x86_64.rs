@@ -12,9 +12,10 @@ use sake_wasmi::wide::Wasmi;
 use sake_x64::Cpu;
 use sake_x64::exec::Exit;
 
-use super::on_sake::{Seen, Start, on, reading};
+use super::on_sake::Seen;
+use super::programs::{Dynamic, Guests};
 use super::real::{Finish, Tried};
-use super::{ENVIRONMENT, Placed, STEPS, compile_for, older_than_6_19, place, shuffled};
+use super::{Placed, compile_for, older_than_6_19, place, shuffled};
 
 /// setarch の名乗る CPU の名前。
 const CPU: &str = "x86_64";
@@ -28,7 +29,7 @@ fn jit() -> Tried<WideJit<sake_ssa::x64::X64, Wasmi<sake_ssa::x64::X64>>> {
 impl Placed {
     /// x86-64 の sake で動かした結果。
     fn sake64<X: WideExecutor<Cpu, Exit = Exit>>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
-        on(X64::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] }, reading()?, STEPS)
+        self.on(X64::new(&mut executor), identity, arguments, input)
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
@@ -203,7 +204,16 @@ fn x86_64_memory_calls_match_linux() {
 #[test]
 fn x86_64_handlers_run_like_linux() {
     let caught = place(guests::CAUGHT).unwrap();
-    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted"] {
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix"] {
         caught.compare64(&[scene], &[]).unwrap();
+    }
+}
+
+#[test]
+fn x86_64_dynamic_programs_start_like_linux() {
+    let dynamic = Dynamic::place(&Guests { loader: guests::LOADER, dynamic: guests::DYNAMIC, still: guests::STATIC_PIE }).unwrap();
+    assert_eq!(dynamic.placed.compare64(&[], b"").unwrap().end, Finish::Exited(42));
+    for next in [&dynamic.good, &dynamic.still] {
+        dynamic.placed.compare64(&[&dynamic.missing, &dynamic.directory, &dynamic.unreadable, next], b"").unwrap();
     }
 }

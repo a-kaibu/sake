@@ -28,6 +28,8 @@ pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal
 pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runtime.elf"));
 /// 引数の名前の fork・wait4 の場面を動かす (guest/linux/process.c)。
 pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-process.elf"));
+/// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
+pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-ptrace.elf"));
 /// 引数の名前の、シグナルを関数で受ける場面を動かす (guest/linux/caught.c)。
 pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-caught.elf"));
 /// 標準入力の一行ずつのシステムコールを呼び、答えを書く (guest/linux/calls.c)。
@@ -119,6 +121,12 @@ pub mod x64 {
     pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-runtime.elf"));
     /// [`super::CALLS`] の x86-64 の実行ファイル。
     pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-calls.elf"));
+    /// [`super::LOADER`] と同じもの。
+    pub const LOADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-loader.elf"));
+    /// [`super::DYNAMIC`] と同じもの。
+    pub const DYNAMIC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-dynamic.elf"));
+    /// [`super::STATIC_PIE`] と同じもの。
+    pub const STATIC_PIE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-static-pie.elf"));
     /// シグナルを関数で受ける x86-64 の場面を動かす (guest/linux/caught64.c)。
     pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-caught.elf"));
 }

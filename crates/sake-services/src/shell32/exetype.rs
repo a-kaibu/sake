@@ -37,8 +37,8 @@ const API: &str = "SHGetFileInfoA";
 pub(super) fn exe_type(ctx: &mut Ctx<'_, '_, Shell32>, (path, name): (u32, &[u8]), info: FileInfoAt) -> Result<Reply, End> {
     let at = (info.at().get(), info.width());
     let refused = || unsupported(API, Shell32Case::UnmeasuredFileInfo);
-    ctx.dll_mut().namespace.load();
-    ctx.dll_mut().lookups.shown(sake_shell32_core::folders::Shown::Icon);
+    ctx.dll_mut().known.namespace.load();
+    ctx.dll_mut().known.lookups.shown(sake_shell32_core::folders::Shown::Icon);
     let value = match family(name) {
         Family::Batch => PE,
         Family::Command => MZ,

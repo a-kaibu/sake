@@ -20,100 +20,23 @@
 //! `HeapDestroy` は全ての領域を返す。
 
 pub mod information;
-pub mod serial;
 
-use sake_kernel32_core::memory::heaps::calls::{Created, Reallocated};
-use sake_kernel32_core::memory::heaps::Target;
-use sake_kernel32_core::memory::heaps::PROCESS_HEAP;
 use sake::win::api::{Api, api};
-use sake::win::args::{Flags, HeapHandle};
-use sake::win::portable::ByteSize;
-use sake::win::Reply;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::heap::serial::serialized;
-use sake::win::kernel32::heap::with_arena;
-use sake::win::step::{Answer, Halt};
-use sake_kernel32_core::memory::heaps::Arena;
+use sake::win::kernel32::heap::seat::heap_seat;
+use sake_kernel32_core::memory::heaps::entry::{self, HeapAlloc, HeapCompact, HeapFree, HeapLock, HeapReAlloc, HeapValidate, InTurn};
 
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
-    api!(Kernel32, "GetProcessHeap", portable get_process_heap),
-    api!(Kernel32, "HeapAlloc", portable heap_alloc),
-    api!(Kernel32, "HeapReAlloc", portable heap_re_alloc),
-    api!(Kernel32, "HeapSize", portable heap_size),
-    api!(Kernel32, "HeapFree", portable heap_free),
-    api!(Kernel32, "HeapCreate", portable heap_create),
-    api!(Kernel32, "HeapDestroy", portable heap_destroy),
-    api!(Kernel32, "HeapCompact", portable heap_compact),
-    api!(Kernel32, "HeapValidate", heap_validate),
-    api!(Kernel32, "HeapLock", crate::heap::serial::heap_lock),
-    api!(Kernel32, "HeapUnlock", crate::heap::serial::heap_unlock),
-    api!(Kernel32, "HeapWalk", crate::heap::serial::heap_walk),
+    api!(Kernel32, "GetProcessHeap", pure(heap_seat) entry::get_process_heap),
+    api!(Kernel32, "HeapAlloc", step(heap_seat) InTurn<HeapAlloc>),
+    api!(Kernel32, "HeapReAlloc", step(heap_seat) InTurn<HeapReAlloc>),
+    api!(Kernel32, "HeapSize", pure(heap_seat) entry::heap_size),
+    api!(Kernel32, "HeapFree", step(heap_seat) InTurn<HeapFree>),
+    api!(Kernel32, "HeapCreate", pure(heap_seat) entry::heap_create),
+    api!(Kernel32, "HeapDestroy", pure(heap_seat) entry::heap_destroy),
+    api!(Kernel32, "HeapCompact", step(heap_seat) InTurn<HeapCompact>),
+    api!(Kernel32, "HeapValidate", narrow step(heap_seat) InTurn<HeapValidate>),
+    api!(Kernel32, "HeapLock", narrow step(heap_seat) InTurn<HeapLock>),
+    api!(Kernel32, "HeapUnlock", narrow pure(heap_seat) entry::heap_unlock),
+    api!(Kernel32, "HeapWalk", narrow pure(heap_seat) entry::heap_walk),
 ];
-
-/// 確保の失敗を例外で知らせる。
-const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(PROCESS_HEAP))
-}
-
-/// ハンドルと旗を確かめ、ヒープの錠を待ってから、ヒープの処理 `act` の答えを返す。
-pub(crate) fn served(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, HeapHandle(heap): HeapHandle, Flags(flags): Flags, act: impl FnOnce(&mut Arena<'_>, Target) -> Result<Answer, Halt>) -> Result<Reply, End> {
-    with_arena(ctx, api, |arena| arena.heaps.which(Target { heap, flags }))?;
-    if let Some(reply) = serialized(ctx, HeapHandle(heap), Flags(flags))? {
-        return Ok(reply);
-    }
-    let answer = with_arena(ctx, api, |arena| act(arena, Target { heap, flags }))?;
-    answered(ctx, answer)
-}
-
-pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Kernel32>, answer: Answer) -> Result<Reply, End> {
-    match answer.error {
-        Some(error) => ctx.fail(error, answer.value),
-        None => Ok(Reply::Return(answer.value)),
-    }
-}
-
-fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, ByteSize)) -> Result<Reply, End> {
-    served(ctx, "HeapAlloc", heap, flags, |arena, target| arena.heap_alloc(target, size.0))
-}
-
-fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End> {
-    served(ctx, "HeapReAlloc", heap, flags, |arena, target| arena.heap_re_alloc(target, Reallocated { block: block.get(), size: size.0 }))
-}
-
-fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
-    let answer = with_arena(ctx, "HeapSize", |arena| arena.heap_size(Target { heap: heap.0, flags: flags.0 }, block.get()))?;
-    answered(ctx, answer)
-}
-
-fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
-    served(ctx, "HeapFree", heap, flags, |arena, target| arena.heap_free(target, block.get()))
-}
-
-fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
-    served(ctx, "HeapValidate", heap, flags, |arena, target| arena.heap_validate(target, block.get()))
-}
-
-fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Flags)) -> Result<Reply, End> {
-    const API: &str = "HeapCompact";
-    with_arena(ctx, API, |arena| arena.heaps.which(Target { heap: heap.0, flags: 0 }))?;
-    if let Some(reply) = serialized(ctx, heap, flags)? {
-        return Ok(reply);
-    }
-    let answer = with_arena(ctx, API, |arena| arena.heap_compact(Target { heap: heap.0, flags: flags.0 }))?;
-    answered(ctx, answer)
-}
-
-fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, ByteSize, ByteSize)) -> Result<Reply, End> {
-    let answer = with_arena(ctx, "HeapCreate", |arena| arena.heap_create(Created { options: options.0, initial: initial.0, maximum: maximum.0 }))?;
-    answered(ctx, answer)
-}
-
-fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
-    crate::heap::serial::destroyed(ctx, heap.0)?;
-    let answer = with_arena(ctx, "HeapDestroy", |arena| arena.heap_destroy(heap.0))?;
-    answered(ctx, answer)
-}
