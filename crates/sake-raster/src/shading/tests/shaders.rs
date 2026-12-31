@@ -1,6 +1,7 @@
 //! シェーダーの語の読み方と、並びの実行の試験。
 
 use super::*;
+use crate::shading::program::{Binary, Lod, Place, Read, Sample, Step, Unary, Value, Write, PARTS};
 use crate::shading::run::Lane;
 
 /// 語を読んだシェーダーの宣言と、受けない語。
@@ -182,5 +183,38 @@ proptest! {
         let (low, high) = (offset & 31, (offset & 31).saturating_add(width & 31));
         let bits = (0..32_u32).filter(|at| (low..high).contains(at)).fold(0_u32, |made, at| made | 1_u32.wrapping_shl(at));
         prop_assert_eq!(field_mask(width | 32, offset | 64), bits);
+    }
+}
+
+/// 標本の結果をそのまま出力に書くシェーダーは真。出力に計算の結果を書くか、分岐があれば偽。
+#[test]
+fn a_shader_that_only_samples_passes_through() {
+    let all = [true; PARTS];
+    let to = |place| Write { place: Some(place), moved: None, mask: all, saturate: false };
+    let read = |place| Read { value: Value::Register { place, moved: None, parts: [2, 1, 0, 3] }, absolute: false, negative: false };
+    let literal = |value: f32| Read { value: Value::Literal([value.to_bits(); PARTS]), absolute: false, negative: false };
+    let sample = |place| Step::Sample(Sample { to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None });
+    let passes = |steps: Vec<Step>| {
+        let mut code = Recipe::nothing(Stage::Pixel);
+        code.steps = steps;
+        code.passes_through()
+    };
+    let (out, temp) = (Place::Output(0), Place::Temp(0));
+    let moved = |to_place, from| Step::One(Unary::Move, to(to_place), from);
+    assert!(passes(vec![sample(out), Step::Return]));
+    assert!(passes(vec![sample(out), moved(out, literal(1.0)), Step::Return]));
+    assert!(passes(vec![sample(temp), moved(out, read(temp)), Step::Return]));
+    assert!(passes(vec![moved(temp, read(Place::Input(0))), sample(temp), moved(out, read(temp))]));
+    for refused in [
+        vec![Step::Return],
+        vec![moved(out, literal(1.0))],
+        vec![sample(temp), moved(out, literal(0.0))],
+        vec![sample(out), moved(out, literal(0.5))],
+        vec![sample(out), moved(out, read(Place::Input(0)))],
+        vec![sample(temp), moved(temp, read(Place::Input(0))), moved(out, read(temp))],
+        vec![sample(temp), Step::Two(Binary::Mul, to(out), read(temp), literal(1.0))],
+        vec![sample(out), Step::EndIf],
+    ] {
+        assert!(!passes(refused.clone()), "{refused:?}");
     }
 }

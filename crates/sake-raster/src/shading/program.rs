@@ -19,6 +19,7 @@ mod operand_kinds;
 pub(super) use self::operand_kinds::{Place, Moved, Value, Read, Write};
 
 use sake_save::Save;
+use std::collections::BTreeSet;
 
 pub mod reader;
 mod binding;
@@ -134,25 +135,58 @@ impl Recipe {
         self.stacked.contains(&slot)
     }
 
-    /// 標本の結果を、そのまま出力に書くだけか。出力に書くのは、標本の結果か 0 か 1 の即値だけ。
+    /// 標本の結果を、そのまま出力に書くか。座標などの計算はしてよいが、出力に書くのは、標本の命令と、標本の結果の一時の
+    /// レジスタの写しと、0 か 1 の即値の写しだけ。
     ///
     /// 実機 (Microsoft Basic Render Driver) は、このシェーダーで 8 ビットの描く先へ混ぜずに書くと、8 ビットのテクスチャの
-    /// 線形の標本の端数を四捨五入せず切り捨てる (guest/d3d11filterfine.golden)。
+    /// 線形の標本の端数を四捨五入せず切り捨てる。出力に書く前に計算すると四捨五入する (guest/d3d11filterfine.golden)。
     ///
     /// # 契約
-    /// - 後: 標本が一つ以上あり、他の命令が出力への即値の写しと終わりだけなら真 @test(a_shader_that_only_samples_passes_through) @test(sake::guests d3d11filterfine::the_default_host_matches_windows)
+    /// - 後: 出力に標本の結果を書き、出力への他の書き込みが 0 か 1 の写しだけで、分岐も捨てる命令も無ければ真 @test(a_shader_that_only_samples_passes_through) @test(sake::guests d3d11filterfine::the_default_host_matches_windows)
     #[must_use]
     pub fn passes_through(&self) -> bool {
-        let output = |to: &Write| matches!(to.place, Some(Place::Output(_))) && to.moved.is_none() && !to.saturate;
-        let plain = |step: &Step| match step {
-            Step::Sample(sample) => output(&sample.to),
-            Step::One(Unary::Move, to, Read { value: Value::Literal(words), absolute: false, negative: false }) => {
-                output(to) && words.iter().zip(to.mask).all(|(word, written)| !written || *word == 0 || *word == 1.0f32.to_bits())
+        // 標本の結果のままの、一時のレジスタの要素。
+        let mut fresh = BTreeSet::new();
+        let mut sampled = false;
+        for step in &self.steps {
+            let (to, holds) = match step {
+                Step::Sample(sample) => (&sample.to, Some(true)),
+                Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
+                Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
+                Step::Return => continue,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
+            };
+            match to.place {
+                Some(Place::Output(_)) => match holds {
+                    Some(from_sample) if to.moved.is_none() && !to.saturate => sampled |= from_sample,
+                    Some(_) | None => return false,
+                },
+                Some(Place::Temp(temp)) => {
+                    for part in (0..PARTS).filter(|part| to.mask.get(*part) == Some(&true)) {
+                        if holds == Some(true) && to.moved.is_none() && !to.saturate {
+                            fresh.insert((temp, part));
+                        } else {
+                            fresh.remove(&(temp, part));
+                        }
+                    }
+                }
+                Some(Place::Input(_) | Place::Constant(..) | Place::Array(..) | Place::Table(_) | Place::Depth) | None => {}
             }
-            Step::Return => true,
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::Choose(..) | Step::Dot(..) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => false,
-        };
-        self.steps.iter().any(|step| matches!(step, Step::Sample(_))) && self.steps.iter().all(plain)
+        }
+        sampled
+    }
+
+    /// 出力への写しが運ぶもの。標本の結果のままなら `Some(true)`、0 か 1 の即値なら `Some(false)`、他は `None`。
+    fn copied(to: Write, read: &Read, fresh: &BTreeSet<(usize, usize)>) -> Option<bool> {
+        if read.absolute || read.negative {
+            return None;
+        }
+        let written = to.mask.iter().enumerate().filter(|(_, written)| **written).map(|(part, _)| part);
+        match read.value {
+            Value::Literal(words) => written.filter_map(|part| words.get(part)).all(|word| *word == 0 || *word == 1.0f32.to_bits()).then_some(false),
+            Value::Register { place: Place::Temp(temp), moved: None, parts } => written.filter_map(|part| parts.get(part)).all(|source| fresh.contains(&(temp, *source))).then_some(true),
+            Value::Register { .. } => None,
+        }
     }
 
     /// 使う取り方の口。
