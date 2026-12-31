@@ -25,7 +25,6 @@ use super::colorspace::Transform;
 use super::pen::Pen;
 use super::windowed::Pane;
 use super::{Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
-use crate::cases::Gdi32Case;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
@@ -53,14 +52,6 @@ const COLOR_SPACE: u32 = 20;
 /// DC が作られたときに選ばれている色空間。
 pub(super) const fn default_color_space() -> Hgdi {
     stock(COLOR_SPACE)
-}
-
-/// DC の状態が、画素への効き目を測っていない描画の設定か。
-///
-/// # 契約
-/// - 後: [`sake_gdi32_core::canvas::undrawable`] の答え @kani(gdi_undrawable)
-pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
-    sake_gdi32_core::canvas::undrawable(dc, default_color_space())
 }
 
 impl Gdi {
