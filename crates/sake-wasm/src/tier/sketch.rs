@@ -169,7 +169,7 @@ impl<'a> Sketch<'a> {
         let Layout { scratch, floats, fast_mxcsr, xmm, x87, mmx, size } = Layout::new(room, style.region.map(region::Shared::locals).absent(Absent::Omitted, 0), plans);
         code.compact_locals(size.i32s);
         let at = |n: u32| scratch.saturating_add(n);
-        const { assert!(SCRATCH == 7, "作業用の局所変数は 7 つ") };
+        const { assert!(SCRATCH == 14, "作業用の局所変数は 14 個") };
         // 周の EIP を式のまま出口まで遅らせられるときだけ、実行量不足と通常の出口を共用。
         // 別々の出口を選んだ場合は、従来通り反復の判定も局所変数の番地を読む。
         let partial = if loops && let Some(slot) = inline.get_mut(last.after().eip.index()) {
@@ -193,6 +193,9 @@ impl<'a> Sketch<'a> {
             status: at(0),
             chain: head.chain(),
             entry: at(1),
+            wide: at(7),
+            entries: [at(8), at(9), at(10), at(11), at(12), at(13)],
+            hoisted: Vec::new(),
             located: None,
             kept: style.region.map(|region| region.untouched.regs()).absent(Absent::Omitted, [false; 8]),
             flags: head.flags(),

@@ -2,11 +2,11 @@
 
 use crate::ops::{bin, widen};
 use sake_num::{Absent, Clamped, OrAbsent as _};
-use sake_ssa::ir::{Bin, Input, Node, Step, Un, Value};
+use sake_ssa::ir::{Bin, Effect, Input, Node, Step, Un, Value};
 use wasm_encoder::Instruction;
 use crate::abi::{self, Code};
 use crate::plan::DONE;
-use super::{ENTRY, ENTRY_FLAGS, FIRST_VALUE, Tier, at_state, input_offset, local};
+use super::{ENTRY, ENTRY_FLAGS, FIRST_VALUE, Hoisted, Tier, at_state, input_offset, local};
 
 impl Tier<'_> {
     /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
@@ -114,14 +114,11 @@ impl Tier<'_> {
         }
     }
 
-    /// 周の前に、周で変わらない値 (定数と、周の入口の局所変数が書き換わらないレジスタの入口の値だけから決まる式) を
-    /// 一度だけ計算する。周の中で計算すると一周ごとに掛かる分だけ無駄。計算した値は `done` に入れ、本筋では計算しない。
-    /// 読み出しと、周の終わりに写し直すレジスタ (`kept` が偽) の入口の値に依存する式は周ごとに変わるので対象外。
     /// 値 `value` が周で変わらなければ真 (`invariant` は番号ごとの判定の途中経過)。
     /// セグメントの基底は入口で読むきりで周では変わらない。局所変数に置かれることがある (使う所が
     /// 二つ以上か作用が番号で受け取る) ので、式だけでなく入力そのものも不変として扱う。
-    #[flux_rs::spec(fn(&Self, &Vec<bool>, Value) -> bool)]
-    fn invariant_operand(&self, invariant: &Vec<bool>, value: Value) -> bool {
+    #[flux_rs::spec(fn(&Self, &[bool], Value) -> bool)]
+    fn invariant_operand(&self, invariant: &[bool], value: Value) -> bool {
         match self.block.nodes.get(value.index()) {
             Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase)) => true,
             Some(Node::Input(Input::Reg(reg))) => self.kept(reg.number()),
@@ -130,6 +127,10 @@ impl Tier<'_> {
         }
     }
 
+    /// 周の前に、周で変わらない値 (定数と、周の入口の局所変数が書き換わらないレジスタの入口の値だけから決まる式) を
+    /// 一度だけ計算する。周の中で計算すると一周ごとに掛かる分だけ無駄。計算した値は `done` に入れ、本筋では計算しない。
+    /// 読み出しと、周の終わりに写し直すレジスタ (`kept` が偽) の入口の値に依存する式は周ごとに変わるので対象外。
+    /// あわせて、周で変わらない番地への読み書きの表の項目の番地を周の前に計算する (項目の中身は読み書きごとに読み直す)。
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn hoist_invariants(&mut self) {
         let mut invariant = crate::plan::alloc_flags(self.block.nodes.len());
@@ -155,6 +156,31 @@ impl Tier<'_> {
             if let Some(slot) = self.done.get_mut(at) {
                 *slot = true;
             }
+        }
+        // 読み書きの番地のうち、周で変わらないものは、表の項目を探す計算 (項目の番地・最後のバイトの頁・領域の
+        // 先頭に番地を足したもの) を周の前に済ませる。番地の値は作用が番号で受け取るので局所変数にあり、上で
+        // 周の前に計算してある。頁はアクセスのバイト数で変わるので、(番地, バイト数) ごとに二つまで。
+        for effect in self.block.effects.iter().copied() {
+            let pair = match effect {
+                Effect::Load { addr, width } | Effect::Store { addr, width, .. } => Some((addr, width.bytes())),
+                Effect::LoadWide { addr, span } => Some((addr, span.bytes())),
+                Effect::StoreWide { addr, chunk } => Some((addr, match chunk {
+                    sake_ssa::ir::Chunk::Eight(_) => 8,
+                    sake_ssa::ir::Chunk::Sixteen(_) => 16,
+                })),
+                Effect::X87(step) => step.stored_bits().map(|bits| (step.addr, bits / 8)),
+                Effect::Trap { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait => None,
+            };
+            let Some((addr, bytes)) = pair else { continue };
+            // アクセスの幅は 16 バイトまで (それ以上は表の項目の確かめの形が成り立たない)。
+            if bytes == 0 || bytes > 16 || !invariant.get(addr.index()).copied().absent(Absent::PastEnd, false) || self.hoisted.iter().any(|hoisted| hoisted.addr == addr && hoisted.bytes == bytes) {
+                continue;
+            }
+            let base = self.hoisted.len().saturating_mul(3);
+            let Some(&entry) = self.entries.get(base) else { break };
+            let (Some(&page), Some(&region)) = (self.entries.get(base.saturating_add(1)), self.entries.get(base.saturating_add(2))) else { break };
+            crate::fast::hoist_address(&mut self.code, local(self.block, addr), bytes, entry, page, region, self.bases);
+            self.hoisted.push(Hoisted { addr, bytes, entry, page, region });
         }
     }
 

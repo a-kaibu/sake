@@ -17,15 +17,19 @@ use crate::abi::{self, Code, Import, Stored};
 use crate::emit::at;
 
 impl Tier<'_> {
-    /// 速い経路でアクセスを開く。直前の 1・2・4 バイトのアクセスと同じ番地なら、表の項目を探す命令を使い回す。
+    /// 速い経路でアクセスを開く。周で変わらない番地なら項目の番地・頁・領域の番地は周の前に計算してあるので
+    /// 印を確かめるだけにし、直前のアクセスと同じ番地なら表の項目を探す命令を使い回す (広いアクセスは `wide` を
+    /// 使うので `entry` を書き換えない)。
     #[flux_rs::spec(fn(&mut Self, crate::fast::Access, Value) -> ())]
-    fn open_fast(&mut self, access: crate::fast::Access, addr: Value) {
+    pub(in crate::tier::effect) fn open_fast(&mut self, access: crate::fast::Access, addr: Value) {
+        if let Some(hoisted) = self.hoisted.iter().find(|hoisted| hoisted.addr == addr && hoisted.bytes == access.bytes()) {
+            // 項目の番地・頁・領域の番地は周の前に計算してあり、周の中では変わらない (項目の中身はアクセスごとに読み直す)。
+            crate::fast::open_known_reuse(&mut self.code, access, local(self.block, addr), hoisted.entry, self.wide, self.bases, crate::fast::Find::Ready(hoisted.page, hoisted.region));
+            return;
+        }
         let reuse = self.located == Some(addr);
-        crate::fast::open_known_reuse(&mut self.code, access, local(self.block, addr), self.entry, self.bases, self.block.constant(addr), reuse);
-        self.located = match access {
-            crate::fast::Access::Load(_) | crate::fast::Access::Store(..) => Some(addr),
-            crate::fast::Access::LoadWide(_) | crate::fast::Access::StoreWide(..) | crate::fast::Access::StoreTen { .. } => None,
-        };
+        crate::fast::open_known_reuse(&mut self.code, access, local(self.block, addr), self.entry, self.wide, self.bases, if reuse { crate::fast::Find::Reuse(self.block.constant(addr)) } else { crate::fast::Find::Locate(self.block.constant(addr)) });
+        self.located = Some(addr);
     }
 
     /// 作用 `effect` (作用 `k`、命令 `step` の中、命令の後の状態は `after`)。失敗したら命令の前の
@@ -113,8 +117,6 @@ impl Tier<'_> {
             Effect::X87Wait if self.mmx.plan.any => self.mmx_enter(before, step),
             Effect::X87Wait => self.x87_enter(before, step),
             Effect::X87(x87) => {
-                // x87・MMX の書き込みは fast::open を直接使う。広い書き込みは entry を書き換えるので、使い回しを切る。
-                self.located = None;
                 match x87.op {
                     Unit::X87(op) => self.x87(k, op, x87, before, step, after),
                     Unit::Mmx(op) => self.mmx(k, op, x87, before, step, after),
