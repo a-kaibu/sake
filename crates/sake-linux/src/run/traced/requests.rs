@@ -1,22 +1,47 @@
 //! `ptrace` の頼みを行う。
 
-use kome::ProcessId;
-use sake_linux_core::ptrace::{Asked, Mode, Options, Origin, Request, Stop, Tracee};
-use sake_linux_core::schedule;
+use sake_linux_core::ptrace::{Mode, Options, Asked, Request, Stop, Tracee};
 use sake_mem::guest::len64;
 
 use crate::calls::Tracing;
-use crate::end::{Case, End, Signal, state};
+use crate::end::{Case, End, state};
 use crate::errno::Errno;
-use crate::machine::{Machine, UserField};
-use crate::signals::{Cause, Queue};
+use crate::machine::Machine;
+use crate::signals::Cause;
 use super::super::options::Memories;
-use super::super::table::{self, Run, Task};
-use super::super::{Processes, failure, unsendable};
+use super::super::table::{Run, Task};
+use super::super::{Processes, failure};
 use super::release;
 
-/// `siginfo_t` のバイト数。
-const INFORMATION: usize = 128;
+mod access;
+
+/// 頼みを断る理由。
+pub(super) enum Refusal {
+    /// 呼んだ側にこの失敗を返す。
+    Errno(Errno),
+    /// 扱わない使い方。
+    Case(Case),
+}
+
+impl From<Errno> for Refusal {
+    fn from(errno: Errno) -> Refusal {
+        Refusal::Errno(errno)
+    }
+}
+
+/// 止まっているスレッドへの頼みの答え。
+pub(super) type Answer = Result<Result<u64, Refusal>, End>;
+
+/// 止まっているスレッドへの頼み。
+#[derive(Clone, Copy)]
+pub(super) struct Asking {
+    /// 追われているスレッドの番号。
+    thread: u32,
+    address: u64,
+    data: u64,
+    tracee: Tracee,
+    stop: Stop,
+}
 
 impl<M: Machine> Processes<M> {
     /// `task` の呼んだ `ptrace` を行い、戻す答えを返す。
@@ -32,156 +57,95 @@ impl<M: Machine> Processes<M> {
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task));
         }
-        let user = task.own.user();
-        let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(Ok(failure(Errno::NoProcess))) };
-        let Some(tracee) = entry.strand.own.trace.filter(|tracee| tracee.tracer() == caller) else { return Ok(Ok(failure(Errno::NoProcess))) };
+        let Some(tracee) = self.tasks.tracee_of(thread, caller) else { return Ok(Ok(failure(Errno::NoProcess))) };
+        let cause = Cause::Sent { process: caller, user: task.own.user() };
         if wanted == Some(Request::Kill) {
-            schedule::post(&mut held.handlers, &mut entry.strand.signals, false, Signal::KILL, Cause::Sent { process: caller, user }, Queue::Process).map_err(unsendable).map_err(|_| state("SIGKILL を送れない"))?;
+            self.kill_tracee(thread, cause);
             return Ok(Ok(0));
         }
         let Some(stop) = tracee.stopped() else { return Ok(Ok(failure(Errno::NoProcess))) };
         let Some(wanted) = wanted else { return Ok(Err(Case::Trace)) };
-        let word = M::ABI.word();
-        let space = entry.strand.placed.process;
-        let answer: Result<u64, Errno> = match wanted {
+        let asking = Asking { thread, address, data, tracee, stop };
+        let answer = match wanted {
             Request::TraceMe | Request::Kill => return Err(state("先に扱う頼み")),
-            Request::Continue | Request::Calls | Request::Step | Request::Detach => {
-                let mode = match wanted {
-                    Request::Calls => Mode::Calls,
-                    Request::Step => Mode::Step,
-                    Request::TraceMe | Request::Peek | Request::PeekUser | Request::Poke | Request::PokeUser | Request::Continue | Request::Kill | Request::Registers | Request::SetRegisters | Request::Detach | Request::SetOptions | Request::EventMessage | Request::Information => Mode::Run,
-                };
-                let mut moving = tracee;
-                match moving.resume(mode, data, Cause::Sent { process: caller, user }) {
-                    Ok(onward) => {
-                        entry.strand.own.onward = Some(onward);
-                        let code = if mode == Mode::Step { Some(Self::upcoming(memories, space, Self::debuggee(&mut entry.strand.placed.cpu)?.pointer())?) } else { None };
-                        Self::debuggee(&mut entry.strand.placed.cpu)?.step(code.as_deref());
-                        entry.strand.own.trace = Some(moving);
-                        if wanted == Request::Detach {
-                            release(&mut entry.strand, Some(stop));
-                        }
-                        entry.run = Run::Ready;
-                        Ok(0)
-                    }
-                    Err(errno) => Err(errno),
-                }
-            }
-            Request::Peek => {
-                let mut bytes = vec![0; word];
-                if memories.of(space)?.peek(address, &mut bytes)? {
-                    Self::put(memories, task, data, &bytes)?
-                } else {
-                    Err(Errno::Io)
-                }
-            }
-            Request::Poke => {
-                let bytes = M::ABI.encode(&[data]);
-                if memories.of(space)?.poke(address, &bytes)? { Ok(0) } else { Err(Errno::Io) }
-            }
-            Request::Registers => {
-                let bytes = Self::debuggee(&mut entry.strand.placed.cpu)?.registers();
-                Self::put(memories, task, data, &bytes)?
-            }
-            Request::SetRegisters => {
-                let debuggee = Self::debuggee(&mut entry.strand.placed.cpu)?;
-                let mut bytes = debuggee.registers();
-                if memories.of(task.placed.process)?.copy_in(data, &mut bytes)? < bytes.len() {
-                    Err(Errno::BadAddress)
-                } else if debuggee.set_registers(&bytes) {
-                    Ok(0)
-                } else {
-                    Err(Errno::Io)
-                }
-            }
-            Request::PeekUser => {
-                let debuggee = Self::debuggee(&mut entry.strand.placed.cpu)?;
-                match debuggee.user_field(address) {
-                    field if field != UserField::Outside && address.is_multiple_of(len64(word)) => {
-                        let mut bytes = vec![0; word];
-                        if field == UserField::Register
-                            && let Some(held) = usize::try_from(address).ok().and_then(|at| debuggee.registers().get(at..)?.get(..word).map(<[u8]>::to_vec))
-                        {
-                            bytes = held;
-                        }
-                        Self::put(memories, task, data, &bytes)?
-                    }
-                    UserField::Register | UserField::Unused | UserField::Debug | UserField::Outside => Err(Errno::Io),
-                }
-            }
-            Request::PokeUser => {
-                let debuggee = Self::debuggee(&mut entry.strand.placed.cpu)?;
-                match debuggee.user_field(address) {
-                    _ if !address.is_multiple_of(len64(word)) => Err(Errno::Io),
-                    UserField::Register => {
-                        let mut registers = debuggee.registers();
-                        let bytes = M::ABI.encode(&[data]);
-                        let Some(held) = usize::try_from(address).ok().and_then(|at| registers.get_mut(at..)?.get_mut(..bytes.len())) else { return Err(state("レジスタの位置")) };
-                        held.copy_from_slice(&bytes);
-                        if debuggee.set_registers(&registers) { Ok(0) } else { Err(Errno::Io) }
-                    }
-                    UserField::Unused => Ok(0),
-                    UserField::Debug if data == 0 => Ok(0),
-                    // (ハードウェアのブレークポイントは置けない)
-                    UserField::Debug => return Ok(Err(Case::Trace)),
-                    UserField::Outside => Err(Errno::Io),
-                }
-            }
-            Request::SetOptions => match Options::parsed(data) {
-                Ok(Asked::Options(options)) => {
-                    let mut changed = tracee;
-                    changed.set_options(options);
-                    entry.strand.own.trace = Some(changed);
-                    Ok(0)
-                }
-                Ok(Asked::Unmeasured) => return Ok(Err(Case::Trace)),
-                Err(errno) => Err(errno),
-            },
-            Request::EventMessage => {
-                let bytes = M::ABI.encode(&[stop.message()]);
-                Self::put(memories, task, data, &bytes)?
-            }
-            Request::Information => {
-                let marked = tracee.options().marks_calls;
-                let told = match stop {
-                    Stop::Entry | Stop::Exit => Some((u32::from(Signal::TRAP.number()), Cause::Trapped { code: stop.number(marked), process: thread, user: entry.strand.own.user() })),
-                    Stop::Signal(signal, origin) => Some((u32::from(signal.number()), Origin::cause(origin))),
-                    Stop::Group(_) => None,
-                };
-                match told {
-                    Some((number, cause)) => {
-                        let mut bytes = Self::debuggee(&mut entry.strand.placed.cpu)?.information(number, cause);
-                        bytes.resize(INFORMATION, 0);
-                        Self::put(memories, task, data, &bytes)?
-                    }
-                    None => Err(Errno::Invalid),
-                }
-            }
+            Request::Continue => self.go_on(memories, asking, (Mode::Run, cause))?,
+            Request::Calls => self.go_on(memories, asking, (Mode::Calls, cause))?,
+            Request::Step => self.go_on(memories, asking, (Mode::Step, cause))?,
+            Request::Detach => self.detach(asking, cause)?,
+            Request::Peek => self.peek_word(memories, task, asking)?,
+            Request::Poke => self.poke_word(memories, asking)?,
+            Request::Registers => self.get_registers(memories, task, asking)?,
+            Request::SetRegisters => self.set_registers(memories, task, asking)?,
+            Request::PeekUser => self.peek_user(memories, task, asking)?,
+            Request::PokeUser => self.poke_user(asking)?,
+            Request::SetOptions => self.set_options(asking),
+            Request::EventMessage => Self::event_message(memories, task, asking)?,
+            Request::Information => self.information_of(memories, task, asking)?,
         };
-        Ok(Ok(match answer {
-            Ok(value) => value,
-            Err(errno) => failure(errno),
-        }))
+        Ok(match answer {
+            Ok(value) => Ok(value),
+            Err(Refusal::Errno(errno)) => Ok(failure(errno)),
+            Err(Refusal::Case(case)) => Err(case),
+        })
     }
 
-    /// 空間 `space` の `at` にある次の命令のバイト (読める所まで、命令の最も長い 15 バイト)。
-    fn upcoming(memories: &mut Memories<'_, M::Region>, space: ProcessId, at: u64) -> Result<Vec<u8>, End> {
-        let mut memory = memories.of(space)?;
-        let mut code = Vec::new();
-        for address in (at..).take(15) {
-            let mut byte = [0];
-            if !memory.peek(address, &mut byte)? {
-                break;
+    /// 止まっているスレッドを `mode` で再開する。
+    fn go_on(&mut self, memories: &mut Memories<'_, M::Region>, asking: Asking, (mode, cause): (Mode, Cause)) -> Answer {
+        let code = if mode == Mode::Step { Some(self.upcoming(memories, asking.thread)?) } else { None };
+        let mut moving = asking.tracee;
+        let onward = match moving.resume(mode, asking.data, cause) {
+            Ok(onward) => onward,
+            Err(errno) => return Ok(Err(errno.into())),
+        };
+        let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
+        held.entry.strand.own.onward = Some(onward);
+        held.entry.strand.own.trace = Some(moving);
+        Self::debuggee(&mut held.entry.strand.placed.cpu)?.step(code.as_deref());
+        held.entry.run = Run::Ready;
+        Ok(Ok(0))
+    }
+
+    /// 追うのをやめて再開する。
+    fn detach(&mut self, asking: Asking, cause: Cause) -> Answer {
+        let mut moving = asking.tracee;
+        let onward = match moving.resume(Mode::Run, asking.data, cause) {
+            Ok(onward) => onward,
+            Err(errno) => return Ok(Err(errno.into())),
+        };
+        let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
+        held.entry.strand.own.onward = Some(onward);
+        held.entry.strand.own.trace = Some(moving);
+        Self::debuggee(&mut held.entry.strand.placed.cpu)?.step(None);
+        release(&mut held.entry.strand.own, &mut held.entry.strand.signals, Some(asking.stop));
+        held.entry.run = Run::Ready;
+        Ok(Ok(0))
+    }
+
+    /// PTRACE_SETOPTIONS。
+    fn set_options(&mut self, asking: Asking) -> Result<u64, Refusal> {
+        match Options::parsed(asking.data)? {
+            Asked::Options(options) => {
+                let mut changed = asking.tracee;
+                changed.set_options(options);
+                if let Some(held) = self.tasks.thread_mut(asking.thread) {
+                    held.entry.strand.own.trace = Some(changed);
+                }
+                Ok(0)
             }
-            code.extend(byte);
+            Asked::Unmeasured => Err(Refusal::Case(Case::Trace)),
         }
-        Ok(code)
+    }
+
+    /// PTRACE_GETEVENTMSG。
+    fn event_message(memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
+        let bytes = M::ABI.encode(&[asking.stop.message()]);
+        Self::put(memories, task, asking.data, &bytes)
     }
 
     /// 呼んだスレッドの `at` に `bytes` を書く。書けなければ EFAULT。
-    fn put(memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, at: u64, bytes: &[u8]) -> Result<Result<u64, Errno>, End> {
+    pub(super) fn put(memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, at: u64, bytes: &[u8]) -> Answer {
         let mut memory = memories.of(task.placed.process)?;
-        Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_out(at, bytes)? == bytes.len() { Ok(0) } else { Err(Errno::BadAddress) })
+        Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_out(at, bytes)? == bytes.len() { Ok(0) } else { Err(Errno::BadAddress.into()) })
     }
 
     /// PTRACE_TRACEME。
@@ -189,11 +153,11 @@ impl<M: Machine> Processes<M> {
         if task.own.trace.is_some() {
             return Ok(failure(Errno::NotPermitted));
         }
-        let parent = task.process.member().parent;
         // (長でないスレッドを追うのは扱わない)
         if task.thread != task.process.number() {
             return Err(Case::Trace);
         }
+        let parent = task.process.member().parent;
         // (実行の外の親は、追えない)
         if self.tasks.get(parent).is_none() {
             return Err(Case::OtherProcess);

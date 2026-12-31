@@ -8,12 +8,12 @@ use crate::disk::Disk;
 use crate::end::{End, Signal, state};
 use crate::input::Input;
 use crate::machine::{Debuggee, Interrupted, Machine};
-use crate::signals::{Cause, Due, Fate, Queue, Signals};
+use crate::signals::{Cause, Due, Fate, ProcessSignals, Queue, Sent, Signals};
 use crate::errno::Errno;
+use crate::thread::Thread;
 use super::options::{Options, Memories, Step};
 use super::table::{self, Run, Task};
-use super::{Processes, failure, hear, unsendable};
-use sake_linux_core::schedule;
+use super::{Processes, failure, hear};
 
 mod requests;
 
@@ -122,6 +122,13 @@ impl<M: Machine> Processes<M> {
         }
     }
 
+    /// 追われているスレッド `thread` に SIGKILL を送る。
+    pub(super) fn kill_tracee(&mut self, thread: u32, cause: Cause) {
+        if let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) {
+            kill(&mut held.handlers, &mut entry.strand.signals, cause);
+        }
+    }
+
     /// 終わるプロセス `pid` の追っていたスレッドを放す。PTRACE_O_EXITKILL なら SIGKILL を送る。
     ///
     /// # 契約
@@ -129,20 +136,26 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self — 途中まで放して止まる (実行は終わる)
     pub(super) fn release_tracees(&mut self, pid: u32) -> Result<(), End> {
         for thread in self.tasks.tracees(pid) {
-            let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { continue };
-            let Some(tracee) = entry.strand.own.trace else { continue };
-            if tracee.options().kills_on_exit {
-                schedule::post(&mut held.handlers, &mut entry.strand.signals, false, Signal::KILL, Cause::Sent { process: 0, user: 0 }, Queue::Process).map_err(unsendable).map_err(|_| state("SIGKILL を送れない"))?;
-            }
-            Self::debuggee(&mut entry.strand.placed.cpu)?.step(None);
-            // (追う側が待って受け取った停止のシグナルは、もう残っていない)
-            if let Some(Stop::Signal(signal, origin)) = tracee.unreported() {
-                entry.strand.own.onward = Some(Onward::Deliver(signal, origin));
-            }
-            release(&mut entry.strand, tracee.stopped());
-            if entry.run == Run::Traced {
-                entry.run = Run::Ready;
-            }
+            self.abandon(thread)?;
+        }
+        Ok(())
+    }
+
+    /// 追う側の終わったスレッド `thread` を放す。
+    fn abandon(&mut self, thread: u32) -> Result<(), End> {
+        let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(()) };
+        let Some(tracee) = entry.strand.own.trace else { return Ok(()) };
+        if tracee.options().kills_on_exit {
+            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: 0, user: 0 });
+        }
+        Self::debuggee(&mut entry.strand.placed.cpu)?.step(None);
+        // (追う側が待って受け取った停止のシグナルは、もう残っていない)
+        if let Some(Stop::Signal(signal, origin)) = tracee.unreported() {
+            entry.strand.own.onward = Some(Onward::Deliver(signal, origin));
+        }
+        release(&mut entry.strand.own, &mut entry.strand.signals, tracee.stopped());
+        if entry.run == Run::Traced {
+            entry.run = Run::Ready;
         }
         Ok(())
     }
@@ -254,12 +267,20 @@ impl<M: Machine> Processes<M> {
 ///
 /// # 契約
 /// - 後: グループの停止に居たスレッドは、止まったまま @test(ptrace_behaves_like_linux)
-pub(super) fn release<C>(strand: &mut table::Strand<C>, stop: Option<Stop>) {
+pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop>) {
     if let Some(Stop::Group(signal)) = stop {
-        strand.own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
+        own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
     }
-    if let Some(tracee) = strand.own.trace.take() {
-        strand.own.entered = tracee.phase() == Phase::Entered;
+    if let Some(tracee) = own.trace.take() {
+        own.entered = tracee.phase() == Phase::Entered;
     }
-    strand.signals.trace(false);
+    signals.trace(false);
+}
+
+/// SIGKILL を送る。
+fn kill(handlers: &mut ProcessSignals, signals: &mut Signals, cause: Cause) {
+    // (SIGKILL は列に残らなくても届くので、送った結果はどれでもよい)
+    match signals.post(handlers, Signal::KILL, cause, Queue::Process) {
+        Sent::Ends | Sent::Passed | Sent::Full => {}
+    }
 }

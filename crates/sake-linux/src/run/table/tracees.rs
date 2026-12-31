@@ -21,6 +21,12 @@ impl<C> Slot<C> {
 }
 
 impl<C> Table<C> {
+    /// スレッド `thread` をプロセス `tracer` が追っていれば、その追われ方。
+    pub(in crate::run) fn tracee_of(&self, thread: u32, tracer: u32) -> Option<Tracee> {
+        let (_, entry) = self.thread(thread)?;
+        entry.strand.own.trace.filter(|tracee| tracee.tracer() == tracer)
+    }
+
     /// プロセス `tracer` が追っているスレッドの番号。
     pub(in crate::run) fn tracees(&self, tracer: u32) -> Vec<u32> {
         let mut tracees = Vec::new();
