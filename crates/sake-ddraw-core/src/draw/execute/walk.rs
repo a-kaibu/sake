@@ -7,7 +7,7 @@ use sake_winapi::step::Halt;
 use super::{process, refused};
 use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, DDERR_NOTFOUND, E_FAIL, E_NOTIMPL};
-use crate::transfer::texture::load_texture;
+use crate::transfer::texture::{Pair, load_texture};
 use crate::device7::early::{set_light_state, set_render_state_early};
 use crate::execute::slots::{Gathered, Slots};
 use crate::execute::{Op, Status, decode};
@@ -171,7 +171,7 @@ impl<'a> Walk<'a> {
             return Err(refused());
         }
         let [to, from] = [to, from].map(|handle| state.table.handles.core_of(handle));
-        match load_texture(state, (to, from))? {
+        match load_texture(state, Pair { to, from })? {
             DD_OK => Ok(None),
             E_NOTIMPL => Ok(Some(E_NOTIMPL)),
             DDERR_NOTFOUND => Ok(Some(D3DERR_EXECUTE_TEXTURE_LEVELS)),

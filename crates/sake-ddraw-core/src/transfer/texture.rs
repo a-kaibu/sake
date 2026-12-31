@@ -22,8 +22,10 @@ mod tests;
 /// Load で揃えて写す、一つの段の面の組。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Pair {
-    to: u32,
-    from: u32,
+    /// 行き先の面。
+    pub to: u32,
+    /// 源の面。
+    pub from: u32,
 }
 
 /// `value` で終える。
@@ -140,8 +142,7 @@ fn copied(state: &mut Surfaces<'_>, pair: Pair) -> Result<(), Halt> {
 /// # Errors
 ///
 /// [`TextureLoad`] が扱わない面なら扱わない使い方。
-pub fn load_texture(state: &mut Surfaces<'_>, (to, from): (u32, u32)) -> Result<u32, Halt> {
-    let mut pair = Pair { to, from };
+pub fn load_texture(state: &mut Surfaces<'_>, mut pair: Pair) -> Result<u32, Halt> {
     loop {
         if let Some(value) = state.table.unloadable(pair)? {
             return Ok(value);
