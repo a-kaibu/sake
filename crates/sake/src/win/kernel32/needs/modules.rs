@@ -1,6 +1,7 @@
 //! 読んだ DLL の表の借り方。
 
 use super::*;
+use crate::win::step::ended;
 
 /// 実行ファイルのファイルの名前 (パスの最後の部分)。
 #[must_use]
@@ -170,7 +171,7 @@ pub fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'
 /// プロセスに読み込まれているモジュールの基底の一覧 ([`Windows::module_bases`])。
 pub fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
     let (win, env) = ctx.whole();
-    win.module_bases(env, api)
+    win.module_bases(env).map_err(|halt| ended(api, halt))
 }
 
 /// 基底 `base` のモジュールのパスと参照の数 ([`Windows::module_entry`])。

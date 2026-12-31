@@ -3,6 +3,8 @@
 use super::{BEZIER, CLOSE, LINE, Node, Path, START};
 use crate::Point;
 use crate::status::Status;
+use super::arc::Arc;
+use sake_vector::real::Real;
 
 impl Path {
     /// 次に足す点から新しい図形を始める (GdipStartPathFigure)。
@@ -75,5 +77,37 @@ impl Path {
         }
         self.join(points, BEZIER);
         Status::Ok
+    }
+
+    /// 楕円の弧を足す (GdipAddPathArc)。
+    ///
+    /// # 契約
+    /// - 後: 幅か高さが空なら InvalidParameter で変わらず、他は [`Arc::points`] のベジエを続きに足し、1 周以上なら閉じる @proptest(sake_gdiplus_rules::path::tests::a_pie_starts_at_the_center)
+    #[must_use]
+    pub fn add_arc(&mut self, arc: &Arc) -> Status {
+        let Some(points) = arc.points() else { return Status::InvalidParameter };
+        self.join(&points, BEZIER);
+        if arc.closes() {
+            self.close_figure();
+        }
+        Status::Ok
+    }
+
+    /// 中心から始まる扇形を足す (GdipAddPathPie)。
+    ///
+    /// # 契約
+    /// - 後: 中心、弧、閉じる印の図形。幅か高さが空なら中心だけを足して InvalidParameter (実機のとおり) @proptest(sake_gdiplus_rules::path::tests::a_pie_starts_at_the_center)
+    #[must_use]
+    pub fn add_pie(&mut self, arc: &Arc) -> Status {
+        let [x, y, width, height] = arc.rect;
+        self.start_figure();
+        self.join(&[Point { x: width * Real::HALF + x, y: height * Real::HALF + y }], LINE);
+        let points = arc.points();
+        if let Some((first, rest)) = points.as_deref().and_then(<[Point]>::split_first) {
+            self.join(&[*first], LINE);
+            self.nodes.extend(rest.iter().map(|at| Node { at: *at, kind: BEZIER }));
+        }
+        self.close_figure();
+        if points.is_some() { Status::Ok } else { Status::InvalidParameter }
     }
 }

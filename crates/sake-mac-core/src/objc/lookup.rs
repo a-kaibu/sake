@@ -50,6 +50,23 @@ impl Runtime {
         }
     }
 
+    /// クラス `isa` のオブジェクトの中の、`name` のインスタンス変数の位置。自分から上へ辿って最初のもの。
+    ///
+    /// # 契約
+    /// - 後: 上のクラスと重ならない位置 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
+    #[must_use]
+    pub fn ivar(&self, isa: u64, name: &[u8]) -> Option<u32> {
+        let mut next = Some(isa);
+        while let Some(at) = next {
+            let class = self.classes.get(&at)?;
+            if let Some(offset) = class.ivars.get(name) {
+                return Some(*offset);
+            }
+            next = class.superclass;
+        }
+        None
+    }
+
     /// クラス `from` から上の、インスタンスメソッド。
     fn own(&self, from: u64, selector: &[u8]) -> Option<u64> {
         let mut next = Some(from);

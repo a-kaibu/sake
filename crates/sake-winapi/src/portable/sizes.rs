@@ -68,20 +68,6 @@ impl Portable for LargeInteger {
     }
 }
 
-/// 倍精度の小数のビット列。32 ビットの呼び出しでは二語。x64 の呼び出しでは XMM レジスタで渡るので、32 ビットだけの行 (narrow) の
-/// 引数にする。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DoubleBits(pub u64);
-
-impl Portable for DoubleBits {
-    const CLASS: Class = Class::Full;
-    const WORDS: usize = 2;
-
-    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
-        Ok(DoubleBits(slot))
-    }
-}
-
 /// UINT_PTR の番号 (メニューの項目の番号かサブメニューのハンドル)。sake が使うのは 32 ビットに収まる値と、全ビットが立つ -1。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PointerId(pub u32);

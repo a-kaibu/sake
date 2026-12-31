@@ -26,7 +26,7 @@ use sake_ssa::lift::{Ending, Outline, outline};
 use crate::translate::touches_empty;
 
 mod loops;
-pub(crate) use self::loops::loop_selection;
+pub(crate) use self::loops::{Seen, loop_selection};
 
 /// ブロックを領域にまとめるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,19 +67,21 @@ pub(crate) struct Continuation<A = u32> {
 pub(crate) struct Selection<A = u32> {
     pub(crate) starts: Vec<A>,
     pub(crate) continuation: Option<Continuation<A>>,
+    /// 行き先を命令で決めないブロック (間接の呼び出しと分岐) の、番地を比べて領域の中で移る先 (ブロックの先頭, 行き先の番地)。
+    pub(crate) guards: Vec<(A, A)>,
 }
 
 impl<A> Selection<A> {
     /// 入口だけの領域。復帰先へのつなぎは持たない。
     pub(crate) fn single(entry: A) -> Selection<A> {
-        Selection { starts: vec![entry], continuation: None }
+        Selection { starts: vec![entry], continuation: None, guards: Vec::new() }
     }
 }
 
 impl<A: PartialEq> Selection<A> {
     /// 直接の分岐でたどれるブロックの先頭 (検査して戻る継続先の他)。継続先へ移る道を書かない module のためのもの。
     pub(crate) fn direct_starts(self) -> Vec<A> {
-        let Selection { mut starts, continuation } = self;
+        let Selection { mut starts, continuation, guards: _ } = self;
         starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
         starts
     }
@@ -126,7 +128,7 @@ pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>
         starts.push(plan.target);
         starts.sort_unstable();
     }
-    Selection { starts, continuation }
+    Selection { starts, continuation, guards: Vec::new() }
 }
 
 /// 外形 `near` から、内側の周の先頭を除く (近い順のまま)。[`Inner::Looped`] は、自分へだけ戻るブロックを残す。
