@@ -61,21 +61,21 @@ fn placed(width: Word, position: [f32; 3], channels: u32) -> Words {
     };
     put(HANDLE, &Setup { mask: 3, speed: 343.5_f32.to_bits() }.handle());
     put(LISTENER, &[0, 0, one, 0, one, 0, 0, 0, 0, 0, 0, 0]);
-    put(LISTENER + Shape::listener_cone(), &pointer(0));
-    let vectors = EMITTER + shape.emitter_vectors();
+    put(LISTENER.wrapping_add(Shape::listener_cone()), &pointer(0));
+    let vectors = EMITTER.wrapping_add(shape.emitter_vectors());
     put(EMITTER, &pointer(0));
     put(vectors, &[0, 0, one, 0, one, 0]);
-    put(vectors + 24, &position.map(f32::to_bits));
-    put(vectors + 36, &[0, 0, 0]);
-    put(EMITTER + shape.emitter_values(), &[0, 0, channels, 0]);
+    put(vectors.wrapping_add(24), &position.map(f32::to_bits));
+    put(vectors.wrapping_add(36), &[0, 0, 0]);
+    put(EMITTER.wrapping_add(shape.emitter_values()), &[0, 0, channels, 0]);
     for (index, value) in (0..).zip([DELAYS, 0, 0, 0, 0, 0]) {
-        put(EMITTER + shape.emitter_pointer(index), &pointer(value));
+        put(EMITTER.wrapping_add(shape.emitter_pointer(index)), &pointer(value));
     }
-    put(EMITTER + shape.emitter_scalers(), &[one, one]);
+    put(EMITTER.wrapping_add(shape.emitter_scalers()), &[one, one]);
     put(SETTINGS, &pointer(MATRIX));
-    put(SETTINGS + shape.pointer, &pointer(DELAYS));
-    put(SETTINGS + shape.settings_counts(), &[channels, 2]);
-    put(SETTINGS + shape.settings_counts() + 8, &[0; 9]);
+    put(SETTINGS.wrapping_add(shape.pointer), &pointer(DELAYS));
+    put(SETTINGS.wrapping_add(shape.settings_counts()), &[channels, 2]);
+    put(SETTINGS.wrapping_add(shape.settings_counts()).wrapping_add(8), &[0; 9]);
     put(MATRIX, &[0; 16]);
     put(DELAYS, &[0; 8]);
     Words { words, written: Vec::new(), left: usize::MAX }
