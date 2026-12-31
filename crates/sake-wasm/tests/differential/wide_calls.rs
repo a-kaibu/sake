@@ -172,5 +172,5 @@ fn a_wide_recursion_is_one_module() {
     let mut pair = x64_pair(&code, 15);
     pair.run("再帰", None, 1_000_000);
     let stats = pair.jit.stats();
-    assert!(stats.translated <= 4 && stats.calls < 10, "{stats:?}");
+    assert!(stats.translated == 1 && stats.calls < 10, "{stats:?}");
 }
