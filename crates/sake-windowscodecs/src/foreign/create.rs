@@ -3,15 +3,15 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::step::concluded;
 use sake_image::{Format, Size};
-use sake_winapi::invoke::{Argument, Invoke, Returned};
+use sake_winapi::invoke::Returned;
 use sake_winapi::step::Step;
 pub use sake_windowscodecs_core::making::Next;
 use sake_windowscodecs_core::making::{self, Fill, Part, Start, Supplied, Wanted};
 
+use super::calls::invoked;
 use super::lazy;
 use crate::Windowscodecs;
 use crate::bitmap::{self, Held};
@@ -69,7 +69,7 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Step<Wanted, Nex
             Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
         };
         let supplied = match wanted {
-            Wanted::Call(invoke) => return Ok(called(ctx, invoke, next)),
+            Wanted::Call(invoke) => return Ok(invoked(ctx, invoke, super::Step::Create(next))),
             Wanted::Use(fill) => return lazy::used(ctx, fill),
             Wanted::Placed { format, size } => Supplied::Placed(placed(ctx, format, size)?),
             Wanted::Object { drop, object } => {
@@ -84,20 +84,6 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Step<Wanted, Nex
         };
         step = making::resume(counting(ctx), next, supplied);
     }
-}
-
-/// ゲストの呼び出しの頼み `invoke` を、戻ったら `next` を続けて呼ぶ。
-///
-/// # 契約
-/// - 後: 呼び出しの答え @test(sake::guests wicguestbmp::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 呼び出しの続きを積むために借りる
-fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, invoke: Invoke, next: Next) -> Reply {
-    let args = invoke.args.into_iter().map(|argument| match argument {
-        Argument::Value(value) => Arg::Value(value),
-        Argument::LongPtr(value) => Arg::Exact(value),
-        Argument::Block(bytes) => Arg::Block(bytes),
-    });
-    sake::win::leaf::call(ctx, invoke.target, args.collect(), &crate::Next::Source(super::Step::Create(next)))
 }
 
 /// 大きさ `size` のビットマップのブロック。取れない訳は HRESULT にする。

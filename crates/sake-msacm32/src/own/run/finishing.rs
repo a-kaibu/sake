@@ -7,14 +7,15 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::env::abi::{self, Guest as _};
-use sake::win::step::{Guest, ended};
+use sake::win::step::{Guest, concluded, ended};
+use sake_msacm32_core::beginning::built_in;
 use sake_msacm32_core::describing::hand;
 use sake::win::api::unsupported;
 use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use crate::Msacm32;
-use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
-use crate::stream;
+use sake_msacm32_core::answers::{INVALPARAM, NOERROR, NOTPOSSIBLE};
+use crate::view;
 use sake_msacm32_core::describe::driver::converted as described;
 use sake_msacm32_core::describe::tag::converted as tagged;
 use sake::win::state;
@@ -43,7 +44,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             if let Operation::Add { serial, out, .. } = operation {
                 let id = sake_msacm32_core::state::handles::id(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
                 ctx.dll_mut().handles.enlist(serial, added);
-                put(ctx, api, out, 0, id)?;
+                put(ctx, api, out, id)?;
             }
             NOERROR
         }
@@ -51,7 +52,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             if let Operation::Open { serial, out, .. } = operation {
                 let handle = ctx.dll_mut().handles.issue_open().ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
                 ctx.dll_mut().handles.opened_own.insert(handle, OpenOwn { serial, whom });
-                put(ctx, api, out, 0, handle)?;
+                put(ctx, api, out, handle)?;
             }
             NOERROR
         }
@@ -77,18 +78,19 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
         Done::Started(Start::Answer(answer)) => answer,
         Done::Started(Start::BuiltIn) => {
             let Operation::Begin { args, .. } = operation else { return Ok(Reply::Return(NOTPOSSIBLE)) };
-            return stream::open_built_in(ctx, args);
+            let outcome = built_in(view::driven(ctx), args);
+            return concluded(ctx, api, outcome);
         }
         Done::Started(Start::Made(begun)) => {
-            if let Operation::Begin { asked, args } = &operation {
+            if let Operation::Begin { asked, args, .. } = &operation {
                 ctx.dll_mut().handles.flows.insert(asked.handle, OwnFlow::new(begun));
-                put(ctx, api, args.out, 0, asked.handle)?;
+                put(ctx, api, args.out, asked.handle)?;
             }
             NOERROR
         }
         Done::Sized(size) => {
             if let Operation::Size { out, .. } = operation {
-                put(ctx, api, out, 0, size)?;
+                put(ctx, api, out, size)?;
             }
             NOERROR
         }
@@ -132,4 +134,14 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answ
         Operation::Add { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
     }
     Ok(())
+}
+
+/// `addr` に語を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ `api` の `End`
+/// - 後: 小さい端の順の語 @test(sake::guests acmuser::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32) -> Result<(), End>)]
+fn put(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, word: u32) -> Result<(), End> {
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), &word.to_le_bytes()).or_unsupported(api, Msacm32Case::UnwritableOut)
 }

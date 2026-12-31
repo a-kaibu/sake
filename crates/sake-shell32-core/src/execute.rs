@@ -132,6 +132,8 @@ pub fn command_line(parts: &[&str], parameters: &[u16]) -> Vec<u16> {
     path.encode_utf16().chain(parameters.iter().copied()).collect()
 }
 
+pub mod info;
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

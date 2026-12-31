@@ -19,9 +19,7 @@ pub(crate) mod object;
 pub(crate) mod private;
 mod dropping;
 mod making;
-#[cfg(kani)]
-mod proofs;
-pub(crate) mod swap;
+pub(crate) mod screen;
 pub mod vtables;
 pub(crate) mod views;
 
@@ -48,18 +46,6 @@ pub struct Dxgi {
 
 pub(crate) use sake_d3d11_core::object::machine::SOFTWARE as SOFTWARE_ADAPTER;
 
-/// S_FALSE。
-pub(crate) const S_FALSE: u32 = 1;
-/// E_NOINTERFACE。
-pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
-/// E_INVALIDARG。
-pub(crate) const E_INVALIDARG: u32 = 0x8007_0057;
-/// DXGI_ERROR_INVALID_CALL。
-pub(crate) const INVALID_CALL: u32 = 0x887A_0001;
-/// DXGI_ERROR_UNSUPPORTED。
-pub(crate) const UNSUPPORTED: u32 = 0x887A_0004;
-/// DXGI_ERROR_SDK_COMPONENT_MISSING。
-pub(crate) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
 
 sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES, hooks crate::d3d11::multithread::HOOKS);
 

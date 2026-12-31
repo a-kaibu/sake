@@ -3,7 +3,7 @@
 use kome::{AddrWidth, PageSize};
 use sake_num::{Absent, OrAbsent as _};
 
-use super::Streams;
+use super::{Executable, Streams};
 use crate::win::launch::GUI_SUBSYSTEM;
 use crate::end::End;
 use crate::guest::PAGE;
@@ -63,13 +63,17 @@ impl Windows {
         let api = launch.answer.api();
         let expected = self.core.files.length(file).ok_or(state("読んでいる実行ファイルが表に無い"))?;
         let bytes = crate::win::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableExecutable))?;
-        let image = crate::pe::parse(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?;
+        // 32 ビットの PE か、64 ビット (PE32+) の PE。
+        let image = match crate::pe::parse(bytes) {
+            Ok(image) => Executable::Flat(Box::new(image)),
+            Err(_) => Executable::Wide(Box::new(crate::pe::parse::<u64>(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?)),
+        };
         self.core.files.finish_reading(file, expected, env.host);
 
         // 窓のある子の最初の ShowWindow は起動の表示の指定に置き換わる。置き換えが何も変えない指定 (SW_SHOWNORMAL・SW_SHOW・
         // SW_SHOWDEFAULT) の他は測っていない。
         if let Some(show) = launch.show
-            && image.subsystem == GUI_SUBSYSTEM
+            && image.subsystem() == GUI_SUBSYSTEM
             && !matches!(show, 1 | 5 | 10)
         {
             return Err(unsupported(api, Kernel32Case::HiddenWindowedChild));
@@ -82,7 +86,8 @@ impl Windows {
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(crate::win::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
         let (table, streams) = self.handed(&launch.handover, api)?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack, (self.core.code_page, self.core.speakers, self.core.opengl), (modules::libraries(&[]), self.core.leaves), crate::win::Rights { elevated: launch.elevated });
+        let stack = image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?;
+        let core = Core::fresh(process, [pid, self.core.pid], stack, (self.core.code_page, self.core.speakers, self.core.opengl), (modules::libraries(&[]), self.core.leaves), crate::win::Rights { elevated: launch.elevated });
         let (current_dir, environment, console) = (self.own.kernel32.current_dir.clone(), self.own.kernel32.environment.inherited(), self.own.kernel32.console.inherited());
 
         let mut parked = crate::win::procs::Parked::fresh(core);
@@ -97,7 +102,7 @@ impl Windows {
         };
         self.own.kernel32.started = Some(shown);
         self.core.handles = table;
-        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, streams);
+        let loaded = self.load(env, image, launch.exe_path, &launch.command, streams);
         let thread_id = crate::win::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);
         self.exchange(&mut parked);

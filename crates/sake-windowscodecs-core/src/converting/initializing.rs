@@ -30,7 +30,7 @@ pub const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, kind: 1
 type Stepped = Result<Step<Wanted, Next>, Halt>;
 
 /// `this` の変換器。
-fn converter<'a>(state: &'a mut State<'_>, this: u32) -> Result<&'a mut Converter, Halt> {
+pub(super) fn converter<'a>(state: &'a mut State<'_>, this: u32) -> Result<&'a mut Converter, Halt> {
     match state.objects.kind_mut(this) {
         Some(Object::Converter(converter)) => Ok(converter),
         _ => Err(foreign()),

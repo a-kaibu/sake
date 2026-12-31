@@ -12,51 +12,27 @@ pub mod lazy;
 pub mod sample;
 
 use sake::win::args::ComObject;
-use sake_image::{Format, Size};
 use sake_save::Save;
 
 use super::Windowscodecs;
-use super::cases::WindowscodecsCase;
-use super::format::format_of;
 use super::objects::{Halt, Object, object};
 use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::guid;
-use sake::win::state;
 
 mod steps;
 mod calls;
 mod answers;
 
 pub use steps::Step;
-use calls::{asked, failed, format_in, passed, queried, size_in, sized};
+use calls::{asked, failed, passed};
 use calls::rect_bytes;
 pub(super) use answers::{Call, answered, held};
 
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
-/// IWICBitmapSource の仮想関数の表の番号。
-const QUERY_INTERFACE: u32 = 0;
-/// GetSize。
-const GET_SIZE: u32 = 3;
-/// GetPixelFormat。
-const GET_PIXEL_FORMAT: u32 = 4;
-/// GetResolution。
-const GET_RESOLUTION: u32 = 5;
-/// CopyPalette。
-const COPY_PALETTE: u32 = 6;
 /// CopyPixels。
 const COPY_PIXELS: u32 = 7;
-
-/// IWICBitmapSourceTransform。
-const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
-
-/// 形式の変換器が、変換を決めた後で源に尋ねるインターフェイス (CI の windows-2025 で IID を測った)。
-const IID_CONVERTING: [u8; 16] = guid(0x7543696A_BC8D_46B0_5F81_8D95728972BE);
 
 /// 源を呼んで戻った続き。
 ///
@@ -70,16 +46,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
     match step {
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
-        Step::Sample(step) => sample::returned(ctx, step, result, contents),
+        Step::Sample(next, converting) => sample::returned(ctx, next, converting, result, contents),
     }
 }
-
-/// 源がほかのインターフェイスに答えないこと。
-///
-/// # 契約
-/// - 拒む: 答えれば `ForeignInterface` で止まる
-/// - 後: どの失敗の答えも、無いのと同じ @test(sake::guests wicguest::the_default_host_matches_windows)
-fn alone(api: &'static str, result: u32) -> Result<(), Halt> {
-    if failed(result) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ForeignInterface).into()) }
-}
-

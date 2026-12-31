@@ -27,31 +27,35 @@ use dirs::search_dirs;
 pub use dirs::{standard_dirs, system_dirs};
 pub use shown::{Shown, shell_launch};
 
-use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::{Bool32, Flags, Number};
-use crate::codepage::Length;
+use core::fmt::Debug;
+
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::HostPath;
 use sake::text::Wtf8;
-use sake::win::{Pending, Reply, Whole, abi, state};
-use sake::win::abi::Guest;
+use sake::win::{Pending, Reply, Whole, state};
 use sake::win::api::{Api, CURRENT_PROCESS, FALSE, api, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::{STILL_ACTIVE, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use crate::names::name_page;
-use sake::win::kernel32::path::{PathError, resolve};
 use sake::win::kernel32::child::{Answer, Handover, Launch};
+use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use sake::win::kernel32::path::{PathError, resolve};
+use sake::win::leaf::Requests;
+use sake::win::step::{Arrived, Carried, Guest, Keep, Port};
+use sake_kernel32_core::launch::calls::{CreateProcessA, CreateProcessW, Spawn, Spawner, Spawns, WinExec};
+use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
+
+use crate::names::name_page;
 
 /// 子のプロセスの関数。
 pub static APIS: [Api; 4] = [
-    api!(Kernel32, "CreateProcessA", create_process_a),
-    api!(Kernel32, "CreateProcessW", create_process_w),
-    api!(Kernel32, "WinExec", win_exec),
+    api!(Kernel32, "CreateProcessA", step(spawner, via Launcher) Spawns<CreateProcessA>),
+    api!(Kernel32, "CreateProcessW", step(spawner, via Launcher) Spawns<CreateProcessW>),
+    api!(Kernel32, "WinExec", step(spawner, via Launcher) Spawns<WinExec>),
     api!(Kernel32, "GetExitCodeProcess", portable get_exit_code_process),
 ];
 
@@ -95,190 +99,68 @@ pub(crate) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, p
     }
 }
 
-/// STARTUPINFOA の大きさ (cb の値)。
-const STARTUP_INFO_SIZE: u32 = 68;
+/// `CreateProcess` と `WinExec` の起こす頼みの運び手。
+pub(crate) struct Launcher;
 
-/// STARTUPINFOA の dwFlags: 標準ハンドルを渡す。
-const USE_STD_HANDLES: u32 = 0x100;
-
-/// STARTUPINFOA の中身と継承の求め `inherit` から、子に渡すハンドル。cb が 68 で、他の欄が 0 か、旗が
-/// STARTF_USESTDHANDLES で標準ハンドルだけがある。
-///
-/// # 契約
-/// - 拒む: cb が 68 でないか、旗が STARTF_USESTDHANDLES の他、他の欄が 0 でない、旗の無い標準ハンドル、継承を偽にした旗は `None`
-/// - 後: 旗があれば標準入力・出力・エラー、無ければ無し @test(sake::guests childpipe::the_default_host_matches_windows)
-fn handover_of(fields: &[u8; 68], inherit: bool) -> Option<Handover> {
-    let mut words = [0u32; 17];
-    for (word, bytes) in words.iter_mut().zip(fields.as_chunks::<4>().0) {
-        *word = u32::from_le_bytes(*bytes);
-    }
-    let [cb, p0, p1, p2, x, y, width, height, columns, rows, fill, flags, show, reserved, input, output, error] = words;
-    if cb != STARTUP_INFO_SIZE || [p0, p1, p2, x, y, width, height, columns, rows, fill, show, reserved].iter().any(|&word| word != 0) {
-        return None;
-    }
-    match flags {
-        0 if input == 0 && output == 0 && error == 0 => Some(Handover { inherit, streams: None }),
-        USE_STD_HANDLES if inherit => Some(Handover { inherit, streams: Some([input, output, error]) }),
-        _ => None,
-    }
-}
-
-/// コマンド行の長さの上限 (Windows の 32767 文字、0 を含まない)。
-const MAX_COMMAND: usize = 32_767;
-
-/// 足す拡張子。
-const EXE: &[u8] = b".exe";
-
-/// 測った引数の形か: セキュリティの属性も旗も環境もディレクトリも無い。
-pub(crate) const fn measured_arguments(process_security: u32, thread_security: u32, flags: u32, environment: u32, directory: u32) -> bool {
-    process_security == 0 && thread_security == 0 && flags == 0 && environment == 0 && directory == 0
-}
-
-/// 空白かタブか。
-fn blank<T: Copy + PartialEq + From<u8>>(unit: T) -> bool {
-    unit == T::from(b' ') || unit == T::from(b'\t')
-}
-
-/// コマンド行 `command` から試す実行ファイルの名前の長さ (先頭からのバイト数) の並び。引用符で始まれば一つ (引用符の中)、
-/// 他は空白かタブの前までを短い順に、最後に先頭の語の全体。
-pub(crate) fn exe_names<T: Copy + PartialEq + From<u8>>(command: &[T]) -> Vec<(usize, usize)> {
-    if command.first() == Some(&T::from(b'"')) {
-        return quoted_end(command).map(|end| vec![(1, end)]).absent_with(Absent::NotFound, Vec::new);
-    }
-    let mut names = Vec::new();
-    for end in 1..=command.len() {
-        if name_ends_at(command, end) {
-            names.push((0, end));
+impl Port<Kernel32, Spawn> for Launcher {
+    fn carry<N: Save + Clone + Debug + 'static>(spawn: Spawn, ctx: &mut Ctx<'_, '_, Kernel32>, _: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let api = keep.api();
+        match launch(ctx, api, spawn)? {
+            Some(reply) => Ok(Carried::Later(reply)),
+            None => Ok(Carried::Now((), keep)),
         }
     }
-    names
-}
 
-/// `"` で始まるコマンド行 `command` の引用符の中の名前の終わり (次の `"` の位置か、無ければ終わり)。中が空なら `None`。
-///
-/// # 契約
-/// - 拒む: 引用符の中が空なら `None` @kani(child_quoted_end)
-/// - 後: 1 より大きい終わりで、1 から終わりの前までに `"` が無く、終わりは `"` の位置かコマンド行の長さ @kani(child_quoted_end)
-pub(crate) fn quoted_end<T: Copy + PartialEq + From<u8>>(command: &[T]) -> Option<usize> {
-    let end = command.iter().skip(1).position(|&unit| unit == T::from(b'"')).map(|at| at.saturating_add(1)).absent(Absent::NotFound, command.len());
-    (end > 1).then_some(end)
-}
-
-/// 引用符で始まらないコマンド行 `command` で、先頭から `end` バイトが試す名前になるか (空白かタブの並びの直前か終わりで、
-/// その前のバイトが空白でもタブでもない)。
-///
-/// # 契約
-/// - 後: `0 < end <= len`、`end - 1` のバイトが空白でもタブでもなく、`end` が終わりか空白かタブの位置なら真 @kani(child_name_ends_at)
-pub(crate) fn name_ends_at<T: Copy + PartialEq + From<u8>>(command: &[T], end: usize) -> bool {
-    let Some(&last) = command.get(end.wrapping_sub(1)) else {
-        return false;
-    };
-    !blank(last) && command.get(end).is_none_or(|&next| blank(next))
-}
-
-/// 実行ファイルの名前 `name` の最後の部分に拡張子が無ければ `.exe` を足す。
-pub(crate) fn with_extension(name: &[u8]) -> Vec<u8> {
-    let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
-    let mut out = name.to_vec();
-    if !name.get(last..).absent_default(Absent::PastEnd).contains(&b'.') {
-        out.extend_from_slice(EXE);
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("子を起こす頼みに、待ちの知らせは届かない"))
     }
-    out
 }
 
-/// `CreateProcessA(アプリケーション, コマンド行, セキュリティ, セキュリティ, 継承, 旗, 環境, ディレクトリ, STARTUPINFO, PROCESS_INFORMATION)`。
+/// 起こす頼み `spawn` の名前を順に探し、見つけた実行ファイルの読み込みを出す。どこにも無ければ `None`。
 ///
 /// # 契約
-/// - 拒む: 測っていない引数 ([`measured_arguments`])、アプリケーションの名前も無い NULL のコマンド行、読めないコマンド行か
-///   STARTUPINFO、[`handover_of`] の拒む STARTUPINFO、継げないハンドル、空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない (どれも測っていない)
-///   なら `Unsupported`。kome の失敗は `End`
-/// - 後: どの名前の候補もどのディレクトリにも無ければ FALSE と ERROR_FILE_NOT_FOUND (PROCESS_INFORMATION は書かない、guest/childproc.golden の
-///   missing)。見つかれば実行ファイル全体の読み込みを出してスレッドを止め、読み終えたら子を起こして答える
-///   ([`sake::win::Windows::launch_settled`]) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 拒む: 測っていない道筋と、[`start_launch`] の拒むもの、ANSI に直せない名前
+/// - 後: 見つかれば [`start_launch`] の答え @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_process_a(
-    ctx: &mut Ctx<'_, '_, Kernel32>,
-    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va),
-) -> Result<Reply, End> {
-    const API: &str = "CreateProcessA";
-    if !measured_arguments(process_security.get(), thread_security.get(), flags.0, environment.get(), directory.get()) {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
-    }
-    let read = |ctx: &mut Ctx<'_, '_, Kernel32>, at: Va| {
-        let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
-        abi::read_name(ctx.process(), ctx.env(), at, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)
-    };
-    let (application, line) = names_given(ctx, API, (application, command), read)?;
-    let handover = startup_handover(ctx, API, startup, inherit.0 != 0)?;
-    let code_page = ctx.core().code_page;
-    let units = sake::win::kernel32::codepage::wide(&line, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
-    // アプリケーションの名前は、探さず拡張子も足さず、現在のディレクトリから読む。
+fn launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, spawn: Spawn) -> Result<Option<Reply>, End> {
+    let Spawn { application, names, command, answer, handover, show } = spawn;
+    let given = Given { elevated: false, handover, directory: None, show };
     if let Some(name) = application {
-        return application_launch(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover, directory: None, show: None });
+        return application_launch(ctx, api, &name, &command, answer, given);
     }
-    let names = exe_names(&line).into_iter().map(|(start, end)| with_extension(line.get(start..end).absent_default(Absent::PastEnd)));
     for name in names {
-        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Process(information), Given { elevated: false, handover, directory: None, show: None })? {
-            return Ok(reply);
+        let name = name.ok_or(unsupported(api, Kernel32Case::NameUnreadableIn932))?;
+        if let Some(reply) = searched(ctx, api, &name, &command, answer, given.clone())? {
+            return Ok(Some(reply));
         }
     }
-    ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
+    Ok(None)
 }
 
-/// アプリケーションの名前とコマンド行。
-type Names<T> = (Option<Vec<T>>, Vec<T>);
-
-/// CreateProcess のアプリケーションの名前とコマンド行の引数 `at` を `read` で読む。コマンド行が NULL なら名前をコマンド行にする。
-///
-/// # 契約
-/// - 拒む: 両方 NULL なら `api` の `Unsupported`。`read` の拒むもの
-/// - 後: 名前 (NULL なら無し) とコマンド行 @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
-fn names_given<T: Clone>(
-    ctx: &mut Ctx<'_, '_, Kernel32>,
-    api: &'static str,
-    (application, command): (Va, Va),
-    read: impl Fn(&mut Ctx<'_, '_, Kernel32>, Va) -> Result<Vec<T>, End>,
-) -> Result<Names<T>, End> {
-    let application = if application.get() == 0 { None } else { Some(read(ctx, application)?) };
-    let line = match (command.get(), &application) {
-        (0, None) => return Err(unsupported(api, Kernel32Case::NullName)),
-        (0, Some(application)) => application.clone(),
-        _ => read(ctx, command)?,
-    };
-    Ok((application, line))
-}
-
-/// STARTUPINFO (`startup`) と継承の求めから、子に渡すハンドル。
-///
-/// # 契約
-/// - 拒む: 読めない STARTUPINFO と [`handover_of`] の拒むものは `api` の `Unsupported`
-/// - 後: [`handover_of`] の答え @test(sake::guests childpipe::the_default_host_matches_windows)
-fn startup_handover(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, startup: Va, inherit: bool) -> Result<Handover, End> {
-    let mut fields = [0u8; 68];
-    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(api, Kernel32Case::UnreadableStartupInfo)?;
-    handover_of(&fields, inherit).ok_or(unsupported(api, Kernel32Case::UnmeasuredStartupInfo))
+/// 子を起こす関数の借りる状態。
+fn spawner<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Spawner<'a> {
+    let process = ctx.process();
+    let (_, core, env) = ctx.parts();
+    Spawner { guest: Guest::new(env, process), code_page: core.code_page }
 }
 
 /// アプリケーションの名前 `name` を、探さず拡張子も足さず、現在のディレクトリから読んで起こす。
 ///
 /// # 契約
 /// - 拒む: `api` の測っていない道筋と、[`start_launch`] の拒むもの
-/// - 後: 有れば [`start_launch`] の答え、無ければ ERROR_FILE_NOT_FOUND で FALSE @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
+/// - 後: 有れば [`start_launch`] の答え、無ければ `None` @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests procw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-fn application_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], command: &[u16], answer: Answer, given: Given) -> Result<Reply, End> {
+fn application_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], command: &[u16], answer: Answer, given: Given) -> Result<Option<Reply>, End> {
     let current = ctx.dll().current_dir.clone();
     let path = match resolve(name, name_page(ctx), &current) {
         Ok(path) => Some(path),
         Err(PathError::Guest(_)) => None,
         Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
     };
-    if let Some(path) = path
-        && let Some(reply) = start_launch(ctx, api, &path, Some(command), answer, given)?
-    {
-        return Ok(reply);
+    match path {
+        Some(path) => start_launch(ctx, api, &path, Some(command), answer, given),
+        None => Ok(None),
     }
-    ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
 }
 
 /// 名前 `name` を探すディレクトリの順に見て、見つけた実行ファイルの読み込みを出す。どこにも無ければ `None`。
@@ -299,85 +181,6 @@ fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], com
         }
     }
     Ok(None)
-}
-
-/// UTF-16 の名前 `units` を、ファイルの名前に使う ANSI のバイトにする。
-///
-/// # 契約
-/// - 拒む: ANSI に直すと元に戻らない名前は `api` の `Unsupported`
-/// - 後: 戻せば `units` になるバイト @test(sake::guests procw::the_default_host_matches_windows)
-fn ansi_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
-    let code_page = ctx.core().code_page;
-    let bytes = sake::win::kernel32::codepage::ansi(units, code_page).filter(|bytes| sake::win::kernel32::codepage::wide(bytes, code_page).is_some_and(|back| back == units));
-    bytes.ok_or(unsupported(api, Kernel32Case::NameUnreadableIn932))
-}
-
-/// `CreateProcessW`。引数は CreateProcessA と同じで、名前とコマンド行が UTF-16。
-///
-/// # 契約
-/// - 拒む: CreateProcessA と同じものと、32767 単位を超えるコマンド行と、ANSI に直せない実行ファイルの名前は `Unsupported`
-/// - 後: CreateProcessA と同じで、子のコマンド行は渡した UTF-16 のまま (guest/procw.golden の beyond ansi) @test(sake::guests procw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_process_w(
-    ctx: &mut Ctx<'_, '_, Kernel32>,
-    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va),
-) -> Result<Reply, End> {
-    const API: &str = "CreateProcessW";
-    if !measured_arguments(process_security.get(), thread_security.get(), flags.0, environment.get(), directory.get()) {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
-    }
-    let read = |ctx: &mut Ctx<'_, '_, Kernel32>, at: Va| {
-        let units = crate::codepage::read_units(ctx.process(), ctx.env(), at.get(), Length::Terminated)?.ok_or(unsupported(API, Kernel32Case::UnreadableCommandLine))?;
-        let units = units.strip_suffix(&[0]).ok_or(state("終わりの 0 の無いコマンド行"))?.to_vec();
-        if units.len() > MAX_COMMAND {
-            return Err(unsupported(API, Kernel32Case::CommandLineTooLong));
-        }
-        Ok::<_, End>(units)
-    };
-    let (application, line) = names_given(ctx, API, (application, command), read)?;
-    let handover = startup_handover(ctx, API, startup, inherit.0 != 0)?;
-    let answer = Answer::WideProcess(information);
-    let given = Given { elevated: false, handover, directory: None, show: None };
-    if let Some(name) = application {
-        let name = ansi_name(ctx, API, &name)?;
-        return application_launch(ctx, API, &name, &line, answer, given);
-    }
-    for (start, end) in exe_names(&line) {
-        let name = with_extension(&ansi_name(ctx, API, line.get(start..end).absent_default(Absent::PastEnd))?);
-        if let Some(reply) = searched(ctx, API, &name, &line, answer, given.clone())? {
-            return Ok(reply);
-        }
-    }
-    ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
-}
-
-/// `WinExec(コマンド行, 表示の指定)`。
-///
-/// # 契約
-/// - 拒む: NULL と読めないコマンド行は `Unsupported`。[`start_launch`] の拒むもの
-/// - 後: 起こせれば 33 で最後のエラーは 0、子の STARTUPINFO は STARTF_USESHOWWINDOW と渡した表示の指定。実行ファイルがどこにも無ければ ERROR_FILE_NOT_FOUND を返して最後のエラーにする @test(sake::guests procw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
-fn win_exec(ctx: &mut Ctx<'_, '_, Kernel32>, (command, show): (Va, Number)) -> Result<Reply, End> {
-    const API: &str = "WinExec";
-    if command.get() == 0 {
-        return Err(unsupported(API, Kernel32Case::NullName));
-    }
-    let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
-    let line = abi::read_name(ctx.process(), ctx.env(), command, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
-    let units = sake::win::kernel32::codepage::wide(&line, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
-    // wShowWindow は 16 ビット。
-    let show = sake::guest::low_half(show.0);
-    let given = Given { elevated: false, handover: Handover::default(), directory: None, show: Some(show) };
-    for (start, end) in exe_names(&line) {
-        let name = with_extension(line.get(start..end).absent_default(Absent::PastEnd));
-        if let Some(reply) = searched(ctx, API, &name, &units, Answer::Exec, given.clone())? {
-            return Ok(reply);
-        }
-    }
-    let code = WinError::FILE_NOT_FOUND;
-    ctx.fail(code, code.number())
 }
 
 /// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。

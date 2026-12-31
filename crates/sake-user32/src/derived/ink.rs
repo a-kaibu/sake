@@ -14,6 +14,8 @@
 //!   選んだ文字の無い欄は、フォーカスの出入りで描き直さない。
 //! - 選びは、フォーカスのある間だけ COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT で描く。COLOR_HIGHLIGHT は文字の右端の 1 右まで。
 
+use sake_user32_core::control::calc::Along;
+use sake_user32_core::extents::{inner_far, visible_side};
 use sake_user32_core::field as field_rules;
 use crate::seq::Words;
 use sake::end::End;
@@ -161,8 +163,7 @@ fn shown_size(user: &User, hwnd: Hwnd) -> Result<(u32, u32), End> {
     let whole = super::outline(user, hwnd)?;
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else { return Err(state("子でない入力欄")) };
     let (width, height) = user.window(parent.0).ok_or(state("入力欄の親が無い"))?.client().size();
-    let side = |from: i64, to: i64, room: u32| u32::try_from(to.min(i64::from(room)).saturating_sub(from)).ok().filter(|side| *side != 0 && from >= 0);
-    side(whole.left, whole.right, width).zip(side(whole.top, whole.bottom, height)).ok_or_else(unmeasured)
+    visible_side(sake_geom::Point { x: whole.left, y: whole.right }, width).zip(visible_side(sake_geom::Point { x: whole.top, y: whole.bottom }, height)).ok_or_else(unmeasured)
 }
 
 /// 欄 `hwnd` の WM_NCPAINT。
@@ -359,8 +360,7 @@ pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, dc: 
         return Ok(());
     }
     let whole = super::outline(ctx.dll(), hwnd)?;
-    let far = |from: i64, to: i64| to.saturating_sub(from).saturating_sub(EDGE);
-    let hole = Area { left: EDGE, top: EDGE, right: far(whole.left, whole.right), bottom: far(whole.top, whole.bottom) };
+    let hole = Area { left: EDGE, top: EDGE, right: inner_far(sake_geom::Point { x: whole.left, y: whole.right }, EDGE), bottom: inner_far(sake_geom::Point { x: whole.top, y: whole.bottom }, EDGE) };
     let size = shown_size(ctx.dll(), hwnd)?;
     needs::hollow(ctx, dc, size, hole);
     Ok(())
@@ -405,8 +405,8 @@ pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, d
     }
     let line = field::line(ctx, hwnd, field)?;
     let Line { ref letters, room: [left, top, _, bottom], cell, .. } = line;
-    let from = i64::from(left).saturating_sub(i64::from(field.sent()));
-    let end = i64::from(line.left_of(letters.len()).ok_or_else(unmeasured)?).saturating_sub(i64::from(field.sent()));
+    let from = Along { x: i64::from(left), margin: i64::from(field.sent()) }.from_text();
+    let end = Along { x: i64::from(line.left_of(letters.len()).ok_or_else(unmeasured)?), margin: i64::from(field.sent()) }.from_text();
     let marked = field.active() && field.selected() != 0;
     if cell != field::CELL || (marked && usize::from(field.selected()) != letters.len()) {
         return Err(unmeasured());

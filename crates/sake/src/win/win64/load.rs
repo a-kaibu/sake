@@ -10,7 +10,6 @@ use super::unwinder::Primitive;
 use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
-use crate::win::handles::Object;
 use crate::win::exports::{Exported, by_ordinal};
 use crate::win::kernel32::library::{module_file, module_stem};
 use crate::win::modules::file_name;
@@ -122,8 +121,8 @@ impl Windows {
     /// - 拒む: 入口の無いイメージ、資源が尽きるか kome の失敗なら `End`
     /// - 後: 32 ビットと 64 ビットの両方の環境を置き、最初のスレッドを実行待ちにする。スレッドは 32 ビットの初めの仕事の後で x64 の入口から走る @test(sake::guests x64call::the_default_host_matches_windows)
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16], Object) -> Result<(), End>)]
-    pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16], crate::win::launch::Streams) -> Result<(), End>)]
+    pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16], streams: crate::win::launch::Streams) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let version = image.subsystem_version;
         self.win64.tasks = Some(BTreeMap::new());
@@ -132,7 +131,7 @@ impl Windows {
             self.load_library(env, &needed, &mut Vec::new())?;
         }
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        let narrow = self.place_environment(env, version, base, exe_path, command, crate::win::launch::Streams::Fresh(input))?;
+        let narrow = self.place_environment(env, version, base, exe_path, command, streams)?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.own.kernel32.std_handles)?;
         self.win64.environment = Some(environment);

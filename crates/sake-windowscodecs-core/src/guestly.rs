@@ -30,6 +30,21 @@ pub(crate) fn called<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<
     Ok(Step::Ask(invoked(guest, this, slot, args)?.into(), next))
 }
 
+/// GetPixelFormat (源の表の 4 番) を聞いて、戻ったら `next` に続ける。
+pub(crate) fn ask_format<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: u32, next: N) -> Result<Step<A, N>, E> {
+    called(guest, source, 4, vec![Argument::Block(vec![0; 16])], next)
+}
+
+/// GetSize (源の表の 3 番) を聞いて、戻ったら `next` に続ける。
+pub(crate) fn ask_size<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: u32, next: N) -> Result<Step<A, N>, E> {
+    called(guest, source, 3, vec![Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])], next)
+}
+
+/// WICRect の四つの語を置く引数。
+pub(crate) fn rect_block(words: [u32; 4]) -> Argument {
+    Argument::Block(words.iter().flat_map(|word| word.to_le_bytes()).collect())
+}
+
 /// GetPixelFormat の答えの形式。知らない形式は止まる。
 pub(crate) fn format_in(returned: &Returned) -> Result<Format, Halt> {
     let guid = returned.blocks.first().and_then(|bytes| bytes.first_chunk()).ok_or_else(foreign)?;

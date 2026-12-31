@@ -12,9 +12,6 @@
 //!
 //! 測っていない形 (他の fMask・クラス・ITEMIDLIST・他の動詞・`.exe` でない有るファイル・URL) は `Unsupported`。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::HostPath;
@@ -22,6 +19,7 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::args::Number;
+use sake_winapi::portable::ShellExecuteAt;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
@@ -31,25 +29,19 @@ use sake::win::kernel32::look::Kind;
 use sake_kernel32::child::{Shown, shell_launch, system_dirs};
 use sake_kernel32::folders::{Chars, read_text};
 use sake_kernel32::shellfile::{current, look, resolve_from};
-use sake_shell32_core::execute::{Program, Reach, Verb, command_line, program_of, shown, verb_of};
+use sake_shell32_core::execute::{Program, Reach, Verb, command_line, info, program_of, shown, verb_of};
 
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
 
 /// 実行ファイルを起こす関数。
 pub static APIS: [Api; 4] = [
-    api!(Shell32, "ShellExecuteA", shell_execute_a, loads Unmeasured),
-    api!(Shell32, "ShellExecuteW", shell_execute_w, loads Unmeasured),
-    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a, loads Unmeasured),
-    api!(Shell32, "ShellExecuteExW", shell_execute_ex_w, loads Unmeasured),
+    api!(Shell32, "ShellExecuteA", portable shell_execute_a, loads Unmeasured),
+    api!(Shell32, "ShellExecuteW", portable shell_execute_w, loads Unmeasured),
+    api!(Shell32, "ShellExecuteExA", portable shell_execute_ex_a, loads Unmeasured),
+    api!(Shell32, "ShellExecuteExW", portable shell_execute_ex_w, loads Unmeasured),
 ];
 
-/// SHELLEXECUTEINFOA・W の大きさ (cbSize の値)。
-const INFO_SIZE: u32 = 60;
-/// SHELLEXECUTEINFO の 4 バイトの欄の数。
-const FIELDS: usize = 15;
-/// 測った fMask。
-const MEASURED_MASK: u32 = 0x0080_0540;
 /// 引数の長さの上限 (コマンド行の 32767 文字に合わせる)。
 const MAX_PARAMETERS: usize = 32_767;
 
@@ -71,15 +63,6 @@ enum Outcome {
     Started(Reply),
     /// ファイルが無い。
     Missing,
-}
-
-/// 測った SHELLEXECUTEINFO の形か: cbSize 60、fMask 0x800540、lpIDList・lpClass・hkeyClass・dwHotKey・hIcon と hInstApp が 0
-/// (hwnd は起こせるかに関わらず、hProcess は出力なので見ない)。
-///
-/// # 契約
-/// - 後: 欄 0・1・8 から 13 が上の値なら真 @kani(shell_execute_shape)
-pub(crate) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
-    fields[0] == INFO_SIZE && fields[1] == MEASURED_MASK && fields[8] == 0 && fields[9] == 0 && fields[10] == 0 && fields[11] == 0 && fields[12] == 0 && fields[13] == 0
 }
 
 /// `ShellExecuteA(窓, 動詞, ファイル, 引数, ディレクトリ, 表示)`。
@@ -113,36 +96,30 @@ fn instance(ctx: &mut Ctx<'_, '_, Shell32>, asked: Asked) -> Result<Reply, End> 
 /// `ShellExecuteExA(SHELLEXECUTEINFOA)`。
 ///
 /// # 契約
-/// - 拒む: 読めない SHELLEXECUTEINFOA、測っていない形 ([`measured_shape`])、[`execute`] の拒むもの
+/// - 拒む: 読めない SHELLEXECUTEINFOA、測っていない形 ([`info::read`])、[`execute`] の拒むもの
 /// - 後: 起こせば hInstApp 0x2A と hProcess を書いて TRUE と最後のエラー 0 (runas は管理者に上げた子)。無ければ hInstApp 2 と
 ///   hProcess NULL を書いて FALSE と ERROR_FILE_NOT_FOUND (guest/shellrun.golden、guest/runas.golden) @test(sake::guests runas::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
-fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
+fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
     extended(ctx, info, Answer::Shell(info), Chars::Ansi)
 }
 
 /// `ShellExecuteExW`。`ShellExecuteExA` と同じで、文字列は UTF-16。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
-fn shell_execute_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
+fn shell_execute_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
     extended(ctx, info, Answer::ShellWide(info), Chars::Wide)
 }
 
 /// `ShellExecuteEx` の A 版と W 版の本体。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va, Answer, Chars) -> Result<Reply, End>)]
-fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: Va, answer: Answer, chars: Chars) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Answer, Chars) -> Result<Reply, End>)]
+fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, answer: Answer, chars: Chars) -> Result<Reply, End> {
     let api = answer.api();
-    let mut bytes = [0u8; 60];
-    abi::read_into(ctx.process(), ctx.env(), info, &mut bytes).or_unsupported(api, Shell32Case::UnreadableExecuteInfo)?;
-    let mut fields = [0u32; FIELDS];
-    let (words, _) = bytes.as_chunks::<4>();
-    for (field, &word) in fields.iter_mut().zip(words) {
-        *field = u32::from_le_bytes(word);
-    }
-    if !measured_shape(&fields) {
-        return Err(unsupported(api, Shell32Case::UnmeasuredExecute));
-    }
-    let [_, _, _, verb, file, parameters, directory, show, ..] = fields;
+    let word = info.width();
+    let mut bytes = vec![0u8; sake_num::host_len(info::size(word))];
+    abi::read_into(ctx.process(), ctx.env(), info.at(), &mut bytes).or_unsupported(api, Shell32Case::UnreadableExecuteInfo)?;
+    let fields = info::read(&bytes, word).ok_or(unsupported(api, Shell32Case::UnmeasuredExecute))?;
+    let info::Info { verb, file, parameters, directory, show } = fields;
     match execute(ctx, Asked { answer, chars, verb, file, parameters, directory, show }, true)? {
         Outcome::Started(reply) => Ok(reply),
         Outcome::Missing => {

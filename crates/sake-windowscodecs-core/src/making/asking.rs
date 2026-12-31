@@ -4,13 +4,13 @@ use sake_image::{Format, Palette, Rect, Size};
 use sake_winapi::invoke::{Argument, Returned};
 
 use super::{
-    ADD_REF, COPY_PALETTE, E_NOINTERFACE, GET_PIXEL_FORMAT, GET_RESOLUTION, GET_SIZE, IID_CONVERTING, Next, Part, QUERY_INTERFACE, State, Stepped,
+    ADD_REF, COPY_PALETTE, E_NOINTERFACE, GET_RESOLUTION, IID_CONVERTING, Next, Part, QUERY_INTERFACE, State, Stepped,
     Wanted, called, copying, done, failed, misplaced,
 };
 use crate::answering::foreign;
 use crate::buffer::aligned;
 use crate::cases::WindowscodecsCase;
-use crate::guestly::{format_in, size_in};
+use crate::guestly::{ask_format, ask_size, format_in, size_in};
 use crate::object::Object;
 use crate::rect::{Wish, cut};
 use crate::refusal::Refusal;
@@ -18,16 +18,6 @@ use crate::turned;
 
 use super::types::{Chosen, Copying, Start};
 use sake_winapi::step::{Halt, Step};
-
-/// GetPixelFormat を聞く。
-pub(super) fn formatted(state: &mut State<'_>, source: u32, next: Next) -> Stepped {
-    called(&mut state.guest, source, GET_PIXEL_FORMAT, vec![Argument::Block(vec![0; 16])], next)
-}
-
-/// GetSize を聞く。
-fn sized(state: &mut State<'_>, source: u32, next: Next) -> Stepped {
-    called(&mut state.guest, source, GET_SIZE, vec![Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])], next)
-}
 
 /// 変換の元のインターフェイスを尋ねる。源が WIC の物なら、尋ねた後の続きをそのまま行う。
 pub(super) fn converting(state: &mut State<'_>, start: Start) -> Stepped {
@@ -94,7 +84,7 @@ fn queried(state: &mut State<'_>, start: Start, returned: &Returned) -> Stepped 
     if matches!(start.part, Part::Whole(option) if option > 2) {
         return Err(Refusal::InvalidArgument.into());
     }
-    sized(state, start.source, Next::Size(start))
+    ask_size(&mut state.guest, start.source, Next::Size(start))
 }
 
 /// 二度目の形式を聞いた後。
@@ -162,15 +152,15 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
             }
             let chosen = Chosen { start, rect: chosen(start.part, size_in(returned)?)? };
             match start.part {
-                Part::Whole(_) | Part::Fill(_) => formatted(state, start.source, Next::Again(chosen)),
-                Part::Cut { .. } => sized(state, start.source, Next::Resized(chosen)),
+                Part::Whole(_) | Part::Fill(_) => ask_format(&mut state.guest, start.source, Next::Again(chosen)),
+                Part::Cut { .. } => ask_size(&mut state.guest, start.source, Next::Resized(chosen)),
             }
         }
         Next::Resized(chosen) => {
             if failed(returned.value) {
                 return Ok(done(returned.value));
             }
-            formatted(state, chosen.start.source, Next::Again(chosen))
+            ask_format(&mut state.guest, chosen.start.source, Next::Again(chosen))
         }
         Next::Again(chosen) => formatted_again(state, chosen, returned),
         Next::Resolution(chosen, format) => resolved(state, chosen, format, returned),

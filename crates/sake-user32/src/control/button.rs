@@ -11,6 +11,7 @@
 //! - フォーカスを失うボタンは、その場の描き直しの他に、更新の領域に入る (消去は求めない)。BM_SETSTYLE は様式を替え、lParam が 0 で
 //!   なければ消去と共に描き直しを求める (次の WM_PAINT が WM_ERASEBKGND を自分へ送る)。
 
+use sake_user32_core::control::calc::{Bit, low_word};
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -64,7 +65,7 @@ pub(crate) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<
     let Role::Control(Control { kind: Kind::PushButton { .. }, .. }) = user.roles.of(hwnd) else {
         return Err(state("既定にする押しボタンが無い"));
     };
-    let style = window.style & !BS_DEFPUSHBUTTON | if default { BS_DEFPUSHBUTTON } else { 0 };
+    let style = Bit { mask: BS_DEFPUSHBUTTON, on: default }.applied(window.style);
     if let Some(window) = user.windows.get_mut(hwnd) {
         window.style = style;
     }
@@ -102,7 +103,7 @@ fn act_steps(user: &User, hwnd: Hwnd, acts: Vec<Act>) -> Result<Vec<Step>, End> 
             Act::UncheckOthers => steps.extend(radio::others(user, parent, hwnd)?.into_iter().map(|other| Step::tell(other, Words { message: BM_SETCHECK, wparam: 0, lparam: 0 }))),
             Act::Release => steps.push(Step::Effect(Effect::Release(hwnd))),
             Act::CaptureChanged => steps.push(tell(WM_CAPTURECHANGED, 0)),
-            Act::Clicked => steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: hwnd.0 }))),
+            Act::Clicked => steps.push(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: low_word(id), lparam: hwnd.0 }))),
         }
     }
     Ok(steps)
@@ -190,7 +191,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
                 steps
             }
         }
-        BM_SETSTYLE => restyle(ctx.dll_mut(), hwnd, wparam & 0xFFFF, lparam != 0)?,
+        BM_SETSTYLE => restyle(ctx.dll_mut(), hwnd, low_word(wparam), lparam != 0)?,
         WM_SETFOCUS => {
             let mut steps = super::owner::repaint(ctx.dll(), hwnd, &kind, super::owner::FOCUS);
             if hold.is_none() && matches!(kind, Kind::CheckBox { mark: Mark::Dot, checked: false, .. }) {

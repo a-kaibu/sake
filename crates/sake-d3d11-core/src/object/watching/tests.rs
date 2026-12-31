@@ -1,17 +1,13 @@
 //! 知らせの登録と窓との関係の性質の試験。
 
 use proptest::prelude::*;
-use sake_ordered::BTreeMap;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 
 use super::super::testing::{OUT, THIS, memory, table, words};
 use super::*;
-
-fn state<'a>(objects: &'a mut Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) -> Watching<'a> {
-    Watching { objects, guest: Guest::sole(memory) }
-}
+use crate::object::testing::watching;
 
 fn a_factory() -> Objects<Kind> {
     table(Kind::Factory { first: true, watches: Watches::default() })
@@ -21,8 +17,8 @@ fn a_factory() -> Objects<Kind> {
 fn register(objects: &mut Objects<Kind>, event: u32) -> Option<u32> {
     let mut bytes = memory(0);
     let args = (ComObject(THIS), Handle(event), Va::new(OUT));
-    let Ok(Step::Ask(Notice::Named(_), next)) = RegisterStereoEvent::start(state(objects, &mut bytes), args) else { return None };
-    let Ok(Step::Ask(Notice::Raise(_), _)) = RegisterStereoEvent::resume(state(objects, &mut bytes), next, EVENT) else { return None };
+    let Ok(Step::Ask(Notice::Named(_), next)) = RegisterStereoEvent::start(watching(objects, &mut bytes), args) else { return None };
+    let Ok(Step::Ask(Notice::Raise(_), _)) = RegisterStereoEvent::resume(watching(objects, &mut bytes), next, EVENT) else { return None };
     words(&bytes).first().copied()
 }
 
@@ -34,8 +30,8 @@ proptest! {
         prop_assert_eq!(register(&mut objects, event), None);
         let mut bytes = memory(0);
         let args = (ComObject(THIS), Hwnd(event), Param(0x400), Va::new(OUT));
-        let Ok(Step::Ask(Notice::Window(_), next)) = RegisterOcclusionWindow::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
-        let gone = RegisterOcclusionWindow::resume(state(&mut objects, &mut bytes), next, 0);
+        let Ok(Step::Ask(Notice::Window(_), next)) = RegisterOcclusionWindow::start(watching(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
+        let gone = RegisterOcclusionWindow::resume(watching(&mut objects, &mut bytes), next, 0);
         prop_assert_eq!(gone, Ok(Step::Done(Answer::fail(WinError::INVALID_WINDOW_HANDLE, INVALID_CALL))));
     }
 
@@ -44,8 +40,8 @@ proptest! {
         let mut objects = a_factory();
         prop_assert_eq!(register(&mut objects, event), Some(1));
         let mut bytes = memory(0);
-        prop_assert!(unregister_stereo(state(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_ok());
-        prop_assert!(unregister_occlusion(state(&mut objects, &mut bytes), (ComObject(THIS), Param(9))).is_ok());
+        prop_assert!(unregister_stereo(watching(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_ok());
+        prop_assert!(unregister_occlusion(watching(&mut objects, &mut bytes), (ComObject(THIS), Param(9))).is_ok());
         prop_assert_eq!(register(&mut objects, event), Some(1));
     }
 
@@ -54,8 +50,8 @@ proptest! {
         let mut objects = a_factory();
         let mut bytes = memory(0);
         let args = (ComObject(THIS), Hwnd(1), Flags(flags));
-        let Ok(Step::Ask(_, next)) = MakeWindowAssociation::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
-        let step = MakeWindowAssociation::resume(state(&mut objects, &mut bytes), next, 1);
+        let Ok(Step::Ask(_, next)) = MakeWindowAssociation::start(watching(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("窓を尋ねない")) };
+        let step = MakeWindowAssociation::resume(watching(&mut objects, &mut bytes), next, 1);
         prop_assert_eq!(step, Ok(Step::Done(Answer::new(if flags < 8 { 0 } else { INVALID_CALL }))));
     }
 }
@@ -66,8 +62,8 @@ proptest! {
         let mut objects = table(crate::object::testing::a_device());
         let mut bytes = memory(0);
         let args = (ComObject(THIS), Handle(5));
-        let Ok(Step::Ask(Notice::Named(5), next)) = EnqueueSetEvent::start(state(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("ハンドルを尋ねない")) };
-        let step = EnqueueSetEvent::resume(state(&mut objects, &mut bytes), next, found);
+        let Ok(Step::Ask(Notice::Named(5), next)) = EnqueueSetEvent::start(watching(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("ハンドルを尋ねない")) };
+        let step = EnqueueSetEvent::resume(watching(&mut objects, &mut bytes), next, found);
         prop_assert_eq!(step.is_err(), found == OTHER);
         prop_assert_eq!(matches!(step, Ok(Step::Ask(Notice::Raise(5), _))), found == EVENT);
     }

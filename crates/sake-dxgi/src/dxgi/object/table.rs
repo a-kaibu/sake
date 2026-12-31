@@ -1,6 +1,5 @@
 //! オブジェクトの表の操作。
 use super::*;
-use sake::win::step::ended;
 
 impl Dxgi {
     /// 面 `this` のオブジェクトの番号。
@@ -16,11 +15,6 @@ impl Dxgi {
     /// [`Dxgi::object`] の書き換えられる形。
     pub(crate) fn object_mut(&mut self, id: Id) -> Result<&mut Object<Kind>, End> {
         self.objects.get_mut(id).ok_or(state("DXGI のオブジェクトが無い"))
-    }
-
-    /// `pick` の選ぶ、番号の一番小さいオブジェクト。
-    pub(crate) fn find(&self, pick: impl Fn(&Object<Kind>) -> bool) -> Option<Id> {
-        self.objects.find(pick)
     }
 
     /// 面 `this` の装置の番号と状態。
@@ -42,24 +36,6 @@ impl Dxgi {
             return Err(state("装置の番号の相手が装置でない"));
         };
         Ok(device)
-    }
-
-    /// 面 `this` のアダプタの番号と、列挙の番号。
-    pub(crate) fn adapter(&self, api: &'static str, this: u32) -> Result<(Id, usize), End> {
-        let id = self.id(api, this)?;
-        let Kind::Adapter { index } = self.object(id)?.kind else {
-            return Err(unsupported(api, DxgiCase::NotAdapter));
-        };
-        Ok((id, index))
-    }
-
-    /// オブジェクト `id` の QueryInterface の形。
-    ///
-    /// # 契約
-    /// - 拒む: オブジェクトが無ければ `End`
-    /// - 後: 装置の子は、装置が SINGLETHREADED でなければ multithread @test(sake::guests d3d10make::the_default_host_matches_windows)
-    pub(crate) fn shape(&self, id: Id) -> Result<Shape, End> {
-        sake_d3d11_core::object::shaping::shape(&self.objects, id).map_err(|halt| ended("IUnknown::QueryInterface", halt))
     }
 
     /// 装置が生きている間ずっと持つ、最初の相手 (直ちの文脈)。

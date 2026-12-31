@@ -6,6 +6,7 @@
 //! - 中央は、残りの幅の半分 (負でも小さい方へ丸める) だけ右から始める。長方形より広い行は左へはみ出し、文字は長方形の中だけに描く。
 //! - `&` の次の文字の下の、基線から 1 行空けた 1 行に、文字の進みの幅の下線を引く。
 
+use sake_user32_core::extents::lines_height;
 use super::super::User;
 use super::super::needs::{self, text_cell, text_letter};
 use super::{TEXT_LIMIT, label, refused, row};
@@ -120,6 +121,6 @@ pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, f
     let ops = picture(&lines, Area { left, top, right, bottom }, align, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or_else(letterless)?;
     needs::draw_look(ctx, Hgdi(dc), &ops)?;
     needs::text_measured(ctx)?;
-    let total = i32::try_from(lines.len()).ok().and_then(|count| height.checked_mul(count)).ok_or(unsupported(API, User32Case::DrawTextTooLong))?;
+    let total = lines_height(height, lines.len()).ok_or(unsupported(API, User32Case::DrawTextTooLong))?;
     Ok(Reply::Return(total.cast_unsigned()))
 }
