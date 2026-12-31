@@ -21,7 +21,7 @@ const HIDDEN: u32 = 2;
 const SYSTEM: u32 = 4;
 
 /// 測った最後のエラーの番号の WinError。
-pub(super) const fn win_error(number: u32) -> WinError {
+pub(in crate::shell32) const fn win_error(number: u32) -> WinError {
     match number {
         1008 => WinError::NO_TOKEN,
         234 => WinError::MORE_DATA,
@@ -80,7 +80,7 @@ fn on_desktop(ctx: &Ctx<'_, '_, Shell32>, parts: &[Vec<u16>]) -> bool {
 
 /// 下の名前の列の項目。デスクトップのフォルダーとその中は測っていないので止める。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[Vec<u16>]) -> Result<Result<Item, (u32, WinError)>, End>)]
-pub(super) fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<Result<Item, (u32, WinError)>, End> {
+pub(in crate::shell32) fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<Result<Item, (u32, WinError)>, End> {
     if on_desktop(ctx, parts) {
         return Err(unsupported(api, Shell32Case::UnmeasuredItemName));
     }
@@ -89,7 +89,7 @@ pub(super) fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &
 
 /// ドライブの無い名前がデスクトップに無いことを確かめる (在れば測っていない)。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[Vec<u16>]) -> Result<(), End>)]
-pub(super) fn absent_from_desktop(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<(), End> {
+pub(in crate::shell32) fn absent_from_desktop(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<(), End> {
     let mut all: Vec<Vec<u16>> = desktop(ctx).split('\\').skip(1).map(|part| part.encode_utf16().collect()).collect();
     all.extend(parts.iter().cloned());
     match walk(ctx, &all)? {
@@ -100,7 +100,7 @@ pub(super) fn absent_from_desktop(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static 
 
 /// 項目がファイルかフォルダーなら、その事実。作った後に消えていれば止める。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[Vec<u16>]) -> Result<Facts, End>)]
-pub(super) fn facts(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<Facts, End> {
+pub(in crate::shell32) fn facts(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, parts: &[Vec<u16>]) -> Result<Facts, End> {
     let Ok(Found { path, kind, .. }) = walk(ctx, parts)? else {
         return Err(unsupported(api, Shell32Case::ItemGone));
     };
