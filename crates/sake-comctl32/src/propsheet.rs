@@ -7,7 +7,6 @@ use sake::win::api::{Api, Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_comctl32_core::outside::Library;
 use sake_comctl32_core::sheet::dialog::{PropertySheet, Request, Sheets, Target, Told};
 use sake_save::Save;
 use sake_winapi::guest::Guest;
@@ -45,12 +44,7 @@ impl Carry<Comctl32> for Request {
                 give_back(ctx, free)?;
                 return match target {
                     Target::Export(export) => {
-                        let dll = match export.library() {
-                            Library::User32 => Dll::User32,
-                            Library::Gdi32 => Dll::Gdi32,
-                            Library::Uxtheme => Dll::Uxtheme,
-                            Library::Sakeuser32 => Dll::Sakeuser32,
-                        };
+                        let dll = needs::dll_of(export.library());
                         needs::call(ctx, (dll, export.name()), args, keep)
                     }
                     Target::Guest(target) => Ok(needs::call_guest(target, args, keep)),

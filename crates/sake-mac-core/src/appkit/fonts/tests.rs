@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Channel, Face, Points, Srgb, Trait};
+use super::{Channel, Face, Family, Points, Srgb, Trait};
 
 fn face() -> impl Strategy<Value = Face> {
     prop::sample::select(Face::ALL.to_vec())
@@ -16,15 +16,18 @@ proptest! {
         prop_assert_eq!(found, (!face.name().starts_with(".SFNS")).then_some(face));
         let family: Vec<u16> = face.family_name().encode_utf16().collect();
         if let Some(named) = Face::named(&family) {
-            prop_assert_eq!(named.family, face.family);
+            prop_assert_eq!(named.family_name(), face.family_name());
             prop_assert!(!named.bold && !named.italic);
         }
     }
 
     #[test]
     fn a_trait_is_added_once(face in face(), added in prop::sample::select(vec![Trait::Italic, Trait::Bold])) {
-        let with = face.with(added);
-        prop_assert_eq!(with.with(added), with);
+        let Some(with) = face.with(added) else {
+            prop_assert_eq!(face.family, Family::HelveticaLight);
+            return Ok(());
+        };
+        prop_assert_eq!(with.with(added), Some(with));
         prop_assert_eq!(with.family_name(), face.family_name());
         prop_assert_eq!(with.family, face.family);
         let mask = match added {
