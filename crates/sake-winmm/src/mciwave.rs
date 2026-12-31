@@ -13,7 +13,6 @@ pub(super) use self::loading::{open, settled, resumed, open_empty, drop_deck};
 mod waits;
 use self::waits::{Waited, finish_waits, wait};
 pub(super) use self::waits::{woken, wait_for_end};
-mod deck;
 
 use sake_winmm_core::layout::mci_stream;
 use sake_save::Save;
@@ -31,7 +30,7 @@ use sake::win::{Env, state};
 
 use sake_winmm_core::wave::play::Travel;
 use sake_winmm_core::unit::Unit;
-use self::deck::{Deck, Media};
+use sake_winmm_core::wave::deck::{Deck, Media};
 use super::Winmm;
 use super::mcistring::Talk;
 use super::mcimovie::{MM_MCINOTIFY, Notice};

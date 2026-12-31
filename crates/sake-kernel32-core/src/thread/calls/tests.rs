@@ -17,19 +17,21 @@ use crate::thread::records::Records;
 use crate::thread::settings::Habits;
 
 const PID: u32 = 4;
-const CALLER: u32 = 8;
+pub(super) const CALLER: u32 = 8;
 
-struct State {
+pub(super) struct State {
     records: Records<ThreadId, ObjectId>,
-    handles: Vec<Object>,
+    pub(super) handles: Vec<Object>,
     inherited: Option<bool>,
+    pub(super) suspended: u32,
+    pub(super) ready: usize,
 }
 
-fn state() -> State {
+pub(super) fn state() -> State {
     let mut records = Records::new(CALLER);
     let id = records.mint();
     records.open(id, ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(1)), ObjectId::saved(2, NonZeroU32::MIN, InstanceId::new(1)), Habits::START, 1);
-    State { records, handles: Vec::new(), inherited: None }
+    State { records, handles: Vec::new(), inherited: None, suspended: 0, ready: 0 }
 }
 
 impl Roster for State {

@@ -163,6 +163,15 @@ static void fill(TBBUTTON_ *buttons, const unsigned short *first, const unsigned
 }
 
 /* 7-Zip File Manager の順で作る。`image` はボタンの画像の大きさ (0 なら画像の並びを渡さない)。 */
+/* 7-Zip File Manager はボタンを無効にする (TB_ENABLEBUTTON)。 */
+static void enabled(HWND bar, const char *name, int command, int on) {
+    put(name);
+    put_value(" enable", (DWORD)SendMessageW(bar, 0x401u, (WPARAM)command, (LPARAM)on));
+    put_value(" enabled", (DWORD)SendMessageW(bar, 0x409u, (WPARAM)command, 0));
+    put_value(" state", (DWORD)SendMessageW(bar, 0x412u, (WPARAM)command, 0));
+    put("\r\n");
+}
+
 static void scenario(const char *name, DWORD style, int image, const unsigned short *first, const unsigned short *second) {
     TBBUTTON_ buttons[4];
     HWND bar;
@@ -188,6 +197,11 @@ static void scenario(const char *name, DWORD style, int image, const unsigned sh
     put_value("autosize", (DWORD)SendMessageW(bar, TB_AUTOSIZE, 0, 0));
     put("\r\n");
     report("autosized", bar);
+    enabled(bar, "off", 100, 0);
+    enabled(bar, "off.again", 100, 0);
+    enabled(bar, "on", 100, 1);
+    enabled(bar, "off.sep", 102, 0);
+    enabled(bar, "none", 999, 0);
     logging = 0;
     DestroyWindow(bar);
 }

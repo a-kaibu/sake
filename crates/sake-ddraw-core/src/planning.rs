@@ -4,27 +4,30 @@
 //! guest/ddmips.golden・guest/dddepth.golden と、決まった乱数の組の guest/ddmany.golden) で確かめる。実機は一つの記述に
 //! いくつも誤りがあるときに返すエラーが決まっているので、検査の順も規則のうちである。
 
+pub mod formats;
 mod zplane;
-use zplane::depth;
-
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
-use sake_ddraw_core::creation::{
-    Kept, cube_faces,
-    DDPF_STENCILBUFFER, DDPF_YUV_ON_RGB, DDPF_ZBUFFER, DDSCAPS_3DDEVICE, DDSCAPS_FLIP, DDSCAPS_MIPMAP, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_PRIMARYSURFACE, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE,
-    DDSCAPS_VIDEOMEMORY, DDSCAPS_VISIBLE, DDSCAPS_ZBUFFER, DDSCAPS_EXECUTEBUFFER, DDSCAPS2_HINTANTIALIASING, DDSCAPS2_MANAGED, DDSD_CKSRCBLT, DDSD_OTHER_KEYS, DDSD_PIXELFORMAT, DDSD_TEXTURESTAGE,
-    DDSD_ZBUFFERBITDEPTH, Given, Refusal, Request, root_caps2, root_kind, video_caps,
-};
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::surface::plane::{Cell, Format};
+use sake_raster::geom::Size;
+use sake_raster::surface::plane::{Cell, Format, Plane};
+use sake_winapi::step::Halt;
 
-use super::api::{DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, E_NOTIMPL, E_OUTOFMEMORY};
-use sake_ddraw_core::surface::Traits;
-use super::desc::{Caps2, FORMAT_LEN, PixelFormat, SurfaceDesc};
-use super::faces::DrawVersion;
-use super::formats::{DDPF_FOURCC, DDPF_RGB, DISPLAY, Known, VIDEO_ALIGN, known};
-use super::query::DescForm;
+use crate::cases::DdrawCase;
+use crate::codes::{DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, E_NOTIMPL, E_OUTOFMEMORY};
+use crate::creation::{
+    DDPF_YUV_ON_RGB, DDPF_ZBUFFER, DDSCAPS_3DDEVICE, DDSCAPS_EXECUTEBUFFER, DDSCAPS_FLIP, DDSCAPS_MIPMAP, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_PRIMARYSURFACE, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY,
+    DDSCAPS_VISIBLE, DDSCAPS_ZBUFFER, DDSCAPS2_HINTANTIALIASING, DDSCAPS2_MANAGED, DDSD_CKSRCBLT, DDSD_OTHER_KEYS, DDSD_PIXELFORMAT, DDSD_TEXTURESTAGE, Given, Kept, Refusal, Request, cube_faces, root_caps2, root_kind, video_caps,
+};
+use crate::device7::broken;
+use crate::faces::{DescForm, DrawVersion};
+use crate::surface::Traits;
+use crate::wire::{Caps2, FORMAT_LEN, PixelFormat, SurfaceDesc};
+use formats::{DDPF_FOURCC, DDPF_RGB, DISPLAY, Known, VIDEO_ALIGN, known};
+use zplane::depth;
 
 const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0250;
 const DDERR_OUTOFVIDEOMEMORY: u32 = 0x8876_017c;
@@ -34,18 +37,20 @@ const LARGEST_TEXTURE: u32 = 16384;
 
 /// 画素を持つ面の大きさと並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Pixels {
-    pub(super) width: u32,
-    pub(super) height: u32,
+pub struct Pixels {
+    /// 幅。
+    pub width: u32,
+    /// 高さ。
+    pub height: u32,
     /// 画素のメモリに置く形式。
-    pub(super) format: Format,
+    pub format: Format,
     /// 行の幅の単位。
-    pub(super) align: u32,
+    pub align: u32,
 }
 
 /// 作る面の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Body {
+pub enum Body {
     /// 画面の大きさの主面。
     Screen,
     /// 大きさと形式を決めた面。
@@ -56,7 +61,7 @@ pub(crate) enum Body {
 
 /// 一回の CreateSurface で作る面の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Group {
+pub enum Group {
     /// 一つの面。
     One,
     /// Flip の連鎖の、裏の面の数。
@@ -72,26 +77,29 @@ pub(crate) enum Group {
 
 /// 作る面。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Plan {
-    pub(super) body: Body,
-    pub(super) group: Group,
+pub struct Plan {
+    /// 中身。
+    pub body: Body,
+    /// 面の並び。
+    pub group: Group,
     /// 根の面の性質。
-    pub(super) caps: Caps2,
+    pub caps: Caps2,
     /// 記述が返す画素の形式。
-    pub(super) described: PixelFormat,
+    pub described: PixelFormat,
     /// 根の面のミップマップの段の数 (DDSCAPS_MIPMAP の面だけ)。
-    pub(super) mipmaps: Option<u32>,
+    pub mipmaps: Option<u32>,
     /// 転送元の色のキー。
-    pub(super) key: Option<u32>,
+    pub key: Option<u32>,
     /// テクスチャの段 (DDSD_TEXTURESTAGE)。
-    pub(super) stage: Option<u32>,
+    pub stage: Option<u32>,
     /// 記述にそのまま残る旗。
-    pub(super) kept: u32,
+    pub kept: u32,
 }
 
 impl Plan {
     /// 面が持つ性質。
-    pub(super) const fn traits(&self) -> Traits {
+    #[must_use]
+    pub const fn traits(&self) -> Traits {
         let Plan { body: _, group: _, caps, described, mipmaps, key, stage, kept } = *self;
         Traits { caps, described, mipmaps, key, stage, kept }
     }
@@ -169,7 +177,7 @@ struct Offer {
 /// # 契約
 /// - 拒む: 実機の作らない記述なら、実機と同じ順で見つけたエラー @test(sake::guests ddcreate::the_default_host_matches_windows) @test(sake::guests ddformat::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
 /// - 後: 作る面。大きさは 1 から 65535、裏の面と段の数は 1 以上、場所の旗はシステムメモリか、ビデオメモリと装置の側かの一つ @kani(ddraw_surface_plans_are_consistent)
-pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) -> Result<Plan, u32> {
+pub fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) -> Result<Plan, u32> {
     let asked = request(version, desc);
     asked.check().map_err(Refusal::code)?;
     // 実機: 旗は、同じ場所を指す画素の形式の大きさの欄が 0 でないときだけ残る (guest/ddfvf.golden)。
@@ -252,5 +260,33 @@ fn place(asked_for: &Request, offer: &Offer) -> Result<Option<u32>, u32> {
         None if named && !system => Err(E_NOTIMPL),
         Some(_) | None if offer.system => Ok(None),
         Some(_) | None => Err(DDERR_INVALIDPIXELFORMAT),
+    }
+}
+
+/// 画面の並び (実機: 1024×768 なら行の幅 4096)。
+///
+/// # Errors
+///
+/// 画面の大きさが面にできなければ内部の不変条件の違反。
+pub fn screen(Size { width, height }: Size<i32>) -> Result<Plane, Halt> {
+    let width = u32::try_from(width).map_err(|_| broken("画面の幅"))?;
+    let height = u32::try_from(height).map_err(|_| broken("画面の高さ"))?;
+    Plane::surface(Size { width, height }, Format::Rgb32).ok_or(broken("画面の大きさ"))
+}
+
+/// 画面の大きさが `size` のときの、根の面の画素の並び。
+///
+/// # Errors
+///
+/// 画面の大きさが面にできなければ内部の不変条件の違反、全体のバイト数が 32 ビットに収まらない面は扱わない使い方。
+///
+/// # 契約
+/// - 後: 主面なら画面の並び、実行バッファなら一行のバイト列、ほかは計画の大きさ・形式・行の幅の単位の並び @test(sake::guests ddmany::the_default_host_matches_windows)
+pub fn root_plane(size: Size<i32>, plan: &Plan) -> Result<Plane, Halt> {
+    let large = || Halt::Refused(DdrawCase::SurfaceTooLarge.into());
+    match plan.body {
+        Body::Screen => screen(size),
+        Body::Commands(bytes) => Plane::aligned(Size { width: bytes, height: 1 }, Format::Raw(Cell::Bits8), 4).ok_or_else(large),
+        Body::Pixels(Pixels { width, height, format, align }) => Plane::aligned(Size { width, height }, format, align).ok_or_else(large),
     }
 }

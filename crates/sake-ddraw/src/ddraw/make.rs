@@ -5,14 +5,14 @@ use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{CO_E_NOTINITIALIZED, not_initialized, DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
-use sake_raster::surface::plane::{Cell, Format, Plane};
+use sake_raster::surface::plane::Plane;
 use sake_ddraw_core::creation::{DDSCAPS2_MIPMAPSUBLEVEL, Level, Link, Member, faces_below, first_face};
 
-use super::create::{Body, Group, Pixels, Plan, plan};
+use sake_ddraw_core::planning::{Body, Group, Pixels, Plan, plan, root_plane};
+use sake::win::step::ended;
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
 use super::faces::{Direct3dVersion, Maker, SurfaceVersion};
 use super::refs::{d3d_face, draw_version, new_object, owned_by, retain};
-use super::surface::screen;
 use super::{Backing, Chain, DDSCAPS_TEXTURE, Kind, Owner, Surface};
 use sake::end::End;
 use sake::guest::{PageLen, host_len};
@@ -87,7 +87,7 @@ fn replaceable(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, primary: Option<u32>) ->
 fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End> {
     let plane = match plan.body {
         Body::Screen => super::screen::screen_plane(ctx, API, this)?,
-        Body::Commands(_) | Body::Pixels(_) => root_plane(super::needs::screen_size(ctx), plan)?,
+        Body::Commands(_) | Body::Pixels(_) => root_plane(screen_of(super::needs::screen_size(ctx)), plan).map_err(|halt| ended(API, halt))?,
     };
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let root = match plan.group {
@@ -113,18 +113,6 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
     Ok(root)
 }
 
-/// 画面の大きさが `size` のときの、根の面の画素の並び。
-///
-/// # 契約
-/// - 拒む: 画面の大きさが面にできなければ `End` (内部の不変条件の違反)。全体のバイト数が 32 ビットに収まらない面は `End`
-/// - 後: 主面なら画面の並び、実行バッファなら一行のバイト列、ほかは計画の大きさ・形式・行の幅の単位の並び @test(sake::guests ddmany::the_default_host_matches_windows)
-pub(super) fn root_plane(size: (i32, i32), plan: &Plan) -> Result<Plane, End> {
-    match plan.body {
-        Body::Screen => screen(size),
-        Body::Commands(bytes) => Plane::aligned(Size { width: bytes, height: 1 }, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
-        Body::Pixels(Pixels { width, height, format, align }) => Plane::aligned(Size { width, height }, format, align).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
-    }
-}
 
 /// 並び `plane` の画素のメモリを確保する。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Plane) -> Result<Backing, End>)]
@@ -296,4 +284,9 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let pixels = backing(ctx, plane)?;
     let surface = Surface::new(Owner::borrowed(this), plan.traits(), plane, Some(pixels), version);
     insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
+}
+
+/// 画面の幅と高さ。
+const fn screen_of((width, height): (i32, i32)) -> Size<i32> {
+    Size { width, height }
 }

@@ -143,6 +143,10 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 無効のボタンは、画像の透けない画素のうち白 (0xFFFFFF) でないもの (0xFEFEFE や 0xF0F0F0 は含む) と文字を影の色にする。版 5.82 は右下へ 1 ずらした明るい色を先に敷く。無効の文字は白黒の画素で描く。
 - ImageList_AddMasked は、渡したビットマップのマスクの色の画素を黒にする (同じビットマップをもう一度足すと黒い地が残る)。
 
+## ToolbarWindow32 のボタンの有効・無効 (guest/toolbar.golden・toolbar6.golden)
+
+- TB_ENABLEBUTTON はボタンがあれば TRUE (状態が替わらなくても)、無ければ FALSE。TB_GETSTATE は fsState、TB_ISBUTTONENABLED は有効の旗 (4) だけ。無い番号はどちらも -1。
+
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。

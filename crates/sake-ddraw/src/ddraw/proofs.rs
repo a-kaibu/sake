@@ -1,17 +1,8 @@
 //! DirectDraw の色のキー・転送の縮尺と重なり・Lock の矩形・色表・画素の形式の検査と、モードの列挙の旗の性質。呼び出しとメモリ転送の全体は確かめない。
 
-use super::faces::{DrawVersion, SurfaceVersion};
+use super::faces::{SurfaceVersion};
 use sake_raster::surface::plane::Rect;
 
-/// 任意の DirectDraw の版。
-pub(super) fn any_draw() -> DrawVersion {
-    match kani::any::<u8>() {
-        0 => DrawVersion::First,
-        1 => DrawVersion::Second,
-        2 => DrawVersion::Fourth,
-        _other => DrawVersion::Seventh,
-    }
-}
 
 /// 任意の面の版。
 pub(super) fn any_surface() -> SurfaceVersion {
