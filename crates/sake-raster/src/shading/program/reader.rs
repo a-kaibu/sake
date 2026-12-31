@@ -72,6 +72,16 @@ struct Reader {
     code: Recipe,
     /// 閉じていない条件と繰り返しの命令の番号。
     open: Vec<usize>,
+    /// 読んでいる命令の、テクセルの番地に足すずれ。
+    offsets: [i32; 3],
+}
+
+/// `word` の `at` 番目のビットからの、2 の補数の 4 ビット。
+///
+/// # 契約
+/// - 後: -8 から 7 @test(sake::guests d3d11fetch::the_default_host_matches_windows)
+const fn signed(word: u32, at: u32) -> i32 {
+    word.unbounded_shr(at).cast_signed().wrapping_shl(28).wrapping_shr(28)
 }
 
 /// 命令の区画の語 `words` を読む。
@@ -93,7 +103,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, declared: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(),
         depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
-    let mut reader = Reader { code, open: Vec::new() };
+    let mut reader = Reader { code, open: Vec::new(), offsets: [0; 3] };
     while let Some(token) = rest.next() {
         // シェーダーの持つ定数の並びだけは、長さが次の語に在る。
         if token & 0x7FF == 53 {
@@ -108,10 +118,15 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         }
         let mut body = bits(token, 24, 7).checked_sub(1).and_then(|count| rest.take(count))?;
         let mut more = token >> 31 != 0;
+        reader.offsets = [0; 3];
         while more {
             let extra = body.next()?;
-            // 標本のずれは 0 だけ。計算の段の読む命令の、資源の次元と要素の型の語は読み飛ばす。
+            // 標本のずれは 0 だけ (テクセルを読む命令は足す)。計算の段の読む命令の、資源の次元と要素の型の語は読み飛ばす。
             let known = match extra & 0x3F {
+                1 if token & 0x7FF == 45 => {
+                    reader.offsets = [9, 13, 17].map(|at| signed(extra, at));
+                    true
+                }
                 1 => extra & 0x001F_FFFF == 1,
                 2 | 3 => stage == Stage::Compute,
                 _ => false,
@@ -131,7 +146,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             }
         }
     }
-    let Reader { code, open } = reader;
+    let Reader { code, open, .. } = reader;
     // 計算の段は、1 から 1024 個の糸の数を宣言する。
     let grouped = stage != Stage::Compute || code.group.iter().try_fold(1u32, |threads, size| threads.checked_mul(*size)).is_some_and(|threads| (1..=1024).contains(&threads));
     (open.is_empty() && grouped && code.steps.last() == Some(&Step::Return)).then_some(code)

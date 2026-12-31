@@ -198,9 +198,6 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     let vertex = code(dxgi, api, pipeline, Stage::Vertex)?;
     // 深さだけの描画は、画素シェーダーが無くてもよい。
     let pixel = if colored.colors.is_empty() && pipeline.at(Slot::Shader(Stage::Pixel)).is_none() { Rc::new(Recipe::nothing(sake_raster::shading::program::Stage::Pixel)) } else { code(dxgi, api, pipeline, Stage::Pixel)? };
-    if !vertex.views().is_empty() {
-        return Err(unsupported(api, D3d11Case::DrawTexture));
-    }
     // 描く先は色の中身の順、在れば深さ。
     let ids: Vec<Id> = colored.planes.iter().copied().chain(deep.map(|(id, _, _)| id)).collect();
     // 描画が覆えるのは一つの面だけの資源。
@@ -212,7 +209,8 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     }
     let numbering = Numbering { vertex: Numbered { first: indices.1, uncounted: order.uncounted() }.base(), instance: instance.number };
     let (elements, streams, indices) = vertices(ctx, api, context, &vertex, indices, instance)?;
-    let (mut textures, samplers) = sheets(ctx, api, context, &pixel)?;
+    let (mut textures, samplers) = sheets(ctx, api, context, (Stage::Pixel, &pixel))?;
+    let (vertex_textures, vertex_samplers) = sheets(ctx, api, context, (Stage::Vertex, &vertex))?;
     // 標本を写すだけのシェーダーで 8 ビットの描く先へ混ぜずに書くと、端数を切り捨てる (guest/d3d11filterfine.golden)。
     let truncates = pixel.passes_through() && colored.truncating();
     for (_, texture) in &mut textures {
@@ -221,7 +219,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     let action = paint::Draw {
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
-        textures, samplers, elements, streams, indices, view, bounds, numbering,
+        textures, samplers, vertex_textures, vertex_samplers, elements, streams, indices, view, bounds, numbering,
         cull: faces.cull, counter: faces.counter, clips: faces.clips,
         colors: colored.colors,
         deep: deep.map(|(_, surface, _)| (surface, test)),
