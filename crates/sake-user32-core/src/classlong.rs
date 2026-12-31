@@ -11,6 +11,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod set;
 #[cfg(test)]
 mod tests;
 

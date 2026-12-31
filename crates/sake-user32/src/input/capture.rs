@@ -8,64 +8,54 @@
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
 use crate::seq::Words;
-use sake_user32_core::capture::{View, get_capture};
+use sake_user32_core::capture::{Capturing, Recaptured, ReleaseCapture, SetCapture, View, get_capture};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use core::fmt::Debug;
 use sake_num::{Absent, OrAbsent};
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::args::Hwnd;
 use sake::win::env::Env;
 use crate::seq::{self, Done, Hold, Send, Step};
 use sake::end::End;
-use sake::win::api::{Api, TRUE, unsupported};
-use sake::win::Reply;
+use sake::win::api::Api;
+use sake::win::state;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "SetCapture", portable set_capture),
-    row!(User32, "ReleaseCapture", portable release_capture),
+    row!(User32, "SetCapture", step(capturing) SetCapture),
+    row!(User32, "ReleaseCapture", step(capturing) ReleaseCapture),
     row!(User32, "GetCapture", pure(captured) get_capture),
 ];
 
 /// WM_CAPTURECHANGED。
 const WM_CAPTURECHANGED: u32 = 0x0215;
 
-/// 捕まえを `next` に替え、カーソルの位置の WM_MOUSEMOVE を積み、捕まえていたウィンドウがあれば WM_CAPTURECHANGED を
-/// 送ってから `value` を返す。
-///
-/// # 契約
-/// - 拒む: 手順を積めなければ `End`
-/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`crate::input::late::later`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(sake::translated guest::capture::the_translated_run_matches_windows)
-/// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
-#[flux_rs::spec(fn(&mut Ctx<User>, Option<Hwnd>, u32) -> Result<Reply, End>)]
-fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    let previous = std::mem::replace(&mut ctx.dll_mut().desktop.capture, next);
-    let (user, _, env) = ctx.parts();
-    crate::input::late::later(user, env)?;
-    match previous {
-        Some(lost) => {
-            let send = Send::values(lost, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0) });
-            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(value))
+fn capturing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Capturing<'a> {
+    let thread = ctx.thread();
+    let User { windows, desktop, .. } = ctx.dll_mut();
+    Capturing { windows, capture: &mut desktop.capture, thread }
+}
+
+impl Carry<User> for Recaptured {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let at = ctx.at();
+        let (user, _, env) = ctx.parts();
+        crate::input::late::later(user, env)?;
+        match self.lost {
+            Some(lost) => {
+                let lparam = self.next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
+                let send = Send::values(lost, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam });
+                seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(self.value)).map(Carried::Later)
+            }
+            None => Ok(Carried::Now((), keep)),
         }
-        None => Ok(Reply::Return(value)),
     }
-}
 
-/// マウスをウィンドウに捕まえ、前に捕まえていたウィンドウ (無ければ NULL) を返す。前のウィンドウがあれば (同じウィンドウでも)、それに WM_CAPTURECHANGED を送る。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if ctx.dll().window(hwnd.0).is_none_or(|window| window.thread != at.thread) {
-        return Err(unsupported("SetCapture", User32Case::MissingOrForeignOrNullWindow));
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("捕まえの知らせは手順で戻る"))
     }
-    let previous = ctx.dll().desktop.capture.map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
-    change(ctx, Some(hwnd), previous)
-}
-
-/// 捕まえを外して TRUE。捕まえていたウィンドウには WM_CAPTURECHANGED (0、NULL) を送る。捕まえていなければ何もせず TRUE。
-fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    change(ctx, None, TRUE)
 }
 
 fn captured(ctx: &Ctx<'_, '_, User>) -> View {
