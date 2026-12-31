@@ -113,6 +113,13 @@ impl WindowSurfaces {
         self.screen = screen;
     }
 
+    /// ウィンドウ `hwnd` の面の親を `parent` にする (SetParent)。面の無いウィンドウは何もしない。
+    pub fn adopt(&mut self, hwnd: Hwnd, parent: Hwnd) {
+        if let Some(surface) = self.windows.get_mut(&hwnd) {
+            surface.parent = Some(parent);
+        }
+    }
+
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
         self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, written: Vec::new(), lender: None });

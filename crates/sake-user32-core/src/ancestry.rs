@@ -21,7 +21,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-use crate::restyle::WS_POPUP;
+use crate::restyle::{WS_CHILD, WS_POPUP};
 use crate::stray::{Strays, missing};
 use crate::window::{DESKTOP, Family};
 use crate::windows::Windows;
@@ -79,12 +79,18 @@ pub const fn listed(family: Family) -> bool {
 /// GetParent の答え: 様式 `style` のウィンドウの親か持ち主。
 ///
 /// # 契約
-/// - 後: 子は親の番号。持ち主のあるウィンドウは、WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
+/// - 後: 子は親の番号。持ち主のあるウィンドウは、SetWindowLong で WS_CHILD にしたものはデスクトップ (guest/restylechild.golden の restyled)、他の WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests restylechild::the_default_host_matches_windows) @kani(user_family_get_parent)
 #[must_use]
 pub const fn parent_answer(family: Family, style: u32) -> u32 {
     match family {
         Family::Owned { owner } => {
-            if style & WS_POPUP == 0 { 0 } else { owner.0 }
+            if style & WS_CHILD != 0 {
+                DESKTOP
+            } else if style & WS_POPUP == 0 {
+                0
+            } else {
+                owner.0
+            }
         }
         Family::Child { .. } | Family::Top => parent_word(family),
     }

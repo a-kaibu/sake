@@ -4,7 +4,7 @@
 use sake_user32_core::longs::Reach;
 use sake_user32_core::tab::TabStyles;
 use crate::inherited::Inherited;
-use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
+use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, Tie, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use super::offscreen;
@@ -35,18 +35,26 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
     let kept = kept_style(value, old & WS_CHILD != 0);
     // 隠れた親の中のタブは、後から TCS_BUTTONS を足せる。最後のエラーは ERROR_INVALID_HANDLE (guest/tabown.golden の restyled)。
     let buttoned = TabStyles { old, new: kept }.becomes_buttons() && hidden_tab(ctx.dll(), hwnd, window);
+    let mut shows = false;
     let change = if buttoned {
         Effect::Style { hwnd, value: kept }
     } else if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().bars.has(hwnd), ctx.dll().caption_icons.of(hwnd), kept) {
         Effect::Reveal(hwnd)
     } else {
-        match style_rewrite(Change { old, new: kept }, Standing { visible: window.visible(), menu: ctx.dll().bars.has(hwnd), children: !window.children.is_empty() }).ok_or(unsupported(api, User32Case::ChangeStyle))? {
+        let standing = Standing { visible: window.visible(), menu: ctx.dll().bars.has(hwnd), children: !window.children.is_empty(), tie: tie(ctx.dll(), window) };
+        match style_rewrite(Change { old, new: kept }, standing).ok_or(unsupported(api, User32Case::ChangeStyle))? {
             StyleRewrite::Bits => Effect::Style { hwnd, value: kept },
             StyleRewrite::Hide => Effect::HideByStyle(hwnd),
+            StyleRewrite::Show => {
+                shows = true;
+                Effect::Style { hwnd, value: kept }
+            }
         }
     };
     let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
-    let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(change), send(WM_STYLECHANGED, kept)];
+    let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(change)];
+    steps.extend(shows.then_some(Step::Effect(Effect::ShowChild(hwnd))));
+    steps.push(send(WM_STYLECHANGED, kept));
     if frame::captioned(old) && !frame::captioned(kept) {
         steps.push(Step::Succeed);
         create::post_rendering(ctx, at.thread, hwnd, false)?;
@@ -57,6 +65,18 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
         Reach::LongPtr => Done::LongPtr(old),
     };
     seq::run(ctx, at.thread, steps, done)
+}
+
+/// 様式を書き換えるウィンドウの家族の位置。
+///
+/// # 契約
+/// - 後: 持ち主のある最上位、隠れた親の中の子、他 @test(sake::guests restylechild::the_default_host_matches_windows)
+fn tie(user: &User, window: &Window) -> Tie {
+    match window.family {
+        crate::Family::Owned { .. } => Tie::Owned,
+        crate::Family::Child { parent, .. } if !user.windows.shown(parent) => Tie::UnseenChild,
+        crate::Family::Child { .. } | crate::Family::Top => Tie::Other,
+    }
 }
 
 /// 隠れた親の中の SysTabControl32 の子か。
