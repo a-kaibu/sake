@@ -128,8 +128,8 @@ impl Radial {
     /// - 後: 引ける筆なら、中心の色から囲む色への `ceil(2 × 対角線)` 段の色 @proptest(sake_gdiplus_rules::paint::radial::tests::the_center_takes_its_color_and_outside_stays_clear)
     #[must_use]
     pub fn new(brush: &PathGradient) -> Option<Radial> {
-        let [around, rest @ ..] = brush.surround.as_slice() else { return None };
-        let plain = rest.iter().all(|color| color == around)
+        let around = brush.surround.first()?;
+        let plain = brush.surround.iter().all(|color| color == around)
             && brush.matrix.is_identity()
             && brush.blend == Blend::One(Real::ONE)
             && brush.gamma == 0
