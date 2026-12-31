@@ -15182,6 +15182,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6guard"
+about = "Direct3D 5・6 の番号や順の外れた状態の呼び方のゲスト (`guest/d3d6guard.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6odd"
 about = "Direct3D 5・6 の変わった使い方"
 golden = true
