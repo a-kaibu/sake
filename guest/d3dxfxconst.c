@@ -231,6 +231,7 @@ void entry(void) {
     placed(SPLIT, sizeof SPLIT - 1, "split");
     placed(ABOVE, sizeof ABOVE - 1, "above");
     kinds();
+    arrays();
     bytes = compile(SOURCE, sizeof SOURCE - 1, "shader effect");
     if (bytes != 0 && created("shaders", effect_data, bytes)) {
         every_pass();

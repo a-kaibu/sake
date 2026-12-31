@@ -38,6 +38,43 @@ static const char KINDS[] =
     "  VertexShader = compile vs_3_0 v(); PixelShader = compile ps_3_0 c();\n"
     "  ZFunc = (n1); } }\n";
 
+/* BOOL と整数の配列、サンプラーの配列のテクスチャの書き直し。 */
+static const char ARRAYS[] =
+    "bool many[3] = {true, false, true}; int counts[2] = {4, 5};\n"
+    "texture tex; texture tex2;\n"
+    "sampler samps[2] = { sampler_state { Texture = <tex>; }, sampler_state { Texture = <tex2>; } };\n"
+    "float4 c(float2 t : TEXCOORD0) : COLOR {\n"
+    "  float4 o = tex2D(samps[0], t) + tex2D(samps[1], t);\n"
+    "  [loop] for (int i = 0; i < counts[0]; i++) o += 0.5;\n"
+    "  [loop] for (int j = 0; j < counts[1]; j++) o *= 0.5;\n"
+    "  [branch] if (many[0]) o += 1;\n"
+    "  [branch] if (many[1]) o *= 3;\n"
+    "  [branch] if (many[2]) o *= 5;\n"
+    "  return o; }\n"
+    "technique t { pass p { PixelShader = compile ps_3_0 c(); } }\n";
+
+static void arrays(void) {
+    static const DWORD flags[3] = {0, 1, 0}, counts[2] = {8, 9};
+    DWORD bytes = compile(ARRAYS, sizeof ARRAYS - 1, "arrays effect");
+    if (bytes == 0 || !created("arrays", effect_data, bytes))
+        return;
+    begin("Begin", 1);
+    pass(0);
+    write_words("many", flags, 3);
+    plain("CommitChanges", 65);
+    write_words("counts", counts, 2);
+    plain("CommitChanges", 65);
+    set_texture("tex2", 0);
+    plain("CommitChanges", 65);
+    set_texture("tex", 1);
+    plain("CommitChanges", 65);
+    set_texture("tex2", 1);
+    plain("CommitChanges", 65);
+    plain("EndPass", 66);
+    plain("End", 67);
+    release();
+}
+
 static void kinds(void) {
     static const DWORD seven = 7, yes_no_yes[3] = {0, 1, 1}, no = 0;
     DWORD bytes = compile(KINDS, sizeof KINDS - 1, "kinds effect");
