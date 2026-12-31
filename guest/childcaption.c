@@ -172,8 +172,15 @@ void entry(void) {
     put("\r\n");
     hits(child, &window_rect);
     /* A second size without the scroll bar, so the rule is not tied to one window. */
+    name_next(2, "plain");
+    logging = 1;
+    call_begin("plain");
     child = CreateWindowExA(0, "SakeChildCaption", "Map", 0x46CC0000u, 5, 5, 300, 160, owner, (HMENU)8, module, NULL);
+    call_end("plain", child != NULL);
+    call_begin("show");
     ShowWindow(child, 5);
+    call_end("show", 1);
+    logging = 0;
     GetWindowRect(child, &window_rect);
     GetClientRect(child, &client);
     put_screen_rect("window", &window_rect);
