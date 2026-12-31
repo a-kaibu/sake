@@ -2326,6 +2326,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "exedge"
+about = "隠れた親の下の子ウィンドウの拡張様式の書き換えのゲスト (`guest/exedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64exedge"
+about = "x64 の guest/exedge.c (`guest/x64exedge.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -16302,6 +16317,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2deriv"
+about = "dFdx・dFdy・fwidth と transpose・outerProduct のゲスト (`guest/gl2deriv.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16734,6 +16755,13 @@ exit = 42
 [[guest]]
 name = "httpopenurl"
 about = "wininet の InternetOpenUrl: URL の分け方、送る要求、返るハンドル、断る URL (`guest/httpopenurl.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "wininetcookie"
+about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
 codepage = 1252
 exit = 42

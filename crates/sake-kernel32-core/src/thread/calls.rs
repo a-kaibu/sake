@@ -10,9 +10,10 @@
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub mod placing;
+pub mod running;
 
 use kome::{ObjectId, Resource, ThreadId};
 use sake_core::end::Broken;

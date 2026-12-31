@@ -44,4 +44,12 @@ proptest! {
         prop_assert_eq!(value & WS_EX_TOPMOST != 0, front);
         prop_assert_eq!(value & !WS_EX_TOPMOST, ex_style & !WS_EX_TOPMOST);
     }
+
+    /// 縁の書き換えは、WS_EX_CLIENTEDGE の他が同じときだけ、渡した値のまま受ける。
+    #[test]
+    fn an_edge_rewrite_keeps_other_bits(old in any::<u32>(), edge in any::<bool>(), other in any::<bool>()) {
+        let new = (old ^ if edge { 0x200 } else { 0 }) ^ u32::from(other);
+        let found = edge_rewrite(Change { old, new });
+        prop_assert_eq!(found, (!other).then_some(ExStyles { told: new, stored: new }));
+    }
 }

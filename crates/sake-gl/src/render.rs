@@ -6,6 +6,7 @@ use std::rc::Rc;
 use sake_save::Save;
 use sake_winapi::step::{Halt, Step};
 
+use crate::names::Primitive;
 use crate::cases::GlCase;
 use crate::context::Context;
 use crate::driver::calls::Wgl;
@@ -169,7 +170,8 @@ const fn image_api(order: &Order) -> &'static str {
 /// 呼び出し `order` を行う。面を使うものは仕事にして返す。
 fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<Option<Job>, Refusal> {
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(None) };
-    if context.program != 0 && unrun(&order, context.draws_shapes(shared)) {
+    let primitive = if let Order::Batch(primitive, _) = &order { Primitive::new(*primitive) } else { context.drawing };
+    if context.program != 0 && unrun(&order, context.draws_shapes(shared, primitive)) {
         return Err(refusal("glEnd", Halt::Refused(GlCase::ProgramDraw.into())));
     }
     match order {
