@@ -44,7 +44,7 @@ pub use nib::NibMethod;
 pub use menus::MenuMethod;
 use constants::Placed;
 pub use notifications::{CenterMethod, NoteMethod};
-use assembly::Assembly;
+use assembly::{Assembly, Main};
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use sending::Sending;
@@ -75,8 +75,6 @@ pub struct AppKit {
     pub send: u64,
     /// 一つだけのアプリのオブジェクト。
     pub shared: u64,
-    /// デリゲートに渡す知らせのオブジェクト。
-    pub note: u64,
     /// 一つだけの `NSFontManager`。
     pub manager: u64,
     /// 主の実行ループのオブジェクト。
@@ -145,7 +143,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     });
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
-    let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning)))]);
+    let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning))), (b"delegate", assembly.ask(Method::Application(Application::Delegate)))]);
     let panels = panels::tables(&mut assembly);
     let window: Methods = window::table(&mut assembly).into_iter().chain(panels.window.iter().cloned()).collect();
     let mut view = methods([
@@ -254,6 +252,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let filled = page::fill(&mut data, Placed { base: place(0), strings: imports.constant.0 }, |class| at(class)[0]);
     symbols.extend(filled.symbols);
     symbols.push((b"_NSRectFill", assembly.drawing()));
+    symbols.push((b"_NSApplicationMain", assembly.main(Main { application: at(Class::Application)[0], shared, first: Method::Nib(NibMethod::Main), then: Sending::Nib, run, exit: imports.exit.0 })));
     symbols.push((b"_NSSearchPathForDirectoriesInDomains", filing.search));
     let extensions = vec![nib::extension(&mut assembly, imports.bundle)];
     AppKit {
@@ -264,7 +263,6 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         classes,
         extensions,
         shared: place(page::SHARED),
-        note: place(page::NOTE),
         manager: place(page::MANAGER),
         run_loop: place(page::LOOP),
         modes: filled.modes,
