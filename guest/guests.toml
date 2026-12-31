@@ -17744,6 +17744,11 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "metargn"
+about = "SetMetaRgn・GetMetaRgn・GetRandomRgn と切り抜き (`guest/metargn.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "gdippath2"
 about = "GDI+ の道の塗りの画素を、直線とベジエの図形と塗り方を変えて確かめるゲスト (`guest/gdippath2.c`)。"
 golden = true
