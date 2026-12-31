@@ -41,7 +41,7 @@ fn sets(command: &Command, word: u32, known: bool, held: impl Fn(&Context) -> u3
     assert!(held(&context) == if known { word } else { before });
 }
 
-/// 範囲: 全ての 32 ビットの語。語を一つ受け取る七つの呼び出しの受け付け方と残る語。
+/// 範囲: 全ての 32 ビットの語。図形と面の向きの語を一つ受け取る四つの呼び出しの受け付け方と残る語。
 #[kani::proof]
 #[kani::unwind(33)]
 fn gl_command_words() {
@@ -50,6 +50,13 @@ fn gl_command_words() {
     sets(&Command::MatrixMode(word), word, 0x1700 <= word && word <= 0x1702, |context| context.groups.matrix.word());
     sets(&Command::CullFace(word), word, matches!(word, 0x404 | 0x405 | 0x408), |context| context.groups.polygon.cull.word());
     sets(&Command::FrontFace(word), word, matches!(word, 0x900 | 0x901), |context| context.groups.polygon.front.word());
+}
+
+/// 範囲: 全ての 32 ビットの語。塗り方と画素の比べ方の語を一つ受け取る三つの呼び出しの受け付け方と残る語。
+#[kani::proof]
+#[kani::unwind(33)]
+fn gl_command_modes() {
+    let word: u32 = kani::any();
     sets(&Command::ShadeModel(word), word, matches!(word, 0x1d00 | 0x1d01), |context| context.groups.shade.word());
     sets(&Command::LogicOp(word), word, 0x1500 <= word && word <= 0x150f, |context| context.groups.color.logic.word());
     sets(&Command::DepthFunc(word), word, 0x200 <= word && word <= 0x207, |context| context.groups.depth.compare.word());
