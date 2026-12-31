@@ -14,10 +14,11 @@ use crate::calls::{Messaging, Service, Stop, xmm};
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// 次に送るメッセージをレジスタに置く。
     /// 鳴る時の来たタイマーがあれば、その動作を送る。
-    pub(super) fn ring(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<bool, Stop> {
+    pub(super) fn ring(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, modal: bool) -> Result<bool, Stop> {
         let now = self.host.now().nanos();
         let state = app(messaging)?;
-        let Some(at) = state.timers.due(now) else { return Ok(false) };
+        let due = if modal { state.timers.due_modal(now) } else { state.timers.due(now) };
+        let Some(at) = due else { return Ok(false) };
         let Some(timer) = state.timers.get(at) else { return Ok(false) };
         let plan = timer.plan;
         state.firing = Some(at);
@@ -43,9 +44,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(())
     }
 
-    /// タイマー `at` を実行ループに足す。
-    pub(super) fn schedule(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
-        if app(messaging)?.timers.add(at).ok_or_else(argument)? {
+    /// タイマー `at` を実行ループに足す。`common` は共通のモード。
+    pub(super) fn schedule(messaging: &mut Messaging, at: u64, common: bool) -> Result<(), Stop> {
+        let timers = &mut app(messaging)?.timers;
+        let added = if common { timers.add_common(at) } else { timers.add(at) };
+        if added.ok_or_else(argument)? {
             let plan = app(messaging)?.timers.get(at).ok_or_else(argument)?.plan;
             for held in [at, plan.target, plan.info] {
                 messaging.objects.retain(held);
@@ -68,7 +71,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let at = self.instance(messaging, Class::Timer)?;
                 app(messaging)?.timers.make(Making { at, interval, info, target: value, selector: fourth, repeats, now });
                 if method == TimerMethod::Schedule {
-                    Self::schedule(messaging, at)?;
+                    Self::schedule(messaging, at, false)?;
                 }
                 at
             }
@@ -84,7 +87,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if this != state.page.run_loop || !state.page.modes.contains(&fourth) {
                     return Err(receiver());
                 }
-                Self::schedule(messaging, value)?;
+                let [_, common] = state.page.modes;
+                Self::schedule(messaging, value, fourth == common)?;
                 0
             }
             TimerMethod::IsValid => u64::from(app(messaging)?.timers.get(this).ok_or_else(receiver)?.valid()),
