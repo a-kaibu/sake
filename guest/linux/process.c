@@ -393,6 +393,8 @@ static void pause_for(long milliseconds) {
     call3(CALL_NANOSLEEP, (word)time, 0, 0);
 }
 
+#include "sysv.h"
+
 // 記述子が読めるようになるのを `milliseconds` まで待つ。答えは起きた記述子の数。
 static sword readable(int fd, long milliseconds) {
     struct {
@@ -5419,6 +5421,7 @@ int start(word *stack) {
     else if (same(scene, "reports")) reports();
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "schedules")) schedules();
+    else if (same(scene, "message_queues")) message_queues();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
     else if (same(scene, "io_priorities")) io_priorities();
     else if (same(scene, "personas")) personas();
