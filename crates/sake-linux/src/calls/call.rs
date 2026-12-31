@@ -116,6 +116,10 @@ pub enum Call {
     Priority,
     /// setpriority。
     SetPriority,
+    /// adjtimex。
+    AdjustTime(sake_linux_core::adjtime::Layout),
+    /// clock_adjtime。
+    AdjustClock(sake_linux_core::adjtime::Layout),
     /// ioprio_get。
     IoPriority,
     /// ioprio_set。
