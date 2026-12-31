@@ -16026,6 +16026,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2wave"
+about = "GLSL の sin と cos と tan を確かめるゲスト (`guest/gl2wave.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2varray"
 about = "配列の varying のゲスト (`guest/gl2varray.c`)。"
 golden = true
