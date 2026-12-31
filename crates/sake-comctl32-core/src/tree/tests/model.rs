@@ -195,7 +195,7 @@ proptest! {
             let grounded = draws.iter().filter(|draw| matches!(draw, Draw::Fill(rect, Ink::Window) if rect.left == 0)).count();
             let labelled: Vec<ItemId> = draws.iter().filter_map(|draw| match draw {
                 Draw::Label { item, .. } => Some(*item),
-                Draw::Fill(..) | Draw::Focus { .. } => None,
+                Draw::Fill(..) | Draw::Focus { .. } | Draw::Picture { .. } => None,
             }).collect();
             let mut seen = Vec::new();
             let mut top = 0;
@@ -233,7 +233,7 @@ proptest! {
             }
         }
         if let Some(found) = tree.hit(Point { x, y }, CLIENT, |_| 30) {
-            let inside = (0..CLIENT.width).contains(&x) && (0..=CLIENT.height).contains(&y);
+            let inside = (0..=CLIENT.width).contains(&x) && (0..=CLIENT.height).contains(&y);
             prop_assert_eq!(found.item.is_some(), inside);
         }
     }

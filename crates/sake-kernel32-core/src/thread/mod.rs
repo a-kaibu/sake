@@ -11,4 +11,5 @@ pub mod layout;
 pub mod priority;
 pub mod records;
 pub mod settings;
+pub mod times;
 pub mod tls;
