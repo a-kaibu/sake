@@ -30,6 +30,7 @@ pub mod requests;
 pub mod rows;
 pub mod scroll;
 pub mod search;
+pub mod sort;
 pub mod spot;
 pub mod state;
 #[cfg(test)]
