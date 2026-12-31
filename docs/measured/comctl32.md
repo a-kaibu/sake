@@ -152,6 +152,7 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 番号 i に列を足すと、i 以後の列の番号は一つ増える。新しい列は LVCF_ORDER の iOrder の位置 (列の数を超えれば末尾) に、LVCF_ORDER が無ければ位置 i に入る。
 - LVM_GETCOLUMNORDERARRAY は数が列の数と同じときだけ TRUE で、左から順の列の番号を書く。違う数は FALSE で何も書かない。
 - LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
+- 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
 
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 

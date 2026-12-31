@@ -15,6 +15,9 @@ IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
 
 #define LVM_DELETECOLUMN 0x101Cu
 #define LVM_GETCOLUMNWIDTH 0x101Du
+#define LVM_GETITEMCOUNT 0x1004u
+#define LVM_SETITEMCOUNT 0x102Fu
+#define LVM_INSERTITEMW 0x104Du
 #define LVM_SETCOLUMNORDERARRAY 0x103Au
 #define LVM_GETCOLUMNORDERARRAY 0x103Bu
 #define LVM_INSERTCOLUMNW 0x1061u
@@ -93,6 +96,26 @@ static void placed(const char *name, int count, int first, int second, int third
     report();
 }
 
+/* 項目の数を `count` と告げる (7-Zip File Manager は項目を足す前に告げる)。 */
+static void reserved(const char *name, WPARAM count, LPARAM flags) {
+    put(name);
+    put_value(" answer", (DWORD)SendMessageW(list, LVM_SETITEMCOUNT, count, flags));
+    put_value(" count", (DWORD)SendMessageW(list, LVM_GETITEMCOUNT, 0, 0));
+    put("\r\n");
+}
+
+/* 文字だけの項目を末尾に足す (LVITEMW の mask は LVIF_TEXT)。 */
+static void item(int row) {
+    static const WCHAR text[] = {'i', 0};
+    static WPARAM item[16];
+    int *words = (int *)item;
+    words[0] = 1;
+    words[1] = row;
+    item[sizeof(WPARAM) == 4 ? 5 : 3] = (WPARAM)text;
+    put_value("item answer", (DWORD)SendMessageW(list, LVM_INSERTITEMW, 0, (LPARAM)item));
+    put("\r\n");
+}
+
 static void insert(const char *name, int index, UINT mask, int width, int order) {
     static const WCHAR text[] = {'c', 0};
     Column column = {0, 0, 0, NULL, 0, 0, 0, 0};
@@ -165,5 +188,14 @@ void entry(void) {
     placed("long", 4, 0, 1, 2);
     placed("none", 0, 0, 1, 2);
     insert("after", 1, ORDERED, 70, 1);
+    fresh(parent, "reserve");
+    insert("first", 0, ORDERED, 40, 0);
+    reserved("empty", 4, 0);
+    item(0);
+    item(1);
+    item(2);
+    reserved("fewer", 1, 0);
+    reserved("zero", 0, 0);
+    reserved("more", 100, 2);
     ExitProcess(42);
 }
