@@ -5,7 +5,10 @@
 use sake_core::end::Broken;
 use sake_image::Palette;
 use sake_save::Save;
-use sake_winapi::args::{ComObject, Offset};
+use sake_winapi::args::ComObject;
+use sake_winapi::portable::DoubleBits;
+
+use sake_num::Halves;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Bitmap, Pixels};
@@ -159,7 +162,7 @@ impl Operation for SetPalette {
 pub struct SetResolution;
 
 impl Operation for SetResolution {
-    type Args = (ComObject, Offset, Offset, Offset, Offset);
+    type Args = (ComObject, DoubleBits, DoubleBits);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Waiting;
@@ -167,8 +170,9 @@ impl Operation for SetResolution {
     /// # 契約
     /// - 拒む: ビットマップでない物は `NotWicObject` で止まる
     /// - 後: 写していないビットマップは源を写すことを、遅れて写すものは画素を写すことを頼み、残りはどの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake_windowscodecs_core::bitmap::calls::tests::a_change_lands_in_the_bitmap)
-    fn start(state: State<'_>, (this, x0, x1, y0, y1): Self::Args) -> Stepped {
-        started(state, this.0, Change::Resolution([x0.0, x1.0, y0.0, y1.0]))
+    fn start(state: State<'_>, (this, x, y): Self::Args) -> Stepped {
+        let [x, y] = [x, y].map(|bits| Halves::of(bits.0));
+        started(state, this.0, Change::Resolution([x.low, x.high, y.low, y.high]))
     }
 
     fn resume(state: State<'_>, next: Waiting, (): ()) -> Stepped {

@@ -23,6 +23,7 @@ pub mod final_paths;
 pub mod formatting;
 pub mod images;
 pub mod owners;
+pub mod reasons;
 pub mod roster;
 pub mod slot_owner;
 pub mod standard_handles;

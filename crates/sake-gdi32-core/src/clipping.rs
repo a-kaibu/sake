@@ -6,8 +6,10 @@
 #[cfg(test)]
 mod tests;
 
+mod meta;
 mod painted;
 
+pub use meta::{get_meta_rgn, get_random_rgn, set_meta_rgn};
 pub use painted::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 
 use sake_core::end::Broken;
@@ -271,8 +273,12 @@ pub fn combine_clip(table: &mut dyn Table, (dc, mode): (Hdc, Mode), region: Held
         (None, _) => combine_scanline(&[bounds], region.points().areas(), mode).into(),
         (Some(old), _) => combine_scanline(old.points().areas(), region.points().areas(), mode).into(),
     };
-    // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ面との重なりで測る。
-    let code = complexity(&clip_to_rect(clip.points(), bounds));
+    // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ meta 領域と面との重なりで測る。
+    let seen = match &held.meta {
+        Some(meta) => combine_scanline(meta.points().areas(), clip.points().areas(), Mode::And),
+        None => clip.points().clone(),
+    };
+    let code = complexity(&clip_to_rect(&seen, bounds));
     current_mut(table, Hgdi(dc.0))?.clip = Some(clip);
     Ok(code)
 }

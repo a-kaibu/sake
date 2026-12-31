@@ -99,6 +99,27 @@ fn labelled_merge(commit: &str, pulls: &[AssociatedPull]) -> bool {
     exact.next().is_none() && pull.labels.iter().any(|label| label.name == "perf-increase")
 }
 
+/// 理由つきで認めた増加の置き場。
+const WAIVERS: &str = "docs/perf-waivers";
+
+/// 比べる範囲で足されたファイルだけが効く。前に足したものは、起点が進めば数に入っている。
+fn waiver_files(added: &str) -> impl Iterator<Item = &str> {
+    added.split_terminator('\0').filter(|path| Path::new(path).extension().is_some_and(|extension| extension == "tsv"))
+}
+
+/// `sake-bench` に渡す `--waivers` の引数。
+fn waivers() -> Result<Vec<std::ffi::OsString>, String> {
+    let base = git(&["-C", BEFORE, "rev-parse", "HEAD"])?;
+    let added = output(Command::new("git").args(["diff", "--no-renames", "--name-only", "--diff-filter=A", "-z", &base, "HEAD", "--", WAIVERS]))?;
+    let added = std::str::from_utf8(&added).map_err(|error| format!("{WAIVERS}: {error}"))?;
+    let mut args = Vec::new();
+    for path in waiver_files(added) {
+        args.push("--waivers".into());
+        args.push(std::path::absolute(path).map_err(|error| format!("{path}: {error}"))?.into_os_string());
+    }
+    Ok(args)
+}
+
 /// 増えた数を報告だけにする旗。比較範囲が一つの main への squash merge で、その PR が perf-increase を持つ場合だけ立てる。
 fn allowed() -> Result<Option<&'static str>, String> {
     let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_default();
@@ -150,7 +171,7 @@ pub fn counts() -> Result<bool, String> {
     let mut gate = Command::new(tool);
     match kept.map_err(|error| format!("変更前の sake-bench: {error}"))?.code() {
         Some(0) => {
-            gate.arg("--table").arg(&counts).args(allowed()?);
+            gate.arg("--table").arg(&counts).args(waivers()?).args(allowed()?);
             if let Some(summary) = std::env::var_os("GITHUB_STEP_SUMMARY") {
                 gate.arg("--summary").arg(summary);
             }
@@ -196,6 +217,13 @@ mod waiver_tests {
         assert!(!labelled_merge(ONE, &[]));
         let truncated: Vec<_> = std::iter::once(pull(ONE, "main", true, true)).chain((0..99).map(|_| pull(TWO, "main", true, true))).collect();
         assert!(!labelled_merge(ONE, &truncated));
+    }
+
+    #[test]
+    fn only_table_files_added_in_the_range_waive() {
+        let added = "docs/perf-waivers/3168.tsv\0docs/perf-waivers/README.md\0";
+        assert_eq!(waiver_files(added).collect::<Vec<_>>(), ["docs/perf-waivers/3168.tsv"]);
+        assert_eq!(waiver_files("").count(), 0);
     }
 
     #[test]

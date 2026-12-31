@@ -113,6 +113,10 @@ fn text_goes_away_with_what_shows_it() {
     // ClearArea でボタン全体を消すと、文字の無い子になる。
     let mut body = words(&[BUTTON]);
     body.extend(words(&[0, 0]));
+    // 背景の無いウィンドウの ClearArea は、何も変えない。
+    server.receive(client, &request(61, 0, &body)).unwrap().unwrap();
+    assert!(server.scene().to_string().contains("\"OK\""));
+    server.receive(client, &request(2, 0, &words(&[BUTTON, 0x2, 0x00FF_FFFF]))).unwrap().unwrap();
     server.receive(client, &request(61, 0, &body)).unwrap().unwrap();
     assert!(!server.scene().to_string().contains("\"OK\""));
     // 親を隠すと何も見えず、もう一度出しても、描き直すまで文字は無い。
@@ -120,6 +124,23 @@ fn text_goes_away_with_what_shows_it() {
     assert!(server.scene().windows.is_empty());
     server.receive(client, &request(8, 0, &words(&[WINDOW]))).unwrap().unwrap();
     assert!(!server.scene().to_string().contains("\"Hello\""));
+}
+
+#[test]
+fn window_pixels_that_cannot_be_computed_are_not_read() {
+    let (mut server, client) = running();
+    // ウィンドウの 1×1 の画素を ZPixmap で読む。
+    let read = |server: &mut Server| server.receive(client, &request(73, 2, &words(&[WINDOW, pair(10, 10), pair(1, 1), u32::MAX]))).unwrap();
+    // 背景の無いウィンドウの、まだ何も描いていない所。
+    assert_eq!(read(&mut server), Err(Unsupported::Argument(73)));
+    server.receive(client, &request(2, 0, &words(&[WINDOW, 0x2, 0x0012_3456]))).unwrap().unwrap();
+    server.receive(client, &request(61, 0, &words(&[WINDOW, 0, 0]))).unwrap().unwrap();
+    assert_eq!(read(&mut server), Ok(()));
+    // 文字を書いた所の画素は持たない。
+    let mut text = words(&[WINDOW, GC, pair(8, 16)]);
+    text.extend(*b"A\0\0\0");
+    server.receive(client, &request(76, 1, &text)).unwrap().unwrap();
+    assert_eq!(read(&mut server), Err(Unsupported::Argument(73)));
 }
 
 #[test]
