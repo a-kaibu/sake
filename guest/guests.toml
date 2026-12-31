@@ -3102,6 +3102,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "hstreamwidth"
+about = "ole32 の HGLOBAL の上の流れの全ての関数を、番地の幅に依らない形で呼ぶゲスト (`guest/hstreamwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64hstreamwidth"
+about = "x64 の HGLOBAL の上の流れのゲスト (`guest/x64hstreamwidth.c`、hstreamwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "olepicpos"
 about = "流れの途中の位置からの OleLoadPictureを確かめるゲスト (`guest/olepicpos.c`)。"
 golden = true
