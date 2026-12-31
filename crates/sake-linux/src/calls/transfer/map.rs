@@ -35,6 +35,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         let access = self.disk.files.opened(fd).ok()?.access;
                         Direction::Device { zero: device == Device::Zero, reads: access.reads(), writes: access.writes(), shifted: offset != 0 }
                     }
+                    // (名前空間も内容を持たないので、ディレクトリと同じ答え)
+                    None if self.disk.files.namespace_of(fd).ok()?.is_some() => Direction::Read,
                     None => match self.disk.files.stat_open(fd) {
                         Ok(Shown::Node(Stat { kind: Kind::File, .. })) => Direction::Regular { reads: self.disk.files.opened(fd).ok()?.access.reads() },
                         // ディレクトリは内容を対応づけられないので、読むだけの端と同じ答え (ENODEV)。

@@ -99,6 +99,10 @@ impl<S: Store> Files<S> {
 
     fn change_owner(&mut self, reached: &Reached, wanted: Ownership) -> Answer<()> {
         let id = reached.node;
+        // (名前空間の持ち主は変えられない。何も変えない頼みは成功する)
+        if self.immutable(id)? {
+            return if wanted == (Ownership { user: None, group: None }) { Ok(()) } else { Err(Refusal::NotPermitted.into()) };
+        }
         self.tree.plain(id)?;
         if self.own.identity.user == 0 || self.rules.manner == Manner::Xnu {
             return Err(Failure::Unmeasured(Case::Superuser));
