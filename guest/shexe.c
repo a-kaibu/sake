@@ -49,29 +49,31 @@ static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
     put_hex(flags & EXETYPE ? value : value != 0);
     put(" error=");
     put_hex(error);
-    if (info.icon != (HANDLE)0xAAAAAAAAu) {
-        put(" icon=");
-        put_hex(info.icon != NULL);
+    if (flags != EXETYPE) {
+        if (info.icon != (HANDLE)0xAAAAAAAAu) {
+            put(" icon=");
+            put_hex(info.icon != NULL);
+        }
+        if ((DWORD)info.index != 0xAAAAAAAAu) {
+            put(" index=");
+            put_hex((DWORD)info.index);
+        }
+        if (info.attributes != 0xAAAAAAAAu) {
+            put(" attributes=");
+            put_hex(info.attributes);
+        }
+        if ((unsigned char)info.display[0] != 0xAA) {
+            put(" display=[");
+            put(info.display);
+            put("]");
+        }
+        if ((unsigned char)info.type[0] != 0xAA) {
+            put(" type=[");
+            put(info.type);
+            put("]");
+        }
+        put("\r\n");
     }
-    if ((DWORD)info.index != 0xAAAAAAAAu) {
-        put(" index=");
-        put_hex((DWORD)info.index);
-    }
-    if (info.attributes != 0xAAAAAAAAu) {
-        put(" attributes=");
-        put_hex(info.attributes);
-    }
-    if ((unsigned char)info.display[0] != 0xAA) {
-        put(" display=[");
-        put(info.display);
-        put("]");
-    }
-    if ((unsigned char)info.type[0] != 0xAA) {
-        put(" type=[");
-        put(info.type);
-        put("]");
-    }
-    put("\r\n");
 }
 
 static unsigned char image[1024];
@@ -218,6 +220,68 @@ void entry(void) {
     ask("missing", "none.exe", 0, EXETYPE);
     GetModuleFileNameA(NULL, self, sizeof self);
     ask("self", self, 0, EXETYPE);
+
+
+    portable(0x14C, 0x10B, 0x102, 2, 6, 0);
+    probe("headers one byte short", "a.exe", 0x80 + 0xF7);
+    portable(0x14C, 0x10B, 0x102, 2, 6, 0);
+    probe("headers exactly", "a.exe", 0x80 + 0xF8);
+    portable(0x8664, 0x20B, 0x22, 2, 6, 0);
+    probe("x64 headers of 32 bit length", "a.exe", 0x80 + 0xF8);
+    portable(0x8664, 0x20B, 0x22, 2, 6, 0);
+    probe("x64 headers one byte short of 32 bit length", "a.exe", 0x80 + 0xF7);
+    blank();
+    probe("zeros with headers one byte short", "a.exe", 0x80 + 0xF7);
+    blank();
+    probe("zeros with four bytes at offset", "a.exe", 0x84);
+    blank();
+    image[0x3C] = 0;
+    probe("dos header one byte short", "a.exe", 63);
+    blank();
+    image[0x3C] = 0;
+    probe("mark and nothing", "a.exe", 3);
+    blank();
+    image[0x3F] = 0x80;
+    probe("negative offset", "a.exe", 1024);
+    for (i = 0; i < 6; i++) {
+        static const unsigned char TARGETS[] = {0, 1, 3, 4, 5, 0x81};
+        blank();
+        image[0x80] = 'N';
+        image[0x81] = 'E';
+        image[0x80 + 0x36] = TARGETS[i];
+        word(0x80 + 0x3E, 0x0400);
+        put_hex(TARGETS[i]);
+        probe(" new executable target", "a.exe", 1024);
+    }
+    blank();
+    image[0x80] = 'N';
+    image[0x81] = 'E';
+    image[0x80 + 0x36] = 2;
+    word(0x80 + 0x3E, 0x030A);
+    probe("new executable cut", "a.exe", 0x80 + 0x3F);
+    probe("new executable header exactly", "a.exe", 0x80 + 0x40);
+
+    ask("missing bat", "none.bat", 0, EXETYPE);
+    ask("missing com", "none.com", 0, EXETYPE);
+    ask("missing text", "none.txt", 0, EXETYPE);
+    ask("missing directory of bat", "none\\a.bat", 0, EXETYPE);
+    CreateDirectoryA("d.exe", NULL);
+    ask("directory named exe", "d.exe", 0, EXETYPE);
+    RemoveDirectoryA("d.exe");
+    CreateDirectoryA("d.bat", NULL);
+    ask("directory named bat", "d.bat", 0, EXETYPE);
+    RemoveDirectoryA("d.bat");
+    portable(0x14C, 0x10B, 0x102, 2, 6, 0);
+    write("a.exe", 1024);
+    {
+        HANDLE held = CreateFileA("a.exe", 0x40000000u, 0, NULL, 3, 0x80, NULL);
+        ask("held without sharing", "a.exe", 0, EXETYPE);
+        CloseHandle(held);
+    }
+    SetFileAttributesA("a.exe", 1);
+    ask("read only", "a.exe", 0, EXETYPE);
+    SetFileAttributesA("a.exe", 0x80);
+    DeleteFileA("a.exe");
 
     SetCurrentDirectoryA("..");
     RemoveDirectoryA("si.exe.dir");
