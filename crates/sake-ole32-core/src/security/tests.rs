@@ -1,6 +1,8 @@
 //! 呼び出しの列を、呼び出しの履歴をそのまま見る模型と突き合わせる。
 
 use proptest::prelude::*;
+use sake_winapi::args::Psd;
+use sake_winapi::portable::AuthServicesAt;
 
 use sake_winapi::args::Number;
 use sake_winapi::guest::Va;
@@ -103,7 +105,7 @@ proptest! {
         let mut model = Security::default();
         for _ in 0..calls {
             let at = Va::new(0);
-            let args = (at, Number(0), at, Number(0), Number(level), Number(impersonation), at, Number(capabilities), Number(0));
+            let args = (Psd(0), Number(0), AuthServicesAt::narrow(at), at, Number(level), Number(impersonation), at, Number(capabilities), at);
             let answer = co_initialize_security(Securing { security: &mut security, initialized }, args).unwrap();
             if initialized {
                 let expected = model.initialize(Request { count: 0, level, impersonation, capabilities, reserved: false });

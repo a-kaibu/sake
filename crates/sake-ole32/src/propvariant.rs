@@ -6,4 +6,4 @@ use sake_ole32_core::propvariant::PropVariantClear;
 use crate::needs::guest;
 
 /// PROPVARIANT の関数。
-pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", narrow step(guest) PropVariantClear)];
+pub static APIS: [Api; 1] = [api!(Ole32, "PropVariantClear", step(guest) PropVariantClear)];

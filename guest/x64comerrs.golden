@@ -1,0 +1,84 @@
+comerrs: start
+GetErrorInfo=1
+SetErrorInfo=1
+CLSIDFromProgID=1
+CoInitializeSecurity=1
+errors.before=0!0=1 0
+errors.reserved=80070057=80070057 0
+prog.before=0!0 8856f961 11d0340a c0006ba9 a205d74f
+prog.before.again=0!36b7 8856f961 11d0340a c0006ba9 a205d74f
+secure.before=800401f0
+init=0!0
+errors.inside=0=1 0
+prog.explorer=0!36b7 8856f961 11d0340a c0006ba9 a205d74f
+prog.case=0!36b7 8856f961 11d0340a c0006ba9 a205d74f
+prog.one=0!36b7 eab22ac3 11cf30c1 0000eba7 0bae5bc0
+prog.braced=800401f3!0 00000000 00000000 00000000 00000000
+prog.empty=800401f3 00000000 00000000 00000000 00000000
+prog.null=80070057 cccccccc cccccccc cccccccc cccccccc
+prog.again=0!36b7 8856f961 11d0340a c0006ba9 a205d74f
+prog.null.out=80070057
+secure.level.bad=80070057!0
+secure.imp.zero=80070057
+secure.imp.bad=80070057
+secure.count.zero=0!0
+secure.first=80010119
+secure.again=80010119
+secure.again.bad=80070057
+init.again=0!0
+secure.reinit=0!0
+init.third=0!0
+secure.minus.two=80070057!0
+secure.count.two=80070057
+secure.level.six=0
+secure.after.bad=800401f0
+secure.after=800401f0
+caps.mutual=0!0
+caps.secure.refs=80070057!0
+caps.access=0!0
+caps.appid=0!7e
+caps.static=0!0
+caps.dynamic=0!0
+caps.any=80070057!0
+caps.both=80070057!0
+caps.fullsic=0!0
+caps.default=80070057!0
+caps.require=0!0
+caps.nocustom=0!0
+caps.disableaaa=0!0
+caps.high=80070057!0
+reserved.one=80070057!0
+reserved.three=80070057!0
+list.empty=0!0
+levels.0 iooooi
+levels.1 iooooi
+levels.2 iooooi
+levels.3 iooooi
+levels.4 iooooi
+levels.5 iooooi
+levels.6 iooooi
+levels.7 iiiiii
+bits.0 ooiooooiooiioooiiiiiiiiiiiiiiiii
+bits.1 oioooooiooiioooiiiiiiiiiiiiiiiii
+bits.2 ooiooooiooiioooiiiiiiiiiiiiiiiii
+bits.3 ooiooooiooiioooiiiiiiiiiiiiiiiii
+bits.4 ooiooooiooiioooiiiiiiiiiiiiiiiii
+bits.5 ooiooooiooiioooiiiiiiiiiiiiiiiii
+bits.6 ooiooooiooiioooiiiiiiiiiiiiiiiii
+pairs.0 ooiooooiooiioooi
+pairs.1 ooiooooiooiioooi
+pairs.2 iiiiiiiiiiiiiiii
+pairs.3 ooiooooiooiioooi
+pairs.4 ooiooooiooiioooi
+pairs.5 ooioooiiooiioooi
+pairs.6 ooiooioiooiioooi
+pairs.7 iiiiiiiiiiiiiiii
+pairs.8 ooiooooiooiioooi
+pairs.9 ooiooooiooiioooi
+pairs.a iiiiiiiiiiiiiiii
+pairs.b iiiiiiiiiiiiiiii
+pairs.c ooiooooiooiioooi
+pairs.d ooiooooiooiioooi
+pairs.e ooiooooiooiioooi
+pairs.f iiiiiiiiiiiiiiii
+comerrs: end
