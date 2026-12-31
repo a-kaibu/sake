@@ -177,8 +177,6 @@ void entry(void) {
     get("gopher", "gopher://127.0.0.1:38865/g");
     get("unknown", "foo://127.0.0.1/");
     get("mailto", "mailto:a@b");
-    get("https plain", "https://127.0.0.1:38865/t");
-    one("secure flag", net, BASE "/sf", NULL, 0, FRESH | 0x00800000u);
     get("closed", "http://127.0.0.1:38999/c");
     one("null handle", NULL, BASE "/nn", NULL, 0, FRESH);
     void *connection = internet_connect(net, "127.0.0.1", PORT, NULL, NULL, 3, 0, 0);

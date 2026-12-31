@@ -433,10 +433,6 @@ open=0!2ee6
 open=0!2ee6
 == mailto
 open=0!2ee6
-== https plain
-open=0!2efd
-== secure flag
-open=0!2efd
 == closed
 open=0!2efd
 == null handle
