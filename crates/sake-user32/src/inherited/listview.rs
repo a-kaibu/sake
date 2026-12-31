@@ -161,7 +161,8 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             Ok(destroying.absent(Absent::Unset, Reply::Return(0)))
         }
         // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
-        WM_SIZE | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
+        // 隠れた一覧の WM_SETREDRAW は様式を変えず 0 (guest/listview.golden の redraw)。
+        WM_SIZE | WM_SETREDRAW | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
         WM_SETFOCUS | WM_KILLFOCUS => {
             let code = if message.0 == WM_SETFOCUS { NM_SETFOCUS } else { NM_KILLFOCUS };

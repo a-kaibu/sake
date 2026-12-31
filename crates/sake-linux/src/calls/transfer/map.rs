@@ -8,9 +8,10 @@ use sake_guestmem::region::Region;
 use crate::calls::Service;
 use crate::calls::files::failure;
 use crate::disk::Port;
+use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Direction, Failure, FileMap, MACHINE_MEMORY};
+use crate::mman::{Direction, Failure, FileMap, MACHINE_MEMORY, PROT_WRITE, Source};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 記述子 `descriptor` を対応づけるときの、指すもの。
@@ -50,12 +51,39 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 読めるように開いていなければ EACCES、位置がファイルの位置に収まらなければ EOVERFLOW。他は [`ProcessMemory::map_file`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
     pub(in crate::calls) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
-        let FileMap { len, descriptor, offset, .. } = request;
-        let fd = descriptor.cast_signed();
+        let fd = request.descriptor.cast_signed();
         if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
             return Err(Errno::Access.into());
         }
         let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
+        let part = self.part(&request)?;
+        self.memory.map_file(request, mapped.map(|file| Source { file, shown: None }), &part)
+    }
+
+    /// 普通のファイルの `MAP_SHARED`。書けないように開いたものだけで、後のファイルの変更は [`ProcessMemory::refresh`] が映す。
+    ///
+    /// # 契約
+    /// - 拒む: 書ける権限を書けないファイルに求めるか、読めるように開いていなければ EACCES。書けるように開いたものと、引いた名前の
+    ///   無いものは扱わない使い方。他は [`ProcessMemory::map_file`] と同じ
+    /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
+    pub(in crate::calls) fn map_shown(&mut self, request: FileMap) -> Result<u64, Failure> {
+        let fd = request.descriptor.cast_signed();
+        let access = self.disk.files.opened(fd).map_err(failure)?.access;
+        if !access.writes() && request.bits & PROT_WRITE != 0 || !access.reads() {
+            return Err(Errno::Access.into());
+        }
+        let Some(file) = self.disk.files.keep_mapped_open(fd).map_err(failure)?.filter(|_| !access.writes()) else {
+            return Err(Failure::Unsupported(Case::FileMapping));
+        };
+        let shown = Some(self.disk.files.mapped_version(file).map_err(failure)?);
+        let part = self.part(&request)?;
+        self.memory.map_file(request, Some(Source { file, shown }), &part)
+    }
+
+    /// `request` の指す位置からのファイルの内容 (長さまで)。
+    fn part(&mut self, request: &FileMap) -> Result<Vec<u8>, Failure> {
+        let FileMap { len, descriptor, offset, .. } = *request;
+        let fd = descriptor.cast_signed();
         let Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Err(Errno::NoDevice.into()) };
         let offset = i64::try_from(offset).map_err(|_| Errno::Overflow)?;
         let left = stat.size.saturating_sub(offset.cast_unsigned()).min(len);
@@ -75,6 +103,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             done = done.saturating_add(count);
         }
         part.truncate(done);
-        self.memory.map_file(request, mapped, &part)
+        Ok(part)
     }
 }

@@ -20,6 +20,7 @@ pub mod shape;
 pub mod sixteen;
 pub mod trace;
 pub mod turned;
+pub mod unit;
 pub mod wrap;
 
 #[cfg(test)]

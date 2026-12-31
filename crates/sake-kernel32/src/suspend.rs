@@ -18,10 +18,12 @@ use sake::win::api::{Api, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use sake::win::abi::{self, Guest};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
+use sake::win::kernel32::roster::running;
+use sake_kernel32_core::thread::calls::running::suspend_thread;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use crate::priority::{Aimed, SUSPEND_RESUME, aimed};
+use crate::priority::{Aimed, aimed};
 use crate::seh::context::{CONTEXT_I386, part};
 use sake::win::kernel32::seh::context::encode;
 use sake::win::{Reply, state};
@@ -29,46 +31,13 @@ use sake::win::{Reply, state};
 /// 他のスレッドを止める関数の表。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetThreadContext", get_thread_context),
-    api!(Kernel32, "SuspendThread", portable suspend_thread),
+    api!(Kernel32, "SuspendThread", pure(running) suspend_thread),
 ];
 
-/// 停止の数の上限 (MAXIMUM_SUSPEND_COUNT)。
-const MOST: u32 = 127;
 /// ContextFlags の CONTEXT_XSTATE の部分 (この大きさの CONTEXT には欄が無い)。
 const XSTATE: u32 = 0x40;
 /// CONTEXT を読む権利 (THREAD_GET_CONTEXT)。
 const GET_CONTEXT: u32 = 0x8;
-/// SuspendThread の失敗の値。
-const FAILED: u32 = u32::MAX;
-
-/// 前の停止の数 `previous` のスレッドを、もう一度止められるか。
-///
-/// # 契約
-/// - 後: 上限 127 に足りなければ真 (guest/suspend.golden の most.last・most.over) @kani(suspend_limit)
-const fn below_limit(previous: u32) -> bool {
-    previous < MOST
-}
-
-/// `SuspendThread(スレッド)`。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスの疑似ハンドル、レジストリのキーなどのハンドルは `Unsupported`。kome の失敗なら `End`
-/// - 後: 前の停止の数を返して一つ増やし、最後のエラーを変えない (呼んだスレッド自身なら、再開されてから返る)。数が 127 なら ERROR_SIGNAL_REFUSED、終わったスレッドと THREAD_SUSPEND_RESUME の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    const API: &str = "SuspendThread";
-    match aimed(ctx, API, handle, SUSPEND_RESUME)? {
-        Aimed::Live(thread) => {
-            if !below_limit(ctx.env().kernel.suspend_count(thread)?) {
-                return ctx.fail(WinError::SIGNAL_REFUSED, FAILED);
-            }
-            Ok(Reply::Return(ctx.env().kernel.suspend_thread(thread)?))
-        }
-        Aimed::Exited | Aimed::Forbidden => ctx.fail(WinError::ACCESS_DENIED, FAILED),
-        Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, FAILED),
-    }
-}
-
 /// `GetThreadContext(スレッド, CONTEXT)`。
 ///
 /// # 契約

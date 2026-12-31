@@ -22,7 +22,7 @@ fn slot(screen: &mut Screen<'_>, this: ComObject, handle: u32, sort: Sort) -> Re
 }
 
 fn held(screen: &mut Screen<'_>, this: ComObject, at: usize) -> Result<u32, Halt> {
-    screen.effect(this)?.values.get(at).copied().ok_or(refused(EffectCase::BrokenEffect))
+    screen.effect(this)?.values.all().get(at).copied().ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// ID3DXEffect::SetString。中身の写しを持つ。

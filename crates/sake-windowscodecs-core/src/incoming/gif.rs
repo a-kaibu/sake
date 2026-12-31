@@ -17,7 +17,7 @@ mod tests;
 mod stage;
 mod walk;
 
-pub use loading::Loaded;
+pub use loading::{Listed, Loaded};
 use loading::Loading;
 use stage::{Inside, Stage, Want};
 

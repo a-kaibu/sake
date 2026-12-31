@@ -102,6 +102,8 @@ fn colors_are_rounded_as_measured() {
     assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [127, 63, 191, 0]);
     assert_eq!(stored(Rounding::Nearest, Color::Bits24, true), [127, 63, 191, 0]);
     assert_eq!(stored(Rounding::Image, Color::Bits32, true), [127, 63, 191, 0]);
+    // プログラムの色の真ん中の値 (127.5、63.75、191.25) は偶数の側。
+    assert_eq!(stored(Rounding::Program, Color::Bits32, true), [128, 64, 191, 0]);
     assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 127]);
     assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 127]);
     assert_eq!(stored(Rounding::Image, Color::Bits16, true), [16, 8, 23, 127]);

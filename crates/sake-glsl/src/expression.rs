@@ -1,5 +1,7 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
+mod postfix;
+
 use crate::relational;
 pub(crate) use crate::spelling::{spelled, unspelled};
 use crate::Refused;
@@ -151,7 +153,7 @@ impl Parser {
 
     /// 利用者の変数の隠していない組み込み関数の呼び出しか。
     fn calls_builtin(&self, name: &[u8]) -> bool {
-        self.calls_unhidden(name) && (builtins::is_builtin(name) || relational::is_relational(name))
+        self.calls_unhidden(name) && (builtins::is_builtin(name, self.version) || relational::is_relational(name))
     }
 
     /// 呼び出しの `(` からの引数。
@@ -170,6 +172,12 @@ impl Parser {
     /// 組み込み関数の呼び出し。名前の後から。
     fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
         let parts = self.arguments(depth)?;
+        if builtins::is_slope(name) {
+            if self.shader.stage != Stage::Fragment {
+                return Err(Refused::Invalid);
+            }
+            self.shader.sloped = true;
+        }
         if relational::is_relational(name) { relational::call(name, parts) } else { builtins::call(name, parts, self.version) }
     }
 
@@ -277,15 +285,4 @@ impl Parser {
         Ok(Expr { node: Node::Binary(Operator::Multiply, Box::new(matrix), Box::new(vertex)), kind: Kind::Vec4 })
     }
 
-    /// 後ろに成分の取り出しを書ける式。
-    pub(crate) fn postfix(&mut self, depth: u8) -> Result<Expr, Refused> {
-        let mut value = self.primary(depth)?;
-        while self.eat(b".") {
-            let vector = value.kind.is_vector();
-            let picked = swizzle(&self.word()?, value.kind.components()).filter(|_| vector).ok_or(Refused::Invalid)?;
-            let kind = Kind::sized(value.kind, picked.len()).ok_or(Refused::Invalid)?;
-            value = Expr { node: Node::Pick(Box::new(value), picked), kind };
-        }
-        Ok(value)
-    }
 }
