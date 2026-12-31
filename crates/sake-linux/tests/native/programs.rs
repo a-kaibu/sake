@@ -121,3 +121,11 @@ fn dynamic_programs_start_like_linux() {
         assert!(seen.out.starts_with("base ") && seen.out.contains("execve fffffffe\nexecve fffffff3\nexecve ffffffb0\n"), "{}", seen.out);
     }
 }
+
+#[test]
+fn select_waits_like_linux() {
+    let guest = place(linux::CAUGHT).unwrap();
+    for scene in ["selected", "selected_signals"] {
+        guest.compare(&[scene], &[]).unwrap();
+    }
+}
