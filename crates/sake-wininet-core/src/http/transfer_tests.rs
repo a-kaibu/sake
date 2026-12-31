@@ -127,22 +127,6 @@ impl World {
             self.memory.get(&at).copied().absent(Absent::NotFound, 0)
         }))
     }
-
-    /// 本文を終わりまで読む。
-    fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
-        let mut body = Vec::new();
-        loop {
-            let args = (Hinternet(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
-            if self.drive::<ReadFile>(args)? != 1 {
-                return None;
-            }
-            let count = self.word(COUNT);
-            if count == 0 {
-                return Some(body);
-            }
-            body.extend((BUFFER..).take(sake_num::host_len(count)).filter_map(|at| self.memory.get(&at).copied()));
-        }
-    }
 }
 
 struct Parts<'w>(&'w mut World);
