@@ -34,6 +34,7 @@ impl<M: Machine> Processes<M> {
             }
         }
         self.tasks.hold(&mut holders);
+        holders.extend_from_slice(&self.outsiders);
         holders
     }
 
@@ -42,6 +43,12 @@ impl<M: Machine> Processes<M> {
         if thread == task.thread {
             task.own.niceness = niceness;
             return;
+        }
+        for outsider in &mut self.outsiders {
+            if outsider.process == thread {
+                outsider.niceness = niceness;
+                return;
+            }
         }
         self.tasks.renice(thread, niceness);
     }
