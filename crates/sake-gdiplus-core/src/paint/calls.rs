@@ -51,7 +51,7 @@ pub enum Order {
         /// 筆。
         brush: u32,
         /// 道。
-        path: u32,
+        path: filled::Source,
     },
     /// 全てを一色にする。
     Clear {
@@ -90,7 +90,7 @@ impl Order {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
             Order::Polygon(polygon) => polygon.run(state),
             Order::Ellipse(ellipse) => ellipse.run(state),
-            Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), *path),
+            Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Lines(lines) => lines.run(state),
             Order::Curve(curve) => curve.run(state),

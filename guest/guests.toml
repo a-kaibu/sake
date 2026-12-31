@@ -17842,3 +17842,17 @@ about = "GDI+ の道への円弧と扇形"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippie"
+about = "GDI+ の弧と扇形の枠線と扇形の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipjoin"
+about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
