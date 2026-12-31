@@ -39,9 +39,10 @@ static void shown(U64 value) {
         *(DWORD *)value = 0x55;
         return;
     }
-    if (value >= from && value < from + sizeof room) {
+    /* 32 ビットの引数 (列挙など) は、実機の関数が上の半分を決めずに渡すので、下の半分で比べる。 */
+    if ((DWORD)value - (DWORD)from < sizeof room) {
         add_text("room");
-        add_number((DWORD)(value - from));
+        add_number((DWORD)value - (DWORD)from);
     } else {
         add_number((DWORD)value);
     }
