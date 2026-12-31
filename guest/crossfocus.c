@@ -10,6 +10,9 @@ IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
 IMPORT LONG WINAPI SetWindowLongA(HWND hwnd, int index, LONG value);
 IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
 
+IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+
 static void *original;
 
 /* 活性とフォーカスと色の問いだけを、入ったときの最後のエラーと書く。 */
@@ -38,7 +41,7 @@ static LRESULT CALLBACK pushed(HWND hwnd, UINT message, WPARAM wparam, LPARAM lp
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc = {0, top, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeCross"};
-    HWND first, second, button;
+    HWND first, second, button, owned, page, inner;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("crossfocus: start\r\n");
     module = GetModuleHandleA(NULL);
@@ -67,6 +70,38 @@ void entry(void) {
     logging = 1;
     call_begin("fromtop");
     call_end("fromtop", SetActiveWindow(second) == first);
+
+    logging = 0;
+    SetActiveWindow(first);
+    owned = CreateWindowExA(0, "SakeCross", "owned", 0x90C00000u, 150, 300, 240, 160, first, NULL, module, NULL);
+    inner = CreateWindowExA(0, "BUTTON", "ok", 0x50010001u, 20, 20, 80, 24, owned, NULL, module, NULL);
+    watch(3, owned, "owned");
+    watch(4, inner, "inner");
+    SetWindowLongA(inner, -4, (LONG)pushed);
+    SetActiveWindow(owned);
+    SetFocus(inner);
+    logging = 1;
+    call_begin("toowner");
+    call_end("toowner", SetActiveWindow(first) == owned);
+
+    logging = 0;
+    page = CreateWindowExA(0, "SakeCross", "page", 0x50000000u, 0, 60, 200, 60, owned, NULL, module, NULL);
+    watch(5, page, "page");
+    SetParent(inner, page);
+    SetActiveWindow(owned);
+    SetFocus(inner);
+    logging = 1;
+    call_begin("nested");
+    call_end("nested", SetActiveWindow(first) == owned);
+
+    logging = 0;
+    SetActiveWindow(owned);
+    SetFocus(inner);
+    EnableWindow(first, FALSE);
+    EnableWindow(first, TRUE);
+    logging = 1;
+    call_begin("reenabled");
+    call_end("reenabled", SetActiveWindow(first) == owned);
 
     logging = 0;
     put("crossfocus: end\r\n");
