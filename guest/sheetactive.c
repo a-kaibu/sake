@@ -7,6 +7,13 @@
 
 #define PSH_WIZARD 0x20u
 
+/* 押しボタンが二つの、sheet.h の body と同じ大きさのページ */
+_Alignas(4) static WORD pair[] = {
+    0x0044, 0x4800, 0, 0, 2, 0, 0, 200, 120, 0, 0, 'T', 'i', 't', 0, 8, 'M', 'S', ' ', 'S', 'h', 'e', 'l', 'l', ' ', 'D', 'l', 'g', 0, 0,
+    0x0000, 0x5001, 0, 0, 10, 20, 50, 14, 300, 0xffff, 0x80, 'G', 'o', 0, 0, 0,
+    0x0000, 0x5001, 0, 0, 10, 40, 50, 14, 301, 0xffff, 0x80, 'N', 'o', 0, 0, 0,
+};
+
 void entry(void) {
     static const int across[] = {101, 195, CANCEL, -1};
     static const int back[] = {102, 195, 101, 195, CANCEL, -1};
@@ -38,7 +45,14 @@ void entry(void) {
     page_flags = 0x89;
     skipper = -1;
     chooser = 0;
+    run("outside focus", 0, 2, 0, chosen);
+    other = pair;
+    chooser = 1;
+    chosen_id = 301;
     run("chosen focus", 0, 2, 0, chosen);
+    run("chosen start", 0, 2, 1, shown);
+    run("wizard chosen", PSH_WIZARD, 2, 1, shown);
+    other = NULL;
     put("sheetactive: end\r\n");
     put_held();
     ExitProcess(42);
