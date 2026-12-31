@@ -37,7 +37,7 @@ fn switch(guest: &mut Guest<'_>, value: (Va, Capacity)) -> Result<bool, Halt> {
 /// エフェクト `held` の `index` 番の値を番地の値にしたもの。
 ///
 /// # 契約
-/// - 拒む: そのエフェクトに無い番号か、大きさの違う値か、有限でない行列か、知らない重ね方か、測っていない長方形・変換・引き方・縁
+/// - 拒む: そのエフェクトに無い番号か、大きさの違う値か、有限でない行列や係数か、知らない重ね方か、0 から 1 の外の彩度か、測っていない長方形・変換・引き方・縁
 /// - 後: 渡した値を持ち、他の値と入力はそのまま @test(sake_d2d1_core::effects::tests::values_are_checked_and_kept) @test(sake::guests d2daffine::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -64,7 +64,18 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
             let warp = Warp::of(Given { matrix: sized::<6>(guest, value)?.map(Real::from_bits) }).ok_or_else(unmeasured)?;
             Ok(Effect::Affine { warp, nearest, hard, input })
         }
-        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. }, _) => Err(unmeasured()),
+        (Effect::Arithmetic { inputs, .. }, 0) => {
+            let coefficients = sized::<4>(guest, value)?.map(Real::from_bits);
+            coefficients.iter().all(|held| held.is_finite()).then_some(Effect::Arithmetic { coefficients, inputs }).ok_or_else(unmeasured)
+        }
+        // 出力を 0 から 1 に収める指定は、8 ビットの出力を変えない。
+        (Effect::Arithmetic { .. }, 1) => switch(guest, value).map(|_| held),
+        (Effect::Saturation { input, .. }, 0) => {
+            let [bits] = sized::<1>(guest, value)?;
+            let amount = Real::from_bits(bits);
+            (Real::ZERO.at_most(amount) && amount.at_most(Real::ONE)).then_some(Effect::Saturation { amount, input }).ok_or_else(unmeasured)
+        }
+        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Saturation { .. }, _) => Err(unmeasured()),
     }
 }
 

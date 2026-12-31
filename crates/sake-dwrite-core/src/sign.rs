@@ -4,21 +4,17 @@
 //! - 寸法は「…」の送りで、高さと基線は 0。折り返せる条件はどちらも 0。
 //! - 描画はレイアウトの描画と同じ呼び出しで、基線を渡された原点に置く。右から読む形式なら原点は字の右の端。
 //! - 効果と向きの引数は使わない。形式を後で変えても印は変わらない。
-//! - はみ出しは、字のインクの箱が、幅が寸法の幅で高さ 0 の箱から出る長さ。
+//! - はみ出しは、字のインクの箱が、幅が寸法の幅で高さ 0 の箱から出る長さ ([`crate::over`])。
 
 #[cfg(test)]
 mod tests;
 
-use sake_font::design::Extent;
-use sake_font::sysface::FontFile;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::DwriteCase;
 use crate::compose::{Composed, ELLIPSIS};
-use crate::faces::calls::{broken, file_of};
-use crate::simulate;
 use crate::format::{Choice, Format, Trimming};
 use crate::layout::state::Layout;
 use crate::measuring::Measurer;
@@ -59,47 +55,6 @@ pub fn flattened(mut composed: Composed) -> Composed {
         placed.across.left = 0.0;
     }
     composed
-}
-
-/// 原点に置いた字のインクの箱 (左・下・右・上。上向きが正)。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct InkBox {
-    /// 箱の四辺。
-    pub bounds: [f32; 4],
-}
-
-/// インクの箱の並び `boxes` が、幅 `width` で高さ 0 の箱からはみ出す長さ (左・上・右・下)。箱が無ければ全て 0。
-///
-/// # 契約
-/// - 後: どの箱も、はみ出した長さを足した箱に入る @test(tests::every_box_is_inside_the_overhang)
-#[must_use]
-pub fn overhang(boxes: &[InkBox], width: f32) -> [f32; 4] {
-    let Some((first, rest)) = boxes.split_first() else { return [0.0; 4] };
-    let [left, low, right, high] = rest.iter().fold(first.bounds, |[left, low, right, high], InkBox { bounds: [a, b, c, d] }| [left.min(*a), low.min(*b), right.max(*c), high.max(*d)]);
-    [0.0 - left, high, right - width, 0.0 - low]
-}
-
-/// 組んだ印の字ごとのインクの箱。模した太字と斜体は書体の寸法と同じに広げる。
-///
-/// # 契約
-/// - 拒む: 機械に無いか読めない書体のファイル
-/// - 後: 送り幅の順に並ぶ字の、設計の箱に 大きさ / em の単位を掛けた箱 @test(sake::guests dwsign::the_default_host_matches_windows)
-pub(crate) fn boxes(files: &[FontFile], composed: &Composed) -> Result<Vec<InkBox>, Halt> {
-    let mut boxes = Vec::new();
-    let mut pen = 0.0_f32;
-    for piece in composed.pieces.iter().filter(|piece| !piece.drawn.is_empty()) {
-        let (file, face) = file_of(files, piece.look)?;
-        let [unit, ..] = piece.look.row.metrics;
-        let scaled = |value: i16| f32::from(value) * piece.size / f32::from(unit);
-        for drawn in &piece.drawn {
-            let bounds = file.ink(face, drawn.glyph).ok_or_else(broken)?;
-            // 模倣は箱だけを広げるので、送りと高さは 0 にして渡す。
-            let [left, low, right, high] = simulate::extent(Extent { width: 0, bounds, height: 0, top: 0 }, piece.look.simulations(), unit).bounds;
-            boxes.push(InkBox { bounds: [pen + scaled(left), scaled(low), pen + scaled(right), scaled(high)] });
-            pen += drawn.advance;
-        }
-    }
-    Ok(boxes)
 }
 
 /// IDWriteInlineObject::GetBreakConditions。

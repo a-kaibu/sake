@@ -12,6 +12,7 @@ use crate::real::Real;
 #[cfg(test)]
 mod tests;
 
+pub mod colors;
 pub mod shapes;
 
 /// 一バイトの最も大きい値。

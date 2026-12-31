@@ -81,7 +81,7 @@ const MONITOR: Device = Device {
     key: b"\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Class\\{4d36e96e-e325-11ce-bfc1-08002be10318}\\0000",
 };
 /// モニターの装置の口の名。
-const MONITOR_INTERFACE: &[u8] = b"\\\\?\\DISPLAY#MSH062E#5&1a097cd8&0&UID5527112#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+pub(crate) const MONITOR_INTERFACE: &[u8] = b"\\\\?\\DISPLAY#MSH062E#5&1a097cd8&0&UID5527112#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
 
 /// 尋ねる装置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

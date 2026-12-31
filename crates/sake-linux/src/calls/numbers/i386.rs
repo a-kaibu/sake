@@ -163,6 +163,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         146 => Call::WriteVector,
         162 => Call::Sleep,
         168 => Call::Poll,
+        309 => Call::PollFor(Shape::Long),
+        414 => Call::PollFor(Shape::Wide),
         172 => Call::ProcessControl,
         174 => Call::SignalAction,
         175 => Call::SignalMask,

@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod beat;
+pub mod calls;
 pub mod convert;
 pub mod format;
 pub mod objects;

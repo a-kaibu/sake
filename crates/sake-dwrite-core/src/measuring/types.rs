@@ -61,6 +61,8 @@ pub enum Phase {
     Trimming,
     /// 前の参照を放す。
     Releasing,
+    /// 行の中のオブジェクトのはみ出しを読む。
+    Overhanging,
 }
 
 /// 測っている途中のレイアウト。

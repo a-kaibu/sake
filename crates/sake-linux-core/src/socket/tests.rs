@@ -115,3 +115,9 @@ proptest! {
         prop_assert_eq!(route(Asked { domain: 16, kind: 3 | 0x10_0000, protocol: 0 }), Err(Errno::Invalid));
     }
 }
+
+#[test]
+fn the_descriptor_flag_comes_back() {
+    assert_eq!(receiving(0x4000_0040), Receiving { flags: 0x40, returned: 0x4000_0000 });
+    assert_eq!(receiving(2), Receiving { flags: 2, returned: 0 });
+}

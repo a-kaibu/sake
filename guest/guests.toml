@@ -7596,6 +7596,18 @@ about = "見える一番外のウィンドウの大きさと位置を替える�
 golden = true
 
 [[guest]]
+name = "dispcfg"
+about = "画面の構成を問うゲスト (`guest/dispcfg.c`)。"
+golden = true
+
+[[guest]]
+name = "x64dispcfg"
+about = "guest/dispcfg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
@@ -10456,6 +10468,12 @@ exit = 42
 [[guest]]
 name = "d2daffine"
 about = "Direct2D の 2D アフィン変換と整数でない Crop のエフェクトを DrawImage するゲスト (`guest/d2daffine.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dfilter"
+about = "Direct2D の算術合成と彩度のエフェクトを DrawImage するゲスト (`guest/d2dfilter.c`)。"
 golden = true
 exit = 42
 
@@ -13544,7 +13562,15 @@ safeseh = false
 
 [[guest]]
 name = "dwsign"
-about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwsign.c`)。"
+about = "DirectWrite の切り詰めの「…」の印のゲスト (`guest/dwsign.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwover"
+about = "DirectWrite の文字のレイアウトのはみ出し (GetOverhangMetrics) のゲスト (`guest/dwover.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -16020,6 +16046,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "tabbottom"
+about = "Common-Controls 6 で TCS_BOTTOM の自分で描くタブを CreateWindowExW とダイアログのテンプレートで作るゲスト (`guest/tabbottom.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tabbottom"
+about = "guest/tabbottom.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "tabown"
 about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
 golden = true
@@ -17571,6 +17612,18 @@ about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`g
 golden = true
 
 [[guest]]
+name = "linedda"
+about = "LineDDA の渡す点の列 (`guest/linedda.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "enumobj"
+about = "EnumObjects の渡すペンとブラシ (`guest/enumobj.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d11filterfine"
 about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
 golden = true
@@ -17590,6 +17643,16 @@ golden = true
 [[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11grad"
+about = "Direct3D 11 の sample_b と sample_d を調べるゲスト (`guest/d3d11grad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11gradshape"
+about = "キューブと 3D のテクスチャの sample_b と sample_d を調べるゲスト (`guest/d3d11gradshape.c`)。"
 golden = true
 
 [[guest]]
@@ -17630,6 +17693,20 @@ behaviors = "none"
 [[guest]]
 name = "gdipelli"
 about = "GDI+ の楕円の塗りの画素を、端数の長方形と縁の滑らかさを変えて確かめるゲスト (`guest/gdipelli.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippath2"
+about = "GDI+ の道の塗りの画素を、直線とベジエの図形と塗り方を変えて確かめるゲスト (`guest/gdippath2.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipoutlf"
+about = "GDI+ の一画素の枠線 (多角形・折れ線・長方形・線) の画素と、引数の誤りの答えを確かめるゲスト (`guest/gdipoutlf.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"

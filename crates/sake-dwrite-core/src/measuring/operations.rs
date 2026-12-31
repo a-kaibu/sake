@@ -93,6 +93,13 @@ measuring!(
 );
 
 measuring!(
+    /// IDWriteTextLayout::GetOverhangMetrics。
+    ///
+    /// 後: インクと行の中のオブジェクトが箱からはみ出す長さ (左・上・右・下) を書いて S_OK。
+    GetOverhangMetrics, (ComObject, Va), |(this, out)| Asked::Overhang { this: this.0, out: out.get() }
+);
+
+measuring!(
     /// IDWriteTextLayout::HitTestPoint。
     ///
     /// 後: 後ろ側かと中かと当たりを書いて S_OK。
