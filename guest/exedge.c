@@ -172,5 +172,7 @@ void entry(void) {
     barred(module, parent, "hidden barred", WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL, 0, 0);
     barred(module, parent, "vertical barred", WS_VSCROLL, 0, 0);
     barred(module, parent, "reframed barred", WS_HSCROLL | WS_VSCROLL, 0, 1);
+    barred(module, parent, "second shown barred", WS_HSCROLL | WS_VSCROLL, 1, 0);
+    barred(module, parent, "horizontal shown barred", WS_HSCROLL, 1, 0);
     ExitProcess(42);
 }
