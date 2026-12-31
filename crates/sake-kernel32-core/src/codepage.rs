@@ -223,6 +223,16 @@ pub fn room(value: u32) -> Result<Option<usize>, Kernel32Case> {
     usize::try_from(value).map(Some).map_err(|_| Kernel32Case::ConversionOver4GiB)
 }
 
+/// SHIFTJIS_CHARSET のフォントで描くか測るバイト列を UTF-16 にする (文字が無い列は MultiByteToWideChar の置き換えの文字)。
+///
+/// # 契約
+/// - 拒む: なし (置き換える変換は全ての列に文字を返す)。変換が失敗したと答えれば `None`
+/// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
+#[must_use]
+pub fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
+    cp932::decode(bytes, Invalid::Replace).ok()
+}
+
 /// 既定の ANSI コードページ `code_page` のバイトの列を UTF-16 にする ([`ansi`] の逆)。
 ///
 /// # 契約

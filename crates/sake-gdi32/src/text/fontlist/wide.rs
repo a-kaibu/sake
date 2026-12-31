@@ -12,9 +12,9 @@ use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Hdc, Param};
 use sake::win::portable::{CodeAt, LongPtr};
 use super::super::widths::is_no_dc;
-use super::{FACE_ROOM, NOTHING, Table, WIDE_FAMILY_LISTS, WIDE_LISTS, FontWalk, name_matches, next};
+use super::{FACE_ROOM, NOTHING, Table, WIDE_FAMILY_LISTS, FontWalk, measured_wide, name_matches, next};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::run::CodePage;
 use sake::win::{Reply, WinError};
 use sake::win::abi::{self, Guest};
@@ -27,95 +27,6 @@ use crate::api::dc_ref_of;
 const API: &str = "EnumFontFamiliesExW";
 /// LOGFONTW の大きさ。
 const LOGFONTW_LEN: usize = 92;
-
-/// 測った W の列挙の一つの書体 (guest/widefont.ja-golden の一行)。
-#[derive(Debug)]
-pub(super) struct WideListed {
-    /// FontType。
-    pub(super) kind: u32,
-    /// LOGFONTW の名前。
-    pub(super) face: &'static [u16],
-    /// 全体の名前 (elfFullName)。
-    pub(super) full: &'static [u16],
-    /// 形の名前 (elfStyle)。
-    pub(super) style: &'static [u16],
-    /// 文字集合の名前 (elfScript)。
-    pub(super) script: &'static [u16],
-    /// LOGFONTW の名前の前の 7 語。
-    pub(super) font: &'static [u32; 7],
-    /// NEWTEXTMETRICEXW の 25 語。
-    pub(super) metric: &'static [u32; 25],
-}
-
-/// `ROOM` 単位の名前の欄。
-///
-/// # 契約
-/// - 後: 名前の単位を前から置き、残りは 0。収まらない単位は落とす @kani(gdi_wide_name_field) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-fn field<const ROOM: usize>(name: &[u16]) -> [u16; ROOM] {
-    let mut units = [0; ROOM];
-    for (slot, unit) in units.iter_mut().zip(name) {
-        *slot = *unit;
-    }
-    units
-}
-
-/// ENUMLOGFONTW の 284 バイト: LOGFONTW の名前の前の 7 語と、名前・全体の名前・形の名前。
-///
-/// # 契約
-/// - 後: 名前は各々の欄の NUL の後ろが 0 @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests fontfamw::the_default_host_matches_windows)
-fn log_font_bytes(font: &[u32; 7], (face, full, style): (&[u16], &[u16], &[u16])) -> Vec<u8> {
-    let mut bytes = le_bytes(font);
-    let mut put = |units: &[u16]| bytes.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
-    put(&field::<32>(face));
-    put(&field::<64>(full));
-    put(&field::<32>(style));
-    bytes
-}
-
-impl WideListed {
-    /// 呼び戻しの 1 つ目の引数 (ENUMLOGFONTEXW の 348 バイト)。
-    ///
-    /// # 契約
-    /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-    pub(super) fn enum_log_font(&self) -> Vec<u8> {
-        let mut bytes = log_font_bytes(self.font, (self.face, self.full, self.style));
-        bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
-        bytes
-    }
-
-    /// 呼び戻しの 2 つ目の引数 (NEWTEXTMETRICEXW の 100 バイト)。
-    ///
-    /// # 契約
-    /// - 後: 25 語 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-    pub(super) fn metrics(&self) -> Vec<u8> {
-        self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
-    }
-}
-
-/// 番号 `list` の列挙の `index` 番目の書体。
-///
-/// # 契約
-/// - 拒む: 表に無い番号なら `None`
-/// - 後: 表の書体 @test(sake::guests japan::widefont::the_japanese_host_matches_windows)
-pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
-    WIDE_LISTS.get(list).and_then(|(_, _, _, rows)| rows.get(usize::from(index)))
-}
-
-/// 測った W の列挙の番号と書体の数。
-///
-/// # 契約
-/// - 拒む: 測っていないコードページ、文字集合と名前の組なら `None`
-/// - 後: コードページと文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests japan::widefont::the_japanese_host_matches_windows) @test(sake::guests fontenumw::the_default_host_matches_windows)
-fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
-    let page = match page {
-        CodePage::Japanese => 932,
-        CodePage::Western => 1252,
-    };
-    let same = |(known_page, known_charset, known_face, _): &(u16, u8, &str, &[WideListed])| *known_page == page && *known_charset == charset && known_face.encode_utf16().eq(face.iter().copied());
-    let list = WIDE_LISTS.iter().position(same)?;
-    let (_, _, _, rows) = WIDE_LISTS.get(list)?;
-    Some((list, u16::try_from(rows.len()).ok()?))
-}
 
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない LOGFONTW、NUL の無い名前、測っていない文字集合と名前の組なら `End`
@@ -132,42 +43,10 @@ pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, pro
     let units: Vec<u16> = bytes.get(super::FACE_AT..).absent_default(Absent::PastEnd).as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
     let end = units.iter().position(|unit| *unit == 0).ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
     let face = units.get(..end).absent_default(Absent::PastEnd);
-    let (list, count) = measured(ctx.core().code_page, charset, face).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
+    let (list, count) = measured_wide(ctx.core().code_page, charset, face).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
     let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.at().get(), data.0), Table::Wide(list), 0..count);
     next(gdi, core.code_page, at.thread, walk, NOTHING)
-}
-
-/// 測った W の家族の列挙の一つの書体 (guest/fontfamw.golden の一行)。
-#[derive(Debug)]
-pub(super) struct WideFamily {
-    /// FontType。
-    pub(super) kind: u32,
-    /// 名前、全体の名前 (elfFullName)、形の名前 (elfStyle)。
-    pub(super) names: [&'static str; 3],
-    /// LOGFONTW の名前の前の 7 語。
-    pub(super) font: [u32; 7],
-    /// TrueType なら NEWTEXTMETRICW の 19 語、他は TEXTMETRICW の 15 語。
-    pub(super) metric: &'static [u32],
-}
-
-impl WideFamily {
-    /// 呼び戻しの 1 つ目の引数 (ENUMLOGFONTW の 284 バイト)。
-    ///
-    /// # 契約
-    /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfamw::the_default_host_matches_windows)
-    pub(super) fn enum_log_font(&self) -> Vec<u8> {
-        let [face, full, style] = self.names.map(|name| name.encode_utf16().collect::<Vec<u16>>());
-        log_font_bytes(&self.font, (&face, &full, &style))
-    }
-
-    /// 呼び戻しの 2 つ目の引数 (NEWTEXTMETRICW の 76 バイトか TEXTMETRICW の 60 バイト)。
-    ///
-    /// # 契約
-    /// - 後: 測った語 @test(sake::guests fontfamw::the_default_host_matches_windows)
-    pub(super) fn metrics(&self) -> Vec<u8> {
-        self.metric.iter().flat_map(|word| word.to_le_bytes()).collect()
-    }
 }
 
 /// 測った W の家族の列挙の書体の番号の列 (渡す順)。`fonts` は EnumFontsW か。
@@ -235,6 +114,3 @@ fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, fonts: bool, (dc
     let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), u64::from(data.0)), Table::WideFamilies, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
-
-#[cfg(kani)]
-mod proofs;

@@ -28,6 +28,7 @@ const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
+const WM_SETCURSOR: u32 = 0x0020;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
@@ -86,7 +87,7 @@ impl Operation for ToolbarProc {
                 held(state.bars, hwnd)?.style = new;
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
-            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
+            WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT | WM_SETCURSOR => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => done(0),

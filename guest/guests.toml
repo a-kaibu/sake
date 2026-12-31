@@ -5830,6 +5830,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -16900,6 +16912,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
@@ -16939,6 +16959,18 @@ codepage = 1252
 [[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
 golden = true
 codepage = 1252
 

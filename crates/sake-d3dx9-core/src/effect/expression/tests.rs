@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
-use super::{Expression, parse};
+use super::{Expression, parse, preshader};
 use crate::effect::{Source, parse as effect};
 
 /// guest/d3dxfxpass.c の記録した効果の、パスの状態の式。
@@ -41,6 +41,10 @@ proptest! {
         if let Ok(expression) = parse(&bytes) {
             let outputs = expression.evaluate(&BTreeMap::new());
             prop_assert!(outputs.is_ok() || outputs.is_err());
+        }
+        // 前処理の注釈の無いコードには、前処理が無い。
+        if !bytes.windows(4).any(|four| four == b"PRES") {
+            prop_assert!(matches!(preshader(&bytes), Ok(None)));
         }
     }
 }

@@ -13,6 +13,7 @@ extern crate flux_core;
 
 mod blend;
 pub mod adpcm;
+pub mod args;
 pub mod effects;
 pub mod engine;
 pub mod filter;
@@ -25,6 +26,7 @@ pub mod pass;
 #[cfg(kani)]
 mod proofs;
 pub mod quantum;
+pub mod queries;
 pub mod queue;
 pub mod rack;
 pub mod resample;
