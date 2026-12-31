@@ -16607,3 +16607,9 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "wicstpg"
+about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
+golden = true
+codepage = 1252

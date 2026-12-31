@@ -13,8 +13,10 @@ use super::Shrink;
 mod tests;
 
 mod bits;
+mod progressive;
 
 pub(super) use bits::{Bits, Table};
+pub use progressive::{Plan, Planned};
 
 /// 置き場のビットをこれ以上にする。
 const ENOUGH: u32 = 25;
@@ -57,6 +59,8 @@ pub(super) struct Head {
     blocks: Vec<(usize, usize)>,
     /// 縦が半分の色の部品があり、前後の行を見る。
     context: bool,
+    /// 段階のある絵。
+    progressive: bool,
     /// 再開の印の間の MCU の数。
     pub(super) interval: u32,
     /// 走査の始まり。
@@ -90,6 +94,26 @@ pub(super) fn span(data: &[u8], at: usize, len: usize) -> Result<&[u8], Stop> {
     data.get(at..).and_then(|rest| rest.get(..len)).ok_or(Stop::More)
 }
 
+/// `at` の区切りの印の番号。
+///
+/// # 契約
+/// - 拒む: 届いていなければ `More`、印でなければ `Unmeasured` @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more)
+pub(super) fn marked(data: &[u8], at: usize) -> Result<u8, Stop> {
+    let &[fill, marker] = span(data, at, 2)? else { return Err(Stop::Unmeasured) };
+    if fill == 0xff { Ok(marker) } else { Err(Stop::Unmeasured) }
+}
+
+/// `at` の印の付いた区切りの中身と、次の区切りの位置。
+///
+/// # 契約
+/// - 拒む: 届いていなければ `More`、長さが 2 未満なら `Unmeasured` @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more)
+pub(super) fn segment(data: &[u8], at: usize) -> Result<(&[u8], usize), Stop> {
+    let &[high, low] = span(data, at.saturating_add(2), 2)? else { return Err(Stop::Unmeasured) };
+    let length = usize::from(u16::from_be_bytes([high, low])).checked_sub(2).ok_or(Stop::Unmeasured)?;
+    let body = span(data, at.saturating_add(4), length)?;
+    Ok((body, at.saturating_add(4).saturating_add(length)))
+}
+
 /// 走査の見出しまで読む。
 ///
 /// # 契約
@@ -100,21 +124,22 @@ fn head(data: &[u8]) -> Result<Head, Stop> {
     let mut parts: Vec<(u8, u8)> = Vec::new();
     let mut at = 2_usize;
     loop {
-        let &[fill, marker] = span(data, at, 2)? else { return Err(Stop::Unmeasured) };
-        if fill != 0xff {
-            return Err(Stop::Unmeasured);
-        }
-        let &[high, low] = span(data, at.saturating_add(2), 2)? else { return Err(Stop::Unmeasured) };
-        let length = usize::from(u16::from_be_bytes([high, low])).checked_sub(2).ok_or(Stop::Unmeasured)?;
-        let body = span(data, at.saturating_add(4), length)?;
-        at = at.saturating_add(4).saturating_add(length);
+        let marker = marked(data, at)?;
+        let (body, next) = segment(data, at)?;
+        at = next;
         match marker {
             0xc0 | 0xc1 => parts = framed(&mut head, body)?,
+            // 段階のある絵は走査の見出しまでは同じに読み、解読は [`Plan`] で決める。
+            0xc2 => {
+                parts = framed(&mut head, body)?;
+                head.progressive = true;
+            }
             0xc4 => tabled(&mut head, body)?,
             0xdd => {
                 let &[high, low] = body else { return Err(Stop::Unmeasured) };
                 head.interval = u32::from(u16::from_be_bytes([high, low]));
             }
+            0xda if head.progressive => return Err(Stop::Unmeasured),
             0xda => {
                 scanned(&mut head, &parts, body)?;
                 head.scan = u64::try_from(at).map_err(|_| Stop::Unmeasured)?;
