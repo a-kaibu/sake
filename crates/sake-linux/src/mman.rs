@@ -131,6 +131,8 @@ pub struct Layout {
     read_executes: bool,
     /// System V の共有メモリの対応づけの、まだ数えていない変化。
     changes: Vec<(u32, Change)>,
+    /// 写したファイルが外れたかもしれない (空間の始まりを含む)。
+    unmapped: bool,
 }
 
 /// `at` を `align` の境へ下げる (`align` が 0 ならそのまま)。
@@ -188,6 +190,21 @@ impl Growth for Growing {
 }
 
 impl Layout {
+    /// 写したファイルが外れたかもしれないと記す。
+    pub(crate) const fn unmapped(&mut self) {
+        self.unmapped = true;
+    }
+
+    /// 外れたかもしれないという印を取る。
+    pub(crate) const fn take_unmapped(&mut self) -> bool {
+        std::mem::replace(&mut self.unmapped, false)
+    }
+
+    /// 写しているファイルの番号。
+    pub(crate) fn mapped_files(&self) -> impl Iterator<Item = u32> + '_ {
+        self.backings.files()
+    }
+
     /// 通し番号 `serial` の空間へ写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
     pub(crate) fn copied(&self, serial: u32) -> Layout {
         Layout { serial, largest: 0, most: 0, ..self.clone() }
@@ -214,6 +231,7 @@ impl Layout {
             break_now: 0,
             read_executes: false,
             changes: Vec::new(),
+            unmapped: true,
         }
     }
 

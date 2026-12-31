@@ -182,7 +182,14 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
-        let Some((description, target, access)) = self.table.close(fd)? else { return Ok(()) };
+        match self.table.close(fd)? {
+            Some(ended) => self.ended(ended),
+            None => Ok(()),
+        }
+    }
+
+    /// 持つものの無くなった開いたものを片付ける。
+    pub(crate) fn ended(&mut self, (description, target, access): (u64, Target, Access)) -> Answer<()> {
         if let Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } = target
             && access != Access::Path
         {

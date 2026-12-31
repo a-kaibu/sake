@@ -8,7 +8,7 @@ use sake_guestmem::PageOf;
 use sake_isa::Address;
 use sake_ssa::lift::{Ending, Outline};
 
-use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Selection, WIDE_FORWARD_MOST, chosen, joinable, reachable};
+use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Inner, Selection, WIDE_FORWARD_MOST, chosen, joinable, reachable};
 
 /// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。周が無ければ
 /// 入口の先のブロックを少しまとめる ([`Finder::ahead`])。
@@ -26,7 +26,7 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
         let part = outline(at)?;
         seen.push(part);
         Some(part)
-    });
+    }, Inner::Looped);
     let mut back = vec![entry];
     // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
     for _ in 0..starts.len() {
@@ -119,7 +119,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
     /// 入口へ戻る周が無いときの領域: 入口に近いブロックを [`WIDE_FORWARD_MOST`] 命令まで (アドレスの順)。入口でない、呼び出しで
     /// 終わるブロックは入れない。
     fn ahead(&mut self) -> Vec<A> {
-        let mut near = joinable(self.forward(), self.entry);
+        let mut near = joinable(self.forward(), self.entry, Inner::Apart);
         // 呼び出しで終わるブロックは、呼び出しを含むループの先頭でありうる。入口でなければ入れず、そこを入口にした領域に任せる。
         near.retain(|part| part.start == self.entry || !matches!(part.ending, Ending::Call(_)));
         let mut starts = reachable(&near, self.entry, WIDE_FORWARD_MOST, |_| true);

@@ -204,6 +204,8 @@ static void notify_options(int queue) {
     notified("cleared", queue);
 }
 
+#include "inotify_mapped.h"
+
 static void inotify(void) {
     static word volume[32];
 #ifdef __aarch64__
@@ -232,6 +234,10 @@ static void inotify(void) {
     queue = (int)call3(CALL_NOTIFY_INIT1, NOTIFY_NONBLOCK | 02000000, 0, 0);
     number("close on exec", call3(CALL_FCNTL, (word)queue, 1, 0));
     notify_options(queue);
+    closed(queue);
+    queue = (int)call3(CALL_NOTIFY_INIT1, NOTIFY_NONBLOCK | 02000000, 0, 0);
+    notify_mappings(queue);
+    notify_programs(queue);
     closed(queue);
     call3(SYS_chdir, (word) "..", 0, 0);
     number("cleaned", removed(name, 1));

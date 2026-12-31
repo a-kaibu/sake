@@ -132,6 +132,12 @@ impl Table {
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target, Access)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         self.changes = self.changes.saturating_add(1);
+        self.drop_holder(id)
+    }
+
+    /// 開いたもの `id` を持つものが一つ減る。無くなれば、開いたものを捨てて返す。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<Option<(u64, Target, Access)>, Failure>)]
+    pub(super) fn drop_holder(&mut self, id: u64) -> Answer<Option<(u64, Target, Access)>> {
         let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.checked_sub(1).ok_or(Failure::Broken("記述子の数が足りない"))?;
         if description.holders != 0 {

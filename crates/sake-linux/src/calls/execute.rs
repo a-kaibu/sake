@@ -166,6 +166,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let code = loop {
             let code = self.disk.files.code(&program).map_err(failure)?;
             let Some((name, argument)) = reader(&code) else { break code };
+            self.disk.files.probed(&program).map_err(failure)?;
             if closed {
                 return Err(Errno::NoEntry.into());
             }
@@ -197,7 +198,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Err(Unreadable::Program(ElfError::Unsupported(feature)) | Unreadable::Interpreter(ElfError::Unsupported(feature @ Feature::PastEndOfFile))) => {
                 return Err(Failure::End(End::Unsupported(Unsupported::Image(feature))));
             }
-            Err(Unreadable::Program(ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders | Malformed::Interpreter))) => return Err(Errno::NotExecutable.into()),
+            Err(Unreadable::Program(ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders | Malformed::Interpreter))) => {
+                self.disk.files.probed(&program).map_err(failure)?;
+                return Err(Errno::NotExecutable.into());
+            }
             Err(Unreadable::Open(error)) => return Err(failure(error)),
             // (x86-64 の動的リンカは、動かす CPU のものではない)
             Err(Unreadable::Interpreter(ElfError::Unsupported(Feature::X64) | ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders | Malformed::Interpreter))) => {

@@ -3,6 +3,9 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
+use sake_advapi32_core::token::Worn;
+use sake_advapi32_core::token::calls::Threads;
+use sake_kernel32_core::handles::Handles;
 use sake_kernel32_core::thread::layout::{Entry, Stack, Template, at_first_frame};
 use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
@@ -19,6 +22,26 @@ const THREAD_CONTROL: u16 = 0x027F;
 
 /// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
 const START_FLAGS: u32 = 0x246;
+
+impl Threads for Core {
+    fn handles(&mut self) -> &mut Handles {
+        &mut self.handles
+    }
+
+    fn numbered(&self, id: u32) -> Option<ThreadId> {
+        self.thread_numbered(id)
+    }
+
+    fn worn(&self, thread: ThreadId) -> Option<Worn> {
+        self.threads.get(&thread).and_then(|state| state.impersonation)
+    }
+
+    fn wear(&mut self, thread: ThreadId, worn: Option<Worn>) {
+        if let Some(state) = self.threads.get_mut(&thread) {
+            state.impersonation = worn;
+        }
+    }
+}
 
 impl Core {
     /// スレッド `thread` に SetThreadLocale で設定した地域。
@@ -45,25 +68,6 @@ impl Core {
     #[must_use]
     pub fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
         self.records.thread(id)
-    }
-
-    /// スレッド `thread` のなりすまし。
-    ///
-    /// # 契約
-    /// - 後: 始めて戻していなければ、その水準。終わったスレッドは `None` @test(sake::guests imperson::the_default_host_matches_windows)
-    #[must_use]
-    pub fn impersonation(&self, thread: ThreadId) -> Option<sake_advapi32_core::token::Worn> {
-        self.threads.get(&thread).and_then(|state| state.impersonation)
-    }
-
-    /// スレッド `thread` のなりすましを `worn` にする (`None` は戻す)。
-    ///
-    /// # 契約
-    /// - 後: そのスレッドだけのなりすましが変わる。無いスレッドには何もしない @test(sake::guests imperson::the_default_host_matches_windows)
-    pub fn set_impersonation(&mut self, thread: ThreadId, worn: Option<sake_advapi32_core::token::Worn>) {
-        if let Some(state) = self.threads.get_mut(&thread) {
-            state.impersonation = worn;
-        }
     }
 
     /// スレッド `thread` が渡したコードページの番号 `code_page` の指す番号。CP_THREAD_ACP は、地域を設定していれば

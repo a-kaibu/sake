@@ -224,7 +224,7 @@ impl Block {
                 return match (self.kind, key) {
                     (Kind::Unknown | Kind::Xmp, _) => Err(Miss::Argument),
                     (Kind::Text, _) | (_, None) => Err(Miss::Absent),
-                    (Kind::Ifd | Kind::Exif | Kind::Gps | Kind::Thumb, Some(key)) => self.numbered(*key).map_err(|_| Miss::Absent),
+                    (Kind::Ifd | Kind::Exif | Kind::Gps | Kind::Thumb | Kind::Interop, Some(key)) => self.numbered(*key).map_err(|_| Miss::Absent),
                     (Kind::App0 | Kind::App1, Some(key)) => self.numbered(*key),
                     (_, Some(key)) => key.checked_sub(1).and_then(|at| self.items.get(usize::from(at))).map(|item| &item.value).ok_or(Miss::Argument),
                 };

@@ -1,6 +1,7 @@
 //! wsprintf の出力: 上限までの文字の並びと、整数と文字列の詰め方。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::guest::Short;
 use sake_winapi::step::Halt;
 
 use super::{Digits, Shortfall, Spec, short_of, shortfall};
@@ -48,20 +49,20 @@ pub(super) struct Stop {
 #[derive(Debug, Default)]
 pub(super) struct Page {
     /// 前から順に書いた文字の単位 (いつも [`LIMIT`] 以下)。
-    pub(super) units: Vec<u16>,
+    pub(super) units: Short<u16>,
 }
 
 /// 書いた出力。
 pub(super) struct Written {
     /// ゲストへ書く単位 (終わりの 0 と、数字の途中で止まったときの その後ろに残る数字を含む)。
-    pub(super) units: Vec<u16>,
+    pub(super) units: Short<u16>,
     /// 返す文字の数。
     pub(super) count: usize,
 }
 
 impl Page {
     /// あと書ける文字の数。
-    pub(super) const fn room(&self) -> usize {
+    pub(super) fn room(&self) -> usize {
         LIMIT.saturating_sub(self.units.len())
     }
 

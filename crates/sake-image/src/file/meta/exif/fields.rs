@@ -5,9 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::{Scalar, Tiff, Unknown, Value};
 
 /// 中身を別の読み手が読むか、特別な形にする番号。読み方を測っていない。
-const NESTED: [u16; 9] = [0x02bc, 0x83bb, 0x8649, 0x8773, 0xa005, 0x9c9b, 0x9c9c, 0x9c9d, 0x9c9e];
-/// XPSubject。上の番号の並びの続き。
-const SUBJECT: u16 = 0x9c9f;
+const NESTED: [u16; 5] = [0x02bc, 0x83bb, 0x8649, 0x8773, super::INTEROP];
 /// 利用者の注釈。
 const COMMENT: u16 = 0x9286;
 /// 注釈の文字の種類の名乗り。
@@ -15,7 +13,7 @@ const ASCII: &[u8] = b"ASCII\0\0\0";
 
 /// 位置 `entry` の番号 `tag` の項目の値。
 pub(super) fn value(tiff: Tiff<'_>, entry: usize, tag: u16) -> Result<Value, Unknown> {
-    if NESTED.contains(&tag) || tag == SUBJECT {
+    if NESTED.contains(&tag) {
         return Err(Unknown);
     }
     let kind = tiff.short(entry.saturating_add(2))?;
@@ -85,10 +83,6 @@ fn numbers(tiff: Tiff<'_>, kind: u16, raw: &[u8], count: usize) -> Result<Value,
         bytes.append(&mut part);
     }
     if count > 1 {
-        // 符号の付く 8 と 16 ビットの並びは測っていない。
-        if matches!(scalar, Scalar::Signed8 | Scalar::Signed16) {
-            return Err(Unknown);
-        }
         return Ok(Value::Numbers(scalar, bytes));
     }
     let mut number = [0; 8];

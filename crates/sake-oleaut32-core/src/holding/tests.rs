@@ -42,8 +42,12 @@ proptest! {
     fn an_initialized_variant_is_zero(words: [u32; 4]) {
         let mut machine = Fake::new();
         put(&mut machine, AT, &words);
-        variant_init(calling(&mut machine), (Va::new(AT),)).unwrap();
+        variant_init(calling(&mut machine), (variant(AT),)).unwrap();
         prop_assert_eq!(machine.read(Va::new(AT), 16), vec![0; 16]);
+        put(&mut machine, AT, &[u32::MAX; 6]);
+        let wide = VariantAt::from_slot(u64::from(AT), Word::Wide).unwrap();
+        variant_init(calling(&mut machine), (wide,)).unwrap();
+        prop_assert_eq!(machine.read(Va::new(AT), 24), vec![0; 24]);
     }
 
     #[test]
