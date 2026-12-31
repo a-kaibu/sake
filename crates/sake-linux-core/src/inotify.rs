@@ -179,7 +179,7 @@ impl<F: Copy + Ord> Instance<F> {
     /// # 契約
     /// - 後: あれば、ファイルの出来事を残す必要がある @test(sake_linux_core::inotify::tests::an_ignored_watch_says_so_once)
     #[must_use]
-    pub fn watching(&self) -> bool {
+    pub const fn watching(&self) -> bool {
         !self.watches.is_empty()
     }
 

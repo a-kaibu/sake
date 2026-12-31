@@ -20,7 +20,10 @@ impl Event {
     }
 
     fn laid(&self, out: &mut Vec<u8>) {
-        let name = u32::try_from(padded(self.name.len())).unwrap_or_else(|std::num::TryFromIntError { .. }| u32::MAX);
+        let name = match u32::try_from(padded(self.name.len())) {
+            Ok(name) => name,
+            Err(std::num::TryFromIntError { .. }) => u32::MAX,
+        };
         out.extend_from_slice(&self.watch.to_le_bytes());
         out.extend_from_slice(&self.mask.to_le_bytes());
         out.extend_from_slice(&self.cookie.to_le_bytes());

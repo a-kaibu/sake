@@ -147,4 +147,31 @@ proptest! {
         }
         prop_assert_eq!(u64::try_from(all.len()).unwrap(), total);
     }
+
+    #[test]
+    fn the_start_flags_are_the_two_bits(bits: u32) {
+        let known = bits & !(0o4000 | 0o2_000_000) == 0;
+        match Flags(bits).setup() {
+            Ok(setup) => prop_assert!(known && setup.nonblock == (bits & 0o4000 != 0) && setup.close_on_exec == (bits & 0o2_000_000 != 0)),
+            Err(error) => prop_assert!(!known && error == Errno::Invalid),
+        }
+    }
+
+    #[test]
+    fn a_mask_reads_its_two_bits(events in 1_u32..0x1000, only: bool, unfollowed: bool) {
+        let checked = mask(events | if only { 0x0100_0000 } else { 0 } | if unfollowed { 0x0200_0000 } else { 0 });
+        prop_assert_eq!(checked.only_directory(), only);
+        prop_assert_eq!(checked.follows(), !unfollowed);
+    }
+
+    #[test]
+    fn only_a_standing_watch_is_removed(files in proptest::collection::vec(0_u64..8, 1..12), number in -2_i32..12) {
+        let mut instance = Instance::<u64>::default();
+        let mut numbers = std::collections::BTreeSet::new();
+        for file in files {
+            numbers.insert(instance.watch(file, mask(OPEN)).unwrap());
+        }
+        prop_assert_eq!(instance.unwatch(number).is_ok(), numbers.contains(&number));
+        prop_assert_eq!(instance.unwatch(number), Err(Errno::Invalid));
+    }
 }

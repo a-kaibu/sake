@@ -15,6 +15,15 @@ pub struct Filled {
     pub arrived: bool,
 }
 
+/// 見張る名前の引き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sought {
+    /// 最後のシンボリックリンクをたどる。
+    pub follow: bool,
+    /// ディレクトリでなければ断る。
+    pub only_directory: bool,
+}
+
 impl<S: Store> Files<S> {
     /// 見張りを、空いている記述子に開く。
     ///
@@ -57,11 +66,11 @@ impl<S: Store> Files<S> {
     /// 名前の指す、見張るもの。読む権限が要る。
     ///
     /// # 契約
-    /// - 拒む: 無いか、たどれないか、`directory` でディレクトリでなければ `Refusal::NotDirectory`、読めなければ `Refusal::Denied`
+    /// - 拒む: 無いか、たどれないか、`only_directory` でディレクトリでなければ `Refusal::NotDirectory`、読めなければ `Refusal::Denied`
     /// - 後: 名前のもの @test(sake_files::notice::tests::only_a_readable_file_is_watched)
-    pub fn watchable_file(&mut self, path: Path<'_>, follow: bool, directory: bool) -> Answer<FileId> {
+    pub fn watchable_file(&mut self, path: Path<'_>, Sought { follow, only_directory }: Sought) -> Answer<FileId> {
         let id = self.existing(path, follow)?;
-        if directory && !self.tree.is_directory(id)? {
+        if only_directory && !self.tree.is_directory(id)? {
             return Err(Refusal::NotDirectory.into());
         }
         self.tree.permit(id, self.own.identity, READ)?;

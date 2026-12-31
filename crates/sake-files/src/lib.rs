@@ -88,7 +88,7 @@ pub use crate::counter::Counting;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::notice::{Change, Entry, Notice, Under};
-pub use crate::notifier::Filled;
+pub use crate::notifier::{Filled, Sought};
 pub use crate::open::{Create, LastLink, Onto, Open, Part, Whence};
 pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};

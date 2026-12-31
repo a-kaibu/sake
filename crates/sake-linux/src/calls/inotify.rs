@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Change, Entry, FileId, Filled, Files, Notice, Path, Status};
+use sake_files::{Change, Entry, FileId, Filled, Files, Notice, Path, Status, Sought};
 use sake_guestmem::region::Region;
 use sake_linux_core::inotify::{self, Flags, Happening, Instance, Mask, Under};
 use sake_num::{Absent, len64, OrAbsent as _};
@@ -141,7 +141,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mask = Mask::checked(mask)?;
         let id = self.notifier(fd)?;
         let name = self.name_at(path)?;
-        let file = self.disk.files.watchable_file(Path::here(&name), mask.follows(), mask.only_directory()).map_err(failure)?;
+        let file = self.disk.files.watchable_file(Path::here(&name), Sought { follow: mask.follows(), only_directory: mask.only_directory() }).map_err(failure)?;
         // (ここまでの出来事は、新しい見張りに届けない)
         self.notify.settle(&mut self.disk.files);
         let instance = self.notify.0.get_mut(&id).ok_or_else(|| crate::end::state("inotify の列が無い"))?;
