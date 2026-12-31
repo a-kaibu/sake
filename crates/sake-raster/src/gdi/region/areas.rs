@@ -17,6 +17,15 @@ pub(super) enum Areas {
 }
 
 impl Areas {
+    /// 矩形を一つ終わりに足す。
+    pub(super) fn push(&mut self, area: Area) {
+        match self {
+            Areas::None => *self = Areas::One(area),
+            Areas::One(first) => *self = Areas::Many(vec![*first, area]),
+            Areas::Many(areas) => areas.push(area),
+        }
+    }
+
     /// 並びの矩形。
     pub(super) fn as_slice(&self) -> &[Area] {
         match self {

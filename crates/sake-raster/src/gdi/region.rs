@@ -96,7 +96,17 @@ impl Region {
     /// - 後: 二つの領域の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect_region(&self, other: &Region) -> Region {
-        Region(other.0.iter().flat_map(|area| self.0.iter().map(move |part| part.intersect(*area))).filter(|part| !part.is_empty()).collect())
+        // Flux は `flat_map` と `filter` を重ねた形を扱えないので、順に足す。
+        let mut common = Areas::None;
+        for area in other.0.iter() {
+            for part in self.0.iter() {
+                let both = part.intersect(*area);
+                if !both.is_empty() {
+                    common.push(both);
+                }
+            }
+        }
+        Region(common)
     }
 
     /// 囲む矩形。空なら `None`。
