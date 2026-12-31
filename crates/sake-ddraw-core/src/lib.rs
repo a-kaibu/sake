@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod attach;
+pub mod between;
 pub mod blt;
 pub mod borrow;
 pub mod buffers;
