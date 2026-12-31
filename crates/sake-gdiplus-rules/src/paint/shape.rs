@@ -58,6 +58,8 @@ pub struct Shape {
     edges: Vec<Edge>,
     /// 画素の横と縦の標本の数。
     per: (i32, i32),
+    /// 回る向きの和でなく、交わりの数の偶奇で内を決めるか。
+    alternate: bool,
 }
 
 impl Shape {
@@ -70,7 +72,16 @@ impl Shape {
         let per = density(smoothing);
         let placed: Vec<Spot> = corners.iter().map(|(x, y)| (sample_place(*x, per.0), sample_place(*y, per.1))).collect();
         let next = placed.iter().skip(1).chain(placed.first());
-        Shape { edges: placed.iter().zip(next).map(|(from, to)| Edge::between(*from, *to)).collect(), per }
+        Shape { edges: placed.iter().zip(next).map(|(from, to)| Edge::between(*from, *to)).collect(), per, alternate: false }
+    }
+
+    /// 同じ辺で、交わりの数が奇数の所を内とする形 (`FillModeAlternate`)。
+    ///
+    /// # 契約
+    /// - 後: 上の形 @test(sake::guests gdippoly::the_default_host_matches_windows)
+    #[must_use]
+    pub fn alternating(self) -> Shape {
+        Shape { alternate: true, ..self }
     }
 
     /// 線分 `from`-`to` の上を、半径半画素の菱形が動いた跡。
@@ -126,7 +137,7 @@ impl Shape {
             if around == 0 {
                 start = at;
             }
-            around = around.wrapping_add(turn);
+            around = if self.alternate { around ^ 1 } else { around.wrapping_add(turn) };
             if around == 0 {
                 inside.push(Samples { start, end: at, per: self.per.0 });
             }

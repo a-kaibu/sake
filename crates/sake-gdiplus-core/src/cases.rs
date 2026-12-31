@@ -32,6 +32,7 @@ sake_core::cases! {
         UnmeasuredCopy = "SourceCopy で、CompositingQuality が HighQuality か GammaCorrected の描き込みと、16 ビットずつの色の絵への描き込み",
         UnmeasuredClip = "回転や傾きのある変換の下の切り抜きと、幅か高さが負の切り抜きの長方形、切り抜きの端が横切る線",
         TransformedDrawing = "回転や傾きのある変換の下の一色の塗りのうち測っていない形、移動でない変換の下の線、移動でないか画素の整数でない移動の下の文字、移動もある変換の下の字の範囲と領域の問い合わせ",
+        OddCorner = "有限でないか大きすぎる点の多角形の塗り",
         PathGradientFill = "道のグラデーションの筆での塗り",
         TurnedTexture = "裏返せないか、裏返すと固定小数点に入らない大きさになる行列での、絵の筆の塗り",
         UnlistedFont = "測った機械の書体の一覧からは有無の決まらない、ASCII でない書体の名前",

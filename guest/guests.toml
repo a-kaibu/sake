@@ -17492,3 +17492,17 @@ about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明の
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippoly"
+about = "GDI+ の多角形の塗りの画素を、塗り方と縁の滑らかさを変えて確かめるゲスト (`guest/gdippoly.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippolye"
+about = "GDI+ の多角形の塗りの、引数の誤りと点の端の値と変換を確かめるゲスト (`guest/gdippolye.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
