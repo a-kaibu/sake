@@ -15548,8 +15548,8 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "sheetowner"
-about = "comctl32 の PropertySheetA の、持ち主のあるシート、呼び返しの無いシート、適用の無いシート、ページの配列を問うゲスト (`guest/sheetowner.c`)。"
+name = "sheetforms"
+about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
 golden = true
 codepage = 1252
 

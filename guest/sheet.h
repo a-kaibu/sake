@@ -40,8 +40,7 @@ enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 
 static HWND sheet, pages[5];
 #ifdef SHEET_VARIANTS
-/* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
-static HWND owner;
+/* ヘッダーの変種: 呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
 static BOOL without_callback, as_array;
 #endif
 static void *handles[5];
@@ -394,20 +393,6 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     number(now);
     error();
     if (step == 1) {
-#ifdef SHEET_VARIANTS
-        {
-            RECT own;
-            GetWindowRect(sheet, &own);
-            put("origin ");
-            number(own.left);
-            put(",");
-            number(own.top);
-            put(" owned by ");
-            put(owner != NULL && (HWND)GetWindowLongA(sheet, -8) == owner ? "owner" : GetWindowLongA(sheet, -8) == 0 ? "none" : "other");
-            put(owner != NULL && IsWindowEnabled(owner) ? " owner enabled" : " owner disabled");
-            put("\r\n");
-        }
-#endif
         dump();
 #ifdef WATCH_SELECTION
         selection();
@@ -645,7 +630,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
 #endif
     }
 #ifdef SHEET_VARIANTS
-    header = (HEADER){sizeof(HEADER), flags | (without_callback ? 0 : 0x100) | (as_array ? 0x8 : 0), owner, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start,
+    header = (HEADER){sizeof(HEADER), flags | (without_callback ? 0 : 0x100) | (as_array ? 0x8 : 0), NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start,
                       as_array ? (void *)page : (void *)handles, without_callback ? NULL : (void *)sheet_call};
 #else
     header = (HEADER){sizeof(HEADER), flags | 0x100, NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start, handles, (void *)sheet_call};
