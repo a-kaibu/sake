@@ -18,7 +18,7 @@ use sake::win::{Reply, WinError};
 use sake_kernel32::whom::is_process;
 use sake_user32_core::dpi::calls::{self, Aware, DeclaredManifest, Handles, View};
 use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
-use sake_user32_core::dpi::{metrics, prepared};
+use sake_user32_core::dpi::prepared;
 
 use crate::frame::Once;
 use crate::cases::User32Case;
@@ -27,7 +27,7 @@ use crate::{Encoding, User};
 /// 関数の表。
 pub static APIS: [Api; 17] = [
     row!(User32, "GetDpiForSystem", pure(crate::desktop::nothing) sake_user32_core::fixed::get_dpi_for_system, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetDpiForWindow", portable get_dpi_for_window, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiForWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::get_dpi_for_window, crate::frame::FirstUse::BOTH),
     row!(User32, "GetThreadDpiAwarenessContext", step(awareness) Aware<calls::GetThread>, crate::frame::FirstUse::BOTH),
     row!(User32, "SetThreadDpiAwarenessContext", step(awareness) Aware<calls::SetThread>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetWindowDpiAwarenessContext", step(awareness) Aware<calls::GetWindow>, crate::frame::FirstUse::BOTH),
@@ -44,20 +44,6 @@ pub static APIS: [Api; 17] = [
     row!(User32, "AdjustWindowRectExForDpi", portable adjust_for_dpi, crate::frame::FirstUse::Metrics),
     row!(User32, "SystemParametersInfoForDpi", portable parameters_for_dpi, crate::frame::FirstUse::Metrics),
 ];
-
-/// `GetDpiForWindow(ウィンドウ)`。
-///
-/// # 契約
-/// - 拒む: IsWindow の拒むもの (他のスレッドの既定の IME のウィンドウなど) は `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 在るウィンドウ (デスクトップを含む) は 96 で最後のエラーは変えない。他は 0 と ERROR_INVALID_PARAMETER @test(sake::guests dpisys::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_dpi_for_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if crate::enumerate::exists(ctx, hwnd)? {
-        return Ok(Reply::Return(metrics::SCREEN_DPI));
-    }
-    ctx.set_last_error(WinError::INVALID_PARAMETER)?;
-    Ok(Reply::Return(0))
-}
 
 /// 意識の状態を借りる。
 fn awareness<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
