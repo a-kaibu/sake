@@ -87,7 +87,7 @@ fn classes(bytes: &[u8], table: Table) -> Result<Vec<Class>, Broken> {
             fallbacks.push(inside(reader.word()?, usize::MAX)?);
         }
         let mut name = reader.take(length)?;
-        while let [head @ .., 0] = name {
+        while let Some((&0, head)) = name.split_last() {
             name = head;
         }
         classes.push(Class { name: name.to_vec(), fallbacks });
