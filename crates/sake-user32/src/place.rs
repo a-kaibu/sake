@@ -94,7 +94,7 @@ const REFRAME: u32 = 0x0033;
 const REFRAME_KEEP_OWNER: u32 = REFRAME | 0x0200;
 /// SWP_NOSIZE・SWP_NOZORDER・SWP_NOREDRAW。
 pub(super) const SWP_NOSIZE: u32 = 0x0001;
-const SWP_NOZORDER: u32 = 0x0004;
+pub(super) const SWP_NOZORDER: u32 = 0x0004;
 pub(super) const SWP_NOREDRAW: u32 = 0x0008;
 /// 隠れたウィンドウの Z 順の WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/dxmenu.golden の move)。
 const SWP_ZORDER_HIDDEN: u32 = super::input::SWP_ZORDER_CHANGED | SWP_NOREDRAW;
@@ -580,7 +580,7 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Resu
 /// MoveWindow の WM_WINDOWPOSCHANGING の旗 (SWP_NOZORDER | SWP_NOACTIVATE。Windows 実機 guest/movewin.golden)。
 pub(super) const MOVE_FLAGS: u32 = SWP_NOZORDER | SWP_NOACTIVATE;
 /// SWP_NOACTIVATE。
-const SWP_NOACTIVATE: u32 = 0x0010;
+pub(super) const SWP_NOACTIVATE: u32 = 0x0010;
 /// 隠れたウィンドウを動かした WM_WINDOWPOSCHANGED の旗 (MOVE_FLAGS に SWP_NOREDRAW)。
 pub(super) const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
 /// 活性にせずに見せる SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。

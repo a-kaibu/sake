@@ -14,7 +14,7 @@ use crate::arm64::vector::width;
 use super::Form;
 
 /// 形式の仮数の欄のビット数と指数のバイアス。
-const fn layout(size: Size) -> (u32, u64) {
+pub(super) const fn layout(size: Size) -> (u32, u64) {
     match size {
         Size::Single => (23, 127),
         Size::Double => (52, 1023),
@@ -28,7 +28,7 @@ impl ArmExec<'_> {
     }
 
     /// 欄の値が `from` から `to` まで (符号なし) でなければ抜ける。
-    fn require_between(&mut self, form: Form, value: V128, [from, to]: [u64; 2]) {
+    pub(super) fn require_between(&mut self, form: Form, value: V128, [from, to]: [u64; 2]) {
         let lane = form.shape.lane;
         let from_each = self.all(lane, from);
         let offset = self.both(VectorBin::Sub(width(lane)), value, from_each);

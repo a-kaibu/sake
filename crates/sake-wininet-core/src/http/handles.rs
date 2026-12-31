@@ -85,7 +85,7 @@ fn connect(mut state: Wire<'_>, (net, host, port, user, password, service, _, co
     };
     let user = read(&mut state.guest, user, strings)?.absent_default(Absent::Omitted);
     let password = read(&mut state.guest, password, strings)?.absent_default(Absent::Omitted);
-    made(state, Entry { parent: net.0, timeouts, context: context.0, node: Node::Connect { host, port, user, password } })
+    made(state, Entry { parent: net.0, timeouts, context: context.0, node: Node::Connect { host, port, user, password, owned: false } })
 }
 
 /// `InternetConnectA`。

@@ -17,11 +17,11 @@ fn user_child_reorder_edge() {
         Some(Arrangement::Raise) => assert!(after == 0 && flags == 3),
         Some(Arrangement::Sink) => assert!(after == 1 && flags == 3),
         Some(Arrangement::Conceal) => assert!(after == 0 && flags == 0x97),
-        Some(Arrangement::Place) => assert!(flags == 0x14),
+        Some(Arrangement::Place) => assert!(flags == 0x14 || flags == 0x04),
         Some(Arrangement::PlaceRaised) => assert!(after == 0 && flags == 0),
         Some(Arrangement::Size) => assert!(after == 0 && flags == 0x16),
         None => {
-            assert!(flags != 0x13 && flags != 0x14 && (after > 1 || flags != 3));
+            assert!(flags != 0x13 && flags != 0x14 && flags != 0x04 && (after > 1 || flags != 3));
             assert!(after != 0 || flags != 0x97 && flags != 0x57 && flags != 0x16 && flags != 0);
         }
     }

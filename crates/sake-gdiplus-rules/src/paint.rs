@@ -11,6 +11,7 @@ pub mod mix;
 pub mod part;
 pub mod row;
 pub mod recolor;
+pub mod resampled;
 pub mod sample;
 pub mod slant;
 pub mod shape;

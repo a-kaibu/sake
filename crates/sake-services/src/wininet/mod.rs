@@ -4,7 +4,7 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_save::Save;
-use sake_wininet_core::http::send::{CloseHandle, QueryDataAvailable, ReadFile, SendRequestA, Sending};
+use sake_wininet_core::http::send::{CloseHandle, OpenUrlA, OpenUrlW, QueryDataAvailable, ReadFile, SendRequestA, Sending};
 use sake_wininet_core::http::transfer::{Exchanges, Line};
 use sake_wininet_core::http::{Handles, Wire, handles, headers, options, query};
 
@@ -31,7 +31,7 @@ sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::
 /// この DLL の関数の表。src/wininet/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[Api]] = &[&url::APIS, &HTTP];
 
-static HTTP: [Api; 18] = [
+static HTTP: [Api; 20] = [
     api!(Wininet, "InternetOpenA", pure(wire) handles::open_a),
     api!(Wininet, "InternetOpenW", pure(wire) handles::open_w),
     api!(Wininet, "InternetConnectA", pure(wire) handles::connect_a),
@@ -40,6 +40,8 @@ static HTTP: [Api; 18] = [
     api!(Wininet, "HttpOpenRequestW", pure(wire) handles::open_request_w),
     api!(Wininet, "InternetCloseHandle", step(sending) CloseHandle),
     api!(Wininet, "HttpSendRequestA", step(sending) SendRequestA),
+    api!(Wininet, "InternetOpenUrlA", step(sending) OpenUrlA),
+    api!(Wininet, "InternetOpenUrlW", step(sending) OpenUrlW),
     api!(Wininet, "InternetReadFile", step(sending) ReadFile),
     api!(Wininet, "InternetQueryDataAvailable", step(sending) QueryDataAvailable),
     api!(Wininet, "HttpAddRequestHeadersA", pure(wire) headers::add_a),

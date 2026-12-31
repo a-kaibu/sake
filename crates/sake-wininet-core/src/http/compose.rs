@@ -58,9 +58,9 @@ pub enum Leg {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unmeasured;
 
-/// 道に書けるバイト (測ったのは空白と、そのまま送る印字できる文字)。
+/// 道に書けるバイト (測ったのは空白と、そのまま送る印字できる文字と ASCII の外のバイト)。
 const fn plain(byte: u8) -> bool {
-    matches!(byte, b'!'..=b'~') && !matches!(byte, b'"' | b'<' | b'>' | b'\\' | b'^' | b'`' | b'{' | b'|' | b'}')
+    matches!(byte, b'!'..=b'~' | 0x80..) && !matches!(byte, b'"' | b'<' | b'>' | b'\\' | b'^' | b'`' | b'{' | b'|' | b'}')
 }
 
 /// 道のバイト。

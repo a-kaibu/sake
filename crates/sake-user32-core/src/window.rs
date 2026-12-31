@@ -10,6 +10,9 @@ use sake_winapi::args::Hwnd;
 /// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。ウィンドウの表には無い。
 pub const DESKTOP: u32 = 0x0001_000C;
 
+/// GetShellWindow の返すシェルのウィンドウ (クラス `Progman`) のハンドル。ウィンドウの表には無く、ゲストのウィンドウに渡すハンドルより小さい。
+pub const SHELL: u32 = 0x0001_0000;
+
 /// ウィンドウの家族の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {
