@@ -6662,6 +6662,11 @@ about = "シェーダーの検査 (Direct3DShaderValidatorCreate9) に、vs_2_0 
 golden = true
 
 [[guest]]
+name = "d3d9flow"
+about = "シェーダーの分岐の命令を、検査と CreateVertexShader・CreatePixelShader に渡すゲスト (`guest/d3d9flow.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9make"
 about = "CreateVertexShader・CreatePixelShader の答えと、作ったシェーダーの GetFunction・GetDevice のゲスト (`guest/d3d9make.c`)。"
 golden = true
