@@ -62,7 +62,6 @@ impl<S: Store> Files<S> {
                 }
                 Ok(count)
             }
-            // (端末の読み書きは、OS の層が [`Files::terminal`] で行う)
             Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
@@ -139,7 +138,6 @@ impl<S: Store> Files<S> {
                     self.tree.written(node)?;
                 }
             }
-            // (端末の読み書きは、OS の層が [`Files::terminal`] で行う)
             Target::Terminal { .. } => return Err(Refusal::Invalid.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),

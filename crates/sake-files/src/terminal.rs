@@ -1,5 +1,5 @@
 //! 疑似端末: `/dev/ptmx` を開いて作り、`/dev/pts/N` で従属側を開く。端末の振る舞いは [`Pseudo`] が持ち、ここは
-//! 名前と記述子につなぐ。
+//! 名前と記述子につなぐ。端末の読み書きと制御は、OS の層が [`Files::terminal`] で行う。
 
 use sake_tty_core::{End, Opener, Pseudo, Readiness, Refused};
 
