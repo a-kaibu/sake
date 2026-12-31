@@ -8306,6 +8306,29 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "spawn"
+about = "CreateProcessA/W と WinExec のゲスト。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64childproc"
+about = "子のプロセスの x64 のゲスト (`guest/childproc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64spawn"
+about = "子の起動の x64 のゲスト (`guest/spawn.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64shellrun"
 about = "ShellExecute の x64 のゲスト (`guest/shellrun.c`)。"
 golden = true

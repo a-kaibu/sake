@@ -87,6 +87,10 @@ width_shaped! {
     SystemInfoOut,
     /// STARTUPINFO の書き戻し先。番地とハンドルの欄は幅で違う。
     StartupInfoOut,
+    /// CreateProcess の読む STARTUPINFO を指す引数。番地とハンドルの欄は幅で違う。
+    StartupInfoIn,
+    /// PROCESS_INFORMATION の書き戻し先。ハンドルの欄は番地の幅。
+    ProcessInformationOut,
     /// VARIANT の番地。全体の長さは幅で違うが、種類と値の欄の位置は同じ。
     VariantAt,
     /// IO_STATUS_BLOCK の番地。欄の幅が違う。
