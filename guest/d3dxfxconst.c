@@ -65,6 +65,17 @@ static const char REGISTERS[] =
     "  pass two { VertexShader = compile vs_3_0 two(); }\n"
     "  pass loop { VertexShader = NULL; PixelShader = compile ps_3_0 loop(); } }\n";
 
+/* 定数が詰まっていて、前処理の置き場が隣り合う形。 */
+static const char DENSE[] =
+    "float4 a : register(c0) = {1,2,3,4}; float4 b : register(c1) = {2,3,4,5};\n"
+    "float4 c : register(c2) = {3,4,5,6}; float4 d : register(c3) = {4,5,6,7};\n"
+    "float4 e : register(c4) = {5,6,7,8}; float4 f : register(c5) = {6,7,8,9}; float s = 2;\n"
+    "float4 after(float4 p : POSITION) : POSITION { return p + a + b + c + d + s * 3; }\n"
+    "float4 before(float4 p : POSITION) : POSITION { return p + e + f + s * 3; }\n"
+    "technique t {\n"
+    "  pass after { VertexShader = compile vs_3_0 after(); }\n"
+    "  pass before { VertexShader = compile vs_3_0 before(); } }\n";
+
 static DWORD effect_data[8192];
 
 static void dump(const char *name, const DWORD *data, DWORD count) {
@@ -134,6 +145,18 @@ static void write_numbers(const char *name, DWORD count, DWORD first) {
     write_words(name, words, count);
 }
 
+/* 一つの呼び出しにまとまる定数のうち、一つだけを書いて CommitChanges。 */
+static void dense_changes(void) {
+    begin("Begin", 1);
+    pass(0);
+    write_floats("b", 4, 20.0f);
+    plain("CommitChanges", 65);
+    write_floats("s", 1, 30.0f);
+    plain("CommitChanges", 65);
+    plain("EndPass", 66);
+    plain("End", 67);
+}
+
 /* 引数を一つ書くごとに、CommitChanges が何を送り直すか。 */
 static void changes(void) {
     begin("Begin", 1);
@@ -192,6 +215,12 @@ void entry(void) {
     bytes = compile(REGISTERS, sizeof REGISTERS - 1, "register effect");
     if (bytes != 0 && created("registers", effect_data, bytes)) {
         every_pass();
+        release();
+    }
+    bytes = compile(DENSE, sizeof DENSE - 1, "dense effect");
+    if (bytes != 0 && created("dense", effect_data, bytes)) {
+        every_pass();
+        dense_changes();
         release();
     }
     bytes = compile(SOURCE, sizeof SOURCE - 1, "shader effect");
