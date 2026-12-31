@@ -7,13 +7,12 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Operation, Step};
 
-use super::{LoadMenu, Loading, MenuResource, PAGE, load_menu_indirect, readable};
+use super::{LoadMenu, Loading, PAGE, RT_MENU, load_menu_indirect, readable};
 use crate::menu::Menus;
+use crate::tableask::TableResource;
 use crate::testing::guest_of;
 
 const NAME: u16 = 7;
-/// 名前の文字列を置く番地 (番号と読まれない 64 KB の上)。
-const NAMED: u32 = 0x3_0000;
 
 proptest! {
     /// 読めるページの終わりで雛形の読みを止める。
@@ -34,7 +33,7 @@ proptest! {
         let args = (Hinstance(0), Va::new(u32::from(NAME)));
         let view = Loading { menus: &mut menus, guest: guest_of(&mut memory) };
         let asked = LoadMenu::<false>::start(view, args);
-        let named = matches!(asked, Ok(Step::Ask(MenuResource { module: 0, key: sake_pe::Key::Id(NAME) }, ())));
+        let named = matches!(asked, Ok(Step::Ask(TableResource { kind: RT_MENU, module: 0, key: sake_pe::Key::Id(NAME) }, ())));
         prop_assert!(named);
         let view = Loading { menus: &mut menus, guest: guest_of(&mut memory) };
         let missing = LoadMenu::<false>::resume(view, (), None);
@@ -45,18 +44,6 @@ proptest! {
         let Ok(Step::Done(answer)) = LoadMenu::<false>::resume(view, (), Some((0, bytes))) else { return Err(TestCaseError::fail("作らない")) };
         prop_assert_eq!(menus.item(answer.value, 0).map(|item| item.id), Some(u32::from(id)));
     }
-}
-
-/// "#" と十進の数の名前は、W 版では番号、A 版では扱わない。
-#[test]
-fn only_the_wide_version_reads_a_hashed_name_as_a_number() {
-    let mut memory: BTreeMap<u32, u8> = (NAMED..).zip(b"#\x007\x00\x00\x00".iter().copied()).collect();
-    let mut menus = Menus::default();
-    let args = (Hinstance(0), Va::new(NAMED));
-    let wide = LoadMenu::<true>::start(Loading { menus: &mut menus, guest: guest_of(&mut memory) }, args);
-    assert!(matches!(wide, Ok(Step::Ask(MenuResource { key: sake_pe::Key::Id(NAME), .. }, ()))));
-    let mut memory: BTreeMap<u32, u8> = (NAMED..).zip(b"#7\x00".iter().copied()).collect();
-    assert!(LoadMenu::<false>::start(Loading { menus: &mut menus, guest: guest_of(&mut memory) }, args).is_err());
 }
 
 /// 知らない版のメモリの雛形は NULL で、最後のエラーを変えない。

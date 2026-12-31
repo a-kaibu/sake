@@ -2,6 +2,9 @@
 //!
 //! 機械の名前は [`MACHINE_NAME`]、利用者は [`USER_NAME`]。決まった組の名前・領域・種類は Windows 実機の答え (guest/accounts.golden)。
 
+pub mod calls;
+pub mod text;
+pub mod user;
 #[cfg(test)]
 mod tests;
 

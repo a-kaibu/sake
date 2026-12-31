@@ -150,6 +150,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         179 => Call::System,
         122 => Call::SetAffinity,
         123 => Call::Affinity,
+        235..=237 => Call::MemoryPolicy,
         274 => Call::SetSchedulingAttributes,
         275 => Call::SchedulingAttributes,
         30 => Call::SetIoPriority,

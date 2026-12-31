@@ -5922,6 +5922,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statuswide"
+about = "クラス名で作った状態の帯へ直に送るゲスト (`guest/statuswide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64statuswide"
+about = "x64 の guest/statuswide.c (`guest/x64statuswide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "statusbar6"
 about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
 golden = true
@@ -6300,6 +6315,11 @@ golden = true
 [[guest]]
 name = "d3d8pscube"
 about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsclip"
+about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
 golden = true
 
 [[guest]]
@@ -7506,6 +7526,11 @@ golden = true
 [[guest]]
 name = "ownedtool"
 about = "持ち主つきの道具のウィンドウとその隠れた子の番号・重ね順のゲスト (`guest/ownedtool.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "movetree"
+about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
 golden = true
 
 [[guest]]

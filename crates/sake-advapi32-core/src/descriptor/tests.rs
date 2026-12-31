@@ -1,6 +1,14 @@
 use proptest::prelude::*;
+use sake_winapi::alloc::SoleHeap;
+use sake_winapi::word::Word;
 
+use super::calls::Described;
 use super::{At, Head, Length, List, Principal};
+
+/// 幅が x64 か `wide` のプログラムの、記述子の関数の借りるもの。
+pub(super) fn described(heap: &mut SoleHeap, wide: bool) -> Described<'_> {
+    Described { guest: heap.guest(), word: if wide { Word::Wide } else { Word::Narrow } }
+}
 
 /// どれかの頭。
 fn head() -> impl Strategy<Value = Head> {

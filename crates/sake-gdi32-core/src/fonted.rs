@@ -43,6 +43,16 @@ fn selected(fonts: &dyn Lettering, dc: u32) -> Option<&Font> {
     fonts.font(state.font.handle())
 }
 
+/// DC に選んだフォントがビットマップの書体 ([`sansserif`](crate::typeface::sansserif)) に結ぶなら、その論理フォント。
+///
+/// # 契約
+/// - 拒む: 結ばないフォント (DC でないハンドルも) は `None`
+/// - 後: ビットマップの書体に結ぶ生きたフォントの論理フォント @test(a_dc_less_table_has_no_font) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows)
+#[must_use]
+pub fn sans_serif(fonts: &dyn Lettering, dc: u32) -> Option<&Font> {
+    selected(fonts, dc).filter(|logical| logical.bound == Bound::Raster)
+}
+
 /// DC に選んだフォントがメモリのフォントなら、読んだフォントと論理フォント。
 ///
 /// # 契約
@@ -89,7 +99,10 @@ pub fn raster(fonts: &dyn Lettering, dc: u32) -> Option<&Raster> {
 }
 
 /// 既定のフォント (SYSTEM_FONT) が選ばれている DC か。
-fn default_font(fonts: &dyn Lettering, dc: u32) -> Result<(), Halt> {
+///
+/// # 契約
+/// - 拒む: DC でないハンドルは NotDc、他のフォントは NonDefaultFont @test(a_dc_less_table_has_no_font)
+pub fn default_font(fonts: &dyn Lettering, dc: u32) -> Result<(), Halt> {
     let state = fonts.state(Hgdi(dc)).ok_or_else(|| refused(Gdi32Case::NotDc))?;
     let stock = fonts.system_font().ok_or(Halt::Broken(Broken::State("標準の SYSTEM_FONT")))?;
     if state.font.handle() != stock {

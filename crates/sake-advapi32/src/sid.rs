@@ -2,7 +2,6 @@
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Blocks, Guest, ended};
@@ -45,7 +44,7 @@ pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Guest<'a> {
 }
 
 /// 割り当てる関数が借りる、メモリとヒープ。
-fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
+pub(crate) fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
     ctx
 }
 
@@ -69,14 +68,4 @@ fn membership<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Membership<'a> {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
 pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
     memory::read_valid(&mut guest(ctx), sake::win::args::Psid(sid.get())).map_err(|halt| ended("SID を読む関数", halt))
-}
-
-/// 番地 `sid` の SID の部分の数。
-///
-/// # 契約
-/// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
-/// - 後: 2 バイト目の値 @test(sake::guests rawptr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<u8, Reply>, End>)]
-pub(crate) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<u8, Reply>, End> {
-    Ok(ctx.read_or_raise::<[u8; 1]>(sid.wrapping_add(1))?.map(|[count]| count))
 }
