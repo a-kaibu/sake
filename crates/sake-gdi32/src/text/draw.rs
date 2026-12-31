@@ -37,8 +37,7 @@ use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};
 use sake::win::ctx::Ctx;
-use crate::Gdi;
-use crate::Object;
+use crate::{Gdi, Object};
 use sake::run::CodePage;
 use sake::win::kernel32::codepage::wide;
 
