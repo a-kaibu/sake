@@ -90,6 +90,8 @@ pub enum Surfaces {
     Layers(Vec<Vec<Slab>>),
     /// 3D: 見える段 (大きい順) ごとの、奥行きの順の面。
     Volume(Vec<Vec<Slab>>),
+    /// 立方体: +X、-X、+Y、-Y、+Z、-Z の順の面ごとの、見える段の面 (大きい順)。実機と比べた 8 ビットの形だけを持つ。
+    Cube(Octets, [Vec<Slab>; 6]),
 }
 
 /// 一つの画素が読む、段の並び。
@@ -99,21 +101,27 @@ pub(in crate::shading) enum Stack<'a> {
     Flat(&'a [Slab]),
     /// 段ごとの奥行きの面と、奥行きの座標。
     Deep(&'a [Vec<Slab>], f32),
+    /// 立方体の 6 面と、画素の当たる面。
+    Cube(Octets, &'a [Vec<Slab>; 6], Face),
 }
 
 impl Surfaces {
-    /// 三つ目の座標が `at` の画素の読む段の並び。2D では `at` は枚の番号。
+    /// 座標 `[u, v, w]` の画素の読む段の並びと、面の中の座標。2D では `w` は枚の番号で、立方体では三つが向き。
     ///
     /// # 契約
-    /// - 後: 2D は `at` を偶数丸めして 0 と最後の枚の番号の間に止めた枚 (NaN は 0、枚が無ければ空)、3D は全ての段 @test(a_layer_is_rounded_to_even_and_kept_inside) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
-    pub(in crate::shading) fn stack(&self, at: f32) -> Stack<'_> {
+    /// - 後: 2D は `w` を偶数丸めして 0 と最後の枚の番号の間に止めた枚 (NaN は 0、枚が無ければ空)、3D は全ての段、立方体は向きの当たる面とその座標 @test(a_layer_is_rounded_to_even_and_kept_inside) @test(sake::guests d3d11sheets::the_default_host_matches_windows) @test(sake::guests d3d11cube::the_default_host_matches_windows)
+    pub(in crate::shading) fn spot(&self, [u, v, w]: [f32; 3]) -> (Stack<'_>, [f32; 2]) {
         match self {
             Surfaces::Layers(layers) => {
-                let rounded = if at.is_nan() { 0 } else { trunc_i32(at.round_ties_even()) };
+                let rounded = if w.is_nan() { 0 } else { trunc_i32(w.round_ties_even()) };
                 let index = sake_num::host_len(rounded.max(0).cast_unsigned()).min(layers.len().saturating_sub(1));
-                Stack::Flat(layers.get(index).map(Vec::as_slice).absent(sake_num::Absent::PastEnd, &[]))
+                (Stack::Flat(layers.get(index).map(Vec::as_slice).absent(sake_num::Absent::PastEnd, &[])), [u, v])
             }
-            Surfaces::Volume(levels) => Stack::Deep(levels, at),
+            Surfaces::Volume(levels) => (Stack::Deep(levels, w), [u, v]),
+            Surfaces::Cube(kind, faces) => {
+                let face = Face::of([u, v, w]);
+                (Stack::Cube(*kind, faces, face), face.project([u, v, w]))
+            }
         }
     }
 
@@ -126,6 +134,7 @@ impl Surfaces {
         match self {
             Surfaces::Layers(layers) => layers.first().and_then(|levels| levels.first()).copied(),
             Surfaces::Volume(levels) => levels.first().and_then(|slices| slices.first()).copied(),
+            Surfaces::Cube(_, [right, ..]) => right.first().copied(),
         }
     }
 
@@ -138,6 +147,7 @@ impl Surfaces {
         match self {
             Surfaces::Layers(layers) => layers.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0),
             Surfaces::Volume(levels) => levels.len(),
+            Surfaces::Cube(_, [right, ..]) => right.len(),
         }
     }
 
@@ -148,7 +158,7 @@ impl Surfaces {
     #[must_use]
     pub(in crate::shading) fn depth(&self) -> Option<usize> {
         match self {
-            Surfaces::Layers(_) => None,
+            Surfaces::Layers(_) | Surfaces::Cube(..) => None,
             Surfaces::Volume(levels) => levels.first().map(Vec::len),
         }
     }
