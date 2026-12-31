@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use sake_arm64::exec::step;
-use sake_arm64::fp::Status;
+use sake_arm64::fp::{Control, Status};
 use sake_arm64::{Cpu, Gpr, Index, Size, Vreg};
 use sake_cpu::exec::BlockLimit;
 use sake_harness::wide::CODE;
@@ -177,5 +177,63 @@ proptest! {
         zeros.status = Status::from_register(0x10);
         let reached = eval_watched(&lifted, &zeros, &mut ram.clone(), |_| false).unwrap().cpu.pc;
         prop_assert_eq!(reached, CODE.wrapping_add(16));
+    }
+
+    /// 半精度との変換 (FCVT・FCVTL・FCVTN) の持ち上げは、ブロックの中で終わるなら参照実行器と同じ値になる。
+    #[test]
+    fn arm64_half_conversions_match_the_reference(old in any::<u128>(), n in any::<u128>(), shape in any::<[(u8, u8, bool); 4]>(), status in prop_oneof![Just(0u64), Just(0x10)], alternative in prop::bool::weighted(0.1)) {
+        // 半精度の端 (最小の正規化数・1・有限の最大) の指数で、落とす桁がちょうど半分かその隣の単精度と倍精度も使う。
+        let edges = shape.map(|(exponent, tail, negative)| {
+            let exponent = [112u64, 113, 127, 142, 143].into_iter().cycle().nth(usize::from(exponent)).unwrap_or_default();
+            let tail = [0u64, 0x0FFF, 0x1000, 0x1001, 0x3000, 0x007F_E000, 0x007F_EFFF, 0x007F_F000].into_iter().cycle().nth(usize::from(tail)).unwrap_or_default();
+            (exponent, tail, u64::from(negative))
+        });
+        let singles = edges.iter().zip([0u32, 32, 64, 96]).fold(0u128, |whole, (&(exponent, tail, negative), at)| whole | u128::from(negative << 31 | exponent << 23 | tail).wrapping_shl(at));
+        let [(exponent, tail, negative), ..] = edges;
+        let double = u128::from(negative << 63 | exponent.wrapping_add(896) << 52 | tail << 29);
+        // 全ての欄が 1.5 の、半精度・単精度・倍精度の値。
+        let (half, single, wide) = (0x3E00_3E00_3E00_3E00_3E00_3E00_3E00_3E00u128, 0x3FC0_0000_3FC0_0000_3FC0_0000_3FC0_0000u128, 0x3FF8_0000_0000_0000u128);
+        // FCVT S,H・D,H・H,S・H,D と、FCVTL{2}・FCVTN{2} の .4h。
+        let cases = [(0x1EE2_4020u32, half, n), (0x1EE2_C020, half, n), (0x1E23_C020, single, singles), (0x1E63_C020, wide, double), (0x0E21_7820, half, n), (0x4E21_7820, half, n), (0x0E21_6820, single, singles), (0x4E21_6820, single, singles)];
+        for (word, inside, edge) in cases {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            for (value, must) in [(n, false), (edge, false), (inside, !alternative && status != 0)] {
+                let mut cpu = Cpu::new(CODE);
+                cpu.status = Status::from_register(status);
+                cpu.control = Control::from_register(if alternative { 1 << 26 } else { 0 });
+                cpu.set_vector(Vreg::new(0), old);
+                cpu.set_vector(Vreg::new(1), value);
+                let entry = cpu;
+                let left = eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu;
+                prop_assert!(!must || left != entry, "{:#010x}", word);
+                if left != entry {
+                    step(&mut cpu, &mut ram.clone()).unwrap();
+                    prop_assert_eq!(left, cpu, "{:#010x}", word);
+                }
+            }
+        }
+    }
+}
+
+/// 半精度の全ての値を広げた答えは、信号を出す NaN でなければ抜けずに参照実行器と同じになる。
+#[test]
+fn every_half_value_widens_like_the_reference() {
+    for word in [0x1EE2_4020u32, 0x1EE2_C020] {
+        let ram = program(&[word]);
+        let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+        for value in 0..=u16::MAX {
+            let mut cpu = Cpu::new(CODE);
+            cpu.set_vector(Vreg::new(1), u128::from(value));
+            let entry = cpu;
+            let left = eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu;
+            let nan = (0x7C01..0x7E00).contains(&(value & 0x7FFF));
+            assert_eq!(left == entry, nan, "{value:#06x}");
+            if !nan {
+                step(&mut cpu, &mut ram.clone()).unwrap();
+                assert_eq!(left, cpu, "{value:#06x}");
+            }
+        }
     }
 }
