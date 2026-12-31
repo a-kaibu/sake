@@ -27,3 +27,14 @@ pub(crate) const fn without_bars(client: Rect, style: u32) -> Option<Rect> {
     }
     Some(inner)
 }
+
+/// ウィンドウの WM_NCCALCSIZE のクライアントの長方形。子 (`child`) はバーより小さくても答え ([`sake_user32_core::child::barred`])、
+/// 他は [`without_bars`]。
+///
+/// # 契約
+/// - 拒む: 二つのどちらかが拒めば `None`
+/// - 後: 上の通り @test(sake::guests edgesmall::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Rect, u32, bool) -> Option<Rect>)]
+pub(crate) const fn of_window(client: Rect, style: u32, child: bool) -> Option<Rect> {
+    if child { sake_user32_core::child::barred(client, style) } else { without_bars(client, style) }
+}

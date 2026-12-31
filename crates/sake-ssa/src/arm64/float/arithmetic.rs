@@ -26,7 +26,7 @@ impl ArmExec<'_> {
     /// 不正確の印が仮定のとおりで、FPCR が既定の形 ([`ArmExec::plain`]) でなければ抜ける。FPSR を書くまで一度だけ確かめる。
     pub(super) fn steady(&mut self) {
         self.plain();
-        if self.settled.rounding == exact::Rounding::Rounded && !self.settled.steady {
+        if self.settled.rounding != exact::Rounding::Exact && !self.settled.steady {
             self.settled.steady = true;
             let inexact = self.b.bin_c(Bin::And, self.now.status, INEXACT);
             let when = self.b.bin_c(Bin::Xor, inexact, INEXACT);

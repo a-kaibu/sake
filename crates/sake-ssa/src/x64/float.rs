@@ -68,7 +68,7 @@ impl Exec<'_> {
         if !self.settled.steady {
             self.settled.steady = true;
             let unseen = match self.settled.rounding {
-                Rounding::Rounded => 0,
+                Rounding::Rounded | Rounding::Fused => 0,
                 Rounding::Exact => INEXACT,
             };
             let watched = self.b.bin_c(Bin::And, self.mxcsr, WATCHED & !unseen);
