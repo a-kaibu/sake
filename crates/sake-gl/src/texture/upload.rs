@@ -123,6 +123,8 @@ pub struct Whole {
     level: usize,
     /// 大きさと形式。
     pub looks: Looks,
+    /// 段に持たずに捨てる、ゲストの画像の左右と上下の縁の画素の数。
+    pub margin: [u32; 2],
 }
 
 /// 段の大きさの引数。
@@ -162,7 +164,8 @@ impl Whole {
         }
         let (format, packing) = source(format, kind)?;
         let whole = Whole::checked(place, level, internal, format == PixelFormat::ColorIndex, size, sides)?;
-        let Looks { width, height, .. } = whole.looks;
+        let ([across, up], Looks { width, height, .. }) = (whole.margin, whole.looks);
+        let (width, height) = (width.saturating_add(across.saturating_mul(2)), height.saturating_add(up.saturating_mul(2)));
         Ok((whole, Image { width, height, format, packing }))
     }
 
@@ -187,12 +190,11 @@ impl Whole {
     ///
     /// # 契約
     /// - 拒む: 段・中の形式・縁・大きさの順に、合わない引数の誤り
-    /// - 後: 一次元の高さは 1 と両側の縁 @test(sake-gl texture::upload::tests::images_are_checked_in_order)
+    /// - 後: 一次元の高さは 1 と両側の縁。[`Sides::Any`] は縁を持たず、ゲストの画像の縁を捨てる @test(sake-gl texture::upload::tests::images_are_checked_in_order) @test(sake::guests gl2npot::the_default_host_matches_windows)
     fn checked(place: Place, level: i32, internal: u32, from_index: bool, Size { width, height, border }: Size, sides: Sides) -> Result<Whole, GlError> {
         let level = numbered(level)?;
         let internal = Internal::new(internal, from_index)?;
         let border = u32::try_from(border).ok().filter(|border| *border <= 1).ok_or(GlError::InvalidValue)?;
-        let edges = border.saturating_mul(2);
         let wide = inside(width, border, sides)?;
         let high = match place.target() {
             Target::Line => 1,
@@ -201,7 +203,12 @@ impl Whole {
         if matches!(place, Place::Bound(_)) && wide.max(high) > LARGEST {
             return Err(GlError::InvalidValue);
         }
-        Ok(Whole { place, level, looks: Looks { width: wide.saturating_add(edges), height: high.saturating_add(edges), border, internal } })
+        // ドライバーのある機械は縁を捨てて、内側だけの段を作る。確かめるだけの先は渡したまま (guest/gl2npot.golden)。
+        let stripped = if sides == Sides::Any && matches!(place, Place::Bound(_)) { border } else { 0 };
+        let margin = [stripped, if place.target() == Target::Line { 0 } else { stripped }];
+        let border = border.saturating_sub(stripped);
+        let edges = border.saturating_mul(2);
+        Ok(Whole { place, level, looks: Looks { width: wide.saturating_add(edges), height: high.saturating_add(edges), border, internal }, margin })
     }
 }
 

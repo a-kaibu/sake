@@ -40,10 +40,21 @@ fn filled(whole: &Whole, rows: &[Vec<[f32; 4]>], given: Offered) -> Level {
 
 fn numbered(context: &Context, whole: &Whole, image: &Image, store: &Store, lines: &[Line]) -> Level {
     let mut level = Level::new(whole.looks);
-    for (row, (bytes, bit)) in (0..).zip(lines) {
-        level.put_indices(At { column: 0, row }, &context.change().indices(image, store, bytes, *bit, image.width));
+    let rows = lines.iter().map(|(bytes, bit)| context.change().indices(image, store, bytes, *bit, image.width)).collect();
+    for (row, indices) in (0..).zip(trimmed(rows, whole.margin)) {
+        level.put_indices(At { column: 0, row }, &indices);
     }
     level
+}
+
+/// 画像の行 `rows` から、左右 `across` と上下 `up` の縁を除く。
+fn trimmed<T>(rows: Vec<Vec<T>>, [across, up]: [u32; 2]) -> Vec<Vec<T>> {
+    let (across, up) = (crate::number::index(across), crate::number::index(up));
+    let high = rows.len().saturating_sub(up.saturating_mul(2));
+    rows.into_iter().skip(up).take(high).map(|row| {
+        let wide = row.len().saturating_sub(across.saturating_mul(2));
+        row.into_iter().skip(across).take(wide).collect()
+    }).collect()
 }
 
 impl Context {
@@ -119,7 +130,7 @@ impl Context {
                 let level = if whole.looks.internal.base == Base::Index {
                     numbered(self, &whole, &image, &store, &lines)
                 } else {
-                    filled(&whole, &colors_of(self, &image, &store, &lines), self.offered(Some(&image)))
+                    filled(&whole, &trimmed(colors_of(self, &image, &store, &lines), whole.margin), self.offered(Some(&image)))
                 };
                 self.load_texture(shared, target, &whole, level);
             }
