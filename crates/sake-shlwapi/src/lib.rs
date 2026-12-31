@@ -13,6 +13,7 @@ mod color;
 mod fdsa;
 mod find;
 mod heap;
+pub mod held;
 mod identity;
 mod memstream;
 mod path;

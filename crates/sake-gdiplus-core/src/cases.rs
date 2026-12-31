@@ -17,7 +17,7 @@ sake_core::cases! {
         AnotherBrush = "その種類の筆の関数でない筆 (Windows は筆の外を読み書きする)",
         PresetFactors = "色の並びを持つ筆の係数の読み出し (Windows は NULL の並びを読んで落ちる)",
         NullFormat = "NULL を確かめない関数への NULL の文字の並べ方 (Windows は NULL を読み書きして落ちる)",
-        ForeignImageStream = "CreateStreamOnHGlobal の流れでない流れからの絵の読み込み",
+        ForeignImageStream = "CreateStreamOnHGlobal と SHCreateMemStream の流れでない流れからの絵の読み込み",
         UnmeasuredImage = "読み方を測っていない作りの絵のファイル",
         StoppedCodecs = "起きていないときの、画像の形式の一覧の要求 (Windows は落ちる)",
         StoppedGeneric = "起きていないときの、共有の文字の並べ方の要求 (Windows は落ちる)",
