@@ -30,7 +30,7 @@ static void *build(const char *entry) {
 
 /* 混ぜ方の説明。`rt` の 1 本ごとに、混ぜるか、元の重み、先の重み、演算、不透明の元、先、演算、書く要素。 */
 static void *blend_of(DWORD independent, const DWORD rt[3][8]) {
-    DWORD desc[2 + 8 * 8] = {0, 0};
+    static DWORD desc[2 + 8 * 8];
     void *made = NULL;
     DWORD at, x;
     desc[1] = independent;

@@ -17588,6 +17588,11 @@ about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`gues
 golden = true
 
 [[guest]]
+name = "d3d11mrt"
+about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
