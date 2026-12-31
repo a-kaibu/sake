@@ -68,6 +68,9 @@ const PRESENT: u32 = 4;
 /// 要素の少ない 8 ビットの形のしるし。
 const NARROW: u32 = 1 << 8;
 
+/// 線形の標本の端数を切り捨てるしるし。
+const TRUNCATES: u32 = 1 << 9;
+
 /// テクセルの形の語と、圧縮した塊の番号。
 ///
 /// # 契約
@@ -140,7 +143,10 @@ impl Bindings {
             let Viewed { slot, texture, bytes } = *viewed;
             let Some(place) = usize::try_from(slot).ok().filter(|slot| *slot < VIEWS).map(|slot| places.saturating_add(slot)) else { continue };
             let at = number(made.tables.len());
-            let (format, kind) = format(texture.texels);
+            let (mut format, kind) = format(texture.texels);
+            if texture.truncates {
+                format |= TRUNCATES;
+            }
             let (bytes, levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
             let layers = texture.layers.len();

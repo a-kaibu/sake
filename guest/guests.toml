@@ -17218,3 +17218,8 @@ codepage = 1252
 name = "d3d11sheets"
 about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d11filterfine"
+about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
+golden = true
