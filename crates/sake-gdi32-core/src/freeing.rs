@@ -204,7 +204,8 @@ pub fn save_dc(table: &mut dyn Table, (dc,): (Hdc,)) -> Result<Answer, Halt> {
 
 /// `RestoreDC`: 積んだ状態に戻す。負の数は今の深さからさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。
 ///
-/// DC で戻す先があれば TRUE。NULL と `DeleteDC` で消した DC、無い深さ、0 は FALSE (最後のエラーは変えない)。
+/// DC で戻す先があれば TRUE。`DeleteDC` で消した DC、無い深さ、0 は FALSE (最後のエラーは変えない)。NULL と DC でないハンドルは
+/// FALSE と `ERROR_INVALID_HANDLE` (guest/smalldc.golden)。
 pub struct RestoreDc;
 
 impl Frees for RestoreDc {
@@ -213,10 +214,10 @@ impl Frees for RestoreDc {
 
     fn change(table: &mut Self::Table, (dc, level): Self::Args) -> Result<Changed, Halt> {
         let dc = Hgdi(dc.0);
-        if dc.0 == 0 || table.is_dead_dc(dc) {
+        if table.is_dead_dc(dc) {
             return Ok(Changed::Answered(Answer::new(FALSE)));
         }
-        let restored = table.restore_dc(dc, level.0.cast_signed()).ok_or_else(|| refused(Gdi32Case::NotDc))?;
+        let Some(restored) = table.restore_dc(dc, level.0.cast_signed()) else { return Ok(Changed::Answered(Answer::fail(WinError::INVALID_HANDLE, FALSE))) };
         Ok(Changed::freed(u32::from(restored), table.orphans()))
     }
 }
