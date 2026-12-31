@@ -22,17 +22,17 @@ use super::status::{Access, Status};
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { raised: Vec::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), notifiers: BTreeMap::new(), rings: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new() }
+        Table { raised: Vec::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), notifiers: BTreeMap::new(), rings: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new() }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
     pub(crate) const fn is_number(&self, fd: i32) -> bool {
-        0 <= fd && fd < self.limit
+        0 <= fd && fd < self.descriptors.3
     }
 
     /// `from` 以上の、空いている最も小さい番号。
     pub(crate) fn lowest(&self, from: i32) -> Answer<i32> {
-        (from.max(0)..self.limit).find(|fd| !self.descriptors.0.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
+        (from.max(0)..self.descriptors.3).find(|fd| !self.descriptors.0.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
     }
 
     /// 使っていない番号 (開いたものかパイプ)。

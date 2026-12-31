@@ -238,7 +238,7 @@ fn apply_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
 /// - 後: SendMessageA か FinishDialog @test(sake::guests sheettabs::the_default_host_matches_windows)
 fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedure {
     let Some((index, page)) = created_before(open_of(state.sheets, closing.hwnd)?, end) else {
-        return finish(state, closing, 1);
+        return finish(closing, 1);
     };
     let closing = Closing { page, ..closing };
     tell(state, Vec::new(), closing, Notice::Applied, Stage::Applied { closing, index })
@@ -253,7 +253,7 @@ fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
     let open = open_of(state.sheets, closing.hwnd)?;
     let Some((index, page)) = created_from(open, from) else {
         let applied = u32::from(open.applied);
-        return finish(state, closing, applied);
+        return finish(closing, applied);
     };
     let closing = Closing { page, ..closing };
     tell(state, Vec::new(), closing, Notice::Reset, Stage::Reset { closing, index })
@@ -263,8 +263,8 @@ fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
 ///
 /// # 契約
 /// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
-fn finish(state: &mut Sheets<'_>, closing: Closing, result: u32) -> Procedure {
-    state.sheets.remove(&closing.hwnd);
+fn finish(closing: Closing, result: u32) -> Procedure {
+    // 開いたシートの覚えは WM_DESTROY で捨てる (閉じる間の非活性の知らせは今のページへ送る)。
     let free = vec![(closing.header, "閉じるシートの PSHNOTIFY")];
     call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, result], Stage::Ended.into())
 }

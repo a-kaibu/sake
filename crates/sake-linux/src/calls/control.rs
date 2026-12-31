@@ -53,6 +53,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(asked) = interface::command(command) {
             return if random { Err(Errno::Invalid.into()) } else { self.interface_request(fd, asked, at) };
         }
+        if let Some(of) = self.disk.files.namespace_of(fd).map_err(failure)?
+            && !matches!(command, 0x5450 | 0x5451 | 0x541B | 0x5421 | 0x5452)
+        {
+            return self.namespace_control(command, of, at);
+        }
         if let Some(asked) = cloning(command) {
             return self.clone_contents(fd, asked, at);
         }

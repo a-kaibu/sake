@@ -9,7 +9,6 @@ use sake_linux_core::ipc::shm::{self, Command, Locking, Opening, Visit};
 use sake_linux_core::ipc::{Get, Layout};
 
 use crate::abi::Abi;
-use crate::calls::runtime::limit;
 use crate::calls::{Service, time::since_1970};
 use crate::end::End;
 use crate::errno::Errno;
@@ -113,7 +112,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(0)
             }
             Command::Lock | Command::Unlock => {
-                let lockable = limit(LOCKED_MEMORY).is_some_and(|(now, _)| now > 0);
+                let lockable = self.process.limits.get(LOCKED_MEMORY).is_some_and(|limit| limit.soft > 0);
                 self.ipc.segments.lock(segment, Locking { locked: command == Command::Lock, lockable }, caller)?;
                 Ok(0)
             }

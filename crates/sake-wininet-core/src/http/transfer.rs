@@ -177,14 +177,15 @@ impl Exchanges {
         }
     }
 
-    /// 要求 `request` の接続を捨てる。受け取り終えていなければ閉じる。
-    pub fn drop_flight(&mut self, line: &mut Line<'_>, request: u32) {
-        let Some(flight) = self.flights.remove(&request) else { return };
+    /// 要求 `request` の接続を捨てる。受け取り終えていなければ閉じる。閉じるまでに起きたことでまだ知らせていないものを返す。
+    pub fn drop_flight(&mut self, line: &mut Line<'_>, request: u32) -> Vec<Event> {
+        let Some(mut flight) = self.flights.remove(&request) else { return Vec::new() };
         if flight.stage != Stage::Released {
             flight.abandon(line);
         } else if flight.held {
             line.close(flight.socket);
         }
+        flight.events
     }
 
     /// 要求 `request` の接続を使い回しに出さず、要求が捨てるまで持つ。

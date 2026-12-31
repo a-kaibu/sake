@@ -6,7 +6,7 @@ use crate::name::{Part, parts, Step};
 use crate::processes::Process;
 use crate::program::Program;
 use crate::shown::{outside_number, pipe_number};
-use crate::tree::{Held, Magic, Tree};
+use crate::tree::{Body, Held, Magic, Tree};
 
 impl Tree {
     /// `process` の動かしているプログラムの名前。名前が外れていれば、外れたときの名前と ` (deleted)`。
@@ -49,6 +49,7 @@ impl Tree {
                 Ok(path)
             }
             Magic::Root => Ok(b"/".to_vec()),
+            Magic::Namespace(namespace) => Ok(namespace.text()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Socket(id))) => Ok(format!("socket:[{}]", pipe_number(id)).into_bytes()),
@@ -57,6 +58,9 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Notifier)) => Ok(b"anon_inode:inotify".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Ring(_))) => Ok(b"anon_inode:[io_uring]".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
+                if let Body::Namespace(namespace) = self.node(node)?.body {
+                    return Ok(namespace.text());
+                }
                 if self.is_directory(node)? {
                     let mut path = self.way(node, true)?;
                     if self.is_nameless(node)? {
@@ -86,6 +90,7 @@ impl Tree {
         for file in &files {
             self.unname(own, file, rules.reading)?;
         }
+        self.drop_namespaces(rules, own)?;
         let network = name(b"net")?;
         let listed = self.directory(own)?.entry(&network).ok_or(absent)?;
         for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?, name(b"dev")?] {

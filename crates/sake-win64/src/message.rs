@@ -42,7 +42,7 @@ const TCM_SETITEMW: u32 = 0x133D;
 const TCM_INSERTITEMW: u32 = 0x133E;
 
 /// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの (SysTabControl32 の値のメッセージも含む)。
-const PLAIN: [(u32, u32); 31] = [
+const PLAIN: [(u32, u32); 32] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -75,6 +75,8 @@ const PLAIN: [(u32, u32); 31] = [
     (0x130B, 0x130C),
     (0x1329, 0x1329),
     (0x132B, 0x132E),
+    // TCM_SETMINTABWIDTH・TCM_DESELECTALL・TCM_HIGHLIGHTITEM・TCM_SETEXTENDEDSTYLE・TCM_GETEXTENDEDSTYLE (値)。
+    (0x1331, 0x1335),
     // WM_APP の範囲と、登録したメッセージの範囲。番号の意味はアプリが決め、user32 は中身を読まない。
     (0x8000, 0xBFFF),
     (0xC000, 0xFFFF),

@@ -86,7 +86,6 @@ pub struct Processes<M: Machine> {
     /// System V IPC の列と組。
     ipc: Namespace,
     notify: calls::Notifiers,
-    /// io_uring の輪。
     rings: calls::Rings,
     /// 次に進めるスレッドを選ぶ順。
     turns: Order,
@@ -195,8 +194,7 @@ impl<M: Machine> Processes<M> {
         }
         let mut layouts = BTreeMap::new();
         let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0))?;
-        let first = contents.identity.process;
-        let own = Thread::new(contents.path, contents.identity);
+        let (first, own) = (contents.identity.process, Thread::new(contents.path, contents.identity));
         let mut process = ProcessState::new(contents.identity);
         process.started = host.now().nanos();
         let load = Load::new(process.started);

@@ -1,5 +1,6 @@
 //! プロセスの名前と起動の情報の処理 ([`sake_kernel32_core::process::info`]) の触る所を、呼び出しの文脈にする。
 
+use sake_winapi::guest::Short;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::process::info::{CommandLines, ProcessFacts, TablePath};
 use sake_kernel32_core::process::{Startup, Width};
@@ -27,8 +28,8 @@ impl ProcessFacts for Ctx<'_, '_, Kernel32> {
         CommandLines { narrow: text.command_line, wide: text.command_line_wide }
     }
 
-    fn image_path(&self, module: Hinstance) -> Option<Vec<u8>> {
-        self.view().module_path(module.0).map(<[u8]>::to_vec)
+    fn image_path(&self, module: Hinstance) -> Option<Short<u8>> {
+        self.view().module_path(module.0).map(Short::from_slice)
     }
 
     fn table_path(&self, module: Hinstance) -> TablePath<'_> {

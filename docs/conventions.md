@@ -152,6 +152,7 @@ api!(User32, "FlashWindow", step(flasher) FlashWindow)
 | ゲストの関数の番地を呼ぶ | `sake_winapi::invoke::Invoke` を頼み、戻り値と渡した中身の読み戻しを `Returned` で受ける |
 | 呼び出し元が引数を捨てる関数 | 行を `api!(Dll, "名前", cdecl step(ビュー) 型)` と書く (32 ビットだけ) |
 | 待つ | `sake_winapi::wait::Wait` を頼み、解け方 `Woken` を受ける。積まれた手続きを呼ぶのも期限を数えるのも頼みを運ぶ側で、関数は取ったものの後始末と答えだけを決める |
+| ファイル全体を読む | `sake_winfiles::whole::ReadWhole` を頼み、中身か読めない訳 `Unread` を受ける。名前から道筋は `sake_winfiles::path::reading::read_path` で作る。読む間の続きも、読み終えたファイルを閉じるのも頼みを運ぶ側で、DLL は `Reads` の定めを持たない |
 | 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける (`lives::Cleanup`) |
 
 まだこの形でない関数は、触るときにこの形へ書き直す。動きは変えず、元のゲストの試験がそのまま通ることを確かめる。

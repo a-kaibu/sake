@@ -153,6 +153,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         47 | 50 => Call::Group16,
         54 => Call::Control,
         64 => Call::Parent,
+        75 => Call::SetLimit,
         76 => Call::OldLimit,
         78 => Call::TimeOfDay,
         80 | 205 => Call::Groups,

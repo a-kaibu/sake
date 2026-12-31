@@ -51,6 +51,8 @@ pub(super) struct Context {
     pub(super) clip: Option<Region>,
     pub(super) paint: Paint,
     pub(super) line: Line,
+    /// fill-rule が Winding。偽なら EvenOdd。
+    pub(super) winding: bool,
 }
 
 /// 画面に出ない画素の置き場。

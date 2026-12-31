@@ -65,6 +65,9 @@ impl<S: Store> Files<S> {
     fn touch_node(&mut self, reached: &Reached, touch: Touch) -> Answer<()> {
         let id = reached.node;
         self.touchable()?;
+        if self.immutable(id)? {
+            return Err(Refusal::NotPermitted.into());
+        }
         self.tree.plain(id)?;
         if self.tree.node(id)?.owner.user != self.own.identity.user {
             if touch != Touch::NOW {
