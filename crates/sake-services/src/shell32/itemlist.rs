@@ -36,6 +36,8 @@ pub static APIS: [Api; 5] = [
     api!(Shell32, "ILFree", portable il_free),
 ];
 
+/// デスクトップの根の番号 (CSIDL_DESKTOP)。
+const DESKTOP: u32 = 0;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// 読む項目の数の上限 (sake の項目は多くても 10 個)。
@@ -60,10 +62,17 @@ pub(super) fn heap_copy(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes
     Ok(block)
 }
 
-/// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
-fn shown_of(folder: Option<Folder>, network: bool, documents: &str, word: Word) -> Shown<'_> {
+/// 番号 `number` (`folder` はその道筋のあるフォルダー) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
+fn shown_of(number: u32, folder: Option<Folder>, documents: &str, word: Word) -> Shown<'_> {
+    if number == DESKTOP {
+        return Shown::Root;
+    }
     let Some(folder) = folder else {
-        return if network { Shown::Network } else { Shown::Computer };
+        return match Folder::virtual_items(number) {
+            Some(count) => Shown::Virtual(count),
+            None if number == NETWORK => Shown::Network,
+            None => Shown::Computer,
+        };
     };
     if folder == Folder::Documents { Shown::Whole(documents) } else { Shown::Under(folder.listed(word)) }
 }
@@ -80,7 +89,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Wo
         return Err(unsupported(api, Shell32Case::FolderFlags));
     }
     let folder = Folder::of_csidl(number);
-    if folder.is_none() && number != DRIVES && number != NETWORK {
+    if folder.is_none() && number != DRIVES && number != NETWORK && Folder::virtual_items(number).is_none() {
         if !UNKNOWN_NUMBERS.contains(&number) {
             return Err(unsupported(api, Shell32Case::UnmeasuredFolder));
         }
@@ -89,17 +98,19 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Wo
     }
     let word = needs::word(ctx);
     let documents = Folder::Documents.path(word);
-    let shown = shown_of(folder, number == NETWORK, &documents, word);
+    let shown = shown_of(number, folder, &documents, word);
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
     ctx.dll_mut().namespace.load();
     let first = first_located(&mut ctx.dll_mut().located, number);
-    let creating = flags == CREATE;
+    // 道筋の無いフォルダーは作る指定を見ない (guest/knownfolders.golden)。ネットワークは測っていないので、作る指定を見る。
+    let creating = flags == CREATE && (folder.is_some() || number == NETWORK);
     if let Some(folder) = folder {
         needs::present(ctx, folder.parts(word))?;
         ctx.dll_mut().lookups.after(folder, if creating { Asked::Create } else { Asked::Current });
     }
-    ctx.set_last_error(Located { creating, first, network: number == NETWORK }.error(word))?;
+    ctx.dll_mut().lookups.listed();
+    ctx.set_last_error(Located { creating, first, network: number == NETWORK, desktop: number == DESKTOP }.error(word))?;
     Ok(Reply::Return(0))
 }
 
@@ -159,10 +170,14 @@ fn bodies(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result
 ///
 /// # 契約
 /// - 拒む: [`bodies`] の拒むものと、[`append_item`] の拒む項目は `End`
-/// - 後: 項目を順に道筋にしたもの @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 後: 項目を順に道筋にしたもの。項目が無ければ利用者のデスクトップの道筋 @test(sake::guests knownfolders::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
 fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
     let mut path = Vec::new();
-    for body in bodies(ctx, api, list)? {
+    let bodies = bodies(ctx, api, list)?;
+    if bodies.is_empty() {
+        return Ok(Folder::Desktop.path(needs::word(ctx)).into_bytes());
+    }
+    for body in bodies {
         append_item(&mut path, &body).ok_or(unsupported(api, Shell32Case::ForeignItemList))?;
     }
     Ok(path)
