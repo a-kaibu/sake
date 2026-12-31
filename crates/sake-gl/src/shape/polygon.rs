@@ -26,7 +26,7 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
-    fn is_front(&self, corners: &[Corner]) -> bool {
+    pub(super) fn is_front(&self, corners: &[Corner]) -> bool {
         (area(corners) > 0.0) == (self.groups.polygon.front == Winding::Ccw)
     }
 

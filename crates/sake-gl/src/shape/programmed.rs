@@ -105,10 +105,12 @@ impl Context {
             varyings.push(made.varyings);
         }
         // `glShadeModel(GL_FLAT)` が平らにするのは固定の名前の色だけ。画素の段の入力のレジスタ 1 が、その色。
-        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT) } else { Vec::new() };
+        let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).into_iter().map(|(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
-        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level));
+        let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
+        let (located, sided) = (filled(built.located), filled(built.sided));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).windowed(located, sided));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }
@@ -128,6 +130,8 @@ impl Painter<'_> {
         };
         for part in parts(primitive, vertices.len()) {
             self.pen.provoke(part.provoking(primitive));
+            // 点と線は表。
+            self.pen.turned(true);
             match part {
                 Part::Point(index) => {
                     let Some(corner) = at(index).filter(Corner::seen) else { continue };
@@ -148,6 +152,7 @@ impl Painter<'_> {
                     let [first, second, third] = boundary;
                     let held = |corner: Corner, slot: usize, outer: bool| Vertex { corner: Corner { edge: outer && corner.edge, ..weighted(corner, slot, 3) }, back: None, generic: 0 };
                     self.pen.hold(&corners);
+                    self.pen.turned(self.is_front(&[a, b, c]));
                     self.polygon(&[held(a, 0, first), held(b, 1, second), held(c, 2, third)], 0);
                 }
             }

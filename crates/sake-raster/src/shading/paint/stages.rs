@@ -99,16 +99,16 @@ impl<'a> Linkage<'a> {
         made
     }
 
-    /// [`Shaded::varyings`] の位置のうち、画素の段の入力のレジスタ `register` のもの。
+    /// [`Shaded::varyings`] の位置のうち、画素の段の入力のレジスタ `register` のものと、その要素。
     ///
     /// # 契約
     /// - 後: 位置は値の数より小さく、そのレジスタのもの全て @test(read_places_name_one_register)
     #[must_use]
-    pub fn read_from(&self, register: usize) -> Vec<usize> {
+    pub fn read_from(&self, register: usize) -> Vec<(usize, usize)> {
         let mut found = Vec::new();
-        for (at, (held, _)) in self.pixel.reads.iter().enumerate() {
+        for (at, (held, part)) in self.pixel.reads.iter().enumerate() {
             if *held == register {
-                found.push(at);
+                found.push((at, *part));
             }
         }
         found
@@ -171,7 +171,7 @@ mod tests {
             let linkage = Linkage { vertex: &empty, pixel: &pixel, constants: &[], pictures: &[] };
             let found = linkage.read_from(register);
             prop_assert_eq!(found.len(), reads.iter().filter(|(held, _)| *held == register).count());
-            prop_assert!(found.iter().all(|&at| reads.get(at).is_some_and(|(held, _)| *held == register)));
+            prop_assert!(found.iter().all(|&(at, part)| reads.get(at) == Some(&(register, part))));
         }
     }
 }

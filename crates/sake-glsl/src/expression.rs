@@ -51,6 +51,9 @@ fn integer(text: Vec<u8>) -> Result<Expr, Refused> {
     Ok(Expr { node: Node::Literal(text), kind: Kind::Int })
 }
 
+/// `gl_FragData` の要素の数 (`gl_MaxDrawBuffers`)。
+const BUFFERS: u16 = 8;
+
 impl Parser {
     /// 名前の指す値。
     fn named(&mut self, name: &[u8]) -> Result<Named, Refused> {
@@ -61,7 +64,30 @@ impl Parser {
             // 他の段の出力は無い。
             b"gl_Position" => return Err(Refused::Invalid),
             b"gl_FragColor" if vertex => return Err(Refused::Invalid),
-            b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
+            b"gl_FragColor" if !vertex => {
+                self.output(0)?;
+                return found("o_color", Kind::Vec4, true);
+            }
+            b"gl_FragData" if !vertex => {
+                self.output(1)?;
+                return Ok(Named { text: "o_data".to_owned(), kind: Kind::Vec4, writable: true, length: Some(BUFFERS) });
+            }
+            // 画素の段だけの名前。
+            b"gl_FragData" | b"gl_FragCoord" | b"gl_FrontFacing" if vertex => return Err(Refused::Invalid),
+            b"gl_FragCoord" => {
+                self.shader.located = true;
+                // 奥行きと四つ目 (`z`、`w`) は実機の下の桁を出す規則が分かっていないので、読むシェーダーは断る。
+                if !self.eat(b".") {
+                    return Err(Refused::Name);
+                }
+                let picked = swizzle(&self.word()?, 2).ok_or(Refused::Name)?;
+                let kind = Kind::sized(Kind::Vec4, picked.len()).ok_or(Refused::Name)?;
+                return found(&format!("i.gl_FragCoord.{picked}"), kind, false);
+            }
+            b"gl_FrontFacing" => {
+                self.shader.sided = true;
+                return found("(i.gl_FrontFacing.x != 0.0)", Kind::Bool, false);
+            }
             b"gl_Vertex" if vertex => {
                 self.shader.positioned = true;
                 return found("i.gl_Vertex", Kind::Vec4, false);
@@ -111,6 +137,18 @@ impl Parser {
             self.shader.reads.push(name.to_vec());
         }
         Ok(Named { text, kind, writable, length })
+    }
+
+    /// 画素の段の出力の名前 (0 は `gl_FragColor`、1 は `gl_FragData`) を使う。両方は使えない。
+    fn output(&mut self, which: usize) -> Result<(), Refused> {
+        for (at, used) in self.shader.outputs.iter_mut().enumerate() {
+            if at == which {
+                *used = true;
+            } else if *used {
+                return Err(Refused::Invalid);
+            }
+        }
+        Ok(())
     }
 
     /// 代入の左辺。`word` はもう取った名前。

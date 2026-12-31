@@ -1,12 +1,11 @@
 /*
  * GLSL の固定の名前の gl_FragCoord・gl_FrontFacing・gl_FragData[0]。割る数の違う角の形を、向きを変えて描き、
- * 画素の位置と奥行きと割る数の逆数を下の桁まで色に出す。Windows の互換パックで測る。
+ * 画素の位置と表裏を色に出す。点と線も測る。Windows の互換パックで測る。
  */
 #include "glbits.h"
 #include "glcalls.h"
 #include "gl2program.h"
 
-#define SPREAD "vec4 spread(float v) { return vec4(fract(v), fract(v * 256.0), fract(v * 65536.0), 1.0); }\n"
 #define PLACED "void main() { gl_Position = gl_Vertex; }\n"
 
 struct pair {
@@ -16,12 +15,13 @@ struct pair {
 };
 
 static const struct pair DRAWN[] = {
-    {"window", PLACED, "void main() { gl_FragColor = vec4(gl_FragCoord.x / 128.0, gl_FragCoord.y / 128.0, gl_FragCoord.z, 1.0); }\n"},
-    {"depth", PLACED, SPREAD "void main() { gl_FragColor = spread(gl_FragCoord.z); }\n"},
-    {"inverse", PLACED, SPREAD "void main() { gl_FragColor = spread(gl_FragCoord.w); }\n"},
+    {"window", PLACED, "void main() { gl_FragColor = vec4(gl_FragCoord.x / 128.0, gl_FragCoord.y / 128.0, gl_FragCoord.yx / 64.0); }\n"},
     {"facing", PLACED, "void main() { gl_FragColor = gl_FrontFacing ? vec4(0.2, 1.0, 0.0, 1.0) : vec4(0.6, 0.0, 1.0, 1.0); }\n"},
     {"data", PLACED, "void main() { gl_FragData[0] = vec4(0.25, 0.5, 0.75, 1.0); }\n"},
 };
+
+/* 点と線でも描く組 (`window` と `facing`)。 */
+static const int THIN[2] = {0, 1};
 
 /* 四つの角の位置 (割る数を掛ける前は窓の中の平らな四角)。 */
 static const float CORNERS[4][4] = {
@@ -70,6 +70,23 @@ static void seen(int backward) {
     }
 }
 
+/* 点と線。四つの角の点と、角を結ぶ輪の線の上の画素を読む。 */
+static void thin(DWORD mode) {
+    static const int AT[2][2][2] = {{{9, 12}, {57, 9}}, {{33, 11}, {57, 33}}};
+    const int (*at)[2] = AT[mode == 0 ? 0 : 1];
+    int i;
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBegin(mode);
+    for (i = 0; i < 4; i++) {
+        glVertex4f(CORNERS[i][0], CORNERS[i][1], CORNERS[i][2], CORNERS[i][3]);
+    }
+    glEnd();
+    value("thin", mode);
+    for (i = 0; i < 2; i++) {
+        pixel("seen", at[i][0], at[i][1]);
+    }
+}
+
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
     HWND window;
@@ -95,6 +112,14 @@ void entry(void) {
             use_program(built(DRAWN[i].vertex, DRAWN[i].fragment));
             seen(0);
             seen(1);
+        }
+        glPointSize(8.0f);
+        glLineWidth(5.0f);
+        for (i = 0; i < (int)(sizeof THIN / sizeof *THIN); i++) {
+            line(DRAWN[THIN[i]].name, 2);
+            use_program(built(DRAWN[THIN[i]].vertex, DRAWN[THIN[i]].fragment));
+            thin(0);
+            thin(2);
         }
     }
     wglMakeCurrent(NULL, NULL);
