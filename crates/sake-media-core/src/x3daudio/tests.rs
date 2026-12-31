@@ -95,6 +95,14 @@ fn build(sse2: bool) -> Build {
 
 proptest! {
     #[test]
+    fn prop_the_wide_redirect_without_a_low_speaker_writes_far(x in -100.0_f32..100.0, z in -100.0_f32..100.0) {
+        let mut memory = scene([x, 0.0, z], 1);
+        let asked = Arguments { width: Word::Wide, ..arguments(0x20001) };
+        let (done, _) = calculate(&mut memory, Build::Sse2, floats(), asked);
+        prop_assert!(matches!(done, Err(Stop::Outside(_))));
+    }
+
+    #[test]
     fn only_the_asked_fields_are_written(x in -100.0_f32..100.0, y in -100.0_f32..100.0, z in -100.0_f32..100.0, flags in 0_u32..0x80, sse2: bool) {
         let mut memory = scene([x, y, z], 1);
         let (done, _) = calculate(&mut memory, build(sse2), floats(), arguments(flags));

@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::win::api::{Dll, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::companions::Deed;
+use crate::win::word::Word;
 use crate::win::{WinError, Windows};
 
 /// 読み込んだ後の最後のエラーの決まり方。
@@ -246,6 +247,10 @@ impl Windows {
     pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
         let present = |stem: &str| self.companion(stem) || self.own.kernel32.loaded_stems().contains(&stem);
         if present(stem) {
+            return Ok(None);
+        }
+        // x64 の x3daudio1_7.dll は、user32 が無くても最後のエラーを残さない (guest/x64x3dplace.golden)。
+        if Dll::named(stem) == Some(Dll::X3daudio1_7) && self.word() == Word::Wide {
             return Ok(None);
         }
         let Some(rule) = Dll::named(stem).map(rule).or_else(|| named_rule(stem)) else { return Ok(Some(WinError::SUCCESS)) };

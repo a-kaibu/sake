@@ -1,4 +1,4 @@
-x3daudio1_7.dll 000036b7 loaded
+x3daudio1_7.dll 000004d2 loaded
 xaudio2_8.dll 000004d2 loaded
 xaudio2_9.dll 000004d2 loaded
 eighth 00000000 00000003 00000002 ffffffff 43abc000 43abbfff 55555555 m 3eb93e4e 3daeeb84
@@ -96,9 +96,6 @@ wide 5 595b3100 same
 zerocenter -1 d6226b7c same
 zerocenter 0 7924df62 same
 zerocenter 1 bf795efd same
-lfe -1 ba34ff23 same
-lfe 0 d1fef591 same
-lfe 1 6e079db2 same
 high -2 ef52a7b7 same
 high -1 bed23513 same
 high 0 714ba46d same
@@ -314,9 +311,6 @@ wide 5 6d93d797 same
 zerocenter -1 ddf735ba same
 zerocenter 0 bea1c9d2 same
 zerocenter 1 ddf735ba same
-lfe -1 ea84fe25 same
-lfe 0 2866e31d same
-lfe 1 ea84fe25 same
 high -2 d490d00f same
 high -1 d490d00f same
 high 0 d490d00f same
@@ -423,9 +417,6 @@ wide 5 2705589f same
 zerocenter -1 21a60f9a same
 zerocenter 0 520ab712 same
 zerocenter 1 21a60f9a same
-lfe -1 3dd283e5 same
-lfe 0 70cb3e78 same
-lfe 1 3dd283e5 same
 high -2 5fd37a07 same
 high -1 5fd37a07 same
 high 0 b48d6ee0 same
@@ -532,9 +523,6 @@ wide 5 b2ba87ea same
 zerocenter -1 bf439993 same
 zerocenter 0 5d33a140 same
 zerocenter 1 012b7582 same
-lfe -1 68d27f50 same
-lfe 0 83b239bc same
-lfe 1 86c873d1 same
 high -2 f9427a8b same
 high -1 40fc8cb2 same
 high 0 faa08935 same
@@ -641,9 +629,6 @@ wide 5 c612fa54 same
 zerocenter -1 f2ab7582 same
 zerocenter 0 142c1216 same
 zerocenter 1 012b7582 same
-lfe -1 6aed7c9c same
-lfe 0 9cb1283c same
-lfe 1 634873d1 same
 high -2 aea12b46 same
 high -1 6a478049 same
 high 0 6154dbc5 same
@@ -1174,9 +1159,6 @@ wide 3 9bab1f37 same
 zerocenter -1 fb92d0ba same
 zerocenter 0 04c91812 same
 zerocenter 1 fb92d0ba same
-lfe -1 4f995265 same
-lfe 0 6a498a30 same
-lfe 1 4f995265 same
 high -2 936e7fbf same
 high -1 936e7fbf same
 high 0 996dab9c same

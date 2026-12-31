@@ -96,7 +96,10 @@ void __cdecl entry(void) {
         grid("pan", 3, 1, 0, 1);
         sums_of("wide", i < 8 ? 5 : 3, 1, 0, 1);
         sums_of("zerocenter", 1, 1, 0, 0x10001);
-        sums_of("lfe", 1, 1, 0, 0x20001);
+        /* x64 の DLL は、低音の話者の無い配置に REDIRECT_TO_LFE を渡すと落ちる。 */
+        if (sizeof(void *) == 4 || (masks[i] & 8) != 0) {
+            sums_of("lfe", 1, 1, 0, 0x20001);
+        }
         sums_of("high", 2, 1, 1, 1);
         sums_of("steep", 1, 1, 7, 1);
         emitter.inner_radius = 3;

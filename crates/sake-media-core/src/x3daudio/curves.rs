@@ -3,6 +3,8 @@
 use sake_float::{ONE, Single};
 
 use super::shape::shape;
+use super::work::Stop;
+use sake_winapi::word::Word;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
 use super::layout::TURN;
 use super::math::line;
@@ -102,6 +104,11 @@ impl<M: Memory> Work<'_, M> {
                 self.write(settings.cell(Cell { row: handle.lfe, column: channel }), low)?;
                 routed = true;
             }
+        }
+        // x64 の DLL は、低音の話者の無い配置の低音の欄の番号 0xFFFFFFFF を 64 ビットで行列の番地に足すので、行列の遠く外に
+        // 書こうとして落ちる (32 ビットは 32 ビットで回って行列の前に書く)。
+        if redirect && !routed && handle.lfe == u32::MAX && self.width == Word::Wide {
+            return Err(Stop::Outside(settings.matrix));
         }
         if redirect && !routed {
             let low = self.along(low, Standard::Inverse, at)? / self.floats.count(settings.from);

@@ -6,7 +6,7 @@ use sake_core::end::Broken;
 use sake_cpu::Cpu;
 use sake_float::Floats;
 use sake_winapi::args::{Flags, SingleBits};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Access, Cause, Guest, MemFault, Va};
 use sake_winapi::portable::{DspSettingsAt, EmitterAt, ListenerAt};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
@@ -78,6 +78,7 @@ fn calculated(state: X3d<'_>, build: Build, (handle, listener, emitter, flags, s
         Ok(()) => Ok(Answer::new(0)),
         Err(Stop::Memory(halt)) => Err(halt),
         Err(Stop::Angle(_)) => Err(Halt::Refused(X3daudioCase::HugeAngle.into())),
+        Err(Stop::Outside(addr)) => Err(Halt::Fault(MemFault { addr, access: Access::Write, cause: Cause::NotPresent })),
         Err(Stop::Far) => Err(Halt::Refused(X3daudioCase::FarPointer.into())),
     }
 }

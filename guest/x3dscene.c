@@ -43,6 +43,7 @@ static void curves(void) {
 }
 
 static void cones(void) {
+    int x;
     static const CONE cone[] = {{PI / 2, PI, 1, 0.25f, 1, 0.5f, 0.75f, 1}, {0, 0, 0.5f, 2, 0.25f, 0.75f, 1, 0.5f}, {2 * PI, 2 * PI, 0.5f, 2, 0.25f, 0.75f, 1, 0.5f}, {0, 2 * PI, 2, 0, 1, 0, 0, 2}, {PI / 4, PI / 4, 1, 0, 1, 0, 1, 0}};
     DWORD i;
     speakers(3, 343.5f);
@@ -55,6 +56,9 @@ static void cones(void) {
         emitter.cone = &cone[i];
         grid("cone.emitter", 1, 2, 0, 0x7D);
         sums_of("emitter", 3, 1, 0, 0x7D);
+        for (x = -3; x <= 3; x++) {
+            at("emitter.row", (float)x, 0, -3, 0x7D);
+        }
         listener.cone = &cone[(i + 1) % 5];
         sums_of("both", 2, 1, 0, 0x7D);
         emitter.cone = NULL;
@@ -117,8 +121,11 @@ static void channels(void) {
             at("multi", 1, 0, 2, 1);
             sums_of("multi", 2, 1, 0, 1);
             emitter.lfe = &up;
-            at("multi.lfe", 1, 0, 2, 0x20001);
-            sums_of("multi.lfe", 1, 2, 0, 0x20001);
+            /* x64 の DLL は、低音の話者の無い配置に REDIRECT_TO_LFE を渡すと落ちる。 */
+            if (sizeof(void *) == 4 || (to[t] & 8) != 0) {
+                at("multi.lfe", 1, 0, 2, 0x20001);
+                sums_of("multi.lfe", 1, 2, 0, 0x20001);
+            }
             emitter.channel_radius = 0;
             sums_of("multi.point", 1, 2, 0, 1);
             emitter.channel_radius = 3;
