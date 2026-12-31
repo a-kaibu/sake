@@ -94,6 +94,23 @@ static void show(const char *name, const struct held *held, DWORD levels) {
     }
 }
 
+/* 段を全て違う値で埋める。 */
+static void fill_levels(const struct held *held, DWORD levels, DWORD seed) {
+    void *level = held->surface;
+    DWORD width = held->width;
+    DWORD i;
+    fill(level, width, seed);
+    for (i = 1; i < levels; i++) {
+        level = below(level);
+        width /= 2;
+        if (level == NULL) {
+            return;
+        }
+        fill(level, width, seed + i * 0x1111u);
+        release(level);
+    }
+}
+
 /* 読み込みの命令を `count` 個の記録で置いて実行する。 */
 static void loads(const char *name, const struct held *to, const struct held *from, const struct held *second_to, const struct held *second_from) {
     DWORD start;
@@ -205,10 +222,20 @@ static void buffers(void) {
     show("large", &large, 1);
     loads("other format", &mixed, &from, NULL, NULL);
     show("mixed", &mixed, 1);
-    fill(tall.surface, 4, 0x2000);
-    fill(deep.surface, 4, 0x55);
+    fill_levels(&tall, 3, 0x2000);
+    fill_levels(&deep, 3, 0x55);
     loads("levels", &deep, &tall, NULL, NULL);
     show("deep", &deep, 3);
+    fill_levels(&deep, 3, 0x55);
+    loads("one level into three", &deep, &from, NULL, NULL);
+    show("deep", &deep, 3);
+    fill(to.surface, 4, 0x11);
+    loads("three levels into one", &to, &tall, NULL, NULL);
+    show("to", &to, 1);
+    fill(to.surface, 4, 0x11);
+    fill(onto.surface, 4, 0x22);
+    loads("first record fails", &mixed, &from, &to, &from);
+    show("to", &to, 1);
     fill(to.surface, 4, 0x11);
     drawn("load then draw", &to, &from);
     close_texture(&deep);
