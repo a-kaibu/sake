@@ -161,9 +161,20 @@ static void set_texture(const char *name, int which) {
     METHOD(effect, 52, OBJECT_AT)(effect, at, &textures[which]);
 }
 
-/* 引数を一つか二つ書くごとに、CommitChanges が何をどの順に送り直すか。 */
+/* 引数の大きさいっぱいを書く。 */
+static void set_whole(const char *name, float value, UINT bytes) {
+    float words[4] = {value, value + 1.0f, value + 2.0f, value + 3.0f};
+    D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, name);
+    put("set ");
+    put(name);
+    put("\r\n");
+    METHOD(effect, 20, BYTES_AT)(effect, at, words, bytes);
+}
+
+/* 引数を二つか三つ書くごとに、CommitChanges が何をどの順に送り直すか。 */
 static void changes(void) {
-    static const char *const ONE[] = {"color", "size", "flag", "low"};
+    static const char *const NAMES[] = {"color", "size", "flag", "low"};
+    static const UINT BYTES[] = {16, 4, 4, 4};
     DWORD bytes = compile(&COMMIT), i, j;
     if (bytes == 0 || !created(COMMIT.name, material, bytes)) {
         return;
@@ -171,15 +182,26 @@ static void changes(void) {
     begin("Begin", 1);
     pass(0);
     for (i = 0; i < 4; i++) {
-        set_float(ONE[i], 1.5f);
+        set_whole(NAMES[i], 1.5f, BYTES[i]);
         plain("CommitChanges one", 65);
-        for (j = i + 1; j < 4; j++) {
-            set_float(ONE[j], 0.5f);
-            set_float(ONE[i], 0.25f);
-            plain("CommitChanges two", 65);
+        for (j = 0; j < 4; j++) {
+            if (i != j) {
+                set_whole(NAMES[i], 0.5f, BYTES[i]);
+                set_whole(NAMES[j], 0.25f, BYTES[j]);
+                plain("CommitChanges two", 65);
+            }
         }
     }
+    set_whole(NAMES[3], 0.75f, BYTES[3]);
+    set_whole(NAMES[0], 0.75f, BYTES[0]);
+    set_whole(NAMES[2], 0.75f, BYTES[2]);
+    plain("CommitChanges three", 65);
+    set_whole(NAMES[2], 0.125f, BYTES[2]);
+    set_whole(NAMES[2], 0.625f, BYTES[2]);
+    set_whole(NAMES[0], 0.125f, BYTES[0]);
+    plain("CommitChanges again", 65);
     set_texture("tex", 1);
+    set_whole(NAMES[1], 0.5f, BYTES[1]);
     plain("CommitChanges texture", 65);
     set_texture("tex2", 0);
     plain("CommitChanges texture unused", 65);
