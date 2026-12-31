@@ -4,7 +4,12 @@
 
 use sake_save::Save;
 
+pub use arrows::Arrows;
+pub use child::merged;
 pub use store::{Scroll, Scrolls};
+
+mod arrows;
+mod child;
 
 #[cfg(kani)]
 mod proofs;
@@ -34,6 +39,8 @@ pub const SIF_TRACKPOS: u32 = 0x10;
 pub enum How {
     /// SetScrollInfo の SIF_ALL。
     Info,
+    /// 隠れた親の下の、題名の欄の無い子への SetScrollInfo (guest/scrollframe.golden)。
+    Child,
     /// SetScrollRange。
     Range,
     /// SetScrollPos。
@@ -310,29 +317,6 @@ impl Wanted {
     }
 }
 
-/// EnableScrollBar で使えなくした矢印。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Arrows {
-    /// 下の 2 ビットが SB_HORZ、次の 2 ビットが SB_VERT の ESB_* の値。
-    bits: u8,
-}
-
-impl Arrows {
-    /// `side` の矢印を `disabled` (ESB_* の下の 2 ビット) にする。
-    ///
-    /// # 契約
-    /// - 後: `side` の 2 ビットだけが `disabled` の下の 2 ビット @test(disabling_arrows_keeps_the_other_bar)
-    #[must_use]
-    pub const fn with(self, side: Side, disabled: u32) -> Arrows {
-        let two = disabled.to_le_bytes()[0] & 3;
-        let bits = match side {
-            Side::Horizontal => (self.bits & !0b11) | two,
-            Side::Vertical => (self.bits & !0b1100) | (two << 2),
-        };
-        Arrows { bits }
-    }
-}
-
 /// 範囲を置いた結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settled {
@@ -367,9 +351,9 @@ impl Scroll {
         let ranges = before.with(side, range);
         let (after, wanted) = match how {
             How::Position => (style, self.wanted),
-            How::Info | How::Range if !range.movable() => (style & !side.style(), self.wanted.with(side, false)),
-            How::Info | How::Range if self.wanted.get(side) && range.same(before.get(side)) => (style, self.wanted),
-            How::Info | How::Range => (style | side.style(), self.wanted.with(side, true)),
+            How::Info | How::Child | How::Range if !range.movable() => (style & !side.style(), self.wanted.with(side, false)),
+            How::Info | How::Child | How::Range if self.wanted.get(side) && range.same(before.get(side)) => (style, self.wanted),
+            How::Info | How::Child | How::Range => (style | side.style(), self.wanted.with(side, true)),
         };
         if matches!(how, How::Position) && self.toggled && after & side.style() == 0 {
             return Err(Refusal::HiddenPosition);
@@ -377,8 +361,14 @@ impl Scroll {
         let changed = after != style;
         let seen = after & BARS != 0;
         let kept = ranges.horizontal.movable() || ranges.vertical.movable();
-        let discards = matches!(how, How::Info) && !kept;
-        let extra = matches!(how, How::Info) && changed && !seen;
+        // 子は、両方のバーの最小と最大が等しくなったときだけ捨てる
+        let flat = ranges.horizontal.min == ranges.horizontal.max && ranges.vertical.min == ranges.vertical.max;
+        let discards = match how {
+            How::Info => !kept,
+            How::Child => flat,
+            How::Range | How::Position => false,
+        };
+        let extra = matches!(how, How::Info | How::Child) && changed && !seen;
         // SetScrollPos が最後のエラーを 0 にするのは、そのバーが見えているときだけ
         let clears = clears && (!matches!(how, How::Position) || after & side.style() != 0);
         let error = if discards {
@@ -393,19 +383,20 @@ impl Scroll {
             (false, true) => Memory::Erased,
             (false, false) => Memory::Absent,
         };
-        let draws = match (range.movable(), clears && !discards) {
-            (true, true) => 6,
-            (true, false) => 3,
-            (false, true) => 2,
-            (false, false) => 1,
+        let draws = match (how, range.movable(), clears && !discards) {
+            (How::Child, _, _) => 0,
+            (_, true, true) => 6,
+            (_, true, false) => 3,
+            (_, false, true) => 2,
+            (_, false, false) => 1,
         };
         // 同じ範囲を置き直すだけの SetScrollRange は、隠れたバーの跡を変えない
         let repeated = matches!(how, How::Range) && self.wanted.get(side) && range.same(before.get(side));
         let trail = match how {
-            How::Info if changed || seen => Trail::Keeps,
+            How::Info | How::Child if changed || seen => Trail::Keeps,
             How::Range | How::Position if seen => Trail::Keeps,
             How::Range if repeated => self.trail,
-            How::Info | How::Range | How::Position => Trail::Clears,
+            How::Info | How::Child | How::Range | How::Position => Trail::Clears,
         };
         Ok(Settled { scroll: Scroll { memory, trail, wanted, arrows: self.arrows, toggled: self.toggled }, style: after, error, draws })
     }

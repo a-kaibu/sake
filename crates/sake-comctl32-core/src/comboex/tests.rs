@@ -1,4 +1,4 @@
-use super::{Asked, Command, Item, Items, Look, edit_change, edit_rect, height, insertable, item_height, style, unframed, written};
+use super::{Asked, Change, Command, Edited, IMAGE_CALLBACK, Item, Items, Look, Numbers, asked_of_parent, changed, edit_change, edit_rect, height, insertable, item_height, style, unframed, written};
 
 #[test]
 fn only_the_measured_style() {
@@ -79,5 +79,45 @@ proptest::proptest! {
     fn only_edit_changes_are_passed_on(code in 0u32..16, from in 0u32..0x1_0000, id in 0u32..0x1_0000) {
         let told = edit_change(Command { wparam: code << 16 | from, id });
         proptest::prop_assert_eq!(told, (code == 5).then_some(5u32 << 16 | id));
+    }
+
+    /// 置いた文字があれば書き直し、渡していない画像は尋ねる値に戻る。
+    #[test]
+    fn a_stored_text_is_written_back(stored in proptest::bool::ANY, image in proptest::option::of(0i32..8), lparam in proptest::option::of(0u32..8)) {
+        let mut edited = Edited { text: stored.then(|| vec![65]), image: 3, selected_image: 4, indent: 5, lparam: 6 };
+        let written = edited.change(Change { image, lparam, ..Change::default() }).map(<[u16]>::to_vec);
+        proptest::prop_assert_eq!(written, stored.then(|| vec![65]));
+        let kept = if stored { IMAGE_CALLBACK } else { 3 };
+        proptest::prop_assert_eq!(edited.image, image.unwrap_or(kept));
+        proptest::prop_assert_eq!(edited.lparam, lparam.unwrap_or(6));
+        proptest::prop_assert_eq!(edited.indent, 5);
+    }
+
+    /// CBEM_SETITEMW の欄は、旗のあるものだけ。
+    #[test]
+    fn the_changed_fields_follow_the_mask(mask in 0u32..0x80, words in proptest::array::uniform4(proptest::num::u32::ANY)) {
+        let [image, selected, indent, lparam] = words;
+        let found = changed(mask, Numbers { image, selected, indent, lparam });
+        proptest::prop_assert_eq!(found.is_some(), mask & 0x48 == 0);
+        if let Some(change) = found {
+            proptest::prop_assert_eq!(change.image.is_some(), mask & 2 != 0);
+            proptest::prop_assert_eq!(change.lparam, (mask & 0x20 != 0).then_some(words[3]));
+        }
+    }
+
+    /// 値のある画像は親に尋ねない。
+    #[test]
+    fn only_missing_images_are_asked_for(mask in 0u32..0x40, image in -1i32..3, selected in -1i32..3) {
+        let asked = asked_of_parent(mask, [image, selected]);
+        proptest::prop_assert_eq!(asked & !(mask & 6), 0);
+        proptest::prop_assert_eq!(asked & 2 != 0, image == -1 && mask & 2 != 0);
+    }
+
+    /// 項目には渡した欄だけが入る。
+    #[test]
+    fn only_given_fields_change(indent in proptest::option::of(0i32..8)) {
+        let mut item = Item { indent: 2, lparam: 9, ..Item::default() };
+        item.apply(Change { indent, ..Change::default() });
+        proptest::prop_assert_eq!(item, Item { indent: indent.unwrap_or(2), lparam: 9, ..Item::default() });
     }
 }
