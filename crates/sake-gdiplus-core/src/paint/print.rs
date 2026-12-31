@@ -112,7 +112,7 @@ impl Print {
             // 一色の筆は、不透明度を掛ける前の色をそのまま使う
             let shades = match ink {
                 Ink::Even(_) => Vec::new(),
-                Ink::Mesh { .. } | Ink::Tiles(_) | Ink::Turned(_) | Ink::Ramp(_) | Ink::Image(_) | Ink::Radial(_) | Ink::Void => ink.row(memory, y, touched.clone())?,
+                Ink::Mesh { .. } | Ink::Tiles(_) | Ink::Turned(_) | Ink::Ramp(_) | Ink::Image(_) | Ink::Radial(_) | Ink::Gouraud(_) | Ink::Void => ink.row(memory, y, touched.clone())?,
             };
             if deep(plane.format) == Deep::Coarse {
                 // 16 ビットの色の絵は、塗りと同じに散らして書く。表の原点は絵の左上 (guest/gdiptf.golden)
@@ -157,7 +157,7 @@ pub fn print(state: &mut State<'_>, held: &Graphics, letters: &Print) -> Result<
         return Err(Halt::Refused(GdiplusCase::PrintedFormat.into()));
     }
     let ink = Ink::of(state.image.sheets, &letters.brush, (canvas.held.origin, gamma, canvas.held.page.dots()))?;
-    if matches!(ink, Ink::Radial(_)) {
+    if matches!(ink, Ink::Radial(_) | Ink::Gouraud(_)) {
         return Err(Halt::Refused(GdiplusCase::PathGradientFill.into()));
     }
     // 色を決められない筆の文章は測っていない。16 ビットの色の絵への SourceCopy の一色でない筆の散らし方は Windows と合っていない

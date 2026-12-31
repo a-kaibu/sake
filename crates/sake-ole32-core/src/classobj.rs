@@ -3,6 +3,7 @@
 use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 
 use crate::classes::{Clsid, Table};
 
@@ -40,7 +41,7 @@ pub struct Instance {
     /// 求める IID の番地。
     pub iid: Va,
     /// 出力先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 取り出したクラスのオブジェクトの使い道。

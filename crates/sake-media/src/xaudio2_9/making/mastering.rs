@@ -1,6 +1,6 @@
 //! 主の声を作る。
 
-use super::super::args::{ChannelCount, DeviceIndex, EngineRef, SampleRate, StreamCategory, VoiceFlags};
+use sake_xaudio2_core::args::{ChannelCount, DeviceIndex, EngineRef, SampleRate, StreamCategory, VoiceFlags};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

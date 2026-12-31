@@ -3,6 +3,7 @@
 //! 測った画素を全て再現できるのは、変換が平行移動だけで、ビットマップの画素が描画先の画素にちょうど重なる置き方である。
 //! 他の置き方は画素の縁の混ぜ方が分かっていないので断る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::Composite;
 use sake_vector::matrix::Matrix;
 use sake_vector::real::Real;
@@ -39,17 +40,48 @@ pub enum Asked {
     Interpolation,
 }
 
+/// 画素がちょうど重なる置き方で最も近い画素と同じになる、多点の線形を除く 2 より先の補間 (立方・異方・高品質の立方)。
+///
+/// # 契約
+/// - 後: 2・4・5 は `true` @test(sake_d2d1_core::image::tests::numbers_pick_the_composite)
+#[must_use]
+pub const fn exact_when_aligned(interpolation: u32) -> bool {
+    matches!(interpolation, 2 | 4 | 5)
+}
+
+/// ビットマップの 1 画素が描画先の 1 画素にちょうど重なるように置くか。`place` は DrawBitmap の置く所。
+///
+/// # 契約
+/// - 後: 置く所の左上が画素の境で、置く所の大きさが元の所の大きさと同じで、元の所がビットマップの中にあれば `true` @test(sake_d2d1_core::image::tests::only_equal_sizes_are_one_to_one)
+#[must_use]
+pub fn one_to_one(placement: Placement, place: Option<[Real; 4]>) -> bool {
+    let offset = place.map(|[left, top, ..]| [left, top]).absent(Absent::Omitted, placement.offset);
+    let Some(Aligned { part: [near, above, far, below], .. }) = aligned(Placement { offset, ..placement }) else { return false };
+    let [width, height] = placement.pixels.map(u32::cast_signed);
+    let inside = near >= 0 && above >= 0 && far <= width && below <= height;
+    let [across, down] = placement.scale;
+    let sized = place.is_none_or(|[left, top, right, bottom]| {
+        ((right - left) * across).equals(Real::from_int(far.saturating_sub(near))) && ((bottom - top) * down).equals(Real::from_int(below.saturating_sub(above)))
+    });
+    inside && sized && ordered(placement.rectangle)
+}
+
+/// 元の所が、左右と上下の順に並んでいるか。
+fn ordered(rectangle: Option<[Real; 4]>) -> bool {
+    rectangle.is_none_or(|[left, top, right, bottom]| left.below(right) && top.below(bottom))
+}
+
 /// 補間の方式と重ね方 `numbers` の答え。
 ///
 /// # 契約
-/// - 後: 範囲の外の番号は `Invalid`、他の 2 以上の補間は `Interpolation`、他は `Draw` @test(sake_d2d1_core::image::tests::numbers_pick_the_composite) @test(sake::guests d2dimage::the_default_host_matches_windows)
+/// - 後: 範囲の外の番号は `Invalid`、多点の線形は `Interpolation` (他の補間は [`aligned`] の置き方なら最も近い画素と同じ)、他は `Draw` @test(sake_d2d1_core::image::tests::numbers_pick_the_composite) @test(sake::guests d2dimage::the_default_host_matches_windows)
 #[must_use]
 pub fn asked(numbers: Numbers) -> Asked {
     let Numbers { interpolation, composite } = numbers;
     if interpolation >= INTERPOLATIONS || composite >= COMPOSITES {
         return Asked::Invalid;
     }
-    if interpolation > LINEAR {
+    if interpolation > LINEAR && !exact_when_aligned(interpolation) {
         return Asked::Interpolation;
     }
     match Composite::ALL.get(sake_mem::guest::host_len(composite)) {

@@ -97,6 +97,7 @@ impl<S: Store> Files<S> {
         } else {
             match self.tree.node(id)?.body {
                 Body::Device(Device::Ptmx) if !named => self.new_terminal(id)?,
+                Body::Device(Device::Tty) if !named => self.join_controlling(id)?,
                 Body::Device(Device::Terminal(number)) if !named => self.join_terminal(id, number)?,
                 Body::File | Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Target::Node(id),
             }

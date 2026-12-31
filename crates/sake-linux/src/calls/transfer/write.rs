@@ -137,7 +137,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         let sink = self.sink(descriptor)?;
         self.reach(pieces)?;
-        if let Sink::Device(Device::Ptmx | Device::Terminal(_)) = sink {
+        if let Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) = sink {
             return self.terminal_write(descriptor.cast_signed(), pieces);
         }
         if let Sink::Device(device) = sink {
@@ -260,7 +260,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Name(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
-            Sink::Device(Device::Ptmx | Device::Terminal(_)) => self.terminal_send(fd, data)?,
+            Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) => self.terminal_send(fd, data)?,
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
                 match self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))? {

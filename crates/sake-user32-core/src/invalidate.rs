@@ -6,6 +6,7 @@
 //! - 見える子のあるウィンドウへ足すと子の重なる所にも足し、減らすと子からも減らす。子へ足しても親には足さない。
 //! - 親から足した子は、bErase が無くても、最初の `WM_PAINT` の処理で枠 (`WM_NCPAINT`) と背景 (`WM_ERASEBKGND`) を描く。
 
+pub mod regions;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -1,9 +1,11 @@
 //! `/proc` の status と stat の行を作る。
 
+use sake_linux_core::ttyctl;
+
 use super::*;
 
 /// スレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
-pub(super) fn report(own: &Thread, state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
+pub(super) fn report<S: Store>(disk: &Disk<S>, own: &Thread, state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
     let Member { process, parent, group, session, executed } = state.member();
     let name = own.name();
     let name = shown(&name);
@@ -12,7 +14,8 @@ pub(super) fn report(own: &Thread, state: &ProcessState, signals: &Signals, life
     let faults = [account.own.faults, account.children.faults];
     let ticks = [account.own.ticks(), account.children.ticks()];
     let started = state.started / TICK_NANOS;
-    stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
+    let terminal = disk.files.terminal_of_process(sake_files::Process(process)).map(|(number, controlling)| stat::Terminal { device: ttyctl::device_number(number), foreground: controlling.foreground });
+    stat::line(&Status { process, name, life, parent, group, session, terminal, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
 }
 
 /// 名前の欄の、終わりの 0 より前。

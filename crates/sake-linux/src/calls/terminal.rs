@@ -3,20 +3,22 @@
 use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Access, Create, LastLink, Open, Path, Status};
+use sake_files::{Access, Create, LastLink, Open, Path, Raise, Status};
 use sake_guestmem::region::Region;
 use sake_linux_core::ttyctl;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
-use sake_tty_core::{End, Urgency, Wait};
+use sake_tty_core::{Access as Use, End, Signaled, Urgency, Wait};
 
 use crate::calls::files::{CLOSE_ON_EXEC, NONBLOCK, failure, shown, status};
 use crate::calls::transfer::{Gathered, asked};
-use crate::calls::{Piece, Service, transfer};
+use crate::calls::{Outcome, Piece, Service, transfer};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Failure, Waits};
+
+mod job;
 
 /// 一度に読む上限 (Linux の端末の読みの置き場)。
 const PIECE: usize = 4096;
@@ -53,6 +55,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let room = transfer(asked(pieces)).min(PIECE);
         if room == 0 {
             return Ok(0);
+        }
+        if let Some((number, end)) = self.disk.files.terminal_of(fd).map_err(failure)? {
+            self.job_check(Terminal { number, end }, Use::Read)?;
         }
         let nonblocking = opened.status.has(Status::NONBLOCK);
         let patience = self.terminal_patience(fd, nonblocking)?;
@@ -119,6 +124,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 書いた長さ @test(processes_behave_like_linux)
     pub(super) fn terminal_send(&mut self, fd: i32, data: &[u8]) -> Result<usize, Failure> {
         let nonblocking = self.disk.files.opened(fd).map_err(failure)?.status.has(Status::NONBLOCK);
+        let (number, end) = self.disk.files.terminal_of(fd).map_err(failure)?.ok_or_else(|| state("端末でない"))?;
+        self.job_check(Terminal { number, end }, Use::Write)?;
         let mut written = usize::try_from(self.done()).map_err(|_| state("写し終えた長さ"))?;
         loop {
             let rest = data.get(written..).absent(Absent::PastEnd, &[]);
@@ -126,14 +133,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 .disk
                 .files
                 .terminal(fd, |end, pseudo| match end {
-                    // (制御端末を持つプロセスは無いので、シグナルの字の知らせる相手は無い)
-                    End::Master => pseudo.master_write(rest).map(|(taken, _)| taken),
-                    End::Slave => pseudo.slave_write(rest),
+                    End::Master => pseudo.master_write(rest),
+                    End::Slave => pseudo.slave_write(rest).map(|taken| (taken, Vec::new())),
                 })
                 .map_err(failure)?
                 .ok_or_else(|| state("端末でない"))?;
             match taken {
-                Ok(taken) => written = written.saturating_add(taken),
+                Ok((taken, signals)) => {
+                    written = written.saturating_add(taken);
+                    for signaled in signals {
+                        self.disk.files.raise_foreground(number, raised(signaled));
+                    }
+                }
                 Err(sake_tty_core::Stall::Broken) => return if written > 0 { Ok(written) } else { Err(Errno::Io.into()) },
                 Err(sake_tty_core::Stall::Wait) if nonblocking => return if written > 0 { Ok(written) } else { Err(Errno::Again.into()) },
                 Err(sake_tty_core::Stall::Wait) => {
@@ -149,23 +160,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 端末への ioctl(2)。
     ///
     /// # 契約
-    /// - 拒む: 元側の閉じた従属側は EIO、端末に無い命令なら ENOTTY。制御端末にする命令は扱わない使い方
+    /// - 拒む: 元側の閉じた従属側は EIO、端末に無い命令なら ENOTTY。特権でコンソールを動かす命令は扱わない使い方
     /// - 後: 設定や待ち行列を、頼まれた通りに答えるか変える @test(processes_behave_like_linux)
-    pub(super) fn terminal_control(&mut self, fd: i32, Terminal { number, end }: Terminal, command: u32, at: u64) -> Result<u64, Failure> {
+    pub(super) fn terminal_control(&mut self, fd: i32, terminal: Terminal, command: u32, at: u64) -> Result<Outcome, Failure> {
+        let Terminal { number, end } = terminal;
         let connected = self.disk.files.terminal(fd, |_, pseudo| pseudo.connected()).map_err(failure)?.ok_or_else(|| state("端末でない"))?;
         if !connected {
             return Err(Errno::Io.into());
         }
         let privileged = self.identity().user == 0;
         match command {
-            // TIOCSCTTY。特権があれば、TIOCCONS と TIOCVHANGUP は制御端末とコンソールを動かす。
-            0x540E => Err(Failure::Unsupported(Case::ControllingTerminal)),
+            _ if job::about_jobs(command) => self.job_control(fd, terminal, command, at),
+            // 特権があれば、TIOCCONS と TIOCVHANGUP は制御端末とコンソールを動かす。
             0x541D | 0x5437 if privileged => Err(Failure::Unsupported(Case::ControllingTerminal)),
             0x541D if end == End::Master => Err(Errno::Invalid.into()),
             0x541D | 0x5437 => Err(Errno::NotPermitted.into()),
             // TIOCGPTPEER。
             0x5441 => match end {
-                End::Master => self.peer(number, u32::try_from(at).map_err(|_| Errno::Invalid)?),
+                End::Master => self.peer(number, u32::try_from(at).map_err(|_| Errno::Invalid)?).map(Outcome::Answer),
                 End::Slave => Err(Errno::Io.into()),
             },
             _ => {
@@ -173,8 +185,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let mut given = vec![0; asked.takes()];
                 let read = if given.is_empty() { 0 } else { self.memory.copy_in(at, &mut given)? };
                 given.truncate(read);
+                if matches!(asked, ttyctl::Request::SetSettings(..) | ttyctl::Request::Flush | ttyctl::Request::Flow | ttyctl::Request::Break) {
+                    self.job_check(terminal, Use::Change)?;
+                }
                 let answer = self.disk.files.terminal(fd, |end, pseudo| asked.perform(end, pseudo, number, at, &given)).map_err(failure)?.ok_or_else(|| state("端末でない"))??;
-                if self.memory.copy_out(at, &answer)? < answer.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+                if self.memory.copy_out(at, &answer)? < answer.len() { Err(Errno::BadAddress.into()) } else { Ok(Outcome::Answer(0)) }
             }
         }
     }
@@ -193,15 +208,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.acquires(fd, flags)?;
         Ok(shown(fd))
     }
+}
 
-    /// 開いた `fd` が、呼んだプロセスの制御端末になるか。セッションの長が `O_NOCTTY` なしで従属側を開くときで、扱わない使い方。
-    ///
-    /// # 契約
-    /// - 拒む: 制御端末になるなら扱わない使い方
-    /// - 後: ならなければ何もしない @test(processes_behave_like_linux)
-    pub(super) fn acquires(&self, fd: i32, flags: u32) -> Result<(), Failure> {
-        let slave = matches!(self.disk.files.terminal_of(fd).map_err(failure)?, Some((_, End::Slave)));
-        let identity = self.identity();
-        if slave && flags & NO_CONTROLLING == 0 && identity.process == identity.session { Err(Failure::Unsupported(Case::ControllingTerminal)) } else { Ok(()) }
+/// 特別な字の起こすシグナル。
+const fn raised(signaled: Signaled) -> Raise {
+    match signaled {
+        Signaled::Interrupt => Raise::Interrupt,
+        Signaled::Quit => Raise::Quit,
+        Signaled::Suspend => Raise::Suspend,
     }
 }

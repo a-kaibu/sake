@@ -8,7 +8,7 @@
 pub(crate) use sake_ddraw_core::held::{Device, Device7, Early, VertexBuffer7, VertexBufferVersion};
 pub(crate) use sake_ddraw_core::objects::{Kind, Object, Table};
 pub(crate) use sake_ddraw_core::surface::Surface;
-pub(crate) use sake_ddraw_core::planes::{Backing, Chain, Clipper, Entries, Owner, Palette};
+pub(crate) use sake_ddraw_core::planes::{Chain, Clipper, Entries, Owner, Palette};
 
 pub use sake_ddraw_core::cases;
 mod classes;
@@ -20,10 +20,9 @@ pub(crate) mod drivers;
 mod make;
 pub(crate) mod faces;
 mod lineup;
-pub(crate) mod modes;
+pub(crate) 
 mod needs;
 pub mod d3d;
-use sake_ddraw_core::wire as desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;

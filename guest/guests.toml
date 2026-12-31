@@ -3127,6 +3127,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "hstreamwidth"
+about = "ole32 の HGLOBAL の上の流れの全ての関数を、番地の幅に依らない形で呼ぶゲスト (`guest/hstreamwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64hstreamwidth"
+about = "x64 の HGLOBAL の上の流れのゲスト (`guest/x64hstreamwidth.c`、hstreamwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "olepicpos"
 about = "流れの途中の位置からの OleLoadPictureを確かめるゲスト (`guest/olepicpos.c`)。"
 golden = true
@@ -5807,6 +5820,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -7275,6 +7300,12 @@ codepage = 1252
 [[guest]]
 name = "childraise"
 about = "隠れた親の中の隠れた子を SetWindowPos で一番上に見せるゲスト (`guest/childraise.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childscroll"
+about = "見える印のある題名の欄つきの子の SetScrollRange と SetScrollPos のゲスト (`guest/childscroll.c`)。"
 golden = true
 codepage = 1252
 
@@ -10099,6 +10130,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dinterp"
+about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
 golden = true
 exit = 42
 
@@ -12944,6 +12981,14 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "x64taskbar"
+about = "x64 の CoCreateInstance とタスクバーの一覧のゲスト (`guest/x64taskbar.c`、taskbar と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "dwfall"
 about = "DirectWrite の、書体に無い文字の代わりの書体と、色の字の分け方の決まりのゲスト (`guest/dwfall.c`)。"
 golden = true
@@ -15060,6 +15105,13 @@ about = "見える一行の入力欄の描き方と文字の入力のゲスト (
 golden = true
 
 [[guest]]
+name = "menuex"
+about = "TrackPopupMenuEx の避ける長方形と戻り値のゲスト (`guest/menuex.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true
@@ -16349,6 +16401,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2round"
+about = "固定機能の色と線形フィルターの丸めのゲスト (`guest/gl2round.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16863,6 +16921,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
@@ -16902,6 +16968,18 @@ codepage = 1252
 [[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
 golden = true
 codepage = 1252
 
@@ -16952,3 +17030,14 @@ name = "wicgifdemand"
 about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicexthumb"
+about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d11sheets"
+about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true

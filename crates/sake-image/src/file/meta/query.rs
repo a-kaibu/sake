@@ -80,6 +80,8 @@ pub enum Nest {
     Exif,
     /// GPS の IFD。
     Gps,
+    /// 次の IFD (縮小した絵)。
+    Thumb,
 }
 
 /// 見つかったもの。

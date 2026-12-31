@@ -5,7 +5,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use super::{FAMILY_ROWS_932, Table, WIDE_FAMILY_ROWS, rows_of, wide};
+use super::{FAMILY_ROWS_932, Table, WIDE_FAMILY_ROWS, listed_wide, rows_of};
 use sake::run::CodePage;
 use crate::Gdi;
 use crate::text::system::held;
@@ -30,7 +30,7 @@ fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
     match table {
         Table::Fonts => codepage::wide(rows_of(page).get(usize::from(index))?.face, page),
         Table::Families => codepage::wide(FAMILY_ROWS_932.get(usize::from(index))?.face, page),
-        Table::Wide(list) => Some(wide::listed(list, index)?.face.to_vec()),
+        Table::Wide(list) => Some(listed_wide(list, index)?.face.to_vec()),
         Table::WideFamilies => {
             let [name, _, _] = WIDE_FAMILY_ROWS.get(usize::from(index))?.names;
             Some(name.encode_utf16().collect())

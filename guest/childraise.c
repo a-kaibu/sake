@@ -45,6 +45,8 @@ void entry(void) {
     HWND pane;
     HWND first;
     HWND second;
+    HWND tray;
+    HWND lone;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("childraise: start\r\n");
     wc.proc = naming_proc;
@@ -70,6 +72,18 @@ void entry(void) {
     state("after", pane, first, second);
     raise("first_again", first);
     state("after", pane, first, second);
+    /* A child without siblings, hidden in a hidden parent. */
+    name_next(4, "tray");
+    tray = CreateWindowExA(0, "SakeChildRaise", "tray", 0x46800000u, 40, 30, 320, 200, owner, (HMENU)4, module, NULL);
+    name_next(5, "lone");
+    lone = CreateWindowExA(0, "SakeChildRaise", "lone", 0x46CC0000u, 10, 10, 200, 120, tray, (HMENU)5, module, NULL);
+    raise("lone", lone);
+    state("after_lone", tray, lone, lone);
+    /* The bordered parents themselves, inside the visible window. */
+    raise("tray_shown", tray);
+    state("after_tray", owner, tray, pane);
+    raise("pane_shown", pane);
+    state("after_pane", owner, tray, pane);
     put("childraise: end\r\n");
     ExitProcess(42);
 }

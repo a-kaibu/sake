@@ -81,7 +81,8 @@ impl ProcessSignals {
     }
 
     /// 今の動作が、シグナル `signal` を捨てるものか。
-    pub(super) fn ignores(&self, signal: Signal) -> bool {
+    #[must_use]
+    pub fn ignores(&self, signal: Signal) -> bool {
         let handler = self.disposition(signal).handler;
         handler == IGNORE || handler == DEFAULT && signal.default_action() == DefaultAction::Ignored
     }
