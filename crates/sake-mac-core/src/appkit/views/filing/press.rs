@@ -221,7 +221,12 @@ impl Screen {
         let browser = self.browser.as_ref().ok_or(Refused::NotPressable)?;
         match browser.filing.purpose {
             Purpose::Open => {
-                let mut chosen: Vec<_> = browser.items.iter().filter(|item| item.picked).map(|item| join(&browser.directory, &item.entry.name)).collect();
+                let mut chosen = Vec::new();
+                for item in &browser.items {
+                    if item.picked {
+                        chosen.push(join(&browser.directory, &item.entry.name));
+                    }
+                }
                 if chosen.is_empty() {
                     // (何も選ばないでディレクトリを選ぶパネルを決めると、開いているディレクトリ)
                     if !browser.filing.choosing.directories {

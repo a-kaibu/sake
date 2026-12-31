@@ -20,11 +20,21 @@ pub(super) fn insert(screen: &Screen, window: u64, children: &mut Vec<Element>) 
             element(item.serial, Role::ListItem { selected: item.picked }, &name, Reach::Press, Vec::new())
         })
         .collect();
-    let folder = browser.directory.rsplit(|&byte| byte == b'/').find(|part| !part.is_empty());
-    let folder = match folder {
-        Some(name) => String::from_utf8_lossy(name).into_owned(),
-        None => "/".to_owned(),
-    };
+    // (開いているディレクトリの名前は、道の最後の区切りの後)
+    let mut name = Vec::new();
+    let mut separated = false;
+    for &byte in &browser.directory {
+        if byte == b'/' {
+            separated = true;
+        } else {
+            if separated {
+                name.clear();
+                separated = false;
+            }
+            name.push(byte);
+        }
+    }
+    let folder = if name.is_empty() { "/".to_owned() } else { String::from_utf8_lossy(&name).into_owned() };
     let list = element(browser.list, Role::ListBox, &folder, Reach::Inert, items);
     let at = if browser.parts.naming.is_some() { 2 } else { 0 };
     children.insert(at.min(children.len()), list);
