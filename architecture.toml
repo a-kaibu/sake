@@ -622,7 +622,7 @@ process_globals = []
 
 [component.sake-host]
 about = "ホストとの境界の契約: 記憶域・時計・コンソール・画面・音・入力の口と、その値"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-geom", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-text"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "sake-geom", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-text"]
 unsafe = false
 host_io = []
 io_paths = []
