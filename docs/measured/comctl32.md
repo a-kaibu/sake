@@ -157,6 +157,7 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 親が帯でない子 (guest/rebar.golden の foreign) は SetParent で帯へ付け替える。子の手続きは WM_SHOWWINDOW (0)、WM_WINDOWPOSCHANGING、WM_CHILDACTIVATE、画面の上で動けば WM_WINDOWPOSCHANGED、WM_SHOWWINDOW (1) を受ける。親が隠れていれば描き直しはしない。
 - 子を置くのは SWP_NOZORDER の SetWindowPos で、子は WM_CHILDACTIVATE を受ける (大きさも位置も変わらなくても)。
 - ツールバーの知らせ (WM_NOTIFY と WM_COMMAND) の行き先は、付け替えた後も作成の時の親のまま (CI の Windows でボタンを押して確かめた)。
+- 帯は子の WM_COMMAND と WM_NOTIFY を親へ回す。WM_COMMAND の答えは 0、WM_NOTIFY の答えは親の答え。
 
 ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND と WM_PAINT の wParam の DC):
 
@@ -190,6 +191,7 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - Edit の長方形 (中の ComboBox の座標): 版 5.82 は (3, 5)-(幅 - 19, 21)、版 6 は (4, 3)-(幅 - 20, 18)。16 画素の画像の並びを置くと左が 20 右へ寄り、版 6 は上下が 5 と 20 になる。
 - CBEM_INSERTITEMW は CBEN_INSERTITEM を親に知らせる。知らせの番号は渡した番号 (-1) のまま。CB_RESETCONTENT は後ろの項目から順に CBEIF_LPARAM だけの CBEN_DELETEITEM を知らせて TRUE。Edit の文字は残る。
 - CB_SETCURSEL と Edit の文字の変化は、親に CBN_EDITCHANGE の WM_COMMAND を送る。
+- WM_SETTEXT (SetWindowTextW) は中の Edit の文字を置き換えて 1。NULL は空にする。選びは変わらない。
 - ReBarWindow32 の帯に入れると親が帯に替わる。cx が cxMinChild より大きい帯は、版 6 でも行の余る幅を取る。RB_GETBANDINFOW の cx は渡した値、cxHeader は 0。
 
 ## SysTreeView32 (guest/treeview.c、CI の windows-2025、隠れた親の下の高さ 100 の木)

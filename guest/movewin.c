@@ -243,6 +243,17 @@ void entry(void) {
     put_value("destroy", (DWORD)done);
     put_value(" error", GetLastError());
     put("\r\n");
+    /* 無いウィンドウ (7-Zip File Manager は状態の帯を作る前の NULL を渡す)。 */
+    SetLastError(MARK);
+    done = MoveWindow(0, 0, 0, 0x10, 0x10, TRUE);
+    put_value("move.null", (DWORD)done);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    done = MoveWindow(window, 0, 0, 0x10, 0x10, TRUE);
+    put_value("move.destroyed", (DWORD)done);
+    put_value(" error", GetLastError());
+    put("\r\n");
     put("movewin: end\r\n");
     ExitProcess(42);
 }
