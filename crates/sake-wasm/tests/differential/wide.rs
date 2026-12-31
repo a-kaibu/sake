@@ -1,14 +1,14 @@
 //! 64 ビットの x86 のブロックの module を wasmi で動かし、参照実行器 (sake-x64) と照合する。
 
 use sake_harness::Rng;
-use sake_harness::wide::{CODE, Case, DATA};
+use sake_harness::wide::{CODE, Case, DATA, END, READ_ONLY};
 use sake_ssa::ir::Wide;
 use sake_ssa::simplify::simplify;
 use sake_ssa::x64::X64;
 use sake_wasm::abi::{Bases, Code};
 use sake_wasm::wide::dispatch::Arch;
 use sake_wasm::wide::head::Head;
-use sake_wasm::wide::{Far, abi, answer};
+use sake_wasm::wide::{Far, MemoryPath, abi, answer, module, module_with_memory};
 use sake_x64::{Cpu, Reg};
 use wasmi::Engine;
 
@@ -177,6 +177,61 @@ fn x64_zero_equality_uses_eqz_and_matches_the_reference() {
             let mut case = program(bytes, 1);
             case.cpu.set_reg(Reg::Rax, value);
             super::wide_module::check_zero_comparison::<X64>(&case, steps);
+        }
+    }
+}
+
+fn operator_count(wasm: &[u8]) -> usize {
+    wasmparser::Parser::new(0).parse_all(wasm).filter_map(|payload| {
+        if let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() {
+            let mut reader = body.get_operators_reader().unwrap();
+            let mut count = 0usize;
+            while !reader.eof() {
+                let _op = reader.read().unwrap();
+                count = count.strict_add(1);
+            }
+            Some(count)
+        } else {
+            None
+        }
+    }).sum()
+}
+
+/// 表を利用しない形は、空の表を持つ形と同じ import・状態・停止で、表を確かめる命令を作らない。
+#[test]
+fn x64_import_only_accesses_match_the_empty_table() {
+    let (engine, head) = (Engine::default(), Head::new());
+    for (code, removed) in [
+        (&[0x8A, 0x06, 0x88, 0x46, 1][..], 61usize), // byte
+        (&[0x66, 0x8B, 0x06, 0x66, 0x89, 0x46, 2], 65),
+        (&[0x8B, 0x06, 0x89, 0x46, 4], 65),
+        (&[0x48, 0x8B, 0x06, 0x48, 0x89, 0x46, 8], 65),
+        (&[0xF3, 0x0F, 0x6F, 0x06, 0xF3, 0x0F, 0x7F, 0x46, 16], 65),
+    ] {
+        let case = program(code, 2);
+        let block = simplify(&lifted::<X64>(&case));
+        let blocks = core::slice::from_ref(&block);
+        let guarded = module(&head, blocks).unwrap();
+        assert_eq!(guarded, module_with_memory(&head, blocks, MemoryPath::Guarded).unwrap());
+        let imports = module_with_memory(&head, blocks, MemoryPath::ImportOnly).unwrap();
+        assert_eq!(operator_count(&guarded).checked_sub(operator_count(&imports)), Some(removed));
+        let mut looped = code.to_vec();
+        looped.extend_from_slice(&[0x48, 0xFF, 0xC9, 0x75]); // dec rcx; jne
+        let back = i8::try_from(looped.len().strict_add(1)).unwrap();
+        looped.push(back.wrapping_neg().cast_unsigned());
+        for bytes in [code, looped.as_slice()] {
+            for addr in [DATA, DATA + 1, DATA + 0xFFF, END - 1, READ_ONLY, CODE] {
+                let mut case = program(bytes, 2);
+                case.cpu.set_reg(Reg::Rsi, addr);
+                let block = simplify(&lifted::<X64>(&case));
+                let count = u64::try_from(block.steps.len()).unwrap();
+                for budget in [count.strict_sub(1), count, count.strict_mul(2)] {
+                    let mut guarded = Loaded::new(&engine, &head, &block, &case, Table::Empty);
+                    let mut imports = Loaded::with_memory(&engine, &head, &block, &case, Table::Empty, MemoryPath::ImportOnly);
+                    assert_eq!(compare("表が空", &mut guarded, &block, &case, budget), compare("import", &mut imports, &block, &case, budget));
+                    assert_eq!(guarded.store.data().calls, imports.store.data().calls);
+                }
+            }
         }
     }
 }

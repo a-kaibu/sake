@@ -3,7 +3,6 @@
 //! 列挙・装置の状態・頂点バッファ・XYZ 系の変換とライティング・走査に分ける。
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
-pub(super) mod device;
 pub(super) mod early;
 pub(super) mod early_draw;
 pub(super) mod view;
@@ -20,17 +19,13 @@ mod strided;
 mod vb;
 mod xyz;
 
-pub(super) use self::device::load;
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
-pub(super) use self::vb::{create_vertex_buffer, create_vertex_buffer_early, draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
+pub(super) use self::vb::{draw_indexed_primitive_vb_early, draw_primitive_vb_early, process_vertices_early, draw_indexed_primitive_vb, draw_primitive_vb, process_vertices, process_vertices_strided};
 
-use crate::ddraw::cases::DdrawCase;
-use super::{Device7 as Device7State, Kind};
+use super::Device7 as Device7State;
 use sake::end::End;
 use sake::win::kernel32::vm::ended;
-use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
@@ -59,24 +54,6 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     ddraw.any_device7_mut(this).map_err(|halt| ended(api, halt))
-}
-
-/// IDirect3D7 の持ち主の DirectDraw のインターフェイス。
-pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Seventh }) => Ok(*owner),
-        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
-}
-
-/// IDirect3D3 の持ち主の DirectDraw のインターフェイス。
-pub(super) fn d3d3_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Direct3d { owner, version: super::faces::Direct3dVersion::Third }) => Ok(*owner),
-        Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
 }
 
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。

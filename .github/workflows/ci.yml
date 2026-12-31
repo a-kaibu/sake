@@ -243,7 +243,17 @@ jobs:
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
           SAKE_CRC_MODULE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/target/crc-modules', github.workspace) || '' }}
-        run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+        run: |
+          unset SAKE_X64_TRANSLATED_TIMING
+          if timing_dir=$(mktemp -d "$RUNNER_TEMP/sake-x64translated.XXXXXX"); then
+            export SAKE_X64_TRANSLATED_TIMING="$timing_dir/timing.txt"
+          fi
+          sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+          if [ -n "${SAKE_X64_TRANSLATED_TIMING:-}" ] && [ -s "$SAKE_X64_TRANSLATED_TIMING" ]; then
+            cat -- "$SAKE_X64_TRANSLATED_TIMING" || printf '%s\n' 'x64translated timing unavailable'
+          else
+            printf '%s\n' 'x64translated timing unavailable (not selected or diagnostic write failed)'
+          fi
       - name: CRC の生成 module の比較を保存
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('target/crc-modules/*.wasm') != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
