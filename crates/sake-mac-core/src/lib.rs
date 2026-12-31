@@ -19,6 +19,7 @@ pub mod locale;
 pub mod locals;
 pub mod message;
 pub mod mode;
+pub mod mutex;
 pub mod poll;
 pub mod random;
 pub mod realpath;
