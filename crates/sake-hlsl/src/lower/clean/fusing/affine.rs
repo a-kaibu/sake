@@ -119,7 +119,7 @@ fn gathered(own: &[Step], at: usize, uses: &BTreeMap<usize, usize>) -> Option<(V
     }
     let offset = composed(&inner.offset, &scale, &offset);
     let scale = composed(&inner.scale, &scale, &[]);
-    let cells = |values: Vec<f64>| -> Vec<Cell> { values.into_iter().map(|value| Cell::real(rounded(value))).collect() };
+    let cells = |values: Vec<f64>| -> Vec<Cell> { values.into_iter().map(|value| Cell::real(sake_raster::single::narrow(value))).collect() };
     Some((gone, vec![value, cells(scale), cells(offset)]))
 }
 
@@ -138,16 +138,6 @@ fn composed(value: &[f64], scale: &[f64], offset: &[f64]) -> Vec<f64> {
         });
     }
     made
-}
-
-/// 一番近い `f32`。
-///
-/// # 契約
-/// - 後: 一番近い `f32` @test(sake::guests d3dcfold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(f64) -> f32)]
-#[expect(clippy::cast_possible_truncation, clippy::as_conversions, reason = "`f64` から一番近い `f32` への丸めそのもの")]
-fn rounded(value: f64) -> f32 {
-    value as f32
 }
 
 /// 命令 `at` のほかに `target` へ書くのが、写しだけか。
