@@ -92,7 +92,7 @@ impl<S: Store> Files<S> {
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
             }
             // (anon_inode の節は、持ち主も権限も変えられない)
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Err(Refusal::NotSupported.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Err(Refusal::NotSupported.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }

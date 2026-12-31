@@ -97,6 +97,8 @@ pub enum Case {
     Clone,
     /// 子がメモリを手放すのを待っている親を終わらせるシグナル。
     KillWaiter,
+    /// `pidfd_send_signal` に `siginfo` を渡す送り方。
+    SignalInformation,
     /// 扱わない `ptrace` の頼みか旗。
     Trace,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
