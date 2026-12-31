@@ -106,3 +106,19 @@ fn an_unknown_issuer_or_another_name_is_distrusted() {
         assert!(serving.join().unwrap().is_empty());
     }
 }
+
+#[test]
+fn a_server_that_answers_without_tls_is_garbled() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let serving = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n").unwrap();
+        let mut piece = [0; 512];
+        while socket.read(&mut piece).is_ok_and(|count| count > 0) {}
+    });
+    let mut machine = dialling();
+    carry(&mut machine, address, RootCertStore::empty(), |machine| !machine.dialing(1));
+    assert_eq!(machine.distrust_of(1), Some(Distrust::Garbled));
+    serving.join().unwrap();
+}
