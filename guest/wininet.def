@@ -23,3 +23,13 @@ InternetSetOptionW@16
 HttpSendRequestA@20
 InternetReadFile@16
 InternetQueryDataAvailable@16
+InternetSetCookieA@12
+InternetSetCookieW@12
+InternetSetCookieExA@20
+InternetSetCookieExW@20
+InternetGetCookieA@16
+InternetGetCookieW@16
+InternetGetCookieExA@24
+InternetGetCookieExW@24
+InternetTimeToSystemTimeA@12
+InternetTimeToSystemTimeW@12

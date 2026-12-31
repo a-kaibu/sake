@@ -16760,6 +16760,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetcookie"
+about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true

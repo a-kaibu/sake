@@ -1,0 +1,119 @@
+empty=0!103 size=0
+first=1!0
+second=1!0
+two=1!0 size=9 a=1; b=2\0
+null=1!0 size=9
+small=0!7a size=9
+almost=0!7a size=9
+exact=1!0 size=9 a=1; b=2\0
+replace=1!0
+named=1!0
+nameless=1!0
+spaces=1!0
+gone=1!0
+kept=1!0
+max age=1!0
+max age zero=1!0
+max age junk=1!0
+after=1!0 size=22 a=3; n=v; lonely; k=1; j=1; d=e f\0
+elsewhere=1!0 size=6 d=e f\0
+name ignored=1!0 size=22 a=3; n=v; lonely; k=1; j=1; d=e f\0
+reject domain=0!57
+reject other=0!57
+reject path=0!57
+parent=1!0
+suffix=0!57
+wildcard=0!57
+exception=1!0
+exception get=1!0 size=4 x=1\0
+parent get=1!0 size=4 p=1\0
+child get=1!0 size=27 a=3; n=v; lonely; k=1; j=1; d=e f; p=1\0
+ip=0!57
+secure=1!0
+secure http=1!0 size=4 p=1\0
+secure https=1!0 size=a p=1; se=1\0
+httponly=0!10dd
+httponly ex=5!10dd
+httponly flag=1!0
+httponly overwrite=0!10dd
+httponly overwrite ex=5!10dd
+httponly delete=0!10dd
+httponly delete ex=5!10dd
+httponly hidden=1!0 size=4 p=1\0
+httponly shown=1!0
+p=1; ho=1\0
+secure flag=1!0
+reject ex=0!57
+secure flag get=1!0 size=4 p=1\0
+no scheme=0!2ee6
+ftp=0!57
+no host=0!2ee6
+null url=0!57
+null data=0!57
+null data get=1!0 size=4 p=1\0
+null data named=0!57
+empty data=1!0
+empty data get=1!0 size=6 p=1; \0
+empty url=0!2ee6
+null url get=0!57 size=2000
+empty url get=0!2ee6 size=0
+no scheme get=0!2ee6 size=0
+ftp get=0!57 size=0
+no size=0!57
+longest=1!0
+too long=0!7a
+many=1!0 size=5a4 p=1; c002=1; c003=1; c004=1; c005=1; c006=1; c007=1; c008=1; c009=1; c010=1; c011=1; c012=1; c013=1; c014=1; c015=1; c016=1; c017=1; c018=1; c019=1; c020=1; c021=1; c022=1; c023=1; c024=1; c025=1; c026=1; c027=1; c028=1; c029=1; c030=1; c031=1; c032=1; c033=1; c034=1; c035=1; c036=1; c037=1; c038=1; c039=1; c040=1; c041=1; c042=1; c043=1; c044=1; c045=1; c046=1; c047=1; c048=1; c049=1; c050=1; c051=1; c052=1; c053=1; c054=1; c055=1; c056=1; c057=1; c058=1; c059=1; c060=1; c061=1; c062=1; c063=1; c064=1; c065=1; c066=1; c067=1; c068=1; c069=1; c070=1; c071=1; c072=1; c073=1; c074=1; c075=1; c076=1; c077=1; c078=1; c079=1; c080=1; c081=1; c082=1; c083=1; c084=1; c085=1; c086=1; c087=1; c088=1; c089=1; c090=1; c091=1; c092=1; c093=1; c094=1; c095=1; c096=1; c097=1; c098=1; c099=1; c100=1; c101=1; c102=1; c103=1; c104=1; c105=1; c106=1; c107=1; c108=1; c109=1; c110=1; c111=1; c112=1; c113=1; c114=1; c115=1; c116=1; c117=1; c118=1; c119=1; c120=1; c121=1; c122=1; c123=1; c124=1; c125=1; c126=1; c127=1; c128=1; c129=1; c130=1; c131=1; c132=1; c133=1; c134=1; c135=1; c136=1; c137=1; c138=1; c139=1; c140=1; c141=1; c142=1; c143=1; c144=1; c145=1; c146=1; c147=1; c148=1; c149=1; c150=1; c151=1; c152=1; c153=1; c154=1; c155=1; c156=1; c157=1; c158=1; c159=1; c160=1; c161=1; c162=1; c163=1; c164=1; c165=1; c166=1; c167=1; c168=1; c169=1; c170=1; c171=1; c172=1; c173=1; c174=1; c175=1; c176=1; c177=1; c178=1; c179=1; c180=1; c181=1\0
+set wide=1!0
+get wide=0!7a size=12
+get wide=1!0 size=9 p\0=\01\0;\0 \0w\0=\01\0\0\0
+get wide null=1!0
+12
+time 0!57 eeee eeee eeee eeee eeee eeee eeee eeee
+time 0!57 eeee eeee eeee eeee eeee eeee eeee eeee
+time 1 7e5 2 1 5 0 0 0 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 5 1 2 0 0 0 0
+time 1 81f 2 1 5 0 0 0 0
+time 1 7bc 2 1 5 0 0 0 0
+time 1 7d0 2 1 5 0 0 0 0
+time 0!57 7d2 4 1 5 7e5 0 0 0
+time 0!57 7e5 2 1 5 fffd 0 0 0
+time 0!57 7e5 2 1 63 0 0 0 0
+time 1 7e5 2 1 5 c 0 0 0
+time 1 7ca b 0 6 8 31 25 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 3 2 9 1 2 3 0
+time reserved=0!57
+time no output=0!57
+time null=0!57
+1
+bind=0 listen=0
+== set
+open=1!0
+request=GET /set HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\n\r\n
+stored=1!0 size=10 s1=a; s7=g, h=i\0
+stored set=1!0 size=16 s2=b; s1=a; s7=g, h=i\0
+== sent
+open=1!0
+request=GET /set/x HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\nCookie: s2=b; s1=a; s3=c; s7=g, h=i\r\n\r\n
+== own header
+open=1!0
+request=GET /a HTTP/1.1\r\nX-A: 1\r\nX-B: 2\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\nCookie: s1=a; s3=c; s7=g, h=i\r\n\r\n
+== no cookies
+open=1!0
+request=GET /a HTTP/1.1\r\nCookie: mine=1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\n\r\n
+== keep
+open=1!0
+request=GET /a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nConnection: Keep-Alive\r\nCache-Control: no-cache\r\nCookie: s1=a; s3=c; s7=g, h=i\r\n\r\n
+== redirect
+open=1!0
+request=GET /redir HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\nCookie: s1=a; s3=c; s7=g, h=i\r\n\r\nGET /to HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\nCookie: s1=a; s3=c; s7=g, h=i; r=1\r\n\r\n
+== no store
+open=1!0
+request=GET /redir HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\n\r\n
+api=1!0
+== api
+open=1!0
+request=GET /a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38875\r\nCache-Control: no-cache\r\nCookie: s1=a; s3=c; s7=g, h=i; r=1; api=9\r\n\r\n
