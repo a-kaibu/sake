@@ -165,7 +165,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
         TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
-        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
+        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => view::paint(ctx, holder, wparam.0),
@@ -178,7 +178,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             };
             if message.0 == TCM_SETITEMA { set(ctx, holder, wparam.0, fields) } else { get(ctx, holder, wparam.0, lparam.0, fields) }
         }
-        TCM_ADJUSTRECT if wparam.0 == 0 => view::adjust(ctx, holder, lparam.0),
+        TCM_ADJUSTRECT => view::adjust(ctx, holder, wparam.0, lparam.0),
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
         TCM_HIGHLIGHTITEM if lparam.0 == 0 => Ok(Reply::Return(0)),
         _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
@@ -198,7 +198,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     if !sake_user32_core::tab::measured(style) || (owner_drawn && !themed) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, themed.then(owner::Owner::default))));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;

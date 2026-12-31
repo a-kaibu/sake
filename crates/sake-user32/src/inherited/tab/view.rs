@@ -8,6 +8,7 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
 use sake_geom::Size;
 use sake_user32_core::tab::Draw;
+use sake_user32_core::tab::body::{self, Adjust, Side};
 
 use super::{API, BUTTON_TEXT, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
 use super::super::Holder;
@@ -18,13 +19,13 @@ use crate::rects::{read_rect_at, write_rect_at};
 use crate::seq;
 use crate::syscolor::system_color;
 
-/// TCM_ADJUSTRECT (wParam 0): 番地 `address` の長方形を中身の長方形にして 0。
+/// TCM_ADJUSTRECT: 番地 `address` の長方形を、wParam が 0 なら中身の長方形、そうでなければタブの長方形にして 0。
 ///
 /// # 契約
-/// - 拒む: 寸法を決めていないか、長方形を読み書きできなければ `End`
-/// - 後: [`inner`] の長方形を書いて 0 @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests tabown::the_default_host_matches_windows)
+/// - 拒む: 寸法を決めていないか、長方形を読み書きできないか、自分で描かないタブの wParam が 0 でなければ `End`
+/// - 後: 自分で描くタブは [`body::adjusted`]、他は [`inner`] の長方形を書いて 0 @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests tabown::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読んだ後で書けずに止まる
-pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, address: u32) -> Result<Reply, End> {
+pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, outer: u32, address: u32) -> Result<Reply, End> {
     let tab = state_of(ctx.dll_mut(), holder)?;
     let (owner, font, themed, vacant) = (tab.owner, tab.font, tab.themed, tab.items.is_empty());
     let (height, row) = match owner {
@@ -34,7 +35,12 @@ pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, address: u32) 
         None => (needs::font_height(ctx, API, font)?, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA }),
     };
     let rect = read_rect_at(ctx, API, address)?;
-    write_rect_at(ctx, API, address, inner(rect, height, row))?;
+    let adjusted = match (owner, outer) {
+        (Some(_), outer) => body::adjusted(rect, height.wrapping_add(row), Side::of(holder.style), if outer == 0 { Adjust::Inner } else { Adjust::Outer }),
+        (None, 0) => inner(rect, height, row),
+        (None, _) => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
+    };
+    write_rect_at(ctx, API, address, adjusted)?;
     Ok(Reply::Return(0))
 }
 

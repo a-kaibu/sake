@@ -9,9 +9,11 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_save::Save;
+use sake_user32_core::tab::body::{self, Side};
 use sake_user32_core::tab::owner::{self, Font, Label, Padding};
 
 use super::{API, NONE, count, state_of};
+use crate::seq;
 use super::view::fits_one_row;
 use super::super::Holder;
 use crate::User;
@@ -23,6 +25,7 @@ pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
 pub(super) const TCM_SETITEMSIZE: u32 = 0x1329;
 pub(super) const TCM_SETPADDING: u32 = 0x132B;
 pub(super) const TCM_GETROWCOUNT: u32 = 0x132C;
+pub(super) const TCM_SETMINTABWIDTH: u32 = 0x1331;
 
 /// TCM_SETITEMSIZE の初めの幅 (guest/tabown.golden の setsize)。
 const DEFAULT_WIDTH: u16 = 96;
@@ -42,12 +45,14 @@ pub struct Owner {
     cell: Option<(i32, i32)>,
     /// TCM_SETITEMSIZE で高さを決めた。
     fixed: bool,
+    /// TCM_SETMINTABWIDTH で決めた幅の下限 (決めていなければ書体と余白の下限)。
+    narrowest: Option<u16>,
 }
 
 impl Default for Owner {
     fn default() -> Self {
         let pad = Padding::default();
-        Self { padding: (pad.x, pad.y), size: (DEFAULT_WIDTH, 0), images: 0, icon: None, cell: None, fixed: false }
+        Self { padding: (pad.x, pad.y), size: (DEFAULT_WIDTH, 0), images: 0, icon: None, cell: None, fixed: false, narrowest: None }
     }
 }
 
@@ -91,15 +96,20 @@ fn store(ctx: &mut Ctx<'_, '_, User>, holder: Holder, owner: Owner) -> Result<()
 fn recompute(ctx: &mut Ctx<'_, '_, User>, holder: Holder, mut state: Owner) -> Result<(), End> {
     let font = state_of(ctx.dll_mut(), holder)?.font;
     if font != 0 {
-        let (tall, average) = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| needs::text_cell(ctx, API, dc.0))?;
-        let icon = match state.icon {
-            Some((_, height)) => Some(i32::try_from(height).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?),
-            None => None,
-        };
-        let cell = owner::cell(Font { average, tall }, icon, state.pad()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
-        state.cell = Some((cell.narrowest, cell.height));
+        let cell = computed(ctx, state, font)?;
+        state.cell = Some((state.narrowest.map_or(cell.narrowest, i32::from), cell.height));
     }
     store(ctx, holder, state)
+}
+
+/// 書体 `font` (0 はシステムの書体) と今の像と余白の寸法。
+fn computed(ctx: &mut Ctx<'_, '_, User>, state: Owner, font: u32) -> Result<owner::Cell, End> {
+    let (tall, average) = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| needs::text_cell(ctx, API, dc.0))?;
+    let icon = match state.icon {
+        Some((_, height)) => Some(i32::try_from(height).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?),
+        None => None,
+    };
+    owner::cell(Font { average, tall }, icon, state.pad()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))
 }
 
 /// WM_SETFONT: 書体を覚える。自分で描くタブは、書体が替われば寸法を決め直す (同じ書体では決め直さない)。
@@ -153,6 +163,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
             state_of(ctx.dll_mut(), holder)?.drawn(&[]);
             Ok(Reply::Return(previous))
         }
+        TCM_SETMINTABWIDTH => set_narrowest(ctx, holder, state, lparam),
         TCM_SETIMAGELIST => set_images(ctx, holder, state, lparam),
         TCM_GETROWCOUNT if wparam == 0 => {
             let (items, _) = layout(ctx, holder)?;
@@ -165,6 +176,26 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
         }
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
+}
+
+/// TCM_SETMINTABWIDTH: 幅の下限を決め (-1 は書体と余白の下限へ戻す)、前の下限を答える (guest/tabbottom.golden)。
+fn set_narrowest(ctx: &mut Ctx<'_, '_, User>, holder: Holder, mut state: Owner, width: u32) -> Result<Reply, End> {
+    let refuse = || unsupported(API, User32Case::UnmeasuredControlMessage);
+    // 書体を受ける前の下限は、システムの書体のもの (guest/tabbottom.golden の narrowed first)。
+    let previous = match state.cell {
+        Some((previous, _)) => previous,
+        None => {
+            let font = state_of(ctx.dll_mut(), holder)?.font;
+            computed(ctx, state, font)?.narrowest
+        }
+    };
+    state.narrowest = match width {
+        u32::MAX => None,
+        _ => Some(u16::try_from(width).map_err(|_| refuse())?),
+    };
+    recompute(ctx, holder, state)?;
+    state_of(ctx.dll_mut(), holder)?.drawn(&[]);
+    Ok(Reply::Return(previous.cast_unsigned()))
 }
 
 /// lParam の下位と上位の 16 ビット。
@@ -256,6 +287,13 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
         None => None,
     };
     let items = owner::items(&labels, icon, state.pad(), owner::Cell { narrowest, height }, state.strip(holder.style)).ok_or_else(refuse)?;
+    let items = match Side::of(holder.style) {
+        Side::Top => items,
+        Side::Bottom => {
+            let client = i32::try_from(seq::window_bounds(ctx, holder.hwnd)?.bottom).map_err(|_| refuse())?;
+            body::lowered(items, client).ok_or_else(refuse)?
+        }
+    };
     fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }
