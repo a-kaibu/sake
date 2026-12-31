@@ -25,7 +25,7 @@ pub(crate) fn words(api: &'static str, posted: Message) -> Result<Words, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, MsgAt) -> Result<Result<Message, Reply>, End>)]
 pub(crate) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: MsgAt) -> Result<Result<Message, Reply>, End> {
     let at = ctx.at();
-    let mut bytes = vec![0u8; Message::len(msg.width())];
+    let mut bytes = sake_winapi::guest::Short::from_elem(0u8, Message::len(msg.width()));
     Ok(match abi::read_into(ctx.core().process, ctx.env(), msg.at(), &mut bytes).or_fault()? {
         Ok(()) => Ok(Message::from_bytes(msg.width(), &bytes).ok_or(state("MSG の長さが違う"))?),
         Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),

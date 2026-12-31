@@ -10,6 +10,7 @@
 use sake_winapi::guest::Va;
 use sake_winapi::portable::VariantAt;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::address::Shifted;
 use crate::bstr::shared;
@@ -18,7 +19,7 @@ use crate::errand::{Calling, Errand, Op, errand};
 use crate::safearray::elements::word_at;
 use crate::kind::{BYREF, DISP_E_BADVARTYPE, Held, Target, class_id, held, referred, target};
 use crate::safearray::{E_INVALIDARG, Fail, copy, destroy};
-use crate::variant::{DATA, Reference, Stored};
+use crate::variant::{DATA, Reference, Stored, TAIL};
 
 pub mod retype;
 
@@ -113,6 +114,33 @@ fn store(state: &mut Calling<'_>, to: u32, kind: u16, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
+/// 番地 `to` の VARIANT へ、作った答えの四語を書く。64 ビットの VARIANT の後ろの 8 バイトは 0。
+pub(crate) fn deliver(state: &mut Calling<'_>, to: u32, words: [u32; 4]) -> Result<(), Halt> {
+    state.memory().write(Va::new(to), &words.map(u32::to_le_bytes).concat())?;
+    if state.word == Word::Wide {
+        state.memory().write(after(to, TAIL), &[0; 8])?;
+    }
+    Ok(())
+}
+
+/// 番地 `from` の VARIANT の全体を番地 `to` へ写す。32 ビットは 16 バイト (`words`)、64 ビットは後ろの 8 バイトも。
+fn whole(state: &mut Calling<'_>, to: u32, from: u32, words: [u32; 4]) -> Result<(), Halt> {
+    state.memory().write(Va::new(to), &words.map(u32::to_le_bytes).concat())?;
+    if state.word == Word::Wide {
+        let mut memory = state.memory();
+        let tail = memory.read_vec(after(from, TAIL), 8)?;
+        memory.write(after(to, TAIL), &tail)?;
+    }
+    Ok(())
+}
+
+/// 中身の無いレコード (中身と IRecordInfo の番地が 0) を番地 `to` の空の VARIANT へ書く。
+fn record(state: &mut Calling<'_>, to: u32, kind: u16) -> Result<(), Fail> {
+    let mut bytes = state.word.address(0);
+    bytes.extend(state.word.address(0));
+    store(state, to, kind, &bytes)
+}
+
 /// 番地 `to` の空の VARIANT へ、番地 `from` の VARIANT を写す手順を積む。
 pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u32) -> Result<(), Fail> {
     let value = stored(state, from)?;
@@ -122,25 +150,25 @@ pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u
         return Err(unmeasured(Oleaut32Case::RecordVariant));
     }
     if value.kind == RECORD_REFERENCE {
-        return if low == 0 { store(state, to, value.kind, &[0; 8]) } else { Err(Fail::Code(E_INVALIDARG)) };
+        return if low == 0 { record(state, to, value.kind) } else { Err(Fail::Code(E_INVALIDARG)) };
     }
     match held {
         Held::Plain | Held::Object => {
-            let bytes: Vec<u8> = value.words.0.iter().flat_map(|word| word.to_le_bytes()).collect();
-            state.memory().write(Va::new(to), &bytes)?;
+            whole(state, to, from, value.words.0)?;
             if held == Held::Object {
                 work.next(&[Op::Keep(low)]);
             }
         }
         Held::Text => {
             let copy = duplicate(state, low)?;
-            store(state, to, value.kind, &copy.to_le_bytes())?;
+            let bytes = state.word.address(copy);
+            store(state, to, value.kind, &bytes)?;
         }
         Held::Array => {
             work.next(&[Op::Kind { at: to, kind: value.kind }]);
             copy::duplicate(state, work, low, after(to, DATA))?;
         }
-        Held::Record => store(state, to, value.kind, &[0; 8])?,
+        Held::Record => record(state, to, value.kind)?,
     }
     Ok(())
 }
@@ -170,12 +198,14 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
         Target::Text => {
             let string = word_at(&mut state.memory(), from.at)?;
             let copy = duplicate(state, string)?;
-            store(state, to, kind, &copy.to_le_bytes())
+            let bytes = state.word.address(copy);
+            store(state, to, kind, &bytes)
         }
         Target::Object => {
             let object = word_at(&mut state.memory(), from.at)?;
             work.next(&[Op::Keep(object)]);
-            store(state, to, kind, &object.to_le_bytes())
+            let bytes = state.word.address(object);
+            store(state, to, kind, &bytes)
         }
         Target::Array => {
             let array = word_at(&mut state.memory(), from.at)?;
@@ -192,7 +222,7 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
             }]);
             Ok(())
         }
-        Target::Record if from.info == 0 => store(state, to, kind, &[0; 8]),
+        Target::Record if from.info == 0 => record(state, to, kind),
         Target::Record => Err(unmeasured(Oleaut32Case::RecordVariant)),
     }
 }
@@ -200,14 +230,17 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
 /// `VariantInit(VARIANT)`。
 ///
 /// # 契約
-/// - 後: 16 バイト全てを 0 にして S_OK @test(an_initialized_variant_is_zero)
+/// - 後: 全体 (32 ビットは 16 バイト、64 ビットは 24 バイト) を 0 にして S_OK @test(an_initialized_variant_is_zero)
 ///
 /// # Errors
 ///
 /// 触れられない番地。
-pub fn variant_init(state: Calling<'_>, (value,): (Va,)) -> Result<Answer, Halt> {
+pub fn variant_init(state: Calling<'_>, (value,): (VariantAt,)) -> Result<Answer, Halt> {
     let mut state = state;
-    state.memory().write(value, &[0; 16])?;
+    match value.width() {
+        Word::Narrow => state.memory().write(value.at(), &[0; 16])?,
+        Word::Wide => state.memory().write(value.at(), &[0; 24])?,
+    }
     Ok(Answer::new(0))
 }
 
@@ -220,7 +253,8 @@ fn assigned(state: &mut Calling<'_>, work: &mut Errand, (to, from): (VariantAt, 
 }
 
 /// 参照でなければ [`assign`]、参照なら行き先を空にしてから [`follow`]。
-fn followed(state: &mut Calling<'_>, work: &mut Errand, (to, from): (Va, Va)) -> Result<(), Fail> {
+fn followed(state: &mut Calling<'_>, work: &mut Errand, (to, from): (VariantAt, VariantAt)) -> Result<(), Fail> {
+    let (to, from) = (to.at(), from.at());
     let value = stored(state, from.get())?;
     if value.kind & BYREF == 0 {
         return assign(state, work, to.get(), from.get());
@@ -239,5 +273,5 @@ errand!(
 );
 errand!(
     /// `VariantCopyInd(行き先, 元)`。
-    VariantCopyInd((Va, Va)) => followed
+    VariantCopyInd((VariantAt, VariantAt)) => followed
 );

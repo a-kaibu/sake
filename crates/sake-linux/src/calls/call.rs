@@ -129,6 +129,8 @@ pub enum Call {
     Message(crate::calls::MessageCall),
     /// System V のセマフォの呼び出し。
     Semaphore(crate::calls::SemaphoreCall),
+    /// inotify の呼び出し。
+    Notify(NotifyCall),
     /// System V の共有メモリの呼び出し。
     Segment(crate::calls::SegmentCall),
     /// ioprio_get。

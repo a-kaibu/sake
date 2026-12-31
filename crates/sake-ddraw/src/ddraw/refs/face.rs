@@ -20,11 +20,3 @@ pub(in crate::ddraw) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'st
 pub(in crate::ddraw) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
     ddraw.core_of(this)
 }
-
-/// `this` の参照を数えるオブジェクト。IDirect3D は初めに問い合わせた DirectDraw が、テクスチャは面を作った版が数える。
-///
-/// # 契約
-/// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
-pub(in crate::ddraw) fn counted(ddraw: &Ddraw, this: u32) -> u32 {
-    ddraw.counted(this)
-}

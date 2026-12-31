@@ -30,7 +30,7 @@ pub(super) fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> R
 /// - 後: 新しい区画のポインタ @test(sake::guests wasapidev::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Thing) -> Result<u32, End>)]
 pub(super) fn make(ctx: &mut Ctx<'_, '_, Winmm>, thing: Thing) -> Result<u32, End> {
-    let addr = ctx.com_object(thing.interface())?;
+    let addr = ctx.com_object(interface_of(thing))?;
     ctx.dll_mut().audio.things.counted_insert(addr, thing);
     Ok(addr)
 }
@@ -79,7 +79,7 @@ pub(super) fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> R
     if let Some(second) = second_of(&ctx.dll().audio.seconds, main) {
         return Ok(second);
     }
-    let second = ctx.com_object(thing.second_interface())?;
+    let second = ctx.com_object(second_interface_of(thing))?;
     ctx.dll_mut().audio.seconds.insert(second, main);
     Ok(second)
 }

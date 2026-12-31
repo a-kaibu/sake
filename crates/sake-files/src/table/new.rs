@@ -12,16 +12,16 @@ use crate::counter::Counter;
 use crate::interest::{Interests, Side, Source};
 use crate::shown::SocketKind;
 
-use sake_net_core::local::Trouble;
+use sake_net_core::local::{Ready, Trouble};
 
-use super::{BAD, Description, Descriptors, Opened, Table, Target, WRITTEN_OUT};
+use super::{BAD, Description, Descriptors, Opened, READABLE_NOW, Table, Target, WRITTEN_OUT};
 use super::kinds::Socket;
 use super::status::{Access, Status};
 
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { raised: Vec::new(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { raised: Vec::new(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), notifiers: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -63,6 +63,40 @@ impl Table {
         self.open(fd, Target::Counter(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
         self.counters.insert(id, counter);
         Ok(fd)
+    }
+
+    /// 空いている記述子に、何も見張らないファイルの見張りを開く。Linux と同じく読むだけの向き。
+    pub(crate) fn notifier(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, u64)> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Notifier(id), Opened { access: Access::Read, status, written: false, kept: 0 }, close_on_exec)?;
+        self.notifiers.insert(id, false);
+        Ok((fd, id))
+    }
+
+    /// 見張り `id` の、待たずにできること。
+    pub(crate) fn notifier_ready(&self, id: u64) -> Answer<Ready> {
+        let read = *self.notifiers.get(&id).ok_or(Failure::Broken("見張りが無い"))?;
+        Ok(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false })
+    }
+
+    /// 開いている見張りの全て。
+    pub(crate) fn notifiers(&self) -> Vec<u64> {
+        let mut ids = Vec::new();
+        for id in self.notifiers.keys() {
+            ids.push(*id);
+        }
+        ids
+    }
+
+    /// 見張り `id` に知らせが有るかを覚え、新しく届いていれば起こす。
+    pub(crate) fn fill_notifier(&mut self, id: u64, readable: bool, arrived: bool) {
+        if let Some(held) = self.notifiers.get_mut(&id) {
+            *held = readable;
+        }
+        if arrived {
+            self.wake(id, Side::Both, READABLE_NOW);
+        }
     }
 
     /// 空いている記述子に、何も見張らない epoll を開く。
