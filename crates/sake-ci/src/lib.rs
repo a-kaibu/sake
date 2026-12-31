@@ -22,5 +22,6 @@ pub mod suite;
 pub mod symbol;
 mod tables;
 pub mod times;
+pub mod touched;
 mod variant;
 pub mod wasm;

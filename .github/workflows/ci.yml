@@ -64,6 +64,8 @@ jobs:
       chosen-trials: ${{ steps.jobs.outputs.chosen-trials }}
       chosen-stages: ${{ steps.jobs.outputs.chosen-stages }}
       kikizake: ${{ steps.jobs.outputs.kikizake }}
+      # 走らせる照合のスイート (空は全て)。
+      kikizake-suites: ${{ steps.jobs.outputs.kikizake-suites }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
@@ -471,7 +473,9 @@ jobs:
         run: sake-ci fonts
       - name: Windows の記録と sake の照合
         if: needs.scope.outputs.kikizake == 'true'
-        run: sake-ci kikizake target/kikizake-src
+        env:
+          SUITES: ${{ needs.scope.outputs.kikizake-suites }}
+        run: sake-ci kikizake target/kikizake-src $SUITES
       - name: 継続ベンチ
         if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
         env:

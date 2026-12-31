@@ -106,13 +106,17 @@ fn compared(part: &Part) -> Result<(), String> {
     Err(why)
 }
 
-/// `repo` に取り出した kikizake の記録と照らす。
-pub fn matched(repo: &str) -> Result<bool, String> {
-    let all = SUITES.iter().map(|suite| parts(repo, suite)).collect::<Result<Vec<_>, _>>()?;
+/// `repo` に取り出した kikizake の記録と照らす。`chosen` が空なら全てのスイート。
+pub fn matched(repo: &str, chosen: &[&str]) -> Result<bool, String> {
+    if let Some(unknown) = chosen.iter().find(|name| !SUITES.iter().any(|suite| suite.name == **name)) {
+        return Err(format!("照合のスイート {unknown} は無い"));
+    }
+    let suites: Vec<&'static Suite> = SUITES.iter().filter(|suite| chosen.is_empty() || chosen.contains(&suite.name)).collect();
+    let all = suites.iter().copied().map(|suite| parts(repo, suite)).collect::<Result<Vec<_>, _>>()?;
     let all: Vec<Part> = all.into_iter().flatten().collect();
     let failed = each(&all, compared).is_err();
     if !failed {
-        println!("Windows の記録と {} 件一致", SUITES.iter().map(|suite| suite.count).sum::<usize>());
+        println!("Windows の記録と {} 件一致", suites.iter().map(|suite| suite.count).sum::<usize>());
     }
     Ok(!failed)
 }

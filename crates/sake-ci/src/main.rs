@@ -30,7 +30,7 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   scope                CI のこの run で走らせるジョブを決める
   bench node           Node のホストの時間・記憶・数を、変更前と比べる
   bench counts         偽のホストで動かした試験のゲストの数を、変更前と比べる
-  kikizake 置き場      取り出した kikizake の Windows の記録と sake を照らす
+  kikizake 置き場 [組]…  取り出した kikizake の Windows の記録と sake を照らす (組が無ければ全て)
   fonts [outlines]     機械のフォントを target/fonts に置く (outlines なら日本語の補助フォントだけ)
   ship                 配る sake_node.wasm を作って確かめる
   gpu                  シェーダーの WGSL を Chrome の WebGPU で実行し、CPU の答えと比べる
@@ -59,7 +59,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["scope"] => scope::write(),
         ["bench", "node"] => bench::node(),
         ["bench", "counts"] => bench::counts(),
-        ["kikizake", repo] => kikizake::matched(repo),
+        ["kikizake", repo, suites @ ..] => kikizake::matched(repo, suites),
         ["fonts"] => fonts::placed(false),
         ["fonts", "outlines"] => fonts::placed(true),
         ["ship"] => ship::shipped(),
