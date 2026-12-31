@@ -11,6 +11,7 @@ mod kind;
 mod menus;
 mod operate;
 mod outcomes;
+mod panel;
 mod sheets;
 mod tabs;
 mod tuning;
@@ -21,6 +22,7 @@ pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use decor::Layering;
 pub use kind::Kind;
 pub use outcomes::{Click, Pressed, Refused};
+pub use panel::{ColorPanel, PanelParts, Rgb, Typed};
 pub use tabs::{Placing, TabItem};
 pub use sheets::{Alert, Answer, Attaching, DEFAULT_TITLE, Sheet};
 pub use tuning::Tuning;
@@ -85,6 +87,8 @@ pub struct Screen {
     pub tab_items: BTreeMap<u64, TabItem>,
     /// 層のオブジェクトから、背景の色のオブジェクト。
     pub backgrounds: BTreeMap<u64, u64>,
+    /// 共有の色のパネル。
+    pub panel: Option<ColorPanel>,
     /// アプリのメニュー。
     pub menus: crate::appkit::menus::Menus,
     /// これまでに配った番号。

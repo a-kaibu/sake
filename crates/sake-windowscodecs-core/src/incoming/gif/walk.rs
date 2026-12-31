@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::super::{Answer, Ask};
 use super::bytes::{failed};
 use super::loading::Loading;
+use super::Seen;
 use super::{Walk, Held, Inside, Stage, Step, Want, CONTROL, IMAGE, SCREEN, STREAM_READ, TEXT, WINDOW};
 
 impl Walk {
@@ -14,7 +15,7 @@ impl Walk {
     /// - 後: 先頭への移動 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new() -> (Self, Ask) {
-        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9], skipping: false, loading: None };
+        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9], skipping: false, loading: None, seen: Seen::new() };
         (walk, Ask::Go { at: 0 })
     }
 

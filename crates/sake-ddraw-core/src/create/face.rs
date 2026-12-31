@@ -68,6 +68,15 @@ impl Table {
         }
     }
 
+    /// インターフェイス `this` の DirectDraw の協調レベルが排他か。
+    ///
+    /// # Errors
+    ///
+    /// DirectDraw でなければ扱わない使い方。
+    pub(crate) fn exclusive(&self, this: u32) -> Result<bool, Halt> {
+        Ok(self.draw_body(this)?.exclusive)
+    }
+
     fn draw_body_mut(&mut self, this: u32) -> Result<&mut Device, Halt> {
         let core = self.core_of(this);
         match self.kind_mut(core)? {

@@ -4,7 +4,7 @@ mod run;
 
 #[cfg(flux)]
 use crate::Failure;
-use crate::{Answer, Files, Identity};
+use crate::{Answer, Files, Identity, Manner};
 use crate::name::Name;
 use crate::open::stored;
 use crate::processes::Process;
@@ -163,6 +163,10 @@ impl<S: Store> Files<S> {
         }
         for (name, to) in DESCRIPTOR_NAMES {
             self.expose(name, NewBody::Link(to.into()), (system, RIGHTS), system)?;
+        }
+        // (疑似端末は Linux だけに置く)
+        if self.rules.manner == Manner::Linux {
+            self.show_terminals(system)?;
         }
         Ok(())
     }

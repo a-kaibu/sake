@@ -1,17 +1,20 @@
 //! 開き閉じと読み書き。
 
 use super::{
-    Control, End, Local, Pseudo, Readiness, Signaled, Stall, Urgency, Wait, INPUT_LIMIT, OUTPUT_LIMIT, FLUSHED_INPUT, FLUSHED_OUTPUT, STARTED, STOPPED,
+    Control, End, Local, Opener, Pseudo, Refused, Readiness, Signaled, Stall, Urgency, Wait, INPUT_LIMIT, OUTPUT_LIMIT, FLUSHED_INPUT, FLUSHED_OUTPUT, STARTED, STOPPED,
 };
 
 impl Pseudo {
-    /// 従属側を開く。錠がかかっていれば開けない (`EIO`)。
+    /// 従属側を開く。
     ///
     /// # 契約
     /// - 後: 開いた数が増える @test(sake-tty-core pseudo::tests::the_ends_open_and_close_like_linux)
-    pub const fn open_slave(&mut self) -> Result<(), Stall> {
-        if self.locked {
-            return Err(Stall::Broken);
+    pub const fn open_slave(&mut self, opener: Opener) -> Result<(), Refused> {
+        if self.locked || !self.master {
+            return Err(Refused::Closed);
+        }
+        if self.exclusive(End::Slave) && matches!(opener, Opener::Ordinary) {
+            return Err(Refused::Exclusive);
         }
         self.slaves = self.slaves.saturating_add(1);
         self.abandoned = false;

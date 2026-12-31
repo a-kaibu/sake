@@ -2,7 +2,7 @@
 
 use super::super::{Answer, Ask};
 use super::bytes::{palette, span};
-use super::{Walk, Found, Inside, Stage, Step, Want, APPLICATION, DESCRIPTOR, SCREEN, WINDOW};
+use super::{Walk, Inside, Stage, Step, Want, APPLICATION, DESCRIPTOR, IMAGE, SCREEN, WINDOW};
 
 impl Walk {
     /// 次の呼び出しを出して、`stage` で待つ。
@@ -101,6 +101,7 @@ impl Walk {
     pub(super) fn enter(&mut self, block: u64) -> Step {
         self.block = block;
         self.forget();
+        self.seen.enter();
         self.look(Want::Introducer)
     }
 
@@ -163,16 +164,26 @@ impl Walk {
             Want::Label => match byte {
                 label if self.labelled(label) => self.finish(true),
                 0xf9 => self.ask(Stage::Here(Inside::Control), Ask::Here),
-                label => self.look(Want::Length { at: self.block.saturating_add(2), label }),
+                label => {
+                    self.seen.label(label);
+                    self.look(Want::Length { at: self.block.saturating_add(2), label })
+                }
             },
             Want::Length { at, label } => self.lengthened(at, label, byte),
             Want::Name { at } => {
+                if self.loading.is_none() {
+                    let name = self.bytes(at.saturating_add(1), 11).map(<[u8]>::to_vec);
+                    self.seen.named(name.as_deref());
+                }
                 let next = at.saturating_add(12);
                 self.look(Want::Length { at: next, label: 0xff })
             }
             Want::Terminator => {
                 if byte != 0 {
                     return Step::Unmeasured;
+                }
+                if self.loading.is_none() {
+                    self.seen.control(self.control);
                 }
                 self.enter(at.saturating_add(1))
             }
@@ -196,6 +207,9 @@ impl Walk {
         let next = at.saturating_add(1).saturating_add(u64::from(len));
         if let Some(step) = self.measured(at, label, len) {
             return step;
+        }
+        if self.loading.is_none() && label != IMAGE {
+            self.seen.measured(at.saturating_sub(self.block), len);
         }
         if len == 0 {
             return match label {
@@ -221,6 +235,9 @@ impl Walk {
     /// # 契約
     /// - 後: 次の塊、図形の制御の残り、絵の記述子のどれか @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     pub(super) fn visited(&mut self, inside: Inside) -> Step {
+        if self.loading.is_none() {
+            self.seen.passed(inside, self.block);
+        }
         match inside {
             Inside::Skip { next } | Inside::Text { next } => self.enter(next),
             Inside::Control => self.ask(Stage::ControlPlace, Ask::Here),
@@ -242,49 +259,5 @@ impl Walk {
     /// - 後: 終わりの 0 を見るか、読み足す @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     pub(super) fn skipped_control(&mut self) -> Step {
         self.look(Want::Terminator)
-    }
-
-    /// 絵の記述子を読んだ後。パレットの無い絵は符号の大きさを見る。
-    ///
-    /// # 契約
-    /// - 拒む: 全体のパレットと符号の大きさが窓の切れ目にかかる形は `Unmeasured` @test(sake_windowscodecs_core::incoming::gif::tests::unmeasured_shapes_stop)
-    /// - 後: 読み終え、または符号の大きさの読み足し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
-    pub(super) fn described(&mut self) -> Step {
-        let [_, _, _, _, _, _, _, _, flags] = self.descriptor;
-        let local = palette(flags);
-        if local == 0 {
-            return self.look(Want::CodeSize);
-        }
-        let code = self.block.saturating_add(10).saturating_add(u64::from(local));
-        if self.byte(code).is_none() {
-            return Step::Unmeasured;
-        }
-        self.opened()
-    }
-
-    /// 読み終えた絵。
-    ///
-    /// # 契約
-    /// - 後: 見出しと制御と記述子と位置 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
-    pub(super) fn opened(&mut self) -> Step {
-        let [_, _, _, _, _, _, _, _, flags] = self.descriptor;
-        let local = u64::from(palette(flags));
-        let table = self.block.saturating_add(10);
-        let Some(colours) = self.bytes(table, local).map(<[u8]>::to_vec) else { return Step::Unmeasured };
-        let Some(code) = self.byte(table.saturating_add(local)) else { return Step::Unmeasured };
-        let found = Found {
-            screen: core::mem::take(&mut self.screen),
-            control: self.control,
-            descriptor: self.descriptor,
-            local: colours,
-            code,
-            at: self.block,
-            from: self.from,
-            window: core::mem::take(&mut self.window),
-        };
-        match self.framed(found) {
-            Ok(step) => step,
-            Err(found) => Step::Found(found),
-        }
     }
 }

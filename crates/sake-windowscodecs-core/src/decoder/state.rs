@@ -26,6 +26,20 @@ pub enum Tap {
     Guest(u32),
 }
 
+impl Tap {
+    /// ゲームの流れの番地。
+    ///
+    /// # 契約
+    /// - 後: ゲームの流れのときだけ @test(sake_windowscodecs_core::metadata::fetching::tests::only_pending_blocks_are_fetched)
+    #[must_use]
+    pub const fn guest(self) -> Option<u32> {
+        match self {
+            Self::Guest(stream) => Some(stream),
+            Self::Inner(_) | Self::Outer(_) => None,
+        }
+    }
+}
+
 /// デコーダーとその絵。
 #[derive(Debug, Save)]
 pub struct Decoding {

@@ -25,6 +25,9 @@ use sake_ordered::BTreeMap;
 
 use crate::{Failure, Refusal};
 use crate::counter::Counter;
+use crate::terminal::Terminal;
+use crate::program::Program;
+use sake_tty_core::End;
 use crate::interest::Interests;
 use crate::pipe::Pipe;
 use crate::tree::NodeId;
@@ -63,6 +66,15 @@ pub(crate) enum Target {
     Counter(u64),
     /// epoll。
     Watcher(u64),
+    /// 疑似端末の片側。
+    Terminal {
+        /// 開いた名前の指すもの。
+        node: NodeId,
+        /// 端末の番号。
+        number: u32,
+        /// どちらの側か。
+        end: End,
+    },
     /// 開いた名前つきパイプ。向きは開き方が持つ。
     Fifo {
         /// 名前の指すもの。
@@ -158,6 +170,10 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     counters: BTreeMap<u64, Counter>,
+    /// 疑似端末。
+    pub(crate) terminals: BTreeMap<u32, Terminal>,
+    /// 元側が閉じて、外す従属側の名前。
+    pub(crate) unplugged: Vec<Program>,
     /// epoll の見張る物。
     watchers: BTreeMap<u64, Interests>,
     networked: Option<[u8; 4]>,
