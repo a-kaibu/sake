@@ -1,20 +1,17 @@
 //! ゲストが TLS で求めた接続を、握手をしてから渡す。証明書はこのプロセスの OS の信頼する根で確かめる。
 
-mod verify;
-
 use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
 
-use rustls::pki_types::{CertificateDer, ServerName};
-use rustls::crypto::CryptoProvider;
-use rustls::{CertificateError, ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+use rustls::pki_types::ServerName;
+use rustls::{CertificateError, ClientConfig, ClientConnection, StreamOwned};
 use sake_files::Stalled;
-use sake_net_core::inet::outbound::{Checks, Distrust, SecureOutbound};
+use sake_net_core::inet::outbound::{Distrust, SecureOutbound};
+use sake_tls::Trust;
 
 use super::link::{Link, Secured};
 use super::peer::Peer;
-use verify::{Roots, Verifier};
 use super::{CONNECTING, Calling, Network, arrived, settled, unreached};
 
 /// TLS の接続ができなかったわけ。
@@ -24,44 +21,6 @@ pub(super) enum Failed {
     Unreached(io::Error),
     /// 相手を信じられない。
     Distrusted(Distrust),
-}
-
-/// 信じる根と、検査の指定ごとの接続の設定。指定ごとに分けるのは、検査を緩めた接続の再開を厳しい接続が使わないため。
-pub(crate) struct Trust {
-    roots: Arc<Roots>,
-    provider: Arc<CryptoProvider>,
-    configs: Vec<(Checks, Arc<ClientConfig>)>,
-}
-
-impl Trust {
-    /// `encoded` を根として信じる。読めない証明書は信じる根に入らない。
-    pub(crate) fn new(encoded: Vec<CertificateDer<'static>>) -> Self {
-        let mut anchors = RootCertStore::empty();
-        anchors.add_parsable_certificates(encoded.iter().cloned());
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        Self { roots: Arc::new(Roots { encoded, anchors }), provider, configs: Vec::new() }
-    }
-
-    /// このプロセスの OS の信頼する根を信じる。
-    pub(crate) fn of_operating_system() -> Self {
-        Self::new(rustls_native_certs::load_native_certs().certs)
-    }
-
-    /// 指定 `ignored` の接続の設定。
-    ///
-    /// # Errors
-    ///
-    /// TLS の版を選べなければ rustls の失敗。
-    fn config(&mut self, ignored: Checks) -> Result<Arc<ClientConfig>, rustls::Error> {
-        if let Some((_, held)) = self.configs.iter().find(|(made, _)| *made == ignored) {
-            return Ok(Arc::clone(held));
-        }
-        let verifier = Arc::new(Verifier { roots: Arc::clone(&self.roots), provider: Arc::clone(&self.provider), ignored });
-        let builder = ClientConfig::builder_with_provider(Arc::clone(&self.provider)).with_safe_default_protocol_versions()?;
-        let config = Arc::new(builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth());
-        self.configs.push((ignored, Arc::clone(&config)));
-        Ok(config)
-    }
 }
 
 /// rustls の失敗を、信じられない訳にする。

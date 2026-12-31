@@ -129,6 +129,7 @@ sake-ssa = { path = "crates/sake-ssa" }
 sake-tablegen = { path = "crates/sake-tablegen" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-text = { path = "crates/sake-text" }
+sake-tls = { path = "crates/sake-tls" }
 sake-trace = { path = "crates/sake-trace" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }
