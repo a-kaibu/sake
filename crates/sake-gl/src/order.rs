@@ -19,6 +19,7 @@ use crate::texture::upload::{Place, Rect, Size};
 
 mod apply;
 pub mod rect;
+pub mod paint;
 pub mod perform;
 pub mod raster;
 
