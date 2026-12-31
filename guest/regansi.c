@@ -233,7 +233,6 @@ void entry(void) {
     enumerate(root);
     enumerate(title);
     information("info.root", root);
-    information("info.title", title);
     row("delete.value", RegDeleteValueA(title, TITLE));
     end();
     row("delete.value.again", RegDeleteValueA(title, TITLE));
