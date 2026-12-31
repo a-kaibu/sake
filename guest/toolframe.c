@@ -95,7 +95,7 @@ static void shape(const char *name, DWORD style, DWORD ex_style) {
 
 /* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg、ボタン一つと文字の無い静的な欄一つ) を作る。 */
 static void dialog(HWND owner) {
-    static WORD words[256];
+    static unsigned short words[256];
     static const char face[] = "MS Shell Dlg";
     static const char title[] = "Selected Tab";
     int at = 0, i;
@@ -116,14 +116,14 @@ static void dialog(HWND owner) {
     words[at++] = 0;
     words[at++] = 0;
     for (i = 0; title[i]; i++) {
-        words[at++] = (WORD)title[i];
+        words[at++] = (unsigned short)title[i];
     }
     words[at++] = 0;
     words[at++] = 8;
     words[at++] = 0;
     words[at++] = 0x0100;
     for (i = 0; face[i]; i++) {
-        words[at++] = (WORD)face[i];
+        words[at++] = (unsigned short)face[i];
     }
     words[at++] = 0;
     at += at & 1;
