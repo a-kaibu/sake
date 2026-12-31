@@ -111,7 +111,6 @@ impl User {
             dde: sake_user32_core::dde::Dde::default(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
-            enumerations: BTreeMap::new(),
             blinks: BTreeMap::new(),
             raws: BTreeMap::new(),
             pages: super::page::Pages::default(),

@@ -1,7 +1,7 @@
 //! EnumChildWindows の範囲の証明。
 
 use super::{Reach, top_reach};
-use crate::desktop::DESKTOP;
+use crate::window::DESKTOP;
 
 /// EnumChildWindows の範囲: NULL は最上位だけ、デスクトップは子孫も、他の番号はそのウィンドウの子孫。任意の番号。
 #[kani::proof]

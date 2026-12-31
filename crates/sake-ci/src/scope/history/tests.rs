@@ -10,8 +10,8 @@ fn page(xs:&[String])->String {
 fn jobs(xs:&[(u64,&str,&str)])->String {
     page(&xs.iter().map(|(id,result,name)|format!("{id}\tcompleted\t{result}\t{name}")).collect::<Vec<_>>())
 }
-fn windows_log(_:u64)->Result<String,String> {
-    Ok("Windows 実機 の dlgspy が記録と違う\nWindows 実機 の x64shmkdir が記録と違う\nWindows 実機 の setfocusowner が記録と違う\nCleaning up orphan processes".to_owned())
+fn windows_log(_:u64)->Result<Option<String>,String> {
+    Ok(Some("Windows 実機 の dlgspy が記録と違う\nWindows 実機 の x64shmkdir が記録と違う\nWindows 実機 の setfocusowner が記録と違う\nCleaning up orphan processes".to_owned()))
 }
 #[test]
 fn rank_64_failure_is_not_hidden_by_63_cancelled_or_pending_runs() {
@@ -46,7 +46,7 @@ fn unrecoverable_newest_failure_falls_back_to_success_not_older_failure() {
           else if path.contains("status=failure"){page(&[run(3,NEW,"failure",30,1),run(2,NEW,"failure",20,1)])}
           else if path.contains("/runs/3/"){bad.clone()}
           else if path.contains("/runs/1/"){jobs(&[(1,"success","scope")])}
-          else {panic!("older failure queried")}),|_|Ok("incomplete log".into())).unwrap();
+          else {panic!("older failure queried")}),|_|Ok(Some("incomplete log".into()))).unwrap();
         assert_eq!(base.as_deref(),Some(OLD)); assert!(again.is_empty());
     }
 }
@@ -96,7 +96,7 @@ fn partial_log_with_a_valid_guest_name_does_not_advance() {
     let (base,_)=checked(999,|_|true,|path,_|Ok(if path.contains("status=success"){page(&[run(1,OLD,"success",10,1)])}
       else if path.contains("status=failure"){page(&[run(2,NEW,"failure",20,1)])}
       else if path.contains("/runs/2/"){jobs(&[(1,"success","scope"),(2,"failure","windows")])}
-      else {jobs(&[(1,"success","scope")])}),|_|Ok("Windows 実機 の dlgspy が記録と違う".into())).unwrap();
+      else {jobs(&[(1,"success","scope")])}),|_|Ok(Some("Windows 実機 の dlgspy が記録と違う".into()))).unwrap();
     assert_eq!(base.as_deref(),Some(OLD));
 }
 
@@ -133,7 +133,7 @@ fn colored_log_recovers_but_control_bytes_in_names_do_not_advance() {
         let (base, again) = checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
             else if path.contains("status=failure") { page(&[run(2, NEW, "failure", 20, 1)]) }
             else if path.contains("/runs/2/") { jobs(&[(1, "success", "scope"), (2, "failure", if wanted == Some(NEW) { "test (1)" } else { "windows" })]) }
-            else { jobs(&[(1, "success", "scope")]) }), |_| Ok(log.to_owned())).unwrap();
+            else { jobs(&[(1, "success", "scope")]) }), |_| Ok(Some(log.to_owned()))).unwrap();
         assert_eq!(base.as_deref(), wanted);
         assert_eq!(again.tests.len(), usize::from(wanted == Some(NEW)));
         assert!(again.guests.is_empty());
@@ -157,7 +157,7 @@ fn only_the_old_cli_unknown_flag_retries_without_it() {
             calls.push(allow);
             if old && allow { Err(LogError::UnsupportedFlag) } else { Ok(b"raw\x1b[31m log\x1b[0m".to_vec()) }
         }).unwrap();
-        assert_eq!(text.as_bytes(), b"raw\x1b[31m log\x1b[0m");
+        assert_eq!(text.as_deref().map(str::as_bytes), Some(&b"raw\x1b[31m log\x1b[0m"[..]));
         assert_eq!(calls, if old { vec![true, false] } else { vec![true] });
     }
     let mut calls = Vec::new();
@@ -177,12 +177,12 @@ fn actual_failed_scope_with_all_other_jobs_skipped_leaves_prior_failed_base() {
             else if path.contains("/runs/52182155459/") { jobs(&[(161_382_552_912,"failure","scope"),(161_382_715_040,"skipped","windows"),(161_382_715_364,"skipped","test")]) }
             else if path.contains("/runs/52174204275/") { jobs(&[(161_336_208_693,"success","scope"),(161_338_092_198,"failure","windows"),(161_338_092_241,"failure","test (1)"),(161_338_092_289,"failure","test (3)")]) }
             else { panic!("unexpected request {path}") })
-    }, |id| Ok(match id {
+    }, |id| Ok(Some(match id {
         161_338_092_198 => "Windows 実機 の rawmsg が記録と違う\nCleaning up orphan processes",
         161_338_092_241 => "Z      FAIL [ 0.070s] sake::guests x64shmkdir::the_default_host_matches_windows\nCleaning up orphan processes",
         161_338_092_289 => "Z      FAIL [ 1.092s] sake::guests x64shmkdir::any_working_host_matches_windows\nCleaning up orphan processes",
         _ => panic!("unexpected log {id}"),
-    }.to_owned())).unwrap();
+    }.to_owned()))).unwrap();
     assert_eq!(base.as_deref(),Some(RECOVERABLE));
     assert_eq!(again.guests.iter().map(String::as_str).collect::<Vec<_>>(),["rawmsg"]);
     assert_eq!(again.tests.iter().map(|test| test.name.as_str()).collect::<Vec<_>>(),["x64shmkdir::any_working_host_matches_windows","x64shmkdir::the_default_host_matches_windows"]);
@@ -248,5 +248,19 @@ fn older_failures_are_not_recovered_past_the_latest_success_or_same_second_id() 
         else if path.contains("/runs/3/") {jobs(&[(1,"success","scope")])}
         else {panic!("older failure queried")}),|_|panic!("no logs")).unwrap();
     assert_eq!(base.as_deref(),Some(OLD));
+    assert!(again.is_empty());
+}
+
+/// runner との通信が切れたジョブのログは、いつまでも 404 になる。起点を決める job を落とさず、最後の成功へ戻る。
+#[test]
+fn a_failed_job_without_a_log_falls_back_to_the_last_success() {
+    let gone = read_log_with(|allow| log_result(allow, false, 1, Vec::new(), b"gh: HTTP 404\n")).unwrap();
+    assert_eq!(gone, None);
+    assert!(matches!(log_result(true, false, 1, Vec::new(), b"gh: HTTP 502\n"), Err(LogError::Failed(_))));
+    let (base, again) = checked(999, |_| true, |path, _| Ok(if path.contains("status=success") { page(&[run(1, OLD, "success", 10, 1)]) }
+        else if path.contains("status=failure") { page(&[run(3, NEW, "failure", 30, 1)]) }
+        else if path.contains("/runs/3/") { jobs(&[(1, "success", "scope"), (2, "failure", "flux")]) }
+        else { jobs(&[(1, "success", "scope")]) }), |_| Ok(None)).unwrap();
+    assert_eq!(base.as_deref(), Some(OLD));
     assert!(again.is_empty());
 }

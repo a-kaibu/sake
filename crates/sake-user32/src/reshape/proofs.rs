@@ -17,10 +17,10 @@ fn user_reshape_style_case() {
     }
 }
 
-/// 子が無く、アイコンを尋ね終え、他の見えるウィンドウに重ならないものだけを受ける。全ての組。
+/// アイコンを尋ね終え、他の見えるウィンドウに重ならないものだけを受ける。全ての組。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_reshape_around_case() {
-    let (children, asked, covers): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    assert_eq!(around_case(children, asked, covers).is_ok(), !children && asked && !covers);
+    let (asked, covers): (bool, bool) = (kani::any(), kani::any());
+    assert_eq!(around_case(asked, covers).is_ok(), asked && !covers);
 }

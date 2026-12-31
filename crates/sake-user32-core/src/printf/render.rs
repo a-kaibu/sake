@@ -4,7 +4,8 @@ use sake_core::end::{Broken, Case};
 use sake_kernel32_core::codepage::cp932::Invalid;
 use sake_kernel32_core::codepage::{CodePage, ansi, is_lead, widen};
 use sake_kernel32_core::encoding::Encoding;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Short, Va};
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
 
@@ -91,16 +92,34 @@ pub(super) fn integer(width: Word, page: &mut Page, kind: Kind, spec: Spec, (neg
     let precision = if pointer && spec.precision == NO_PRECISION { pointer_digits(width) } else { spec.precision };
     // 精度があれば `0` の印は効かない。
     let spec = Spec { zero: spec.zero && precision == NO_PRECISION, ..spec };
-    let (digits, mark): (String, [Option<u8>; 2]) = match kind {
-        Kind::Lower => (format!("{magnitude:x}"), if spec.prefix { [Some(b'x'), Some(b'0')] } else { [None; 2] }),
-        Kind::Upper | Kind::Pointer => (format!("{magnitude:X}"), if spec.prefix { [Some(b'X'), Some(b'0')] } else { [None; 2] }),
-        Kind::Signed | Kind::Unsigned => (magnitude.to_string(), [negative.then_some(b'-'), None]),
+    let (base, upper, mark): (u64, bool, [Option<u8>; 2]) = match kind {
+        Kind::Lower => (16, false, if spec.prefix { [Some(b'x'), Some(b'0')] } else { [None; 2] }),
+        Kind::Upper | Kind::Pointer => (16, true, if spec.prefix { [Some(b'X'), Some(b'0')] } else { [None; 2] }),
+        Kind::Signed | Kind::Unsigned => (10, false, [negative.then_some(b'-'), None]),
         Kind::Text | Kind::OtherText | Kind::Character | Kind::OtherCharacter => return Err(broken("整数の書式でない種類")),
     };
-    let digits: Vec<u16> = digits.bytes().rev().map(u16::from).collect();
-    let mark: Vec<u16> = mark.into_iter().flatten().map(u16::from).collect();
+    let digits = reversed_digits(magnitude, base, upper);
+    let mark: Short<u16> = mark.into_iter().flatten().map(u16::from).collect();
     let length = i32::try_from(digits.len()).map_err(|_| broken("整数の桁の数"))?;
     Ok(page.integer(spec, &digits, &mark, padding(spec.width, precision, length, negative)))
+}
+
+/// `magnitude` の `base` 進の数字を、下の桁から並べる (0 は一桁の `0`)。`upper` なら 16 進の英字は大文字。
+///
+/// # 契約
+/// - 後: 標準の書式の数字を逆に並べたもの @test(digits_are_the_formatted_ones_reversed)
+pub(super) fn reversed_digits(magnitude: u64, base: u64, upper: bool) -> Short<u16> {
+    let symbols: &[u8; 16] = if upper { b"0123456789ABCDEF" } else { b"0123456789abcdef" };
+    let mut digits = Short::new();
+    let mut rest = magnitude;
+    loop {
+        let digit = rest.checked_rem(base).and_then(|digit| usize::try_from(digit).ok()).and_then(|digit| symbols.get(digit));
+        digits.extend(digit.map(|digit| u16::from(*digit)));
+        rest = rest.checked_div(base).absent(Absent::PastEnd, 0);
+        if rest == 0 {
+            return digits;
+        }
+    }
 }
 
 /// `format` を `stack` の引数で書く。
@@ -178,10 +197,10 @@ impl Stack<'_> {
     /// # 契約
     /// - 拒む: 読めなければ access violation
     /// - 後: 終わりの 0 までの文字列 @test(a_string_is_written) @test(sake::guests printfset::the_default_host_matches_windows)
-    pub(super) fn text(&mut self, source: Encoding, pointer: Va) -> Result<Vec<u16>, Halt> {
+    pub(super) fn text(&mut self, source: Encoding, pointer: Va) -> Result<Short<u16>, Halt> {
         let read = match source {
-            Encoding::Ansi => self.guest.c_string(pointer, usize::MAX)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
-            Encoding::Wide => self.guest.wide_string(pointer, usize::MAX)?,
+            Encoding::Ansi => self.guest.short_string(pointer)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
+            Encoding::Wide => self.guest.short_wide_string(pointer)?,
         };
         read.ok_or(broken("終わりの無い文字列"))
     }
@@ -191,7 +210,7 @@ impl Stack<'_> {
     /// # 契約
     /// - 拒む: 1252 の表に無い文字をバイトにするか、932 で変換できない列のある文字列を UTF-16 にするなら `Unsupported`
     /// - 後: 同じ文字種ならそのまま、違えば ANSI のコードページで変えた並び。932 の先行バイト一つだけの `%c` は 0 @test(sake::guests printfset::the_default_host_matches_windows) @test(sake::guests japan::printfset::the_japanese_host_matches_windows)
-    pub(super) fn converted(&self, source: Encoding, units: Vec<u16>, single: bool) -> Result<Vec<u16>, Halt> {
+    pub(super) fn converted(&self, source: Encoding, units: Short<u16>, single: bool) -> Result<Short<u16>, Halt> {
         match (source, self.encoding) {
             (Encoding::Ansi, Encoding::Ansi) | (Encoding::Wide, Encoding::Wide) => Ok(units),
             (Encoding::Wide, Encoding::Ansi) => {
@@ -199,12 +218,12 @@ impl Stack<'_> {
                 Ok(bytes.into_iter().map(u16::from).collect())
             }
             (Encoding::Ansi, Encoding::Wide) => {
-                let bytes: Vec<u8> = units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect();
+                let bytes: Short<u8> = units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect();
                 if single && self.code_page == CodePage::Japanese && bytes.first().is_some_and(|byte| is_lead(*byte)) {
-                    return Ok(vec![0]);
+                    return Ok(Short::from_slice(&[0]));
                 }
                 let invalid = if single { Invalid::Replace } else { Invalid::Fail };
-                widen(&bytes, self.code_page, invalid).ok_or(unmeasured())
+                widen(&bytes, self.code_page, invalid).map(Short::from_vec).ok_or(unmeasured())
             }
         }
     }
@@ -245,9 +264,9 @@ impl Stack<'_> {
         };
         let source = source(self.encoding, spec.size, other);
         let units = if single {
-            vec![character(source, low)]
+            Short::from_slice(&[character(source, low)])
         } else if value == 0 {
-            Vec::new()
+            Short::new()
         } else {
             let pointer = u32::try_from(value).map_err(|_| broken("4 GiB より上の文字列の番地"))?;
             self.text(source, Va::new(pointer))?

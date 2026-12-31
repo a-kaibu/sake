@@ -86,8 +86,6 @@ pub(crate) struct Tree {
     descriptor_directories: BTreeMap<Process, NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
-    /// メモリへ写したファイルを引いた名前。番号は並びの位置。名前の付け外しを追い、写したファイルは消えない。
-    mapped: Vec<Program>,
     /// 写したファイルの、内容を変えた回数。
     changes: BTreeMap<NodeId, u64>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
@@ -106,7 +104,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), mapped: Vec::new(), changes: BTreeMap::new(), settled: None, notices: None, cookie: 0 }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), changes: BTreeMap::new(), settled: None, notices: None, cookie: 0 }
     }
 
     /// 番号のもの。

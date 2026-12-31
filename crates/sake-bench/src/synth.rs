@@ -144,10 +144,10 @@ pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
-/// 文字コードの変換と比較 (MultiByteToWideChar・WideCharToMultiByte・CompareStringA) を `TIMES` 回繰り返す実行ファイル。
+/// 文字列の処理 (MultiByteToWideChar・WideCharToMultiByte・CompareStringA・wvsprintfA) を `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約
-/// - 後: 三つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+/// - 後: 四つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn convert_loop<const TIMES: u32>() -> Vec<u8> {
     const END: Arg = Arg::Value(0xFFFF_FFFF);
@@ -156,8 +156,9 @@ pub fn convert_loop<const TIMES: u32>() -> Vec<u8> {
             call("MultiByteToWideChar", &[Arg::Value(0), Arg::Value(0), Arg::Data(0), END, Arg::Data(64), Arg::Value(32)]),
             call("WideCharToMultiByte", &[Arg::Value(0), Arg::Value(0), Arg::Data(64), END, Arg::Data(128), Arg::Value(32), Arg::Value(0), Arg::Value(0)]),
             call("CompareStringA", &[Arg::Value(0x400), Arg::Value(0), Arg::Data(0), END, Arg::Data(128), END]),
+            Call { dll: Dll::User32, function: "wvsprintfA", args: vec![Arg::Data(192), Arg::Data(17), Arg::Data(0)] },
         ],
-        b"sake-bench-write",
+        b"sake-bench-write\0%u %x|",
         times::<TIMES>(),
     )
 }
