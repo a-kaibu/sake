@@ -31,7 +31,7 @@ proptest! {
     #[test]
     fn a_refused_preparation_breaks_the_converter(refused in 1_u32..) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let args = (ComObject(THIS), ComObject(UNDER), Va::new(8), EnumNumber(0), EnumNumber(0), Offset(0), Offset(0), ValueType(0));
+        let args = (ComObject(THIS), ComObject(UNDER), Va::new(8), EnumNumber(0), EnumNumber(0), sake_winapi::portable::DoubleBits(0), ValueType(0));
         let Ok(Step::Ask(Wanted::Prepare { under, .. }, next)) = Initialize::start(holding(&mut objects, &mut memory), args) else { panic!("用意を頼まない") };
         prop_assert_eq!(under, UNDER);
         let resumed = Initialize::resume(holding(&mut objects, &mut memory), next, Supplied::Prepared(Err(refused)));
