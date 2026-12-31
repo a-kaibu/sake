@@ -12,7 +12,7 @@ pub(super) use self::picture::{Paint, Picture};
 use super::draw::{Drawable, clipped};
 use super::id::{ContextId, PixmapId, WindowId};
 use super::resource::{Context, Function};
-use super::{Client, Code, Fail, Server, Unsupported};
+use super::{Client, Code, Fail, Server, Unsupported, VISUAL};
 use crate::region::Region;
 use crate::wire::Fields;
 
@@ -91,10 +91,7 @@ impl Server {
         let depth = fields.u8()?;
         fields.skip(2)?;
         let (target, context) = self.drawing(drawable, context)?;
-        // ウィンドウに置く画像は扱わない。
-        let Drawable::Pixmap = target else { return Err(Fail::Unsupported(Unsupported::Argument(72))) };
-        let id = PixmapId(drawable);
-        let deep = self.resources.pixmap(id).ok_or(Fail::Error(Code::Drawable, drawable))?.depth;
+        let deep = context.depth;
         let mismatch = Fail::Error(Code::Match, 0);
         // Bitmap 0、XYPixmap 1、ZPixmap 2。
         let (planes, bits) = match format {
@@ -116,7 +113,6 @@ impl Server {
         let data = fields.bytes(length)?;
         let area = placed(at, Size { width: i32::from(width), height: i32::from(height) });
         let drawn = clipped(&context, area);
-        let picture = self.picture(id)?;
         let paint = context.paint;
         // 深さ 1 の並びと Bitmap は、一行の下位のビットから一画素ずつ (接続の返事で知らせた順)。
         let bit = |point: Point<i32>| {
@@ -127,20 +123,38 @@ impl Server {
             });
             inside.absent(Absent::PastEnd, 0)
         };
-        if format == 0 {
-            picture.draw(&drawn, paint, |point| if bit(point) == 0 { paint.background } else { paint.foreground })
-        } else if depth == 1 {
-            picture.draw(&drawn, paint, bit)
-        } else if format == 2 {
-            // 画素は接続の返事で知らせた並び (下位のバイトが先)。
-            picture.draw(&drawn, paint, |point| {
-                // 長さは確かめたので、描く点の画素は必ずある。
-                let start = offset(area, point).and_then(|index| index.checked_mul(4));
-                start.and_then(|start| data.get(start..)).and_then(<[u8]>::first_chunk::<4>).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
-            })
-        } else {
-            picture.lose(&drawn);
-            Ok(())
+        // 画素は接続の返事で知らせた並び (下位のバイトが先)。長さは確かめたので、描く点の画素は必ずある。
+        let word = |point: Point<i32>| {
+            let start = offset(area, point).and_then(|index| index.checked_mul(4));
+            start.and_then(|start| data.get(start..)).and_then(<[u8]>::first_chunk::<4>).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
+        };
+        let stencil = |point| if bit(point) == 0 { paint.background } else { paint.foreground };
+        // 深さ 1 より深い面ごとの並び (XYPixmap) は、画素にしない。
+        let over: Option<&dyn Fn(Point<i32>) -> u32> = match format {
+            0 => Some(&stencil),
+            _ if depth == 1 => Some(&bit),
+            2 => Some(&word),
+            _ => None,
+        };
+        match target {
+            Drawable::Pixmap => {
+                let picture = self.picture(PixmapId(drawable))?;
+                if let Some(over) = over {
+                    picture.draw(&drawn, paint, over)
+                } else {
+                    picture.lose(&drawn);
+                    Ok(())
+                }
+            }
+            Drawable::Window(window) => {
+                self.image_over(window, &context, &drawn, 72)?;
+                if let Some(over) = over {
+                    self.ink(window, &drawn, paint, over)
+                } else {
+                    self.smudge(window, &drawn);
+                    Ok(())
+                }
+            }
         }
     }
 
@@ -155,22 +169,31 @@ impl Server {
             return Err(Fail::Error(Code::Value, u32::from(format)));
         }
         let (target, depth) = self.paintable(drawable)?;
-        // ウィンドウの画素は持たず、深さ 24 の面ごとの並び (XYPixmap) は作れない。
-        if !matches!(target, Drawable::Pixmap) || (depth != 1 && format != 2) {
+        // 深さ 24 の面ごとの並び (XYPixmap) は作れない。
+        if depth != 1 && format != 2 {
             return Err(Fail::Unsupported(Unsupported::Argument(73)));
         }
-        let picture = &*self.picture(PixmapId(drawable))?;
         let area = placed(at, size);
-        let inside = picture.bounds();
-        if area.left < inside.left || area.top < inside.top || area.right > inside.right || area.bottom > inside.bottom {
-            return Err(Fail::Error(Code::Match, 0));
-        }
+        // ウィンドウは画面の画素を読み、返事にその見た目を書く。pixmap の見た目は None (0)。
+        let (picture, area, visual) = match target {
+            Drawable::Window(window) => {
+                let shown = self.shown_area(window, area).ok_or(Fail::Error(Code::Match, 0))?;
+                (&self.pixels, shown, VISUAL)
+            }
+            Drawable::Pixmap => {
+                let picture = &self.resources.pixmap(PixmapId(drawable)).ok_or(Fail::Error(Code::Drawable, drawable))?.picture;
+                let inside = picture.bounds();
+                if area.left < inside.left || area.top < inside.top || area.right > inside.right || area.bottom > inside.bottom {
+                    return Err(Fail::Error(Code::Match, 0));
+                }
+                (picture, area, 0)
+            }
+        };
         if !picture.knows(&Region::new(area)) {
             return Err(Fail::Unsupported(Unsupported::Argument(73)));
         }
         let data = if depth == 1 { packed(picture, area, format, planes) } else { words(picture, area, planes) };
-        // 二つ目の欄は見た目で、pixmap は None (0)。
-        self.reply(client, depth, |out| out.u32(0).zeros(20).raw(&data));
+        self.reply(client, depth, |out| out.u32(visual).zeros(20).raw(&data));
         Ok(())
     }
 
@@ -209,7 +232,10 @@ impl Server {
                 if !picture.knows(&read) || !Region::new(placed(from, size)).subtract(&available).is_empty() {
                     return Err(Fail::Unsupported(Unsupported::Argument(62)));
                 }
-                self.image_over(window, &context, &drawn)?
+                let inside = self.image_over(window, &context, &drawn, 62)?;
+                self.ink(window, &drawn, context.paint, |point| picture.read(Point { x: point.x.saturating_sub(shift.x), y: point.y.saturating_sub(shift.y) }))?;
+                self.smudge(window, &picture.unknown.moved(shift).intersection(&drawn));
+                inside
             }
         };
         if context.paint.exposures {
@@ -220,11 +246,11 @@ impl Server {
     }
 
     /// 画素の画像をウィンドウに重ねる。覆われた文字は消える。返すのはウィンドウの中の全体。
-    fn image_over(&mut self, window: WindowId, context: &Context, drawn: &Region) -> Result<Rect<i32>, Fail> {
+    fn image_over(&mut self, window: WindowId, context: &Context, drawn: &Region, opcode: u8) -> Result<Rect<i32>, Fail> {
         match context.function {
             Function::Copy | Function::Replace => self.cover(window, drawn),
             Function::Keep => {}
-            Function::Mix => return Err(Fail::Unsupported(Unsupported::Argument(62))),
+            Function::Mix => return Err(Fail::Unsupported(Unsupported::Argument(opcode))),
         }
         let size = self.window(window)?.size;
         Ok(Rect { left: 0, top: 0, right: size.width, bottom: size.height })
