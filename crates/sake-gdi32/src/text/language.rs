@@ -6,7 +6,7 @@ use crate::text::TextDc;
 use super::is_stock;
 use super::measured::measured_of;
 use super::tables::source;
-use super::widths::is_no_dc;
+use sake_gdi32_core::lettering::is_no_dc;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;

@@ -231,6 +231,11 @@ pub(crate) fn formula(op: Packed, name: impl Fn(Value) -> String) -> String {
         }
         Packed::Bin(op, [a, b]) => bin(op, &name(a.0), &name(b.0)),
         Packed::Un(op, a) => un(op, &name(a.0)),
+        Packed::Fused(size, [a, b, c]) => {
+            let (function, bits) = (float::fused(size), float::bits(size));
+            let [a, b, c] = [a, b, c].map(|value| name(value.0));
+            joined(bits, |at| format!("({function} {} {} {})", part(&a, bits, at), part(&b, bits, at), part(&c, bits, at)))
+        }
         Packed::Shift(op, width, a, by) => {
             let bits = width.bits();
             let by = part(&format!("(bvand {} {})", name(by), number(u64::BITS, u64::from(bits.saturating_sub(1)))), bits, 0);

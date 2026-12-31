@@ -197,6 +197,28 @@ fn blocks_that_confuse_words_and_vectors_are_refused() {
     }
 }
 
+/// 参照: std の一度丸めの積和。NaN は決まった NaN。
+fn fused_by_std(size: Size, [a, b, c]: [u128; 3]) -> u128 {
+    let bits = match size {
+        Size::Single => 32,
+        Size::Double => 64,
+    };
+    let [a, b, c] = [a, b, c].map(|value| cut(value, bits));
+    let sum = |a: i128, b: i128, c: i128| match size {
+        Size::Single => {
+            let [a, b, c] = [a, b, c].map(|lane| f32::from_bits(u32::try_from(lane).unwrap()));
+            let sum = a.mul_add(b, c);
+            i128::from(if sum.is_nan() { 0x7FC0_0000 } else { sum.to_bits() })
+        }
+        Size::Double => {
+            let [a, b, c] = [a, b, c].map(|lane| f64::from_bits(u64::try_from(lane).unwrap()));
+            let sum = a.mul_add(b, c);
+            i128::from(if sum.is_nan() { 0x7FF8_0000_0000_0000 } else { sum.to_bits() })
+        }
+    };
+    glue(&a.iter().zip(&b).zip(&c).map(|((a, b), c)| sum(*a, *b, *c)).collect::<Vec<i128>>(), bits)
+}
+
 /// 無作為な値で、全ての演算の値と種類が定義と同じ。
 pub(super) fn nodes_are_defined(rng: &mut Rng) {
     let values = inputs(rng);
@@ -225,6 +247,7 @@ pub(super) fn nodes_are_defined(rng: &mut Rng) {
             Packed::ToWord(sign, size, _) => Datum::Word(to_word(sign, size, a)),
             Packed::Test(order, Size::Single, _) => Datum::Word(u64::from(asked(order, singles(a)[0], singles(b)[0]))),
             Packed::Test(order, Size::Double, _) => Datum::Word(u64::from(asked(order, doubles(a)[0], doubles(b)[0]))),
+            Packed::Fused(size, _) => vector(fused_by_std(size, [a, b, c])),
             Packed::Mask(lane, _) => Datum::Word(seen(a, lane.bits(), Sign::Signed).iter().rev().fold(0, |mask, x| mask << 1 | u64::from(*x < 0))),
         };
         assert_eq!(applied(op, &values), expected, "{op:?} {values:x?}");

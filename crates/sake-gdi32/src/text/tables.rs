@@ -13,7 +13,8 @@ use sake_gdi32_core::state::DcState;
 use sake_winapi::guest::Guest;
 
 use super::font::Font;
-use crate::{Gdi, Hgdi, Life, Object};
+use super::raster::Raster;
+use crate::{Bitmap, Gdi, Hgdi, Life, Object};
 
 pub use sake_gdi32_core::fonttables::Reshaped;
 pub(super) use sake_gdi32_core::lettering::Source;
@@ -31,7 +32,7 @@ pub static APIS: [Api; 8] = [
 ];
 
 /// 表の関数の借りるもの。
-fn lettered<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Lettered<'a> {
+pub(super) fn lettered<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Lettered<'a> {
     let (process, code_page) = (ctx.core().process, ctx.core().code_page);
     let (gdi, _, _, env) = ctx.layers();
     Lettered { fonts: gdi, guest: Guest::new(env, process), code_page }
@@ -60,6 +61,14 @@ impl Lettering for Gdi {
 
     fn files(&self) -> &[FontFile] {
         &self.system
+    }
+
+    fn raster(&self, font: Hgdi) -> Option<&Raster> {
+        self.rasters.found().find(|(stock, _)| self.stock(stock.index()) == Some(font)).map(|(_, raster)| raster)
+    }
+
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
+        Gdi::bitmap(self, handle)
     }
 
     fn used(&mut self, dc: Hgdi) {

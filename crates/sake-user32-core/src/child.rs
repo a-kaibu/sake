@@ -7,10 +7,18 @@ mod tests;
 
 use sake_geom::{Point, Rect};
 
+use crate::bar::SM_CXVSCROLL;
+
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
 /// y だけが CW_USEDEFAULT の子のウィンドウの上の、画面の座標。
 const UNSET_TOP: i32 = -32768;
+/// WS_VSCROLL。
+const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+const WS_HSCROLL: u32 = 0x0010_0000;
+/// 横のバーの高さ (SM_CYHSCROLL)。
+const SM_CYHSCROLL: i32 = 17;
 
 /// CreateWindowExA に渡した子の位置と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +72,26 @@ pub const fn born(origin: Point<i32>, Asked { x, y, cx, cy }: Asked) -> Rect<i32
     let width = if cx.cast_signed() < 0 { 0 } else { cx.cast_signed() };
     let height = if cy.cast_signed() < 0 { 0 } else { cy.cast_signed() };
     Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) }
+}
+
+/// 子のウィンドウの、枠の内側 `client` の右と下から様式 `style` のスクロールバーを除いたクライアントの長方形 (Windows 実機 guest/edgesmall.golden)。
+/// 縦のバーは幅が 17 以上なら除き、横のバーは高さが 17 より大きいときだけ除く。空の長方形からは何も除かない。
+///
+/// # 契約
+/// - 拒む: 幅か高さが負なら `None` (測っていない)
+/// - 後: 上の通りで、左上は同じ @test(bars_leave_a_small_child_alone) @test(sake::guests edgesmall::the_default_host_matches_windows)
+#[must_use]
+pub const fn barred(client: Rect<i32>, style: u32) -> Option<Rect<i32>> {
+    let (width, height) = (client.right.saturating_sub(client.left), client.bottom.saturating_sub(client.top));
+    if width < 0 || height < 0 {
+        return None;
+    }
+    if width == 0 || height == 0 {
+        return Some(client);
+    }
+    let right = if style & WS_VSCROLL != 0 && width >= SM_CXVSCROLL { client.right.saturating_sub(SM_CXVSCROLL) } else { client.right };
+    let bottom = if style & WS_HSCROLL != 0 && height > SM_CYHSCROLL { client.bottom.saturating_sub(SM_CYHSCROLL) } else { client.bottom };
+    Some(Rect { left: client.left, top: client.top, right, bottom })
 }
 
 /// 親への WM_PARENTNOTIFY の wParam: 下の語は知らせ `event` (WM_CREATE か WM_DESTROY)、上の語は番号 `id` の下の 16 ビット。

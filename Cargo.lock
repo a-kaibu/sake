@@ -2911,6 +2911,7 @@ dependencies = [
  "sake-isa",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]

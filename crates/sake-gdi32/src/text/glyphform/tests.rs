@@ -1,7 +1,7 @@
 //! 字の形を、CI の Windows の GetGlyphOutlineW の画素と比べる (msgothic.ttc の MS PGothic の高さ -24)。
 
 use super::{Form, LineBox, Shade, form, packed};
-use crate::text::bytecode::Ppem;
+use sake_font::bytecode::Ppem;
 use crate::text::sysface::FontFile;
 
 /// 空白 のグリフの番号 (cmap)。

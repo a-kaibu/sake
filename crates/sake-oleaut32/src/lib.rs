@@ -54,10 +54,10 @@ fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> &'a mut dyn Blocks {
 
 /// 値と文字列の間の関数。処理は sake-oleaut32-core。
 static STRINGS: [sake::win::api::Api; 4] = [
-    api!(Oleaut32, "VarBstrCat", narrow pure(speaking) strings::var_bstr_cat),
-    api!(Oleaut32, "VarBstrFromBool", narrow pure(speaking) strings::var_bstr_from_bool),
+    api!(Oleaut32, "VarBstrCat", pure(speaking) strings::var_bstr_cat),
+    api!(Oleaut32, "VarBstrFromBool", pure(speaking) strings::var_bstr_from_bool),
     api!(Oleaut32, "VarBstrFromR8", var_bstr_from_r8),
-    api!(Oleaut32, "VarParseNumFromStr", narrow pure(speaking) strings::var_parse_num_from_str),
+    api!(Oleaut32, "VarParseNumFromStr", pure(speaking) strings::var_parse_num_from_str),
 ];
 
 /// 文字列を扱う関数が借りる、メモリとヒープと既定のロケール。
@@ -129,8 +129,8 @@ fn calling<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Calling<'a> {
 
 /// 値を比べる関数。処理は sake-oleaut32-core。
 static COMPARISONS: [sake::win::api::Api; 2] = [
-    api!(Oleaut32, "VarBstrCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_bstr_cmp),
-    api!(Oleaut32, "VarCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_cmp),
+    api!(Oleaut32, "VarBstrCmp", pure(comparing) sake_oleaut32_core::compare::var_bstr_cmp),
+    api!(Oleaut32, "VarCmp", pure(comparing) sake_oleaut32_core::compare::var_cmp),
 ];
 
 /// 比べる関数が借りる、メモリとヒープと並べ方の覚えと既定のロケール。
