@@ -10,7 +10,7 @@ use crate::References;
 use crate::bbrush::BitmapBrushes;
 use crate::cases::D2d1Case;
 use crate::drawing::refused;
-use crate::effects::{Effect, Effects};
+use crate::effects::Effects;
 use crate::handing::Owed;
 
 #[cfg(test)]
@@ -76,16 +76,19 @@ impl Operation for SetInput {
     type Next = Owed;
 
     /// # 契約
-    /// - 拒む: 入力を持つエフェクトでないか、0 番でない入力か、同じ装置のビットマップでない物
+    /// - 拒む: 入力を持つエフェクトでないか、その数を超える番号か、同じ装置のビットマップでも二つ目の入力の Flood の出力でもない物
     /// - 後: 新しい入力の参照を一つ持ち、前の入力の参照を返す @test(sake_d2d1_core::release::rebinding::tests::effect_inputs_are_held_once) @test(sake::guests d2deffect::the_default_host_matches_windows)
     fn start(swapping: Swapping<'_>, (this, index, held, _invalidate): Self::Args) -> Cleaned {
         let not_object = || refused(D2d1Case::NotObject);
         let device = swapping.objects.owner(this.0).ok_or_else(not_object)?;
-        if index.0 != 0 || swapping.objects.bitmap_owner(held.0) != Some(device) {
+        // Flood の出力は、Composite の上の入力だけを測った (guest/d2dcompose.golden)。
+        let painted = index.0 == 1 && swapping.objects.flooded(held.0) && swapping.objects.owner(held.0) == Some(device);
+        let slotted = swapping.objects.effect(this.0).copied().is_some_and(|mut effect| effect.slot(index.0).is_some());
+        if !slotted || (swapping.objects.bitmap_owner(held.0) != Some(device) && !painted) {
             return Err(refused(D2d1Case::UnmeasuredEffect));
         }
         swapping.objects.add_ref(held.0)?;
-        let Some(Effect::ColorMatrix { input, .. }) = swapping.objects.effect(this.0) else { return Err(refused(D2d1Case::UnmeasuredEffect)) };
+        let input = swapping.objects.effect(this.0).and_then(|effect| effect.slot(index.0)).ok_or_else(|| refused(D2d1Case::UnmeasuredEffect))?;
         let old = core::mem::replace(input, held.0);
         if old == 0 {
             return Ok::<_, Halt>(Step::Done(Answer::new(0)));
