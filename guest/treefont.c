@@ -9,6 +9,12 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT HANDLE WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline,
                                  DWORD strike, DWORD charset, DWORD out_precision, DWORD clip, DWORD quality, DWORD pitch, LPCSTR face);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
+IMPORT BOOL WINAPI GetTextMetricsA(HANDLE dc, void *metrics);
+IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT HANDLE WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
+
+#define TVM_SETIMAGELIST 0x1109u
 
 #define TVM_GETINDENT 0x1106u
 #define TVM_GETITEMHEIGHT 0x111Cu
@@ -26,8 +32,32 @@ static void report(const char *label, HWND tree) {
     line(".visible", (DWORD)SendMessageA(tree, TVM_GETVISIBLECOUNT, 0, 0));
 }
 
+static void metrics(HANDLE font) {
+    int got[14];
+    HANDLE dc = GetDC(NULL);
+    HANDLE old = SelectObject(dc, font);
+    GetTextMetricsA(dc, got);
+    SelectObject(dc, old);
+    line("tm.height", (DWORD)got[0]);
+    line("tm.external", (DWORD)got[4]);
+}
+
 static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
+static void images(HWND tree, HANDLE font) {
+    static const int sides[] = {8, 16, 20, 32};
+    int at;
+    for (at = 0; at < 4; at++) {
+        SendMessageA(tree, TVM_SETIMAGELIST, 0, (LPARAM)ImageList_Create(sides[at], sides[at], 0x20u, 1, 1));
+        line("side", (DWORD)sides[at]);
+        report("imaged", tree);
+        SendMessageA(tree, WM_SETFONT, (WPARAM)font, 1);
+        report("refonted", tree);
+    }
+    SendMessageA(tree, TVM_SETIMAGELIST, 0, 0);
+    report("unimaged", tree);
 }
 
 static HWND make(HWND parent) {
@@ -64,6 +94,7 @@ void entry(void) {
             put(" ");
             put_hex((DWORD)heights[at]);
             put("\r\n");
+            metrics(font);
             report("before", tree);
             line("set", (DWORD)SendMessageA(tree, WM_SETFONT, (WPARAM)font, 1));
             line("same", SendMessageA(tree, WM_GETFONT, 0, 0) == (LRESULT)font);
@@ -76,6 +107,7 @@ void entry(void) {
                 line("font_null", SendMessageA(tree, WM_GETFONT, 0, 0) == 0);
                 report("nullfont", tree);
             }
+            images(tree, font);
             DestroyWindow(tree);
             DeleteObject(font);
         }
