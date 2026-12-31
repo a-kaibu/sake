@@ -76,6 +76,11 @@ impl Parser {
                 let text = if vertex { "o.gl_TexCoord" } else { "i.gl_TexCoord" };
                 return Ok(Named { text: text.to_owned(), kind: Kind::Vec4, writable: vertex, length: Some(u16::from(self.shader.coords)) });
             }
+            b"gl_TextureMatrix" => {
+                let (text, length) = crate::TEXTURE_MATRIX;
+                self.shader.textured = true;
+                return Ok(Named { text: text.to_owned(), kind: Kind::Mat4, writable: false, length: Some(length) });
+            }
             b"gl_Normal" if vertex => {
                 self.shader.normal = true;
                 return found("i.gl_Normal", Kind::Vec3, false);
@@ -239,7 +244,7 @@ impl Parser {
             Token::Integer(text) => integer(text),
             Token::Float(text) => Ok(Expr { node: Node::Literal(text), kind: Kind::Float }),
             Token::Word(word) if word == b"true" || word == b"false" => Ok(Expr { node: Node::Literal(word), kind: Kind::Bool }),
-            Token::Word(word) => match Kind::named(&word) {
+            Token::Word(word) => match Kind::named(&word, self.version) {
                 Some(kind) => self.build(kind, depth),
                 None if word == b"ftransform" => self.transform(),
                 None => self.referred(&word, depth),

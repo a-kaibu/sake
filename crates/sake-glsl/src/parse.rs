@@ -110,7 +110,7 @@ impl Parser {
 
     /// 型の名前を取る。
     pub(crate) fn kind(&mut self) -> Result<Kind, Refused> {
-        Kind::named(&self.word()?).ok_or(Refused::Syntax)
+        { let word = self.word()?; Kind::named(&word, self.version) }.ok_or(Refused::Syntax)
     }
 
     /// `void main` の後。
@@ -156,7 +156,7 @@ impl Parser {
                 named if self.record_named(named).is_some() && !matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(") => self.record_global(Storage::Private, named)?,
                 gives => {
                     let record = self.record_named(gives);
-                    let result = if gives == b"void" || record.is_some() { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
+                    let result = if gives == b"void" || record.is_some() { None } else { Some(Kind::named(gives, self.version).ok_or_else(|| self.no_type(gives))?) };
                     // 名前の後が `(` なら関数、他は修飾子の無い変数。
                     let function = matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(");
                     if result.is_some() && !function {
@@ -192,7 +192,7 @@ impl Parser {
 ///
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
-    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), matrices: [false; 4], coords: 0, fronted: false, multi: [false; 2], located: false, sided: false, sloped: false, outputs: [false; 2], colored: false, normal: false, positioned: false, reads: Vec::new() };
+    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), matrices: [false; 4], textured: false, coords: 0, fronted: false, multi: [false; 2], located: false, sided: false, sloped: false, outputs: [false; 2], colored: false, normal: false, positioned: false, reads: Vec::new() };
     let (version, tokens) = tokens(source)?;
     // 一方に書くシェーダーは、他方に書けない。
     let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));
