@@ -10,6 +10,9 @@
 
 IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const SCROLLINFO *info, BOOL redraw);
 
+IMPORT BOOL WINAPI GetScrollRange(HWND hwnd, int bar, int *min, int *max);
+IMPORT int WINAPI GetScrollPos(HWND hwnd, int bar);
+
 #define MARK 1234u
 #define WS_CHILD 0x40000000u
 #define WS_HSCROLL 0x00100000u
@@ -73,6 +76,27 @@ static HWND made(HINSTANCE module, DWORD style, HWND parent) {
     return CreateWindowExA(0, "SakeScrollAsk", "", style, 100, 100, 200, 150, parent, NULL, module, NULL);
 }
 
+static void reach(HWND window, int bar) {
+    int min = -1;
+    int max = -1;
+    DWORD got;
+    DWORD error;
+    DWORD pos;
+    SetLastError(MARK);
+    got = (DWORD)GetScrollRange(window, bar, &min, &max);
+    error = GetLastError();
+    put_value("  range", got);
+    put_value(" error", error);
+    put_value(" min", (DWORD)min);
+    put_value(" max", (DWORD)max);
+    SetLastError(MARK);
+    pos = (DWORD)GetScrollPos(window, bar);
+    error = GetLastError();
+    put_value(" pos", pos);
+    put_value(" error", error);
+    put("\r\n");
+}
+
 /* 作った直後の、何も置いていないウィンドウの縦横の答え。 */
 static void born(const char *name, HWND window) {
     put(name);
@@ -80,6 +104,8 @@ static void born(const char *name, HWND window) {
     put("\r\n");
     ask(window, 0, 28u, 0x17u);
     ask(window, 1, 28u, 0x17u);
+    reach(window, 0);
+    reach(window, 1);
 }
 
 static void state(const char *name, HWND window) {
