@@ -7,6 +7,8 @@ pub mod arcs;
 pub mod boxes;
 pub mod lines;
 pub mod polys;
+#[cfg(kani)]
+mod proofs;
 mod sink;
 #[cfg(test)]
 mod tests;

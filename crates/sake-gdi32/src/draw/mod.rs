@@ -13,8 +13,6 @@ mod raw;
 mod rect;
 mod strip;
 pub(crate) mod texts;
-#[cfg(kani)]
-mod proofs;
 
 pub use self::blend::{alpha_blend, fill_gradient, over, transparent_blt};
 use self::blit::blit;
