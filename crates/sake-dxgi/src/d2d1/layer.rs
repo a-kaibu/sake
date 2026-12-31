@@ -22,7 +22,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -
     match thing(ctx.dll(), api, bitmap)?.1 {
         // 面のビットマップの画素は、面の命令を走らせるときの写しにしか透けの扱いを持たない。
         Thing::Shared(_) => queue.close_layers(&mut Image::empty()),
-        Thing::Bitmap(_) | Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) | Thing::List(_) => {
+        Thing::Bitmap(_) | Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
             queue.close_layers(&mut super::bitmap::change(ctx, api, bitmap)?.image);
         }
     }

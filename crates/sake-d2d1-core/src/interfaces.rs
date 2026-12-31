@@ -12,7 +12,7 @@ mod tests;
 
 pub(crate) mod iids;
 
-use iids::{FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, IMAGE, BLOCK, RESOURCE, TARGET, STROKE, SIMPLIFIED_SINK, SINK, GEOMETRY, RECTANGLE, ROUNDED, ELLIPSE, PATH, GROUP, TRANSFORMED, TESSELLATION_SINK, MESH, BITMAP_TARGET, WINDOW_TARGET, LAYER, COMMAND_LIST, STOPS, STOPS1, BRUSH, SOLID, BITMAP_BRUSH, BITMAP_BRUSH1, IMAGE_BRUSH, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE, FACTORY3, FACTORY4, FACTORY5, FACTORY6, FACTORY7, FACTORY8, DEVICE2, DEVICE3, DEVICE4, DEVICE5, DEVICE6, DEVICE7, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7, NOTHING};
+use iids::{FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, IMAGE, BLOCK, RESOURCE, TARGET, STROKE, SIMPLIFIED_SINK, SINK, GEOMETRY, RECTANGLE, ROUNDED, ELLIPSE, PATH, GROUP, TRANSFORMED, TESSELLATION_SINK, MESH, BITMAP_TARGET, WINDOW_TARGET, LAYER, COMMAND_LIST, EFFECT, PROPERTIES, STOPS, STOPS1, BRUSH, SOLID, BITMAP_BRUSH, BITMAP_BRUSH1, IMAGE_BRUSH, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE, FACTORY3, FACTORY4, FACTORY5, FACTORY6, FACTORY7, FACTORY8, DEVICE2, DEVICE3, DEVICE4, DEVICE5, DEVICE6, DEVICE7, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7, NOTHING};
 pub use iids::{UNKNOWN, MULTITHREAD, CONTEXT, INTEROP};
 
 /// 測った全ての IID。
@@ -88,6 +88,8 @@ pub enum Class {
     Layer,
     /// 描画命令の記録。
     CommandList,
+    /// エフェクト。出力の画像は別のポインタ。
+    Effect,
     /// レイアウトを描くときに渡す描き手 (IDWriteTextRenderer)。照会は描き手が自分で答える。
     Renderer,
 }
@@ -99,7 +101,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::ImageBrush | Class::Stops | Class::WicTarget | Class::Layer | Class::CommandList => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::ImageBrush | Class::Stops | Class::WicTarget | Class::Layer | Class::CommandList | Class::Effect => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
@@ -125,6 +127,8 @@ pub enum Face {
     Context,
     /// 描画先の ID2D1GdiInteropRenderTarget。
     Interop,
+    /// エフェクトの出力の ID2D1Image。
+    Output,
 }
 
 /// 照会の答え。
@@ -167,6 +171,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::Stops => &[RESOURCE, STOPS, STOPS1],
         Class::Layer => &[RESOURCE, LAYER],
         Class::CommandList => &[RESOURCE, IMAGE, COMMAND_LIST],
+        Class::Effect => &[EFFECT, PROPERTIES],
         Class::Renderer => &[],
     }
 }
@@ -178,6 +183,10 @@ pub const fn answered(class: Class) -> &'static [u128] {
 /// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext と ID2D1DeviceContext1〜7 は `Context` (WIC の描画先は作ったときのポインタが文脈なので `Main`)、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @kani(d2d_target_interfaces) @test(sake-d2d1-core interfaces::tests) @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dnewiid::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
 pub fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, Unmeasured> {
     let iid = u128::from_le_bytes(iid);
+    // エフェクトの ID2D1Image と ID2D1Resource は、出力の画像のポインタが答える (guest/d2deffect.golden)。
+    if class == Class::Effect && matches!(iid, IMAGE | RESOURCE) {
+        return Ok(Wanted::Face(Face::Output));
+    }
     if iid == UNKNOWN || answered(class).contains(&iid) {
         return Ok(Wanted::Face(Face::Main));
     }
