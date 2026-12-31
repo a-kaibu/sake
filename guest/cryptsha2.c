@@ -17,6 +17,7 @@ IMPORT BOOL WINAPI CryptCreateHash(HCRYPT prov, DWORD alg, HCRYPT key, DWORD fla
 IMPORT BOOL WINAPI CryptHashData(HCRYPT hash, const unsigned char *data, DWORD size, DWORD flags);
 IMPORT BOOL WINAPI CryptGetHashParam(HCRYPT hash, DWORD param, unsigned char *data, DWORD *size, DWORD flags);
 IMPORT BOOL WINAPI CryptDestroyHash(HCRYPT hash);
+IMPORT BOOL WINAPI CryptGenRandom(HCRYPT prov, DWORD length, unsigned char *buffer);
 
 #define MARK 1234u
 #define VERIFY 0xF0000000u
@@ -124,6 +125,12 @@ static void provider(const char *name, LPCWSTR provider_name, DWORD type, DWORD 
         for (i = 0; i < sizeof(ALGORITHMS) / sizeof(ALGORITHMS[0]); i++) {
             hashed(" create", prov, ALGORITHMS[i]);
         }
+    }
+    {
+        unsigned char random[8];
+        SetLastError(MARK);
+        answer(" random", CryptGenRandom(prov, 8, random));
+        put("\r\n");
     }
     released(" release", prov);
 }
