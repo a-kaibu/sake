@@ -1,10 +1,11 @@
-//! 面を消す・写す呼び出しと、表示リストの呼び出し (glAccum・glClear・glCopyPixels・glCopyTexImage・glCopyTexSubImage・glCallList・glListBase)。
+//! 面を消す・写す呼び出しと、表示リストの呼び出し (glAccum・glClear・glCopyPixels・glBlitFramebuffer・glCopyTexImage・glCopyTexSubImage・glGenerateMipmap・glCallList・glListBase)。
 
 use sake_winapi::args::{Coord, Extent, GlBits, GlEnum, GlInt, SingleBits};
 use sake_winapi::step::Halt;
 
 use super::perform::Makes;
 use super::{NewLevel, OldLevel, Order};
+use crate::frame::blit::{Blit, Corners};
 use crate::texture::Target;
 use crate::texture::upload::{Rect, Size};
 use crate::view::View;
@@ -118,5 +119,30 @@ impl Makes for ListBase {
 
     fn make(_state: View<'_>, (GlEnum(base),): Self::Args) -> Result<Option<Order>, Halt> {
         Ok(Some(Order::ListBase(base)))
+    }
+}
+
+/// `glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter)`。
+#[derive(Debug)]
+pub struct BlitFramebuffer;
+
+impl Makes for BlitFramebuffer {
+    type Args = (Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord, GlBits, GlEnum);
+
+    fn make(_state: View<'_>, (Coord(left), Coord(bottom), Coord(right), Coord(top), Coord(x0), Coord(y0), Coord(x1), Coord(y1), GlBits(mask), GlEnum(filter)): Self::Args) -> Result<Option<Order>, Halt> {
+        let blit = Blit { from: Corners { left, bottom, right, top }, to: Corners { left: x0, bottom: y0, right: x1, top: y1 }, mask, filter };
+        Ok(Some(Order::Blit(blit)))
+    }
+}
+
+/// `glGenerateMipmap(target)`。
+#[derive(Debug)]
+pub struct GenerateMipmap;
+
+impl Makes for GenerateMipmap {
+    type Args = (GlEnum,);
+
+    fn make(_state: View<'_>, (GlEnum(target),): Self::Args) -> Result<Option<Order>, Halt> {
+        Ok(Some(Order::Mipmap(target)))
     }
 }

@@ -6,9 +6,7 @@
 extern crate flux_core;
 
 mod arrays;
-mod attributes;
 mod entries;
-pub mod commands;
 mod contexts;
 pub mod glu;
 mod extensions;
@@ -20,7 +18,6 @@ mod lighting;
 mod lists;
 pub(crate) mod needs;
 mod images;
-mod multi;
 mod orders;
 pub(crate) mod paint;
 mod quadric;
@@ -30,7 +27,6 @@ mod teximages;
 mod texnames;
 mod textures;
 mod transform;
-mod uniforms;
 mod vertex;
 mod view;
 
