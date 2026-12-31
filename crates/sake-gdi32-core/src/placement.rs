@@ -135,10 +135,11 @@ impl Placement {
     #[must_use]
     pub fn displaced(mut self, by: sake_raster::geom::Point<i32>) -> Placement {
         self.map = self.map.displaced(by);
-        match &mut self.position {
-            Position::Landed { at, .. } => *at = shifted(*at, by),
-            Position::Closed { at, .. } => *at = shifted(*at, by),
-            Position::Logical(_) => {}
+        if let Position::Landed { at, .. } = &mut self.position {
+            *at = shifted(*at, by);
+        }
+        if let Position::Closed { at, .. } = &mut self.position {
+            *at = shifted(*at, by);
         }
         self
     }
@@ -179,10 +180,11 @@ impl Placement {
         let before = settled(self.map);
         let answer = change(&mut self.map);
         let turned = settled(self.map) != before;
-        match &mut self.position {
-            Position::Landed { remapped, .. } => *remapped |= turned,
-            Position::Closed { remapped, .. } => *remapped |= turned,
-            Position::Logical(_) => {}
+        if let Position::Landed { remapped, .. } = &mut self.position {
+            *remapped |= turned;
+        }
+        if let Position::Closed { remapped, .. } = &mut self.position {
+            *remapped |= turned;
         }
         (answer, turned)
     }
