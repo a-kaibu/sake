@@ -37,8 +37,3 @@ path = "junit.xml"
 [profile.mutants]
 slow-timeout = { period = "10s", terminate-after = 3 }
 fail-fast = true
-
-# 一度だけ、x64 翻訳試験の工程別の時間を出す。
-[[profile.ci.overrides]]
-filter = 'binary_id(=sake::x64translated) & test(=translated::translated_x64_guests_end_as_the_reference)'
-success-output = "immediate"
