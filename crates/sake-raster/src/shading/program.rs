@@ -162,7 +162,10 @@ impl Recipe {
                     Some(_) | None => return false,
                 },
                 Some(Place::Temp(temp)) => {
-                    for part in (0..PARTS).filter(|part| to.mask.get(*part) == Some(&true)) {
+                    for part in 0..PARTS {
+                        if to.mask.get(part) != Some(&true) {
+                            continue;
+                        }
                         if holds == Some(true) && to.moved.is_none() && !to.saturate {
                             fresh.insert((temp, part));
                         } else {
@@ -181,12 +184,28 @@ impl Recipe {
         if read.absolute || read.negative {
             return None;
         }
-        let written = to.mask.iter().enumerate().filter(|(_, written)| **written).map(|(part, _)| part);
-        match read.value {
-            Value::Literal(words) => written.filter_map(|part| words.get(part)).all(|word| *word == 0 || *word == 1.0f32.to_bits()).then_some(false),
-            Value::Register { place: Place::Temp(temp), moved: None, parts } => written.filter_map(|part| parts.get(part)).all(|source| fresh.contains(&(temp, *source))).then_some(true),
-            Value::Register { .. } => None,
+        let mut literals = false;
+        for (part, written) in to.mask.into_iter().enumerate() {
+            if !written {
+                continue;
+            }
+            match read.value {
+                Value::Literal(words) => {
+                    let word = *words.get(part)?;
+                    if word != 0 && word != 1.0f32.to_bits() {
+                        return None;
+                    }
+                    literals = true;
+                }
+                Value::Register { place: Place::Temp(temp), moved: None, parts } => {
+                    if !fresh.contains(&(temp, *parts.get(part)?)) {
+                        return None;
+                    }
+                }
+                Value::Register { .. } => return None,
+            }
         }
+        Some(!literals)
     }
 
     /// 使う取り方の口。
