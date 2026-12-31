@@ -180,6 +180,37 @@ fn cube_value(view: View, picker: Picker, toward_word: vec3<f32>, lod: f32) -> v
 }
 
 // texture/cube.rs の `slopes` と同じ段。
+fn cube_stepped(toward_word: vec3<f32>, steps: array<vec3<f32>, 2>, half_edge: f32) -> u32 {
+    let face = face_of(toward_word);
+    let parts = turned(face, toward_word);
+    let size = abs(parts.z);
+    var lengths = vec2<f32>();
+    for (var side = 0u; side < 2u; side++) {
+        let moved = turned(face, steps[side]);
+        var length_squared = 0.0;
+        for (var part = 0u; part < 2u; part++) {
+            let along = over(parts[part], size);
+            let step_size = held(over(held(moved[part] - held(along * moved.z)), size) * half_edge);
+            length_squared = held(length_squared + held(step_size * step_size));
+        }
+        lengths[side] = length_squared;
+    }
+    return level_of(longer(lengths.x, lengths.y));
+}
+
+// sample_d の段: 画素ごとの向きと傾き。
+fn cube_gradients(view: View, at: Reg, across: Reg, down: Reg) -> vec4<u32> {
+    let half_edge = f32(face_sheet(view, 0u, 0u).width) * 0.5;
+    var made = vec4<u32>();
+    for (var lane = 0u; lane < 4u; lane++) {
+        let toward_word = vec3<f32>(bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(at[2][lane]));
+        let first = vec3<f32>(bitcast<f32>(across[0][lane]), bitcast<f32>(across[1][lane]), bitcast<f32>(across[2][lane]));
+        let second = vec3<f32>(bitcast<f32>(down[0][lane]), bitcast<f32>(down[1][lane]), bitcast<f32>(down[2][lane]));
+        made[lane] = cube_stepped(toward_word, array<vec3<f32>, 2>(first, second), half_edge);
+    }
+    return made;
+}
+
 fn cube_levels(view: View, at: Reg) -> vec4<u32> {
     let half_edge = f32(face_sheet(view, 0u, 0u).width) * 0.5;
     let u = bitcast<vec4<f32>>(at[0]);
@@ -189,31 +220,11 @@ fn cube_levels(view: View, at: Reg) -> vec4<u32> {
     var made = vec4<u32>();
     for (var lane = 0u; lane < 4u; lane++) {
         let toward_word = vec3<f32>(u[lane], v[lane], w[lane]);
-        let face = face_of(toward_word);
-        let parts = turned(face, toward_word);
-        let size = abs(parts.z);
-        var lengths = vec2<f32>();
+        var steps = array<vec3<f32>, 2>();
         for (var side = 1u; side <= 2u; side++) {
-            let change = vec3<f32>(held(u[side] - first.x), held(v[side] - first.y), held(w[side] - first.z));
-            let moved = turned(face, change);
-            var length_squared = 0.0;
-            for (var part = 0u; part < 2u; part++) {
-                let along = over(parts[part], size);
-                let step_size = held(over(held(moved[part] - held(along * moved.z)), size) * half_edge);
-                length_squared = held(length_squared + held(step_size * step_size));
-            }
-            lengths[side - 1u] = length_squared;
+            steps[side - 1u] = vec3<f32>(held(u[side] - first.x), held(v[side] - first.y), held(w[side] - first.z));
         }
-        let x = bitcast<u32>(lengths.x);
-        let y = bitcast<u32>(lengths.y);
-        var larger = lengths.x;
-        if (x & 0x7fffffffu) > 0x7f800000u || lengths.y > lengths.x {
-            larger = lengths.y;
-        }
-        if (y & 0x7fffffffu) > 0x7f800000u {
-            larger = lengths.x;
-        }
-        made[lane] = level_of(bitcast<u32>(larger));
+        made[lane] = cube_stepped(toward_word, steps, half_edge);
     }
     return made;
 }
