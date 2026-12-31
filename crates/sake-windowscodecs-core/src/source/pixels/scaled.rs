@@ -151,12 +151,12 @@ pub(super) fn reserved(state: &mut State<'_>, reading: Reading, block: Option<u3
 /// 一行を読む。写しのインターフェイスを持てば、先に形式を聞く。
 fn read(state: &mut State<'_>, reading: Reading, found: &Row) -> Stepped {
     if found.transform != 0 {
-        return called(&mut state.guest, found.source, GET_PIXEL_FORMAT, vec![Argument::Block(vec![0; 16])], Next::LineFormat(reading));
+        return called(&mut state.guest, (found.source, state.word), GET_PIXEL_FORMAT, vec![Argument::Block(vec![0; 16])], Next::LineFormat(reading));
     }
     let line = Grid { at: reading.block, stride: found.step }.row(reading.done);
     let at = found.at;
     let args = vec![rect_block([at.x, at.y, at.size.width, at.size.height]), Argument::Value(found.len), Argument::Value(found.len), Argument::Value(line)];
-    called(&mut state.guest, found.source, COPY_PIXELS, args, Next::Line(reading))
+    called(&mut state.guest, (found.source, state.word), COPY_PIXELS, args, Next::Line(reading))
 }
 
 /// 形式を聞いた後で、写しのインターフェイスの CopyPixels で一行を読む。
@@ -179,7 +179,7 @@ pub(super) fn line_formatted(state: &mut State<'_>, reading: Reading, returned: 
         Argument::Value(len),
         Argument::Value(line),
     ];
-    called(&mut state.guest, transform, TURNED_COPY, args, Next::Line(reading))
+    called(&mut state.guest, (transform, state.word), TURNED_COPY, args, Next::Line(reading))
 }
 
 /// 画素を作ることを頼む。
