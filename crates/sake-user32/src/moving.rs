@@ -34,7 +34,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 use super::place::{MOVE_FLAGS, SWP_NOREDRAW, SWP_NOSIZE, asking, spanned};
-use super::seq::{self, Done, WindowPos};
+use super::seq::{self, Done, Step, WindowPos};
 use super::{Family, Hwnd, Rect, User, Window};
 
 /// 描き直さずに位置だけを変える SetWindowPos の旗 ([`MOVE_FLAGS`] に SWP_NOSIZE と SWP_NOREDRAW)。
@@ -219,5 +219,5 @@ fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, give
     if !repaint || held || sized && class_style & CS_REDRAW != 0 {
         return Err(unsupported(api, User32Case::MoveVisibleWindow));
     }
-    move_hidden(ctx, api, handle, given, MOVE_FLAGS)
+    move_hidden(ctx, api, handle, given, MOVE_FLAGS, None)
 }
