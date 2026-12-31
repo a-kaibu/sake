@@ -10502,7 +10502,7 @@ exit = 42
 
 [[guest]]
 name = "d2dtransfer"
-about = "Direct2D の明るさ、変換表、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
 golden = true
 exit = 42
 

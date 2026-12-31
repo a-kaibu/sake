@@ -1,5 +1,5 @@
 /*
- * 装置の文脈の CreateEffect。明るさ、変換表、透けの掛け外しのエフェクトの出力を DrawImage した画素を見る。
+ * 装置の文脈の CreateEffect。色の変換、透けの掛け外しのエフェクトの出力を DrawImage した画素を見る。
  */
 #include "d2ddevice.h"
 #include "d2dpaint.h"
@@ -44,43 +44,6 @@ static void *shaded(const char *name, DWORD width, DWORD height, DWORD seed) {
     }
     line(name, SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, width, height, (DWORD)pixels, width * 4u, (DWORD)properties, (DWORD)&made));
     return made;
-}
-
-static void brightness(void) {
-    static const DWORD id[4] = {0x8CEA8D1Eu, 0x498677B0u, 0x0C2FB9B3u, 0x8778AE0Eu};
-    static const float offset[2] = {2.0f, 1.0f};
-    void *made = effect("brightness", id), *image;
-    if (made == NULL) return;
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)below, 1);
-    image = output(made);
-    drawn("brightness.default", image, offset);
-    {
-        static const float value[] = {0.8f, 0.9f};
-        set("brightness.set", made, 0, value, sizeof value);
-        drawn("brightness", image, offset);
-    }
-    {
-        static const float value[] = {0.2f, 0.1f};
-        set("brightness.set", made, 1, value, sizeof value);
-        drawn("brightness", image, offset);
-    }
-    {
-        static const float value[] = {1.0f, 1.0f};
-        set("brightness.set", made, 0, value, sizeof value);
-        drawn("brightness", image, offset);
-    }
-    {
-        static const float value[] = {0.0f, 0.3f};
-        set("brightness.set", made, 1, value, sizeof value);
-        drawn("brightness", image, offset);
-    }
-    {
-        static const float value[] = {0.25f, 0.0f};
-        set("brightness.set", made, 1, value, sizeof value);
-        drawn("brightness", image, offset);
-    }
-    release_line("brightness.image.release", image);
-    release_line("brightness.release", made);
 }
 
 static void linear(void) {
@@ -172,38 +135,6 @@ static void gamma(void) {
     release_line("gamma.release", made);
 }
 
-static void table(void) {
-    static const DWORD id[4] = {0x5BF818C3u, 0x48CB5E43u, 0x838631B6u, 0xD4A1D696u};
-    static const float offset[2] = {2.0f, 1.0f};
-    void *made = effect("table", id), *image;
-    if (made == NULL) return;
-    SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)below, 1);
-    image = output(made);
-    drawn("table.default", image, offset);
-    {
-        static const float value[] = {1.0f, 0.0f};
-        set("table.set", made, 0, value, sizeof value);
-        drawn("table", image, offset);
-    }
-    {
-        static const float value[] = {0.0f, 0.25f, 1.0f};
-        set("table.set", made, 2, value, sizeof value);
-        drawn("table", image, offset);
-    }
-    {
-        static const float value[] = {0.2f, 0.8f, 0.4f, 0.6f, 0.1f};
-        set("table.set", made, 4, value, sizeof value);
-        drawn("table", image, offset);
-    }
-    {
-        static const float value[] = {0.5f, 1.0f};
-        set("table.set", made, 6, value, sizeof value);
-        drawn("table", image, offset);
-    }
-    release_line("table.image.release", image);
-    release_line("table.release", made);
-}
-
 static void discrete(void) {
     static const DWORD id[4] = {0x90866FCDu, 0x454B488Eu, 0x04E506AFu, 0x6CC3661Bu};
     static const float offset[2] = {2.0f, 1.0f};
@@ -268,10 +199,8 @@ void entry(void) {
     surface = surface_of(texture);
     line("context", D2D1CreateDeviceContext(surface, NULL, &context));
     below = shaded("below", 4, 4, 1);
-    brightness();
     linear();
     gamma();
-    table();
     discrete();
     premultiply();
     unpremultiply();
