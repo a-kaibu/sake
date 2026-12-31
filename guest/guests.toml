@@ -17662,3 +17662,10 @@ about = "GDI+ の道の塗りの画素を、直線とベジエの図形と塗り
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdipoutlf"
+about = "GDI+ の一画素の枠線 (多角形・折れ線・長方形・線) の画素と、引数の誤りの答えを確かめるゲスト (`guest/gdipoutlf.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
