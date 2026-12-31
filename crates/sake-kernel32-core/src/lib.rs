@@ -29,6 +29,7 @@ pub mod files;
 pub mod handles;
 pub mod interlocked;
 pub mod language;
+pub mod launch;
 pub mod resources;
 pub mod sessions;
 pub mod sortkey;
