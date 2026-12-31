@@ -41,4 +41,18 @@ proptest! {
         prop_assert_eq!(got & 0xFFFF, message & 0xFFFF);
         prop_assert_eq!(got >> 16, id & 0xFFFF);
     }
+
+    #[test]
+    fn bars_leave_a_small_child_alone(left in -1000i32..1000, top in -1000i32..1000, width in -3i32..40, height in -3i32..40, vertical in any::<bool>(), horizontal in any::<bool>()) {
+        let client = sake_geom::Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let style = if vertical { 0x0020_0000 } else { 0 } | if horizontal { 0x0010_0000 } else { 0 };
+        let found = barred(client, style);
+        prop_assert_eq!(found.is_some(), width >= 0 && height >= 0);
+        if let Some(inner) = found {
+            let empty = width == 0 || height == 0;
+            prop_assert_eq!((inner.left, inner.top), (left, top));
+            prop_assert_eq!(client.right.saturating_sub(inner.right), if vertical && !empty && width >= 17 { 17 } else { 0 });
+            prop_assert_eq!(client.bottom.saturating_sub(inner.bottom), if horizontal && !empty && height > 17 { 17 } else { 0 });
+        }
+    }
 }

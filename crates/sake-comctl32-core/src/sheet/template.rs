@@ -144,21 +144,56 @@ fn tab_at(whole: &[u8]) -> Option<usize> {
     whole.windows(4).rposition(|found| found == TAB_STYLE.to_le_bytes())
 }
 
-/// 測ったページのひな形の様式 (WS_CHILD | WS_DISABLED | DS_SETFONT | DS_3DLOOK)。
-pub const PAGE_GIVEN: u32 = 0x4800_0044;
+/// ページのひな形から外す様式: DS_FIXEDSYS・DS_MODALFRAME・WS_THICKFRAME・WS_SYSMENU・WS_CAPTION・WS_DISABLED・WS_VISIBLE・WS_POPUP。
+const PAGE_REMOVED: u32 = 0x0000_0008 | 0x0000_0080 | 0x0004_0000 | 0x0008_0000 | 0x00C0_0000 | 0x0800_0000 | 0x1000_0000 | 0x8000_0000;
 
-/// comctl32 が [`PAGE_GIVEN`] を書き換えた様式 (WS_CHILD | DS_CONTROL | DS_SETFONT | DS_3DLOOK | WS_TABSTOP)。
-pub const PAGE_REWRITTEN: u32 = 0x4001_0444;
+/// ページのひな形に足す様式: WS_CHILD・WS_TABSTOP・DS_CONTROL。
+const PAGE_ADDED: u32 = 0x4000_0000 | 0x0001_0000 | 0x0000_0400;
 
-/// comctl32 がページのひな形にその場で書く様式。同じひな形を次のシートに渡すと、書き換えた様式のまま来る。
+/// comctl32 がページのひな形に書く様式 (guest/sheetres.golden の styled の四つと guest/sheetpage.golden のページ)。何度書いても同じ。
 ///
 /// # 契約
-/// - 拒む: 測った様式 ([`PAGE_GIVEN`]) とそれを書き換えた様式 ([`PAGE_REWRITTEN`]) の他なら `None`
-/// - 後: WS_DISABLED を外し、WS_TABSTOP と DS_CONTROL を足した様式
-///   (@test(sake_comctl32_core::sheet::template::tests::only_the_measured_page_is_rewritten) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetcommand::the_default_host_matches_windows))
+/// - 後: 枠の様式を外して子の様式を足したもの (@test(sake_comctl32_core::sheet::template::tests::a_page_becomes_a_child) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows))
 #[must_use]
-pub const fn page_style(style: u32) -> Option<u32> {
-    if style == PAGE_GIVEN || style == PAGE_REWRITTEN { Some(PAGE_REWRITTEN) } else { None }
+pub const fn page_style(style: u32) -> u32 {
+    style & !PAGE_REMOVED | PAGE_ADDED
+}
+
+/// ひな形の見出しを読むのに要る始めのバイト (DLGTEMPLATEEX の大きさの欄まで)。
+pub const HEAD_PREFIX: usize = 26;
+
+/// ひな形の欄の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// 様式。
+    pub style_at: u32,
+    /// cx と cy。
+    pub size_at: u32,
+    /// メニュー (続けてクラスと題名)。
+    pub menu_at: u32,
+}
+
+/// 始めの [`HEAD_PREFIX`] バイト `start` のひな形の欄の位置。DLGTEMPLATEEX は版 1 と印 0xFFFF で始まる。
+///
+/// # 契約
+/// - 拒む: 4 バイトに満たなければ `None`
+/// - 後: 形ごとの位置 (@test(sake_comctl32_core::sheet::template::tests::both_heads_are_told_apart))
+#[must_use]
+pub fn head(start: &[u8]) -> Option<Head> {
+    let extended = start.get(..4)? == [1, 0, 0xFF, 0xFF];
+    Some(if extended { Head { style_at: 12, size_at: 22, menu_at: 26 } } else { Head { style_at: 0, size_at: 14, menu_at: 18 } })
+}
+
+/// ひな形の写し `bytes` の様式をページの様式に書き換える。
+///
+/// # 契約
+/// - 拒む: 見出しが無いか、様式の欄に満たなければ `None`
+/// - 後: 様式の欄だけが [`page_style`] になる (@test(sake_comctl32_core::sheet::template::tests::only_the_style_is_rewritten))
+pub fn restyle(bytes: &mut [u8]) -> Option<()> {
+    let at = sake_num::host_len(head(bytes)?.style_at);
+    let field = bytes.get_mut(at..)?.first_chunk_mut::<4>()?;
+    *field = page_style(u32::from_le_bytes(*field)).to_le_bytes();
+    Some(())
 }
 
 #[cfg(test)]

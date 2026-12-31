@@ -1019,7 +1019,7 @@ process_globals = []
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem"]
+dependencies = ["sake-num", "sake-ordered", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []

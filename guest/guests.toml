@@ -12504,6 +12504,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64oautstr"
+about = "x64 の oleaut32 の文字列の置き場所と VARIANT を受ける関数のゲスト (`guest/x64oautstr.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "varcmp"
 about = "oleaut32 の VarCmp の、63 個の値の全ての組のゲスト (`guest/varcmp.c`、書き方は guest/varvalue.h)。"
 golden = true
@@ -15704,6 +15712,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetres"
+about = "comctl32 の PropertySheetA の、資源のひな形のページと旗の少ないページを問うゲスト (`guest/sheetres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetshow"
 about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
 golden = true
@@ -17312,4 +17326,9 @@ golden = true
 [[guest]]
 name = "d3d11filterfine"
 about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11volume"
+about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`guest/d3d11volume.c`)。"
 golden = true

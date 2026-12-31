@@ -4,7 +4,8 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, copy_of, handles, opening, refused, value, words};
+use super::messages::{PSP_DLGINDIRECT, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG};
+use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, handles, opening, paging, refused, value, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
 
@@ -36,6 +37,29 @@ pub enum Stage {
     Listed { given: Given },
     /// `at` の PROPSHEETPAGE の `index` 番目のページを作った。
     Made { given: Given, block: u32, index: u32, at: u32 },
+    /// ひな形の番地と大きさを並べるブロックを取った。
+    Templated { given: Given, owned: u32 },
+    /// `index` 番目のページの FindResource が戻った。
+    Found { place: Place, index: u32, instance: u32 },
+    /// その SizeofResource が戻った。`found` は FindResource の答え。
+    Measured { place: Place, index: u32, instance: u32, found: u32 },
+    /// その LoadResource が戻った。
+    Loaded { place: Place, index: u32, size: u32 },
+    /// 資源のひな形の写しのブロックを取った。
+    Copied { place: Place, index: u32 },
+}
+
+/// ひな形を探している途中のシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Place {
+    /// 開くのに使う欄。
+    pub given: Given,
+    /// 閉じる時に返すハンドルの並び。
+    pub owned: u32,
+    /// ひな形の番地と大きさの並び。
+    pub block: u32,
+    /// 資源のひな形のページがあったか。
+    pub resources: bool,
 }
 
 /// PSH_PROPSHEETPAGE のシート: ハンドルの並びを置くブロックを取る。
@@ -69,6 +93,27 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             }
             framed(state, Given { list: block, ..given }, block)
         }
+        Stage::Templated { given, owned } => locate(state, Place { given, owned, block: result, resources: false }, 0),
+        Stage::Found { place, index, instance } => {
+            if result == 0 {
+                return Err(refused(Comctl32Case::SheetRefusedPage));
+            }
+            call(Export::SizeofResource, vec![instance, result], Stage::Measured { place, index, instance, found: result })
+        }
+        Stage::Measured { place, index, instance, found } => call(Export::LoadResource, vec![instance, found], Stage::Loaded { place, index, size: result }),
+        Stage::Loaded { place, index, size } => {
+            if result == 0 {
+                return Err(refused(Comctl32Case::SheetRefusedPage));
+            }
+            // 資源は書けないので、写しを作って様式を書き換えて使う。
+            let mut copy = state.guest.read_vec(Va::new(result), sake_num::host_len(size)).map_err(|_| refused(Comctl32Case::SheetPageShape))?;
+            template::restyle(&mut copy).ok_or_else(|| refused(Comctl32Case::SheetPageShape))?;
+            allocate(Vec::new(), copy, Stage::Copied { place, index })
+        }
+        Stage::Copied { place, index } => {
+            record(state, place.block, index, result, true)?;
+            locate(state, place, index.saturating_add(1))
+        }
     }
 }
 
@@ -77,36 +122,69 @@ fn make(given: Given, block: u32, index: u32, at: u32) -> Procedure {
     call(Export::CreatePage { wide: given.wide }, vec![at], Stage::Made { given, block, index, at })
 }
 
-/// ハンドルの並びの揃ったシートの大きさを決めて、枠のひな形を置く。`owned` は閉じる時に返す並びのブロック。
+/// ハンドルの並びの揃ったシートのページを確かめて、ひな形の番地と大きさを並べるブロックを取る。`owned` は閉じる時に返す並びのブロック。
 ///
 /// # 契約
 /// - 拒む: 知らないページと、A と W の違うページ
-/// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
+/// - 後: ページの数の 8 バイトずつのブロックを取る @test(sake::guests sheetres::the_default_host_matches_windows)
 pub(super) fn framed(state: &mut Sheets<'_>, given: Given, owned: u32) -> Procedure {
-    let mut copies = Vec::new();
     for handle in handles(&mut state.guest, given.list, given.pages)? {
         let wide = state.pages.get(&handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.kept.is_none();
         if wide != given.wide {
             return Err(refused(Comctl32Case::MixedPages));
         }
-        copies.push(copy_of(state.pages, handle)?);
     }
-    let page = copies.get(sake_num::host_len(given.start)).copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-    // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
-    let size = extent_of(state, page)?;
-    let mut largest = size;
-    for copy in copies {
-        largest = layout::Units(largest).covering(layout::Units(extent_of(state, copy)?)).0;
-    }
-    let larger = if largest == size { 0 } else { largest };
-    let Given { instance, caption, callback, list, pages, start, apply, wide } = given;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned };
-    allocate(Vec::new(), template::frame(), opening::Stage::Framed { sheet })
+    let zeros = vec![0; sake_num::host_len(given.pages.saturating_mul(8))];
+    allocate(Vec::new(), zeros, Stage::Templated { given, owned })
 }
 
-/// ページの写し `page` のひな形の大きさ (cx と cy の 4 バイト)。
-fn extent_of(state: &mut Sheets<'_>, page: u32) -> Result<u32, Halt> {
-    let [_, _, _, pointer, ..] = super::page_fields(&mut state.guest, page)?;
-    let [size] = words::<1>(&mut state.guest, pointer.wrapping_add(14))?;
-    Ok(size)
+/// `index` 番目のページのひな形を探す。資源のひな形は FindResource から引き、終われば [`sized`]。
+///
+/// # 契約
+/// - 拒む: PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK の他の旗
+/// - 後: FindResource か次のページ @test(sake::guests sheetres::the_default_host_matches_windows)
+fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
+    let mut index = index;
+    let mut place = place;
+    while index < place.given.pages {
+        let all = handles(&mut state.guest, place.given.list, place.given.pages)?;
+        let (_, [_, flags, instance, pointer, ..]) = paging::page_at(state, &all, index)?;
+        if flags & !(PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK) != 0 {
+            return Err(refused(Comctl32Case::SheetPageShape));
+        }
+        if flags & PSP_DLGINDIRECT == 0 {
+            place.resources = true;
+            let args = vec![instance, pointer, RT_DIALOG];
+            return call(Export::FindResource { wide: place.given.wide }, args, Stage::Found { place, index, instance });
+        }
+        record(state, place.block, index, pointer, false)?;
+        index = index.saturating_add(1);
+    }
+    sized(state, place)
+}
+
+/// `index` 番目のページのひな形の番地と、閉じる時に返す写しかを並びに置く。
+fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: bool) -> Result<(), Halt> {
+    let at = block.wrapping_add(index.wrapping_mul(8));
+    state.guest.write(Va::new(at), &super::bytes_of(&[address, u32::from(copied)])).map_err(|_| refused(Comctl32Case::OutOfHeap))
+}
+
+/// 全てのページのひな形が分かったので、シートの大きさを決めて、枠のひな形を置く。
+///
+/// # 契約
+/// - 拒む: 読めないひな形
+/// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
+fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources }: Place) -> Procedure {
+    let Given { instance, caption, callback, list, pages, start, apply, wide } = given;
+    // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
+    let size = paging::extent(state, block, start)?;
+    let mut largest = size;
+    for index in 0..pages {
+        largest = layout::Units(largest).covering(layout::Units(paging::extent(state, block, index)?)).0;
+    }
+    let larger = if largest == size { 0 } else { largest };
+    let all = handles(&mut state.guest, list, pages)?;
+    let (page, _) = paging::page_at(state, &all, start)?;
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources };
+    allocate(Vec::new(), template::frame(), opening::Stage::Framed { sheet })
 }

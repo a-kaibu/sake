@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{PAGE_GIVEN, PAGE_REWRITTEN, frame, page_style, without_tab};
+use super::{frame, head, page_style, restyle, without_tab};
 
 fn words(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect()
@@ -70,10 +70,31 @@ proptest! {
 
 proptest! {
     #[test]
-    fn only_the_measured_page_is_rewritten(style in any::<u32>()) {
-        let measured = style == PAGE_GIVEN || style == PAGE_REWRITTEN;
-        prop_assert_eq!(page_style(style), measured.then_some(PAGE_REWRITTEN));
-        prop_assert_eq!(page_style(PAGE_GIVEN), Some(PAGE_REWRITTEN));
-        prop_assert_eq!(page_style(PAGE_REWRITTEN), Some(PAGE_REWRITTEN));
+    fn a_page_becomes_a_child(style in any::<u32>()) {
+        let found = page_style(style);
+        prop_assert_eq!(found & 0x4001_0400, 0x4001_0400);
+        prop_assert_eq!(found & 0x98CC_0088, 0);
+        prop_assert_eq!(found & !0x4001_0400, style & !0x98CC_0088 & !0x4001_0400);
+        prop_assert_eq!(page_style(found), found);
+        prop_assert_eq!(page_style(0x4800_0044), 0x4001_0444);
+    }
+
+    #[test]
+    fn both_heads_are_told_apart(start in proptest::collection::vec(any::<u8>(), 0..40)) {
+        let found = head(&start);
+        prop_assert_eq!(found.is_some(), start.len() >= 4);
+        if let Some(found) = found {
+            let extended = start.starts_with(&[1, 0, 0xFF, 0xFF]);
+            prop_assert_eq!((found.style_at, found.size_at, found.menu_at), if extended { (12, 22, 26) } else { (0, 14, 18) });
+        }
+    }
+
+    #[test]
+    fn only_the_style_is_rewritten(bytes in proptest::collection::vec(any::<u8>(), 26..60)) {
+        let mut copy = bytes.clone();
+        prop_assert_eq!(restyle(&mut copy), Some(()));
+        let at = if bytes.starts_with(&[1, 0, 0xFF, 0xFF]) { 12_usize } else { 0 };
+        let changed = copy.iter().zip(&bytes).enumerate().filter(|(_, (new, old))| new != old).all(|(index, _)| (at..at.saturating_add(4)).contains(&index));
+        prop_assert!(changed);
     }
 }

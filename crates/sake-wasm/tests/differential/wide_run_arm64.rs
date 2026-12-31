@@ -10,7 +10,10 @@ use sake_ssa::arm64::Arm64;
 use sake_ssa::arm64::lift::reach;
 use sake_ssa::lift::Reach;
 use sake_wasm::dispatch::Limits;
+use sake_wasm::wide::dispatch::{Profile, WideTranslator};
+use sake_wasmi::wide::Wasmi;
 
+use super::unfused::Unfused;
 use super::wide_pair::{Pair, Subject, jit, memory, runs_match};
 use super::wide_ram::WINDOW;
 
@@ -116,6 +119,34 @@ fn arm64_floats_stay_translated_before_and_after_the_first_rounding() {
     assert_eq!((ran.steps, pair.cpu.vector(Vreg::new(0))), (4500, u128::from(500f64.to_bits())));
     let stats = pair.jit.stats();
     assert!(stats.interpreted < 10 && stats.calls < 20, "{stats:?}");
+}
+
+/// 割り算が不正確の印を立てた後の積和のループは、実行器の積和の命令にする道でも、誤差の無い変形の道でも、参照実行器と同じに終わる。
+#[test]
+fn arm64_fused_sums_run_the_same_with_and_without_a_fused_engine() {
+    // fdiv d4,d2,d3; 1: fmadd d0,d4,d4,d0; fmadd s5,s6,s6,s5; fmla v7.2d,v4.2d,v4.2d; subs x1,x1,#1; b.ne 1; udf
+    let words = [0x1E63_1844, 0x1F44_0080, 0x1F06_14C5, 0x4E64_CC87, 0xF100_0421, 0x54FF_FF81, 0];
+    let start = |pair_cpu: &mut Cpu| {
+        pair_cpu.set(x(1), Size::X, 1000);
+        for (reg, value) in [(2, 1.0f64), (3, 3.0)] {
+            pair_cpu.set_vector(Vreg::new(reg), u128::from(value.to_bits()));
+        }
+        pair_cpu.set_vector(Vreg::new(6), u128::from(0.3f32.to_bits()));
+    };
+    let mut fused = program(&words, 0);
+    start(&mut fused.cpu);
+    fused.run("一度丸め", None, 100_000);
+    assert!(fused.jit.stats().fused > 0, "{:?}", fused.jit.stats());
+
+    let bytes = memory::<Arm64>(&mut Rng::new(1), &bytes(&words));
+    let mut cpu = program(&words, 0).cpu;
+    start(&mut cpu);
+    let profile = Profile { translate_after: 0, batch_after: 0, ..Profile::OPTIMIZING };
+    let engine = Unfused(Wasmi::new().unwrap());
+    let mut unfused: Pair<Arm64, Unfused<Arm64>> = Pair::new(WideTranslator::new(engine, profile, Limits::DEFAULT), &bytes, cpu, true, true);
+    unfused.run("誤差の無い変形", None, 100_000);
+    assert_eq!(unfused.jit.stats().fused, 0);
+    assert_eq!(unfused.cpu, fused.cpu);
 }
 
 /// 書いた命令は、同じ番地からも別名からも、翻訳した後のブロックに現れる。

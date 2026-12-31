@@ -111,7 +111,7 @@ pub fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Tes
 #[must_use]
 pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
     let Some(words) = words else {
-        return Some(Sampler { reduction: Reduction::Weighted, blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [f32::MIN, f32::MAX], border: [0.0; 4], anisotropy: 1 });
+        return Some(Sampler { reduction: Reduction::Weighted, blends: [true; 3], reach: [Reach::Clamp; 3], bias: 0.0, range: [f32::MIN, f32::MAX], border: [0.0; 4], anisotropy: 1 });
     };
     let at = |at: usize| word(words, at);
     let real = |place: usize| f32::from_bits(at(place));
@@ -132,7 +132,7 @@ pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
     Some(Sampler {
         reduction,
         blends: [0x10, 4, 1].map(|bit| filter & bit != 0),
-        reach: [Reach::of(at(1))?, Reach::of(at(2))?],
+        reach: [Reach::of(at(1))?, Reach::of(at(2))?, Reach::of(at(3))?],
         bias: real(4),
         range: [real(11), real(12)],
         border: [7, 8, 9, 10].map(real),
@@ -275,3 +275,5 @@ pub const fn field(format: u32) -> Option<Field> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod volume_tests;

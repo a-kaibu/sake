@@ -29,17 +29,22 @@ fn x64_sign_extension_requires_matching_inline_shifts() {
     let result = last.after.regs[0];
     let Some(Node::Bin(Bin::Sar, shifted, right)) = raw.node(result) else { panic!("SAR") };
     let Some(Node::Bin(Bin::Shl, source, left)) = raw.node(shifted) else { panic!("SHL") };
-    assert_ne!(left, right);
+    // 持ち上げは同じ定数を一つの値にまとめるので、左右のずらし量は同じ節を指す。
+    assert_eq!(left, right);
     assert_eq!(raw.constant(left), Some(56));
-    assert_eq!(raw.constant(right), Some(56));
 
+    // ずらし量が違う組は、算術右シフトを別の定数 (左シフトより前の節) へ向けて作る。
+    let other = raw.nodes[..shifted.index()]
+        .iter()
+        .position(|node| matches!(node, Node::Const(k) if *k != 56))
+        .and_then(sake_ssa::ir::Value::at)
+        .expect("56 ではない定数");
     let mut mismatch = raw.clone();
-    mismatch.nodes[right.index()] = Node::Const(48);
+    mismatch.nodes[result.index()] = Node::Bin(Bin::Sar, shifted, other);
     assert_eq!(sign_operators(&mismatch, &head), [0, 0, 0, 1, 1, 0]);
 
     let mut unsupported = raw.clone();
     unsupported.nodes[left.index()] = Node::Const(63);
-    unsupported.nodes[right.index()] = Node::Const(63);
     assert_eq!(sign_operators(&unsupported, &head), [0, 0, 0, 1, 1, 0]);
 
     let mut unrelated = raw.clone();

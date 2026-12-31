@@ -1,5 +1,6 @@
 //! シートの手続きの外への頼みと、その答え。
 
+use sake_winapi::error::WinError;
 use sake_winapi::step::Ask;
 
 use super::Returns;
@@ -61,6 +62,15 @@ pub enum Export {
         /// W の関数か。
         wide: bool,
     },
+    /// FindResourceA か FindResourceW。
+    FindResource {
+        /// W の関数か。
+        wide: bool,
+    },
+    /// SizeofResource。
+    SizeofResource,
+    /// LoadResource。
+    LoadResource,
     /// sakeuser32 の FinishDialog。
     FinishDialog,
     /// sakeuser32 の EraseAgain。
@@ -99,6 +109,10 @@ impl Export {
             Self::SetLong => "SetWindowLongA",
             Self::CreatePage { wide: false } => "CreatePropertySheetPageA",
             Self::CreatePage { wide: true } => "CreatePropertySheetPageW",
+            Self::FindResource { wide: false } => "FindResourceA",
+            Self::FindResource { wide: true } => "FindResourceW",
+            Self::SizeofResource => "SizeofResource",
+            Self::LoadResource => "LoadResource",
             Self::FinishDialog => "FinishDialog",
             Self::EraseAgain => "EraseAgain",
         }
@@ -113,6 +127,7 @@ impl Export {
         match self {
             Self::FinishDialog | Self::EraseAgain => Library::Sakeuser32,
             Self::CreatePage { .. } => Library::Comctl32,
+            Self::FindResource { .. } | Self::SizeofResource | Self::LoadResource => Library::Kernel32,
             Self::SetWindowText { .. }
             | Self::MapDialogRect
             | Self::CreateWindow
@@ -167,8 +182,8 @@ pub enum Request {
     Free(Returns),
     /// comctl32 の `PropSheetDlgProc` の番地。答えは [`Told::Value`]。
     Procedure,
-    /// 最後のエラーを 0 にする。
-    ClearError,
+    /// 最後のエラーを置く。
+    SetError(WinError),
 }
 
 /// 頼みの答え。

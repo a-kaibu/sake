@@ -50,6 +50,8 @@ pub enum Library {
     Sakeuser32,
     /// comctl32.dll 自身の関数。
     Comctl32,
+    /// kernel32.dll。
+    Kernel32,
 }
 
 impl Function {

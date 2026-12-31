@@ -85,7 +85,7 @@ impl Sheet<'_> {
     #[inline]
     pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, sampler: &Sampler, load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
-        let ([sideways, downward], reduction) = (sampler.reach, sampler.reduction);
+        let ([sideways, downward, _], reduction) = (sampler.reach, sampler.reduction);
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
             return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
