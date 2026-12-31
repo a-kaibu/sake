@@ -22,6 +22,7 @@ sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-linux-core.workspace = true
 sake-process.workspace = true
+sake-tty-core.workspace = true
 
 [dev-dependencies]
 sake-dst.workspace = true

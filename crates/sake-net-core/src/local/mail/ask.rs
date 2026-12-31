@@ -55,6 +55,6 @@ impl Mail {
         }
         let full = one.peer.and_then(|peer| self.0.get(&peer)).is_some_and(|other| other.peer != Some(id) && other.letters.len() > QUEUE);
         let Shut { read, write } = one.shut;
-        Ok(Ready { read: !one.letters.is_empty() || read, write: !full, ended: read && write, unread: one.reset, banded: !full, shut: read })
+        Ok(Ready { read: !one.letters.is_empty() || read, write: !full, ended: read && write, unread: one.reset, banded: !full, shut: read, urgent: false })
     }
 }

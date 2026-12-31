@@ -24,33 +24,34 @@ impl<S: Store> Files<S> {
     /// 開いたもの `description` の、今の様子。
     pub(crate) fn ready_of(&self, description: &Description) -> Answer<Ready> {
         match description.target {
-            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false, banded: false, shut: false }),
+            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false, banded: false, shut: false, urgent: false }),
             Target::PipeRead(id) => self.table.readable(id),
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
+            Target::Terminal { number, end, .. } => self.table.terminal_ready(number, end),
             // (epoll が読めるかは、見張る物を調べる呼ぶ側が [`Files::epoll_pending`] で知る)
             Target::Outside(_) | Target::Watcher(_) => Err(Failure::Unmeasured(Case::Outside)),
-            Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }),
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
-            Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false }),
+            Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
             Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
-                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read })
+                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read, urgent: false })
             }
-            Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),
-            Target::Inet(id) if matches!(self.table.attempts().of(id), Some(Attempt::Waiting { .. } | Attempt::Dialing { .. })) => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
-            Target::Inet(id) if let Some(Attempt::Failed { told, .. }) = self.table.attempts().of(id) => Ok(Ready { read: true, write: true, ended: true, unread: !told, banded: false, shut: true }),
+            Target::Inet(id) if matches!(self.table.attempts().of(id), Some(Attempt::Waiting { .. } | Attempt::Dialing { .. })) => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }),
+            Target::Inet(id) if let Some(Attempt::Failed { told, .. }) = self.table.attempts().of(id) => Ok(Ready { read: true, write: true, ended: true, unread: !told, banded: false, shut: true, urgent: false }),
             // (xnu では、繋いでいない TCP は読めも書けもせず、切れてもいない)
-            Target::Inet(_) if self.rules.manner == Manner::Xnu => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
+            Target::Inet(_) if self.rules.manner == Manner::Xnu => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }),
             // (繋がっていない TCP は、書けて、切れている)
-            Target::Inet(_) => Ok(Ready { read: false, write: true, ended: true, unread: false, banded: false, shut: false }),
+            Target::Inet(_) => Ok(Ready { read: false, write: true, ended: true, unread: false, banded: false, shut: false, urgent: false }),
             // (繋がっていない流れは、書けて、切れている)
             Target::Socket(id) => {
                 let socket = self.table.socket_state(id)?;
-                Ok(Ready { read: socket.shut.read, write: true, ended: socket.kind != SocketKind::Datagram || (socket.shut.read && socket.shut.write), unread: false, banded: true, shut: socket.shut.read })
+                Ok(Ready { read: socket.shut.read, write: true, ended: socket.kind != SocketKind::Datagram || (socket.shut.read && socket.shut.write), unread: false, banded: true, shut: socket.shut.read, urgent: false })
             }
         }
     }
@@ -62,7 +63,7 @@ impl<S: Store> Files<S> {
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
         match self.table.located(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
@@ -243,7 +244,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 

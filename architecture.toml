@@ -464,7 +464,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem", "sake-net-core", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-net-core", "sake-num", "sake-ordered", "sake-tty-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -768,7 +768,7 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-input-core", "sake-isa", "sake-linux-core", "sake-mem", "sake-num", "sake-process", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-input-core", "sake-isa", "sake-linux-core", "sake-mem", "sake-num", "sake-process", "sake-ordered", "sake-tty-core"]
 unsafe = false
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []
@@ -778,7 +778,7 @@ process_globals = []
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-net-core", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-net-core", "sake-ordered", "sake-tty-core"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
