@@ -121,9 +121,9 @@ fn no_userland_function_is_in_the_tables() {
 include!("../../sake/tests/common/x64sources.rs");
 
 /// ゲストのソースが呼ぶ名前と、呼ぶための番地を名前で引く名前。関数の数だけ全部の行を読み直すと、この試験だけで 20 秒を超える。
-fn called_names<'a>(sources: impl Iterator<Item = &'a str>) -> std::collections::HashSet<&'a str> {
+fn called_names<'a>(sources: impl Iterator<Item = &'a str>) -> std::collections::BTreeSet<&'a str> {
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let mut names = std::collections::HashSet::new();
+    let mut names = std::collections::BTreeSet::new();
     for line in sources.flat_map(str::lines).filter(|line| !line.starts_with("IMPORT")) {
         names.extend(line.match_indices('(').map(|(at, _)| line[..at].rsplit(|c| !word(c)).next().unwrap_or("")));
         if line.contains("GetProcAddress(") || line.contains("found(module,") {
