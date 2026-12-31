@@ -11,6 +11,9 @@ const MOST_CALLS: usize = 4;
 /// 静的な分岐と動的な分岐のそれぞれの入れ子の限り。
 const MOST_IFS: usize = 24;
 
+/// l# でない番号の label の始めた呼び出し先。
+pub(super) const UNNAMED: u32 = u32::MAX;
+
 /// 開いている繰り返しか分岐。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Block {
@@ -288,7 +291,7 @@ impl Blocks {
     /// - 拒む: 閉じていない rep があるか、呼んで無い番号・呼ばない番号が二つ以上なら (測っていないので) `None`
     /// - 後: 閉じていない loop、閉じていない if、呼び出し先の誤り @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn unclosed(&self) -> Option<Vec<Vec<Fault>>> {
-        if self.open.contains(&Block::Repeat) {
+        if self.open.contains(&Block::Repeat) || (self.section == Some(UNNAMED) && !self.returned) {
             return None;
         }
         let shader = |id: u32, text: String| Fault::shader(id, text);
@@ -309,7 +312,7 @@ impl Blocks {
             }
         }
         for label in &self.labels {
-            if !label.called {
+            if !label.called && label.number != UNNAMED {
                 unused = unused.saturating_add(1);
                 calls.push(shader(0x379, format!("Subroutine label #{} never referenced.", label.number)));
             }

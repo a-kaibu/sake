@@ -1657,11 +1657,11 @@ static const DWORD p_mova[] = {
 /* 条件付きの texldl。 */
 static const DWORD p_texldl[] = {
     1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
     3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
     3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
     3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
     3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
-    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
     4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0, r0, r1 */
     5, 0x1400005Fu, 0x800F0002u, 0xB0E41000u, 0x80E40000u, 0xA0E40800u, /* (p0) texldl */
     3, 0x02000001u, 0xE00F0000u, 0x80E40002u, /* mov */

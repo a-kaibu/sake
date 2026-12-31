@@ -1,6 +1,6 @@
 //! vs_3_0 の流れの命令と述語。
 
-use super::blocks::{Block, Moved};
+use super::blocks::{self, Block, Moved};
 use super::operand::{Operand, sources};
 use super::*;
 
@@ -67,6 +67,11 @@ const fn label_number(word: u32) -> Option<u32> {
     if word & 0xFFFF_F800 == 0xA0E4_1000 { Some(word & 0x7FF) } else { None }
 }
 
+/// label の番号 2048 以上の語か (レジスタの種類の上の桁にあふれて、l# でなくなる)。
+const fn past_labels(word: u32) -> bool {
+    word & 0xFFFF_F800 == 0xA0E4_1800
+}
+
 /// 一つの成分を並べたのでない元ごとの誤り。
 fn unreplicated(name: &str, found: &[Operand]) -> Vec<Fault> {
     let mut faults = Vec::new();
@@ -98,6 +103,8 @@ impl Vertex3 {
             (ENDIF, []) => self.blocks.end_branch(),
             (BREAK, []) => return Step::Go(self.outside()),
             (BREAKP, [word]) => return self.break_if(*word),
+            (CALL, [word]) if past_labels(*word) => return Step::fault(Fault::new(0x3AB, "call requires first parameter to be label (l#). ".to_owned())),
+            (LABEL, [word]) if past_labels(*word) => return self.unnamed(),
             (CALL, [word]) => match label_number(*word) {
                 Some(number) => self.blocks.call(number),
                 None => Moved::Unmeasured,
@@ -117,6 +124,14 @@ impl Vertex3 {
             Moved::Done => Step::fits(true),
             Moved::Stop(fault) => Step::Stop(fault),
             Moved::Unmeasured => Step::Unmeasured,
+        }
+    }
+
+    /// 番号が l2047 を超えた label。呼び出し先は始まるが、番号は無い (label_2048)。
+    fn unnamed(&mut self) -> Step {
+        match self.blocks.start(blocks::UNNAMED) {
+            Moved::Done => Step::fault(Fault::new(0x3A9, "label instruction requires parameter to be label (l#). ".to_owned())),
+            Moved::Stop(_) | Moved::Unmeasured => Step::Unmeasured,
         }
     }
 
