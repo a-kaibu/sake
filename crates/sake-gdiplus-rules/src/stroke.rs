@@ -6,7 +6,7 @@ use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::{ROUGH, Reach, sighted, too_large};
 use crate::paint::cover::Cover;
-use crate::paint::shape::{Shape, Spot};
+use crate::paint::shape::{Cut, Shape, Spot};
 use crate::paint::trace::trace;
 use sake_geom::Size;
 use sake_vector::real::Real;
@@ -115,6 +115,16 @@ pub fn reached(ends: [Point; 2], nib: Nib, dots: Real) -> Block {
 /// - 後: 両端が近すぎて線の無いときと、太さ 0 の縦か横の線は `Outside`。線を囲む長方形を太さの分だけ広げ、四つの値のどれかが受け取る大きさを超えれば `TooLarge`、絵の外なら `Outside`。World と画素の他の単位で 1.5 画素より太い線は、塗る画素の無い `Touches` @test(sake::guests gdipdraw::the_default_host_matches_windows)
 #[must_use]
 pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: Size<u32>) -> Reach {
+    stroke_to(ends, nib, (dots, smoothing, Cut::default()), size)
+}
+
+/// [`stroke`] の、長さの無い線に接する端を `cut` で決めたもの。
+///
+/// # 契約
+/// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
+/// - 後: 一画素のペンの形で塗る線だけ、端が `cut` の形 @proptest(sake_gdiplus_rules::stroke::tests::a_cut_end_covers_no_more)
+#[must_use]
+pub fn stroke_to(ends: [Point; 2], nib: Nib, (dots, smoothing, cut): (Real, u32, Cut), size: Size<u32>) -> Reach {
     let ([from, to], (left, width), (top, height)) = device_line(ends, dots);
     let thickness = nib.thickness;
     let spread = if nib.scales { LEAST.larger(thickness) } else { thickness };
@@ -134,7 +144,7 @@ pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: 
     let rough = smoothing == ROUGH;
     Reach::Touches(if thickness.at_most(THIN) {
         let (from, to) = (spot(from), spot(to));
-        if rough && nib.opaque { trace(from, to, size).map(Cover::Trace) } else { Some(Cover::Shape(Shape::swept(from, to, smoothing))) }
+        if rough && nib.opaque { trace(from, to, size).map(Cover::Trace) } else { Some(Cover::Shape(Shape::swept_to(from, to, smoothing, cut))) }
     } else {
         let width = if nib.scales { nib.width } else { thickness / dots };
         let corners = nib.widens.then(|| outline([from, to], width, dots)).flatten();
@@ -186,7 +196,7 @@ mod under;
 pub use under::{cosmetic, placed_nib, stretches, under};
 
 mod figures;
-pub use figures::{figures, is_bezier, polygon, traced};
+pub use figures::{figures, is_bezier, polygon, spent, traced};
 
 #[cfg(test)]
 mod tests;

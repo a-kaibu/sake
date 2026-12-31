@@ -209,7 +209,10 @@ impl Texture {
         if sampler.blends == [false, false, true] {
             return Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| f32::from(part) / 255.0));
         }
-        Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7)).map(|mixed| share(if cut { mixed >> 7 << 7 } else { mixed }))
+        // 配列の map は展開されず画素ごとに呼び出しが残るので、要素を書き下す。
+        let [red, green, blue, alpha] = Self::mixed(bytes, sampler, at, chosen, |sheet, place| load(sheet, place).map(|part| i32::from(part) << 7));
+        let one = |mixed: i32| share(if cut { mixed >> 7 << 7 } else { mixed });
+        [one(red), one(green), one(blue), one(alpha)]
     }
 
     /// 選んだ段と次の段の標本を混ぜた値。

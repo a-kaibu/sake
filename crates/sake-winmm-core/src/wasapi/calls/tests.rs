@@ -17,7 +17,7 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 pub(super) fn view<'a>(memory: &'a mut BTreeMap<u32, u8>, audio: &'a mut Audio) -> Endpoints<'a> {
-    Endpoints { guest: Guest::sole(memory), audio, speakers: true }
+    Endpoints { guest: Guest::sole(memory), audio, speakers: true, now: kome::Instant::ZERO }
 }
 
 proptest! {

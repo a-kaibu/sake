@@ -113,7 +113,10 @@ impl Wide {
                 [part(0), part(10), part(20), math::from_int(i32::from(math::short(i64::from(word >> 30)))) / 3.0]
             }
             Wide::Word1 | Wide::Word2 | Wide::Word4 => words.map(|word| f32::from(word) / 65_535.0),
-            Wide::Half1 | Wide::Half2 | Wide::Half4 => words.map(half),
+            Wide::Half1 | Wide::Half2 | Wide::Half4 => {
+                let [first, second, third, fourth] = words;
+                [half(first), half(second), half(third), half(fourth)]
+            }
             Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::DeepSingle => singles,
             Wide::Deep24 => {
                 let value = math::from_int(i32::from_le_bytes([a, b, c, 0]));

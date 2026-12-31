@@ -10,6 +10,7 @@ use crate::view::View;
 pub mod fragment;
 pub mod lighting;
 pub mod pixels;
+pub mod transform;
 
 /// 呼び出し `command` を行う (作っているリストがあれば取っておく)。値の無い関数の答え。
 fn set(mut state: View<'_>, command: Command) -> Result<Answer, Halt> {

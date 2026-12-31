@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 
-use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
+use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSH_PROPTITLE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
 use super::{
     After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Slot, Target, Told, allocate, call, call_after, closing, copy_of, guest_call, handles, page_fields, paging, placing, refused, value, words,
 };
@@ -24,6 +24,10 @@ pub enum Stage {
     Cookie { sheet: Sheet, block: u32 },
     /// `PropSheetDlgProc` の番地が分かった。
     Procedured { sheet: Sheet, block: u32, cookie: u32 },
+    /// 題名の形の文字列のブロックを取った。
+    Composed { sheet: Sheet, hwnd: u32 },
+    /// 題名の形の SetWindowText が戻った。`block` は題名の文字列。
+    Retitled { sheet: Sheet, hwnd: u32, block: u32 },
     /// SetWindowText が戻った。
     Titled { sheet: Sheet, hwnd: u32 },
     /// タブの長方形のブロックを取った。
@@ -81,7 +85,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Unnoted { sheet, hwnd } => return Ok(sake_winapi::step::Step::Ask(super::Request::SetError(RESOURCE_ERROR), Stage::Noted { sheet, hwnd }.into())),
         Stage::Noted { sheet, hwnd } => return announce(Vec::new(), sheet, hwnd),
         Stage::Owned { sheet, block } => return prepared(state, sheet, block),
-        Stage::Framed { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
+        Stage::Framed { .. } | Stage::Composed { .. } | Stage::Retitled { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
     }
     let result = value(reply)?;
     match stage {
@@ -96,6 +100,8 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             let open = Export::DialogBox { wide: sheet.wide };
             call(open, vec![sheet.instance, block, sheet.parent, result, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages, owned: sheet.owned, templates: sheet.templates })
         }
+        Stage::Composed { sheet, hwnd } => call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, result], Stage::Retitled { sheet, hwnd, block: result }),
+        Stage::Retitled { sheet, hwnd, block } => allocate(vec![(block, "シートの題名の文字列")], super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
         Stage::Titled { sheet, hwnd } => allocate(Vec::new(), super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
         Stage::Sized { sheet, hwnd } => call(Export::MapDialogRect, vec![hwnd, result], Stage::Mapped { sheet, hwnd, rect: result }),
         Stage::Mapped { sheet, hwnd, rect } => {
@@ -161,6 +167,40 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     }
 }
 
+/// シート `hwnd` に題名を付ける。PSH_PROPTITLE の題名は pszCaption の後に ` Properties` を付けたもの (guest/sheethelp.golden)。
+///
+/// # 契約
+/// - 拒む: 読めない題名
+/// - 後: SetWindowText か題名のブロック @test(sake::guests sheethelp::the_default_host_matches_windows)
+pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
+    if sheet.options & PSH_PROPTITLE == 0 {
+        return call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
+    }
+    let mut bytes = Vec::new();
+    let mut at = sheet.caption;
+    let mut units = Vec::new();
+    loop {
+        let unit = if sheet.wide {
+            u16::from_le_bytes(state.guest.read::<2>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?)
+        } else {
+            u16::from(u8::from_le_bytes(state.guest.read::<1>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?))
+        };
+        if unit == 0 {
+            break;
+        }
+        units.push(unit);
+        at = at.wrapping_add(if sheet.wide { 2 } else { 1 });
+    }
+    for unit in units.into_iter().chain(" Properties".encode_utf16()).chain([0]) {
+        let [low, high] = unit.to_le_bytes();
+        bytes.push(low);
+        if sheet.wide {
+            bytes.push(high);
+        }
+    }
+    allocate(Vec::new(), bytes, Stage::Composed { sheet, hwnd })
+}
+
 /// 始めのページの PSPCB_CREATE の前に最後のエラーを消す (guest/sheetres.golden の call0 2 0 e=0)。
 fn cleared(sheet: Sheet, hwnd: u32) -> sake_winapi::step::Step<super::Request, super::Next> {
     sake_winapi::step::Step::Ask(super::Request::SetError(WinError::SUCCESS), Stage::Cleared { sheet, hwnd }.into())
@@ -216,11 +256,11 @@ fn allow(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
 /// - 後: 欄のブロックを取る @test(sake::guests sheetinit::the_default_host_matches_windows)
 /// - 失敗: 変えうる メモリ — ひな形を書いた後で止まる
 fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
-    let length = sake_num::host_len(u32::try_from(template::frame().len()).map_err(|_| refused(Comctl32Case::OutOfHeap))?);
+    let length = sake_num::host_len(u32::try_from(template::frame(true).len()).map_err(|_| refused(Comctl32Case::OutOfHeap))?);
     let found = state.guest.read_vec(Va::new(block), length).map_err(|_| refused(Comctl32Case::SheetShape))?;
     let dialog = template::without_tab(&found).ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent]);
+    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help)]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
 }
 
