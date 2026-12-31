@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Picked, Place, group_image, ico_count, ico_image, mono_icon, pick};
+use super::{Picked, Place, group_image, ico_count, ico_image, ico_planes, mono_icon, pick};
 
 /// 像 `images` を並べたアイコンのファイル。
 fn ico(images: &[Vec<u8>]) -> Vec<u8> {
@@ -50,7 +50,9 @@ proptest! {
             prop_assert_eq!(ico_image(&file, at), Some(image.as_slice()));
         }
         prop_assert_eq!(ico_image(&file, images.len()), None);
-        prop_assert_eq!(ico_count(&[0, 0, 2, 0, 1, 0]), None);
+        prop_assert_eq!(ico_count(&[0, 0, 2, 0, 1, 0]), Some(1));
+        prop_assert_eq!(ico_count(&[0, 0, 3, 0, 1, 0]), None);
+        prop_assert_eq!(ico_planes(&file), None);
     }
 
     #[test]
@@ -77,6 +79,8 @@ proptest! {
             prop_assert_eq!(planes.xor.len(), 128);
             prop_assert_eq!(planes.clone().into_pair(), [planes.and, planes.xor]);
         }
+        let file = ico(&[dib.clone(), dib.clone()]);
+        prop_assert_eq!(ico_planes(&file), mono_icon(&dib));
         dib.truncate(300);
         prop_assert_eq!(mono_icon(&dib), None);
     }

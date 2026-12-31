@@ -47,17 +47,35 @@ pub fn group_image(group: &[u8]) -> Option<u16> {
     Some(u16::from_le_bytes(group.get(18..20)?.try_into().ok()?))
 }
 
-/// 像が `count` 個のアイコンのファイル (ICONDIR) の像の数。
+/// アイコンかカーソルのファイル (ICONDIR) の像の数。
 ///
 /// # 契約
-/// - 拒む: アイコンのファイル (種類 1) でなければ `None`
+/// - 拒む: アイコン (種類 1) でもカーソル (種類 2) でもなければ `None`
 /// - 後: 像の数 @test(tests::a_file_counts_its_images)
 #[must_use]
 pub fn ico_count(file: &[u8]) -> Option<u16> {
-    if file.get(..4)? != [0, 0, 1, 0] {
+    if !matches!(file.get(..4)?, [0, 0, 1 | 2, 0]) {
         return None;
     }
     Some(u16::from_le_bytes(file.get(4..6)?.try_into().ok()?))
+}
+
+/// アイコンのファイルから取り出すアイコンの面: 全ての像が 32x32 の白黒なら最初の像の面。
+///
+/// # 契約
+/// - 拒む: 像の無いファイル、他の像のあるファイル (どの像を取るかを測っていない) は `None`
+/// - 後: 最初の像の面 @test(tests::a_file_counts_its_images)
+#[must_use]
+pub fn ico_planes(file: &[u8]) -> Option<Planes> {
+    let count = usize::from(ico_count(file)?);
+    let mut first = None;
+    for at in 0..count {
+        let planes = mono_icon(ico_image(file, at)?)?;
+        if first.is_none() {
+            first = Some(planes);
+        }
+    }
+    first
 }
 
 /// アイコンのファイルの `at` 番目の像のバイト。

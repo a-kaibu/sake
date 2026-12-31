@@ -1,7 +1,7 @@
 //! 資源の表とアイコンのファイルから、番号の指すアイコンを選ぶ (guest/iconnumbers.golden)。
 
 use sake::pe::{Data, Key, Resources};
-use sake_shell32_core::extract::icons::{Picked, Planes, group_image, ico_count, ico_image, mono_icon, pick};
+use sake_shell32_core::extract::icons::{Picked, Planes, group_image, mono_icon, pick};
 
 /// アイコンの像の種類 (RT_ICON)。
 const RT_ICON: Key = Key::Id(3);
@@ -50,20 +50,17 @@ pub(super) fn from_resources(resources: &Resources, index: u32, mut read: impl F
     })
 }
 
-/// アイコンのファイル `file` の番号 `index` の指すもの。像が二つ以上のファイルは測っていないので `None`。
+/// 絵のファイル (アイコン、カーソル、ビットマップ) の番号 `index` の指すもの: 組は一つで、-1 は 1、0 と -1 の他の負の数は
+/// そのアイコン、正の数は無い番号。`planes` はアイコンの描ける面。
 ///
 /// # 契約
-/// - 拒む: アイコンのファイルでないか像が一つでなければ `None`
-/// - 後: -1 は 1、0 と -1 の他の負の数はその像、正の数は無い番号 @test(sake::guests iconnumbers::the_default_host_matches_windows)
-pub(super) fn from_ico(file: &[u8], index: u32) -> Option<Found> {
-    if ico_count(file)? != 1 {
-        return None;
-    }
-    Some(match index.cast_signed() {
+/// - 後: その規則の答え @test(sake::guests iconnumbers::the_default_host_matches_windows)
+pub(super) fn from_picture(planes: Option<[Vec<u8>; 2]>, index: u32) -> Found {
+    match index.cast_signed() {
         -1 => Found::Count(1),
         1.. => Found::Out,
-        _ => Found::Icon(None, ico_image(file, 0).and_then(mono_icon).map(Planes::into_pair)),
-    })
+        _ => Found::Icon(None, planes),
+    }
 }
 
 /// PE のファイル `file` のイメージの内容と資源の表。

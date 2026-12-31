@@ -31,7 +31,7 @@ use sake_kernel32::file::answer_whole;
 use sake_kernel32::folders::Named;
 use sake_shell32_core::extract::{Content, content};
 use self::picking::Found;
-use sake_shell32_core::extract::icons::Place;
+use sake_shell32_core::extract::icons::{Place, Planes, ico_count, ico_planes};
 use sake::win::error::WinError;
 use crate::shell32::{Shell32, needs};
 
@@ -132,22 +132,26 @@ fn of_own(ctx: &mut Ctx<'_, '_, Shell32>, index: u32) -> Result<Reply, End> {
 /// ファイルの中身 `bytes` の番号 `index` のアイコンの答え。
 ///
 /// # 契約
-/// - 拒む: 読めない PE、アイコンのファイルでない絵、像が二つ以上のアイコンのファイル、尽きたハンドルは `ExtractIconFile` か
+/// - 拒む: 読めない PE、アイコンとカーソルとビットマップの他の絵 (RIFF) は `ExtractIconFile`、尽きたハンドルは
 ///   [`Shell32Case::IconHandlesExhausted`]
 /// - 後: アイコンの無い中身は 0、PE は資源の無いと ERROR_RESOURCE_DATA_NOT_FOUND、組が無いと ERROR_RESOURCE_TYPE_NOT_FOUND、組は
-///   新しいアイコンと ERROR_RESOURCE_ENUM_USER_STOP。他の答えは最後のエラー 0 @test(sake::guests iconnumbers::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
+///   新しいアイコンと ERROR_RESOURCE_ENUM_USER_STOP。アイコンとカーソルとビットマップのファイルは [`picking::from_picture`] で、
+///   ビットマップのアイコンは ERROR_INVALID_HANDLE。他の答えは最後のエラー 0 @test(sake::guests iconnumbers::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
 fn of_bytes(ctx: &mut Ctx<'_, '_, Shell32>, bytes: &[u8], index: u32) -> Result<Answered, End> {
     let refused = || unsupported(API, Shell32Case::ExtractIconFile);
-    let (found, executable) = match content(bytes) {
+    // 組のアイコンを返した後の最後のエラーは、実行ファイル、アイコンとカーソルのファイル、ビットマップで違う。
+    let (found, icon_error) = match content(bytes) {
         Content::Plain => return Ok(Answered { value: 0, error: WinError::SUCCESS }),
-        Content::Picture => (picking::from_ico(bytes, index).ok_or_else(refused)?, false),
+        Content::Picture if ico_count(bytes).is_some() => (picking::from_picture(ico_planes(bytes).map(Planes::into_pair), index), WinError::SUCCESS),
+        Content::Picture if bytes.starts_with(b"BM") => (picking::from_picture(None, index), WinError::INVALID_HANDLE),
+        Content::Picture => return Err(refused()),
         Content::Executable => {
             let (contents, resources) = picking::image_of(bytes).ok_or_else(refused)?;
             let Some(resources) = resources else {
                 return Ok(Answered { value: 0, error: WinError::RESOURCE_DATA_NOT_FOUND });
             };
             let found = picking::from_resources(&resources, index, |data| Place { rva: data.rva, size: data.size }.bytes_in(&contents).map(<[u8]>::to_vec));
-            (found.ok_or_else(refused)?, true)
+            (found.ok_or_else(refused)?, WinError::RESOURCE_ENUM_USER_STOP)
         }
     };
     Ok(match found {
@@ -156,7 +160,7 @@ fn of_bytes(ctx: &mut Ctx<'_, '_, Shell32>, bytes: &[u8], index: u32) -> Result<
         Found::Out => Answered { value: 0, error: WinError::SUCCESS },
         Found::Icon(_, planes) => {
             let value = needs::file_icon(ctx, planes).map_err(|case| unsupported(API, case))?;
-            Answered { value, error: if executable { WinError::RESOURCE_ENUM_USER_STOP } else { WinError::SUCCESS } }
+            Answered { value, error: icon_error }
         }
     })
 }

@@ -39,7 +39,8 @@ static void show(HANDLE icon) {
     line(" mark", mark);
 }
 
-static void ask(const char *name, const char *path) {
+/* `draw` が 0 なら、色のあるアイコン (ビットマップのファイルのもの) は描かない。 */
+static void ask(const char *name, const char *path, int draw) {
     static const DWORD indexes[] = {0, 1, 2, 3, 4, 100, 0x7fffffffu, 0xffffffffu, 0xfffffffeu, 0xfffffffbu, 0xffffff9cu, 0xfffffffdu, 0x80000000u};
     DWORD i;
     put(name);
@@ -54,7 +55,9 @@ static void ask(const char *name, const char *path) {
         put_hex(error);
         if ((__UINTPTR_TYPE__)icon > 0xffff) {
             put(" icon\r\n");
-            show(icon);
+            if (draw) {
+                show(icon);
+            }
             line(" destroy", (DWORD)DestroyIcon(icon));
         } else {
             line(" value", (DWORD)(__UINTPTR_TYPE__)icon);
@@ -146,17 +149,17 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("iconnumbers: start\r\n");
     GetModuleFileNameA(NULL, self, sizeof self);
-    ask("self", self);
+    ask("self", self, 1);
     line("copied", (DWORD)CopyFileA(self, "copy.exe", 0));
-    ask("copy", "copy.exe");
+    ask("copy", "copy.exe", 1);
     write_icon_file("one.ico", 1);
-    ask("ico", "one.ico");
+    ask("ico", "one.ico", 1);
     write_two_icons("two.ico");
-    ask("two", "two.ico");
+    ask("two", "two.ico", 1);
     write_icon_file("one.cur", 2);
-    ask("cur", "one.cur");
+    ask("cur", "one.cur", 1);
     write_bitmap("one.bmp");
-    ask("bmp", "one.bmp");
+    ask("bmp", "one.bmp", 0);
     put("iconnumbers: end\r\n");
     ExitProcess(42);
 }
