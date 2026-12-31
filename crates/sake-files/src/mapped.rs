@@ -4,7 +4,7 @@ use crate::program::Program;
 use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
 use core::ops::Range;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_num::len64;
 

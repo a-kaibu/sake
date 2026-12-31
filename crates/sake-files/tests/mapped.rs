@@ -1,6 +1,6 @@
 //! 写したファイルの覚えは、付け替えと消すことを追う。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use proptest::prelude::*;
 use sake_files::store::InMemory;

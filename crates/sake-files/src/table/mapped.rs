@@ -1,6 +1,6 @@
 //! 対応づけの持つ、開いたもの。記述子を閉じても、対応づけがある間は開いたまま (Linux の VMA はファイルを持つ)。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::{Answer, Failure};
 
@@ -25,9 +25,11 @@ impl Mappings {
 impl Table {
     /// 開いたもの `description` を対応づけに持たせ、その番号を返す。持たせてあれば、前の番号。
     pub(crate) fn map(&mut self, description: u64) -> Answer<u32> {
-        if let Some((&number, _)) = self.mappings.held.iter().find(|(_, held)| **held == description) {
-            self.mappings.fresh = true;
-            return Ok(number);
+        for (&number, &held) in &self.mappings.held {
+            if held == description {
+                self.mappings.fresh = true;
+                return Ok(number);
+            }
         }
         let held = self.descriptions.get_mut(&description).ok_or(Failure::Broken("対応づけるものが無い"))?;
         held.holders = held.holders.checked_add(1).ok_or(Failure::Broken("対応づけの数が多すぎる"))?;
@@ -56,7 +58,13 @@ impl Table {
 
     /// 対応づけの持つ、開いたものの数。
     pub(super) fn mappings_of(&self, description: u64) -> usize {
-        self.mappings.held.values().filter(|held| **held == description).count()
+        let mut count = 0_usize;
+        for &held in self.mappings.held.values() {
+            if held == description {
+                count = count.saturating_add(1);
+            }
+        }
+        count
     }
 
     /// 新しく持たせた対応づけがあるか。
@@ -67,7 +75,12 @@ impl Table {
     /// `live` に無い番号の対応づけを手放し、開いたものの無くなったものを返す。
     pub(crate) fn unmap_except(&mut self, live: &BTreeSet<u32>) -> Answer<Vec<(u64, Target, Access)>> {
         self.mappings.fresh = false;
-        let dead: Vec<(u32, u64)> = self.mappings.held.iter().filter(|(number, _)| !live.contains(number)).map(|(&number, &description)| (number, description)).collect();
+        let mut dead = Vec::new();
+        for (&number, &description) in &self.mappings.held {
+            if !live.contains(&number) {
+                dead.push((number, description));
+            }
+        }
         let mut ended = Vec::new();
         for (number, description) in dead {
             self.mappings.held.remove(&number);

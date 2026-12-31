@@ -42,7 +42,7 @@ impl<M: Machine> Processes<M> {
             unmapped |= layout.take_unmapped();
         }
         if unmapped || disk.files.has_fresh_mappings() {
-            let live: std::collections::BTreeSet<u32> = self.layouts.values().flat_map(Layout::mapped_files).collect();
+            let live: sake_ordered::BTreeSet<u32> = self.layouts.values().flat_map(Layout::mapped_files).collect();
             disk.files.unmap_except(&live).map_err(broken)?;
             self.notify.settle(&mut disk.files);
         }
