@@ -123,7 +123,7 @@ impl Gdi {
             Fonted::Machine(found, _) => return machine_kerns(&found, glyphs).ok_or_else(unmeasured),
             Fonted::Memory(face, _) => {
                 let tables = match font.bound {
-                    Bound::Memory(id) => self.registration(id).and_then(|registered| kerning_at(&registered.bytes, 0)),
+                    Bound::Memory(id) => self.registry.get(id).and_then(|registered| kerning_at(&registered.bytes, 0)),
                     Bound::System(_) | Bound::Nothing | Bound::Raster => None,
                 };
                 (tables.ok_or_else(unmeasured)?, Em { pixels: u32::from(face.upm), units: face.upm }, false)

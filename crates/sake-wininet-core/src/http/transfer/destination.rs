@@ -1,5 +1,6 @@
 //! 要求の相手の名前と口と、TLS で包むか。
 
+use sake_net_core::inet::outbound::Checks;
 use sake_save::Save;
 
 /// 要求の相手。同じ名前と口と包み方の接続は使い回す。
@@ -11,6 +12,8 @@ pub struct Destination {
     pub port: u16,
     /// TLS で包む (INTERNET_FLAG_SECURE)。
     pub secure: bool,
+    /// TLS の相手に確かめない検査。検査の違う要求は接続を分ける。
+    pub ignored: Checks,
 }
 
 impl Destination {

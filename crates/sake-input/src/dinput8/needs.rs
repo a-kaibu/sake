@@ -11,8 +11,8 @@ use sake_user32::input::feeds::Watch;
 use sake_num::{Absent, OrAbsent};
 
 use super::Dinput8;
-use super::device::Front;
-use super::object::{Edition, Gear};
+use sake_dinput_core::device::Front;
+use sake_dinput_core::object::{Edition, Gear};
 
 /// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
 ///

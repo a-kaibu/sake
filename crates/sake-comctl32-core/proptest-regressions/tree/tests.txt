@@ -4,4 +4,4 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc 361c78efc7a4ad2d2c93c11ab788267951869d4464c1827e923d24a8332583ad # shrinks to at = 7, value = 64
+cc 22de6a9f61527cb1092218e849b7e559e03cf90cfde589acb1ea117e7366bf0a # shrinks to open = [], item = 4, start = 0, height = 1

@@ -8,7 +8,7 @@ use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use super::super::Dinput8;
-use super::super::device::{Before, DI_OK, DIERR_ACQUIRED, E_HANDLE, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
+use sake_dinput_core::device::{Before, DI_OK, DIERR_ACQUIRED, E_HANDLE, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
 use super::super::needs;
 use super::*;
 

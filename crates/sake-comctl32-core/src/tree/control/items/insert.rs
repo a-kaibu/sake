@@ -63,6 +63,7 @@ pub(super) fn read_insert(mut state: View<'_>, message: Message) -> Stepped {
 /// 名前の幅 `width` が分かった項目を足す。
 pub(in super::super) fn insert(state: View<'_>, message: Message, pending: Pending, width: u32) -> Stepped {
     let control = held(state.trees, message.hwnd)?;
+    control.stale = true;
     let Pending { parent, after, mut content } = pending;
     let spot = match after {
         FIRST => Spot::First,

@@ -455,13 +455,4 @@ fn measured_stem(stem: &str) -> bool {
     false
 }
 
-/// ハンドルの、読み込んだ表の DLL としてのパス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TablePath<'a> {
-    /// Windows が覚えているパス。
-    Known(&'a str),
-    /// import に書かれた DLL で、パスを測っていない。
-    Unmeasured,
-    /// 読み込んだ表の DLL のハンドルでない。
-    NotTable,
-}
+pub use sake_kernel32_core::process::info::TablePath;
