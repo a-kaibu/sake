@@ -14,10 +14,12 @@ static const char SOURCE[] =
     "Texture2D<float4> t : register(t0); SamplerState s : register(s0);\n"
     "float2 at(float4 p) { return float2((p.x - 0.5) / 32.0 + 1.0 / 64.0, (p.y - 0.5) / 16.0 + 0.3); }\n"
     "float4 take_(float4 p : SV_Position) : SV_Target { return t.Sample(s, at(p)); }\n"
+    "float4 bent_(float4 p : SV_Position) : SV_Target { return t.Sample(s, at(p)) * (1.0 + p.x * 1e-12); }\n"
+    "float4 swizzled_(float4 p : SV_Position) : SV_Target { return t.Sample(s, at(p)).bgra; }\n"
     "float4 level_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, at(p), 0); }\n";
 
 static COMPILE compile;
-static TARGET into;
+static TARGET into, wide, blue;
 
 static void *build(const char *entry, DWORD *size) {
     void *code = NULL, *errors = NULL;
@@ -33,22 +35,24 @@ static void *sampler_of(DWORD filter, DWORD address) {
     return made;
 }
 
-static void looked(const char *name, void *shader_, void *srv, void *sampler) {
+static void looked_into(const char *name, TARGET *target_, void *shader_, void *srv, void *sampler) {
     float view[6] = {0, 0, 16, 4, 0, 1};
-    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &into.view, NULL);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &target_->view, NULL);
     CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &sampler);
     use(shader_);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
-    show(name, &into, 1);
+    show(name, target_, 1);
 }
+
+static void looked(const char *name, void *shader_, void *srv, void *sampler) { looked_into(name, &into, shader_, srv, sampler); }
 
 void entry(void) {
     static DWORD texels[32];
     TEXTURE2 desc = {4, 4, 3, 1, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL data[3];
-    void *mipped, *single, *all = NULL, *one = NULL, *take_, *level_, *code, *samplers[4];
+    void *bent_, *swizzled_, *mipped, *single, *all = NULL, *one = NULL, *take_, *level_, *code, *samplers[4];
     DWORD size, x, mip, at = 0, round;
     static const DWORD FILTERS[] = {0x15, 0x15, 0x14, 0x14};
     static const DWORD ADDRESS[] = {1, 3, 1, 3};
@@ -81,9 +85,15 @@ void entry(void) {
     must("srv1", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, single, NULL, &one));
     code = build("take_", &size);
     must("take", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &take_));
+    code = build("bent_", &size);
+    must("bent", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &bent_));
+    code = build("swizzled_", &size);
+    must("swizzled", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &swizzled_));
     code = build("level_", &size);
     must("level", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &level_));
     into = target(16, 4, 28);
+    wide = target(16, 4, 2);
+    blue = target(16, 4, 87);
     for (round = 0; round < 4; round++) {
         samplers[round] = sampler_of(FILTERS[round], ADDRESS[round]);
         put(NAMES[round]);
@@ -92,6 +102,12 @@ void entry(void) {
         looked("level_mips", level_, all, samplers[round]);
         looked("take_one", take_, one, samplers[round]);
         looked("level_one", level_, one, samplers[round]);
+        looked("bent_one", bent_, one, samplers[round]);
+        looked("swizzled_one", swizzled_, one, samplers[round]);
+        looked_into("blue_one", &blue, take_, one, samplers[round]);
+        if (round == 2) {
+            looked_into("wide_one", &wide, take_, one, samplers[round]);
+        }
     }
     put("d3d11filterfine: end\r\n");
     ExitProcess(42);
