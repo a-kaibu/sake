@@ -19,9 +19,10 @@ IMPORT BOOL WINAPI SetWindowPlacement(HWND hwnd, const PLACEMENT *placement);
 
 static HWND win;
 
-/* 他のプロセスが置き場の変わったウィンドウにアイコンを問う (WM_GETICON) のは書かない。 */
+/* 他のプロセスが置き場の変わったウィンドウにアイコンを問う (WM_GETICON) のと、前面を取れるかで引数の変わる WM_NCACTIVATE は
+ * 書かない。 */
 static LRESULT CALLBACK placed_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (msg == WM_GETICON) {
+    if (msg == WM_GETICON || msg == WM_NCACTIVATE) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     return naming_proc(hwnd, msg, wparam, lparam);

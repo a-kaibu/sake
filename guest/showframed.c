@@ -79,6 +79,16 @@ IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 #define BLACK_BRUSH 4
 
 static int depth;
+/* 前面を取れるかは前に動いたプロセスで変わる。1 で作ると、それで変わるメッセージ (WM_NCACTIVATE、メニューの行を描く 3 つ、
+ * IME の知らせ) と、壊すときのメッセージを書かない。 */
+#ifndef ANY_FOREGROUND
+#define ANY_FOREGROUND 0
+#endif
+static int destroying;
+
+static int with_foreground(UINT msg) {
+    return destroying || msg == 0x0086u || (msg >= 0x0091u && msg <= 0x0093u) || msg == 0x0282u;
+}
 static HICON class_icon;
 static int in_create;
 static HMENU created;
@@ -130,7 +140,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         SetMenu(hwnd, created);
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
-    if (in_create || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
+    if (in_create || (ANY_FOREGROUND && with_foreground(msg)) || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -314,6 +324,7 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     put("destroy.call\r\n");
+    destroying = 1;
     SetLastError(MARK);
     done = DestroyWindow(window);
     put_value("destroy", (DWORD)done);
