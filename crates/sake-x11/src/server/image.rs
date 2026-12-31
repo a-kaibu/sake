@@ -29,6 +29,38 @@ fn offset(area: Rect<i32>, at: Point<i32>) -> Option<usize> {
     Some(y.saturating_mul(width).saturating_add(x))
 }
 
+/// 深さ 24 の画素を一つ 4 バイトで並べたもの。
+fn words(picture: &Picture, area: Rect<i32>, planes: u32) -> Vec<u8> {
+    let mut data = Vec::new();
+    for y in area.top..area.bottom {
+        for x in area.left..area.right {
+            data.extend_from_slice(&(picture.read(Point { x, y }) & planes).to_le_bytes());
+        }
+    }
+    data
+}
+
+/// 深さ 1 の画素を一つ 1 ビットで、一行を 32 ビットの倍数にして並べたもの。XYPixmap (1) は、面を選ばなければ何も並べない。
+fn packed(picture: &Picture, area: Rect<i32>, format: u8, planes: u32) -> Vec<u8> {
+    let mut data = Vec::new();
+    if format == 1 && planes & 1 == 0 {
+        return data;
+    }
+    let width = usize::clamped(area.right.saturating_sub(area.left));
+    for y in area.top..area.bottom {
+        let mut line = vec![0_u8; width.div_ceil(32).saturating_mul(4)];
+        for (index, x) in (area.left..area.right).enumerate() {
+            if picture.read(Point { x, y }) & planes & 1 != 0 {
+                if let Some(byte) = line.get_mut(index / 8) {
+                    *byte |= 1_u8 << (index % 8);
+                }
+            }
+        }
+        data.extend_from_slice(&line);
+    }
+    data
+}
+
 impl Server {
     fn picture(&mut self, id: PixmapId) -> Result<&mut Picture, Fail> {
         self.resources.pixmap_mut(id).map(|pixmap| &mut pixmap.picture).ok_or(Fail::Error(Code::Drawable, id.0))
@@ -85,9 +117,23 @@ impl Server {
         let area = placed(at, Size { width: i32::from(width), height: i32::from(height) });
         let drawn = clipped(&context, area);
         let picture = self.picture(id)?;
-        if format == 2 && depth == 24 {
+        let paint = context.paint;
+        // 深さ 1 の並びと Bitmap は、一行の下位のビットから一画素ずつ (接続の返事で知らせた順)。
+        let bit = |point: Point<i32>| {
+            let inside = offset(area, point).and_then(|index| {
+                let x = index.checked_rem(usize::from(width))?.checked_add(usize::from(left_pad))?;
+                let y = index.checked_div(usize::from(width))?;
+                data.get(y.checked_mul(row)?.checked_add(x / 8)?).map(|byte| u32::from(*byte) >> (x % 8) & 1)
+            });
+            inside.absent(Absent::PastEnd, 0)
+        };
+        if format == 0 {
+            picture.draw(&drawn, paint, |point| if bit(point) == 0 { paint.background } else { paint.foreground })
+        } else if depth == 1 {
+            picture.draw(&drawn, paint, bit)
+        } else if format == 2 {
             // 画素は接続の返事で知らせた並び (下位のバイトが先)。
-            picture.draw(&drawn, context.paint, |point| {
+            picture.draw(&drawn, paint, |point| {
                 // 長さは確かめたので、描く点の画素は必ずある。
                 let start = offset(area, point).and_then(|index| index.checked_mul(4));
                 start.and_then(|start| data.get(start..)).and_then(<[u8]>::first_chunk::<4>).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
@@ -109,7 +155,10 @@ impl Server {
             return Err(Fail::Error(Code::Value, u32::from(format)));
         }
         let (target, depth) = self.paintable(drawable)?;
-        let (Drawable::Pixmap, 24, 2) = (target, depth, format) else { return Err(Fail::Unsupported(Unsupported::Argument(73))) };
+        // ウィンドウの画素は持たず、深さ 24 の面ごとの並び (XYPixmap) は作れない。
+        if !matches!(target, Drawable::Pixmap) || (depth != 1 && format != 2) {
+            return Err(Fail::Unsupported(Unsupported::Argument(73)));
+        }
         let picture = &*self.picture(PixmapId(drawable))?;
         let area = placed(at, size);
         let inside = picture.bounds();
@@ -119,12 +168,7 @@ impl Server {
         if !picture.knows(&Region::new(area)) {
             return Err(Fail::Unsupported(Unsupported::Argument(73)));
         }
-        let mut data = Vec::new();
-        for y in area.top..area.bottom {
-            for x in area.left..area.right {
-                data.extend_from_slice(&(picture.read(Point { x, y }) & planes).to_le_bytes());
-            }
-        }
+        let data = if depth == 1 { packed(picture, area, format, planes) } else { words(picture, area, planes) };
         // 二つ目の欄は見た目で、pixmap は None (0)。
         self.reply(client, depth, |out| out.u32(0).zeros(20).raw(&data));
         Ok(())
