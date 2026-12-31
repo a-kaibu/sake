@@ -57,6 +57,9 @@ IMPORT HANDLE WINAPI CreateFontW(int height, int width, int escapement, int orie
 #define WS_CHILD 0x40000000u
 #define WS_POPUP 0x80000000u
 #define GWL_STYLE (-16)
+IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
+IMPORT void WINAPI SetLastError(DWORD error);
+IMPORT DWORD WINAPI GetLastError(void);
 #define GWL_EXSTYLE (-20)
 #define WM_SETFONT 0x0030u
 #define TCM_GETITEMCOUNT 0x1304u
@@ -265,6 +268,31 @@ static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style,
     adjusted(tab);
 }
 
+/* 隠れた親の中のタブに、後からクラスの様式 TCS_BUTTONS (0x100) を足す。 */
+static void restyled(HWND parent, HANDLE instance, HANDLE font) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static WCHAR NAMES[2][12] = {{'A', 'b', 0}, {'a', ' ', 'l', 'o', 'n', 'g', 'e', 'r', ' ', 'x', 0}};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 200, 100, parent, NULL, instance, NULL);
+    LONG old;
+    int i;
+    put("restyled\r\n");
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    SetLastError(0x4d2);
+    old = SetWindowLongW(tab, GWL_STYLE, GetWindowLongW(tab, GWL_STYLE) | 0x100);
+    line("error", GetLastError());
+    line("old", (DWORD)old);
+    line("style", (DWORD)GetWindowLongW(tab, GWL_STYLE));
+    for (i = 0; i < 2; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT;
+        item.text = NAMES[i];
+        line("insert", (DWORD)SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item));
+    }
+    line("rows", (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
+    rects("buttons", tab, 2);
+}
+
 void entry(void) {
     static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
@@ -329,6 +357,7 @@ void entry(void) {
             narrowest(parent, wc.instance, SEGOE, -size);
         }
     }
+    restyled(parent, wc.instance, font);
     vacant("vacant", parent, wc.instance, TAB_STYLE, font);
     vacant("vacant plain", parent, wc.instance, 0x40000000u, font);
     put("tabown: end\r\n");
