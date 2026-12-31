@@ -1,5 +1,6 @@
 //! ページを有効にする: PSN_SETACTIVE、表示、初期フォーカスと既定のボタン。
 
+use sake_winapi::error::WinError;
 use sake_save::Save;
 use sake_winapi::step::Step;
 
@@ -71,7 +72,7 @@ fn settled(after: After) -> Next {
 pub(super) fn resumed(_: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
     match (stage, reply) {
         // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
-        (Stage::Clearing { frame }, Told::Done) => Ok(Step::Ask(Request::ClearError, Stage::Cleared { frame }.into())),
+        (Stage::Clearing { frame }, Told::Done) => Ok(Step::Ask(Request::SetError(WinError::SUCCESS), Stage::Cleared { frame }.into())),
         (Stage::Cleared { frame }, Told::Done) => allocate(Vec::new(), bytes_of(&[frame.hwnd, 0, PSN_SETACTIVE, 0]), Stage::Headed { frame }),
         (Stage::Clearing { .. } | Stage::Cleared { .. }, Told::Value(_)) => Err(mismatched()),
         (stage, reply) => answered(stage, value(reply)?),

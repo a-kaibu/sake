@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use sake_files::Mapped;
 use sake_linux_core::maps::{Backing, Line, Rights};
-use sake_process::areas::{Area, Kind};
+use sake_process::areas::{Attachment, Area, Kind, SharedObject};
 
 use super::Layout;
 use crate::calls::stat::{DEVICE, inode_of};
@@ -73,12 +73,32 @@ impl Layout {
 
     /// ファイルの無い範囲 `range` (`area` の中) の一行。
     fn anonymous(&self, area: &Area, range: Range<u64>, rights: Rights) -> Vec<u8> {
-        let (device, inode, name): (u32, u64, &[u8]) = match area.kind {
-            Kind::Stack => (0, 0, b"[stack]"),
-            Kind::Shared(shared) => (SHARED_DEVICE, u64::from(shared.number).saturating_add(1), b"/dev/zero (deleted)"),
-            Kind::Private | Kind::Unreserved if range.start < self.break_now && range.end > self.break_start => (0, 0, b"[heap]"),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => (0, 0, b""),
-        };
-        Line { range, rights, offset: 0, device, inode, name }.text()
+        let heap = range.start < self.break_now && range.end > self.break_start;
+        match area.kind {
+            Kind::Stack => unbacked(range, rights, b"[stack]"),
+            Kind::Shared(shared) => shared_line(shared, range, rights),
+            Kind::Private | Kind::Unreserved if heap => unbacked(range, rights, b"[heap]"),
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => unbacked(range, rights, b""),
+        }
     }
+}
+
+/// ファイルも inode も無い範囲の一行。
+fn unbacked(range: Range<u64>, rights: Rights, name: &[u8]) -> Vec<u8> {
+    Line { range, rights, offset: 0, device: 0, inode: 0, name }.text()
+}
+
+/// 分け合う無名の所の一行。
+fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u8> {
+    match shared {
+        SharedObject::Anonymous { number, .. } => Line { range, rights, offset: 0, device: SHARED_DEVICE, inode: u64::from(number).saturating_add(1), name: b"/dev/zero (deleted)" }.text(),
+        SharedObject::Segment(attached) => segment_line(attached, range, rights),
+    }
+}
+
+/// System V の共有メモリを置いた範囲の一行。名前は組の鍵、inode は組の番号。
+fn segment_line(Attachment { segment, key, base, .. }: Attachment, range: Range<u64>, rights: Rights) -> Vec<u8> {
+    let name = format!("/SYSV{key:08x} (deleted)").into_bytes();
+    let offset = range.start.wrapping_sub(base);
+    Line { range, rights, offset, device: SHARED_DEVICE, inode: segment.into(), name: &name }.text()
 }

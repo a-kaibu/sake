@@ -50,7 +50,7 @@ fn block(op: Packed, twice: bool) -> Block {
 /// 結果が NaN のとき、そのビットを Wasm の実行器が決める計算なら、結果の欄の大きさ。
 fn computes(op: Packed) -> Option<Size> {
     match op {
-        Packed::Bin(VectorBin::Float(FloatBin::Add | FloatBin::Sub | FloatBin::Mul | FloatBin::Div, size), _) | Packed::Un(VectorUn::Float(FloatUn::Sqrt | FloatUn::Round(_), size), _) => Some(size),
+        Packed::Bin(VectorBin::Float(FloatBin::Add | FloatBin::Sub | FloatBin::Mul | FloatBin::Div, size), _) | Packed::Un(VectorUn::Float(FloatUn::Sqrt | FloatUn::Round(_), size), _) | Packed::Fused(size, _) => Some(size),
         Packed::Un(VectorUn::Change(Change::Promote), _) => Some(Size::Double),
         Packed::Un(VectorUn::Change(Change::Demote), _) => Some(Size::Single),
         Packed::Const(_)
@@ -88,7 +88,7 @@ fn every_vector_operation_runs_the_same_in_wasm() {
     let mut case = case::<X64>(0);
     let (x, y) = (entry(Input::Reg(Reg::Rax)), entry(Input::Reg(Reg::Rcx)));
     let ops = Packed::every([0, 1, 2].map(xmm), [x, y], core::array::from_fn(|_| rng.byte()), [rng.next(), rng.next()]);
-    assert_eq!(ops.len(), 86 + 50 + 4 * 5 + 2 * 8 + 6);
+    assert_eq!(ops.len(), 86 + 50 + 4 * 5 + 2 * 8 + 2 + 6);
     for op in ops {
         for twice in [false, true] {
             let block = block(op, twice);

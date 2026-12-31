@@ -125,6 +125,20 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         file
     }
 
+    /// この V8 の積和は一度丸めと確かめられ、不正確の印が立った後の積和は実行器の命令にする形で翻訳する。
+    #[test]
+    fn node_multiply_adds_are_probed() {
+        // mov x1, #200; fmov d2, #1.0; fmov d3, #3.0; 0: fdiv d4, d2, d3; fmadd d0, d4, d4, d0; subs x1, x1, #1; b.ne 0; exit(0)
+        let code = [0xD280_1901, 0x1E6E_1002, 0x1E61_1003, 0x1E63_1844, 0x1F44_0080, 0xF100_0421, 0x54FF_FFA1, 0xD280_0000, 0xD280_0BA8, 0xD400_0001];
+        let dir = empty("linux-fused");
+        std::fs::write(dir.join("fused"), arm64_program(&code)).unwrap();
+        let metrics = dir.join("fused.json");
+        let output = Command::new("node").arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join("fused")).arg(&dir).arg("--linux").env("SAKE_METRICS", &metrics).output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+        let metrics = std::fs::read_to_string(metrics).unwrap();
+        assert!(number(&metrics, "fused") > 0, "{metrics}");
+    }
+
     /// getrandom の乱数は、実行ごとに違う。
     #[test]
     fn random_bytes_on_node_differ() {

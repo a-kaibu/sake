@@ -1,0 +1,27 @@
+x64oautstr: start
+re.text=1!0 10 replaced
+re.self=1!0 c placed
+re.null=1!0 null
+re.empty=1!0 12 from null
+resize.grow=1!0 20
+resize.shrink=1!0 6
+resize.blank=1!0 a
+cat.both=0!0 16 applebanana
+cat.left=0!0 a apple
+cat.none=0!0 0 
+bool.true=0!0 8 True
+bool.false=0!0 a False
+bool.nowhere=80070057 kept
+bstr.less=0!0
+bstr.same=1
+bstr.null=2
+var.int=0
+var.empty.null=3
+var.text=0
+var.double=2
+var.byref=80020008
+var.byref.text=80020008
+parse.int=0!0 4 0 4 0 1 2 3 4
+parse.decimal=0!0 3 10110 5 ffffffff 1 2 5 55
+parse.bad=80020005!0 0 0 0 0 55 55 55 55
+x64oautstr: end

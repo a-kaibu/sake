@@ -9,7 +9,7 @@ use sake_cpu::ieee::Size;
 use crate::ir::V128;
 use crate::ir::vector::{Change, FloatBin, Order, Packed, VectorBin, VectorUn, lane_of};
 
-use super::Extent;
+use super::{Extent, Rounding};
 use super::lossless::Lossless;
 
 /// 積和の部品。
@@ -85,6 +85,29 @@ pub(crate) trait Fused: Lossless {
         self.require_result(Size::Single, extent, value, exact)
     }
 
+    /// 実行器の積和で求める。不正確の印は立っているので、確かめるのは他の印を変えないことだけ。
+    ///
+    /// # 契約
+    /// - 前: 丸めの仮定が [`Rounding::Fused`] @caller
+    /// - 後: `extent` の欄が `a × b + c` の値。NaN・無限大・最小の正規化数以下の答えと、正確と言えない 0 の答えなら抜ける作用を足す @test(native_fused_sums_match_the_reference)
+    #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, [V128; 2]) -> V128)]
+    fn fused_native(&mut self, size: Size, extent: Extent, c: V128, [a, b]: [V128; 2]) -> V128 {
+        let value = self.vector(Packed::Fused(size, [a, b, c]));
+        // 0 の答えが下に溢れたものでないのは、足される値が十分大きい (打ち消すのは正確な和だけ) か、足される値と積の片方が 0 のとき。
+        let large = match size {
+            Size::Single => 0x2D80_0000,
+            Size::Double => 0x20B0_0000_0000_0000,
+        };
+        let large = self.finite_above(size, c, large);
+        let (no_addend, no_a, no_b) = (self.zeros(size, c), self.zeros(size, a), self.zeros(size, b));
+        let no_product = self.lanewise(VectorBin::Or, no_a, no_b);
+        let nothing = self.lanewise(VectorBin::And, no_addend, no_product);
+        let sure = self.lanewise(VectorBin::Or, large, nothing);
+        let zero = self.zeros(size, value);
+        let exact = self.lanewise(VectorBin::And, zero, sure);
+        self.require_result(size, extent, value, exact)
+    }
+
     /// 一度だけ丸める積和。丸めが既定で、不正確の印は仮定 ([`super::Rounding`]) のとおりとする。
     ///
     /// # 契約
@@ -92,6 +115,9 @@ pub(crate) trait Fused: Lossless {
     /// - 後: `extent` の欄が `a × b + c` の値 (他の欄は意味の無い値)。印を変えうるなら抜ける作用を足す @test(arm64_blocks_and_their_rewrites_match_the_reference) @test(exact_arm64_floats_match_the_reference_at_the_edges)
     #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, [V128; 2]) -> V128)]
     fn fused(&mut self, size: Size, extent: Extent, c: V128, [a, b]: [V128; 2]) -> V128 {
+        if self.settled().rounding == Rounding::Fused {
+            return self.fused_native(size, extent, c, [a, b]);
+        }
         match size {
             Size::Single => self.fused_single(extent, [c, a, b]),
             Size::Double => self.fused_double(extent, c, [a, b]),
