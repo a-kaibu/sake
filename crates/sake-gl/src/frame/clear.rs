@@ -165,6 +165,8 @@ struct Clearing {
     dithered: bool,
     /// 足す値 (ディザを掛けないとき)。24 ビットの面だけは切り捨てる。
     half: f32,
+    /// ドライバーのある機械の 8 ビットの面か。成分は単精度の積の最も近い整数にする。
+    exact: bool,
 }
 
 impl Clearing {
@@ -175,7 +177,8 @@ impl Clearing {
     fn new(groups: &Groups, format: Format, channels: Channels) -> Clearing {
         let bits = channels.bits();
         let dithered = groups.enables.has(Cap::Dither) && bits.iter().any(|bits| *bits < 8);
-        Clearing { color: groups.color.clear, bits, dithered, half: if format.color == Color::Bits24 { 0.0 } else { 0.5 } }
+        let exact = groups.exact && bits == [8; 3];
+        Clearing { color: groups.color.clear, bits, dithered, half: if format.color == Color::Bits24 { 0.0 } else { 0.5 }, exact }
     }
 
     /// ディザの表の列 `column` (無ければ半分を足す)、面の上から `down` 番目の行の画素の赤・緑・青。
@@ -185,7 +188,10 @@ impl Clearing {
     fn colors(&self, column: Option<u32>, down: u32) -> [u8; 3] {
         let ([red, green, blue, _], [red_bits, green_bits, blue_bits]) = (self.color, self.bits);
         let add = if self.dithered { column.map(|x| dither(x, down)).absent(Absent::Omitted, 0.5) } else { self.half };
-        let one = |value: f32, bits: u8| byte(value * f32::from(largest(bits)) + add);
+        let one = |value: f32, bits: u8| {
+            let scaled = value * f32::from(largest(bits));
+            byte(if self.exact { scaled.round_ties_even() } else { scaled + add })
+        };
         [one(red, red_bits), one(green, green_bits), one(blue, blue_bits)]
     }
 
@@ -203,7 +209,7 @@ impl Clearing {
     /// - 後: 255 倍して切り捨てた値。どの形式でもディザを受けない @test(clears_respect_the_masks) @test(dithered_clears_vary_by_pixel)
     fn alpha(&self) -> u8 {
         let [_, _, _, alpha] = self.color;
-        byte(alpha * 255.0)
+        byte(if self.exact { (alpha * 255.0).round_ties_even() } else { alpha * 255.0 })
     }
 }
 

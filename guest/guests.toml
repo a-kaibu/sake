@@ -7299,6 +7299,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childscroll"
+about = "見える印のある題名の欄つきの子の SetScrollRange と SetScrollPos のゲスト (`guest/childscroll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -14636,6 +14642,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipitp"
+about = "比例の書体の灰色と三色の斜体の字 (行に割り付ける書式)"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "dlgindirect"
 about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
 golden = true
@@ -15092,6 +15105,13 @@ golden = true
 name = "editline"
 about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
 golden = true
+
+[[guest]]
+name = "menuex"
+about = "TrackPopupMenuEx の避ける長方形と戻り値のゲスト (`guest/menuex.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
 
 [[guest]]
 name = "menupopup"
@@ -16383,6 +16403,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2round"
+about = "固定機能の色と線形フィルターの丸めのゲスト (`guest/gl2round.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -17012,3 +17038,8 @@ name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d11sheets"
+about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true
