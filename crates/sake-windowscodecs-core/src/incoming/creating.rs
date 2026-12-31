@@ -3,11 +3,8 @@
 //! 呼び出しを待つ間の状態は [`Next`] に持つので、どこで保存しても続きから動く。
 
 use sake_core::end::Broken;
-use sake_image::File;
-use sake_save::Save;
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::{Argument, Invoke, Returned};
-use sake_winapi::step::{Answer as Done, Ask as Asks, Halt, Step};
+use sake_winapi::invoke::{Argument, Returned};
+use sake_winapi::step::{Answer as Done, Halt, Step};
 
 use super::markers::Markers;
 use super::metadata::{Reading, Taken};
@@ -25,8 +22,11 @@ use crate::refusal::Refusal;
 mod heads;
 #[cfg(test)]
 mod tests;
+mod types;
 
-use heads::Head;
+pub use types::{Extra, Found, Making, Next, Request, State, Supplied, Wanted};
+use types::{Waiting, Walking};
+
 
 /// IStream の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
@@ -44,161 +44,6 @@ const STAT: u32 = 12;
 const STATSTG: usize = 72;
 /// STATFLAG_NONAME。
 const NO_NAME: u32 = 1;
-
-/// 作り始める呼び出し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Request {
-    /// 流れ。
-    pub stream: u32,
-    /// 出力先。
-    pub out: Va,
-    /// WICDecodeMetadataCacheOnLoad か。
-    pub on_load: bool,
-}
-
-/// 呼んだ方法の答えの受け取り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Waiting {
-    /// HRESULT だけ。
-    Plain,
-    /// Seek の書いた位置。
-    Here,
-    /// Stat の書いた STATSTG。
-    Stat,
-    /// Read の書いたブロックと読んだ数。
-    Read {
-        /// ヒープのブロック。
-        block: u32,
-        /// 頼んだ大きさ。
-        len: u32,
-    },
-}
-
-/// デコーダーを作る途中。
-#[derive(Clone, Debug, Save)]
-pub struct Making {
-    /// 呼び順の状態。
-    opening: Opening,
-    /// 流れ。
-    stream: u32,
-    /// 出力先。
-    out: Va,
-    /// 待っている答えの形。
-    waiting: Waiting,
-    /// WICDecodeMetadataCacheOnLoad か。
-    on_load: bool,
-    /// 見出しを読んだ後、塊をたどっているところ。
-    walking: Option<Walking>,
-    /// JPEG の見出しを読んだ後、塊の読み手が項目を読んでいるところ。
-    marking: Option<Markers>,
-}
-
-/// 見出しを読み終えて、塊をたどる途中。
-#[derive(Clone, Debug, Save)]
-struct Walking {
-    /// 呼び順の状態。
-    walk: Walk,
-    /// 読んだ見出しの終わりの所。
-    head: Head,
-    /// たどり終えて、メタデータを読んでいるところ。
-    reading: Option<Reading>,
-}
-
-/// 作るデコーダーの、画素を読む道具。
-#[derive(Debug)]
-pub enum Extra {
-    /// PNG の画素の塊。
-    Png(Box<Idat>),
-    /// BMP。
-    Bitmap,
-    /// JPEG の読み具合。
-    Jpeg(Box<Stream>),
-    /// GIF の読み具合。
-    Gif(Box<Animation>),
-}
-
-/// 読み終えた見出しから作るデコーダー。
-#[derive(Debug)]
-pub struct Found {
-    /// 流れ。
-    pub stream: u32,
-    /// 出力先。
-    pub out: Va,
-    /// 呼ばれたときの流れの位置。
-    pub base: u64,
-    /// 読んだ中身。
-    pub data: Vec<u8>,
-    /// 読んだファイル。
-    pub file: File,
-    /// 画素を読む道具。
-    pub extra: Extra,
-}
-
-/// 殻への頼み。
-#[derive(Debug)]
-pub enum Wanted {
-    /// 流れの方法を呼ぶ。
-    Call(Invoke),
-    /// 中身を 0 にしたブロックを取る。
-    Alloc(u32),
-    /// 読みの置き場の先頭 `count` バイトを読んで、置き場を返す。
-    Take {
-        /// 置き場。
-        block: u32,
-        /// 読む数。
-        count: u32,
-    },
-    /// デコーダーを探した跡を残す。
-    Searched,
-    /// デコーダーを作って出力先に書く。
-    Hand(Box<Found>),
-}
-
-/// [`Wanted`] の済み方。
-#[derive(Debug, PartialEq, Eq)]
-pub enum Supplied {
-    /// 呼んだ方法の戻り。
-    Returned(Returned),
-    /// 取ったブロック (取れなければ `None`)。
-    Block(Option<u32>),
-    /// 読んだバイト。
-    Taken(Vec<u8>),
-    /// 済んだ。
-    Done,
-}
-
-impl From<Invoke> for Wanted {
-    fn from(invoke: Invoke) -> Self {
-        Self::Call(invoke)
-    }
-}
-
-impl Asks for Wanted {
-    type Reply = Supplied;
-}
-
-/// 頼みが済んだ後の続き。
-#[derive(Clone, Debug, Save)]
-pub enum Next {
-    /// 読みの置き場を取った。
-    Allocated(Box<Making>, u32),
-    /// 流れの方法を呼んだ。
-    Called(Box<Making>),
-    /// 読みの置き場を読んだ。
-    Taken(Box<Making>, u32),
-    /// デコーダーを探した跡を残した。
-    Refused(u32),
-    /// デコーダーを作った。
-    Handed,
-}
-
-/// ここで使うもの。
-pub struct State<'a> {
-    /// 次の名乗りの大きさ。
-    pub sniffing: &'a mut Sniffing,
-    /// ゲストのメモリ。
-    pub guest: Guest<'a>,
-}
 
 /// 進む先。
 type Stepped = Result<Step<Wanted, Next>, Stop>;
