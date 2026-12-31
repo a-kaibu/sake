@@ -105,7 +105,7 @@ pub enum AfterInit {
 pub fn after_init(session: &mut impl Session, hwnd: Hwnd, result: u32) -> Result<AfterInit, User32Case> {
     let destroyed = User32Case::DialogDestroyedWhileCreating;
     let mode = session.modal(hwnd).ok_or(destroyed)?.mode;
-    if result != 0 && mode == Mode::Modal {
+    if result != 0 && mode != Mode::Modeless {
         let focus = first_tab_stop(session.windows(), hwnd);
         session.modal_mut(hwnd).ok_or(destroyed)?.focus = focus;
     }
@@ -115,7 +115,7 @@ pub fn after_init(session: &mut impl Session, hwnd: Hwnd, result: u32) -> Result
     let ended = session.modal(hwnd).ok_or(destroyed)?.ended.is_some();
     Ok(match (mode, ended) {
         (Mode::Modeless, ended) => AfterInit::Modeless { asked: result != 0 && !ended },
-        (Mode::Modal, false) => AfterInit::Show,
-        (Mode::Modal, true) => AfterInit::Ended,
+        (Mode::Modal | Mode::Sheet, false) => AfterInit::Show,
+        (Mode::Modal | Mode::Sheet, true) => AfterInit::Ended,
     })
 }

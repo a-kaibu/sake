@@ -158,6 +158,8 @@ proptest! {
         world.calls.clear();
         let message = if cancel { 5 } else { 3 };
         prop_assert_eq!(world.send(0x0471, message, 0).unwrap(), 0);
+        // 覚えは WM_DESTROY で捨てる。
+        prop_assert_eq!(world.send(0x0002, 0, 0).unwrap(), 0);
         prop_assert!(world.sheets.is_empty());
         prop_assert_eq!(world.blocks.len(), 0);
         prop_assert_eq!(world.calls.last(), Some(&Export::FinishDialog));

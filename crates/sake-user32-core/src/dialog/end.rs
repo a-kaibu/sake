@@ -82,6 +82,42 @@ struct Returning {
     trailing: Vec<(Hwnd, Hwnd)>,
 }
 
+/// 持ち主を止めて開いた活性のダイアログ `dialog` が持ち主 `owner` へ活性を返すときの値。
+fn returning(session: &dyn Session, dialog: Hwnd, owner: Hwnd) -> Returning {
+    // 他のアプリが前面のままなら、持ち主の WM_NCACTIVATE は 0。
+    let front = u32::from(!session.behind());
+    let windows = session.windows();
+    let trailing = fronting::trailing(session.front_first(), dialog, |window| {
+        window != dialog && windows.get(&window).is_some_and(|one| one.visible() && one.family == (Family::Owned { owner }))
+    });
+    Returning { behind_dialog: OTHER_APP_WINDOW, behind_owner: dialog.0, front, trailing }
+}
+
+/// 終わったプロパティシート `hwnd` の輪が、壊す前に持ち主を返す段。持ち主の無いシートと、他のダイアログは `None`。
+/// 活性を返してから持ち主を (一度だけ) 動かして WM_ENABLE を送る (guest/sheetowned.golden)。
+///
+/// # Errors
+///
+/// 見えて活性でない持ち主のあるシート。
+///
+/// # 契約
+/// - 拒む: 見えて活性でない持ち主のあるシート ([`User32Case::FinishInactiveOwned`])
+/// - 後: 活性を返す列の後に WS_DISABLED を外して WM_ENABLE (1) @test(sake::guests sheetowned::the_default_host_matches_windows)
+pub fn release_owner(session: &mut dyn Session, hwnd: Hwnd) -> Result<Option<Vec<Act>>, User32Case> {
+    let usable = session.windows().shown(hwnd) && session.active() == Some(hwnd);
+    let Some(modal) = session.modal_mut(hwnd) else { return Ok(None) };
+    if modal.mode != Mode::Sheet || modal.owner.is_none() {
+        return Ok(None);
+    }
+    if !usable {
+        return Err(User32Case::FinishInactiveOwned);
+    }
+    let Some(owner) = modal.owner.take() else { return Ok(None) };
+    let mut acts = hand_back(hwnd, owner, &returning(session, hwnd, owner));
+    acts.extend([Act::Undisable(owner), Act::Send { hwnd: owner, message: WM_ENABLE, wparam: TRUE, lparam: 0 }]);
+    Ok(Some(acts))
+}
+
 /// 活性の持ち主のあるダイアログ `dialog` を終えるときに持ち主 `owner` を活性にする段: ダイアログを非活性にし、持ち主とその持つ他の
 /// ウィンドウを並べて持ち主を活性にし、WM_NCACTIVATE と WM_ACTIVATE 1 を送る。持つウィンドウは持ち主の上に残る (guest/dlgsibling.golden)。
 /// 持ち主の DefWindowProcA がフォーカスを持ち主へ移す (guest/dlgownedless.golden・dlgfront.golden)。
@@ -176,15 +212,7 @@ impl Operation for EndDialog {
         // 壊すときの非活性の列は送らない。
         if session.active() == Some(hwnd) {
             match (returned, owned) {
-                (Some(owner), _) => {
-                    // 他のアプリが前面のままなら、持ち主の WM_NCACTIVATE は 0。
-                    let front = u32::from(!session.behind());
-                    let windows = session.windows();
-                    let trailing = fronting::trailing(session.front_first(), hwnd, |window| {
-                        window != hwnd && windows.get(&window).is_some_and(|one| one.visible() && one.family == (Family::Owned { owner }))
-                    });
-                    acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: OTHER_APP_WINDOW, behind_owner: hwnd.0, front, trailing }));
-                }
+                (Some(owner), _) => acts.extend(hand_back(hwnd, owner, &returning(session, hwnd, owner))),
                 (None, Some(owner)) if held => {
                     acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: 0, behind_owner: 0, front: 0, trailing: Vec::new() }));
                     // 作るときの活性化と違い、日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_SUCCESS。
