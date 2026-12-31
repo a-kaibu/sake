@@ -99,10 +99,29 @@ static void query(void *object, const char *name, const GUID_ *iid) {
     }
 }
 
+static void speakers(void *ds) {
+    static const DWORD tried[] = {0,       1,          2,          3,          4,          5,
+                                  6,       7,          8,          9,          10,         0x100,
+                                  0x140000, 0x140001, 0x140004, 0x0a0004, 0xffffffff};
+    DWORD first = 0x5555, value = 0x5555;
+    int i;
+    result("speakers", METHOD(ds, 8, One)(ds, &first));
+    line("  value", first);
+    for (i = 0; i < (int)(sizeof(tried) / sizeof(tried[0])); i++) {
+        line("set", tried[i]);
+        result("  result", METHOD(ds, 9, Number)(ds, tried[i]));
+        value = 0x5555;
+        METHOD(ds, 8, One)(ds, &value);
+        line("  value", value);
+    }
+    result("restore speakers", METHOD(ds, 9, Number)(ds, first));
+}
+
 static void make(void *ds, const char *name, DESC desc, void **buffer) {
     *buffer = (void *)0x5555;
     result(name, METHOD(ds, 3, Make)(ds, &desc, buffer, NULL));
     line("  null", *buffer == NULL);
+    line("  kept", *buffer == (void *)0x5555);
 }
 
 static void controls(void *buffer) {
@@ -182,7 +201,6 @@ static void notifications(void *buffer) {
 
 static void device(void *ds) {
     DWORD caps[24] = {96};
-    DWORD value = 0x5555;
     void *buffer, *copy = (void *)0x5555;
     DESC desc;
     line("add", METHOD(ds, 1, Unary)(ds));
@@ -193,14 +211,16 @@ static void device(void *ds) {
     result("cooperative", METHOD(ds, 6, Coop)(ds, GetDesktopWindow(), 2));
     result("device caps", METHOD(ds, 4, One)(ds, caps));
     result("compact", METHOD(ds, 7, Plain)(ds));
-    result("speakers", METHOD(ds, 8, One)(ds, &value));
-    result("set speakers", METHOD(ds, 9, Number)(ds, value));
+    speakers(ds);
     result("initialize", METHOD(ds, 10, One)(ds, NULL));
     make(ds, "primary", describe(SHORT_DESC, 1, 0, NULL), &buffer);
     if (buffer != NULL && buffer != (void *)0x5555) {
         METHOD(buffer, 2, Unary)(buffer);
     }
     make(ds, "no format", describe(SHORT_DESC, 0, 1760, NULL), &buffer);
+    make(ds, "zero size", describe(SHORT_DESC, 0, 0, wave), &buffer);
+    make(ds, "primary format", describe(SHORT_DESC, 1, 0, wave), &buffer);
+    make(ds, "primary bytes", describe(SHORT_DESC, 1, 1760, NULL), &buffer);
     make(ds, "full size", describe(sizeof(DESC), 0x1e0, 1760, wave), &buffer);
     if (buffer != NULL && buffer != (void *)0x5555) {
         line("  release", METHOD(buffer, 2, Unary)(buffer));
