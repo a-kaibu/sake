@@ -64,20 +64,19 @@ impl Call {
     /// @test(effect::apply::calls::tests::each_call_names_its_device_method)
     #[must_use]
     pub fn method(&self, device: u32) -> Method {
-        let value = Given::Value;
         let (slot, args) = match self {
-            Self::Render(state, word) => (57, vec![value(*state), value(*word)]),
-            Self::Stage(stage, state, word) => (67, vec![value(*stage), value(*state), value(*word)]),
-            Self::Sampler(stage, state, word) => (69, vec![value(*stage), value(*state), value(*word)]),
-            Self::Texture(stage, texture) => (65, vec![value(*stage), value(*texture)]),
-            Self::Transform(state, matrix) => (44, vec![value(*state), bytes(matrix)]),
+            Self::Render(state, word) => (57, vec![Given::Value(*state), Given::Value(*word)]),
+            Self::Stage(stage, state, word) => (67, vec![Given::Value(*stage), Given::Value(*state), Given::Value(*word)]),
+            Self::Sampler(stage, state, word) => (69, vec![Given::Value(*stage), Given::Value(*state), Given::Value(*word)]),
+            Self::Texture(stage, texture) => (65, vec![Given::Value(*stage), Given::Value(*texture)]),
+            Self::Transform(state, matrix) => (44, vec![Given::Value(*state), bytes(matrix)]),
             Self::Material(material) => (49, vec![bytes(material)]),
-            Self::Light(index, light) => (51, vec![value(*index), bytes(light)]),
-            Self::LightEnable(index, on) => (53, vec![value(*index), value(*on)]),
-            Self::NPatch(segments) => (79, vec![value(*segments)]),
-            Self::Fvf(format) => (89, vec![value(*format)]),
-            Self::VertexShader(shader) => (92, vec![value(*shader)]),
-            Self::PixelShader(shader) => (107, vec![value(*shader)]),
+            Self::Light(index, light) => (51, vec![Given::Value(*index), bytes(light)]),
+            Self::LightEnable(index, on) => (53, vec![Given::Value(*index), Given::Value(*on)]),
+            Self::NPatch(segments) => (79, vec![Given::Value(*segments)]),
+            Self::Fvf(format) => (89, vec![Given::Value(*format)]),
+            Self::VertexShader(shader) => (92, vec![Given::Value(*shader)]),
+            Self::PixelShader(shader) => (107, vec![Given::Value(*shader)]),
             Self::Constant { vertex, start, values } => {
                 let (at, words, per) = match values {
                     Constants::Float(words) => (if *vertex { 94 } else { 109 }, words, 4),
@@ -85,7 +84,7 @@ impl Call {
                     Constants::Bool(words) => (if *vertex { 98 } else { 113 }, words, 1),
                 };
                 let count = sake_num::len32(words.chunks(per).count()).absent(Absent::OutOfRange, u32::MAX);
-                (at, vec![value(*start), bytes(words), value(count)])
+                (at, vec![Given::Value(*start), bytes(words), Given::Value(count)])
             }
         };
         Method { object: device, slot, args, frees: None }
