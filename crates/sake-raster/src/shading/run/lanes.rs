@@ -85,7 +85,21 @@ pub(super) fn unary(op: Unary, a: &Lane) -> Lane {
         Unary::Root => of(f32::sqrt),
         Unary::Not => each(a, |a| !a),
         Unary::Negate => each(a, u32::wrapping_neg),
+        Unary::SlopeAcross => slope(a, 1),
+        Unary::SlopeDown => slope(a, ACROSS),
     }
+}
+
+/// 2×2 の組ごとの、左上の並びから `step` 先の並びへの差。組の四つの並びは同じ値。
+///
+/// # 契約
+/// - 後: 組の左上と `step` 先の和 (左上は符号を逆にする) @test(slopes_are_the_same_across_a_square)
+fn slope(a: &Lane, step: usize) -> Lane {
+    let at = |lane: usize| a.get(lane).copied().absent(Absent::PastEnd, 0);
+    let origin = |lane: usize| (lane % ACROSS) & !1;
+    let from: Lane = core::array::from_fn(|lane| at(origin(lane)) ^ 0x8000_0000);
+    let to: Lane = core::array::from_fn(|lane| at(origin(lane).saturating_add(step)));
+    binary(Binary::Add, &to, &from)
 }
 
 /// 引数二つの命令 `op` の答え。
@@ -192,4 +206,25 @@ pub(in crate::shading) fn word(at: usize) -> u32 {
 /// - 後: 位置から幅の分だけ 1 で、32 ビットを超える分は無い @test(a_field_mask_covers_its_bits)
 pub(in crate::shading) const fn field_mask(width: u32, offset: u32) -> u32 {
     1_u32.wrapping_shl(width).wrapping_sub(1).wrapping_shl(offset)
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        #[test]
+        fn slopes_are_the_same_across_a_square(words in any::<Lane>()) {
+            let [across, down] = [Unary::SlopeAcross, Unary::SlopeDown].map(|op| unary(op, &words));
+            for at in 0..LANES {
+                let origin = (at % ACROSS) & !1;
+                for (made, step) in [(across, 1), (down, ACROSS)] {
+                    let difference = binary(Binary::Add, &[words[origin.saturating_add(step)]; LANES], &[words[origin] ^ 0x8000_0000; LANES]);
+                    prop_assert_eq!(made[at], difference[0]);
+                }
+            }
+        }
+    }
 }

@@ -16317,6 +16317,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2deriv"
+about = "dFdx・dFdy・fwidth と transpose・outerProduct のゲスト (`guest/gl2deriv.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
