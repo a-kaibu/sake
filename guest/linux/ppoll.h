@@ -48,15 +48,14 @@ static void timed_polls(void) {
 #ifndef __aarch64__
     timed_polls_of(POLL_WIDE, 8, full[0], empty[0]);
     // 待っている間のシグナルは EINTR で、残りの時間を書く。
+    int ready[2];
+    call3(CALL_PIPE, (word)ready, 0, 0);
     sword child = fork_process();
     if (child == 0) {
-        word action[5] = {(word)queue_caught, 0x10000000 | 0x04000000, (word)queue_restore, 0, 0};
-        call4(CALL_SIGACTION, 10, (word)action, 0, 8);
+        catch_interrupts(ready[1]);
         timed_poll(POLL_WIDE, 8, "interrupted", empty[0], 100, 0, 0);
         leave(0);
     }
-    pause_for(50);
-    call3(CALL_KILL, (word)child, 10, 0);
-    reap(child);
+    interrupt_until_done(child, ready);
 #endif
 }
