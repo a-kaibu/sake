@@ -1,28 +1,39 @@
 //! シェルの割り当て器 (shell32 の `SHGetMalloc`)。
 //!
 //! Windows 実機 (guest/shmalloc.golden) で測った: S_OK で、ole32 の CoGetMalloc(1) と同じ一つの IMalloc を書く。最後の
-//! エラーは変えない。IMalloc の各関数は ole32 の [`sake_ole32::malloc`]。
+//! エラーは変えない。処理は [`sake_ole32_core::malloc::GetMalloc`]、IMalloc の各関数は ole32 の [`sake_ole32::malloc`]。
 
-use sake::guest::Va;
-use sake::win::api::{Api, api};
-use sake::win::ole32::com::{S_OK, com_out};
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use crate::shell32::Shell32;
+use core::fmt::Debug;
+
 use sake::end::End;
+use sake::win::api::{Api, api};
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use sake::win::step::{Arrived, Ask, Carried, Carry, Keep};
+use sake_ole32_core::malloc::{GetMalloc, ShGet};
+use sake_save::Save;
+
+use crate::shell32::{Shell32, needs};
 
 /// シェルの割り当て器の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "SHGetMalloc", sh_get_malloc, loads ShellMalloc),
+    api!(Shell32, "SHGetMalloc", step(needs::guest) GetMalloc<TheMalloc, ShGet>, loads ShellMalloc),
 ];
 
-/// # 契約
-/// - 拒む: NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: プロセスにただ一つの IMalloc を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — IMalloc を作った後で書けずに止まる (IMalloc は残る)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
-fn sh_get_malloc(ctx: &mut Ctx<'_, '_, Shell32>, (out,): (Va,)) -> Result<Reply, End> {
-    let malloc = super::needs::the_malloc(ctx)?;
-    com_out(ctx.process(), ctx.env(), "SHGetMalloc", out.get(), &malloc.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+/// プロセスにただ一つの IMalloc を頼む。
+#[derive(Clone, Copy, Debug, Default)]
+struct TheMalloc;
+
+impl Ask for TheMalloc {
+    type Reply = u32;
+}
+
+impl Carry<Shell32> for TheMalloc {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Shell32>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(needs::the_malloc(ctx)?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("その場で済む IMalloc の頼みに、後からの知らせが届いた"))
+    }
 }

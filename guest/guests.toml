@@ -3444,6 +3444,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64shmalloc"
+about = "x64 の IMalloc と SHGetMalloc のゲスト (`guest/x64shmalloc.c`、shmalloc と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "localedef"
 about = "既定の地域 ja-JP・en-US の GetLocaleInfoEx の全ての種類の値を確かめるゲスト (`guest/localedef.c`)。"
 golden = true
