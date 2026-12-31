@@ -113,7 +113,8 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Modules | Fixed::Partitions) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
             Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
-            Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
+            // (汚れは無く、記憶の約束しすぎの方針は Linux の始めの値の 0: 目安で判断する)
+            Told::Fixed(Fixed::Tainted | Fixed::Overcommit) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
             Told::Fixed(Fixed::NodeName) => Some(system::setting(calls::NODE_NAME)),
             Told::Fixed(Fixed::DomainName) => Some(system::setting(calls::DOMAIN_NAME)),
@@ -123,8 +124,6 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
             Told::Fixed(Fixed::MostEvents) => Some(format!("{}\n", inotify::MOST_EVENTS).into_bytes()),
             Told::Fixed(Fixed::MostInstances) => Some(format!("{}\n", inotify::MOST_INSTANCES).into_bytes()),
-            // (Linux の始めの値: 目安で判断する)
-            Told::Fixed(Fixed::Overcommit) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::MostWatches) => Some(format!("{}\n", inotify::MOST_WATCHES).into_bytes()),
             Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
             Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
