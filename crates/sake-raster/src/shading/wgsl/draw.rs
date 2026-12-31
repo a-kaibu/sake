@@ -190,6 +190,10 @@ impl Draw {
         // `draw.wgsl` が書くのは、出力の 0 番の描く先の一つ。ほかの組み合わせは CPU で塗る。
         let Coloring { surface, pixels, merge, .. } = self.single()?;
         let kind = gpu_kind(*pixels)?;
+        // `draw.wgsl` は整数の番地でテクセルを読まない。
+        if self.loads() {
+            return None;
+        }
         // `draw.wgsl` は浮動小数の描く先へ混ぜない。
         if merge.mixes.is_some() && pixels.real().is_some() {
             return None;

@@ -16,6 +16,7 @@ use crate::win::{Env, Windows, state};
 
 pub use sake_kernel32_core::memory::heaps::arena::Resizing;
 
+pub mod seat;
 pub mod serial;
 
 const API: &str = "HeapAlloc";

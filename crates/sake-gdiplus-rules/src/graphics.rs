@@ -1,5 +1,6 @@
 //! 描く先 (GpGraphics) の状態と、設定の替え方、保存と入れ物 (guest/gdipgfx.golden、guest/gdipstate.golden)。
 
+mod place;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,8 @@ pub struct Graphics {
     pub hint: u32,
     /// 文字の濃さの強め方 (`TextContrast`)。0 から 12。
     pub contrast: u32,
+    /// 画素の中心のずらし方 (`PixelOffsetMode`)。0 から 4。
+    pub offset: u32,
     /// 網かけと誤差の散らしの原点。
     pub origin: [u32; 2],
     /// 保存した設定と、開いている入れ物。
@@ -75,6 +78,8 @@ pub struct Settings {
     pub hint: u32,
     /// 文字の濃さの強め方 (`TextContrast`)。
     pub contrast: u32,
+    /// 画素の中心のずらし方。
+    pub offset: u32,
     /// 網かけと誤差の散らしの原点。
     pub origin: [u32; 2],
     /// ワールド変換。
@@ -90,12 +95,6 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// 描くのに使う変換 (移動は長さの単位)。
-    #[must_use]
-    pub fn placing(&self) -> Matrix {
-        self.world.under(&self.base, self.page.dots())
-    }
-
     /// 描いてよい画素。
     #[must_use]
     pub fn seen(&self) -> Area {
@@ -110,7 +109,7 @@ impl Graphics {
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     #[must_use]
     pub fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything(), skewed: false }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, offset: 0, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything(), skewed: false }
     }
 
     /// 単位の番号 `unit` の長さの画素の数が分かるか。解像度が画面と違う絵の描く先では、一インチの数を持つ単位は扱わない。
@@ -125,25 +124,18 @@ impl Graphics {
     /// 今の設定。
     #[must_use]
     pub fn settings(&self) -> Settings {
-        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, base, mode, .. } = *self;
-        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base, mode }
+        let Graphics { page, quality, interpolation, smoothing, hint, contrast, offset, origin, world, base, mode, .. } = *self;
+        Settings { page, quality, interpolation, smoothing, hint, contrast, offset, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base, mode }
     }
 
     /// 設定を `held` にする。
     fn take(&mut self, held: Settings) {
-        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer, base, mode } = held;
+        let Settings { page, quality, interpolation, smoothing, hint, contrast, offset, origin, world, clip, outer, base, mode } = held;
         self.mode = mode;
         (self.world, self.clip, self.outer, self.base) = (world, clip, outer, base);
         (self.page, self.quality, self.interpolation, self.smoothing) = (page, quality, interpolation, smoothing);
-        (self.hint, self.contrast, self.origin) = (hint, contrast, origin);
+        (self.hint, self.contrast, self.offset, self.origin) = (hint, contrast, offset, origin);
     }
-
-    /// 描くのに使う変換 (移動は長さの単位)。
-    #[must_use]
-    pub fn placing(&self) -> Matrix {
-        self.world.under(&self.base, self.page.dots())
-    }
-
 }
 
 impl Graphics {
@@ -176,6 +168,20 @@ impl Graphics {
             3..=5 => value,
             6.. => return Err(Status::InvalidParameter),
         };
+        Ok(())
+    }
+
+    /// 画素の中心のずらし方を替える。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が範囲の外なら InvalidParameter
+    /// - 後: その番号を持つ @test(sake_gdiplus_rules::graphics::tests::a_setting_is_kept_or_refused)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
+    pub const fn set_offset(&mut self, value: u32) -> Result<(), Status> {
+        if value > 4 {
+            return Err(Status::InvalidParameter);
+        }
+        self.offset = value;
         Ok(())
     }
 
