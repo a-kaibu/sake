@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use crate::state::{MOST_ATTRIBUTES, TEXTURE0, TEXTURE1, UNITS};
+use crate::state::{MOST_ATTRIBUTES, TEXTURE0, UNITS, coordinate_unit};
 use crate::buffer::{Bindings, Source};
 use crate::command::Command;
 use crate::component::Component;
@@ -77,15 +77,13 @@ pub struct Arrays {
     /// 色の番号。
     index: Track,
     /// テクスチャの座標。
-    coord: Track,
+    coords: [Track; UNITS],
     /// 縁。
     edge: Track,
     /// 束ねたバッファ。
     pub bound: Bindings,
-    /// 単位 1 のテクスチャの座標 (`coord` は単位 0)。
-    other_coord: Track,
     /// テクスチャの座標の配列の呼び出しが向く単位 (glClientActiveTexture)。
-    pub unit: u32,
+    pub unit: usize,
     /// 汎用の属性の配列。
     attributes: [Attribute; attribute::ATTRIBUTES],
 }
@@ -97,21 +95,24 @@ const ORDER: [Array; 6] = [Array::Edge, Array::Coord, Array::Color, Array::Index
 
 impl Arrays {
     /// 文脈を作ったときの配列。
-    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 }, other_coord: Array::Coord.start(), unit: 0, attributes: [Attribute::START; attribute::ATTRIBUTES] };
+    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coords: [Array::Coord.start(); UNITS], edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 }, unit: 0, attributes: [Attribute::START; attribute::ATTRIBUTES] };
 
     /// 配列 `array`。
     ///
     /// # 契約
     /// - 後: 覚えている並び @test(pointers_are_checked_in_order)
     #[must_use]
-    pub const fn get(&self, array: Array) -> &Track {
+    pub fn get(&self, array: Array) -> &Track {
         match array {
             Array::Vertex => &self.vertex,
             Array::Normal => &self.normal,
             Array::Color => &self.color,
             Array::Index => &self.index,
-            Array::Coord if self.unit == 0 => &self.coord,
-            Array::Coord => &self.other_coord,
+            // `unit` は [`Arrays::point_unit`] が並びの中に止める。
+            Array::Coord => {
+                let [first, ..] = &self.coords;
+                self.coords.get(self.unit).absent(Absent::PastEnd, first)
+            }
             Array::Edge => &self.edge,
         }
     }
@@ -120,14 +121,19 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: [`Arrays::get`] と同じ並び @test(pointers_are_checked_in_order)
-    const fn track(&mut self, array: Array) -> &mut Track {
+    fn track(&mut self, array: Array) -> &mut Track {
         match array {
             Array::Vertex => &mut self.vertex,
             Array::Normal => &mut self.normal,
             Array::Color => &mut self.color,
             Array::Index => &mut self.index,
-            Array::Coord if self.unit == 0 => &mut self.coord,
-            Array::Coord => &mut self.other_coord,
+            Array::Coord => {
+                let [first, rest @ ..] = &mut self.coords;
+                match self.unit.checked_sub(1).and_then(|at| rest.get_mut(at)) {
+                    Some(track) => track,
+                    None => first,
+                }
+            }
             Array::Edge => &mut self.edge,
         }
     }
@@ -138,7 +144,7 @@ impl Arrays {
     /// - 後: 最後に渡された番地 @test(pointers_are_checked_in_order)
     #[must_use]
     #[flux_rs::spec(fn(&Self, PlaceName) -> u32)]
-    pub const fn place(&self, name: PlaceName) -> u32 {
+    pub fn place(&self, name: PlaceName) -> u32 {
         let array = match name {
             PlaceName::Vertex => Array::Vertex,
             PlaceName::Normal => Array::Normal,
@@ -157,7 +163,7 @@ impl Arrays {
     /// - 後: [`Arrays::unit`] がその番号 @test(sake-gl array::tests::each_unit_has_its_own_coordinates)
     /// - 失敗: 何も変えない @test(sake-gl array::tests::each_unit_has_its_own_coordinates)
     pub fn point_unit(&mut self, word: u32) -> Result<(), GlError> {
-        self.unit = word.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
+        self.unit = coordinate_unit(word).ok_or(GlError::InvalidEnum)?;
         Ok(())
     }
 
@@ -165,7 +171,7 @@ impl Arrays {
     ///
     /// # 契約
     /// - 後: その配列だけが変わる @test(woven_arrays_follow_their_form)
-    pub const fn enable(&mut self, array: Array, enabled: bool) {
+    pub fn enable(&mut self, array: Array, enabled: bool) {
         self.track(array).enabled = enabled;
     }
 
@@ -240,7 +246,7 @@ impl Arrays {
                 track.buffer = 0;
             }
         }
-        for track in [&mut self.coord, &mut self.other_coord].into_iter().chain(self.attributes.iter_mut().map(|attribute| &mut attribute.track)) {
+        for track in self.coords.iter_mut().chain(self.attributes.iter_mut().map(|attribute| &mut attribute.track)) {
             if track.buffer == name {
                 track.buffer = 0;
             }
@@ -266,10 +272,10 @@ impl Arrays {
                     continue;
                 }
             }
-            // テクスチャの座標は、向いている単位によらず両方の単位を読む。
-            let tracks = match array {
-                Array::Coord => [Some((&self.coord, 0)), Some((&self.other_coord, 1))],
-                Array::Vertex | Array::Normal | Array::Color | Array::Index | Array::Edge => [Some((self.get(array), 0)), None],
+            // テクスチャの座標は、向いている単位によらず全ての単位を読む。
+            let tracks: [Option<(&Track, u32)>; UNITS] = match array {
+                Array::Coord => core::array::from_fn(|unit| self.coords.get(unit).zip(u32::try_from(unit).ok())),
+                Array::Vertex | Array::Normal | Array::Color | Array::Index | Array::Edge => core::array::from_fn(|unit| (unit == 0).then(|| (self.get(array), 0))),
             };
             for (track, unit) in tracks.into_iter().flatten() {
                 if !track.enabled {
@@ -279,7 +285,7 @@ impl Arrays {
                 let (part, _) = bytes.split_at_mut_checked(crate::number::index(track.len())).absent_default(Absent::OutOfRange);
                 read(Source { buffer: track.buffer, at: track.place(element) }, part)?;
                 let command = array.command(track.kind, part);
-                made.push(if let Command::TexCoord(coords) = command && unit == 1 { Command::MultiTexCoord(TEXTURE1, coords) } else { command });
+                made.push(if let Command::TexCoord(coords) = command && unit != 0 { Command::MultiTexCoord(TEXTURE0.saturating_add(unit), coords) } else { command });
             }
         }
         Ok(())

@@ -149,8 +149,10 @@ pub struct Textures {
     proxies: Pair<[Tried; LEVELS]>,
     /// 確かめただけの色の表の大きさと形式。
     tables: Pair<Shape>,
-    /// 今の単位でない方の、名前と値と番号。
-    other: Bound,
+    /// 今の単位。
+    active: u32,
+    /// 単位の番号ごとの仕舞ってある束ね。今の単位の欄は使わず、並びの先の単位は初めの束ね。
+    parked: Vec<Bound>,
 }
 
 /// 一つの単位の持つ、テクスチャの束ね。
@@ -178,16 +180,30 @@ impl Textures {
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
         proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
         tables: Pair { line: Shape::START, plane: Shape::START },
-        other: Bound::START,
+        active: 0,
+        parked: Vec::new(),
     };
 
-    /// 単位を替えるので、二つの束ねを入れ替える。
+    /// 今の単位を `unit` 番にする。束ねを仕舞って、その単位のものを出す。
     ///
     /// # 契約
-    /// - 後: 二度呼べば元に戻る @test(sake-gl texture::tests::units_keep_their_own_names)
-    pub const fn switch_unit(&mut self) {
-        core::mem::swap(&mut self.held, &mut self.other.held);
-        core::mem::swap(&mut self.keys, &mut self.other.keys);
+    /// - 後: 元の単位に戻せば元の束ね @test(sake-gl texture::tests::units_keep_their_own_names)
+    pub fn switch_unit(&mut self, unit: u32) {
+        let from = crate::number::index(self.active);
+        if unit == self.active {
+            return;
+        }
+        if self.parked.len() <= from {
+            self.parked.resize(from.saturating_add(1), Bound::START);
+        }
+        let held = self.bound();
+        if let Some(slot) = self.parked.get_mut(from) {
+            *slot = held;
+        }
+        let Bound { held, keys } = self.bound_at(unit);
+        self.held = held;
+        self.keys = keys;
+        self.active = unit;
     }
 
     /// 今の単位の束ね。
@@ -199,13 +215,35 @@ impl Textures {
         Bound { held: self.held, keys: self.keys }
     }
 
-    /// 今の単位でない方の束ね。
+    /// 単位 `unit` の束ね。
     ///
     /// # 契約
-    /// - 後: 仕舞ってある束ね @test(sake-gl texture::tests::units_keep_their_own_names)
+    /// - 後: 今の単位なら今の束ね、他は仕舞ってある束ね @test(sake-gl texture::tests::units_keep_their_own_names)
     #[must_use]
-    pub const fn other_bound(&self) -> Bound {
-        self.other
+    pub fn bound_at(&self, unit: u32) -> Bound {
+        if unit == self.active {
+            self.bound()
+        } else {
+            self.parked.get(crate::number::index(unit)).copied().absent(Absent::NotFound, Bound::START)
+        }
+    }
+
+    /// 束ねを持ったことのある単位の数。
+    ///
+    /// # 契約
+    /// - 後: この数より先の単位は初めの束ね @test(sake-gl texture::tests::units_keep_their_own_names)
+    #[must_use]
+    pub fn used_units(&self) -> usize {
+        self.parked.len().max(crate::number::index(self.active).saturating_add(1))
+    }
+
+    /// 単位の番号の順の、名前と値 (glPushAttrib と wglCopyContext が写す)。
+    ///
+    /// # 契約
+    /// - 後: [`Textures::used_units`] 個 @test(sake-gl texture::tests::popped_attributes_bind_again)
+    #[must_use]
+    pub fn all_held(&self) -> Vec<Pair<Held>> {
+        (0u32..).take(self.used_units()).map(|unit| self.bound_at(unit).held).collect()
     }
 
     /// 束ね `bound` の、種類 `target` の今のテクスチャ。

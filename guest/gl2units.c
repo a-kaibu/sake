@@ -90,7 +90,7 @@ static void queries(void) {
         DWORD which;
     } LIMITS[] = {{"units", 0x84E2}, {"coords", 0x8871}, {"images", 0x8872}, {"vertex images", 0x8B4C}, {"combined images", 0x8B4D},
                   {"varying floats", 0x8B4B}, {"attribs", 0x8869}, {"fragment uniforms", 0x8B49}, {"vertex uniforms", 0x8B4A},
-                  {"draw buffers", 0x8824}, {"lights", 0x0D31}, {"clip planes", 0x0D32}};
+                  {"draw buffers", 0x8824}, {"lights", 0x0D31}};
     int i;
     for (i = 0; i < (int)(sizeof LIMITS / sizeof LIMITS[0]); i++) {
         asked_of(LIMITS[i].name, LIMITS[i].which);

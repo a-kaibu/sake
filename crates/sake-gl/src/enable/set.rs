@@ -56,14 +56,39 @@ impl Enables {
     /// テクスチャの単位ごとに持つ機能のビット。
     const PER_UNIT: u64 = Enables::bit(Cap::Texture1d) | Enables::bit(Cap::Texture2d) | Enables::bit(Cap::TextureGenS) | Enables::bit(Cap::TextureGenT) | Enables::bit(Cap::TextureGenR) | Enables::bit(Cap::TextureGenQ);
 
-    /// 単位ごとに持つ機能を `other` と入れ替える。`other` は単位ごとの機能だけを持つ。
+    /// 単位ごとに持つ機能か。
     ///
     /// # 契約
-    /// - 後: 他の機能は変わらない @test(sake-gl state::random::units_swap_back)
-    pub const fn trade_units(&mut self, other: &mut Enables) {
-        let mine = self.0 & Enables::PER_UNIT;
-        self.0 = self.0 & !Enables::PER_UNIT | other.0;
-        other.0 = mine;
+    /// - 後: テクスチャの入り切りと座標の作り方だけ真 @test(sake-gl state::random::units_come_back)
+    #[must_use]
+    pub(crate) const fn is_per_unit(cap: Cap) -> bool {
+        Enables::PER_UNIT & Enables::bit(cap) != 0
+    }
+
+    /// 座標を作る機能か。
+    ///
+    /// # 契約
+    /// - 後: GL_TEXTURE_GEN_S・T・R・Q だけ真 @test(sake::guests gl2units::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) const fn is_generator(cap: Cap) -> bool {
+        matches!(cap, Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ)
+    }
+
+    /// 単位ごとに持つ機能だけ。
+    ///
+    /// # 契約
+    /// - 後: 他の機能は切れる @test(sake-gl state::random::units_come_back)
+    #[must_use]
+    pub const fn per_unit(self) -> Enables {
+        Enables(self.0 & Enables::PER_UNIT)
+    }
+
+    /// 単位ごとに持つ機能を `unit` のものにする。
+    ///
+    /// # 契約
+    /// - 後: 他の機能は変わらない @test(sake-gl state::random::units_come_back)
+    pub const fn take_unit(&mut self, unit: Enables) {
+        self.0 = self.0 & !Enables::PER_UNIT | unit.0 & Enables::PER_UNIT;
     }
 
     /// 機能 `cap` を入れるか切る (glEnable と glDisable)。1 変数か 2 変数の評価器の、最後に入っている一つは切れない (Windows の

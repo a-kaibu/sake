@@ -218,17 +218,13 @@ impl<'a> Brush<'a> {
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
     #[must_use]
-    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: [Option<Cloth<'a>>; 2]) -> Brush<'a> {
+    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: Vec<Cloth<'a>>) -> Brush<'a> {
         let indexed = indexed(frame.format());
-        let mut raster = groups.current.raster;
-        // 単位 1 だけを貼るなら、その座標を使う。
-        if matches!(cloths.each_ref().map(Option::is_some), [false, true]) {
-            raster.coords = raster.second;
-        }
-        let [cloth, over] = crate::context::Context::layered(cloths);
-        let mut pen = Pen::new(frame, groups, cloth);
-        pen.cover(over);
-        pen.lay(|| Sheeted::still(groups.current.raster.second));
+        let raster = groups.current.raster;
+        let mut cloths = cloths.into_iter();
+        let mut pen = Pen::new(frame, groups, cloths.next());
+        pen.cover(cloths);
+        pen.lay(|unit| Sheeted::still(raster.coords_of(unit)));
         Brush { pen, raster, indexed }
     }
 
@@ -255,7 +251,7 @@ impl<'a> Brush<'a> {
         let fogged = groups.enables.has(Cap::Fog);
         // GDI Generic は、テクスチャの無い色の画像に霧を掛けない。
         let color = if self.pen.cloth().is_none() && self.indexed { self.raster.fogged(groups, color, true) } else { color };
-        let worn = Worn { coords: Coords::still(self.raster.coords), left: fogged.then(|| groups.fog.factor(self.raster.eye)) };
+        let worn = Worn { coords: Coords::still(self.raster.coords_of(self.pen.cloth().map_or(0, |cloth| cloth.unit))), left: fogged.then(|| groups.fog.factor(self.raster.eye)) };
         for y in rows {
             for x in columns.clone() {
                 self.pen.put_on(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Image }, Some(&worn));
@@ -281,7 +277,7 @@ impl<'a> Brush<'a> {
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
         // 番号の面の霧は [`Brush::put`] が掛ける。
-        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && self.pen.over().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
+        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && self.pen.over().all(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
                 self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());
