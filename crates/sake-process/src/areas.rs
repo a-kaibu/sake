@@ -41,6 +41,19 @@ pub enum SharedObject {
     },
     /// System V の共有メモリの対応づけ。
     Segment(Attachment),
+    /// 利用者とカーネルが分け合う輪の対応づけ。
+    Queue(Queued),
+}
+
+/// 輪の一つの部分を対応づけたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Queued {
+    /// 輪の番号。
+    pub number: u64,
+    /// 輪の中の部分。
+    pub part: u8,
+    /// 部分の先頭を置いた番地。
+    pub base: u64,
 }
 
 /// System V の共有メモリを一度対応づけたもの。
@@ -73,7 +86,7 @@ impl Area {
     /// この範囲が、すぐ下の `below` と一つの範囲か。
     fn continues(&self, below: &Area) -> bool {
         // (System V の共有メモリは、分けた範囲を Linux がまとめ直さない)
-        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_)));
+        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_)));
         joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind
     }
 

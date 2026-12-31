@@ -1634,6 +1634,7 @@ static sword polled(sword fd) {
 #include "listings.h"
 #include "locks.h"
 #include "ppoll.h"
+#include "uring.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5545,6 +5546,7 @@ int start(word *stack) {
     else if (same(scene, "system_files")) system_files();
     else if (same(scene, "route_tables")) route_tables();
     else if (same(scene, "interface_requests")) interface_requests();
+    else if (same(scene, "rings")) rings();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

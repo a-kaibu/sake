@@ -1,5 +1,6 @@
 //! System V の共有メモリの呼び出し (`shmget`・`shmat`・`shmdt`・`shmctl`) と、対応づけの変化の数え方。
 
+use sake_process::space::Object;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -73,7 +74,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let caller = self.credentials();
         let id = self.ipc.segments.open(opening, caller, by)?;
         let span = self.ipc.segments.span(id)?;
-        self.memory.space.open_sparse(id, span);
+        self.memory.space.open_sparse(Object::Segment(id), span);
         Ok(id.into())
     }
 
@@ -122,7 +123,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(highest.into())
             }
             Command::Usage => {
-                let resident = self.memory.space.sparse_total();
+                let resident = self.memory.space.segment_total();
                 let (highest, record) = self.ipc.segments.usage(layout, resident);
                 self.write_all(at, &record)?;
                 Ok(highest.into())
@@ -137,7 +138,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// 消えた組の内容を手放す。
     fn close_segment(&mut self, segment: u32) -> Result<(), Failure> {
-        Ok(self.memory.space.close_sparse(segment)?)
+        Ok(self.memory.space.close_sparse(Object::Segment(segment))?)
     }
 
     /// 呼び出しで変わった対応づけを、組ごとに数える。
@@ -152,7 +153,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let by = self.visit();
         for segment in self.ipc.segments.settle(&changes, by) {
-            self.memory.space.close_sparse(segment)?;
+            self.memory.space.close_sparse(Object::Segment(segment))?;
         }
         Ok(())
     }

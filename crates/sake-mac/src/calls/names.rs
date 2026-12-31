@@ -101,7 +101,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Shown::Node(seen) => stat::node(seen),
             Shown::Pipe { .. } | Shown::Outside(_) => stat::pipe(shown, times, (identity.user, identity.group)),
             // (macOS の側は、ソケットを作らない)
-            Shown::Socket { .. } | Shown::Anonymous => return Err(Stop::Unmeasured(Case::Command)),
+            Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => return Err(Stop::Unmeasured(Case::Command)),
         };
         self.put(at, data)
     }

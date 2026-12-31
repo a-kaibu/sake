@@ -170,7 +170,7 @@ const SLICES: [u64; 3] = [17, 257, 4_099];
 fn processes_do_not_depend_on_where_the_turns_change() {
     let process = place(linux::PROCESS).unwrap();
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
-    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["system_files"], &["route_tables"], &["interface_requests"]]);
+    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["system_files"], &["route_tables"], &["interface_requests"], &["rings"]]);
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     for (arguments, input) in scenes {
@@ -203,6 +203,12 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
     }
+}
+
+/// io_uring の輪を作り、番号の列から取って、完了を並べる。
+#[test]
+fn rings_behave_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["rings"], &[]).unwrap();
 }
 
 /// `spin` の子は、何度も順番が回るだけ長く回る。短いと、順番を回さなくても親が子の終わりを受け取れて、何も確かめなくなる。

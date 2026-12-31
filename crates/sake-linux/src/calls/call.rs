@@ -1,6 +1,7 @@
 //! ゲストの呼んだシステムコールの形。
 
 use super::*;
+use super::uring::RingCall;
 use sake_linux_core::select::Timeout;
 
 mod schedule;
@@ -131,6 +132,8 @@ pub enum Call {
     Semaphore(crate::calls::SemaphoreCall),
     /// inotify の呼び出し。
     Notify(NotifyCall),
+    /// io_uring。
+    Ring(RingCall),
     /// System V の共有メモリの呼び出し。
     Segment(crate::calls::SegmentCall),
     /// ioprio_get。

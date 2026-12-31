@@ -37,6 +37,12 @@ pub enum Mapping {
 }
 
 impl FileMap {
+    /// 記述子を使わない指定か。
+    #[must_use]
+    pub(crate) const fn anonymous(self) -> bool {
+        self.flags & MAP_ANONYMOUS != 0
+    }
+
     /// 対応づけの種類。
     ///
     /// # 契約

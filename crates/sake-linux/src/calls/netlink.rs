@@ -37,7 +37,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn interface_request(&mut self, fd: i32, command: Command, at: u64) -> Result<u64, Failure> {
         match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Socket { .. } => {}
-            Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous => return Err(Errno::NotTerminal.into()),
+            Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } => return Err(Errno::NotTerminal.into()),
         }
         let internet = self.disk.files.internet_endpoint(fd).is_some();
         let layout = match self.abi {

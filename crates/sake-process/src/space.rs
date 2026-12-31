@@ -20,7 +20,7 @@ mod shared;
 mod sparse;
 pub use self::pages::{Allowed, PAGE_BYTES, granting, is_accessible, page_down, page_up, within_page};
 pub use self::shared::Shared;
-pub use self::sparse::Window;
+pub use self::sparse::{Object, Window};
 
 const WORKER: WorkerId = WorkerId::new(0);
 

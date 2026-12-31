@@ -112,7 +112,7 @@ pub(super) fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value
         // (FFLAGS は、変えられる旗を取り出す前に 1 を足す)
         4 => files.set_status(fd, status(u32::try_from(value & 0xFFFF_FFFF).unwrap().wrapping_add(1))).map(|()| 0),
         _ => Err(match files.stat_open(fd)? {
-            Shown::Node(_) | Shown::Socket { .. } | Shown::Anonymous => Failure::Unmeasured(sake_files::Case::Outside),
+            Shown::Node(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Failure::Unmeasured(sake_files::Case::Outside),
             Shown::Pipe { .. } | Shown::Outside(_) => Refusal::BadDescriptor.into(),
         }),
     }
@@ -237,7 +237,7 @@ pub(super) fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -
             Shown::Pipe { waiting, .. } => Ok(format!("0 mode 010660 links 0 size {waiting}")),
             Shown::Outside(number) => Ok(format!("outside {number}")),
             // (macOS の側は、ソケットを作らない)
-            Shown::Socket { .. } | Shown::Anonymous => Err(Failure::Unmeasured(sake_files::Case::Outside)),
+            Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Failure::Unmeasured(sake_files::Case::Outside)),
         },
         ["times", path] => files.stat(here(path), false).map(|stat| shown_times(stat.times, clock)),
         ["space", path] => files.stat(here(path), false).map(|stat| format!("0 size {} blocks {} of 4096 flags 0", stat.size, stat.held / 512)),
@@ -249,7 +249,7 @@ pub(super) fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -
             Shown::Node(_) => Ok("0".to_owned()),
             Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
             Shown::Outside(number) => Ok(format!("outside {number}")),
-            Shown::Socket { .. } | Shown::Anonymous => Err(Failure::Unmeasured(sake_files::Case::Outside)),
+            Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Failure::Unmeasured(sake_files::Case::Outside)),
         },
         ["list", fd, size] => list(files, small(fd), small(size)),
         _ => panic!("知らない操作 {words:?}"),
