@@ -146,7 +146,7 @@ pub fn generate(outputs: &[(u16, &str, &str)]) -> Result<String, String> {
         entries.extend(lists(*page, asked, output).map_err(|error| format!("{asked}: {error}"))?);
     }
     Ok(format!(
-        "/// 測った W の列挙: コードページ、LOGFONTW の文字集合、名前、受ける書体の順。\nstatic WIDE_LISTS: [(u16, u8, &str, &[WideListed]); {}] = [\n    {},\n];\n",
+        "/// 測った W の列挙: コードページ、LOGFONTW の文字集合、名前、受ける書体の順。\npub static WIDE_LISTS: [(u16, u8, &str, &[WideListed]); {}] = [\n    {},\n];\n",
         entries.len(),
         entries.join(",\n    ")
     ))
@@ -198,7 +198,7 @@ pub fn generate_families(output: &[u8]) -> Result<String, String> {
         return Err("名前のある EnumFontsW が EnumFontFamiliesW と違う書体を渡した".to_owned());
     }
     let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, fonts, face)| (label, format!("{fonts}, {face:?}"))))?;
-    let mut out = format!("/// 測った W の家族の列挙の書体 (同じ行は一度だけ)。\nstatic WIDE_FAMILY_ROWS: [WideFamily; {}] = [\n", unique.len());
+    let mut out = format!("/// 測った W の家族の列挙の書体 (同じ行は一度だけ)。\npub static WIDE_FAMILY_ROWS: [WideFamily; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style] = &row.names;
         out.push_str(&format!(
@@ -208,6 +208,6 @@ pub fn generate_families(output: &[u8]) -> Result<String, String> {
             list(&row.metric)
         ));
     }
-    out.push_str(&format!("];\n\n/// 測った W の家族の列挙: EnumFontsW か、名前 (`None` は NULL)、受ける書体の `WIDE_FAMILY_ROWS` の番号の順。\nstatic WIDE_FAMILY_LISTS: [(bool, Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
+    out.push_str(&format!("];\n\n/// 測った W の家族の列挙: EnumFontsW か、名前 (`None` は NULL)、受ける書体の `WIDE_FAMILY_ROWS` の番号の順。\npub static WIDE_FAMILY_LISTS: [(bool, Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
     Ok(out)
 }

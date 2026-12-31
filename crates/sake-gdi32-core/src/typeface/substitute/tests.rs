@@ -1,10 +1,10 @@
 //! 機械に無い書体の代わりの面の選び方。
 
 use super::installed;
-use sake::run::CodePage;
-use crate::text::system::tests::msgothic;
-use crate::text::system::{Asked, Choice, SystemFace, find};
-use sake::win::kernel32::codepage::wide;
+use sake_kernel32_core::codepage::CodePage;
+use crate::typeface::system::tests::msgothic;
+use crate::typeface::system::{Asked, Choice, SystemFace, find};
+use sake_kernel32_core::codepage::wide;
 use sake_kernel32_core::ctype::upper;
 
 #[test]

@@ -7,26 +7,27 @@
 //! 寸法と幅の表 (`OUT_DIR/raster_table.rs`) は build.rs が guest/wiztext.ja-golden から作る。
 
 use sake_num::{Absent, OrAbsent};
-use super::font::Font;
-use sake::run::CodePage;
+use crate::logfont::Font;
+use sake_kernel32_core::codepage::CodePage;
 
 include!(concat!(env!("OUT_DIR"), "/raster_table.rs"));
 
 /// 書体の名前。
-pub(super) const NAME: &[u8] = b"MS Sans Serif";
+pub const NAME: &[u8] = b"MS Sans Serif";
 /// 文字の列の高さ (tmHeight)。
-pub(super) const HEIGHT: i32 = RASTER_HEIGHT;
+pub const HEIGHT: i32 = RASTER_HEIGHT;
 /// 平均の幅 (tmAveCharWidth)。
-pub(super) const AVERAGE: i32 = RASTER_AVERAGE;
+pub const AVERAGE: i32 = RASTER_AVERAGE;
 /// TEXTMETRICA の 53 バイト。
-pub(super) const METRICS: [u8; 53] = RASTER_METRICS;
+pub const METRICS: [u8; 53] = RASTER_METRICS;
 
 /// 名前 `face` (最初の NUL まで) を既定のコードページ `code_page` の Windows がこの書体に結ぶか。
 ///
 /// # 契約
 /// - 後: 932 で、名前が ASCII の大文字と小文字を除いて同じなら真 (1252 の Windows では測っていないので偽) @test(sake::guests japan::wizfont::the_japanese_host_matches_windows)
+#[must_use]
 #[flux_rs::spec(fn(&[u8], CodePage) -> bool)]
-pub(super) fn is_named(face: &[u8], code_page: CodePage) -> bool {
+pub fn is_named(face: &[u8], code_page: CodePage) -> bool {
     code_page == CodePage::Japanese && face.split(|&byte| byte == 0).next().absent_default(Absent::Empty).eq_ignore_ascii_case(NAME)
 }
 
@@ -43,8 +44,9 @@ const fn is_measured_shape(height: i32, weight: u32, charset: u8) -> bool {
 ///
 /// # 契約
 /// - 後: [`is_measured_shape`] で、幅・傾き・斜体・下線・打ち消し線・品質が 0 なら真 @test(sake::guests japan::wizfont::the_japanese_host_matches_windows)
+#[must_use]
 #[flux_rs::spec(fn(&Font) -> bool)]
-pub(super) const fn is_measured(logical: &Font) -> bool {
+pub const fn is_measured(logical: &Font) -> bool {
     is_measured_shape(logical.effective_height(), logical.weight(), logical.charset())
         && logical.width() == 0
         && logical.quality() == 0
@@ -59,7 +61,7 @@ pub(super) const fn is_measured(logical: &Font) -> bool {
 /// - 拒む: 測っていないバイト (制御文字 (0x7F は測った) と 0xFD 以上) は `None`
 /// - 後: 測った幅 @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(u8) -> Option<i32>)]
-pub(super) fn advance(byte: u8) -> Option<i32> {
+pub fn advance(byte: u8) -> Option<i32> {
     RASTER_ADVANCES.get(usize::from(byte)).copied().filter(|width| *width != 0xFF).map(i32::from)
 }
 

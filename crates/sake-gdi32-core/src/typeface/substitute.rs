@@ -16,7 +16,7 @@ include!(concat!(env!("OUT_DIR"), "/fontnames_table.rs"));
 
 /// 代わりの面。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum StandIn {
+pub enum StandIn {
     /// ＭＳ Ｐゴシック。
     Proportional,
     /// ＭＳ ゴシック。
@@ -28,7 +28,8 @@ impl StandIn {
     ///
     /// # 契約
     /// - 後: ＭＳ Ｐゴシック か ＭＳ ゴシック の英語の名前 @test(a_name_missing_on_the_japanese_machine_stands_on_gothic)
-    pub(super) const fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
             StandIn::Proportional => "MS PGOTHIC",
             StandIn::Fixed => "MS GOTHIC",
@@ -41,7 +42,8 @@ impl StandIn {
 /// # 契約
 /// - 拒む: 測っていない lfPitchAndFamily は `None`
 /// - 後: 等幅 (1) か、幅を決めない (0) FF_MODERN なら ＭＳ ゴシック、FF_ROMAN でない他の家族の 0 と、可変 (2) なら ＭＳ Ｐゴシック @kani(gdi_font_stand_in) @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
-pub(super) const fn stand_in(pitch_and_family: u8) -> Option<StandIn> {
+#[must_use]
+pub const fn stand_in(pitch_and_family: u8) -> Option<StandIn> {
     match pitch_and_family {
         0x00 | 0x02 | 0x20 | 0x22 | 0x32 | 0x40 | 0x42 | 0x50 | 0x52 => Some(StandIn::Proportional),
         0x01 | 0x21 | 0x30 | 0x31 | 0x41 | 0x51 => Some(StandIn::Fixed),
@@ -54,9 +56,10 @@ pub(super) const fn stand_in(pitch_and_family: u8) -> Option<StandIn> {
 /// # 契約
 /// - 後: 縦書きの書体の `@` を除いた名前が、書体の家族の綴り・置き換えの名前・列挙した書体のどれかと
 ///   LCMAP_UPPERCASE の写しで一致すれば真 @test(names_on_the_japanese_machine_keep_their_own_face)
-pub(super) fn installed(name: &[u16]) -> bool {
+#[must_use]
+pub(crate) fn installed(name: &[u16]) -> bool {
     let want = name.strip_prefix(&[u16::from(b'@')]).absent(Absent::Omitted, name);
-    FONT_NAMES_932.iter().any(|known| known.encode_utf16().map(upper).eq(want.iter().copied())) || super::fontlist::lists(want)
+    FONT_NAMES_932.iter().any(|known| known.encode_utf16().map(upper).eq(want.iter().copied())) || super::listed::lists(want)
 }
 
 #[cfg(test)]
