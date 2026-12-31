@@ -23,7 +23,7 @@ pub(super) const fn tcp_only(facts: Facts, other: Errno) -> Result<(), Errno> {
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// ソケット `fd` の TCP の設定 `option` の値。
-    pub(super) fn tcp_setting(&mut self, fd: i32, option: TcpSetting) -> Result<u32, Failure> {
+    pub(super) fn tcp_setting(&self, fd: i32, option: TcpSetting) -> Result<u32, Failure> {
         let options = self.disk.files.tcp_options(fd).map_err(failure)?;
         Ok(match option {
             TcpSetting::NoDelay => u32::from(options.no_delay),
