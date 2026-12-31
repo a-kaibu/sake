@@ -134,10 +134,10 @@ fn every_known_format_serves_its_use() {
     }
     assert_eq!([0x1C, 0x57, 0x02, 0x29, 0x0A].map(pixels), [Pixels::Rgba, Pixels::Bgra, Pixels::Singles, Pixels::Single, Pixels::Halves].map(Some));
     let blocks = [(0x47, Block::Cut), (0x4A, Block::Listed), (0x4D, Block::Mixed)].map(|(format, block)| (format, Texels::Packed(block)));
-    for (format, expected) in blocks.into_iter().chain([(0x1C, Texels::Octets(Octets::Rgba)), (0x29, Texels::Wide(Wide::Single1)), (0x38, Texels::Wide(Wide::Word1)), (0x41, Texels::Octets(Octets::Alpha)), (0x57, Texels::Octets(Octets::Bgra))]) {
+    for (format, expected) in blocks.into_iter().chain([(0x1C, Texels::Octets(Octets::Rgba)), (0x29, Texels::Wide(Wide::Single1)), (0x38, Texels::Wide(Wide::Word1)), (0x41, Texels::Octets(Octets::Alpha)), (0x57, Texels::Octets(Octets::Bgra)), (0x15, Texels::Wide(Wide::DeepSingle)), (0x2E, Texels::Wide(Wide::Deep24))]) {
         assert_eq!(texels(format), Some(expected), "{format:#x}");
     }
-    assert_eq!([0x14, 0x37, 0x28].map(depths), [Some(Depths::Single), Some(Depths::Short), None]);
+    assert_eq!([0x14, 0x37, 0x28, 0x2D, 0x29].map(depths), [Some(Depths::Single), Some(Depths::Short), Some(Depths::Plain), Some(Depths::Packed), None]);
 }
 
 /// 面は番の先頭と、段の行の歩幅と大きさ。
