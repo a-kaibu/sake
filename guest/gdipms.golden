@@ -1,0 +1,34 @@
+bmp image load=0 refs=4 at=54 fmt=00021808 px=ff877c71 dispose=0 refs=1 last=0
+bmp bitmap load=0 refs=4 at=54 fmt=00021808 px=ff877c71 dispose=0 refs=1 last=0
+bmp moved load=0 refs=4 at=54 fmt=00021808 px=ff877c71 dispose=0 refs=1 last=0
+bmp left load=0 refs=4 at=54 released=3 fmt=00021808 px=ff877c71 dispose=0
+bmp8 image load=0 refs=4 at=70 fmt=00030803 px=ff0e0d0c dispose=0 refs=1 last=0
+bmp8 bitmap load=0 refs=4 at=70 fmt=00030803 px=ff0e0d0c dispose=0 refs=1 last=0
+bmp8 moved load=0 refs=4 at=70 fmt=00030803 px=ff0e0d0c dispose=0 refs=1 last=0
+bmp8 left load=0 refs=4 at=70 released=3 fmt=00030803 px=ff0e0d0c dispose=0
+gif image load=0 refs=4 at=174 fmt=0026200a px=ff1a1b1c dispose=0 refs=1 last=0
+gif bitmap load=0 refs=4 at=174 fmt=0026200a px=ff1a1b1c dispose=0 refs=1 last=0
+gif moved load=0 refs=4 at=174 fmt=0026200a px=ff1a1b1c dispose=0 refs=1 last=0
+gif left load=0 refs=4 at=174 released=3 fmt=0026200a px=ff1a1b1c dispose=0
+png image load=0 refs=3 at=424 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png bitmap load=0 refs=3 at=424 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png moved load=0 refs=3 at=424 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png left load=0 refs=3 at=424 released=2 fmt=00021808 px=ff343b42 dispose=0
+png-plain image load=0 refs=3 at=130 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png-plain bitmap load=0 refs=3 at=130 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png-plain moved load=0 refs=3 at=130 fmt=00021808 px=ff343b42 dispose=0 refs=1 last=0
+png-plain left load=0 refs=3 at=130 released=2 fmt=00021808 px=ff343b42 dispose=0
+jpeg image load=0 refs=4 at=674 fmt=00021808 px=ff172502 dispose=0 refs=1 last=0
+jpeg bitmap load=0 refs=4 at=674 fmt=00021808 px=ff172502 dispose=0 refs=1 last=0
+jpeg moved load=0 refs=4 at=674 fmt=00021808 px=ff172502 dispose=0 refs=1 last=0
+jpeg left load=0 refs=4 at=674 released=3 fmt=00021808 px=ff172502 dispose=0
+jpeg-gray image load=0 refs=4 at=351 fmt=00030803 px=ff1d1d1d dispose=0 refs=1 last=0
+jpeg-gray bitmap load=0 refs=4 at=351 fmt=00030803 px=ff1d1d1d dispose=0 refs=1 last=0
+jpeg-gray moved load=0 refs=4 at=351 fmt=00030803 px=ff1d1d1d dispose=0 refs=1 last=0
+jpeg-gray left load=0 refs=4 at=351 released=3 fmt=00030803 px=ff1d1d1d dispose=0
+junk image load=2 refs=1 at=0 last=0
+empty image load=2 refs=1 at=0 last=0
+junk bitmap load=2 refs=1 at=0 last=0
+empty bitmap load=2 refs=1 at=0 last=0
+junk moved load=2 refs=1 at=0 last=0
+empty moved load=2 refs=1 at=0 last=0

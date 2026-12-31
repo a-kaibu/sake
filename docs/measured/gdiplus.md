@@ -381,7 +381,7 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 
 ## 流れからの絵の読み込み (guest/gdipload.golden)
 
-- `GdipLoadImageFromStream(ICM)` と `GdipCreateBitmapFromStream(ICM)` は、流れの位置にかかわらず初めから読む。
+- `GdipLoadImageFromStream(ICM)` と `GdipCreateBitmapFromStream(ICM)` は、流れの位置にかかわらず初めから読む。 CreateStreamOnHGlobal の流れと SHCreateMemStream の流れは同じ参照の数と位置になる (guest/gdipms.golden)。
 - 読めないファイルは InvalidParameter で、出力先に NULL を書く (NULL の引数では書かない)。起きる前は GdiplusNotInitialized。流れの位置は PNG の署名があれば終わり、他は初めのまま。
 - 読めた絵は流れへの参照を持つ (PNG は 2、他は 3)。読んだ後の位置は、BMP が画素の始まり、他はファイルの終わり。GdipDisposeImage が参照を返す。
 - BMP: 1・4・8 ビットは索引、16 ビットと 32 ビット (透明度の覆いが無い) と RLE は 32 ビット RGB、24 ビットは 24 ビット、透明度の覆いがあれば ARGB。解像度が 0 でなければ旗に 0x1000。
