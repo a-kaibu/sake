@@ -6,6 +6,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 
 use super::*;
+use crate::voice::VoiceId;
 use crate::engine::{Engine, Time};
 use crate::engine::Idling;
 use crate::quantum::Quantum;

@@ -7,7 +7,7 @@ pub use self::source::{Source};
 pub(super) use self::source::{Course};
 mod routing;
 pub use self::routing::{Filter, SendFiltering, Send};
-pub(super) use self::routing::{USE_FILTER};
+pub use self::routing::USE_FILTER;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::single::narrow;
 use sake_save::Save;
