@@ -79,6 +79,8 @@ waited=0
 first=1!0
 count=3 abc
   cb=28 h4 context=25 length=0 same
+  cb=32 h4 context=25 length=0 other
+  cb=33 h4 context=25 length=0 other
   cb=64 h4 context=25 length=8 result=0 error=2ef1 other
   cb=46 h4 context=25 length=4 h4 other
 close=1!0
@@ -92,6 +94,8 @@ waited=0
   cb=1e h4 context=26 length=0 other
   cb=1f h4 context=26 length=4 5d, other
   cb=28 h4 context=26 length=0 other
+  cb=32 h4 context=26 length=0 other
+  cb=33 h4 context=26 length=0 other
   cb=64 h4 context=26 length=8 result=0 error=2ef1 other
   cb=46 h4 context=26 length=4 h4 other
 close=1!0
@@ -107,25 +111,25 @@ send=0!3e5
 read=1!0
 count=5 hello
 == url
-  cb=3c h4 context=44 length=4 h5 same
+  cb=3c h4 context=44 length=4 h5 other
   cb=50 h5 context=44 length=0 other
   cb=1e h5 context=44 length=0 other
   cb=1f h5 context=44 length=4 5b, other
   cb=28 h5 context=44 length=0 other
   cb=29 h5 context=44 length=4 2b, other
-  cb=64 h5 context=44 length=8 result=h5 error=0 other
+  cb=64 h1 context=44 length=8 result=h5 error=0 other
 open=0!3e5
 waited=0
 read=1!0
 count=5 hello
   cb=46 h5 context=44 length=4 h5 same
 == url refused
-  cb=3c h4 context=45 length=4 h5 same
+  cb=3c h4 context=45 length=4 h5 other
   cb=50 h5 context=45 length=0 other
   cb=a h5 context=45 length=a 127.0.0.2\0 other
   cb=b h5 context=45 length=a 127.0.0.2\0 other
   cb=14 h5 context=45 length=a 127.0.0.2\0 other
-  cb=64 h5 context=45 length=8 result=0 error=2efd other
   cb=46 h5 context=45 length=4 h5 other
+  cb=64 h1 context=45 length=8 result=0 error=2efd other
 open=0!3e5
 waited=0

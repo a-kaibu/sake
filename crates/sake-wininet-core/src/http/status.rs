@@ -230,6 +230,17 @@ impl Handles {
         false
     }
 
+    /// ハンドル `handle` の完了を知らせる相手と呼び出し側の値。`under_session` なら InternetOpen のハンドル。
+    #[must_use]
+    pub(crate) fn report_of(&self, handle: u32, under_session: bool) -> (u32, u64) {
+        let context = self.get(handle).map(|entry| entry.context).absent(Absent::NotFound, 0);
+        let mut at = handle;
+        while under_session && let Some(entry) = self.get(at) && !matches!(entry.node, Node::Internet { .. }) {
+            at = entry.parent;
+        }
+        (at, context)
+    }
+
     /// 親のハンドル `parent` に、作ったハンドル `made` を知らせる。呼び出し側の値は作ったハンドルのもの、0 なら親のもの。
     pub(crate) fn created(&mut self, parent: u32, made: u32) {
         let own = self.get(made).map(|entry| entry.context);
@@ -238,7 +249,7 @@ impl Handles {
     }
 
     /// 手続きは知らせを受けるハンドル (`made` を知らせるときは親) から取る。
-    fn queue(&mut self, handle: u32, context: u64, event: Event) {
+    pub(crate) fn queue(&mut self, handle: u32, context: u64, event: Event) {
         let Some(&callback) = self.callbacks.get(&handle) else { return };
         if context != 0 {
             self.notices.push(Notice { callback, handle, context, event });

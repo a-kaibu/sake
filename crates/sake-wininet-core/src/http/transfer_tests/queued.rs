@@ -84,7 +84,7 @@ proptest! {
         prop_assert!(matches!(turn(&mut world.state().lend()), Ok(Turn::Sleep(None))));
     }
 
-    /// 待っている操作のあるハンドルを閉じると、ERROR_INTERNET_OPERATION_CANCELLED で終えてから閉じたことを知らせる。
+    /// 待っている操作のあるハンドルを閉じると、接続を閉じ、ERROR_INTERNET_OPERATION_CANCELLED で終えてから、ハンドルを閉じたことを知らせる。
     #[test]
     fn closing_cancels_the_queued_send(() in Just(())) {
         let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
@@ -96,7 +96,7 @@ proptest! {
         prop_assert_eq!(closed.value, 1);
         let told = world.work().ok_or_else(|| TestCaseError::fail("裏のスレッド"))?;
         let codes: Vec<u32> = told.iter().map(|(code, _)| *code).collect();
-        prop_assert_eq!(codes, [100, 70]);
-        prop_assert_eq!(told.first().and_then(|(_, block)| block.get(4..8)), Some(&12017u32.to_le_bytes()[..]));
+        prop_assert_eq!(codes, [50, 51, 100, 70]);
+        prop_assert_eq!(told.get(2).and_then(|(_, block)| block.get(4..8)), Some(&12017u32.to_le_bytes()[..]));
     }
 }

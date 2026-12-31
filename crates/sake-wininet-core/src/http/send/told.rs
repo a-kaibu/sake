@@ -81,11 +81,15 @@ fn queued<N: Copy>(state: &mut Sending<'_>, step: Step<NetAsk, N>, (work, deferr
         Step::Ask(NetAsk::Ring, next) if deferred => Some(*next),
         Step::Ask(NetAsk::Ring | NetAsk::Wake, _) | Step::Done(_) => None,
     };
-    let job = waiting.and_then(|next| handle_of(work(next)).map(|handle| Job { handle, work: work(next) }));
+    let job = waiting.and_then(|next| {
+        let work = work(next);
+        handle_of(work).map(|handle| Job { handle, work, report: state.wire.handles.report_of(handle, matches!(work, Work::Open(_))) })
+    });
     let Some(job) = job.filter(|job| state.wire.handles.asynchronous(job.handle)) else { return told(state, step) };
     let mut caller = Vec::new();
     for notice in state.wire.handles.take_notices() {
-        if !deferred || matches!(notice.event(), Event::Created(_)) {
+        // 送る関数の作った知らせは呼んだスレッドで、InternetOpenUrl のものは裏のスレッドで呼ぶ
+        if !deferred || (matches!(notice.event(), Event::Created(_)) && !matches!(job.work, Work::Open(_))) {
             caller.push(notice);
         } else {
             state.jobs.outbox.push(notice);

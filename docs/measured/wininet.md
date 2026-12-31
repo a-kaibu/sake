@@ -173,4 +173,5 @@ InternetOpen に INTERNET_FLAG_ASYNC を置いたセッションの下のハン�
 - InternetReadFile と InternetQueryDataAvailable は、すぐ読めれば TRUE。通信を待つときは呼んだスレッドで 40 を呼んで FALSE と 997。読むのは、頼んだ大きさか本文の終わりまで待つ。
 - 終わりは 100 (INTERNET_STATUS_REQUEST_COMPLETE)。中身は INTERNET_ASYNC_RESULT (戻り値は番地の幅、誤りは DWORD)。長さは 32 ビットで 8、x64 で 16。送りと読みは戻り値 1 と誤り 0、InternetQueryDataAvailable の誤りの欄は読めるバイト数、InternetOpenUrl の戻り値は作ったハンドル、失敗は戻り値 0 と誤り。
 - 呼び出し側の値が 0 か手続きが無ければ、何も呼ばずに操作は進む。
-- 操作を待っているハンドルを閉じると、戻り値 0 と 12017 の 100 の後に 70 を別のスレッドで呼ぶ。
+- 操作を待っているハンドルを閉じると、接続を閉じて (50・51)、戻り値 0 と 12017 の 100、70 の順に別のスレッドで呼ぶ。
+- InternetOpenUrl の知らせはハンドルを作った知らせ (60) も別のスレッドで呼ぶ。100 は InternetOpen のハンドルに呼び出し側の値で知らせ、失敗なら要求の 70 の後。

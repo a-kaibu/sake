@@ -39,6 +39,8 @@ pub enum Work {
 pub(super) struct Job {
     pub(super) handle: u32,
     pub(super) work: Work,
+    /// 完了を知らせるハンドルと呼び出し側の値。InternetOpenUrl は InternetOpen のハンドルに、他は自分のハンドルに知らせる。
+    pub(super) report: (u32, u64),
 }
 
 /// 裏のスレッドと、起こす印。
@@ -149,7 +151,8 @@ pub fn turn(state: &mut Sending<'_>) -> Result<Turn, Halt> {
                 }
                 Advanced::Finished(result, error) => {
                     state.jobs.queue.remove(index);
-                    state.wire.handles.tell(job.handle, Event::Completed { result, error });
+                    let (handle, context) = job.report;
+                    state.wire.handles.queue(handle, context, Event::Completed { result, error });
                     let mut told = state.wire.handles.take_notices();
                     state.jobs.outbox.append(&mut told);
                 }
@@ -166,8 +169,12 @@ pub(super) fn cancel(state: &mut Sending<'_>, gone: &[u32]) -> bool {
     let mut cancelled = false;
     for &handle in gone {
         while let Some(index) = state.jobs.queue.iter().position(|job| job.handle == handle) {
-            state.jobs.queue.remove(index);
-            state.wire.handles.tell(handle, Event::Completed { result: FALSE, error: CANCELLED });
+            let (told, context) = state.jobs.queue.remove(index).report;
+            // 接続を閉じたことを知らせてから、完了を知らせる
+            for event in state.exchanges.drop_flight(&mut state.line, handle) {
+                state.wire.handles.tell(handle, event);
+            }
+            state.wire.handles.queue(told, context, Event::Completed { result: FALSE, error: CANCELLED });
             cancelled = true;
         }
     }
