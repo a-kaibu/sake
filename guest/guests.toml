@@ -15445,6 +15445,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpages"
+about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetshow"
 about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
 golden = true
