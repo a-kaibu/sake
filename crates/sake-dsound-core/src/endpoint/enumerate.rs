@@ -2,6 +2,7 @@
 
 use sake_save::Save;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::CodeAt;
 use sake_winapi::invoke::{Argument, Invoke, Returned};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -55,12 +56,13 @@ fn offer(listing: Listing) -> Step<Invoke, Listing> {
 pub struct Enumerate;
 
 impl Operation for Enumerate {
-    type Args = (Va, Va);
+    type Args = (CodeAt, Va);
     type State<'a> = Devices<'a>;
     type Ask = Invoke;
     type Next = Listing;
 
     fn start(_: Devices<'_>, (callback, context): Self::Args) -> Result<Step<Invoke, Listing>, Halt> {
+        let callback = callback.at();
         if callback.get() == 0 {
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }

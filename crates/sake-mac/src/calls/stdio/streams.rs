@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{Path, Refusal, Whence};
 use sake_guestmem::region::Region;
-use sake_mac_core::mode::{self, Kind, Mode, Parsed};
+use sake_mac_core::mode::{self, Adopted, Kind, Mode, Opening, Parsed};
 use sake_mac_core::reader::Reader;
 use sake_mac_core::stdio::Buffer;
 use sake_process::input::Input;
@@ -213,10 +213,29 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let [a, b, c, d, ..] = fd.to_le_bytes();
         let fd = i32::from_le_bytes([a, b, c, d]);
         let Some(mode) = self.mode(how)? else { return Ok(0) };
-        // (確かめたのは、パイプの標準出力に書くストリームを作る形)
-        if mode.reads() || self.outside(fd)? != Some(OUTPUT) {
+        let outside = match self.outside(fd) {
+            Ok(outside) => outside,
+            Err(Stop::Errno(error)) => return self.set_errno(error).map(|()| 0),
+            Err(other) => return Err(other),
+        };
+        match outside {
+            // (外の口で確かめたのは、パイプの標準出力に書くストリーム)
+            Some(OUTPUT) if !mode.reads() => self.add_stream(fd, mode, Buffer::default()),
+            Some(_) => Err(Stop::Unmeasured(Case::Stream)),
+            None => self.adopt_file(fd, mode),
+        }
+    }
+
+    /// 普通のファイルの記述子へのストリーム。
+    fn adopt_file(&mut self, fd: i32, mode: Mode) -> Result<u64, Stop> {
+        if self.files.file(fd)?.is_none() {
             return Err(Stop::Unmeasured(Case::Stream));
         }
-        self.add_stream(fd, mode, Buffer::default())
+        let access = self.files.opened(fd)?.access;
+        match mode.adopt(Opening { reads: access.reads(), writes: access.writes() }) {
+            Adopted::Stream => self.add_stream(fd, mode, Buffer::file()),
+            Adopted::Invalid => self.set_errno(errno(Refusal::Invalid)).map(|()| 0),
+            Adopted::Unmeasured => Err(Stop::Unmeasured(Case::Stream)),
+        }
     }
 }

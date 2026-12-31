@@ -120,6 +120,10 @@ fn handed(ctx: &mut Ctx<'_, '_, Windowscodecs>, found: Found) -> Result<(), Halt
         Extra::Jpeg(scan) => (None, Some(*scan), None),
         Extra::Gif(animation) => {
             loads::automation(ctx, Deed::ImagingGif)?;
+            // OnLoad は作成で塊を読むので、塊の読み手のクラスも作られている。
+            if animation.listed().is_some() {
+                loads::reader(ctx, false)?;
+            }
             (None, None, Some(*animation))
         }
     };
