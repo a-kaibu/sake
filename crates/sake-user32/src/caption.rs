@@ -186,7 +186,7 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
     // 様式から題名の欄を除いた直後も、除く前と同じ。
     let captioned = captioned || (menu && index == GWL_STYLE && old & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     match (captioned, menu, asked) {
-        (false, _, _) => if same || (!menu && (index == GWL_EXSTYLE || (old ^ new) & !super::display::fullscreen::REMOVED == 0)) { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
+        (false, _, _) => if same || (!menu && (index == GWL_EXSTYLE || sake_user32_core::masks::Mask(super::display::fullscreen::REMOVED).covers(sake_user32_core::masks::Change { old, new }))) { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
         (true, true, false) => Err(User32Case::StyleChangedOtherWindow),
         (true, true, true) => Ok(StyleAnswer::InitMenu),
         (true, false, true) => Ok(StyleAnswer::Nothing),

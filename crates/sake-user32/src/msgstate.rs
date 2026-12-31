@@ -53,7 +53,7 @@ const fn status(flags: u32, waiting: u32, fresh: u32) -> Option<u32> {
     if flags & !KNOWN != 0 {
         return None;
     }
-    Some(sake_user32_core::bits::Pair { high: waiting & flags, low: fresh & flags }.value())
+    Some(sake_user32_core::bits::Pair { high: sake_user32_core::masks::Mask(flags).kept(waiting), low: sake_user32_core::masks::Mask(flags).kept(fresh) }.value())
 }
 
 /// `thread` の列に時刻 `now` にあるものの種類 (QS_*)。

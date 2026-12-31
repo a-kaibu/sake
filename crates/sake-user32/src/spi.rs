@@ -191,7 +191,7 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) ->
             let mut words = Vec::new();
             for at in 1..=ctx.dll().access.words(kind).len() {
                 let offset = u32::try_from(word_bytes(at)).map_err(|_| sake::win::state("補助の設定の大きさ"))?;
-                words.push(read_size(ctx, encoding, out.wrapping_add(offset))?);
+                words.push(read_size(ctx, encoding, Va::new(sake_user32_core::masks::Rva { base: out.get(), offset }.address()))?);
             }
             ctx.dll_mut().access.set(kind, &words);
             Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: true, error: None })
@@ -461,7 +461,7 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = sake::guest::le_bytes(&answer.words);
-    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), out.wrapping_add(answer.offset), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(sake_user32_core::masks::Rva { base: out.get(), offset: answer.offset }.address()), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(api, User32Case::UnwritableOut));
     }
     ctx.dll_mut().local.metrics.done(nonclient);

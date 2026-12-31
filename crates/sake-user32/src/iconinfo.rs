@@ -97,8 +97,8 @@ fn planes_of(cursor: &Cursor) -> Planes {
     let mut mask = expanded(&cursor.and, Size { width, height });
     let colors = match &cursor.xor {
         Xor::Mono(xor) => {
-            let rows = height.saturating_add(u32::from(cursor.odd));
-            tall = height.saturating_add(rows);
+            let rows = sake_user32_core::masks::Grown { base: height, by: u32::from(cursor.odd) }.total();
+            tall = sake_user32_core::masks::Grown { base: height, by: rows }.total();
             mask.extend(expanded(xor, Size { width, height: rows }));
             Colors::None
         }

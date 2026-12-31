@@ -9,7 +9,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::kind::{COUNT_LIMIT, COUNT_SHIFT, MF_POPUP, SYSTEM_PICTURE};
-pub use super::kind::{ItemState, KINDS, Kind, MFS_CHECKED, MFS_DEFAULT, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, MFT_SEPARATOR, Mask};
+pub use super::kind::{ItemState, KINDS, Kind, MFS_CHECKED, MFS_DEFAULT, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, MFT_SEPARATOR, Mask, UNLAID_KINDS};
 
 /// 項目の印の絵 (SetMenuItemBitmaps・MIIM_CHECKMARKS) のビットマップ。無ければ 0。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

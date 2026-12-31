@@ -180,5 +180,5 @@ const CALC_POS: usize = 48;
 /// - 後: 左上と幅と高さ (飽和する) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows)
 #[must_use]
 pub const fn position(rect: Rect) -> [i32; 4] {
-    [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
+    [rect.left, rect.top, sake_user32_core::masks::Less { from: rect.right, by: rect.left }.value(), sake_user32_core::masks::Less { from: rect.bottom, by: rect.top }.value()]
 }

@@ -9,7 +9,7 @@ use sake_gdi32::look::{Op, Smoothing};
 use sake_geom::Size;
 use sake_user32_core::tab::Draw;
 
-use super::{API, BUTTON_TEXT, EDGE, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
+use super::{API, BUTTON_TEXT, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
 use super::super::Holder;
 use crate::User;
 use crate::cases::User32Case;
@@ -31,7 +31,7 @@ pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, address: u32) 
     }
     let (owner, font, themed) = (tab.owner, tab.font, tab.themed);
     let (height, row) = match owner {
-        Some(owner) => (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, EDGE),
+        Some(owner) => (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, sake_user32_core::shapes::TAB_EDGE),
         None => (needs::font_height(ctx, API, font)?, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA }),
     };
     let rect = read_rect_at(ctx, API, address)?;

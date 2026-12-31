@@ -23,7 +23,7 @@ pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
 pub const fn overlapped_style(style: u32) -> Option<u32> {
     let framing = Bit { mask: CLASS_STYLES, on: false }.applied(style);
     if framing == 0 || framing == WS_DLGFRAME {
-        return Some(WS_CAPTION | style & CLASS_STYLES);
+        return Some(WS_CAPTION | sake_user32_core::masks::Mask(CLASS_STYLES).kept(style));
     }
     if framing & !OVERLAPPED_STYLES != 0 || framing & WS_CAPTION != WS_CAPTION {
         return None;

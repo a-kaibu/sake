@@ -145,7 +145,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     let [x, y, _, _] = given;
     let [_, _, width, height] = if flags & SWP_NOSIZE == 0 { given } else { seq::position(now) };
     let (left, top) = if flags & SWP_NOMOVE == 0 { (x, y) } else { (now.left, now.top) };
-    let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
+    let target = sake_user32_core::insets::wrapped(Point { x: left, y: top }, Size { width, height });
     if measured && target != now {
         reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
     }
