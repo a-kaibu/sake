@@ -82,8 +82,9 @@ impl<M: Machine> Processes<M> {
         if task.signals.killed(&task.process.handlers) {
             return Ok(None);
         }
+        let users = disk.users.view(task.process.number()).users;
         if let Some(onward) = task.own.onward.take()
-            && let Some(step) = self.onward(memories, task, onward, disk.users.view(task.process.number()).users)?
+            && let Some(step) = self.onward(memories, task, onward, users)?
         {
             return Ok(Some(step));
         }
