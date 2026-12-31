@@ -17,9 +17,11 @@ use super::response::Response;
 mod destination;
 mod fault;
 mod flight;
+mod keeping;
 
 pub use destination::Destination;
-pub use flight::{Flight, Keeping};
+pub use flight::Flight;
+pub use keeping::Keeping;
 use flight::Stage;
 
 /// 使い回せる接続。

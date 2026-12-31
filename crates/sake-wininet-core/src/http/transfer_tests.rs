@@ -15,13 +15,13 @@ use sake_winapi::step::{Operation, Step};
 
 use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
 use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
-use super::head::Head;
-use super::response::Response;
 use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
 const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
+mod replay;
+
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
@@ -162,15 +162,6 @@ impl Parts<'_> {
     }
 }
 
-impl World {
-    /// 要求の RELOAD を外す。
-    fn plain(&mut self, request: u32) {
-        if let Some(Entry { node: Node::Request { flags, .. }, .. }) = self.handles.get_mut(request) {
-            *flags = 0;
-        }
-    }
-}
-
 fn send(world: &mut World, request: u32, body: &[u8], pieces: Vec<usize>) -> Option<u32> {
     world.reply = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), body].concat();
     world.pieces = pieces;
@@ -221,38 +212,6 @@ proptest! {
             }
         }
         prop_assert_eq!(world.accepted, if held { 2 } else { 1 });
-    }
-
-    #[test]
-    fn a_fresh_answer_is_served_again(body in prop::collection::vec(any::<u8>(), 1..60), pieces in prop::collection::vec(1..20usize, 0..8)) {
-        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
-        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
-        let first = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
-        world.plain(first);
-        world.reply = [format!("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat();
-        world.pieces = pieces;
-        prop_assert_eq!(world.drive::<SendRequestA>((Hinternet(first), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
-        prop_assert_eq!(world.read_all(first), Some(body.clone()));
-        let second = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
-        world.plain(second);
-        world.reply = b"HTTP/1.1 500 No\r\nContent-Length: 0\r\n\r\n".to_vec();
-        prop_assert_eq!(world.drive::<SendRequestA>((Hinternet(second), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
-        prop_assert_eq!(world.read_all(second), Some(body));
-        prop_assert_eq!(world.accepted, 1);
-    }
-
-    #[test]
-    fn a_replayed_answer_needs_no_connection(body in prop::collection::vec(any::<u8>(), 0..60)) {
-        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
-        let journey = Journey { session: 4, target: Destination { host: b"nowhere".to_vec(), port: 80, secure: false, ignored: sake_net_core::inet::outbound::Checks::default() }, bytes: Vec::new(), headless: false, timeouts: Timeouts::default() };
-        let World { exchanges, net, .. } = &mut world;
-        let mut line = Line { net, process: process(), now: 0, changed: false };
-        exchanges.replay(&mut line, 8, journey, Response::replayed(Some((Head::simple(), body.clone()))));
-        prop_assert_eq!(exchanges.pump(&mut line, 8, Goal::Body(usize::MAX)), Some(Ok(Pumped::Done)));
-        prop_assert!(!line.changed);
-        let flight = exchanges.flight(8).ok_or_else(|| TestCaseError::fail("flight"))?;
-        prop_assert_eq!(flight.take(usize::MAX), body);
-        prop_assert!(flight.response.drained());
     }
 
     #[test]
