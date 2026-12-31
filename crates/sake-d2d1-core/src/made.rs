@@ -28,7 +28,7 @@ pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_syst
 pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;
-pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer};
+pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer, CreateCommandList};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
     CreateStrokeStyle, CreateStrokeStyle1, CreateTransformedGeometry, Factories, Shape, Shaper,
@@ -84,6 +84,8 @@ pub enum Kept {
     },
     /// 大きさを持つレイヤー。
     Layer([Real; 2]),
+    /// 空の描画命令の記録。
+    List,
     /// 道 (ポインタ) の口。装置に属さない。
     Sink(u32),
     /// 色の並び。

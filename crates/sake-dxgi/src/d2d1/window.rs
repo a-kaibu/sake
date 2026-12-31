@@ -82,7 +82,7 @@ impl Carry<D2d1> for Wanted {
                 // 透けを見ない DC の描画先も、描く画素の透けは DC の画素の透けに掛けて重ねる (guest/d2ddc.golden の filled)。
                 let drawn = match held.place {
                     Place::Dc { .. } => form::Format { alpha: form::PREMULTIPLIED, ..held.format },
-                    Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Wic { .. } => held.format,
+                    Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Wic { .. } => held.format,
                 };
                 let dots = held.dots;
                 let image = Image::new(pixels, drawn).ok_or(unsupported(RENEW, D2d1Case::HugeImage))?;

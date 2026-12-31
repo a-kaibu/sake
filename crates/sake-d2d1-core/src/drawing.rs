@@ -30,6 +30,8 @@ pub struct Facts {
     pub pixels: [u32; 2],
     /// 横と縦の一インチの点の数。
     pub dots: [Real; 2],
+    /// 描画命令の記録を描く先にしていて、大きさに限りが無いか。
+    pub endless: bool,
 }
 
 /// 描画先を番地で引く。どの方法も、描画先でなければ `None`。
@@ -234,14 +236,17 @@ pub fn get_dpi(mut drawing: Drawing<'_>, (this, across, down): (ComObject, Va, V
     put_dots(&mut drawing.guest, [across, down], dots)
 }
 
+/// 浮動小数点の正の無限大のビット。記録を描く先にした文脈の大きさ (guest/d2dlist.golden)。
+const ENDLESS: u32 = 0x7F80_0000;
+
 /// ID2D1RenderTarget::GetSize。
 ///
 /// # 契約
 /// - 拒む: 描画先でないか、NULL の番地
 /// - 後: 1/96 インチの幅と高さを書いて、書いた番地 @test(sake_d2d1_core::drawing::tests::facts_are_answered) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 pub fn get_size(mut drawing: Drawing<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let Facts { pixels: [width, height], dots: [across, down], .. } = facts(&drawing, this)?;
-    let size = [form::dips(width, across).bits(), form::dips(height, down).bits()];
+    let Facts { pixels: [width, height], dots: [across, down], endless, .. } = facts(&drawing, this)?;
+    let size = if endless { [ENDLESS; 2] } else { [form::dips(width, across).bits(), form::dips(height, down).bits()] };
     put(&mut drawing.guest, out, &size)?;
     Ok(Answer::new(out.get()))
 }

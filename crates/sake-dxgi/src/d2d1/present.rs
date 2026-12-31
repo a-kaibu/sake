@@ -27,7 +27,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
     let hwnd = match target(ctx.dll(), api, this)?.place {
         Place::Window { hwnd, .. } => hwnd,
         Place::Dc { .. } => return super::dc::store(ctx, api, this),
-        Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Wic { .. } => return Ok(()),
+        Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Wic { .. } => return Ok(()),
     };
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;

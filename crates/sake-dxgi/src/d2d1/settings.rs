@@ -1,5 +1,6 @@
 //! 装置と装置の文脈の設定の方法が借りる状態。
 
+use sake_d2d1_core::lists::recording;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d2d1_core::settings::{Context, Device, Devices, Settings};
@@ -15,7 +16,7 @@ impl Devices for D2d1 {
 
     fn context(&mut self, at: u32) -> Option<Context<'_>> {
         let Some(Object::Owned(owner, Thing::Target(target))) = self.objects.kind_mut(at) else { return None };
-        Some(Context { owner: *owner, bitmap: target.place.bitmap(), modes: &mut target.modes, controls: &mut target.controls })
+        Some(Context { owner: *owner, bitmap: target.place.bitmap().or(recording(target)), modes: &mut target.modes, controls: &mut target.controls })
     }
 }
 
