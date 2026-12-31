@@ -53,7 +53,7 @@ proptest! {
         let net = handles.insert(entry(0)).map_err(|_| TestCaseError::fail("ハンドル"))?;
         let node = Node::Connect { host: b"h".to_vec(), port: 80, login: crate::auth::Login::default(), owned };
         let connection = handles.insert(Entry { node, ..entry(net) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: 0, security: Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default() };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: 0, security: Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default(), report: None, revalidating: false };
         let request = handles.insert(Entry { node, ..entry(connection) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
         prop_assert_eq!(handles.closing(net), net);
         prop_assert_eq!(handles.closing(connection), connection);

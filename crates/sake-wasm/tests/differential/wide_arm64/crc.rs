@@ -8,10 +8,10 @@ use sake_ssa::arm64::{Arm64, Block, Input};
 use sake_ssa::ir::{Bin, Node, NodeOf, Value};
 use sake_ssa::simplify::simplify;
 use sake_wasm::abi::Code;
-use sake_wasm::wide::{head::Head, module};
+use sake_wasm::wide::head::Head;
 use wasmi::Engine;
 
-use super::{program, x};
+use super::{ComparedModules, compare_modules, program, x};
 use super::super::wide_module::{Loaded, Table, compare, lifted};
 
 fn append(block: &mut Block, node: NodeOf<Arm64>) -> Value {
@@ -52,16 +52,6 @@ fn bytewise(block: &Block, poly: CrcPoly, width: MemSize) -> Block {
     simplify(&old)
 }
 
-fn operators(bytes: &[u8]) -> usize {
-    wasmparser::Parser::new(0).parse_all(bytes).filter_map(|item| {
-        if let wasmparser::Payload::CodeSectionEntry(body) = item.unwrap() {
-            Some(body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count())
-        } else {
-            None
-        }
-    }).sum()
-}
-
 /// CRC の入力と、変えてはいけない条件フラグ。
 fn inputs(case: &mut Case<Cpu>, crc: u64, value: u64, flags: u32) {
     case.cpu.set(x(1), Size::X, crc);
@@ -78,21 +68,8 @@ fn arm64_direct_crc_is_smaller_and_matches_reference() {
         (0x1AC2_4820u32, CrcPoly::Ieee, MemSize::B4), (0x9AC2_4C20, CrcPoly::Ieee, MemSize::B8),
         (0x1AC2_5820, CrcPoly::Castagnoli, MemSize::B4), (0x9AC2_5C20, CrcPoly::Castagnoli, MemSize::B8),
     ] {
-        let mut case = program(&[word], 0);
-        let entry = lifted::<Arm64>(&case);
-        assert_eq!(entry.steps.len(), 1);
-        let direct = simplify(&entry);
-        let old = bytewise(&entry, poly, width);
-        let direct_wasm = module::<Arm64>(&head, core::slice::from_ref(&direct)).unwrap();
-        let old_wasm = module::<Arm64>(&head, core::slice::from_ref(&old)).unwrap();
-        let (old_ops, direct_ops) = (operators(&old_wasm), operators(&direct_wasm));
+        let ComparedModules { mut case, direct, old, metrics: [(direct_wasm, direct_ops), (old_wasm, old_ops)] } = compare_modules(&head, word, |entry| bytewise(entry, poly, width), [format!("{word:08x}-direct.wasm"), format!("{word:08x}-bytewise.wasm")]);
         println!("CRC {word:08x} module bytes {} -> {}, operators {old_ops} -> {direct_ops}", old_wasm.len(), direct_wasm.len());
-        if let Some(directory) = std::env::var_os("SAKE_CRC_MODULE_DIR").filter(|path| !path.is_empty()) {
-            let directory = std::path::PathBuf::from(directory);
-            std::fs::create_dir_all(&directory).unwrap();
-            std::fs::write(directory.join(format!("{word:08x}-bytewise.wasm")), &old_wasm).unwrap();
-            std::fs::write(directory.join(format!("{word:08x}-direct.wasm")), &direct_wasm).unwrap();
-        }
         // Actual generated-code timing favors the old IEEE 32-bit path.
         smaller &= if word == 0x1AC2_4820 {
             direct_wasm.len() <= old_wasm.len() && direct_ops <= old_ops

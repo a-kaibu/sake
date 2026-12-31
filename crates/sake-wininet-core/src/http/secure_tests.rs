@@ -148,7 +148,7 @@ proptest! {
 }
 
 fn opened_request(handles: &mut Handles, secure: bool, security: Mask, response: Option<super::head::Head>) -> Result<u32, TestCaseError> {
-    let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure, headers: Vec::new(), flags: 0, security, sent: None, response, moved: None, login: crate::auth::Login::default(), auth: Box::default() };
+    let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure, headers: Vec::new(), flags: 0, security, sent: None, response: response.map(Box::new), moved: None, login: crate::auth::Login::default(), auth: Box::default(), report: None, revalidating: false };
     handles.insert(Entry { parent: 0, timeouts: Timeouts::default(), context: 0, node }).map_err(|_| TestCaseError::fail("ハンドル"))
 }
 
@@ -165,7 +165,7 @@ proptest! {
     /// 形の既定のポートは `Host` に書かず、同じハンドルの送り直しは KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
     #[test]
     fn resent_requests_and_default_ports(secure: bool, resent: bool, keep: bool, port in prop_oneof![Just(80u16), Just(443), 1u16..]) {
-        let composed = Composed { verb: b"GET", path: b"/a", headers: &[], agent: b"probe", host: b"localhost", port, body: b"", keep_connection: keep, reload: true, leg: Leg::First, secure, resent, cookies: crate::http::compose::Cookies::Jar(None), authorization: None };
+        let composed = Composed { verb: b"GET", path: b"/a", headers: &[], agent: b"probe", host: b"localhost", port, body: b"", keep_connection: keep, reload: true, leg: Leg::First, secure, resent, cookies: crate::http::compose::Cookies::Jar(None), authorization: None , conditions: &[]};
         let bytes = compose(&composed).map_err(|_| TestCaseError::fail("組めない"))?;
         let usual = default_port(secure);
         prop_assert_eq!(usual, if secure { 443 } else { 80 });

@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::Size;
 
-use super::{Draw, items, owner, paint};
+use super::{Draw, TabStyles, items, owner, paint};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -77,8 +77,9 @@ fn a_tab_wider_than_the_control_is_refused() {
 proptest! {
     #[test]
     fn only_the_measured_tab_styles(style in any::<u32>()) {
-        // WS_CHILD を持ち、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_GROUP・WS_TABSTOP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER の他のビットの無いもの。
-        prop_assert_eq!(super::measured(style), style & 0x4000_0000 != 0 && style & 0xB9FC_6DFF == 0);
+        // WS_CHILD を持ち、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_GROUP・WS_TABSTOP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER の他のビットの無いもの。TCS_OWNERDRAWFIXED を持てば TCS_BUTTONS もよい。
+        let other = if style & 0x2000 == 0 { 0xB9FC_6DFF } else { 0xB9FC_4CFF };
+        prop_assert_eq!(super::measured(style), style & 0x4000_0000 != 0 && style & other == 0);
     }
 
     #[test]
@@ -100,18 +101,37 @@ proptest! {
     }
 
     #[test]
-    fn owner_items_touch_and_keep_the_narrowest_width(labels in prop::collection::vec((0i32..200, any::<bool>()), 1..8), icon in prop::option::of(1i32..64), x in 0u16..40, narrowest in 0i32..120) {
+    fn owner_items_touch_and_keep_the_narrowest_width(labels in prop::collection::vec((0i32..200, any::<bool>()), 1..8), icon in prop::option::of(1i32..64), x in 0u16..40, narrowest in 0i32..120, buttons in any::<bool>(), fixed in any::<bool>()) {
+        let strip = if buttons { owner::Strip::Buttons { fixed } } else { owner::Strip::Tabs };
+        let (top, bottom, gap) = match strip {
+            owner::Strip::Tabs => (2, 21, 0),
+            owner::Strip::Buttons { fixed: true } => (0, 19, 3),
+            owner::Strip::Buttons { fixed: false } => (0, 22, 3),
+        };
         let pad = owner::Padding { x, y: 3 };
         let labels: Vec<owner::Label> = labels.into_iter().map(|(text, image)| owner::Label { text, image }).collect();
-        let found = owner::items(&labels, icon, pad, owner::Cell { narrowest, height: 19 }).unwrap();
+        let found = owner::items(&labels, icon, pad, owner::Cell { narrowest, height: 19 }, strip).unwrap();
         let mut left = 2;
         for (item, label) in found.iter().zip(&labels) {
             let [l, t, r, b] = *item;
             let picture = icon.filter(|_| label.image).map_or(0, |width| width.saturating_add(i32::from(x)));
             let width = label.text.saturating_add(i32::from(x).saturating_mul(2)).saturating_add(picture);
-            prop_assert_eq!((l, t, b, r.saturating_sub(l)), (left, 2, 21, width.max(narrowest)));
-            left = r;
+            prop_assert_eq!((l, t, b, r.saturating_sub(l)), (left, top, bottom, width.max(narrowest)));
+            left = r.saturating_add(gap);
         }
         prop_assert_eq!(found.len(), labels.len());
+    }
+
+    #[test]
+    fn only_unfixed_buttons_grow(height in any::<i32>(), fixed in any::<bool>()) {
+        prop_assert_eq!(owner::Strip::Tabs.row(height), Some(height));
+        prop_assert_eq!(owner::Strip::Buttons { fixed }.row(height), if fixed { Some(height) } else { height.checked_add(3) });
+    }
+
+    #[test]
+    fn only_adding_the_button_style_becomes_buttons(old in any::<u32>(), new in any::<u32>()) {
+        prop_assert_eq!(TabStyles { old, new }.becomes_buttons(), old & 0x100 == 0 && new == old | 0x100);
+        let adds = TabStyles { old: old & !0x100, new: old | 0x100 }.becomes_buttons();
+        prop_assert!(adds);
     }
 }

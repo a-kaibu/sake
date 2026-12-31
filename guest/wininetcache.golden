@@ -1,0 +1,604 @@
+bind=0 listen=0
+== /max
+send=1 status=200 flags=0
+body=v1
+request=GET /max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v1
+request=
+== /plainnc
+send=1 status=200 flags=0
+body=v1
+request=GET /plainnc HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /plainnc
+send=1 status=200 flags=0
+body=v2
+request=GET /plainnc HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /expired
+send=1 status=200 flags=0
+body=v1
+request=GET /expired HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /expired
+send=1 status=200 flags=0
+body=v2
+request=GET /expired HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /badexp
+send=1 status=200 flags=0
+body=v1
+request=GET /badexp HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /badexp
+send=1 status=200 flags=0
+body=v2
+request=GET /badexp HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /wins
+send=1 status=200 flags=0
+body=v1
+request=GET /wins HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /wins
+send=1 status=200 flags=1
+body=v1
+request=
+== /loses
+send=1 status=200 flags=0
+body=v1
+request=GET /loses HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /loses
+send=1 status=200 flags=0
+body=v2
+request=GET /loses HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /shared
+send=1 status=200 flags=0
+body=v1
+request=GET /shared HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /shared
+send=1 status=200 flags=1
+body=v1
+request=
+== /aged
+send=1 status=200 flags=0
+body=v1
+request=GET /aged HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /aged
+send=1 status=200 flags=0
+body=v2
+request=GET /aged HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /pragma
+send=1 status=200 flags=0
+body=v1
+request=GET /pragma HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /pragma
+send=1 status=200 flags=1
+body=v1
+request=
+== /nostore
+send=1 status=200 flags=40
+body=v1
+request=GET /nostore HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /nostore
+send=1 status=200 flags=40
+body=v2
+request=GET /nostore HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /vary
+send=1 status=200 flags=0
+body=v1
+request=GET /vary HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /vary
+send=1 status=200 flags=0
+body=v2
+request=GET /vary HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /404
+send=1 status=404 flags=0
+body=v1
+request=GET /404 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /404
+send=1 status=404 flags=0
+body=v2
+request=GET /404 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /201
+send=1 status=201 flags=0
+body=v1
+request=GET /201 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /201
+send=1 status=201 flags=0
+body=v2
+request=GET /201 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /206
+send=1 status=206 flags=40
+body=v1
+request=GET /206 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /206
+send=1 status=206 flags=40
+body=v2
+request=GET /206 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /lm
+send=1 status=200 flags=0
+body=v1
+request=GET /lm HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /lm
+send=1 status=200 flags=1
+body=v1
+request=
+== /future
+send=1 status=200 flags=0
+body=v1
+request=GET /future HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /future
+send=1 status=200 flags=0
+body=v2
+request=GET /future HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-Modified-Since: Fri, 01 Jan 9999 00:00:00 GMT\r\n\r\n
+== /etag
+send=1 status=200 flags=0
+body=v1
+request=GET /etag HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /etag
+send=1 status=200 flags=1
+body=v1
+request=
+== /bare
+send=1 status=200 flags=0
+body=v1
+request=GET /bare HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /bare
+send=1 status=200 flags=1
+body=v1
+request=
+== /far
+send=1 status=200 flags=0
+raw=HTTP/1.1 200 All Good\r\nContent-Length: 2\r\nServer: a\r\nAccept-Ranges: a\r\nAllow: a\r\nContent-Disposition: a\r\nContent-Language: a\r\nContent-Location: a\r\nContent-Type: a\r\nETag: a\r\nKeep-Alive: a\r\nLink: a\r\nProxy-Authenticate: a\r\nProxy-Connection: a\r\nSet-Cookie2: a\r\nUpgrade: a\r\nVary: a\r\nVia: a\r\nWWW-Authenticate: a\r\nX-Frame-Options: a\r\nX-Content-Type-Options: a\r\nX-A: a\r\nX-A: again\r\nX-Kept: a\r\nAge: 1\r\nExpires: Fri, 01 Jan 9999 00:00:00 GMT\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\nCache-Control: public\r\n\r\n
+body=v1
+request=GET /far HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /far
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 All Good\r\nContent-Length: 2\r\nAllow: a\r\nContent-Disposition: a\r\nContent-Language: a\r\nContent-Location: a\r\nContent-Type: a\r\nETag: a\r\nKeep-Alive: a\r\nLink: a\r\nProxy-Authenticate: a\r\nSet-Cookie2: a\r\nUpgrade: a\r\nVary: a\r\nWWW-Authenticate: a\r\nX-Frame-Options: a\r\nX-Content-Type-Options: a\r\nX-A: a\r\nX-A: again\r\nX-Kept: a\r\nExpires: Fri, 01 Jan 9999 00:00:00 GMT\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+body=v1
+request=
+== /merge
+send=1 status=200 flags=0
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nServer: a\r\nAccept-Ranges: a\r\nAllow: a\r\nContent-Disposition: a\r\nContent-Language: a\r\nContent-Location: a\r\nContent-Type: a\r\nETag: a\r\nKeep-Alive: a\r\nLink: a\r\nProxy-Authenticate: a\r\nProxy-Connection: a\r\nSet-Cookie2: a\r\nUpgrade: a\r\nVary: a\r\nVia: a\r\nWWW-Authenticate: a\r\nX-Frame-Options: a\r\nX-Content-Type-Options: a\r\nX-A: a\r\nX-A: again\r\nX-Kept: a\r\nAge: 1\r\nCache-Control: no-cache\r\n\r\n
+body=v1
+request=GET /merge HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /merge
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Disposition: a\r\nContent-Language: a\r\nContent-Location: a\r\nContent-Type: a\r\nETag: a\r\nKeep-Alive: a\r\nProxy-Authenticate: a\r\nSet-Cookie2: a\r\nUpgrade: a\r\nWWW-Authenticate: a\r\nX-Frame-Options: a\r\nX-Content-Type-Options: a\r\nX-Kept: a\r\nAllow: b\r\nLink: b\r\nVary: b\r\nX-A: b\r\nX-New: b\r\nLocation: /b\r\nExpires: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n
+body=v1
+request=GET /merge HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-None-Match: a\r\n\r\n
+== /merge
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Disposition: a\r\nContent-Language: a\r\nContent-Location: a\r\nContent-Type: a\r\nETag: a\r\nKeep-Alive: a\r\nProxy-Authenticate: a\r\nSet-Cookie2: a\r\nUpgrade: a\r\nWWW-Authenticate: a\r\nX-Frame-Options: a\r\nX-Content-Type-Options: a\r\nX-Kept: a\r\nAllow: b\r\nLink: b\r\nVary: b\r\nX-A: b\r\nX-New: b\r\nLocation: /b\r\nExpires: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n
+body=v1
+request=
+== /nocache
+send=1 status=200 flags=0
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nCache-Control: no-cache\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+body=v1
+request=GET /nocache HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /nocache
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nExpires: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+body=v1
+request=GET /nocache HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-Modified-Since: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+== /zero
+send=1 status=200 flags=0
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nCache-Control: max-age=0\r\nETag: "z"\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+body=v1
+request=GET /zero HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /zero
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 OK\r\nContent-Length: 2\r\nETag: "z"\r\nExpires: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\nLast-Modified: Sat, 05 Jan 1602 00:00:00 GMT\r\n\r\n
+body=v1
+request=GET /zero HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-Modified-Since: Sat, 05 Jan 1602 00:00:00 GMT\r\nIf-None-Match: "z"\r\n\r\n
+== /chunk
+send=1 status=200 flags=0
+raw=HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nCache-Control: max-age=3600\r\nX-Y: 1\r\n\r\n
+body=ok
+request=GET /chunk HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /chunk
+send=1 status=200 flags=1
+raw=HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nX-Y: 1\r\nExpires: xxxxxxxxxxxxxxxxxxxxxxxxxxxxx\r\n\r\n
+body=ok
+request=
+== /changed
+send=1 status=200 flags=0
+body=v1
+request=GET /changed HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /changed
+send=1 status=200 flags=0
+body=v2
+request=GET /changed HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-None-Match: "c"\r\n\r\n
+== /toeof
+send=1 status=200 flags=0
+body=whole
+request=GET /toeof HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /toeof
+send=1 status=200 flags=1
+body=whole
+request=
+== /cut
+send=1 status=200 flags=0
+body=abc
+request=GET /cut HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /cut
+send=1 status=200 flags=0
+body=abc
+request=GET /cut HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /cut
+send=0!2 status=0 flags=8
+body=
+request=
+== /none
+send=0!2 status=0 flags=8
+body=
+request=
+== /expired
+send=1 status=200 flags=1
+body=v2
+request=
+== /nostore
+send=0!2 status=0 flags=8
+body=
+request=
+== /max
+send=1 status=200 flags=0
+body=v2
+request=GET /max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v2
+request=
+== /max
+send=1 status=200 flags=1
+body=v2
+request=
+== /max
+send=1 status=200 flags=0
+body=v3
+request=GET /max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /etag
+send=1 status=200 flags=0
+body=v2
+request=GET /etag HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-None-Match: "e"\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v3
+request=
+== /lm
+send=1 status=200 flags=1
+body=v1
+request=
+== /etag
+send=1 status=200 flags=0
+body=v3
+request=GET /etag HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-None-Match: "e"\r\n\r\n
+== /bare
+send=1 status=200 flags=0
+body=v2
+request=GET /bare HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /zero
+send=1 status=200 flags=1
+body=v1
+request=GET /zero HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nIf-Modified-Since: Sat, 05 Jan 1602 00:00:00 GMT\r\nIf-None-Match: "z"\r\n\r\n
+== /max/unwritten
+send=1 status=200 flags=40
+body=v1
+request=GET /max/unwritten HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/unwritten
+send=1 status=200 flags=0
+body=v2
+request=GET /max/unwritten HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/unwritten
+send=1 status=200 flags=1
+body=v2
+request=
+== /max/unwritten
+send=1 status=200 flags=40
+body=v3
+request=GET /max/unwritten HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /max/unwritten
+send=1 status=200 flags=1
+body=v2
+request=
+== /own
+send=1 status=200 flags=0
+body=v1
+request=GET /own HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /own
+send=1 status=200 flags=1
+body=v1
+request=
+== own since
+send=1 status=304 flags=0
+body=
+request=GET /own HTTP/1.1\r\nIf-Modified-Since: Sat, 05 Jan 1602 00:00:00 GMT\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /own
+send=1 status=200 flags=1
+body=v1
+request=
+== own match
+send=1 status=200 flags=0
+body=v4
+request=GET /max HTTP/1.1\r\nIf-None-Match: "q"\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v4
+request=
+== own range
+send=1 status=200 flags=0
+body=v5
+request=GET /max HTTP/1.1\r\nRange: bytes=0-0\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v5
+request=
+== own range from cache
+send=0!2 status=0 flags=8
+body=
+request=
+== own unmodified
+send=1 status=200 flags=1
+body=v5
+request=
+== own control
+send=1 status=200 flags=1
+body=v5
+request=
+== /max/post
+send=1 status=200 flags=0
+body=v1
+request=GET /max/post HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== empty
+send=1 status=200 flags=40
+body=v2
+request=POST /max/post HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n
+== /max/post
+send=1 status=200 flags=1
+body=v1
+request=
+== body
+send=1 status=200 flags=40
+body=v3
+request=POST /max/post HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\nabc
+== /max/post
+send=1 status=200 flags=0
+body=v4
+request=GET /max/post HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/put
+send=1 status=200 flags=0
+body=v1
+request=GET /max/put HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== empty
+send=1 status=200 flags=40
+body=v2
+request=PUT /max/put HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n
+== /max/put
+send=1 status=200 flags=1
+body=v1
+request=
+== body
+send=1 status=200 flags=40
+body=v3
+request=PUT /max/put HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\nabc
+== /max/put
+send=1 status=200 flags=0
+body=v4
+request=GET /max/put HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/delete
+send=1 status=200 flags=0
+body=v1
+request=GET /max/delete HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== empty
+send=1 status=200 flags=40
+body=v2
+request=DELETE /max/delete HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n
+== /max/delete
+send=1 status=200 flags=1
+body=v1
+request=
+== body
+send=1 status=200 flags=40
+body=v3
+request=DELETE /max/delete HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\nabc
+== /max/delete
+send=1 status=200 flags=0
+body=v4
+request=GET /max/delete HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/head
+send=1 status=200 flags=0
+body=v1
+request=GET /max/head HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== head
+send=1 status=200 flags=40
+body=
+request=HEAD /max/head HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /max/head
+send=1 status=200 flags=1
+body=v1
+request=
+== /max/unread
+send=1 status=200 flags=0
+request=GET /max/unread HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/unread
+send=1 status=200 flags=0
+body=v2
+request=GET /max/unread HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/short
+send=1 status=200 flags=0
+read=v
+request=GET /max/short HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/short
+send=1 status=200 flags=0
+body=v2
+request=GET /max/short HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/exact
+send=1 status=200 flags=0
+read=v1
+request=GET /max/exact HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/exact
+send=1 status=200 flags=0
+body=v2
+request=GET /max/exact HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/asked
+send=1 status=200 flags=0
+read=v1
+available=1 0
+request=GET /max/asked HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/asked
+send=1 status=200 flags=1
+body=v1
+request=
+== /max/asked
+send=1 status=200 flags=1
+available=1 2
+request=
+== /chunk
+send=1 status=200 flags=1
+available=1 2
+request=
+== /max/reload
+send=1 status=200 flags=0
+read=v1
+available=1 0
+request=GET /max/reload HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/reload
+send=1 status=200 flags=0
+request=GET /max/reload HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /max/reload
+send=0!2 status=0 flags=8
+body=
+request=
+== /later500
+send=1 status=200 flags=0
+body=v1
+request=GET /later500 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /later500
+send=1 status=500 flags=0
+body=v2
+request=GET /later500 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /later500
+send=1 status=200 flags=1
+body=v1
+request=
+== /later404
+send=1 status=200 flags=0
+body=v1
+request=GET /later404 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /later404
+send=1 status=404 flags=0
+body=v2
+request=GET /later404 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /later404
+send=0!2 status=0 flags=8
+body=
+request=
+== /later410
+send=1 status=200 flags=0
+body=v1
+request=GET /later410 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /later410
+send=1 status=410 flags=0
+body=v2
+request=GET /later410 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /later410
+send=0!2 status=0 flags=8
+body=
+request=
+== /laterns
+send=1 status=200 flags=0
+body=v1
+request=GET /laterns HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /laterns
+send=1 status=200 flags=40
+body=v2
+request=GET /laterns HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nCache-Control: no-cache\r\n\r\n
+== /laterns
+send=0!2 status=0 flags=8
+body=
+request=
+== /max?q=A
+send=1 status=200 flags=0
+body=v1
+request=GET /max?q=A HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max?q=a
+send=1 status=200 flags=0
+body=v1
+request=GET /max?q=a HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max#one
+send=1 status=200 flags=0
+body=v1
+request=GET /max#one HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max#two
+send=1 status=200 flags=0
+body=v1
+request=GET /max#two HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop
+send=1 status=200 flags=40
+body=v1
+request=GET /hop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop
+send=1 status=200 flags=41
+body=v1
+request=GET /hop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/hopped
+send=1 status=200 flags=1
+body=v1
+request=
+== /hop301
+send=1 status=200 flags=0
+body=v1
+request=GET /hop301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop301
+send=1 status=200 flags=1
+body=v1
+request=GET /hop301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop302max
+send=1 status=200 flags=0
+body=v1
+request=GET /hop302max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop302max
+send=1 status=200 flags=1
+body=v1
+request=GET /hop302max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop303
+send=1 status=200 flags=40
+body=v1
+request=GET /hop303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped4 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop303
+send=1 status=200 flags=41
+body=v1
+request=GET /hop303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop307
+send=1 status=200 flags=40
+body=v1
+request=GET /hop307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped5 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop307
+send=1 status=200 flags=41
+body=v1
+request=GET /hop307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop308
+send=1 status=200 flags=0
+body=v1
+request=GET /hop308 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped6 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop308
+send=1 status=200 flags=1
+body=v1
+request=GET /hop308 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max/name
+send=1 status=200 flags=0
+body=v1
+request=GET /max/name HTTP/1.1\r\nUser-Agent: sake test\r\nHost: localhost:38886\r\n\r\n
+== /max/name
+send=1 status=200 flags=1
+body=v1
+request=
+== /max/name
+send=1 status=200 flags=0
+body=v2
+request=GET /max/name HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /max
+send=1 status=200 flags=1
+body=v5
+request=
+== url
+open=1 flags=1
+body=v5
+request=

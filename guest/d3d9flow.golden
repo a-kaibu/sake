@@ -1,0 +1,209 @@
+d3d9flow: start
+client.cx=0x00000040
+client.cy=0x00000030
+device=0x00000000
+memory=0x00000000
+if_else
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_plain
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_only
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_output
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_empty
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_nested
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_not
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_negate
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002b6 context=0x00000001 Cannot use negate on source parameter(s) to if instruction.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_swizzle
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003ba context=0x00000001 Const bool (b#) parameter to if instruction must specify default swizzle (.xyzw, or none specified.) 
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_constant
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000399 context=0x00000001 if requires parameter (the branch condition) to be boolean constant register (b#). 
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_integer
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000399 context=0x00000001 if requires parameter (the branch condition) to be boolean constant register (b#). 
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+else_unopened
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000382 context=0x00000001 'else' instruction does not match up to an 'if'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+else_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000383 context=0x00000001 'else' already used for current 'if' construct. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+endif_unopened
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_unclosed
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038c context=0x00000001 End of shader reached and 'if' construct was not completed with 'else'/'endif'. 
+ end=0x80004005
+else_unclosed
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038c context=0x00000001 End of shader reached and 'if' construct was not completed with 'else'/'endif'. 
+ end=0x80004005
+rep_in_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_in_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+rep_cross_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000346 context=0x00000001 'endrep' instruction does not match up to a 'rep'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+if_cross_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000349 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+else_in_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000382 context=0x00000001 'else' instruction does not match up to an 'if'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+defb_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+defb_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000258 context=0x00000001 b0 already def'd in the shader. 
+ end=0x80004005
+defb_late
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002da context=0x00000001 def or dcl instructions must appear before other instructions.
+ end=0x80004005
+defb_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003f1 context=0x00000001 Invalid constant bool (b#) register num: 16. Max allowed is 15.
+ end=0x80004005
+defb_value
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003e8 context=0x00000001 b0 must only be defined as true (0x00000001) or false (0x00000000). 
+ end=0x80004005
+if_ps20
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+ end=0x80004005
+if_depth16
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+if_depth17
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000265 context=0x00000001 Shader has too much flow control complexity for the target (vs_2_0). 
+ end=0x80004005
+cost_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (261). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_else
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (262). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_none
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (257). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+d3d9flow: end

@@ -49,6 +49,12 @@ fn made(rasterizer: Rasterizer, owner: Owner, (d3d, target): (u32, u32), viewpor
     Device7 { rasterizer, owner, d3d, surface: target, vertex_buffer: None, states: [0; 256], in_scene: false, viewport, transforms: identity_transforms(), textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new(), early: None }
 }
 
+/// 試験の装置。
+#[cfg(test)]
+pub(crate) fn made_on(target: u32) -> Device7 {
+    made(Rasterizer::Rgb, Owner::borrowed(0), (0, target), [0; 6])
+}
+
 /// 描画先 `target` と描く仕組みで装置を作れない理由。
 ///
 /// # 契約

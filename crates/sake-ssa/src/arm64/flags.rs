@@ -8,9 +8,9 @@ use sake_arm64::{Nzcv, Size};
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::build::{Breadth, Builder};
-use crate::ir::{Bin, Lazy, LazyKind, Value};
+use crate::ir::{Bin, Lazy, Value};
 
-use super::{Arm64, LazyNzcv};
+use super::{Arm64, LazyNzcv, LazyNzcvKind};
 
 /// 四つのフラグの、それぞれ 0 か 1 の値。
 #[derive(Clone, Copy, Debug)]
@@ -47,7 +47,7 @@ impl Flags {
     }
 
     /// 四つの値 `bits` のフラグにする。
-    fn put(&mut self, b: &mut Builder<Arm64>, bits: Bits, lazy: Option<(LazyKind, Size, Value, Value)>) {
+    fn put(&mut self, b: &mut Builder<Arm64>, bits: Bits, lazy: Option<(LazyNzcvKind, Size, Value, Value)>) {
         let mut value = b.c(0);
         for (one, at) in [(bits.n, 31), (bits.z, 30), (bits.c, 29), (bits.v, 28)] {
             let placed = b.bin_n(Bin::Shl, one, at);
@@ -72,11 +72,11 @@ impl Flags {
     /// `a + b` (`a`・`y` は幅の中の値) のフラグにし、和を返す。
     pub(super) fn add(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value) -> Value {
         let zero = b.c(0);
-        self.add_carry(b, size, x, y, zero, Some((LazyKind::Add, size, x, y)))
+        self.add_carry(b, size, x, y, zero, Some((LazyNzcvKind::Add, size, x, y)))
     }
 
     /// `x + y + carry` のフラグにし、和を返す。
-    pub(super) fn add_carry(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value, carry: Value, lazy: Option<(LazyKind, Size, Value, Value)>) -> Value {
+    pub(super) fn add_carry(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value, carry: Value, lazy: Option<(LazyNzcvKind, Size, Value, Value)>) -> Value {
         let sum = b.bin(Bin::Add, x, y);
         let sum = b.bin(Bin::Add, sum, carry);
         let r = b.bin_c(Bin::And, sum, size.cover());
@@ -96,12 +96,12 @@ impl Flags {
         let c = b.not1(borrow);
         let (xy, xr) = (b.bin(Bin::Xor, x, y), b.bin(Bin::Xor, x, r));
         let both = b.bin(Bin::And, xy, xr);
-        self.finish(b, size, r, c, both, Some((LazyKind::Sub, size, x, y)));
+        self.finish(b, size, r, c, both, Some((LazyNzcvKind::Sub, size, x, y)));
         r
     }
 
     /// 結果 `r` と C と、最上位のビットが V の値 `both` から、フラグを置く。
-    fn finish(&mut self, b: &mut Builder<Arm64>, size: Size, r: Value, c: Value, both: Value, lazy: Option<(LazyKind, Size, Value, Value)>) {
+    fn finish(&mut self, b: &mut Builder<Arm64>, size: Size, r: Value, c: Value, both: Value, lazy: Option<(LazyNzcvKind, Size, Value, Value)>) {
         let bits = Bits { n: b.msb(size, r), z: b.bin_n(Bin::Eq, r, 0), c, v: b.msb(size, both) };
         self.put(b, bits, lazy);
     }
@@ -109,7 +109,7 @@ impl Flags {
     /// ビットごとの演算の結果 `r` (幅の中の値) のフラグにする。
     pub(super) fn logic(&mut self, b: &mut Builder<Arm64>, size: Size, r: Value) {
         let zero = b.c(0);
-        self.finish(b, size, r, zero, zero, Some((LazyKind::Logic, size, r, zero)));
+        self.finish(b, size, r, zero, zero, Some((LazyNzcvKind::Logic, size, r, zero)));
     }
 
     /// 順序のある浮動小数点の値を比べた答えを置く (FCMP)。
@@ -157,7 +157,7 @@ impl Flags {
 
     /// 引き算の後の条件を、二つの引数の比較で表した値。
     fn compared(&self, b: &mut Builder<Arm64>, cond: Cond) -> Option<Value> {
-        let lazy = self.lazy.filter(|lazy| lazy.op.kind == LazyKind::Sub)?;
+        let lazy = self.lazy.filter(|lazy| lazy.op.kind == LazyNzcvKind::Sub)?;
         let (x, y) = (lazy.a, lazy.b);
         let mut signed = |swap: bool| {
             let (x, y) = (b.sign_extend(lazy.op.size, x), b.sign_extend(lazy.op.size, y));

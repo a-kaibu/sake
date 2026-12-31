@@ -70,7 +70,7 @@ impl Parser {
             let Some(Token::Word(gives)) = self.tokens.get(at) else { continue };
             let Some(Token::Word(named)) = self.tokens.get(at.saturating_add(1)) else { continue };
             let Some(Token::Mark(open)) = self.tokens.get(at.saturating_add(2)) else { continue };
-            let typed = gives == b"void" || Kind::named(gives.as_slice()).is_some();
+            let typed = gives == b"void" || Kind::named(gives.as_slice(), self.version).is_some();
             if typed && named.as_slice() == name && open == b"(" {
                 return true;
             }
@@ -222,7 +222,7 @@ impl Parser {
         if builtins::is_builtin(&name, self.version) || name == b"ftransform" {
             return Err(Refused::Name);
         }
-        if RESERVED.contains(&name.as_slice()) || name.starts_with(b"gl_") || Kind::named(&name).is_some() {
+        if RESERVED.contains(&name.as_slice()) || name.starts_with(b"gl_") || Kind::named(&name, self.version).is_some() {
             return Err(Refused::Invalid);
         }
         // 大域の変数と同じ名前は、実装で答えが違う。

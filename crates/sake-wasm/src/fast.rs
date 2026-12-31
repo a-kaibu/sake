@@ -35,8 +35,8 @@ use crate::emit::at;
 use sake_guestmem::PAGE;
 
 mod locate;
-use self::locate::locate_const;
-pub(crate) use self::locate::{locate};
+use self::locate::{locate_const, relocate};
+pub(crate) use self::locate::{hoist_address, locate};
 const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 /// 頁の中の位置のビット。
 pub(crate) const IN_PAGE: u32 = PAGE - 1;
@@ -80,7 +80,7 @@ pub(crate) enum Wide {
 impl Access {
     /// アクセスのバイト数。
     #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 10 || v == 16})]
-    const fn bytes(self) -> u32 {
+    pub(crate) const fn bytes(self) -> u32 {
         match self {
             Access::Load(width) | Access::Store(width, _) => width.bytes(),
             Access::LoadWide(span) | Access::StoreWide(span, _) => span.bytes(),
@@ -150,24 +150,43 @@ pub(crate) const WRITE_TAG: u32 = 4;
 /// # 契約
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が最後のバイトの頁に合えば領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
-#[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases) -> ())]
-pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
-    open_known(code, access, addr, entry, bases, None);
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, u32, Bases) -> ())]
+pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, wide: u32, bases: Bases) {
+    open_known(code, access, addr, entry, wide, bases, None);
 }
 
 /// 番地の局所変数が定数と分かっていれば TLB の項目と印を翻訳時に決める。
 /// 動的な TLB の読み出し、保護、頁の跨ぎ、遅い経路は同じ。
-#[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases, Option<u32>) -> ())]
-pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases, known: Option<u32>) {
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, u32, Bases, Option<u32>) -> ())]
+pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32, wide: u32, bases: Bases, known: Option<u32>) {
+    open_known_reuse(code, access, addr, entry, wide, bases, Find::Locate(known));
+}
+
+/// 表の項目と印の確かめ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Find {
+    /// 項目を探す (番地が定数なら項目と印は翻訳時に決める)。
+    Locate(Option<u32>),
+    /// `entry` に同じ番地の項目が残っているので、印だけを確かめ直す。
+    Reuse(Option<u32>),
+    /// 項目の番地・最後のバイトの頁・領域の先頭に番地を足したものは周の前に計算してある
+    /// (後ろの二つの局所変数)。印を読み直して確かめるだけにする。
+    Ready(u32, u32),
+}
+
+/// open_known と同じ。項目と印の確かめ方は `find` (使い回しや、周の前に計算したものを使う)。
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, u32, Bases, Find) -> ())]
+pub(crate) fn open_known_reuse(code: &mut Body, access: Access, addr: u32, entry: u32, wide: u32, bases: Bases, find: Find) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreTen { .. } => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    if let Some(known) = known {
-        locate_const(code, access.tag(), known, access.bytes(), entry, bases);
-    } else {
-        locate(code, access.tag(), addr, access.bytes(), entry, bases);
+    match find {
+        Find::Ready(page, region) => locate::relocate_ready(code, access.tag(), entry, page, region),
+        Find::Reuse(known) => relocate(code, access.tag(), addr, access.bytes(), entry, bases, known),
+        Find::Locate(Some(known)) => locate_const(code, access.tag(), known, access.bytes(), entry, bases),
+        Find::Locate(None) => locate(code, access.tag(), addr, access.bytes(), entry, bases),
     }
     match access {
         Access::Load(Width::W8) => code.push(Instruction::I32Load8U(guest(0, 0))),
@@ -181,32 +200,33 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
                 Width::W32 => Instruction::I32Store(guest(0, 0)),
             });
         }
-        // 領域の中の番地を作業用の局所変数 (表の項目の番地はもう要らない) に置き、8 バイトずつ (10 バイトの
-        // 終わりは 2 バイト) 受け渡しの領域へ写す。
+        // 領域の中の番地を作業用の局所変数 `wide` (表の項目の番地の入った `entry` とは別。残しておくと、
+        // 次の同じ番地のアクセスで項目を探す命令を省ける) に置き、8 バイトずつ (10 バイトの終わりは 2 バイト)
+        // 受け渡しの領域へ写す。
         Access::LoadWide(Span::Sixteen) => {
             // The TLB has already checked the full sixteen-byte span. A
             // single vector transfer retains all 128 bits, avoids two
             // separate half copies, and touches the same scratch bytes.
-            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::LocalSet(wide));
             code.push(Instruction::I32Const(0));
-            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::LocalGet(wide));
             code.push(Instruction::V128Load(guest(0, 0)));
             code.push(Instruction::V128Store(at(abi::SCRATCH, 4)));
         }
         Access::LoadWide(span @ (Span::Eight | Span::Ten)) => {
-            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::LocalSet(wide));
             for at in (0..span.bytes()).step_by(8) {
                 code.push(Instruction::I32Const(0));
-                code.push(Instruction::LocalGet(entry));
+                code.push(Instruction::LocalGet(wide));
                 code.push(if span.bytes().saturating_sub(at) < 8 { Instruction::I64Load16U(guest(at, 0)) } else { Instruction::I64Load(guest(at, 0)) });
                 code.push(Instruction::I64Store(at_scratch(at)));
             }
         }
         Access::StoreTen { significand, exponent } => {
-            code.push(Instruction::LocalTee(entry));
+            code.push(Instruction::LocalTee(wide));
             code.push(Instruction::LocalGet(significand));
             code.push(Instruction::I64Store(guest(0, 0)));
-            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::LocalGet(wide));
             code.push(Instruction::LocalGet(exponent));
             code.push(Instruction::I32Store16(guest(8, 0)));
         }
@@ -227,17 +247,17 @@ pub(crate) fn open_known(code: &mut Body, access: Access, addr: u32, entry: u32,
             code.push(Instruction::V128Store(guest(0, 0)));
         }
         Access::StoreWide(span @ (Span::Eight | Span::Ten), Wide::Lanes(lanes)) => {
-            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::LocalSet(wide));
             for (at, lane) in (0..u32::from(span.lanes())).zip(lanes) {
-                code.push(Instruction::LocalGet(entry));
+                code.push(Instruction::LocalGet(wide));
                 code.push(Instruction::LocalGet(lane));
                 code.push(Instruction::I32Store(guest(at.saturating_mul(4), 0)));
             }
         }
         Access::StoreWide(span @ (Span::Eight | Span::Ten), Wide::Halves(halves)) => {
-            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::LocalSet(wide));
             for (at, half) in (0..span.bytes()).step_by(8).zip(halves) {
-                code.push(Instruction::LocalGet(entry));
+                code.push(Instruction::LocalGet(wide));
                 code.push(Instruction::LocalGet(half));
                 code.push(Instruction::I64Store(guest(at, 0)));
             }

@@ -10,6 +10,8 @@ use crate::server::{Fail, Unsupported};
 const MOST: usize = 1 << 24;
 /// 深さ 24 の画素の色の面。
 const COLOURS: u32 = 0x00FF_FFFF;
+/// 深さ 1 の画素の面。
+const BIT: u32 = 1;
 
 /// GC の、画素の値を決める属性。
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +20,8 @@ pub(in crate::server) struct Paint {
     pub(in crate::server) raster: u32,
     pub(in crate::server) planes: u32,
     pub(in crate::server) foreground: u32,
+    /// 深さ 1 の画像 (Bitmap) の 0 のビットに置く画素。
+    pub(in crate::server) background: u32,
     /// 塗り方が前景の一色 (FillSolid)。
     pub(in crate::server) solid: bool,
     /// `CopyArea` の後で、写せなかった所を知らせる。
@@ -27,7 +31,7 @@ pub(in crate::server) struct Paint {
 impl Default for Paint {
     fn default() -> Paint {
         // GXcopy。
-        Paint { raster: 3, planes: u32::MAX, foreground: 0, solid: true, exposures: true }
+        Paint { raster: 3, planes: u32::MAX, foreground: 0, background: 1, solid: true, exposures: true }
     }
 }
 
@@ -39,17 +43,19 @@ impl Paint {
         (result & self.planes) | (below & !self.planes)
     }
 
-    /// 結果が下の画素の色に依らないか。
-    pub(super) const fn hides_below(self) -> bool {
+    /// 結果が下の画素の `colours` の面に依らないか。
+    pub(super) const fn hides_below(self, colours: u32) -> bool {
         // GXclear・GXcopy・GXcopyInverted・GXset。
-        matches!(self.raster, 0 | 3 | 12 | 15) && self.planes & COLOURS == COLOURS
+        matches!(self.raster, 0 | 3 | 12 | 15) && self.planes & colours == colours
     }
 }
 
-/// 深さ 24 の pixmap の画素。
+/// pixmap の画素。
 #[derive(Clone, Debug)]
 pub(in crate::server) struct Picture {
     pub(super) size: Size<u16>,
+    /// 深さの分の、画素の面。
+    colours: u32,
     /// 一行ずつの画素。何も書いていなければ空で、全ての画素は 0。
     pub(super) pixels: Vec<u32>,
     /// sake が中身を計算できない所。
@@ -57,10 +63,10 @@ pub(in crate::server) struct Picture {
 }
 
 impl Picture {
-    /// 中身を持たない深さ (1) の pixmap は、全体を計算できない所にする。
+    /// 全ての画素が 0 の pixmap。`depth` は 1 か 24。
     pub(in crate::server) fn new(size: Size<u16>, depth: u8) -> Picture {
-        let unknown = if depth == 24 { Region::default() } else { Region::new(bounds(size)) };
-        Picture { size, pixels: Vec::new(), unknown }
+        let colours = if depth == 1 { BIT } else { u32::MAX };
+        Picture { size, colours, pixels: Vec::new(), unknown: Region::default() }
     }
 
     pub(super) fn bounds(&self) -> Rect<i32> {
@@ -91,16 +97,17 @@ impl Picture {
             }
             self.pixels = vec![0; count];
         }
-        if paint.hides_below() {
+        if paint.hides_below(self.colours & COLOURS) {
             self.unknown = self.unknown.subtract(&area);
         }
+        let colours = self.colours;
         for rect in area.rects() {
             for y in rect.top..rect.bottom {
                 for x in rect.left..rect.right {
                     let at = Point { x, y };
                     let Some(index) = self.index(at) else { continue };
                     let Some(pixel) = self.pixels.get_mut(index) else { continue };
-                    *pixel = paint.mix(over(at), *pixel);
+                    *pixel = paint.mix(over(at), *pixel) & colours;
                 }
             }
         }

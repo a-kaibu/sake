@@ -143,3 +143,15 @@ proptest! {
         prop_assert!(depth.is_some_and(|depth| depth.total_cmp(&expected).is_eq()));
     }
 }
+
+proptest::proptest! {
+    /// 立方体を読めるのは、段の座標か三つの内積の向きで読む命令だけ。他の段の命令は効かない。
+    #[test]
+    fn a_cube_is_read_only_by_directions(stage in 0_usize..6, other in 0_usize..6, at in 0_usize..6) {
+        use super::{Fetch, Lookup, PixelProgram, Register};
+        let lookups = [Lookup::Rows3, Lookup::Viewed, Lookup::Mirrored(0), Lookup::AlphaRed, Lookup::Rows2, Lookup::DotAlong];
+        let lookup = lookups.get(at).copied().unwrap_or(Lookup::Rows3);
+        let program = PixelProgram { fetches: vec![Fetch::Dependent { to: Register::Texture(other), stage: other, source: super::Operand { register: Register::Texture(0), replicate: None, modifier: super::Modifier::Plain }, lookup }], ..PixelProgram::default() };
+        proptest::prop_assert_eq!(program.reads_cube(stage), stage != other || at < 3);
+    }
+}
