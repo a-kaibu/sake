@@ -14,7 +14,8 @@ use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
 use sake_windowscodecs_core::source::calls as sourcing;
 use super::decoder::decoders;
-use sake_windowscodecs_core::decoder::calls;
+use sake_windowscodecs_core::decoder::{calls, thumbnail};
+use super::factory::created;
 use super::cases::WindowscodecsCase;
 use super::decoder::Decoding;
 use super::flow;
@@ -48,6 +49,6 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", step(counting) CopyPixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", step(creating) creations::FrameReader)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", pure(decoders) calls::get_frame_color_contexts)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", step(created::bitmaps) thumbnail::GetFrameThumbnail)),
     ],
 };
