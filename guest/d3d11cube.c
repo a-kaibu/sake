@@ -12,7 +12,7 @@ typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 
 static const char SOURCE[] =
     "TextureCube<float4> t : register(t0); SamplerState s : register(s0);\n"
-    "float2 at(float4 p) { return float2((p.x - 0.5) / 6.0 - 1.25, (p.y - 0.5) * 0.7 - 1.05); }\n"
+    "float2 at(float4 p) { return float2((p.x - 0.5) * 0.15625 - 1.15625, (p.y - 0.5) * 0.6875 - 1.03125); }\n"
     "float4 xp_(float4 p : SV_Position) : SV_Target { float u = at(p).x, v = at(p).y; return t.SampleLevel(s, float3(1, v, u), 0); }\n"
     "float4 xn_(float4 p : SV_Position) : SV_Target { float u = at(p).x, v = at(p).y; return t.SampleLevel(s, float3(-1, v, u), 0); }\n"
     "float4 yp_(float4 p : SV_Position) : SV_Target { float u = at(p).x, v = at(p).y; return t.SampleLevel(s, float3(u, 1, v), 0); }\n"
