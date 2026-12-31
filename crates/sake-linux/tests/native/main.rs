@@ -199,7 +199,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "system_files", "route_tables", "interface_requests"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "system_files", "route_tables", "interface_requests"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
@@ -208,6 +208,16 @@ fn processes_behave_like_linux() {
 /// 特権の無いプロセスの場面 `scene` を、本物と比べずに sake だけで動かす。
 fn only_on_sake(scene: &str) -> Tried<Seen> {
     place(linux::PROCESS)?.sake(Reference, Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 }, &[scene], &[])
+}
+
+/// IPv6 の無い Linux (`ipv6.disable=1`) と同じに、AF_INET6 を無いと断る。IPv6 の無い機械では本物とも比べる。
+#[test]
+fn a_machine_without_ipv6_refuses_the_family() {
+    const WANTED: &str = "socket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -22\nsocket -22\npair -97\nunwritable -14\n";
+    assert_eq!(only_on_sake("inet6").unwrap().out, WANTED);
+    if !std::path::Path::new("/proc/sys/net/ipv6").exists() {
+        assert_eq!(place(linux::PROCESS).unwrap().compare(&["inet6"], &[]).unwrap().out, WANTED);
+    }
 }
 
 /// pivot_root は、名乗る版 6.8 の順で、名前をたどる前に権限で断る (v6.8 の `fs/namespace.c` の `may_mount`)。

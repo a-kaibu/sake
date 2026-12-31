@@ -5,6 +5,7 @@ use super::keys::Stroke;
 use super::scroll::{Scroll, Wheel};
 use super::metrics::{Client, dragged, hit};
 
+mod images;
 mod model;
 mod reveals;
 use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, Text, Tree};

@@ -11,8 +11,9 @@
 //! 誤差の範囲を検査できる。飽和の前後や 32 ビット境界もこの範囲に入る。
 
 use kome::Instant;
+use crate::clock::calls::PERFORMANCE_FREQUENCY;
 
-use super::{EIGHT_TICKS_MILLIS, TICK_NANOS, TICK_PHASE_NANOS, return_words_64, tick_count_millis};
+use super::{EIGHT_TICKS_MILLIS, PERFORMANCE_TICK_NANOS, performance_count, TICK_NANOS, TICK_PHASE_NANOS, return_words_64, tick_count_millis};
 
 const NANOS_PER_MILLI: u64 = 1_000_000;
 
@@ -98,4 +99,39 @@ fn tick_clock_grid_boundaries() {
     assert_eq!(tick_count_millis(Instant::from_nanos(30_250_000)), 31);
     assert_eq!(tick_count_millis(Instant::from_nanos(u64::MAX - NANOS_PER_MILLI)), 18_446_744_073_703);
     assert_eq!(tick_count_millis(Instant::from_nanos(u64::MAX)), 18_446_744_073_703);
+}
+
+/// 範囲: 任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_count_is_monotonic_and_never_zero() {
+    let earlier: u64 = kani::any();
+    let later: u64 = kani::any();
+    kani::assume(earlier <= later);
+    let before = performance_count(Instant::from_nanos(earlier));
+    let after = performance_count(Instant::from_nanos(later));
+    assert!(before <= after);
+    assert!(before >= 10_000);
+}
+
+/// 範囲: 飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_count_tracks_the_clock() {
+    let nanos: u64 = kani::any();
+    kani::assume(nanos <= u64::MAX - 1_000_000);
+    let count = performance_count(Instant::from_nanos(nanos));
+    // count * 100 は n + 1 ms を 100 ns に切り捨てた値。
+    let scaled = u128::from(count) * u128::from(PERFORMANCE_TICK_NANOS);
+    let shifted = u128::from(nanos) + 1_000_000;
+    assert!(scaled <= shifted);
+    assert!(shifted - scaled < u128::from(PERFORMANCE_TICK_NANOS));
+}
+
+/// 範囲: 定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_frequency_is_one_second_of_ticks() {
+    assert_eq!(PERFORMANCE_FREQUENCY * PERFORMANCE_TICK_NANOS, 1_000_000_000);
+    assert_eq!(u64::from_le_bytes(PERFORMANCE_FREQUENCY.to_le_bytes()), 10_000_000);
 }

@@ -48,6 +48,7 @@ mod control;
 mod told;
 mod processes;
 mod reap;
+mod scheduling;
 mod pick;
 mod described;
 pub(crate) mod ringing;

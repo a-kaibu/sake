@@ -1,4 +1,6 @@
 mod buffered;
+mod enumerating;
+mod making;
 
 use sake_ordered::BTreeMap;
 
@@ -86,6 +88,10 @@ impl Desk for &mut FakeDesk {
     fn read(&mut self, _: u32, want: u32, _: bool) -> Option<Read> {
         let items = (0..self.queued.min(want)).map(|at| Item { offset: at, data: 0x80, stamp: Stamp { time: 5, sequence: at } }).collect();
         Some(Read { overflowed: self.queued > want, items })
+    }
+
+    fn image_base(&self, at: u32) -> bool {
+        at == 0x40_0000
     }
 
     fn event(&self, handle: Handle) -> Option<ObjectId> {
