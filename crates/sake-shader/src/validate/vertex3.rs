@@ -1,4 +1,4 @@
-//! 頂点シェーダー vs_3_0 の、流れの命令の無い列の決まり (Windows 実機 guest/d3d9sm3.golden)。
+//! 頂点シェーダー vs_3_0 の決まり (Windows 実機 guest/d3d9sm3.golden・guest/d3d9sm3flow.golden)。
 //!
 //! 2.0 と違い、出力は宣言した o# に書き、誤りの番号と文も違う。
 
@@ -8,9 +8,19 @@ use super::registers::{File, Register, starred};
 use super::{COMMENT, DCL, DEF, DEFI, Fault, Step};
 
 mod arithmetic;
+mod blocks;
+mod flow;
+mod labels;
+mod predicate;
 mod declare;
 mod operand;
 
+/// 述語を持つ命令の印。
+const PREDICATED: u32 = 0x1000_0000;
+/// label。
+const LABEL: u32 = 0x1E;
+/// 述語を書く setp。
+const SETP: u32 = 0x5E;
 /// 写す mov。
 const MOV: u32 = 0x01;
 /// 引く sub (vs_3_0 の語には無い)。
@@ -75,6 +85,8 @@ pub struct Vertex3 {
     others: u32,
     /// 装置の持つ定数の外を、相対の番地でなく読んだか。
     wide: bool,
+    /// 繰り返しと分岐と呼び出し。
+    blocks: blocks::Blocks,
 }
 
 impl Vertex3 {
@@ -83,7 +95,7 @@ impl Vertex3 {
     /// # 契約
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     pub const fn new() -> Vertex3 {
-        Vertex3 { inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false }
+        Vertex3 { inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: blocks::Blocks::new() }
     }
 
     /// 命令 `opcode` を検査して覚える。
@@ -91,7 +103,11 @@ impl Vertex3 {
     /// # 契約
     /// - 後: [`super::Program::instruction`] の答え @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub(super) fn instruction(&mut self, head: u32, operands: &[u32]) -> Step {
+        let opcode = head & 0xFFFF;
+        if self.blocks.returned() && opcode != LABEL {
+            return Step::Stop(Fault::new(0x373, "A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.".to_owned()));
+        }
         match (opcode, operands) {
             (DCL, [usage, register]) => self.declare(*usage, *register),
             (DEF, [register, _, _, _, _]) if !self.body => self.define(*register),
@@ -99,14 +115,19 @@ impl Vertex3 {
             (DEFB, [register, value]) if !self.body => self.define_boolean(*register, *value),
             (DCL | DEF | DEFI | DEFB | COMMENT, _) => Step::Unmeasured,
             (SUB | TEX, _) => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
+            (0x19..=0x1E | 0x26..=0x2D | 0x60, _) => {
+                self.body = true;
+                self.others = self.others.saturating_add(1);
+                self.control(opcode, head >> 16 & 0xFF, operands)
+            }
             _ => {
                 self.body = true;
-                if opcode == MOV {
+                if opcode == MOV && head & PREDICATED == 0 {
                     self.moves = self.moves.saturating_add(1);
                 } else {
                     self.others = self.others.saturating_add(1);
                 }
-                let rules = self.arithmetic(opcode, operands).map(Step::gather);
+                let rules = self.arithmetic(head, operands).map(Step::gather);
                 rules.absent(Absent::Declined, Step::Unmeasured)
             }
         }
@@ -124,11 +145,12 @@ impl Vertex3 {
     ///
     /// # 契約
     /// - 後: mov の外の命令を含み、命令の枠を超えうる長さなら (各命令の枠を測っていないので) `Unmeasured` @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-    pub(super) const fn finish(&self) -> Step {
+    pub(super) fn finish(&self) -> Step {
         let bound = self.others.saturating_mul(MOST_COST).saturating_add(self.moves);
         if self.others > 0 && bound > MOST_SLOTS {
             return Step::Unmeasured;
         }
-        Step::Go(Vec::new())
+        let rules = self.blocks.unclosed().map(Step::gather);
+        rules.absent(Absent::Declined, Step::Unmeasured)
     }
 }

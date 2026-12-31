@@ -3,6 +3,7 @@
 pub mod enumeration;
 pub mod formats;
 pub mod properties;
+pub mod render;
 pub mod streaming;
 pub mod unknown;
 pub mod values;
@@ -27,6 +28,7 @@ sake_core::cases! {
         States = "測っていない終端の状態の組",
         EndpointName = "終端の番号の形でない、波括弧で始まる名前",
         Property = "測っていない音の終端の項目",
+        ReleaseFlags = "測っていない旗の IAudioRenderClient::ReleaseBuffer",
         Exclusive = "排他モードの音の流れ",
         Format = "測っていない形の WAVEFORMATEX",
         Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",

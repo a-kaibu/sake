@@ -113,6 +113,8 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         pixel: Program::new(Rc::clone(&code), Vec::new()),
         textures,
         samplers,
+        vertex_textures: Vec::new(),
+        vertex_samplers: Vec::new(),
         elements: vec![
             Element { register: 0, stream: 0, offset: 0, field: Field::Singles(4) },
             Element { register: 1, stream: 0, offset: 16, field: Field::Singles(4) },

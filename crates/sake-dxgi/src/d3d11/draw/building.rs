@@ -52,19 +52,19 @@ pub(in crate::d3d11) fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage:
     Ok(paint::Program::new(code, constants))
 }
 
-/// 画素シェーダの読むテクスチャと取り方。
+/// 段 `stage` のシェーダの読むテクスチャと取り方。
 ///
 /// # 契約
 /// - 拒む: 2D の一枚か枚の並びでない資源、宣言と合わない見え方、答えを確かめていない形か取り方なら `End`
 /// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
-pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Stage, &Recipe)) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
+pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (stage, code): (Stage, &Recipe)) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
     let refused = || unsupported(api, D3d11Case::DrawTexture);
     let (mut textures, mut samplers) = (Vec::new(), Vec::new());
     for &slot in code.views() {
         let dxgi = ctx.dll();
-        let Some(id) = dxgi.pipeline(context)?.at(Slot::Resource(Stage::Pixel, slot)) else { continue };
+        let Some(id) = dxgi.pipeline(context)?.at(Slot::Resource(stage, slot)) else { continue };
         let view = dxgi.view_of(id).ok_or(state("資源の口の見え方が無い"))?;
         let ((first, count), (slice, slices)) = (view.range.mips, view.range.slices);
         let resource = dxgi.resource_of(view.resource)?;
@@ -109,7 +109,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
     for &slot in code.samplers() {
-        samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(Stage::Pixel, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
+        samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(stage, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
     }
     for tap in code.taps() {
         let texture = textures.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.view)).map(|(_, texture)| texture);
