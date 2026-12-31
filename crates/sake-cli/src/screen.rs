@@ -33,16 +33,13 @@ pub(crate) fn linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
 }
 
 /// Mac の実行ファイルの `agent`。
-pub(crate) fn mac(exe: &Exe) -> Result<ExitCode, ExitCode> {
+pub(crate) fn mac(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     let contents = read(&exe.path)?;
     let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
     let path = exe.path.to_string_lossy();
     let mut arguments: Vec<&[u8]> = vec![path.as_bytes()];
     arguments.extend(exe.arguments.iter().map(String::as_bytes));
-    let files = sake_mac::home::files().map_err(|failure| {
-        eprintln!("sake: 標準の記述子: {failure:?}");
-        ExitCode::from(USAGE)
-    })?;
+    let files = crate::mac::files(mounts)?;
     let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] } };
     let started = agent::mac::start(host, files, program, sake_mac::run::Options::default());
     match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {

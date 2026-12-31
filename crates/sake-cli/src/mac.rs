@@ -1,11 +1,14 @@
 //! `sake mac`: Mac のコマンド (静的リンクの x86-64 の Mach-O) を実行する。
 //!
-//! プログラムは空のディレクトリから始まり、作ったファイルはメモリの中だけにある (ホストのファイルは見えない)。環境変数は渡さない。
+//! プログラムは空のディレクトリ `/Users/sake` から始まる。ホストのファイルは `--mount` で写した物だけが見え、ゲストの書いたものは
+//! メモリの中だけにある (ホストは変わらない)。環境変数は渡さない。
 
 use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
+use sake_files::Files;
+use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
 use sake_mac::end::End;
 use sake_mac::home;
@@ -14,11 +17,12 @@ use sake_mac::run::{self, Options, Program, Progress};
 use sake_mac::stack::Contents;
 
 use crate::input::StandardInput;
+use crate::mount::Mount;
 use crate::net::{source_address, Alias, Guest, Network, operating_system};
 use crate::{NOT_EXITED, USAGE, read};
 
 /// 使い方。
-pub(crate) const HELP: &str = "  sake mac [--steps <上限>] <Mac の実行ファイル> [引数…]";
+pub(crate) const HELP: &str = "  sake mac [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <Mac の実行ファイル> [引数…]";
 
 /// 終わり方を、このコマンドの終了コードにする。
 ///
@@ -38,11 +42,27 @@ fn finish(end: End, steps: u64) -> ExitCode {
     }
 }
 
+/// ゲストの始めのファイルの層に、`mounts` の物を写したもの。
+pub(crate) fn files(mounts: &[Mount]) -> Result<Files<InMemory>, ExitCode> {
+    let mut files = home::files().map_err(|failure| {
+        eprintln!("sake: 標準の記述子: {failure:?}");
+        ExitCode::from(NOT_EXITED)
+    })?;
+    for mount in mounts {
+        mount.put(|path, what| home::put(&mut files, path, what)).map_err(|message| {
+            eprintln!("sake: {message}");
+            ExitCode::from(NOT_EXITED)
+        })?;
+    }
+    Ok(files)
+}
+
 /// `args` は `sake mac` の後ろの引数。
 ///
 /// # 契約
 /// - 拒む: 実行ファイルが無いか、読めないか、上限が読めなければ、理由を標準エラーへ書き、使い方の誤りの終了コード @test(a_mac_command_runs_with_its_arguments)
 /// - 後: 残りの引数を渡して実行した終わり方の終了コード @test(a_mac_command_runs_with_its_arguments)
+/// - 後: `--mount` のホストの物は、ゲストの名前で読める @test(sake-cli::cli a_mac_command_reads_what_was_mounted)
 pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     let usage = |message: &str| {
         eprintln!("sake: {message}\n使い方:\n{HELP}");
@@ -50,10 +70,18 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     };
     let mut options = Options::default();
     let mut words = args;
-    if args.first().is_some_and(|word| word == "--steps") {
-        let limit = args.get(1).ok_or_else(|| usage("--steps の値がありません"))?;
-        options.step_limit = limit.parse::<u64>().map_err(|error| usage(&format!("--steps の値 {limit}: {error}")))?;
-        words = args.get(2..).unwrap_or_default();
+    let mut mounts = Vec::new();
+    loop {
+        let value = |name: &str| words.get(1).ok_or_else(|| usage(&format!("{name} の値がありません")));
+        match words.first().map(String::as_str) {
+            Some("--steps") => {
+                let limit = value("--steps")?;
+                options.step_limit = limit.parse::<u64>().map_err(|error| usage(&format!("--steps の値 {limit}: {error}")))?;
+            }
+            Some("--mount") => mounts.push(Mount::parse(value("--mount")?).map_err(|message| usage(&message))?),
+            Some(_) | None => break,
+        }
+        words = words.get(2..).unwrap_or_default();
     }
     let Some(path) = words.first() else { return Err(usage("実行ファイルがありません")) };
     let exe = read(Path::new(path))?;
@@ -62,10 +90,7 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
         arguments.push(word.as_bytes());
     }
     let contents = Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] };
-    let mut files = home::files().map_err(|failure| {
-        eprintln!("sake: 標準の記述子: {failure:?}");
-        ExitCode::from(USAGE)
-    })?;
+    let mut files = files(&mounts)?;
     let mut host = NativeHost::new(std::path::PathBuf::new());
     // 外への接続は、このプロセスのソケットで運ぶ。
     files.wire().open(source_address());

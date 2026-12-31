@@ -1,7 +1,7 @@
 //! 始めのファイルの層。
 
-use sake_files::Path;
-use sake_mac::home::files;
+use sake_files::{Hosted, Path};
+use sake_mac::home::{files, put};
 
 #[test]
 fn the_working_directory_is_empty_and_devices_exist() {
@@ -10,4 +10,17 @@ fn the_working_directory_is_empty_and_devices_exist() {
     // (作業ディレクトリには何も無いので、装置の名前は相対の道では見えない)
     assert!(files.stat(Path::here(b"dev"), true).is_err());
     assert!(files.stat(Path::here(b"/Users/sake"), true).is_ok());
+}
+
+#[test]
+fn the_host_puts_files_the_user_owns() {
+    let mut files = files().unwrap();
+    put(&mut files, b"/Users/sake/data", Hosted::Folder).unwrap();
+    put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"abc")).unwrap();
+    // (在るディレクトリはそのまま使い、在るファイルは置き直さない)
+    put(&mut files, b"/Users/sake/data", Hosted::Folder).unwrap();
+    assert!(put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"x")).is_err());
+    // 相対の道で見える、利用者 (501) のもの
+    let shown = files.stat(Path::here(b"data/a"), true).unwrap();
+    assert_eq!((shown.owner.user, shown.size), (501, 3));
 }

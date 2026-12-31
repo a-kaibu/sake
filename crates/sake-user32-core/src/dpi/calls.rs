@@ -4,6 +4,7 @@
 //! 自分の文脈を持つ。ウィンドウの文脈は作ったときのスレッドのもの。プロセスの意識を決める前に作ったウィンドウは、決めた意識になる。
 //! ウィンドウのハンドルは作った順に大きくなるので、切り替えた時の次のハンドルを覚えれば、作った時の文脈が分かる。
 
+mod aware;
 mod process;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
+pub use aware::{Aware, Call, DeclaredManifest, EnableScaling, GetThread, GetWindow, IsAware, SetAware, SetProcess, SetThread};
 pub use process::{Handles, enable_scaling, is_aware, set_aware, set_process, system_dpi_for_process};
 
 use super::context::{Context, Level};

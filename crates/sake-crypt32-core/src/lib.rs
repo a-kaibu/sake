@@ -21,6 +21,7 @@ pub mod name;
 pub mod msg;
 pub mod query;
 pub mod roots;
+pub mod server;
 pub mod signed;
 pub mod store;
 pub mod trust;

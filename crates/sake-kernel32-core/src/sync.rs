@@ -7,6 +7,7 @@ mod mutexes;
 pub mod creators;
 pub mod named;
 mod objects;
+pub mod shares;
 
 pub use mutexes::Mutexes;
 pub use objects::{Closed, Entry, ObjectName, Objects, Shared};
@@ -38,6 +39,21 @@ impl SectionKey {
     #[must_use]
     pub const fn new(number: u32) -> SectionKey {
         SectionKey(number)
+    }
+}
+
+/// NT ハンドルで共有する資源の鍵 (ハンドルを作るたびの番号)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+pub struct ShareKey(u32);
+
+impl ShareKey {
+    /// 番号 `number` の鍵。
+    ///
+    /// # 契約
+    /// - 後: 同じ番号の鍵は等しい @test(shares::tests::a_shared_name_blocks_every_case)
+    #[must_use]
+    pub const fn new(number: u32) -> ShareKey {
+        ShareKey(number)
     }
 }
 

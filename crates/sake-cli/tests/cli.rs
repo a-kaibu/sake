@@ -188,6 +188,24 @@ fn a_mac_command_runs_with_its_arguments() {
     exits(&["mac".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
 }
 
+/// `sake mac --mount` はホストのファイルを、ゲストの作業ディレクトリから読める所に写す。
+#[test]
+fn a_mac_command_reads_what_was_mounted() {
+    let dir = sake_harness::Scratch::new("mac-mount").unwrap();
+    // open("d"); read(3, rsp, 8); write(1, rsp, 読んだ長さ); exit(0)
+    let code = [
+        0xB8, 0x05, 0x00, 0x00, 0x02, 0x48, 0x8D, 0x3D, 0x33, 0x00, 0x00, 0x00, 0x31, 0xF6, 0x0F, 0x05, 0x89, 0xC7, 0x48, 0x83, 0xEC, 0x10, 0x48, 0x89, 0xE6, 0xBA, 0x08, 0x00, 0x00, 0x00, 0xB8, 0x03, 0x00, 0x00, 0x02, 0x0F, 0x05, 0x89, 0xC2, 0xBF, 0x01, 0x00, 0x00, 0x00, 0x48, 0x89, 0xE6, 0xB8, 0x04, 0x00, 0x00, 0x02, 0x0F, 0x05, 0x31, 0xFF, 0xB8, 0x01, 0x00, 0x00, 0x02, 0x0F, 0x05, 0x64, 0x00,
+    ];
+    std::fs::write(dir.join("cat"), sake_testkit::mac::program(&code, &[]).unwrap()).unwrap();
+    std::fs::write(dir.join("data"), b"sake\n").unwrap();
+    let mut mount = std::ffi::OsString::from("/Users/sake/d=");
+    mount.push(dir.join("data"));
+    let output = exits(&["mac".as_ref(), "--mount".as_ref(), &mount, dir.join("cat").as_os_str()], 0).unwrap();
+    assert_eq!(output.stdout, b"sake\n");
+    exits(&["mac".as_ref(), "--mount".as_ref(), "relative=x".as_ref(), dir.join("cat").as_os_str()], 2).unwrap();
+    exits(&["mac".as_ref(), "--mount".as_ref()], 2).unwrap();
+}
+
 /// `sake linux --mount` はホストのディレクトリをゲストの木に写し、中のシンボリックリンクはリンクのままにする。根に写した
 /// ディレクトリの中のリンクを、PT_INTERP の指す動的リンカの名前にして動かす。
 #[cfg(unix)]

@@ -64,10 +64,10 @@ pub(super) struct Head {
 }
 
 impl Head {
-    /// MCU の一辺の画素の数。
+    /// MCU の縦の画素の数。
     ///
     /// # 契約
-    /// - 後: 色の部品が半分の絵は 16、他は 8 @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
+    /// - 後: 色の部品の縦が半分の絵は 16、他は 8 @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
     const fn side(&self) -> u32 {
         if self.context { 16 } else { 8 }
     }
@@ -169,7 +169,7 @@ pub(super) fn tabled(head: &mut Head, mut body: &[u8]) -> Result<(), Stop> {
 /// 走査の見出しから、MCU の中身を決める。
 ///
 /// # 契約
-/// - 拒む: 全部の部品を順に含まない走査と、灰色・4:4:4・4:2:0 でない細かさは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
+/// - 拒む: 全部の部品を順に含まない走査と、灰色・4:4:4・4:2:2・4:2:0 でない細かさは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
 /// - 後: MCU の数とブロックの表 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
 fn scanned(head: &mut Head, parts: &[(u8, u8)], body: &[u8]) -> Result<(), Stop> {
     let Some((&count, rest)) = body.split_first() else { return Err(Stop::Unmeasured) };
@@ -178,15 +178,17 @@ fn scanned(head: &mut Head, parts: &[(u8, u8)], body: &[u8]) -> Result<(), Stop>
         return Err(Stop::Unmeasured);
     }
     let shapes: Vec<u8> = parts.iter().map(|&(_, shape)| shape).collect();
-    let (side, per_part): (u32, &[u32]) = match shapes.as_slice() {
+    let (wide, per_part): (u32, &[u32]) = match shapes.as_slice() {
         [_] => (8, &[1]),
         [0x11, 0x11, 0x11] => (8, &[1, 1, 1]),
+        // 4:2:2 は横だけ色が半分で、前後の行は見ない。
+        [0x21, 0x11, 0x11] => (16, &[2, 1, 1]),
         [0x22, 0x11, 0x11] => (16, &[4, 1, 1]),
         _ => return Err(Stop::Unmeasured),
     };
-    head.context = side == 16;
-    head.across = head.across.div_ceil(side);
-    head.down = head.height.div_ceil(side);
+    head.context = shapes.first() == Some(&0x22) && shapes.len() == 3;
+    head.across = head.across.div_ceil(wide);
+    head.down = head.height.div_ceil(head.side());
     for ((&(id, _), &[chosen_id, tables]), &blocks) in parts.iter().zip(chosen).zip(per_part) {
         if id != chosen_id {
             return Err(Stop::Unmeasured);

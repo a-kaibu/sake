@@ -5,13 +5,13 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
-use crate::dinput8::cases::Dinput8Case;
+use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use super::super::Dinput8;
-use super::super::device::Device;
-use super::super::ids::{DeviceGuid, device_of, wanted_face};
-use super::super::object::{Edition, Face, Gear, Kind};
+use sake_dinput_core::device::Device;
+use sake_dinput_core::ids::{DeviceGuid, device_of, wanted_face};
+use sake_dinput_core::object::{Edition, Face, Gear, Kind};
 use super::super::needs;
 use super::*;
 

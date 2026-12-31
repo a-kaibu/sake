@@ -14,7 +14,6 @@ use super::faces::{Direct3dVersion, Maker, SurfaceVersion};
 use super::refs::{d3d_face, draw_version, new_object, owned_by, retain};
 use super::surface::screen;
 use super::{Backing, Chain, DDSCAPS_TEXTURE, Kind, Owner, Surface};
-use super::flip::chain_ring;
 use sake::end::End;
 use sake::guest::{PageLen, host_len};
 use sake::win::api::unsupported;
@@ -106,7 +105,7 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
     if plan.body == Body::Screen {
         device_mut(ctx.dll_mut(), API, this)?.primary = Some(root);
         let ring = match plan.group {
-            Group::Chain(_) => chain_ring(ctx, API, root)?,
+            Group::Chain(_) => ctx.dll().table.ring(root).map_err(|_| state("連鎖の輪に面でないものがある"))?,
             Group::One | Group::Parts { .. } => vec![root],
         };
         super::screen::hold(ctx, this, (root, &ring))?;

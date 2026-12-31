@@ -25,6 +25,7 @@ use sake::win::api::unsupported;
 use crate::{User, cases::User32Case};
 use sake::text::Wide;
 use sake::win::ctx::Ctx;
+use sake_user32_core::marks::Cues;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Region, Rgb};
@@ -46,10 +47,6 @@ const NM_CUSTOMDRAW: u32 = 0xFFFF_FFF4;
 const PRE_ERASE: u32 = 3;
 /// CDDS_PREPAINT。
 const PRE_PAINT: u32 = 1;
-/// CDIS_FOCUS。
-const FOCUSED: u32 = 0x10;
-/// CDIS_SHOWKEYBOARDCUES。
-const CUES: u32 = 0x200;
 
 /// 描く列の、メッセージの間の段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -212,7 +209,7 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let face::Button { parent, id, text, .. } = face::measured_button(ctx.dll(), API, hwnd)?;
-    ctx.dll_mut().marks.set_cues_hidden(hwnd, false);
+    ctx.dll_mut().marks.set_cues(hwnd, Cues::default());
     let texts = ask_text(ctx, hwnd, &text, 1)?;
     let dc = needs::window_dc(ctx, hwnd, Some(whole))?;
     let stage = |stage| Step::Derived { hwnd, dc, stage };
@@ -300,31 +297,6 @@ pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(),
         ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
     }
     Ok(())
-}
-
-/// NM_CUSTOMDRAW の NMCUSTOMDRAW の 48 バイト (項目の番号とその引数は 0)。
-///
-/// # 契約
-/// - 拒む: 無いボタンは内部の不変条件の違反
-/// - 後: 通知の頭・段 `stage`・DC・クライアントの全体・状態 ([`item_state`]) @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&User, Hwnd, Hgdi, u32) -> Result<Vec<u8>, End>)]
-pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Result<Vec<u8>, End> {
-    let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
-    let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
-    let (width, height) = window.client().size();
-    let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, user.marks.cues_hidden(hwnd)), 0]))
-}
-
-/// NM_CUSTOMDRAW の項目の状態。
-///
-/// # 契約
-/// - 後: フォーカスがあれば CDIS_FOCUS、点線と下線を隠していなければ CDIS_SHOWKEYBOARDCUES @kani(user_themed_button_state)
-#[must_use]
-#[flux_rs::spec(fn(bool, bool) -> u32)]
-const fn item_state(focused: bool, hidden: bool) -> u32 {
-    let cues = if hidden { 0 } else { CUES };
-    if focused { cues | FOCUSED } else { cues }
 }
 
 /// 大きさ `room` の入れ物へ WM_GETTEXT が書き終えた中身 (文字と 0)。
@@ -415,7 +387,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;
     let mut label = super::super::control::paint::label(ctx, dc, &words, true, (width, height))?;
     let mut ops = Vec::new();
-    if ctx.dll().marks.cues_hidden(hwnd) {
+    if hidden(ctx.dll(), hwnd, API)? {
         label.underline = None;
     } else if focused {
         ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));
@@ -517,6 +489,13 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     super::super::needs::present(ctx, hwnd);
 }
+
+mod noticed;
+
+pub(crate) use noticed::custom_draw;
+use noticed::hidden;
+#[cfg(kani)]
+use noticed::item_state;
 
 #[cfg(kani)]
 mod proofs;
