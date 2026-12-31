@@ -3,6 +3,7 @@
 pub mod band;
 mod clip;
 mod copy;
+pub mod texture;
 pub mod window;
 #[cfg(test)]
 mod tests;

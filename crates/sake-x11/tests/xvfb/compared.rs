@@ -4,6 +4,7 @@ mod basics;
 mod configure;
 mod events;
 mod fonts;
+mod grabs;
 mod pictures;
 mod pixmaps;
 mod random;

@@ -72,6 +72,8 @@ pub mod stat;
 pub(in crate::win) mod slots;
 pub mod fiber;
 pub mod fiber_slots;
+pub mod handlers;
+pub mod language_names;
 pub mod fls;
 pub mod sync;
 pub mod lockex;

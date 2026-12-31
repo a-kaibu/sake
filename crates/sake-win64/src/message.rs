@@ -42,7 +42,7 @@ const TCM_SETITEMW: u32 = 0x133D;
 const TCM_INSERTITEMW: u32 = 0x133E;
 
 /// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの (SysTabControl32 の値のメッセージも含む)。
-const PLAIN: [(u32, u32); 29] = [
+const PLAIN: [(u32, u32); 31] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -52,6 +52,10 @@ const PLAIN: [(u32, u32); 29] = [
     (0x0018, 0x0018),
     (0x001C, 0x001C),
     (0x0020, 0x0021),
+    // WM_SETFONT から WM_GETHOTKEY。LPARAM は描き直すかの値か使わない。
+    (0x0030, 0x0033),
+    // WM_GETICON と WM_SETICON。LPARAM は DPI かアイコンのハンドル。
+    (0x007F, 0x0080),
     (0x0082, 0x0082),
     (0x0084, 0x0086),
     (0x0100, 0x0109),

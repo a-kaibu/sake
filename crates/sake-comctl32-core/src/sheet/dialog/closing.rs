@@ -30,7 +30,7 @@ pub enum Stage {
     /// PSHNOTIFY のブロックを取った。
     Headed { hwnd: u32, page: u32, intent: Intent },
     /// DialogBoxIndirectParam が戻った。`block` は枠のひな形、`cookie` は WM_INITDIALOG へ渡した欄。
-    Closed { block: u32, cookie: u32, list: u32, count: u32 },
+    Closed { block: u32, cookie: u32, list: u32, count: u32, owned: u32 },
     /// PSN_KILLACTIVE が戻った。
     Leaving { closing: Closing },
     /// PSN_APPLY が戻った。`index` は知らせたページの番号。
@@ -40,7 +40,7 @@ pub enum Stage {
     /// sakeuser32 の FinishDialog が戻った。
     Ended,
     /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParam の答え、`left` はまだ解いていない前の方のページの数。
-    Releasing { page: u32, result: u32, list: u32, left: u32 },
+    Releasing { page: u32, result: u32, list: u32, left: u32, owned: u32 },
     /// 全てのページを解いた。
     Released { result: u32 },
     /// PSN_QUERYCANCEL が戻った。
@@ -91,18 +91,19 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     let result = value(reply)?;
     match stage {
         Stage::Headed { hwnd, page, intent } => headed(state, Closing { hwnd, page, header: result }, intent),
-        Stage::Closed { block, cookie, list, count } => {
+        Stage::Closed { block, cookie, list, count, owned } => {
             let [_, _, _, page] = words::<4>(&mut state.guest, cookie)?;
-            let free = vec![(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック")];
+            let mut free = vec![(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック")];
             if count == 1 {
+                free.extend(listed(owned));
                 let handle = page.wrapping_sub(super::PAGE_HEAD);
-                return release_page(state, free, page, Stage::Releasing { page: handle, result, list, left: 0 });
+                return release_page(state, free, page, Stage::Releasing { page: handle, result, list, left: 0, owned: 0 });
             }
-            release(state, free, list, count, result)
+            release(state, free, Listing { list, left: count, owned }, result)
         }
-        Stage::Releasing { page, result, list, left } => {
+        Stage::Releasing { page, result, list, left, owned } => {
             let free = released(state, page)?;
-            release(state, free, list, left, result)
+            release(state, free, Listing { list, left, owned }, result)
         }
         Stage::Leaving { closing } => {
             accepted(result)?;
@@ -162,19 +163,36 @@ fn released(state: &mut Sheets<'_>, page: u32) -> Result<Returns, sake_winapi::s
     Ok(blocks.into_iter().rev().map(|block| (block, "プロパティシートのページのブロック")).collect())
 }
 
-/// ページを後ろから順に解く。残りの `left` 個が無くなれば PropertySheetA が `result` を返す。
+/// 解いていないページの並び。
+#[derive(Clone, Copy)]
+struct Listing {
+    /// phpage の配列。
+    list: u32,
+    /// 始めからの、まだ解いていないページの数。
+    left: u32,
+    /// 解き終えたら返す並びのブロック。無ければ 0。
+    owned: u32,
+}
+
+/// 返す並びのブロック (無ければ何も無い)。
+fn listed(owned: u32) -> Option<(u32, &'static str)> {
+    (owned != 0).then_some((owned, "プロパティシートのページの並びのブロック"))
+}
+
+/// ページを後ろから順に解く。残りが無くなれば PropertySheetA が `result` を返す。
 ///
 /// # 契約
 /// - 拒む: 読めない配列と、知らないページのハンドル
 /// - 後: PSPCB_RELEASE の呼び返しか、戻り値 @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn release(state: &mut Sheets<'_>, free: Returns, list: u32, left: u32, result: u32) -> Procedure {
+fn release(state: &mut Sheets<'_>, mut free: Returns, Listing { list, left, owned }: Listing, result: u32) -> Procedure {
     let mut found = handles(&mut state.guest, list, left)?;
     let Some(handle) = found.pop() else {
+        free.extend(listed(owned));
         return give_back(free, Stage::Released { result });
     };
     let copy = copy_of(state.pages, handle)?;
     let left = u32::try_from(found.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
-    release_page(state, free, copy, Stage::Releasing { page: handle, result, list, left })
+    release_page(state, free, copy, Stage::Releasing { page: handle, result, list, left, owned })
 }
 
 /// `from` 番目からの作ったページに順に PSN_APPLY を送る。送り終えれば後ろから -211 を送る。

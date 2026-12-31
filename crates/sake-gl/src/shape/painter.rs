@@ -1,6 +1,9 @@
 //! 頂点を点・線・多角形につなぎ、点を描く。
 
 use sake_geom::Point;
+use sake_num::{Absent, OrAbsent as _};
+use crate::shape::programmed::parts::{Part, parts};
+use crate::names::PolygonMode;
 use crate::enable::Cap;
 use crate::format::Format;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
@@ -10,7 +13,7 @@ use crate::shape::loom::Sheeted;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::dot::{Disc, Square};
-use crate::shape::fill::held;
+use crate::shape::fill::{Ties, held};
 use crate::shape::grid::Window;
 use crate::shape::thread::Phase;
 use crate::state::Groups;
@@ -37,6 +40,8 @@ pub struct Painter<'a> {
     pub(super) phase: Phase,
     /// 文脈に残るテクスチャの座標の傾き。
     pub(super) slopes: &'a mut Slopes,
+    /// 辺の上の画素の持ち主。
+    pub(super) ties: Ties,
 }
 
 impl<'a> Painter<'a> {
@@ -50,7 +55,7 @@ impl<'a> Painter<'a> {
         let visible = frame.bounds().within(groups.viewport.area);
         let mut pen = Pen::new(frame, groups, cloth);
         pen.cover(over);
-        Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes }
+        Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic } }
     }
 
     /// 機能 `cap` が入っているか。
@@ -102,6 +107,18 @@ impl<'a> Painter<'a> {
         if self.has(Cap::Fog) || self.has(Cap::Lighting) { Rounding::Span } else { Rounding::Nearest }
     }
 
+    /// フレームバッファーのオブジェクトに描くなら、画面の上下を返さない。
+    ///
+    /// # 契約
+    /// - 後: Direct3D の辺の持ち主は、面の行が上がる向きに合わせる @test(sake::guests gl2round::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) const fn onto(mut self, offscreen: bool) -> Self {
+        if offscreen && self.groups.exact {
+            self.ties = Ties::Direct3d { upper: false };
+        }
+        self
+    }
+
     /// 形 `primitive` を頂点 `vertices` で描く。
     ///
     /// # 契約
@@ -109,6 +126,9 @@ impl<'a> Painter<'a> {
     #[flux_rs::spec(fn(&mut Self, Primitive, &[Vertex]))]
     pub fn draw(&mut self, primitive: Primitive, vertices: &[Vertex]) {
         if self.pen.bounds().is_empty() {
+            return;
+        }
+        if self.split_as_the_driver_does(primitive, vertices) {
             return;
         }
         match primitive {
@@ -148,6 +168,27 @@ impl<'a> Painter<'a> {
                 }
             }
         }
+    }
+
+    /// ドライバーのある機械の、塗る四角形と多角形。互換パックは三角形に分けて塗る ([`parts`])。分けたら真。
+    ///
+    /// # 契約
+    /// - 後: 分けた三角形を、平らな色を決める頂点を先頭の印にして描いた @test(sake::guests gl2round::the_default_host_matches_windows)
+    fn split_as_the_driver_does(&mut self, primitive: Primitive, vertices: &[Vertex]) -> bool {
+        let filled = self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.has(Cap::PolygonSmooth);
+        if !(self.groups.exact && filled && matches!(primitive, Primitive::Quads | Primitive::QuadStrip | Primitive::Polygon)) {
+            return false;
+        }
+        for part in parts(primitive, vertices.len()) {
+            let Part::Triangle { corners, .. } = part else { continue };
+            let provoking = part.provoking(primitive);
+            let leading = corners.iter().position(|&corner| corner == provoking).absent(Absent::NotFound, 0);
+            let found: Vec<Vertex> = corners.iter().filter_map(|&corner| vertices.get(corner).copied()).collect();
+            if found.len() == corners.len() {
+                self.polygon(&found, leading);
+            }
+        }
+        true
     }
 
     /// つながった線 `pairs` を描く。破線は続く。

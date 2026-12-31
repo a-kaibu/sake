@@ -116,6 +116,10 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, holder: Holder, font: u32) -
 /// - 拒む: 自分で描くタブでないか、測っていない形なら `End`
 /// - 後: guest/tabown.golden の答え @test(sake::guests tabown::the_default_host_matches_windows)
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
+    // 見出しが無ければ行も無く、書体や自分で描く様式が無くてもよい (guest/tabown.golden の vacant)。
+    if message == TCM_GETROWCOUNT && wparam == 0 && state_of(ctx.dll_mut(), holder)?.items.is_empty() {
+        return Ok(Reply::Return(0));
+    }
     let mut state = owner_of(ctx, holder)?;
     let [low, high] = halves(lparam);
     match message {

@@ -16,6 +16,7 @@ flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-ole32.workspace = true
+sake-shlwapi.workspace = true
 sake-gdi32.workspace = true
 sake-gdi32-core.workspace = true
 sake-winapi.workspace = true

@@ -25,28 +25,32 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
         Texels::Wide(Wide::Half1), Texels::Wide(Wide::Half2), Texels::Wide(Wide::Half4), Texels::Wide(Wide::Single1), Texels::Wide(Wide::Single2), Texels::Wide(Wide::Single4),
         Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
     ]);
-    let size = (1u16..7, 1u16..7, 1usize..4);
+    let size = (1u16..7, 1u16..7, 1usize..4, 1usize..4);
     let blends = proptest::array::uniform3(any::<bool>());
     let reaches = proptest::array::uniform2(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
     let range = (-2.0f32..3.0, -1.0f32..6.0);
     let border = proptest::array::uniform4(-0.5f32..1.5);
-    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 2048)).prop_map(
-        |(texels, (width, height, count), blends, reach, (bias, (least, most)), border, noise)| {
-            let (mut levels, mut offset) = (Vec::new(), 0usize);
-            for level in 0..count {
-                let (width, height) = ((width >> level).max(1), (height >> level).max(1));
-                let (row, rows) = match texels {
-                    Texels::Octets(Octets::Rgba | Octets::Bgra | Octets::Bgrx) => (usize::from(width).saturating_mul(4), usize::from(height)),
-                    Texels::Octets(Octets::Pair) => (usize::from(width).saturating_mul(2), usize::from(height)),
-                    Texels::Octets(Octets::Alpha | Octets::Red) => (usize::from(width), usize::from(height)),
-                    Texels::Wide(kind) => (usize::from(width).saturating_mul(kind.size()), usize::from(height)),
-                    Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
-                };
-                levels.push(Slab { offset, row, width, height });
-                offset = offset.saturating_add(row.saturating_mul(rows));
+    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 4096), any::<bool>()).prop_map(
+        |(texels, (width, height, count, stack), blends, reach, (bias, (least, most)), border, noise, truncates)| {
+            let (mut layers, mut offset) = (Vec::new(), 0usize);
+            for _ in 0..stack {
+                let mut levels = Vec::new();
+                for level in 0..count {
+                    let (width, height) = ((width >> level).max(1), (height >> level).max(1));
+                    let (row, rows) = match texels {
+                        Texels::Octets(Octets::Rgba | Octets::Bgra | Octets::Bgrx) => (usize::from(width).saturating_mul(4), usize::from(height)),
+                        Texels::Octets(Octets::Pair) => (usize::from(width).saturating_mul(2), usize::from(height)),
+                        Texels::Octets(Octets::Alpha | Octets::Red) => (usize::from(width), usize::from(height)),
+                        Texels::Wide(kind) => (usize::from(width).saturating_mul(kind.size()), usize::from(height)),
+                        Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
+                    };
+                    levels.push(Slab { offset, row, width, height });
+                    offset = offset.saturating_add(row.saturating_mul(rows));
+                }
+                layers.push(levels);
             }
             let bytes = noise.iter().copied().take(offset).collect();
-            let texture = Texture { memory: Contents::of(Vec::new()), texels, levels };
+            let texture = Texture { memory: Contents::of(Vec::new()), texels, layers, truncates };
             Sheets { texture, bytes, sampler: Sampler { reduction: Reduction::Weighted, blends, reach, bias, range: [least, most], border, anisotropy: 1 } }
         },
     )

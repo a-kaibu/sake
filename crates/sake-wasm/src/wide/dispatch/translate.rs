@@ -20,7 +20,7 @@ use super::{Arch, Bounds, Content, Shape};
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
 /// - 後: `start` からのブロック (まとめるなら `start` の領域のブロックの全て) を持ち上げて最適化した module と、一番低い先頭から一番遠い終わりまでの範囲。段ごとに計測器の枠に入り、重複ロードを除いたブロックごとに `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget) @test(a_wide_loop_of_many_blocks_is_one_module)
 pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
-    let Shape { gate, limit, rounding, regions } = shape;
+    let Shape { gate, limit, rounding, regions, memory_path } = shape;
     let Selection { starts, continuation } = match regions {
         Regions::Single => Selection::single(start),
         Regions::Joined => loop_selection::<Addr64, WidePage, _>(start, gate, |at| Some(I::outline(bus, at, gate, limit))),
@@ -38,7 +38,7 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
     let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(lowest)).max()?;
     let span = Span { start: Addr64::new(lowest), bytes: u32::try_from(bytes).ok()? };
     let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref());
+    let wasm = crate::wide::joined(head, &blocks, continuation.as_ref(), memory_path);
     meter.leave(open);
     Some(Content { entry: start, span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
 }

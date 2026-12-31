@@ -36,10 +36,12 @@ use super::family::WS_CHILD;
 use super::Hwnd;
 mod child;
 mod memory;
+mod target;
 #[cfg(kani)]
 mod proofs;
 
 use child::{hidden_child_range, quiet_range};
+use target::{Seen, placing};
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
 
@@ -164,6 +166,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
         steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
+        steps.extend(super::child::nonclient::remeasure_steps(ctx.dll(), handle, target::FRAMED_UNMOVED));
         steps
     };
     if let Some(error) = settled.error {
@@ -197,29 +200,6 @@ const fn refused(case: Refusal) -> User32Case {
     }
 }
 
-/// 範囲やバーを置くウィンドウの覚えと様式。無いウィンドウは `None`。
-///
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、題名の欄の無いか見えるウィンドウ、メニューの行のあるウィンドウ、枠を測っていないウィンドウなら `End`
-/// - 後: ウィンドウが無ければ `None`、他は覚えと様式 @test(sake::guests scrollbar::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd) -> Result<Option<(Scroll, u32)>, End>)]
-fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Option<(Scroll, u32)>, End> {
-    let at = ctx.at();
-    if ctx.dll().window(hwnd.0).is_none() {
-        return Ok(None);
-    }
-    super::paint::own(ctx, api, hwnd.0)?;
-    let window = super::menu::set::own_frame(ctx, api, at, hwnd.0)?;
-    let child = window.style & WS_CHILD != 0;
-    if !super::frame::captioned(window.style) && !child || window.visible() || super::frame::modal_window(Styles { style: sake_user32_core::styles::without_bars(window.style), ex_style: window.ex_style }) {
-        return Err(unsupported(api, User32Case::ScrollOtherWindow));
-    }
-    if super::menu::init::has_row(ctx.dll(), hwnd) {
-        return Err(unsupported(api, User32Case::ScrollOtherWindow));
-    }
-    Ok(Some((ctx.dll().scrolls.of(hwnd), window.style)))
-}
-
 /// SB_HORZ・SB_VERT・SB_BOTH の指すバー。
 ///
 /// # 契約
@@ -248,7 +228,7 @@ fn show_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, show): (Hwnd, Scroll
     if sides(bar.0).is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some((mut scroll, mut style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
+    let Some((mut scroll, mut style)) = placing(ctx, API, hwnd, Seen::Refused)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     for side in sides(bar.0) {
         (scroll, style) = scroll.show(*side, show.0 != 0, style).map_err(|case| unsupported(API, refused(case)))?;
     }
@@ -271,7 +251,7 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
     if sides(bar.0).is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::Refused)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let wanted = sides(bar.0).iter().fold(scroll.arrows, |all, side| all.with(*side, arrows.0));
     let Some((scroll, error)) = scroll.enable(wanted).map_err(|case| unsupported(API, refused(case)))? else { return Ok(Reply::Return(FALSE)) };
     let settled = Settled { scroll, style, error, draws: 0 };
@@ -287,15 +267,12 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
 fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollRange";
     let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_range(ctx, API, (hwnd, bar.0), (min.0.cast_signed(), max.0.cast_signed(), redraw.0 != 0)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::HiddenParentChild)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
-    let mut settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    if style & WS_CHILD != 0 {
-        // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
-        settled = Settled { draws: 0, ..settled };
-    }
+    let settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    let settled = target::for_child(ctx, hwnd, settled);
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
 }
 
@@ -308,15 +285,14 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): 
 fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, redraw): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_pos(ctx, API, (hwnd, bar.0), (pos.0.cast_signed(), redraw.0 != 0)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::HiddenParentChild)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
-    let settled = if style & WS_CHILD != 0 { Settled { draws: 0, ..settled } } else { settled };
+    let settled = target::for_child(ctx, hwnd, settled);
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
 }
 

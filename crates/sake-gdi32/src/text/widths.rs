@@ -9,7 +9,7 @@ pub(super) use sake_gdi32_core::advances::Shape;
 use crate::text::TextDc;
 use sake::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
-use super::raster::{Raster, raster_of};
+use super::{raster::Raster, rasters::raster_of};
 use super::strike::StrikeError;
 use super::system::{self, Sized, SystemError, SHIFTJIS_CHARSET};
 use super::ttf::{self, Ttf};
@@ -28,7 +28,7 @@ use sake::win::error::WinError;
 use crate::text::bytecode::Ppem;
 use crate::{Gdi, Hgdi, Object};
 use sake::win::kernel32::codepage::cp932::is_lead;
-use sake_kernel32::codepage::drawn_japanese;
+use sake_kernel32_core::codepage::drawn_japanese;
 use sake::win::kernel32::codepage::wide;
 
 /// 文字の幅の関数。

@@ -31,7 +31,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
 
-pub use sake_user32_core::menu::{Item, Menu, Menus};
+pub use sake_user32_core::menu::{Menu, Menus};
 use sake_user32_core::menu::calls::{self, Menuing};
 use crate::frame::FirstUse;
 pub(crate) use sake_user32_core::menu::item;

@@ -5,6 +5,9 @@
 
 use sake_num::{Absent, OrAbsent as _};
 mod configure;
+mod crossing;
+mod focus;
+mod grab;
 mod draw;
 mod fail;
 mod id;
@@ -95,6 +98,8 @@ pub struct Server {
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    /// ポインタとキーボードの掴み。
+    grabs: grab::Grabs,
     /// `GrabServer` でサーバーを掴んでいる接続。他の接続の要求は、放されるまで実行しない。
     grab: Option<Client>,
     selections: selection::Selections,
@@ -106,7 +111,7 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), grab: None, time: 0 }
+        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
@@ -132,9 +137,12 @@ impl Server {
 
     /// 接続と、その接続の作った資源を捨てる。
     fn discard(&mut self, client: Client) {
-        if self.clients.remove(&client).is_none() {
+        if !self.clients.contains_key(&client) {
             return;
         }
+        // 閉じる接続の掴みは、資源を捨てる前に放す。
+        self.release_grabs(client);
+        self.clients.remove(&client);
         self.selections.drop_client(client);
         self.resources.forget(client);
         self.windows.forget(client);

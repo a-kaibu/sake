@@ -70,7 +70,7 @@ pub(super) fn revealed(user: &User, (hwnd, parent): (Hwnd, Hwnd), spot: Spot, dr
 ///
 /// # 契約
 /// - 後: 題名の欄のある子でアイコンを尋ねていなければ、最後のエラーを 0 にして尋ね、WM_NCCALCSIZE を送る段。他は無し @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childraise::the_default_host_matches_windows)
-pub(super) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step> {
+pub(crate) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step> {
     let captioned = user.window(hwnd.0).is_some_and(|child| captioned_child(child.style, child.ex_style));
     if !captioned || user.caption_icons.of(hwnd).asked() {
         return Vec::new();

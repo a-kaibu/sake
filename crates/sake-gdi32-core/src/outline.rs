@@ -5,6 +5,7 @@
 
 pub mod arcs;
 pub mod boxes;
+pub mod draw;
 pub mod lines;
 pub mod polys;
 #[cfg(kani)]
@@ -47,7 +48,7 @@ const fn broken(what: &'static str) -> Halt {
 
 /// 面 `paper` の表とメモリを借りて `draw` を呼ぶ。
 fn on<T>(table: &mut dyn Table, guest: &mut Guest<'_>, paper: &Paper, draw: impl FnOnce(&mut Board<'_, '_>) -> Result<T, Halt>) -> Result<T, Halt> {
-    draw(&mut Board { canvas: table, guest, dc: paper.dc(), target: paper.target() }).map_err(drawn)
+    draw(&mut Board { canvas: table, guest, dc: paper.dc(), target: paper.target(), lit: sake_ordered::BTreeSet::default() }).map_err(drawn)
 }
 
 /// 点を写すだけで描ける描画の、論理の点の写し方。
@@ -106,7 +107,7 @@ fn lay(paper: &Paper, bits: Bits, drawn: Drawn<'_>) -> Result<Lay, Halt> {
 /// DC の今の位置の装置の点: `ArcTo` の後なら弧の終わりの点、他は今の位置を `lay` で写した画素。
 fn placed(dc: &DcState, lay: &Lay) -> Spot {
     match dc.place().start() {
-        Start::Device(at) => at,
+        Start::Device(at) | Start::Closed { at, .. } => at,
         Start::Logical([x, y]) => whole(lay.point(x, y)),
     }
 }

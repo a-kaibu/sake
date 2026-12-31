@@ -5,6 +5,7 @@
 //! いくつも誤りがあるときに返すエラーが決まっているので、検査の順も規則のうちである。
 
 pub mod formats;
+mod shade;
 mod zplane;
 #[cfg(kani)]
 mod proofs;
@@ -13,6 +14,7 @@ mod tests;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
+use sake_save::Save;
 use sake_raster::surface::plane::{Cell, Format, Plane};
 use sake_winapi::step::Halt;
 
@@ -27,6 +29,7 @@ use crate::faces::{DescForm, DrawVersion};
 use crate::surface::Traits;
 use crate::wire::{Caps2, FORMAT_LEN, PixelFormat, SurfaceDesc};
 use formats::{DDPF_FOURCC, DDPF_RGB, DISPLAY, Known, VIDEO_ALIGN, known};
+
 use zplane::depth;
 
 const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0250;
@@ -35,8 +38,10 @@ const DDERR_OUTOFVIDEOMEMORY: u32 = 0x8876_017c;
 /// ビデオメモリのテクスチャの辺の上限。
 const LARGEST_TEXTURE: u32 = 16384;
 
+pub use shade::shaded;
+
 /// 画素を持つ面の大きさと並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pixels {
     /// 幅。
     pub width: u32,
@@ -49,7 +54,7 @@ pub struct Pixels {
 }
 
 /// 作る面の中身。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Body {
     /// 画面の大きさの主面。
     Screen,
@@ -60,7 +65,7 @@ pub enum Body {
 }
 
 /// 一回の CreateSurface で作る面の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Group {
     /// 一つの面。
     One,
@@ -76,7 +81,7 @@ pub enum Group {
 }
 
 /// 作る面。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Plan {
     /// 中身。
     pub body: Body,

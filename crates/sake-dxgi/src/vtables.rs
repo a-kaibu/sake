@@ -61,6 +61,7 @@ fn com_vtables() {
         &crate::d2d1::vtables::ID2D1DEVICE,
         &crate::d2d1::vtables::IDWRITETEXTRENDERER,
         &crate::d2d1::vtables::ID2D1LAYER,
+        &crate::d2d1::vtables::ID2D1COMMANDLIST,
     ]
     .map(Interface::methods);
     // 版 2 の表は版 1 の表の後ろに足したものなので、ヘッダの版 1 の並びも版 2 の表と比べる。

@@ -1,0 +1,34 @@
+numbered  told code=0xffffff9a item=0x00000000 changed=0x00000000
+ answer=0x00000000
+unnumbered  told code=0xffffff9a item=0x00000001 changed=0x00000000
+ answer=0x00000001
+asked  told code=0xffffff9a item=0x00000002 changed=0x00000000
+ answer=0x00000002
+get.numbered
+  answer=0x00000001 image=0x0000000e
+get.unnumbered
+  answer=0x00000001 image=0x00000000
+get.asked
+  asked code=0xffffff6a mask=0x00000002 item=0x00000002 param=0x00000000
+  answer=0x00000001 image=0x00000005
+get.asked.again
+  asked code=0xffffff6a mask=0x00000002 item=0x00000002 param=0x00000000
+  answer=0x00000001 image=0x00000005
+set  told code=0xffffff9c item=0x00000001 changed=0x00000002
+  told code=0xffffff9b item=0x00000001 changed=0x00000002
+ answer=0x00000001
+get.set
+  answer=0x00000001 image=0x00000003
+set.same  told code=0xffffff9c item=0x00000001 changed=0x00000002
+ answer=0x00000001
+set.asked  told code=0xffffff9c item=0x00000000 changed=0x00000002
+  told code=0xffffff9b item=0x00000000 changed=0x00000002
+ answer=0x00000001
+get.set.asked
+  asked code=0xffffff6a mask=0x00000002 item=0x00000000 param=0x00000007
+  answer=0x00000001 image=0x00000005
+both  told code=0xffffff9a item=0x00000003 changed=0x00000000
+ answer=0x00000003
+get.both
+  asked code=0xffffff6a mask=0x00000003 item=0x00000003 param=0x00000009
+  answer=0x00000001 image=0x00000005 first=0x00000074

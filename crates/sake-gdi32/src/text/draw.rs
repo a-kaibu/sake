@@ -26,7 +26,7 @@ use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
-use super::raster::raster_of;
+use super::rasters::raster_of;
 use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};

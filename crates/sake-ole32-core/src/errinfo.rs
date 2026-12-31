@@ -12,10 +12,31 @@
 use kome::ThreadId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_winapi::word::Word;
 
 pub mod calls;
 #[cfg(kani)]
 mod proofs;
+
+/// 関数の表の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// 表の番地。
+    pub table: u32,
+    /// 欄の番号。
+    pub slot: u32,
+}
+
+impl Entry {
+    /// 欄の番地。欄は番地の幅。
+    ///
+    /// # 契約
+    /// - 後: 表から番号の語ぶん後ろ (4 GB で折り返す) @test(an_entry_is_one_word_per_slot)
+    #[must_use]
+    pub const fn at(self, word: Word) -> u32 {
+        self.table.wrapping_add(self.slot.wrapping_mul(word.size()))
+    }
+}
 
 /// 一つのスレッドの情報。情報に触れたスレッドだけが持つ。
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
@@ -82,5 +103,23 @@ impl Errors {
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Option<u32>)]
     pub fn thread_ends(&mut self, thread: ThreadId) -> Option<u32> {
         self.0.remove(&thread).map(|slot| slot.held).filter(|held| *held != 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+    use sake_winapi::word::Word;
+
+    use super::Entry;
+
+    proptest! {
+        /// 欄は番地の幅ずつ並ぶ。
+        #[test]
+        fn an_entry_is_one_word_per_slot(table in any::<u32>(), slot in 0_u32..64, wide in any::<bool>()) {
+            let word = if wide { Word::Wide } else { Word::Narrow };
+            let size = if wide { 8 } else { 4 };
+            prop_assert_eq!(Entry { table, slot }.at(word), table.wrapping_add(slot.wrapping_mul(size)));
+        }
     }
 }
