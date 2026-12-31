@@ -8,6 +8,8 @@ use super::shell::{Answer, answer_fields};
 #[kani::unwind(2)]
 fn shell_execute_answer() {
     let handle: u32 = kani::any();
-    assert_eq!(answer_fields(Answer::Started(handle)), (0x2A, handle));
-    assert_eq!(answer_fields(Answer::Missing), (2, 0));
+    assert_eq!(answer_fields(Answer::Started(handle)), (0x2A, Some(handle)));
+    assert_eq!(answer_fields(Answer::Missing), (2, Some(0)));
+    assert_eq!(answer_fields(Answer::Unassociated), (31, Some(0)));
+    assert_eq!(answer_fields(Answer::Denied), (5, None));
 }
