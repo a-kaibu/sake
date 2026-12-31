@@ -16842,6 +16842,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true

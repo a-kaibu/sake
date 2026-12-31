@@ -1,0 +1,177 @@
+/*
+ * 状態を保存しない Begin の後、コンパイル済みシェーダーを持つパスの BeginPass と CommitChanges が、定数のレジスタに何を書くか。
+ */
+#define D3DXFXAPPLY
+#include "d3dxfxpass.h"
+
+#include "d3dxfxapply.h"
+
+IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *, DWORD, const void *, void *, DWORD, void **, void **);
+
+typedef const void *(WINAPI *POINTER_OF)(void *);
+typedef DWORD(WINAPI *SIZE_OF)(void *);
+typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
+
+static const char SOURCE[] =
+    "float4x4 wvp = {1,2,3,4, 5,6,7,8, 9,10,11,12, 13,14,15,16};\n"
+    "row_major float4x3 rm = {1,2,3, 4,5,6, 7,8,9, 10,11,12};\n"
+    "float4 high : register(c20) = {1,1,1,1};\n"
+    "float3 low = {2,3,4};\n"
+    "float2 arr[3] = {1,2, 3,4, 5,6};\n"
+    "struct L { float3 dir; float power; };\n"
+    "L lights[2] = {1,2,3,4, 5,6,7,8};\n"
+    "bool flag : register(b0) = true;\n"
+    "bool other : register(b3) = false;\n"
+    "int n : register(i1) = 2;\n"
+    "int4 m = {3,4,5,6};\n"
+    "float s = 2;\n"
+    "int plain = 7;\n"
+    "bool quiet = true;\n"
+    "texture tex; texture tex2;\n"
+    "sampler s0 = sampler_state { Texture = <tex>; MinFilter = Linear; MagFilter = Linear; };\n"
+    "sampler s1 = sampler_state { Texture = <tex2>; MagFilter = Point; };\n"
+    "struct V { float4 p : POSITION; float2 t : TEXCOORD0; float4 c : COLOR0; };\n"
+    "V vs(float4 p : POSITION, float2 t : TEXCOORD0, uniform bool u) {\n"
+    "  V o; o.p = mul(p, wvp) + float4(mul(p, rm), 0) + high + float4(low * (s * 2 + 1), 0);\n"
+    "  o.t = t + arr[1] + arr[2]; o.c = tex2Dlod(s0, float4(t, 0, 0));\n"
+    "  for (int k = 0; k < n; k++) o.c += float4(lights[k].dir, lights[k].power);\n"
+    "  if (flag) o.c += m; if (other) o.c += plain; if (quiet) o.c.x += 1; return o; }\n"
+    "float4 ps(V i) : COLOR { float4 c = tex2D(s1, i.t) + tex2D(s0, i.t * sin(s)) + i.c;\n"
+    "  c += high; c.rgb += low; if (flag) c *= m; return c + arr[0].x + plain; }\n"
+    "technique t { pass p0 { VertexShader = compile vs_3_0 vs(true); PixelShader = compile ps_3_0 ps(); }\n"
+    "  pass p1 { VertexShader = compile vs_2_0 vs(false); PixelShader = NULL; } }\n";
+
+static DWORD effect_data[8192];
+
+static void dump(const char *name, const DWORD *data, DWORD count) {
+    DWORD i;
+    put(name);
+    for (i = 0; i < count; i++) {
+        put(i % 8 == 0 ? "\r\n   " : " ");
+        put_hex(data[i]);
+    }
+    put("\r\n");
+}
+
+static void failed(void *errors) {
+    if (errors != NULL) {
+        put((const char *)METHOD(errors, 3, POINTER_OF)(errors));
+        put("\r\n");
+    }
+}
+
+static DWORD compile(void) {
+    void *compiler = NULL, *errors = NULL, *made = NULL;
+    DWORD i, count;
+    const DWORD *from;
+    said("compiler", D3DXCreateEffectCompiler(SOURCE, sizeof SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
+    if (compiler == NULL) {
+        failed(errors);
+        return 0;
+    }
+    errors = NULL;
+    said("compile", METHOD(compiler, 59, COMPILE)(compiler, 0, &made, &errors));
+    if (made == NULL) {
+        failed(errors);
+        return 0;
+    }
+    count = METHOD(made, 4, SIZE_OF)(made) / 4;
+    from = METHOD(made, 3, POINTER_OF)(made);
+    for (i = 0; i < count && i < 8192; i++) {
+        effect_data[i] = from[i];
+    }
+    dump("shader effect", effect_data, count);
+    return count * 4;
+}
+
+/* `count` 個の語を書く。整数と BOOL の引数には、浮動小数のビットでなく数を書く。 */
+static void write_words(const char *name, const DWORD *words, DWORD count) {
+    D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, name);
+    put("set ");
+    put(name);
+    put("\r\n");
+    METHOD(effect, 20, BYTES_AT)(effect, at, words, count * 4);
+}
+
+static void write_floats(const char *name, DWORD count, float first) {
+    float words[16];
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        words[i] = first + (float)i;
+    }
+    write_words(name, (const DWORD *)words, count);
+}
+
+static void write_numbers(const char *name, DWORD count, DWORD first) {
+    DWORD words[4], i;
+    for (i = 0; i < count; i++) {
+        words[i] = first + i;
+    }
+    write_words(name, words, count);
+}
+
+/* 引数を一つ書くごとに、CommitChanges が何を送り直すか。 */
+static void changes(void) {
+    begin("Begin", 1);
+    pass(0);
+    write_floats("wvp", 16, 100.0f);
+    plain("CommitChanges", 65);
+    write_floats("rm", 12, 200.0f);
+    plain("CommitChanges", 65);
+    write_floats("high", 4, 300.0f);
+    plain("CommitChanges", 65);
+    write_floats("low", 3, 400.0f);
+    plain("CommitChanges", 65);
+    write_floats("arr", 6, 500.0f);
+    plain("CommitChanges", 65);
+    write_floats("lights", 8, 600.0f);
+    plain("CommitChanges", 65);
+    write_numbers("flag", 1, 0);
+    plain("CommitChanges", 65);
+    write_numbers("other", 1, 1);
+    plain("CommitChanges", 65);
+    write_numbers("quiet", 1, 0);
+    plain("CommitChanges", 65);
+    write_numbers("n", 1, 1);
+    plain("CommitChanges", 65);
+    write_numbers("m", 4, 9);
+    plain("CommitChanges", 65);
+    write_numbers("plain", 1, 11);
+    plain("CommitChanges", 65);
+    write_floats("s", 1, 700.0f);
+    plain("CommitChanges", 65);
+    set_texture("tex", 1);
+    plain("CommitChanges", 65);
+    write_floats("low", 3, 800.0f);
+    write_floats("wvp", 16, 900.0f);
+    plain("CommitChanges two", 65);
+    write_floats("high", 4, 1000.0f);
+    write_floats("s", 1, 3.0f);
+    plain("CommitChanges two", 65);
+    plain("EndPass", 66);
+    pass(1);
+    write_floats("low", 3, 4.0f);
+    plain("CommitChanges", 65);
+    plain("EndPass", 66);
+    plain("End", 67);
+}
+
+void entry(void) {
+    DWORD bytes;
+    (void)plain_font;
+    (void)parameter;
+    (void)queried;
+    (void)scenes;
+    (void)set_whole;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    page = 4;
+    bytes = compile();
+    if (bytes != 0 && created("shaders", effect_data, bytes)) {
+        every_pass();
+        every_pass();
+        changes();
+        release();
+    }
+    put("d3dxfxconst: end\r\n");
+    ExitProcess(42);
+}
