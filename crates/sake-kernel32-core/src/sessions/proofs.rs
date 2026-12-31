@@ -1,6 +1,7 @@
 //! プロセスのセッションの性質。
 
-use super::{CONSOLE, Processes, SERVICES};
+use super::calls::Processes;
+use super::{CONSOLE, SERVICES};
 
 /// どの番号でも、下位 2 ビットは答えを変えず、0 番は無い。
 #[kani::proof]

@@ -8,8 +8,26 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::args::ProcessNumber;
 
-use super::{CONSOLE, Processes};
+use super::{CONSOLE, REGISTRY_PROCESS, SERVICES, SYSTEM_PROCESS};
 use crate::word::{FALSE, TRUE};
+
+/// 利用者のプロセスの番号の一覧。
+pub struct Processes<'a>(pub &'a [u32]);
+
+impl Processes<'_> {
+    /// 番号 `id` のプロセスのセッション。番号の下位 2 ビットは見ない。
+    ///
+    /// # 契約
+    /// - 後: `System` と `Registry` は 0、一覧にあるものは 1、他 (番号 0 を含む) は無い @kani(session_of_processes)
+    #[must_use]
+    pub fn session_of(&self, id: u32) -> Option<u32> {
+        match id & !3 {
+            0 => None,
+            SYSTEM_PROCESS | REGISTRY_PROCESS => Some(SERVICES),
+            id => self.0.contains(&id).then_some(CONSOLE),
+        }
+    }
+}
 
 /// セッションの問いの触る所。
 pub trait Running {
