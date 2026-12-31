@@ -100,7 +100,6 @@ static void measure(void) {
     list = recorded("list", 0);
     line("list.refs", references(list));
     line("close", SLOT(CALL0, list, LIST_CLOSE)(list));
-    line("close.again", SLOT(CALL0, list, LIST_CLOSE)(list));
     /* 記録の後でブラシの色を変えても、記録の色が出るか。 */
     SLOT(CALL1, red, SOLID_SET_COLOR)(red, (DWORD)white);
     replay("whole", list, NULL, NULL, 0, 0);
@@ -134,6 +133,12 @@ static void measure(void) {
     retarget(screen);
     replay("closed.after", list, NULL, NULL, 0, 0);
 
+    /* 二度閉じた記録は使えるか。 */
+    open = recorded("twice", 0);
+    line("twice.close", SLOT(CALL0, open, LIST_CLOSE)(open));
+    line("twice.again", SLOT(CALL0, open, LIST_CLOSE)(open));
+    replay("twice.replay", open, NULL, NULL, 0, 0);
+    line("twice.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
     /* 閉じない記録を放す。 */
     open = recorded("dropped", 0);
     line("dropped.release", SLOT(CALL0, open, D3D9_RELEASE)(open));
