@@ -62,6 +62,7 @@ impl FileCall {
             324 => FileCall::Allocate,
             94 => FileCall::ModeOpen,
             118 | 148 => FileCall::Flush,
+            143 => FileCall::Lock,
             344 => FileCall::FlushVolume,
             212 => FileCall::Owner,
             198 => FileCall::OwnerLink,
