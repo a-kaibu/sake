@@ -13,8 +13,6 @@ use wasmi::Engine;
 use crate::wide_module::{Loaded, Table, compare, lifted};
 use super::{program, x};
 
-mod measure;
-
 const DATA: u128 = 0x8000_0000_0000_0001_7FFF_FFFF_FFFF_FFFE;
 
 fn shifts(block: &Block) -> usize {
