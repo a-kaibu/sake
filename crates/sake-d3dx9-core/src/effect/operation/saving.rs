@@ -90,8 +90,6 @@ pub struct Saving<'a> {
     pub coverage: &'a Coverage,
     /// 残りの組の中身。
     pub rest: &'a [Call],
-    /// 持っているブロック。
-    pub blocks: &'a mut BTreeMap<Slot, u32>,
 }
 
 impl Saving<'_> {
@@ -106,27 +104,31 @@ impl Saving<'_> {
     }
 
     /// 無いブロックを作り、覚える。
-    fn keep(&self, groups: &[Group], items: &mut Vec<Item>) {
+    fn keep(&self, blocks: &BTreeMap<Slot, u32>, groups: &[Group], items: &mut Vec<Item>) {
         for &group in groups {
-            if made(self.flags, group) && !self.blocks.contains_key(&self.slot(group, Role::Kept)) {
+            if made(self.flags, group) && !blocks.contains_key(&self.slot(group, Role::Kept)) {
                 self.record(group, Role::Kept, items);
             }
         }
     }
 
     fn each(&self, groups: &[Group], action: Action, items: &mut Vec<Item>) {
-        items.extend(groups.iter().filter(|&&group| saved(self.flags, group)).map(|&group| Item::Block(self.slot(group, Role::Kept), action)));
+        for &group in groups {
+            if saved(self.flags, group) {
+                items.push(Item::Block(self.slot(group, Role::Kept), action));
+            }
+        }
     }
 
     /// Begin の呼び出し (呼ぶ順)。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
-    pub fn begin(&self) -> Vec<Item> {
+    pub fn begin(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
         let mut items = Vec::new();
-        self.keep(&[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
+        self.keep(blocks, &[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
         self.each(&[Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers], Action::Capture, &mut items);
-        self.keep(&[Group::Rest], &mut items);
+        self.keep(blocks, &[Group::Rest], &mut items);
         self.each(&[Group::Rest], Action::Capture, &mut items);
         items
     }
@@ -146,14 +148,14 @@ impl Saving<'_> {
     ///
     /// @test(effect::operation::saving::tests::a_grown_block_keeps_the_old_values)
     #[must_use]
-    pub fn grow(&mut self, grown: &[Group]) -> Vec<Item> {
+    pub fn grow(&self, blocks: &mut BTreeMap<Slot, u32>, grown: &[Group]) -> Vec<Item> {
         let mut items = Vec::new();
         for &group in grown {
             if !saved(self.flags, group) {
                 continue;
             }
-            let Some(old) = self.blocks.remove(&self.slot(group, Role::Kept)) else { continue };
-            self.blocks.insert(self.slot(group, Role::Old), old);
+            let Some(old) = blocks.remove(&self.slot(group, Role::Kept)) else { continue };
+            blocks.insert(self.slot(group, Role::Old), old);
             self.record(group, Role::Scratch, &mut items);
             self.record(group, Role::Kept, &mut items);
             let at = |role, action| Item::Block(self.slot(group, role), action);
@@ -175,7 +177,11 @@ impl Saving<'_> {
 /// @test(effect::operation::saving::tests::a_grown_block_keeps_the_old_values)
 #[must_use]
 pub fn dropped(blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
-    blocks.keys().map(|&slot| Item::Block(slot, Action::Release)).collect()
+    let mut items = Vec::new();
+    for &slot in blocks.keys() {
+        items.push(Item::Block(slot, Action::Release));
+    }
+    items
 }
 
 #[cfg(test)]

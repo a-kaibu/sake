@@ -56,11 +56,11 @@ fn actions(items: &[Item]) -> Vec<(Group, Action)> {
 #[test]
 fn begin_captures_and_end_applies_in_the_measured_order() {
     let coverage = Coverage::default();
-    let mut blocks = BTreeMap::new();
+    let blocks = BTreeMap::new();
     let groups = [Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers, Group::Rest];
     for (flags, wanted) in [(0, &groups[..]), (2, &groups[2..]), (4, &[Group::Vertex, Group::Pixel, Group::Rest][..]), (6, &groups[4..]), (1, &[][..])] {
-        let saving = Saving { technique: 0, flags, coverage: &coverage, rest: &[], blocks: &mut blocks };
-        let begun: Vec<Group> = actions(&saving.begin()).into_iter().map(|(group, _)| group).collect();
+        let saving = Saving { technique: 0, flags, coverage: &coverage, rest: &[] };
+        let begun: Vec<Group> = actions(&saving.begin(&blocks)).into_iter().map(|(group, _)| group).collect();
         assert_eq!(begun, wanted, "{flags}");
         let mut ended: Vec<Group> = actions(&saving.end()).into_iter().map(|(group, _)| group).collect();
         ended.reverse();
@@ -72,8 +72,8 @@ fn begin_captures_and_end_applies_in_the_measured_order() {
 fn a_grown_block_keeps_the_old_values() {
     let coverage = Coverage::default();
     let mut blocks: BTreeMap<Slot, u32> = std::iter::once((kept(1, Group::Pixel), 7)).collect();
-    let mut saving = Saving { technique: 1, flags: 0, coverage: &coverage, rest: &[], blocks: &mut blocks };
-    let items = saving.grow(&[Group::Pixel, Group::Rest]);
+    let saving = Saving { technique: 1, flags: 0, coverage: &coverage, rest: &[] };
+    let items = saving.grow(&mut blocks, &[Group::Pixel, Group::Rest]);
     let wanted = [Action::Capture, Action::Apply, Action::Capture, Action::Apply, Action::Release, Action::Release];
     assert_eq!(actions(&items).into_iter().map(|(_, action)| action).collect::<Vec<_>>(), wanted);
     assert_eq!(blocks.get(&Slot { technique: 1, group: Group::Pixel, role: Role::Old }), Some(&7));

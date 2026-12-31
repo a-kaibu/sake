@@ -63,19 +63,32 @@ fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>), Halt> {
     for pass in &technique.passes {
         coverage.state(&planner.stated(pass).map_err(broken)?);
         let calls = planner.pass(pass, &mut Lighting::default()).map_err(broken)?;
-        rest.extend(calls.into_iter().filter(|call| {
-            !matches!(call, Call::Sampler(..) | Call::VertexShader(_) | Call::PixelShader(_) | Call::Constant { .. })
-        }));
+        for call in calls {
+            if !matches!(call, Call::Sampler(..) | Call::VertexShader(_) | Call::PixelShader(_) | Call::Constant { .. }) {
+                rest.push(call);
+            }
+        }
     }
     Ok((coverage, rest))
 }
 
+/// ブロックを扱う時。
+#[derive(Clone, Copy)]
+enum Moment {
+    Begin,
+    End,
+}
+
 /// 今の Begin のフラグで、ブロックを扱う呼び出し (呼ぶ順)。
-fn saving(effect: &mut Effect, run: impl FnOnce(&mut Saving<'_>) -> Vec<Item>) -> Result<Vec<Item>, Halt> {
+fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, Halt> {
     let (initial, rest) = covered(effect)?;
     let technique = effect.technique;
     let coverage = effect.coverage.get(&technique).copied().absent(Absent::Unset, initial);
-    let items = run(&mut Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest, blocks: &mut effect.blocks });
+    let saving = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest };
+    let items = match moment {
+        Moment::Begin => saving.begin(&effect.blocks),
+        Moment::End => saving.end(),
+    };
     effect.coverage.insert(technique, coverage);
     Ok(items)
 }
@@ -103,7 +116,7 @@ fn grown(effect: &mut Effect, calls: &[Call]) -> Result<Vec<Item>, Halt> {
         return Ok(Vec::new());
     }
     let rest = covered(effect)?.1;
-    let items = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest, blocks: &mut effect.blocks }.grow(&groups);
+    let items = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest }.grow(&mut effect.blocks, &groups);
     effect.coverage.insert(technique, coverage);
     Ok(items)
 }
@@ -122,7 +135,7 @@ impl Function for Begin {
         let effect = screen.effect(this)?;
         let count = passes(effect);
         effect.run = Run { begun: true, flags, pass: None, lighting: Lighting::default() };
-        let items = saving(effect, |found| found.begin())?;
+        let items = saving(effect, Moment::Begin)?;
         script(effect, items);
         if out.get() != 0 {
             screen.guest.write(out, &count.to_le_bytes())?;
@@ -188,7 +201,7 @@ impl Function for End {
         if !core::mem::replace(&mut effect.run.begun, false) {
             return Ok(done());
         }
-        let items = saving(effect, |found| found.end())?;
+        let items = saving(effect, Moment::End)?;
         script(effect, items);
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
