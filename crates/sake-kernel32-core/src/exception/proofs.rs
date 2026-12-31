@@ -1,6 +1,6 @@
 //! 配送の状態のバイトの並びの、任意の値についての性質。
 
-use super::{BLOCK_CALL, BLOCK_DISPATCHER, BLOCK_POINTERS, Block, Kind, Stage};
+use super::block::{BLOCK_CALL, BLOCK_DISPATCHER, BLOCK_POINTERS, Block, Kind, Stage};
 
 /// 配送の状態は、置いた番地で読めば元に戻り、ハンドラの枠・配送の文脈・記録と CONTEXT の組は契約の位置にある。任意の状態と番地。
 #[kani::proof]
