@@ -6,8 +6,7 @@
 //! - -34 から -1 の番号のうち、名前の無いものは読めばアトムで、書けば `ERROR_INVALID_INDEX`。-35 以下はどちらも `ERROR_INVALID_INDEX`。
 //! - `GCL_CBCLSEXTRA` と `GCW_ATOM` は、`SetClassLong` では `ERROR_INVALID_PARAMETER` で 0。16 ビットの関数の負の番号は、`GetClassWord` の
 //!   `GCW_ATOM` だけが読めて、他は `ERROR_INVALID_INDEX`。
-//! - 他の番号は前の値を返して替え、最後のエラーを変えない。替えた手続き・ウィンドウの追加のバイト数は後に作るウィンドウだけに効く。替えたモジュールで `GetClassInfoA` がクラスを見つける。
-//! - デスクトップは読めて、書けば `ERROR_ACCESS_DENIED`、無いウィンドウは `ERROR_INVALID_WINDOW_HANDLE` で、どちらも 0。
+//! - 他の番号は前の値を返して替え、最後のエラーを変えない。替えた手続き・ウィンドウの追加のバイト数は後に作るウィンドウだけに効く。替えたモジュールで `GetClassInfoA` がクラスを見つける。デスクトップは読めて、書けば `ERROR_ACCESS_DENIED`、無いウィンドウは `ERROR_INVALID_WINDOW_HANDLE` で、どちらも 0。
 
 #[cfg(kani)]
 mod proofs;

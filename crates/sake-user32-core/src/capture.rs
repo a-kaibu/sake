@@ -61,9 +61,9 @@ fn number(hwnd: Option<Hwnd>) -> u32 {
 }
 
 impl Capturing<'_> {
-    const fn change(self, next: Option<Hwnd>, value: u32) -> Step<Recaptured, u32> {
+    const fn change(self, next: Option<Hwnd>, value: u32) -> Recaptured {
         let lost = std::mem::replace(self.capture, next);
-        Step::Ask(Recaptured { lost, next, value }, value)
+        Recaptured { lost, next, value }
     }
 }
 
@@ -85,7 +85,7 @@ impl Operation for SetCapture {
             return Err(Halt::Refused(Case::from(User32Case::MissingOrForeignOrNullWindow)));
         }
         let previous = number(*view.capture);
-        Ok(view.change(Some(hwnd), previous))
+        Ok(Step::Ask(view.change(Some(hwnd), previous), previous))
     }
 
     fn resume(_: Capturing<'_>, value: u32, (): ()) -> Result<Step<Recaptured, u32>, Halt> {
@@ -103,13 +103,13 @@ impl Operation for ReleaseCapture {
     type Args = ();
     type State<'a> = Capturing<'a>;
     type Ask = Recaptured;
-    type Next = u32;
+    type Next = ();
 
-    fn start(view: Capturing<'_>, (): ()) -> Result<Step<Recaptured, u32>, Halt> {
-        Ok(view.change(None, TRUE))
+    fn start(view: Capturing<'_>, (): ()) -> Result<Step<Recaptured, ()>, Halt> {
+        Ok(Step::Ask(view.change(None, TRUE), ()))
     }
 
-    fn resume(_: Capturing<'_>, value: u32, (): ()) -> Result<Step<Recaptured, u32>, Halt> {
-        Ok(Step::Done(Answer::new(value)))
+    fn resume(_: Capturing<'_>, (): (), (): ()) -> Result<Step<Recaptured, ()>, Halt> {
+        Ok(Step::Done(Answer::new(TRUE)))
     }
 }
