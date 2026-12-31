@@ -49,19 +49,20 @@ impl Weighted {
     /// - 後: 整数の和は、二つの段をそれぞれ 1/128 の刻みへ切り捨ててから混ぜ、混ぜた値も 1/128 の刻みへ切り捨てる (D3D8.TEX.STEPS) @test(sake::guests d3d8mip::the_default_host_matches_windows)
     pub(super) fn mixed(self, next: Option<Self>, part: u32, sums: Sums) -> Rgba {
         match (self, next) {
-            (Weighted::Whole(near), Some(Weighted::Whole(far))) => {
+            (Weighted::Whole([ar, ag, ab, aa]), Some(Weighted::Whole([br, bg, bb, ba]))) => {
                 let rest = PARTS.saturating_sub(part);
-                let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (near.map(fine), far.map(fine));
-                [(ar, br), (ag, bg), (ab, bb), (aa, ba)].map(|(a, b)| {
-                    let mixed = a.saturating_mul(rest).saturating_add(b.saturating_mul(part)).checked_div(PARTS).absent(Absent::DividedByZero, 0);
+                let channel = |a: u32, b: u32| {
+                    let mixed = fine(a).saturating_mul(rest).saturating_add(fine(b).saturating_mul(part)).checked_div(PARTS).absent(Absent::DividedByZero, 0);
                     sums.share(mixed, FINE)
-                })
+                };
+                // 配列の `map` は wasm で呼び出しが残り、画素ごとに値の並びを写すので、一つずつ書く。
+                [channel(ar, br), channel(ag, bg), channel(ab, bb), channel(aa, ba)]
             }
             (Weighted::Real([ar, ag, ab, aa]), Some(Weighted::Real([br, bg, bb, ba]))) => {
                 let part = low_f32(part) / low_f32(PARTS);
                 [along(ar, br, part), along(ag, bg, part), along(ab, bb, part), along(aa, ba, part)]
             }
-            (Weighted::Whole(near), _) => near.map(|sum| sums.share(sum, WHOLE)),
+            (Weighted::Whole([red, green, blue, alpha]), _) => [sums.share(red, WHOLE), sums.share(green, WHOLE), sums.share(blue, WHOLE), sums.share(alpha, WHOLE)],
             (Weighted::Real(near), _) => near,
         }
     }

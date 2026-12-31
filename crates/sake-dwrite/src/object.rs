@@ -105,6 +105,8 @@ pub(super) enum Kind {
         /// 中の書体の一つ。
         row: &'static FontRow,
     },
+    /// CreateEllipsisTrimmingSign の印: 「…」のレイアウト。
+    Sign(Box<Layout>),
     /// IDWriteLocalFontFileLoader。
     Loader,
     /// IDWriteLocalizedStrings。
@@ -120,6 +122,7 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Kind::Factory(_) => (&vtables::IDWRITEFACTORY7, &vtables::IDWRITEFACTORY_UNKNOWN),
         Kind::Format(_) => (&vtables::IDWRITETEXTFORMAT3, &vtables::IDWRITETEXTFORMAT_UNKNOWN),
         Kind::Layout(_) => (&layoutvtables::IDWRITETEXTLAYOUT4, &layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN),
+        Kind::Sign(_) => (&vtables::IDWRITEINLINEOBJECT, &vtables::IDWRITEINLINEOBJECT),
         Kind::Params(_) => (&vtables::IDWRITERENDERINGPARAMS3, &vtables::IDWRITERENDERINGPARAMS3),
         Kind::Substitution => (&vtables::IDWRITENUMBERSUBSTITUTION, &vtables::IDWRITENUMBERSUBSTITUTION),
         Kind::Fallback { .. } => (&fontvtables::IDWRITEFONTFALLBACK1, &fontvtables::IDWRITEFONTFALLBACK_UNKNOWN),

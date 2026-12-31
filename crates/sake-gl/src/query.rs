@@ -109,7 +109,7 @@ impl Context {
     /// - 後: 名前の今の値 (数と型は名前で決まる) @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
     pub fn get(&self, name: u32, look: Look) -> Result<Vec<Value>, GlError> {
         self.outside()?;
-        if let Some(cap) = Cap::new(name) {
+        if let Some(cap) = Cap::offered(name, self.groups.exact) {
             return Ok(vec![Value::Bool(self.groups.enables.has(cap))]);
         }
         if let Some(array) = Array::new(name) {
@@ -154,7 +154,7 @@ impl Context {
         if let Some(array) = Array::new(cap) {
             return Ok(self.arrays.get(array).enabled);
         }
-        Ok(self.groups.enables.has(Cap::new(cap).ok_or(GlError::InvalidEnum)?))
+        Ok(self.groups.enables.has(Cap::offered(cap, self.groups.exact).ok_or(GlError::InvalidEnum)?))
     }
 
     /// 光の値 (glGetLight)。

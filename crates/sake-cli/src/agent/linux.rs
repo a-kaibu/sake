@@ -116,7 +116,7 @@ pub(crate) fn start<'a, H: Clock + Console + Control, S: Store>(
     let display = display::listen(disk).map_err(|failure| format!("X サーバーの口を作れない: {failure:?}"))?;
     let accessibility = accessibility::listen(disk, IDENTITY.user)?;
     let options = Options { yields: true, ..options };
-    let environment = [c"DISPLAY=:0", accessibility::ADDRESS];
+    let environment = [c"DISPLAY=:0", accessibility::ADDRESS, accessibility::SESSION];
     let contents = Contents { path: name, arguments: &words, environment: &environment, identity: IDENTITY };
     // 実行器は実行の終わりまで使う。大きさの無い型なので、確保しない。
     let mut machine = I386::new(Box::leak(Box::new(Reference)));

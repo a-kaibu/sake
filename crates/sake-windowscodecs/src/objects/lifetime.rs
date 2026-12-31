@@ -1,5 +1,6 @@
 //! 参照の数と QueryInterface。
 
+use sake_winapi::portable::WordOut;
 use super::*;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
@@ -140,10 +141,10 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, a
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 出力先に新しい物のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object, Va) -> Result<(), Halt>)]
-pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out: Va) -> Result<(), Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object, WordOut) -> Result<(), Halt>)]
+pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out: WordOut) -> Result<(), Halt> {
     let addr = made(ctx, object)?;
-    write(ctx, out, &addr.to_le_bytes())
+    write(ctx, out.at(), &out.width().address(addr))
 }
 
 /// Release の行が借りる状態。

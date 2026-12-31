@@ -1,12 +1,12 @@
 //! 源の画素を新しいビットマップへ写すことと、写した後。
 
 use sake_image::Palette;
-use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 use sake_winapi::step::Step;
 
 use super::types::Copying;
 use super::{COPY_PIXELS, Next, RELEASE, State, Stepped, Wanted, asking, called, done, failed, misplaced};
+use crate::guestly::pointed;
 use crate::answering::foreign;
 use crate::bitmap::{Bitmap, Held, Pixels};
 use crate::grid::Grid;
@@ -81,7 +81,7 @@ pub(super) fn made(state: &mut State<'_>, next: Next, address: u32) -> Stepped {
     match next {
         Next::Palette(copying) => asking::palette(state, Copying { palette: address, ..copying }),
         Next::Made { add_ref, out } => {
-            state.guest.write(Va::new(out), &address.to_le_bytes())?;
+            pointed(&mut state.guest, out, address)?;
             match add_ref {
                 Some(source) => asking::add_ref(state, source),
                 None => Ok(done(0)),

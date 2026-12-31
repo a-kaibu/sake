@@ -9,7 +9,6 @@ use sake::end::End;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::Region;
 use sake::win::state;
 use super::super::family;
@@ -46,10 +45,13 @@ pub(super) fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], f
     vec![asking(hwnd, given, flags)]
 }
 
+/// 様式 WS_CLIPSIBLINGS。
+const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+
 /// 領域 `span` が、`siblings` の `hwnd` でない見える窓に重なるか。
 ///
 /// # 契約
-/// - 後: 重なる見える兄弟があれば真 @test(sake::guests movetree::the_default_host_matches_windows)
+/// - 後: 重なる見える兄弟があれば真 @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows)
 fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -> bool {
     for child in siblings {
         if *child != hwnd && user.window(child.0).is_some_and(|window| window.visible() && !span.intersect(area(window.window)).is_empty()) {
@@ -62,7 +64,7 @@ fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -
 /// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
 ///
 /// # 契約
-/// - 拒む: 大きさのある子で、前か後の長方形が見える兄弟に重なるか なら `ShrinkShownChild`。子でなければ `ChildInShownParent`
+/// - 拒む: 大きさのある子で、後の長方形が見える兄弟に重なるか、前の長方形が重なって切り抜きの様式があるか なら `ShrinkShownChild`。子でなければ `ChildInShownParent`
 /// - 後: 他は `Ok(())` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
 pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
@@ -73,8 +75,10 @@ pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), Us
     if now.right <= now.left || now.bottom <= now.top {
         return Ok(());
     }
-    let span = combine_scanline(&[area(now)], &[area(target)], Mode::Or);
-    let crowded = overlaps_sibling(user, &above.children, hwnd, &span);
+    // 兄弟の下から外へ出るときは、現れた所を兄弟も描き直す (guest/movefocus.golden の under・over)。測ったのは、行き先が兄弟に
+    // 重ならず、親にも子にも切り抜きの様式が無い形。
+    let clipping = window.style & WS_CLIPSIBLINGS != 0 || crate::child::clips_children(user, parent);
+    let crowded = overlaps_sibling(user, &above.children, hwnd, &Region::rect(area(target))) || clipping && overlaps_sibling(user, &above.children, hwnd, &Region::rect(area(now)));
     if crowded {
         return Err(User32Case::ShrinkShownChild);
     }

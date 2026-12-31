@@ -36,7 +36,7 @@ impl Algorithm {
     ///
     /// # 契約
     /// - 後: CALG_MD5 は MD5、CALG_SHA1 は SHA-1 @test(sake::guests crypta::the_default_host_matches_windows)
-    const fn hash(self) -> Hash {
+    pub(super) const fn hash(self) -> Hash {
         match self {
             Algorithm::Md5 => Hash::Md5,
             Algorithm::Sha1 => Hash::Sha1,

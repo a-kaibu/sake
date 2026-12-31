@@ -33,9 +33,9 @@ fn state<'a>(objects: &'a mut Objects, sniffing: &'a mut Sniffing, memory: &'a m
 }
 
 /// 作った物と、終わった答え。出力先へは `address` を返す。
-fn run<O>(objects: &mut Objects, memory: &mut BTreeMap<u32, u8>, args: (ComObject, Va), address: u32) -> Result<(Option<Object>, u32), Halt>
+fn run<O>(objects: &mut Objects, memory: &mut BTreeMap<u32, u8>, args: (ComObject, sake_winapi::portable::WordOut), address: u32) -> Result<(Option<Object>, u32), Halt>
 where
-    O: for<'a> Operation<Args = (ComObject, Va), State<'a> = State<'a>, Ask = NewWicObject, Next = Handed>,
+    O: for<'a> Operation<Args = (ComObject, sake_winapi::portable::WordOut), State<'a> = State<'a>, Ask = NewWicObject, Next = Handed>,
 {
     let mut sniffing = Sniffing::default();
     match O::start(state(objects, &mut sniffing, memory), args)? {
@@ -52,7 +52,7 @@ proptest! {
     fn only_gif_decoders_have_a_reader(gif in any::<bool>(), address in any::<u32>()) {
         let mut objects = decoder(if gif { Container::Gif } else { Container::Png });
         let mut memory = memory();
-        let (made, value) = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), Va::new(OUT)), address).unwrap();
+        let (made, value) = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), sake_winapi::portable::WordOut::narrow(Va::new(OUT))), address).unwrap();
         prop_assert_eq!(value, if gif { 0 } else { 0x8898_2f81 });
         prop_assert_eq!(matches!(made, Some(Object::Reader(_))), gif);
         prop_assert_eq!(word(&memory, OUT), if gif { address } else { 0xcccc_cccc });
@@ -62,7 +62,7 @@ proptest! {
     fn bmp_frames_have_no_reader(given in any::<bool>()) {
         let mut objects = decoder(Container::Bmp);
         objects.add_face(ComObject(THIS), Face::Frame(0), THIS + 4);
-        let out = Va::new(if given { OUT } else { 0 });
+        let out = sake_winapi::portable::WordOut::narrow(Va::new(if given { OUT } else { 0 }));
         let mut memory = memory();
         let (made, value) = run::<FrameReader>(&mut objects, &mut memory, (ComObject(THIS + 4), out), 1).unwrap();
         prop_assert_eq!(value, if given { 0x8898_2f81 } else { 0x8007_0057 });
@@ -73,9 +73,9 @@ proptest! {
     fn an_enumerator_holds_the_owner(address in any::<u32>()) {
         let mut objects = decoder(Container::Gif);
         let mut memory = memory();
-        let (made, _) = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), Va::new(OUT)), address).unwrap();
+        let (made, _) = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), sake_winapi::portable::WordOut::narrow(Va::new(OUT))), address).unwrap();
         objects.insert(Face::Reader, THIS + 8, made.unwrap());
-        let (listing, value) = run::<GetEnumerator>(&mut objects, &mut memory, (ComObject(THIS + 8), Va::new(OUT)), address).unwrap();
+        let (listing, value) = run::<GetEnumerator>(&mut objects, &mut memory, (ComObject(THIS + 8), sake_winapi::portable::WordOut::narrow(Va::new(OUT))), address).unwrap();
         prop_assert_eq!(value, 0);
         let first = matches!(listing, Some(Object::Names(Listing { at: 0, copied: false, .. })));
         prop_assert!(first);
@@ -88,7 +88,7 @@ proptest! {
         let Some(Object::Decoder(decoding)) = objects.kind_mut(THIS) else { panic!("デコーダー") };
         decoding.tap = Tap::Guest(tap);
         let mut memory = memory();
-        let made = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), Va::new(OUT)), address);
+        let made = run::<DecoderReader>(&mut objects, &mut memory, (ComObject(THIS), sake_winapi::portable::WordOut::narrow(Va::new(OUT))), address);
         prop_assert_eq!(made.err(), Some(Halt::Refused(WindowscodecsCase::ForeignStream.into())));
     }
 }

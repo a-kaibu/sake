@@ -1,9 +1,11 @@
 //! IWICBitmapLock の方法。全て Windows 実機 (guest/wicbitmap.golden) で測った。
 
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::guestly::pointed;
 use crate::answering::{told_guid, Stop, foreign, given, put, settled};
 
 #[cfg(test)]
@@ -78,9 +80,15 @@ pub fn get_stride(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<
 /// # 契約
 /// - 拒む: 据え付けでない物なら `NotWicObject` で止まる。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は置き場のバイト数と先頭を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake_windowscodecs_core::lock::calls::tests::the_lock_is_told)
-pub fn get_data_pointer(mut state: State<'_>, (this, size, data): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn get_data_pointer(mut state: State<'_>, (this, size, data): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     let held = state.at(this)?;
-    settled(state.pair((size, data), (held.bytes, held.at)))
+    let told = (|| -> Result<(), Stop> {
+        given(size.get())?;
+        given(data.at().get())?;
+        state.guest.write(size, &held.bytes.to_le_bytes())?;
+        Ok(pointed(&mut state.guest, data, held.at)?)
+    })();
+    settled(told)
 }
 
 /// IWICBitmapLock::GetPixelFormat。

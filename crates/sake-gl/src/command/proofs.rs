@@ -125,7 +125,7 @@ fn gl_command_hint() {
 fn gl_command_enable() {
     let (word, other, on): (u32, u32, bool) = kani::any();
     let (context, answer) = done(&Command::Enable(word, on));
-    let (held, before) = (Cap::new(word), fresh().groups.enables);
+    let (held, before) = (Cap::offered(word, false), fresh().groups.enables);
     assert!(answer == held.map(|_| ()).ok_or(GlError::InvalidEnum));
     assert!(held.is_none_or(|cap| cap.word() == word && context.groups.enables.has(cap) == on));
     if let Some(other) = Cap::new(other) && held != Some(other) {

@@ -2,11 +2,13 @@
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, Revision};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled};
 use crate::cases::WindowscodecsCase;
 use crate::listed::Listed;
@@ -52,14 +54,14 @@ pub struct Informed {
     /// 部品の GUID。
     guid: [u8; 16],
     /// ポインタの出力先。
-    out: Va,
+    out: WordOut,
 }
 
 impl State<'_> {
     /// 情報の物の参照を一つ増やし、ポインタを出力先へ書いて S_OK。
-    fn told(&mut self, address: u32, out: Va) -> Result<Step<NewWicObject, Informed>, Halt> {
+    fn told(&mut self, address: u32, out: WordOut) -> Result<Step<NewWicObject, Informed>, Halt> {
         self.objects.add_ref(address, foreign())?;
-        self.guest.write(out, &address.to_le_bytes())?;
+        pointed(&mut self.guest, out, address)?;
         Ok(Step::Done(Answer::new(0)))
     }
 }
@@ -68,7 +70,7 @@ impl State<'_> {
 pub struct CreateComponentInfo;
 
 impl Operation for CreateComponentInfo {
-    type Args = (ComObject, Va, Va);
+    type Args = (ComObject, Va, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewWicObject;
     type Next = Informed;
@@ -80,7 +82,7 @@ impl Operation for CreateComponentInfo {
         if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
             return Err(foreign());
         }
-        if clsid.get() == 0 || out.get() == 0 {
+        if clsid.get() == 0 || out.at().get() == 0 {
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
         }
         let guid = state.guest.read::<16>(clsid)?;
@@ -115,13 +117,13 @@ pub struct Greeting<'a> {
 
 /// 工場を作った後の続き: ポインタの出力先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Founded(Va);
+pub struct Founded(WordOut);
 
 /// WICCreateImagingFactory_Proxy。
 pub struct CreateImagingFactory;
 
 impl Operation for CreateImagingFactory {
-    type Args = (Revision, Va);
+    type Args = (Revision, WordOut);
     type State<'a> = Greeting<'a>;
     type Ask = NewWicObject;
     type Next = Founded;
@@ -130,7 +132,7 @@ impl Operation for CreateImagingFactory {
     /// - 拒む: 書けなければ access violation
     /// - 後: 出力先の NULL は E_INVALIDARG、二つの版の番号でなければ WINCODEC_ERR_UNSUPPORTEDVERSION で出力先は触らない。他は参照 1 の新しい工場の IWICImagingFactory を書いて S_OK @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake_windowscodecs_core::factory::components::tests::only_the_two_versions_make_a_factory)
     fn start(state: Greeting<'_>, (version, out): Self::Args) -> Result<Step<NewWicObject, Founded>, Halt> {
-        let checked = given(out.get()).and_then(|()| if VERSIONS.contains(&version.0) { Ok(()) } else { Err(Refusal::UnsupportedVersion) });
+        let checked = given(out.at().get()).and_then(|()| if VERSIONS.contains(&version.0) { Ok(()) } else { Err(Refusal::UnsupportedVersion) });
         if let Err(refusal) = checked {
             return Ok(Step::Done(settled(Err(Stop::Refused(refusal)))?));
         }
@@ -139,7 +141,7 @@ impl Operation for CreateImagingFactory {
     }
 
     fn resume(mut state: Greeting<'_>, Founded(out): Founded, address: u32) -> Result<Step<NewWicObject, Founded>, Halt> {
-        state.guest.write(out, &address.to_le_bytes())?;
+        pointed(&mut state.guest, out, address)?;
         Ok(Step::Done(Answer::new(0)))
     }
 }
