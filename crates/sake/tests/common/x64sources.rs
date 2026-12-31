@@ -131,6 +131,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/themepop.c"),
     include_str!("../../../../guest/x64themepop.c"),
     include_str!("../../../../guest/iconscale.c"),
+    include_str!("../../../../guest/scrollask.c"),
     include_str!("../../../../guest/tabown.c"),
     include_str!("../../../../guest/x64tabown.c"),
     include_str!("../../../../guest/regaccess.c"),
