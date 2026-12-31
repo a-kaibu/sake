@@ -17,6 +17,7 @@ use crate::device::{DI_OK, Device, Front};
 use crate::object::{Edition, Gear, Kind, Objects};
 
 pub mod data;
+pub mod enumerate;
 pub mod format;
 pub mod notice;
 pub mod property;

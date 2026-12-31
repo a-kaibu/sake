@@ -17,7 +17,7 @@ use sake_ddraw_core::device7::clip as clip_status_calls;
 use sake_ddraw_core::device7::matrices as matrix_calls;
 use sake_ddraw_core::device7::state as device_calls;
 use super::super::surface::surfaces;
-use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, enum_texture_formats_early, enum_texture_formats, get_device_caps, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
+use super::super::d3d::{clear, draw_primitive_vb_early, draw_indexed_primitive_vb_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, get_device_caps, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided};
 use super::super::d3d::early_draw::{begin, begin_indexed, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::super::d3d::execute::{create_execute_buffer, execute};
 use super::super::d3d::pick::pick;
@@ -34,7 +34,7 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetCaps", get_device_caps)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice7::EnumTextureFormats", enum_texture_formats)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice7::EnumTextureFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumTextureFormats>)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::BeginScene", narrow pure(surfaces) device_calls::begin_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::EndScene", narrow pure(surfaces) device_calls::end_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetDirect3D", narrow pure(surfaces) device_calls::get_direct3d)),
@@ -101,7 +101,7 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::NextViewport", narrow pure(surfaces) viewport_calls::next_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Pick", pick)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::GetPickRecords", narrow pure(surfaces) pick_calls::get_pick_records)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice::EnumTextureFormats", enum_texture_formats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::EnumTextureFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumTextureFormatsEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateMatrix", narrow pure(surfaces) matrix_calls::create_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::SetMatrix", narrow pure(surfaces) matrix_calls::set_matrix)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::GetMatrix", narrow pure(surfaces) matrix_calls::get_matrix)),
@@ -126,7 +126,7 @@ pub static IDIRECT3DDEVICE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddViewport", narrow pure(surfaces) unlink_viewports::add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::DeleteViewport", narrow step(surfaces) unlink_viewports::DeleteViewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::NextViewport", narrow pure(surfaces) viewport_calls::next_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice2::EnumTextureFormats", enum_texture_formats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::EnumTextureFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumTextureFormatsEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::BeginScene", narrow pure(surfaces) device_calls::begin_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::EndScene", narrow pure(surfaces) device_calls::end_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetDirect3D", narrow step(surfaces) face_query::GetDirect3d)),
@@ -166,7 +166,7 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::AddViewport", narrow pure(surfaces) unlink_viewports::add_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DeleteViewport", narrow step(surfaces) unlink_viewports::DeleteViewport)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::NextViewport", narrow pure(surfaces) viewport_calls::next_viewport)),
-        Slot::Api(api!(Ddraw, "IDirect3DDevice3::EnumTextureFormats", enum_texture_formats_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::EnumTextureFormats", narrow step(surfaces) sake_ddraw_core::enumeration::Offered<sake_ddraw_core::enumeration::EnumTextureFormatsEarly>)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::BeginScene", narrow pure(surfaces) device_calls::begin_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::EndScene", narrow pure(surfaces) device_calls::end_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetDirect3D", narrow step(surfaces) face_query::GetDirect3d)),
