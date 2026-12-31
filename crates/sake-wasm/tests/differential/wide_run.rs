@@ -110,6 +110,19 @@ fn a_wide_loop_of_many_blocks_is_one_module() {
     assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
 }
 
+/// 周の無い分岐の先のブロックは、一つの module にまとめ、中では表を引かない。
+#[test]
+fn a_wide_branch_without_a_loop_is_one_module() {
+    // test rcx,rcx; je 8; inc rax; inc rbx (8); hlt
+    let code = [0x48, 0x85, 0xC9, 0x74, 0x03, 0x48, 0xFF, 0xC0, 0x48, 0xFF, 0xC3, 0xF4];
+    for rcx in [0, 1] {
+        let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
+        pair.cpu.set_reg(Reg::Rcx, rcx);
+        pair.run("分岐", None, 100);
+        assert_eq!(pair.jit.blocks(), 1);
+    }
+}
+
 /// ループから出る先のブロックは、ループの module に入れず、別に置く。
 #[test]
 fn a_wide_region_leaves_out_blocks_off_the_loop() {
@@ -200,4 +213,27 @@ fn cold_x64_runs_enter_only_where_blocks_start() {
     pair.run("持ち上げない命令", None, 100);
     let stats = pair.jit.stats();
     assert_eq!((stats.fallbacks.cold, stats.fallbacks.unplaced), (2, 2), "{stats:?}");
+}
+
+/// 共有しない実行では import だけの形を使い、実行を始め直せば前の形を残さない。
+#[test]
+fn wide_memory_path_changes_only_between_empty_caches() {
+    use sake_wasm::wide::MemoryPath;
+    let mut pair = program(jit(0, Limits::DEFAULT), &calling_loop(), false);
+    let start = pair.cpu;
+    let mut lengths = Vec::new();
+    for path in [MemoryPath::ImportOnly, MemoryPath::Guarded, MemoryPath::ImportOnly] {
+        match path {
+            MemoryPath::ImportOnly => pair.jit.forget_with_memory(path),
+            MemoryPath::Guarded => pair.jit.forget(),
+        }
+        assert_eq!((pair.jit.blocks(), pair.jit.bytes()), (0, 0));
+        pair.cpu = start;
+        pair.cpu.set_reg(Reg::Rcx, 50);
+        assert_eq!(pair.run("メモリへの経路", None, 10_000).steps, 350);
+        assert!(pair.jit.blocks() > 0);
+        lengths.push(pair.jit.bytes());
+    }
+    assert!(lengths[0] < lengths[1]);
+    assert_eq!(lengths[0], lengths[2]);
 }

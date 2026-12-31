@@ -86,8 +86,6 @@ fn challenged(state: &mut Sending<'_>, request: u32, head: &Head, first: bool) -
         }
         return Ok(false);
     }
-    // 401 の返事はキャッシュに入らない
-    state.exchanges.forget(&plan.url());
     if !answers {
         return Ok(false);
     }

@@ -125,6 +125,10 @@ pub enum Call {
     AdjustClock(sake_linux_core::adjtime::Layout),
     /// System V の伝文の列の呼び出し。
     Message(crate::calls::MessageCall),
+    /// System V のセマフォの呼び出し。
+    Semaphore(crate::calls::SemaphoreCall),
+    /// System V の共有メモリの呼び出し。
+    Segment(crate::calls::SegmentCall),
     /// ioprio_get。
     IoPriority,
     /// ioprio_set。

@@ -8,8 +8,13 @@ use sake_xaudio2_core::state;
 use sake::win::step::Guest;
 use sake_xaudio2_core::queries::Looking;
 use sake_xaudio2_core::control::{Controlling, Effects};
+use sake_xaudio2_core::control::resting::Rest;
+use sake_xaudio2_core::control::objects::{Make, Object};
 use sake::win::callback::{Arg, Callback};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_winapi::wait::{Wait, Woken};
+use sake::win::ole32::com::Interface;
+use kome::SignalOp;
 use sake_save::Save;
 use sake_xaudio2_core::voice::{Voice, VoiceId};
 
@@ -54,11 +59,11 @@ pub(super) fn looking<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Looking<'a> {
 }
 
 /// 声を変える方法の借りるもの。
-pub(super) fn controlling<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Controlling<'a> {
+pub(crate) fn controlling<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Controlling<'a> {
     let (process, now, thread) = (ctx.process(), time(ctx), ctx.thread());
     let (dll, _, env) = ctx.parts();
     let audio = &mut dll.0;
-    Controlling { guest: Guest::new(env, process), engines: &mut audio.engines, unknowns: &audio.unknowns, voices: &audio.voices, services: &audio.services, now, thread }
+    Controlling { guest: Guest::new(env, process), engines: &mut audio.engines, unknowns: &mut audio.unknowns, voices: &audio.voices, services: &audio.services, now, thread }
 }
 
 /// 今の時刻。
@@ -124,5 +129,41 @@ impl Carry<Xaudio2> for Effects {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Ok(())
+    }
+}
+
+impl Carry<Xaudio2> for Rest {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Xaudio2>, keep: Keep<N>) -> Result<Carried<Woken, N>, End> {
+        if let Some(rested) = self.lower {
+            let process = ctx.process();
+            ctx.env().kernel.signal(process, rested, SignalOp::Set(0))?;
+        }
+        match self.wait.carry(ctx, keep)? {
+            Carried::Now(..) => Err(sake::win::state("下ろした拍の終わりの印が立っていた")),
+            Carried::Later(reply) => Ok(Carried::Later(reply)),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Woken, End> {
+        <Wait as Carry<Xaudio2>>::received(arrived)
+    }
+}
+
+/// 作るオブジェクトの仮想関数の表。
+pub(super) const fn interface_of(object: Object) -> &'static Interface {
+    match object {
+        Object::Engine => &super::vtables::IXAUDIO2,
+        Object::Unknown { legacy: false } => &super::vtables::IXAUDIO2_UNKNOWN,
+        Object::Unknown { legacy: true } => &super::legacy_vtables::IXAUDIO2_UNKNOWN,
+    }
+}
+
+impl Carry<Xaudio2> for Make {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Xaudio2>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(Carried::Now(ctx.com_object(interface_of(self.0))?, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(sake::win::state("XAudio2 の区画の頼みは待たない"))
     }
 }

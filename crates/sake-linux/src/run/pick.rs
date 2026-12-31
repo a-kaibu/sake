@@ -4,7 +4,7 @@ use std::ffi::CString;
 use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use crate::calls::{Interruption, Loaded};
+use crate::calls::{since_1970, Interruption, Loaded};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use sake_linux_core::schedule::{self, Idle, Reap};
@@ -84,7 +84,9 @@ impl<M: Machine> Processes<M> {
                         }
                         Step::Over(end) => {
                             moved = true;
-                            self.over(memories, disk, process, task, end)?;
+                            let now = since_1970(host.wall()).seconds;
+                            self.seconds = now;
+                            self.over(memories, disk, process, task, (end, now))?;
                         }
                         Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
                     },

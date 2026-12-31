@@ -1,161 +1,71 @@
-//! SID とトークンの所属 (advapi32 の `AllocateAndInitializeSid`・`CheckTokenMembership`・`FreeSid`・`GetSidSubAuthority`)。
-//!
-//! sake のプロセスのトークンは、Windows 実機 808 の管理者に上げていない普段の利用者 (UAC の分けたトークン) と同じ所属を見せる
-//! (guest/sidcheck.golden): 組み込みの Users (S-1-5-32-545) には入り、Administrators (S-1-5-32-544、拒むためだけの組) と
-//! Power Users (S-1-5-32-547) には入らない。他の SID の所属は測っていない。
-//!
-//! SID はプロセスのヒープに置く (8 バイトの頭と部分ごとの 4 バイト。Windows の RtlLengthRequiredSid と同じ大きさ)。
+//! SID の関数。処理は [`sake_advapi32_core::sid`]。
 
-pub(super) mod known;
-pub(super) mod memory;
-#[cfg(kani)]
-mod proofs;
-pub(super) mod text;
-
-use sake::win::handles::Handle as KernelHandle;
-use sake::win::args::{Index, Psid, SidParts, SubAuthority};
-use sake::win::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest};
-use crate::Advapi32;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::cases::Advapi32Case;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::Reply;
-pub(super) use sake_advapi32_core::sid::len as sid_len;
-use sake_advapi32_core::sid::{At, sub_authority_at};
+use sake::win::step::{Blocks, Guest, ended};
+use sake_advapi32_core::sid::convert::{Naming, convert_sid_to_string_sid_a, convert_sid_to_string_sid_w, convert_string_sid_to_sid_a, convert_string_sid_to_sid_w};
+use sake_advapi32_core::sid::known::{create_well_known_sid, is_well_known_sid};
+use sake_advapi32_core::sid::memory::{
+    self, copy_sid, equal_sid, get_length_sid, get_sid_identifier_authority, get_sid_length_required, get_sid_sub_authority, get_sid_sub_authority_count, initialize_sid,
+    is_valid_sid,
+};
+use sake_advapi32_core::sid::token::{Membership, allocate_and_initialize_sid, check_token_membership, free_sid};
 
-/// SID とトークンの関数。
-pub static APIS: [Api; 4] = [
-    api!(Advapi32, "AllocateAndInitializeSid", portable allocate_and_initialize_sid),
-    api!(Advapi32, "CheckTokenMembership", portable check_token_membership),
-    api!(Advapi32, "FreeSid", portable free_sid),
-    api!(Advapi32, "GetSidSubAuthority", portable get_sid_sub_authority),
+use crate::Advapi32;
+
+/// SID の関数。
+pub static APIS: [Api; 18] = [
+    api!(Advapi32, "AllocateAndInitializeSid", pure(blocks) allocate_and_initialize_sid),
+    api!(Advapi32, "CheckTokenMembership", pure(membership) check_token_membership),
+    api!(Advapi32, "ConvertSidToStringSidA", pure(naming) convert_sid_to_string_sid_a),
+    api!(Advapi32, "ConvertSidToStringSidW", pure(naming) convert_sid_to_string_sid_w),
+    api!(Advapi32, "ConvertStringSidToSidA", pure(naming) convert_string_sid_to_sid_a),
+    api!(Advapi32, "ConvertStringSidToSidW", pure(naming) convert_string_sid_to_sid_w),
+    api!(Advapi32, "CopySid", pure(guest) copy_sid),
+    api!(Advapi32, "CreateWellKnownSid", pure(guest) create_well_known_sid),
+    api!(Advapi32, "EqualSid", pure(guest) equal_sid),
+    api!(Advapi32, "FreeSid", pure(blocks) free_sid),
+    api!(Advapi32, "GetLengthSid", pure(guest) get_length_sid),
+    api!(Advapi32, "GetSidIdentifierAuthority", pure(guest) get_sid_identifier_authority),
+    api!(Advapi32, "GetSidLengthRequired", pure(guest) get_sid_length_required),
+    api!(Advapi32, "GetSidSubAuthority", pure(guest) get_sid_sub_authority),
+    api!(Advapi32, "GetSidSubAuthorityCount", pure(guest) get_sid_sub_authority_count),
+    api!(Advapi32, "InitializeSid", pure(guest) initialize_sid),
+    api!(Advapi32, "IsValidSid", pure(guest) is_valid_sid),
+    api!(Advapi32, "IsWellKnownSid", pure(guest) is_well_known_sid),
 ];
 
-/// SID の版 (SID_REVISION)。
-const REVISION: u8 = 1;
-/// AllocateAndInitializeSid が受け取る部分の数の上限。
-const MOST_PARTS: u8 = 8;
-/// SECURITY_NT_AUTHORITY。
-const NT_AUTHORITY: [u8; 6] = [0, 0, 0, 0, 0, 5];
-/// SECURITY_BUILTIN_DOMAIN_RID。
-const BUILTIN: u32 = 32;
-/// SID の頭 (版・部分の数・権限) の大きさ。
-const HEAD: usize = 8;
-
-/// 権限 `authority` と部分 `parts` の初めの `count` 個の SID のバイト (前から [`sid_len`] バイト)。
-///
-/// # 契約
-/// - 拒む: `count` が 8 を超えれば `None` (Windows 実機は ERROR_INVALID_SID、guest/sidcheck.golden の count9)
-/// - 後: 版 1・数・権限 6 バイト・部分 (little endian) の並び (guest/sidcheck.golden の bytes、count0) @kani(advapi_sid_layout) @test(sake::guests sidcheck::the_default_host_matches_windows)
-fn sid_bytes(authority: [u8; 6], count: u8, parts: [u32; 8]) -> Option<[u8; 40]> {
-    if count > MOST_PARTS {
-        return None;
-    }
-    let mut bytes = [0u8; 40];
-    let [a0, a1, a2, a3, a4, a5] = authority;
-    let head = [REVISION, count, a0, a1, a2, a3, a4, a5];
-    for (slot, byte) in bytes.iter_mut().zip(head.into_iter().chain(parts.into_iter().flat_map(u32::to_le_bytes))) {
-        *slot = byte;
-    }
-    Some(bytes)
+/// メモリだけを触る関数が借りるもの。
+pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx, process)
 }
 
-/// 頭が `head`、初めの二つの部分が `first`・`second` の SID に、sake のトークンが入るか (`elevated` は管理者に上げたプロセスか)。
-///
-/// # 契約
-/// - 拒む: 組み込みの Administrators・Users・Power Users の他は (測っていない) `None`。上げたプロセスは Administrators の他は `None`
-/// - 後: 上げていなければ Users は `true`、Administrators (拒むためだけの組) と Power Users は `false` (guest/sidcheck.golden の check)。
-///   上げていれば Administrators は `true` (guest/runas.golden の child admins) @kani(advapi_token_member) @test(sake::guests sidcheck::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
-const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) -> Option<bool> {
-    let [revision, count, a0, a1, a2, a3, a4, a5] = head;
-    let [n0, n1, n2, n3, n4, n5] = NT_AUTHORITY;
-    let builtin = revision == REVISION && count == 2 && a0 == n0 && a1 == n1 && a2 == n2 && a3 == n3 && a4 == n4 && a5 == n5 && first == BUILTIN;
-    if !builtin {
-        return None;
-    }
-    match (second, elevated) {
-        (544, true) | (545, false) => Some(true),
-        (544 | 547, false) => Some(false),
-        _ => None,
-    }
+/// 割り当てる関数が借りる、メモリとヒープ。
+fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> &'a mut dyn Blocks {
+    ctx
 }
 
-/// `AllocateAndInitializeSid(権限, 部分の数, 部分 0..7, SID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 読めない権限、書けない出力先、ヒープが尽きたら `Unsupported`
-/// - 後: 部分の数が 8 以下なら [`sid_bytes`] をプロセスのヒープの [`sid_len`] バイトのブロックに置き、その番地を書いて TRUE で最後のエラーを変えない (数 0 も)。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID (guest/sidcheck.golden) @test(sake::guests sidcheck::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, WordOut)) -> Result<Reply, End>)]
-fn allocate_and_initialize_sid(
-    ctx: &mut Ctx<'_, '_, Advapi32>,
-    (authority_at, count, s0, s1, s2, s3, s4, s5, s6, s7, sid_out): (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, WordOut),
-) -> Result<Reply, End> {
-    const API: &str = "AllocateAndInitializeSid";
-    // 部分の数は BYTE の引数 (積んだ 4 バイトの下の 1 バイト)。
-    let [count, ..] = count.0.to_le_bytes();
-    let mut authority = [0u8; 6];
-    abi::read_into(ctx.process(), ctx.env(), authority_at, &mut authority).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
-    let Some(bytes) = sid_bytes(authority, count, [s0.0, s1.0, s2.0, s3.0, s4.0, s5.0, s6.0, s7.0]) else {
-        return ctx.fail(WinError::INVALID_SID, FALSE);
-    };
-    let len = sid_len(count);
-    let size = u32::try_from(len).map_err(|_| unsupported(API, Advapi32Case::HeapExhausted))?;
-    let block = ctx.heap_alloc(size)?.ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
-    let written = bytes.get(..len).ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), written).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    abi::write_bytes(ctx.process(), ctx.env(), sid_out.at(), &sid_out.encoded(block)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    Ok(Reply::Return(TRUE))
+/// 文字と SID の間の関数が借りるもの。
+fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Naming<'a> {
+    let code_page = ctx.core().code_page;
+    Naming { machine: ctx, code_page }
 }
 
-/// `CheckTokenMembership(トークン, SID, 入るかの出力先)`。
-///
-/// # 契約
-/// - 拒む: NULL でないトークン、読めない SID・書けない出力先、[`token_member`] が断る SID なら `Unsupported`
-/// - 後: 今のスレッドのトークン (NULL) が SID に入るか ([`token_member`]) を書いて TRUE で、最後のエラーを変えない (guest/sidcheck.golden の check) @test(sake::guests sidcheck::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, Psid, Va)) -> Result<Reply, End>)]
-fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (KernelHandle, Psid, Va)) -> Result<Reply, End> {
-    let sid = Va::new(sid.0);
-    const API: &str = "CheckTokenMembership";
-    if token.0 != 0 {
-        return Err(unsupported(API, Advapi32Case::OtherToken));
-    }
-    let mut bytes = [0u8; 16];
-    abi::read_into(ctx.process(), ctx.env(), sid, &mut bytes).or_unsupported(API, Advapi32Case::UnreadableArgs)?;
-    let [h0, h1, h2, h3, h4, h5, h6, h7, f0, f1, f2, f3, t0, t1, t2, t3] = bytes;
-    let member = token_member([h0, h1, h2, h3, h4, h5, h6, h7], u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([t0, t1, t2, t3]), ctx.core().start.elevated)
-        .ok_or(unsupported(API, Advapi32Case::UnmeasuredMembership))?;
-    abi::write_u32(ctx.process(), ctx.env(), member_out, u32::from(member)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    Ok(Reply::Return(TRUE))
+/// 所属を問う関数が借りるもの。
+fn membership<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Membership<'a> {
+    let elevated = ctx.core().start.elevated;
+    Membership { guest: guest(ctx), elevated }
 }
 
-/// `FreeSid(SID)`。
+/// 番地 `sid` の正しい SID のバイト ([`memory::read_valid`])。
 ///
 /// # 契約
-/// - 拒む: AllocateAndInitializeSid が作った大きさのヒープのブロックでなければ `Unsupported`
-/// - 後: ブロックを返して NULL を返し、最後のエラーを変えない (guest/sidcheck.golden の free) @test(sake::guests sidcheck::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 大きさを確かめた使っているブロックの解放は断られない (断れば何も変えずに抜ける)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid,)) -> Result<Reply, End>)]
-fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (Psid(sid),): (Psid,)) -> Result<Reply, End> {
-    const API: &str = "FreeSid";
-    let size = ctx.heap_size(sid).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
-    let allocated = (0..=MOST_PARTS).any(|count| usize::try_from(size).is_ok_and(|size| size == sid_len(count)));
-    if !allocated || !ctx.heap_free(sid) {
-        return Err(unsupported(API, Advapi32Case::NotAllocatedSid));
-    }
-    Ok(Reply::Return(0))
-}
-
-/// `GetSidSubAuthority(SID, 番号)`。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: [`sub_authority_at`](sake_advapi32_core::sid::sub_authority_at) の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, Index)) -> Result<Reply, End>)]
-fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (Psid(sid), index): (Psid, Index)) -> Result<Reply, End> {
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(sub_authority_at(At(sid), index.0)))
+/// - 拒む: kome の失敗は `End`
+/// - 後: 全てを読めて正しい SID ならそのバイト、そうでなければ (NULL も) `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
+pub(crate) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
+    memory::read_valid(&mut guest(ctx), sake::win::args::Psid(sid.get())).map_err(|halt| ended("SID を読む関数", halt))
 }

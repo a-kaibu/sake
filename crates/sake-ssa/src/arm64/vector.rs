@@ -102,7 +102,7 @@ pub(super) const fn doubled(shape: Shape) -> Shape {
 impl ArmExec<'_> {
     /// 演算の値。
     pub(super) fn packed(&mut self, op: Packed) -> V128 {
-        V128(self.b.push(Node::Packed(op)))
+        V128(self.b.intern(Node::Packed(op)))
     }
 
     /// 二項の演算の値。
@@ -245,7 +245,7 @@ impl ArmExec<'_> {
     /// 形の中に印 `over` のある要素があれば、FPSR の飽和の印を立てる。
     pub(super) fn raise(&mut self, shape: Shape, over: V128) {
         let over = self.cut_to(shape, over);
-        let marks = self.b.push(Node::Packed(Packed::Mask(width(shape.lane), over)));
+        let marks = self.b.intern(Node::Packed(Packed::Mask(width(shape.lane), over)));
         let zero = self.b.c(0);
         let any = self.b.bin(Bin::Ult, zero, marks);
         let any = self.b.bin_n(Bin::Shl, any, SATURATED);

@@ -192,8 +192,13 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(assert (or false");
     for (i, (x, y)) in a.steps.iter().zip(&b.steps).enumerate() {
         out.push_str(&alloc::format!("\n  (distinct adone{i} bdone{i})"));
-        for (xv, yv) in x.after().values().zip(y.after().values()) {
-            out.push_str(&alloc::format!("\n  (and adone{i} (distinct a{} b{}))", xv.0, yv.0));
+        for (at, (xv, yv)) in x.after().values().zip(y.after().values()).enumerate() {
+            if at == <X86 as Isa>::State::FLAG_INDEX && (x.lazy().is_some() || y.lazy().is_some()) {
+                let different = super::flags::difference(x, y, super::flags::Form::Bits);
+                out.push_str(&alloc::format!("\n  (and adone{i} {different})"));
+            } else {
+                out.push_str(&alloc::format!("\n  (and adone{i} (distinct a{} b{}))", xv.0, yv.0));
+            }
         }
         // 一歩の後のメモリ・XMM・MXCSR・浮動小数点の作用の状態 (側 `side` の名前)。
         let after = |side: char, end: u32| [alloc::format!("(select {side}m{end} probe)"), alloc::format!("(select {side}x{end} xprobe)"), alloc::format!("{side}mx{end}"), alloc::format!("{side}f{end}")];

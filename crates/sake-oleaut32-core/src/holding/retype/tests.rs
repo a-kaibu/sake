@@ -29,7 +29,7 @@ proptest! {
         machine.guest().write(AT, &bytes).unwrap();
         VariantChangeType::start(calling(&mut machine), (AT, AT, Flags(0), ValueType(TEXT))).unwrap();
         VariantChangeType::start(calling(&mut machine), (AT, AT, Flags(0), ValueType(LONG))).unwrap();
-        prop_assert_eq!(machine.read(AT.get().wrapping_add(8), 4), number.to_le_bytes().to_vec());
+        prop_assert_eq!(machine.read(AT.wrapping_add(8), 4), number.to_le_bytes().to_vec());
         prop_assert!(machine.blocks.is_empty());
     }
 }

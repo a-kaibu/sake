@@ -76,6 +76,8 @@ pub(super) enum Place {
     Moved([f64; 2]),
     /// 決めた座標。
     At([f64; 2]),
+    /// 三つの内積で決めた座標。平らなテクスチャは前の二つを、立方体は三つを向きとして読む。
+    Toward([f32; 3]),
 }
 
 /// 一画素の読む段の値。
@@ -107,10 +109,10 @@ pub(super) trait Inputs {
     fn bump(&self, stage: usize) -> ([f32; 4], [f32; 2]);
 }
 
-/// 法線 `n` で視線 `e` を映した向き `2 (n・e) n - (n・n) e` の、前の二成分で読んだ色。長さは法線の長さの二乗だけ伸びる。
-fn mirrored([nx, ny, nz]: [f32; 3], [ex, ey, ez]: [f32; 3], at: impl Fn(f32, f32) -> Rgba) -> Rgba {
+/// 法線 `n` で視線 `e` を映した向き `2 (n・e) n - (n・n) e` の、向きで読んだ色。長さは法線の長さの二乗だけ伸びる。
+fn mirrored([nx, ny, nz]: [f32; 3], [ex, ey, ez]: [f32; 3], at: impl Fn([f32; 3]) -> Rgba) -> Rgba {
     let (along, length) = (2.0 * (nx * ex + ny * ey + nz * ez), nx * nx + ny * ny + nz * nz);
-    at(along * nx - length * ex, along * ny - length * ey)
+    at([along * nx - length * ex, along * ny - length * ey, along * nz - length * ez])
 }
 
 /// 解いた画素シェーダー。
@@ -158,6 +160,19 @@ impl PixelProgram {
     #[must_use]
     pub(super) fn kills(&self) -> bool {
         self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(fetch, Fetch::Kill { .. } | Fetch::KillTemp(_)))
+    }
+
+    /// 段 `stage` を読む命令が、立方体のテクスチャで画素を測ったものだけか。
+    ///
+    /// # 契約
+    /// - 後: 段の座標か三つの内積の向きで読む命令だけなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows)
+    #[must_use]
+    pub fn reads_cube(&self, stage: usize) -> bool {
+        self.fetches.iter().chain(&self.later.fetches).all(|fetch| match *fetch {
+            Fetch::Load { stage: read, .. } => read != stage,
+            Fetch::Dependent { stage: read, lookup, .. } => read != stage || matches!(lookup, Lookup::Rows3 | Lookup::Mirrored(_) | Lookup::Viewed | Lookup::Dot | Lookup::Product),
+            Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Copy { .. } | Fetch::Kill { .. } | Fetch::KillTemp(_) | Fetch::DepthRows { .. } | Fetch::DepthRatio(_) => true,
+        })
     }
 
     /// 頂点の色 `colors`、定数 `constants`、段の値 `inputs` の画素の色。

@@ -819,7 +819,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-geom", "sake-media-core", "sake-ordered", "sake-num"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-geom", "sake-media-core", "sake-ordered", "sake-num", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1019,7 +1019,7 @@ process_globals = []
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem"]
+dependencies = ["sake-num", "sake-ordered", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1455,7 +1455,7 @@ process_globals = []
 
 [component.sake-winapi]
 about = "Windows の関数の処理が使う型: 引数、エラー、ゲストのメモリの口、答えと一手。DLL の純粋な crate はこの型だけで処理を書く"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-geom", "sake-isa", "sake-mem", "sake-ordered", "sake-save", "sake-vector", "sake-win64"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "sake-geom", "sake-isa", "sake-mem", "sake-ordered", "sake-save", "sake-vector", "sake-win64"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1509,8 +1509,8 @@ process_globals = []
 
 [component.sake-wininet-core]
 about = "wininet の URL の分解と HTTP の送受信の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["flux-rs", "kome", "md-5", "psl", "sake-core", "sake-crypt32-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "kome", "md-5", "sake-core", "sake-crypt32-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+optional = ["proptest", "psl"]
 unsafe = false
 host_io = []
 io_paths = []

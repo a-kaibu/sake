@@ -3,8 +3,9 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
-use super::{CRS, DCL, DEF, DEFI, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+use super::{CRS, DCL, DEF, DEFI, ENDIF, IF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod flow;
+pub use flow::Flow;
 mod registers;
 
 /// 頂点シェーダーの版。
@@ -24,6 +25,12 @@ const SUB: u32 = 0x03;
 const REP: u32 = 0x26;
 /// 繰り返しの終わり endrep。
 const ENDREP: u32 = 0x27;
+/// 分岐のもう一方 else。
+const ELSE: u32 = 0x2A;
+/// 真偽の定数を決める defb。
+const DEFB: u32 = 0x2F;
+/// vs_2_0 の分岐の入れ子の限り。
+const MOST_IFS: usize = 16;
 /// 写す mov。
 const MOV: u32 = 0x01;
 
@@ -110,8 +117,12 @@ pub struct Vertex {
     output: bool,
     /// 装置の持つ 256 個の外の定数を、相対の番地でなく読んだか。
     pub beyond: bool,
-    /// 繰り返しの中か。
-    looping: bool,
+    /// 閉じていない繰り返しと分岐 (内側が後)。
+    open: Vec<Flow>,
+    /// 分岐の入れ子の一番深い所。
+    deepest: usize,
+    /// defb の決めた真偽の定数の集まり。
+    booleans: u32,
     /// 使った命令の枠。
     slots: u32,
     /// 宣言と定義でない命令があったか。
@@ -136,7 +147,9 @@ impl Vertex {
             address: false,
             output: false,
             beyond: false,
-            looping: false,
+            open: Vec::new(),
+            deepest: 0,
+            booleans: 0,
             slots: 0,
             body: false,
             doubtful: false,
@@ -151,7 +164,7 @@ impl Vertex {
     pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DEFI, _) if self.edition == Edition::One => Step::fault(Fault::new(0x13A, "Instruction not supported by version vs_1_1 shader.".to_owned())),
-            (DCL | DEF | DEFI, _) if self.body => match self.edition {
+            (DCL | DEF | DEFI | DEFB, _) if self.body => match self.edition {
                 Edition::One => Step::Unmeasured,
                 Edition::Two if opcode == DCL => {
                     self.doubtful = true;
@@ -163,6 +176,15 @@ impl Vertex {
             // 二度目の番号も報告しない (late_vs20)。
             (DEF, [register, _, _, _, _]) => Step::fits(*register & 0xFFFF_FF00 == 0xA00F_0000),
             (DEFI, [register, _, _, _, _]) => self.define_integer(*register),
+            (DEFB, [register, value]) if self.edition == Edition::Two => self.define_boolean(*register, *value),
+            (IF | ELSE | ENDIF, _) if self.edition == Edition::Two => {
+                self.body = true;
+                match opcode {
+                    IF => self.branch(operands),
+                    ELSE => self.otherwise(operands),
+                    _ => self.join(operands),
+                }
+            }
             (REP | ENDREP, _) if self.edition == Edition::Two => {
                 self.body = true;
                 if opcode == REP { self.open(operands) } else { self.close(operands) }
@@ -246,8 +268,19 @@ impl Vertex {
         if self.edition == Edition::One && !self.output {
             return Step::Unmeasured;
         }
-        let open = if self.looping {
+        let repeating = self.open.contains(&Flow::Repeat);
+        let repeat = if repeating {
             vec![Fault::shader(0x38B, "End of shader reached and 'rep' construct was not completed with a 'endrep'. ".to_owned())]
+        } else {
+            Vec::new()
+        };
+        let branch = if self.open.iter().any(|flow| *flow != Flow::Repeat) {
+            vec![Fault::shader(0x38C, "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned())]
+        } else {
+            Vec::new()
+        };
+        let deep = if self.deepest > MOST_IFS {
+            vec![Fault::limit(Place::Shader, 0x265, "Shader has too much flow control complexity for the target (vs_2_0). ".to_owned())]
         } else {
             Vec::new()
         };
@@ -256,6 +289,6 @@ impl Vertex {
         } else {
             Vec::new()
         };
-        Step::gather(vec![open, long])
+        Step::gather(vec![repeat, branch, deep, long])
     }
 }

@@ -8,12 +8,13 @@ impl<M: Isa> Builder<M> {
     /// 定数 `value` の値。
     #[flux_rs::spec(fn(&mut Self, _) -> Value)]
     pub(crate) fn c(&mut self, value: M::Word) -> Value {
-        self.push(Node::Const(value))
+        self.intern(Node::Const(value))
     }
 
-    /// `a op b` の値。
+    /// `a op b` の値。同じ式は既にある値を使う (交換できる演算は番号の順に寄せる)。
     pub(crate) fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
-        self.push(Node::Bin(op, a, b))
+        let (a, b) = if op.commutes() && b < a { (b, a) } else { (a, b) };
+        self.intern(Node::Bin(op, a, b))
     }
 
     /// 32 ビットの定数 (上は 0) との演算。
@@ -31,7 +32,7 @@ impl<M: Isa> Builder<M> {
 
     /// `condition` が 0 でなければ `then`、0 なら `otherwise` の値。
     pub(crate) fn select(&mut self, condition: Value, then: Value, otherwise: Value) -> Value {
-        self.push(Node::Select(condition, then, otherwise))
+        self.intern(Node::Select(condition, then, otherwise))
     }
 
     /// 0 か 1 の値の否定。

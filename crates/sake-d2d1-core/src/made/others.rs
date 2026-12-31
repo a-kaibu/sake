@@ -11,6 +11,7 @@ use crate::cases::WRONG_DOMAIN;
 use crate::bbrush::{BitmapBrush, Modes, Sampling};
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
+use crate::effects::Effect;
 
 /// 出力先に NULL を書いて `failure` を返す。
 pub(super) fn refuse(mut guest: Guest<'_>, out: Va, failure: u32) -> Made {
@@ -151,6 +152,35 @@ impl Operation for CreateCommandList {
     fn start(maker: Maker<'_>, (this, out): Self::Args) -> Made {
         let device = device(&maker, this)?;
         ask(device, Kept::List, out)
+    }
+
+    fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {
+        placed(maker.guest, next, address)
+    }
+}
+
+/// ID2D1DeviceContext::CreateEffect。
+pub struct CreateEffect;
+
+impl Operation for CreateEffect {
+    type Args = (ComObject, Va, Va);
+    type State<'a> = Maker<'a>;
+    type Ask = Keeping;
+    type Next = Placed;
+
+    /// # 契約
+    /// - 拒む: 描画先でないか、NULL の CLSID か出力先か、測っていないエフェクト
+    /// - 後: 作ったときの値のエフェクトを頼む @test(sake_d2d1_core::made::tests::lists::effects_start_with_their_values) @test(sake::guests d2deffect::the_default_host_matches_windows)
+    fn start(mut maker: Maker<'_>, (this, clsid, out): Self::Args) -> Made {
+        let device = device(&maker, this)?;
+        given(&[clsid, out])?;
+        let words = words::<4>(&mut maker.guest, clsid)?.map(u32::to_le_bytes);
+        let mut id = [0; 16];
+        for (held, byte) in id.iter_mut().zip(words.into_iter().flatten()) {
+            *held = byte;
+        }
+        let effect = Effect::of(id).ok_or_else(|| refused(D2d1Case::UnmeasuredEffect))?;
+        ask(device, Kept::Effect(effect), out)
     }
 
     fn resume(maker: Maker<'_>, next: Placed, address: u32) -> Made {

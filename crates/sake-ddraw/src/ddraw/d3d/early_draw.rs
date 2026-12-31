@@ -3,9 +3,7 @@
 //! 描く前に、選んだビューポート・材料・光を Direct3D 7 の装置の状態に写し、描くのは Direct3D 7 の装置と同じ道にする。
 
 mod immediate;
-mod viewport;
 pub(in crate::ddraw) use immediate::{begin, begin_indexed, vertex, index, end};
-pub(in crate::ddraw) use viewport::{clear_viewport, clear2_viewport};
 
 pub(crate) use sake_ddraw_core::scene::Batch;
 use sake_ddraw_core::buffers::{Run, gathered};
@@ -14,34 +12,28 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
+use sake::win::args::{ComObject, DataLength, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::figures::{Reading, Topology};
 use sake_ddraw_core::states::state_default;
-use sake_ddraw_core::view::{clearable, lamp, material_fill, material_words};
+use sake_ddraw_core::view::{lamp, material_words};
 use sake_ddraw_core::vertices::unpicked;
 use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
 
-use super::backdrop::paint;
-use super::draw::{clear, cleared_areas, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
+use super::draw::{draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
 use super::early::{any_early, any_early_mut};
-use super::render::viewport_of;
-use super::view::viewport;
 use crate::ddraw::Early;
 use super::{any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, E_INVALIDARG, read_in, surface};
+use crate::ddraw::api::{DD_OK, E_INVALIDARG, read_in};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::refs::core_of;
 use crate::ddraw::{Kind, Rasterizer};
 
 /// 視野を決めていないビューポート。
 const D3DERR_VIEWPORTDATANOTSET: u32 = 0x8876_0305;
-/// 描画の旗のうち、答えを測ったもの: DONOTCLIP と DONOTUPDATEEXTENTS。画素は変わらない (guest/d3d6draw.golden の placed/noclip と unlit flag)。
-const D3DERR_VIEWPORTHASNODEVICE: u32 = 0x8876_0306;
-const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
 const D3DDP_DONOTCLIP: u32 = 4;
 const D3DDP_DONOTUPDATEEXTENTS: u32 = 8;
 const FLAGS: u32 = D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS;

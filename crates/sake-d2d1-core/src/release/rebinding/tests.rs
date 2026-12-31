@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::brush::Look;
+use sake_vector::effect::Recolor;
+use sake_winapi::args::{Bool32, Index};
 
 use super::*;
 use crate::bbrush::{BitmapBrush, Modes};
@@ -9,13 +11,14 @@ use crate::release::{Going, Lowered};
 /// 番地 1 はブラシ、2 から 4 は装置 9 のビットマップ、5 は装置 8 のビットマップ。
 struct World {
     brush: BitmapBrush,
+    effect: Effect,
     refs: BTreeMap<u32, u32>,
 }
 
 impl World {
     fn new() -> Self {
         let brush = BitmapBrush { look: Look::PLAIN, modes: Modes::PLAIN, bitmap: 0, source: None };
-        World { brush, refs: (2..=5).map(|at| (at, 1)).collect() }
+        World { brush, effect: Effect::ColorMatrix { matrix: Recolor::IDENTITY, input: 0 }, refs: (2..=5).map(|at| (at, 1)).collect() }
     }
 }
 
@@ -49,9 +52,15 @@ impl BitmapBrushes for World {
     }
 }
 
+impl Effects for World {
+    fn effect(&mut self, at: u32) -> Option<&mut Effect> {
+        (at == 6).then_some(&mut self.effect)
+    }
+}
+
 impl Rebinding for World {
     fn owner(&self, at: u32) -> Option<u32> {
-        (at == 1).then_some(9)
+        (at == 1 || at == 6).then_some(9)
     }
 
     fn bitmap_owner(&self, at: u32) -> Option<u32> {
@@ -86,6 +95,28 @@ proptest! {
             set(&mut world, held).unwrap();
         }
         let last = sets.last().copied().unwrap_or(0);
+        for (at, refs) in &world.refs {
+            prop_assert_eq!(*refs, if *at == last { 2 } else { 1 });
+        }
+    }
+}
+
+proptest! {
+    /// 任意の順に入力を替えても、参照を余分に持つのは最後の入力だけ。
+    #[test]
+    fn effect_inputs_are_held_once(sets in proptest::collection::vec(2..6u32, 0..8), index in 1u32..3) {
+        let mut world = World::new();
+        let mut memory = BTreeMap::new();
+        let mut last = 0;
+        for &held in &sets {
+            let given = SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(0), ComObject(held), Bool32(1)));
+            prop_assert_eq!(given.is_ok(), held != 5);
+            if held != 5 {
+                last = held;
+            }
+        }
+        let beyond = SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(index), ComObject(2), Bool32(1)));
+        prop_assert!(beyond.is_err());
         for (at, refs) in &world.refs {
             prop_assert_eq!(*refs, if *at == last { 2 } else { 1 });
         }

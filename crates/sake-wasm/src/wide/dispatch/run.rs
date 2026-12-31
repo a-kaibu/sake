@@ -1,5 +1,6 @@
 //! 翻訳したブロックを走らせる。
 
+use crate::fusion::MultiplyAdd;
 use sake_cpu::exec::BlockLimit;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
@@ -20,17 +21,29 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(translated_programs_end_as_the_reference)
     pub fn forget(&mut self) {
+        self.forget_with_memory(super::super::MemoryPath::Guarded);
+    }
+
+    /// 置いているブロックを全て捨て、次の実行のメモリへの経路を決める。
+    ///
+    /// # 契約
+    /// - 後: [`WideTranslator::forget`] と同じく置き場を空にし、次に翻訳する形を `path` にする @test(wide_memory_path_changes_only_between_empty_caches)
+    pub fn forget_with_memory(&mut self, path: super::super::MemoryPath) {
         self.shelf.forget();
         self.rounding = Rounding::Exact;
+        self.memory_path = path;
     }
 
     /// 不正確の印が初めて立ったなら、立っていないと仮定したブロックを捨てて、これからは立っている形で翻訳する。
     ///
     /// # 契約
-    /// - 後: `cpu` の印が立っていれば、仮定は立っている方で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    /// - 後: `cpu` の印が立っていれば、仮定は立っている方 (実行器の積和が一度だけ丸めるなら [`Rounding::Fused`]) で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
     pub(super) fn follow(&mut self, cpu: &I::Cpu) {
         if self.rounding == Rounding::Exact && I::rounding(cpu) == Rounding::Rounded {
-            self.rounding = Rounding::Rounded;
+            self.rounding = match self.shelf.engine.multiply_add() {
+                MultiplyAdd::Once => Rounding::Fused,
+                MultiplyAdd::Unproven => Rounding::Rounded,
+            };
             for start in self.shelf.blocks.starts(|content| content.exact) {
                 self.shelf.discard(start);
             }
@@ -48,7 +61,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         if blocks == 0 {
             return Ok(false);
         }
-        let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding, regions: self.profile.regions };
+        let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding, regions: self.profile.regions, memory_path: self.memory_path };
         let head = self.head.get_or_insert_with(Head::new);
         let Some(first) = compile::<I, B, R>(bus, start, shape, head, &mut self.shelf.stats, meter) else { return Ok(false) };
         let mut bytes = first.wasm.len();

@@ -2,12 +2,12 @@
 
 use core::fmt::Debug;
 
-use sake_guestmem::region::{RegionSource, VecRegion};
+use sake_guestmem::region::VecRegion;
 use sake_harness::Rng;
 use sake_harness::wide::{CODE, Guest};
 use sake_isa::{Addr64, Bus, Gate};
 use sake_wasm::dispatch::Limits;
-use sake_wasm::wide::dispatch::{Arch, Profile, WideTranslator};
+use sake_wasm::wide::dispatch::{Arch, Engine, Profile, WideTranslator};
 use sake_wasmi::wide::Wasmi;
 use sake_wasmi::{Block, WasmiRegion};
 
@@ -32,7 +32,7 @@ pub(super) struct Ran<X> {
 
 /// 翻訳する前に参照実行器で走らせる回数。
 pub(super) const COLD: u32 = Profile::OPTIMIZING.translate_after;
-pub(super) type Jit<I> = WideTranslator<I, Wasmi<I>, Block>;
+pub(super) type Jit<I, E = Wasmi<I>> = WideTranslator<I, E, Block>;
 
 /// 冷たい入口を `translate_after` 回数え、上限が `limits` の統括。
 pub(super) fn jit<I: Subject>(translate_after: u32, limits: Limits) -> Jit<I> {
@@ -41,15 +41,15 @@ pub(super) fn jit<I: Subject>(translate_after: u32, limits: Limits) -> Jit<I> {
 }
 
 /// 参照実行器と統括の、同じ内容のメモリと CPU の組。
-pub(super) struct Pair<I: Subject> {
-    pub(super) jit: Jit<I>,
+pub(super) struct Pair<I: Subject, E: Engine<I, Module = Block, Region = WasmiRegion, Error: Debug> = Wasmi<I>> {
+    pub(super) jit: Jit<I, E>,
     pub(super) reference: Paged<VecRegion>,
     pub(super) actual: Paged<WasmiRegion>,
     pub(super) cpu: I::Cpu,
 }
 
-impl<I: Subject> Pair<I> {
-    pub(super) fn new(mut jit: Jit<I>, bytes: &[u8], cpu: I::Cpu, rewrite: bool, fast: bool) -> Pair<I> {
+impl<I: Subject, E: Engine<I, Module = Block, Region = WasmiRegion, Error: Debug>> Pair<I, E> {
+    pub(super) fn new(mut jit: Jit<I, E>, bytes: &[u8], cpu: I::Cpu, rewrite: bool, fast: bool) -> Pair<I, E> {
         let region = jit.engine_mut().region();
         Pair { jit, reference: Paged::new(VecRegion::default(), bytes, rewrite, false), actual: Paged::new(region, bytes, rewrite, fast), cpu }
     }

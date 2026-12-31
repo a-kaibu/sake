@@ -84,6 +84,7 @@ if (process.env.SAKE_METRICS) {
     interpreted: Number(result.report.interpreted ?? 0),
     translated: Number(result.report.translated ?? 0),
     invalidated: Number(result.report.invalidated ?? 0),
+    fused: Number(result.report.fused ?? 0),
     blocks: Number(result.report.blocks ?? 0),
     wasm_bytes: Number(result.report.wasm_bytes ?? 0),
     peak_guest_bytes: Number(result.report.peak_guest_bytes ?? 0),

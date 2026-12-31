@@ -16,14 +16,14 @@ pub(super) fn x64_blocks_chain_without_returning_to_the_host() {
     let ran = pair.run("つなぎ", None, 100_000);
     assert_eq!((ran.steps, matches!(ran.exit, Exit::Trap(_))), (7000, true));
     let stats = pair.jit.stats();
-    assert!(stats.calls < 20 && stats.links == 4 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
+    assert!(stats.calls < 20 && stats.links == 3 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
     // つなぎは実行をまたいで残る。
     for _ in 0..3 {
         pair.cpu.rip = CODE;
         pair.cpu.set_reg(Reg::Rcx, 100);
         pair.run("二度目", None, 100_000);
     }
-    assert_eq!(pair.jit.stats().links, 4);
+    assert_eq!(pair.jit.stats().links, 3);
 }
 
 /// つないだブロックが、つないだ別のブロックの命令を (そのままの番地からも別名からも) 書き換えると、次に入るときは新しい命令を実行する。

@@ -5,7 +5,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Spent, remaining};
 use sake_process::space::Spaces;
-use crate::calls::{smallest_stack, Interruption};
+use crate::calls::{smallest_stack, since_1970, Interruption};
 use crate::disk::Disk;
 use sake_linux_core::priority::Niceness;
 use crate::end::{End, Signal, Unsupported, state};
@@ -67,10 +67,16 @@ impl<M: Machine> Processes<M> {
             }
             Step::Over(end) => {
                 let process = task.process.number();
-                self.over(memories, disk, process, task, end)?;
+                let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
+                self.over(memories, disk, process, task, (end, now))?;
             }
             Step::Halt(signal) => self.halt(task, signal),
-            Step::Left(code) => self.left(memories, disk, task, code)?,
+            Step::Left(code) => {
+                let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
+                self.left(memories, disk, task, (code, now))?;
+            }
         }
         self.schedule(memories, host, input, disk, options, pid)
     }

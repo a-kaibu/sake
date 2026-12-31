@@ -12,6 +12,7 @@ use crate::objects::{Kind, Object, Table};
 use crate::view::MaterialVersion;
 
 pub mod device;
+pub mod buffers;
 pub mod direct3d;
 pub mod direct_draw;
 pub mod draw;
@@ -29,6 +30,10 @@ pub enum NewFace {
     Device7,
     /// IDirect3DDevice・2・3。
     Device(crate::devices::DeviceFace),
+    /// 頂点バッファのインターフェイス。
+    VertexBuffer(crate::held::VertexBufferVersion),
+    /// IDirect3DExecuteBuffer。
+    ExecuteBuffer,
     /// IDirect3DViewport3。
     Viewport,
     /// IDirect3DMaterial・2・3。

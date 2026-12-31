@@ -35,6 +35,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.largest = self.layout.largest.max(self.mapped_bytes());
         self.layout.most = self.layout.most.max(self.resident()?);
         self.space.unmap(&(start..end))?.map_err(no_memory)?;
+        self.layout.note_removal(&(start..end));
         self.layout.areas.remove(&(start..end));
         self.layout.backings.clear(&(start..end));
         Ok(())
@@ -95,9 +96,18 @@ impl<R: Region> ProcessMemory<'_, R> {
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
         let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
-        // 書けないように開いたファイルを映す所は、書けるようにできない。その前で止まる。
-        let sealed = self.layout.backings.shown().into_iter().map(|(range, _)| range).find(|range| prot.allows(Access::Write) && range.start < end && start < range.end).map(|range| range.start.max(start));
-        let covered = self.layout.areas.protect(&(start..reach.min(sealed.absent(Absent::NotFound, end))), prot);
+        // ファイルを映す所は、書けるようにできない。書けないように開いた対応はその前で止まり (EACCES)、書けるように開いた対応は、
+        // Linux では書いた内容がファイルに戻るので、扱わない使い方。
+        let guarded = self.layout.backings.shown().into_iter().find(|(range, _)| prot.allows(Access::Write) && range.start < end && start < range.end);
+        if guarded.as_ref().is_some_and(|(_, backing)| backing.shown.is_some_and(|shown| shown.writable)) {
+            return Err(Failure::Unsupported(Case::FileMapping));
+        }
+        let sealed = guarded.map(|(range, _)| range.start.max(start));
+        // 読むだけで対応づけた共有メモリも、書けるようにできない。
+        let sealed = [sealed, self.layout.read_only_attachment(&(start..end), prot)].into_iter().flatten().min();
+        let range = start..reach.min(sealed.absent(Absent::NotFound, end));
+        self.layout.note_protection(&range, prot);
+        let covered = self.layout.areas.protect(&range, prot);
         if covered > start {
             self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }

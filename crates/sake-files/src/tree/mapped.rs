@@ -35,7 +35,7 @@ impl Tree {
     }
 
     /// 内容を変えたことを残す。
-    pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
+    pub(super) fn written(&mut self, id: NodeId) -> Answer<()> {
         self.look(id)?;
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
@@ -44,6 +44,11 @@ impl Tree {
             *count = count.wrapping_add(1);
         }
         Ok(())
+    }
+
+    /// 知らせない書き込みの時刻を残す。Linux は、パイプの読み書きと、何も書かなかった書き込みを見張りに知らせない。
+    pub(crate) fn stamp_written(&mut self, id: NodeId) -> Answer<()> {
+        self.written(id)
     }
 
     /// 覚えた名前の使っているもの。

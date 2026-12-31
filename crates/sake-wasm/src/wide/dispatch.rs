@@ -23,6 +23,7 @@ use super::head::Head;
 use crate::abi::{Bases, Running, Span};
 use crate::cache::Limits;
 use crate::emit::{COLD_RUNS, WARM_RUNS};
+use crate::fusion::MultiplyAdd;
 use crate::links::Chain;
 use crate::region::Regions;
 use crate::shelf::{Loader, Placed, Shelf};
@@ -120,6 +121,12 @@ pub trait Engine<I: Arch>: Loader<Addr64> + RegionSource {
     /// 実行器が作った領域の内容を、64 ビットのブロックも直に読み書きできる。
     const SHARES_GUEST: bool;
 
+    /// この実行器の Wasm の積和の丸め方 ([`crate::fusion::module`] で確かめる)。既定の答えは無い: 実行器ごとに確かめる。
+    ///
+    /// # 契約
+    /// - 後: 一度だけ丸めると確かめられたときだけ [`MultiplyAdd::Once`] @test(wasmi_multiply_adds_fuse)
+    fn multiply_add(&mut self) -> MultiplyAdd;
+
     /// `run(budget)` を呼ぶ。状態の記憶は [`Arch::encode`] で作り、返った後に [`Arch::decode_state`] で `cpu` へ戻す。メモリの
     /// import は `bus` で答え、`store` の結果は、実行中のブロックの命令 (状態の記憶の [`super::abi::NEXT`] を `chain` で引いた
     /// もの。つないでいないなら入口のブロックの `code`) に照らして作る。
@@ -216,12 +223,15 @@ struct Shape {
     limit: BlockLimit,
     rounding: Rounding,
     regions: Regions,
+    memory_path: super::MemoryPath,
 }
 
 /// 翻訳したブロックの置き場と、実行器。
 pub struct WideTranslator<I, E, M> {
     shelf: Shelf<E, M, Addr64, WidePage, Content>,
     profile: Profile,
+    /// 新しく翻訳するブロックのメモリへの経路。置いてあるブロックを全て捨てる時だけ変える。
+    memory_path: super::MemoryPath,
     /// 新しく翻訳するブロックが、不正確の印について仮定すること。一度立ったら、印の立った形だけを作る。
     rounding: Rounding,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
@@ -235,7 +245,7 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、翻訳の形 `profile` と上限 `limits` の、何も置いていない統括 @test(x64_runs_match_the_reference_at_every_budget)
     pub const fn new(engine: E, profile: Profile, limits: Limits) -> WideTranslator<I, E, M> {
-        WideTranslator { shelf: Shelf::new(engine, limits), profile, rounding: Rounding::Exact, head: None, isa: PhantomData }
+        WideTranslator { shelf: Shelf::new(engine, limits), profile, memory_path: super::MemoryPath::Guarded, rounding: Rounding::Exact, head: None, isa: PhantomData }
     }
 
     /// 実行した命令の内訳。

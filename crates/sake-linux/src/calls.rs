@@ -17,7 +17,7 @@ use sake_process::space::page_down;
 use sake_files::Watch;
 use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
-use sake_linux_core::ipc::msg::Queues;
+use sake_linux_core::ipc::Namespace;
 use sake_linux_core::clone::{self, Cloning, Refused};
 pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
@@ -60,8 +60,13 @@ mod poll;
 mod privileged;
 mod runtime;
 pub(crate) use runtime::shared_key;
+pub(crate) use self::time::since_1970;
 mod ipc;
 pub use ipc::MessageCall;
+mod semaphores;
+pub use semaphores::SemaphoreCall;
+mod shared_memory;
+pub use shared_memory::SegmentCall;
 mod signal;
 mod usage;
 mod sleep;
@@ -139,8 +144,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub space: ProcessId,
     /// 全てのプロセスの futex の待ちの列。
     pub futexes: &'a mut Futexes,
-    /// System V の伝文の列。
-    pub queues: &'a mut Queues,
+    /// System V IPC の列と組。
+    pub ipc: &'a mut Namespace,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }
@@ -157,7 +162,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(call) = numbers::numbered(self.abi, number) else {
             return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
         };
-        settle(number, self.perform(call, request))
+        let outcome = settle(number, self.perform(call, request));
+        self.settle_segments()?;
+        outcome
     }
 
     /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。

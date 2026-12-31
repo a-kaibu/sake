@@ -24,6 +24,7 @@ pub mod device7;
 pub mod devices;
 pub mod directdraw;
 pub mod display;
+pub mod draw;
 pub mod drivers;
 pub mod effects;
 pub mod enumeration;

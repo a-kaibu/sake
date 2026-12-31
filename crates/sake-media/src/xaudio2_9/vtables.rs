@@ -1,12 +1,14 @@
 //! インターフェイスの仮想関数の表。並びは Windows SDK の xaudio2.h の宣言の順。
 use sake_xaudio2_core::control::engine as engine_requests;
 use super::effects::{set_effect_chain};
-use super::engine::{query_interface, release, stop_engine, unregister};
+use super::engine::{release};
 use super::meter::{METER, PARAMETERS};
 use super::making::{create_mastering_voice, create_source_voice, create_submix_voice};
 use sake_xaudio2_core::queries::{get_effect_state, get_channel_mask, get_channel_volumes, get_filter_parameters, get_frequency_ratio, get_output_filter_parameters, get_output_matrix, get_state, get_voice_details, get_volume};
 use super::state::{controlling, looking};
 use sake_xaudio2_core::control::Control;
+use sake_xaudio2_core::control::objects;
+use sake_xaudio2_core::control::resting::{self as pausing, Resting};
 use sake_xaudio2_core::control::routing::SetOutputVoices;
 use sake_xaudio2_core::control::effects::{GetParameters, SetParameters, Switch};
 use sake_xaudio2_core::control::mixing::{SetChannelVolumes, SetFilter, SetOutputFilter, SetOutputMatrix, SetVolume};
@@ -20,16 +22,16 @@ pub(crate) static IXAUDIO2: Interface = Interface {
     module: sake::win::api::Dll::Xaudio2_9,
     name: "IXAudio2",
     slots: &[
-        Slot::Api(api!(Xaudio2_9, "IXAudio2::QueryInterface", query_interface)),
+        Slot::Api(api!(Xaudio2_9, "IXAudio2::QueryInterface", narrow step(controlling) objects::QueryInterface)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::AddRef", narrow step(controlling) Control<engine_requests::AddRef>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::Release", release)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::RegisterForCallbacks", narrow step(controlling) Control<engine_requests::Register>)),
-        Slot::Api(api!(Xaudio2_9, "IXAudio2::UnregisterForCallbacks", unregister)),
+        Slot::Api(api!(Xaudio2_9, "IXAudio2::UnregisterForCallbacks", narrow step(controlling) Resting<pausing::Unregister>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::CreateSourceVoice", create_source_voice)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::CreateSubmixVoice", create_submix_voice)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::CreateMasteringVoice", create_mastering_voice)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::StartEngine", narrow step(controlling) Control<engine_requests::StartEngine>)),
-        Slot::Api(api!(Xaudio2_9, "IXAudio2::StopEngine", stop_engine)),
+        Slot::Api(api!(Xaudio2_9, "IXAudio2::StopEngine", narrow step(controlling) Resting<pausing::StopEngine>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::CommitChanges", narrow step(controlling) Control<engine_requests::Commit>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::GetPerformanceData", narrow step(controlling) Control<engine_requests::Performance>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::SetDebugConfiguration", narrow step(controlling) Control<engine_requests::DebugConfiguration>)),
@@ -41,7 +43,7 @@ pub(crate) static IXAUDIO2_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Xaudio2_9,
     name: "IXAudio2Unknown",
     slots: &[
-        Slot::Api(api!(Xaudio2_9, "IXAudio2::QueryInterface", query_interface)),
+        Slot::Api(api!(Xaudio2_9, "IXAudio2::QueryInterface", narrow step(controlling) objects::QueryInterface)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::AddRef", narrow step(controlling) Control<engine_requests::AddRef>)),
         Slot::Api(api!(Xaudio2_9, "IXAudio2::Release", release)),
     ],

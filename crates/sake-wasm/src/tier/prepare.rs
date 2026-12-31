@@ -57,6 +57,25 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
 }
 
 pub(super) fn optimize_recycling<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passes, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>) -> Prepared<M> {
+    if passes.simplify && passes.dedupe_loads {
+        let effects = lifted.effects.len();
+        let first = meter.enter(Frame::Phase(Phase::Simplify));
+        let pass = sake_ssa::simplify::SimplifyDedupe::new_wellformed(lifted, recycle);
+        let open = meter.enter(Frame::Phase(Phase::Dedupe));
+        let (pass, refine) = pass.dedupe();
+        meter.leave(open);
+        let block = if refine {
+            let last = meter.enter(Frame::Phase(Phase::Simplify));
+            let block = pass.finish();
+            meter.leave(last);
+            block
+        } else {
+            pass.finish()
+        };
+        meter.leave(first);
+        let deduped = block.effects.len() < effects;
+        return Prepared { block, deduped };
+    }
     let simplify = |block: Block<M>, meter: &mut R, recycle: Option<&mut Vec<NodeOf<M>>>| {
         if !passes.simplify {
             return block;
@@ -77,5 +96,51 @@ pub(super) fn optimize_recycling<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, pa
     match deduped {
         Some(block) => Prepared { block: simplify(block, meter, None), deduped: true },
         None => Prepared { block: simple, deduped: false },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sake_harness::Code;
+    use sake_meter::recorder::{Clock, NoAllocs, Recorder};
+    use sake_meter::{Frame, Phase};
+    use sake_meter::profile::Names;
+
+    use super::*;
+
+    struct Ticks;
+
+    impl Clock for Ticks {
+        fn now_ns(&mut self) -> u64 {
+            0
+        }
+    }
+
+    fn phase_calls(bytes: &[u8], phase: Phase) -> u64 {
+        let mut recorder = Recorder::new(Ticks, NoAllocs, None);
+        let _prepared = prepare(&mut Code { base: 0x1000, bytes }, 0x1000, None, BlockLimit::MAX, &mut recorder);
+        let profile = recorder.finish();
+        let wanted = Names::default().label(Frame::Phase(phase));
+        profile.rows.iter().filter(|row| row.stack.last() == Some(&wanted)).map(|row| row.calls).sum()
+    }
+
+    #[test]
+    fn simplify_is_counted_once_without_a_duplicate_load_and_twice_with_one() {
+        let alu = [0x01, 0xC8];
+        assert_eq!((phase_calls(&alu, Phase::Simplify), phase_calls(&alu, Phase::Dedupe)), (1, 1));
+        let repeated = [0x8B, 0x45, 0x04, 0x8B, 0x45, 0x04];
+        assert_eq!((phase_calls(&repeated, Phase::Simplify), phase_calls(&repeated, Phase::Dedupe)), (2, 1));
+    }
+
+    #[test]
+    fn node_storage_is_reused_between_preparations() {
+        let bytes = [0x01, 0xC8, 0x01, 0xC8];
+        let mut recycle = Vec::new();
+        let mut meter = sake_meter::Off;
+        let _first = prepare_recycling(&mut Code { base: 0x1000, bytes: &bytes }, 0x1000, None, Passes::default(), BlockLimit::MAX, &mut meter, &mut recycle);
+        assert_ne!(recycle.capacity(), 0);
+        let storage = recycle.as_ptr();
+        let _second = prepare_recycling(&mut Code { base: 0x1000, bytes: &bytes }, 0x1000, None, Passes::default(), BlockLimit::MAX, &mut meter, &mut recycle);
+        assert_eq!(recycle.as_ptr(), storage);
     }
 }

@@ -49,7 +49,7 @@ fn held_bitmap(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
     match owned(dll, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
         Thing::Shared(_) => Err(D2d1Case::SurfacePixels),
-        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) | Thing::List(_) => Err(D2d1Case::NotObject),
+        Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Err(D2d1Case::NotObject),
     }
 }
 

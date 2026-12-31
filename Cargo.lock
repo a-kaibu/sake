@@ -2618,6 +2618,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
  "sake-xaudio2-core",
 ]
 
@@ -2910,6 +2911,7 @@ dependencies = [
  "sake-isa",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -3507,6 +3509,7 @@ dependencies = [
  "sake-save",
  "sake-vector",
  "sake-win64",
+ "smallvec",
 ]
 
 [[package]]

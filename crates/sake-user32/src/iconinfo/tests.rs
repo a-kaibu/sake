@@ -35,7 +35,7 @@ fn an_odd_mask_keeps_its_last_row() {
 fn undrawn_pictures_are_refused() {
     let mut user = User::new(sake::run::Screen::Xga);
     let icon = user.cursors.insert_icon(0x0040_0000, sake::pe::Key::Id(1), IconSize::Default).unwrap();
-    let extracted = user.cursors.create_icon(crate::picture::Picture::Folder).unwrap();
+    let extracted = user.cursors.create_icon(crate::cursor::Picture::Folder).unwrap();
     for handle in [ARROW, Hcursor(super::super::icons::system_cursor(32513)), icon, extracted] {
         assert_eq!(copied(&user, handle), Err(User32Case::SystemCursorPlanes), "{handle:?}");
     }
