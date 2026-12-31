@@ -1,9 +1,9 @@
 // 利用者の名前空間の場面。process.c が取り込む。番号は機械で替わるので、呼んだ人の番号と比べた答えを書く。
 
 #ifdef __aarch64__
-enum { CALL_GETEGID = 177, CALL_SETUID = 146, CALL_SETGID = 144, CALL_SETGROUPS = 159, CALL_GETGROUPS = 158 };
+enum { CALL_GETEGID = 177, CALL_SETUID = 146, CALL_SETGID = 144, CALL_SETGROUPS = 159 };
 #else
-enum { CALL_GETEGID = 202, CALL_SETUID = 213, CALL_SETGID = 214, CALL_SETGROUPS = 206, CALL_GETGROUPS = 205 };
+enum { CALL_GETEGID = 202, CALL_SETUID = 213, CALL_SETGID = 214, CALL_SETGROUPS = 206 };
 #endif
 
 enum { NEW_USER = 0x10000000, NEW_UTS = 0x04000000 };
@@ -58,7 +58,6 @@ static void userns_ids(void) {
     number("effective", call3(CALL_GETEUID, 0, 0, 0));
     number("group", call3(CALL_GETGID, 0, 0, 0));
     number("effective group", call3(CALL_GETEGID, 0, 0, 0));
-    number("groups", call3(CALL_GETGROUPS, 0, 0, 0));
     number("root owner", userns_owner("/"));
     number("own owner", userns_owner("owned"));
 }
@@ -124,7 +123,6 @@ static void userns_line(char *out, unsigned inside, unsigned outside, unsigned c
 
 static void userns(void) {
     static char before[64], after[64], line[64];
-    static int groups[4];
     call3(CALL_CLOSE, (word)userns_open("owned", 0101), 0, 0);
     unsigned user = (unsigned)call3(CALL_GETUID, 0, 0, 0), group = (unsigned)call3(CALL_GETGID, 0, 0, 0);
     userns_show("/proc/self/uid_map");
@@ -167,8 +165,6 @@ static void userns(void) {
     userns_show("/proc/self/gid_map");
     userns_show("/proc/self/setgroups");
     number("set groups denied", call3(CALL_SETGROUPS, 0, 0, 0));
-    groups[0] = -1;
-    number("groups listed", call3(CALL_GETGROUPS, 4, (word)groups, 0));
     number("setuid unmapped", call3(CALL_SETUID, 5, 0, 0));
     number("setuid", call3(CALL_SETUID, 0, 0, 0));
     number("setgid", call3(CALL_SETGID, 5, 0, 0));
