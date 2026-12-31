@@ -4,7 +4,7 @@ use sake_save::Save;
 
 use super::colors::Pair;
 use super::tones::{unit, weighed};
-use super::zipped;
+use super::{parted, zipped};
 use crate::blend::{byte, share};
 use crate::image::{Image, Pixel};
 use crate::real::Real;
@@ -55,12 +55,9 @@ impl Blend {
     /// - 後: 透けは source-over の透け。上が透けた黒なら下のまま、下が透けた黒なら上のまま @test(sake_vector::effect::blends::tests::a_clear_side_keeps_the_other)
     #[must_use]
     pub fn mixed(self, Layers { below, above }: Layers) -> Pixel {
-        let parts = |pixel: Pixel| {
-            let [blue, green, red, alpha] = pixel.map(unit);
-            let straight = [red, green, blue].map(|held| if alpha.is_zero() { Real::ZERO } else { held / alpha });
-            ([red, green, blue], alpha, straight)
-        };
-        let ((under, held, base), (over, cover, source)) = (parts(below), parts(above));
+        let (held, base) = parted(below);
+        let (cover, source) = parted(above);
+        let [under, over] = [below, above].map(|[blue, green, red, _]| [red, green, blue].map(unit));
         let blended = match self {
             Blend::Separate(mode) => {
                 let [r, g, b] = base;

@@ -15,6 +15,7 @@ use crate::cases::Kernel32Case;
 use crate::sync::{SectionKey, ViewKind};
 
 pub mod calls;
+pub mod entry;
 pub mod fixed;
 pub mod pages;
 pub mod query;

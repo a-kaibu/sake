@@ -21,7 +21,7 @@ fn units(text: &str) -> Vec<u16> {
 
 #[test]
 fn the_template_reads_back() {
-    let all = words(&frame());
+    let all = words(&frame(true));
     assert_eq!(all[..9], [0x20C4, 0x90C8, 0, 0, 5, 20, 20, 220, 140]);
     assert_eq!(all[9..13], [0, 0, 0, 8]);
     let (face, mut at) = name(&all, 13);
@@ -54,7 +54,7 @@ fn the_template_reads_back() {
 proptest! {
     #[test]
     fn the_tab_is_cut(at in 0usize..4096, flip in 1u8..) {
-        let whole = frame();
+        let whole = frame(true);
         let cut = without_tab(&whole).unwrap();
         prop_assert_eq!(words(&cut)[4], 4);
         prop_assert!(cut.len() < whole.len());

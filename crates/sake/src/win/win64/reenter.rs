@@ -21,9 +21,9 @@ use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
 /// ウィンドウの手続きの引数 `args` の LPARAM が指す、長さ `len` の中身の形。文字列はどちらの幅でも同じ。
 fn block_shape(args: &[Arg], len: usize) -> Result<Kind, End> {
     let value = |index: usize| match args.get(index) {
-        Some(Arg::Value(value)) => Ok(*value),
+        Some(Arg::Value(value) | Arg::Signed(value)) => Ok(*value),
         Some(Arg::Exact(value)) => sake_win64::message::narrow(*value).map_err(|_| state("x64 の手続きへ渡すメッセージの番号と WPARAM")),
-        Some(Arg::Pointer(_) | Arg::Double(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
+        Some(Arg::Pointer(_) | Arg::Double(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
     };
     match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),

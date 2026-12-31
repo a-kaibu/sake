@@ -1,7 +1,8 @@
 //! エフェクト (ID2D1Effect)。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ。
 //!
 //! Flood、ColorMatrix、Composite、Crop、2D アフィン変換、算術合成、色を変えるエフェクト (彩度、透明度、反転、灰色、色相の回転)、
-//! Blend (guest/d2deffect.golden、d2dcompose.golden、d2daffine.golden、d2dfilter.golden、d2dtone.golden)。
+//! Blend、透けの掛け外し、変換の関数
+//! (guest/d2deffect.golden、d2dcompose.golden、d2daffine.golden、d2dfilter.golden、d2dtone.golden、d2dtransfer.golden)。
 
 use sake_save::Save;
 use sake_vector::blit::Composite;
@@ -9,6 +10,7 @@ use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::shapes::Warp;
 use sake_vector::effect::tones::Tone;
+use sake_vector::effect::transfer::{Curve, Line, Steps, Transfer};
 use sake_vector::real::Real;
 use sake_winapi::args::{Capacity, ComObject, EnumNumber, Index};
 use sake_winapi::guest::{Guest, Va};
@@ -22,6 +24,7 @@ use crate::unknown::{Faces, Showing};
 
 #[cfg(test)]
 mod tests;
+mod transfers;
 mod values;
 
 /// CLSID_D2D1Flood。
@@ -51,6 +54,16 @@ const GRAYSCALE: u128 = 0x44E6_AE20_FB52_6D83_42E0_3725_36DD_E0EB;
 const HUE: u128 = 0xB63E_4DF4_73BD_859E_491B_4B32_0F44_58EC;
 /// CLSID_D2D1Blend。
 const BLEND: u128 = 0x5DC6_7A54_90C8_20AD_4CDD_13F8_81C5_B77B;
+/// CLSID_D2D1LinearTransfer。
+const LINEAR: u128 = 0x066C_039C_9767_519B_4ACC_63EF_AD47_C8FD;
+/// CLSID_D2D1GammaTransfer。
+const GAMMA: u128 = 0x428E_A1C0_D08C_C1B0_41A0_C419_4094_44C4;
+/// CLSID_D2D1DiscreteTransfer。
+const DISCRETE: u128 = 0x6CC3_661B_04E5_06AF_454B_488E_9086_6FCD;
+/// CLSID_D2D1Premultiply。
+const PREMULTIPLY: u128 = 0xB2DE_1A47_1D3E_D280_4018_DEED_06EA_B419;
+/// CLSID_D2D1UnPremultiply。
+const UNPREMULTIPLY: u128 = 0xF710_D147_63BB_9999_41ED_AD8D_FB9A_C489;
 
 /// 作ったエフェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -105,6 +118,13 @@ pub enum Effect {
         /// 入力のビットマップのポインタ。無ければ 0。
         input: u32,
     },
+    /// 入力の色と透けを関数で移す。
+    Transfer {
+        /// 関数。
+        transfer: Transfer,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
     /// 二つの入力の画素を混ぜる。
     Blend {
         /// 混ぜ方。
@@ -118,7 +138,7 @@ impl Effect {
     /// CLSID のエフェクトの、作ったときの値。測っていない CLSID は `None`。
     ///
     /// # 契約
-    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算、変換の関数は値を変えず、変換表は {0, 1}。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
     #[must_use]
     pub const fn of(clsid: [u8; 16]) -> Option<Effect> {
         match u128::from_le_bytes(clsid) {
@@ -134,6 +154,11 @@ impl Effect {
             GRAYSCALE => Some(Effect::Tone { tone: Tone::Grayscale, input: 0 }),
             HUE => Some(Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }),
             BLEND => Some(Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }),
+            LINEAR => Some(Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 }),
+            GAMMA => Some(Effect::Transfer { transfer: Transfer::Gamma([Curve::IDENTITY; 4]), input: 0 }),
+            DISCRETE => Some(Effect::Transfer { transfer: Transfer::Discrete([Steps::DEFAULT; 4]), input: 0 }),
+            PREMULTIPLY => Some(Effect::Tone { tone: Tone::Premultiply, input: 0 }),
+            UNPREMULTIPLY => Some(Effect::Tone { tone: Tone::Unpremultiply, input: 0 }),
             _ => None,
         }
     }
@@ -146,7 +171,7 @@ impl Effect {
     pub const fn inputs(&self) -> (u32, u32) {
         match self {
             Effect::Flood(_) => (0, 0),
-            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. } => (*input, 0),
+            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } => (*input, 0),
             Effect::Composite { inputs: [first, second], .. } | Effect::Arithmetic { inputs: [first, second], .. } | Effect::Blend { inputs: [first, second], .. } => (*first, *second),
         }
     }
@@ -157,10 +182,10 @@ impl Effect {
     /// - 後: Composite、算術合成、Blend は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
     pub const fn slot(&mut self, index: u32) -> Option<&mut u32> {
         match (self, index) {
-            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. }, 0) => Some(input),
+            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. }, 0) => Some(input),
             (Effect::Composite { inputs: [first, _], .. } | Effect::Arithmetic { inputs: [first, _], .. } | Effect::Blend { inputs: [first, _], .. }, 0) => Some(first),
             (Effect::Composite { inputs: [_, second], .. } | Effect::Arithmetic { inputs: [_, second], .. } | Effect::Blend { inputs: [_, second], .. }, 1) => Some(second),
-            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Blend { .. }, _) => None,
+            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Transfer { .. } | Effect::Blend { .. }, _) => None,
         }
     }
 }

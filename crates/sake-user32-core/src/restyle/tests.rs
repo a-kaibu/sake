@@ -10,16 +10,26 @@ proptest! {
     }
 
     #[test]
-    fn only_measured_rewrites_are_taken(old in any::<u32>(), new in any::<u32>(), visible: bool, menu: bool, children: bool) {
-        let standing = Standing { visible, menu, children };
+    fn only_measured_rewrites_are_taken(old in any::<u32>(), new in any::<u32>(), visible: bool, menu: bool, children: bool, tie in prop_oneof![Just(Tie::Owned), Just(Tie::UnseenChild), Just(Tie::Other)]) {
+        let standing = Standing { visible, menu, children, tie };
         prop_assert_eq!(style_rewrite(Change { old, new: old }, standing), Some(StyleRewrite::Bits));
         let found = style_rewrite(Change { old, new }, standing);
         if old != new && old & WS_CAPTION != WS_CAPTION {
             prop_assert_eq!(found, None);
         }
         let shown = (old & !(WS_CHILD | WS_VISIBLE)) | WS_CAPTION | WS_VISIBLE;
-        let lone = Standing { visible: true, menu: false, children: false };
+        let lone = Standing { visible: true, menu: false, children: false, tie };
         prop_assert_eq!(style_rewrite(Change { old: shown, new: shown ^ WS_VISIBLE }, lone), Some(StyleRewrite::Hide));
+    }
+
+    #[test]
+    fn a_hidden_popup_becomes_a_child(low in any::<u16>(), children: bool, tie in prop_oneof![Just(Tie::Owned), Just(Tie::UnseenChild), Just(Tie::Other)]) {
+        let standing = Standing { visible: false, menu: false, children, tie };
+        let popup = WS_POPUP | WS_CAPTION | u32::from(low);
+        let found = style_rewrite(Change { old: popup, new: WS_CHILD | WS_CLIPSIBLINGS }, standing);
+        prop_assert_eq!(found, matches!(tie, Tie::Owned).then_some(StyleRewrite::Bits));
+        let found = style_rewrite(Change { old: WS_CHILD | WS_CLIPSIBLINGS, new: WS_CHILD | WS_VISIBLE }, standing);
+        prop_assert_eq!(found, matches!(tie, Tie::UnseenChild).then_some(StyleRewrite::Show));
     }
 
     #[test]

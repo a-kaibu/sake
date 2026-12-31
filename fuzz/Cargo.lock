@@ -651,6 +651,7 @@ dependencies = [
  "sake-winfiles",
  "sake-x64",
  "sha2",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -1015,13 +1016,14 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-gdi32-core",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
- "sake-usp10-core",
+ "sake-user32-core",
+ "sake-usp10-calls",
  "sake-uxtheme-core",
  "sake-winapi",
 ]
@@ -1198,6 +1200,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-win16",
  "sake-winapi",
@@ -1371,6 +1374,7 @@ name = "sake-image"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "roxmltree",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1894,6 +1898,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "read-fonts",
 ]
 
 [[package]]
@@ -2028,6 +2033,23 @@ dependencies = [
  "sake-tablegen",
  "sake-text",
  "sake-win64",
+ "sake-winapi",
+]
+
+[[package]]
+name = "sake-usp10-calls"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-gdi32-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
+ "sake-usp10-core",
  "sake-winapi",
 ]
 
@@ -2212,7 +2234,6 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "roxmltree",
  "sake-core",
  "sake-image",
  "sake-num",

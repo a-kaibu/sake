@@ -15,6 +15,7 @@ mod linear;
 mod palette;
 mod place;
 mod scale;
+pub mod xmp;
 
 pub use self::convert::{Conversion, Refused};
 pub use self::dither::{Converting, Dither, Errors, Order, Pattern, Run, clear_below};

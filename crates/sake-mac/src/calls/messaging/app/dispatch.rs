@@ -69,6 +69,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Panel(method) => self.panel_call(messaging, cpu, method)?,
             Method::Files(method) => return self.files_call(messaging, cpu, method),
             Method::Sending(Sending::Modal) => return self.next_modal(messaging, cpu),
+            Method::Nib(method) => return self.nib_call(messaging, cpu, method),
+            Method::Sending(Sending::Nib) => return self.next_loading(messaging, cpu),
             Method::Sending(Sending::Await) => return self.await_event(messaging, cpu),
             Method::Sending(Sending::SendEvent) => return self.send_event(messaging, cpu),
             Method::Center(method) => return self.center_call(messaging, cpu, method),

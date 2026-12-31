@@ -15,6 +15,10 @@ impl WinError {
     pub const FILE_NOT_FOUND: WinError = WinError(2);
     /// ERROR_PATH_NOT_FOUND
     pub const PATH_NOT_FOUND: WinError = WinError(3);
+    /// ERROR_NO_ASSOCIATION (登録の無い動詞の ShellExecute、guest/shellmask.golden)
+    pub const NO_ASSOCIATION: WinError = WinError(1155);
+    /// E_PENDING (SEE_MASK_NOASYNC の無い SEE_MASK_ASYNCOK で起こせた後の最後のエラー、guest/shellmask.golden)
+    pub const PENDING: WinError = WinError(0x8000_000A);
     /// ERROR_ACCESS_DENIED
     pub const ACCESS_DENIED: WinError = WinError(5);
     /// ERROR_INVALID_HANDLE

@@ -4,6 +4,12 @@ use sake_save::Save;
 
 use super::*;
 
+/// 中身の全体を読む前に読む大きさの上限。
+const PEEK: u32 = 76;
+/// 中身を読むときの一回目の大きさの上限。残りは二回目にまとめて読む。Windows は 8200 バイトほどまではこの区切りで読み、
+/// それより長いと XML の中身に応じた区切りになる (こちらは二回目にまとめて読む。読む範囲と画素は同じ)。
+const FIRST_PART: u32 = 4092;
+
 /// 読み越えた直後に流れを先に読む塊の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Probe {
@@ -189,16 +195,16 @@ impl Segment {
             return if at < EMPTY_ASKS { Piece::Empty } else { Piece::End };
         }
         if at == 0 {
-            return read(start, packet.min(xmp::PEEK));
+            return read(start, packet.min(PEEK));
         }
         at = at.saturating_sub(1);
-        let parts = if packet > xmp::FIRST_PART { 2 } else { 1 };
+        let parts = if packet > FIRST_PART { 2 } else { 1 };
         for &asks in &reading.passes {
             if at == 0 {
-                return read(start, packet.min(xmp::FIRST_PART));
+                return read(start, packet.min(FIRST_PART));
             }
             if at < parts {
-                return read(start.saturating_add(u64::from(xmp::FIRST_PART)), packet.saturating_sub(xmp::FIRST_PART));
+                return read(start.saturating_add(u64::from(FIRST_PART)), packet.saturating_sub(FIRST_PART));
             }
             at = at.saturating_sub(parts);
             if at < u32::from(asks) {

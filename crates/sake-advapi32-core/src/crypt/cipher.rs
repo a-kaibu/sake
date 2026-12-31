@@ -32,7 +32,7 @@ pub fn crypt_derive_key(crypto: Crypto<'_>, args: (Hcrypt, AlgorithmId, Hcrypt, 
 /// [`crypt_derive_key`] の中身。
 fn derive(mut crypto: Crypto<'_>, (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Answer, Stop> {
     crypto.maker(provider, out)?;
-    crypto.state.hash(hash)?;
+    crypto.state.keyed_hash(hash)?;
     let shape = match (Request { algorithm: algorithm.0, flags: flags.0 }).shape() {
         Ok(shape) => shape,
         Err(refused) => {
@@ -91,7 +91,7 @@ impl Cipher {
         if self.hash.0 == 0 {
             return Ok(());
         }
-        let (_, hashing) = crypto.state.hash(self.hash)?;
+        let (_, hashing) = crypto.state.keyed_hash(self.hash)?;
         if hashing.finished() {
             return Err(Stop::Told(WinError::BAD_HASH_STATE));
         }

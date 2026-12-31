@@ -11,7 +11,7 @@ use crate::context::Context;
 use crate::shared::Shared;
 use crate::texture::level::{At, Base, Keep, Level};
 use crate::texture::object::{Grow, Params, Wrap};
-use crate::texture::{Bound, Target};
+use crate::texture::Target;
 
 /// 段 `level` の画素を、下の行から赤・緑・青・アルファの順に並べる。
 fn rgba(level: &Level) -> Vec<u8> {
@@ -55,19 +55,9 @@ fn sampler(params: &Params) -> Option<Sampler> {
 }
 
 impl Context {
-    /// 単位 `unit` の束ね。持っていない単位は `None`。
-    fn unit(&self, unit: u32) -> Option<Bound> {
-        let active = self.groups.other.active;
-        if unit == active {
-            Some(self.textures.bound())
-        } else {
-            (unit < 2).then(|| self.textures.other_bound())
-        }
-    }
-
     /// 単位 `unit` の 2D のテクスチャ。描けない形は `None`。
     fn picture(&self, shared: &Shared, unit: u32) -> Option<Picture> {
-        let Some(bound) = self.unit(unit) else { return Some(black()) };
+        let bound = self.textures.bound_at(unit);
         let object = self.textures.object_of(shared, &bound, Target::Plane);
         let params = bound.held.plane.params;
         let Some(chain) = object.chain(&params) else { return Some(black()) };

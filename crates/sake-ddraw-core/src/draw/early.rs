@@ -44,6 +44,7 @@ pub(super) fn fvf_of(table: &Table, this: u32, form: u32) -> Result<u32, Halt> {
 /// D3DERR_VIEWPORTDATANOTSET。選んだビューポートの無い装置は実機が壊れるので扱わない。
 ///
 /// 実機: 光を当てるのは、法線のある頂点を、材料を据えて描くときだけ。材料が無ければ白で描く (guest/d3d6draw.golden の no material)。
+/// 光の状態 COLORVERTEX が有効なら、頂点の拡散の色は材料の拡散の代わり、鏡面の色は材料の鏡面の代わりになる (guest/d3d6ncol.golden)。
 pub(super) fn ready(table: &mut Table, core: u32, (fvf, flags): (u32, u32)) -> Result<Option<u32>, Halt> {
     let current = table.early_of(core)?.current.ok_or(refused(DdrawCase::OtherDirectDrawKind))?;
     ready_with(table, (core, current), (fvf, flags))
@@ -57,8 +58,8 @@ pub(super) fn ready_with(table: &mut Table, (core, current): (u32, u32), (fvf, f
     let device = table.any_device7(core)?;
     let early = table.early_of(core)?;
     let [_, handle, ambient, ..] = early.light_states;
-    // 法線と色の両方ある頂点は、答えを測っていない。
-    if (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
+    let colorvertex = early.light_states[8];
+    if !device.rasterizer.draws_in_software() {
         return Err(refused(DdrawCase::OtherEarlyState));
     }
     let Some(Kind::Viewport(view)) = table.objects.get(&current).map(|object| &object.kind) else { return Err(refused(DdrawCase::OtherDirectDrawKind)) };
@@ -91,7 +92,11 @@ pub(super) fn ready_with(table: &mut Table, (core, current): (u32, u32), (fvf, f
         *slot = match index {
             137 => u32::from(lit),
             139 => ambient,
-            145 | 146 => 0,
+            141 => colorvertex,
+            // 拡散と鏡面は頂点の色があればそれ、環境と放射は材料 (guest/d3d6ncol.golden)。
+            145 => 1,
+            146 => 2,
+            147 | 148 => 0,
             _ => state_default(Rasterizer::Rgb, index).absent(Absent::Unset, 0),
         };
     }

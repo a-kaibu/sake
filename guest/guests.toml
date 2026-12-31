@@ -6385,6 +6385,11 @@ about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3
 golden = true
 
 [[guest]]
+name = "d3d8cubeaniso"
+about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 のゲスト (`guest/d3d8cubeaniso.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6772,6 +6777,11 @@ golden = true
 [[guest]]
 name = "d3d9flow"
 about = "シェーダーの分岐の命令を、検査と CreateVertexShader・CreatePixelShader に渡すゲスト (`guest/d3d9flow.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm3"
+about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3.c`)。"
 golden = true
 
 [[guest]]
@@ -7618,6 +7628,19 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "dcex"
+about = "GetDCEx の旗と領域のゲスト (`guest/dcex.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dcex"
+about = "guest/dcex.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
@@ -7758,6 +7781,13 @@ golden = true
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "wrapa"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextA の DT_CALCRECT と DT_WORDBREAK、`guest/wrapa.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "drawtextex"
@@ -9739,6 +9769,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "movedirty"
+about = "user32: resize a child with shown children and pending updates"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlglist"
 about = "ダイアログのテンプレートの SysListView32 を作るゲスト (`guest/dlglist.c`)。"
 golden = true
@@ -9842,6 +9879,12 @@ codepage = 1252
 [[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptsha2"
+about = "暗号のサービスの SHA-256・SHA-384・SHA-512 と名前のある提供者を確かめるゲスト (`guest/cryptsha2.c`)。"
 golden = true
 codepage = 1252
 
@@ -10494,6 +10537,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dtransfer"
+about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -11060,6 +11109,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwblank"
+about = "DirectWrite で太く模倣した書体の空白の送りのゲスト (`guest/dwblank.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwbold"
 about = "DirectWrite の太字の模倣と本物の太字の順のゲスト (`guest/dwbold.c`)。"
 golden = true
@@ -11465,6 +11522,36 @@ codepage = 1252
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "menulazy"
+about = "並べた後で項目を足したメニューの行が DrawMenuBar なしでいつ並び直るかを問うゲスト (`guest/menulazy.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64menulazy"
+about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "restylechild"
+about = "隠れた持ち主つきのポップアップの様式を WS_CHILD に書き換えて子にするゲスト (`guest/restylechild.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64restylechild"
+about = "guest/restylechild.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -13593,6 +13680,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwkern"
+about = "DirectWrite の文字のレイアウトの字詰めのゲスト (`guest/dwkern.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwgdilay"
 about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
 golden = true
@@ -15277,6 +15372,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6ncol"
+about = "Direct3D 6 の法線と色の両方を持つ頂点の光のゲスト (`guest/d3d6ncol.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6shine"
 about = "Direct3D 5・6 の光の種類と記述の形ごとの色"
 golden = true
@@ -15840,6 +15941,11 @@ about = "SetParent で子のウィンドウの親を付け替えるゲスト (`g
 golden = true
 
 [[guest]]
+name = "d3d1tri"
+about = "IDirect3D の最初の版の実行バッファの三角形の旗のゲスト (`guest/d3d1tri.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -15852,6 +15958,12 @@ golden = true
 [[guest]]
 name = "dlgfront"
 about = "前面の見えるウィンドウを持ち主にするモーダルのダイアログが、持ち主とダイアログへ送るメッセージの順を問うゲスト (`guest/dlgfront.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgdeep"
+about = "モーダルのダイアログを持ち主にもう一つのモーダルのダイアログを開く二段重ねで、送るメッセージの順と前後の並びを問うゲスト (`guest/dlgdeep.c`、Castle of the Winds のキャラクター作成)。"
 golden = true
 codepage = 1252
 
@@ -15962,6 +16074,12 @@ golden = true
 name = "uxdark"
 about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "sheethelp"
+about = "comctl32 の PropertySheetA の、題名の形、右上の疑問符、ヘルプのボタンを問うゲスト (`guest/sheethelp.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "sheetinit"
@@ -16941,6 +17059,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2units"
+about = "固定機能のテクスチャの単位 0 から 7 とシェーダーの単位の数を確かめるゲスト (`guest/gl2units.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17225,6 +17349,20 @@ golden = true
 exit = 0
 machine = "x64"
 codepage = 1252
+
+[[guest]]
+name = "canonurl"
+about = "wininet: InternetCanonicalizeUrlA・W の書き換え (`guest/canonurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64canonurl"
+about = "x64 の wininet: InternetCanonicalizeUrlA・W (`guest/x64canonurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
 
 [[guest]]
 name = "crackurl"
@@ -17642,6 +17780,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicxmpfile"
+about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
@@ -17684,6 +17828,11 @@ golden = true
 [[guest]]
 name = "d3d11mrt"
 about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11blendf"
+about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲスト (`guest/d3d11blendf.c`)。"
 golden = true
 
 [[guest]]
@@ -17780,4 +17929,53 @@ behaviors = "none"
 name = "smalldc"
 about = "DC の小さな関数の答え (`guest/smalldc.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
+
+[[guest]]
+name = "shellmask"
+about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shellmask"
+about = "ShellExecuteExA の構造体の形の x64 のゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdiparc"
+about = "GDI+ の道への円弧と扇形"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippie"
+about = "GDI+ の弧と扇形の枠線と扇形の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipjoin"
+about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippenset"
+about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipbezs"
+about = "GDI+ の続きのベジエの枠線"
+golden = true
+codepage = 1252
 behaviors = "none"

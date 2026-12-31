@@ -97,14 +97,15 @@ impl Assembly {
     }
 
     /// `first` で頼みを渡し、`then` で次に送るものを聞いて送ることを、無くなるまでくり返して、RDX の答えを返す関数。
+    /// 送った先の答えは、次に聞くときに RDX で渡す。
     pub(super) fn looping(&mut self, first: Method, then: Sending) -> u64 {
         let at = self.code.begin();
         // push rbx ; mov r10, rcx
         self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
         self.code.host(Call::App(first));
-        // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; jmp 次を聞く
+        // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; mov rdx, rax ; jmp 次を聞く
         self.code.host(Call::App(Method::Sending(then)));
-        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x05, 0x41, 0xFF, 0xD3, 0xEB, 0xEF]);
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x08, 0x41, 0xFF, 0xD3, 0x48, 0x89, 0xC2, 0xEB, 0xEC]);
         // mov rax, rdx ; pop rbx ; ret
         self.code.put(&[0x48, 0x89, 0xD0, 0x5B, 0xC3]);
         at

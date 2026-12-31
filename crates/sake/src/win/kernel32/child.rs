@@ -29,7 +29,7 @@ use kome::{IoId, ProcessId};
 use crate::end::End;
 use sake_winapi::portable::ProcessInformationOut;
 use sake_winapi::word::Word;
-pub use sake_kernel32_core::launch::{Answer, Handover};
+pub use sake_kernel32_core::launch::{Answer, Given, Handover};
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;

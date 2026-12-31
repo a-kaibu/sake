@@ -184,7 +184,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 中身が `objects` の自動解放する配列。配列は中のオブジェクトを持つ。
-    fn array(&mut self, messaging: &mut Messaging, objects: Vec<u64>) -> Result<u64, Stop> {
+    pub(super) fn array(&mut self, messaging: &mut Messaging, objects: Vec<u64>) -> Result<u64, Stop> {
         let at = self.instance(messaging, Class::Array)?;
         for &object in &objects {
             messaging.objects.retain(object);

@@ -7,6 +7,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::formats::{S_FALSE, mixed};
+use super::streaming::{Then, after};
 use super::values::{Asked, E_NOTFOUND, Listing, listed, named};
 use super::{AudioCase, E_INVALIDARG, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::objects::{Thing, Wanted};
@@ -57,6 +58,11 @@ pub enum Pending {
         out: u32,
         /// 読んだ後の最後のエラーを 0 にするか。
         clears: bool,
+    },
+    /// 装置が取ったフレームを渡した後の残り。
+    Caught {
+        /// すること。
+        then: Then,
     },
     /// 作った混ぜる形式の番地を出力先に書く。
     Mix {
@@ -133,6 +139,7 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
             put(&mut state.guest, Va::new(out), &address.to_le_bytes())?;
             Ok(Step::Done(Answer::new(S_OK)))
         }
+        Pending::Caught { then } => after(state, then),
         Pending::Mix { out } => mixed(state, Va::new(out), address),
         Pending::Closest { out } => {
             put(&mut state.guest, Va::new(out), &address.to_le_bytes())?;

@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocation-counter"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -146,6 +161,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71"
 dependencies = [
  "generic-array",
+]
+
+[[package]]
+name = "brotli"
+version = "9.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f0a0059e8bade81e72d4f7f1c4a13f23b8463f325e2c847b0eb144fd795d8d2"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
+ "brotli-decompressor",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "6.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -1370,6 +1406,7 @@ dependencies = [
  "sake-winmm",
  "sake-x64",
  "sha2",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -1487,6 +1524,7 @@ dependencies = [
 name = "sake-ci"
 version = "0.1.0"
 dependencies = [
+ "brotli",
  "proptest",
  "sake-guestbuild",
  "sake-lint",
@@ -1883,13 +1921,14 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-gdi32-core",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
  "sake-save",
- "sake-tablegen",
  "sake-user32",
- "sake-usp10-core",
+ "sake-user32-core",
+ "sake-usp10-calls",
  "sake-uxtheme-core",
  "sake-winapi",
 ]
@@ -2127,6 +2166,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
@@ -2349,6 +2389,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "roxmltree",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2537,6 +2578,7 @@ dependencies = [
  "sake-tty-core",
  "sake-wasm",
  "sake-wasmi",
+ "sake-x64",
 ]
 
 [[package]]
@@ -2572,6 +2614,7 @@ dependencies = [
  "sake-macho",
  "sake-mem",
  "sake-net-core",
+ "sake-nib",
  "sake-num",
  "sake-ordered",
  "sake-process",
@@ -3173,6 +3216,7 @@ dependencies = [
  "flux-rs",
  "harfrust",
  "proptest",
+ "read-fonts",
  "sake-font",
  "sake-testkit",
 ]
@@ -3379,6 +3423,25 @@ dependencies = [
  "sake-tablegen",
  "sake-text",
  "sake-win64",
+ "sake-winapi",
+]
+
+[[package]]
+name = "sake-usp10-calls"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-core",
+ "sake-font",
+ "sake-gdi32-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
+ "sake-usp10-core",
  "sake-winapi",
 ]
 
@@ -3618,7 +3681,6 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
- "roxmltree",
  "sake-core",
  "sake-image",
  "sake-num",

@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 
+use crate::state::unit_coords;
 use crate::number::{narrow, truncated};
 use crate::shape::corner::{Corner, zip};
 use crate::shape::grid::{Sub, Window, pixels};
@@ -35,12 +36,12 @@ impl Seam {
         [s, t, q]
     }
 
-    /// 見える範囲で切る前の端 `ends` の線。初めの画素の列か行が分かっていれば `first`。
+    /// 見える範囲で切る前の端 `ends` の線。単位 `unit` のテクスチャの座標を使う。初めの画素の列か行が分かっていれば `first`。
     ///
     /// # 契約
     /// - 後: 端の座標に q / w の重みを掛け、窓の長さで割った違いで進む @test(seams_step_along_the_line)
     #[must_use]
-    pub fn new([from, to]: &[Corner; 2], window: &Window, first: Option<i64>, fogged: bool, up: [f32; 3]) -> Seam {
+    pub fn new([from, to]: &[Corner; 2], (window, unit): (&Window, usize), first: Option<i64>, fogged: bool, up: [f32; 3]) -> Seam {
         let ([x0, y0], [x1, y1]) = (window.place(from.clip), window.place(to.clip));
         let (a, b) = (window.spot(from.clip), window.spot(to.clip));
         let upright = b.y.past(a.y).saturating_abs() >= b.x.past(a.x).saturating_abs();
@@ -50,7 +51,7 @@ impl Seam {
         let before = pixels(Sub::center(first).past(start)) * if length < 0.0 { -1.0 } else { 1.0 };
         // 始まりの座標は窓の w だけを掛け、傾きはテクスチャの割る数も掛ける。割る数はどちらも w と掛ける。
         let values = |corner: &Corner| {
-            let ([s, t, _, q], [.., w]) = (corner.coords, corner.clip);
+            let ([s, t, _, q], [.., w]) = (unit_coords(&corner.coords, unit), corner.clip);
             let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
             let weight = inverse * q;
             ([inverse * s, inverse * t, weight, corner.fog], [weight * s, weight * t, weight, corner.fog])
@@ -98,12 +99,12 @@ mod tests {
     #[test]
     fn seams_step_along_the_line() {
         let window = Window::new(&Viewport { area: Area { x: 0, y: 0, width: 8, height: 8 }, depth: [0.0, 1.0] }, 8);
-        let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [s, 0.0, 9.0, 1.0], inner: [0.0; 6], edge: true, second: [0.0, 0.0, 0.0, 1.0] };
+        let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [[s, 0.0, 9.0, 1.0]; 8], inner: [0.0; 6], edge: true };
         // 列 4 から 8 へ。初めの画素の中心は端から半画素。
-        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], &window, None, true, [0.0, 2.0, 0.0]);
+        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], (&window, 0), None, true, [0.0, 2.0, 0.0]);
         assert_eq!([seam.at(4), seam.at(6)].map(|worn| (worn.coords.at, worn.coords.across, worn.left)), [([0.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.125)), ([2.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.625))]);
         // 下へ進む線は、違いの向きが逆になる。
-        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], &window, Some(3), false, [0.0, 2.0, 0.0]);
+        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], (&window, 0), Some(3), false, [0.0, 2.0, 0.0]);
         assert_eq!((down.at(1), down.at(1).coords.across, down.at(1).coords.up, down.at(1).left), (down.along(2), [1.0, 0.0, 0.0], [0.0, 2.0, 0.0], None));
         assert_eq!(down.at(3).coords.at, [0.5, 0.0, 1.0]);
     }

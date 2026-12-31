@@ -3,6 +3,7 @@
 use kome::SignalOp;
 use sake::end::End;
 use sake::guest::Va;
+use sake::host::{Output, Sound, SoundStream};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
@@ -14,8 +15,9 @@ use crate::{Winmm, needs};
 
 /// 音の終端の関数の借りるもの。
 pub(super) fn endpoints<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Endpoints<'a> {
+    let now = ctx.now();
     let (guest, winmm, speakers) = sounding(ctx);
-    Endpoints { guest, audio: &mut winmm.audio, speakers }
+    Endpoints { guest, audio: &mut winmm.audio, speakers, now }
 }
 
 /// 参照の無くなった物を片付ける: 知らせのスレッドを起こし、流れを終え、区画を空ける。
@@ -54,6 +56,10 @@ impl Carry<Winmm> for Wanting {
             Wanting::Make(thing) => ctx.com_object(interface_of(thing))?,
             Wanting::MakeSecond(thing) => ctx.com_object(second_interface_of(thing))?,
             Wanting::Block { bytes, of } => needs::task_block(ctx, name(of), &bytes)?,
+            Wanting::Play { client, at, bytes } => {
+                ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(client), at, bytes }));
+                0
+            }
             Wanting::Dispose(gone) => {
                 for one in gone {
                     dispose(ctx, one)?;

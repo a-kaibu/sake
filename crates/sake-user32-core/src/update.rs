@@ -9,11 +9,13 @@ use core::ops::Deref;
 
 use sake_gdi32_core::surface::{Area, Region};
 
-/// 更新の領域 (クライアントの座標)。読むのは領域と同じ。
+/// 更新の領域 (クライアントの座標)。読むのは領域と同じ。`owed` は、大きさを替えて領域が空になった後も待っている WM_PAINT
+/// (Windows 実機 guest/movedirty.golden の flat)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Update {
     region: Region,
     fresh: bool,
+    owed: bool,
 }
 
 impl Update {
@@ -34,6 +36,33 @@ impl Update {
     pub fn replace(&mut self, region: Region) {
         self.fresh = became(self.region.is_empty(), region.is_empty(), self.fresh);
         self.region = region;
+        self.owed = false;
+    }
+
+    /// 領域を `bounds` の中だけにする。空になっても、待っていた WM_PAINT は残る。
+    ///
+    /// # 契約
+    /// - 後: 前の領域と `bounds` の重なり。前に待っていて空になれば [`Self::pending`] は真 @test(a_clipped_update_still_owes_a_paint)
+    pub fn clip(&mut self, bounds: &Region) {
+        let waited = self.pending();
+        let mut inside = Region::default();
+        for area in bounds.areas() {
+            for part in self.region.intersect(*area).areas() {
+                inside.add(*part);
+            }
+        }
+        self.fresh = became(self.region.is_empty(), inside.is_empty(), self.fresh);
+        self.owed = waited && inside.is_empty();
+        self.region = inside;
+    }
+
+    /// WM_PAINT を待っているか: 領域があるか、縮めて空になった領域の描き直しが残る。
+    ///
+    /// # 契約
+    /// - 後: 上のとおり @test(a_clipped_update_still_owes_a_paint)
+    #[must_use]
+    pub fn pending(&self) -> bool {
+        self.owed || !self.region.is_empty()
     }
 
     /// 領域を空にして、前の領域を返す。
@@ -42,6 +71,7 @@ impl Update {
     /// - 後: 空で、新しくない。返すのは前の領域 @test(an_update_is_new_once_until_it_empties)
     pub fn take(&mut self) -> Region {
         self.fresh = false;
+        self.owed = false;
         core::mem::take(&mut self.region)
     }
 
@@ -91,6 +121,21 @@ mod tests {
     use sake_geom::{Point, Size};
     use super::Update;
     use sake_gdi32_core::surface::{Area, Region};
+
+    #[test]
+    fn a_clipped_update_still_owes_a_paint() {
+        let some = Area::at(Point { x: 1, y: 2 }, Size { width: 3, height: 4 });
+        let mut update = Update::default();
+        update.clip(&Region::default());
+        assert!(!update.pending());
+        update.add(some);
+        update.clip(&Region::rect(some));
+        assert!(update.pending() && !update.is_empty());
+        update.clip(&Region::default());
+        assert!(update.pending() && update.is_empty() && !update.fresh());
+        update.take();
+        assert!(!update.pending());
+    }
 
     #[test]
     fn an_update_is_new_once_until_it_empties() {

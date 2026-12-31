@@ -10,17 +10,17 @@ use sake_winapi::args::Capacity;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::Effect;
+use super::{Effect, transfers};
 use crate::cases::D2d1Case;
 use crate::drawing::{refused, words};
 
 /// 測っていない値。
-fn unmeasured() -> Halt {
+pub(super) fn unmeasured() -> Halt {
     refused(D2d1Case::UnmeasuredEffect)
 }
 
 /// 番地 `data` の `size` バイトを `N` 個の DWORD として読む。大きさが違えば拒む。
-fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Capacity)) -> Result<[u32; N], Halt> {
+pub(super) fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Capacity)) -> Result<[u32; N], Halt> {
     if usize::try_from(size.0).ok() != N.checked_mul(4) {
         return Err(unmeasured());
     }
@@ -28,7 +28,7 @@ fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Capacity)) ->
 }
 
 /// 番地 `data` の 0 か 1 の値。
-fn switch(guest: &mut Guest<'_>, value: (Va, Capacity)) -> Result<bool, Halt> {
+pub(super) fn switch(guest: &mut Guest<'_>, value: (Va, Capacity)) -> Result<bool, Halt> {
     match sized::<1>(guest, value)? {
         [0] => Ok(false),
         [1] => Ok(true),
@@ -82,6 +82,7 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
         (Effect::Tone { tone: Tone::Saturation(_), input }, 0) => Ok(Effect::Tone { tone: Tone::Saturation(within(guest, value, Real::ONE)?), input }),
         (Effect::Tone { tone: Tone::Opacity(_), input }, 0) => Ok(Effect::Tone { tone: Tone::Opacity(within(guest, value, Real::ONE)?), input }),
         (Effect::Tone { tone: Tone::Hue(_), input }, 0) => Ok(Effect::Tone { tone: Tone::Hue(within(guest, value, Real::of(360.0))?), input }),
+        (Effect::Transfer { transfer, input }, index) => Ok(Effect::Transfer { transfer: transfers::changed(guest, transfer, index, value)?, input }),
         (Effect::Blend { inputs, .. }, 0) => {
             let [number] = sized::<1>(guest, value)?;
             let mode = Blend::of(number).ok_or_else(unmeasured)?;

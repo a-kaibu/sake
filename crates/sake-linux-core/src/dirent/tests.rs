@@ -44,6 +44,16 @@ proptest! {
         prop_assert_eq!(&wide[19..19_usize.saturating_add(name.len())], &name[..]);
         prop_assert_eq!(wide[19_usize.saturating_add(name.len())], 0);
 
+        let long = whole(&Record::new(&entry, next, first, Layout::Long).unwrap());
+        prop_assert_eq!(long.len() % 8, 0);
+        prop_assert!(long.len() >= name.len().saturating_add(20) && long.len() < name.len().saturating_add(28));
+        prop_assert_eq!(read(&long, 0, 8), number);
+        prop_assert_eq!(read(&long, 8, 8), next.cast_unsigned());
+        prop_assert_eq!(read(&long, 16, 2), length(&long));
+        prop_assert_eq!(&long[18..18_usize.saturating_add(name.len())], &name[..]);
+        prop_assert_eq!(long[18_usize.saturating_add(name.len())], 0);
+        prop_assert_eq!(long.last(), Some(&kind.value()));
+
         match Record::new(&entry, next, first, Layout::Narrow) {
             Ok(record) => {
                 prop_assert!(narrow);
