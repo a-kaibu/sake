@@ -1513,6 +1513,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
  "sake-xaudio2-core",
 ]
 
