@@ -4837,6 +4837,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "crossfocus"
+about = "別の重なる窓へフォーカスが移るときの最後のエラーを問うゲスト (`guest/crossfocus.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "editchild"
 about = '''隠れたウィンドウの上の入力欄 (CreateWindowExA の "edit" の子) の手続き・文字・使えるか・見えるか・破棄のメッセージを書くゲスト (`guest/editchild.c`、体験版 4025)。'''
 golden = true
