@@ -29,7 +29,6 @@ static const char KINDS[] =
     "  float4 o = tex2D(samps[0], t) + tex2D(samps[1], t) + r;\n"
     "  [loop] for (int i = 0; i < n1; i++) o += step_by;\n"
     "  [loop] for (int j = 0; j < bound; j++) o *= step_by;\n"
-      "  [branch] if (three.z) o *= 3;\n"
     "  [branch] if (one) o *= 5;\n"
     "  return o; }\n"
     "technique t { pass p {\n"
