@@ -222,6 +222,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         textures, samplers, vertex_textures, vertex_samplers, elements, streams, indices, view, bounds, numbering,
         cull: faces.cull, counter: faces.counter, clips: faces.clips,
         colors: colored.colors,
+        alpha_coverage: colored.alpha_coverage,
         deep: deep.map(|(_, surface, _)| (surface, test)),
     };
     let covers: Vec<bool> = (0..ids.len()).map(|at| alone.get(at).copied().absent(Absent::PastEnd, false) && action.covers(at)).collect();

@@ -181,6 +181,27 @@ void entry(void) {
     use(shader(code, size));
     whole(0.5f, 0, 0, 1, 1, 0, 0);
     bits("three", &to);
+    /* 境目。順位 r の閾値 (67 + 6r) / 512 の、一つ下・同じ値・一つ上。 */
+    code = build("given_", "ps_4_0", &size);
+    use(shader(code, size));
+    for (x = 0; x < 64 * 3; x++) {
+        union { float value; DWORD word; } edge;
+        edge.value = (float)(67 + 6 * (x / 3)) / 512.0f;
+        edge.word += x % 3 - 1;
+        clear(&to, 0, 0, 0, 0);
+        paint(cover, 0xffffffffu);
+        whole(0.5f, 0, 0, 1, 1, edge.value, 0);
+        bits("edge", &to);
+    }
+    /* 色の描く先が無い描画の深さ: 半分の覆いで深さだけを書き、後で奥に色を塗る。 */
+    clear(&to, 0, 0, 0, 0);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, to.deep_view);
+    paint(cover, 0xffffffffu);
+    whole(0.3f, 0, 0, 1, 1, 0.5f, 0);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &to.view, to.deep_view);
+    paint(NULL, 0xffffffffu);
+    whole(0.6f, 0, 0, 1, 1, 1.0f, 0);
+    bits("deep_only", &to);
     put("d3d11a2c: end\r\n");
     ExitProcess(42);
 }

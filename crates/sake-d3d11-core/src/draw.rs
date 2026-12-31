@@ -62,10 +62,19 @@ pub fn for_target(words: &[u32], target: usize) -> Vec<u32> {
     made
 }
 
+/// 混ぜる状態の語が、出力の 0 番のアルファから覆いを作るか。
+///
+/// # 契約
+/// - 後: 先頭の語 (AlphaToCoverageEnable) が 0 でなければ真 @test(the_first_word_asks_for_alpha_coverage)
+#[must_use]
+pub fn alpha_to_coverage(words: &[u32]) -> bool {
+    word(words, 0) != 0
+}
+
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。
 ///
 /// # 契約
-/// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数なら `None`
+/// - 拒む: 整数でない描く先への論理の演算と、二つ目の色の係数なら `None`
 /// - 後: 整数の描く先は混ぜず、論理の演算があればその演算 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 状態が無ければ混ぜずに全ての要素を書く。標本の覆いの 0 番が 0 なら何も書かない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Option<&[u32]>, [u32; _], u32, Pixels) -> Option<Merge>)]
@@ -77,9 +86,6 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
     }
     let Some(words) = words else { return Some(Merge { mixes: None, factor, mask: [true; 4], logic: None }) };
     let at = |at: usize| word(words, at);
-    if at(0) != 0 {
-        return None;
-    }
     let logic = if at(3) == 0 {
         None
     } else if pixels == Pixels::Uints {

@@ -20,6 +20,10 @@ pub use self::mix::{Weight, Join, Mix};
 
 mod stencil;
 
+mod coverage;
+
+pub(super) use self::coverage::covered;
+
 pub use self::stencil::{Compare, Keep, Side, Stencil, Test, Depths};
 
 use sake_num::{Absent, OrAbsent as _};
