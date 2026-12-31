@@ -55,11 +55,11 @@ proptest! {
     #[test]
     fn a_range_is_split_and_floored(widths in proptest::collection::vec(1_u8..40, 1..12), from in 0_u32..16, length in 0_u32..16) {
         let map = row_of(&widths);
-        let found = ranged(&map, from..from + length);
+        let found = ranged(&map, from..from.saturating_add(length));
         prop_assert_eq!(found.len(), 1);
         let start = from.min(map.total);
         prop_assert_eq!(found[0].position, start);
-        prop_assert_eq!(found[0].length, from.saturating_add(length).min(map.total) - start);
+        prop_assert_eq!(found[0].length, from.saturating_add(length).min(map.total).saturating_sub(start));
     }
 
     #[test]

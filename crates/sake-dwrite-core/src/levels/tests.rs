@@ -57,6 +57,6 @@ proptest! {
 
     #[test]
     fn a_level_follows_the_direction(turned in any::<Option<bool>>()) {
-        prop_assert_eq!(crate::levels::level_of(turned), turned.map_or(0, |turned| 2 - u32::from(turned)));
+        prop_assert_eq!(crate::levels::level_of(turned), turned.map_or(0, |turned| 2_u32.saturating_sub(u32::from(turned))));
     }
 }
