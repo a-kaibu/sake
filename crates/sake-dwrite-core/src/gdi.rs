@@ -217,7 +217,7 @@ fn pixels_of(units: u16, pixels: f32, upm: u16) -> Option<u16> {
 }
 
 /// 整数の値の小数を 16 ビットの整数にする。収まらなければ `None`。
-fn whole(value: f32) -> Option<u16> {
+pub(crate) fn whole(value: f32) -> Option<u16> {
     (0.0..=65535.0).contains(&value).then(|| low_half(value))
 }
 

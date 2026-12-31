@@ -61,11 +61,11 @@ fn module_path_written() {
     let size: u32 = kani::any();
     kani::assume(size <= 4);
     let kept = if size > 3 { 3 } else { size.saturating_sub(1) as usize };
-    let Some(ansi) = module_path(path.to_vec(), Width::Ansi, size) else { panic!("短いパス") };
+    let Some(ansi) = module_path(&path, Width::Ansi, size) else { panic!("短いパス") };
     assert_eq!(ansi.length, if size > 3 { Some(3) } else { None });
     assert_eq!(ansi.bytes.len(), kept + 1);
     assert_eq!(ansi.bytes.last(), Some(&0));
-    let Some(wide) = module_path(path.to_vec(), Width::Wide, size) else { panic!("短いパス") };
+    let Some(wide) = module_path(&path, Width::Wide, size) else { panic!("短いパス") };
     assert_eq!(wide.bytes.len(), (kept + 1) * 2);
     assert_eq!(wide.bytes.get(kept * 2..), Some(&[0u8, 0][..]));
     if kept > 0 {

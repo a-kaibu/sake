@@ -12,7 +12,7 @@ use super::font::{Bound, Font};
 use super::{measured, system};
 pub use super::tables::Reshaped;
 pub use super::draw::Behind;
-pub use super::draw::ext::{Frame, glyph_run};
+pub use super::draw::{Frame, glyph_run};
 pub use super::smooth::Smooth;
 use sake_gdi32_core::advances::Shape;
 use sake_gdi32_core::fonted::{Fonted, machine};
@@ -25,7 +25,7 @@ fn added(tables: Kerning<'_>, em: Em, exact: bool, glyphs: &[u16]) -> Option<Vec
     let Some(gpos) = tables.gpos else {
         return (!tables.pairs).then(|| vec![0; glyphs.len()]);
     };
-    let found = kerned(Positioning { gpos, gdef: tables.gdef }, em, glyphs)?;
+    let found = kerned(Positioning { gpos: Some(gpos), gdef: tables.gdef, kern: None }, em, glyphs)?;
     (exact || found.iter().all(|add| *add == 0)).then_some(found)
 }
 

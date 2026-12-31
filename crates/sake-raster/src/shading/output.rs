@@ -9,6 +9,8 @@
 
 mod merge;
 
+mod floating;
+
 pub use self::merge::{Merge, Operands, LogicOp};
 pub(super) use self::merge::byte;
 
@@ -82,6 +84,25 @@ mod tests {
         assert_eq!([-1.0, 1.0, 2.0].map(|depth| draw(Compare::Always, true, depth, 7).1), [0, 0xFFFF, 0xFFFF]);
         let mut short = [9];
         assert!(!Test { depth: None, stencil: None, depths: Depths::Short }.draw(0.0, true, &mut short));
+    }
+
+    /// 浮動小数の描く先への混ぜは、収めず、ZERO の項は +0、作った非数は負の非数 (guest/d3d11blendf.golden)。
+    #[test]
+    fn float_blending_keeps_the_measured_rules() {
+        let mix = |source: u32, target: u32, join: u32| Mix { source: Weight::of(source).unwrap(), target: Weight::of(target).unwrap(), join: Join::of(join).unwrap() };
+        let paint = |mix: Mix, source: [f32; 4], under: [f32; 4]| {
+            let mut line: Vec<u8> = under.iter().flat_map(|part| part.to_le_bytes()).collect();
+            Merge { mixes: Some([mix; 2]), factor: [2.0, -1.0, 0.25, 3.0], mask: [true; 4], logic: None }.pixel(Pixels::Singles, source.map(f32::to_bits), &mut line);
+            line.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect::<Vec<_>>()
+        };
+        let words = |values: [f32; 4]| values.map(f32::to_bits).to_vec();
+        assert_eq!(paint(mix(2, 2, 1), [1.5, -3.0, 0.5, 2.0], [1.0, 1.0, 1.0, 1.0]), words([2.5, -2.0, 1.5, 3.0]));
+        // ZERO の項は、無限大を掛けても +0。
+        assert_eq!(paint(mix(9, 1, 1), [1.0, 1.0, -1.0, 1.0], [f32::INFINITY, -0.0, 0.0, 1.0])[..2], [f32::INFINITY.to_bits(), 0]);
+        assert_eq!(paint(mix(2, 2, 1), [f32::INFINITY, 0.0, 0.0, 0.0], [f32::NEG_INFINITY, 0.0, 0.0, 0.0])[0], 0xFFC0_0000);
+        assert_eq!(paint(mix(14, 2, 1), [1.0, 1.0, 1.0, 1.0], [0.0; 4]), words([2.0, -1.0, 0.25, 3.0]));
+        assert_eq!(paint(mix(2, 2, 4), [1.0, f32::NAN, -1.0, 1.0], [0.5, 2.0, f32::NAN, 1.0]), words([0.5, 2.0, -1.0, 1.0]));
+        assert_eq!([Pixels::Single, Pixels::Coded(0x1A), Pixels::Rgba].map(Pixels::real), [Some(0x29), Some(0x1A), None]);
     }
 
     /// 半精度の描く先は、書く要素だけを切り捨てた語にする。

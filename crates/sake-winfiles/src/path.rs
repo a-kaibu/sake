@@ -142,7 +142,7 @@ pub const MAX_PART_UNITS: usize = 255;
 /// # 契約
 /// - 後: 区切りで始まれば `C:` の後、他は現在のディレクトリと区切りの後につないだ長さが 259 単位以下か (`.` と `..` も数える、guest/attrlong.golden) @test(names_over_max_path_are_counted_before_folding) @test(sake::guests attrlong::the_default_host_matches_windows)
 pub fn within_max_path(rest: &[u16], current: &HostPath) -> bool {
-    let place = current.parts().iter().fold(0usize, |length, part| length.saturating_add(1).saturating_add(part.to_units().len()));
+    let place = current.parts().iter().fold(0usize, |length, part| length.saturating_add(1).saturating_add(part.units_len()));
     joined_fits(rest.len(), rest.first().copied().is_some_and(separator), place)
 }
 
@@ -235,12 +235,12 @@ pub fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathE
     }
     // コロンは最後の部分でだけストリームの区切りで、途中の部分では使えない文字 (guest/d3dfiles.golden)。
     if let Some((last, folders)) = parts.split_last() {
-        let coloned = |part: &Wtf8| part.to_units().contains(&COLON);
+        let coloned = |part: &Wtf8| part.as_bytes().contains(&b':');
         if folders.iter().any(coloned) || coloned(last) && text.last().copied().is_some_and(separator) {
             return Err(PathError::Guest(WinError::INVALID_NAME));
         }
         // ストリームの前のファイルの名前が空の名前 (SQLite の ":memory:") は、名前の形が正しくない (guest/x64text.golden の colon)。
-        if last.to_units().first() == Some(&COLON) {
+        if last.as_bytes().first() == Some(&b':') {
             return Err(PathError::Guest(WinError::INVALID_NAME));
         }
         if coloned(last) {

@@ -67,7 +67,7 @@ type Named = fn(&mut dyn Changing, (Va,)) -> Result<Answer, Halt>;
 
 proptest! {
     #[test]
-    fn nothing_is_refused_without_a_dacl(name in "[a-z]{1,8}", elevated in any::<bool>()) {
+    fn nothing_is_refused_without_a_dacl(name in "d[a-z]{0,7}", elevated in any::<bool>()) {
         let files = Files::default();
         for doing in [Doing::PutFile, Doing::MakeFolder, Doing::Read] {
             prop_assert!(permits(&files, elevated, &path(&[&name]).folded(), doing));

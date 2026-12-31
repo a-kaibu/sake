@@ -10,7 +10,7 @@ use super::release;
 use crate::end::or_limit;
 use crate::guest::Va;
 use crate::host::FoldedPath;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::{Kernel32, needs};
@@ -126,8 +126,8 @@ pub fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
 /// - 拒む: そのファイルを裏にする写像が無ければ `None`
 /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
 #[must_use]
-pub fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
-    let dll = ctx.dll();
+pub fn held<D: DllState>(ctx: &Ctx<'_, '_, D>, path: &FoldedPath) -> Option<u32> {
+    let dll = &ctx.view().own.kernel32;
     let mut largest = dll.mappings.largest_on(path);
     for read in dll.section_reads.values() {
         if read.path.as_ref() == Some(path) {

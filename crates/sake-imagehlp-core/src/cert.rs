@@ -5,6 +5,7 @@
 //! - 見出しと中身 (ImageGetCertificateHeader・Data・Remove): 表の位置から、項目の終わりを 8 の倍数へ上げて次へ進む。表はファイルの終わりで終わる。
 //! - 足す (ImageAddCertificate): 表の中の項目を数え、表の終わりに中身を差し込む。後ろに残るバイトは後ろへずれる。
 
+pub mod calls;
 mod change;
 mod walk;
 
@@ -13,6 +14,9 @@ mod tests;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_pe::u32_at;
+use sake_core::end::Broken;
+use sake_save::Save;
+use sake_winapi::step::Halt;
 
 use crate::header::{Accepted, accepted};
 
@@ -39,7 +43,7 @@ pub enum Unmeasured {
 }
 
 /// 引数の型の指定。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Wanted {
     /// 全ての型。
     Any,
@@ -144,6 +148,15 @@ impl<'a> Image<'a> {
         let start = field(file, directory)?;
         let size = field(file, directory.checked_add(4)?)?;
         Some(Self { file, header, directory, start, size })
+    }
+
+    /// 項目 `entry` の先頭 `length` バイト。
+    ///
+    /// # Errors
+    ///
+    /// 像の外の項目 ([`Image::entry`] の項目では起きない)。
+    fn bytes(&self, entry: Entry, length: usize) -> Result<&'a [u8], Halt> {
+        self.file.get(entry.at..).and_then(|rest| rest.get(..length)).ok_or(Halt::Broken(Broken::State("項目が像の外")))
     }
 
     /// 表の終わり。

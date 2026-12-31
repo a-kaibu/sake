@@ -6,6 +6,7 @@ use crate::region::Region;
 use crate::server::{Code, Fail, Server, Unsupported};
 use crate::server::draw::{Drawable, clipped};
 use crate::server::id::{ContextId, FontId, PixmapId, WindowId};
+use crate::server::screen::Background;
 use crate::server::resource::{Context, Function, Resource};
 use crate::wire::Fields;
 use super::{at_most, rectangles};
@@ -28,7 +29,12 @@ impl Server {
             return Ok(());
         }
         let area = Region::new(area);
-        self.cover(id, &area);
+        // 背景が無ければ、画素は変わらない。
+        if self.windows.get(id).is_some_and(|window| window.background != Background::None) {
+            self.cover(id, &area);
+            let seen = self.seen(id, &area);
+            self.lay_background(id, &seen)?;
+        }
         if exposures == 1 {
             let local = self.local(id, &self.seen(id, &area));
             self.expose_events(id, &local);
@@ -50,14 +56,23 @@ impl Server {
             return self.fill_picture(PixmapId(drawable), context, areas);
         }
         if let Drawable::Window(window) = target {
-            match context.function {
-                Function::Copy | Function::Replace => {
-                    for &area in areas {
-                        self.cover(window, &clipped(context, area));
-                    }
-                }
-                Function::Keep => {}
+            // 文字を消すかは合わせ方で決まる。画素はどの合わせ方でも変わる。
+            let covers = match context.function {
+                Function::Copy | Function::Replace => true,
+                Function::Keep => false,
                 Function::Mix => return Err(Fail::Unsupported(Unsupported::Argument(opcode))),
+            };
+            for &area in areas {
+                let drawn = clipped(context, area);
+                if covers {
+                    self.cover(window, &drawn);
+                }
+                // 模様の塗りの画素は持たない。
+                if context.paint.solid {
+                    self.ink(window, &drawn, context.paint, |_| context.paint.foreground)?;
+                } else {
+                    self.smudge(window, &drawn);
+                }
             }
         }
         Ok(())

@@ -100,6 +100,7 @@ sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }
+sake-nib = { path = "crates/sake-nib" }
 sake-node-core = { path = "crates/sake-node-core" }
 sake-num = { path = "crates/sake-num" }
 sake-ole32 = { path = "crates/sake-ole32" }
@@ -188,6 +189,7 @@ zerocopy = { version = "0.8", features = ["derive"] }
 kome = { git = "https://github.com/komodaru/kome", rev = "f512747a71f5f2327961bc19a5dd64250b86a735" }
 # 書体の GSUB の表で文字を組み立てる (HarfBuzz の Rust への移植)。版を固定する。更新は Windows 実機の golden (guest/dwlines・dwcluster) を通す。
 harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
+read-fonts = { version = "=0.47.0", default-features = false, features = ["std"] }
 linkme = "0.3.40"
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
 stacker = "0.1"
