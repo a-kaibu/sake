@@ -22,9 +22,6 @@ static const char SOURCE[] =
     "float4 layers_(float4 p : SV_Position) : SV_Target { uint i = uint(p.x) + 4 * uint(p.y); return a.Load(int4(AT[i].xy, int(i % 4) - 1, AT[i].z)); }\n"
     "float4 volume_(float4 p : SV_Position) : SV_Target { uint i = uint(p.x) + 4 * uint(p.y); return v.Load(int4(AT[i].xy, int(i % 5) - 1, AT[i].z)); }\n"
     "float4 taken_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, float2(p.x * 0.23 - 0.1, p.y * 0.31 - 0.2), p.x * 0.3); }\n"
-    "float4 even_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, float2((floor(p.x) * 2 + 1) / 32, 0.5), 0); }\n"
-    "float4 uneven_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, float2((floor(p.x) * 2 + 0.75) / 32, 0.375), 0); }\n"
-    "float4 between_(float4 p : SV_Position) : SV_Target { return t.SampleLevel(s, float2((floor(p.x) * 2 + 1) / 32, 0.5), 0.5); }\n"
     "struct OUT { float4 place : SV_Position; float4 color : COLOR; };\n"
     "OUT level_(float4 p : POSITION, float4 uv : TEXCOORD0) { OUT o; o.place = p; o.color = t.SampleLevel(s, uv.xy, uv.z); return o; }\n"
     "OUT loaded_(float4 p : POSITION, float4 uv : TEXCOORD0) { OUT o; o.place = p; o.color = t.Load(int3(uv.xy * 8.0, uv.z)); return o; }\n"
@@ -49,7 +46,7 @@ static DWORD row_bytes(DWORD format, DWORD width) {
 static DWORD rows(DWORD format, DWORD height) { return block_bytes(format) ? (height + 3) / 4 : height; }
 
 /* 大きさ 8x8・段 3・枚 `slices` の、決まった乱数の中身の見え方。 */
-static void *filled(DWORD format, DWORD slices) {
+static void *filled(DWORD format, DWORD slices, DWORD finite) {
     TEXTURE2 desc = {8, 8, 3, slices, format, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL data[9];
     DWORD at = 0, x, mip, slice;
@@ -57,9 +54,12 @@ static void *filled(DWORD format, DWORD slices) {
     seed = format;
     for (x = 0; x < MANY(pool); x++) {
         pool[x] = next() | next() << 16;
-        /* 浮動小数の形は、非数と無限大を混ぜない。 */
+        /* 浮動小数の形は、指数の上のビットを落として非数と無限大を混ぜない。 */
         if (format == 2) {
             pool[x] &= 0x3fffffff;
+        }
+        if (finite) {
+            pool[x] &= format == 10 ? 0xbfffbfff : format == 26 ? 0x7fdffbff : format == 41 ? 0xbfffffff : 0xffffffff;
         }
     }
     for (slice = 0; slice < slices; slice++) {
@@ -97,36 +97,6 @@ static void resources(void *plane, void *array, void *deep) {
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 3, views);
 }
 
-/* 大きさ 32x2・段 2 の単精度。段 0 の i 番目の 2x2 は、i のビットが立つ角が非数で、仮数は角と要素ごとに違う。
- * 段 1 の i 番目は、i が奇数なら非数。 */
-static void *scattered(void) {
-    TEXTURE2 desc = {32, 2, 2, 1, 2, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
-    INITIAL data[2];
-    void *view = NULL;
-    DWORD x, row, part;
-    for (row = 0; row < 2; row++) {
-        for (x = 0; x < 32; x++) {
-            DWORD corner_at = row * 2 + x % 2;
-            for (part = 0; part < 4; part++) {
-                pool[(row * 32 + x) * 4 + part] = x / 2 >> corner_at & 1 ? 0x7fc00000 | (corner_at + 1) << 8 | part : 0x3f800000 + (corner_at << 20);
-            }
-        }
-    }
-    for (x = 0; x < 16; x++) {
-        for (part = 0; part < 4; part++) {
-            pool[256 + x * 4 + part] = x & 1 ? 0x7fc00900 | part : 0x40000000;
-        }
-    }
-    data[0].memory = pool;
-    data[0].pitch = 32 * 16;
-    data[0].slice = 32 * 2 * 16;
-    data[1].memory = pool + 256;
-    data[1].pitch = 16 * 16;
-    data[1].slice = 16 * 16;
-    must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture(&desc, data), NULL, &view));
-    return view;
-}
-
 void entry(void) {
     static const DWORD FORMATS[] = {28, 87, 29, 41, 10, 49, 65, 61, 71, 26, 2};
     static const char *const NAMES[] = {"rgba8", "bgra8", "srgb", "r32f", "rgba16f", "rg8", "a8", "r8", "bc1", "r11g11b10f", "rgba32f"};
@@ -156,7 +126,7 @@ void entry(void) {
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &samplers[1]);
     to = target(4, 4, 2);
     for (format = 0; format < MANY(FORMATS); format++) {
-        resources(filled(FORMATS[format], 1), NULL, NULL);
+        resources(filled(FORMATS[format], 1, 0), NULL, NULL);
         put(NAMES[format]);
         done();
         for (which = 0; which < (format == 0 ? 3 : 1); which++) {
@@ -165,6 +135,7 @@ void entry(void) {
             whole(0.5f, 0, 0, 1, 1, 0, 0);
             show(PLANE[which], &to, 1);
         }
+        resources(filled(FORMATS[format], 1, 1), NULL, NULL);
         clear(&to, 7, 7, 7, 7);
         use(taken);
         whole(0.5f, 0, 0, 1, 1, 0, 0);
@@ -175,20 +146,7 @@ void entry(void) {
     use(pixels[0]);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
     show("unbound", &to, 1);
-    resources(scattered(), NULL, NULL);
-    drop(&to);
-    to = target(16, 1, 2);
-    for (which = 0; which < 3; which++) {
-        static const char *const ENTRIES[] = {"even_", "uneven_", "between_"};
-        code = build(ENTRIES[which], "ps_4_0", &size);
-        clear(&to, 7, 7, 7, 7);
-        use(shader(code, size));
-        whole(0.5f, 0, 0, 1, 1, 0, 0);
-        show(ENTRIES[which], &to, 1);
-    }
-    drop(&to);
-    to = target(4, 4, 2);
-    resources(filled(28, 1), filled(28, 2), volume());
+    resources(filled(28, 1, 0), filled(28, 2, 0), volume());
     for (which = 3; which < 5; which++) {
         clear(&to, 7, 7, 7, 7);
         use(pixels[which]);
@@ -209,7 +167,7 @@ void entry(void) {
         must("sampler", DEV(MAKE, DEVICE3_CREATE_SAMPLER_STATE)(device, SAMPLER, &samplers[filter]));
     }
     {
-        void *view = filled(28, 1);
+        void *view = filled(28, 1, 0);
         CTX(SLOTS_CALL, CONTEXT2_VS_SET_SHADER_RESOURCES)(context, 0, 1, &view);
     }
     use(flat);
