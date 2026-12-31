@@ -18,6 +18,8 @@ static const char *const CASES[][2] = {
     {"#version 120\nuniform mat2x2 two;\nuniform mat3x3 three;\nuniform mat4x4 four;\nvarying vec4 tone;\n"
      "void main() { mat2x2 a = two; mat3x3 b = three; mat4x4 c = four; tone = vec4(a * vec2(1.0), (b * vec3(1.0)).x, (c * vec4(1.0)).x); gl_Position = gl_Vertex; }\n", PLAIN},
     {"#version 110\nuniform mat2x2 two;\nvoid main() { gl_Position = vec4(two * vec2(1.0), 0.0, 1.0); }\n", PLAIN},
+    /* 固定の行列の一覧の順。 */
+    {"uniform float lead;\nvarying vec4 tone;\nvoid main() { tone = gl_TextureMatrix[0] * vec4(gl_NormalMatrix * gl_Normal, lead); tone += gl_ProjectionMatrix * tone + gl_ModelViewMatrix * tone; gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex; }\n", PLAIN},
 };
 
 /* 名前、戻り値、引数。 */
