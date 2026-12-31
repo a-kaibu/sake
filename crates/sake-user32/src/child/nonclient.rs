@@ -25,7 +25,7 @@ pub(super) const fn styled(args: [u32; 12]) -> [u32; 12] {
 /// # 契約
 /// - 拒む: 親が無ければ内部の不変条件の違反
 /// - 後: 上のメッセージを送る @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
-pub(super) fn first_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
+pub(super) fn first_message(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
     let [ex_style, _, _, style, _, _, _, _, _, _, _, _] = *args;
     let then = |step| UserThen::Create { hwnd, step }.then();
     if captioned_child(style, ex_style) {
@@ -88,8 +88,7 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW) == 0;
     let bordered = style & WS_BORDER != 0;
     if captioned_child(style, ex_style) {
-        let border = crate::frame::FrameEra::sizing();
-        return Ok(Insets { border, top: border.saturating_add(crate::frame::captioned_insets(0).top), edge: 0 });
+        return Ok(crate::frame::captioned_insets(crate::frame::FrameEra::sizing()));
     }
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 || bordered && ex_style & WS_EX_CLIENTEDGE != 0 {
         return Err(User32Case::ChildStyle);

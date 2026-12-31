@@ -48,7 +48,8 @@ proptest! {
     #[test]
     fn a_child_maximizes_over_its_parent(words in any::<[i32; 10]>(), width in 0i32..4096, height in 0i32..4096, border in 0i32..16) {
         let got = over_parent(words, Size { width, height }, Insets { border, top: border, edge: 0 });
-        prop_assert_eq!(got.get(2..4), Some([width + border * 2, height + border * 2].as_slice()));
+        let grown = [width.saturating_add(border.saturating_mul(2)), height.saturating_add(border.saturating_mul(2))];
+        prop_assert_eq!(got.get(2..4), Some(grown.as_slice()));
         prop_assert_eq!(got.get(..2), words.get(..2));
         prop_assert_eq!(got.get(4..), words.get(4..));
     }

@@ -76,7 +76,7 @@ pub fn min_max_words(screen: Size<i32>, insets: Insets, Limits { min, max }: Lim
 /// # 契約
 /// - 後: 三つ目と四つ目の語だけを替える @test(a_child_maximizes_over_its_parent)
 #[must_use]
-pub fn over_parent(words: [i32; 10], area: Size<i32>, insets: Insets) -> [i32; 10] {
+pub const fn over_parent(words: [i32; 10], area: Size<i32>, insets: Insets) -> [i32; 10] {
     let [a, b, _, _, c, d, e, f, g, h] = words;
     let frame = insets.border.saturating_add(insets.edge).saturating_mul(2);
     [a, b, area.width.saturating_add(frame), area.height.saturating_add(frame), c, d, e, f, g, h]
