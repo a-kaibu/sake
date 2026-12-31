@@ -10,6 +10,7 @@ use sake_save::Save;
 
 use crate::paint::recolor::{ColorKey, Grays, Matrix5, Recolor};
 use crate::paint::wrap::Wrap;
+use sake_num::{Absent, OrAbsent as _};
 
 /// 種類の番号の上限 (`ColorAdjustType` の既定・絵・筆・ペン・文字)。
 pub const LAST_TYPE: u32 = 4;
@@ -93,6 +94,25 @@ pub struct Attributes {
     bitmap_set: bool,
     /// 絵の外の画素の拾い方 (種類ごとではない)。
     pub wrap: Option<Wrap>,
+    /// 筆とペンと文字の種類の指定。絵を描くのには使わないが、絵の筆の画素の並びを変える。
+    others: [Adjust; 3],
+}
+
+/// 筆・ペン・文字の種類 (`ColorAdjustType` の 2 から 4) の最初の番号。
+const FIRST_OTHER_TYPE: u32 = 2;
+
+/// `WrapModeClamp`。
+const CLAMP_MODE: u32 = 4;
+
+/// 絵の属性を通して絵の筆を作るときの指定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Textured {
+    /// 筆の塗り方。属性が指定しなければ 4 (Clamp)。
+    pub wrap: u32,
+    /// どれかの種類に色の指定があるか。あれば写しは不透明度を掛けない色になる。
+    pub converted: bool,
+    /// 写しの色を変える指定。
+    pub adjust: Option<Adjust>,
 }
 
 /// 種類の指定の一つを替える変更。
@@ -115,12 +135,26 @@ impl Attributes {
         (!held.is_empty()).then_some(held)
     }
 
+    /// この属性を通して作る絵の筆の指定。塗り方が 4 より大きければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 塗り方は指定した番号か 4、色を直すのはどれかの種類に指定があるとき、色を変えるのは [`Attributes::for_bitmap`] の指定 (guest/gdiptxia.golden) @proptest(sake_gdiplus_rules::attributes::tests::a_texture_follows_every_type_but_paints_like_a_bitmap)
+    #[must_use]
+    pub fn textured(&self) -> Option<Textured> {
+        let wrap = self.wrap.map(|wrap| wrap.mode).absent(Absent::Omitted, CLAMP_MODE);
+        let converted = [self.default, self.bitmap].iter().chain(&self.others).any(|held| !Adjust { wrap: None, ..*held }.is_empty());
+        (wrap <= CLAMP_MODE).then_some(Textured { wrap, converted, adjust: self.for_bitmap() })
+    }
+
     /// 種類 `kind` の指定を替える。
     pub fn set(&mut self, kind: u32, change: Change) {
         let held = match kind {
             DEFAULT_TYPE => &mut self.default,
             BITMAP_TYPE => &mut self.bitmap,
-            _ => return,
+            _ => match kind.checked_sub(FIRST_OTHER_TYPE).and_then(|at| usize::try_from(at).ok()).and_then(|at| self.others.get_mut(at)) {
+                Some(held) => held,
+                None => return,
+            },
         };
         match change {
             Change::Matrix(matrix) => held.matrix = matrix,
