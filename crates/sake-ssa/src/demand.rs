@@ -37,14 +37,14 @@ pub(crate) fn is_entry_flags<M: Isa>(block: &Block<M>, value: Value) -> bool {
 /// 命令 `step` の後の EFLAGS の書き方。
 ///
 /// # 契約
-/// - 後: 入口の EFLAGS のままなら Unchanged、遅延した形があれば Lazy、なければ Value @test(demanded_bits_cover_every_observed_bit)
+/// - 後: 遅延した形があれば Lazy、その形がなく入口の EFLAGS のままなら Unchanged、他は Value @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn flags_write<M: Isa>(block: &Block<M>, step: &Step<M>) -> FlagsWrite<M::LazyOp> {
     let flags = step.after().flags();
-    if is_entry_flags(block, flags) {
-        FlagsWrite::Unchanged
-    } else if let Some(lazy) = step.lazy() {
+    if let Some(lazy) = step.lazy() {
         FlagsWrite::Lazy(lazy)
+    } else if is_entry_flags(block, flags) {
+        FlagsWrite::Unchanged
     } else {
         FlagsWrite::Value(flags)
     }
