@@ -19,7 +19,9 @@ static const char SOURCE[] =
     "float4 third_(float4 p : SV_Position) : SV_Target2 { return float4(0.25, p.y / 4.0, p.x / 4.0, 0.5); }\n";
 
 static COMPILE compile;
-static TARGET sides[3];
+static TARGET sides[4];
+/* 2 本目の描く先の面。混ぜ方を全ての描く先で分け合う場面だけは、混ぜられる整数の並びを使う。 */
+static DWORD second = 1;
 
 static void *build(const char *entry) {
     void *code = NULL, *errors = NULL, *made = NULL;
@@ -50,8 +52,8 @@ static void draw_three(const char *name, void *pixel, void *blend, DWORD bound) 
     float view[6] = {0, 0, 4, 4, 0, 1};
     DWORD x;
     for (x = 0; x < 3; x++) {
-        CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, sides[x].view, CLEAR[x]);
-        views[x] = (bound >> x) & 1 ? sides[x].view : NULL;
+        CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, sides[x == 1 ? second : x].view, CLEAR[x]);
+        views[x] = (bound >> x) & 1 ? sides[x == 1 ? second : x == 2 ? 2 : 0].view : NULL;
     }
     CTX(CLEAR_DEPTH, CONTEXT2_CLEAR_DEPTH_STENCIL_VIEW)(context, sides[0].deep_view, 3, 0.75f, 0);
     CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 3, views, sides[0].deep_view);
@@ -62,7 +64,7 @@ static void draw_three(const char *name, void *pixel, void *blend, DWORD bound) 
     put(name);
     done();
     for (x = 0; x < 3; x++) {
-        show(x == 0 ? "a" : x == 1 ? "b" : "c", &sides[x], 1);
+        show(x == 0 ? "a" : x == 1 ? "b" : "c", &sides[x == 1 ? second : x], 1);
     }
 }
 
@@ -91,9 +93,11 @@ void entry(void) {
     for (x = 0; x < 3; x++) {
         sides[x] = target(4, 4, x == 1 ? 2 : 28);
     }
+    sides[3] = target(4, 4, 87);
     for (blend = 0; blend < 4; blend++) {
         put(NAMES[blend]);
         done();
+        second = blend == 1 ? 3 : 1;
         for (which = 0; which < 4; which++) {
             draw_three(SHADERS[which], shaders[which], blends[blend], 7);
         }
