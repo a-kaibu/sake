@@ -64,6 +64,10 @@ impl Session for One {
     fn holds_focus(&self, _: Hwnd) -> bool {
         false
     }
+
+    fn push_default(&self, _: Hwnd) -> Option<bool> {
+        None
+    }
 }
 
 proptest! {

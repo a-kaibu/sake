@@ -91,3 +91,35 @@ proptest! {
         }
     }
 }
+
+/// 三つが一列に持つウィンドウ: c は b が、b は a が持つ (guest/dlgdeep.golden の inner・outer・owner)。
+fn chain(window: char) -> Option<char> {
+    match window {
+        'c' => Some('b'),
+        'b' => Some('a'),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_chain_of_three_moves_from_its_leaf() {
+    assert_eq!(super::lineage(&['c', 'b', 'a', 'h'], 'c', &chain), Ok(vec!['c', 'b', 'a']));
+    assert_eq!(super::lineage(&['c', 'b', 'a', 'h'], 'b', &chain), Err(super::Unmeasured::DeepGroup));
+    assert_eq!(super::lineage(&['d', 'b', 'a'], 'b', &b_owns_d), Ok(vec!['d', 'b']));
+}
+
+proptest! {
+    /// 列の形なら並びに依らず持たれる順の三つで、他のどの形の持ち主の持ち主も断る。
+    #[test]
+    fn a_lineage_is_the_chain_or_nothing(order in proptest::sample::subsequence(vec!['a', 'b', 'c', 'd'], 0..=4).prop_shuffle(), target in proptest::sample::select(vec!['a', 'b', 'c', 'd']), owners in proptest::collection::vec(proptest::sample::select(vec![None, Some('a'), Some('b'), Some('c')]), 4)) {
+        let owner = |window: char| ['a', 'b', 'c', 'd'].iter().zip(&owners).find(|(name, _)| **name == window).and_then(|(_, holder)| *holder);
+        if let Ok(found) = super::lineage(&order, target, &owner)
+            && super::group(&order, target, &owner).is_err()
+        {
+            prop_assert_eq!(found.first(), Some(&target));
+            prop_assert_eq!(found.get(1).copied(), owner(target));
+            prop_assert_eq!(found.get(2).copied(), owner(target).and_then(owner));
+            prop_assert!(order.iter().all(|window| found.contains(window) || owner(*window).is_none_or(|holder| !found.contains(&holder))));
+        }
+    }
+}

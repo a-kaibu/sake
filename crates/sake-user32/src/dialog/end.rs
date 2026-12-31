@@ -3,6 +3,8 @@
 use sake::win::step::MessageAnswer;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::WM_NCACTIVATE;
+use crate::control::{Control, Kind};
+use crate::Role;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -62,6 +64,13 @@ impl Session for User {
     fn holds_focus(&self, hwnd: Hwnd) -> bool {
         crate::family::holds_focus(self, hwnd)
     }
+
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool> {
+        match self.window(hwnd.0).map(|_| self.roles.of(hwnd)) {
+            Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
+            Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
+        }
+    }
 }
 
 /// EndDialog の借りる状態。
@@ -95,6 +104,7 @@ pub(super) fn step(act: Act) -> Step {
         Act::Present(hwnd) => Step::Effect(Effect::Present(hwnd)),
         Act::ShowFamily(hwnd) => Step::Effect(Effect::ShowFamily(hwnd)),
         Act::Expose(hwnd) => Step::Effect(Effect::Expose(hwnd)),
+        Act::Flush(hwnd) => Step::Paint(hwnd),
         Act::Unfocus => Step::Unfocus,
         Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
         Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),

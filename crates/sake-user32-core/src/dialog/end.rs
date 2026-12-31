@@ -56,6 +56,8 @@ pub trait Session: Handles + Dialogs {
     fn front_first(&self) -> &[Hwnd];
     /// ウィンドウ `hwnd` かその子孫がフォーカスを持つか。
     fn holds_focus(&self, hwnd: Hwnd) -> bool;
+    /// システムの押しボタンなら、既定のボタンか。
+    fn push_default(&self, hwnd: Hwnd) -> Option<bool>;
 }
 
 /// EndDialog の借りる状態。
@@ -80,6 +82,8 @@ struct Returning {
     front: u32,
     /// 持ち主の持つ他の見えるウィンドウと、それぞれのすぐ上に来るもの (前から)。
     trailing: Vec<(Hwnd, Hwnd)>,
+    /// 持ち主の持ち主 (持ち主のすぐ下に残る。guest/dlgdeep.golden)。
+    above_owner: Option<Hwnd>,
 }
 
 /// 活性の持ち主のあるダイアログ `dialog` を終えるときに持ち主 `owner` を活性にする段: ダイアログを非活性にし、持ち主とその持つ他の
@@ -96,6 +100,7 @@ fn hand_back(dialog: Hwnd, owner: Hwnd, with: &Returning) -> Vec<Act> {
         None => with.behind_owner,
     };
     acts.push(moved(owner, after, SWP_OWNER_RAISED));
+    acts.extend(with.above_owner.map(|holder| moved(holder, owner.0, SWP_DIALOG_LOWERED)));
     acts.push(Act::Activate(owner));
     acts.extend(with.trailing.iter().rev().map(|&(window, _)| Act::Raise(window)));
     acts.push(send(owner, WM_NCACTIVATE, with.front, dialog.0));
@@ -183,10 +188,14 @@ impl Operation for EndDialog {
                     let trailing = fronting::trailing(session.front_first(), hwnd, |window| {
                         window != hwnd && windows.get(&window).is_some_and(|one| one.visible() && one.family == (Family::Owned { owner }))
                     });
-                    acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: OTHER_APP_WINDOW, behind_owner: hwnd.0, front, trailing }));
+                    let above_owner = windows.get(&owner).and_then(|one| crate::inquiry::owner(one.family));
+                    if above_owner.is_some() && !trailing.is_empty() {
+                        return Err(refused(User32Case::OtherZOrder));
+                    }
+                    acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: OTHER_APP_WINDOW, behind_owner: hwnd.0, front, trailing, above_owner }));
                 }
                 (None, Some(owner)) if held => {
-                    acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: 0, behind_owner: 0, front: 0, trailing: Vec::new() }));
+                    acts.extend(hand_back(hwnd, owner, &Returning { behind_dialog: 0, behind_owner: 0, front: 0, trailing: Vec::new(), above_owner: None }));
                     // 作るときの活性化と違い、日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_SUCCESS。
                     acts.push(Act::Error(match code_page {
                         CodePage::Japanese => WinError::FILE_NOT_FOUND,

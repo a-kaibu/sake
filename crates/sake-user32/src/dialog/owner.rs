@@ -20,18 +20,19 @@ use sake::win::{Reply, state};
 /// # 契約
 /// - 拒む: [`super::create`] の拒むもの
 /// - 後: 持ち主が無ければ [`super::create`]。あれば WM_CANCELMODE・WS_DISABLED・WM_ENABLE (0) の列を始め、終われば [`open`] @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 順序: WM_CANCELMODE → (見える持ち主はフォーカスを外す) → WS_DISABLED → WM_ENABLE → ダイアログを作る
+/// - 順序: WM_CANCELMODE → (見える持ち主は、持ち主自身のフォーカスを外す) → WS_DISABLED → WM_ENABLE → ダイアログを作る
 pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening) -> Result<Reply, End> {
     let Some(owner) = opening.owner else {
         return super::create(ctx, &opening);
     };
     let thread = ctx.at().thread;
     ctx.dll_mut().openings.entry(thread).or_default().push(opening);
-    // 見える持ち主は、止める前に持ち主かその子にあるフォーカスを外す (Windows 実機 guest/dlgfront.golden)。持ち主の持つ
-    // 別のウィンドウのフォーカスは残る (guest/dlgsibling.golden)。
+    // 見える持ち主は、持ち主自身にあるフォーカスを止める前に外す (Windows 実機 guest/dlgfront.golden)。持ち主の子のフォーカスは
+    // 残り、ダイアログがフォーカスを当てるときに移る (guest/dlgdeep.golden)。持ち主の持つ別のウィンドウのフォーカスも残る
+    // (guest/dlgsibling.golden)。
     let user = ctx.dll();
-    let inside = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).is_some_and(|focus| focus == owner || user.windows.descendants(owner).contains(&focus));
-    let unfocus = inside && user.window(owner.0).is_some_and(crate::Window::visible);
+    let held = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(owner);
+    let unfocus = held && user.window(owner.0).is_some_and(crate::Window::visible);
     seq::run(ctx, thread, plan::disable(owner, unfocus).into_iter().map(super::end::step).collect(), Done::OpenDialog)
 }
 

@@ -157,8 +157,10 @@ static LRESULT CALLBACK inner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
 static LRESULT CALLBACK outer_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result = FALSE;
     int logged;
+    static int idled;
     name_first(hwnd);
-    logged = logging && !unlogged(msg, lparam) && !SKIPPED(msg);
+    /* WM_ENTERIDLE は輪が待つたびに来て回数が実行ごとに変わりうるので、初めの一つだけ書く。 */
+    logged = logging && !unlogged(msg, lparam) && !SKIPPED(msg) && !(msg == 0x0121u && idled++);
     if (logged) {
         enter_window(hwnd, msg, wparam, lparam);
     }
