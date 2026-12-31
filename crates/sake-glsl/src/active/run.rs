@@ -170,7 +170,17 @@ impl Machine<'_> {
                         Some(value) => self.value(value),
                         // 繰り返しの初めの回の印は偽。
                         None if name.starts_with("again") => vec![Cell::constant(Known::Bool(false))],
-                        None => vec![Cell::constant(Known::Opaque); usize::from(kind.components())],
+                        // 書かない `int` と `bool` は 0 (guest/gl2undef)。小数は書く前に読むシェーダーを読まない。
+                        None => {
+                            let zero = if kind.base() == Kind::Int {
+                                Known::Int(0)
+                            } else if kind.base() == Kind::Bool {
+                                Known::Bool(false)
+                            } else {
+                                Known::Opaque
+                            };
+                            vec![Cell::constant(zero); usize::from(kind.components())]
+                        }
                     };
                     self.declare(name, cells);
                 }

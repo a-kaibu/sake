@@ -158,7 +158,12 @@ impl Flow<'_> {
     fn invoke(&mut self, state: &mut State, called: &str, parts: &[Expr]) -> Result<(), Refused> {
         let found = self.functions.iter().enumerate().find(|(at, function)| mangled(*at, &function.name) == called);
         let Some((_, function)) = found else { return Ok(()) };
-        let mut inner: State = state.iter().filter(|(name, _)| name.starts_with("g_")).map(|(name, held)| (name.clone(), held.clone())).collect();
+        let mut inner = State::new();
+        for (name, held) in state.iter() {
+            if name.starts_with("g_") {
+                inner.insert(name.clone(), held.clone());
+            }
+        }
         let mut outs = Vec::new();
         let given = function.result.map(|kind| (Passing::Out, crate::lower::GIVEN.to_owned(), kind, false));
         let params = function.params.iter().map(|parameter| (parameter.passing, spelled("l_", &parameter.variable.name), parameter.variable.kind, parameter.variable.length.is_some()));
