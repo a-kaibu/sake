@@ -9184,6 +9184,11 @@ about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GET
 golden = true
 
 [[guest]]
+name = "dlgkeys"
+about = "モーダルのダイアログの輪が投函されたキーをどう扱うかを問うゲスト (`guest/dlgkeys.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgnext"
 about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
 golden = true
