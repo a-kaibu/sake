@@ -37,6 +37,7 @@ IMPORT BOOL WINAPI SetBrushOrgEx(HDC dc, int x, int y, POINT *old);
 IMPORT HGDIOBJ WINAPI GetStockObject(int index);
 IMPORT int WINAPI SaveDC(HDC dc);
 IMPORT BOOL WINAPI RestoreDC(HDC dc, int saved);
+IMPORT HDC WINAPI GetDC(HWND window);
 
 static BITMAPINFOHEADER header;
 
@@ -53,6 +54,50 @@ static void adjustment(const char *name, HDC dc) {
 static void set(const char *name, HDC dc, COLORADJUSTMENT value) {
     ANSWER(name, SetColorAdjustment(dc, &value));
     adjustment(" now", dc);
+}
+
+static const COLORADJUSTMENT neutral = {24, 0, 0, 10000, 10000, 10000, 0, 10000, 0, 0, 0, 0};
+
+/* 欄 field (WORD の番号) を value にして設定し、受けたかと読み戻しを書く。 */
+static void edge(HDC dc, int field, WORD value) {
+    COLORADJUSTMENT probed = neutral;
+    ((WORD *)&probed)[field] = value;
+    SetColorAdjustment(dc, &neutral);
+    line("field", (DWORD)field);
+    line(" value", value);
+    set(" set", dc, probed);
+}
+
+static void edges(HDC dc) {
+    static const WORD flags[] = {2, 3, 5, 6, 7, 8, 0xFFFF};
+    static const WORD illuminants[] = {8, 9, 0xFFFF};
+    static const WORD gammas[] = {0, 1, 2499, 2500, 65000, 65001, 0xFFFF};
+    static const WORD blacks[] = {4000, 4001, 0xFFFF};
+    static const WORD whites[] = {0, 5999, 6000, 10000, 10001};
+    static const WORD levels[] = {100, 101, (WORD)-100, (WORD)-101};
+    int i, field;
+    for (i = 0; i < 7; i++) {
+        edge(dc, 1, flags[i]);
+    }
+    for (i = 0; i < 3; i++) {
+        edge(dc, 2, illuminants[i]);
+    }
+    for (field = 3; field <= 5; field++) {
+        for (i = 0; i < 7; i++) {
+            edge(dc, field, gammas[i]);
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        edge(dc, 6, blacks[i]);
+    }
+    for (i = 0; i < 5; i++) {
+        edge(dc, 7, whites[i]);
+    }
+    for (field = 8; field <= 11; field++) {
+        for (i = 0; i < 4; i++) {
+            edge(dc, field, levels[i]);
+        }
+    }
 }
 
 static void all(HDC dc) {
@@ -155,6 +200,10 @@ void entry(void) {
     SelectObject(dc, CreateDIBSection(dc, &header, 0, &at, NULL, 0));
     put("== dib32\r\n");
     all(dc);
+    put("== edges\r\n");
+    edges(dc);
+    put("== screen\r\n");
+    all(GetDC(NULL));
     put("== null\r\n");
     all(NULL);
     put("== brush\r\n");
