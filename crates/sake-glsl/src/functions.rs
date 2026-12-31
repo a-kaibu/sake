@@ -219,7 +219,7 @@ impl Parser {
     /// 型 `result` の後の、`main` でない関数の原型か定義。
     pub(crate) fn function(&mut self, result: Option<Kind>, record: Option<usize>, name: Vec<u8>) -> Result<(), Refused> {
         // 組み込み関数の置き換えは読まない。
-        if builtins::is_builtin(&name) || name == b"ftransform" {
+        if builtins::is_builtin(&name, self.version) || name == b"ftransform" {
             return Err(Refused::Name);
         }
         if RESERVED.contains(&name.as_slice()) || name.starts_with(b"gl_") || Kind::named(&name).is_some() {
