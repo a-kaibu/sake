@@ -377,6 +377,7 @@ pub fn query(asked: Asked, names: &Names<'_>, clock: &Clock) -> Result<Answer, R
     Ok(Answer { bytes, told })
 }
 
+pub mod calls;
 mod listing;
 #[cfg(kani)]
 mod proofs;

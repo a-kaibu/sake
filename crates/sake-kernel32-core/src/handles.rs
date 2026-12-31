@@ -4,6 +4,7 @@
 //! 再利用する。内部の ID の世代とは別の契約である。
 
 pub mod key;
+pub mod information;
 pub mod keys;
 mod object;
 pub mod rights;
