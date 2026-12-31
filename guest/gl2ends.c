@@ -28,6 +28,35 @@ static void drawn(float x0, float y0, float x1, float y1) {
     line("count", count);
 }
 
+/* 傾きが 45 度でない線。 */
+static void slanted(void) {
+    static const int WAY[8][2] = {{4, 1}, {-4, -1}, {1, 4}, {-1, -4}, {-4, 2}, {4, -2}, {2, -3}, {-2, 3}};
+    int way, fx, fy;
+    for (way = 0; way < 8; way++) {
+        for (fx = 0; fx < 4; fx++) {
+            for (fy = 0; fy < 4; fy++) {
+                float x = 16.0f + 0.25f * (float)fx;
+                float y = 16.0f + 0.25f * (float)fy;
+                line("case", (DWORD)(800 + way * 100 + fx * 10 + fy));
+                drawn(x - (float)WAY[way][0], y - (float)WAY[way][1], x, y);
+            }
+        }
+    }
+}
+
+/* 45 度の線を、端を 8 分の 1 画素ずつずらして描く。 */
+static void diagonal(void) {
+    int fx, fy;
+    for (fx = 0; fx < 8; fx++) {
+        for (fy = 0; fy < 8; fy++) {
+            float x = 16.0f + 0.125f * (float)fx;
+            float y = 16.0f + 0.125f * (float)fy;
+            line("case", (DWORD)(1600 + fx * 10 + fy));
+            drawn(x - 3.0f, y - 3.0f, x, y);
+        }
+    }
+}
+
 static void all(void) {
     static const int WAY[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     int way, fx, fy;
@@ -63,6 +92,8 @@ void entry(void) {
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     glViewport(0, 0, 64, 64);
     all();
+    slanted();
+    diagonal();
     line("error", glGetError());
     wglMakeCurrent(NULL, NULL);
     put("gl2ends: exit\r\n");
