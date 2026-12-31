@@ -8,11 +8,15 @@
 extern crate flux_core;
 
 pub mod cases;
+pub mod com;
 pub mod controls;
+pub mod events;
 pub mod graph;
 pub mod notices;
 pub mod playback;
 pub mod rows;
 pub mod score;
+pub mod songs;
 pub mod stream;
 pub mod time;
+pub mod transport;

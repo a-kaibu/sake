@@ -17,6 +17,7 @@ use super::super::mesh::Face;
 use super::super::output::Depths;
 use super::super::paint::{Draw, Pixels};
 use super::super::program::{PARTS, Recipe, System};
+use super::super::texture::Reduction;
 use super::merging::{merging, testing};
 use super::{OUTPUT, TEXTURE, translate};
 
@@ -182,13 +183,13 @@ impl Draw {
     ///
     /// # 契約
     /// - 前: 塗ってよい列と行は色の面の中 @caller
-    /// - 拒む: 描く先が [`gpu_kind`] の無い形か、異方性の取り方があれば `None` (GPU の標本は引き伸ばした向きを見ない)
+    /// - 拒む: 描く先が [`gpu_kind`] の無い形か、異方性か比べるか小さい値・大きい値を選ぶ取り方があれば `None` (GPU の標本は重みを掛けて混ぜるだけで、引き伸ばした向きを見ない)
     /// - 後: CPU の [`Draw::paint`] の覆う列と平面 @test(cases_run_on_the_cpu)
     #[must_use]
     pub fn work(&self) -> Option<Work> {
         let (surface, pixels) = &self.color;
         let kind = gpu_kind(*pixels)?;
-        if self.samplers.iter().any(|(_, sampler)| sampler.anisotropy > 1) {
+        if self.samplers.iter().any(|(_, sampler)| sampler.anisotropy > 1 || sampler.reduction != Reduction::Weighted) {
             return None;
         }
         let [across, down] = &self.bounds;

@@ -41,7 +41,7 @@ impl Machine<'_> {
         if let Some(uniform) = name.strip_prefix("u_") {
             return input(Source::Uniform(uniform.as_bytes().to_vec(), 0));
         }
-        if name == "gl_ModelViewProjectionMatrix" {
+        if crate::MATRICES.iter().any(|&(matrix, _)| matrix == name) {
             return input(Source::Uniform(name.as_bytes().to_vec(), 0));
         }
         if let Some(attribute) = name.strip_prefix("i.a_") {
@@ -50,7 +50,7 @@ impl Machine<'_> {
         if let Some(varying) = passed(name) {
             return input(Source::Varying(varying.as_bytes().to_vec()));
         }
-        if name == "i.gl_Vertex" || name == "i.gl_Color" || name.starts_with("i.gl_MultiTexCoord") {
+        if name == "i.gl_Vertex" || name == "i.gl_Color" || name == "i.gl_Normal" || name.starts_with("i.gl_MultiTexCoord") {
             return input(Source::Attribute(name.trim_start_matches("i.").as_bytes().to_vec()));
         }
         self.env.get(&self.key(name)).cloned().absent(Absent::Unset, vec![Cell::constant(Known::Opaque); width])
