@@ -79,10 +79,6 @@ pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Co
     table::streamed(&ctx.dll().objects, this)
 }
 
-pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
-    table::locks(&ctx.dll().objects, this)
-}
-
 /// 源のパレット。
 ///
 /// # 契約

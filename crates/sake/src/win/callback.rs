@@ -229,8 +229,33 @@ impl Windows {
         for (bytes, shape) in contents.iter_mut().zip(&saved.shapes) {
             *bytes = shape.narrowed(bytes).map_err(|_| state("x64 の手続きの残した中身の形"))?;
         }
-        let reply = self.then(loans, env, thread, saved.then, (result, &contents))?;
+        let reply = match self.take_from_guest(thread) {
+            Some(long) => self.then_long(loans, env, thread, saved.then, (long, &contents))?,
+            None => self.then(loans, env, thread, saved.then, (result, &contents))?,
+        };
         self.reply(env, thread, saved.frame, reply)
+    }
+
+    /// 手続きが 32 ビットに収まらない答え `long` で戻った後の続き `then`。答えをそのまま呼んだ側へ渡せる続きだけを進める。
+    fn then_long(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, (long, contents): (u64, &[Vec<u8>])) -> Result<Reply, End> {
+        let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
+        match then {
+            Then::Result => Ok(Reply::Return64(long)),
+            Then::Step(called) => called.returned_long(loans, (self, env), at, (long, contents)),
+            Then::Value(value) => Ok(Reply::Return(value)),
+            Then::Unhandled
+            | Then::Calls(_)
+            | Then::Methods(_)
+            | Then::Leaf(_)
+            | Then::LeafSingle(_)
+            | Then::StepSingle(_)
+            | Then::Service
+            | Then::Apcs(_)
+            | Then::CopyProgress(_)
+            | Then::Notify { .. }
+            | Then::Library
+            | Then::Fls { .. } => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
+        }
     }
 
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。

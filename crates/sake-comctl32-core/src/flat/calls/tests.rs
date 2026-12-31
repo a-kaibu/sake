@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Bool32, FromArg as _, Hwnd, Index, MessageNumber, ScrollBar};
-use sake_winapi::portable::{MessageLparam, MessageWparam};
+use sake_winapi::portable::{ProcedureLparam, MessageWparam};
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Halt, Operation, Step};
@@ -104,7 +104,7 @@ proptest! {
                 }
                 Act::Prop => {
                     let installed = world.flats.get(&HWND).is_some_and(|flat| flat.active);
-                    let answer = world.run::<SetScrollProp>((HWND, Index(0x40), sake_winapi::guest::Va::new(0), Bool32::from_arg(0)));
+                    let answer = world.run::<SetScrollProp>((HWND, Index(0x40), sake_winapi::portable::MessageLparam::from_arg(0), Bool32::from_arg(0)));
                     prop_assert_eq!(answer.is_ok_and(|value| value == Some(u32::from(installed))), true);
                 }
                 // アプリが上に自分の手続きを差し替える。
@@ -141,7 +141,7 @@ proptest! {
         for at in 0..16_u32 {
             world.memory.insert(PARAMS.saturating_add(at), 0);
         }
-        let args = (HWND, MessageNumber(message), MessageWparam::from_arg(1), MessageLparam::from_arg(PARAMS));
+        let args = (HWND, MessageNumber(message), MessageWparam::from_arg(1), ProcedureLparam::from_arg(PARAMS));
         prop_assert_eq!(world.run::<FlatProc>(args), Ok(Some(7)));
         let twice = message == WM_NCCALCSIZE && adjusted;
         prop_assert_eq!(world.calls.len(), if twice { 2 } else { 1 });

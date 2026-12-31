@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::control::calc::{high_word, low_word};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
@@ -65,7 +66,7 @@ const fn sizing_arrow(hit: u32) -> Option<u32> {
 /// - 後: 大きさを変える当たりは、枠の無いウィンドウと題名の欄と大きさを変える枠のあるウィンドウなら向きの矢印、題名の欄だけのウィンドウなら IDC_ARROW。マウスのメッセージのある HTCLIENT はクラスのカーソル。他は IDC_ARROW @kani(user_pointed_cursor) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcur::the_default_host_matches_windows)
 const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
     const SIZEABLE: u32 = WS_CAPTION | WS_THICKFRAME;
-    let (hit, mouse) = (lparam & 0xFFFF, lparam >> 16);
+    let (hit, mouse) = (low_word(lparam), high_word(lparam));
     if let Some(arrow) = sizing_arrow(hit) {
         return match style & SIZEABLE {
             0 | SIZEABLE => Ok(Choice::Sizing(arrow)),

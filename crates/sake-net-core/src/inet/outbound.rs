@@ -93,6 +93,8 @@ pub enum Distrust {
     Name,
     /// 握手ができない。
     Handshake,
+    /// 相手の返事が TLS でない。
+    Garbled,
 }
 
 /// TLS で包む接続も引き受ける呼ぶ側の口。TLS は呼ぶ側が話し、ゲストの側は平文を運ぶ。

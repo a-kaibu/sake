@@ -8306,6 +8306,38 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64flatuninit6"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatuninit6.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatuninit"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatuninit.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatform"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64flatsb"
+about = "平らなスクロールバーの x64 のゲスト (`guest/flatsb.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "spawn"
 about = "CreateProcessA/W と WinExec のゲスト。"
 golden = true
@@ -16068,6 +16100,12 @@ compat = true
 [[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2coord"
+about = "GLSL の gl_FragCoord などを確かめるゲスト (`guest/gl2coord.c`)。"
 golden = true
 compat = true
 

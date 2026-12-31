@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 use sake_winapi::args::{Bool32, Hwnd, Index, ScrollBar};
-use sake_winapi::guest::Va;
+use sake_winapi::portable::MessageLparam;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Flats, Probe, Request, ScrollInfo, Told, mismatched};
@@ -20,7 +20,7 @@ pub struct Propping {
 pub struct SetScrollProp;
 
 impl Operation for SetScrollProp {
-    type Args = (Hwnd, Index, Va, Bool32);
+    type Args = (Hwnd, Index, MessageLparam, Bool32);
     type State<'a> = Flats<'a>;
     type Ask = Request;
     type Next = Propping;

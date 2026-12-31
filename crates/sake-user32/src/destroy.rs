@@ -6,6 +6,7 @@ mod turn;
 
 pub use self::turn::Destruction;
 pub(super) use self::turn::{SWP_HIDE, hiding_steps};
+use sake::win::step::MessageAnswer;
 use self::turn::{Next, Turn};
 use super::api::{send, window_or_fail};
 use super::clipboard::Announced;
@@ -22,6 +23,15 @@ use sake::win::{Reply, state};
 
 pub(super) use sake_user32_core::window::Life;
 
+/// 壊し終えた関数の答え `done` を返す。
+fn finished(done: MessageAnswer) -> Reply {
+    let answer = done.answer();
+    match answer.long() {
+        Some(long) => Reply::Return64(long),
+        None => Reply::Return(answer.value),
+    }
+}
+
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
 ///
 /// # 契約
@@ -30,8 +40,8 @@ pub(super) use sake_user32_core::window::Life;
 ///   コントロール ([`super::control::remove::removable`]) は何も送らず最後のエラーも変えずに忘れて `done`。他は最後のエラーを 0 にし、WM_UAHDESTROYWINDOW を送る @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。最後のエラーを書いた後で、手続きが無いと分かる (内部の不変条件の違反)
 /// - 順序: 最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, MessageAnswer) -> Result<Reply, End>)]
+pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: MessageAnswer) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DestroyWindow";
     let window = match window_or_fail(ctx, hwnd, FALSE)? {
@@ -52,7 +62,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         && !ctx.dll().clipboard.holds(Hwnd(hwnd))
     {
         super::control::remove::remove(ctx, control)?;
-        return Ok(Reply::Return(done));
+        return Ok(finished(done));
     }
     let window = ctx.dll().window(hwnd).ok_or(state("壊すウィンドウが無い"))?;
     if matches!((window.family, ctx.dll().roles.of(Hwnd(hwnd))), (super::Family::Child { .. }, super::Role::Control(_)))
@@ -68,8 +78,8 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
 /// # 契約
 /// - 拒む: [`perform`] の拒むもの
 /// - 後: [`turn::start`] を実行する @test(sake::guests createerr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn start_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, MessageAnswer) -> Result<Reply, End>)]
+pub(super) fn start_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: MessageAnswer) -> Result<Reply, End> {
     let turn = turn::start(ctx.dll(), hwnd, done);
     perform(ctx, turn)
 }
@@ -80,8 +90,8 @@ pub(super) fn start_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) 
 /// - 拒む: [`perform`] の拒むもの
 /// - 後: [`turn::abandon`] を実行する @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 木から外した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn abandon(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, MessageAnswer) -> Result<Reply, End>)]
+pub(super) fn abandon(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: MessageAnswer) -> Result<Reply, End> {
     let turn = turn::abandon(ctx.dll_mut(), hwnd, done);
     perform(ctx, turn)
 }
@@ -116,6 +126,6 @@ fn perform(ctx: &mut Ctx<'_, '_, User>, turn: Turn) -> Result<Reply, End> {
             super::seq::run(ctx, thread, steps, Done::Destroy(then))
         }
         Next::Announce { notice, then } => super::clipboard::announce(ctx, notice, Announced::Disowned(then)),
-        Next::Finished(done) => Ok(Reply::Return(done)),
+        Next::Finished(done) => Ok(finished(done)),
     }
 }

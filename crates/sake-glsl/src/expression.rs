@@ -13,12 +13,12 @@ use crate::tree::{Expr, Node, Stage, Storage, Place};
 pub(crate) const DEPTH: u8 = 64;
 
 /// 名前の指す値。
-struct Named {
-    text: String,
-    kind: Kind,
-    writable: bool,
+pub(crate) struct Named {
+    pub(crate) text: String,
+    pub(crate) kind: Kind,
+    pub(crate) writable: bool,
     /// 配列なら要素の数。
-    length: Option<u16>,
+    pub(crate) length: Option<u16>,
 }
 
 /// 利用者の名前の、HLSL での書き方。
@@ -27,7 +27,7 @@ pub(crate) fn spelled(prefix: &str, name: &[u8]) -> String {
 }
 
 /// 一つの組の成分の字から、`xyzw` の書き方を作る。`limit` より後の成分は指せない。
-fn swizzle(text: &[u8], limit: u8) -> Option<String> {
+pub(crate) fn swizzle(text: &[u8], limit: u8) -> Option<String> {
     if text.is_empty() || text.len() > 4 || limit > 4 {
         return None;
     }
@@ -60,8 +60,7 @@ impl Parser {
             b"gl_Position" if vertex => return found("o.gl_Position", Kind::Vec4, true),
             // 他の段の出力は無い。
             b"gl_Position" => return Err(Refused::Invalid),
-            b"gl_FragColor" if vertex => return Err(Refused::Invalid),
-            b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
+            b"gl_FragColor" | b"gl_FragData" | b"gl_FragCoord" | b"gl_FrontFacing" => return self.drawn(name),
             b"gl_Vertex" if vertex => {
                 self.shader.positioned = true;
                 return found("i.gl_Vertex", Kind::Vec4, false);

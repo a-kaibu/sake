@@ -66,6 +66,7 @@ impl Carry<D3dcompiler> for Work {
 
     fn received(arrived: Arrived<'_>) -> Result<Got, End> {
         match arrived {
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Returned(value, blocks) => Ok(Got::Returned(Returned { value, blocks: blocks.to_vec() })),
             Arrived::Woken(_) => Err(state("関数の戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }

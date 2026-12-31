@@ -65,6 +65,24 @@ struct WideTask {
     expansion: Option<Va>,
     /// x64 と 32 ビットの呼び合いの段 (後の段ほど内側)。
     levels: Vec<gate::Level>,
+    /// x64 の手続きの返した、32 ビットの値を符号で広げたものでない答え (呼んだ側が受け取るまで)。
+    from_guest: Option<u64>,
+    /// x64 の呼び出し元へ返す、64 ビットの答え (32 ビットの関数が戻るまで)。
+    to_guest: Option<u64>,
+}
+
+impl crate::win::Windows {
+    /// x64 の手続きの返した、32 ビットに収まらない答えを受け取る。
+    pub(in crate::win) fn take_from_guest(&mut self, thread: ThreadId) -> Option<u64> {
+        self.task_wide(thread).ok().and_then(|task| task.from_guest.take())
+    }
+
+    /// x64 の呼び出し元へ返す 64 ビットの答え `value` を覚える (x64 の形のスレッドでなければ要らない)。
+    pub(in crate::win) fn answering_long(&mut self, thread: ThreadId, value: u64) {
+        if let Ok(task) = self.task_wide(thread) {
+            task.to_guest = Some(value);
+        }
+    }
 }
 
 impl Win64 {

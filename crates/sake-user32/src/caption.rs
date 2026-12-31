@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::control::calc::Bit;
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake::end::End;
@@ -222,7 +223,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
 /// # 契約
 /// - 後: 他のビットはそのままで WS_EX_ACCEPTFILES だけを `accept` にした様式 @kani(user_accept_files_style)
 pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
-    if accept { old | WS_EX_ACCEPTFILES } else { old & !WS_EX_ACCEPTFILES }
+    Bit { mask: WS_EX_ACCEPTFILES, on: accept }.applied(old)
 }
 
 /// DragAcceptFiles の user32 の側: 様式が変わらなくても WM_STYLECHANGING (GWL_EXSTYLE、前と後の拡張様式) を送り、

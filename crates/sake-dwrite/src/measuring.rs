@@ -63,6 +63,7 @@ impl Carry<Dwrite> for Want {
 
     fn received(arrived: Arrived<'_>) -> Result<Got, End> {
         match arrived {
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Returned(result, contents) => Ok(Got::Returned { result, contents: contents.to_vec() }),
             Arrived::Woken(_) => Err(state("行の中のオブジェクトの戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }

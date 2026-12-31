@@ -307,7 +307,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     match message.0 {
         WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0, copied),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
-        WM_CLOSE => begin_destroy(ctx, hwnd.0, 0),
+        WM_CLOSE => begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::short(0)),
         super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
         // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。
         WM_SYSKEYDOWN if wparam.0 == VK_MENU => {
@@ -554,7 +554,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         // 元の手続きが自分で棒を描く欄は、見えていても測った (guest/wizmemo.ja-golden の move)。
-        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { window.style & !super::api::WS_VISIBLE } else { window.style };
+        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { sake_user32_core::control::calc::Bit { mask: super::api::WS_VISIBLE, on: false }.applied(window.style) } else { window.style };
         super::child::insets(style, window.ex_style).map_err(|case| unsupported(api, case))?
     } else {
         super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?

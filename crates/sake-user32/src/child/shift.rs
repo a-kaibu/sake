@@ -4,6 +4,7 @@
 //! WM_NCCALCSIZE (wParam 1) と WM_WINDOWPOSCHANGED を送る。WM_NCCALCSIZE の三つの長方形と WINDOWPOS は親のクライアントの左上からの座標。
 //! WM_WINDOWPOSCHANGED の既定の処理が WM_MOVE と WM_SIZE を送る。最後のエラーはどれも変えない。
 
+use sake_user32_core::shapes::heightened;
 use sake::end::End;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -28,7 +29,7 @@ pub(crate) const WM_CHILDACTIVATE: u32 = 0x0022;
 pub(crate) fn heighten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, height: i32) -> Result<Vec<Step>, End> {
     let rect = ctx.dll().window(hwnd.0).ok_or(state("高さを変える子が無い"))?.window;
     let [_, _, width, _] = seq::position(rect);
-    let target = Rect { bottom: rect.top.wrapping_add(height), ..rect };
+    let target = heightened(rect, height);
     Ok(moving(ctx, hwnd, [0, 0, width, height], MOVE_FLAGS | SWP_NOMOVE, target))
 }
 

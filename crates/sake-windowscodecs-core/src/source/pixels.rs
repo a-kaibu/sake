@@ -18,6 +18,7 @@ use crate::grid::Grid;
 use crate::guestly::words_at;
 pub use crate::object::calls::State;
 
+mod converted;
 mod direct;
 mod guest;
 mod paste;
@@ -25,6 +26,7 @@ mod scaled;
 #[cfg(test)]
 mod tests;
 
+pub use converted::Run;
 pub use direct::Shown;
 pub use guest::{Copying, Sizing, row_len, turned_out};
 pub use paste::pasted;
@@ -134,6 +136,10 @@ pub enum Next {
     Line(Reading),
     /// 画素を作った。
     Finished,
+    /// 形式の変換器の読みの置き場を取った。
+    Converting(Run),
+    /// 形式の変換器の源の行を読んだ。
+    Converted(Run),
 }
 
 /// 引数を物の順に確かめ、画素を頼む。
@@ -192,6 +198,8 @@ impl Operation for CopyPixels {
             (Next::Passed, Supplied::Returned(returned)) => Ok(Step::Done(Answer::new(returned.value))),
             (Next::Sized(sizing), Supplied::Returned(returned)) => stepped(guest::sized(&mut state, sizing, &returned)),
             (Next::Allocated(copying), Supplied::Block(block)) => stepped(guest::allocated(&mut state, copying, block)),
+            (Next::Converting(run), Supplied::Block(block)) => stepped(converted::allocated(&mut state, run, block)),
+            (Next::Converted(run), Supplied::Returned(returned)) => stepped(converted::read_back(&mut state, run, &returned)),
             (Next::Read(copying), Supplied::Returned(returned)) => stepped(guest::read_back(copying, &returned)),
             (Next::Turned(copying), Supplied::Done) => stepped(guest::turned_next(&mut state, copying)),
             (Next::Freed(value), Supplied::Done) | (Next::Finished, Supplied::Finished(value)) => Ok(Step::Done(Answer::new(value))),
