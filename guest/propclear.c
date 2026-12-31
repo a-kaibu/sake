@@ -8,29 +8,21 @@
 IMPORT DWORD WINAPI PropVariantClear(void *value);
 IMPORT void *WINAPI CoTaskMemAlloc(DWORD bytes);
 
-#ifdef _WIN64
-#define WORDS 6
-#define HIGH 4
-#else
-#define WORDS 4
-#define HIGH 3
-#endif
+/* 予約の 8 バイトの後に、番地の幅の値が二つ。 */
+#define WORDS (2 + 2 * (int)(sizeof(SIZE_T) / 4))
 
 static DWORD block[8];
 
 /* 型 type・予約の語・値の二語を置いて消し、後の全ての語を書く。 */
-static void clear(const char *name, DWORD type, DWORD low, DWORD high) {
+static void clear(const char *name, DWORD type, SIZE_T low, SIZE_T high) {
     DWORD answer, error, i;
     block[0] = type | 0xAAAA0000u;
     block[1] = 0xBBBBBBBBu;
-    for (i = 2; i < 8; i++) {
+    for (i = WORDS; i < 8; i++) {
         block[i] = 0xDDDDDDDDu;
     }
-    for (i = 2; i < WORDS; i++) {
-        block[i] = 0;
-    }
-    block[2] = low;
-    block[HIGH] = high;
+    *(SIZE_T *)&block[2] = low;
+    *(SIZE_T *)&block[2 + sizeof(SIZE_T) / 4] = high;
     SetLastError(1234u);
     answer = PropVariantClear(block);
     error = GetLastError();
@@ -41,18 +33,18 @@ static void clear(const char *name, DWORD type, DWORD low, DWORD high) {
     put_hex(error);
     for (i = 0; i < WORDS + 1; i++) {
         put(i == 0 ? " words=" : ".");
-        put_hex(block[i] == low && low > 0x10000u ? 0x11111111u : block[i]);
+        put_hex(block[i] == (DWORD)low && low > 0x10000u ? 0x11111111u : block[i]);
     }
     put("\r\n");
 }
 
-static DWORD text(DWORD bytes) {
+static SIZE_T text(DWORD bytes) {
     unsigned char *made = CoTaskMemAlloc(bytes);
     DWORD i;
     for (i = 0; i < bytes; i++) {
         made[i] = 0;
     }
-    return (DWORD)(SIZE_T)made;
+    return (SIZE_T)made;
 }
 
 void entry(void) {
