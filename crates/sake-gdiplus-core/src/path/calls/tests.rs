@@ -228,3 +228,28 @@ proptest! {
         prop_assert_eq!(world.paths.len(), 1);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    #[test]
+    fn building_calls_change_the_path_as_the_rules_do(at in prop::collection::vec(any::<i16>(), 8), fresh: bool) {
+        let value: Vec<Real> = at.iter().map(|&word| Real::from_int(i32::from(word))).collect();
+        let [x1, y1, x2, y2, x3, y3, x4, y4] = <[Real; 8]>::try_from(value).unwrap();
+        let points = [[x1, y1], [x2, y2], [x3, y3], [x4, y4]].map(|[x, y]| Point { x, y });
+        let mut world = World::new();
+        let path = world.new_path(0);
+        let mut expected = Path::new(0);
+        if fresh {
+            prop_assert_eq!(start_path_figure(world.state(true), (path,)), Ok(status(Status::Ok)));
+            expected.start_figure();
+        }
+        prop_assert_eq!(add_path_line(world.state(true), (path, x1, y1, x2, y2)), Ok(status(expected.add_lines(&points[..2]))));
+        prop_assert_eq!(close_path_figure(world.state(true), (path,)), Ok(status(Status::Ok)));
+        expected.close_figure();
+        prop_assert_eq!(add_path_bezier(world.state(true), (path, x1, y1, x2, y2, x3, y3, x4, y4)), Ok(status(expected.add_beziers(&points))));
+        prop_assert_eq!(close_path_figures(world.state(true), (path,)), Ok(status(Status::Ok)));
+        expected.close_figures();
+        prop_assert_eq!(world.path(path), expected);
+    }
+}
