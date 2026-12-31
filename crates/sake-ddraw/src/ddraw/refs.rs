@@ -4,14 +4,13 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 mod face;
-pub(super) use face::{new_object, core_of, counted, draw_version, surface_face, texture_face, gamma_face};
+pub(super) use face::{new_object, core_of, counted, draw_version};
 
 use sake_ddraw_core::release::Free;
 use sake::win::args::ComObject;
 use super::VertexBufferVersion;
-use super::faces::{DrawVersion, SurfaceVersion, TextureVersion};
+use super::faces::DrawVersion;
 use super::{Kind, Object, Owner};
-use super::api::{surface_mut, write_out};
 use sake::end::End;
 use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
@@ -56,26 +55,6 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<u32, End>)]
 pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
     ctx.dll_mut().table.retain(ComObject(this), count).map_err(|halt| ended(api, halt))
-}
-
-/// 既にあるオブジェクト `object` をゲストへ渡す: 参照を一つ増やしてから番地を `out` へ書く (受け取った側が Release する COM の決まり)。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか書けない出力先なら `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照が一つ増え、`out` に番地がある @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後の書き込みで止まる
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<(), End>)]
-pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, object: u32) -> Result<(), End> {
-    retain(ctx, api, object)?;
-    write_out(ctx, api, out, &object.to_le_bytes())
-}
-
-/// 確かめた参照の数を書く (確かめた後なので失敗しない)。
-#[flux_rs::sig(fn(&mut Ddraw, u32, u32))]
-fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
-    if let Some(object) = ddraw.objects.get_mut(&this) {
-        object.refs = refs;
-    }
 }
 
 /// 参照を一つ減らす。残りの数を返す。
