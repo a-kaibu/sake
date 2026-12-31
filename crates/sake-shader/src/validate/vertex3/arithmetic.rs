@@ -1,8 +1,9 @@
 //! vs_3_0 の計算の命令。
 
 use super::*;
-use super::operand::{Operand, sources};
+use super::operand::{Operand, ports, sources};
 use super::super::registers::{Target, plural};
+use super::predicate::{Head, head_words, predicate_write};
 
 /// 書く先を a0 にする mova。
 const MOVA: u32 = 0x2E;
@@ -55,7 +56,7 @@ struct Shape {
 const fn shape(opcode: u32) -> Option<Shape> {
     let (sources, reading) = match opcode {
         MOV | 0x13 | 0x23 | MOVA => (1, Reading::Same),
-        0x02 | 0x05 | 0x0A..=0x0D => (2, Reading::Same),
+        0x02 | 0x05 | 0x0A..=0x0D | SETP => (2, Reading::Same),
         0x04 | 0x12 => (3, Reading::Same),
         RCP | RSQ | EXP | 0x0F | 0x4E | 0x4F | SINCOS => (1, Reading::Scalar),
         POW => (2, Reading::Scalar),
@@ -75,28 +76,42 @@ impl Vertex3 {
     /// - 後: 決まりごとの誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Vec<Vec<Fault>>>)]
-    pub(super) fn arithmetic(&mut self, opcode: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
+    pub(super) fn arithmetic(&mut self, head: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
+        let opcode = head & 0xFFFF;
         let shape = shape(opcode)?;
         let (&word, rest) = operands.split_first()?;
-        let target = Target::from_word(word).filter(|_| word & 0x0040_0000 == 0)?;
+        let Head { target, predicate, indexed, token, rest } = head_words(head, word, rest)?;
         let found = sources(rest, shape.sources)?;
         let file = target.register.file;
         if (opcode == SINCOS && target.mask > 3) || (target.saturate && !matches!(file, File::Temp | File::Texcoord)) || (opcode == MOVA && file != File::Address) {
             return None;
         }
-        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(word)];
+        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(token)];
+        rules.extend(predicate);
+        let counted = indexed || found.iter().any(|source| source.counted);
+        if counted && !self.blocks.counting()? {
+            // loop の外の aL は、定数の元だけを測っている (loop_outside3)。
+            if indexed || found.iter().any(|source| source.counted && source.register.file != File::Constant) {
+                return None;
+            }
+            rules.push(vec![Fault::new(0x2C3, "aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. ".to_owned())]);
+        }
         for (at, source) in found.iter().enumerate() {
             let sampled = opcode == TEXLDL && at == 1;
             let places = if shape.reading == Reading::Same { target.mask } else { 15 };
             rules.push(if sampled { self.sampled(source)? } else { self.reads(opcode, source, places)? });
         }
         rules.push(scalars(opcode, shape.reading, &found)?);
-        rules.push(self.write(opcode, target, &found)?);
+        rules.push(match opcode {
+            SETP => predicate_write(word),
+            _ if indexed => (target.register.file == File::Texcoord && opcode == MOV).then(Vec::new)?,
+            _ => self.write(opcode, target, &found)?,
+        });
         (!self.doubtful || rules.iter().all(Vec::is_empty)).then_some(rules)
     }
 
     /// 元を読む決まり。
-    fn reads(&mut self, opcode: u32, source: &Operand, places: u32) -> Option<Vec<Fault>> {
+    pub(super) fn reads(&mut self, opcode: u32, source: &Operand, places: u32) -> Option<Vec<Fault>> {
         let index = source.register.index;
         match source.register.file {
             File::Temp if index < 32 => Some(Vec::new()),
@@ -165,40 +180,6 @@ impl Vertex3 {
             }
             File::Address | File::Raster | File::Color | File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => None,
         }
-    }
-}
-
-/// 一つの命令が読む定数と入力の数の決まり。
-///
-/// # 契約
-/// - 拒む: 定数と入力の両方が二つ以上なら `None`
-/// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
-    let distinct = |file: File| {
-        let mut seen: Vec<(u32, bool)> = Vec::new();
-        for source in sources {
-            let named = (source.register.index, source.relative);
-            if source.register.file == file && !seen.contains(&named) {
-                seen.push(named);
-            }
-        }
-        seen
-    };
-    let (constants, inputs) = (distinct(File::Constant), distinct(File::Input));
-    let mixed = constants.len() > 1 && constants.iter().any(|&(_, relative)| relative);
-    let (constants, inputs) = (constants.len(), inputs.len());
-    match (constants > 1, inputs > 1) {
-        (false, false) => Some(Vec::new()),
-        (true, false) => {
-            let count = Fault::new(0x2F0, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. "));
-            if mixed {
-                let together = Fault::new(0x2ED, "Absolute and relative addressing of constant registers cannot be combined in one instruction.".to_owned());
-                return Some(vec![together, count]);
-            }
-            Some(vec![count])
-        }
-        (false, true) => Some(vec![Fault::new(0x2EF, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
-        (true, true) => None,
     }
 }
 

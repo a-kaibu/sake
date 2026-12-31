@@ -6390,6 +6390,11 @@ about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8cubetie"
+about = "立方体の面の境目に補間した向きが乗る画素を測る Direct3D 8 のゲスト (`guest/d3d8cubetie.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6782,6 +6787,11 @@ golden = true
 [[guest]]
 name = "d3d9sm3"
 about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm3flow"
+about = "3.0 の頂点シェーダーの分岐と繰り返しと述語を、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3flow.c`)。"
 golden = true
 
 [[guest]]
@@ -10545,6 +10555,12 @@ exit = 42
 [[guest]]
 name = "d2dtransfer"
 about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtile"
+about = "Direct2D の Tile と Border のエフェクトを DrawImage するゲスト (`guest/d2dtile.c`)。"
 golden = true
 exit = 42
 
@@ -17976,6 +17992,21 @@ about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前の x64 のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "gdippenset"

@@ -199,3 +199,11 @@ fn x86_64_memory_calls_match_linux() {
         prop_assert_eq!(seen, wanted);
     });
 }
+
+#[test]
+fn x86_64_handlers_run_like_linux() {
+    let caught = place(guests::CAUGHT).unwrap();
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted"] {
+        caught.compare64(&[scene], &[]).unwrap();
+    }
+}
