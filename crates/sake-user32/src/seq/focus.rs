@@ -13,8 +13,19 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::{Hwnd, Role, User};
+use sake_user32_core::dialog::state::{Dialogs, Mode};
 
 use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, run};
+
+impl User {
+    /// ウィンドウ `hwnd` かその親のどれかが、輪の終わったプロパティシートか。
+    ///
+    /// # 契約
+    /// - 後: 親を辿った中に、値を覚えた [`Mode::Sheet`] のダイアログがあれば真 @test(sake::guests sheetowned::the_default_host_matches_windows)
+    pub(crate) fn in_ended_sheet(&self, hwnd: Hwnd) -> bool {
+        std::iter::successors(Some(hwnd), |&window| self.parent_of(window)).any(|window| self.modal(window).is_some_and(|one| one.mode == Mode::Sheet && one.ended.is_some()))
+    }
+}
 
 /// フォーカスの移りの知らせ `notices` を段にする。
 ///
@@ -27,6 +38,7 @@ fn steps(user: &User, notices: impl IntoIterator<Item = Notice>) -> Vec<Step> {
         match notice {
             Notice::Succeed => steps.push(Step::Succeed),
             Notice::InvalidHandle => steps.push(Step::Error(WinError::INVALID_HANDLE)),
+            Notice::InvalidParameter => steps.push(Step::Error(WinError::INVALID_PARAMETER)),
             Notice::Kill { from, next } => steps.push(send(from, WM_KILLFOCUS, next, 0)),
             Notice::Context { at, gained } => steps.push(send(at, WM_IME_SETCONTEXT, u32::from(gained), ISC_SHOWUIALL)),
             Notice::KeepStatus(hwnd) => steps.push(Step::Effect(Effect::StatusOpen(hwnd))),
@@ -57,6 +69,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         behind: user.desktop.activation.behind(),
         to_detached: user.ime_detached(hwnd),
         from_detached: slot.hwnd().is_some_and(|current| user.ime_detached(current)),
+        from_ended_sheet: slot.hwnd().is_some_and(|current| user.in_ended_sheet(current)),
         shown: user.window(hwnd.0).is_some_and(crate::Window::visible),
         partner: user.desktop.partner_word(),
     };
