@@ -9,13 +9,16 @@
 //! - コールバックは BFFM_INITIALIZED の後に根の BFFM_SELCHANGED を受ける。従来型は BFFM_SETEXPANDED と、木に無い
 //!   項目への BFFM_SETSELECTION を無視し、答えはどれも 0。
 
+mod dialog;
 mod flags;
 mod layout;
 mod listing;
 mod request;
+mod template;
 #[cfg(test)]
 mod tests;
 
+pub use self::dialog::{Boxes, Browse, BrowseCase, BrowseProc, Export, Next, Open, Request as Ask, Returns, Target, Told};
 pub use self::flags::{Classic, Refused, classic};
 pub use self::layout::{Controls, Rect, controls};
 pub use self::listing::{Child, Entry, LeftOut, children};

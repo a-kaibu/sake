@@ -12,6 +12,7 @@ description = "Linux Personality の、ゲストにも kome にも触れない�
 sake-num.workspace = true
 sake-net-core.workspace = true
 sake-ordered.workspace = true
+sake-tty-core.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]

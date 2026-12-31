@@ -6,6 +6,7 @@
 //! - 見える子のあるウィンドウへ足すと子の重なる所にも足し、減らすと子からも減らす。子へ足しても親には足さない。
 //! - 親から足した子は、bErase が無くても、最初の `WM_PAINT` の処理で枠 (`WM_NCPAINT`) と背景 (`WM_ERASEBKGND`) を描く。
 
+pub mod regions;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -167,11 +168,7 @@ fn refused(case: User32Case) -> Halt {
 impl View<'_> {
     /// 呼んだスレッドのウィンドウ `hwnd` か確かめる。
     fn own(&self, hwnd: Hwnd) -> Result<(), Halt> {
-        let window = self.windows.get(&hwnd).ok_or(refused(User32Case::MissingWindow))?;
-        if window.thread != self.thread {
-            return Err(refused(User32Case::OtherThreadsWindow));
-        }
-        Ok(())
+        self.windows.owned_by_thread(hwnd, self.thread).map_err(refused)
     }
 
     /// NULL でない矩形の番地の矩形。

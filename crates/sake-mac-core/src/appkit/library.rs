@@ -16,6 +16,7 @@ mod constants;
 mod containers;
 mod decor;
 mod events;
+mod panels;
 mod fields;
 mod method;
 mod menus;
@@ -32,6 +33,7 @@ pub use class::Class;
 pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use events::{DateMethod, EventMethod};
+pub use panels::PanelMethod;
 pub use menus::MenuMethod;
 use constants::Placed;
 pub use notifications::{CenterMethod, NoteMethod};
@@ -100,6 +102,8 @@ pub struct AppKit {
     pub selectors: [(Notice, &'static [u8], u64); 5],
     /// `windowShouldClose:` のセレクタの番地。
     pub should_close: u64,
+    /// `changeColor:` のセレクタの番地。
+    pub change_color: u64,
 }
 
 impl AppKit {
@@ -155,7 +159,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
     let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning)))]);
-    let window = window::table(&mut assembly);
+    let panels = panels::tables(&mut assembly);
+    let window: Methods = window::table(&mut assembly).into_iter().chain(panels.window.iter().cloned()).collect();
     let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
         (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
@@ -232,6 +237,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Notification => (&note, &[]),
             Class::Event => (&events.event, &[]),
             Class::Date => (const { &Vec::new() }, &[&events.date_class]),
+            Class::ColorPanel => (&panels.panel, &[&panels.panel_class]),
             Class::NotificationCenter => (&center, &[&center_class]),
             Class::Responder => (const { &Vec::new() }, &[]),
         };
@@ -268,6 +274,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         modes: filled.modes,
         selectors: filled.selectors,
         should_close: filled.should_close,
+        change_color: filled.change_color,
     }
 }
 

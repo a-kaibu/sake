@@ -104,8 +104,14 @@ pub(in crate::shell32) fn facts(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static st
     let Ok(Found { path, kind, .. }) = walk(ctx, parts)? else {
         return Err(unsupported(api, Shell32Case::ItemGone));
     };
+    facts_of(ctx, &path, kind)
+}
+
+/// `path` の種類 `kind` の項目の事実。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &HostPath, Kind) -> Result<Facts, End>)]
+pub(in crate::shell32) fn facts_of(ctx: &mut Ctx<'_, '_, Shell32>, path: &HostPath, kind: Kind) -> Result<Facts, End> {
     let folder = kind == Kind::Directory;
-    let subfolders = folder && children(&mut ctx.base(), &path)?.iter().any(|(_, kind)| *kind == Kind::Directory);
-    let bits = attribute_bits(&mut ctx.base(), &path, kind);
+    let subfolders = folder && children(&mut ctx.base(), path)?.iter().any(|(_, kind)| *kind == Kind::Directory);
+    let bits = attribute_bits(&mut ctx.base(), path, kind);
     Ok(Facts { folder, subfolders, readonly: bits & READONLY != 0, hidden: bits & HIDDEN != 0, system: bits & SYSTEM != 0 })
 }

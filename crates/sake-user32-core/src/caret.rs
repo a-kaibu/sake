@@ -3,6 +3,7 @@
 //! 挿入点はメッセージの列 (スレッド) に一つで、作り直すと前のものに替わる。位置はスレッドが覚え、壊しても作り直しても変わらない (Windows 実機
 //! guest/caret.golden の destroy.hidden と create の後の位置)。見せる `ShowCaret` は無いので、画面には何も描かない。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

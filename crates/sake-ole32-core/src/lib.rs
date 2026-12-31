@@ -16,6 +16,7 @@ pub mod dragdrop;
 pub mod errinfo;
 pub mod flow;
 pub mod guid;
+pub mod hstream;
 pub mod malloc;
 mod out;
 pub mod marshal;

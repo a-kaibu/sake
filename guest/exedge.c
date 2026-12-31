@@ -103,13 +103,14 @@ static void set_ex(const char *name, DWORD value) {
     report("  old", got, error);
 }
 
-static void reframe(void) {
+static void reframe(UINT flags) {
     DWORD got;
     DWORD error;
-    put("reframe\r\n");
+    put_value("reframe", flags);
+    put("\r\n");
     logging = 1;
     SetLastError(MARK);
-    got = (DWORD)SetWindowPos(watched, NULL, 0, 0, 0, 0, 0x37u);
+    got = (DWORD)SetWindowPos(watched, NULL, 0, 0, 0, 0, flags);
     error = GetLastError();
     logging = 0;
     report("  moved", got, error);
@@ -123,10 +124,17 @@ static void child(HINSTANCE module, HWND parent, const char *name, DWORD style, 
         ShowWindow(watched, 5);
     }
     set_ex("client edge", 0x200u);
-    reframe();
+    reframe(0x37u);
     set_ex("same", 0x200u);
     set_ex("none", 0);
-    reframe();
+    reframe(0x37u);
+    reframe(0x37u);
+    reframe(0x27u);
+    set_ex("client edge", 0x200u);
+    reframe(0x27u);
+    reframe(0x27u);
+    set_ex("none", 0);
+    reframe(0x27u);
 }
 
 void entry(void) {

@@ -6,7 +6,7 @@ use sake_winapi::args::{ComObject, Handle, Number, SingleBits};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Target, done, invalid, kind, pointed, read, stored, target, write};
+use super::{Target, done, invalid, kind, pointed, read, stored, storing, target, write};
 use crate::effect::operation::{Begun, EffectCase, Function, Screen, refused};
 use crate::effect::values::{Kind, convert, packed, unpacked};
 
@@ -51,7 +51,7 @@ fn set_single(screen: &mut Screen<'_>, this: ComObject, handle: u32, word: u32, 
     if !found.shape.single() {
         return Ok(invalid());
     }
-    if let Some(slot) = stored(screen.effect(this)?, &found)?.first_mut() {
+    if let Some(slot) = storing(screen.effect(this)?, &found)?.first_mut() {
         *slot = convert(word, from, to);
     }
     Ok(done())
@@ -91,7 +91,7 @@ impl Function for SetInt {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), Number(value)): Self::Args) -> Result<Begun, Halt> {
         let found = target(screen, this, handle)?;
         let Some(color) = found.filter(|found| found.shape.color()) else { return set_single(screen, this, handle, value, Kind::Int) };
-        for (slot, part) in stored(screen.effect(this)?, &color)?.iter_mut().zip(unpacked(value)) {
+        for (slot, part) in storing(screen.effect(this)?, &color)?.iter_mut().zip(unpacked(value)) {
             *slot = part;
         }
         Ok(done())
@@ -150,7 +150,7 @@ impl Function for SetVector {
         for (index, part) in (0..used).zip(&mut given) {
             *part = read(screen, data, index)?;
         }
-        let values = stored(screen.effect(this)?, &found)?;
+        let values = storing(screen.effect(this)?, &found)?;
         if color {
             if let Some(slot) = values.first_mut() {
                 *slot = packed(given);

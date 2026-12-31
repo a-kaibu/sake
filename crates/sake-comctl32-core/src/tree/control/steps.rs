@@ -176,6 +176,12 @@ pub enum Next {
     Refit(Hwnd, u32),
     /// 書体を作ったら、親に知らせの形を問う。
     Fonted(Hwnd),
+    /// 替えた書体の高さを引いた。
+    Sized(Hwnd),
+    /// 既定の書体を作り直した。
+    Remade(Hwnd),
+    /// 前の既定の書体を消した。
+    Replaced(Hwnd),
     /// 知らせの形が届いたら、WM_CREATE を終える。
     Formatted,
     /// 名前の幅が届いたら、項目を足す。

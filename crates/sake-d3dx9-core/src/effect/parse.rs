@@ -18,8 +18,13 @@ const PIXEL_SHADER: u32 = 15;
 const VERTEX_SHADER: u32 = 16;
 
 mod resources;
+mod states;
+#[cfg(test)]
+mod tests;
 
-use resources::{resources, techniques};
+use states::Holder;
+
+use resources::{Parameters, resources, techniques};
 
 /// 読めない訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,9 +204,13 @@ impl<'a> Parser<'a> {
             self.values.push(reader.word()?);
         }
         let mut pending = vec![(parameter, start)];
+        let mut samplers = Vec::new();
         while let Some((next, at)) = pending.pop() {
             let found = self.parameters.get_mut(sake_num::host_len(next)).ok_or(Refusal::Broken)?;
             found.at = at;
+            if found.class == CLASS_OBJECT && SAMPLERS.contains(&found.kind) && found.children.is_empty() {
+                samplers.push(next);
+            }
             let children = found.children.clone();
             let mut at = at;
             for child in children {
@@ -210,7 +219,7 @@ impl<'a> Parser<'a> {
                 at = at.checked_add(bytes / 4).ok_or(Refusal::Broken)?;
             }
         }
-        Ok(())
+        self.samplers(samplers, &mut reader)
     }
 
     fn annotations(&mut self, reader: &mut Reader<'_>, count: u32) -> Result<Vec<u32>, Refusal> {
@@ -223,20 +232,6 @@ impl<'a> Parser<'a> {
             found.push(index);
         }
         Ok(found)
-    }
-
-    /// 状態一つ。シェーダーの状態なら、(頂点か画素か, オブジェクトの番号)。
-    fn state(&mut self, reader: &mut Reader<'_>) -> Result<Option<(u32, u32)>, Refusal> {
-        let _operation = reader.word()?;
-        let _index = reader.word()?;
-        let (definition, value) = (reader.word()?, reader.word()?);
-        let parameter = self.definition(definition, 0)?;
-        let found = self.parameters.get(sake_num::host_len(parameter)).ok_or(Refusal::Broken)?;
-        if found.class != CLASS_OBJECT || !(found.kind == PIXEL_SHADER || found.kind == VERTEX_SHADER) {
-            return Ok(None);
-        }
-        let kind = found.kind;
-        Ok(Some((kind, self.at(value).word()?)))
     }
 }
 
@@ -272,7 +267,7 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
     let mut found = techniques(&mut parser, &mut reader, technique_count)?;
     let strings = reader.word()?;
     let count = reader.word()?;
-    let (shaders, objects) = resources(&mut reader, strings, count, &mut found)?;
+    let (shaders, objects) = resources(&mut reader, strings, count, &mut found, Parameters { all: &mut parser.parameters, top: &top })?;
     let mut texts = Vec::new();
     for (index, parameter) in (0..).zip(&parser.parameters) {
         if parameter.class != CLASS_OBJECT || parameter.kind != STRING || parameter.elements != 0 {

@@ -48,10 +48,16 @@ const MOST_ITEMS: usize = 16;
 /// - 後: 出力先の番地のブロックが `bytes` を持つ @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests folderw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], WordOut) -> Result<(), End>)]
 pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: WordOut) -> Result<(), End> {
+    let block = heap_copy(ctx, api, bytes)?;
+    abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(block)).or_unsupported(api, Shell32Case::UnwritableOut)
+}
+
+/// ヒープの新しいブロックに `bytes` を書いて、その番地を返す。
+pub(super) fn heap_copy(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Shell32Case::HeapExhausted))?;
     let block = ctx.heap_alloc(len)?.ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
-    abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(block)).or_unsupported(api, Shell32Case::UnwritableOut)
+    Ok(block)
 }
 
 /// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。

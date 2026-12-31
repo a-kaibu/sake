@@ -10,9 +10,9 @@ use std::process::ExitCode;
 use sake_files::Files;
 use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
+use sake_mac::Remembering;
 use sake_mac::end::End;
 use sake_mac::home;
-use sake::run::Reference;
 use sake_mac::run::{self, Options, Program, Progress};
 use sake_mac::stack::Contents;
 
@@ -95,7 +95,7 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     // 外への接続は、このプロセスのソケットで運ぶ。
     files.wire().open(source_address());
     let mut network = Network::new(operating_system, Alias::default());
-    let outcome = run::run_between(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &mut files, Program { exe: &exe, contents }, options, |input, files, progress| {
+    let outcome = run::run_between(&mut host, &mut StandardInput::new(io::stdin()), &mut Remembering::default(), &mut files, Program { exe: &exe, contents }, options, |input, files, progress| {
         let guest = match progress {
             Progress::Ran => Guest::Ran,
             Progress::Waiting => Guest::Waiting,

@@ -46,6 +46,25 @@ impl Pseudo {
         changed
     }
 
+    /// `end` の排他の印 (`TIOCEXCL`・`TIOCNXCL`)。従属側の印があれば、特権の無い者は開けない。
+    pub const fn set_exclusive(&mut self, end: End, exclusive: bool) {
+        let [master, slave] = &mut self.exclusive;
+        match end {
+            End::Master => *master = exclusive,
+            End::Slave => *slave = exclusive,
+        }
+    }
+
+    /// `end` の排他の印 (`TIOCGEXCL`)。
+    #[must_use]
+    pub const fn exclusive(&self, end: End) -> bool {
+        let [master, slave] = self.exclusive;
+        match end {
+            End::Master => master,
+            End::Slave => slave,
+        }
+    }
+
     /// 従属側を開く錠 (`TIOCSPTLCK`)。
     pub const fn set_locked(&mut self, locked: bool) {
         self.locked = locked;
