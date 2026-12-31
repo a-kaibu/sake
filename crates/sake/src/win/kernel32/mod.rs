@@ -60,6 +60,7 @@ pub mod ports;
 pub use sake_winfiles::path;
 pub mod resupdate;
 pub mod process;
+pub mod process_info;
 pub use sake_kernel32_core::thread::settings;
 pub mod stat;
 pub(in crate::win) mod slots;
