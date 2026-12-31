@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
-use super::{Launching, information, launching};
+use super::{Launching, executable, information, launching};
 use crate::plist::Value;
 
 proptest! {
@@ -27,5 +27,16 @@ proptest! {
         }
         prop_assert_eq!(launching(&Value::Dictionary(held)), Some(Launching { principal, nib, storyboard }));
         prop_assert_eq!(launching(&Value::Integer(other)), None);
+    }
+
+    #[test]
+    fn the_executable_is_one_name(name in "[A-Za-z./]{0,4}") {
+        let mut held = BTreeMap::new();
+        held.insert("CFBundleExecutable".to_owned(), Value::String(name.clone()));
+        let one = !name.is_empty() && name != "." && name != ".." && !name.contains('/');
+        let list = Value::Dictionary(held);
+        prop_assert_eq!(executable(&list), one.then_some(name.as_str()));
+        let text = Value::String(name.clone());
+        prop_assert_eq!(executable(&text), None);
     }
 }

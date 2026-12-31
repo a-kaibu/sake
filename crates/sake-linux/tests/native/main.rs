@@ -21,6 +21,7 @@ mod program;
 mod on_sake;
 mod memory;
 mod programs;
+mod ptrace;
 mod segments;
 mod signals;
 mod x86_64;
@@ -195,15 +196,21 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     for (arguments, input) in scenes {
-        let identity = Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 };
-        let start = Start { path: &process.path, exe: &process.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] };
-        let wanted = on(I386::new(&mut Reference), &start, reading().unwrap(), STEPS).unwrap();
-        for slice in SLICES {
-            let mut reference = Reference;
-            let seen = sliced(I386::new(&mut reference), &start, reading().unwrap(), STEPS, slice).unwrap();
-            assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
-        }
+        agrees_across_turns(&process, arguments, input).unwrap();
     }
+}
+
+/// `guest` を引数 `arguments` で、どこで順番が替わっても、替えずに動かしたのと同じ結果になる。
+fn agrees_across_turns(guest: &Placed, arguments: &[&str], input: &[u8]) -> Tried<()> {
+    let identity = Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 };
+    let start = Start { path: &guest.path, exe: &guest.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] };
+    let wanted = on(I386::new(&mut Reference), &start, reading()?, STEPS)?;
+    for slice in SLICES {
+        let mut reference = Reference;
+        let seen = sliced(I386::new(&mut reference), &start, reading()?, STEPS, slice)?;
+        assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
+    }
+    Ok(())
 }
 
 #[test]

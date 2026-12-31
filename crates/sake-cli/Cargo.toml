@@ -29,6 +29,7 @@ sake-guestmem.workspace = true
 sake-host-native.workspace = true
 sake-linux.workspace = true
 sake-mac.workspace = true
+sake-mac-core.workspace = true
 sake-net-core.workspace = true
 sake-prof.workspace = true
 
@@ -39,6 +40,7 @@ path = "src/main.rs"
 [dev-dependencies]
 sake-harness.workspace = true
 sake-guestbuild.workspace = true
+sake-nib.workspace = true
 sake-testkit.workspace = true
 sake-host-fake.workspace = true
 sake-dst.workspace = true

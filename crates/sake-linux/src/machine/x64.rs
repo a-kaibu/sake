@@ -18,7 +18,7 @@ use sake_x64::{Cpu, Reg};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Unsupported, state};
-use crate::machine::{page_error, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
@@ -203,4 +203,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     }
 
     fn returned(_: &mut State) {}
+
+    fn debuggee(_: &mut State) -> Option<&mut dyn Debuggee> {
+        None
+    }
 }
