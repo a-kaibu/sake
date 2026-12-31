@@ -287,6 +287,8 @@ enum { SYS_newselect = 142, SYS_pselect6 = 308, SYS_pselect6_time64 = 413, SYS_d
 // 6 引数の呼び出し (下の futex の節と同じもの)。
 sword six(word number, word first, word second, word third, word fourth, word fifth, word sixth);
 
+static void reap(sword pid);
+
 struct fds { u32 words[8]; };
 struct wide_time { long long seconds, nanos; };
 struct mask_pair { word mask, size; };
@@ -330,7 +332,20 @@ static void probe(const char *name, int count, int read, int write, int except) 
     }
 }
 
+static void selected_fresh(void);
+
+// 表の大きさは親から引き継ぐので、3 から上を閉じてから分かれた子 (表は 64) で調べる。
 static void selected(void) {
+    call3(SYS_close_range, 3, (word)-1, 0);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        selected_fresh();
+        leave(0);
+    }
+    reap(pid);
+}
+
+static void selected_fresh(void) {
     if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(130);
     int in = ends[0], out = ends[1];
     probe("empty", 16, in, -1, -1);
