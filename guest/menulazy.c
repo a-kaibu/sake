@@ -23,7 +23,7 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define OVERLAPPED 0x00CF0000u
 #define MF_HELP 0x4000u
 #define MF_BYPOSITION 0x0400u
-#define SW_SHOWNORMAL 1
+#define SW_SHOWDEFAULT 10
 #define WM_NCPAINT 0x0085u
 #define WM_NCACTIVATE 0x0086u
 #define CLASS_NAME "SakeMenuLazy"
@@ -122,7 +122,7 @@ static void filled_later(HINSTANCE instance) {
     AppendMenuA(created, MF_HELP, 102, "+");
     AppendMenuA(created, MF_HELP, 103, "X");
     state("appended", hwnd);
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    ShowWindow(hwnd, SW_SHOWDEFAULT);
     state("shown", hwnd);
     UpdateWindow(hwnd);
     state("updated", hwnd);
@@ -139,7 +139,7 @@ static void changed_later(HINSTANCE instance) {
     put("shown first\r\n");
     AppendMenuA(menu, 0, 100, "&File");
     hwnd = window_with(instance, menu);
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    ShowWindow(hwnd, SW_SHOWDEFAULT);
     UpdateWindow(hwnd);
     logging = 1;
     state("before", hwnd);
@@ -166,13 +166,13 @@ static void drawn_unasked(HINSTANCE instance) {
     logging = 1;
     AppendMenuA(created, 0, 100, "&File");
     AppendMenuA(created, MF_HELP, 101, "X");
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    ShowWindow(hwnd, SW_SHOWDEFAULT);
     state("shown", hwnd);
     logging = 0;
     DestroyWindow(hwnd);
     put("unasked shown\r\n");
     hwnd = window_with(instance, CreateMenu());
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    ShowWindow(hwnd, SW_SHOWDEFAULT);
     UpdateWindow(hwnd);
     logging = 1;
     AppendMenuA(created, 0, 100, "&File");
