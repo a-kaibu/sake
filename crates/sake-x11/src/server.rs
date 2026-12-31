@@ -23,6 +23,7 @@ mod resource;
 mod scene;
 mod selection;
 mod send;
+mod serve;
 mod setup;
 mod window;
 
@@ -34,7 +35,7 @@ use self::id::WindowId;
 use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
-use crate::wire::{Fields, Order, Writer, pad};
+use crate::wire::{Order, Writer, pad};
 
 /// 一番上のウィンドウの番号。
 const ROOT: WindowId = WindowId(0x0000_0100);
@@ -197,64 +198,6 @@ impl Server {
         connection.pending.extend_from_slice(bytes);
         let done = self.serve(client)?;
         Ok(done.and_then(|()| self.resume()))
-    }
-
-    /// `client` の届いた要求を、そろった順に実行する。
-    fn serve(&mut self, client: Client) -> Result<Result<(), Unsupported>, Gone> {
-        loop {
-            let held = self.grab.is_some_and(|grabber| grabber != client);
-            let connection = self.clients.get_mut(&client).ok_or(Gone)?;
-            if held {
-                connection.held = true;
-                return Ok(Ok(()));
-            }
-            match connection.phase {
-                Phase::Greeting => match setup::read(&connection.pending) {
-                    setup::Greeting::Partial => return Ok(Ok(())),
-                    setup::Greeting::Unreadable => {
-                        self.discard(client);
-                        return Err(Gone);
-                    }
-                    setup::Greeting::Read { order, length } => {
-                        connection.pending.drain(..length);
-                        connection.phase = Phase::Open(order);
-                        connection.outgoing.extend(setup::accept(order, client, self.screen));
-                    }
-                },
-                Phase::Open(order) => {
-                    let skipped = connection.discarding.min(connection.pending.len());
-                    connection.pending.drain(..skipped);
-                    connection.discarding = connection.discarding.saturating_sub(skipped);
-                    let Some(&[opcode, data, first, second]) = connection.pending.first_chunk::<4>() else { return Ok(Ok(())) };
-                    let units = order.u16([first, second]);
-                    // 長さ 0 は、拡張を有効にした接続では、次の 4 バイトが長さ。
-                    let long = units == 0 && connection.long_requests;
-                    let (units, header) = if long {
-                        let Some(&[_, _, _, _, a, b, c, d]) = connection.pending.first_chunk::<8>() else { return Ok(Ok(())) };
-                        (order.u32([a, b, c, d]), 8_usize)
-                    } else {
-                        (u32::from(units), 4)
-                    };
-                    // 長さがヘッダより短ければ長さの誤りにして、ヘッダだけ捨てる。
-                    let length = sake_num::host_len(units).saturating_mul(4).max(header);
-                    let whole = sake_num::host_len(units).saturating_mul(4) >= header && units <= extension::LONGEST;
-                    if whole && connection.pending.len() < length {
-                        return Ok(Ok(()));
-                    }
-                    let taken = length.min(connection.pending.len());
-                    let request: Vec<u8> = connection.pending.drain(..taken).collect();
-                    connection.discarding = length.saturating_sub(taken);
-                    connection.sequence = connection.sequence.wrapping_add(1);
-                    let body = request.get(header..).absent(Absent::PastEnd, &[]);
-                    let done = if whole { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) } else { Err(Fail::Error(Code::Length, 0)) };
-                    match done {
-                        Ok(()) => {}
-                        Err(Fail::Error(code, value)) => self.error(client, code, value, opcode),
-                        Err(Fail::Unsupported(what)) => return Ok(Err(what)),
-                    }
-                }
-            }
-        }
     }
 
     /// 返事を送る。`data` は 2 バイト目、`fixed` は 8 バイト目から 32 バイト目まで、`extra` はその後ろ (4 の倍数)。
