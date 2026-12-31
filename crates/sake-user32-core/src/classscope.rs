@@ -73,7 +73,12 @@ pub fn found(candidates: &[(Registration, u16)], asking: u32) -> Option<u16> {
 /// - 後: そのモジュールの全体でないクラス、無ければ全体のクラスのアトム @test(a_named_class_is_found_for_its_module)
 #[must_use]
 pub fn named(classes: &BTreeMap<u16, Class>, key: &[u8], asking: u32) -> Option<u16> {
-    let candidates: Vec<_> = classes.values().filter(|class| *class.key == *key).map(|class| (class.registration(), class.atom)).collect();
+    let mut candidates = Vec::new();
+    for class in classes.values() {
+        if *class.key == *key {
+            candidates.push((class.registration(), class.atom));
+        }
+    }
     found(&candidates, asking)
 }
 
