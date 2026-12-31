@@ -1,51 +1,55 @@
-//! version の関数と、その状態。
+//! version の関数の表。処理は [`sake_version_core`]。
 
-pub mod cases;
-mod fileversion;
-mod needs;
-mod otherfile;
-
-use sake_user32::desk::Desk;
+use sake::host::HostPath;
+use sake::text::Wtf8;
+use sake::win::api::{Api, api};
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::language_names::language_names;
+use sake::win::kernel32::needs::exe_file_name;
+use sake::win::step::Guest;
+use sake_kernel32_core::files::chars::{Ansi, Wide};
+use sake_kernel32_core::language::calls::{ver_language_name_a, ver_language_name_w};
 use sake_save::Save;
-use sake::win::api::Api;
-use sake::win::ctx::DllState as _;
-use sake::win::leaf::{Reads, enter};
-use sake::win::state;
+use sake_user32::desk::Desk;
+use sake_version_core::calls::{Querying, query_value_a, query_value_w};
+use sake_version_core::files::{Ask, Files, Info, Own, OwnInfo, Size};
 
 use crate::shell32::Shell32;
 
-/// 読み込み中のファイルの版の情報の問い合わせ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct VersionRead {
-    /// 呼ばれた関数。
-    api: &'static Api,
-    /// 問い合わせ。
-    query: fileversion::Query,
-}
-
 /// version の状態。
 #[derive(Debug, Default, Save)]
-pub struct Version {
-    /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと)。
-    reads: sake_ordered::BTreeMap<kome::IoId, VersionRead>,
+pub struct Version;
+
+sake::win::leaf::leaf!(Version, Version, over Desk, beside Shell32);
+
+/// この DLL の関数の表。
+static TABLES: &[&[Api]] = &[&APIS];
+
+/// ファイルの版の情報の関数。
+static APIS: [Api; 8] = [
+    api!(Version, "VerLanguageNameA", pure(language_names::<Version>) ver_language_name_a),
+    api!(Version, "VerLanguageNameW", pure(language_names::<Version>) ver_language_name_w),
+    api!(Version, "GetFileVersionInfoSizeA", step(files) Ask<Ansi, Size>),
+    api!(Version, "GetFileVersionInfoSizeW", step(files) Ask<Wide, Size>),
+    api!(Version, "GetFileVersionInfoA", step(files) Ask<Ansi, Info>),
+    api!(Version, "GetFileVersionInfoW", step(files) Ask<Wide, Info>),
+    api!(Version, "VerQueryValueA", pure(view) query_value_a),
+    api!(Version, "VerQueryValueW", pure(view) query_value_w),
+];
+
+/// VerQueryValueA・W が借りる状態。
+fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
+    let process = ctx.process();
+    let (_, shell, env) = ctx.neighbours();
+    Querying { guest: Guest::new(env, process), lookups: &mut shell.lookups }
 }
 
-sake::win::leaf::leaf!(Version, Version, over Desk, beside Shell32, reads READS);
-
-/// ファイルの読み込みの続き。
-const READS: Reads = Reads {
-    settled: |loans, process, at, finished| otherfile::settled(&mut enter(loans, process, at)?, finished),
-    resumed: None,
-    forget: |loans, win, io| {
-        let (version, _, _) = Version::lend(loans, win.process()).ok_or(state("version の状態"))?;
-        version.reads.remove(&io);
-        Ok(())
-    },
-};
-
-/// この DLL の関数の表。src/version/ の下の `static APIS` を全て並べる。
-static TABLES: &[&[sake::win::api::Api]] = &[
-    &fileversion::APIS,
-];
+/// ファイルの版の情報の関数が借りる状態。
+fn files<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Files<'a> {
+    let info = OwnInfo::of(ctx.core().image_base(), ctx.core().own_resources());
+    let names = ctx.base();
+    let file = HostPath::new(vec![Wtf8::from(exe_file_name(&names))]).folded();
+    Files { names: Box::new(names), own: Own { file, info } }
+}
 
 impl sake::win::ctx::SetsLastError for Version {}

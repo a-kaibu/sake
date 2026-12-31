@@ -1404,8 +1404,8 @@ thread_locals = []
 process_globals = []
 
 [component.sake-version-core]
-about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-core", "sake-kernel32-core", "sake-shell32-core", "sake-winapi", "flux-rs"]
+about = "version の版の情報の計算と処理の関数。実行の文脈を知らず、ファイルの中身は土台に頼む"
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-shell32-core", "sake-winapi", "sake-winfiles"]
 optional = ["kome", "proptest", "sake-ordered"]
 unsafe = false
 host_io = []

@@ -21,6 +21,7 @@ mod memory;
 mod ported;
 mod stacked;
 mod wait;
+pub(in crate::win) mod whole;
 
 use core::fmt::Debug;
 

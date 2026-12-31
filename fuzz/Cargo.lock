@@ -2076,9 +2076,14 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
+ "sake-pe",
+ "sake-save",
  "sake-shell32-core",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

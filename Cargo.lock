@@ -3424,10 +3424,15 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
  "sake-ordered",
+ "sake-pe",
+ "sake-save",
  "sake-shell32-core",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
