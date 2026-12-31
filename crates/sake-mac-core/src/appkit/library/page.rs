@@ -22,6 +22,8 @@ const NAMES: usize = CONSTANT_STRINGS + constants::TAKEN.len() * 32;
 const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
 /// 色のパネルで色を選んだときに送るセレクタ。
 const CHANGE_COLOR: &[u8] = b"changeColor:";
+/// フォントのパネルで書体を選んだときに送るセレクタ。
+const CHANGE_FONT: &[u8] = b"changeFont:";
 
 /// 送るセレクタ。
 const NOTICES: [(Notice, &[u8]); 5] = [
@@ -44,6 +46,8 @@ pub(super) struct Filled {
     pub(super) should_close: u64,
     /// `changeColor:` のセレクタの番地。
     pub(super) change_color: u64,
+    /// `changeFont:` のセレクタの番地。
+    pub(super) change_font: u64,
 }
 
 /// クラスの構造体を置いた `data` の続きを置く。`isa` はクラスの番地。
@@ -73,5 +77,8 @@ pub(super) fn fill(data: &mut Vec<u8>, placed: Placed, isa: impl Fn(Class) -> u6
     let change_color = place(data.len());
     data.extend_from_slice(CHANGE_COLOR);
     data.push(0);
-    Filled { symbols, modes: written.modes, selectors, should_close, change_color }
+    let change_font = place(data.len());
+    data.extend_from_slice(CHANGE_FONT);
+    data.push(0);
+    Filled { symbols, modes: written.modes, selectors, should_close, change_color, change_font }
 }

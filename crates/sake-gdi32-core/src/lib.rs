@@ -35,6 +35,8 @@ pub mod family;
 pub mod figures;
 pub mod fnt;
 pub mod fontdata;
+pub mod fonttables;
+pub mod lettering;
 pub mod freeing;
 pub mod glyphform;
 pub mod halftone;

@@ -104,6 +104,8 @@ pub struct AppKit {
     pub should_close: u64,
     /// `changeColor:` のセレクタの番地。
     pub change_color: u64,
+    /// `changeFont:` のセレクタの番地。
+    pub change_font: u64,
 }
 
 impl AppKit {
@@ -179,6 +181,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [slider, level, indicator] = ranges::tables(&mut assembly);
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
+    let manager: Methods = manager.into_iter().chain(panels.manager.iter().cloned()).collect();
     let looks = decor::tables(&mut assembly);
     let events = events::tables(&mut assembly);
     let [note, center, center_class] = notifications::tables(&mut assembly);
@@ -239,7 +242,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Date => (const { &Vec::new() }, &[&events.date_class]),
             Class::ColorPanel => (&panels.panel, &[&panels.panel_class]),
             Class::NotificationCenter => (&center, &[&center_class]),
-            Class::Responder => (const { &Vec::new() }, &[]),
+            Class::Responder | Class::FontPanel => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
         if class == Class::Application {
@@ -275,6 +278,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         selectors: filled.selectors,
         should_close: filled.should_close,
         change_color: filled.change_color,
+        change_font: filled.change_font,
     }
 }
 
