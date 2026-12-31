@@ -48,7 +48,7 @@ const fn broken(what: &'static str) -> Halt {
 
 /// 面 `paper` の表とメモリを借りて `draw` を呼ぶ。
 fn on<T>(table: &mut dyn Table, guest: &mut Guest<'_>, paper: &Paper, draw: impl FnOnce(&mut Board<'_, '_>) -> Result<T, Halt>) -> Result<T, Halt> {
-    draw(&mut Board { canvas: table, guest, dc: paper.dc(), target: paper.target(), lit: Default::default() }).map_err(drawn)
+    draw(&mut Board { canvas: table, guest, dc: paper.dc(), target: paper.target(), lit: sake_ordered::BTreeSet::default() }).map_err(drawn)
 }
 
 /// 点を写すだけで描ける描画の、論理の点の写し方。
