@@ -28,6 +28,17 @@ impl HostPath {
         &self.0
     }
 
+    /// このディレクトリの中の、名前 `name` の道筋。
+    ///
+    /// # 契約
+    /// - 後: 名前の列の終わりに `name` を足したもの @test(a_child_lies_in_its_directory)
+    #[must_use]
+    pub fn child(&self, name: Wtf8) -> HostPath {
+        let mut parts = self.0.clone();
+        parts.push(name);
+        HostPath(parts)
+    }
+
     /// 大文字と小文字の違いを除いた形 (同じファイルかどうかの照合に使う)。
     ///
     /// # 契約

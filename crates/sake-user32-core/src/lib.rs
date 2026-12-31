@@ -36,6 +36,7 @@ pub mod childpoint;
 pub mod classscope;
 pub mod clipask;
 pub mod clipboard;
+pub mod clipcalls;
 pub mod control;
 pub mod color;
 #[cfg(test)]
@@ -142,6 +143,7 @@ pub mod cursors;
 pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;
+pub mod frompoint;
 pub mod icon;
 pub mod icondraw;
 pub mod iconinfo;

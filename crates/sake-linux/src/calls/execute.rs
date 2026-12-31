@@ -150,7 +150,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
         let arguments = self.addresses(arguments)?;
         let environment = self.addresses(environment)?;
-        let mut room = Room::new(arguments.len(), environment.len()).ok_or(TOO_LONG)?;
+        let mut room = Room::new(arguments.len(), environment.len(), self.process.limits.stack()).ok_or(TOO_LONG)?;
         room.take(&path).ok_or(TOO_LONG)?;
         let environment = self.texts(&environment, &mut room)?;
         let mut arguments = self.texts(&arguments, &mut room)?;

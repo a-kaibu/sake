@@ -31,7 +31,7 @@ impl Destination {
     fn target(&self, source: &Source) -> Result<HostPath, End> {
         match self {
             Destination::InPlace => Ok(source.path.clone()),
-            Destination::Into(directory) => Ok(shellfile::child(directory, &leaf(&source.path))),
+            Destination::Into(directory) => Ok(directory.child(leaf(&source.path))),
             Destination::Exact(path) => Ok(path.clone()),
             Destination::Wild(_) => Err(sake::win::state("ワイルドカードの行き先へ置く操作")),
         }

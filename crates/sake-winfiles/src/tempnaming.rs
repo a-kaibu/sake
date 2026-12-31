@@ -14,6 +14,7 @@ mod tests;
 
 use sake_host::{Create, FileToken, HostPath, OpenHow, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::files::tempname::{first_number, temp_name, usable_number};
 use sake_text::Wide;
 use sake_winapi::args::Number;
@@ -24,7 +25,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::opening::Creating;
 use crate::path::{BACKSLASH, PathError, encode_units, resolve_wide, terminated};
 use crate::stamps::Entry;
-use crate::volume::{Chars, Kind, read_text};
+use crate::volume::{Kind, read_text};
 
 /// 一時ファイルの名前を作る関数の触る所。
 pub trait TempNaming: Creating {

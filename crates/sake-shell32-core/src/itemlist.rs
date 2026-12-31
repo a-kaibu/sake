@@ -28,6 +28,7 @@ pub fn item_at(at: u32, size: u16) -> Item {
     Item { body: at.wrapping_add(2), len: usize::from(size).saturating_sub(2), next: at.wrapping_add(u32::from(size)) }
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

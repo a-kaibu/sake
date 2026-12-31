@@ -109,6 +109,14 @@ mod host {
         }
 
         #[test]
+        fn a_child_lies_in_its_directory(parts in prop::collection::vec(part(), 0..5), name in part()) {
+            let dir = HostPath::new(parts.iter().map(|part| Wtf8::from(part.as_str())).collect());
+            let child = dir.child(Wtf8::from(name.as_str()));
+            prop_assert_eq!(child.parts().split_last(), Some((&Wtf8::from(name.as_str()), dir.parts())));
+            prop_assert_eq!(child.folded().parent(), Some(dir.folded()));
+        }
+
+        #[test]
         fn folding_ignores_case_like_windows(parts in prop::collection::vec(part(), 0..5)) {
             let path = HostPath::new(parts.iter().map(|part| Wtf8::from(part.as_str())).collect());
             let folded = path.folded();
