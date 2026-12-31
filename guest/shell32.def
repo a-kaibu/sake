@@ -34,3 +34,5 @@ ShellExecuteA@24
 ShellExecuteW@24
 ShellExecuteExW@4
 SHCreateItemFromParsingName@16
+SHBrowseForFolderA@4
+SHParseDisplayName@20
