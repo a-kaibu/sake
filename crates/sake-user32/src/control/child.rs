@@ -4,6 +4,8 @@
 //! できる。プロセスでそのクラスの最初のウィンドウを作ると最後のエラーが 0 になり、他は変わらない。できた後で親へ
 //! WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号) を送り、答えを使わずに子を返す。
 
+use sake_user32_core::control::calc::child_rect;
+use sake_geom::{Point, Size};
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use crate::control::Surroundings;
@@ -21,7 +23,7 @@ use sake_user32_core::template::ItemClass;
 use super::super::dialog::{Shape, child_edge, inset, insert};
 use super::super::family::Family;
 use super::super::child::{WM_PARENTNOTIFY, notify};
-use super::super::{Hwnd, Rect, Role};
+use super::super::{Hwnd, Role};
 use super::{Control, Kind};
 use super::super::seq::{self, Done, Send, Step};
 
@@ -38,17 +40,6 @@ pub(crate) const fn class_of(key: &[u8]) -> Option<ItemClass> {
         b"EDIT" => Some(ItemClass::Edit),
         _ => None,
     }
-}
-
-/// 親のクライアントの左上 `origin` からの CreateWindowExA の位置と大きさの、画面の座標の長方形。
-///
-/// # 契約
-/// - 後: 位置と大きさを符号つきで足した長方形 (32 ビットの端で止まる) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
-#[must_use]
-pub(crate) const fn child_rect(origin: (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Rect {
-    let left = origin.0.saturating_add(x.cast_signed());
-    let top = origin.1.saturating_add(y.cast_signed());
-    Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) }
 }
 
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
@@ -71,7 +62,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     if !ctx.dll().roles.of(crate::Hwnd(parent)).guest_class() || (clipping && !flat) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
-    let origin = (owner.client().left, owner.client().top);
+    let origin = Point { x: owner.client().left, y: owner.client().top };
     let shown = ctx.dll().windows.shown(Hwnd(parent));
     let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
@@ -79,14 +70,14 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     };
     // 一行の入力欄の WS_EX_CLIENTEDGE は枠だけを足す (Windows 実機 guest/editline.golden の edged)。
     let edge = if ex_style == super::WS_EX_CLIENTEDGE && *class == ItemClass::Edit { ex_style } else { 0 };
-    let plan = super::plan(class, Styles { style, ex_style: ex_style ^ edge }, Surroundings { blank: text.is_empty(), comctl32: false, version6: false }).map_err(|case| unsupported(API, case))?;
+    let plan = super::plan(class, Styles { style, ex_style: if edge == 0 { ex_style } else { 0 } }, Surroundings { blank: text.is_empty(), comctl32: false, version6: false }).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     if shown && !super::hide::repainted(&plan.kind) {
         return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
     }
-    let window = child_rect(origin, [x, y, cx, cy]);
+    let window = child_rect(origin, Point { x, y }, Size { width: cx, height: cy });
     if window.right < window.left || window.bottom < window.top {
         return Err(unsupported(API, User32Case::NegativeControlSize));
     }

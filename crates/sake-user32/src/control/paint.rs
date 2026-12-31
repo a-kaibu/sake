@@ -8,12 +8,13 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use sake_user32_core::control::calc::{Room, advanced, static_align};
 use sake_user32_core::template::Styles;
 use sake_user32_core::control::paint::{ColorAsk, Seen, color_ask, measured};
 pub(crate) use sake_user32_core::control::paint::Part;
 use super::framed::framed;
 use super::look::Reach;
-use sake_geom::{Point, Size};
+use sake_geom::Size;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -327,30 +328,29 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     }
     needs::select_font(ctx, dc, font);
     let enabled = style & family::WS_DISABLED == 0;
-    let room = (i64::from(width), i64::from(height));
+    let room = Room((i64::from(width), i64::from(height)));
     if !measured(&kind, Styles { style, ex_style }, Seen { focused, units }) {
         return Err(refuse(User32Case::UnmeasuredControlFace));
     }
     let shown_kind = kind.clone();
     let (look, label) = match kind {
-        Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, (room.0, room.1.saturating_sub(1)))?),
+        Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, room.above_edge())?),
         Kind::CheckBox { checked, mark, .. } => {
-            if room.1 < look::BOX || (focused && words.is_empty() && mark == sake_user32_core::look::Mark::Tick) {
+            if room.0.1 < look::BOX || (focused && words.is_empty() && mark == sake_user32_core::look::Mark::Tick) {
                 return Err(refuse(User32Case::UnmeasuredControlFace));
             }
             let left = if words.is_empty() { 0 } else { look::check_text(needs::text_size(ctx, dc, b"0")?.width) };
-            let across = room.0.saturating_sub(left).saturating_sub(i64::from(focused));
-            (Look::Check { mark, shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
+                        (Look::Check { mark, shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, room.beside_mark(left, focused))?)
         }
-        Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, (room.0.saturating_sub(look::GROUP_TEXT), room.1))?),
+        Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, room.right_of(look::GROUP_TEXT))?),
         Kind::TextStatic => {
-            if let Some(ops) = statics::paragraph(ctx, dc, &words, style, (Hgdi(brush), room))? {
+            if let Some(ops) = statics::paragraph(ctx, dc, &words, style, (Hgdi(brush), room.0))? {
                 needs::draw_look(ctx, dc, &ops)?;
                 super::super::needs::present(ctx, hwnd);
                 return Ok(());
             }
-            let align = statics::align(style);
-            (Look::Text(align), label(ctx, dc, &words, style & SS_NOPREFIX == 0, room)?)
+            let align = static_align(style);
+            (Look::Text(align), label(ctx, dc, &words, style & SS_NOPREFIX == 0, room.0)?)
         }
         Kind::MessageText => return super::super::msgbox::paint_text(ctx, hwnd, dc, &words, brush),
         Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(height).ok_or(refuse(User32Case::UnmeasuredControlFace))? }, BLANK),
@@ -360,7 +360,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             Part::Whole | Part::Back => (Look::EditBack, BLANK),
             Part::Text | Part::Line => {
                 let at = kind::frame(ex_style).origin(margins(ctx, hwnd)?.0);
-                (Look::EditText { enabled, at }, label(ctx, dc, &words, false, (room.0.saturating_sub(at.x), room.1))?)
+                (Look::EditText { enabled, at }, label(ctx, dc, &words, false, room.right_of(at.x))?)
             }
         },
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
@@ -378,8 +378,8 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             let (from, to) = (sake::guest::host_len(from), sake::guest::host_len(to));
             let before = words.get(..from).ok_or(state("Edit の選択の始めが文字の外"))?;
             let picked = words.get(from..to).ok_or(state("Edit の選択の終わりが文字の外"))?;
-            let at = Point { x: origin.x.saturating_add(needs::text_size(ctx, dc, before)?.width), y: origin.y };
-            let picked = self::label(ctx, dc, picked, false, (room.0.saturating_sub(at.x), room.1))?;
+            let at = advanced(origin, needs::text_size(ctx, dc, before)?.width);
+            let picked = self::label(ctx, dc, picked, false, room.right_of(at.x))?;
             needs::draw_look(ctx, dc, &look::ops(Look::EditChosen { at }, Size { width, height }, &picked, paints))?;
         }
     }

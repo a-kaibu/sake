@@ -8,6 +8,7 @@
 //!   CBN_SELENDCANCEL)、Edit の選択の解除、CBN_KILLFOCUS の順に送る。CBN_KILLFOCUS の間は最後のエラーが
 //!   EM_SETSEL の ERROR_ACCESS_DENIED のままで、終わると 0。
 
+use sake_user32_core::control::calc::{Command, high_word};
 use sake_user32_core::template::Styles;
 use crate::seq::Words;
 use sake::end::End;
@@ -54,7 +55,7 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("知らせを送るコントロールの親が無い"));
     };
-    Ok(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: code << 16 | (id & 0xFFFF), lparam: hwnd.0 })))
+    Ok(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: Command { code, id }.wparam(), lparam: hwnd.0 })))
 }
 
 /// 一行の Edit か RICHEDIT `edit` の、フォーカスのメッセージ。
@@ -126,7 +127,7 @@ pub(super) fn combo(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wpar
         WM_SETFOCUS => vec![Step::Focus(edit)],
         WM_KILLFOCUS if wparam == edit.0 => Vec::new(),
         WM_LBUTTONUP if wparam == 0 && lparam == u32::MAX => Vec::new(),
-        WM_COMMAND if wparam >> 16 == EN_SETFOCUS && lparam == edit.0 => {
+        WM_COMMAND if high_word(wparam) == EN_SETFOCUS && lparam == edit.0 => {
             vec![Step::Send(Send::values(edit, Words { message: EM_SETSEL, wparam: 0, lparam: WHOLE_TEXT })), notice(ctx.dll(), combo, CBN_SETFOCUS)?]
         }
         CB_KILLCOMBOFOCUS => vec![
