@@ -80,7 +80,9 @@ impl Carry<User> for RichAsk {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<RichReply, N>, End> {
         let api = keep.api();
         let reply = match self {
-            Self::Present(key) => measured_rich(ctx, api, &key)?.map_or(RichReply::Absent, |_| RichReply::Present),
+            Self::Present(key) => {
+                if measured_rich(ctx, api, &key)?.is_some() { RichReply::Present } else { RichReply::Absent }
+            }
             Self::Make(key) => {
                 let class = measured_rich(ctx, api, &key)?.ok_or(state("在ると答えた RichEdit のクラスが無い"))?;
                 let (atom, proc_addr) = control::ensure_class(ctx, class)?;
