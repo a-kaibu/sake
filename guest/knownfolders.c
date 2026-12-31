@@ -223,6 +223,32 @@ static void localized(void) {
     put("\r\n");
 }
 
+static void relocated(const char *label, int folder) {
+    void *list = NULL;
+    char path[300];
+    BOOL got = 0;
+    LONG hr;
+    DWORD error;
+    path[0] = 0;
+    SetLastError(1234u);
+    hr = SHGetSpecialFolderLocation(NULL, folder, &list);
+    error = GetLastError();
+    if (list != NULL) {
+        got = SHGetPathFromIDListA(list, path);
+        CoTaskMemFree(list);
+    }
+    put(label);
+    put(" hr=");
+    put_hex((DWORD)hr);
+    put(" error=");
+    put_hex(error);
+    put(" got=");
+    put_hex((DWORD)got);
+    put(" path=[");
+    write_path(path);
+    put("]\r\n");
+}
+
 static void first(int folder) {
     ask("  ask", folder);
     ask("  again", folder);
@@ -276,6 +302,10 @@ void entry(void) {
             defaulted(FOLDERS[number]);
         } else if (line_text[len - 1u] == 'l') {
             located(FOLDERS[number]);
+        } else if (line_text[len - 1u] == 'm') {
+            relocated("  relocated.first", FOLDERS[number]);
+            relocated("  relocated.again", FOLDERS[number]);
+            relocated("  relocated.create", FOLDERS[number] | 0x8000);
         } else if (line_text[len - 1u] == 'z') {
             localized();
             ask("  localized", FOLDERS[number]);
@@ -310,6 +340,7 @@ void entry(void) {
         run(command, at, i, 't');
         run(command, at, i, 'l');
         run(command, at, i, 'z');
+        run(command, at, i, 'm');
     }
     for (i = 0; i < IDCOUNT; i++) {
         put("known ");
