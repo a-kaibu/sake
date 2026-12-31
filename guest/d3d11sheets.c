@@ -13,18 +13,22 @@ typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 
 /* 列ごとに枚の番号 -1 から 0.25 ずつ。行ごとに段を 0 と 1 にする。 */
 static const char SOURCE[] =
-    "Texture2DArray<float4> sheets : register(t0); SamplerState taken : register(s0); SamplerComparisonState compare : register(s1);\n"
+    "Texture2DArray<float4> sheets : register(t0); Texture2DArray<float> depths : register(t1); SamplerState taken : register(s0); SamplerComparisonState compare : register(s1);\n"
     "float slice_of(float4 p) { return (p.x - 0.5) * 0.25 - 1.0; }\n"
     "float4 take_(float4 p : SV_Position) : SV_Target { return sheets.Sample(taken, float3(p.y * 0.125, 0.3, slice_of(p))); }\n"
     "float4 level_(float4 p : SV_Position) : SV_Target { return sheets.SampleLevel(taken, float3(0.3, 0.6, slice_of(p)), floor(p.y)); }\n"
-    "float4 cmp_(float4 p : SV_Position) : SV_Target { return sheets.SampleCmpLevelZero(compare, float3(p.y * 0.125, 0.3, slice_of(p)), 0.5).xxxx; }\n";
+    "float4 cmp_(float4 p : SV_Position) : SV_Target { return depths.SampleCmpLevelZero(compare, float3(p.y * 0.125, 0.3, slice_of(p)), 0.5).xxxx; }\n";
 
 static COMPILE compile;
 static TARGET into;
 
 static void *build(const char *entry, DWORD *size) {
     void *code = NULL, *errors = NULL;
-    must(entry, compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_0", 0, 0, &code, &errors));
+    DWORD answer = compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_1", 0, 0, &code, &errors);
+    if (answer != 0 && errors != NULL) {
+        put(SLOT(BLOB_DATA, errors, 3)(errors));
+    }
+    must(entry, answer);
     *size = SLOT(BLOB_SIZE, code, 4)(code);
     return SLOT(BLOB_DATA, code, 3)(code);
 }
@@ -50,7 +54,17 @@ static void looked(const char *name, void *shader_, void *srv) {
     }
 }
 
+static void looked_deep(const char *name, void *shader_, void *srv) {
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 1, 1, &srv);
+    looked(name, shader_, NULL);
+}
+
 void entry(void) {
+    static float depths[4][16];
+    TEXTURE2 deep = {4, 4, 1, 4, 41, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL deep_data[4];
+    DWORD deep_desc[6] = {41, 5, 0, 1, 0, 4};
+    void *deep_view = NULL, *behind;
     static DWORD texels[4][64];
     TEXTURE2 desc = {4, 4, 3, 4, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL data[12];
@@ -81,6 +95,16 @@ void entry(void) {
     desc.array = 4;
     memory = texture(&desc, data);
     must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, srv_desc, &whole_view));
+    for (slice = 0; slice < 4; slice++) {
+        for (x = 0; x < 16; x++) {
+            depths[slice][x] = (float)((x % 4) * 0.25f + slice * 0.1f);
+        }
+        deep_data[slice].memory = depths[slice];
+        deep_data[slice].pitch = 16;
+        deep_data[slice].slice = 0;
+    }
+    behind = texture(&deep, deep_data);
+    must("srv3", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, behind, deep_desc, &deep_view));
     must("srv2", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, some_desc, &some_view));
     code = build("take_", &size);
     must("take", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &take_));
@@ -96,13 +120,13 @@ void entry(void) {
     looked("point_some", take_, some_view);
     looked("point_level", level_, whole_view);
     looked("point_level_some", level_, some_view);
-    looked("compare", cmp_, whole_view);
+    looked_deep("compare", cmp_, deep_view);
     samplers[0] = sampler_of(0x15, 1);
     samplers[1] = sampler_of(0x94, 4);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 2, samplers);
     looked("linear", take_, whole_view);
     looked("linear_level", level_, some_view);
-    looked("compare_linear", cmp_, some_view);
+    looked_deep("compare_linear", cmp_, deep_view);
     put("d3d11sheets: end\r\n");
     ExitProcess(42);
 }
