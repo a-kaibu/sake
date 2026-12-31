@@ -164,8 +164,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, arg
 /// - 失敗: 変えうる ctx — [`create`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12], Option<u16>) -> Result<Reply, End>)]
 pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
-    let api = encoding.create_window();
-    let thread = ctx.thread();
+    let (api, thread) = (encoding.create_window(), ctx.thread());
     let [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param] = args;
     let asked = sake_user32_core::child::defaulted(Asked { x, y, cx, cy });
     let args = [ex_style, class_name, title, style, asked.x, asked.y, asked.cx, asked.cy, parent, id, instance, param];
@@ -176,7 +175,6 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     let (left, top) = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
     insets(style_bits::without_vscroll(style), ex_style).map_err(|case| unsupported(api, case))?;
-    let rect = sake_user32_core::child::born(Point { x: left, y: top }, asked);
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,
@@ -201,7 +199,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         style: style_bits::hidden(style),
         ex_style,
         instance,
-        window: rect,
+        window: sake_user32_core::child::born(Point { x: left, y: top }, asked),
         client: super::Rect::default(), visible: false,
         text: sake::text::Wide::default(),
         life: Life::Unborn,
