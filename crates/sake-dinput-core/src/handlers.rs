@@ -14,14 +14,19 @@ use sake_winapi::step::{Answer, Halt};
 use crate::appdata::AppData;
 use crate::cases::Dinput8Case;
 use crate::device::{DI_OK, Device, Front};
-use crate::object::{Edition, Gear, Kind, Objects};
+use crate::object::{Face, Edition, Gear, Kind, Objects};
 
+pub mod com;
 pub mod data;
+pub mod enumerate;
+pub mod factory;
+pub mod force;
 pub mod format;
 pub mod notice;
 pub mod property;
 pub mod holding;
 pub mod reading;
+pub mod unknown;
 #[cfg(test)]
 mod tests;
 
@@ -102,6 +107,8 @@ pub trait Desk {
     fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read>;
     /// ハンドル `handle` のイベント (イベントでなければ `None`)。
     fn event(&self, handle: Handle) -> Option<ObjectId>;
+    /// `at` を含む読み込んだイメージの基底 (イメージの中でなければ `None`)。
+    fn image_of(&self, at: u32) -> Option<u32>;
 }
 
 /// 装置の状態を書き換えられる形で借りる。
@@ -192,4 +199,13 @@ const fn answer(value: u32, error: Option<WinError>) -> Answer {
 /// DI_OK の答え。
 const fn done() -> Answer {
     Answer::new(DI_OK)
+}
+
+/// ポインタ `this` の文字の面 (W でなければ A)。
+///
+/// # 契約
+/// - 後: `this` が W の面のポインタなら W、他は A @test(an_interface_is_one_pointer_per_face)
+#[must_use]
+pub fn same_face(objects: &Objects, this: u32) -> Face {
+    if objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
 }

@@ -53,7 +53,7 @@ fn loaded(internal: u32, [width, height]: [u32; 2]) -> Loom {
     let mut loom = Loom::new();
     let side = |length: u32| i32::try_from(length).unwrap();
     let format = if internal == INDEX8 { 0x1900 } else { RGBA };
-    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, internal, Size { width: side(width), height: side(height), border: 0 }, Elements { format, kind: 0x1401 }).unwrap();
+    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, internal, Size { width: side(width), height: side(height), border: 0 }, Elements { format, kind: 0x1401 }, crate::texture::upload::Sides::Powers).unwrap();
     loom.context.load_texture(&mut loom.shared, Target::Plane, &whole, Level::new(whole.looks));
     loom
 }
@@ -225,7 +225,7 @@ fn tables_take_colour_images() {
 #[test]
 fn indices_are_dressed_through_the_table() {
     let mut loom = Loom::new();
-    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, INDEX8, Size { width: 2, height: 1, border: 0 }, Elements { format: 0x1900, kind: 0x1401 }).unwrap();
+    let (whole, _) = Whole::given(Target::Plane, Spot { word: TWO, level: 0 }, INDEX8, Size { width: 2, height: 1, border: 0 }, Elements { format: 0x1900, kind: 0x1401 }, crate::texture::upload::Sides::Powers).unwrap();
     let mut image = Level::new(whole.looks);
     image.put_indices(At { column: 0, row: 0 }, &[1, 6]);
     loom.context.load_texture(&mut loom.shared, Target::Plane, &whole, image);

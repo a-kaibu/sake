@@ -5,8 +5,6 @@
 //! (guest/dinput8.golden・guest/dinputfg.golden) で確かめる。
 
 pub mod api;
-pub(crate) mod enumerate;
-pub(crate) mod force;
 mod needs;
 pub(crate) mod desk;
 pub mod vtables;
@@ -15,7 +13,6 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake::win::ole32::shared::SharedObjects;
 use sake_dinput_core::{appdata, object};
-use sake_dinput_core::device::Device;
 
 /// dinput8.dll と dinput.dll の状態。
 #[derive(Debug, Default, Save)]
@@ -28,13 +25,6 @@ pub struct Dinput8 {
     pub(crate) formats: Vec<sake_input_core::dinput::custom::Custom>,
     /// DIPROP_APPDATA で据えた値。
     pub(crate) app: appdata::AppData,
-}
-
-impl Dinput8 {
-    /// ポインタ `addr` の装置の状態。
-    pub(crate) fn device(&mut self, addr: u32) -> Option<&mut Device> {
-        object::device(&mut self.objects, addr)
-    }
 }
 
 sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);

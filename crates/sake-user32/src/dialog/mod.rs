@@ -284,7 +284,7 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
 /// - 後: ダイアログの手続きが DefDlgProcW の入口 @test(sake::guests dlgwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<(), End>)]
-fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+pub(crate) fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let gate = super::control::dialog_proc_gate(ctx, true)?;
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?.proc_addr = gate;
     Ok(())

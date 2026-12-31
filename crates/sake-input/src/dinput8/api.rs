@@ -1,25 +1,13 @@
-//! dinput8 の関数の表 (`DirectInput8Create`) と、IDirectInput8・IDirectInputDevice8 の方法。
+//! dinput8 の関数の表 (`DirectInput8Create`)。
 //!
-//! 装置の取得の規則は [`super::device`]、参照の数とポインタは [`super::object`] にあり、ここはゲストのメモリと最後のエラーを扱う。
+//! 処理は `sake-dinput-core` の `handlers` にある。
 
-mod lookup;
-pub(crate) use self::lookup::{device, gear, edition, front, core_api, asked_size, shape};
-mod creation;
-pub(crate) use self::creation::{same_face, create_device, create_device_ex};
-mod factory;
-use self::factory::{requested, direct_input8_create};
-pub(crate) use self::factory::{made, refused, requested_input, new_input, query_interface, add_ref, release};
 use sake::win::api::{Api, api};
+use sake_dinput_core::handlers::factory;
 
+use super::desk::{UserDesks, view};
 
 /// 実装している dinput8 の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dinput8, "DirectInput8Create", direct_input8_create, loads Unmeasured),
+    api!(Dinput8, "DirectInput8Create", narrow step(view) factory::Create<UserDesks, factory::DirectInput8Create>, loads Unmeasured),
 ];
-
-/// E_POINTER。
-pub(crate) const E_POINTER: u32 = 0x8000_4003;
-/// E_NOINTERFACE。
-pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
-/// DIERR_DEVICENOTREG。
-const DIERR_DEVICENOTREG: u32 = 0x8004_0154;

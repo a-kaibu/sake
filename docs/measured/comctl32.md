@@ -157,6 +157,7 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 親が帯でない子 (guest/rebar.golden の foreign) は SetParent で帯へ付け替える。子の手続きは WM_SHOWWINDOW (0)、WM_WINDOWPOSCHANGING、WM_CHILDACTIVATE、画面の上で動けば WM_WINDOWPOSCHANGED、WM_SHOWWINDOW (1) を受ける。親が隠れていれば描き直しはしない。
 - 子を置くのは SWP_NOZORDER の SetWindowPos で、子は WM_CHILDACTIVATE を受ける (大きさも位置も変わらなくても)。
 - ツールバーの知らせ (WM_NOTIFY と WM_COMMAND) の行き先は、付け替えた後も作成の時の親のまま (CI の Windows でボタンを押して確かめた)。
+- 帯は子の WM_COMMAND と WM_NOTIFY を親へ回す。WM_COMMAND の答えは 0、WM_NOTIFY の答えは親の答え。
 
 ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND と WM_PAINT の wParam の DC):
 
@@ -190,6 +191,9 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - Edit の長方形 (中の ComboBox の座標): 版 5.82 は (3, 5)-(幅 - 19, 21)、版 6 は (4, 3)-(幅 - 20, 18)。16 画素の画像の並びを置くと左が 20 右へ寄り、版 6 は上下が 5 と 20 になる。
 - CBEM_INSERTITEMW は CBEN_INSERTITEM を親に知らせる。知らせの番号は渡した番号 (-1) のまま。CB_RESETCONTENT は後ろの項目から順に CBEIF_LPARAM だけの CBEN_DELETEITEM を知らせて TRUE。Edit の文字は残る。
 - CB_SETCURSEL と Edit の文字の変化は、親に CBN_EDITCHANGE の WM_COMMAND を送る。
+- WM_SETTEXT (SetWindowTextW) は中の Edit の文字を置き換えて 1。NULL は空にする。選びは変わらない。
+- CBEM_SETITEMW の項目 -1 は選びの欄の文字・画像・字下げ・lParam を置く。文字を一度でも置くと、以後の呼び出しは置いた文字を Edit へ書き直し、渡していない画像は値の無い画像 (-1) に戻る。置いたことが無ければ Edit の文字は変えない。CB_SETCURSEL は欄を変えない。無い項目は FALSE。
+- CBEM_GETITEMW の項目 -1 の文字は Edit の今の文字。値の無い画像は CBEN_GETDISPINFOW (求めた画像の旗、番号 -1、呼び出し側の文字の場所と長さ) で親に尋ね、親の置いた値を返す。
 - ReBarWindow32 の帯に入れると親が帯に替わる。cx が cxMinChild より大きい帯は、版 6 でも行の余る幅を取る。RB_GETBANDINFOW の cx は渡した値、cxHeader は 0。
 
 ## SysTreeView32 (guest/treeview.c、CI の windows-2025、隠れた親の下の高さ 100 の木)
@@ -222,3 +226,13 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - Ctrl でない Back・* + - は、続く WM_CHAR を一つ捨てて 1 を返す。TVN_KEYDOWN に 0 でない値を返したキーも一つ捨てる。一つのキーで捨てるのは一つ。
 - 開いた項目の下の最後の行が見えなければ、項目の行と、最後の行が下の端に入る行の小さい方まで送る。畳んだ中の項目を開くと末尾まで送る。
 - WM_MOUSEWHEEL の回しは 120 で 3 行、余りは覚えて、覚えはプロセスの全ての木で一つ。
+
+## SysTreeView32 の画像の一覧 (guest/treeimage.golden、CI の windows-2025、2026-12-31)
+
+- TVM_SETIMAGELIST (TVSIL_NORMAL) は前の一覧を返す。付けると字下げは画像の幅に 3 を足した値まで、高さは画像の高さか 18 の大きい方まで広がる。
+  外すと高さは 18 に戻り、字下げは残る。名前の左端と開くボタンと線は、画像の幅に 3 を足しただけ右へずれる。
+- 画像は行の上下の中央に、名前の左端から幅と 3 だけ左へ描く。選びの項目は選びの画像の番号を使う。負の番号 (I_IMAGENONE) と一覧に無い番号は
+  何も描かない。
+- 画像の上の当たりは TVHT_ONITEMICON。名前の当たりは右の端の画素を含み、クライアントの右の外は幅より大きい点。
+- 20 画素の画像の行 (字下げ 23) では開くボタンの半分の幅が (字下げ - 1) / 4。ボタンのある項目の下の線はボタンの外の 2 画素目から、右の線も同じ。
+  線のある最初の根の項目は、下の点が偶数の行に揃い、中心の行が 4 で割って 2 余るときは右の点が列の一つ右から始まる。

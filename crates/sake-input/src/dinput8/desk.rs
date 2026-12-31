@@ -16,7 +16,15 @@ use sake_user32::{Travel, User};
 use super::{Dinput8, needs};
 use sake::end::End;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_dinput_core::handlers::com::Com;
+use sake_dinput_core::handlers::enumerate::Listing;
+use sake_dinput_core::object::{Face, Kind};
+use sake::win::ole32::com::Interface;
+use super::vtables;
+use crate::dinput::vtables as classic;
 use sake_dinput_core::handlers::notice::Refs;
+use sake::win::Reply;
+use sake::win::callback::{Arg, Callback};
 use sake_save::Save;
 
 impl Carry<Dinput8> for Refs {
@@ -36,6 +44,64 @@ impl Carry<Dinput8> for Refs {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Err(sake::win::state("DirectInput の参照の頼みは待たない"))
+    }
+}
+
+impl Carry<Dinput8> for Listing {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dinput8>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(match self {
+            Listing::Error(error) => {
+                ctx.set_last_error(error)?;
+                Carried::Now(0, keep)
+            }
+            Listing::Call { callback, block, context } => {
+                let args = vec![Arg::Block(block), Arg::Value(context)];
+                Carried::Later(Reply::Call(Callback { target: callback, args, then: keep.then() }))
+            }
+        })
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        arrived.result()
+    }
+}
+
+/// `kind` のオブジェクトの `face` の仮想関数の表。
+const fn interface(kind: Kind, face: Face) -> &'static Interface {
+    match (kind, face) {
+        (Kind::Input(Edition::Eight), Face::Ansi) => &vtables::IDIRECTINPUT8A,
+        (Kind::Input(Edition::Eight), Face::Wide) => &vtables::IDIRECTINPUT8W,
+        (Kind::Input(Edition::Eight), Face::Unknown) => &vtables::IDIRECTINPUT8_UNKNOWN,
+        (Kind::Device(Edition::Eight, _, _), Face::Ansi) => &vtables::IDIRECTINPUTDEVICE8A,
+        (Kind::Device(Edition::Eight, _, _), Face::Wide) => &vtables::IDIRECTINPUTDEVICE8W,
+        (Kind::Device(Edition::Eight, _, _), Face::Unknown) => &vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
+        (Kind::Input(Edition::Classic), Face::Ansi) => &classic::IDIRECTINPUTA,
+        (Kind::Input(Edition::Classic), Face::Wide) => &classic::IDIRECTINPUTW,
+        (Kind::Input(Edition::Classic), Face::Unknown) => &classic::IDIRECTINPUT_UNKNOWN,
+        (Kind::Device(Edition::Classic, _, _), Face::Ansi) => &classic::IDIRECTINPUTDEVICEA,
+        (Kind::Device(Edition::Classic, _, _), Face::Wide) => &classic::IDIRECTINPUTDEVICEW,
+        (Kind::Device(Edition::Classic, _, _), Face::Unknown) => &classic::IDIRECTINPUTDEVICE_UNKNOWN,
+    }
+}
+
+impl Carry<Dinput8> for Com {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dinput8>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        Ok(match self {
+            Com::New(kind, face) => Carried::Now(ctx.com_object(interface(kind, face))?, keep),
+            Com::Free(address) => {
+                ctx.free_com_object(address)?;
+                Carried::Now(0, keep)
+            }
+            Com::Release(event) => {
+                let process = ctx.core().process;
+                ctx.env().kernel.release_object(process, event)?;
+                Carried::Now(0, keep)
+            }
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(sake::win::state("DirectInput の区画の頼みは待たない"))
     }
 }
 
@@ -109,6 +175,10 @@ impl Desk for UserDesk<'_> {
 
     fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read> {
         self.user.desktop.feeds.get_mut(feed).map(|watch| watch.feed.buffer_mut().read(want, peek))
+    }
+
+    fn image_of(&self, at: u32) -> Option<u32> {
+        self.core.guest_image_at(at).map(|(base, _, _)| base)
     }
 
     fn event(&self, handle: Handle) -> Option<ObjectId> {

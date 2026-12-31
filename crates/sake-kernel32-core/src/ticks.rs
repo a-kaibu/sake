@@ -7,6 +7,9 @@ use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::Instant;
 
+use crate::clock::calls::PERFORMANCE_FREQUENCY;
+use crate::counts::{Per, Tally};
+
 
 /// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
 /// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
@@ -199,6 +202,19 @@ pub const fn tick_count_millis(now: Instant) -> u64 {
 #[must_use]
 pub const fn interrupt_at_or_after(at: Instant) -> u64 {
     at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
+}
+
+/// 高分解能の時計の 1 刻みのナノ秒。
+const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
+
+/// 高分解能の時計の値: GetTickCount と同じ位相を足した kome の時刻を 100 ナノ秒で数える (起動からの時計で、
+/// GetTickCount の増え方と 32 ミリ秒より離れない。guest/perfcounter.golden の sleep.near_tick)。
+///
+/// # 契約
+/// - 後: (kome の時刻 + 1 ミリ秒) / 100 ナノ秒 (0 にならず、時刻とともに減らない) @kani(performance_count_is_monotonic_and_never_zero) @test(sake::guests perfcounter::the_default_host_matches_windows)
+#[must_use]
+pub const fn performance_count(now: Instant) -> u64 {
+    Per { value: Tally { sum: now.nanos(), more: TICK_PHASE_NANOS }.total(), unit: PERFORMANCE_TICK_NANOS }.whole()
 }
 
 #[cfg(kani)]

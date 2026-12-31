@@ -6,6 +6,7 @@ pub mod image;
 pub mod lookup;
 pub mod operation;
 pub mod parse;
+pub mod values;
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +48,8 @@ pub struct Parameter {
     pub children: Vec<u32>,
     /// 注釈。
     pub annotations: Vec<u32>,
+    /// 値の語の、[`Table::values`] の中の始まり。
+    pub at: u32,
 }
 
 /// パスが装置に渡すシェーダー。
@@ -105,6 +108,10 @@ pub struct Table {
     pub techniques: Vec<Technique>,
     /// シェーダー (装置に作らせる順)。
     pub shaders: Vec<Compiled>,
+    /// 引数の初めの値の語 (一番上の引数と注釈の順)。
+    pub values: Vec<u32>,
+    /// 文字列の引数の番号と、初めの中身。
+    pub texts: Vec<(u32, Vec<u8>)>,
 }
 
 /// ゲストに置いた一つの効果。
@@ -124,6 +131,12 @@ pub struct Effect {
     pub references: u32,
     /// 装置が作ったシェーダー ([`Table::shaders`] の順)。
     pub created: Vec<u32>,
+    /// 引数の今の値の語 ([`Table::values`] の並び)。
+    pub values: Vec<u32>,
+    /// 選んでいるテクニックの番号。
+    pub technique: u32,
+    /// SetString の写しを置いた番地 (値の語の場所ごと)。
+    pub copies: BTreeMap<u32, u32>,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

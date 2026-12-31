@@ -4,6 +4,7 @@ use core::fmt::Debug;
 
 use kome::Resource;
 use sake::end::End;
+use sake::win::Reply;
 use sake::guest::Va;
 use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
@@ -14,7 +15,13 @@ use sake_d3dx9_core::effect::operation::queries::{
     GetAnnotation, GetAnnotationByName, GetDesc, GetParameter, GetParameterByName, GetParameterBySemantic, GetParameterDesc, GetParameterElement, GetPass, GetPassByName,
     GetPassDesc, GetTechnique, GetTechniqueByName, GetTechniqueDesc,
 };
-use sake_d3dx9_core::effect::operation::{AddRef, Create, Created, Release, Request, Screen, Scripted};
+use sake_d3dx9_core::effect::operation::objects::{GetCurrentTechnique, GetDevice, GetString, GetTexture, SetString, SetTechnique, SetTexture};
+use sake_d3dx9_core::effect::operation::values::{
+    Boolean, GetArray, GetMatrix, GetMatrixArray, GetMatrixPointerArray, GetScalar, GetValue, GetVector, GetVectorArray, Integer, ReadArray, Real, SetArray, SetBool, SetFloat,
+    SetInt, SetMatrix, SetMatrixArray, SetMatrixPointerArray, SetValue, SetVector, SetVectorArray, Straight, Transposed,
+};
+use sake_d3dx9_core::effect::image::Blocks;
+use sake_d3dx9_core::effect::operation::{AddRef, Copied, Kept, Create, Created, Release, Request, Screen, Scripted};
 use sake_d3dx9_core::effect::operation::script::{Popped, pop};
 use sake_d3dx9_core::sprite::operation::Answered;
 use sake_save::Save;
@@ -61,46 +68,46 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Missing("ID3DXEffect::GetFunctionByName"),
         Slot::Api(narrow!("ID3DXEffect::GetAnnotation", Scripted<GetAnnotation>)),
         Slot::Api(narrow!("ID3DXEffect::GetAnnotationByName", Scripted<GetAnnotationByName>)),
-        Slot::Missing("ID3DXEffect::SetValue"),
-        Slot::Missing("ID3DXEffect::GetValue"),
-        Slot::Missing("ID3DXEffect::SetBool"),
-        Slot::Missing("ID3DXEffect::GetBool"),
-        Slot::Missing("ID3DXEffect::SetBoolArray"),
-        Slot::Missing("ID3DXEffect::GetBoolArray"),
-        Slot::Missing("ID3DXEffect::SetInt"),
-        Slot::Missing("ID3DXEffect::GetInt"),
-        Slot::Missing("ID3DXEffect::SetIntArray"),
-        Slot::Missing("ID3DXEffect::GetIntArray"),
-        Slot::Missing("ID3DXEffect::SetFloat"),
-        Slot::Missing("ID3DXEffect::GetFloat"),
-        Slot::Missing("ID3DXEffect::SetFloatArray"),
-        Slot::Missing("ID3DXEffect::GetFloatArray"),
-        Slot::Missing("ID3DXEffect::SetVector"),
-        Slot::Missing("ID3DXEffect::GetVector"),
-        Slot::Missing("ID3DXEffect::SetVectorArray"),
-        Slot::Missing("ID3DXEffect::GetVectorArray"),
-        Slot::Missing("ID3DXEffect::SetMatrix"),
-        Slot::Missing("ID3DXEffect::GetMatrix"),
-        Slot::Missing("ID3DXEffect::SetMatrixArray"),
-        Slot::Missing("ID3DXEffect::GetMatrixArray"),
-        Slot::Missing("ID3DXEffect::SetMatrixPointerArray"),
-        Slot::Missing("ID3DXEffect::GetMatrixPointerArray"),
-        Slot::Missing("ID3DXEffect::SetMatrixTranspose"),
-        Slot::Missing("ID3DXEffect::GetMatrixTranspose"),
-        Slot::Missing("ID3DXEffect::SetMatrixTransposeArray"),
-        Slot::Missing("ID3DXEffect::GetMatrixTransposeArray"),
-        Slot::Missing("ID3DXEffect::SetMatrixTransposePointerArray"),
-        Slot::Missing("ID3DXEffect::GetMatrixTransposePointerArray"),
-        Slot::Missing("ID3DXEffect::SetString"),
-        Slot::Missing("ID3DXEffect::GetString"),
-        Slot::Missing("ID3DXEffect::SetTexture"),
-        Slot::Missing("ID3DXEffect::GetTexture"),
+        Slot::Api(narrow!("ID3DXEffect::SetValue", Scripted<SetValue>)),
+        Slot::Api(narrow!("ID3DXEffect::GetValue", Scripted<GetValue>)),
+        Slot::Api(narrow!("ID3DXEffect::SetBool", Scripted<SetBool>)),
+        Slot::Api(narrow!("ID3DXEffect::GetBool", Scripted<GetScalar<Boolean>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetBoolArray", Scripted<SetArray<Boolean>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetBoolArray", Scripted<ReadArray<GetArray<Boolean>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetInt", Scripted<SetInt>)),
+        Slot::Api(narrow!("ID3DXEffect::GetInt", Scripted<GetScalar<Integer>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetIntArray", Scripted<SetArray<Integer>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetIntArray", Scripted<ReadArray<GetArray<Integer>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetFloat", Scripted<SetFloat>)),
+        Slot::Api(narrow!("ID3DXEffect::GetFloat", Scripted<GetScalar<Real>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetFloatArray", Scripted<SetArray<Real>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetFloatArray", Scripted<ReadArray<GetArray<Real>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetVector", Scripted<SetVector>)),
+        Slot::Api(narrow!("ID3DXEffect::GetVector", Scripted<GetVector>)),
+        Slot::Api(narrow!("ID3DXEffect::SetVectorArray", Scripted<SetVectorArray>)),
+        Slot::Api(narrow!("ID3DXEffect::GetVectorArray", Scripted<ReadArray<GetVectorArray>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrix", Scripted<SetMatrix<Straight>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrix", Scripted<GetMatrix<Straight>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrixArray", Scripted<SetMatrixArray<Straight>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrixArray", Scripted<ReadArray<GetMatrixArray<Straight>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrixPointerArray", Scripted<SetMatrixPointerArray<Straight>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrixPointerArray", Scripted<ReadArray<GetMatrixPointerArray<Straight>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrixTranspose", Scripted<SetMatrix<Transposed>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrixTranspose", Scripted<GetMatrix<Transposed>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrixTransposeArray", Scripted<SetMatrixArray<Transposed>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrixTransposeArray", Scripted<ReadArray<GetMatrixArray<Transposed>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetMatrixTransposePointerArray", Scripted<SetMatrixPointerArray<Transposed>>)),
+        Slot::Api(narrow!("ID3DXEffect::GetMatrixTransposePointerArray", Scripted<ReadArray<GetMatrixPointerArray<Transposed>>>)),
+        Slot::Api(narrow!("ID3DXEffect::SetString", Scripted<SetString>)),
+        Slot::Api(narrow!("ID3DXEffect::GetString", Scripted<GetString>)),
+        Slot::Api(narrow!("ID3DXEffect::SetTexture", Scripted<SetTexture>)),
+        Slot::Api(narrow!("ID3DXEffect::GetTexture", Scripted<GetTexture>)),
         Slot::Missing("ID3DXEffect::GetPixelShader"),
         Slot::Missing("ID3DXEffect::GetVertexShader"),
         Slot::Missing("ID3DXEffect::SetArrayRange"),
         Slot::Missing("ID3DXEffect::GetPool"),
-        Slot::Missing("ID3DXEffect::SetTechnique"),
-        Slot::Missing("ID3DXEffect::GetCurrentTechnique"),
+        Slot::Api(narrow!("ID3DXEffect::SetTechnique", Scripted<SetTechnique>)),
+        Slot::Api(narrow!("ID3DXEffect::GetCurrentTechnique", Scripted<GetCurrentTechnique>)),
         Slot::Missing("ID3DXEffect::ValidateTechnique"),
         Slot::Missing("ID3DXEffect::FindNextValidTechnique"),
         Slot::Missing("ID3DXEffect::IsParameterUsed"),
@@ -109,7 +116,7 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Missing("ID3DXEffect::CommitChanges"),
         Slot::Missing("ID3DXEffect::EndPass"),
         Slot::Missing("ID3DXEffect::End"),
-        Slot::Missing("ID3DXEffect::GetDevice"),
+        Slot::Api(narrow!("ID3DXEffect::GetDevice", Scripted<GetDevice>)),
         Slot::Missing("ID3DXEffect::OnLostDevice"),
         Slot::Missing("ID3DXEffect::OnResetDevice"),
         Slot::Missing("ID3DXEffect::SetStateManager"),
@@ -126,13 +133,28 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
 /// 実装している d3dx9 の関数。
 pub(in crate::d3dx9) static APIS: [Api; 1] = [narrow!("D3DXCreateEffect", Create)];
 
+/// 文字列の写しをゲストに置き、前の写しを返す。
+fn kept(ctx: &mut Ctx<'_, '_, D3dx9>, Copied { effect, at, mut text }: Copied) -> Result<Option<Reply>, End> {
+    text.push(0);
+    let length = sake_num::len32(text.len()).ok_or(state("効果の文字列の長さ"))?;
+    let address = ctx.heap_alloc(length)?.ok_or(End::Limit(Resource::BackingBytes))?;
+    if let Err(reply) = ctx.write_or_raise(Va::new(address), &text)? {
+        return Ok(Some(reply));
+    }
+    let found = ctx.dll_mut().effects.each.get_mut(&effect).ok_or(state("写しを置く効果が無い"))?;
+    if let Some(old) = found.keep_copy(Kept { at, address }) {
+        ctx.heap_return(old, "ID3DXEffect の文字列の写し")?;
+    }
+    Ok(None)
+}
+
 /// 新しい効果のブロックを取り、オブジェクトを作って、最初の呼び出しをする。
 fn placed<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>, created: Created) -> Result<Carried<Answered, N>, End> {
     let Created { mut effect, block, handles } = created;
     let full = End::Limit(Resource::BackingBytes);
     let length = sake_num::len32(block.len()).ok_or(state("効果の文字列の長さ"))?;
-    effect.block = ctx.heap_alloc(length)?.ok_or(full.clone())?;
-    effect.handles = ctx.heap_alloc(handles.max(1))?.ok_or(full)?;
+    let strings = ctx.heap_alloc(length)?.ok_or(full.clone())?;
+    effect.place(Blocks { block: strings, handles: ctx.heap_alloc(handles.max(1))?.ok_or(full)? });
     if let Err(reply) = ctx.write_or_raise(Va::new(effect.block), &block)? {
         return Ok(Carried::Later(reply));
     }
@@ -151,7 +173,16 @@ impl Carry<D3dx9> for Request {
             Request::Last(method, gone) => {
                 ctx.heap_return(gone.block, "ID3DXEffect の文字列のブロック")?;
                 ctx.heap_return(gone.handles, "ID3DXEffect のハンドルのブロック")?;
+                for copy in gone.copies {
+                    ctx.heap_return(copy, "ID3DXEffect の文字列の写し")?;
+                }
                 method
+            }
+            Request::Keep(copied) => {
+                return Ok(match kept(ctx, copied)? {
+                    Some(reply) => Carried::Later(reply),
+                    None => Carried::Now(Answered { result: 0, contents: Vec::new() }, keep),
+                });
             }
         };
         invoke(ctx, method, keep.then()).map(Carried::Later)

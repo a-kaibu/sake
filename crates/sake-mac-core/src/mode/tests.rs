@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Kind, Parsed, parse};
+use super::{Adopted, Kind, Opening, Parsed, parse};
 
 #[test]
 fn modes_become_flags() {
@@ -28,6 +28,21 @@ proptest! {
                 prop_assert_eq!(mode.reads() && mode.writes(), mode.update);
             }
             Parsed::Unmeasured => prop_assert!(matches!(first, Some(b'r' | b'w' | b'a'))),
+        }
+    }
+}
+
+proptest! {
+    /// `fdopen` のストリームは、記述子が許す向きにだけ付く。
+    #[test]
+    fn a_stream_needs_the_descriptors_direction(text in "[rwa][bx+]{0,2}", reads: bool, writes: bool) {
+        let Parsed::Mode(mode) = parse(text.as_bytes()) else { return Ok(()) };
+        let answer = mode.adopt(Opening { reads, writes });
+        if mode.update || !matches!(mode.kind, Kind::Read | Kind::Write) {
+            prop_assert_eq!(answer, Adopted::Unmeasured);
+        } else {
+            let needed = if mode.kind == Kind::Read { reads } else { writes };
+            prop_assert_eq!(answer, if needed { Adopted::Stream } else { Adopted::Invalid });
         }
     }
 }

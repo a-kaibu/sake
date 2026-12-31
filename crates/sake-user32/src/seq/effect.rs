@@ -104,6 +104,8 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`crate::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
+    /// 移す先の長方形を今の長方形にする (位置も大きさも変えずに枠を測り直す WM_NCCALCSIZE の前)。
+    Unmoved(Hwnd),
     /// 見えるウィンドウのクライアントが、前の大きさ `before` (幅と高さ) から左上を保って広がった: 面の画素を新しい行の
     /// 幅へ並べ直し、広がった所だけを更新の領域に足して消去を求める ([`crate::grow::grown`])。
     Grown {

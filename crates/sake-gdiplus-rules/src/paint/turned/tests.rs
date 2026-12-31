@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::matrix::Order;
 
 /// 四分の一ずつの回転と裏返しの変換。移動は整数で、描く先は 64×64 の中。
 fn lined(turns: i32, flip: bool) -> Matrix {
@@ -52,10 +53,21 @@ proptest! {
         prop_assert!(!Tilted::new(&slanted, setting).expect("置ける").square());
     }
 
+    /// 四分の一の回転を等倍で置くと一対一に並び、倍の大きさでは並ばない。
+    #[test]
+    fn a_quarter_turn_of_the_same_size_is_one_to_one(turns in 0i32..4, flip: bool) {
+        let dest = Boxed { x: 0, y: 0, width: 4, height: 4 };
+        let taken = Boxed { x: 0, y: 0, width: 4, height: 4 };
+        let tilted = Tilted::new(&lined(turns, flip), Setting { dest, source: Size { width: 4, height: 4 }, taken }).expect("置ける");
+        prop_assert!(tilted.one_to_one());
+        let doubled = Tilted::new(&lined(turns, flip), Setting { dest: Boxed { width: 8, height: 8, ..dest }, source: Size { width: 4, height: 4 }, taken }).expect("置ける");
+        prop_assert!(!doubled.one_to_one());
+    }
+
     /// 同じ色の画素を混ぜると、どの重みでもその色になる。
     #[test]
     fn a_flat_picture_stays_flat(color: u32, across: u8, down: u8, down_first: bool) {
-        let cross = Cross { across: Blend { first: 0, weight: across }, down: Blend { first: 0, weight: down }, down_first };
+        let cross = Cross { across: Blend { first: 0, weight: across }, down: Blend { first: 0, weight: down }, down_first, rows: (i64::MIN, i64::MAX) };
         prop_assert_eq!(cross.mix(|_| Ok::<u32, ()>(color)), Ok(color));
     }
 }

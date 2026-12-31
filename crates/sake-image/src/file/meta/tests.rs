@@ -5,7 +5,7 @@ mod queries;
 use sake_ordered::BTreeSet;
 use std::fmt::Write;
 
-use super::{Block, Entry, Found, Kind, Meta, Miss, Name, Place, Value};
+use super::{Block, Entry, Found, GifPart, Kind, Meta, Miss, Name, Place, Value};
 use crate::file::tests::{code, files, number, sections, text, value};
 use crate::{Container, File, Unread};
 
@@ -57,6 +57,9 @@ fn items(block: &Block, depth: usize, out: &mut Vec<String>) {
             Value::Text(bytes) => format!("vt=0x0000001e {}", head(bytes.iter().copied())),
             Value::Wide(units) => format!("vt=0x0000001f {}", shown(units.iter().copied())),
             Value::Block(_) => "vt=0x0000000d reader=0x00000000".to_owned(),
+            Value::Number(scalar, value) => number(u32::from(scalar.kind()), u32::try_from(value & u64::from(u32::MAX)).unwrap()),
+            Value::Numbers(scalar, bytes) => format!("vt=0x{:08x} {}", 0x1000 | u32::from(scalar.kind()), head(bytes.iter().copied())),
+            Value::Texts(texts) => format!("vt=0x0000101e {}", count(texts.len())),
         };
         out.push(format!("{pad}/{name}=0x00000000 {value}"));
         if let Value::Block(inner) = &item.value {
@@ -150,11 +153,17 @@ fn kinds_have_their_own_names() {
 
 #[test]
 fn kinds_have_the_guids_of_windows() {
-    let golden = include_str!("../../../../../guest/wickinds.golden");
+    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"));
     let mut seen = Vec::new();
     for line in golden.lines() {
         let Some((guid, place)) = line.trim().strip_prefix("container=0x00000000 ").and_then(|rest| rest.split_once(' ')) else { continue };
-        let name = place.rsplit(['/', ']']).next().unwrap().trim();
+        let name = match place.rsplit(['/', ']']).next().unwrap().trim() {
+            // Exif の中の塊は、場所では番号で書かれる。
+            "{ushort=0}" => "ifd",
+            "{ushort=34665}" => "exif",
+            "{ushort=34853}" => "gps",
+            name => name,
+        };
         if let Some(kind) = Kind::ALL.into_iter().find(|kind| kind.name() == name) {
             assert_eq!(text(kind.guid()), guid, "{name}");
             if !seen.contains(&name) {
@@ -163,4 +172,35 @@ fn kinds_have_the_guids_of_windows() {
         }
     }
     assert_eq!(seen.len(), Kind::ALL.len());
+}
+
+/// `tags` の SHORT の項目と次の IFD の位置 `next` を持つ、小さい桁からの TIFF。
+fn exif(tags: &[u16], next: u32) -> Entry {
+    let mut tiff = b"II*\0\x08\0\0\0".to_vec();
+    tiff.extend(u16::try_from(tags.len()).unwrap().to_le_bytes());
+    for tag in tags {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend([3, 0, 1, 0, 0, 0, 6, 0, 0, 0]);
+    }
+    tiff.extend(next.to_le_bytes());
+    super::exif::block(&tiff)
+}
+
+#[test]
+fn a_thumbnail_or_a_broken_offset_is_unmeasured() {
+    assert!(matches!(exif(&[274, 296], 0), Entry::Block(_)));
+    // 次の IFD、番号の順でない項目、別の読み手が読む番号、外を指す位置。
+    for entry in [exif(&[274], 8), exif(&[296, 274], 0), exif(&[700], 0), super::exif::block(b"II*\0\xff\0\0\0"), super::exif::block(b"XX")] {
+        assert_eq!(entry, Entry::Unmeasured);
+    }
+}
+
+#[test]
+fn unread_parts_are_unmeasured() {
+    let head = *b"GIF89a\x01\0\x01\0\x80\0\0";
+    let parts = [GifPart::Unread, GifPart::Shot([0, 0, 0, 0, 1, 0, 1, 0, 0])];
+    let whole = Meta::gif(head, parts.iter().copied(), None);
+    assert_eq!(whole.entries.iter().filter(|entry| **entry == Entry::Unmeasured).count(), 1);
+    let picture = Meta::gif(head, parts.iter().copied(), Some(0));
+    assert_eq!(picture.entries.len(), 2);
 }

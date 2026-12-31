@@ -62,4 +62,6 @@ ret msg=0x00000002 result=0x00000000
 proc msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
 ret msg=0x00000082 result=0x00000000
 destroy=0x00000001 error=0x00000000
+move.null=0x00000000 error=0x00000578
+move.destroyed=0x00000000 error=0x00000578
 movewin: end

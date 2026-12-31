@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
-use super::{Combos, Family, Function, Held, Items, Next, Procedure, Request, Sizing, Told, ask, default, done, held, items, lacking, message, mismatched, refused, sizing};
+use super::{After, Combos, Edited, Family, Function, Held, Items, Next, Procedure, Request, Sizing, Told, ask, default, done, held, edited, items, lacking, message, mismatched, refused, sizing};
 use super::super::{Command, IMAGE, edit_change, item_height, style};
 use crate::cases::Comctl32Case;
 
@@ -13,6 +13,7 @@ const WM_CREATE: u32 = 0x0001;
 const WM_DESTROY: u32 = 0x0002;
 const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
+const WM_SETTEXT: u32 = 0x000C;
 const WM_GETTEXT: u32 = 0x000D;
 const WM_GETTEXTLENGTH: u32 = 0x000E;
 const WM_SHOWWINDOW: u32 = 0x0018;
@@ -40,6 +41,7 @@ const CBEM_GETCOMBOCONTROL: u32 = 0x0406;
 const CBEM_GETEDITCONTROL: u32 = 0x0407;
 const CBEM_INSERTITEMW: u32 = 0x040B;
 const CBEM_GETITEMW: u32 = 0x040D;
+const CBEM_SETITEMW: u32 = 0x040C;
 const CBEM_SETEXTENDEDSTYLE: u32 = 0x040E;
 /// CCM_SETUNICODEFORMAT。
 const CCM_SETUNICODEFORMAT: u32 = 0x2005;
@@ -72,7 +74,7 @@ impl Operation for ComboExProc {
             WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY => {
                 default(hwnd, number, value, pointer)
             }
-            WM_GETTEXT | WM_GETTEXTLENGTH => {
+            WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH => {
                 let edit = held(state.combos, hwnd)?.edit;
                 ask(Request::Call(Function::Send, vec![edit, number, value, pointer]), Next::Defaulted)
             }
@@ -87,6 +89,7 @@ impl Operation for ComboExProc {
             CBEM_GETEDITCONTROL => done(held(state.combos, hwnd)?.edit),
             CBEM_INSERTITEMW if value == 0 => items::insert(&mut state, hwnd, pointer),
             CBEM_GETITEMW if value == 0 => items::get(&mut state, hwnd, pointer),
+            CBEM_SETITEMW if value == 0 => edited::set(&mut state, hwnd, pointer),
             CB_GETCOUNT => {
                 let count = held(state.combos, hwnd)?.items.items.len();
                 done(u32::try_from(count).map_err(|_| message())?)
@@ -105,7 +108,7 @@ impl Operation for ComboExProc {
         }
     }
 
-    fn resume(state: Combos<'_>, next: Next, reply: Told) -> Procedure {
+    fn resume(mut state: Combos<'_>, next: Next, reply: Told) -> Procedure {
         match (next, reply) {
             (Next::Defaulted, Told::Value(value)) => done(value),
             (Next::Born(hwnd, value, structure), Told::Yes(true)) => default(hwnd, WM_NCCREATE, value, structure),
@@ -116,7 +119,7 @@ impl Operation for ComboExProc {
             }
             (Next::Versioned(hwnd, parent), Told::Yes(version6)) => ask(Request::Inner(hwnd), Next::Inned(hwnd, parent, version6)),
             (Next::Inned(hwnd, parent, version6), Told::Inner { combo, edit }) => {
-                let held = Held { items: Items::default(), version6, combo, edit, images: 0, extended: 0 };
+                let held = Held { items: Items::default(), edited: Edited::default(), version6, combo, edit, images: 0, extended: 0 };
                 state.combos.insert(hwnd.0, held);
                 ask(Request::Call(Function::Send, vec![parent.0, WM_NOTIFYFORMAT, hwnd.0, NF_QUERY]), Next::Notified(hwnd))
             }
@@ -130,7 +133,12 @@ impl Operation for ComboExProc {
             (Next::Addressing(_, words, after), Told::Family(family)) => items::addressed(words, after, family),
             (Next::Blocked(parent, id, after), Told::Value(block)) => items::send(parent, id, after, block),
             (Next::Chosen(edit, index), Told::Value(block)) => items::chosen(edit, index, block),
+            (Next::Sent(block, After::Filled { at, mask }), Told::Value(_)) => {
+                edited::filled(&mut state, block, at, mask)?;
+                ask(Request::Return(block), Next::Returned(After::Answer(1)))
+            }
             (Next::Sent(block, after), Told::Value(_)) => ask(Request::Return(block), Next::Returned(after)),
+            (Next::Read(hwnd, at), Told::Value(_)) => edited::fields(&mut state, hwnd, at),
             (Next::Returned(after), Told::Done) => items::after(after),
             _ => Err(mismatched()),
         }

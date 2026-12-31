@@ -18,6 +18,11 @@ fn the_type_carries_the_flags() {
     assert_eq!(message(1), None);
     assert_eq!(made(Asked { domain: 46, kind: STREAM, protocol: 0 }), Err(Errno::FamilyNotSupported));
     assert_eq!(made(Asked { domain: 2, kind: STREAM | NONBLOCK, protocol: 6 }), Ok(None));
+    // AF_INET6 は、種類もプロトコルも見る前に無いと断る (`ipv6.disable=1` の Linux と同じ)。
+    for (kind, protocol) in [(STREAM, 0), (DATAGRAM, 17), (3, 58), (4, 0), (STREAM, 999)] {
+        assert_eq!(made(Asked { domain: 10, kind, protocol }), Err(Errno::FamilyNotSupported));
+    }
+    assert_eq!(made(Asked { domain: 10, kind: 11, protocol: 0 }), Err(Errno::Invalid));
 }
 
 #[test]

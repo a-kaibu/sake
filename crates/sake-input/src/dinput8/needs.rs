@@ -1,22 +1,12 @@
 //! dinput8 が他の DLL とプロセス全体に頼むこと。dinput8 の処理の関数が自分の状態 ([`super::Dinput8`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake_user32::{Family, Moves, Travel, User};
 use sake_num::{Absent, OrAbsent};
 
-use super::Dinput8;
 use sake_dinput_core::device::Front;
 use sake_dinput_core::object::{Edition, Gear};
-
-/// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
-///
-/// # 契約
-/// - 後: 前面のウィンドウと、`window` に WM_ACTIVATE (WA_INACTIVE) が届いた回数 (`window` が無ければ `None`) @test(sake::guests dinputfg::the_default_host_matches_windows)
-pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
-    front_of(&ctx.under().user, window)
-}
 
 /// [`front`] の user32 の状態からの答え。
 pub(super) fn front_of(user: &User, window: Option<Hwnd>) -> Front {
@@ -46,11 +36,6 @@ pub(super) fn left_of(user: &User, edition: Edition, window: Option<Hwnd>, feed:
     window.and_then(|hwnd| user.left(hwnd)).map(|left| plus_placed(user, seen(edition, left), feed))
 }
 
-/// 今までのマウスの動きの合計と、行き先 `feed` が数えた SendInput の絶対の位置の差。
-pub(super) fn travel(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, feed: u32) -> Travel {
-    travel_of(&ctx.under().user, edition, feed)
-}
-
 /// [`travel`] の user32 の状態からの答え。
 pub(super) fn travel_of(user: &User, edition: Edition, feed: u32) -> Travel {
     plus_placed(user, seen(edition, user.desktop.pointer.moves()), feed)
@@ -60,11 +45,6 @@ pub(super) fn travel_of(user: &User, edition: Edition, feed: u32) -> Travel {
 fn plus_placed(user: &User, travel: Travel, feed: u32) -> Travel {
     let [x, y] = user.desktop.feeds.get(feed).map(|watch| watch.feed.placed()).absent_default(Absent::NotFound);
     travel.and(Travel { x, y, wheel: 0 })
-}
-
-/// 行き先 `feed` を捨てる。
-pub(super) fn close(ctx: &mut Ctx<'_, '_, Dinput8>, feed: u32) {
-    ctx.under_mut().user.desktop.feeds.close(feed);
 }
 
 /// 協調レベルを結び付けられるウィンドウか: 親の無いウィンドウ (持ち主はあってよい)。ウィンドウが無ければ `None`。

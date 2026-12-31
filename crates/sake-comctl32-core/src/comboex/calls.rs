@@ -13,10 +13,11 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
-use super::{Item, Items, Look};
+use super::{Edited, Item, Items, Look};
 use crate::cases::Comctl32Case;
 pub use crate::outside::Function;
 
+mod edited;
 mod items;
 mod proc;
 mod sizing;
@@ -30,6 +31,8 @@ pub use proc::ComboExProc;
 pub struct Held {
     /// 項目と選び。
     pub items: Items,
+    /// 項目 -1 (選びの欄) に置いた欄。
+    pub edited: Edited,
     /// Common-Controls 6 の manifest のあるプロセスのものか。
     pub version6: bool,
     /// 中のコンボボックス。
@@ -160,6 +163,13 @@ pub enum After {
     Answer(u32),
     /// 残りの項目を CBEN_DELETEITEM で知らせる。
     Delete(Hwnd, Vec<Item>),
+    /// CBEN_GETDISPINFOW が戻ったら、親が置いた画像を呼び出し側の COMBOBOXEXITEMW に写して TRUE。
+    Filled {
+        /// 呼び出し側の COMBOBOXEXITEMW。
+        at: u32,
+        /// 尋ねた欄の旗。
+        mask: u32,
+    },
 }
 
 /// 途中の続き。
@@ -195,6 +205,8 @@ pub enum Next {
     Blocked(Hwnd, u32, After),
     /// CB_SETCURSEL の文字を置いた。値は Edit と番号。
     Chosen(u32, u32),
+    /// CBEM_GETITEMW の項目 -1 の文字を Edit から読んだ。値はウィンドウと呼び出し側の COMBOBOXEXITEMW。
+    Read(Hwnd, u32),
     /// 呼び出しが戻った。値は返すブロックと、その後。
     Sent(u32, After),
     /// ブロックを返した。

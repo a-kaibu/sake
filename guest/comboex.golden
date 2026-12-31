@@ -27,6 +27,7 @@ items
  count=0x00000002 cursel=0xffffffff itemheight=0x00000012 edittext= extext=
  getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00001000 text=C:\
  getitem=0x00000001 image=0x00000001 selected=0x00000001 indent=0x00000001 lparam=0x00001001 text=Docs
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=
   parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
 settext=0x00000001
 typed
@@ -34,6 +35,7 @@ typed
  combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
  edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
  count=0x00000002 cursel=0xffffffff itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=C:\Data
   parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
 setcursel=0x00000001
 selected
@@ -41,8 +43,98 @@ selected
  combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
  edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
  count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=Docs extext=Docs
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=Docs
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+extext.path=0x00000001
+settext.path
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=C:\Data
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+extext.item=0x00000001
+settext.item
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=Docs extext=Docs
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+extext.api=0x00000001
+settext.api
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=C:\ extext=C:\
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+extext.null=0x00000001
+settext.null
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext= extext=
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+setitem.edit.all=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000001 selected=0x00000001 indent=0x00000002 lparam=0x00002002 text=C:\Data
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+setitem.edit.image=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000002 lparam=0x00002002 text=C:\Data
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+setitem.edit.text=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000001 itemheight=0x00000012 edittext=Docs extext=Docs
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcd9
+  notice id=0x00000007 mask=0x00000006 item=0xffffffff pointer=0x00000001 cch=0x00000040 image=0xffffffff selected=0xffffffff overlay=0x00000000 indent=0x00000002 lparam=0x00002002
+ getitem=0x00000001 image=0xffffffff selected=0xffffffff indent=0x00000002 lparam=0x00002002 text=Docs
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+setcursel.after=0x00000000
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000000 itemheight=0x00000012 edittext=C:\ extext=C:\
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcd9
+  notice id=0x00000007 mask=0x00000006 item=0xffffffff pointer=0x00000001 cch=0x00000040 image=0xffffffff selected=0xffffffff overlay=0x00000000 indent=0x00000002 lparam=0x00002002
+ getitem=0x00000001 image=0xffffffff selected=0xffffffff indent=0x00000002 lparam=0x00002002 text=C:\
+  parent msg=0x00000111 wparam=0x00050007 lparam=0x00000000 code=0x00000000
+setitem.edit.lparam=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000000 itemheight=0x00000012 edittext=Docs extext=Docs
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcd9
+  notice id=0x00000007 mask=0x00000006 item=0xffffffff pointer=0x00000001 cch=0x00000040 image=0xffffffff selected=0xffffffff overlay=0x00000000 indent=0x00000002 lparam=0x00002004
+ getitem=0x00000001 image=0xffffffff selected=0xffffffff indent=0x00000002 lparam=0x00002004 text=Docs
+setitem.item=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000000 itemheight=0x00000012 edittext=Docs extext=Docs
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000003 lparam=0x00002003 text=C:\Data
+setitem.past=0x00000000
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000002 cursel=0x00000000 itemheight=0x00000012 edittext=Docs extext=Docs
+ getitem=0x00000000 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=
   parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcde
-  notice id=0x00000007 mask=0x00000020 item=0x00000001 pointer=0x00000000 cch=0x00000000 image=0x00000000 selected=0x00000000 overlay=0x00000000 indent=0x00000000 lparam=0x00001001
+  notice id=0x00000007 mask=0x00000020 item=0x00000001 pointer=0x00000000 cch=0x00000000 image=0x00000000 selected=0x00000000 overlay=0x00000000 indent=0x00000000 lparam=0x00002003
   parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcde
   notice id=0x00000007 mask=0x00000020 item=0x00000000 pointer=0x00000000 cch=0x00000000 image=0x00000000 selected=0x00000000 overlay=0x00000000 indent=0x00000000 lparam=0x00001000
 reset=0x00000001
@@ -57,6 +149,69 @@ moved
  combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000007 left=0x00000000 top=0x00000000 right=0x0000012c bottom=0x00000018 child=0x00000001
  edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000007 left=0x00000017 top=0x00000005 right=0x00000119 bottom=0x00000015 child=0x00000001
  count=0x00000000 cursel=0xffffffff itemheight=0x00000012 edittext=Docs extext=Docs
+== fresh
+  parent msg=0x00000055 wparam=0x00000000 lparam=0x00000003 code=0x00000000
+  parent msg=0x00000210 wparam=0x00090001 lparam=0x00000000 code=0x00000000
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+wm_settext=0x00000001
+fresh.image=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000000 cursel=0xffffffff itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000001 selected=0x00000001 indent=0x00000000 lparam=0x00000000 text=C:\Data
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+wm_settext=0x00000001
+ getitem=0x00000001 image=0x00000001 selected=0x00000001 indent=0x00000000 lparam=0x00000000 text=C:\
+fresh.image.again=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000000 cursel=0xffffffff itemheight=0x00000012 edittext=C:\ extext=C:\
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=C:\
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcdf
+  notice id=0x00000009 mask=0x00000037 item=0xffffffff pointer=0x00000001 cch=0x00000000 image=0x00000001 selected=0x00000001 overlay=0x00000000 indent=0x00000002 lparam=0x00001002
+insertitem=0x00000000
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+fresh.after.select=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000001 cursel=0x00000000 itemheight=0x00000012 edittext=C:\Data extext=C:\Data
+ getitem=0x00000001 image=0x00000000 selected=0x00000000 indent=0x00000000 lparam=0x00000000 text=C:\Data
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+fresh.text=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000001 cursel=0x00000000 itemheight=0x00000012 edittext=C:\ extext=C:\
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcd9
+  notice id=0x00000009 mask=0x00000006 item=0xffffffff pointer=0x00000001 cch=0x00000040 image=0xffffffff selected=0xffffffff overlay=0x00000000 indent=0x00000000 lparam=0x00000000
+ getitem=0x00000001 image=0xffffffff selected=0xffffffff indent=0x00000000 lparam=0x00000000 text=C:\
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+fresh.image.kept=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000001 cursel=0x00000000 itemheight=0x00000012 edittext=C:\ extext=C:\
+ getitem=0x00000001 image=0x00000001 selected=0x00000001 indent=0x00000000 lparam=0x00000000 text=C:\
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+  parent msg=0x00000111 wparam=0x00050009 lparam=0x00000000 code=0x00000000
+fresh.indent.kept=0x00000001
+after
+ ex there=0x00000001 class=ComboBoxEx32 style=0x50000042 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ combo there=0x00000001 class=ComboBox style=0x56000413 exstyle=0x00000000 id=0x00000009 left=0x00000000 top=0x00000000 right=0x00000064 bottom=0x00000018 child=0x00000001
+ edit there=0x00000001 class=Edit style=0x54000080 exstyle=0x00000000 id=0x00000009 left=0x00000017 top=0x00000005 right=0x00000051 bottom=0x00000015 child=0x00000001
+ count=0x00000001 cursel=0x00000000 itemheight=0x00000012 edittext=C:\ extext=C:\
+  parent msg=0x0000004e wparam=0x00000000 lparam=0x00000000 code=0xfffffcd9
+  notice id=0x00000009 mask=0x00000006 item=0xffffffff pointer=0x00000001 cch=0x00000040 image=0xffffffff selected=0xffffffff overlay=0x00000000 indent=0x00000005 lparam=0x00000000
+ getitem=0x00000001 image=0xffffffff selected=0xffffffff indent=0x00000005 lparam=0x00000000 text=C:\
 == panel
   parent msg=0x00000055 wparam=0x00000000 lparam=0x00000003 code=0x00000000
   parent msg=0x00000210 wparam=0x00000001 lparam=0x00000000 code=0x00000000

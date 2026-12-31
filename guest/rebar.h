@@ -72,6 +72,7 @@ static const unsigned short BAR_CLASS[] = {'T', 'o', 'o', 'l', 'b', 'a', 'r', 'W
 static HWND owner;
 static int logging;
 static HWND child_rebar;
+static HWND command_child;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -80,6 +81,20 @@ static void put_value(const char *name, DWORD value) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg == 0x111u) {
+        put("  parent command");
+        put_value(" wparam", (DWORD)wparam);
+        put_value(" from.child", (HWND)lparam == command_child);
+        put("\r\n");
+        return 0x77;
+    }
+    if (logging && msg == 0x4Eu && ((const DWORD *)lparam)[2] == 0x1234u) {
+        put("  parent notify");
+        put_value(" wparam", (DWORD)wparam);
+        put_value(" from.child", ((const DWORD *)lparam)[0] == (DWORD)command_child);
+        put("\r\n");
+        return 0x55;
+    }
     if (logging && (msg == 0x4Eu || msg == 0x55u || msg == 0x210u)) {
         put("  parent");
         put_value(" msg", msg);
@@ -304,6 +319,18 @@ static void foreign(void) {
     put_value("child.parent.rebar", GetParent(children[0]) == rebar);
     put_value(" child.parent.owner", GetParent(children[0]) == owner);
     put("\r\n");
+    /* 子の知らせは帯が親へ回す (7-Zip File Manager のパスの欄の CBN_EDITCHANGE)。 */
+    command_child = children[0];
+    put_value("command", (DWORD)SendMessageW(rebar, 0x111u, 0x000503EBu, (LPARAM)children[0]));
+    put("\r\n");
+    {
+        DWORD header[3];
+        header[0] = (DWORD)children[0];
+        header[1] = 9;
+        header[2] = 0x1234u;
+        put_value("notify", (DWORD)SendMessageW(rebar, 0x4Eu, 9, (LPARAM)header));
+        put("\r\n");
+    }
     logging = 0;
     report("foreign", rebar, children);
     DestroyWindow(rebar);

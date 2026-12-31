@@ -1,17 +1,19 @@
 //! 回したり傾けたり裏返したりして置く絵の、描く画素と、画素が拾う元の画素 (guest/gdiprt.golden)。
 
+mod spanned;
 mod tap;
 #[cfg(test)]
 mod tests;
 
-pub use tap::{Cross, Source, Tap};
+pub use tap::{Cross, Source, Spot, Tap};
 
 use sake_geom::{Point as Spot2, Size};
 use sake_vector::real::Real;
 
 use crate::grid::first_pixel;
 use crate::Point;
-use crate::matrix::{Matrix, Order};
+use crate::matrix::Matrix;
+use crate::paint::inverse::{Area, Side, inverse, sixteenths};
 use crate::paint::area::{ROUGH, Reach, sighted};
 use crate::paint::cover::{Cover, Line};
 use crate::paint::sample::{Blend, Boxed};
@@ -24,38 +26,15 @@ const MOST: Real = Real::from_bits(0x4980_0000);
 /// 固定小数点 16.16 の 1。
 const ONE: i64 = 0x1_0000;
 
-/// 単精度の数を、下 64 ビットが小数の固定小数点にする。2^-64 より細かい分は捨てる。2^24 以上の大きさと数でないものは `None`。
-fn wide(value: Real) -> Option<i128> {
-    let bits = value.bits();
-    let exponent = bits.wrapping_shr(23) & 0xff;
-    if bits.wrapping_shl(1) == 0 || exponent == 0 {
-        return Some(0);
-    }
-    if exponent > 150 {
-        return None;
-    }
-    let size = i128::from(bits & 0x007f_ffff) | 0x0080_0000;
-    let size = match exponent.checked_sub(86) {
-        Some(up) => size.checked_shl(up)?,
-        None => size.checked_shr(86_u32.checked_sub(exponent)?)?,
-    };
-    if bits & 0x8000_0000 == 0 { Some(size) } else { size.checked_neg() }
-}
-
-/// 64 ビットが小数の固定小数点の数を、半分は大きい方へ丸めた 16.16。
-fn sixteenth(value: i128) -> Option<i64> {
-    i64::try_from(value.checked_add(1 << 47)?.checked_shr(48)?).ok()
-}
-
-/// 元の絵の一つの向きの位置。装置の画素 (x, y) の位置は `x × by_x + y × by_y + origin` (64 ビットが小数の固定小数点)。
+/// 元の絵の一つの向きの位置。装置の画素 (x, y) の位置は `x × by_x + y × by_y + origin`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Axis {
-    /// 横の装置の画素あたり。
-    by_x: i128,
-    /// 縦の装置の画素あたり。
-    by_y: i128,
-    /// 装置の原点の位置。
-    origin: i128,
+    /// 横の装置の画素あたり (単精度のビット)。
+    by_x: u32,
+    /// 縦の装置の画素あたり (単精度のビット)。
+    by_y: u32,
+    /// 装置の原点の位置 (単精度のビット)。
+    origin: u32,
 }
 
 /// 装置の画素と元の画素が一対一に並ぶ向き。
@@ -68,10 +47,19 @@ struct Lined {
 }
 
 impl Axis {
+    /// 横と縦の装置の画素あたりと原点の位置の軸。
+    const fn of(by_x: Real, by_y: Real, origin: Real) -> Axis {
+        Axis { by_x: by_x.bits(), by_y: by_y.bits(), origin: origin.bits() }
+    }
+
+    /// 16.16 に丸めた進み (横、縦)。
+    fn steps(self) -> Option<(i64, i64)> {
+        sixteenths(Real::from_bits(self.by_x)).zip(sixteenths(Real::from_bits(self.by_y)))
+    }
+
     /// 一対一に並ぶなら、その向き。
     fn lined(self) -> Option<Lined> {
-        let (x, y) = (sixteenth(self.by_x)?, sixteenth(self.by_y)?);
-        match (x, y) {
+        match self.steps()? {
             (ONE, 0) => Some(Lined { upright: false, backward: false }),
             (0, ONE) => Some(Lined { upright: true, backward: false }),
             (x, 0) if x == -ONE => Some(Lined { upright: false, backward: true }),
@@ -80,32 +68,28 @@ impl Axis {
         }
     }
 
-    /// 装置の画素 `at` の位置。64 ビットが小数の固定小数点。
-    fn exact(self, at: Spot2<u32>) -> Option<i128> {
-        let across = self.by_x.checked_mul(i128::from(at.x))?;
-        let down = self.by_y.checked_mul(i128::from(at.y))?;
-        across.checked_add(down)?.checked_add(self.origin)
-    }
-
-    /// 最近傍が使う 16.16 の位置。行の最初の描く画素 `left` の位置を丸め、丸めた進みを足す。
+    /// 最近傍が使う 16.16 の位置。行の最初の描く画素 `left` の位置を単精度で求めて丸め、丸めた進みを足す。
     fn stepped_from(self, left: u32, at: Spot2<u32>) -> Option<i64> {
-        let start = sixteenth(self.exact(Spot2 { x: left, y: at.y })?)?;
-        let along = i64::from(at.x.checked_sub(left)?).checked_mul(sixteenth(self.by_x)?)?;
-        start.checked_add(along)
+        let pixel = |value: u32| Some(Real::from_int(i32::try_from(value).ok()?));
+        let exact = (pixel(left)? * Real::from_bits(self.by_x) + pixel(at.y)? * Real::from_bits(self.by_y)) + Real::from_bits(self.origin);
+        let along = i64::from(at.x.checked_sub(left)?).checked_mul(self.steps()?.0)?;
+        sixteenths(exact)?.checked_add(along)
     }
 
     /// 双線形が使う 16.16 の位置。丸めた原点と進みを、装置の原点から足し上げる。
     fn accumulated(self, at: Spot2<u32>) -> Option<i64> {
-        let across = i64::from(at.x).checked_mul(sixteenth(self.by_x)?)?;
-        let down = i64::from(at.y).checked_mul(sixteenth(self.by_y)?)?;
-        sixteenth(self.origin)?.checked_add(across)?.checked_add(down)
+        let (by_x, by_y) = self.steps()?;
+        let across = i64::from(at.x).checked_mul(by_x)?;
+        let down = i64::from(at.y).checked_mul(by_y)?;
+        sixteenths(Real::from_bits(self.origin))?.checked_add(across)?.checked_add(down)
     }
 
     /// 一対一の向きの 16.16 の位置。裏返した絵を平行移動で置いた位置。
     fn mirrored(self, lined: Lined, length: u32, at: Spot2<u32>) -> Option<i64> {
-        let corner = if lined.backward { self.origin.checked_sub(i128::from(length).checked_shl(64)?)? } else { self.origin.checked_neg()? };
+        let origin = Real::from_bits(self.origin);
+        let corner = if lined.backward { origin - Real::from_int(i32::try_from(length).ok()?) } else { Real::ZERO - origin };
         let device = if lined.upright { at.y } else { at.x };
-        i64::from(device).checked_mul(ONE)?.checked_sub(sixteenth(corner)?)
+        i64::from(device).checked_mul(ONE)?.checked_sub(sixteenths(corner)?)
     }
 }
 
@@ -116,6 +100,8 @@ pub enum Filter {
     Nearest,
     /// 囲む四つの画素を混ぜる。
     Bilinear,
+    /// 周りの 16 画素を混ぜる。
+    Cubic,
 }
 
 /// 絵を置く描く先と、元の絵の大きさ。
@@ -170,7 +156,6 @@ impl Tilted {
         if sw <= 0 || sh <= 0 || taken.width == 0 || taken.height == 0 {
             return None;
         }
-        let zero = Real::ZERO;
         let (left, top) = (Real::from_int(x), Real::from_int(y));
         let (right, bottom) = (Real::from_int(x.checked_add(width)?), Real::from_int(y.checked_add(height)?));
         let mut corners = [(0, 0); 4];
@@ -181,18 +166,23 @@ impl Tilted {
             }
             *to = (first_pixel(x * FINE), first_pixel(y * FINE));
         }
-        let (by_x, by_y) = (Real::from_int(width) / Real::from_int(taken.width), Real::from_int(height) / Real::from_int(taken.height));
-        let stretched = Matrix::of([by_x, zero, zero, by_y, left - Real::from_int(taken.x) * by_x, top - Real::from_int(taken.y) * by_y]);
-        let [a, b, c, d, dx, dy] = stretched.multiplied(placing, Order::Append).inverted()?.elements();
-        let across = Axis { by_x: wide(a)?, by_y: wide(c)?, origin: wide(dx)? };
-        let down = Axis { by_x: wide(b)?, by_y: wide(d)?, origin: wide(dy)? };
+        let side = |start: i32, length: i32| Side { start: Real::from_int(start), length: Real::from_int(length) };
+        let dest = Area { across: side(x, width), down: side(y, height) };
+        let part = Area { across: side(taken.x, taken.width), down: side(taken.y, taken.height) };
+        let [a, b, c, d, dx, dy] = inverse(dest, part, placing)?;
+        let across = Axis::of(a, c, dx);
+        let down = Axis::of(b, d, dy);
         let far = taken.y.checked_add(taken.height)?;
         let rows = (i64::from(taken.y.min(far)), u64::from(taken.height.unsigned_abs()));
         Some(Tilted { corners, across, down, source, rows })
     }
 
     /// 装置の画素と元の画素が一対一に並ぶか (四分の一の回転と裏返し)。
-    fn one_to_one(&self) -> bool {
+    ///
+    /// # 契約
+    /// - 後: 四分の一の回転と裏返しの等倍なら true @proptest(sake_gdiplus_rules::paint::turned::tests::a_quarter_turn_of_the_same_size_is_one_to_one)
+    #[must_use]
+    pub fn one_to_one(&self) -> bool {
         matches!((self.across.lined(), self.down.lined()), (Some(across), Some(down)) if across.upright != down.upright)
     }
 
@@ -202,8 +192,14 @@ impl Tilted {
     /// - 後: 軸に沿う変換なら true @proptest(sake_gdiplus_rules::paint::turned::tests::quarter_turns_keep_the_axes)
     #[must_use]
     pub fn square(&self) -> bool {
-        let still = |step: i128| sixteenth(step) == Some(0);
+        let still = |step: u32| sixteenths(Real::from_bits(step)) == Some(0);
         still(self.across.by_y) && still(self.down.by_x) || still(self.across.by_x) && still(self.down.by_y)
+    }
+
+    /// 双線形が読む行の、最初と最後。元の範囲の一つ前の行から、範囲の次の行まで。
+    const fn visible(&self) -> (i64, i64) {
+        let (first, count) = self.rows;
+        (first.saturating_sub(1), first.saturating_add_unsigned(count))
     }
 
     /// 描く四角形。
@@ -240,17 +236,23 @@ impl Tilted {
                 let inside = drawn.contains(&x) && x.checked_sub(drawn.start).and_then(|offset| usize::try_from(offset).ok()).and_then(|offset| strip.counts.get(offset)).is_some_and(|count| *count != 0);
                 let banded = |tap: &Tap| match tap {
                     Tap::Copy(Source { row, .. }) => row.checked_sub(self.rows.0).and_then(|below| u64::try_from(below).ok()).is_some_and(|below| below < self.rows.1),
-                    Tap::Mix(_) => true,
+                    Tap::Mix(_) | Tap::Cubic(_) => true,
                 };
-                inside.then(|| self.tap(drawn.start, Spot2 { x, y: line.y }, (lined, filter))).flatten().filter(banded)
+                let held = |tap: Tap| match tap {
+                    Tap::Mix(cross) => Tap::Mix(Cross { rows: self.visible(), ..cross }),
+                    Tap::Copy(_) | Tap::Cubic(_) => tap,
+                };
+                inside.then(|| self.tap(&drawn, Spot2 { x, y: line.y }, (lined, filter))).flatten().filter(banded).map(held)
             })
             .collect()
     }
 
-    /// 行の最初の描く画素が `left` の時の、装置の画素 `at` が拾う元の画素。
-    fn tap(&self, left: u32, at: Spot2<u32>, (lined, filter): (Option<(Lined, Lined)>, Filter)) -> Option<Tap> {
+    /// 行の描く画素の範囲が `drawn` の時の、装置の画素 `at` が拾う元の画素。
+    fn tap(&self, drawn: &std::ops::Range<u32>, at: Spot2<u32>, (lined, filter): (Option<(Lined, Lined)>, Filter)) -> Option<Tap> {
         let Size { width, height } = self.source;
+        let left = drawn.start;
         match (lined, filter) {
+            (_, Filter::Cubic) => Some(Tap::Cubic(Spot { across: self.across.spanned(drawn, (at.x, at.y))?, down: self.down.spanned(drawn, (at.x, at.y))? })),
             (Some((across, down)), Filter::Nearest) => {
                 let column = self.across.mirrored(across, width, at)?.checked_add(ONE / 2)?.div_euclid(ONE);
                 let row = self.down.mirrored(down, height, at)?.checked_add(ONE / 2)?.div_euclid(ONE);
@@ -261,6 +263,7 @@ impl Tilted {
                 across: turned_back(self.across.mirrored(across, width, at)?, across.backward, width)?,
                 down: turned_back(self.down.mirrored(down, height, at)?, down.backward, height)?,
                 down_first: across.upright,
+                rows: (i64::MIN, i64::MAX),
             })),
             (None, Filter::Nearest) => {
                 let index = |axis: Axis| Some(axis.stepped_from(left, at)?.checked_add(ONE / 2)?.div_euclid(ONE));
@@ -270,6 +273,7 @@ impl Tilted {
                 across: turned_back(self.across.accumulated(at)?, false, width)?,
                 down: turned_back(self.down.accumulated(at)?, false, height)?,
                 down_first: false,
+                rows: (i64::MIN, i64::MAX),
             })),
         }
     }

@@ -10,7 +10,7 @@ use sake_raster::geom::Point;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
-use super::{BLACK, Pattern, WHITE, broken, pattern};
+use super::{BLACK, Inside, Pattern, WHITE, broken, pattern};
 use crate::canvas::{Canvas, Pixels, Target, band_of, read, write};
 use crate::dc::Hgdi;
 use crate::ink::{Inked, rop2};
@@ -68,15 +68,26 @@ pub fn fill(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, cli
 ///
 /// 測っていない色と面、読み書きできない帯。
 pub fn fill_shape(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, area: Area, brush: Brush) -> Result<(), Halt> {
-    let clipped = target.clip.intersect(area);
+    fill_region(canvas, guest, target, &target.clip.intersect(area), brush)
+}
+
+/// clip の中の領域 `clipped` を、選んだブラシと DC の ROP2 で塗る。
+///
+/// # Errors
+///
+/// 測っていない色と面、読み書きできない帯。
+pub(crate) fn fill_region(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, clipped: &Region, brush: Brush) -> Result<(), Halt> {
     if clipped.is_empty() {
         return Ok(());
     }
-    let Some(pat) = pattern(canvas, brush, target)? else { return Ok(()) };
+    let Some(pat) = Inside::of(canvas, brush, target)? else { return Ok(()) };
     let mode = target.dc.attributes.rop2();
     for part in clipped.areas() {
         let pat = pat.laid(*part, Reading::of_rop2(mode))?;
-        paint(canvas, guest, &target.pixels, *part, |x, y, old| Ok(rop2(mode, Inked { pen: pat.at(Point { x, y }), below: old })), identity)?;
+        paint(canvas, guest, &target.pixels, *part, |x, y, old| {
+            let Some(pen) = pat.value(Point { x, y }) else { return Ok(old) };
+            Ok(rop2(mode, Inked { pen, below: old }))
+        }, identity)?;
     }
     Ok(())
 }

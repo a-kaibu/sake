@@ -10,14 +10,14 @@ use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 use sake::win::step::{Arrived, Ask, Carried, Carry, Keep};
 use sake_ole32_core::malloc::imalloc::{Alloc, DidAlloc, Free, GetSize, Realloc, heap_minimize, malloc_ref};
-use sake_ole32_core::malloc::{CoGetMalloc, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc};
+use sake_ole32_core::malloc::{CoGet, CoTaskMemAlloc, CoTaskMemFree, CoTaskMemRealloc, GetMalloc};
 use sake_save::Save;
 
 use crate::needs::{guest, unit};
 
 /// 割り当て器の関数。
 pub static APIS: [Api; 4] = [
-    api!(Ole32, "CoGetMalloc", narrow step(guest) CoGetMalloc<TheMalloc>),
+    api!(Ole32, "CoGetMalloc", step(guest) GetMalloc<TheMalloc, CoGet>),
     api!(Ole32, "CoTaskMemAlloc", step(unit) CoTaskMemAlloc),
     api!(Ole32, "CoTaskMemFree", step(unit) CoTaskMemFree),
     api!(Ole32, "CoTaskMemRealloc", step(unit) CoTaskMemRealloc),
@@ -29,14 +29,14 @@ pub static IMALLOC: Interface = Interface {
     name: "IMalloc",
     slots: &[
         Slot::Missing("IMalloc::QueryInterface"),
-        Slot::Api(api!(Ole32, "IMalloc::AddRef", narrow pure(made) malloc_ref)),
-        Slot::Api(api!(Ole32, "IMalloc::Release", narrow pure(made) malloc_ref)),
-        Slot::Api(api!(Ole32, "IMalloc::Alloc", narrow step(made) Alloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Realloc", narrow step(made) Realloc)),
-        Slot::Api(api!(Ole32, "IMalloc::Free", narrow step(made) Free)),
-        Slot::Api(api!(Ole32, "IMalloc::GetSize", narrow step(made) GetSize)),
-        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", narrow step(made) DidAlloc)),
-        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", narrow pure(made) heap_minimize)),
+        Slot::Api(api!(Ole32, "IMalloc::AddRef", pure(made) malloc_ref)),
+        Slot::Api(api!(Ole32, "IMalloc::Release", pure(made) malloc_ref)),
+        Slot::Api(api!(Ole32, "IMalloc::Alloc", step(made) Alloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Realloc", step(made) Realloc)),
+        Slot::Api(api!(Ole32, "IMalloc::Free", step(made) Free)),
+        Slot::Api(api!(Ole32, "IMalloc::GetSize", step(made) GetSize)),
+        Slot::Api(api!(Ole32, "IMalloc::DidAlloc", step(made) DidAlloc)),
+        Slot::Api(api!(Ole32, "IMalloc::HeapMinimize", pure(made) heap_minimize)),
     ],
 };
 

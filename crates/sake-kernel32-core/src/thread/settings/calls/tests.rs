@@ -1,13 +1,14 @@
 //! 設定の関数を偽の触る所で呼ぶ。
 
 use proptest::prelude::*;
-use sake_winapi::args::{Bool32, Flags, Handle};
+use sake_winapi::args::{PriorityNumber, Bool32, Flags, Handle};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::{Portable, WordOut};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
+use super::class::{get_priority_class, set_priority_class};
 use super::{Owners, get_current_thread_stack_limits, get_error_mode, get_process_priority_boost, get_thread_error_mode, get_thread_priority_boost, set_error_mode, set_process_priority_boost, set_thread_error_mode, set_thread_execution_state, set_thread_priority_boost, set_thread_stack_guarantee};
 use crate::handles::Object;
 use crate::testing::Bytes;
@@ -30,6 +31,10 @@ impl Owners for State {
 
     fn object(&self, _: Handle) -> Option<Object> {
         None
+    }
+
+    fn elevated(&self) -> bool {
+        false
     }
 
     fn settings(&mut self) -> &mut Settings {
@@ -111,5 +116,15 @@ proptest! {
         let high = WordOut::from_slot(u64::from(OUT) + 4, Word::Narrow).unwrap();
         prop_assert_eq!(get_current_thread_stack_limits(&mut state, (low, high)), Ok(Answer::new(0)));
         prop_assert_eq!(word(&mut state, OUT), SPAN.0);
+    }
+
+    #[test]
+    fn a_class_is_read_back(class in prop::sample::select(vec![0x40_u32, 0x4000, 0x20, 0x8000, 0x80])) {
+        let mut state = state();
+        let set = set_priority_class(&mut state, (CURRENT_PROCESS, PriorityNumber(class)));
+        prop_assert_eq!(set.map(|answer| answer.value).ok(), Some(1));
+        prop_assert_eq!(get_priority_class(&mut state, (CURRENT_PROCESS,)).map(|answer| answer.value).ok(), Some(class));
+        let odd = set_priority_class(&mut state, (CURRENT_PROCESS, PriorityNumber(3)));
+        prop_assert_eq!(odd, Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)));
     }
 }

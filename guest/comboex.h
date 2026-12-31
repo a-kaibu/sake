@@ -104,9 +104,9 @@ static void put_wide(const char *name, const unsigned short *text) {
     }
 }
 
-/* CBEN_INSERTITEM と CBEN_DELETEITEM の NMCOMBOBOXEXW の項目。 */
+/* CBEN_INSERTITEM・CBEN_DELETEITEM・CBEN_GETDISPINFOW の NMCOMBOBOXEXW の項目。 */
 static void notified(const DWORD *words) {
-    if (words[2] != 0xFFFFFCDFu && words[2] != 0xFFFFFCDEu) {
+    if (words[2] != 0xFFFFFCDFu && words[2] != 0xFFFFFCDEu && words[2] != 0xFFFFFCD9u) {
         return;
     }
     put("  notice");
@@ -206,6 +206,25 @@ static void item(HWND ex, int index) {
     put("\r\n");
 }
 
+static void change(HWND ex, const char *name, int index, UINT mask, const unsigned short *text, int image, int indent) {
+    ITEM set;
+    UINT i;
+    for (i = 0; i < sizeof set / 4; i++) {
+        ((volatile UINT *)&set)[i] = 0;
+    }
+    set.mask = mask;
+    set.iItem = index;
+    set.pszText = (unsigned short *)text;
+    set.iImage = image;
+    set.iSelectedImage = image;
+    set.iIndent = indent;
+    set.lParam = 0x2000 + indent;
+    put_value(name, (DWORD)SendMessageW(ex, 0x40Cu, 0, (LPARAM)&set));
+    put("\r\n");
+    report("after", ex, owner);
+    item(ex, index);
+}
+
 static void add(HWND ex, const unsigned short *text, int image, int indent) {
     ITEM added;
     UINT i;
@@ -246,18 +265,77 @@ static void direct(void) {
     report("items", ex, owner);
     item(ex, 0);
     item(ex, 1);
+    item(ex, -1);
     put_value("settext", (DWORD)SetWindowTextW((HWND)SendMessageW(ex, CBEM_GETEDITCONTROL_, 0, 0), PATH));
     put("\r\n");
     report("typed", ex, owner);
+    item(ex, -1);
     put_value("setcursel", (DWORD)SendMessageW(ex, CB_SETCURSEL_, 1, 0));
     put("\r\n");
     report("selected", ex, owner);
+    item(ex, -1);
+    /* 7-Zip File Manager はパスの欄に WM_SETTEXT で文字を置く。 */
+    put_value("extext.path", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)PATH));
+    put("\r\n");
+    report("settext.path", ex, owner);
+    item(ex, -1);
+    put_value("extext.item", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)DEF));
+    put("\r\n");
+    report("settext.item", ex, owner);
+    put_value("extext.api", (DWORD)SetWindowTextW(ex, ABC));
+    put("\r\n");
+    report("settext.api", ex, owner);
+    put_value("extext.null", (DWORD)SendMessageW(ex, 0xCu, 0, 0));
+    put("\r\n");
+    report("settext.null", ex, owner);
+    /* 7-Zip File Manager はパスの欄の項目 -1 (選びの欄) に CBEM_SETITEMW で画像と文字を置く。 */
+    change(ex, "setitem.edit.all", -1, 0x37u, PATH, 1, 2);
+    change(ex, "setitem.edit.image", -1, 0x06u, 0, 0, 0);
+    change(ex, "setitem.edit.text", -1, 0x01u, DEF, 0, 0);
+    put_value("setcursel.after", (DWORD)SendMessageW(ex, CB_SETCURSEL_, 0, 0));
+    put("\r\n");
+    report("after", ex, owner);
+    item(ex, -1);
+    change(ex, "setitem.edit.lparam", -1, 0x20u, 0, 0, 4);
+    change(ex, "setitem.item", 1, 0x37u, PATH, 0, 3);
+    change(ex, "setitem.past", 5, 0x01u, DEF, 0, 0);
     put_value("reset", (DWORD)SendMessageW(ex, CB_RESETCONTENT_, 0, 0));
     put("\r\n");
     report("reset", ex, owner);
     put_value("move", (DWORD)MoveWindow(ex, 10, 2, 300, 0, 1));
     put("\r\n");
     report("moved", ex, owner);
+    logging = 0;
+    DestroyWindow(ex);
+}
+
+/* 新しい欄で、項目 -1 に文字を置く前の CBEM_SETITEMW が Edit の文字をどうするか。 */
+static void fresh(void) {
+    static const unsigned short PATH[] = {'C', ':', '\\', 'D', 'a', 't', 'a', 0};
+    static const unsigned short ABC[] = {'C', ':', '\\', 0};
+    HWND ex;
+    void *images = ImageList_Create(16, 16, 0x20u, 2, 1);
+
+    put("== fresh\r\n");
+    logging = 1;
+    ex = CreateWindowExW(0, EX_CLASS, 0, 0x50800042u, 0, 0, 100, 620, owner, (HMENU)9, GetModuleHandleW(0), 0);
+    SendMessageW(ex, CCM_SETUNICODEFORMAT_, 1, 0);
+    SendMessageW(ex, CBEM_SETIMAGELIST_, 0, (LPARAM)images);
+    put_value("wm_settext", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)PATH));
+    put("\r\n");
+    change(ex, "fresh.image", -1, 0x06u, 0, 1, 0);
+    put_value("wm_settext", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)ABC));
+    put("\r\n");
+    item(ex, -1);
+    change(ex, "fresh.image.again", -1, 0x06u, 0, 0, 0);
+    add(ex, PATH, 1, 2);
+    SendMessageW(ex, CB_SETCURSEL_, 0, 0);
+    change(ex, "fresh.after.select", -1, 0x06u, 0, 0, 0);
+    change(ex, "fresh.text", -1, 0x01u, ABC, 0, 0);
+    SendMessageW(ex, CB_SETCURSEL_, 0, 0);
+    change(ex, "fresh.image.kept", -1, 0x06u, 0, 1, 0);
+    SendMessageW(ex, 0xCu, 0, (LPARAM)ABC);
+    change(ex, "fresh.indent.kept", -1, 0x10u, 0, 0, 5);
     logging = 0;
     DestroyWindow(ex);
 }
@@ -370,6 +448,7 @@ static void run(void) {
     RegisterClassW(&window_class);
     owner = CreateWindowExW(0, PARENT_CLASS, 0, 0x00CF0000u, 0, 0, 600, 400, 0, 0, window_class.instance, 0);
     direct();
+    fresh();
     host = CreateWindowExW(0, PARENT_CLASS, 0, 0x50000000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
     panel(host);
     DestroyWindow(owner);

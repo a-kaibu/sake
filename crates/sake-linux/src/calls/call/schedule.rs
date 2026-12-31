@@ -1,5 +1,7 @@
 //! 順番と CPU の呼び出しの引数。
 
+use sake_linux_core::sched_attr::Reading;
+
 /// 順番と CPU の呼び出し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchedulerCall {
@@ -34,6 +36,17 @@ pub enum SchedulerCall {
         who: u32,
         /// 優先度の値。
         value: u32,
+    },
+    /// sched_getattr。
+    Attributes(Reading),
+    /// sched_setattr。
+    SetAttributes {
+        /// 相手の番号。0 は呼んだスレッド。
+        process: u32,
+        /// 構造体の番地。
+        at: u64,
+        /// 旗。
+        flags: u32,
     },
     /// sched_yield。
     Yield,
