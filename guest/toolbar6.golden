@@ -39,6 +39,11 @@ autosized
  item=0x00000001 left=0x0000002a top=0x00000000 right=0x00000054 bottom=0x0000002e
  item=0x00000001 left=0x00000054 top=0x00000000 right=0x0000005c bottom=0x0000002e
  item=0x00000001 left=0x0000005c top=0x00000000 right=0x00000086 bottom=0x0000002e
+off enable=0x00000001 enabled=0x00000000 state=0x00000000
+off.again enable=0x00000001 enabled=0x00000000 state=0x00000000
+on enable=0x00000001 enabled=0x00000004 state=0x00000004
+off.sep enable=0x00000001 enabled=0x00000000 state=0x00000000
+none enable=0x00000000 enabled=0xffffffff state=0xffffffff
 == flat image24
   parent msg=0x00000055 lparam=0x00000003
   parent msg=0x00000210 lparam=0x00000000
@@ -78,6 +83,11 @@ autosized
  item=0x00000001 left=0x0000001f top=0x00000000 right=0x0000003e bottom=0x0000001e
  item=0x00000001 left=0x0000003e top=0x00000000 right=0x00000046 bottom=0x0000001e
  item=0x00000001 left=0x00000046 top=0x00000000 right=0x00000065 bottom=0x0000001e
+off enable=0x00000001 enabled=0x00000000 state=0x00000000
+off.again enable=0x00000001 enabled=0x00000000 state=0x00000000
+on enable=0x00000001 enabled=0x00000004 state=0x00000004
+off.sep enable=0x00000001 enabled=0x00000000 state=0x00000000
+none enable=0x00000000 enabled=0xffffffff state=0xffffffff
 == flat text image48
   parent msg=0x00000055 lparam=0x00000003
   parent msg=0x00000210 lparam=0x00000000
@@ -117,6 +127,11 @@ autosized
  item=0x00000001 left=0x00000037 top=0x00000000 right=0x0000006e bottom=0x00000046
  item=0x00000001 left=0x0000006e top=0x00000000 right=0x00000076 bottom=0x00000046
  item=0x00000001 left=0x00000076 top=0x00000000 right=0x000000ad bottom=0x00000046
+off enable=0x00000001 enabled=0x00000000 state=0x00000000
+off.again enable=0x00000001 enabled=0x00000000 state=0x00000000
+on enable=0x00000001 enabled=0x00000004 state=0x00000004
+off.sep enable=0x00000001 enabled=0x00000000 state=0x00000000
+none enable=0x00000000 enabled=0xffffffff state=0xffffffff
 == flat rebar child
   parent msg=0x00000055 lparam=0x00000003
   parent msg=0x00000210 lparam=0x00000000
@@ -156,6 +171,11 @@ autosized
  item=0x00000001 left=0x0000002a top=0x00000000 right=0x00000054 bottom=0x0000002e
  item=0x00000001 left=0x00000054 top=0x00000000 right=0x0000005c bottom=0x0000002e
  item=0x00000001 left=0x0000005c top=0x00000000 right=0x00000086 bottom=0x0000002e
+off enable=0x00000001 enabled=0x00000000 state=0x00000000
+off.again enable=0x00000001 enabled=0x00000000 state=0x00000000
+on enable=0x00000001 enabled=0x00000004 state=0x00000004
+off.sep enable=0x00000001 enabled=0x00000000 state=0x00000000
+none enable=0x00000000 enabled=0xffffffff state=0xffffffff
 == plain
   parent msg=0x00000055 lparam=0x00000003
   parent msg=0x00000210 lparam=0x00000000
@@ -195,4 +215,9 @@ autosized
  item=0x00000001 left=0x00000017 top=0x00000000 right=0x0000002e bottom=0x00000016
  item=0x00000001 left=0x0000002e top=0x00000000 right=0x00000036 bottom=0x00000016
  item=0x00000001 left=0x00000036 top=0x00000000 right=0x0000004d bottom=0x00000016
+off enable=0x00000001 enabled=0x00000000 state=0x00000000
+off.again enable=0x00000001 enabled=0x00000000 state=0x00000000
+on enable=0x00000001 enabled=0x00000004 state=0x00000004
+off.sep enable=0x00000001 enabled=0x00000000 state=0x00000000
+none enable=0x00000000 enabled=0xffffffff state=0xffffffff
 toolbar6: exit
