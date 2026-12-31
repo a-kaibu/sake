@@ -138,6 +138,10 @@ void entry(void) {
         line("fine", 1);
         glPointSize(1.0f);
         thin(0);
+        glPointSize(1.25f);
+        thin(0);
+        glPointSize(0.5f);
+        thin(0);
         glPointSize(8.0f);
         for (i = 0x1B00; i <= 0x1B01; i++) {
             glPolygonMode(0x0408, i);
