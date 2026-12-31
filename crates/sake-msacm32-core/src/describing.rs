@@ -8,6 +8,8 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::DriverDetailsAt;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE};
@@ -58,9 +60,9 @@ pub fn hand(guest: &mut Guest<'_>, out: Va, mut told: Vec<u8>, size: u32, kind: 
 }
 
 /// `out` の cbStruct から、写すバイト数。四バイトに満たなければ `None`。
-fn room(guest: &mut Guest<'_>, out: Va, kind: Text) -> Result<Option<u32>, Halt> {
-    let [given] = refuse_fault(guest.words::<1>(out), Msacm32Case::UnreadableArgs)?;
-    Ok((given >= 4).then_some(given.min(room_of(kind))))
+fn room(guest: &mut Guest<'_>, out: DriverDetailsAt, kind: Text) -> Result<Option<u32>, Halt> {
+    let [given] = refuse_fault(guest.words::<1>(out.at()), Msacm32Case::UnreadableArgs)?;
+    Ok((given >= 4).then_some(given.min(room_of(kind, out.width()))))
 }
 
 /// 値 `value` で終わる答え。`clears` なら最後のエラーを 0 にする。
@@ -85,29 +87,33 @@ pub enum DetailsCall<const WIDE: bool> {}
 
 impl<const WIDE: bool> Call for DetailsCall<WIDE> {
     type State<'a> = Described<'a>;
-    type Args = (AcmHandle, Va, Flags);
+    type Args = (AcmHandle, DriverDetailsAt, Flags);
 
     fn start(mut view: Described<'_>, (id, out, flags): Self::Args) -> Result<Turn, Halt> {
         let kind = if WIDE { Text::Wide } else { Text::Ansi };
-        if out.get() == 0 && !WIDE {
+        if out.at().get() == 0 && !WIDE {
             return answer(false, INVALPARAM);
         }
         let handles = view.handles;
-        if out.get() != 0
+        if out.at().get() != 0
             && let Some((whom, local)) = handles.own_named(id.0).map(|added| (added.whom, local_part(added.support)))
         {
             if flags.0 != 0 {
                 return answer(false, INVALFLAG);
             }
             let Some(size) = room(&mut view.guest, out, kind)? else { return answer(false, INVALPARAM) };
-            return Ok(Step::Ask(Drive(drivers::Operation::Details { whom, local, out: out.get(), size, kind }), ()));
+            // 足せるのは 32 ビットのプログラムだけなので、駆動部へ聞くのは 32 ビットの呼び出しだけ。
+            if out.width() == Word::Wide {
+                return Err(Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の説明")));
+            }
+            return Ok(Step::Ask(Drive(drivers::Operation::Details { whom, local, out: out.at().get(), size, kind }), ()));
         }
         let driver = handles.named(id.0);
         if WIDE {
             if driver.is_none() && handles.own_id(id.0).is_none() {
                 return answer(false, INVALHANDLE);
             }
-            if driver.is_none() || out.get() == 0 {
+            if driver.is_none() || out.at().get() == 0 {
                 return answer(false, INVALPARAM);
             }
         }
@@ -120,10 +126,10 @@ impl<const WIDE: bool> Call for DetailsCall<WIDE> {
 }
 
 /// Windows に入っている駆動部 `driver` の説明を写す。別のファイルの駆動部は最後のエラーを 0 にする。
-fn built_in(guest: &mut Guest<'_>, (code_page, icon): (CodePage, u32), driver: &AcmDriver, out: Va, kind: Text) -> Result<Turn, Halt> {
+fn built_in(guest: &mut Guest<'_>, (code_page, icon): (CodePage, u32), driver: &AcmDriver, out: DriverDetailsAt, kind: Text) -> Result<Turn, Halt> {
     let Some(size) = room(guest, out, kind)? else { return answer(false, INVALPARAM) };
-    let told = details(code_page, driver, kind, Head { size, icon }).ok_or(Halt::Refused(Msacm32Case::UnmeasuredText.into()))?;
-    let value = hand(guest, out, told, size, kind)?;
+    let told = details(code_page, driver, kind, Head { size, icon, width: out.width() }).ok_or(Halt::Refused(Msacm32Case::UnmeasuredText.into()))?;
+    let value = hand(guest, out.at(), told, size, kind)?;
     answer(driver.is_codec(), value)
 }
 

@@ -5,6 +5,7 @@
 use sake_kernel32_core::codepage::CodePage;
 use sake_mem::guest::le_bytes;
 use sake_num::host_len;
+use sake_winapi::word::Word;
 
 use super::{Fields, Text, narrowed, text};
 use crate::builtin::AcmDriver;
@@ -28,15 +29,25 @@ pub struct Head {
     pub size: u32,
     /// 絵を持つ駆動部の HICON。
     pub icon: u32,
+    /// プログラムの番地の幅。hicon の欄の大きさが決まる。
+    pub width: Word,
+}
+
+/// 語と HICON のバイト数。msacm.h は詰めて並べるので、x64 は 8 バイトの hicon が 36 バイト目に、文字の欄が 44 バイト目から並ぶ。
+const fn head(width: Word) -> u32 {
+    match width {
+        Word::Narrow => 40,
+        Word::Wide => 44,
+    }
 }
 
 /// 構造体のバイト数。
 ///
 /// # 契約
-/// - 後: 語と HICON の 40 バイトと、文字の欄 @kani(acm_details_sizes)
+/// - 後: 語と HICON と、文字の欄 @kani(acm_details_sizes)
 #[must_use]
-pub const fn size(text: Text) -> u32 {
-    Layout { head: 40, letters: LETTERS }.full(matches!(text, Text::Wide))
+pub const fn size(text: Text, width: Word) -> u32 {
+    Layout { head: head(width), letters: LETTERS }.full(matches!(text, Text::Wide))
 }
 
 /// 駆動部 `driver` の説明の全てのバイト。cbStruct は `size`。
@@ -45,11 +56,13 @@ pub const fn size(text: Text) -> u32 {
 /// - 拒む: 既定のコードページに直せない文字列なら `None`
 /// - 後: cbStruct、語、HICON、五つの文字列。文字列の後ろは 0 @test(prop_the_descriptions_have_their_sizes) @test(sake::guests dxsound::the_default_host_matches_windows) @test(prop_the_descriptions_have_their_sizes) @test(sake::guests acmadmin::the_default_host_matches_windows)
 #[must_use]
-pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size, icon }: Head) -> Option<Vec<u8>> {
+pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size, icon, width }: Head) -> Option<Vec<u8>> {
     let icon = if driver.icon { icon } else { 0 };
     let mut bytes = le_bytes(&[size]);
     bytes.extend(le_bytes(&driver.words));
     bytes.extend(le_bytes(&[icon]));
+    // x64 の hicon は 8 バイト (HICON の値は正なので上の 4 バイトは 0)。
+    bytes.resize(host_len(head(width)), 0);
     for (name, room) in driver.texts.iter().zip(ROOMS) {
         bytes.extend(text(code_page, name, kind, host_len(room))?);
     }

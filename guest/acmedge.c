@@ -7,9 +7,9 @@
 #include "acm.h"
 
 typedef HANDLE HACMDRIVERID;
-typedef BOOL(CALLBACK *DRIVERENUM)(HACMDRIVERID id, DWORD instance, DWORD support);
+typedef BOOL(CALLBACK *DRIVERENUM)(HACMDRIVERID id, UPTR instance, DWORD support);
 
-IMPORT UINT WINAPI acmDriverEnum(DRIVERENUM callback, DWORD instance, DWORD flags);
+IMPORT UINT WINAPI acmDriverEnum(DRIVERENUM callback, UPTR instance, DWORD flags);
 IMPORT UINT WINAPI acmDriverOpen(HACMDRIVER *driver, HACMDRIVERID id, DWORD flags);
 IMPORT UINT WINAPI acmDriverClose(HACMDRIVER driver, DWORD flags);
 IMPORT UINT WINAPI acmDriverID(HANDLE object, HACMDRIVERID *id, DWORD flags);
@@ -38,7 +38,7 @@ static void say(const char *name, UINT got) {
     end();
 }
 
-static BOOL CALLBACK collect(HACMDRIVERID id, DWORD instance, DWORD support) {
+static BOOL CALLBACK collect(HACMDRIVERID id, UPTR instance, DWORD support) {
     (void)instance;
     (void)support;
     if (count < 16) {
@@ -48,13 +48,13 @@ static BOOL CALLBACK collect(HACMDRIVERID id, DWORD instance, DWORD support) {
     return TRUE;
 }
 
-static void CALLBACK heard(HACMSTREAM stream, UINT message, DWORD instance, DWORD first, DWORD second) {
+static void CALLBACK heard(HACMSTREAM stream, UINT message, UPTR instance, UPTR first, UPTR second) {
     DWORD error = GetLastError();
     put_value("  heard", message);
     put(stream == made ? " same" : " other");
-    put_value(" instance", instance);
-    put(first == (DWORD)&head ? " head" : first == 0 ? " zero" : " value");
-    put_value(" second", second);
+    put_value(" instance", (DWORD)instance);
+    put(first == (UPTR)&head ? " head" : first == 0 ? " zero" : " value");
+    put_value(" second", (DWORD)second);
     put_value(" error", error);
     put_value(" status", head.status);
     end();
@@ -71,7 +71,7 @@ static void fill(DWORD size) {
 }
 
 /* 一つの流れを、知らせの受け手を決めて通す。 */
-static void flow(const char *name, const FORMAT *from, const FORMAT *to, DWORD callback, DWORD instance, DWORD flags) {
+static void flow(const char *name, const FORMAT *from, const FORMAT *to, UPTR callback, UPTR instance, DWORD flags) {
     HANDLE event = (flags & 0x70000) == EVENT ? (HANDLE)callback : NULL;
     put(name);
     put_value(" flags", flags);
@@ -247,6 +247,18 @@ static void drivers(void) {
             end();
         }
     }
+    /* 名前の欄の場所は hicon の幅で決まる。 */
+    for (i = 0; i < 6; i++) {
+        DWORD head = sizeof(void *) == 8 ? 44 : 40;
+        zero(words, sizeof words);
+        words[0] = head + 880;
+        SetLastError(MARK);
+        answer("names", acmDriverDetailsA(ids[i], words, 0));
+        put_value(" short", words[head / 4]);
+        put_value(" long", words[(head + 32) / 4]);
+        put_value(" copyright", words[(head + 160) / 4]);
+        end();
+    }
     driver = (HACMDRIVER)0x55555555;
     SetLastError(MARK);
     answer("open.flag", acmDriverOpen(&driver, ids[0], 1));
@@ -403,17 +415,17 @@ void entry(void) {
             acmStreamClose(made, 0);
         }
     }
-    flow("function", &mono, &small, (DWORD)heard, 0x4321, FUNCTION);
-    flow("function.codec", &mono, &ima, (DWORD)heard, 0x4321, FUNCTION);
-    flow("function.async", &mono, &ima, (DWORD)heard, 0x4321, FUNCTION | 2);
-    flow("function.query", &mono, &ima, (DWORD)heard, 0x4321, FUNCTION | 1);
-    flow("function.zero", &mono, &small, (DWORD)heard, 0, FUNCTION);
-    flow("function.nokind", &mono, &small, (DWORD)heard, 0, 0);
-    flow("event.zero", &mono, &ima, (DWORD)event, 0, EVENT);
+    flow("function", &mono, &small, (UPTR)heard, 0x4321, FUNCTION);
+    flow("function.codec", &mono, &ima, (UPTR)heard, 0x4321, FUNCTION);
+    flow("function.async", &mono, &ima, (UPTR)heard, 0x4321, FUNCTION | 2);
+    flow("function.query", &mono, &ima, (UPTR)heard, 0x4321, FUNCTION | 1);
+    flow("function.zero", &mono, &small, (UPTR)heard, 0, FUNCTION);
+    flow("function.nokind", &mono, &small, (UPTR)heard, 0, 0);
+    flow("event.zero", &mono, &ima, (UPTR)event, 0, EVENT);
     flow("async.nokind", &mono, &ima, 0x20, 0, 2);
-    flow("event", &mono, &small, (DWORD)event, 0x4321, EVENT);
-    flow("event.codec", &mono, &ima, (DWORD)event, 0x4321, EVENT);
-    flow("event.async", &mono, &ima, (DWORD)event, 0x4321, EVENT | 2);
+    flow("event", &mono, &small, (UPTR)event, 0x4321, EVENT);
+    flow("event.codec", &mono, &ima, (UPTR)event, 0x4321, EVENT);
+    flow("event.async", &mono, &ima, (UPTR)event, 0x4321, EVENT | 2);
     SetLastError(MARK);
     say("filter", acmStreamOpen(&stream, NULL, &mono, &small, filter, 0, 0, 0));
     SetLastError(MARK);

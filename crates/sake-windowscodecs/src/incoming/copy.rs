@@ -1,245 +1,123 @@
-//! ゲームの流れの PNG の絵の画素の写し。
+//! ゲームの流れの絵の画素の写しと、GIF の絵の数と絵の選び方。
 //!
-//! 流れを読む順は [`sake_windowscodecs_core::incoming::pixels`] が決め、ここは行が揃うまで流れを呼んで、揃った行を写す。
-//! 呼び出しを待つ間の状態は番号で DLL の状態に持つので、どこで保存しても続きから動く。展開した数と絵は保存せず、読んだ中身から
-//! 作り直す。
+//! 写し方は core の [`sake_windowscodecs_core::incoming::copying`] が決め、ここは流れを呼び、置き場を扱い、絵のポインタを作る。
 
-mod write;
+use core::ops::ControlFlow;
 
-use sake_windowscodecs_core::grid::lines;
-use write::written;
-pub(super) use write::placed;
-use std::rc::Rc;
-
+use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::ole32::com::S_OK;
-use sake::win::state;
-use sake_image::{Container, Partial, Rect};
-use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
-use sake_windowscodecs_core::incoming::Ask;
-use sake_windowscodecs_core::incoming::lines::Lines;
-use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
+use sake::win::step::Guest;
+use sake_winapi::invoke::Returned;
+use sake_winapi::step::Step as Outcome;
+use sake_windowscodecs_core::incoming::copying::{self, Goal, Look, Supplied, Wanted};
+use sake_windowscodecs_core::source::pixels::Call;
 
-pub(crate) use sake_windowscodecs_core::decoder::idat::{Chunk, Idat};
-use super::pulled::{self, Pull};
-use super::gif::Goal;
-use super::{Waiting, answered, bmp, gif, jpg, prepared};
+use super::taken;
 use crate::Windowscodecs;
-use crate::cases::WindowscodecsCase;
-use crate::flow::Tap;
-use crate::objects::{Face, Facts, Halt, Object, given};
-use crate::source::{self, Buffer};
-use crate::frame;
+use crate::foreign::{called, pending};
+use crate::objects::{Face, Halt, retain, shown, write};
 
 /// 呼ばれた関数。
 const API: &str = "IWICBitmapSource::CopyPixels";
 
-/// 流れを呼んでいる途中の写し。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Copying {
-    /// 絵。
-    pub(super) this: u32,
-    /// 流れ。
-    pub(super) stream: u32,
-    /// 写す矩形の左。
-    pub(super) x: u32,
-    /// 上。
-    pub(super) y: u32,
-    /// 幅。
-    pub(super) width: u32,
-    /// 高さ。
-    pub(super) height: u32,
-    /// 置き場の行の幅。
-    pub(super) stride: u32,
-    /// 置き場。
-    pub(super) out: Va,
-    /// 待っている答えの形。
-    pub(super) waiting: Waiting,
-    /// BMP の行を読む途中。
-    pub(super) lines: Option<Lines>,
-    /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
-    pub(super) pull: Option<Pull>,
-    /// 画素を写すのでなく、GIF の絵の数か後ろの絵を尋ねているなら、その中身。
-    pub(super) goal: Option<Goal>,
-}
-
-impl Copying {
-    /// 写す矩形。
-    pub(super) const fn rect(&self) -> Rect {
-        Rect { x: self.x, y: self.y, size: sake_image::Size { width: self.width, height: self.height } }
-    }
-}
-
-/// `this` がゲームの流れのデコーダーの絵なら、CopyPixels を始める。
+/// ゲームの流れの絵か、その上の変換なら、CopyPixels を始める。
 ///
 /// # 契約
-/// - 拒む: 引数の違いは [`source::asked`] の答え、PNG でない絵のデコーダーは `ForeignStream`
-/// - 後: 流れの呼び出しか、画素を書いた答え。他の物なら `None` @test(sake::guests wicpixels::the_default_host_matches_windows)
+/// - 拒む: core の [`copying::start`] の拒むもの
+/// - 後: 流れの呼び出しか、呼び出しの答え。他の物なら `None` @test(sake::guests wicpixels::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<Option<Reply>, Halt> {
-    if let Some(source) = pulled::over(ctx, this) {
-        return pulled::started(ctx, (this, source), rect, buffer, out).map(Some);
+pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, call: Call) -> Result<Option<Reply>, Halt> {
+    match copying::start(lending(ctx), call).transpose() {
+        Some(step) => drive(ctx, step).map(Some),
+        None => Ok(None),
     }
-    let Some(Face::Frame(_)) = ctx.dll().objects.face_at(this) else { return Ok(None) };
-    let Some(Object::Decoder(decoding)) = ctx.dll().objects.kind_ref(this) else { return Ok(None) };
-    let Tap::Guest(stream) = decoding.tap else { return Ok(None) };
-    let Facts { size, .. } = source::facts(ctx, API, this)?;
-    given(out)?;
-    let words = source::words_at(ctx, rect, size)?;
-    let Some(rect) = source::asked(ctx, API, this, words, buffer)? else { return Ok(Some(Reply::Return(S_OK))) };
-    let decoding = frame::settle(ctx, API, this)?;
-    let roomy = decoding.roomy;
-    decoding.roomy = true;
-    let bitmap = decoding.file.container == Container::Bmp;
-    let photo = decoding.file.container == Container::Jpeg;
-    let animated = decoding.file.container == Container::Gif;
-    if !bitmap && !photo && !animated {
-        let idat = decoding.idat.as_mut().ok_or(unsupported(API, WindowscodecsCase::ForeignStream))?;
-        if rect.y < idat.next {
-            idat.restart();
-        }
-    }
-    if !roomy && ctx.dll_mut().rooms.take() {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None, goal: None };
-    let ticket = ticketed(ctx)?;
-    if bitmap {
-        return bmp::started(ctx, ticket, copying).map(Some);
-    }
-    if photo {
-        return jpg::started(ctx, ticket, copying).map(Some);
-    }
-    if animated {
-        return gif::started(ctx, ticket, copying).map(Some);
-    }
-    advanced(ctx, ticket, copying).map(Some)
 }
 
-/// 呼び出しを待つ写しの番号を取る。
+/// IWICBitmapDecoder::GetFrameCount。
 ///
 /// # 契約
-/// - 拒む: 番号があふれれば `Limit`
-/// - 後: まだ使っていない番号 @test(sake::guests wicpixels::the_default_host_matches_windows)
-pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt> {
-    let ticket = ctx.dll().next_opening;
-    ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(sake::end::End::Limit(kome::Resource::Objects))?;
-    Ok(ticket)
+/// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
+/// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+pub(crate) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, out: Va) -> Result<Reply, End> {
+    looked(ctx, Look { this, goal: Goal::Count, out })
+}
+
+/// IWICBitmapDecoder::GetFrame。
+///
+/// # 契約
+/// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
+/// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+pub(crate) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, number: u32, out: Va) -> Result<Reply, End> {
+    looked(ctx, Look { this, goal: Goal::Frame(number), out })
+}
+
+/// `look` を調べ始める。
+///
+/// # 契約
+/// - 後: 答えか、流れの呼び出し @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+fn looked(ctx: &mut Ctx<'_, '_, Windowscodecs>, look: Look) -> Result<Reply, End> {
+    let step = copying::look(lending(ctx), look);
+    match drive(ctx, step) {
+        Ok(reply) | Err(Halt::Answer(reply)) => Ok(reply),
+        Err(Halt::End(end)) => Err(end),
+    }
 }
 
 /// 流れの方法が `result` を返した後。
 ///
 /// # 契約
-/// - 拒む: 知らない番号は `End`。測っていない答えは `UnmeasuredFile`
-/// - 後: 次の呼び出しか、画素を書いた答え @test(sake::guests wicpixels::the_default_host_matches_windows)
+/// - 拒む: core の [`copying::resume`] の拒むもの
+/// - 後: 次の呼び出しか、呼び出しの答え @test(sake::guests wicpixels::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
-    let mut copying = ctx.dll_mut().copies.remove(&ticket).ok_or(state("画素を写す途中"))?;
-    let answer = answered(ctx, copying.waiting, result, contents)?;
-    if copying.goal.is_some() {
-        return gif::returned(ctx, ticket, copying, &answer);
-    }
-    if let Some(lines) = copying.lines.take() {
-        return bmp::returned(ctx, ticket, copying, lines, &answer);
-    }
-    match frame::framed(ctx, API, copying.this)?.0.file.container {
-        Container::Jpeg => return jpg::returned(ctx, ticket, copying, &answer),
-        Container::Gif => return gif::returned(ctx, ticket, copying, &answer),
-        Container::Bmp | Container::Png => {}
-    }
-    let idat = idat_of(ctx, copying.this)?;
-    let fetching = idat.fetching.as_mut().ok_or(state("画素を読み足す途中"))?;
-    let step = fetching.step(&answer);
-    // 途中で切れたファイルは、届いた分で行が揃うときだけを測っている。
-    if step == Fetched::Cut && reached(ctx, &copying)? {
-        return written(ctx, &copying, true);
-    }
-    let idat = idat_of(ctx, copying.this)?;
-    match step {
-        Fetched::Ask(ask) => asked(ctx, ticket, copying, ask),
-        Fetched::Grown => advanced(ctx, ticket, copying),
-        Fetched::Failed { result, first: true } => {
-            idat.restart();
-            Ok(Reply::Return(result))
-        }
-        // 後の失敗は、揃った行だけを書いて S_OK。前の写しで読んだ所からの失敗と、組み込んだ絵の失敗は測っていない。
-        Fetched::Failed { first: false, .. } if idat.next == 0 => written(ctx, &copying, false),
-        Fetched::Failed { first: false, .. } | Fetched::Cut | Fetched::Ended | Fetched::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
-    }
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: copying::Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
+    let supplied = Supplied::Returned(Returned { value: result, blocks: contents.to_vec() });
+    let step = copying::resume(lending(ctx), next, supplied);
+    drive(ctx, step)
 }
 
-/// `this` の絵のデコーダーの見出しと、画素の読み具合。
+/// 写しに貸すもの。
 ///
 /// # 契約
-/// - 拒む: デコーダーが無くなっていれば `End`
-/// - 後: 見出しと、読み具合の貸し出し @test(sake::guests wicpixels::the_default_host_matches_windows)
-fn headed<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(Rc<[u8]>, &'c mut Idat), Halt> {
-    let head = Rc::clone(&frame::framed(ctx, API, this)?.0.data);
-    Ok((head, idat_of(ctx, this)?))
+/// - 後: WIC の物とゲストのメモリ @test(sake::guests wicpixels::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 借りる
+fn lending<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> copying::State<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    copying::State { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }
 
-/// `this` の絵のデコーダーの、画素の読み具合。
+/// 頼みがゲストの呼び出しになるか、呼び出しが答えるまで進める。
 ///
 /// # 契約
-/// - 拒む: デコーダーが無くなっていれば `End`
-/// - 後: 読み具合を貸す @test(sake::guests wicpixels::the_default_host_matches_windows)
-fn idat_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c mut Idat, Halt> {
-    Ok(frame::settle(ctx, API, this)?.idat.as_mut().ok_or(state("画素の読み具合"))?)
-}
-
-/// 読み足した画素の流れ。読み始める前は空。
-///
-/// # 契約
-/// - 後: 読んだ中身 @test(sake::guests wicpixels::the_default_host_matches_windows)
-fn fetched(fetching: Option<&Fetching>) -> &[u8] {
-    fetching.map(Fetching::pixels).absent(Absent::Unset, &[])
-}
-
-/// 読み足した中身で、写しの下の端までの行が展開できるか。
-///
-/// # 契約
-/// - 後: 展開できるバイト数が要る数に届けば真 @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
-fn reached(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying) -> Result<bool, Halt> {
-    let (head, idat) = headed(ctx, copying.this)?;
-    let pixels = fetched(idat.fetching.as_ref());
-    let below = lines(copying.rect()).end;
-    let needed = Partial { head: &head, pixels }.needed(below).map_err(|_| state("一度読めた PNG の見出し"))?;
-    Ok(idat.tally.reach(pixels).is_some_and(|reached| reached >= needed.bytes))
-}
-
-/// 求める行が揃っていれば写し、足りなければ読み足す。
-///
-/// # 契約
-/// - 拒む: 展開できない中身は `UnmeasuredFile`
-/// - 後: 流れの呼び出しか、画素を書いた答え @test(sake::guests wicpixels::the_default_host_matches_windows)
-fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying) -> Result<Reply, Halt> {
-    if reached(ctx, &copying)? {
-        return written(ctx, &copying, true);
+/// - 拒む: 頼みの拒むもの
+/// - 後: ゲストの呼び出しか、呼び出しの答え @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake::guests wicstreamgif::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
+fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Outcome<Wanted, copying::Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
+    loop {
+        let (wanted, next) = match pending(ctx, API, step)? {
+            ControlFlow::Continue(asked) => asked,
+            ControlFlow::Break(reply) => return Ok(reply),
+        };
+        let supplied = match wanted {
+            Wanted::Call(invoke) => return Ok(called(ctx, invoke, &crate::Next::Copying(next))),
+            Wanted::Alloc(len) => Supplied::Block(ctx.heap_alloc_zeroed(len)?),
+            Wanted::Take { block, count } => Supplied::Taken(taken(ctx, block, count)?),
+            Wanted::Room => {
+                if ctx.dll_mut().rooms.take() {
+                    ctx.set_last_error(WinError::SUCCESS)?;
+                }
+                Supplied::Done
+            }
+            Wanted::Show { decoder, number, out } => {
+                let addr = shown(ctx, decoder, Face::Frame(number))?;
+                write(ctx, out, &addr.to_le_bytes())?;
+                retain(ctx, API, addr)?;
+                Supplied::Done
+            }
+        };
+        step = copying::resume(lending(ctx), next, supplied);
     }
-    let idat = idat_of(ctx, copying.this)?;
-    if let Some(fetching) = idat.fetching.as_mut() {
-        let ask = fetching.more();
-        return asked(ctx, ticket, copying, ask);
-    }
-    let (fetching, ask) = Fetching::new(First { at: idat.at, len: idat.len }, idat.size);
-    idat.fetching = Some(fetching);
-    asked(ctx, ticket, copying, ask)
-}
-
-/// 流れの次の方法 `ask` を呼ぶ。
-///
-/// # 契約
-/// - 拒む: [`prepared`] の拒むもの
-/// - 後: 方法の呼び出し @test(sake::guests wicpixels::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 置き場を取った後で断る
-pub(super) fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut copying: Copying, ask: Ask) -> Result<Reply, Halt> {
-    let (target, args, waiting) = prepared(ctx, copying.stream, ask)?;
-    copying.waiting = waiting;
-    ctx.dll_mut().copies.insert(ticket, copying);
-    Ok(sake::win::leaf::call(ctx, target, args, &crate::Next::Copying(ticket)))
 }

@@ -27,7 +27,7 @@ use super::{Hwnd, Rect, Role, User, Window};
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
     let window = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?;
     let (width, height) = window.client().size();
-    let seen = region.offset(Point { x: i64::from(window.client().left).saturating_neg(), y: i64::from(window.client().top).saturating_neg() }).intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
+    let seen = region.offset(sake_user32_core::shapes::backwards(Point { x: window.client().left, y: window.client().top })).intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
     let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
     for area in seen.areas() {
         paint.update.add(*area);

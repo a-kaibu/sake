@@ -4,7 +4,7 @@
 mod reach;
 use reach::see;
 use sake_num::{Absent, OrAbsent};
-use sake_geom::{Point, Size};
+use sake_geom::Point;
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -75,10 +75,8 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
     let super::Family::Child { parent, .. } = window.family else { return Err(sake::win::state("子でないウィンドウの枠")) };
     let outer = user.window(parent.0).ok_or(sake::win::state("枠を描く子の親が無い"))?;
     let placed = |rect: super::Rect| {
-        let (width, height) = rect.size();
-        let left = i64::from(rect.left).saturating_sub(i64::from(outer.client().left));
-        let top = i64::from(rect.top).saturating_sub(i64::from(outer.client().top));
-        Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })
+        let (at, size) = sake_user32_core::shapes::relative(Point { x: outer.client().left, y: outer.client().top }, rect);
+        Area::at(at, size)
     };
     for child in outer.children.iter().filter(|child| **child != hwnd) {
         if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {

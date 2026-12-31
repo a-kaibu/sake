@@ -80,14 +80,8 @@ pub struct Windowscodecs {
     listed: Listed,
     /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
     greeted: bool,
-    /// ゲームの流れから作り途中のデコーダー (番号から)。
-    openings: BTreeMap<u32, incoming::Making>,
-    /// 次の作り途中の番号。
-    next_opening: u32,
     /// ゲームの流れの名乗りを読む大きさを決める、これまで。
     sniffing: Sniffing,
-    /// ゲームの流れの画素を写す途中 (番号から)。
-    copies: BTreeMap<u32, incoming::copy::Copying>,
 }
 
 sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues Next, reads READS, interfaces &objects::INTERFACES, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
@@ -121,10 +115,10 @@ static CLASSES: [Class; 1] = [Class {
 pub enum Next {
     /// ゲストの作った源の方法。
     Source(foreign::Step),
-    /// ゲームの流れの方法。作り途中のデコーダーの番号。
-    Opening(u32),
-    /// ゲームの流れの方法。画素を写す途中の番号。
-    Copying(u32),
+    /// ゲームの流れの方法。作り途中のデコーダー。
+    Opening(sake_windowscodecs_core::incoming::creating::Next),
+    /// ゲームの流れの方法。写し途中の状態。
+    Copying(sake_windowscodecs_core::incoming::copying::Next),
 }
 
 impl Continues for Windowscodecs {
@@ -134,11 +128,11 @@ impl Continues for Windowscodecs {
                 Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
                 Err(objects::Halt::End(end)) => Err(end),
             },
-            Next::Opening(ticket) => match incoming::returned(ctx, ticket, result, contents) {
+            Next::Opening(next) => match incoming::returned(ctx, next, result, contents) {
                 Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
                 Err(objects::Halt::End(end)) => Err(end),
             },
-            Next::Copying(ticket) => match incoming::copy::returned(ctx, ticket, result, contents) {
+            Next::Copying(next) => match incoming::copy::returned(ctx, next, result, contents) {
                 Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
                 Err(objects::Halt::End(end)) => Err(end),
             },

@@ -46,7 +46,7 @@ pub(super) enum Command {
 /// # 契約
 /// - 後: 下位の 4 ビットを除いて SC_CLOSE なら `Close`、他の SC_SIZE から SC_CONTEXTHELP までなら `System`、上位の語があるか範囲の外なら `Own` @kani(user_system_command_kind) @test(sake::guests sysclose::the_default_host_matches_windows)
 pub(super) const fn command(wparam: u32) -> Command {
-    match wparam & !0xF {
+    match sake_user32_core::masks::Mask(0xF).cleared(wparam) {
         SC_CLOSE => Command::Close,
         SC_FIRST..=SC_LAST => Command::System,
         _ => Command::Own,

@@ -5,6 +5,8 @@
 //! 「ゲストの作った流れの PNG」)。
 
 pub mod bitmap;
+pub mod copying;
+pub mod creating;
 pub mod exif;
 pub mod gif;
 #[cfg(test)]
@@ -23,6 +25,7 @@ pub mod sniffing;
 pub mod xmp;
 #[cfg(test)]
 mod tests;
+mod asking;
 mod calls;
 mod opening;
 mod outcome;

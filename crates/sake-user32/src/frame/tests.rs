@@ -2,7 +2,7 @@
 
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
-use super::{Point, Rect, desktop, frame, monitors};
+use crate::{Point, Rect, desktop, frame, monitors};
 use sake::run::Screen;
 
 /// 既定の画面の長方形。

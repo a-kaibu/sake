@@ -26,7 +26,7 @@ pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", portable draw_edge)];
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, Flags, Flags)) -> Result<Reply, End>)]
 fn draw_edge(ctx: &mut Ctx<'_, '_, User>, (dc, at, shape, flags): (Hdc, Va, Flags, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawEdge";
-    let styles = flags.0 & (SOFT | FLAT | MONO);
+    let styles = sake_user32_core::masks::Mask(SOFT | FLAT | MONO).kept(flags.0);
     let small = u8::try_from(shape.0).ok().filter(|shape| *shape < 16);
     let Some(shape) = small else { return Err(unsupported(API, User32Case::DrawEdgeFlags)) };
     if flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {

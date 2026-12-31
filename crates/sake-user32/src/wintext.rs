@@ -127,7 +127,7 @@ pub(super) fn read_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: 
     if addr == 0 {
         return Ok(Ok(Wide::default()));
     }
-    if addr >> 16 == 0 {
+    if sake_user32_core::masks::is_ordinal(addr) {
         return Err(unsupported(api, User32Case::ResourceIdTitle));
     }
     match encoding {

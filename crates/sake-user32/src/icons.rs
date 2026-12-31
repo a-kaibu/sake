@@ -343,7 +343,7 @@ fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, b
         Sized::Fail(Some(error)) => return ctx.fail(error, 0),
         Sized::Fail(None) => return Ok(Reply::Return(0)),
     };
-    if (planes.0 & 0xFF, bits.0 & 0xFF) != (1, 1) {
+    if (sake_user32_core::masks::low_byte(planes.0), sake_user32_core::masks::low_byte(bits.0)) != (1, 1) {
         return Err(unsupported(API, User32Case::ColorIcon));
     }
     let planes = match super::cursor::read_planes(ctx, (width, height), [and, xor])? {

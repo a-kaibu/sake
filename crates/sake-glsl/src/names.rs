@@ -34,6 +34,7 @@ impl Parser {
     /// 型の所の名前 `word` の断り。名前を宣言する形なら、無い型はコンパイルに失敗する。
     pub(crate) fn no_type(&self, word: &[u8]) -> Refused {
         let declares = matches!(self.peek(), Some(Token::Word(_)));
-        if declares && !self.exists_unread(word) { Refused::Invalid } else { Refused::Syntax }
+        // 構造体の型は、関数の引数と答えには読まない。
+        if declares && !self.exists_unread(word) && self.record_named(word).is_none() { Refused::Invalid } else { Refused::Syntax }
     }
 }

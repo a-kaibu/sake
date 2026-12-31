@@ -1,5 +1,6 @@
 //! IDirectDrawSurface の表。
 
+use sake_ddraw_core::palette::effects as palette_effects;
 use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
 use sake_ddraw_core::unlink::attached as unlink_attached;
@@ -15,7 +16,6 @@ use super::super::surface::surfaces;
 use sake_ddraw_core::surface::calls;
 use super::super::lock::{get_dc, lock, release_dc, unlock};
 use super::super::flip::flip;
-use super::super::palettes::set_palette;
 use super::super::transfer::{blt, blt_fast};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -56,7 +56,7 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetClipper", narrow step(surfaces) unlink_faces::SetClipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetColorKey", narrow pure(surfaces) pal_calls::set_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetOverlayPosition", narrow pure(surfaces) overlay_calls::set_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::SetPalette", narrow step(surfaces) palette_effects::SetSurfacePalette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Unlock", unlock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::UpdateOverlay", narrow pure(surfaces) overlay_calls::update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::UpdateOverlayDisplay", narrow pure(surfaces) overlay_calls::update_overlay_display)),
@@ -100,7 +100,7 @@ pub static IDIRECTDRAWSURFACE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetClipper", narrow step(surfaces) unlink_faces::SetClipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetColorKey", narrow pure(surfaces) pal_calls::set_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetOverlayPosition", narrow pure(surfaces) overlay_calls::set_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::SetPalette", narrow step(surfaces) palette_effects::SetSurfacePalette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Unlock", unlock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::UpdateOverlay", narrow pure(surfaces) overlay_calls::update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::UpdateOverlayDisplay", narrow pure(surfaces) overlay_calls::update_overlay_display)),
@@ -147,7 +147,7 @@ pub static IDIRECTDRAWSURFACE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetClipper", narrow step(surfaces) unlink_faces::SetClipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetColorKey", narrow pure(surfaces) pal_calls::set_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetOverlayPosition", narrow pure(surfaces) overlay_calls::set_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::SetPalette", narrow step(surfaces) palette_effects::SetSurfacePalette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Unlock", unlock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::UpdateOverlay", narrow pure(surfaces) overlay_calls::update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::UpdateOverlayDisplay", narrow pure(surfaces) overlay_calls::update_overlay_display)),
@@ -195,7 +195,7 @@ pub static IDIRECTDRAWSURFACE4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetClipper", narrow step(surfaces) unlink_faces::SetClipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetColorKey", narrow pure(surfaces) pal_calls::set_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetOverlayPosition", narrow pure(surfaces) overlay_calls::set_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::SetPalette", narrow step(surfaces) palette_effects::SetSurfacePalette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Unlock", unlock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::UpdateOverlay", narrow pure(surfaces) overlay_calls::update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::UpdateOverlayDisplay", narrow pure(surfaces) overlay_calls::update_overlay_display)),
@@ -248,7 +248,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::SetClipper", narrow step(surfaces) unlink_faces::SetClipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::SetColorKey", narrow pure(surfaces) pal_calls::set_color_key)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::SetOverlayPosition", narrow pure(surfaces) overlay_calls::set_overlay_position)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::SetPalette", set_palette)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::SetPalette", narrow step(surfaces) palette_effects::SetSurfacePalette)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Unlock", unlock)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::UpdateOverlay", narrow pure(surfaces) overlay_calls::update_overlay)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::UpdateOverlayDisplay", narrow pure(surfaces) overlay_calls::update_overlay_display)),

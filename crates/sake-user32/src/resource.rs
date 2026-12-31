@@ -246,7 +246,7 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
     let mut bytes = vec![0u8; host_len(data.size)];
     // PE の資源表は RVA + 大きさをイメージ内に収め、module はその 32 ビット範囲の基底。
     // 従来通り VA を作り、Memory::read が指定範囲を改めて検査する。
-    let at = Va::new(module.wrapping_add(data.rva));
+    let at = Va::new(sake_user32_core::masks::Rva { base: module, offset: data.rva }.address());
     if abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(name, User32Case::UnreadableStringBlock));
     }

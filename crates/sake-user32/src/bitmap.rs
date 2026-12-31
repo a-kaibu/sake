@@ -127,14 +127,14 @@ fn load_bitmap(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hinst, name): (
     let Some(data) = super::rescursor::single(ctx.core(), api, module, RT_BITMAP, &key)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
-    let start = module.wrapping_add(data.rva);
+    let start = sake_user32_core::masks::Rva { base: module, offset: data.rva }.address();
     let head = read_at(ctx, api, start, HEAD)?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
         Header::TopDown(_) => return Ok(Reply::Return(0)),
         Header::Unmeasured(why) => return Err(unsupported(api, sake_gdi32::cases::Gdi32Case::from(why))),
     };
-    let total = layout.bits_at.checked_add(layout.bits_len).ok_or(unsupported(api, User32Case::UnreadableBitmapResource))?;
+    let total = sake_user32_core::masks::Span { start: layout.bits_at, len: layout.bits_len }.end().ok_or(unsupported(api, User32Case::UnreadableBitmapResource))?;
     let bytes = read_at(ctx, api, start, total)?;
     let pixels = packed::decode(&layout, &bytes).ok_or(unsupported(api, User32Case::BitmapIndexOutsideColors))?;
     let handle = super::needs::packed_bitmap(ctx, layout.width, layout.height, pixels)?;

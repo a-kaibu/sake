@@ -37,7 +37,7 @@ use crate::frame::FirstUse;
 pub(crate) use sake_user32_core::menu::item;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
-use self::item::{KINDS, MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY};
+use self::item::{MFS_DISABLED, MFS_GRAYED, UNLAID_KINDS};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use sake::end::End;
@@ -238,7 +238,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(UNLAID_KINDS) || item.bitmap != 0) {
         return Err(unsupported(LAYOUT, User32Case::LayOutTopItemKind));
     }
     let mut steps = vec![Step::Send(Send {
@@ -304,7 +304,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     if placed.items.len() != menu.items.len() {
         return Err(unsupported(DRAW, User32Case::DrawUnlaidMenuBar));
     }
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(UNLAID_KINDS) || item.bitmap != 0) {
         return Err(unsupported(DRAW, User32Case::LayOutTopItemKind));
     }
     if menu.items.iter().any(|item| item.state.bits() & !GRAY != 0) {

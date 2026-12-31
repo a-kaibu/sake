@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 表の上の手はここで済ませ、ゲストの区画・ページ・画面の DC を返す手は、行う順に [`Free`] へ積んで呼んだ側へ渡す。
 
+use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::step::Halt;
 
@@ -18,7 +19,7 @@ mod surfaces;
 mod tests;
 
 /// 表の外へ返すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Free {
     /// インターフェイスの区画。
     Object(u32),

@@ -5,7 +5,6 @@
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::step::concluded;
 use sake_image::Format;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::Step as Outcome;
@@ -14,6 +13,8 @@ use sake_windowscodecs_core::converting::outside::{self, Init, Supplied, Wanted}
 pub use sake_windowscodecs_core::converting::outside::Next;
 
 use super::calls::invoked;
+use super::pending;
+use core::ops::ControlFlow;
 use super::create::dropped;
 use super::sample;
 use crate::Windowscodecs;
@@ -64,10 +65,9 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, result:
 /// - 後: ゲストの呼び出しか、初期化の答え @test(sake::guests wicguestconv::the_default_host_matches_windows)
 fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Outcome<Wanted, Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
     loop {
-        let (wanted, next) = match step {
-            Ok(Outcome::Ask(wanted, next)) => (wanted, next),
-            Ok(Outcome::Done(answer)) => return Ok(concluded(ctx, API, Ok(answer))?),
-            Err(halt) => return Ok(concluded(ctx, API, Err(halt))?),
+        let (wanted, next) = match pending(ctx, API, step)? {
+            ControlFlow::Continue(asked) => asked,
+            ControlFlow::Break(reply) => return Ok(reply),
         };
         let supplied = match wanted {
             Wanted::Call(invoke) => return Ok(invoked(ctx, invoke, super::Step::Convert(next))),

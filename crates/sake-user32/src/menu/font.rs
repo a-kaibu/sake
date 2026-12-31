@@ -80,7 +80,7 @@ impl MenuFont {
             after_mark = next;
             if draws {
                 let kern = before.map(|before| self.kern(before, unit)).absent(Absent::Empty, 0);
-                width = width.saturating_add(i32::from(self.advance(unit)?)).saturating_add(i32::from(kern));
+                width = sake_user32_core::masks::Advance { width, advance: self.advance(unit)?, kern }.total();
                 let joined = kern != 0 && before.is_some_and(|before| joins(before, unit));
                 before = if joined { None } else { Some(unit) };
             }

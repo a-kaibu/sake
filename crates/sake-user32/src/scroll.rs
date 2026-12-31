@@ -41,7 +41,6 @@ mod proofs;
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
 
-use super::frame::{WS_HSCROLL, WS_VSCROLL};
 pub use sake_user32_core::scroll::Scroll;
 pub(super) use sake_user32_core::scroll::{Range, Ranges};
 use sake_user32_core::scroll::{How, LastError, Memory, Refusal, SIF_ALL, SIZE, Settled, Side};
@@ -132,7 +131,7 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
     let window = super::menu::set::own_frame(ctx, api, at, handle.0)?;
     let row = super::menu::init::has_row(ctx.dll(), handle);
     // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
-    if (!redraw || row) && !ctx.dll().caption_icons.of(handle).asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
+    if (!redraw || row) && !ctx.dll().caption_icons.of(handle).asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: sake_user32_core::styles::without_bars(window.style), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
     let (scroll, style, seen) = (ctx.dll().scrolls.of(handle), window.style, window.visible());
@@ -222,7 +221,7 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
     super::paint::own(ctx, api, hwnd.0)?;
     let window = super::menu::set::own_frame(ctx, api, at, hwnd.0)?;
     let child = window.style & WS_CHILD != 0;
-    if !super::frame::captioned(window.style) && !child || window.visible() || super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
+    if !super::frame::captioned(window.style) && !child || window.visible() || super::frame::modal_window(Styles { style: sake_user32_core::styles::without_bars(window.style), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     if super::menu::init::has_row(ctx.dll(), hwnd) {

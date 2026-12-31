@@ -5,6 +5,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
 use super::row_len;
+use crate::source::rows::Rows;
 use crate::grid::{Grid, Tail, last_byte};
 use sake_core::end::Broken;
 
@@ -30,4 +31,20 @@ pub fn pasted(guest: &mut Guest<'_>, at: Va, line: &[u8], (format, width): (Form
         *last = Tail { old, kept }.over(*last);
     }
     guest.write(at, &line)
+}
+
+/// 詰めた行の並び `rows` を、置き場 `placed` の上の端から書く。
+///
+/// # Errors
+///
+/// [`pasted`] と同じ。
+///
+/// # 契約
+/// - 後: 行を順に書いた @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake_windowscodecs_core::source::pixels::tests::rows_land_on_their_lines)
+pub fn laid(guest: &mut Guest<'_>, rows: &Rows, (format, width): (Format, u32), placed: Grid) -> Result<(), Halt> {
+    let row = row_len(format, width).map_err(|_| Halt::Broken(Broken::State("行の長さ")))?;
+    for (y, line) in (0..).zip(rows.bytes.chunks(row.max(1))) {
+        pasted(guest, Va::new(placed.row(y)), line, (format, width), rows.whole)?;
+    }
+    Ok(())
 }

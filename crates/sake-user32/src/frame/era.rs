@@ -100,7 +100,7 @@ impl FrameEra {
     #[must_use]
     pub const fn nonclient(self, Borders { border, padded }: Borders) -> Borders {
         match self {
-            Self::Thin => Borders { border: border.saturating_add(padded), padded: 0 },
+            Self::Thin => Borders { border: sake_user32_core::masks::Grown { base: border, by: padded }.total(), padded: 0 },
             Self::Padded => Borders { border, padded },
         }
     }

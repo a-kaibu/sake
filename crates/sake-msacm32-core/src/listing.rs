@@ -3,8 +3,8 @@
 
 use sake_save::Save;
 use sake_core::end::Broken;
-use sake_winapi::args::{Flags, Param};
-use sake_winapi::guest::Va;
+use sake_winapi::args::Flags;
+use sake_winapi::portable::{CodeAt, LongPtr};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answers::{INVALFLAG, INVALPARAM};
@@ -28,7 +28,7 @@ pub struct Asked {
     /// 呼び返し。
     target: u32,
     /// 呼び手の dwInstance。
-    instance: u32,
+    instance: u64,
     /// 呼び手の旗。
     flags: u32,
 }
@@ -61,19 +61,19 @@ pub enum Next {
 pub enum Enum {}
 
 impl Operation for Enum {
-    type Args = (Va, Param, Flags);
+    type Args = (CodeAt, LongPtr, Flags);
     type State<'a> = View<'a>;
     type Ask = Visit;
     type Next = Next;
 
     fn start(view: View<'_>, (target, instance, flags): Self::Args) -> Result<Step<Visit, Next>, Halt> {
-        if target.get() == 0 {
+        if target.at().get() == 0 {
             return Ok(Step::Done(Answer::new(INVALPARAM)));
         }
         if flags.0 & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
             return Ok(Step::Done(Answer::new(INVALFLAG)));
         }
-        let asked = Asked { target: target.get(), instance: instance.0, flags: flags.0 };
+        let asked = Asked { target: target.at().get(), instance: instance.0, flags: flags.0 };
         let handles = view.handles;
         if !std::mem::replace(&mut handles.loaded, true) {
             return Ok(Step::Ask(Visit::Quiet, Next::Loaded(asked)));
@@ -123,6 +123,6 @@ fn visit(asked: Asked, mut rest: Vec<(u32, u32)>) -> Result<Step<Visit, Next>, H
         return Ok(Step::Done(finished()));
     }
     let (id, support) = rest.remove(0);
-    let call = Visit::Call { procedure: asked.target, args: vec![id, asked.instance, support] };
+    let call = Visit::Call { procedure: asked.target, args: vec![u64::from(id), asked.instance, u64::from(support)] };
     Ok(Step::Ask(call, Next::Listing { asked, rest }))
 }

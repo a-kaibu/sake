@@ -350,7 +350,7 @@ pub(crate) fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, 
         let Ok(mut page) = abi::read_vec(process, ctx.env(), Va::new(next), sake::guest::host_len(to_page_end(next, Page(PAGE)))).or_fault()? else {
             break;
         };
-        let Some(after) = u32::try_from(page.len()).ok().and_then(|len| next.checked_add(len)) else { break };
+        let Some(after) = u32::try_from(page.len()).ok().and_then(|len| sake_user32_core::masks::Span { start: next, len }.end()) else { break };
         bytes.append(&mut page);
         next = after;
     }

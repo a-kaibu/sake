@@ -12,7 +12,9 @@ use crate::lock::Locks;
 use crate::object::{Face, Object};
 use crate::refusal::{Refusal, code};
 use crate::source::Objects;
-use crate::testing::{blank_word, holding};
+use crate::testing::{blank_word, guest, holding};
+use crate::grid::Grid;
+use crate::source::rows::Rows;
 use crate::turned::Plan;
 
 const THIS: u32 = 0x1000;
@@ -103,5 +105,21 @@ proptest! {
         let held = scaled.held_references();
         prop_assert_eq!(held.first().copied(), Some(source));
         prop_assert_eq!(held.len(), if transform == 0 { 1 } else { 2 });
+    }
+}
+
+proptest! {
+    #[test]
+    fn rows_land_on_their_lines(lines in prop::collection::vec(prop::array::uniform8(any::<u8>()), 1..5), gap in 0_u32..8) {
+        let mut memory = BTreeMap::default();
+        memory.extend((OUT..OUT + 0x100).map(|at| (at, 0xcc_u8)));
+        let rows = Rows { bytes: lines.concat(), whole: true };
+        let stride = gap.saturating_add(8);
+        laid(&mut guest(&mut memory), &rows, (Format::Bgra32, 2), Grid { at: OUT, stride }).unwrap();
+        for (line, y) in lines.iter().zip(0_u32..) {
+            let start = OUT.saturating_add(y.saturating_mul(stride));
+            let written = crate::testing::bytes(&memory, start, 8);
+            prop_assert_eq!(written, line.to_vec());
+        }
     }
 }

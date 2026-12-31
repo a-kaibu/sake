@@ -12,7 +12,6 @@ use super::rescursor::dib_shape;
 use super::User;
 use sake_kernel32::folders::Chars;
 use sake::end::End;
-use sake::guest::host_len;
 use sake_user32_core::le::{dword, word};
 use sake::svc::files::FileKey;
 use sake::win::api::{Dll, Api, unsupported};
@@ -63,8 +62,7 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     if word(file, 4) != 1 {
         return Err(User32Case::CursorSetMultiImage);
     }
-    let (len, start) = (host_len(dword(file, 14)), host_len(dword(file, 18)));
-    match file.get(start..start.saturating_add(len)) {
+    match file.get(sake_user32_core::masks::Span { start: dword(file, 18), len: dword(file, 14) }.range()) {
         Some(dib) => {
             let colored = if word(dib, 14) == Depth::Indexed8.bits() { Depth::Indexed8 } else { Depth::Indexed4 };
             dib_shape(hot, dib, colored).map(Some)

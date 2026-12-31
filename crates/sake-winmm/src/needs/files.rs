@@ -2,7 +2,7 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake_kernel32::lookup;
+use sake::win::kernel32::search_paths;
 use sake::win::error::WinError;
 use super::super::Winmm;
 
@@ -33,9 +33,9 @@ pub fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, End> {
 /// 関数 `api` のために、名前 `name` のファイルを kernel32 に探させる。
 ///
 /// # 契約
-/// - 拒む: kernel32 の [`lookup::find`] の拒むもの
+/// - 拒む: kernel32 の [`search_paths::find`] の拒むもの
 /// - 後: 完全な名前か、無い訳 @test(sake::guests mmioname::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
 pub fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
-    lookup::find(&mut ctx.base(), api, name)
+    search_paths::find(search_paths::search_paths(&mut ctx.base()), name).map_err(|halt| sake::win::step::ended(api, halt))
 }
