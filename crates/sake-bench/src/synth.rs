@@ -101,6 +101,24 @@ pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
+/// 文字コードの変換と比較 (MultiByteToWideChar・WideCharToMultiByte・CompareStringA) を `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: 三つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn convert_loop<const TIMES: u32>() -> Vec<u8> {
+    const END: Arg = Arg::Value(0xFFFF_FFFF);
+    program_repeated(
+        &[
+            call("MultiByteToWideChar", &[Arg::Value(0), Arg::Value(0), Arg::Data(0), END, Arg::Data(64), Arg::Value(32)]),
+            call("WideCharToMultiByte", &[Arg::Value(0), Arg::Value(0), Arg::Data(64), END, Arg::Data(128), Arg::Value(32), Arg::Value(0), Arg::Value(0)]),
+            call("CompareStringA", &[Arg::Value(0x400), Arg::Value(0), Arg::Data(0), END, Arg::Data(128), END]),
+        ],
+        b"sake-bench-write",
+        times::<TIMES>(),
+    )
+}
+
 /// `C:\written.txt` を作って 16 バイト書いて閉じるのを `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約
