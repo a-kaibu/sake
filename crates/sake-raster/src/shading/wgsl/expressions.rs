@@ -177,6 +177,7 @@ impl Writer<'_> {
         let (given, level) = match &sample.lod {
             Lod::Slopes => (false, String::from("vec4<u32>()")),
             Lod::Given(level) => (true, self.read(level, 0)),
+            Lod::Zero => (true, String::from("vec4<u32>()")),
         };
         self.line(format_args!("{{ let found = sample({}u, {}u, Reg({}), {given}, {level});", word(sample.view), word(sample.sampler), at.join(", ")));
         let values = sample.parts.map(|part| format!("found[{}]", part.min(PARTS.saturating_sub(1))));

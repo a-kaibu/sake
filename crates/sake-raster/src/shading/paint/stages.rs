@@ -151,7 +151,7 @@ mod tests {
     proptest! {
         #[test]
         fn stages_sample_the_pictures(rows in proptest::collection::vec(any::<u8>(), 24), column in 0u16..3, row in 0u16..2) {
-            let sampler = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
+            let sampler = Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
             let pictures = [Picture::new(rows.clone(), Size { width: 3, height: 2 }, sampler)];
             let empty = crate::shading::tests::passes();
             let linkage = Linkage { vertex: &empty, pixel: &empty, constants: &[], pictures: &pictures };

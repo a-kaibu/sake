@@ -225,17 +225,19 @@ impl Reader {
                     }
                     Step::Meet
                 }
-                69 | 72 if self.code.stage != Stage::Compute => {
+                69..=72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;
                     let resource = Operand::read(words)?;
                     let sampler = Operand::read(words)?;
                     let (view, slot) = (resource.slot()?, sampler.slot()?);
-                    let lod = match opcode {
-                        69 => Lod::Slopes,
-                        _ => Lod::Given(read(words)?),
+                    let (lod, reference) = match opcode {
+                        69 => (Lod::Slopes, None),
+                        70 => (Lod::Slopes, Some(read(words)?)),
+                        71 => (Lod::Zero, Some(read(words)?)),
+                        _ => (Lod::Given(read(words)?), None),
                     };
-                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod })
+                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference })
                 }
                 _ => return None,
             }

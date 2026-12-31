@@ -45,7 +45,7 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
             }
             let bytes = noise.iter().copied().take(offset).collect();
             let texture = Texture { memory: Contents::of(Vec::new()), texels, levels };
-            Sheets { texture, bytes, sampler: Sampler { blends, reach, bias, range: [least, most], border, anisotropy: 1 } }
+            Sheets { texture, bytes, sampler: Sampler { reduction: Reduction::Weighted, blends, reach, bias, range: [least, most], border, anisotropy: 1 } }
         },
     )
 }

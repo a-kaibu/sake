@@ -9,19 +9,23 @@
 //! - 単精度の混ぜの一つの演算は、x86 の SSE を非正規化数を 0 にする設定で動かしたもの ([`arithmetic`])。面の中の縦と横の混ぜは端数が 0 でも
 //!   計算し、テクセルが一つしか無い向きは混ぜない。段の混ぜは端数が 0 なら飛ばす (guest/d3d11texels.golden の special・grid・column・lone)。
 
+mod mixing;
 mod sheet;
 mod stretched;
 pub(in crate::shading) mod wide;
 
 pub(in crate::shading) use self::sheet::Sheet;
+pub(in crate::shading) use self::mixing::Mixed;
+use self::mixing::toward;
 
 mod kinds;
 
-pub use self::kinds::{Octets, Texels, Texture, Reach, Sampler, Wide};
+pub use self::kinds::{Octets, Reduction, Texels, Texture, Reach, Sampler, Wide};
 
 use sake_save::Save;
 use super::contents::Contents;
 use super::math;
+use super::output::Compare;
 use super::paint::Slab;
 use super::program::PARTS;
 use super::run::{ACROSS, Lane, Level, NONE, Register};
@@ -35,93 +39,6 @@ const STEPS: i32 = 256;
 
 /// 四つの要素の値。
 type Four<T> = [T; PARTS];
-
-/// 混ぜる値の種類。
-pub(in crate::shading) trait Mixed: Copy + Default {
-    /// `self` から `other` へ `share` / 256 だけ進めた値。
-    ///
-    /// # 契約
-    /// - 後: 冒頭の規則の混ぜ
-    fn toward(self, other: Self, share: i32) -> Self;
-
-    /// 同じ重みで足す二点の、半分ずつの和。
-    ///
-    /// # 契約
-    /// - 後: 整数は半分にする時に端数を切り捨てる @test(sake::guests d3d11aniso::the_default_host_matches_windows)
-    fn halves(self, other: Self) -> Self;
-}
-
-impl Mixed for i32 {
-    /// 差と端数の積の 1/256 を切り捨てる。
-    ///
-    /// # 契約
-    /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
-    fn toward(self, other: Self, share: i32) -> Self {
-        self.saturating_add(other.saturating_sub(self).saturating_mul(share) >> 8)
-    }
-
-    /// 半分ずつの和。
-    fn halves(self, other: Self) -> Self {
-        (self >> 1).saturating_add(other >> 1)
-    }
-}
-
-impl Mixed for f32 {
-    /// 差に端数を掛けて足す。
-    ///
-    /// # 契約
-    /// - 後: 三つの演算は [`arithmetic`] @test(texels_are_mixed_in_order) @test(sake::guests d3d11texels::the_default_host_matches_windows)
-    fn toward(self, other: Self, share: i32) -> Self {
-        let step = arithmetic(arithmetic(other, self, |a, b| a - b), math::from_int(share) / 256.0, |a, b| a * b);
-        arithmetic(self, step, |a, b| a + b)
-    }
-
-    /// 半分ずつの和。
-    fn halves(self, other: Self) -> Self {
-        arithmetic(arithmetic(self, 0.5, |a, b| a * b), arithmetic(other, 0.5, |a, b| a * b), |a, b| a + b)
-    }
-}
-
-/// `act` の一回の単精度の演算。非正規化数は入力も結果も符号だけを残した 0、非数は先の入力を静かな非数にして返し、
-/// 数でない結果は `0xFFC0_0000`。
-///
-/// # 契約
-/// - 後: 結果は非正規化数でない @test(mixing_keeps_no_small_values)
-fn arithmetic<F: Fn(f32, f32) -> f32>(a: f32, b: f32, act: F) -> f32 {
-    let flushed = |value: f32| f32::from_bits(math::flushed(value));
-    let quiet = |value: f32| f32::from_bits(value.to_bits() | 0x0040_0000);
-    let (a, b) = (flushed(a), flushed(b));
-    if a.is_nan() {
-        return quiet(a);
-    }
-    if b.is_nan() {
-        return quiet(b);
-    }
-    let made = act(a, b);
-    if made.is_nan() { f32::from_bits(0xFFC0_0000) } else { flushed(made) }
-}
-
-/// 四つの要素を一つずつ、端数が 0 でも混ぜた値。
-///
-/// # 契約
-/// - 後: 要素ごとの [`Mixed::toward`]
-fn across<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
-    for (from, to) in from.iter_mut().zip(to) {
-        *from = from.toward(to, share);
-    }
-    from
-}
-
-/// 端数が 0 でなければ [`across`]。
-///
-/// # 契約
-/// - 後: 端数が 0 なら `from`
-fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
-    if share != 0 {
-        from = across(from, to, share);
-    }
-    from
-}
 
 /// 値の床。
 ///
@@ -138,6 +55,15 @@ struct Spot {
     at: [f32; 2],
     /// 異方性の取り方の跡。
     found: Option<stretched::Footprint>,
+}
+
+/// 比べる標本の相手。
+#[derive(Clone, Copy, Debug)]
+struct Against {
+    /// 比べ方。
+    compare: Compare,
+    /// 基準の値。
+    reference: f32,
 }
 
 /// 選んだ段: 広げるか、段の番号、次の段へ混ぜる端数。
@@ -196,7 +122,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の四つの要素。無い要素は 0・0・0・1、段が無ければ 0 @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>) -> Register {
+    pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         let mut made = [NONE; PARTS];
         let Some(first) = self.levels.first() else { return made };
         let lods = match level {
@@ -218,7 +144,11 @@ impl Texture {
                 Some(found) => found.lod,
                 None => lod,
             }, count);
-            let value = self.lane(bytes, sampler, Spot { at, found }, chosen);
+            let spot = Spot { at, found };
+            let value = match (sampler.reduction, reference.and_then(|reference| reference.get(lane).copied())) {
+                (Reduction::Compare(compare), Some(word)) => self.compared(bytes, sampler, spot, chosen, Against { compare, reference: f32::from_bits(word) }),
+                _ => self.lane(bytes, sampler, spot, chosen),
+            };
             [*red, *green, *blue, *alpha] = value.map(f32::to_bits);
         }
         made
@@ -230,9 +160,11 @@ impl Texture {
     /// - 後: [`Texture::sample`] の一つ @test(texels_are_mixed_in_order)
     fn lane(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen) -> Four<f32> {
         let edge = wide::filled(self.texels.present(), sampler.border);
+        // 小さい値か大きい値を選ぶ取り方は、8 ビットの形でも単精度の値で選び、縁の色を 8 ビットに丸めない (guest/d3d11compare.golden)。
+        let picked = matches!(sampler.reduction, Reduction::Minimum | Reduction::Maximum);
         match self.texels {
             Texels::Wide(kind) => self.mixed(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.wide(kind, x, y)).absent(Absent::Omitted, edge)),
-            Texels::Octets(octets) if octets.narrow() && !sampler.smooth(chosen) => self.mixed(bytes, sampler, at, chosen, |sheet, place| {
+            Texels::Octets(octets) if picked || (octets.narrow() && !sampler.smooth(chosen)) => self.mixed(bytes, sampler, at, chosen, |sheet, place| {
                 place.map(|(x, y)| sheet.octets(octets, x, y).map(|part| f32::from(part) / 255.0)).absent(Absent::Omitted, edge)
             }),
             Texels::Octets(Octets::Rgba) => {
@@ -243,11 +175,36 @@ impl Texture {
                 let edge = edge.map(super::output::byte);
                 self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.octets(octets, x, y)).absent(Absent::Omitted, edge))
             }
+            Texels::Packed(kind) if picked => self.mixed(bytes, sampler, at, chosen, |sheet, place| {
+                place.map(|(x, y)| sheet.packed(kind, x, y).map(|part| f32::from(part) / 255.0)).absent(Absent::Omitted, edge)
+            }),
             Texels::Packed(kind) => {
                 let edge = edge.map(super::output::byte);
                 self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.packed(kind, x, y)).absent(Absent::Omitted, edge))
             }
         }
+    }
+
+    /// 一つの座標の、比べる標本。四つの要素は同じ値。
+    ///
+    /// # 契約
+    /// - 後: テクセルの赤を基準と比べた 0 か 1 を、色の標本と同じ重みで混ぜた値 @test(sake::guests d3d11compare::the_default_host_matches_windows)
+    fn compared(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen, against: Against) -> Four<f32> {
+        let kind = match self.texels {
+            Texels::Wide(kind) => kind,
+            Texels::Octets(_) | Texels::Packed(_) => return [0.0; PARTS],
+        };
+        let Against { compare, reference } = against;
+        // UNORM の形では、基準の値も同じ範囲に切り詰める。
+        let reference = match kind {
+            Wide::Word1 => reference.max(0.0).min(1.0),
+            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::SrgbRgba | Wide::SrgbBgra => reference,
+        };
+        let [edge, ..] = sampler.border;
+        self.mixed(bytes, sampler, at, chosen, |sheet, place| {
+            let texel = place.map(|(x, y)| sheet.wide(kind, x, y)[0]).absent(Absent::Omitted, edge);
+            [if compare.holds(reference, texel) { 1.0f32 } else { 0.0 }; PARTS]
+        })
     }
 
     /// 四つの 8 ビットのテクセルを `load` で読む標本。
@@ -275,15 +232,15 @@ impl Texture {
         let level = |level: usize| {
             let sheet = sheet(level);
             match &found {
-                Some(found) => found.average([f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler.reach, &load)),
-                None => sheet.sample(at, blends, sampler.reach, &load),
+                Some(found) => found.average([f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler, &load)),
+                None => sheet.sample(at, blends, sampler, &load),
             }
         };
         let near = level(chosen.level);
         if chosen.share == 0 {
             return near;
         }
-        toward(near, level(chosen.level.saturating_add(1)), chosen.share)
+        toward(sampler.reduction, near, level(chosen.level.saturating_add(1)), chosen.share)
     }
 }
 

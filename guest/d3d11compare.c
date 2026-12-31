@@ -86,20 +86,36 @@ static void *sampler_of(DWORD filter, DWORD address, DWORD anisotropy, DWORD fun
     return made;
 }
 
-/* (`low`, `low`) から `wide` だけの座標を描き、赤の値の 64 語を書く。比べる値は `reference`。 */
-static void sampled(const char *name, DWORD shader_at, float low, float wide, float reference, float more) {
+/* (`low`, `low`) から横に `wide`、縦に `high` の座標を描き、赤の値の 64 語を書く。比べる値は `reference`。 */
+static void stretched(const char *name, DWORD shader_at, float low, float wide, float high, float reference, float more) {
     DWORD at;
     static const float PLACES[6][2] = {{-1, 1}, {1, 1}, {-1, -1}, {-1, -1}, {1, 1}, {1, -1}};
     use(shaders[shader_at]);
     clear(&into, 9, 9, 9, 9);
     for (at = 0; at < 6; at++) {
-        float u = PLACES[at][0] < 0 ? low : low + wide, v = PLACES[at][1] > 0 ? low : low + wide;
+        float u = PLACES[at][0] < 0 ? low : low + wide, v = PLACES[at][1] > 0 ? low : low + high;
         corner(at, PLACES[at][0], PLACES[at][1], 0.5f, 1, u, v, reference, 0);
         corners[at].second[0] = more;
         corners[at].second[1] = 1.0f - more;
     }
     draw(6);
     show(name, &into, 1);
+}
+
+static void sampled(const char *name, DWORD shader_at, float low, float wide, float reference, float more) { stretched(name, shader_at, low, wide, wide, reference, more); }
+
+/* 引き伸ばした向きのある座標で、段を差から選ぶ比べ方と、大きい値を選ぶ取り方。 */
+static void slanted(const char *name, DWORD filter, DWORD anisotropy, DWORD shader_at, float reference) {
+    DWORD answer = 0;
+    void *made = sampler_of(filter, 1, anisotropy, 4, &answer);
+    put(name);
+    put_value("filter", filter);
+    put_value("anisotropy", anisotropy);
+    line("made", answer);
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &made);
+    stretched("wide", shader_at, 0.0625f, 2.75f, 0.5f, reference, 0);
+    stretched("tall", shader_at, 0.0625f, 0.5f, 3.5f, reference, 0);
+    stretched("thin", shader_at, 0.125f, 4.0f, 0.25f, reference, 0);
 }
 
 static void compared(const char *name, DWORD filter, DWORD address, DWORD anisotropy, DWORD func) {
@@ -169,6 +185,9 @@ void entry(void) {
     compared("mip_linear", 0x95, 3, 1, 4);
     compared("point_mip_linear", 0x81, 3, 1, 4);
     compared("anisotropic", 0xD5, 3, 4, 4);
+    slanted("compare_aniso", 0xD5, 2, LEVEL_, 0.5f);
+    slanted("compare_aniso", 0xD5, 4, LEVEL_, 0.5f);
+    slanted("compare_aniso", 0xD5, 16, LEVEL_, 0.5f);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &halves);
     compared("unorm16_point", 0x80, 3, 1, 4);
     compared("unorm16_linear", 0x94, 3, 1, 4);
@@ -178,6 +197,8 @@ void entry(void) {
     chosen("maximum_linear", 0x195, 3);
     chosen("minimum_linear_border", 0x115, 4);
     chosen("maximum_anisotropic", 0x1D5, 3);
+    slanted("minimum_aniso", 0x155, 4, TAKE_, 0);
+    slanted("maximum_aniso", 0x1D5, 16, TAKE_, 0);
     put("d3d11compare: end\r\n");
     ExitProcess(42);
 }
