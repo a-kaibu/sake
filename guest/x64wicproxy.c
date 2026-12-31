@@ -16,7 +16,6 @@ IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 #define SLOTS 40
 
 static DWORD room[128], wanted;
-static int reached;
 /* メソッドの答え。 */
 static DWORD answers = 0x87654321u;
 
@@ -50,7 +49,6 @@ static void shown(U64 value) {
 
 static void called(DWORD slot, const U64 *args) {
     DWORD count = slot == 0 ? 3 : slot < 3 ? 1 : wanted, i;
-    reached = 1;
     add_text("    slot=");
     add_number(slot);
     for (i = 0; i < count; i++) {
