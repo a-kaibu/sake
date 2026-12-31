@@ -109,7 +109,7 @@ impl Tree {
         }
         Ok(match &node.body {
             Body::Directory(directory) => directory.parent == Tree::ROOT,
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => false,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => false,
         })
     }
 
@@ -121,7 +121,7 @@ impl Tree {
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
     /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
-        if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::NamespaceLinks) {
             return Ok(true);
         }
         if self.node(id)?.origin == Origin::Devices {
@@ -169,7 +169,7 @@ impl Tree {
     /// 並びを答えるディレクトリか確かめる。`/proc` と `/dev` の下は、値を持つ名前だけを並べる。
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings => Ok(()),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces => Ok(()),
             Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }

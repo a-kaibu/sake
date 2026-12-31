@@ -14,6 +14,7 @@ sake-num.workspace = true
 sake-geom.workspace = true
 flux-rs.workspace = true
 sake-macho.workspace = true
+sake-nib.workspace = true
 sake-ordered.workspace = true
 sake-scene.workspace = true
 
