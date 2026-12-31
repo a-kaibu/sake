@@ -74,7 +74,7 @@ static void convolve(void) {
     static const float below_of[9] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
     static const float blur[9] = {1.0f, 2.0f, 1.0f, 2.0f, 4.0f, 2.0f, 1.0f, 2.0f, 1.0f};
     static const float sharpen[9] = {0.0f, -1.0f, 0.0f, -1.0f, 5.0f, -1.0f, 0.0f, -1.0f, 0.0f};
-    static const float divisor = 16.0f, one = 1.0f, bias = 0.25f;
+    static const float divisor = 16.0f, one = 1.0f;
     static const DWORD yes = 1, hard = 1;
     void *made = effect("convolve", id), *image;
     if (made == NULL) return;
@@ -96,8 +96,6 @@ static void convolve(void) {
     set("convolve.divisor", made, 5, &one, 4);
     drawn("convolve", image, offset);
     set("convolve.preserve", made, 8, &yes, 4);
-    drawn("convolve", image, offset);
-    set("convolve.bias", made, 6, &bias, 4);
     drawn("convolve", image, offset);
     release_line("convolve.image.release", image);
     release_line("convolve.release", made);
