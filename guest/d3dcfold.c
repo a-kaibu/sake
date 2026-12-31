@@ -34,6 +34,20 @@ static const char *const SOURCES[] = {
     P "float4((p.xy*0.3-0.5)*0.7, 0, 1); }",
     P "float4((p.xy-0.5)*0.7+q.xy, 0, 1); }",
     P "float4((p.x-0.5)*0.7, q.x, (p.y-0.5)*0.7, 1); }",
+    P "float4((p.xy-0.5)*0.7, (p.zw-0.5)*0.3); }",
+    P "(p-0.5)*float4(0.7,0.7,0.7,0.3)-1.0; }",
+    P "(p-float4(0.5,0.5,0.5,0.2))*0.7-1.0; }",
+    P "(p*0.3-0.5)*0.7; }",
+    P "((p-0.5)*0.7-1.0)*0.3; }",
+    P "(p-0.5)*0.7; }",
+    P "float4((p.xyz-0.5)*0.7-1.0, (p.w-0.5)*0.3-1.0); }",
+    P "float4((p.xy-0.5)*0.7, p.zw-0.5); }",
+    P "float4((p.xy-0.5)*0.7, p.zw*0.3); }",
+    P "float4((p.xy-0.5)*0.7-1.0, (p.zw-0.5)*0.7-1.0); }",
+    P "float4(q.xy, p.zw*q.zw); }",
+    P "float4(q.xy, p.zw+0.5); }",
+    P "float4(q.xy, max(p.zw, q.zw)); }",
+    P "float4(q.x, p.y*0.7, q.zw); }",
 };
 
 void entry(void) {
