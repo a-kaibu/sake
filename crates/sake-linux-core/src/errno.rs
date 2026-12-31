@@ -113,6 +113,8 @@ pub enum Errno {
     ConnectionAborted,
     /// ENOPROTOOPT。
     NoSuchOption,
+    /// ENOBUFS: 溜める場所が足りない。
+    NoBuffers,
     /// EDESTADDRREQ。
     NoDestination,
     /// EISCONN。
@@ -175,6 +177,7 @@ impl Errno {
             Errno::AlreadyInProgress => 114,
             Errno::ConnectionAborted => 103,
             Errno::NoSuchOption => 92,
+            Errno::NoBuffers => 105,
             Errno::NoDestination => 89,
             Errno::NothingThere => 6,
             Errno::Again => 11,
