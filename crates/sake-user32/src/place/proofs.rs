@@ -1,7 +1,5 @@
 //! ウィンドウを置く規則 (隠れたウィンドウの動かし方の旗、活性にせずに見せる形、SWP_HIDEWINDOW の形) の、全ての様式と組についての性質。
 
-mod restyle;
-
 use super::hide::{Hiding, hide_case};
 use super::{Relocation, quiet_show_case, relocation};
 use crate::cases::User32Case;

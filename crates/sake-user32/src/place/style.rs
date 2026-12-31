@@ -1,5 +1,7 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
+#[cfg(kani)]
+mod proofs;
 
 use sake_user32_core::longs::Reach;
 use sake_user32_core::tab::TabStyles;
