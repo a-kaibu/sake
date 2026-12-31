@@ -53,11 +53,13 @@ pub enum Kind {
     Exif,
     /// GPS の IFD。
     Gps,
+    /// 次の IFD (縮小した絵)。
+    Thumb,
 }
 
 impl Kind {
     /// 全ての種類。
-    pub const ALL: [Kind; 24] = [
+    pub const ALL: [Kind; 25] = [
         Kind::Srgb,
         Kind::Gama,
         Kind::Chrm,
@@ -82,6 +84,7 @@ impl Kind {
         Kind::Ifd,
         Kind::Exif,
         Kind::Gps,
+        Kind::Thumb,
     ];
 
     /// 問い合わせで使う名前。
@@ -115,13 +118,14 @@ impl Kind {
             Kind::Ifd => "ifd",
             Kind::Exif => "exif",
             Kind::Gps => "gps",
+            Kind::Thumb => "thumb",
         }
     }
 
     /// 塊の GUID (メモリの並び)。
     ///
     /// # 契約
-    /// - 後: Windows の塊の GUID (guest/wickinds.golden・guest/wicexif.golden) @test(kinds_have_the_guids_of_windows)
+    /// - 後: Windows の塊の GUID (guest/wickinds.golden・guest/wicexif.golden・guest/wicexthumb.golden) @test(kinds_have_the_guids_of_windows)
     #[must_use]
     pub const fn guid(self) -> [u8; 16] {
         match self {
@@ -149,11 +153,12 @@ impl Kind {
             Kind::Ifd => [0xc6, 0x96, 0x73, 0x53, 0x8a, 0x2d, 0xb6, 0x4b, 0x9b, 0xf8, 0x2f, 0x0a, 0x8e, 0x2a, 0x3a, 0xdf],
             Kind::Exif => [0x9d, 0x4f, 0x3c, 0x1c, 0x4a, 0xb8, 0x7d, 0x46, 0x94, 0x93, 0x36, 0xcf, 0xbd, 0x59, 0xea, 0x57],
             Kind::Gps => [0x8a, 0xab, 0x34, 0x71, 0x51, 0x93, 0xad, 0x44, 0xaf, 0x62, 0x44, 0x8d, 0xb6, 0xb5, 0x02, 0xec],
+            Kind::Thumb => [0xe9, 0xce, 0x3d, 0x24, 0x03, 0x87, 0xee, 0x40, 0x8e, 0xf0, 0x22, 0xa6, 0x00, 0xb8, 0x05, 0x8c],
         }
     }
 
     /// Exif の塊とその中の IFD か。
     pub(super) const fn of_exif(self) -> bool {
-        matches!(self, Kind::App1 | Kind::Ifd | Kind::Exif | Kind::Gps)
+        matches!(self, Kind::App1 | Kind::Ifd | Kind::Exif | Kind::Gps | Kind::Thumb)
     }
 }
