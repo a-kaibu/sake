@@ -67,7 +67,10 @@ impl Sets {
 pub fn length(count: u32, word: usize) -> usize {
     let word = word.max(1);
     let bits = word.saturating_mul(8);
-    usize::try_from(count).map_or(usize::MAX, |count| count.div_ceil(bits).saturating_mul(word))
+    match usize::try_from(count) {
+        Ok(count) => count.div_ceil(bits).saturating_mul(word),
+        Err(core::num::TryFromIntError { .. }) => usize::MAX,
+    }
 }
 
 /// 集合 `set` に記述子 `fd` があるか。

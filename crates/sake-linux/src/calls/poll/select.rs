@@ -1,5 +1,6 @@
 //! `_newselect` と `pselect6`。集合の記述子のどれかが使えるまで待つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::host_len;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -64,7 +65,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn selected(&mut self, count: u32, place: Place, wait: Wait) -> Result<u64, Failure> {
         let mut sets = [Vec::new(), Vec::new(), Vec::new()];
         for (set, at) in sets.iter_mut().zip(place.at) {
-            *set = self.given(at, place.len)?.unwrap_or_default();
+            *set = self.given(at, place.len)?.absent(Absent::Omitted, Vec::new());
         }
         let [read, write, except] = &sets;
         let asked = select::asked(count, [read, write, except]);
