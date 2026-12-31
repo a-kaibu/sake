@@ -4,7 +4,6 @@
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake_user32::{Family, Moves, Travel, User};
-use sake_user32::input::feeds::Watch;
 use sake_num::{Absent, OrAbsent};
 
 use super::Dinput8;
@@ -61,11 +60,6 @@ pub(super) fn travel_of(user: &User, edition: Edition, feed: u32) -> Travel {
 fn plus_placed(user: &User, travel: Travel, feed: u32) -> Travel {
     let [x, y] = user.desktop.feeds.get(feed).map(|watch| watch.feed.placed()).absent_default(Absent::NotFound);
     travel.and(Travel { x, y, wheel: 0 })
-}
-
-/// 行き先 `feed`。
-pub(super) fn feed<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, feed: u32) -> Option<&'a mut Watch> {
-    ctx.under_mut().user.desktop.feeds.get_mut(feed)
 }
 
 /// 行き先 `feed` を捨てる。

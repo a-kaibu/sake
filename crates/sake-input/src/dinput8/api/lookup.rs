@@ -4,10 +4,11 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
+use sake_dinput_core::handlers;
+use sake_input_core::dinput::queue::Shape;
 use super::super::Dinput8;
 use sake_dinput_core::device::{Device, Front};
 use sake_input_core::dinput::edition::Api as Abi;
-use sake::win::ole32::shared::BodyId;
 use sake_dinput_core::object::{Edition, Gear, Kind};
 use super::super::needs;
 use sake::guest::Va;
@@ -49,11 +50,6 @@ pub(crate) fn core_api(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32)
     })
 }
 
-/// 装置の番号。
-pub(super) fn identity(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<BodyId, End> {
-    ctx.dll().objects.identity(this).ok_or(unsupported(api, Dinput8Case::NotDevice))
-}
-
 /// 呼び出し側の構造体 `at` の dwSize。
 ///
 /// # 契約
@@ -66,4 +62,9 @@ pub(crate) fn asked_size(ctx: &mut Ctx<'_, '_, Dinput8>, at: Va) -> Result<Resul
         return Ok(Err(Reply::Return(E_POINTER)));
     }
     ctx.read_or_raise(at)
+}
+
+/// 装置の据えた形式 (据えていなければ `None`)。
+pub(crate) fn shape(ctx: &Ctx<'_, '_, Dinput8>, held: Device) -> Result<Option<Shape>, End> {
+    handlers::shape(&ctx.dll().formats, held).map_err(|_| sake::win::state("DirectInput の自作の形式が表に無い"))
 }

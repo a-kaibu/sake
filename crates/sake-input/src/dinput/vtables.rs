@@ -4,11 +4,11 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use crate::dinput8::force::{create_effect, enum_created_effects, enum_effects, escape, find_device, get_device_status, get_effect_info, get_force_state, initialize, initialize_device, send_device_data, send_force_command};
-use crate::dinput8::desk::{UserDesk, view};
-use sake_dinput_core::handlers::{format, holding, reading};
+use crate::dinput8::desk::{UserDesk, UserDesks, view};
+use sake_dinput_core::handlers::{data, format, holding, notice, property, reading};
 use sake::win::api::api;
 use crate::dinput8::enumerate::{enum_devices, enum_objects, get_device_info, get_object_info};
-use crate::dinput8::api::{add_ref, create_device, create_device_ex, get_device_data, get_property, query_interface, release, set_event_notification, set_property};
+use crate::dinput8::api::{add_ref, create_device, create_device_ex, query_interface, release};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -68,14 +68,14 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", narrow pure(view) reading::get_capabilities::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", get_property)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", set_property)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", narrow pure(view) property::get_property::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", narrow pure(view) property::set_property::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", narrow pure(view) holding::acquire::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Unacquire", narrow pure(view) holding::unacquire::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceState", narrow pure(view) reading::get_device_state::<UserDesk>)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", get_device_data)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", narrow pure(view) data::get_device_data::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", narrow pure(view) format::set_data_format::<UserDesk>)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", set_event_notification)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", narrow step(view) notice::SetEventNotification<UserDesks>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", narrow pure(view) holding::set_cooperative_level::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),
@@ -105,14 +105,14 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", narrow pure(view) reading::get_capabilities::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", get_property)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", set_property)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", narrow pure(view) property::get_property::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", narrow pure(view) property::set_property::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", narrow pure(view) holding::acquire::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Unacquire", narrow pure(view) holding::unacquire::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceState", narrow pure(view) reading::get_device_state::<UserDesk>)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", get_device_data)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", narrow pure(view) data::get_device_data::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", narrow pure(view) format::set_data_format::<UserDesk>)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", set_event_notification)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", narrow step(view) notice::SetEventNotification<UserDesks>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", narrow pure(view) holding::set_cooperative_level::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),
