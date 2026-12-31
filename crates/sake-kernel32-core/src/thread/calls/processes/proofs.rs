@@ -1,13 +1,12 @@
 //! 相手のプロセスの選び方 (`target`)。Windows 実機との照合は guest/affinity.c・guest/termproc.c・guest/kernmisc.c の縦断試験。
 
-use crate::whom::Right;
-use crate::whom::Target;
-use crate::whom::target;
-use sake::host::Stream;
-use sake::win::cases::Kernel32Case;
-use sake::win::error::WinError;
-use sake::win::handles::Object;
-use sake::win::handles::ThreadRef;
+use super::Right;
+use super::Target;
+use super::target;
+use sake_core::host::Stream;
+use crate::handles::{Object, ThreadRef};
+use crate::cases::Kernel32Case;
+use sake_winapi::error::WinError;
 
 /// プロセスでないものは、どの権利を求めても 6 か、他の DLL のものとして断る。
 fn others(right: Right) {

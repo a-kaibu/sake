@@ -47,7 +47,7 @@ pub(super) fn finished(state: &mut State<'_>, mut making: Making, opened: &Read)
     let color = opened.chunks.iter().find(|chunk| chunk.header.ends_with(b"iCCP"));
     let (walk, ask) = Walk::new(Within { base: opened.base, size: opened.size }, color);
     making.walking = Some(Walking { walk, head, reading: None });
-    asked(&mut state.guest, making, ask)
+    asked(&mut state.guest, state.word, making, ask)
 }
 
 /// デコーダーを作ることを頼む。
@@ -93,7 +93,7 @@ pub(super) fn photographed(state: &mut State<'_>, mut making: Making, found: Jpe
     }
     let (markers, ask) = Markers::new(&found).ok_or_else(unmeasured)?;
     making.marking = Some(markers);
-    asked(&mut state.guest, making, ask)
+    asked(&mut state.guest, state.word, making, ask)
 }
 
 /// 塊の読み手の呼び出しの答えを受けた後。
@@ -105,7 +105,7 @@ pub(super) fn marked(state: &mut State<'_>, mut making: Making, mut markers: Mar
     match next {
         Marked::Ask(ask) => {
             making.marking = Some(markers);
-            asked(&mut state.guest, making, ask)
+            asked(&mut state.guest, state.word, making, ask)
         }
         Marked::Done => pictured(state, making, markers.found()),
         Marked::Failed(result) => given_up(state, making, result),
@@ -127,7 +127,7 @@ fn pictured(state: &mut State<'_>, making: Making, found: Jpeg) -> Stepped {
 /// 流れを返してから `result` で断る。
 pub(super) fn given_up(state: &mut State<'_>, mut making: Making, result: u32) -> Stepped {
     match making.opening.give_up(result) {
-        Opened::Ask(ask) => asked(&mut state.guest, making, ask),
+        Opened::Ask(ask) => asked(&mut state.guest, state.word, making, ask),
         Opened::Opened(_) | Opened::Bitmap(_) | Opened::Jpeg(_) | Opened::Gif { .. } | Opened::Animated { .. } | Opened::Refused(_) | Opened::Accepted | Opened::Unmeasured => Err(Halt::Broken(Broken::State("断りの呼び順")).into()),
     }
 }

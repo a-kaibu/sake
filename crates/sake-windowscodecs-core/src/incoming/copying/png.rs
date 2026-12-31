@@ -45,11 +45,11 @@ pub(super) fn advanced(state: &mut State<'_>, copying: Copying) -> Stepped {
     let idat = idat_of(state, copying.this)?;
     if let Some(fetching) = idat.fetching.as_mut() {
         let ask = fetching.more();
-        return asked(&mut state.guest, copying, ask);
+        return asked(&mut state.guest, state.word, copying, ask);
     }
     let (fetching, ask) = Fetching::new(First { at: idat.at, len: idat.len }, idat.size);
     idat.fetching = Some(fetching);
-    asked(&mut state.guest, copying, ask)
+    asked(&mut state.guest, state.word, copying, ask)
 }
 
 /// 流れの方法の答え `answer` の後。
@@ -62,7 +62,7 @@ pub(super) fn returned(state: &mut State<'_>, copying: Copying, answer: &Answer)
     }
     let idat = idat_of(state, copying.this)?;
     match step {
-        Fetched::Ask(ask) => asked(&mut state.guest, copying, ask),
+        Fetched::Ask(ask) => asked(&mut state.guest, state.word, copying, ask),
         Fetched::Grown => advanced(state, copying),
         Fetched::Failed { result, first: true } => {
             idat.restart();

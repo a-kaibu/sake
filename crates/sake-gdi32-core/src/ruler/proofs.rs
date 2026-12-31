@@ -17,7 +17,7 @@ fn gdi_extent_measured_pair() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_extent_first() {
-    let (mut texts, one, other): (_, bool, bool) = (super::Measured::default(), kani::any(), kani::any());
+    let (mut texts, one, other): (_, bool, bool) = (crate::ansispan::Measured::default(), kani::any(), kani::any());
     assert!(texts.clears_error(one));
     assert_eq!(texts.clears_error(other), !other);
 }

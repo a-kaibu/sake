@@ -1,9 +1,9 @@
 use super::paint::{Draw, Room, Shade, ground};
-use super::{LIMIT, Letters, Part, Status, grip, height, measured, placing, seat};
-use sake_geom::{Rect, Size};
+use super::{LIMIT, Letters, Part, Status, height, measured, on_grip, placing, point_of, seat, sizegrip};
+use sake_geom::{Point, Rect, Size};
 
 fn held(ends: &[i32]) -> Status {
-    let mut status = Status { parts: Vec::new(), font: 1, lent: false, version6: false, height: 22 };
+    let mut status = Status { parts: Vec::new(), font: 1, lent: false, version6: false, height: 22, gripped: false };
     status.set_ends(ends);
     status
 }
@@ -19,12 +19,19 @@ fn only_the_measured_ends() {
     assert!(!measured(&many));
 }
 
+fn bar(gripped: bool, version6: bool) -> Status {
+    Status { version6, gripped, ..held(&[-1]) }
+}
+
 #[test]
-fn only_a_sizable_parent_has_a_grip() {
-    assert_eq!(grip(0x00CF_0000, false), Some(18));
-    assert_eq!(grip(0x00CF_0000, true), Some(16));
-    assert_eq!(grip(0x5000_0000, false), Some(0));
-    assert_eq!(grip(0x01CF_0000, false), None);
+fn only_a_grip_or_a_sizable_parent() {
+    assert_eq!(bar(false, false).grip(0x00CF_0000), Some(18));
+    assert_eq!(bar(false, true).grip(0x00CF_0000), Some(16));
+    assert_eq!(bar(false, false).grip(0x5000_0000), Some(0));
+    assert_eq!(bar(true, false).grip(0x5000_0000), Some(18));
+    assert_eq!(bar(true, true).grip(0x8000_0000), Some(16));
+    assert_eq!(bar(false, false).grip(0x01CF_0000), None);
+    assert_eq!(bar(true, false).grip(0x0100_0000), None);
     assert_eq!(held(&[900]).rects(Size { width: 100, height: 22 }, 0), None);
 }
 
@@ -54,7 +61,39 @@ fn the_bar_sits_at_the_bottom() {
     assert_eq!(placing(at), [0, 339, 584, 22]);
 }
 
+#[test]
+fn only_the_recorded_styles() {
+    assert_eq!(sizegrip(0x4000_0100), Some(true));
+    assert_eq!(sizegrip(0x5000_0100), Some(true));
+    assert_eq!(sizegrip(0x4000_0000), Some(false));
+    assert_eq!(sizegrip(0x5000_0000), Some(false));
+    assert_eq!(sizegrip(0x5000_0003), None);
+    assert_eq!(sizegrip(0x0000_0100), None);
+}
+
+#[test]
+fn points_are_signed_words() {
+    assert_eq!(point_of(0x0002_0001), Point { x: 1, y: 2 });
+    assert_eq!(point_of(0xFFFF_FFFE), Point { x: -2, y: -1 });
+}
+
 proptest::proptest! {
+    /// 記録した様式は WS_CHILD に WS_VISIBLE と SBARS_SIZEGRIP を足したものだけ。
+    #[test]
+    fn a_style_is_recorded_only_as_a_child(style in proptest::num::u32::ANY) {
+        let found = sizegrip(style);
+        proptest::prop_assert_eq!(found.is_some(), style & 0xEFFF_FEFF == 0x4000_0000);
+        proptest::prop_assert_eq!(found == Some(true), found.is_some() && style & 0x0100 != 0);
+    }
+
+    /// つまみは右の端の grip 幅の中の窓の点だけ。
+    #[test]
+    fn the_grip_is_the_right_edge(x in -50i32..250, y in -50i32..80, grip in 0i32..40) {
+        let window = Rect { left: 0, top: 0, right: 200, bottom: 22 };
+        let found = on_grip(window, Point { x, y }, grip);
+        proptest::prop_assert_eq!(found, grip > 0 && x >= 200i32.wrapping_sub(grip) && x < 200 && (0..22).contains(&y));
+    }
+
     /// 帯は親の下の端に接し、親の幅を持つ。
     #[test]
     fn the_seat_touches_the_bottom(width in 0i32..2000, tall in 0i32..2000, own in 0i32..100) {
@@ -66,7 +105,7 @@ proptest::proptest! {
     #[test]
     fn parts_stay_inside_the_bar(ends in proptest::collection::vec(0i32..900, 1..8), width in 40i32..900, version6 in proptest::bool::ANY) {
         let tall = height(Letters { tall: 15, leading: 3 }, version6);
-        let held_grip = grip(0x00CF_0000, version6).unwrap();
+        let held_grip = bar(false, version6).grip(0x00CF_0000).unwrap();
         let rects = held(&ends).rects(Size { width, height: tall }, held_grip).unwrap();
         proptest::prop_assert_eq!(rects.len(), ends.len());
         for rect in rects {

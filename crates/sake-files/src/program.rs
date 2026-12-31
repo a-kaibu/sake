@@ -21,6 +21,8 @@ const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` に置く、記述子を指すリンクと、その指す先。
+/// `/dev/shm` は誰でも作れて、消せるのは持ち主だけ。
+const SHARED_RIGHTS: u16 = 0o1777;
 const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (b"/dev/stdin", b"/proc/self/fd/0"), (b"/dev/stdout", b"/proc/self/fd/1"), (b"/dev/stderr", b"/proc/self/fd/2")];
 /// `/dev` の権限。
 const DEVICE_DIRECTORY: u16 = 0o755;
@@ -179,9 +181,10 @@ impl<S: Store> Files<S> {
         for (name, to) in DESCRIPTOR_NAMES {
             self.expose(name, NewBody::Link(to.into()), (system, RIGHTS), system)?;
         }
-        // (疑似端末は Linux だけに置く)
+        // (疑似端末と `/dev/shm` は Linux だけに置く)
         if self.rules.manner == Manner::Linux {
             self.show_terminals(system)?;
+            self.expose(b"/dev/shm", NewBody::Directory, (system, SHARED_RIGHTS), system)?;
         }
         Ok(())
     }
@@ -247,7 +250,9 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        let origin = if path.starts_with(b"/proc/sys") {
+        let origin = if path == b"/dev/shm" {
+            Origin::Shared
+        } else if path.starts_with(b"/proc/sys") {
             Origin::Settings
         } else if path.starts_with(b"/proc") {
             Origin::Processes

@@ -47,6 +47,9 @@ pub trait Lettering {
     /// DC `dc` のフォントで、機械のフォントなら跡 `trace` を残す文字列を描いたか、その寸法を読んだ。
     fn text_used(&mut self, dc: Hgdi, trace: Trace);
 
+    /// 空でない字の並びを測った。[`Measured::clears_error`](crate::ansispan::Measured::clears_error) の答え。
+    fn measured(&mut self, cached: bool) -> bool;
+
     /// DC `dc` のフォントを、字の形を決める関数で使った。
     fn used(&mut self, dc: Hgdi);
 }

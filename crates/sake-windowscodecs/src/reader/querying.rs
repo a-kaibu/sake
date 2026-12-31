@@ -3,7 +3,7 @@
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::companions::Deed;
 use sake_save::Save;
 use sake_windowscodecs_core::metadata::query::{State, Supplied, Wanted};
@@ -22,10 +22,9 @@ const API: &str = "IWICMetadataQueryReader::GetMetadataByName";
 
 /// 問い合わせの行が借りる状態。
 pub(super) fn querying<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a> {
-    let process = ctx.process();
     let ansi = needs::narrowing(ctx);
-    let (windowscodecs, _, _, env) = ctx.layers();
-    State { objects: &mut windowscodecs.objects, ansi, guest: Guest::new(env, process) }
+    let (windowscodecs, guest, word) = crate::reached(ctx);
+    State { objects: &mut windowscodecs.objects, ansi, guest, word }
 }
 
 /// 塊の新しい読み手を作り、その IUnknown のポインタを返す。
