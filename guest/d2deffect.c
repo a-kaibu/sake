@@ -3,6 +3,7 @@
  */
 #include "d2ddevice.h"
 #include "d2dpaint.h"
+#include "d2dtarget.h"
 
 #define CONTEXT_DRAW_IMAGE 83
 #define EFFECT_SET_VALUE 9
@@ -84,6 +85,46 @@ static void broad(void) {
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
 }
 
+/* 効果と出力の絵が答えるインターフェイスと、入力が持たれる参照の数。 */
+static void identity(void) {
+    static const DWORD matrix_id[4] = {0x921F03D6u, 0x47DF641Cu, 0xBBB42D85u, 0x11AE5361u};
+    static const DWORD flood_id[4] = {0x61C23C20u, 0x4D8EAE69u, 0x0750CF94u, 0xF238F68Du};
+    static const DWORD iids[][4] = {
+        {0, 0, 0xC0u, 0x46000000u},
+        {0x28211A43u, 0x476F7D89u, 0x612D8181u, 0xAD20B259u},
+        {0x483473D7u, 0x4F9DCD46u, 0x12313A9Du, 0x9D1580AAu},
+        {0x65019F75u, 0x497C8DA2u, 0xA3DF2CB3u, 0xE6ED484Eu},
+        {0x2CD90691u, 0x11DC12E2u, 0x1100ED9Fu, 0xF955A043u},
+    };
+    static const char *names[] = {"unknown", "effect", "properties", "image", "resource"};
+    void *made, *image;
+    DWORD i, which;
+    for (which = 0; which < 2; which++) {
+        made = effect("identity", which ? flood_id : matrix_id);
+        if (made == NULL) continue;
+        line("made.refs", references(made));
+        line("shades.before", references(shades));
+        if (!which) {
+            SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)shades, 1);
+            line("shades.bound", references(shades));
+            SLOT(CALL3, made, EFFECT_SET_INPUT)(made, 0, (DWORD)shades, 1);
+            line("shades.again", references(shades));
+        }
+        image = output(made);
+        line("image.same", (DWORD)(image == made));
+        line("image.again.same", (DWORD)(output(made) == image));
+        line("outputs.refs", references(made));
+        SLOT(CALL0, image, D3D9_RELEASE)(image);
+        for (i = 0; i < 5; i++) {
+            face("made", made, names[i], iids[i]);
+            face("out", image, names[i], iids[i]);
+        }
+        release_line("image.release", image);
+        release_line("made.release", made);
+        line("shades.after", references(shades));
+    }
+}
+
 static void measure(void) {
     static const DWORD flood_id[4] = {0x61C23C20u, 0x4D8EAE69u, 0x0750CF94u, 0xF238F68Du};
     static const DWORD matrix_id[4] = {0x921F03D6u, 0x47DF641Cu, 0xBBB42D85u, 0x11AE5361u};
@@ -133,6 +174,7 @@ static void measure(void) {
         release_line("matrix.release", colored);
     }
     broad();
+    identity();
 }
 
 void entry(void) {
