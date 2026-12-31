@@ -5344,6 +5344,11 @@ about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名�
 golden = true
 
 [[guest]]
+name = "shfileop2"
+about = "SHFileOperationA の行き先の無い呼び出し・ワイルドカードの行き先・数の合わない並び・残りの旗の答えのゲスト (`guest/shfileop2.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
@@ -6372,6 +6377,11 @@ golden = true
 [[guest]]
 name = "d3d8volformat"
 about = "体積テクスチャのほかの形式を描く Direct3D 8 のゲスト (`guest/d3d8volformat.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8blend"
+about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3D 8 のゲスト (`guest/d3d8blend.c`)。"
 golden = true
 
 [[guest]]
@@ -10474,6 +10484,12 @@ exit = 42
 [[guest]]
 name = "d2dfilter"
 about = "Direct2D の算術合成と彩度のエフェクトを DrawImage するゲスト (`guest/d2dfilter.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtone"
+about = "Direct2D の色を変えるエフェクトと Blend を DrawImage するゲスト (`guest/d2dtone.c`)。"
 golden = true
 exit = 42
 

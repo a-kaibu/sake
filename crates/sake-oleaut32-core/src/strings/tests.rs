@@ -1,7 +1,7 @@
-use sake_winapi::portable::WordOut;
+use sake_winapi::portable::{DoubleBits, WordOut};
 use proptest::prelude::*;
 use sake_variant::locale::Locale;
-use sake_winapi::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
+use sake_winapi::args::{Flags, LocaleNumber, VariantBool};
 use sake_winapi::guest::Va;
 
 use super::{Speaking, var_bstr_cat, var_bstr_from_bool, var_bstr_from_r8, var_parse_num_from_str};
@@ -45,9 +45,8 @@ proptest! {
     #[test]
     fn whole_doubles_spell_their_digits(value: i32) {
         let mut machine = Fake::new();
-        let [a, b, c, d, e, f, g, h] = f64::from(value).to_bits().to_le_bytes();
-        let halves = (LowHalf(u32::from_le_bytes([a, b, c, d])), HighHalf(u32::from_le_bytes([e, f, g, h])));
-        var_bstr_from_r8(speaking(&mut machine), (halves.0, halves.1, LocaleNumber(0), Flags(0), OUT)).unwrap();
+        let number = DoubleBits(f64::from(value).to_bits());
+        var_bstr_from_r8(speaking(&mut machine), (number, LocaleNumber(0), Flags(0), WordOut::narrow(OUT))).unwrap();
         let string = placed(&mut machine);
         let units: Vec<u8> = value.to_string().encode_utf16().flat_map(u16::to_le_bytes).collect();
         prop_assert_eq!(contents(&mut machine, string).unwrap(), units);

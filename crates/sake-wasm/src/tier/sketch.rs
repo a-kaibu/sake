@@ -195,7 +195,7 @@ impl<'a> Sketch<'a> {
             entry: at(1),
             wide: at(7),
             entries: [at(8), at(9), at(10), at(11), at(12), at(13)],
-            hoisted: Vec::new(),
+            hoisted: smallvec::SmallVec::new(),
             located: None,
             kept: style.region.map(|region| region.untouched.regs()).absent(Absent::Omitted, [false; 8]),
             flags: head.flags(),
