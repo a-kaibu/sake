@@ -8,6 +8,8 @@ pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad}
 
 mod step;
 
+mod uses;
+
 pub(super) use self::step::{Exit, Step};
 
 mod atomic;
@@ -122,24 +124,6 @@ impl Recipe {
     #[must_use]
     pub const fn nothing(stage: Stage) -> Self {
         Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, declared: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
-    }
-
-    /// 出力のレジスタ `register` を書くか (画素の段では、その番号の描く先を書くか)。
-    ///
-    /// # 契約
-    /// - 後: 宣言した出力だけが真 @test(sake::guests d3d11mrt::the_default_host_matches_windows)
-    #[must_use]
-    pub fn writes(&self, register: usize) -> bool {
-        u32::try_from(register).ok().and_then(|at| self.declared.checked_shr(at)).is_some_and(|rest| rest & 1 != 0)
-    }
-
-    /// テクスチャのテクセルを整数の番地で読むか。
-    ///
-    /// # 契約
-    /// - 後: `ld` の命令があれば真 @test(sake::guests d3d11fetch::the_default_host_matches_windows)
-    #[must_use]
-    pub fn loads(&self) -> bool {
-        self.steps.iter().any(|step| matches!(step, Step::Texel(_)))
     }
 
     /// 読む定数のバッファの口と、読む数。
