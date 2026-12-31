@@ -11,8 +11,8 @@ use sake_cpu::inst::{Atomicity, Op, Place, SelectorMove, StackOp};
 use sake_cpu::{Reg, Width};
 
 use crate::build::{Builder, Shift3};
-use crate::flags::Status;
-use crate::ir::{Bin, Effect, Lazy, State, Step, Stop, Value};
+use crate::flags::{Carry, Rep, Status};
+use crate::ir::{Bin, Effect, State, Step, Stop, Value};
 use crate::support::{Support, support};
 
 mod control;
@@ -117,12 +117,15 @@ impl Regs {
 struct Lifter {
     b: Builder,
     now: Regs,
-    flags: Value,
+    /// 今の EFLAGS の表し方。
+    rep: Rep<Width>,
+    /// 状態フラグの外のビットが正しい値。
+    env: Value,
+    /// CF の由来。
+    carry: Carry<Width>,
     fs: Value,
     gs: Value,
     steps: Vec<Step>,
-    /// 今の EFLAGS (`flags`) の遅延した形 (あれば)。
-    lazy: Option<Lazy>,
 }
 
 impl Lifter {
@@ -131,15 +134,15 @@ impl Lifter {
     fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let mark = self.b.mark();
         let at = next.wrapping_sub(u32::from(len));
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, flags: Status::new(self.flags, self.lazy), at, len };
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, flags: Status::new(self.rep, self.env, self.carry), at, len };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
             Support::Stops(_) => None,
         };
-        let (after, (flags, lazy), store) = (exec.next, exec.flags.finish(), exec.store);
+        let (after, (flags, lazy, rep, env, carry), store) = (exec.next, exec.flags.finish(), exec.store);
         let Some((eip, first, end)) = self.b.close(mark, eip, store) else { return false };
-        (self.now, self.flags, self.lazy) = (after, flags, lazy);
+        (self.now, self.rep, self.env, self.carry) = (after, rep, env, carry);
         self.steps.push(Step { first, end, after: State { regs: after.regs, flags, eip }, atomicity, lazy });
         true
     }

@@ -6291,6 +6291,11 @@ about = "画素シェーダーの三成分の座標と、依存する読み取�
 golden = true
 
 [[guest]]
+name = "d3d8pscube"
+about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6673,6 +6678,11 @@ golden = true
 [[guest]]
 name = "d3d9rule"
 about = "シェーダーの検査 (Direct3DShaderValidatorCreate9) に、vs_2_0 の繰り返し・ps_1_1・ps_2_0 の決まりに合う列と合わない列を渡すゲスト (`guest/d3d9rule.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9flow"
+about = "シェーダーの分岐の命令を、検査と CreateVertexShader・CreatePixelShader に渡すゲスト (`guest/d3d9flow.c`)。"
 golden = true
 
 [[guest]]

@@ -1,6 +1,7 @@
 //! 段のテクスチャを、種類ごとの座標で読む。
 
 use super::Varied;
+use super::super::program::Place;
 use super::super::color::Rgba;
 use super::super::texture::{Body, Sums, Texture};
 use crate::single::narrow;
@@ -20,5 +21,21 @@ pub(super) fn read<V: Varied>(texture: &Texture<'_>, input: &V, stage: usize, su
             texture.sample_solid(solid, [u, v, f64::from(input.third(stage))], (|| input.footprint(stage), || input.around(stage)), sums)
         }
         Body::Flat => texture.sample(input.coordinates(stage), || input.footprint(stage), sums),
+    }
+}
+
+/// 画素シェーダーの読み方 `place` の、段 `stage` のテクスチャ `texture` の標本。
+pub(super) fn placed<V: Varied>(texture: &Texture<'_>, input: &V, (stage, place): (usize, Place), sums: Sums) -> Rgba {
+    let [u, v] = input.coordinates(stage);
+    let flat = |at: [f64; 2]| texture.sample(at, || input.footprint(stage), sums);
+    let cube = |direction: [f32; 3]| texture.sample_toward(direction, || input.around(stage), sums);
+    match (&texture.body, place) {
+        (Body::Cube(_), Place::Own) => cube(toward(input, stage)),
+        (Body::Cube(_), Place::Toward(direction)) => cube(direction),
+        // 立方体を動かした座標や決めた座標で読む命令は、装置の側が拒む。
+        (_, Place::Own) => flat([u, v]),
+        (_, Place::Moved([du, dv])) => flat([u + du, v + dv]),
+        (_, Place::At(at)) => flat(at),
+        (_, Place::Toward([x, y, _])) => flat([f64::from(x), f64::from(y)]),
     }
 }

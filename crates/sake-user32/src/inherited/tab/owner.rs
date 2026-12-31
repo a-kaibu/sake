@@ -40,12 +40,14 @@ pub struct Owner {
     icon: Option<(u32, u32)>,
     /// 決め直した見出しの幅の下限と高さ。
     cell: Option<(i32, i32)>,
+    /// TCM_SETITEMSIZE で高さを決めた。
+    fixed: bool,
 }
 
 impl Default for Owner {
     fn default() -> Self {
         let pad = Padding::default();
-        Self { padding: (pad.x, pad.y), size: (DEFAULT_WIDTH, 0), images: 0, icon: None, cell: None }
+        Self { padding: (pad.x, pad.y), size: (DEFAULT_WIDTH, 0), images: 0, icon: None, cell: None, fixed: false }
     }
 }
 
@@ -53,6 +55,16 @@ impl Owner {
     /// 見出しの高さ (まだ決めていなければ `None`)。
     pub(super) fn height(self) -> Option<i32> {
         self.cell.map(|(_, height)| height)
+    }
+
+    /// 様式 `style` のタブの見出しの並べ方。
+    pub(super) const fn strip(self, style: u32) -> owner::Strip {
+        if style & sake_user32_core::tab::TCS_BUTTONS == 0 { owner::Strip::Tabs } else { owner::Strip::Buttons { fixed: self.fixed } }
+    }
+
+    /// 様式 `style` のタブの見出し一つの高さ (まだ決めていなければ `None`)。
+    pub(super) fn row(self, style: u32) -> Option<i32> {
+        self.height().and_then(|height| self.strip(style).row(height))
     }
 
     const fn pad(self) -> Padding {
@@ -134,6 +146,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32,
             recompute(ctx, holder, state)?;
             let mut sized = owner_of(ctx, holder)?;
             if high != 0 {
+                sized.fixed = true;
                 sized.cell = sized.cell.map(|(narrowest, _)| (narrowest, i32::from(high)));
                 store(ctx, holder, sized)?;
             }
@@ -242,7 +255,7 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
         Some((width, _)) => Some(i32::try_from(width).map_err(|_| refuse())?),
         None => None,
     };
-    let items = owner::items(&labels, icon, state.pad(), owner::Cell { narrowest, height }).ok_or_else(refuse)?;
+    let items = owner::items(&labels, icon, state.pad(), owner::Cell { narrowest, height }, state.strip(holder.style)).ok_or_else(refuse)?;
     fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }

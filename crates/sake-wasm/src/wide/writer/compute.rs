@@ -81,16 +81,38 @@ impl<M: Target> Writer<'_, M> {
         }
     }
 
-    /// 二つの一語の演算。0 との等値比較は i64.eqz だけにする (結果は同じ i32)。
+    /// 二つの一語の演算。0 との等値比較は i64.eqz、式のまま書く左シフトとの組は符号拡張だけにする。
     pub(super) fn binary(&mut self, op: Bin, a: Value, b: Value, instruction: Instruction<'static>) {
         if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
             self.value(value);
             self.op(Instruction::I64Eqz);
+        } else if op == Bin::Sar && let Some((source, extension)) = self.sign_extension(a, b) {
+            self.value(source);
+            self.op(extension);
         } else {
             self.value(a);
             self.value(b);
             self.op(instruction);
         }
+    }
+
+    /// `(x << n) >>s n` は、両方が同じ定数で、左シフトが式のまま書かれるときだけ符号拡張にする。
+    fn sign_extension(&self, a: Value, b: Value) -> Option<(Value, Instruction<'static>)> {
+        if self.inline.get(a.index()) != Some(&true) {
+            return None;
+        }
+        let Node::Bin(Bin::Shl, source, by) = self.block.node(a)? else { return None };
+        let shift = self.block.constant(by)?.long();
+        if self.block.constant(b)?.long() != shift {
+            return None;
+        }
+        let instruction = match shift {
+            56 => Instruction::I64Extend8S,
+            48 => Instruction::I64Extend16S,
+            32 => Instruction::I64Extend32S,
+            _ => return None,
+        };
+        Some((source, instruction))
     }
 
     /// `env.compute` で演算 `op` を計算する。

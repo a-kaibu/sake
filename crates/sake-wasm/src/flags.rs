@@ -20,7 +20,7 @@ const FLAGS_PRIOR: u32 = 3;
 const FLAGS_VALUES: u32 = 4;
 
 /// 遅延したフラグの式で、二度以上使う値を置く局所変数の数の上限 (どの演算の式もこれ以下。試験が確かめる)。
-pub const FLAGS_MAX_VALUES: u32 = 7;
+pub const FLAGS_MAX_VALUES: u32 = 8;
 
 /// 演算 `op` の EFLAGS の式: [`sake_ssa::lazy::materialize`] のブロックと、その statepoint の EFLAGS から辿れる
 /// 値ごとの置き方 (`None` は使う所で式のまま書く、`Some(n)` は n 番目の局所変数)。

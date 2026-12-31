@@ -45,6 +45,8 @@ mod x87;
 mod xmm;
 
 mod code;
+mod hoisted;
+use self::hoisted::Hoisted;
 mod prepare;
 pub use self::prepare::{Prepared, prepare};
 pub(crate) use self::prepare::{wide, prepare_recycling, optimize};
@@ -97,6 +99,14 @@ struct Tier<'a> {
     chain: u32,
     /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
     entry: u32,
+    /// 広いアクセスの、領域の中の番地の作業用の局所変数 (`entry` とは別。表の項目の番地を残し、使い回しが効くようにする)。
+    wide: u32,
+    /// 周の前に項目の番地・頁・領域の番地を計算するのに使う局所変数の番号 (番地 2 つ分)。
+    entries: [u32; 6],
+    /// 周の前に計算した、周で変わらない番地のアクセスの三つ組 (周の中では変わらない)。
+    hoisted: Vec<Hoisted>,
+    /// `entry` に項目の番地の残っている番地の値 (1・2・4 バイトの読み書きは entry を書き換えない)。
+    located: Option<Value>,
     /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの (領域では、どの命令の後も残すもの:
     /// [`entry::Untouched`])。どの周の入口でも
     /// 記憶の値と同じなので、その値で抜けるときは記憶へ書き戻さない (EFLAGS は書き方 [`flags_write`] が決める)。
@@ -248,6 +258,8 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     // 周を繰り返すなら、どの抜け道でも前の周が書いた半分を書き戻す。
     if loops {
         tier.xmm_dirty = tier.xmm.written;
+        // 定数は周で変わらないので、周の前で一度だけ局所変数へ計算する。
+        tier.hoist_invariants();
     }
     if tier.partial.is_some() {
         // 最初の一周の実行量だけを入口で確かめる。反復中は周の終わりで次の一周分を確かめる。

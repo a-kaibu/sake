@@ -92,6 +92,26 @@ pub(super) fn the_fast_path_bases_are_read_once_per_block() {
     }
 }
 
+/// 同じ番地へ続けて読み書きするとき、二回目は速い経路の表の項目を探し直さない (ページ番号の shift は一度)。
+#[test]
+fn repeated_accesses_to_one_address_reuse_the_tlb_entry() {
+    let shifts = |code: &[u8]| {
+        let wasm = tier_module(code);
+        let mut count = 0usize;
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+            for op in entry.get_operators_reader().unwrap() {
+                count += usize::from(matches!(op.unwrap(), wasmparser::Operator::I32ShrU { .. }));
+            }
+        }
+        count
+    };
+    // mov eax, [esi]; jmp 先へ / mov eax, [esi]; mov [esi], eax; jmp 先へ / mov eax, [esi]; mov [edi], eax; jmp 先へ
+    let one = shifts(&[0x8B, 0x06, 0xEB, 0x10]);
+    assert_eq!(shifts(&[0x8B, 0x06, 0x89, 0x06, 0xEB, 0x10]), one);
+    assert_eq!(shifts(&[0x8B, 0x06, 0x89, 0x07, 0xEB, 0x10]), one.saturating_add(1));
+}
+
 /// 読み書きの速い経路は、頁に載っているかと頁を跨がないかを一度の比較で確かめる (アクセスごとの分岐は一つ)。
 #[test]
 pub(super) fn an_access_compares_its_page_once() {

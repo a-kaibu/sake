@@ -32,7 +32,7 @@ impl Floats for Exec<'_> {
     const DENORMALS_SIGNAL: bool = true;
 
     fn packed(&mut self, op: Packed) -> Value {
-        self.b.push(Node::Packed(op))
+        self.b.intern(Node::Packed(op))
     }
 
     fn made(&self, value: V128) -> Option<Packed> {

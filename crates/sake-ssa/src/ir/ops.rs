@@ -40,6 +40,26 @@ pub enum Bin {
 }
 
 impl Bin {
+    /// 共有表のハッシュへ入れるための、種類ごとに違う小さい番号。
+    pub(crate) const fn code(self) -> u64 {
+        match self {
+            Bin::Add => 0,
+            Bin::Sub => 1,
+            Bin::And => 2,
+            Bin::Or => 3,
+            Bin::Xor => 4,
+            Bin::Shl => 5,
+            Bin::Shr => 6,
+            Bin::Sar => 7,
+            Bin::Eq => 8,
+            Bin::Ult => 9,
+            Bin::Slt => 10,
+            Bin::Mul => 11,
+            Bin::MulHigh => 12,
+            Bin::MulHighU => 13,
+        }
+    }
+
     /// 値。
     ///
     /// # 契約
@@ -91,6 +111,14 @@ pub enum Un {
 }
 
 impl Un {
+    /// 共有表のハッシュへ入れるための、種類ごとに違う小さい番号。
+    pub(crate) const fn code(self) -> u64 {
+        match self {
+            Un::Ctz => 0,
+            Un::Clz => 1,
+        }
+    }
+
     /// 値。
     ///
     /// # 契約
@@ -129,6 +157,18 @@ pub enum Wide {
 }
 
 impl Wide {
+    /// 共有表のハッシュへ入れるための、種類ごとに違う小さい番号。
+    pub(crate) const fn code(self) -> u64 {
+        match self {
+            Wide::DivU => 0,
+            Wide::RemU => 1,
+            Wide::DivS => 2,
+            Wide::RemS => 3,
+            Wide::OverU => 4,
+            Wide::OverS => 5,
+        }
+    }
+
     /// 値。
     ///
     /// # 契約
