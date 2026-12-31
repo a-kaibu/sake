@@ -89,7 +89,7 @@ impl Sink {
     /// 装置の座標での今の位置。`ArcTo` の後なら弧の終わりの点、他は論理の点の画素の点。
     pub(super) fn position(&self) -> Result<Spot, Halt> {
         Ok(match self.dc().place().start() {
-            Start::Device(at) => at,
+            Start::Device(at) | Start::Closed { at, .. } => at,
             Start::Logical([x, y]) => self.plane()?.spot(Point { x, y }),
         })
     }

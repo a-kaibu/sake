@@ -1,6 +1,19 @@
-//! 待っていた呼び出しの、シグナルによる中断。
+//! 待っている呼び出しを、シグナルが中断したときの答え。
 
-use super::*;
+use sake_num::{Absent, OrAbsent as _};
+use sake_core::host::{Clock, Console, Control};
+use sake_cpu::alu::low32;
+use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use sake_linux_core::time::SECOND;
+
+use super::values::answer;
+use super::{Call, Interruption, Request, Service, numbers, sleep};
+use crate::abi::Abi;
+use crate::end::{Case, End};
+use crate::errno::Errno;
+use crate::input::Input;
+use crate::mman::Waits;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 待っていた `request` を、シグナルが中断する。
@@ -43,6 +56,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.forget_events(first, low32(second))?;
             if matches!(call, Call::PollFor) && waits.until.is_some() {
                 self.memory.copy_out(third, &Abi::Arm64.encode(&pair))?;
+            }
+        } else if let Call::Select(form) = call {
+            // (集合はそのままで、残りの時間だけを書く)
+            if waits.until.is_some() && request.arguments[4] != 0 {
+                self.memory.copy_out(request.arguments[4], &form.remaining(left))?;
             }
         } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause | Call::EpollWait | Call::EpollPwait) {
             return Ok(rest);

@@ -41,6 +41,15 @@ impl Lookups {
         self.0 |= PERSONAL;
     }
 
+    /// 特別なフォルダーの ITEMIDLIST を引いた (どのフォルダーでも文書の組を覚えさせる、guest/knownfolders.golden)。
+    ///
+    /// # 契約
+    /// - 後: 文書と利用者のデータの組を尋ねたことになる @test(sake::guests knownfolders::the_default_host_matches_windows) @test(folders::tests::an_item_list_marks_documents)
+    #[flux_rs::spec(fn(&mut Lookups))]
+    pub const fn listed(&mut self) {
+        self.0 |= PERSONAL;
+    }
+
     /// 動作 `shown` をした。
     ///
     /// # 契約
@@ -57,11 +66,11 @@ impl Lookups {
     /// フォルダー `folder` を `asked` で尋ねて、成功した後の最後のエラー。
     ///
     /// # 契約
-    /// - 後: 作る指定なら ERROR_ALREADY_EXISTS、既定の道筋は 0。他は、フォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。尋ねた組 (LocalLow は文書の組も、作る指定なら [`Folder::base`] も) を覚える。既定の道筋で覚えるのは文書の組だけ @kani(shell32_folder_errors) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests oncefolderd::the_default_host_matches_windows) @test(sake::guests oncepairs::the_default_host_matches_windows) @test(sake::guests oncemarks::the_default_host_matches_windows)
+    /// - 後: 作る指定なら ERROR_ALREADY_EXISTS、既定の道筋は 0。他は、[`Folder::nested`] でないフォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。尋ねた組 ([`Folder::marks`]、作る指定なら [`Folder::base`] も) を覚える。既定の道筋で覚えるのは文書の組だけ @kani(shell32_folder_errors) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests oncefolderd::the_default_host_matches_windows) @test(sake::guests oncepairs::the_default_host_matches_windows) @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests knownfolders::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Lookups, Folder, Asked) -> Told)]
     pub const fn after(&mut self, folder: Folder, asked: Asked) -> Told {
-        let first = self.0 & folder.group() == 0;
-        let own = folder.group() | if matches!(folder, Folder::LocalLow) { PERSONAL } else { 0 };
+        let first = !folder.nested() && self.0 & folder.group() == 0;
+        let own = folder.marks();
         self.0 |= match asked {
             Asked::Current => own,
             Asked::Create => own | folder.base(),

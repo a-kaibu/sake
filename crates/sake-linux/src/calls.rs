@@ -51,6 +51,7 @@ mod copy;
 mod epoll;
 mod execute;
 mod files;
+mod interrupted;
 mod listing;
 mod netlink;
 mod opening;
@@ -59,7 +60,6 @@ mod poll;
 mod privileged;
 mod runtime;
 pub(crate) use runtime::shared_key;
-mod interrupted;
 mod ipc;
 pub use ipc::MessageCall;
 mod signal;
@@ -79,7 +79,6 @@ pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::attributes::{Extended, Subject};
 use self::time::Shape;
-use sake_linux_core::time::SECOND;
 
 /// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
 pub const RELEASE: &CStr = c"6.8.0";

@@ -29,7 +29,7 @@ pub struct Backings {
     total: u64,
     pub(super) peak: u64,
     /// 参照実行器が最後に命令を読んだ頁 (命令の取り出しの速い道、[`fetch`])。
-    pub(super) fetched: Option<fetch::Fetched>,
+    pub(super) fetched: fetch::FetchedPages,
     /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
     pub(super) fetch_walks: u64,
     /// 領域の中の、どの実体も置いたことの無い後ろの部分 (置くときに 0 で埋め直さない)。
@@ -85,7 +85,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs::default(), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default(), copying: sake_ordered::BTreeSet::new() })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs::default(), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: fetch::FetchedPages::default(), fetch_walks: 0, untouched: untouched::Untouched::default(), copying: sake_ordered::BTreeSet::new() })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば

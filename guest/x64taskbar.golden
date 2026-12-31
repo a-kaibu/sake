@@ -1,0 +1,71 @@
+taskbar: start
+uninitialized=0x800401f0 out=null error=0x00000000
+initialize=0x00000000
+list3=0x00000000 out=object changed=0x00000001
+before.init
+  state.normal=0x00000000 error=0x000004d2
+  value.start=0x00000000 error=0x000004d2
+  value.half=0x00000000 error=0x000004d2
+  value.over=0x00000000 error=0x000004d2
+  value.zero=0x00000000 error=0x000004d2
+  state.marquee=0x00000000 error=0x000004d2
+  state.error=0x00000000 error=0x000004d2
+  state.other=0x00000000 error=0x000004d2
+  state.none=0x00000000 error=0x000004d2
+init=0x00000000 error=0x000004d2
+init.again=0x00000000 error=0x000004d2
+window
+  state.normal=0x00000000 error=0x000004d2
+  value.start=0x00000000 error=0x000004d2
+  value.half=0x00000000 error=0x000004d2
+  value.over=0x00000000 error=0x000004d2
+  value.zero=0x00000000 error=0x000004d2
+  state.marquee=0x00000000 error=0x000004d2
+  state.error=0x00000000 error=0x000004d2
+  state.other=0x00000000 error=0x000004d2
+  state.none=0x00000000 error=0x000004d2
+null
+  state.normal=0x00000000 error=0x000004d2
+  value.start=0x00000000 error=0x000004d2
+  value.half=0x00000000 error=0x000004d2
+  value.over=0x00000000 error=0x000004d2
+  value.zero=0x00000000 error=0x000004d2
+  state.marquee=0x00000000 error=0x000004d2
+  state.error=0x00000000 error=0x000004d2
+  state.other=0x00000000 error=0x000004d2
+  state.none=0x00000000 error=0x000004d2
+no_window
+  state.normal=0x00000000 error=0x000004d2
+  value.start=0x00000000 error=0x000004d2
+  value.half=0x00000000 error=0x000004d2
+  value.over=0x00000000 error=0x000004d2
+  value.zero=0x00000000 error=0x000004d2
+  state.marquee=0x00000000 error=0x000004d2
+  state.error=0x00000000 error=0x000004d2
+  state.other=0x00000000 error=0x000004d2
+  state.none=0x00000000 error=0x000004d2
+addref=0x00000002
+release=0x00000001
+query.unknown=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000001
+query.list=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000001
+query.list2=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000001
+query.list3=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000001
+query.list4=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000001
+query.other=0x80004002 error=0x000004d2
+  out=0x00000000
+unknown=0x00000000 out=object changed=0x00000001
+unknown.last=0x00000000
+other=0x80004002 out=null error=0x000036b7
+last=0x00000000
+last.error=0x000004d2
+taskbar: exit

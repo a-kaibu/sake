@@ -49,7 +49,7 @@ static void errors(const char *name, DWORD reserved) {
     SetLastError(MARK);
     answer(get_error(reserved, &info));
     add(' ');
-    add_number((DWORD)info);
+    add_number((DWORD)(SIZE_T)info);
     finish();
 }
 

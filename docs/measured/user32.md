@@ -1651,3 +1651,15 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 左右の余白は画素で長方形の幅に足し (負なら引く)、折り返しは幅から余白を引いた残りで行う。残りが無ければ 1 で何も書かない。
 - iTabLength は DT_TABSTOP があるときだけ働き、平均の文字の幅の倍数の間隔になる (0 は 8 倍)。成功すれば uiLengthDrawn は文字の数。
 - 長さ 0 は、A 版が 0、W 版が 1 を返して何も書かない。
+
+## SetWindowLongW の GWL_EXSTYLE と隠れた親の中の子 (guest/exedge.c)
+
+- WS_EX_CLIENTEDGE の付け外しは、渡した値のまま変わる。クライアントの大きさは SetWindowPos の SWP_FRAMECHANGED まで変わらない。
+- スクロールバーの様式の無い子は、最後のエラーが ERROR_INVALID_HANDLE になる。
+- スクロールバーの様式のある子は、プロセスで初めて縁を付け外ししたときだけ最後のエラーが 0 になり、後は変わらない (WS_VISIBLE の有無によらない)。
+
+## TrackPopupMenuEx (guest/menuex.golden、CI の Windows)
+
+- TPMPARAMS の cbSize が 20 でなければ、メニューを開かずに 0 と ERROR_INVALID_PARAMETER。
+- 避ける長方形を見ないで置いてから (右の端は画面に寄せ、下の端は作業の領域、指した点が作業の領域の下なら画面で、超えれば上に開く)、重なれば TPM_VERTICAL が無ければ横、あれば縦に動かす。左 (上) 揃えは長方形の右 (下) を先に、右 (下) 揃えは左 (上) を先に試し、入らなければ反対の側。
+- 開いた呼び出しの後の最後のエラーは 0。

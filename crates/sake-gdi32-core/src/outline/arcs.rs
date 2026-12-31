@@ -87,6 +87,9 @@ pub fn pie(lent: Drawing<'_>, (dc, left, top, right, bottom, sx, sy, ex, ey): Ar
 
 /// 今の位置から弧 `figure` の始まりへの線と弧を引き、弧の終わりを位置にする (`ArcTo` と `AngleArc`)。破線の位相は前の線に続く。
 fn follow(lent: &mut Drawing<'_>, dc: Hdc, sink: &Sink, figure: Figure) -> Result<(), Halt> {
+    if sink.dc().place().closed_then_remapped() {
+        return Err(refused(Gdi32Case::ArcAfterRemappedClosedFigure));
+    }
     let from = sink.position()?;
     let landed = figure.end();
     // 弧の終わりは描く先の座標なので、DC の装置の座標に戻して覚える。

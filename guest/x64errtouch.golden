@@ -1,0 +1,16 @@
+errtouch: start
+nothing first=0 set=0!0
+init first=0!0 set=0
+uninit first=0 set=0!0
+init.uninit first=0!0 set=0
+ole first=0!0 set=0
+ole.uninit first=0!0 set=0
+ole.bare first=0 set=0!0
+malloc first=0 set=0!0
+guid first=0 set=0!0
+block first=0 set=0!0
+set.reserved first=80070057 set=0!0
+get first=1!0 set=0
+set.init first=0!0 set=0
+set.ole first=0!0 set=0
+errtouch: end

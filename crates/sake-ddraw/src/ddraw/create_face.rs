@@ -19,7 +19,7 @@ use super::vtables::{IDIRECT3DLIGHT, IDIRECT3DMATERIAL, IDIRECT3DMATERIAL3, IDIR
 
 pub(super) fn interface(face: NewFace) -> &'static Interface {
     match face {
-        NewFace::Of(Face::Surface { core: _, version }) => version.interface(),
+        NewFace::Of(Face::Surface { core: _, version }) | NewFace::Surface(version) => version.interface(),
         NewFace::Of(Face::Texture { core: _, version }) => version.interface(),
         NewFace::Of(Face::Material { core: _, version }) => interface(NewFace::Material(version)),
         NewFace::Of(Face::Draw { core: _, version }) => version.interface(),

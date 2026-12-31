@@ -282,6 +282,147 @@ static void interrupted(void) {
     reap(first);
 }
 
+enum { SYS_newselect = 142, SYS_pselect6 = 308, SYS_pselect6_time64 = 413, SYS_dup2_to = 63 };
+
+// 6 引数の呼び出し (下の futex の節と同じもの)。
+sword six(word number, word first, word second, word third, word fourth, word fifth, word sixth);
+
+static void reap(sword pid);
+
+struct fds { u32 words[8]; };
+struct wide_time { long long seconds, nanos; };
+struct mask_pair { word mask, size; };
+
+static void show(const char *name, sword answer, const struct fds *sets) {
+    line(name, (word)answer);
+    for (int set = 0; set < 3; set++) {
+        for (int at = 0; at < 8; at++) {
+            if (sets[set].words[at]) {
+                line(" set", (word)set);
+                line(" word", (word)at);
+                line(" bits", sets[set].words[at]);
+            }
+        }
+    }
+}
+
+static void mark(struct fds *set, int fd) { set->words[fd / 32] |= 1u << (fd % 32); }
+
+static void clear(struct fds *sets) {
+    for (int set = 0; set < 3; set++) for (int at = 0; at < 8; at++) sets[set].words[at] = 0;
+}
+
+// `read`・`write` (負なら無し) を、待たずに三つの呼び方で調べる。`except` は例外の集合にも入れる。
+static void probe(const char *name, int count, int read, int write, int except) {
+    for (int form = 0; form < 3; form++) {
+        struct fds sets[3];
+        clear(sets);
+        if (read >= 0) mark(&sets[0], read);
+        if (write >= 0) mark(&sets[1], write);
+        if (except >= 0) mark(&sets[2], except);
+        sword now[2] = {0, 0};
+        struct wide_time wide = {0, 0};
+        sword answer;
+        if (form == 0) {
+            answer = call5(SYS_newselect, (word)count, (word)&sets[0], (word)&sets[1], (word)&sets[2], (word)now);
+        } else {
+            answer = six(form == 1 ? SYS_pselect6 : SYS_pselect6_time64, (word)count, (word)&sets[0], (word)&sets[1], (word)&sets[2], form == 1 ? (word)now : (word)&wide, 0);
+        }
+        show(name, answer, sets);
+    }
+}
+
+static void selected_fresh(void);
+
+// 表の大きさは親から引き継ぐので、3 から上を閉じてから分かれた子 (表は 64) で調べる。
+static void selected(void) {
+    call3(SYS_close_range, 3, (word)-1, 0);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        selected_fresh();
+        leave(0);
+    }
+    reap(pid);
+}
+
+static void selected_fresh(void) {
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(130);
+    int in = ends[0], out = ends[1];
+    probe("empty", 16, in, -1, -1);
+    probe("writable", 16, in, out, in);
+    line("write", (word)call3(SYS_write, (word)out, (word)"x", 1));
+    probe("readable", 16, in, out, -1);
+    probe("wrong sides", 16, out, in, -1);
+    probe("nothing", 0, -1, -1, -1);
+    probe("below the count", out, in, out, -1);
+    // 表の大きさ (64) より上のビットは見ない。表が広がれば見る。
+    probe("beyond the table", 256, 150, in, -1);
+    probe("closed", 256, 40, -1, -1);
+    line("moved", (word)call3(SYS_dup2_to, (word)in, 70, 0));
+    probe("grown", 256, 70, 150, -1);
+    probe("closed in the grown table", 256, 100, -1, -1);
+    line("negative", (word)call5(SYS_newselect, (word)-1, 0, 0, 0, 0));
+    line("bad set", (word)call5(SYS_newselect, 16, 8, 0, 0, 0));
+    line("bad time", (word)call5(SYS_newselect, 0, 0, 0, 0, 8));
+    sword negative[2] = {-1, 0};
+    line("negative time", (word)call5(SYS_newselect, 0, 0, 0, 0, (word)negative));
+    sword carried[2] = {0, 1030000};
+    line("carried", (word)call5(SYS_newselect, 0, 0, 0, 0, (word)carried));
+    line("carried left", (word)(carried[0] | carried[1]));
+    sword bad[2] = {0, 1000000000};
+    line("bad nanoseconds", (word)six(SYS_pselect6, 0, 0, 0, 0, (word)bad, 0));
+    u32 none[2] = {0, 0};
+    struct mask_pair pair = {(word)none, 4};
+    line("bad mask size", (word)six(SYS_pselect6, 0, 0, 0, 0, 0, (word)&pair));
+    line("bad mask pair", (word)six(SYS_pselect6_time64, 0, 0, 0, 0, 0, 8));
+    // 時間が残っていれば、残りを書く。
+    struct fds sets[3];
+    clear(sets);
+    mark(&sets[0], in);
+    sword some[2] = {5, 0};
+    show("early", call5(SYS_newselect, 16, (word)&sets[0], (word)&sets[1], (word)&sets[2], (word)some), sets);
+    line("early left", some[0] == 4 || some[0] == 5);
+    // 閉じた相手。
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    char byte;
+    call3(SYS_read, (word)in, (word)&byte, 1);
+    probe("ended", 16, in, -1, -1);
+    probe("ended for writing", 16, -1, in, in);
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(131);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    probe("broken", 16, ends[1], ends[1], ends[1]);
+}
+
+// select を、他のプロセスの書き込みとシグナルが終わらせる。
+static void selected_signals(void) {
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(132);
+    struct fds sets[3];
+    clear(sets);
+    mark(&sets[0], ends[0]);
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    sword pid = child(100, 0, 0);
+    sword wanted[2] = {2, 0};
+    show("interrupted", call5(SYS_newselect, 16, (word)&sets[0], (word)&sets[1], (word)&sets[2], (word)wanted), sets);
+    line("seconds left", (word)wanted[0]);
+    reap(pid);
+    // 待つ間だけシグナルを止めれば、書き込みで終わる。
+    u32 held[2] = {1u << (CHLD - 1), 0};
+    struct mask_pair pair = {(word)held, 8};
+    struct wide_time wide = {2, 0};
+    pid = child(100, 0, 1);
+    show("masked", six(SYS_pselect6_time64, 16, (word)&sets[0], (word)&sets[1], (word)&sets[2], (word)&wide, (word)&pair), sets);
+    line("seconds left", (word)wide.seconds);
+    reap(pid);
+    // 子が終わるだけなら、時間まで待つ。
+    char byte;
+    call3(SYS_read, (word)ends[0], (word)&byte, 1);
+    sword pair_time[2] = {0, 300000000};
+    pid = child(100, 0, 0);
+    show("timed out", six(SYS_pselect6, 16, (word)&sets[0], (word)&sets[1], (word)&sets[2], (word)pair_time, (word)&pair), sets);
+    line("left", (word)(pair_time[0] | pair_time[1]));
+    reap(pid);
+}
+
 // 名前つきパイプの相手を待つ open を、シグナルが中断する。
 static void named(void) {
     enum { CALL_MKNOD = 14, CALL_UNLINK = 10, NONBLOCK = 0x800 };
@@ -1555,6 +1696,8 @@ int start(word *stack) {
     else if (same(scene, "thread_executed")) thread_executed();
     else if (same(scene, "numbered")) numbered();
     else if (same(scene, "counters")) counters();
+    else if (same(scene, "selected")) selected();
+    else if (same(scene, "selected_signals")) selected_signals();
     else return 2;
     return 0;
 }

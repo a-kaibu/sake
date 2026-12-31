@@ -1,8 +1,7 @@
 //! IXAudio2 の方法のうち、声を作らないもの (参照・知らせの受け手・止める・まとめた変更・測った値)。
 
-use super::args::{EngineRef, ListenerRef, OperationArg};
+use sake_xaudio2_core::args::{EngineRef, ListenerRef, OperationArg};
 use sake::win::args::ComObject;
-use std::num::NonZeroU32;
 
 use sake::end::End;
 use sake::guest::{Va, le_bytes, len32};
@@ -11,9 +10,10 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{IID_IUNKNOWN, guid, wanted_iid};
 use sake::win::state;
-use sake_xaudio2_core::engine::{Caller, Idling, OperationSet, Time};
+use sake_xaudio2_core::engine::{Caller, Idling, Time};
 use sake_xaudio2_core::voice::{Listener, VoiceId};
 
+use sake_xaudio2_core::control::{NO_SET, operation_set};
 use super::cases::Xaudio2Case;
 use super::state::{Generation, Resting, Xaudio2, any_owner, caller, owner, time, relax_clock};
 use super::{REFUSED, S_OK, output, service, vtables};
@@ -30,14 +30,6 @@ pub(super) const fn iid_of(generation: Generation) -> [u8; 16] {
         Generation::Current => IID_IXAUDIO2,
         Generation::Legacy { .. } => IID_IXAUDIO27,
     }
-}
-
-/// どの方法も断る操作の組 (XAUDIO2_INVALID_OPSET)。
-pub(super) const NO_SET: u32 = 0xFFFF_FFFF;
-
-/// 操作の組の引数 (0 はすぐ)。
-pub(super) fn operation_set(set: u32) -> Option<OperationSet> {
-    NonZeroU32::new(set).map(OperationSet)
 }
 
 /// IXAudio2::QueryInterface — IXAudio2 は同じエンジン、IUnknown はエンジンに一つの別のポインタ。

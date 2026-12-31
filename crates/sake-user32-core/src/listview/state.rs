@@ -34,6 +34,8 @@ pub struct Pressing {
 pub struct ListView {
     /// 列 (並びの順)。
     pub columns: Vec<Column>,
+    /// 列の表示の並び順。
+    pub order: super::order::Order,
     /// 項目 (並びの順)。
     pub rows: Vec<Row>,
     /// 一つしか選べないか (LVS_SINGLESEL)。

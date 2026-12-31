@@ -1,6 +1,7 @@
 //! Arm64 の番号の表。
 
 use sake_linux_core::adjtime::Layout;
+use sake_linux_core::select::Timeout;
 use crate::calls::{Call, MessageCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -91,6 +92,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         65 => Call::ReadVector,
         66 => Call::WriteVector,
         71 => Call::SendFile64,
+        72 => Call::Select(Timeout::Nanos64),
         73 => Call::PollFor,
         81 => Call::Sync,
         98 => Call::Futex(Shape::Long),
