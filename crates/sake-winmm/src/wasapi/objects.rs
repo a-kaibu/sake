@@ -20,7 +20,7 @@ use super::*;
 pub(super) fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
     let audio = &ctx.dll().audio;
     let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
-    audio.things.counted_value(main).map(|thing| (main, thing)).ok_or(unsupported(api, WinmmCase::AudioNotObject))
+    audio.things.value(main).map(|thing| (main, thing)).ok_or(unsupported(api, WinmmCase::AudioNotObject))
 }
 
 /// 参照 1 の新しいオブジェクト。
@@ -31,7 +31,7 @@ pub(super) fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> R
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Thing) -> Result<u32, End>)]
 pub(super) fn make(ctx: &mut Ctx<'_, '_, Winmm>, thing: Thing) -> Result<u32, End> {
     let addr = ctx.com_object(interface_of(thing))?;
-    ctx.dll_mut().audio.things.counted_insert(addr, thing);
+    ctx.dll_mut().audio.things.insert(addr, thing);
     Ok(addr)
 }
 

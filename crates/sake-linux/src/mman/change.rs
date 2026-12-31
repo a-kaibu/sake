@@ -38,6 +38,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.note_removal(&(start..end));
         self.layout.areas.remove(&(start..end));
         self.layout.backings.clear(&(start..end));
+        self.layout.unmapped();
         Ok(())
     }
 

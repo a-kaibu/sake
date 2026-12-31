@@ -1,8 +1,10 @@
 //! 写したファイルの覚えは、付け替えと消すことを追う。
 
+use sake_ordered::BTreeSet;
+
 use proptest::prelude::*;
 use sake_files::store::InMemory;
-use sake_files::{Access, Create, Files, LastLink, Open, Path, Replace, Status};
+use sake_files::{Access, Change, Create, Files, Notice, LastLink, Open, Path, Replace, Status};
 
 mod common;
 use common::files;
@@ -68,4 +70,51 @@ proptest! {
         let to = usize::try_from(start.saturating_add(length)).map_err(|_| TestCaseError::fail("position"))?.min(content.len());
         prop_assert_eq!(found, content[from..to].to_vec());
     }
+}
+
+proptest! {
+    #[test]
+    fn a_mapped_file_is_closed_when_unmapped(mapped in any::<bool>(), unlinked in any::<bool>()) {
+        let (mut files, fd) = with_file()?;
+        files.keep_notices(true);
+        let file = if mapped { files.keep_mapped_open(fd).map_err(failed)? } else { None };
+        prop_assert_eq!(files.has_fresh_mappings(), mapped);
+        prop_assert_eq!(files.close(fd), Ok(()));
+        if unlinked {
+            prop_assert_eq!(files.unlink(Path::here(b"/file")), Ok(()));
+        }
+        prop_assert_eq!(closes(&mut files), usize::from(!mapped));
+        if let Some(file) = file {
+            prop_assert_eq!(files.unmap_except(&BTreeSet::from([file])), Ok(()));
+            prop_assert!(!files.has_fresh_mappings());
+            prop_assert_eq!(closes(&mut files), 0);
+            prop_assert_eq!(files.unmap_except(&BTreeSet::new()), Ok(()));
+            prop_assert_eq!(closes(&mut files), 1);
+            prop_assert!(files.mapped(file).is_err());
+        }
+    }
+
+    #[test]
+    fn an_executed_file_is_closed_when_unmapped(refused in any::<bool>()) {
+        let (mut files, fd) = with_file()?;
+        prop_assert_eq!(files.close(fd), Ok(()));
+        prop_assert_eq!(files.set_mode(Path::here(b"/file"), 0o700), Ok(()));
+        let program = files.executable(Path::here(b"/file"), LastLink::Follow).map_err(failed)?;
+        files.keep_notices(true);
+        if refused {
+            prop_assert_eq!(files.probed(&program), Ok(()));
+            prop_assert_eq!(closes(&mut files), 1);
+        } else {
+            let file = files.keep_mapped(&program).map_err(failed)?;
+            prop_assert_eq!(closes(&mut files), 0);
+            prop_assert_eq!(files.mapped(file).map_err(failed)?.name, b"/file".to_vec());
+            prop_assert_eq!(files.unmap_except(&BTreeSet::new()), Ok(()));
+            prop_assert_eq!(closes(&mut files), 1);
+        }
+    }
+}
+
+/// 閉じた知らせの数。
+fn closes(files: &mut Files<InMemory>) -> usize {
+    files.take_notices().iter().filter(|notice| matches!(notice, Notice::Object { change: Change::Closed { .. }, .. })).count()
 }

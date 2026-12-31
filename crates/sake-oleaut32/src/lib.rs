@@ -12,7 +12,7 @@ use sake::run::CodePage;
 use sake_oleaut32_core::compare::Comparing;
 use sake_variant::locale::Locale;
 use sake::win::args::{Flags, HighHalf, LocaleNumber, LowHalf};
-use sake::win::step::{Blocks, concluded};
+use sake::win::step::concluded;
 use sake_oleaut32_core::errand::Calling;
 use sake_oleaut32_core::holding::{self, retype};
 use sake_oleaut32_core::safearray::{access, calls, copy, destroy, make, redim};
@@ -39,17 +39,18 @@ sake::win::leaf::leaf!(Oleaut32, Oleaut32, over Gdi, interfaces &picture::INTERF
 
 /// SAFEARRAY を作る関数。処理は sake-oleaut32-core。
 static MAKERS: [sake::win::api::Api; 6] = [
-    api!(Oleaut32, "SafeArrayAllocData", narrow pure(blocks) make::safe_array_alloc_data),
-    api!(Oleaut32, "SafeArrayAllocDescriptor", narrow pure(blocks) make::safe_array_alloc_descriptor),
-    api!(Oleaut32, "SafeArrayAllocDescriptorEx", narrow pure(blocks) make::safe_array_alloc_descriptor_ex),
-    api!(Oleaut32, "SafeArrayCreate", narrow pure(blocks) make::safe_array_create),
-    api!(Oleaut32, "SafeArrayCreateEx", narrow pure(blocks) make::safe_array_create_ex),
-    api!(Oleaut32, "SafeArrayCreateVector", narrow pure(blocks) make::safe_array_create_vector),
+    api!(Oleaut32, "SafeArrayAllocData", pure(heap) make::safe_array_alloc_data),
+    api!(Oleaut32, "SafeArrayAllocDescriptor", pure(heap) make::safe_array_alloc_descriptor),
+    api!(Oleaut32, "SafeArrayAllocDescriptorEx", pure(heap) make::safe_array_alloc_descriptor_ex),
+    api!(Oleaut32, "SafeArrayCreate", address_answer pure(heap) make::safe_array_create),
+    api!(Oleaut32, "SafeArrayCreateEx", address_answer pure(heap) make::safe_array_create_ex),
+    api!(Oleaut32, "SafeArrayCreateVector", address_answer pure(heap) make::safe_array_create_vector),
 ];
 
-/// 作る関数が借りる、メモリとヒープ。
-fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> &'a mut dyn Blocks {
-    ctx
+/// 作る関数が借りる、メモリとヒープと番地の幅。
+fn heap<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> make::Heap<'a> {
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    make::Heap { machine: ctx, word }
 }
 
 /// 値と文字列の間の関数。処理は sake-oleaut32-core。
@@ -96,28 +97,28 @@ static HOLDING: [sake::win::api::Api; 12] = [
     api!(Oleaut32, "VariantInit", pure(calling) holding::variant_init),
     api!(Oleaut32, "VariantChangeType", step(calling) retype::VariantChangeType),
     api!(Oleaut32, "VariantChangeTypeEx", step(calling) retype::VariantChangeTypeEx),
-    api!(Oleaut32, "SafeArrayDestroy", narrow step(calling) destroy::SafeArrayDestroy),
-    api!(Oleaut32, "SafeArrayDestroyData", narrow step(calling) destroy::SafeArrayDestroyData),
-    api!(Oleaut32, "SafeArrayDestroyDescriptor", narrow pure(blocks) destroy::safe_array_destroy_descriptor),
-    api!(Oleaut32, "SafeArrayRedim", narrow step(calling) redim::SafeArrayRedim),
-    api!(Oleaut32, "SafeArrayCopy", narrow step(calling) copy::SafeArrayCopy),
-    api!(Oleaut32, "SafeArrayCopyData", narrow step(calling) copy::SafeArrayCopyData),
+    api!(Oleaut32, "SafeArrayDestroy", step(calling) destroy::SafeArrayDestroy),
+    api!(Oleaut32, "SafeArrayDestroyData", step(calling) destroy::SafeArrayDestroyData),
+    api!(Oleaut32, "SafeArrayDestroyDescriptor", pure(heap) destroy::safe_array_destroy_descriptor),
+    api!(Oleaut32, "SafeArrayRedim", step(calling) redim::SafeArrayRedim),
+    api!(Oleaut32, "SafeArrayCopy", step(calling) copy::SafeArrayCopy),
+    api!(Oleaut32, "SafeArrayCopyData", step(calling) copy::SafeArrayCopyData),
 ];
 
 /// SAFEARRAY の範囲・錠・要素の関数。
 static ACCESS: [sake::win::api::Api; 12] = [
-    api!(Oleaut32, "SafeArrayAccessData", narrow pure(guest) calls::safe_array_access_data),
-    api!(Oleaut32, "SafeArrayGetDim", narrow pure(guest) calls::safe_array_get_dim),
-    api!(Oleaut32, "SafeArrayGetElement", narrow step(calling) access::SafeArrayGetElement),
-    api!(Oleaut32, "SafeArrayGetElemsize", narrow pure(guest) calls::safe_array_get_elemsize),
-    api!(Oleaut32, "SafeArrayGetLBound", narrow pure(guest) calls::safe_array_get_lbound),
-    api!(Oleaut32, "SafeArrayGetUBound", narrow pure(guest) calls::safe_array_get_ubound),
-    api!(Oleaut32, "SafeArrayGetVartype", narrow pure(guest) calls::safe_array_get_vartype),
-    api!(Oleaut32, "SafeArrayLock", narrow pure(guest) calls::safe_array_lock),
-    api!(Oleaut32, "SafeArrayPtrOfIndex", narrow pure(guest) calls::safe_array_ptr_of_index),
-    api!(Oleaut32, "SafeArrayPutElement", narrow step(calling) access::SafeArrayPutElement),
-    api!(Oleaut32, "SafeArrayUnaccessData", narrow pure(guest) calls::safe_array_unlock),
-    api!(Oleaut32, "SafeArrayUnlock", narrow pure(guest) calls::safe_array_unlock),
+    api!(Oleaut32, "SafeArrayAccessData", pure(guest) calls::safe_array_access_data),
+    api!(Oleaut32, "SafeArrayGetDim", pure(guest) calls::safe_array_get_dim),
+    api!(Oleaut32, "SafeArrayGetElement", step(calling) access::SafeArrayGetElement),
+    api!(Oleaut32, "SafeArrayGetElemsize", pure(guest) calls::safe_array_get_elemsize),
+    api!(Oleaut32, "SafeArrayGetLBound", pure(guest) calls::safe_array_get_lbound),
+    api!(Oleaut32, "SafeArrayGetUBound", pure(guest) calls::safe_array_get_ubound),
+    api!(Oleaut32, "SafeArrayGetVartype", pure(guest) calls::safe_array_get_vartype),
+    api!(Oleaut32, "SafeArrayLock", pure(guest) calls::safe_array_lock),
+    api!(Oleaut32, "SafeArrayPtrOfIndex", pure(guest) calls::safe_array_ptr_of_index),
+    api!(Oleaut32, "SafeArrayPutElement", step(calling) access::SafeArrayPutElement),
+    api!(Oleaut32, "SafeArrayUnaccessData", pure(guest) calls::safe_array_unlock),
+    api!(Oleaut32, "SafeArrayUnlock", pure(guest) calls::safe_array_unlock),
 ];
 
 /// オブジェクトを呼びうる関数が借りる、メモリとヒープと日付と、ロケールと番地の幅。
