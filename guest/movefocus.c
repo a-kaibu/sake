@@ -9,8 +9,13 @@ IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int width, int height, BO
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 IMPORT void *WINAPI GetStockObject(int object);
 IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
+IMPORT int WINAPI GetUpdateRgn(HWND hwnd, void *region, BOOL erase);
+IMPORT void *WINAPI CreateRectRgn(int left, int top, int right, int bottom);
+IMPORT DWORD WINAPI GetRegionData(void *region, DWORD bytes, void *data);
+IMPORT BOOL WINAPI DeleteObject(void *object);
 
 static HINSTANCE module;
 
@@ -45,14 +50,49 @@ static void update(const char *name, HWND hwnd) {
     put("\r\n");
 }
 
+/* 描き直しを待つ領域の長方形を全て書く。 */
+static void region(const char *name, HWND hwnd) {
+    struct { DWORD size, type, count, bytes; RECT bound; RECT rects[16]; } data;
+    void *rgn = CreateRectRgn(0, 0, 0, 0);
+    DWORD i;
+    GetUpdateRgn(hwnd, rgn, 0);
+    data.count = 0;
+    GetRegionData(rgn, sizeof(data), &data);
+    put(name);
+    put_value(" rects", data.count);
+    put("\r\n");
+    for (i = 0; i < data.count && i < 16; i++) {
+        put_value("  left", (DWORD)data.rects[i].left);
+        put_value(" top", (DWORD)data.rects[i].top);
+        put_value(" right", (DWORD)data.rects[i].right);
+        put_value(" bottom", (DWORD)data.rects[i].bottom);
+        put("\r\n");
+    }
+    DeleteObject(rgn);
+}
+
+static HWND sibling;
+
+/* 親に描き直し待ちを残してから置き直すか。 */
+static int waiting;
+
 static void move(const char *name, HWND hwnd, int x, int y, int width, int height) {
+    if (waiting) {
+        InvalidateRect(GetParent(hwnd), NULL, 1);
+    }
     call_begin(name);
     call_end(name, (DWORD)MoveWindow(hwnd, x, y, width, height, 1));
     put(name);
     put_window(" focus", GetFocus());
     put("\r\n");
-    update("parent", GetParent(hwnd));
-    update("moved", hwnd);
+    if (sibling == NULL) {
+        update("parent", GetParent(hwnd));
+        update("moved", hwnd);
+    } else {
+        region("parent.rgn", GetParent(hwnd));
+        region("moved.rgn", hwnd);
+        region("other.rgn", sibling);
+    }
     drain();
 }
 
@@ -87,6 +127,30 @@ static void family(const char *name, DWORD style, int held) {
     drain();
 }
 
+/* 動かす子と重なる兄弟 (`at` の長方形) を、重なりの上 (先に作る) か下 (後に作る) に置いて、子を兄弟の下から外へ出す。 */
+static void crowded(const char *name, int above, const RECT *at, int width, int height) {
+    HWND top, bar;
+    put(name);
+    put("\r\n");
+    top = make("top", 0, NULL, 0x00CF0000u, 60, 60, 400, 260);
+    if (above) {
+        sibling = make("other", 2, top, 0x50000000u, at->left, at->top, at->right - at->left, at->bottom - at->top);
+    }
+    bar = make("bar", 1, top, 0x50000000u, 0, 0, 300, 160);
+    if (!above) {
+        sibling = make("other", 2, top, 0x50000000u, at->left, at->top, at->right - at->left, at->bottom - at->top);
+    }
+    ShowWindow(top, 5);
+    SetFocus(bar);
+    drain();
+    logging = 1;
+    move("away", bar, 0, at->bottom, width, height);
+    logging = 0;
+    sibling = NULL;
+    DestroyWindow(top);
+    drain();
+}
+
 void entry(void) {
     WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -109,5 +173,21 @@ void entry(void) {
     family("grandchild", 0x00CF0000u, 2);
     family("child", 0x00CF0000u, 1);
     family("clipping", 0x02CF0000u, 2);
+    {
+        static const RECT band = {0, 0, 400, 52};
+        static const RECT corner = {200, 0, 260, 52};
+        /* 子の前の長方形に重ならない兄弟。 */
+        static const RECT aside = {320, 0, 380, 52};
+        crowded("under", 1, &band, 340, 120);
+        crowded("over", 0, &band, 340, 120);
+        crowded("under.slide", 1, &band, 300, 160);
+        crowded("under.corner", 1, &corner, 340, 120);
+        crowded("over.corner", 0, &corner, 300, 160);
+        waiting = 1;
+        crowded("waiting.under", 1, &band, 340, 120);
+        crowded("waiting.over.slide", 0, &band, 300, 160);
+        crowded("waiting.apart", 1, &aside, 340, 120);
+        waiting = 0;
+    }
     ExitProcess(42);
 }
