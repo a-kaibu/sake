@@ -1,7 +1,7 @@
 //! 形式の勧めの証明。Windows 実機との照合は guest/acmedge.c の縦断試験。
 
 use super::{Filled, Refusal, Source, Wish, compare, search};
-use sake_msacm32_core::format::Fields;
+use crate::format::Fields;
 
 /// どれかの求め。
 fn any_wish() -> Wish {

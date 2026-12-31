@@ -53,7 +53,7 @@ fn operation(pick: u32, seed: u32) -> Operation {
         6 => Operation::Details { whom: whom(seed), local: 0, out: 1, size: seed, kind: text(seed) },
         7 => Operation::Tag { whom: whom(seed), index: seed, tag: seed, flags: seed, out: 1, kind: text(seed), quiet: seed.is_multiple_of(2) },
         8 => Operation::Suggest(suggestion(seed)),
-        9 => Operation::Begin { asked: beginning(seed), args },
+        9 => Operation::Begin { asked: beginning(seed), args, quiet: seed.is_multiple_of(2) },
         10 => Operation::Size { begun: begun(seed), bytes: seed, back: seed.is_multiple_of(2), out: 1 },
         11 => Operation::Prepare { handle: seed, begun: begun(seed), head: head(seed) },
         12 => Operation::Convert { begun: begun(seed), head: head(seed), flags: seed },

@@ -1,8 +1,9 @@
 //! core の形の msacm32 の関数が共に使う、借りる状態と、足した駆動部への仕事の頼み。
 
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::PortableArgs;
-use sake_winapi::step::{Ask, Halt, Operation, Step, refuse_fault};
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use crate::cases::Msacm32Case;
 use crate::drivers;
@@ -64,4 +65,9 @@ impl<C: Call> Operation for Driven<C> {
 /// 書けない出力先を扱わない使い方にして書く。
 pub(crate) fn put(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
     refuse_fault(guest.write(at, bytes), Msacm32Case::UnwritableOut)
+}
+
+/// 値 `value` の答え。`clears` なら最後のエラーを 0 にする。
+pub(crate) const fn answered(clears: bool, value: u32) -> Answer {
+    if clears { Answer::fail(WinError::SUCCESS, value) } else { Answer::new(value) }
 }

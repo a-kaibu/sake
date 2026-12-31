@@ -110,7 +110,12 @@ pub fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             if told.value == NOERROR { Done::Tagged(told.block) } else { Done::Answer(told.value) }
         }
         Operation::Suggest(asked) => Done::Answer(manage::suggest(script, asked)?),
-        Operation::Begin { asked, .. } => Done::Started(flow::begin(script, asked)?),
+        Operation::Begin { asked, quiet, .. } => {
+            if *quiet {
+                script.ask(Want::Quiet)?;
+            }
+            Done::Started(flow::begin(script, asked)?)
+        }
         Operation::Size { begun, bytes, back, .. } => match flow::size(script, begun, *bytes, *back)? {
             Ok(size) => Done::Sized(size),
             Err(answer) => Done::Answer(answer),
