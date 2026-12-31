@@ -89,24 +89,39 @@ pub struct Tuning<'a> {
 pub fn set_value(mut tuning: Tuning<'_>, (this, index, kind, data, size): (ComObject, Index, EnumNumber, Va, Capacity)) -> Result<Answer, Halt> {
     given(&[data])?;
     let held = *tuning.effects.effect(this.0).ok_or_else(|| refused(D2d1Case::NotObject))?;
+    if index.0 != 0 || kind.0 != 0 {
+        return Err(refused(D2d1Case::UnmeasuredEffect));
+    }
     let made = match held {
-        _ if index.0 != 0 || kind.0 != 0 => return Err(refused(D2d1Case::UnmeasuredEffect)),
-        Effect::Flood(_) if size.0 == 16 => Effect::Flood(words::<4>(&mut tuning.guest, data)?.map(Real::from_bits)),
-        Effect::ColorMatrix { input, .. } if size.0 == 80 => {
-            let values = words::<20>(&mut tuning.guest, data)?;
-            let mut matrix = Recolor::IDENTITY;
-            for (held, value) in matrix.0.iter_mut().flatten().zip(values) {
-                *held = Real::from_bits(value);
-            }
-            if !matrix.is_finite() {
-                return Err(refused(D2d1Case::UnmeasuredEffect));
-            }
-            Effect::ColorMatrix { matrix, input }
-        }
-        Effect::Flood(_) | Effect::ColorMatrix { .. } => return Err(refused(D2d1Case::UnmeasuredEffect)),
+        Effect::Flood(_) => colored(&mut tuning.guest, data, size)?,
+        Effect::ColorMatrix { input, .. } => recoloring(&mut tuning.guest, (data, size), input)?,
     };
     *tuning.effects.effect(this.0).ok_or_else(|| refused(D2d1Case::NotObject))? = made;
     Ok(Answer::new(0))
+}
+
+/// 番地 `data` の色を持つ Flood。
+fn colored(guest: &mut Guest<'_>, data: Va, size: Capacity) -> Result<Effect, Halt> {
+    if size.0 != 16 {
+        return Err(refused(D2d1Case::UnmeasuredEffect));
+    }
+    Ok(Effect::Flood(words::<4>(guest, data)?.map(Real::from_bits)))
+}
+
+/// 番地 `data` の行列を持つ、入力が `input` の ColorMatrix。
+fn recoloring(guest: &mut Guest<'_>, (data, size): (Va, Capacity), input: u32) -> Result<Effect, Halt> {
+    if size.0 != 80 {
+        return Err(refused(D2d1Case::UnmeasuredEffect));
+    }
+    let values = words::<20>(guest, data)?;
+    let mut matrix = Recolor::IDENTITY;
+    for (held, value) in matrix.0.iter_mut().flatten().zip(values) {
+        *held = Real::from_bits(value);
+    }
+    if !matrix.is_finite() {
+        return Err(refused(D2d1Case::UnmeasuredEffect));
+    }
+    Ok(Effect::ColorMatrix { matrix, input })
 }
 
 /// GetOutput の借りる状態。
