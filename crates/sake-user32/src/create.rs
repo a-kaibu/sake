@@ -341,7 +341,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             if ctx.dll().marks.size_pending(hwnd) {
                 return created_window(ctx, thread, hwnd);
             }
-            let size = (height & 0xFFFF) << 16 | (width & 0xFFFF);
+            let size = sake_user32_core::control::calc::size_word(sake_geom::Size { width, height });
             send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next(CreateStep::Size))
         }
         CreateStep::Size => {

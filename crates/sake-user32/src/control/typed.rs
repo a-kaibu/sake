@@ -8,6 +8,8 @@
 //! - WM_LBUTTONDOWN は、フォーカスが無ければ取り、キャレットを置いて描き直し、マウスを捕まえる。WM_LBUTTONUP は捕まえをやめる。
 //!   マウスのメッセージはどれも 1 を返す。
 
+use sake_geom::Point;
+use sake_user32_core::control::calc::{Along, point_word};
 use sake_user32_core::template::Styles;
 use crate::seq::Words;
 use sake::end::End;
@@ -153,7 +155,7 @@ fn caret_at(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, lparam: u32) -> Result<u32,
     let x = i64::from(i16::from_le_bytes([low, high]));
     let margin = origin(ctx, edit)?;
     let ends = ends(ctx, edit, &units)?;
-    Ok(position(x.saturating_sub(margin), &ends))
+    Ok(position(Along { x, margin }.from_text(), &ends))
 }
 
 /// Edit `edit` のマウスのメッセージ (WM_MOUSEMOVE・WM_LBUTTONDOWN・WM_LBUTTONUP)。
@@ -226,7 +228,7 @@ fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
 pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, End> {
     contents(ctx.dll(), edit)?;
     let (left, right) = super::paint::margins(ctx, edit)?;
-    Ok(Reply::Return(words(right, left)?))
+    Ok(Reply::Return(point_word(Point { x: left, y: right }).ok_or_else(|| unsupported(API, User32Case::UnmeasuredControlMessage))?))
 }
 
 /// Edit `edit` の EM_POSFROMCHAR: `index` 番目の文字の左上の、x を下位の語、y を上位の語にした値。
@@ -244,20 +246,14 @@ pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -
         Some(last) => *ends(ctx, edit, &units)?.get(last).ok_or(state("Edit の文字の位置"))?,
         None => 0,
     };
-    let x = i32::try_from(before.saturating_add(left)).map_err(|_| unmeasured())?;
+    let x = Along { x: before, margin: left }.in_client().ok_or_else(unmeasured)?;
     // 最後のエラーは 0 になる (Windows 実機 guest/editline.golden の edged)。
     ctx.set_last_error(sake::win::error::WinError::SUCCESS)?;
-    Ok(Reply::Return(words(0, x)?))
+    Ok(Reply::Return(point_word(Point { x, y: 0 }).ok_or_else(unmeasured)?))
 }
 
 /// Edit `edit` の一文字目の左端。
 fn origin(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<i64, End> {
     let margin = super::paint::margins(ctx, edit)?.0;
     Ok(super::kind::frame(super::paint::control(ctx.dll(), edit)?.0.ex_style).origin(margin).x)
-}
-
-/// 上位の語 `high` と下位の語 `low` の値。
-fn words(high: i32, low: i32) -> Result<u32, End> {
-    let word = |value: i32| u16::try_from(value).map(u32::from).map_err(|_| unsupported(API, User32Case::UnmeasuredControlMessage));
-    Ok(word(high)? << 16 | word(low)?)
 }

@@ -3,6 +3,7 @@
 //! - 自動のラジオボタンを押し終えると、自分に印を付け、同じ組の他の自動のラジオボタンの印を外す。
 //! - 印の無いラジオボタンがマウスやキーを押すのでなくフォーカスを得ると、親へ BN_CLICKED を送る。
 
+use sake_user32_core::control::calc::{Bit, low_word};
 use sake::end::End;
 use sake::win::state;
 use sake_user32_core::look::Mark;
@@ -42,7 +43,7 @@ pub(super) fn others(user: &User, parent: Hwnd, button: Hwnd) -> Result<Vec<Hwnd
 /// - 後: WS_TABSTOP は `checked` のときだけ立つ @test(sake::guests radio::the_default_host_matches_windows)
 pub(super) fn tab_stop(user: &mut User, button: Hwnd, checked: bool) -> Result<(), End> {
     let window = user.windows.get_mut(button).ok_or(state("ラジオボタンのウィンドウが無い"))?;
-    window.style = window.style & !WS_TABSTOP | if checked { WS_TABSTOP } else { 0 };
+    window.style = Bit { mask: WS_TABSTOP, on: checked }.applied(window.style);
     Ok(())
 }
 
@@ -55,5 +56,5 @@ pub(super) fn clicked(user: &User, button: Hwnd) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(button.0).map(|window| window.family) else {
         return Err(state("親の無いボタン"));
     };
-    Ok(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: id & 0xFFFF, lparam: button.0 })))
+    Ok(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: low_word(id), lparam: button.0 })))
 }

@@ -11,6 +11,7 @@
 //! ControlProc) で、違う。どちらも CallWindowProcA で呼べ、EditProcA を据え直した後は両方とも EditProcA を返す (808 で editfocus として測った。
 //! docs/measured/user32.md)。
 
+use sake_user32_core::control::calc::{selection_word};
 use sake_user32_core::template::Styles;
 use sake::end::End;
 use sake::guest::Va;
@@ -126,7 +127,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
         }
         EM_GETSEL => {
             let (from, to) = selection.ends();
-            let answer = to.checked_shl(16).filter(|_| to <= 0xFFFF).ok_or_else(unmeasured)? | from;
+            let answer = selection_word(&(from..to)).ok_or_else(unmeasured)?;
             if !ascii && to != 0 {
                 return Err(unmeasured());
             }
