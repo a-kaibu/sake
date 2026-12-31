@@ -3,9 +3,12 @@
 //! 全て Windows 実機 (guest/wicnames.golden・guest/wicnumbers.golden・guest/wicmeta.golden・guest/wicholds.golden・guest/wickinds.golden) で測った。
 //! - 塊の値は新しい読み手で、VARIANT には読み手の IUnknown を入れる。居場所は、尋ねた名前をそのままつないだもの。
 
+use std::rc::Rc;
+
 use sake_core::end::Broken;
 use sake_image::{Found, Miss, Place, Value};
 use sake_save::Save;
+use super::fetching::{self, Delivered, Demand, Fetching, Progress};
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -39,6 +42,8 @@ pub enum Wanted {
     },
     /// 中身を新しいブロックに置く。
     Place(Vec<u8>),
+    /// まだ読んでいない塊を読むための頼み。
+    Fetch(Demand),
     /// 読み手の使う DLL を読み込む。
     LoadReader {
         /// XMP の読み手も読み込む。
@@ -59,6 +64,8 @@ pub enum Supplied {
     Stirred,
     /// ブロックの番地。置けなければ殻がそのまま答える。
     Placed(u32),
+    /// [`Wanted::Fetch`] の済み方。
+    Fetched(Delivered),
     /// 読み込んだ。
     Loaded,
     /// 読み手の IUnknown のポインタ。
@@ -94,9 +101,19 @@ pub struct Query {
     outcome: Outcome,
 }
 
+/// 答える前の問い合わせ。
+#[derive(Clone, Debug, Save)]
+pub struct Asking {
+    reader: MetaReader,
+    text: Vec<u16>,
+    out: Va,
+}
+
 /// 頼みが済んだ後の続き。
 #[derive(Clone, Debug, Save)]
 pub enum Next {
+    /// まだ読んでいない塊を読んでいる。読み終えたら問い合わせをやり直す。
+    Fetching(Fetching, Asking),
     /// 塊を読んだことを見せた。
     Stirred(Query),
     /// 値のブロックを置いた。
@@ -128,7 +145,7 @@ pub enum Next {
 /// 問い合わせの借りる状態。
 pub struct State<'a> {
     /// WIC の物の表。
-    pub objects: &'a Objects,
+    pub objects: &'a mut Objects,
     /// 名前を既定の ANSI のコードページへ変換する関数。
     pub ansi: fn(&[u16]) -> Option<Vec<u8>>,
     /// ゲストのメモリ。
@@ -158,7 +175,7 @@ pub const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
         Miss::Mismatch => Refusal::TypeMismatch,
         Miss::Range => Refusal::TypeOverflow,
         Miss::Broken(fault) => faulted(fault),
-        Miss::Unmeasured => return None,
+        Miss::Unmeasured | Miss::Unread(_) => return None,
     })
 }
 
@@ -201,18 +218,7 @@ impl Operation for GetMetadataByName {
             return Ok(Step::Done(settled(Err(Stop::Refused(refusal)))?));
         }
         let text = state.guest.wide_string(name, usize::MAX)?.ok_or(Halt::Broken(Broken::State("終わりの無い名前")))?;
-        let source = reader.source.clone();
-        let Some(Object::Decoder(decoding)) = state.objects.kind_ref(source.owner) else { return Err(foreign()) };
-        let asked = decoding.asked.get(&source.picture).ok_or(Halt::Broken(Broken::State("メタデータの読み手のデコーダー")))?;
-        let answer = source.meta.find(source.place, &text, &asked.opened, state.ansi);
-        let stir = Stir { cleared: answer.cleared, named: answer.named, reached: answer.reached, opened: answer.opened, listing: false };
-        let whole = source.place == Place::Whole;
-        let outcome = match answer.result {
-            Ok(Found::Value(value)) => Outcome::Value(value),
-            Ok(Found::Block(place)) => Outcome::Block(place),
-            Err(miss) => Outcome::Missing { photo: miss == Miss::Slash && whole, code: missed(miss, whole).map(code) },
-        };
-        Ok(Step::Ask(Wanted::Stir { source, stir }, Next::Stirred(Query { reader, text, out, outcome })))
+        sought(state, Asking { reader, text, out })
     }
 
     /// # 契約
@@ -220,6 +226,10 @@ impl Operation for GetMetadataByName {
     /// - 後: 見つかれば値を書いて S_OK (書く所の NULL は書かないだけ)、無ければその訳の答え @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake::guests wicnumbers::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::query::tests::a_value_is_written_after_the_reading_is_shown)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
+            (Next::Fetching(next, asking), Supplied::Fetched(delivered)) => {
+                let progress = fetching::resume(state.objects, &mut state.guest, next, delivered)?;
+                fetched(state, progress, asking)
+            }
             (Next::Stirred(query), Supplied::Stirred) => found(state, query),
             (Next::Placed { out, head }, Supplied::Placed(address)) => {
                 let words = match head.count {
@@ -251,5 +261,38 @@ impl Operation for GetMetadataByName {
             (Next::Photo(code), Supplied::Loaded) => missing(code),
             _ => Err(Halt::Broken(Broken::State("名前の問い合わせの頼みと違う答えが届いた"))),
         }
+    }
+}
+
+/// 名前を探し、したことを見せる。まだ読んでいない塊の中身を尋ねていれば、先に流れから読む。
+fn sought(mut state: State<'_>, asking: Asking) -> Stepped {
+    let mut source = asking.reader.source.clone();
+    let Some(Object::Decoder(decoding)) = state.objects.kind_ref(source.owner) else { return Err(foreign()) };
+    let asked = decoding.asked.get(&source.picture).ok_or(Halt::Broken(Broken::State("メタデータの読み手のデコーダー")))?;
+    // 後から読んだ塊は、読み手を作った後で組み直した並びにある。
+    source.meta = Rc::clone(&asked.meta);
+    let answer = source.meta.find(source.place, &asking.text, &asked.opened, state.ansi);
+    if let Err(Miss::Unread(index)) = answer.result {
+        let progress = fetching::start(state.objects, &mut state.guest, source.owner, index)?;
+        return fetched(state, progress, asking);
+    }
+    let Asking { mut reader, text, out } = asking;
+    reader.source = source.clone();
+    let stir = Stir { cleared: answer.cleared, named: answer.named, reached: answer.reached, opened: answer.opened, listing: false };
+    let whole = source.place == Place::Whole;
+    let outcome = match answer.result {
+        Ok(Found::Value(value)) => Outcome::Value(value),
+        Ok(Found::Block(place)) => Outcome::Block(place),
+        Err(miss) => Outcome::Missing { photo: miss == Miss::Slash && whole, code: missed(miss, whole).map(code) },
+    };
+    Ok(Step::Ask(Wanted::Stir { source, stir }, Next::Stirred(Query { reader, text, out, outcome })))
+}
+
+/// 塊を読む進みを問い合わせの進みにする。
+fn fetched(state: State<'_>, progress: Progress, asking: Asking) -> Stepped {
+    match progress {
+        Progress::Ask(demand, next) => Ok(Step::Ask(Wanted::Fetch(demand), Next::Fetching(next, asking))),
+        Progress::Done => sought(state, asking),
+        Progress::Refused(stop) => Ok(Step::Done(settled(Err(stop))?)),
     }
 }

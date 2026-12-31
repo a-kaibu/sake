@@ -137,6 +137,33 @@ impl<'a> Linkage<'a> {
         }
         made
     }
+
+    /// 2×2 の画素の組を画素の段に通す。組は左上・右上・左下・右下の順で、画面の差 (`ddx`・`ddy`) は組の中で取る。
+    ///
+    /// # 契約
+    /// - 後: 組と画素の順の色。捨てた画素は `None` @test(stages_carry_values_from_vertex_to_pixel)
+    #[must_use]
+    pub fn quads(&self, quads: &[[Vec<f32>; 4]]) -> Vec<[Option<[f32; PARTS]>; 4]> {
+        // 並びは上の行の [`ACROSS`] 個、下の行の [`ACROSS`] 個。足りない組は繰り返して埋める。
+        let mut made = Vec::with_capacity(quads.len());
+        for some in quads.chunks(ACROSS / 2) {
+            let mut row = Vec::with_capacity(ACROSS * 2);
+            for first in [0, 2] {
+                for quad in some.iter().cycle().take(ACROSS / 2) {
+                    let [a, b, c, d] = quad;
+                    let pair = if first == 0 { [a, b] } else { [c, d] };
+                    row.extend(pair.map(Clone::clone));
+                }
+            }
+            let shaded = self.pixels(&row);
+            // 二画素ずつの組の、前の半分が上の行。
+            let pairs = shaded.as_chunks::<2>().0;
+            for (&[a, b], &[c, d]) in pairs.iter().zip(pairs.iter().skip(ACROSS / 2)).take(some.len()) {
+                made.push([a, b, c, d]);
+            }
+        }
+        made
+    }
 }
 
 #[cfg(test)]

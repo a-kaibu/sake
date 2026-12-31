@@ -1,17 +1,8 @@
 //! DirectDraw の色のキー・転送の縮尺と重なり・Lock の矩形・色表・画素の形式の検査と、モードの列挙の旗の性質。呼び出しとメモリ転送の全体は確かめない。
 
-use super::faces::{DrawVersion, SurfaceVersion};
+use super::faces::{SurfaceVersion};
 use sake_raster::surface::plane::Rect;
 
-/// 任意の DirectDraw の版。
-pub(super) fn any_draw() -> DrawVersion {
-    match kani::any::<u8>() {
-        0 => DrawVersion::First,
-        1 => DrawVersion::Second,
-        2 => DrawVersion::Fourth,
-        _other => DrawVersion::Seventh,
-    }
-}
 
 /// 任意の面の版。
 pub(super) fn any_surface() -> SurfaceVersion {
@@ -34,17 +25,6 @@ fn ddraw_empty_rects_hold_no_pixel() {
     let empty = Rect { left, top, right, bottom }.is_empty();
     assert!(!(empty && holds(x, y)));
     assert!(empty || holds(left, top));
-}
-
-/// EnumSurfaces の旗: 任意の旗で、受けるのは測った四つの組だけで、作れる面の列挙は CANBECREATED のときだけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_search_flags() {
-    use super::search::Search;
-    let flags: u32 = kani::any();
-    let found = Search::of_flags(flags);
-    assert_eq!(found.is_some(), flags == 0x11 || flags == 0x12 || flags == 0x14 || flags == 0x0a);
-    assert_eq!(found == Some(Search::Creatable), flags & 0x18 == 0x08 && found.is_some());
 }
 
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。

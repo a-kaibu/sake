@@ -80,6 +80,8 @@ fn unary(op: Unary, a: &str) -> String {
         Unary::Trunc => "truncated",
         Unary::InverseRoot => "inverse_root",
         Unary::Root => "root",
+        Unary::SlopeAcross => "slope_across",
+        Unary::SlopeDown => "slope_down",
     };
     format!("{name}({a})")
 }

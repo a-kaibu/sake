@@ -9,7 +9,7 @@ use sake_vector::real::Real;
 /// 塗り方が `wrap` で、囲む色が `surround` の筆。
 fn with_colors(wrap: u32, surround: Vec<u32>) -> PathGradient {
     let zero = Real::ZERO;
-    PathGradient { rect: [zero; 4], center: Point { x: zero, y: zero }, color: 0, surround, matrix: Matrix::IDENTITY, gamma: 0, wrap, focus: [zero; 2], blend: Blend::One(Real::ONE) }
+    PathGradient { rect: [zero; 4], outline: Vec::new(), center: Point { x: zero, y: zero }, color: 0, surround, matrix: Matrix::IDENTITY, gamma: 0, wrap, focus: [zero; 2], blend: Blend::One(Real::ONE) }
 }
 
 /// 替えるのは 4 までの番号で、5 からは前の番号のまま。

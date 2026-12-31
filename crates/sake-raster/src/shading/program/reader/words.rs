@@ -75,6 +75,9 @@ pub(super) fn write(words: &mut Tokens<'_>, saturate: bool) -> Option<Write> {
 /// - 後: 番号の命令 @test(the_used_shaders_are_read)
 pub(super) const fn unary(opcode: u32) -> Option<Unary> {
     Some(match opcode {
+        // `deriv_rtx` と `deriv_rtx_coarse` (縦も同じ)。実機の値は組で一つ。
+        11 | 122 => Unary::SlopeAcross,
+        12 | 124 => Unary::SlopeDown,
         25 => Unary::Exp,
         26 => Unary::Fraction,
         27 => Unary::ToInt,

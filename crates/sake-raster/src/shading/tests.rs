@@ -200,7 +200,13 @@ proptest! {
         let inputs: Vec<_> = vertices.iter().map(|(position, color)| vec![*position, *color]).collect();
         let shaded = linkage.vertices(&inputs);
         prop_assert!(shaded.iter().map(|made| made.position).eq(vertices.iter().map(|(position, _)| *position)));
-        let colors = linkage.pixels(&shaded.into_iter().map(|made| made.varyings).collect::<Vec<_>>());
+        let values: Vec<_> = shaded.into_iter().map(|made| made.varyings).collect();
+        // 組に並べても、画素ごとの色は組の中の順のまま。
+        let grouped: Vec<[Vec<f32>; 4]> = values.as_chunks::<4>().0.to_vec();
+        let quads = linkage.quads(&grouped);
+        let whole = values.as_chunks::<4>().0.len().saturating_mul(4);
+        prop_assert!(quads.into_iter().flatten().eq(vertices.iter().take(whole).map(|(_, color)| Some(*color))));
+        let colors = linkage.pixels(&values);
         prop_assert!(colors.into_iter().eq(vertices.iter().map(|(_, color)| Some(*color))));
     }
 }

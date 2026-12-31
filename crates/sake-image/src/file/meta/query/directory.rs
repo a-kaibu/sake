@@ -6,11 +6,11 @@ impl Meta {
     /// 番目 `at` の Exif の塊の中の IFD。
     pub(super) fn directory(&self, at: usize, nest: Nest) -> Option<&Rc<Block>> {
         let Entry::Block(app) = self.entries.get(at)? else { return None };
-        let image = app.inner(0)?;
         match nest {
-            Nest::Image => Some(image),
-            Nest::Exif => image.inner(exif::EXIF),
-            Nest::Gps => image.inner(exif::GPS),
+            Nest::Image => app.inner(0),
+            Nest::Exif => app.inner(0)?.inner(exif::EXIF),
+            Nest::Gps => app.inner(0)?.inner(exif::GPS),
+            Nest::Thumb => app.inner(exif::THUMB),
         }
     }
 }
@@ -18,7 +18,7 @@ impl Meta {
 impl Block {
     /// 値の塊であるこの塊の、番目 `at` の中での所。
     pub(super) fn place(&self, at: usize) -> Place {
-        let nests = [(Kind::Ifd, Nest::Image), (Kind::Exif, Nest::Exif), (Kind::Gps, Nest::Gps)];
+        let nests = [(Kind::Ifd, Nest::Image), (Kind::Exif, Nest::Exif), (Kind::Gps, Nest::Gps), (Kind::Thumb, Nest::Thumb)];
         match nests.iter().find(|(kind, _)| *kind == self.kind) {
             Some((_, nest)) => Place::Directory(at, *nest),
             None => Place::Xmp(at),
@@ -39,6 +39,7 @@ impl Block {
             (Kind::App1, Kind::Ifd, Place::Entry(at)) => (0, at, Nest::Image),
             (Kind::Ifd, Kind::Exif, Place::Directory(at, Nest::Image)) => (exif::EXIF, at, Nest::Exif),
             (Kind::Ifd, Kind::Gps, Place::Directory(at, Nest::Image)) => (exif::GPS, at, Nest::Gps),
+            (Kind::App1, Kind::Thumb, Place::Entry(at)) => (exif::THUMB, at, Nest::Thumb),
             _ => return None,
         };
         self.inner(key).map(|_| Found::Block(Place::Directory(at, nest)))

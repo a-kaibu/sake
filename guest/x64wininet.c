@@ -26,7 +26,19 @@ IMPORT BOOL WINAPI InternetSetOptionW(void *handle, DWORD option, void *buffer, 
 IMPORT BOOL WINAPI InternetQueryOptionA(void *handle, DWORD option, void *buffer, DWORD *length);
 IMPORT BOOL WINAPI InternetQueryOptionW(void *handle, DWORD option, void *buffer, DWORD *length);
 
+IMPORT BOOL WINAPI InternetSetCookieA(const char *url, const char *name, const char *data);
+IMPORT BOOL WINAPI InternetSetCookieW(const WCHAR *url, const WCHAR *name, const WCHAR *data);
+IMPORT DWORD WINAPI InternetSetCookieExA(const char *url, const char *name, const char *data, DWORD flags, DWORD_PTR reserved);
+IMPORT DWORD WINAPI InternetSetCookieExW(const WCHAR *url, const WCHAR *name, const WCHAR *data, DWORD flags, DWORD_PTR reserved);
+IMPORT BOOL WINAPI InternetGetCookieA(const char *url, const char *name, char *buffer, DWORD *size);
+IMPORT BOOL WINAPI InternetGetCookieW(const WCHAR *url, const WCHAR *name, WCHAR *buffer, DWORD *size);
+IMPORT BOOL WINAPI InternetGetCookieExA(const char *url, const char *name, char *buffer, DWORD *size, DWORD flags, void *reserved);
+IMPORT BOOL WINAPI InternetGetCookieExW(const WCHAR *url, const WCHAR *name, WCHAR *buffer, DWORD *size, DWORD flags, void *reserved);
+IMPORT BOOL WINAPI InternetTimeToSystemTimeA(const char *text, unsigned short *fields, DWORD reserved);
+IMPORT BOOL WINAPI InternetTimeToSystemTimeW(const WCHAR *text, unsigned short *fields, DWORD reserved);
+
 static char text[1024];
+
 
 #define RESULT(name, call) \
     do {                   \
@@ -90,6 +102,34 @@ static void shown(const char *name, BOOL ok, DWORD size) {
     finish();
 }
 
+/* Cookie と日時の関数を番地の幅が 8 の呼び出しで通す。 */
+static void cookies(void) {
+    static const char url[] = "http://x64.sake-cookie.test/";
+    static const WCHAR wurl[] = L"http://x64.sake-cookie.test/";
+    static WCHAR wide[64];
+    static unsigned short fields[8];
+    RESULT("setcookieA", InternetSetCookieA(url, NULL, "a=1"));
+    RESULT("setcookieW", InternetSetCookieW(wurl, L"b", L"2"));
+    RESULT("setcookieexA", InternetSetCookieExA(url, NULL, "c=3; HttpOnly", 0x2000, 0));
+    RESULT("setcookieexW", InternetSetCookieExW(wurl, NULL, L"d=4", 0, 0));
+    DWORD size = sizeof(text);
+    RESULT("getcookieA", InternetGetCookieA(url, NULL, text, &size));
+    result("getcookieA-size", size, MARK);
+    size = 64;
+    RESULT("getcookieW", InternetGetCookieW(wurl, NULL, wide, &size));
+    result("getcookieW-size", size, MARK);
+    size = sizeof(text);
+    RESULT("getcookieexA", InternetGetCookieExA(url, NULL, text, &size, 0x2000, NULL));
+    result("getcookieexA-size", size, MARK);
+    size = 64;
+    RESULT("getcookieexW", InternetGetCookieExW(wurl, NULL, wide, &size, 0x2000, NULL));
+    result("getcookieexW-size", size, MARK);
+    RESULT("timeA", InternetTimeToSystemTimeA("Mon, 5 Feb 2021 6:7:8", fields, 0));
+    result("timeA-seconds", fields[6], MARK);
+    RESULT("timeW", InternetTimeToSystemTimeW(L"Tue, 9 Mar 2021 1:2:3", fields, 0));
+    result("timeW-month", fields[1], MARK);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     SetLastError(MARK);
@@ -102,6 +142,8 @@ void entry(void) {
     RESULT("openurl-null-handle", InternetOpenUrlA(NULL, "http://127.0.0.1:1/", NULL, 0, 0, 7));
     RESULT("openurl-bad", InternetOpenUrlA(net, "localhost", NULL, 0, 0, 7));
     RESULT("openurlW-bad", InternetOpenUrlW(wide_net, wbare, NULL, 0, 0, 7));
+
+    cookies();
 
     DWORD_PTR context = 0x123456789abcdef0ull;
     void *connection = InternetConnectA(net, "example.invalid", 8080, NULL, NULL, 3, 0, context);

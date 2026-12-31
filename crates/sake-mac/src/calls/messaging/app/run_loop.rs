@@ -17,18 +17,23 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     ///
     /// 応答の連なりは、窓の入力先から窓まで、`NSApp`、そのデリゲートの順 (macOS の記録 `guest/mac/golden/appkit-chain.stdout`)。
     pub(super) fn receiving(&mut self, messaging: &mut Messaging, queued: Queued) -> Result<Option<Message>, Stop> {
-        let (selector, sender) = match queued {
-            Queued::Message(message) => return Ok(Some(message)),
-            Queued::Chain { selector, sender } => (selector, sender),
-            Queued::Answer { window, code } => return self.answer_sheet(messaging, window, code),
-        };
+        match queued {
+            Queued::Message(message) => Ok(Some(message)),
+            Queued::Chain { selector, sender } => self.chained(messaging, selector, sender, sender),
+            Queued::Answer { window, code } => self.answer_sheet(messaging, window, code),
+            Queued::Picked(color) => self.picked(messaging, color),
+        }
+    }
+
+    /// 相手の無い `selector` を、`from` の窓の応答の連なりの受けるものに、`argument` を渡して送る。
+    pub(super) fn chained(&mut self, messaging: &mut Messaging, selector: u64, from: u64, argument: u64) -> Result<Option<Message>, Stop> {
         let name = self.string(selector, SELECTOR_MOST)?;
         let state = app(messaging)?;
-        let mut chain = state.screen.chain(sender);
+        let mut chain = state.screen.chain(from);
         chain.extend([state.page.shared, state.delegate]);
         for receiver in chain {
             if self.responds(messaging, receiver, &name)? {
-                return Ok(Some(app(messaging)?.message(receiver, selector, sender)));
+                return Ok(Some(app(messaging)?.message(receiver, selector, argument)));
             }
         }
         Ok(None)

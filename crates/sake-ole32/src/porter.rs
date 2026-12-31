@@ -13,6 +13,7 @@ use sake::win::step::{Arrived, Carried, Carry, Keep, Port};
 use sake::win::state;
 use sake_ole32_core::activate::class::QuartzClass;
 use sake_ole32_core::activate::{Maker, Part};
+use sake_ole32_core::hstream::want::{Got, Held, Want};
 use sake_ole32_core::registry::{Done, Errand, StreamAsk, StreamTold};
 use sake_ole32_core::request::Request;
 use sake_ole32_core::taskbar::Free;
@@ -39,6 +40,34 @@ impl Port<Ole32, Free> for Porter {
 
 /// ole32 の行の運び手。
 pub struct Porter;
+
+impl Port<Ole32, Want> for Porter {
+    fn carry<N: Save + Clone + Debug + 'static>(ask: Want, ctx: &mut Ctx<'_, '_, Ole32>, _: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<Got, N>, End> {
+        let api = keep.api();
+        let got = match ask {
+            Want::Contents(memory) => {
+                let block = needs::contents(ctx, api, memory)?;
+                Got::Held(Held { start: block.at, size: block.size, resets_error: block.resets_error })
+            }
+            Want::Empty => Got::Handle(needs::empty_block(ctx, api)?),
+            Want::Resize { memory, bytes } => Got::Handle(needs::resize_block(ctx, api, memory, bytes)?),
+            Want::Free(memory) => {
+                needs::free_block(ctx, api, memory)?;
+                Got::Done
+            }
+            Want::Open => Got::Handle(ctx.com_object(&ISTREAM)?),
+            Want::Close(addr) => {
+                ctx.free_com_object(addr)?;
+                Got::Done
+            }
+        };
+        Ok(Carried::Now(got, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Got, End> {
+        Err(state("流れの頼みは、その場で済む"))
+    }
+}
 
 impl Port<Ole32, WmiAsk> for Porter {
     fn carry<N: Save + Clone + Debug + 'static>(ask: WmiAsk, ctx: &mut Ctx<'_, '_, Ole32>, _: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {

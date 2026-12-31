@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
     /// - 後: 開いているもの @test(processes_behave_like_linux)
     pub fn carrier_open(&self, fd: i32) -> Answer<Carrier> {
         match self.table.description(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => Ok(Carrier(id)),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => Ok(Carrier(id)),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }

@@ -188,6 +188,7 @@ leaves! {
         Uxtheme = sake_user32::theme;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;
+        Sakeshell32 = sake_services::shell32::host;
         Gdi32 = sake_gdi32;
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;

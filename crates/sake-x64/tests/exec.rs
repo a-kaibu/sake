@@ -9,7 +9,7 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::sse::Mxcsr;
 use sake_harness::Flat;
 use sake_isa::{Access, Addr64, Cause, Gate, MemFault};
-use sake_x64::exec::{Exit, Ran, completed, run, step};
+use sake_x64::exec::{Decoded, Exit, Ran, completed, run, run_remembering, step};
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, High, Reg, XmmReg};
 
@@ -205,5 +205,36 @@ fn a_system_call_stops_after_the_instruction() {
     assert_eq!(run(&mut cpu, &mut memory(&[0x0F, 0x05]), None, 5), Ran { exit: Exit::Syscall, steps: 1 });
     assert_eq!((cpu.rip, cpu.reg(Reg::Rcx), cpu.reg(Reg::R11)), (BASE + 2, BASE + 2, u64::from(flags.pushed())));
     assert_eq!(cpu.reg(Reg::Rax), 60);
+}
+
+/// 覚えを持ち続けても、覚え無しと同じに進む。同じ番地の命令を書き換えた後も。
+#[test]
+fn remembering_runs_as_without() {
+    // inc rax; inc rax / dec rax; inc rcx / hlt
+    let codes: [&[u8]; 3] = [&[0x48, 0xFF, 0xC0, 0x48, 0xFF, 0xC0], &[0x48, 0xFF, 0xC8, 0x48, 0xFF, 0xC1], &[0xF4]];
+    let mut decoded = Decoded::default();
+    let (mut plain, mut remembered) = (fresh(), fresh());
+    for code in codes.iter().chain(&codes) {
+        (plain.rip, remembered.rip) = (BASE, BASE);
+        let ran = run(&mut plain, &mut memory(code), None, 2);
+        assert_eq!(run_remembering(&mut remembered, &mut memory(code), None, 2, &mut decoded), ran);
+        assert_eq!(remembered, plain);
+    }
+}
+
+proptest::proptest! {
+    /// 同じ覚えで続けて動かすどんなバイト列も、覚え無しと同じに止まる。
+    #[test]
+    fn remembering_matches_plain_on_any_bytes(codes in proptest::collection::vec(proptest::collection::vec(proptest::prelude::any::<u8>(), 1..24), 1..6)) {
+        let mut decoded = Decoded::default();
+        for code in &codes {
+            let (mut plain, mut remembered) = (fresh(), fresh());
+            let (mut left, mut right) = (memory(code), memory(code));
+            let ran = run(&mut plain, &mut left, None, 8);
+            proptest::prop_assert_eq!(run_remembering(&mut remembered, &mut right, None, 8, &mut decoded), ran);
+            proptest::prop_assert_eq!(remembered, plain);
+            proptest::prop_assert_eq!(right.bytes, left.bytes);
+        }
+    }
 }
 }
