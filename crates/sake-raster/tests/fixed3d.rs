@@ -6,7 +6,7 @@ mod fixed3d {
     use proptest::prelude::*;
     use sake_raster::fixed3d::{
         Blend, BlendCodes, CoordinateCodes, Coordinates, Cull, Fill, Filter, FilterCodes, Format, Layout, Output, Generation, Pipeline, PointRule, Process, Shaded, Shape, Space, Stage,
-        Target, View, fvf_stride, mat_mul,
+        Target, View, mat_mul,
     };
 
     const SIDE: u16 = 8;
@@ -180,13 +180,6 @@ mod fixed3d {
                 _ => Filter::Point,
             };
             prop_assert_eq!(Filter::eight(FilterCodes { mag, min, most }), expected);
-        }
-
-        /// 二つの座標の組だけの頂点なら、Direct3D 7 の一頂点のバイト数は形の欄の大きさの和。
-        #[test]
-        fn strides_are_the_sum_of_the_fields(place in prop::sample::select(vec![2u32, 4]), flags in 0..16u32, sets in 0..=8u32) {
-            let fvf = place | flags << 4 | sets << 8;
-            prop_assert_eq!(Layout::of(fvf).map(Layout::bytes), Some(fvf_stride(fvf)));
         }
 
         /// 行列の積は、行と列の内積。

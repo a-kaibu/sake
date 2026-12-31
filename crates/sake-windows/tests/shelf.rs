@@ -210,7 +210,9 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Plain(Kind::Struct("MEMORY_MAPPED_VIEW_ADDRESS")) => matches!(class, Class::Address),
                     // COM のオブジェクトの番地。関数の表はプログラムの幅で読む (ole32 の object)。
                     Value::Plain(Kind::Interface) => *class == Class::Address,
-                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single | Value::Double => false,
+                    // 倍精度の小数は、x64 では XMM レジスタかスタックの 8 バイト、32 ビットでは二語。
+                    Value::Double => *class == Class::Double,
+                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single => false,
                 };
                 if !fits {
                     wrong.push(format!("{} の引数 {at}: 表は {value:?}、型は {class:?}", api.name));

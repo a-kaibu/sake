@@ -1,5 +1,6 @@
 //! ウィンドウの属性の値の読み取り (CreateWindow と ChangeWindowAttributes)。
 
+use crate::server::screen::Background;
 use sake_num::{Clamped as _};
 use crate::server::{COLORMAP, Code, Fail, Unsupported};
 use crate::server::id::PixmapId;
@@ -19,6 +20,7 @@ pub(super) struct Attributes {
     pub(super) override_redirect: Option<bool>,
     /// 0 は親から写す。
     pub(super) colormap: Option<u32>,
+    pub(super) background: Option<Background>,
     /// 指定された属性のうち、残して返すもの。
     pub(super) kept: Vec<Keep>,
 }
@@ -59,7 +61,14 @@ pub(super) fn attributes(resources: &Resources, list: &[(u32, u32)], opcode: u8)
     for &(bit, value) in list {
         match bit {
             // background-pixmap: None (0)・ParentRelative (1) か pixmap。border-pixmap: CopyFromParent (0) か pixmap。
-            0 if value > 1 => backdrop(resources, value)?,
+            0 => {
+                if value > 1 {
+                    backdrop(resources, value)?;
+                }
+                found.background = Some(if value == 0 { Background::None } else { Background::Pattern });
+            }
+            // background-pixel は、background-pixmap の後で効く。
+            1 => found.background = Some(Background::Pixel(value & 0x00FF_FFFF)),
             2 if value != 0 => backdrop(resources, value)?,
             4 | 5 => {
                 at_most(value, 10)?;

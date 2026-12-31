@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake_windowscodecs_core::relay::Relay;
-use sake_windowscodecs_core::proxy::calls::{GetColorCount, Of1, Of2, Of3, Of4, Of5, Of6, Of8, PassedOn, SetResolution, State, WriteSource};
+use sake_windowscodecs_core::proxy::calls::{Converting, GetColorCount, Of1, Of2, Of3, Of4, Of5, Of6, Of8, PassedOn, Resolution, SetResolution, State, WriteSource};
 
 use super::Windowscodecs;
 
@@ -42,7 +42,7 @@ pub static APIS: [Api; 100] = [
     api!(Windowscodecs, "IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy", step(proxying) Relay<PassedOn<13, 0b1, Of2>>),
     api!(Windowscodecs, "IWICBitmapFrameEncode_Initialize_Proxy", step(proxying) Relay<PassedOn<3, 0b1, Of2>>),
     api!(Windowscodecs, "IWICBitmapFrameEncode_SetColorContexts_Proxy", step(proxying) Relay<PassedOn<7, 0b101, Of3>>),
-    api!(Windowscodecs, "IWICBitmapFrameEncode_SetResolution_Proxy", narrow step(proxying) Relay<SetResolution>),
+    api!(Windowscodecs, "IWICBitmapFrameEncode_SetResolution_Proxy", step(proxying) Relay<SetResolution>),
     api!(Windowscodecs, "IWICBitmapFrameEncode_SetSize_Proxy", step(proxying) Relay<PassedOn<4, 0b111, Of3>>),
     api!(Windowscodecs, "IWICBitmapFrameEncode_SetThumbnail_Proxy", step(proxying) Relay<PassedOn<9, 0b11, Of2>>),
     api!(Windowscodecs, "IWICBitmapFrameEncode_WriteSource_Proxy", step(proxying) Relay<WriteSource>),
@@ -56,7 +56,7 @@ pub static APIS: [Api; 100] = [
     api!(Windowscodecs, "IWICBitmapSource_GetSize_Proxy", step(proxying) Relay<PassedOn<3, 0b1, Of3>>),
     api!(Windowscodecs, "IWICBitmap_Lock_Proxy", step(proxying) Relay<PassedOn<8, 0b1, Of4>>),
     api!(Windowscodecs, "IWICBitmap_SetPalette_Proxy", step(proxying) Relay<PassedOn<9, 0b1, Of2>>),
-    api!(Windowscodecs, "IWICBitmap_SetResolution_Proxy", narrow step(proxying) Relay<PassedOn<10, 0b1, Of5>>),
+    api!(Windowscodecs, "IWICBitmap_SetResolution_Proxy", step(proxying) Relay<PassedOn<10, 0b1, Resolution>>),
     api!(Windowscodecs, "IWICColorContext_InitializeFromMemory_Proxy", step(proxying) Relay<PassedOn<4, 0b1, Of3>>),
     api!(Windowscodecs, "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", step(proxying) Relay<PassedOn<31, 0b1, Of4>>),
     api!(Windowscodecs, "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", step(proxying) Relay<PassedOn<33, 0b1, Of3>>),
@@ -67,7 +67,7 @@ pub static APIS: [Api; 100] = [
     api!(Windowscodecs, "IWICComponentInfo_GetVersion_Proxy", step(proxying) Relay<PassedOn<8, 0b1, Of4>>),
     api!(Windowscodecs, "IWICFastMetadataEncoder_Commit_Proxy", step(proxying) Relay<PassedOn<3, 0b1, Of1>>),
     api!(Windowscodecs, "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", step(proxying) Relay<PassedOn<4, 0b1, Of2>>),
-    api!(Windowscodecs, "IWICFormatConverter_Initialize_Proxy", narrow step(proxying) Relay<PassedOn<8, 0b1, Of8>>),
+    api!(Windowscodecs, "IWICFormatConverter_Initialize_Proxy", step(proxying) Relay<PassedOn<8, 0b1, Converting>>),
     api!(Windowscodecs, "IWICImagingFactory_CreateBitmapClipper_Proxy", step(proxying) Relay<PassedOn<12, 0b11, Of2>>),
     api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFlipRotator_Proxy", step(proxying) Relay<PassedOn<13, 0b11, Of2>>),
     api!(Windowscodecs, "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", step(proxying) Relay<PassedOn<21, 0b1, Of5>>),

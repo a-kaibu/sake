@@ -3,6 +3,7 @@
 //! 命令の読みは [`crate::execute`]。
 
 use sake_num::Clamped as _;
+use sake_raster::soft3d::paint::Fill;
 use sake_winapi::args::{ComObject, Flags, Number, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -17,6 +18,7 @@ use crate::device7::early::set_render_state_early;
 use crate::execute::{Data, Parts, Run, Step, run, vertex_count};
 use crate::figures::Asked;
 use crate::pick::{At, hits};
+use crate::states::fill_of;
 use crate::tracking::holds;
 
 /// 実行の後の dsStatus.dwStatus (D3DSTATUS_ZNOTVISIBLE)。
@@ -80,7 +82,11 @@ impl Painting for Execute {
         for step in done.steps {
             let answer = match step {
                 Step::State(index, value) => set_state(state, core, (index, value))?,
-                Step::Draw { kind, bytes, .. } => {
+                Step::Draw { kind, bytes, partial, .. } => {
+                    // 辺の旗の違う三角形の線と点は、描く辺を測った通りに選べないので受けない。
+                    if partial && !matches!(fill_of(&state.table.any_device7(core)?.states), Fill::Solid) {
+                        return Err(refused());
+                    }
                     if ready_with(state.table, (core, view.0), (TLVERTEX, UNTRACKED))?.is_some() {
                         return Err(refused());
                     }
@@ -125,9 +131,10 @@ pub fn pick(mut state: Surfaces<'_>, (this, given, view, flags, rect): (ComObjec
                     return Err(refused());
                 }
             }
-            Step::Draw { kind: TRIANGLES, offset, bytes } => {
+            Step::Draw { kind: TRIANGLES, offset, bytes, partial: false } => {
                 found.extend(hits(&bytes, offset, at).map_err(|_uneven| refused())?);
             }
+            Step::Draw { kind: TRIANGLES, .. } => return Err(refused()),
             Step::Draw { .. } => {}
         }
     }
