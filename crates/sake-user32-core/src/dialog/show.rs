@@ -130,8 +130,10 @@ const fn activation_error(code_page: CodePage) -> WinError {
 pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
     let first = initial_focus(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
     let mut acts = vec![Act::Focus(first)];
-    // 隠れたモードレスのダイアログの活性化は、既定の番号が無くても DM_GETDEFID を送る (Windows 実機 guest/toolframe.golden)。
-    acts.push(send(hwnd, DM_GETDEFID, 0, 0));
+    // フォーカスの行き先がシステムの押しボタンでなければ、既定の番号が無くても DM_GETDEFID を送る (Windows 実機
+    // guest/toolframe.golden と、押しボタンへ移して送らない guest/dlgnodef.golden)。
+    let restores = stage.push_default(first).is_none();
+    acts.extend(if restores { Some(send(hwnd, DM_GETDEFID, 0, 0)) } else { asking(stage.modal(hwnd), hwnd) });
     acts.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));
     if visible {
         acts.extend(showing(stage.windows(), stage.behind(), hwnd));
