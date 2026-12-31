@@ -5,7 +5,6 @@
 //! (guest/dinput8.golden・guest/dinputfg.golden) で確かめる。
 
 pub mod api;
-pub(crate) mod enumerate;
 pub(crate) mod force;
 mod needs;
 pub(crate) mod desk;

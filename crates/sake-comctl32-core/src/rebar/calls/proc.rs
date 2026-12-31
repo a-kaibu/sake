@@ -21,6 +21,8 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
+const WM_NOTIFY: u32 = 0x004E;
+const WM_COMMAND: u32 = 0x0111;
 const WM_NOTIFYFORMAT: u32 = 0x0055;
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
@@ -67,6 +69,8 @@ impl Operation for RebarProc {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, message_number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => walk::arrange(hwnd, true, 0),
+            // 子の知らせは親へ回す (guest/rebar.golden の foreign)。
+            WM_COMMAND | WM_NOTIFY => ask(Request::Seen(hwnd), Next::Forwarding(message_number, value, pointer)),
             WM_ERASEBKGND if value != 0 => ask(Request::Client(hwnd), Next::Erasing(hwnd, value)),
             // 帯の絵は WM_ERASEBKGND が描くので、DC への WM_PAINT は何も描かない。
             WM_PAINT if value != 0 => {
@@ -89,6 +93,12 @@ impl Operation for RebarProc {
         match (next, reply) {
             (Next::Defaulted, Told::Value(value)) => done(value),
             (Next::Notified, Told::Value(_)) => done(0),
+            (Next::Forwarding(number, value, pointer), Told::Seen(seen)) => {
+                let parent = seen.ok_or_else(lacking)?.parent;
+                // WM_COMMAND の答えは 0、WM_NOTIFY の答えは親の答え。
+                let then = if number == WM_COMMAND { Next::Notified } else { Next::Defaulted };
+                ask(Request::Call(Function::Send, vec![parent.0, number, value, pointer]), then)
+            }
             (Next::Erased, Told::Done) => done(1),
             (Next::Born(hwnd, value, structure, created), Told::Yes(version6)) => born(hwnd, (value, structure), created, version6),
             (Next::Restyled(hwnd, value, structure, version6), Told::Yes(true)) => {

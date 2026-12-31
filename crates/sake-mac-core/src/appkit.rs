@@ -3,6 +3,7 @@
 //! 順番と初めの値は macOS 26 の記録 (`guest/mac/golden/launch.stdout` と `appkit.stdout`)。
 
 pub mod blocks;
+pub mod events;
 pub mod fonts;
 pub mod library;
 pub mod menus;
@@ -129,19 +130,28 @@ impl Lifecycle {
         returns
     }
 
-    /// `finishLaunching` が次に送るもの。起動の知らせだけで、送り終えたら `None`。
+    /// `finishLaunching` が次に送るもの。`applicationWillFinishLaunching:` だけで、送り終えたら `None`。
     ///
     /// # 契約
-    /// - 後: 起動の知らせは、`run` と合わせて一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
+    /// - 後: 起動の知らせは、`run`・取り出しと合わせて一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
     pub const fn launch(&mut self) -> Option<Notice> {
-        let (next, notice) = match self.stage {
-            Stage::Fresh => (Stage::Launching, Some(Notice::WillFinishLaunching)),
-            Stage::Launching => (Stage::Launched, Some(Notice::DidFinishLaunching)),
-            Stage::Launched => (Stage::Launched, None),
-            Stage::Terminating => (Stage::Terminating, None),
-        };
-        self.stage = next;
-        notice
+        if matches!(self.stage, Stage::Fresh) {
+            self.stage = Stage::Launching;
+            return Some(Notice::WillFinishLaunching);
+        }
+        None
+    }
+
+    /// `finishLaunching` の後の初めの取り出しが送る `applicationDidFinishLaunching:`。
+    ///
+    /// # 契約
+    /// - 後: `launch` の後に一度だけ @test(sake-mac-core appkit::tests::each_notice_comes_once)
+    pub const fn launched(&mut self) -> Option<Notice> {
+        if matches!(self.stage, Stage::Launching) {
+            self.stage = Stage::Launched;
+            return Some(Notice::DidFinishLaunching);
+        }
+        None
     }
 
     /// `run` が次に送るもの。`yes` は直前に送ったものの答え (BOOL)。送るものが無ければ `None`。

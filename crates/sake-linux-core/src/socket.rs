@@ -10,6 +10,8 @@ use crate::errno::Errno;
 pub const LOCAL: u32 = 1;
 /// AF_INET。
 pub const INTERNET: u32 = 2;
+/// AF_INET6。この機械は `ipv6.disable=1` で起こした Linux と同じで、この家族を持たない。
+const INTERNET6: u32 = 10;
 /// IPPROTO_TCP。
 const TCP: u32 = 6;
 /// IPPROTO_UDP。
@@ -209,7 +211,7 @@ pub fn setting_length(level: Level, room: i32, value: u32) -> Result<usize, Errn
 /// `socket` の引数を決める。AF_UNIX なら作るソケット、Linux にはあるほかの家族なら `None`。
 ///
 /// # 契約
-/// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族なら EAFNOSUPPORT、AF_UNIX ではプロトコルが 0 と
+/// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族と無い家族 (AF_INET6) なら EAFNOSUPPORT、AF_UNIX ではプロトコルが 0 と
 ///   AF_UNIX の他なら EPROTONOSUPPORT、知らない種類なら ESOCKTNOSUPPORT
 /// - 後: 種類と旗 @test(sake-linux-core socket::tests::the_type_carries_the_flags) @test(processes_behave_like_linux)
 pub const fn made(asked: Asked) -> Result<Option<Made>, Errno> {
@@ -222,6 +224,9 @@ pub const fn made(asked: Asked) -> Result<Option<Made>, Errno> {
     }
     if asked.kind & KIND >= KINDS {
         return Err(Errno::Invalid);
+    }
+    if asked.domain == INTERNET6 {
+        return Err(Errno::FamilyNotSupported);
     }
     if asked.domain != LOCAL {
         return Ok(None);

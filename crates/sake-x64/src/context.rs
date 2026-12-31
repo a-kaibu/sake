@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::context::{fx_restore, fx_saved};
 use sake_cpu::sse::{Mxcsr, ReservedMxcsr, Sse};
 
-use crate::state::{Cpu, High, XmmReg, high32};
+use crate::state::{Cpu, High, XmmReg, high32, Vector};
 
 /// 書くバイト数 (XMM15 の欄の終わりまで。予約とソフトウェアの使う欄は書かない)。
 pub const WRITTEN: usize = XMM + 16 * 16;
@@ -59,6 +59,14 @@ pub fn saved(cpu: &Cpu, wide: bool) -> [u8; FX_BYTES] {
 /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_state)
 #[flux_rs::spec(fn(&mut Cpu, &[u8; _], bool) -> Result<(), ReservedMxcsr>)]
 pub fn restore(cpu: &mut Cpu, image: &[u8; FX_BYTES], wide: bool) -> Result<(), ReservedMxcsr> {
+    let mut vector = cpu.vector();
+    restore_vector(&mut vector, image, wide)?;
+    cpu.adopt_vector(&vector);
+    Ok(())
+}
+
+/// [`restore`] を、ベクトルと x87 の状態の写しへ行う。
+pub(crate) fn restore_vector(cpu: &mut Vector, image: &[u8; FX_BYTES], wide: bool) -> Result<(), ReservedMxcsr> {
     let (mut fpu, mut sse) = (cpu.fpu, Sse::INIT);
     match fx_restore(&mut fpu, &mut sse, image) {
         Ok(()) => {}

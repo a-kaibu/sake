@@ -45,9 +45,9 @@ fn unix_socket_arguments() {
             assert_eq!(socket.close_on_exec, asked.kind & 0o2_000_000 != 0);
             assert_eq!(socket.nonblocking, asked.kind & 0o4000 != 0);
         }
-        Ok(None) => assert!(!strange && low < 11 && asked.domain < 46 && asked.domain != 1),
+        Ok(None) => assert!(!strange && low < 11 && asked.domain < 46 && asked.domain != 1 && asked.domain != 10),
         Err(Errno::Invalid) => assert!(strange || (asked.domain < 46 && low >= 11)),
-        Err(Errno::FamilyNotSupported) => assert!(!strange && asked.domain >= 46),
+        Err(Errno::FamilyNotSupported) => assert!(!strange && (asked.domain >= 46 || (asked.domain == 10 && low < 11))),
         Err(Errno::ProtocolNotSupported) => assert!(!strange && asked.domain == 1 && low < 11 && asked.protocol > 1),
         Err(Errno::KindNotSupported) => assert!(!strange && asked.domain == 1 && low < 11 && !matches!(low, 1 | 2 | 3 | 5)),
         Err(_) => unreachable!(),

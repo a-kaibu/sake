@@ -158,7 +158,7 @@ impl View<'_> {
 }
 
 /// 幅 `reach` の関数の答え。
-const fn answer(reach: Reach, value: u64) -> Answer {
+pub(super) const fn answer(reach: Reach, value: u64) -> Answer {
     let halves = Halves::of(value);
     let upper = match reach {
         Reach::Long => None,

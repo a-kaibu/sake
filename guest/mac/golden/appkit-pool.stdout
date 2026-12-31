@@ -1,0 +1,11 @@
+release inner
+dealloc c
+dealloc b
+new inner
+drain inner
+dealloc d
+release outer over a pool left open
+dealloc e
+dealloc a
+timebase 0 1/1
+monotonic 1

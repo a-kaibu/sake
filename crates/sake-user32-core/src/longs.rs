@@ -1,6 +1,7 @@
 //! ウィンドウの値 (GetWindowLong・GetWindowLongPtr) の幅の計算。
 
 pub mod get;
+pub mod set;
 
 pub use sake_num::Halves;
 
