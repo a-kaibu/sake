@@ -229,12 +229,36 @@ static void narrowest(HWND parent, HANDLE instance, const WCHAR *face, int heigh
     rects("narrow", tab, 1);
 }
 
-/* 見出しの無いタブの行の数。 */
+/* 無い見出し index の長方形。答えと、書いたかを見る。 */
+static void absent(const char *label, HWND tab, int index) {
+    RECT r = {11, 22, 33, 44};
+    line(label, (DWORD)SendMessageW(tab, TCM_GETITEMRECT, (WPARAM)index, (LPARAM)&r));
+    number("  left", (DWORD)r.left);
+    number("  top", (DWORD)r.top);
+    number("  right", (DWORD)r.right);
+    number("  bottom", (DWORD)r.bottom);
+}
+
+static void adjusted(HWND tab) {
+    RECT r = {0, 0, 200, 100};
+    line("  adjust", (DWORD)SendMessageW(tab, TCM_ADJUSTRECT, 0, (LPARAM)&r));
+    number("  left", (DWORD)r.left);
+    number("  top", (DWORD)r.top);
+    number("  right", (DWORD)r.right);
+    number("  bottom", (DWORD)r.bottom);
+}
+
+/* 見出しの無いタブの行の数と、長方形。 */
 static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style) {
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
     static const WCHAR EMPTY[] = {0};
     HWND tab = CreateWindowExW(0, TAB, EMPTY, style, 0, 0, 200, 100, parent, NULL, instance, NULL);
     line(label, (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
+    absent("  item", tab, 0);
+    SendMessageW(tab, TCM_SETITEMSIZE, 0, (25 << 16) | 60);
+    SendMessageW(tab, TCM_SETPADDING, 0, (12 << 16) | 9);
+    absent("  sized item", tab, 0);
+    adjusted(tab);
 }
 
 void entry(void) {
@@ -271,6 +295,8 @@ void entry(void) {
         line("insert", (DWORD)SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item));
     }
     line("count", (DWORD)SendMessageW(tab, TCM_GETITEMCOUNT, 0, 0));
+    absent("past end", tab, 3);
+    absent("negative", tab, -1);
     line("rows", (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
     rects("item", tab, 3);
     line("setsize", (DWORD)SendMessageW(tab, TCM_SETITEMSIZE, 0, 25 << 16));
