@@ -87,6 +87,19 @@ static void thin(DWORD mode) {
     }
 }
 
+/* 多角形を点か線で塗った角と辺の上の画素を読む。 */
+static void seen_edges(int backward, int mode) {
+    shape(backward);
+    value("drawn", (DWORD)backward);
+    if (mode == 0x1B00) {
+        pixel("seen", 9, 12);
+        pixel("seen", 57, 9);
+    } else {
+        pixel("seen", 33, 11);
+        pixel("seen", 57, 33);
+    }
+}
+
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
     HWND window;
@@ -120,6 +133,17 @@ void entry(void) {
             use_program(built(DRAWN[THIN[i]].vertex, DRAWN[THIN[i]].fragment));
             thin(0);
             thin(2);
+        }
+        /* 大きさ 1 の点と、多角形を点と線で塗る形。 */
+        line("fine", 1);
+        glPointSize(1.0f);
+        thin(0);
+        glPointSize(8.0f);
+        for (i = 0x1B00; i <= 0x1B01; i++) {
+            glPolygonMode(0x0408, i);
+            line("mode", (DWORD)i);
+            seen_edges(0, i);
+            seen_edges(1, i);
         }
     }
     wglMakeCurrent(NULL, NULL);
