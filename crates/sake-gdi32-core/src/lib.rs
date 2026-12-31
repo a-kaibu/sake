@@ -45,6 +45,7 @@ pub mod kerning;
 pub mod letter;
 pub mod letters;
 pub mod lending;
+pub mod logfont;
 pub mod line;
 pub mod look;
 pub mod making;

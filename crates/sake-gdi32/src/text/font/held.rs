@@ -1,11 +1,10 @@
 //! 他の DLL (d3dx9 の ID3DXFont) が持つ、フォントを選んだメモリ DC。
 
 use sake::run::CodePage;
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::{FACE_LEN, Font, Glyphs, HEADER_LEN, LOGFONTW_LEN, NAME_UNITS, header_words, wide_face};
-use crate::text::logfont::{DESIGN_STAMP, Written};
+use sake_gdi32_core::logfont::calls::{LOGFONTW_LEN, wide_font};
+use sake_gdi32_core::logfont::written::DESIGN_STAMP;
 use crate::text::{TextDc, system, sysfont_of, system_longs, wire};
 use crate::{Gdi, Hgdi, Life, Object, Surface};
 
@@ -28,10 +27,7 @@ impl Gdi {
     /// - 後: `logfont` のフォントを選んだ新しいメモリ DC @test(sake::guests d3dxfont::the_default_host_matches_windows)
     #[must_use]
     pub fn hold_font(&mut self, logfont: &[u8; LOGFONTW_LEN], page: CodePage) -> Option<HeldFont> {
-        let (head, names) = logfont.split_at_checked(HEADER_LEN)?;
-        let units: Vec<u16> = names.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take(NAME_UNITS).collect();
-        let face = wide_face(units.get(..FACE_LEN).absent(Absent::PastEnd, &units), page).ok()?;
-        let mut made = Font { header: header_words(head), face, bound: super::Bound::Nothing, written: Some(Written::new(units, DESIGN_STAMP)), glyphs: Glyphs::Measured };
+        let mut made = wide_font(logfont, DESIGN_STAMP, page).ok()?;
         made.bound = super::bind(self, &made, page);
         let font = self.insert(Object::Font(Box::new(made), Life::Live))?;
         let surface = Surface::Bitmap(self.default_bitmap());
