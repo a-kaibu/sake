@@ -194,7 +194,7 @@ impl X87Step {
     /// - 拒む: 書かない命令なら `None`
     /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FSTP の 80 ビットの値は 80、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16、MMX の命令は LiftedMmx::stored_bits @test(an_x87_store_writes_only_its_own_bytes)
     #[must_use]
-    pub(crate) const fn stored_bits(self) -> Option<u32> {
+    pub const fn stored_bits(self) -> Option<u32> {
         let op = match self.op {
             Unit::X87(op) => op.0,
             Unit::Mmx(op) => return op.stored_bits(),

@@ -166,6 +166,8 @@ impl Action for Effect {
 }
 
 impl Statepoint for State {
+    const FLAG_INDEX: usize = 8;
+    const FLAG_LAYOUT: crate::isa::FlagLayout = crate::isa::FlagLayout::X86;
     type Values = Chain<IntoIter<Value, 8>, IntoIter<Value, 2>>;
 
     fn values(self) -> Self::Values {
@@ -186,6 +188,10 @@ impl Statepoint for State {
 }
 
 impl LazyFlags for LazyOp {
+    fn recipe(self) -> crate::isa::FlagRecipe {
+        crate::isa::FlagRecipe::X86(self.kind, self.width.bits())
+    }
+
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         LazyOp::code(self)

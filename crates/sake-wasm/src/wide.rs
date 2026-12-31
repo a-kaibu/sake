@@ -133,7 +133,9 @@ impl<'a, M: Target> Sketch<'a, M> {
         // Build rows only after the exact original checked_times and count gates.
         let changes = cache.map(|slot| &*slot.insert(Changes::new(block)));
         let mut roots = cached_uses(block, last, changes, count);
-        roots.extend(full.then_some(last.after().flags()));
+        if full {
+            roots.extend(sake_ssa::demand::materialized_uses(block, last).into_iter().flatten().map(|(value, _)| value));
+        }
         roots.extend(more);
         let operands = || block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
         let mut main = alloc_flags(block.nodes.len());

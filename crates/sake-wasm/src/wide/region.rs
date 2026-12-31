@@ -166,7 +166,8 @@ impl<M: Target> Writer<'_, M> {
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
         let mut moves: Vec<(Value, u32)> = changes(block, step).into_iter().map(|(input, value)| (value, self.entry_local(input))).collect();
         let flags = self.entry_local(M::Input::FLAGS);
-        let op = match flags_write(block, step) {
+        let write = flags_write(block, step);
+        let op = match write {
             FlagsWrite::Unchanged => None,
             FlagsWrite::Lazy(form) if !full => {
                 moves.extend([form.a, form.b].into_iter().zip(lazy::<M>()));
@@ -180,8 +181,22 @@ impl<M: Target> Writer<'_, M> {
                 Some(0)
             }
         };
-        for (value, _) in &moves {
-            self.value(*value);
+        // full で遅延した形のとき、欄の値は形を env.compute で作ったもの (形の値は statepoint の値でないので、積む順の位置だけ合わせる)。
+        let reconstruct = match write {
+            FlagsWrite::Lazy(form) if full => Some(form),
+            FlagsWrite::Lazy(_) | FlagsWrite::Unchanged | FlagsWrite::Value(_) => None,
+        };
+        for (at, (value, _)) in moves.iter().enumerate() {
+            match reconstruct.filter(|_| at == moves.len().saturating_sub(1)) {
+                Some(form) => {
+                    self.op(Instruction::I32Const(form.op.code().saturating_add(super::far::FLAGS).cast_signed()));
+                    self.value(form.a);
+                    self.value(form.b);
+                    self.value(form.prior);
+                    self.op(Instruction::Call(super::writer::COMPUTE));
+                }
+                None => self.value(*value),
+            }
         }
         for (_, local) in moves.iter().rev() {
             self.op(Instruction::LocalSet(*local));
@@ -258,33 +273,4 @@ impl<M: Target> Writer<'_, M> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use sake_harness::wide::Guest;
-    use sake_meter::Off;
-    use crate::{compiler::Passes, wide::dispatch::Arch};
-
-    /// 欄ごとの直接の走査と同じ答えを、空の領域・複数のブロック・無作為な命令列でも得る。
-    #[test]
-    fn shared_slots_match_the_direct_state_scan() {
-        fn check<M: Arch>(blocks: &[Block<M>]) {
-            let changed: Vec<_> = M::Input::all().filter(|input| blocks.iter().any(|block| block.steps.iter().any(|step| super::super::changes(block, step).iter().any(|(other, _)| M::slot(*other) == M::slot(*input))))).collect();
-            let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
-            let actual = Shared::of(blocks);
-            assert_eq!(actual.changed, changed);
-            assert_eq!(actual.flags, flags);
-        }
-        fn cases<M: Arch>() where M::Cpu: Guest {
-            check::<M>(&[]);
-            for seed in 0..64u64 {
-                let blocks: Vec<_> = (0..3u64).map(|part| {
-                    let raw = super::super::state_cases::lifted::<M>(seed.saturating_mul(3).saturating_add(part));
-                    crate::tier::optimize(raw, Passes::default(), &mut Off).block
-                }).collect();
-                check(&blocks);
-            }
-        }
-        cases::<sake_ssa::x64::X64>();
-        cases::<sake_ssa::arm64::Arm64>();
-    }
-}
+mod tests;

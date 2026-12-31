@@ -47,39 +47,8 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
         }
     }
     let load_node = |k: usize| loaded.get(k).copied().flatten();
-    // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
-    let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
-    let mut known: Vec<(usize, Read)> = Vec::new();
-    // 検査済みの作用範囲は順に並び、重ならない。
-    for step in &block.steps {
-        let first = usize::try_from(step.first).ok()?;
-        let effects = block.effects_of(step)?;
-        if step.atomicity == Atomicity::Locked {
-            // バリア (Arm64 の壁の命令のように、作用が無くても): 前の読み出しを忘れ、この命令の読み出しも覚えない。
-            known.clear();
-            continue;
-        }
-        for (offset, effect) in effects.iter().enumerate() {
-            let k = first.saturating_add(offset);
-            if let Some(read) = effect.read() {
-                if let Some((earlier, _)) = known.iter().find(|(_, known)| *known == read) {
-                    if let Some(slot) = same.get_mut(k) {
-                        *slot = Some(*earlier);
-                    }
-                } else if load_node(k).is_some() {
-                    known.push((k, read));
-                }
-            } else if effect.writes_memory() {
-                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる。
-                known.clear();
-            }
-        }
-    }
-    if same.iter().all(Option::is_none) {
-        return None;
-    }
-    // 残す作用の新しい番号。
-    let renumber = Renumber::keeping(&same)?;
+    let removal = removal(block, load_node)?;
+    let (same, renumber) = (removal.same, removal.renumber);
     let mut effects = Vec::with_capacity(renumber.kept);
     for (k, effect) in block.effects.iter().enumerate() {
         if same.get(k).copied().flatten().is_some() {
@@ -120,7 +89,7 @@ fn possibly_repeated_read<E: Action>(effects: &[E]) -> bool {
     for effect in effects {
         if let Some(read) = effect.read() {
             let mix = read.addr.0.wrapping_mul(0x9E37_79B9).wrapping_add(read.bytes.wrapping_mul(0x85EB_CA6B));
-            let bit = 1u64 << (mix >> 26);
+            let bit = 1u64 << ((mix >> 26) & 63);
             if seen & bit != 0 {
                 return true;
             }
@@ -133,12 +102,65 @@ fn possibly_repeated_read<E: Action>(effects: &[E]) -> bool {
 }
 
 
+/// 重複して除く読み出しと、残す作用の新しい番号。
+pub(crate) struct Removal {
+    /// 元の作用ごとに、同じ値を返す前の読み出しの番号 (この作用を除く)。
+    pub(crate) same: Vec<Option<usize>>,
+    /// 残す作用の新しい番号。
+    pub(crate) renumber: Renumber,
+}
+
+/// 検査済みのブロックの、重複して除く読み出しを見つける。`load_node` は作用が返す値の番号。
+///
+/// # 契約
+/// - 前: ブロックは整っている (well_formed) @caller
+/// - 後: 除く読み出しがあればその対応と残す作用の番号。無ければ None @test(deduplicated_loads_match_the_reference)
+pub(crate) fn removal<M: Isa>(block: &Block<M>, load_node: impl Fn(usize) -> Option<Value>) -> Option<Removal> {
+    if !possibly_repeated_read(&block.effects) {
+        return None;
+    }
+    // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
+    let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
+    let mut known: Vec<(usize, Read)> = Vec::new();
+    // 検査済みの作用範囲は順に並び、重ならない。
+    for step in &block.steps {
+        let first = usize::try_from(step.first).ok()?;
+        let effects = block.effects_of(step)?;
+        if step.atomicity == Atomicity::Locked {
+            // バリア (Arm64 の壁の命令のように、作用が無くても): 前の読み出しを忘れ、この命令の読み出しも覚えない。
+            known.clear();
+            continue;
+        }
+        for (offset, effect) in effects.iter().enumerate() {
+            let k = first.saturating_add(offset);
+            if let Some(read) = effect.read() {
+                if let Some((earlier, _)) = known.iter().find(|(_, known)| *known == read) {
+                    if let Some(slot) = same.get_mut(k) {
+                        *slot = Some(*earlier);
+                    }
+                } else if load_node(k).is_some() {
+                    known.push((k, read));
+                }
+            } else if effect.writes_memory() {
+                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる。
+                known.clear();
+            }
+        }
+    }
+    if same.iter().all(Option::is_none) {
+        return None;
+    }
+    // 残す作用の新しい番号。
+    let renumber = Renumber::keeping(&same)?;
+    Some(Removal { same, renumber })
+}
+
 /// 読み出しを除いた後の作用の新しい番号。新しい番号はここだけが作る。
-struct Renumber {
+pub(crate) struct Renumber {
     /// 元の作用ごとに、その直前までに残す作用の数と、この作用を残すか。
     slots: Vec<Rank>,
     /// 残す作用の数。
-    kept: usize,
+    pub(crate) kept: usize,
 }
 
 struct Rank {
@@ -152,7 +174,7 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 新しい番号が 32 ビットに収まらなければ `None`
     /// - 後: 元の作用ごとに、残すなら前から数えた新しい番号、除くなら `None` @test(deduplicated_loads_match_the_reference)
-    fn keeping(same: &[Option<usize>]) -> Option<Renumber> {
+    pub(crate) fn keeping(same: &[Option<usize>]) -> Option<Renumber> {
         let mut slots = Vec::with_capacity(same.len());
         let mut kept = 0usize;
         for removed in same {
@@ -170,7 +192,7 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 除いた作用か列の外なら `None`
     /// - 後: 元の作用 `old` の新しい番号 @test(deduplicated_loads_match_the_reference)
-    fn renumbered(&self, old: EffectId) -> Option<EffectId> {
+    pub(crate) fn renumbered(&self, old: EffectId) -> Option<EffectId> {
         let rank = self.slots.get(old.index())?;
         rank.kept.then_some(rank.before)
     }
@@ -180,7 +202,7 @@ impl Renumber {
     /// # 契約
     /// - 拒む: 列の長さを越える位置なら `None`
     /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference) @test(every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan)
-    fn kept_before(&self, end: u32) -> Option<u32> {
+    pub(crate) fn kept_before(&self, end: u32) -> Option<u32> {
         let at = EffectId(end).index();
         if at == self.slots.len() {
             u32::try_from(self.kept).ok()

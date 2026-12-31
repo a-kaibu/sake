@@ -12,7 +12,7 @@ use sake_ssa::isa::{Word, X86};
 use sake_ssa::ir::{Kind, LazyKind, LazyOp, Lifted, Node, Value, Wide};
 use sake_ssa::lazy::materialize;
 use sake_ssa::lift::{lift, lift_bytes, lift_recycling};
-use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
+use sake_ssa::simplify::{SimplifyDedupe, simplify, simplify_owned, simplify_owned_recycling};
 use sake_ssa::smt::{equivalence, outcome};
 use sake_ssa::x64;
 use sake_harness::Rng;
@@ -34,6 +34,10 @@ proptest! {
         let mut reuse = vec![Node::Const(0xDEAD_BEEF); junk];
         let raw = lift_recycling(&mut case.ram.clone(), CODE, None, BlockLimit::MAX, core::mem::take(&mut reuse));
         prop_assert_eq!(&raw, &block);
+        let (planned, _) = SimplifyDedupe::new(block.clone(), None).dedupe();
+        let fused = planned.finish();
+        prop_assert!(fused.well_formed() && fused.effects.len() <= block.effects.len());
+        prop_assert!(compare(&fused, &case).is_ok());
         let simple = simplify(&block);
         prop_assert_eq!(&simplify_owned_recycling(raw, Some(&mut reuse)), &simple);
         prop_assert_eq!(&simplify_owned(block), &simple);
@@ -211,6 +215,7 @@ proptest! {
         super::lazy::demand_covers(seed, &mut rng);
         super::lazy::broken_flags(seed);
         super::mmx::registers_match(seed, rng.next());
+        super::lazy::materialized_demand_covers(seed, &mut rng);
     }
 
     /// 64 ビットの CPU のブロックとその変換も、参照実行器と同じに動く。
@@ -254,11 +259,15 @@ proptest! {
     #[test]
     fn a_lazy_operation_becomes_its_formula(op in prop::sample::select(&LazyOp::ALL[..]), code in 0..40u32, a in any::<u32>(), b in any::<u32>(), prior in any::<u32>().prop_map(|bits| bits & !Flags::TF)) {
         prop_assert_eq!(LazyOp::from_code(op.code()), Some(op));
-        prop_assert_eq!(LazyOp::from_code(code).map(LazyOp::code), (1..=18).contains(&code).then_some(code));
+        prop_assert_eq!(LazyOp::from_code(code).map(LazyOp::code), (1..=48).contains(&code).then_some(code));
         prop_assert_eq!(op.defines() & Flags::CF == 0, op.keeps_carry);
         let mut cpu = sake_cpu::Cpu::new(0);
+        // シフトの回数は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。1 から 31 に写し、引数は幅に収める。
+        let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
+        let b = if op.kind == LazyKind::Logic { 0 } else if shift { b % 31 + 1 } else { b };
+        let a = if shift { a & op.width.mask() } else { a };
         cpu.set_reg(sake_ssa::lazy::A, a);
-        cpu.set_reg(sake_ssa::lazy::B, if op.kind == LazyKind::Logic { 0 } else { b });
+        cpu.set_reg(sake_ssa::lazy::B, b);
         cpu.flags = Flags::from_bits(prior);
         let block = materialize(op);
         let ran = eval(&block, &cpu, &mut sake_harness::Code { base: 0, bytes: &[] }).unwrap();
