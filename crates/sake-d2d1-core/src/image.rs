@@ -3,6 +3,7 @@
 //! 測った画素を全て再現できるのは、変換が平行移動だけで、ビットマップの画素が描画先の画素にちょうど重なる置き方である。
 //! 他の置き方は画素の縁の混ぜ方が分かっていないので断る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::Composite;
 use sake_vector::matrix::Matrix;
 use sake_vector::real::Real;
@@ -54,7 +55,7 @@ pub const fn exact_when_aligned(interpolation: u32) -> bool {
 /// - 後: 置く所の左上が画素の境で、置く所の大きさが元の所の大きさと同じで、元の所がビットマップの中にあれば `true` @test(sake_d2d1_core::image::tests::only_equal_sizes_are_one_to_one)
 #[must_use]
 pub fn one_to_one(placement: Placement, place: Option<[Real; 4]>) -> bool {
-    let offset = place.map_or(placement.offset, |[left, top, ..]| [left, top]);
+    let offset = place.map(|[left, top, ..]| [left, top]).absent(Absent::Omitted, placement.offset);
     let Some(Aligned { part: [near, above, far, below], .. }) = aligned(Placement { offset, ..placement }) else { return false };
     let [width, height] = placement.pixels.map(u32::cast_signed);
     let inside = near >= 0 && above >= 0 && far <= width && below <= height;

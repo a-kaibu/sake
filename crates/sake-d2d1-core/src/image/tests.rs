@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_vector::blit::Composite;
 use sake_vector::real::Real;
 
-use super::{Aligned, Asked, Numbers, Placement, aligned, asked, one_to_one};
+use super::{Aligned, Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one};
 
 proptest! {
     #[test]
@@ -35,5 +35,12 @@ proptest! {
         let place = Some([x, 0, x.saturating_add(width), 4].map(Real::from_int));
         prop_assert_eq!(one_to_one(placement, place), width == 4);
         prop_assert!(one_to_one(placement, None));
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_three_modes_match_nearest(interpolation in any::<u32>()) {
+        prop_assert_eq!(exact_when_aligned(interpolation), [2, 4, 5].contains(&interpolation));
     }
 }
