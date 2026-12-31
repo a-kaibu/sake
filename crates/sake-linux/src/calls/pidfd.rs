@@ -28,7 +28,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 旗があれば EINVAL、pidfd でなければ EBADF、`information` を渡すのは扱わない使い方
     /// - 後: kill(2) と同じく指すプロセスへ送る @test(processes_behave_like_linux)
-    pub(super) fn signal_descriptor(&mut self, fd: u32, signal: u32, information: u64, flags: u32) -> Result<Outcome, Failure> {
+    pub(super) fn signal_descriptor(&self, fd: u32, signal: u32, information: u64, flags: u32) -> Result<Outcome, Failure> {
         if flags != 0 {
             return Err(Errno::Invalid.into());
         }

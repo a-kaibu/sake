@@ -110,8 +110,7 @@ impl<M: Machine> Processes<M> {
         let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
-            // (指す pidfd が読めるようになる)
-            disk.files.process_ended(pid);
+            disk.files.process_ended(pid); // (指す pidfd が読めるようになる)
             self.notify.settle(&mut disk.files);
         }
         self.release_tracees(pid)?;
