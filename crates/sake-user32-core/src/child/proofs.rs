@@ -2,7 +2,7 @@
 
 use sake_geom::Point;
 
-use super::{Asked, Notice, notification, placed};
+use super::{Asked, Notice, born, defaulted, notification, placed};
 
 /// 長方形は親のクライアントの左上に位置を足し、渡した大きさを持つ。任意の左上・位置・大きさ。
 #[kani::proof]
