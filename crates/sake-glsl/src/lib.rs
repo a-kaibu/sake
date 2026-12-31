@@ -14,6 +14,7 @@ mod build;
 mod arrays;
 mod builtins;
 mod construct;
+mod declared;
 mod emit;
 mod expression;
 mod fixed;
