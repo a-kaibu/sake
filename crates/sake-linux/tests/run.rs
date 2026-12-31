@@ -184,6 +184,15 @@ fn unknown_calls_stop_with_their_number() {
     assert_eq!(outcome.steps, 2);
 }
 
+#[test]
+fn a_machine_without_numa_has_no_memory_policy() {
+    // mov eax, 275; int 0x80 (get_mempolicy); neg eax; mov ebx, eax; mov eax, 1; int 0x80 (exit)
+    let code = [0xB8, 0x13, 1, 0, 0, 0xCD, 0x80, 0xF7, 0xD8, 0x89, 0xC3, 0xB8, 1, 0, 0, 0, 0xCD, 0x80];
+    let exe = image(&code);
+    let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
+    assert_eq!(outcome.end, End::Exited(38));
+}
+
 /// 命令 `code` だけの実行ファイル (ヘッダの後ろが、ちょうど一ページの終わりまで命令の並びに見える)。
 fn image(code: &[u8]) -> Vec<u8> {
     const PAGE: u32 = sake_mem::guest::PAGE;

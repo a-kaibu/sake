@@ -141,16 +141,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn read_file(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         self.reach(pieces)?;
         if let Ok(Some(_)) = self.disk.files.terminal_of(fd) {
-            return self.terminal_read(fd, pieces);
+            let read = self.terminal_read(fd, pieces)?;
+            if read > 0 {
+                self.disk.files.read_through(fd).map_err(failure)?;
+            }
+            return Ok(read);
         }
         if let Ok(Some(device)) = self.disk.files.device(fd) {
             if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
                 return Err(Errno::BadDescriptor.into());
             }
-            return self.read_device(device, pieces);
+            let read = self.read_device(device, pieces)?;
+            if read > 0 {
+                self.disk.files.read_through(fd).map_err(failure)?;
+            }
+            return Ok(read);
         }
         if self.disk.files.counts(fd) {
             return self.read_counter(fd, pieces);
+        }
+        if self.disk.files.notifier_of(fd).is_ok() {
+            return self.read_notifier(fd, pieces);
         }
         self.within(fd, None, asked(pieces), Access::reads)?;
         self.tick();
