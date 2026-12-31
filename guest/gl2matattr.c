@@ -15,9 +15,10 @@
       (DWORD index, int size, DWORD type, BYTE normalized, int stride, const void *data))    \
     f(enable_array, "glEnableVertexAttribArray", void, (DWORD index))                        \
     f(disable_array, "glDisableVertexAttribArray", void, (DWORD index))                      \
-    f(draw_arrays, "glDrawArrays", void, (DWORD mode, int first, int count))                 \
     f(active_attrib, "glGetActiveAttrib", void,                                              \
       (DWORD program, DWORD index, int room, int *length, int *size, DWORD *type, char *name))
+
+IMPORT void WINAPI glDrawArrays(DWORD mode, int first, int count);
 
 ATTRIBUTES(DECLARE)
 #define FIND_ONE(pointer, name, result, arguments)                 \
@@ -81,7 +82,7 @@ static void listed(DWORD program) {
 static void pixel(void) {
     static DWORD seen;
     glReadPixels(32, 32, 1, 1, 0x1908, 0x1401, &seen);
-    value("seen", seen);
+    value("seen", seen & 0x00FFFFFFu);
 }
 
 static void square(void) {
@@ -174,7 +175,7 @@ static void arrayed(void) {
         enable_array((DWORD)(mid + i));
     }
     glClear(GL_COLOR_BUFFER_BIT);
-    draw_arrays(7, 0, 4);
+    glDrawArrays(7, 0, 4);
     pixel();
     for (i = 0; i < 3; i++) {
         disable_array((DWORD)(mid + i));

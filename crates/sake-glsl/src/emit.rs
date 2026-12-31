@@ -6,7 +6,7 @@ use crate::Refused;
 use crate::declared::{constants, globals, uniforms};
 use crate::active::{Active, active};
 use crate::expression::spelled;
-use crate::fixed;
+use crate::entry::{Entry, entry};
 use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
@@ -207,28 +207,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     }
     between.push_str("};\n");
 
-    let mut attributes = vec![b"gl_Vertex".to_vec()];
-    let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
-    let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
-    let normal = vertex.normal.then(|| (b"gl_Normal".to_vec(), "gl_Normal".to_owned(), Kind::Vec3));
-    let mut own = Vec::new();
-    for variable in globals(vertex, Storage::Attribute) {
-        if vertex.reads.contains(&variable.name) {
-            own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
-        }
-    }
-    let mut multi = Vec::new();
-    for (unit, used) in fixed::UNITS.iter().zip(vertex.multi) {
-        if used {
-            multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
-        }
-    }
-    for (name, text, kind) in colored.into_iter().chain(normal).chain(multi).chain(own) {
-        inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
-        attributes.push(name);
-    }
-    inputs.push_str("};\n");
-
+    let Entry { declared: inputs, attributes, taken } = entry(vertex);
     // 頂点の色は、補間の前に 0 から 1 に止める。
     let clamped = match (fronted, vertex.backed, vertex.fronted) {
         (_, true, true) => "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n    o.gl_BackColor = saturate(o.gl_BackColor);\n",
@@ -238,7 +217,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     };
     let prelude = prelude::definitions();
     let first = format!(
-        "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
+        "{prelude}{constants}{inputs}{between}static Between o;\n{}Between main(Input input) {{\n{taken}    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
         code(vertex)?
     );
     let (declared, cleared, returned) = if fragment.outputs == [false, true] {
