@@ -61,6 +61,8 @@ struct Place {
     adjust: Option<Adjust>,
     /// 長方形でない描く先の、左上と右上と左下。指定すると `at` と `size` は使わない。
     slant: Option<Slant>,
+    /// 元の範囲を長さの単位で指定したか。
+    lengths: bool,
 }
 
 /// 描く先 `graphics` に絵 `image` を置く。
@@ -70,7 +72,7 @@ struct Place {
 ///   光の強さで混ぜるなら `DrawnGamma`、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
-fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant }: Place) -> Result<Painted, Halt> {
+fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant, lengths }: Place) -> Result<Painted, Halt> {
     let held = match crate::objects::held(state.image.graphics, graphics)? {
         Ok(held) => held.clone(),
         Err(status) => return Ok(Painted::Done(status)),
@@ -79,6 +81,10 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resolution, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
         Err(status) => return Ok(Painted::Done(status)),
     };
+    // 長さの単位の画素の数は絵の解像度で変わる。
+    if lengths && resolution != Resolution::Screen {
+        return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
+    }
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
