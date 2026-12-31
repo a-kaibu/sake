@@ -6,6 +6,7 @@ use sake::win::Core;
 use sake::win::handles::{Handle, Object};
 use sake::win::args::Hwnd;
 use sake::win::step::Guest;
+use sake::win::word::Word;
 use sake_dinput_core::device::Front;
 use sake_dinput_core::handlers::{Desk, Desks, Listener as Heard, Listening, View};
 use sake_dinput_core::object::{Edition, Gear};
@@ -192,8 +193,10 @@ impl Desk for UserDesk<'_> {
 /// DirectInput の方法の借りる状態。
 pub(crate) fn view<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>) -> View<'a, UserDesk<'a>> {
     let process = ctx.process();
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (dinput, under, core, env) = ctx.layers();
     View {
+        word,
         guest: Guest::new(env, process),
         objects: &mut dinput.objects,
         formats: &mut dinput.formats,

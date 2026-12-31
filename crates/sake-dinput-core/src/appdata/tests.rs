@@ -29,7 +29,7 @@ proptest! {
         let device = objects.identity(0x100).unwrap();
         let mut table = AppData::default();
         for offset in &offsets {
-            table.set(Slot { device, offset: *offset }, value);
+            table.set(Slot { device, offset: *offset }, value.into());
         }
         table.forget(device);
         for offset in offsets {

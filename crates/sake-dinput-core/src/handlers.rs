@@ -10,6 +10,7 @@ use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::appdata::AppData;
 use crate::cases::Dinput8Case;
@@ -51,6 +52,8 @@ pub struct View<'a, D> {
     pub app: &'a mut AppData,
     /// dinput8.dll のどれかの装置を取得したことがあるか。
     pub acquired: &'a mut bool,
+    /// 呼んだプログラムの番地の幅。
+    pub word: Word,
     /// user32 の入力の状態。
     pub desk: D,
 }

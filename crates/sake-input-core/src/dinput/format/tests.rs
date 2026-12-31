@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::dinput::guids::AXES;
-use crate::dinput::keyboard::{Header, header, is_key};
+use crate::dinput::keyboard::{Header, Sizes, header, is_key};
 use crate::dinput::layout::Moves;
 use crate::dinput::mouse::{is_mouse, is_part, state};
 
@@ -42,10 +42,10 @@ proptest! {
     /// 頭は表の番地の他のどの語を変えても受けない。
     #[test]
     fn a_header_with_a_changed_word_is_refused(at in 0..5usize, change in changes()) {
-        prop_assert_eq!(header(KEYBOARD), Header::Keyboard(0x1000));
-        prop_assert!(is_mouse(MOUSE));
-        prop_assert!(!matches!(header(changed(KEYBOARD, at, change)), Header::Keyboard(_)));
-        prop_assert!(!is_mouse(changed(MOUSE, at, change)));
+        prop_assert_eq!(header(KEYBOARD, Sizes::NARROW), Header::Keyboard(0x1000));
+        prop_assert!(is_mouse(MOUSE, Sizes::NARROW));
+        prop_assert!(!matches!(header(changed(KEYBOARD, at, change), Sizes::NARROW), Header::Keyboard(_)));
+        prop_assert!(!is_mouse(changed(MOUSE, at, change), Sizes::NARROW));
     }
 
     /// キーとマウスのオブジェクトは、番号の通りのものだけを受ける。

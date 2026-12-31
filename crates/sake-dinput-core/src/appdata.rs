@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 /// 据えていないオブジェクトの値。
-const UNSET: u32 = u32::MAX;
+const UNSET: u64 = u64::MAX;
 
 /// オブジェクトを指す: 装置と、据えた形式の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -20,12 +20,12 @@ pub struct Slot {
 
 /// 据えた応用の値の表。
 #[derive(Debug, Default, Save)]
-pub struct AppData(BTreeMap<Slot, u32>);
+pub struct AppData(BTreeMap<Slot, u64>);
 
 impl AppData {
-    /// `slot` の値 (据えていなければ -1)。
+    /// `slot` の値 (据えていなければ -1)。32 ビットのプログラムは下の 4 バイトを読む。
     #[must_use]
-    pub fn get(&self, slot: Slot) -> u32 {
+    pub fn get(&self, slot: Slot) -> u64 {
         match self.0.get(&slot) {
             Some(value) => *value,
             None => UNSET,
@@ -33,7 +33,7 @@ impl AppData {
     }
 
     /// `slot` に `value` を据える。
-    pub fn set(&mut self, slot: Slot, value: u32) {
+    pub fn set(&mut self, slot: Slot, value: u64) {
         self.0.insert(slot, value);
     }
 

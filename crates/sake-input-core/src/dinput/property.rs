@@ -61,6 +61,8 @@ pub struct Header {
     pub object: u32,
     /// dwHow。
     pub how: u32,
+    /// 呼んだプログラムの番地の幅 (DIPROPPOINTER の uData の大きさ)。
+    pub pointer: u32,
 }
 
 /// GetProperty の答え。
@@ -156,9 +158,11 @@ fn target(gear: Kind, shape: Option<Shape>, header: Header) -> Result<Target, Op
 }
 
 /// プロパティ `id` の構造体の大きさ (合わないと DIERR_INVALIDPARAM)。`None` はどの大きさでも合わない。
-const fn size_of(id: u32) -> Option<u32> {
+const fn size_of(id: u32, pointer: u32) -> Option<u32> {
     match id {
         11 | 21 => None,
+        // DIPROPPOINTER は番地の幅で大きさが違う。
+        APPDATA if pointer == 8 => Some(24),
         4 | 18 | 19 => Some(24),
         12 => Some(552),
         13 | 14 | 16 | KEYNAME | USERNAME | 26 => Some(536),
@@ -173,7 +177,7 @@ fn checked(gear: Kind, shape: Option<Shape>, id: u32, header: Header) -> Result<
     }
     let target = target(gear, shape, header)?;
     // DIPROP_AUTOCENTER の隣の 17 番は大きさを見ない。
-    if id != 17 && size_of(id) != Some(header.size) {
+    if id != 17 && size_of(id, header.pointer) != Some(header.size) {
         return Err(Some(DIERR_INVALIDPARAM));
     }
     if target == Target::Usage && !matches!(id, BUFFERSIZE | AXISMODE) {

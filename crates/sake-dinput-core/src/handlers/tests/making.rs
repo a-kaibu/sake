@@ -1,5 +1,6 @@
 //! 作る、参照を数える、面を照会する。
 
+use sake_winapi::portable::WordOut;
 use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Hinstance, Revision};
 use sake_winapi::guest::Va;
@@ -39,7 +40,7 @@ proptest! {
         let mut world = World::new(Gear::Keyboard);
         put_iid(&mut world, OUT, UNKNOWN);
         let out = OUT.wrapping_add(0x100);
-        let args = (Hinstance(0x40_0000), Revision(version), Va::new(OUT), Va::new(out), ComObject(0));
+        let args = (Hinstance(0x40_0000), Revision(version), Va::new(OUT), WordOut::narrow(Va::new(out)), ComObject(0));
         let started = Create::<FakeDesks, DirectInput8Create>::start(world.view(), args);
         match started {
             Ok(Step::Ask(Com::New(Kind::Input(_), Face::Unknown), made)) => {

@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::args::{ComObject, Hinstance, Revision};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
-use sake_winapi::portable::PortableArgs;
+use sake_winapi::portable::{PortableArgs, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::com::Com;
@@ -73,7 +73,7 @@ impl<F: Desks, M: Method> Operation for Create<F, M> {
 
     fn resume(mut view: Self::State<'_>, Made { kind, face, out }: Made, address: u32) -> Result<Step<Com, Made>, Halt> {
         view.objects.insert(face, address, kind);
-        view.guest.write(out, &address.to_le_bytes())?;
+        view.guest.write(out, &view.word.address(address))?;
         let error = match kind {
             Kind::Input(_) | Kind::Device(Edition::Eight, _, _) => WinError::INSUFFICIENT_BUFFER,
             Kind::Device(Edition::Classic, _, _) => WinError::SUCCESS,
@@ -84,7 +84,7 @@ impl<F: Desks, M: Method> Operation for Create<F, M> {
 
 /// 出力先に NULL を書いて `answer` を返す。
 fn refused<D: Desk>(view: &mut View<'_, D>, out: Va, answer: Answer) -> Result<Plan, Halt> {
-    view.guest.write(out, &[0; 4])?;
+    view.guest.write(out, &view.word.address(0))?;
     Ok(Plan::Done(answer))
 }
 
@@ -119,9 +119,10 @@ fn new_input<D: Desk>(view: &mut View<'_, D>, (instance, version, out): (Hinstan
 pub struct DirectInput8Create;
 
 impl Method for DirectInput8Create {
-    type Args = (Hinstance, Revision, Va, Va, ComObject);
+    type Args = (Hinstance, Revision, Va, WordOut, ComObject);
 
     fn start<D: Desk>(view: &mut View<'_, D>, (instance, version, iid, out, outer): Self::Args) -> Result<Plan, Halt> {
+        let out = out.at();
         if out.get() == 0 {
             return Ok(Plan::Done(Answer::new(E_POINTER)));
         }

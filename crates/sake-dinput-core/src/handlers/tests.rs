@@ -119,7 +119,7 @@ impl World {
     }
 
     fn view(&mut self) -> View<'_, &mut FakeDesk> {
-        View { guest: Guest::sole(&mut self.memory), objects: &mut self.objects, formats: &mut self.formats, app: &mut self.app, acquired: &mut self.acquired, desk: &mut self.desk }
+        View { guest: Guest::sole(&mut self.memory), objects: &mut self.objects, formats: &mut self.formats, app: &mut self.app, acquired: &mut self.acquired, word: sake_winapi::word::Word::Narrow, desk: &mut self.desk }
     }
 
     fn put(&mut self, at: u32, word: u32) {

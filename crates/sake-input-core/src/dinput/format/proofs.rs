@@ -1,6 +1,6 @@
 //! データの形式と状態の並べ方の証明。
 
-use crate::dinput::keyboard::{Header, header, is_key};
+use crate::dinput::keyboard::{Header, Sizes, header, is_key};
 use crate::dinput::layout::Moves;
 use crate::dinput::mouse::{is_mouse, is_part, state};
 
@@ -17,7 +17,7 @@ fn dinput_keyboard_format() {
     } else {
         Header::Unmeasured
     };
-    assert_eq!(header(words), expected);
+    assert_eq!(header(words, Sizes::NARROW), expected);
     let index: u8 = kani::any();
     let object: [u32; 3] = kani::any();
     let [low, middle, high, top] = object[1].to_le_bytes();
@@ -31,7 +31,7 @@ fn dinput_keyboard_format() {
 fn dinput_mouse_format() {
     let words: [u32; 6] = kani::any();
     let [size, object_size, flags, data_size, count, _] = words;
-    assert_eq!(is_mouse(words), (size, object_size, flags, data_size, count) == (24, 16, 2, 16, 7));
+    assert_eq!(is_mouse(words, Sizes::NARROW), (size, object_size, flags, data_size, count) == (24, 16, 2, 16, 7));
     let index: u32 = kani::any();
     let guid: Option<[u8; 16]> = kani::any();
     let object: [u32; 3] = kani::any();

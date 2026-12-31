@@ -29,7 +29,7 @@ pub struct Added {
 /// 参照を増やして、面のポインタ `address` を `out` に書く。
 fn answered<D: Desk>(mut view: View<'_, D>, this: u32, address: u32, out: Va) -> Result<Answer, Halt> {
     view.objects.add_ref(this, Halt::Refused(Dinput8Case::NotObject.into()))?;
-    view.guest.write(out, &address.to_le_bytes())?;
+    view.guest.write(out, &view.word.address(address))?;
     Ok(Answer::new(DI_OK))
 }
 
@@ -53,7 +53,7 @@ impl<F: Desks> Operation for QueryInterface<F> {
         }
         let wanted = view.guest.read::<16>(iid)?;
         let Some(face) = wanted_face(kind, wanted) else {
-            view.guest.write(out, &[0; 4])?;
+            view.guest.write(out, &view.word.address(0))?;
             return Ok(Step::Done(Answer::new(E_NOINTERFACE)));
         };
         match view.objects.face(this.0, face) {
