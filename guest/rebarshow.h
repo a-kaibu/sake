@@ -236,6 +236,8 @@ static void arranged(const char *name, int count, const int *buttons) {
     for (index = 0; index < count; index++) {
         ShowWindow(bar_windows[index], 5);
     }
+    /* 帯を組む間の描画を済ませる: 親の描き直しの要り方と消去を送る時は user32 が決めるので、ここでは帯の描き直しを書く。 */
+    UpdateWindow(parent);
     listening = 1;
     put(name);
     put(" shown:\r\n");
@@ -352,5 +354,5 @@ static void arranged_all(void) {
     arranged("empty", 0, one);
     arranged("one", 1, one);
     arranged("two", 2, two);
-    (void)asked_around;
+    asked_around();
 }
