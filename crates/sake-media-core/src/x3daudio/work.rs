@@ -4,7 +4,6 @@ use core::cmp::Ordering;
 
 use sake_float::x87::HugeAngle;
 use sake_float::{Floats, Raised, Single};
-use sake_winapi::word::Word;
 
 use super::build::Build;
 use super::calculate::Arguments;
@@ -32,10 +31,6 @@ pub trait Memory {
 pub enum Stop<F> {
     /// メモリに触れられない。
     Memory(F),
-    /// x64 のプログラムの番地の欄が、ゲストの持たない 4 GiB より上を指している。
-    Far,
-    /// x64 の DLL が、ゲストの持たない遠い番地に書こうとする。中身は行列の番地の下の 32 ビット。
-    Outside(u32),
     /// 範囲の外の角。
     Angle(HugeAngle),
 }
@@ -56,7 +51,7 @@ pub(super) type Step<M, T> = Result<T, Stop<<M as Memory>::Fault>>;
 /// - 後: 頼まれた欄だけを書いた @test(only_the_asked_fields_are_written) @test(a_fault_stops_the_calculation)
 /// - 失敗: 変えうる memory — 前の欄を書いた後で止まる
 pub fn calculate<M: Memory>(memory: &mut M, build: Build, floats: Floats, asked: Arguments) -> (Result<(), Stop<M::Fault>>, Raised) {
-    let mut work = Work { memory, build, floats, width: asked.width, seen: Raised::default() };
+    let mut work = Work { memory, build, floats, seen: Raised::default() };
     let done = work.calculate(asked);
     (done, work.seen)
 }
@@ -67,8 +62,6 @@ pub(super) struct Work<'m, M: Memory> {
     memory: &'m mut M,
     /// DLL の作り。
     pub(super) build: Build,
-    /// プログラムの番地の幅。
-    pub(super) width: Word,
     /// 計算の環境。
     pub(super) floats: Floats,
     /// 書いた値と比較が起こした旗。
@@ -89,25 +82,6 @@ impl<M: Memory> Work<'_, M> {
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
     pub(super) fn read<const N: usize>(&mut self, at: u32) -> Step<M, [u32; N]> {
         self.memory.read(at).map_err(Stop::Memory)
-    }
-
-    /// 番地 `at` の番地の欄。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ access violation。x64 の欄が 4 GiB より上を指せば `Stop::Far`
-    /// - 後: 番地の下の 32 ビット @test(sake::guests x64x3dscene::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    pub(super) fn pointer(&mut self, at: u32) -> Step<M, u32> {
-        match self.width {
-            Word::Narrow => {
-                let [word] = self.read(at)?;
-                Ok(word)
-            }
-            Word::Wide => match self.read(at)? {
-                [low, 0] => Ok(low),
-                [_, _] => Err(Stop::Far),
-            },
-        }
     }
 
     /// 番地 `at` の単精度の値。

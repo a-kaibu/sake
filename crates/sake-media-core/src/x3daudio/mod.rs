@@ -5,7 +5,6 @@ pub mod calls;
 pub mod layout;
 pub mod math;
 pub mod scene;
-pub mod shape;
 mod calculate;
 mod cones;
 mod curves;

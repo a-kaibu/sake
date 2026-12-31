@@ -59,7 +59,7 @@ runs:
         if ($faces -ne 3) { throw "AddFontResourceW($target) が $faces の面を足した (3 のはず)" }
         Write-Output "$target を入れた (面 $faces)"
     # Windows に付かない DirectX の再頒布の DLL。Microsoft の書庫から取り出し、測った DLL と同じ SHA-256 のものだけを、32 ビットは SysWOW64、64 ビットは System32 に置く。
-    - name: DirectX の再頒布の DLL (guest/asmps10・loaddx35・exports*・xinput・x3dplace・x3dscene のため)
+    - name: DirectX の再頒布の DLL (guest/asmps10・loaddx35・exports*・xinput・x3dplace のため)
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
@@ -71,10 +71,9 @@ runs:
           @('xaudio2_7.dll', 'D1690B602CB317F7F1E1E13E3FC5819AD8B5B38A92D812078AFB1B408CCC4B69', 'Jun2010_XAudio_x86.cab', 'C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE'),
           @('xapofx1_5.dll', 'BECFDCD6B16523573CB52DF87AA7D993F1B345BA903D0618C3B36535C3800197', 'Jun2010_XAudio_x86.cab', 'C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE')
         )
-        # x64 のゲスト (guest/x64xinput・x64xinputoff・x64exportsrt・x64x3dplace・x64x3dscene) が読む 64 ビットの DLL は System32 に置く。
+        # x64 のゲスト (guest/x64xinput・x64xinputoff・x64exportsrt) が読む 64 ビットの DLL は System32 に置く。
         $dlls = @($dlls | ForEach-Object { ,($_ + 'SysWOW64') })
         $dlls += ,@('xinput1_3.dll', '756CAD002E1553CFA1A91EBE8C1B9380FFABE0B4B1916C4A4DB802396DDFBEF8', 'APR2007_xinput_x64.cab', '86EE073C199B5080FE4F5BE6AC24BB1117FEA42E4BBCD828B4F0EC26C669B22C', 'System32')
-        $dlls += ,@('x3daudio1_7.dll', '9460709339701AD471A5CABE6365355F4D586DC4FCB86507C1331839DC555446', 'Feb2010_X3DAudio_x64.cab', 'A46A4B55659921966428301C02409C32A642FF7699419F71CE8775944117EC41', 'System32')
         foreach ($dll in $dlls) {
           $name, $want, $cab, $cabSum, $folderName = $dll
           $target = Join-Path $env:WINDIR "$folderName\$name"

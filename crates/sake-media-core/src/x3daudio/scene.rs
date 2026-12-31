@@ -81,8 +81,8 @@ pub struct Emitter {
 /// X3DAUDIO_DSP_SETTINGS のうち、計算の前から決まっている欄。
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
-    /// 答えの欄を 32 ビットの構造体の欄の位置で指すための番地 (x64 は構造体の番地から二つの番地の欄の広がった分だけ後ろ)。
-    pub answers: u32,
+    /// 構造体の番地。
+    pub at: u32,
     /// 行列の番地。
     pub matrix: u32,
     /// 元のチャンネルの数 (行列の列の数)。

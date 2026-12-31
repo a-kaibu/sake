@@ -7,8 +7,6 @@ use sake_float::{Raised, Single};
 use super::build::{Build, dot};
 use super::layout::{EPSILON, low_channel};
 use super::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
-use super::shape::{Shape, shape};
-use sake_winapi::word::Word;
 use super::work::{Memory, Step, Work};
 
 /// X3DAUDIO_CALCULATE_MATRIX: 行列。
@@ -65,8 +63,6 @@ pub struct Arguments {
     pub flags: u32,
     /// 設定の構造体の番地。
     pub settings: u32,
-    /// プログラムの番地の幅。
-    pub width: Word,
 }
 
 impl<M: Memory> Work<'_, M> {
@@ -78,16 +74,12 @@ impl<M: Memory> Work<'_, M> {
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, Arguments) -> Step<M, ()>)]
     pub(super) fn calculate(&mut self, asked: Arguments) -> Step<M, ()> {
-        let Arguments { handle, listener, emitter, flags, settings: at, width } = asked;
-        let shape = shape(width);
+        let Arguments { handle, listener, emitter, flags, settings: at } = asked;
         let handle = self.handle(handle)?;
         let listener = self.listener(listener)?;
         let emitter = self.emitter(emitter)?;
-        let [matrix, delays] = [self.pointer(at)?, self.pointer(at.wrapping_add(shape.pointer))?];
-        let [from, to]: [u32; 2] = self.read(at.wrapping_add(shape.settings_counts()))?;
-        // 答えの欄は二つの番地の欄の後ろに並ぶので、広がった分だけ後ろにある。
-        let at = at.wrapping_add(shape.answers_shift());
-        let settings = Settings { answers: at, matrix, from, to };
+        let [matrix, delays, from, to]: [u32; 4] = self.read(at)?;
+        let settings = Settings { at, matrix, from, to };
         let toward = minus(listener.position, emitter.position);
         let length = self.build.length(toward);
         self.write(at.wrapping_add(0x24), length)?;
@@ -217,7 +209,7 @@ impl<M: Memory> Work<'_, M> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<M, Listener>)]
     fn listener(&mut self, at: u32) -> Step<M, Listener> {
         let [front, top, position, velocity] = self.vectors(at)?;
-        let cone = self.pointer(at.wrapping_add(Shape::listener_cone()))?;
+        let [cone] = self.read(at.wrapping_add(0x30))?;
         Ok(Listener { front, top, position, velocity, cone })
     }
 
@@ -229,16 +221,9 @@ impl<M: Memory> Work<'_, M> {
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<M, Emitter>)]
     fn emitter(&mut self, at: u32) -> Step<M, Emitter> {
-        let shape = shape(self.width);
-        let cone = self.pointer(at)?;
-        let [front, top, position, velocity] = self.vectors(at.wrapping_add(shape.emitter_vectors()))?;
-        let [reach, angle, channels, radius]: [u32; 4] = self.read(at.wrapping_add(shape.emitter_values()))?;
-        let mut pointers = [0; 6];
-        for (index, pointer) in (0..).zip(&mut pointers) {
-            *pointer = self.pointer(at.wrapping_add(shape.emitter_pointer(index)))?;
-        }
-        let [azimuths, volume, low, direct, reverb_direct, reverb] = pointers;
-        let [scaler, doppler]: [u32; 2] = self.read(at.wrapping_add(shape.emitter_scalers()))?;
+        let [cone]: [u32; 1] = self.read(at)?;
+        let [front, top, position, velocity] = self.vectors(at.wrapping_add(4))?;
+        let [reach, angle, channels, radius, azimuths, volume, low, direct, reverb_direct, reverb, scaler, doppler]: [u32; 12] = self.read(at.wrapping_add(0x34))?;
         let single = |bits: u32| self.floats.single(bits);
         Ok(Emitter {
             cone,

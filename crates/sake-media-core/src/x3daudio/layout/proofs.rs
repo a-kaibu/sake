@@ -66,7 +66,7 @@ fn x3d_spread_rows() {
 #[kani::unwind(1)]
 fn x3d_cell() {
     let (matrix, from, to): (u32, u8, u8) = (kani::any(), kani::any(), kani::any());
-    let settings = Settings { answers: kani::any(), matrix, from: u32::from(from), to: u32::from(to) };
+    let settings = Settings { at: kani::any(), matrix, from: u32::from(from), to: u32::from(to) };
     let (row, column): (u8, u8) = (kani::any(), kani::any());
     let (other_row, other_column): (u8, u8) = (kani::any(), kani::any());
     kani::assume(from <= 64 && to <= 64 && row < to && other_row < to && column < from && other_column < from);

@@ -10668,13 +10668,6 @@ about = "X3DAudio (x3daudio1_7・xaudio2_9) のハンドルと、話者の配置
 golden = true
 
 [[guest]]
-name = "x64x3dplace"
-about = "X3DAudio の x64 の構造体の形と話者への振り分けを確かめるゲスト (`guest/x64x3dplace.c`)。"
-golden = true
-exit = 42
-machine = "x64"
-
-[[guest]]
 name = "exportsxaudio"
 about = "XAudio2 と X3DAudio と XAPOFX の DLL が export する名前を全て書くゲスト (`guest/exportsxaudio.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -10833,13 +10826,6 @@ golden = true
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
-
-[[guest]]
-name = "x64x3dscene"
-about = "X3DAudioCalculate の距離の曲線・円錐・ドップラーの x64 の答えを確かめるゲスト (`guest/x64x3dscene.c`)。"
-golden = true
-exit = 42
-machine = "x64"
 
 [[guest]]
 name = "onceaccel"
@@ -13506,6 +13492,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamjpg"
 about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstj422"
+about = "ゲストの作った流れの 4:2:2 の JPEG: 写しごとの読み足しと、読みの失敗"
 golden = true
 codepage = 1252
 
