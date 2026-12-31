@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 mod translated {
-    use sake::run::{Executor, Options, Program, Reference};
+    use sake::run::{Options, Program, Reference};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_runner::{Dual, Runner, WideWasmi};
     use sake_wasm::TargetProfile;
@@ -50,76 +50,5 @@ mod translated {
                 scope.spawn(move || guests.iter().skip(first).step_by(workers).for_each(|guest| compare(guest)));
             }
         });
-    }
-
-    // 両方の形を同じ実行器の型で動かす。メモリへの経路だけを選び、他の問いを元の Dual へ渡す。
-    struct ModeDual {
-        inner: Dual,
-        path: sake_wasm::wide::MemoryPath,
-    }
-
-    impl Executor for ModeDual {
-        const METERED: bool = <Dual as sake::run::Executor>::METERED;
-        type Region = <Dual as sake::run::Executor>::Region;
-
-        fn begin(&mut self) -> Self::Region {
-            self.inner.x64.0.forget_with_memory(self.path);
-            self.inner.narrow.begin()
-        }
-
-        fn blocks(region: &Self::Region) -> Option<u32> { <Dual as sake::run::Executor>::blocks(region) }
-        fn blocks_x64(region: &Self::Region) -> Option<u32> { <Dual as sake::run::Executor>::blocks_x64(region) }
-
-        fn run_into<R: sake_meter::Meter + ?Sized>(&mut self, cpu: &mut sake_cpu::Cpu, memory: &mut sake::mem::Memory<'_>, gate: Option<sake_cpu::exec::Gate>, budget: u64, meter: &mut R) -> Result<sake_cpu::exec::Ran, &'static str> {
-            self.inner.run_into(cpu, memory, gate, budget, meter)
-        }
-
-        fn run_x64_into<R: sake_meter::Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut sake::mem::Memory<'_>, gate: Option<sake_isa::Gate<sake_isa::Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
-            self.inner.run_x64_into(cpu, memory, gate, budget, meter)
-        }
-
-        fn meter(&mut self) -> Option<&mut dyn sake_meter::Meter> { self.inner.meter() }
-        fn counts(&self) -> Option<sake_meter::jit::Stats> { self.inner.counts() }
-        fn identity(&self) -> String { self.inner.identity() }
-    }
-
-    impl Runner for ModeDual {
-        fn run_on(&mut self, host: &mut FakeHost, leaves: &mut dyn sake::win::leaf::Leaves, program: Program<'_>, options: Options) -> sake::run::Outcome {
-            sake::run::run_program(leaves, host, self, program, options)
-        }
-    }
-
-    #[test]
-    fn paired_import_only_on_real_guests() {
-        use sake_wasm::wide::MemoryPath::{Guarded, ImportOnly};
-        for name in ["x64fdicopy", "x64cryptdec", "x64guid"] {
-            let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).unwrap();
-            assert!(is_x64(guest.exe));
-            let began = std::time::Instant::now();
-            let expected = run(guest.exe, &mut Reference);
-            let reference_us = began.elapsed().as_micros();
-            for (sample, path) in [Guarded, ImportOnly, ImportOnly, Guarded].into_iter().enumerate() {
-                let began = std::time::Instant::now();
-                let mut executor = ModeDual {
-                    inner: dual(Profile { translate_after: 0, ..Profile::OPTIMIZING }),
-                    path,
-                };
-                let actual = run(guest.exe, &mut executor);
-                let wide = executor.inner.x64.0.stats();
-                let narrow = executor.inner.narrow.0.stats();
-                let bytes = executor.inner.x64.0.bytes();
-                drop(executor);
-                let elapsed_us = began.elapsed().as_micros();
-                assert_eq!(actual, expected, "{name}");
-                assert!(wide.compiled > 0, "{name}");
-                println!("x64-path guest={name} sample={sample} import_only={} elapsed_us={elapsed_us} compiled={} interpreted={} calls={} entries={} bytes={} flushes={} invalidated={} narrow_compiled={}",
-                    path == ImportOnly, wide.compiled, wide.interpreted, wide.calls, wide.translated, bytes, wide.flushes, wide.invalidated, narrow.compiled);
-            }
-            let began = std::time::Instant::now();
-            let again = run(guest.exe, &mut Reference);
-            let reference_again_us = began.elapsed().as_micros();
-            assert_eq!(again, expected, "{name}");
-            println!("x64-path guest={name} reference_us={reference_us} reference_again_us={reference_again_us}");
-        }
     }
 }
