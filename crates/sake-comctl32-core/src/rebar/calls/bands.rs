@@ -6,7 +6,7 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Next, Procedure, Rebars, Request, ask, done, held, message, walk};
+use super::{Next, Procedure, Rebars, Function, Request, ask, done, held, message, walk};
 use super::super::{Band, Placed, Rebar, information, rows, tall};
 
 /// REBARINFO の大きさ。
@@ -53,16 +53,15 @@ pub(super) fn insert(state: &mut Rebars<'_>, hwnd: Hwnd, index: u32, info: u32) 
     ask(Request::Parent(Hwnd(child)), Next::Parented(hwnd, band))
 }
 
-/// 子の親が分かった。帯の子でないウィンドウは帯へ付け替える。
+/// 子の親が分かった。帯の子でないウィンドウは SetParent で帯へ付け替える。
 ///
 /// # 契約
 /// - 拒む: 子でないウィンドウ
-/// - 後: 親が帯なら帯を足し、他は ComboBoxEx32 かを尋ねる @test(sake::guests rebar::the_default_host_matches_windows)
+/// - 後: 親が帯なら帯を足し、他は SetParent を呼ぶ @test(sake::guests rebar::the_default_host_matches_windows)
 pub(super) fn parented(bars: &mut BTreeMap<u32, Rebar>, hwnd: Hwnd, band: Band, parent: Option<Hwnd>) -> Procedure {
     let parent = parent.ok_or_else(message)?;
-    // 付け替えの知らせを測ったのは comctl32 の ComboBoxEx32 だけ。
     if parent != hwnd {
-        return ask(Request::ComboBox(Hwnd(band.child)), Next::Checked(hwnd, band));
+        return ask(Request::Call(Function::SetParent, vec![band.child, hwnd.0]), Next::Adopted(hwnd, band));
     }
     added(bars, hwnd, band)
 }

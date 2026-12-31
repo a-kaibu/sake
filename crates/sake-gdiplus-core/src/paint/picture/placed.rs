@@ -6,6 +6,7 @@ use sake_geom::Point;
 use sake_gdiplus_rules::paint::cover::Line;
 use sake_gdiplus_rules::paint::cubic::Cubic;
 use sake_gdiplus_rules::paint::part::Part;
+use sake_gdiplus_rules::paint::resampled::Resampled;
 use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch, upright};
 use sake_gdiplus_rules::paint::turned::{Filter, Source, Tap, Tilted};
 use sake_ordered::BTreeMap;
@@ -16,7 +17,7 @@ use sake_gdiplus_rules::paint::mix::recast;
 use sake_num::low_word;
 use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_num::{Absent, OrAbsent as _};
-use sake_gdiplus_rules::paint::sample::{Blend, Pair, Span};
+use sake_gdiplus_rules::paint::sample::{Blend, Span};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::spot::pixel;
 
@@ -61,6 +62,8 @@ pub(in crate::paint) enum Laying {
         /// 元の範囲が絵の一部なら、その範囲。
         part: Option<Part>,
     },
+    /// 画面と違う解像度の絵を、大きさを省いて置く。
+    Resampled(Resampled),
     /// 回したり傾けたり裏返したりして置く。`width` は描く先の絵の幅。
     Tilted {
         /// 置き方。
@@ -92,7 +95,7 @@ impl Placed {
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
     #[flux_rs::spec(fn(&Self, &mut Guest, Option<i64>) -> Result<Vec<u8>, Halt>)]
-    fn row(&self, memory: &mut Guest<'_>, index: Option<i64>) -> Result<Vec<u8>, Halt> {
+    pub(super) fn row(&self, memory: &mut Guest<'_>, index: Option<i64>) -> Result<Vec<u8>, Halt> {
         let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
         let found = index.and_then(|index| match wrap {
             Some(wrap) => wrap.row(index, self.plane.height),
@@ -107,7 +110,7 @@ impl Placed {
 
     /// 行のバイト `row` の画素 `column` の、不透明度を掛けた色。色の行列があれば、掛けていない色を変えてから掛ける。
     /// 絵の外は、折り返しの指定が無ければ 0、一色にする指定ならその色 (不透明度を掛けた値とみなし、色のキーと行列は掛けない)。
-    fn color(&self, row: &[u8], column: Option<i64>) -> u32 {
+    pub(super) fn color(&self, row: &[u8], column: Option<i64>) -> u32 {
         let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
         let found = column.and_then(|column| match wrap {
             Some(wrap) => wrap.column(column, self.plane.width),
@@ -143,6 +146,7 @@ impl Placed {
     pub(in crate::paint) fn line(&self, memory: &mut Guest<'_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, Halt> {
         match &self.laying {
             Laying::Straight { across, down } => self.straight(memory, (*across, *down), (y, columns)),
+            Laying::Resampled(mapped) => self.resampled(memory, *mapped, (y, columns)),
             Laying::Cubic { cubic, part } => self.cubic(memory, (*cubic, *part), (y, columns)),
             Laying::Stretched { stretch, part } => self.stretched(memory, (stretch, *part), (y, columns)),
             Laying::Tilted { tilted, width } => self.tilted(memory, tilted, (Line { y, width: *width }, columns)),
@@ -168,19 +172,7 @@ impl Placed {
                 let Some(down) = down.blend(y) else { return Ok(columns.map(|_| 0).collect()) };
                 let [above, below] = neighbors(down);
                 let rows = [self.row(memory, above)?, self.row(memory, below)?];
-                let mixed = |across: Blend| {
-                    let [first, next] = rows.each_ref().map(|row| {
-                        let [first, next] = neighbors(across).map(|column| self.color(row, column));
-                        across.mix(Pair { first, next })
-                    });
-                    down.mix(Pair { first, next })
-                };
-                Ok(columns
-                    .map(|x| match across.blend(x) {
-                        Some(across) => mixed(across),
-                        None => 0,
-                    })
-                    .collect())
+                Ok(columns.map(|x| self.mixed(&rows, down, across.blend(x))).collect())
             }
         }
     }
@@ -281,6 +273,6 @@ impl Placed {
 }
 
 /// 混ぜる二つの画素の番号。
-const fn neighbors(blend: Blend) -> [Option<i64>; 2] {
+pub(super) const fn neighbors(blend: Blend) -> [Option<i64>; 2] {
     [Some(blend.first), blend.first.checked_add(1)]
 }

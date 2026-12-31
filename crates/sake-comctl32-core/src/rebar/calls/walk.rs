@@ -9,8 +9,9 @@ use sake_winapi::guest::{Guest, Va};
 use super::{Function, Next, Procedure, Request, Seen, Walk, ask, done, held, lacking, message};
 use super::super::{Change, Notice, Rebar, Step, auto_break, child_size, client_width, height, height_change, outer_height, outer_size, placing, tall};
 
-/// SWP_NOZORDER | SWP_NOACTIVATE、と SWP_NOMOVE を足したもの。
-const PLACING: u32 = 0x0014;
+/// SWP_NOZORDER。子を置くときは子が WM_CHILDACTIVATE を受ける (guest/rebar.golden の foreign)。
+const PLACING: u32 = 0x0004;
+/// 帯自身の大きさを直す SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE。
 const SIZING: u32 = 0x0016;
 /// WM_NOTIFY。
 const WM_NOTIFY: u32 = 0x004E;

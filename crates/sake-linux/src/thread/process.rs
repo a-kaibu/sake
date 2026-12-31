@@ -59,7 +59,7 @@ impl ProcessState {
 
     /// このプロセスの番号 `number` のスレッド `thread` の、nice 値の判断に要るもの。`PRIO_PROCESS` は番号でスレッドを指す。
     pub(crate) const fn holder(&self, number: u32, thread: &Thread) -> Holder {
-        Holder { process: number, group: self.process_group, user: thread.user, niceness: thread.niceness }
+        Holder { process: number, group: self.process_group, user: thread.user, niceness: thread.niceness, io: thread.io }
     }
 
     /// 実行するファイルが入れ替わる。

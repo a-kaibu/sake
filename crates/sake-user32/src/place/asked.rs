@@ -1,6 +1,6 @@
 //! ウィンドウを動かす前に WM_WINDOWPOSCHANGING で手続きに尋ね、手続きの残した WINDOWPOS に従う段。
 
-use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, placed, relocation, sending, spanned};
+use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, placed, relocation, sending, spanned};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -89,6 +89,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。
     let base = if shown { MOVE_FLAGS } else { MOVED_HIDDEN };
     let mut steps = match relocation(base, (now.left, now.top) != (left, top), now.size() != target.size()) {
+        Relocation::Same if child && activates(*flags) => return Ok(vec![sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
         Relocation::Sized { calc, placed: flags } => {
@@ -104,12 +105,13 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
             steps
         }
     };
-    // 旗 0 の HWND_TOP で置く子 (guest/sheetpage.golden) は、WM_WINDOWPOSCHANGED の前に並びの上へ出して WM_CHILDACTIVATE を送る。
-    if child && u32::from_le_bytes(*flags) == 0 {
+    // SWP_NOACTIVATE の無い子は WM_WINDOWPOSCHANGED の前に WM_CHILDACTIVATE を受ける。旗 0 の HWND_TOP は並びの上へも出る
+    // (guest/sheetpage.golden)、SWP_NOZORDER は並びを保つ (guest/rebar.golden の foreign)。
+    if child && (u32::from_le_bytes(*flags) == 0 || activates(*flags)) {
         let changed = steps.pop();
-        let raise = Step::Effect(Effect::Reorder { hwnd, slot: crate::child::arrange::Slot::Top });
-        steps.extend([sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), raise]);
-        steps.extend(changed);
+        let raise = (u32::from_le_bytes(*flags) == 0).then_some(Step::Effect(Effect::Reorder { hwnd, slot: crate::child::arrange::Slot::Top }));
+        steps.push(sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing));
+        steps.extend(raise.into_iter().chain(changed));
     }
     // メニューの行のあるウィンドウは、位置だけの変化でも行を描き直す WM_UAHINITMENU を送る (Windows 実機 guest/formmenu.golden の moved)。
     if row {
@@ -122,4 +124,13 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
         steps.push(Step::Succeed);
     }
     Ok(steps)
+}
+
+/// 並びを保って前面にする (SWP_NOZORDER で SWP_NOACTIVATE が無い) 置き方か。
+///
+/// # 契約
+/// - 後: 旗に SWP_NOZORDER があり SWP_NOACTIVATE が無ければ真 @test(sake::guests rebar::the_default_host_matches_windows)
+const fn activates(flags: [u8; 4]) -> bool {
+    let flags = u32::from_le_bytes(flags);
+    flags & SWP_NOZORDER != 0 && flags & SWP_NOACTIVATE == 0
 }

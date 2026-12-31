@@ -5,7 +5,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{ComObject, Hinstance, Revision};
-use crate::dinput8::cases::Dinput8Case;
+use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use crate::dinput8::Dinput8;
 use crate::dinput8::api::{E_NOINTERFACE, E_POINTER, new_input, refused, requested_input};

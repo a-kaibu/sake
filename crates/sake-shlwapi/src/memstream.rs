@@ -13,7 +13,7 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Widths, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
@@ -28,7 +28,7 @@ use super::{Shlwapi, needs};
 
 /// メモリの上の流れを作る関数。
 pub static APIS: [Api; 1] = [
-    Api { widths: Widths::Narrow, ..api!(Shlwapi, "SHCreateMemStream", step(needs::streams) Create) },
+    api!(Shlwapi, "SHCreateMemStream", step(needs::streams) Create),
 ];
 
 /// SHCreateMemStream の流れの IStream (objidl.h の宣言の順)。
@@ -36,20 +36,20 @@ pub static MEMORY_STREAM: Interface = Interface {
     module: sake::win::api::Dll::Shlwapi,
     name: "IStream",
     slots: &[
-        Slot::Api(api!(Shlwapi, "IStream::QueryInterface", narrow pure(needs::streams) query_interface)),
-        Slot::Api(api!(Shlwapi, "IStream::AddRef", narrow pure(needs::streams) add_ref)),
-        Slot::Api(api!(Shlwapi, "IStream::Release", narrow step(needs::streams) Release)),
-        Slot::Api(api!(Shlwapi, "IStream::Read", narrow pure(needs::streams) read)),
-        Slot::Api(api!(Shlwapi, "IStream::Write", narrow step(needs::streams) Resized<Write>)),
-        Slot::Api(api!(Shlwapi, "IStream::Seek", narrow pure(needs::streams) seek)),
-        Slot::Api(api!(Shlwapi, "IStream::SetSize", narrow step(needs::streams) Resized<SetSize>)),
-        Slot::Api(api!(Shlwapi, "IStream::CopyTo", narrow step(needs::streams) Resized<CopyTo>)),
-        Slot::Api(api!(Shlwapi, "IStream::Commit", narrow pure(needs::streams) commit)),
-        Slot::Api(api!(Shlwapi, "IStream::Revert", narrow pure(needs::streams) revert)),
-        Slot::Api(api!(Shlwapi, "IStream::LockRegion", narrow pure(needs::streams) lock_region)),
-        Slot::Api(api!(Shlwapi, "IStream::UnlockRegion", narrow pure(needs::streams) unlock_region)),
-        Slot::Api(api!(Shlwapi, "IStream::Stat", narrow pure(needs::streams) stat)),
-        Slot::Api(api!(Shlwapi, "IStream::Clone", narrow step(needs::streams) Twin)),
+        Slot::Api(api!(Shlwapi, "IStream::QueryInterface", pure(needs::streams) query_interface)),
+        Slot::Api(api!(Shlwapi, "IStream::AddRef", pure(needs::streams) add_ref)),
+        Slot::Api(api!(Shlwapi, "IStream::Release", step(needs::streams) Release)),
+        Slot::Api(api!(Shlwapi, "IStream::Read", pure(needs::streams) read)),
+        Slot::Api(api!(Shlwapi, "IStream::Write", step(needs::streams) Resized<Write>)),
+        Slot::Api(api!(Shlwapi, "IStream::Seek", pure(needs::streams) seek)),
+        Slot::Api(api!(Shlwapi, "IStream::SetSize", step(needs::streams) Resized<SetSize>)),
+        Slot::Api(api!(Shlwapi, "IStream::CopyTo", step(needs::streams) Resized<CopyTo>)),
+        Slot::Api(api!(Shlwapi, "IStream::Commit", pure(needs::streams) commit)),
+        Slot::Api(api!(Shlwapi, "IStream::Revert", pure(needs::streams) revert)),
+        Slot::Api(api!(Shlwapi, "IStream::LockRegion", pure(needs::streams) lock_region)),
+        Slot::Api(api!(Shlwapi, "IStream::UnlockRegion", pure(needs::streams) unlock_region)),
+        Slot::Api(api!(Shlwapi, "IStream::Stat", pure(needs::streams) stat)),
+        Slot::Api(api!(Shlwapi, "IStream::Clone", step(needs::streams) Twin)),
     ],
 };
 

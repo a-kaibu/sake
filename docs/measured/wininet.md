@@ -43,6 +43,13 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - サーバーの用途でない証明書は 12169。複数の誤りは発行元 (12045)、用途 (12169)、期限 (12037)、名前 (12038) の順で初めの一つが返り、無視の指定は自分の検査だけを外す。
 - `http:` と `https:` の間のリダイレクトは、INTERNET_FLAG_IGNORE_REDIRECT_TO_HTTPS や _HTTP が無くてもたどる。
 
+## InternetOpenUrl (guest/httpopenurl.golden)
+
+- InternetConnect と HttpOpenRequest (GET) と HttpSendRequest を続けてした要求のハンドル (種類 13) を返す。親は作った接続で、要求を閉じると接続も閉じる。
+- 要求の道は `?` と `#` から後ろも含み、`.` と `..` を解き、空白は `%20` にする。ASCII の外のバイトはそのまま送る (W の関数は UTF-8)。末尾の空白は除く。
+- 利用者と合言葉のある URL も、401 が返るまで `Authorization` は付けない。
+- 親が NULL は 6、接続と要求のハンドルは 12018、非同期の InternetOpen は 997。URL が NULL か空は 87。先頭の空白、`\`、`//` の無い URL、`gopher:`・`mailto:` と知らないスキームは 12006、空の相手と 65535 を超えるポートは 12005。
+
 ## リダイレクト (guest/httpredirect.golden)
 
 - 300・301・302・303・307・308 と `Location` があると、GET と HEAD はそのまま、全ての方法の 303 (HEAD も) と POST の 300・301・302 は本文と `Content-Type` を落とした GET でたどる。他は 12168 で、URL は行き先に変わり、返事の状態と `Location` は問い合わせられる。

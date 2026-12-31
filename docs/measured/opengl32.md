@@ -305,3 +305,15 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 sake は、値を書いていない小数か、道によって書かない整数と真偽値を読むシェーダーを読まない。配列は、どこかの要素を書いた後は読む。
 - 構造体は関数の `in`・`out`・`inout` の引数と答えにできる。値は欄ごとに写る。構造体の答えは、全体の値を置く所 (初めの値、代入、`return`、呼ぶだけの文) で読み、引数や式の中では読まない。
 - 構造体の配列は要素ごとに扱う。一様変数の名前は `lamps[1].color` で、要素ごとに欄の順に並ぶ。読む一番後ろの要素までの全ての要素が、全ての欄とともに有効になる。`lamps` と `lamps[0]` の場所は -1。配列の全体の写しと、配列の欄を持つ構造体の配列は読まない。
+
+## 2.x より後の版と ARB の関数 (guest/gl2later.golden、guest/gl2alias.golden)
+
+- ARB_shader_objects のシェーダーとプログラムは一つの「もの」として扱える。GL_OBJECT_TYPE_ARB は 0x8B48 (シェーダー) か 0x8B40 (プログラム)。
+  無い名前の問い合わせと glDeleteObjectARB は GL_INVALID_VALUE、glGetInfoLogARB は GL_INVALID_OPERATION。
+- wglGetProcAddress が返す ARB と EXT の名前は guest/gl2alias.golden の通り (ARB_shader_objects の関数は ARB の名前だけ)。
+- glGenerateMipmap の段は、前の段を画素の中心を合わせた双線形で縮める。位置は 1/256 に丸め、値は偶数の側に丸める。画像の無いテクスチャは
+  GL_INVALID_OPERATION。RGB の段のアルファは 1。内部の形式が 4・5 ビットなどのもの (RGBA4・RGB5・RGB5_A1・RGB10_A2・R3_G3_B2) は
+  その精度で持つので、sake は読まない使い方にする。
+- glFramebufferTexture は 1 次元のテクスチャも付けられる。無いテクスチャは GL_INVALID_VALUE (glFramebufferTexture2D は
+  GL_INVALID_OPERATION)。名前が 0 なら段を見ずに外す。
+- glGetStringi は glBegin の間は NULL で GL_INVALID_OPERATION。GL_EXTENSIONS の他の名前は GL_INVALID_ENUM、番号の外は GL_INVALID_VALUE。

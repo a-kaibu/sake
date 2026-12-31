@@ -202,7 +202,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (H
             | Object::Event(_)
             | Object::Thread(_)
             | Object::Mutex(_)
-            | Object::Change(_) | Object::Port(_)
+            | Object::Change(_) | Object::Port(_) | Object::Shared(_)
             | Object::Semaphore(_)
             | Object::Timer(_)
             | Object::ChildThread(_)

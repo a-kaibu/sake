@@ -6,6 +6,7 @@ use std::ffi::CStr;
 
 use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::Niceness;
+use sake_linux_core::ioprio::IoPriority;
 
 use crate::errno::Errno;
 use crate::usage::Usage;
@@ -47,6 +48,8 @@ pub(crate) struct Thread {
     robust: u64,
     /// nice 値。
     pub(crate) niceness: Niceness,
+    /// I/O の優先度。
+    pub(crate) io: IoPriority,
     /// `personality` の旗。
     pub(crate) persona: Persona,
     /// このスレッドの使った量 (RUSAGE_THREAD)。メモリの最大はプロセスが数える。
@@ -87,7 +90,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), persona: Persona::default(), used: Usage::default() }
+        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -108,9 +111,10 @@ impl Thread {
     /// このスレッドを写したプロセスの、0 を書く番地が `cleared_at` のスレッド。
     ///
     /// # 契約
-    /// - 後: 0 を書く番地が `cleared_at` で、他は同じスレッド @test(processes_behave_like_linux)
+    /// - 後: 0 を書く番地が `cleared_at` で、指定なしの I/O の優先度は引き継がず、他は同じスレッド @test(processes_behave_like_linux)
     pub(crate) fn forked(&self, cleared_at: u64) -> Thread {
         let mut thread = *self;
+        thread.io = self.io.inherited();
         thread.cleared_at = cleared_at;
         thread.robust = 0;
         thread.used = Usage::default();

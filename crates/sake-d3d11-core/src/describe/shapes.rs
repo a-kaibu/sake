@@ -12,6 +12,10 @@ use super::*;
 pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
     let [size, usage, bind, cpu, misc, stride] = desc;
     let usage = Access { usage, bind, cpu }.usage().ok_or(Refused::Bad)?;
+    // バッファは NT ハンドルで共有できない (guest/d3d11nthandle.golden の buffer)。
+    if misc & MISC_SHARED_NT != 0 {
+        return Err(Refused::Bad);
+    }
     if bind & !(0x4FF) != 0 || misc & !(MISC_INDIRECT | MISC_RAW | MISC_STRUCTURED | MISC_SHARING) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::BufferFlags));
     }
@@ -89,6 +93,32 @@ pub(super) fn bound(shape: Shape, format: u32, bind: u32) -> bool {
         .all(|(flag, bits)| bind & flag == 0 || serves(format, Uses(*bits)) || spare & flag != 0)
 }
 
+/// NT ハンドルの旗の付いたテクスチャの形。
+#[derive(Clone, Copy, Debug)]
+struct Sharing {
+    shape: Shape,
+    bind: u32,
+    usage: Usage,
+    samples: u32,
+    misc: u32,
+}
+
+/// NT ハンドルの旗の付いたテクスチャを受けるか。
+///
+/// # 契約
+/// - 拒む: 共有の旗の無い組、2D でない形、標本が幾つもある組、立方体、深さの結び先、動的と読み返し用は `Bad`。書き換えない使い方と他の旗は `Unmeasured`
+/// - 後: 他は受ける @test(sake::guests d3d11nthandle::the_default_host_matches_windows)
+fn nt_shared(Sharing { shape, bind, usage, samples, misc }: Sharing) -> Result<(), Refused> {
+    let plain = shape == Shape::Plane && samples == 1 && misc & MISC_CUBE == 0 && bind & BIND_DEPTH == 0;
+    if misc & MISC_SHARING == 0 || !plain || matches!(usage, Usage::Dynamic | Usage::Staging) {
+        return Err(Refused::Bad);
+    }
+    if usage == Usage::Immutable || misc & !(MISC_SHARED_NT | MISC_SHARING) != 0 {
+        return Err(Refused::Unmeasured(Unmeasured::TextureFlags));
+    }
+    Ok(())
+}
+
 /// 共通の欄を確かめ、資源を組む。
 ///
 /// # 契約
@@ -119,11 +149,14 @@ pub(super) fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resourc
     if odd {
         return Err(Refused::Bad);
     }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP | MISC_SHARING) != 0 {
+    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP | MISC_SHARING | MISC_SHARED_NT) != 0 {
         return Err(Refused::Unmeasured(Unmeasured::TextureFlags));
     }
     if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, Uses(TARGET))) {
         return Err(Refused::Bad);
+    }
+    if misc & MISC_SHARED_NT != 0 {
+        nt_shared(Sharing { shape, bind, usage, samples, misc })?;
     }
     let (levels, _) = layout(unit, Chain { size, mips: count, array }).ok_or(Refused::TooBig)?;
     Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: (), layout: 0, opened: BTreeMap::new() })
