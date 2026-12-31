@@ -1,19 +1,20 @@
 //! ゲストのクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
-mod read;
-
-use sake::win::portable::WndClassIn;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
-use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
-use sake_user32_core::classes::{CS_GLOBALCLASS, ClassExtra, ClassIcons, EXTRA_LIMIT, Registration, STYLES_WITHOUT_DC, Usage};
-use super::{Class, Encoding, User};
+use super::api::{NAME_LIMIT, name};
+use sake_user32_core::classes::Registration;
+use sake_user32_core::classes::register::{Registering, Registrable};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use core::fmt::Debug;
+use super::{Encoding, User};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::unsupported;
-use sake::win::error::WinError;
+use sake::win::state;
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。渡した名前の領域をそのまま使い、写さない。元の綴りも要るなら、呼ぶ側が写しを渡す。
 ///
@@ -25,149 +26,6 @@ pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
     name
 }
 use sake::win::Reply;
-
-/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_PARENTDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW・CS_GLOBALCLASS。二つのバイトの境に
-/// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
-/// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
-const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | sake_user32_core::styles::CS_PARENTDC | CS_GLOBALCLASS;
-/// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
-const WNDCLASSEX_LEN: u32 = sake_user32_core::classes::query::WNDCLASSEX_LEN;
-/// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
-const WNDCLASSEX_SHORT: u32 = 44;
-/// 登録を測ったクラスの追加のバイト数の上限 (guest/classlong.golden の limit)。
-const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
-
-/// # 契約
-/// - 拒む: [`register_class`] と同じ。読めなければ access violation
-/// - 後: [`register_class`] と同じ @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WNDCLASSA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
-pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
-    const API: &str = "RegisterClassA";
-    let fields = match read::fields(ctx, API, wc, "WNDCLASSA")? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    register_class(ctx, API, Encoding::Ansi, fields, 0)
-}
-
-/// # 契約
-/// - 拒む: [`register_class`] と同じ。読めなければ access violation
-/// - 後: W のクラスとして [`register_class`] と同じ @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WNDCLASSW と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
-pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
-    const API: &str = "RegisterClassW";
-    let fields = match read::fields(ctx, API, wc, "WNDCLASSW")? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    register_class(ctx, API, Encoding::Wide, fields, 0)
-}
-
-/// # 契約
-/// - 拒む: [`register_class`] と同じ。読めなければ access violation
-/// - 後: cbSize が 48 でなければ (guest/classexa.golden の reg.44・reg.0・reg.52) ERROR_INVALID_PARAMETER で 0。48 なら WNDCLASSEXA の WNDCLASSA の欄と小さいアイコンで [`register_class`] と同じ @test(sake::guests classexa::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WNDCLASSEXA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
-    const API: &str = "RegisterClassExA";
-    let fields = match read::fields(ctx, API, wc, "WNDCLASSEXA")? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    register_class_ex(ctx, API, Encoding::Ansi, fields)
-}
-
-/// 読んだ WNDCLASSEXA・WNDCLASSEXW の 12 語を登録する。
-///
-/// # 契約
-/// - 拒む: [`class_ex_fields`] と [`register_class`] の拒むもの
-/// - 後: [`class_ex_fields`] が cbSize を認めなければ ERROR_INVALID_PARAMETER で 0、認めれば [`register_class`] と同じ @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows)
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, [u32; 12]) -> Result<Reply, End>)]
-fn register_class_ex(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 12]) -> Result<Reply, End> {
-    match class_ex_fields(encoding, fields).map_err(|case| unsupported(api, case))? {
-        Some((fields, small)) => register_class(ctx, api, encoding, fields, small),
-        None => ctx.fail(WinError::INVALID_PARAMETER, 0),
-    }
-}
-
-/// WNDCLASSEXA・WNDCLASSEXW の 12 語を、WNDCLASSA の 10 語と小さいアイコンに分ける。ERROR_INVALID_PARAMETER になる
-/// cbSize なら `None`。
-///
-/// # 契約
-/// - 拒む: W 版で、cbSize が 44 と 48 のどちらでもないか、cbSize が 48 でモジュールが NULL なら、その場合 (Windows で測っていない)
-/// - 後: cbSize が 48 なら cbSize と hIconSm を除いた欄を WNDCLASSA の順に並べたものと hIconSm、他は `None` @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows) @kani(user_ansi_class_ex_words) @kani(user_ordinary_wide_class_layout)
-const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option<([u32; 10], u32)>, User32Case> {
-    let [size, style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name, small] = fields;
-    match (encoding, size) {
-        (Encoding::Wide, WNDCLASSEX_LEN) if instance == 0 => Err(User32Case::OtherWideClassForm),
-        (Encoding::Ansi | Encoding::Wide, WNDCLASSEX_LEN) => {
-            Ok(Some(([style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name], small)))
-        }
-        (Encoding::Ansi, _) | (Encoding::Wide, WNDCLASSEX_SHORT) => Ok(None),
-        (Encoding::Wide, _) => Err(User32Case::OtherWideClassForm),
-    }
-}
-
-/// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_PARENTDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、[`icon::registrable`] の拒むアイコン、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスの追加のバイト数が負なら ERROR_INVALID_PARAMETER で 0 (guest/classlong.golden)。A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。アイコンでない hIcon は ERROR_INVALID_PARAMETER で 0 @test(sake::guests iconclass::the_default_host_matches_windows)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-/// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, [u32; 10], u32) -> Result<Reply, End>)]
-fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 10], small: u32) -> Result<Reply, End> {
-    let [style, proc_addr, class_extra, window_extra, instance, big, cursor, background, menu_name, class_name] = fields;
-    if style & !CS_KNOWN != 0 {
-        return Err(unsupported(api, User32Case::OtherClassStyle));
-    }
-    if style & (super::paint::CS_OWNDC | super::paint::CS_CLASSDC) == super::paint::CS_OWNDC | super::paint::CS_CLASSDC {
-        return Err(unsupported(api, User32Case::OwnAndClassDc));
-    }
-    if class_extra.cast_signed() < 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    if class_extra > CLASS_EXTRA_LIMIT {
-        return Err(unsupported(api, User32Case::ClassExtraOver65536));
-    }
-    if window_extra > EXTRA_LIMIT {
-        return Err(unsupported(api, User32Case::WindowExtraOver1024));
-    }
-    let menu_name = if menu_name == 0 {
-        None
-    } else {
-        let at = ctx.at();
-        let read = match encoding {
-            Encoding::Ansi => super::rescursor::menu_name(ctx.process(), ctx.env(), at, api, menu_name)?,
-            Encoding::Wide => super::rescursor::wide_menu_name(ctx.process(), ctx.env(), at, api, menu_name)?,
-        };
-        match read {
-            Ok(name) => Some(name),
-            Err(reply) => return Ok(reply),
-        }
-    };
-    let text = match self::class_name(ctx, api, encoding, class_name)? {
-        Ok(Ok(text)) => text,
-        Ok(Err(_)) => return Err(unsupported(api, User32Case::ClassNameByAtom)),
-        Err(reply) => return Ok(reply),
-    };
-    if encoding == Encoding::Ansi && text.is_empty() {
-        return ctx.fail(WinError::INVALID_NAME, 0);
-    }
-    if !icon::registrable(ctx.dll(), big, small).map_err(|case| unsupported(api, case))? {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    let key = class_key(text.clone());
-    if encoding == Encoding::Wide && (key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice())) {
-        return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
-    }
-    let class = Class {
-        encoding, key: key.into_boxed_slice(), name: text, atom: 0, instance, proc_addr, style, window_extra,
-        icons: ClassIcons::registered(Registration { big, small }), background, cursor, menu_name, windows: Usage::default(),
-    };
-    register(ctx, api, class, class_extra)
-}
 
 /// 関数の文字種 `encoding` のクラスの名前の引数 (綴りのままの ASCII か ANSI のバイト)。HIWORD が 0 ならアトムとして `Err(atom)`。
 ///
@@ -189,57 +47,24 @@ pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encodin
     text.ascii().map(|text| Ok(Ok(text))).ok_or(unsupported(api, User32Case::NonAsciiClassName))
 }
 
-/// # 契約
-/// - 拒む: [`register_class_ex`] の拒むもの。読めなければアクセス違反
-/// - 後: 成功は W のクラスを登録してアトムを返し、最後のエラーは変えない。同名の重複は 0 と ERROR_CLASS_ALREADY_EXISTS、cbSize 44 は 0 と ERROR_INVALID_PARAMETER @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 入力の読み取りか最後のエラーの書き込み。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
-    const API: &str = "RegisterClassExW";
-    let fields = match read::fields(ctx, API, wc, "WNDCLASSEXW")? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
-    register_class_ex(ctx, API, Encoding::Wide, fields)
+impl Carry<User> for Registrable {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        let Registration { big, small } = self.0;
+        let registrable = icon::registrable(ctx.dll(), big, small).map_err(|case| unsupported(keep.api(), case))?;
+        Ok(Carried::Now(registrable, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        Err(state("その場で済むアイコンの尋ねに、済んだ知らせが届いた"))
+    }
 }
 
-/// # 契約
-/// - 前: class は未登録。key は class_key の形
-/// - 拒む: メッセージと同名なら End。アトムが尽きれば Limit
-/// - 後: 同じモジュール・名前のクラスがあれば None。他は新しいアトムを付けて登録し、その番号を返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
-#[flux_rs::spec(fn(&mut User, &str, Class) -> Result<Option<u16>, End>)]
-fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
-    if user.atoms.message(&class.key).is_some() {
-        return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
-    }
-    let new = class.registration();
-    for old in user.local.classes.values() {
-        if *old.key == *class.key && old.registration().blocks(new) {
-            return Ok(None);
-        }
-    }
-    let atom = user.atoms.take().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    class.atom = atom;
-    user.local.classes.insert(atom, class);
-    Ok(Some(atom))
-}
-
-/// # 契約
-/// - 前: install の前提
-/// - 拒む: install の拒否か最後のエラーを書けないときは End
-/// - 後: 新規なら 0 の追加のバイト `extra` を付けてアトムを返す。重複なら 0 と ERROR_CLASS_ALREADY_EXISTS @test(sake::classexw measured_registration_rows_match_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。クラスの表は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Class, u32) -> Result<Reply, End>)]
-fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class, extra: u32) -> Result<Reply, End> {
-    match install(ctx.dll_mut(), api, class)? {
-        Some(atom) => {
-            if extra != 0 {
-                ctx.dll_mut().local.class_bytes.insert(atom, ClassExtra::zeroed(extra));
-            }
-            Ok(Reply::Return(u32::from(atom)))
-        }
-        None => ctx.fail(WinError::CLASS_ALREADY_EXISTS, 0),
-    }
+/// クラスの登録の借りる状態。
+pub(super) fn registering<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Registering<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let User { local, atoms, .. } = user;
+    Registering { classes: &mut local.classes, extras: &mut local.class_bytes, atoms, guest: sake::win::step::Guest::new(env, process) }
 }
 
 /// 文字種 `encoding` の関数 `api` が使うクラスの文字種を確かめる。
@@ -282,31 +107,6 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    #[test]
-    fn wide_registration_keeps_one_owner_procedure_and_encoding() {
-        let mut user = User::new(sake::run::Screen::Xga);
-        let owner = 0x0040_0000;
-        let proc_addr = 0x0040_1040;
-        let key = class_key(b"SakeObserveWideClass".to_vec());
-        let class = |encoding, proc_addr| Class {
-            encoding, key: key.clone().into_boxed_slice(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
-            style: 0, window_extra: 0, icons: ClassIcons::NONE, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
-        };
-        let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
-        assert_eq!(user.find_class(&class_key(b"sakeobservewideclass".to_vec()), owner), Some(atom));
-        assert_eq!(user.find_class(&key, 0x0050_0000), None);
-        for (api, encoding) in [("RegisterClassExW", Encoding::Wide), ("RegisterClassA", Encoding::Ansi)] {
-            assert_eq!(install(&mut user, api, class(encoding, 0x0040_1080)), Ok(None));
-        }
-        assert_eq!(user.local.classes.len(), 1);
-        assert_eq!(user.local.classes.get(&atom), Some(&Class { atom, ..class(Encoding::Wide, proc_addr) }));
-        assert_eq!(user.atoms.take(), atom.checked_add(1));
-        assert!(user.windows.is_empty() && user.creating.is_empty());
-        assert_eq!(user.local.metrics, super::super::frame::MetricsOnce::default());
-    }
-
     #[test]
     fn unmeasured_first_calls_stop_window_creation() {
         let mut metrics = super::super::frame::MetricsOnce::default();
