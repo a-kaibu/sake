@@ -7,7 +7,7 @@ use crate::testing::word;
 
 const OUT: u32 = 0x100;
 
-fn lent<'a>(objects: &'a Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
+fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
     State { objects, ansi: |_| None, guest: Guest::sole(memory) }
 }
 
@@ -18,15 +18,15 @@ fn cleared() -> BTreeMap<u32, u8> {
 proptest! {
     #[test]
     fn a_value_is_written_after_the_reading_is_shown(number in any::<u32>(), bytes in prop::collection::vec(any::<u8>(), 0..8), address in any::<u32>()) {
-        let (objects, mut memory) = (Objects::default(), cleared());
-        let done = varied(lent(&objects, &mut memory), Va::new(OUT), Value::Long(number));
+        let (mut objects, mut memory) = (Objects::default(), cleared());
+        let done = varied(lent(&mut objects, &mut memory), Va::new(OUT), Value::Long(number));
         let ok = matches!(done, Ok(Step::Done(Answer { value: 0, .. })));
         prop_assert!(ok);
         prop_assert_eq!(word(&memory, OUT), 19);
         prop_assert_eq!(word(&memory, OUT + 8), number);
-        let Ok(Step::Ask(Wanted::Place(placed), next)) = varied(lent(&objects, &mut memory), Va::new(OUT), Value::Bytes(bytes.clone())) else { panic!("置く頼みが無い") };
+        let Ok(Step::Ask(Wanted::Place(placed), next)) = varied(lent(&mut objects, &mut memory), Va::new(OUT), Value::Bytes(bytes.clone())) else { panic!("置く頼みが無い") };
         prop_assert_eq!(placed.as_slice(), bytes.as_slice());
-        let done = GetMetadataByName::resume(lent(&objects, &mut memory), next, Supplied::Placed(address));
+        let done = GetMetadataByName::resume(lent(&mut objects, &mut memory), next, Supplied::Placed(address));
         let ok = matches!(done, Ok(Step::Done(Answer { value: 0, .. })));
         prop_assert!(ok);
         prop_assert_eq!(word(&memory, OUT), 0x1011);

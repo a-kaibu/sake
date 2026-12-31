@@ -24,6 +24,8 @@ pub enum Slot<W> {
 pub const REORDER_FLAGS: u32 = 0x0013;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW。
 pub const REVEAL_FLAGS: u32 = 0x0057;
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW。
+pub const RAISE_REVEAL_FLAGS: u32 = 0x0053;
 /// SWP_NOSIZE | SWP_NOMOVE。
 pub const RAISE_FLAGS: u32 = 0x0003;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW。
@@ -46,6 +48,8 @@ pub enum Arrangement<W> {
     Sink,
     /// 見せる。
     Reveal,
+    /// 活性にせず並びの上に置いて見せる。
+    RaiseReveal,
     /// 隠す。
     Conceal,
     /// 渡した位置と大きさに置く。
@@ -79,12 +83,24 @@ pub fn arrangement<W>(asked: Asked, window: impl FnOnce(u32) -> W) -> Option<Arr
         (0, RAISE_FLAGS) => Some(Arrangement::Raise),
         (1, RAISE_FLAGS) => Some(Arrangement::Sink),
         (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
+        (0, RAISE_REVEAL_FLAGS) => Some(Arrangement::RaiseReveal),
         (0, CONCEAL_FLAGS) => Some(Arrangement::Conceal),
         (_, PLACE_FLAGS | PLACE_ACTIVATING_FLAGS) => Some(Arrangement::Place),
         (0, 0) => Some(Arrangement::PlaceRaised),
         (0, SIZE_FLAGS) => Some(Arrangement::Size),
         _ => None,
     }
+}
+
+/// 題名の欄のある子を見せた後で枠を測り直す WM_NCCALCSIZE の WINDOWPOS の旗。`changed` は見せた WM_WINDOWPOSCHANGED の旗。
+///
+/// # 契約
+/// - 後: `changed` の SWP_SHOWWINDOW を SWP_FRAMECHANGED と SWP_NOZORDER に替え、0x01000000 を足す (guest/childcaption.golden・childraise.golden) @test(remeasuring_drops_the_show_and_reframes)
+#[must_use]
+pub const fn remeasure_flags(changed: u32) -> u32 {
+    const SHOWN: u32 = 0x0040;
+    const REFRAMED: u32 = 0x0100_0024;
+    changed & !SHOWN | REFRAMED
 }
 
 /// 並び `siblings` の中の `window` が、もう行き先 `slot` にいるか。

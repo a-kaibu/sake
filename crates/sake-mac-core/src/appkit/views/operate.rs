@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::{Caret, Click, Kind, Look, Pressed, Refused, Screen, Style, Switch, Toggle, Wiring};
+use super::{Caret, Click, Kind, Look, Pressed, Refused, Screen, Style, Switch, Toggle, Typed, Wiring};
 use crate::appkit::range::Amount;
 
 impl Screen {
@@ -190,6 +190,19 @@ impl Screen {
         let at = found.ok_or(Refused::NotEditable)?;
         if self.behind_sheet(at) {
             return Err(Refused::BehindSheet);
+        }
+        if let Some(panel) = self.panel.filter(|panel| panel.parts.hex == at) {
+            return match Typed::of(units) {
+                Typed::Picked(rgb) => {
+                    self.paint(rgb);
+                    Ok(Pressed::Picked(rgb))
+                }
+                Typed::Reverted => {
+                    self.paint(panel.shown);
+                    Ok(Pressed::Nothing)
+                }
+                Typed::Unmeasured => Err(Refused::NotColor),
+            };
         }
         let view = self.views.get_mut(&at).ok_or(Refused::NotEditable)?;
         match &mut view.kind {

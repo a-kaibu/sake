@@ -37,7 +37,7 @@ pub(super) fn block(tiff: &[u8]) -> Entry {
 }
 
 fn block_of(kind: Kind, items: Vec<Item>) -> Entry {
-    Entry::Block(Rc::new(Block { kind, items, broken: false }))
+    Entry::Block(Rc::new(Block { kind, items, broken: false, unread: None }))
 }
 
 /// 初めの IFD。
@@ -78,7 +78,7 @@ fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<Rc<Block>, Unknown> 
     if tiff.long(at.saturating_add(2).saturating_add(count.saturating_mul(12)))? != 0 {
         return Err(Unknown);
     }
-    Ok(Rc::new(Block { kind, items, broken: false }))
+    Ok(Rc::new(Block { kind, items, broken: false, unread: None }))
 }
 
 /// IFD を指す項目の位置。LONG が一つのもの。

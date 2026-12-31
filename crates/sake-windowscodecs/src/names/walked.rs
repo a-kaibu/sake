@@ -10,7 +10,8 @@ use sake_windowscodecs_core::metadata::listing::{Supplied, Wanted};
 
 use crate::Windowscodecs;
 use crate::objects::Halt;
-use crate::reader::{asked, placed, stirred};
+use sake::win::callback::Callback;
+use crate::reader::{Met, asked, delivered, met, placed, stirred};
 
 /// 呼んだ方法の名前。
 const API: &str = "IEnumString::Next";
@@ -31,11 +32,16 @@ impl Carry<Windowscodecs> for Wanted {
             Self::Opened { source, place } => Supplied::Opened(asked(ctx, API, &source)?.opened.contains(&place)),
             Self::Stir { source, stir } => Supplied::Stirred(failed(stirred(ctx, API, &source, stir))?),
             Self::Place(bytes) => Supplied::Placed(failed(placed(ctx, &bytes))?),
+            Self::Fetch(demand) => match failed(met(ctx, demand))? {
+                Ok(Met::Now(delivered)) => Supplied::Fetched(delivered),
+                Ok(Met::Call { target, args }) => return Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() }))),
+                Err(answer) => return Ok(Carried::Later(Reply::Return(answer))),
+            },
         };
         Ok(Carried::Now(supplied, keep))
     }
 
-    fn received(_: Arrived<'_>) -> Result<Supplied, End> {
-        Err(state("名前を並べる頼みは後から届かない"))
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        Ok(Supplied::Fetched(delivered(arrived)?))
     }
 }
