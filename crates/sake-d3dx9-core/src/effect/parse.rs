@@ -10,6 +10,8 @@ pub const TAG: u32 = 0xFEFF_0901;
 const CLASS_VECTOR: u32 = 1;
 /// D3DXPT_SAMPLER から D3DXPT_SAMPLERCUBE。
 const SAMPLERS: core::ops::RangeInclusive<u32> = 10..=14;
+/// D3DXPT_STRING。
+const STRING: u32 = 4;
 /// D3DXPT_PIXELSHADER。
 const PIXEL_SHADER: u32 = 15;
 /// D3DXPT_VERTEXSHADER。
@@ -62,6 +64,7 @@ impl<'a> Reader<'a> {
 struct Parser<'a> {
     base: &'a [u8],
     parameters: Vec<Parameter>,
+    values: Vec<u32>,
 }
 
 /// 子を読んでいる途中の引数。
@@ -183,12 +186,41 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// `parameter` の値の語を `offset` から読み、欄と要素の始まりを決める。
+    fn load(&mut self, parameter: u32, offset: u32) -> Result<(), Refusal> {
+        let start = sake_num::len32(self.values.len()).ok_or(Refusal::Broken)?;
+        let words = self.parameters.get(sake_num::host_len(parameter)).ok_or(Refusal::Broken)?.bytes / 4;
+        // 値はファイルの中に並ぶので、ファイルより多い語は壊れている。
+        if sake_num::host_len(words) > self.base.len() || self.values.len() > self.base.len() {
+            return Err(Refusal::Broken);
+        }
+        let mut reader = self.at(offset);
+        for _ in 0..words {
+            self.values.push(reader.word()?);
+        }
+        let mut pending = vec![(parameter, start)];
+        while let Some((next, at)) = pending.pop() {
+            let found = self.parameters.get_mut(sake_num::host_len(next)).ok_or(Refusal::Broken)?;
+            found.at = at;
+            let children = found.children.clone();
+            let mut at = at;
+            for child in children {
+                pending.push((child, at));
+                let bytes = self.parameters.get(sake_num::host_len(child)).ok_or(Refusal::Broken)?.bytes;
+                at = at.checked_add(bytes / 4).ok_or(Refusal::Broken)?;
+            }
+        }
+        Ok(())
+    }
+
     fn annotations(&mut self, reader: &mut Reader<'_>, count: u32) -> Result<Vec<u32>, Refusal> {
         let mut found = Vec::new();
         for _ in 0..count {
             let definition = reader.word()?;
-            let _value = reader.word()?;
-            found.push(self.definition(definition, ANNOTATION_FLAG)?);
+            let value = reader.word()?;
+            let index = self.definition(definition, ANNOTATION_FLAG)?;
+            self.load(index, value)?;
+            found.push(index);
         }
         Ok(found)
     }
@@ -222,16 +254,17 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
     }
     let start = header.word()?;
     let base = data.get(8..).ok_or(Refusal::Broken)?;
-    let mut parser = Parser { base, parameters: Vec::new() };
+    let mut parser = Parser { base, parameters: Vec::new(), values: Vec::new() };
     let mut reader = parser.at(start);
     let [parameter_count, technique_count, _shader_count, _object_count] = [reader.word()?, reader.word()?, reader.word()?, reader.word()?];
     let mut top = Vec::new();
     for _ in 0..parameter_count {
         let definition = reader.word()?;
-        let _value = reader.word()?;
+        let value = reader.word()?;
         let flags = reader.word()?;
         let annotation_count = reader.word()?;
         let index = parser.definition(definition, flags)?;
+        parser.load(index, value)?;
         let annotations = parser.annotations(&mut reader, annotation_count)?;
         parser.parameters.get_mut(sake_num::host_len(index)).ok_or(Refusal::Broken)?.annotations = annotations;
         top.push(index);
@@ -239,6 +272,17 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
     let mut found = techniques(&mut parser, &mut reader, technique_count)?;
     let strings = reader.word()?;
     let count = reader.word()?;
-    let shaders = resources(&mut reader, strings, count, &mut found)?;
-    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders })
+    let (shaders, objects) = resources(&mut reader, strings, count, &mut found)?;
+    let mut texts = Vec::new();
+    for (index, parameter) in (0..).zip(&parser.parameters) {
+        if parameter.class != CLASS_OBJECT || parameter.kind != STRING || parameter.elements != 0 {
+            continue;
+        }
+        let id = parser.values.get(sake_num::host_len(parameter.at)).ok_or(Refusal::Broken)?;
+        let text = objects.get(id).and_then(|blob| blob.split(|byte| *byte == 0).next());
+        if let Some(text) = text {
+            texts.push((index, text.to_vec()));
+        }
+    }
+    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders, values: parser.values, texts })
 }
