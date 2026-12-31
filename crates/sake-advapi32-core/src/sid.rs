@@ -2,7 +2,11 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod convert;
+pub mod known;
+pub mod memory;
 pub mod text;
+pub mod token;
 
 /// SID の版 (SID_REVISION)。
 pub const REVISION: u8 = 1;

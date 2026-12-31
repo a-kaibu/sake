@@ -43,7 +43,7 @@ proptest! {
         let mut machine = Fake::new();
         put(&mut machine, AT, &words);
         variant_init(calling(&mut machine), (Va::new(AT),)).unwrap();
-        prop_assert_eq!(machine.read(AT, 16), vec![0; 16]);
+        prop_assert_eq!(machine.read(Va::new(AT), 16), vec![0; 16]);
     }
 
     #[test]
@@ -71,6 +71,6 @@ proptest! {
         let done = VariantClear::resume(calling(&mut machine), next, Returned { value: count, blocks: Vec::new() }).unwrap();
         let finished = matches!(done, Step::Done(answer) if answer.value == 0);
         prop_assert!(finished);
-        prop_assert_eq!(machine.read(AT, 2), vec![0; 2]);
+        prop_assert_eq!(machine.read(Va::new(AT), 2), vec![0; 2]);
     }
 }
