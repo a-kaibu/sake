@@ -174,12 +174,21 @@ impl Writer<'_> {
     /// - 後: 並べ替えた標本を書く文 @test(every_step_becomes_valid_wgsl)
     pub(super) fn sample(&mut self, sample: &Sample) {
         let at: [String; PARTS] = core::array::from_fn(|part| self.read(&sample.at, part));
+        let view = word(sample.view);
         let (given, level) = match &sample.lod {
             Lod::Slopes => (false, String::from("vec4<u32>()")),
             Lod::Given(level) => (true, self.read(level, 0)),
             Lod::Zero => (true, String::from("vec4<u32>()")),
+            Lod::Biased(bias) => {
+                let bias = self.read(bias, 0);
+                (true, format!("biased_levels({view}u, Reg({}), {bias})", at.join(", ")))
+            }
+            Lod::Gradients(across, down) => {
+                let [across, down] = [across, down].map(|gradient| core::array::from_fn::<String, PARTS, _>(|part| self.read(gradient, part)).join(", "));
+                (true, format!("gradient_levels({view}u, Reg({}), Reg({across}), Reg({down}))", at.join(", ")))
+            }
         };
-        self.line(format_args!("{{ let found = sample({}u, {}u, Reg({}), {given}, {level});", word(sample.view), word(sample.sampler), at.join(", ")));
+        self.line(format_args!("{{ let found = sample({view}u, {}u, Reg({}), {given}, {level});", word(sample.sampler), at.join(", ")));
         let values = sample.parts.map(|part| format!("found[{}]", part.min(PARTS.saturating_sub(1))));
         self.write(&sample.to, &values);
         self.line(format_args!("}}"));

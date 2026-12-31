@@ -14,6 +14,7 @@ pub mod bitmapbits;
 pub mod blend;
 pub mod blt;
 pub mod brushing;
+pub mod callbacks;
 pub mod canvas;
 pub mod charwidths;
 pub mod cases;

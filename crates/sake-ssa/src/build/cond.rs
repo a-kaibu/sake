@@ -83,11 +83,12 @@ pub(crate) fn cond_lazy<M: Isa, B: crate::build::Breadth>(b: &mut Builder<M>, co
     // SUB/CMP の比較条件は、引き算やフラグの式を作らず直接の比較で書ける:
     // ZF は a == b、SF xor OF は a <s b、CF は a <u b (CF を残す演算は CF がこの演算のものでない)。
     // <= は反対向きの < の否定。
+    // CF を残す演算 (DEC) は結果をレジスタに書くので、ZF は結果と 0 の比較のほうが短い。
     if lazy.op.kind == LazyKind::Sub {
         let carryless = !lazy.op.keeps_carry;
         let direct = match cond {
-            Cond::E => Some((Bin::Eq, true, false)),
-            Cond::Ne => Some((Bin::Eq, true, true)),
+            Cond::E => carryless.then_some((Bin::Eq, true, false)),
+            Cond::Ne => carryless.then_some((Bin::Eq, true, true)),
             Cond::B => carryless.then_some((Bin::Ult, true, false)),
             Cond::Ae => carryless.then_some((Bin::Ult, true, true)),
             Cond::A => carryless.then_some((Bin::Ult, false, false)),

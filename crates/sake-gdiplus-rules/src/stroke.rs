@@ -9,7 +9,6 @@ use crate::paint::cover::Cover;
 use crate::paint::shape::{Shape, Spot};
 use crate::paint::trace::trace;
 use sake_geom::Size;
-use sake_raster::gdi::bezier::flatten_quarter;
 use sake_vector::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
@@ -164,52 +163,8 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
 mod under;
 pub use under::{stretches, under};
 
-/// 画素の座標の角 `corners` を順に結んで閉じた多角形を、塗り方 `alternate` (真なら交わりの偶奇) と縁の滑らかさ
-/// `smoothing` で塗ると届く所。角が有限でないか大きすぎれば `None`。
-///
-/// # 契約
-/// - 拒む: 角のどれかが NaN か大きさが [`WIDE`] を超えれば `None`
-/// - 後: 角が 3 つより少なければ `Outside`、他は角を結んだ形 @proptest(sake_gdiplus_rules::stroke::tests::a_polygon_of_fewer_than_three_corners_paints_nothing)
-#[must_use]
-pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Reach> {
-    let near = corners.iter().all(|corner| corner.x.abs().at_most(WIDE) && corner.y.abs().at_most(WIDE));
-    if !near {
-        return None;
-    }
-    if corners.len() < 3 {
-        return Some(Reach::Outside);
-    }
-    let spots: Vec<Spot> = corners.iter().copied().map(spot).collect();
-    let shape = Shape::of(&spots, smoothing);
-    Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
-}
-
-/// 画素の座標の点 `controls` (始点の後に、制御点 2 つと終点の組が続く) のベジエで囲んだ形を、縁の滑らかさ
-/// `smoothing` で塗ると届く所。点が有限でないか大きすぎれば `None`。
-///
-/// # 契約
-/// - 拒む: 点のどれかが NaN か大きさが [`WIDE`] を超えるか、一つのベジエの点が 1024 画素より離れれば `None`
-/// - 後: 1/16 画素の位置の、1/4 画素の平坦化の折れ線を結んだ形 @proptest(sake_gdiplus_rules::stroke::tests::a_curve_far_from_the_picture_is_refused)
-#[must_use]
-pub fn curved(controls: &[Point], smoothing: u32) -> Option<Reach> {
-    if !controls.iter().all(|at| at.x.abs().at_most(WIDE) && at.y.abs().at_most(WIDE)) {
-        return None;
-    }
-    let placed: Vec<(i64, i64)> = controls.iter().map(|at| spot(*at)).map(|(x, y)| (i64::from(x), i64::from(y))).collect();
-    let mut flat: Vec<(i64, i64)> = Vec::new();
-    for (&start, &[first, second, end]) in placed.iter().step_by(3).zip(placed.get(1..)?.as_chunks::<3>().0) {
-        if flat.is_empty() {
-            flat.push(start);
-        }
-        flat.extend(flatten_quarter([start, first, second, end])?);
-    }
-    let narrow = |value: i64| {
-        let [low, second, third, high, ..] = value.to_le_bytes();
-        i32::from_le_bytes([low, second, third, high])
-    };
-    let flat: Vec<Spot> = flat.into_iter().map(|(x, y)| (narrow(x), narrow(y))).collect();
-    Some(Reach::Touches(Some(Cover::Shape(Shape::of(&flat, smoothing).alternating()))))
-}
+mod figures;
+pub use figures::{figures, polygon};
 
 #[cfg(test)]
 mod tests;

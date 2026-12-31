@@ -75,6 +75,16 @@ impl Shape {
         Shape { edges: placed.iter().zip(next).map(|(from, to)| Edge::between(*from, *to)).collect(), per, alternate: false }
     }
 
+    /// 角の並び `contours` をそれぞれ順に結んで閉じた形を合わせた形。
+    ///
+    /// # 契約
+    /// - 後: 各並びの [`Shape::of`] の辺を集めた形 @proptest(sake_gdiplus_rules::paint::tests::one_contour_is_the_shape_of_its_corners)
+    #[must_use]
+    pub fn contours(contours: &[Vec<Spot>], smoothing: u32) -> Shape {
+        let edges = contours.iter().flat_map(|contour| Shape::of(contour, smoothing).edges).collect();
+        Shape { edges, ..Shape::of(&[], smoothing) }
+    }
+
     /// 同じ辺で、交わりの数が奇数の所を内とする形 (`FillModeAlternate`)。
     ///
     /// # 契約

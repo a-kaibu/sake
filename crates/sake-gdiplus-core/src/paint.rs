@@ -1,6 +1,7 @@
 //! GDI+ の塗り・線・絵・文字を描く先の画素へ置く処理。どの関数も最後のエラーを変えない (guest/gdipfill.golden、guest/gdipdraw.golden)。
 
 pub mod calls;
+pub mod filled;
 pub mod ellipse;
 mod canvas;
 mod cover;
@@ -36,6 +37,7 @@ use crate::image::calls as images;
 #[cfg(test)]
 use crate::image::sheets::Sheets;
 use crate::paint::ink::Ink;
+use sake_gdiplus_rules::path::Path;
 
 use canvas::{Canvas, Store, canvas_of, close, open, surface_of};
 use cover::{cover_ink, cover_with};
@@ -50,6 +52,8 @@ pub struct State<'a> {
     pub pens: &'a BTreeMap<u32, Pen>,
     /// `ImageAttributes` の表。
     pub attributes: &'a BTreeMap<u32, Attributes>,
+    /// 道の表。
+    pub paths: &'a BTreeMap<u32, Path>,
     /// GDI の DC とウィンドウ。
     pub gdi: &'a mut dyn sake_gdi32_core::letter::Screen,
 }
@@ -63,6 +67,7 @@ impl State<'_> {
             brushes: self.brushes,
             pens: self.pens,
             attributes: self.attributes,
+            paths: self.paths,
             gdi: &mut *self.gdi,
         }
     }
