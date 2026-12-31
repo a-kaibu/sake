@@ -2,6 +2,8 @@
 
 mod address;
 mod control;
+mod tcp;
+pub use self::tcp::TcpSetting;
 pub use self::control::{ancillary, control_length, descriptors_fitting, rights, Ancillary, Sender, MOST_CARRIED};
 pub use self::address::{internet_binding, internet_peer, internet_destination, unspecified, internet_address};
 mod names;
@@ -145,6 +147,8 @@ pub enum Level {
     Socket,
     /// `SOL_IP`。
     Internet,
+    /// `SOL_TCP`。
+    Tcp,
 }
 
 /// 階層の番号の意味。扱わない番号は `None`。
@@ -156,6 +160,7 @@ pub const fn level(number: u32) -> Option<Level> {
     match number {
         0 => Some(Level::Internet),
         1 => Some(Level::Socket),
+        6 => Some(Level::Tcp),
         _ => None,
     }
 }
@@ -181,6 +186,8 @@ pub enum Setting {
     Reports,
     /// `SO_PEERCRED`。
     Peer,
+    /// TCP の階層の設定。
+    Tcp(TcpSetting),
 }
 
 /// 設定の番号の意味。扱わない番号は `None`。
@@ -199,6 +206,10 @@ pub const fn setting(level: Level, name: u32) -> Option<Setting> {
         (Level::Socket, 38) => Some(Setting::Protocol),
         (Level::Socket, 39) => Some(Setting::Domain),
         (Level::Internet, 11) => Some(Setting::Reports),
+        (Level::Tcp, _) => match TcpSetting::named(name) {
+            Some(setting) => Some(Setting::Tcp(setting)),
+            None => None,
+        },
         _ => None,
     }
 }

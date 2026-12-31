@@ -121,8 +121,8 @@ fn answered(ctx: &mut Ctx<'_, '_, Shell32>, asked: Request, (path, name): (u32, 
             Err(reply) => return Ok(reply),
         },
     };
-    ctx.dll_mut().namespace.load();
-    ctx.dll_mut().lookups.shown(shown);
+    ctx.dll_mut().known.namespace.load();
+    ctx.dll_mut().known.lookups.shown(shown);
     for (address, bytes) in writes {
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(address), &bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;
     }
@@ -133,7 +133,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Shell32>, asked: Request, (path, name): (u32, 
 /// 無い名前の答え: 何も書かずに FALSE と `error`。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, WinError) -> Result<Reply, End>)]
 fn missing(ctx: &mut Ctx<'_, '_, Shell32>, error: WinError) -> Result<Reply, End> {
-    ctx.dll_mut().lookups.shown(Shown::Icon);
+    ctx.dll_mut().known.lookups.shown(Shown::Icon);
     ctx.fail(error, FALSE)
 }
 
