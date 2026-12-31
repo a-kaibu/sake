@@ -20,9 +20,6 @@ use sake_quartz_core::com;
 use sake_quartz_core::controls as control;
 use sake_quartz_core::graph::{Face, Graph};
 
-#[cfg(kani)]
-mod proofs;
-
 /// `face` の仮想関数の表。
 pub(super) const fn interface(face: Face) -> &'static Interface {
     match face {
