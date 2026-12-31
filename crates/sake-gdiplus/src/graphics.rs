@@ -32,7 +32,7 @@ fn graphics<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 描く先の関数。
-pub static APIS: [Api; 36] = [
+pub static APIS: [Api; 38] = [
     api!(Gdiplus, "GdipGetWorldTransform", narrow pure(graphics) calls::get_world_transform),
     api!(Gdiplus, "GdipMultiplyWorldTransform", narrow pure(graphics) calls::multiply_world_transform),
     api!(Gdiplus, "GdipResetWorldTransform", narrow pure(graphics) calls::reset_world_transform),
@@ -57,6 +57,7 @@ pub static APIS: [Api; 36] = [
     api!(Gdiplus, "GdipGetPageScale", narrow pure(graphics) calls::get_page_scale),
     api!(Gdiplus, "GdipGetPageUnit", narrow pure(graphics) calls::get_page_unit),
     api!(Gdiplus, "GdipGetRenderingOrigin", narrow pure(graphics) calls::get_rendering_origin),
+    api!(Gdiplus, "GdipGetPixelOffsetMode", narrow pure(graphics) calls::get_pixel_offset_mode),
     api!(Gdiplus, "GdipGetSmoothingMode", narrow pure(graphics) calls::get_smoothing_mode),
     api!(Gdiplus, "GdipGetTextContrast", narrow pure(graphics) calls::get_text_contrast),
     api!(Gdiplus, "GdipGetTextRenderingHint", narrow pure(graphics) calls::get_text_rendering_hint),
@@ -65,6 +66,7 @@ pub static APIS: [Api; 36] = [
     api!(Gdiplus, "GdipSetInterpolationMode", narrow pure(graphics) calls::set_interpolation_mode),
     api!(Gdiplus, "GdipSetPageScale", narrow pure(graphics) calls::set_page_scale),
     api!(Gdiplus, "GdipSetPageUnit", narrow pure(graphics) calls::set_page_unit),
+    api!(Gdiplus, "GdipSetPixelOffsetMode", narrow pure(graphics) calls::set_pixel_offset_mode),
     api!(Gdiplus, "GdipSetRenderingOrigin", narrow pure(graphics) calls::set_rendering_origin),
     api!(Gdiplus, "GdipSetSmoothingMode", narrow pure(graphics) calls::set_smoothing_mode),
     api!(Gdiplus, "GdipSetTextContrast", narrow pure(graphics) calls::set_text_contrast),

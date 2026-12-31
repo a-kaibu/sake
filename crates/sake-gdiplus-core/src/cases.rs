@@ -38,6 +38,8 @@ sake_core::cases! {
         PathGradientFill = "道のグラデーションの筆での塗り",
         TurnedTexture = "裏返せないか、裏返すと固定小数点に入らない大きさになる行列での、絵の筆の塗り",
         UnlistedFont = "測った機械の書体の一覧からは有無の決まらない、ASCII でない書体の名前",
+        RegionFill = "回転や傾きのある変換の下か、合わせた領域か、幅か高さが正でない長方形か、一色でない筆の、領域の塗り",
+        ShiftedPixels = "画素の中心を半画素ずらす設定 (PixelOffsetMode の HighQuality か Half) の下の、文章と絵と切り抜きと一色でない筆の描き込み",
         UnmeasuredNameLanguage = "英語と日本語の他の言語の名前を持つ渡した書体の、その言語の名前の問い合わせ",
         UnreadableFont = "書体の印はあるが、表を読めない中身の書体",
         SameFamily = "集まりに既にある名前の族の書体の追加",

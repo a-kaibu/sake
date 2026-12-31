@@ -1,10 +1,11 @@
 //! スクロールの性質の試験。領域を点の集まりとして一つずつ確かめる。
 
 use sake_raster::geom::Point;
+use sake_geom::Rect;
 use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 use sake_raster::gdi::region::{Area, Region};
 
-use super::{Stride, copy_within, scrolled};
+use super::{Clipping, Stride, copy_within, scrolled};
 
 const CLIENT: Area = Area { left: 0, top: 0, right: 24, bottom: 20 };
 
@@ -20,7 +21,7 @@ proptest! {
     #[test]
     fn a_scroll_copies_or_repaints_every_source_point(part in proptest::option::of(area()), clip in proptest::option::of(area()), dx in -26i64..26, dy in -22i64..22, dirty in area()) {
         let dirty = Region::rect(dirty.intersect(CLIENT));
-        let got = scrolled(CLIENT, part, clip, Point { x: dx, y: dy }, &dirty);
+        let got = scrolled(&Region::rect(CLIENT), part, clip, Point { x: dx, y: dy }, &dirty);
         let inside = |area: Option<Area>, x: i64, y: i64| CLIENT.contains(Point { x, y }) && area.is_none_or(|area| area.contains(Point { x, y }));
         for y in -2i64..22 {
             for x in -2i64..26 {
@@ -63,5 +64,17 @@ proptest! {
                 prop_assert_eq!(canvas.get(at(x, y)), before.get(source));
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_visible_part_leaves_out_the_parent_edge(left in 0i32..30, top in 0i32..30, x in -2i64..26, y in -2i64..22) {
+        let client = Rect { left, top, right: left.saturating_add(24), bottom: top.saturating_add(20) };
+        let parent = Rect { left: 0, top: 0, right: 40, bottom: 36 };
+        let seen = Clipping { client, parent }.visible();
+        let (screen_x, screen_y) = (x.saturating_add(i64::from(left)), y.saturating_add(i64::from(top)));
+        let held = |rect: Rect<i32>| (i64::from(rect.left)..i64::from(rect.right)).contains(&screen_x) && (i64::from(rect.top)..i64::from(rect.bottom)).contains(&screen_y);
+        prop_assert_eq!(seen.contains(Point { x, y }), held(client) && held(parent));
     }
 }

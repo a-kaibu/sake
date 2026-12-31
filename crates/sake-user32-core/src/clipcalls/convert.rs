@@ -1,0 +1,109 @@
+//! クリップボードの文字の形式 (CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT) の間の変換。
+//!
+//! Windows 実機 (guest/clipboard2.golden) で測った規則:
+//! - 元は、CF_TEXT は CF_UNICODETEXT・CF_OEMTEXT、CF_OEMTEXT は CF_UNICODETEXT・CF_TEXT、CF_UNICODETEXT は
+//!   CF_TEXT・CF_OEMTEXT の順に、置いたものから選ぶ。
+//! - CF_TEXT と CF_UNICODETEXT の間は CF_LOCALE の ANSI コードページで、大きさの全て (途中の 0 の後も) を変換する。
+//!   CF_UNICODETEXT から CF_OEMTEXT は CF_LOCALE の OEM コードページ。
+//! - CF_TEXT と CF_OEMTEXT の間は CF_LOCALE に依らず、CharToOemA・OemToCharA と同じ機械のコードページの写しで、最初の
+//!   0 まで写し、残りは 0。CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。
+//! - 作った中身の最後の字は必ず 0 にする。
+
+use sake_kernel32_core::codepage::cp932::{self, Invalid};
+use sake_kernel32_core::codepage::western::{western, western_unit};
+use sake_kernel32_core::codepage::{CP932_INFO, CodePage, encode_into};
+
+use crate::bytemap::{Mapping, map};
+use crate::clipboard::formats::{Source, TextFormat, terminate};
+
+/// CF_LOCALE の地域の ANSI コードページ。
+///
+/// # 契約
+/// - 拒む: 測っていない地域なら `None`
+/// - 後: 米国の英語 (0x409) は 1252、日本語 (0x411) は 932 @test(sake::guests clipboard2::the_default_host_matches_windows)
+pub(super) const fn locale_page(locale: u32) -> Option<CodePage> {
+    match locale {
+        0x0409 => Some(CodePage::Western),
+        0x0411 => Some(CodePage::Japanese),
+        _ => None,
+    }
+}
+
+/// 機械のコードページ `machine` での、最初の 0 までの写し (残りは 0)。
+///
+/// # 契約
+/// - 拒む: 写しの無いバイトなら `None`
+/// - 後: 長さは同じで、最初の 0 までは [`map`]、後は 0 @test(sake::guests clipboard2::the_default_host_matches_windows)
+fn copied(bytes: &[u8], mapping: Mapping, machine: CodePage) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut ended = false;
+    for byte in bytes {
+        ended = ended || *byte == 0;
+        out.push(if ended { 0 } else { map(machine, mapping, *byte)? });
+    }
+    Some(out)
+}
+
+/// 地域のコードページ `page` のバイトを UTF-16 にする。
+///
+/// # 契約
+/// - 拒む: 932 の置き換える変換が失敗すれば `None`
+/// - 後: MultiByteToWideChar(page, 0) と同じ単位の、小さい端のバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
+fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
+    let units: Vec<u16> = match page {
+        CodePage::Western => bytes.iter().map(|byte| western_unit(*byte)).collect(),
+        CodePage::Japanese => cp932::decode(bytes, Invalid::Replace).ok()?,
+    };
+    let mut out = Vec::with_capacity(units.len().saturating_mul(2));
+    for unit in units {
+        out.extend_from_slice(&unit.to_le_bytes());
+    }
+    Some(out)
+}
+
+/// UTF-16 のバイトを地域のコードページ `page` (`oem` ならその地域の OEM コードページ) のバイトにする。
+///
+/// # 契約
+/// - 拒む: 1252 (OEM なら 437 とも) にそのままの字が無ければ `None` (似た字への置き換えは測っていない)
+/// - 後: 932 は似た字への置き換えのある WideCharToMultiByte(932, 0) と同じバイト (OEM も 932)、他は表のそのままのバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
+fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+    if page == CodePage::Japanese {
+        let [default, _] = CP932_INFO.default_char;
+        return Some(encode_into(&units, CodePage::Japanese, true, default, None).bytes.into_vec());
+    }
+    let mut out = Vec::with_capacity(units.len());
+    for unit in units {
+        let ansi = western(unit)?;
+        if !oem {
+            out.push(ansi);
+            continue;
+        }
+        let byte = map(CodePage::Western, Mapping::ToOem, ansi)?;
+        if map(CodePage::Western, Mapping::ToChar, byte) != Some(ansi) {
+            return None;
+        }
+        out.push(byte);
+    }
+    Some(out)
+}
+
+/// 文字の形式の中身 `bytes` を、別の文字の形式の中身にする。`page` は CF_LOCALE の、`machine` は機械のコードページ。
+///
+/// # 契約
+/// - 拒む: 測っていない字を含めば `None`
+/// - 後: 上の規則で変換し、最後の字を 0 にした中身 @test(sake::guests clipboard2::the_default_host_matches_windows)
+pub(super) fn converted(bytes: &[u8], source: Source, page: CodePage, machine: CodePage) -> Option<Vec<u8>> {
+    let mut out = match (source.from, source.to) {
+        (TextFormat::Ansi, TextFormat::Oem) => copied(bytes, Mapping::ToOem, machine)?,
+        (TextFormat::Oem, TextFormat::Ansi) => copied(bytes, Mapping::ToChar, machine)?,
+        (TextFormat::Ansi, TextFormat::Wide) => widened(bytes, page)?,
+        (TextFormat::Oem, TextFormat::Wide) => widened(&copied(bytes, Mapping::ToChar, machine)?, page)?,
+        (TextFormat::Wide, TextFormat::Ansi) => narrowed(bytes, page, false)?,
+        (TextFormat::Wide, TextFormat::Oem) => narrowed(bytes, page, true)?,
+        (TextFormat::Ansi, TextFormat::Ansi) | (TextFormat::Oem, TextFormat::Oem) | (TextFormat::Wide, TextFormat::Wide) => bytes.to_vec(),
+    };
+    terminate(&mut out, source.to);
+    Some(out)
+}

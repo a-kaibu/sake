@@ -107,7 +107,7 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let exit = library.find(b"_exit").map(|at| appkit::Exit(LIBRARY.saturating_add(len64(at))));
     let constant = foundation.as_ref().and_then(|foundation| foundation.find(b"___CFConstantStringClassReference")).map(appkit::Constant);
     let application = runtime.as_ref().filter(|_| asks).and_then(|runtime| {
-        let imports = appkit::Imports { object: Root(runtime.object), send: appkit::Send(runtime.find(b"_objc_msgSend")?), exit: exit?, constant: constant? };
+        let imports = appkit::Imports { object: Root(runtime.object), send: appkit::Send(runtime.find(b"_objc_msgSend")?), exit: exit?, constant: constant?, bundle: appkit::Bundle(foundation.as_ref()?.find(b"_OBJC_CLASS_$_NSBundle")?) };
         Some(appkit::appkit(APPLICATION_KIT, imports))
     });
     let symbol = |from: &[u8], name: &[u8]| {
@@ -160,7 +160,7 @@ fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library
         let name = linking.imports.get(number)?.name;
         library.find(name).or_else(|| foundation.as_ref()?.find(name)).or_else(|| appkit.as_ref()?.find(name))
     };
-    let (classes, extensions) = objc::image::definitions(&table, slide, import).map_err(|number| outside(Linkage::Symbol(Name::new(linking.imports.get(number).map(|import| import.name).absent_default(Absent::PastEnd)))))?;
+    let (classes, mut extensions) = objc::image::definitions(&table, slide, import).map_err(|number| outside(Linkage::Symbol(Name::new(linking.imports.get(number).map(|import| import.name).absent_default(Absent::PastEnd)))))?;
     let owned = |methods: &[(&[u8], u64)]| methods.iter().map(|(name, at)| (name.to_vec(), *at)).collect();
     let object = Definition { at: library.object, meta: library.meta, name: b"NSObject".to_vec(), instance_size: 8, methods: owned(&library.methods), class_methods: owned(&library.class_methods), ..Definition::default() };
     let mut definitions = vec![object];
@@ -169,6 +169,7 @@ fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library
     }
     if let Some(page) = &appkit {
         definitions.extend_from_slice(&page.classes);
+        extensions.extend_from_slice(&page.extensions);
     }
     definitions.extend(classes);
     let (runtime, slides) = Runtime::new(&definitions, &extensions).map_err(|refused| unhandled(end::Messaging::Classes(refused)))?;

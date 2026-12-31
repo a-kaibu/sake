@@ -46,6 +46,8 @@ fn leading(path: &HostPath, depth: usize) -> HostPath {
 
 /// 記憶域の木と、それを使う一つのプロセス。
 pub struct SoleTree<M> {
+    /// 昇格しているか。
+    pub elevated: bool,
     /// メモリと今のディレクトリ。
     pub process: SoleDirectories<M>,
     /// 根の下にあるもの全て (置いた綴りと種類)。
@@ -59,7 +61,7 @@ impl<M: Memory> SoleTree<M> {
     /// メモリが `memory` で、木が空のもの。
     #[must_use]
     pub fn new(memory: M) -> Self {
-        SoleTree { process: SoleDirectories::new(memory), placed: BTreeMap::new(), marks: BTreeMap::new(), files: Files::default(), finds: Finds::default() }
+        SoleTree { elevated: false, process: SoleDirectories::new(memory), placed: BTreeMap::new(), marks: BTreeMap::new(), files: Files::default(), finds: Finds::default() }
     }
 
     /// `path` にファイルを置く (途中のディレクトリも作る)。
@@ -179,7 +181,7 @@ impl<M: Memory> Stating for SoleTree<M> {
 
 impl<M: Memory> Changing for SoleTree<M> {
     fn elevated(&self) -> bool {
-        false
+        self.elevated
     }
 
     fn apply(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {

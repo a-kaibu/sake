@@ -65,7 +65,7 @@ impl Program {
         let opcode = head & 0xFFFF;
         match self {
             Program::Vertex(vertex) => vertex.instruction(opcode, given),
-            Program::Vertex3(vertex) => vertex.instruction(opcode, given),
+            Program::Vertex3(vertex) => vertex.instruction(head, given),
             Program::Pixel11(pixel) => pixel.instruction(opcode, given),
             Program::Pixel20(pixel) => pixel.instruction(opcode, given),
         }

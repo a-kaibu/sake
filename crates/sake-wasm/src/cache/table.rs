@@ -8,8 +8,8 @@ use sake_ordered::BTreeMap;
 use crate::abi::Linked;
 
 /// 覚える番地の数 (番地の [`Linked::slot`] の欄の数)。
-const RECENT: usize = 4096;
-const _: () = assert!(crate::abi::LINK_SLOTS == 4096, "覚えの長さは番地の欄の数");
+const RECENT: usize = 16_384;
+const _: () = assert!(crate::abi::LINK_SLOTS == 16_384, "覚えの長さは番地の欄の数");
 
 /// 覚え一つ。
 #[derive(Clone, Copy, Debug)]

@@ -2,8 +2,6 @@
 
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::brush::Brush;
-use sake_gdiplus_rules::clip::{Block, bounds_of};
-use sake_gdiplus_rules::graphics::{Graphics, Settings};
 use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::paint::area::{everywhere, reach};
 use sake_gdiplus_rules::paint::mix::Compose;
@@ -14,7 +12,7 @@ use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Coord, DataLength, Extent, GpBrush, GpGraphics, Number};
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Halt, Step};
+use sake_winapi::step::{Halt, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::sole::{self, Job, Waiting};
@@ -26,7 +24,7 @@ use crate::paint::curves::Curve;
 use crate::paint::outlines::Lines;
 use crate::paint::shaped::{Prepared, prepared};
 use crate::paint::polygon::Polygon;
-use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with, surface_of};
+use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with};
 
 /// 描くもの。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -44,6 +42,8 @@ pub enum Order {
     Polygon(Polygon),
     /// 楕円を筆で塗る。
     Ellipse(Ellipse),
+    /// 領域を筆で塗る。
+    Region(crate::paint::regions::Filling),
     /// 道を筆で塗る。
     Path {
         /// 描く先。
@@ -90,6 +90,7 @@ impl Order {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
             Order::Polygon(polygon) => polygon.run(state),
             Order::Ellipse(ellipse) => ellipse.run(state),
+            Order::Region(filling) => filling.run(state),
             Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Lines(lines) => lines.run(state),
@@ -156,7 +157,7 @@ fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn
     };
     let transformed = || Halt::Refused(GdiplusCase::TransformedDrawing.into());
     let dots = held_graphics.page.dots();
-    let world = held_graphics.placing();
+    let world = held_graphics.drawing();
     let place = if let Some(placed) = Matrix::placed(rect, &world) {
         reach(PerUnit(dots).scaled(placed), held_graphics.smoothing, canvas.size)
     } else {
@@ -245,56 +246,4 @@ drawing! {
     /// # 契約
     /// - 後: 描く先が NULL なら InvalidParameter。他は切り抜きの中の全ての画素を色で置き換える @test(sake::guests gdipmode::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_fill_colors_the_pixels_of_an_image)
     GraphicsClear((GpGraphics, Number)) = |_, (graphics, color)| Ok(Ok(Order::Clear { graphics: graphics.0, color: color.0 }))
-}
-
-/// 見える範囲 (切り抜きのうち絵の中の描いてよい画素) を含む長方形と、描く先の設定。
-fn seen(state: &State<'_>, graphics: u32) -> Result<Result<(Option<Block>, Settings), Status>, Halt> {
-    let held_graphics: &Graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found,
-        Err(status) => return Ok(Err(status)),
-    };
-    let settings = held_graphics.settings();
-    Ok(surface_of(state, held_graphics)?.map(|surface| (settings.seen().met(&surface).bounds(), settings)))
-}
-
-/// `GdipGetVisibleClipBounds(描く先, 出力先)`。
-///
-/// # Errors
-///
-/// 借りられない描く先、回転か傾きのある変換、書けない出力先。
-///
-/// # 契約
-/// - 拒む: 回転か傾きのある変換の下は `UnmeasuredClip`
-/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は見える範囲を四つの REAL で書いて Ok @test(sake::guests gdipclip::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_surface_is_what_the_target_shows)
-pub fn get_visible_clip_bounds(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
-    let (block, settings) = match seen(&state, graphics.0)? {
-        Ok(found) => found,
-        Err(status) => return Ok(answer(status)),
-    };
-    let bounds = bounds_of(block, &settings.placing(), settings.page.dots()).ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
-    state.image.guest.write(out, bounds.map(|value| value.bits().to_le_bytes()).as_flattened())?;
-    Ok(answer(Status::Ok))
-}
-
-/// `GdipIsVisibleClipEmpty(描く先, 出力先)`。
-///
-/// # Errors
-///
-/// 借りられない描く先、書けない出力先。
-///
-/// # 契約
-/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は見える範囲が空なら 1、他は 0 を書いて Ok @test(sake::guests gdipclip::the_default_host_matches_windows) @test(sake_gdiplus_core::paint::tests::a_surface_is_what_the_target_shows)
-pub fn is_visible_clip_empty(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
-    let empty = match seen(&state, graphics.0)? {
-        Ok((block, _)) => u32::from(block.is_none()),
-        Err(status) => return Ok(answer(status)),
-    };
-    state.image.guest.write(out, &empty.to_le_bytes())?;
-    Ok(answer(Status::Ok))
 }

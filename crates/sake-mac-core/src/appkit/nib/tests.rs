@@ -4,7 +4,7 @@
 use proptest::prelude::*;
 use sake_nib::{Connection, Interface, Item, Kind as NibKind, Menu, MenuItem, Rect, Reference, Style, View, Window};
 
-use super::{Need, Placed, Unplaced, needs};
+use super::{Need, Placed, Program, Unplaced, needs, places};
 use crate::appkit::views::{Action, Kind, Pressed, Screen, Target, Toggle};
 
 fn view(id: u32, kind: NibKind, children: Vec<View>) -> View {
@@ -77,6 +77,19 @@ fn what_cannot_be_shown_is_named() {
 }
 
 proptest! {
+    #[test]
+    fn a_nib_is_looked_for_in_the_bundle(root in "(/[a-z]{1,6}){0,3}", program in "[a-z]{1,6}", name in "[a-z]{1,6}", bundled in any::<bool>(), suffixed in any::<bool>()) {
+        let (directory, resources) = if bundled {
+            (format!("{root}/A.app/Contents/MacOS"), format!("{root}/A.app/Contents/Resources"))
+        } else {
+            (format!("{root}/x"), format!("{root}/x"))
+        };
+        let path = format!("{directory}/{program}");
+        let asked = if suffixed { format!("{name}.nib") } else { name.clone() };
+        let expected = ["/", "/Base.lproj/", "/en.lproj/"].map(|folder| format!("{resources}{folder}{name}.nib").into_bytes());
+        prop_assert_eq!(places(Program(path.as_bytes()), &asked), expected);
+    }
+
     #[test]
     fn every_needed_object_is_loaded_once(labels in proptest::collection::vec("[a-z]{0,5}", 0..5), shared in any::<bool>(), control in any::<u64>()) {
         let children: Vec<View> = (100..).zip(&labels).map(|(id, label)| view(id, field(label, false), Vec::new())).collect();

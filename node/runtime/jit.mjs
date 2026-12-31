@@ -8,7 +8,8 @@
 // (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。一つの実行が
 // 32 ビットと 64 ビットの実行器を持つとき、実行器は使う前に jit_use で自分の組に替える。
 
-const LINK_SLOTS = 4096;
+const LINK_SLOTS = 16384;
+const STATE_PAGES = 3;
 const LINK_TAGS = 1024;
 // 中継ぎの module: import は表 env.callers (funcref、1 欄)、export は jit_call(module i32, state i32, budget i64) -> i32
 // = callers[0](module, state, budget) (call_indirect)。sake_node.wasm の import jit_call と同じ型。
@@ -71,7 +72,7 @@ export class Jit {
   // 全ての長さのメモリのアクセスも受け口が Wasm の記憶の間で直接受け渡す。
   makeNarrowSide() {
     const exports = this.exports;
-    const state = new WebAssembly.Memory({ initial: 1 });
+    const state = new WebAssembly.Memory({ initial: STATE_PAGES });
     const len = exports.sake_jit_adapter();
     const adapter = new WebAssembly.Module(this.bytes(exports.sake_output(), len));
     const chainLen = exports.sake_jit_chain();
@@ -227,7 +228,7 @@ export class Jit {
       jit_wide: (adapterPtr, adapterLen, chainPtr, chainLen) => {
         try {
           const [adapter, chain] = [[adapterPtr, adapterLen], [chainPtr, chainLen]].map(([ptr, len]) => new WebAssembly.Module(this.bytes(ptr, len)));
-          const side = this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, 2);
+          const side = this.makeSide(new WebAssembly.Memory({ initial: STATE_PAGES }), adapter, chain, 2);
           this.useSide(side);
           const free = this.sides.indexOf(undefined, 1);
           if (free === -1) return this.sides.push(side) - 1;

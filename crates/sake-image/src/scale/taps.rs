@@ -1,7 +1,8 @@
 //! 出力の画素ごとの、読む源の画素と重さ。
 
 #[cfg(test)]
-use fant::{real, signed};
+use fant::real;
+pub(crate) use fant::signed;
 
 #[cfg(kani)]
 mod proofs;

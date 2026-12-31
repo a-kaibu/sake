@@ -3,8 +3,6 @@
 //! 流れの数え方は [`super::stream`]、形式の受け入れは [`super::format`]。用意 (Initialize) の前は、形式と周期の問い合わせの他は
 //! AUDCLNT_E_NOT_INITIALIZED。
 
-mod render;
-pub(super) use self::render::{get_buffer, release_buffer};
 use sake::win::args::{ComObject, Flags, Offset, ValueType};
 use sake_winmm_core::wasapi::Halves;
 use sake_winmm_core::wasapi::calls::formats;
@@ -13,8 +11,7 @@ use sake_winmm_core::wasapi::request::{self, Flagged};
 use sake_winmm_core::wasapi::convert;
 use sake_winmm_core::wasapi::format::{self, Converted, Layout, Verdict};
 use sake_winmm_core::wasapi::stream::{Area, Pace, Stream, frames_for};
-use super::pacer::{self, Turn};
-use super::{on_table, E_INVALIDARG, E_OUTOFMEMORY, ARITHMETIC_OVERFLOW, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
+use super::{on_table, E_INVALIDARG, E_OUTOFMEMORY, ARITHMETIC_OVERFLOW, E_POINTER, Thing, advance, thing};
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Output, Sound, SoundFormat, SoundSample, SoundStream};
@@ -25,30 +22,14 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use crate::{Winmm, needs};
-use sake::win::{Env, Reply, state};
+use sake::win::{Env, Reply};
 
-/// S_FALSE。
-const S_FALSE: u32 = 1;
 /// AUDCLNT_E_ALREADY_INITIALIZED。
 const ALREADY_INITIALIZED: u32 = 0x8889_0002;
-/// AUDCLNT_E_WRONG_ENDPOINT_TYPE。
-const WRONG_ENDPOINT_TYPE: u32 = 0x8889_0003;
-/// AUDCLNT_E_NOT_STOPPED。
-const NOT_STOPPED: u32 = 0x8889_0005;
-/// AUDCLNT_E_EVENTHANDLE_NOT_SET。
-const HANDLE_NOT_SET: u32 = 0x8889_0014;
-/// AUDCLNT_E_BUFFER_TOO_LARGE。
-const BUFFER_TOO_LARGE: u32 = 0x8889_0006;
-/// AUDCLNT_E_OUT_OF_ORDER。
-const OUT_OF_ORDER: u32 = 0x8889_0007;
 /// AUDCLNT_E_UNSUPPORTED_FORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
-/// AUDCLNT_E_INVALID_SIZE。
-const INVALID_SIZE: u32 = 0x8889_0009;
 /// AUDCLNT_SHAREMODE_EXCLUSIVE。
 const EXCLUSIVE: u32 = 1;
-/// AUDCLNT_BUFFERFLAGS_SILENT。
-const SILENT: u32 = 2;
 
 /// クライアント `this` の主なポインタ。
 ///
@@ -151,83 +132,5 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
     if !core::mem::replace(&mut winmm.audio.prepared, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(Reply::Return(S_OK))
-}
-
-/// IAudioClient::Start。
-///
-/// # 契約
-/// - 拒む: クライアントでないポインタなら `End`
-/// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED。他は鳴らし始めて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let client = client(ctx, "IAudioClient::Start", this.0)?;
-    let now = ctx.now();
-    catch_up(ctx, client);
-    let waiting = ctx.dll().audio.pacers.values().any(|pacer| pacer.serves(client));
-    let answer = match current(ctx, client) {
-        None => NOT_INITIALIZED,
-        Some(stream) if stream.evented && !waiting => HANDLE_NOT_SET,
-        Some(stream) => if stream.start(now) { S_OK } else { NOT_STOPPED },
-    };
-    if answer == S_OK {
-        pacer::turn(ctx, client, Turn::Start)?;
-    }
-    Ok(Reply::Return(answer))
-}
-
-/// IAudioClient::Stop。
-///
-/// # 契約
-/// - 拒む: クライアントでないポインタなら `End`
-/// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、止まっていれば S_FALSE。他は溜まりを残して止めて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let client = client(ctx, "IAudioClient::Stop", this.0)?;
-    catch_up(ctx, client);
-    let answer = match current(ctx, client) {
-        None => NOT_INITIALIZED,
-        Some(stream) => if stream.stop() { S_OK } else { S_FALSE },
-    };
-    if answer == S_OK {
-        pacer::turn(ctx, client, Turn::Stop)?;
-    }
-    Ok(Reply::Return(answer))
-}
-
-/// IAudioClient::GetService。
-///
-/// # 契約
-/// - 拒む: クライアントでないポインタ、測っていない IID、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_POINTER。用意していなければ NULL を書いて AUDCLNT_E_NOT_INITIALIZED。IAudioRenderClient なら、生きている間は同じ出力の面を書いて参照を増やし S_OK。IAudioCaptureClient は AUDCLNT_E_WRONG_ENDPOINT_TYPE、IUnknown と IAudioClient は E_NOINTERFACE で、NULL を書く @test(sake::guests wasapiclient::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IAudioClient::GetService";
-    let client = client(ctx, API, this.0)?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    catch_up(ctx, client);
-    let Some(stream) = current(ctx, client) else { return refuse(ctx, API, out.get(), NOT_INITIALIZED) };
-    let held = stream.render;
-    match wanted(ctx, API, iid.get())? {
-        Wanted::Render => {}
-        Wanted::Capture => return refuse(ctx, API, out.get(), WRONG_ENDPOINT_TYPE),
-        Wanted::Unknown | Wanted::Client => return refuse(ctx, API, out.get(), E_NOINTERFACE),
-        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store => {
-            return Err(unsupported(API, WinmmCase::AudioInterface));
-        }
-    }
-    let render = if let Some(render) = held {
-        on_table("IAudioClient::GetService", ctx.dll_mut().audio.things.add(render))?;
-        render
-    } else {
-        let render = make(ctx, Thing::Render(client))?;
-        let audio = &mut ctx.dll_mut().audio;
-        on_table("IAudioClient::GetService", audio.things.add(client))?;
-        audio.streams.get_mut(&client).ok_or(state("用意した流れが無い"))?.render = Some(render);
-        render
-    };
-    put(ctx, API, out.get(), &render.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }

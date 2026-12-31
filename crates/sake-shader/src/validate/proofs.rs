@@ -48,7 +48,16 @@ fn d3d9_operand_counts() {
         return;
     }
     match model {
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => assert!(count <= 15 && head & 0x00FF_0000 == 0 && count << 24 | head & 0xFFFF == head),
+        Model::Vertex20 | Model::Pixel20 => assert!(count <= 15 && head & 0x00FF_0000 == 0 && count << 24 | head & 0xFFFF == head),
+        Model::Vertex30 => {
+            // 比較の命令は比較の種類を、流れと宣言の外の命令は述語の印を持てる。
+            let kept = match head & 0xFFFF {
+                0x29 | 0x2D | 0x5E => 0x0007_0000,
+                0x19..=0x1F | 0x26..=0x28 | 0x2A..=0x2C | 0x2F | 0x30 | 0x51 | 0x60 => 0,
+                _ => 0x1000_0000,
+            };
+            assert!(count <= 15 && count << 24 | head & (0xFFFF | kept) == head);
+        }
         Model::Vertex11 | Model::Pixel11 => assert!((1..=5).contains(&count) && head <= 0x51),
     }
 }

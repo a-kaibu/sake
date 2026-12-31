@@ -6,8 +6,11 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
+use super::control::{begin, halt, serve};
 use super::formats::client;
+use super::render::{give_back, lend};
 use super::{E_POINTER, Endpoints, S_OK, Wanting, put};
 use crate::wasapi::stream::Stream;
 
@@ -47,6 +50,43 @@ pub enum Then {
     Reset {
         /// クライアント。
         client: u32,
+    },
+    /// クライアント `client` を鳴らし始める。
+    Start {
+        /// クライアント。
+        client: u32,
+    },
+    /// クライアント `client` を止める。
+    Stop {
+        /// クライアント。
+        client: u32,
+    },
+    /// クライアント `client` のサービスを渡す。
+    Service {
+        /// クライアント。
+        client: u32,
+        /// IID の番地。
+        iid: u32,
+        /// 出力先。
+        out: u32,
+    },
+    /// クライアント `client` の区画を貸す。
+    Lend {
+        /// クライアント。
+        client: u32,
+        /// 借りるフレームの数。
+        frames: u32,
+        /// 出力先。
+        out: u32,
+    },
+    /// クライアント `client` の区画を返す。
+    Return {
+        /// クライアント。
+        client: u32,
+        /// 返すフレームの数。
+        frames: u32,
+        /// 旗。
+        flags: u32,
     },
 }
 
@@ -90,7 +130,7 @@ fn reset(state: Endpoints<'_>, (this,): (ComObject,)) -> Result<Step<Wanting, Pe
 }
 
 /// クライアント `client` の装置を今まで進め、取ったフレームがあれば渡すことを頼んでから `then` をする。
-fn caught(state: Endpoints<'_>, client: u32, then: Then) -> Result<Step<Wanting, Pending>, Halt> {
+pub(super) fn caught(state: Endpoints<'_>, client: u32, then: Then) -> Result<Step<Wanting, Pending>, Halt> {
     let now = state.now;
     match state.audio.streams.get_mut(&client).and_then(|stream| stream.settle(now)) {
         Some(bytes) => Ok(Step::Ask(Wanting::Play { client, at: now, bytes }, Pending::Caught { then })),
@@ -114,6 +154,11 @@ pub(super) fn after(mut state: Endpoints<'_>, then: Then) -> Result<Step<Wanting
             Ok(done(S_OK))
         }
         Then::Reset { client } => Ok(cleared(state, client)),
+        Then::Start { client } => Ok(begin(state, client)),
+        Then::Stop { client } => Ok(halt(state, client)),
+        Then::Service { client, iid, out } => serve(state, client, Va::new(iid), Va::new(out)),
+        Then::Lend { client, frames, out } => lend(state, client, frames, Va::new(out)),
+        Then::Return { client, frames, flags } => give_back(state, client, frames, flags),
     }
 }
 

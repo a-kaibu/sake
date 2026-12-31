@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::error::WinError;
 
 use super::*;
 
@@ -27,10 +28,9 @@ fn names_are_read_as_windows_reads_them() {
     assert_eq!(parse(&units("c:\\")), Parsed::Drive);
     assert_eq!(parse(&units("C:\\a\\b.\\")), below(&["a", "b"]));
     assert_eq!(parse(&units("Q:\\x")), Parsed::NoDrive);
-    let refused = |error| Parsed::Malformed(Malformed { result: E_INVALIDARG, error: Some(error) });
-    assert_eq!(parse(&units("C:/a")), refused(1008));
-    assert_eq!(parse(&units("C:\\a\\..\\b")), refused(234));
-    assert_eq!(parse(&units("C:\\a*b")), refused(234));
+    assert_eq!(parse(&units("C:/a")), Parsed::Malformed(WinError::NO_TOKEN));
+    assert_eq!(parse(&units("C:\\a\\..\\b")), Parsed::Malformed(WinError::MORE_DATA));
+    assert_eq!(parse(&units("C:\\a*b")), Parsed::Malformed(WinError::MORE_DATA));
     assert_eq!(parse(&units("http://x")), Parsed::Unmeasured);
     assert_eq!(parse(&units("a\\b")), Parsed::Relative { nested: true, parts: vec![units("a"), units("b")] });
 }
@@ -115,10 +115,10 @@ proptest! {
 
     #[test]
     fn a_missing_item_keeps_its_error(nested in any::<bool>(), com in any::<bool>()) {
-        let missing = if nested { Left::PathNotFound } else { Left::FileNotFound };
+        let missing = if nested { WinError::PATH_NOT_FOUND } else { WinError::FILE_NOT_FOUND };
         for call in [Call::Parse, Call::Create] {
             prop_assert_eq!(last_error(call, Read::Missing { nested }, com), Some(missing));
-            prop_assert_eq!(last_error(call, Read::Malformed(missing), false), Some(Left::NoToken));
+            prop_assert_eq!(last_error(call, Read::Malformed(missing), false), Some(WinError::NO_TOKEN));
         }
         prop_assert_eq!(last_error(Call::Parse, Read::Malformed(missing), true), Some(missing));
     }

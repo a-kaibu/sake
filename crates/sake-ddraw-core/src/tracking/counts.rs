@@ -68,28 +68,62 @@ pub fn holds(area: [u32; 4], made: &[[u32; 2]]) -> bool {
     })
 }
 
-/// IDirect3DDevice::Execute が装置に覚える範囲: これまでに作った頂点を全て囲む箱 (guest/d3d1exec.golden)。SetExecuteData で渡す値は
-/// 使わず、ほかの実行バッファで実行しても続く。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+/// IDirect3DDevice::Execute が装置に覚える範囲と状態の語。範囲は、写した頂点を囲む箱と、変換した頂点を一画素広げて囲む箱を合わせた
+/// もので、SETSTATUS が置き直す。SetExecuteData で渡す値は使わず、ほかの実行バッファで実行しても続く (guest/d3d1exec.golden・
+/// guest/d3d1xf.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Executed {
-    /// 作った頂点を囲む箱の左・右・上・下の float のビット。作る前は無い。
+    /// 箱の左・右・上・下の float のビット。何も入れる前は無い。
     raw: Option<[u32; 4]>,
+    /// dsStatus.dwStatus。
+    pub status: u32,
 }
 
+impl Default for Executed {
+    fn default() -> Self {
+        Self { raw: None, status: ZNOTVISIBLE }
+    }
+}
+
+/// D3DSTATUS_ZNOTVISIBLE。装置を作ったときの dwStatus。
+const ZNOTVISIBLE: u32 = 0x0100_0000;
+
 impl Executed {
-    /// 作った頂点の位置 `made` (x, y の float のビット) を足す。
+    const fn reach(self) -> Reach {
+        match self.raw {
+            Some(bits) => Reach::of(bits),
+            None => Reach::empty_anywhere(),
+        }
+    }
+
+    /// 写した頂点の位置 `made` (x, y の float のビット) を足す。
     pub fn add(&mut self, made: &[[u32; 2]]) {
         if made.is_empty() {
             return;
         }
-        let mut reach = match self.raw {
-            Some(bits) => Reach::of(bits),
-            None => Reach::empty_anywhere(),
-        };
+        let mut reach = self.reach();
         for at in made {
             reach.add(at.map(f32::from_bits));
         }
         self.raw = Some(reach.bits());
+    }
+
+    /// 変換した頂点を作る: 今の箱を一画素広げ、ビューポートの中に作った頂点 `made` の箱を一画素広げて合わせる。
+    pub fn transformed(&mut self, made: &[[u32; 2]]) {
+        let mut own = Reach::empty_anywhere();
+        for at in made {
+            own.add(at.map(f32::from_bits));
+        }
+        if self.raw.is_none() && made.is_empty() {
+            return;
+        }
+        self.raw = Some(self.reach().grown().joined(own.grown()).bits());
+    }
+
+    /// SETSTATUS の範囲 `extent` (x1・y1・x2・y2) に置き直す。
+    pub fn set(&mut self, extent: [i32; 4]) {
+        let [left, top, right, bottom] = extent.map(|edge| small_f32(edge.cast_unsigned()));
+        self.raw = Some(Reach { left, right, top, bottom }.bits());
     }
 
     /// dsStatus.drExtent の左・上・右・下: 箱を一画素ずつ広げてビューポート `area` に収め、近い整数にする (半分は上)。

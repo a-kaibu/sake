@@ -85,6 +85,7 @@ pub mod runs;
 pub mod scaling;
 pub mod sectioned;
 pub mod selecting;
+pub mod shaping;
 pub mod shared;
 pub mod smooth;
 pub mod sprite;

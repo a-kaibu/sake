@@ -15,7 +15,6 @@ const OUT: u32 = 0x4000;
 const FORMAT: [u8; 16] = [7; 16];
 
 struct One {
-    thumbnail: Thumbnail,
     palette: Option<Palette>,
     contexts: Contexts,
     filled: Option<Palette>,
@@ -25,18 +24,14 @@ struct One {
 const PALETTE: ComObject = ComObject(0x2000);
 
 impl One {
-    fn new(thumbnail: Thumbnail) -> Self {
-        Self { thumbnail, palette: None, contexts: Contexts::Plain, filled: None }
+    fn new() -> Self {
+        Self { palette: None, contexts: Contexts::Plain, filled: None }
     }
 }
 
 impl Decoders for One {
     fn container(&self, at: u32) -> Option<[u8; 16]> {
         (at == THIS.0).then_some(FORMAT)
-    }
-
-    fn thumbnail(&self, at: u32) -> Option<Thumbnail> {
-        (at == THIS.0).then_some(self.thumbnail)
     }
 
     fn palette(&self, at: u32) -> Option<Option<Palette>> {
@@ -77,10 +72,6 @@ impl World {
     }
 }
 
-fn thumbnails() -> impl Strategy<Value = Thumbnail> {
-    prop_oneof![Just(Thumbnail::Formless), Just(Thumbnail::Missing), Just(Thumbnail::Present)]
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -88,7 +79,7 @@ proptest! {
     #[test]
     fn only_a_palette_receives_the_whole_palette(held in any::<bool>(), which in 0_usize..3) {
         let out = [ComObject(0), PALETTE, ComObject(1)].get(which).copied().unwrap();
-        let mut one = One { palette: held.then(Palette::default), ..One::new(Thumbnail::Formless) };
+        let mut one = One { palette: held.then(Palette::default), ..One::new() };
         let answered = World::new().call(&mut one, |state| copy_palette(state, (THIS, out)));
         let expected = match (held, which) {
             (false, _) => Ok(0x8898_2f45),
@@ -104,7 +95,7 @@ proptest! {
     #[test]
     fn a_fresh_jpeg_frame_clears_the_error_once(given in any::<bool>()) {
         let out = Va::new(if given { OUT } else { 0 });
-        let mut one = One { contexts: Contexts::Fresh, ..One::new(Thumbnail::Missing) };
+        let mut one = One { contexts: Contexts::Fresh, ..One::new() };
         let mut world = World::new();
         let answered = world.call(&mut one, |state| get_frame_color_contexts(state, (THIS, DataLength(0), Va::new(0), out)));
         prop_assert_eq!(answered, Ok(if given { 0 } else { 0x8007_0057 }));
@@ -116,7 +107,7 @@ proptest! {
     #[test]
     fn the_decoder_answers_by_its_container(given in any::<bool>()) {
         let out = Va::new(if given { OUT } else { 0 });
-        let mut one = One::new(Thumbnail::Formless);
+        let mut one = One::new();
         let mut world = World::new();
         let answered = world.call(&mut one, |state| get_container_format(state, (THIS, out)));
         prop_assert_eq!(answered, Ok(if given { 0 } else { 0x8007_0057 }));
@@ -130,19 +121,4 @@ proptest! {
         prop_assert_eq!(world.call(&mut one, |state| get_preview(state, (ComObject(1), out))), stopped);
     }
 
-    /// 絵の縮小の絵は、JPEG の形式だけが出力先を見て NULL にする。
-    #[test]
-    fn only_jpeg_frames_clear_the_thumbnail(thumbnail in thumbnails(), given in any::<bool>()) {
-        let out = sake_winapi::portable::WordOut::narrow(Va::new(if given { OUT } else { 0 }));
-        let mut world = World::new();
-        let answered = world.call(&mut One::new(thumbnail), |state| get_frame_thumbnail(state, (THIS, out)));
-        let expected = match (thumbnail, given) {
-            (Thumbnail::Formless, _) | (Thumbnail::Missing, true) => Ok(0x8898_2f44),
-            (Thumbnail::Missing | Thumbnail::Present, false) => Ok(0x8007_0057),
-            (Thumbnail::Present, true) => Err(Halt::Refused(WindowscodecsCase::FileThumbnail.into())),
-        };
-        prop_assert_eq!(answered, expected);
-        let cleared = thumbnail == Thumbnail::Missing && given;
-        prop_assert_eq!(word(&world.0, OUT), if cleared { 0 } else { 0xcccc_cccc });
-    }
 }
