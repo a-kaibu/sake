@@ -74,8 +74,15 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 番地の順で、重ならない @test(sake-linux-core maps::tests::backings_match_a_table_of_every_address)
-    pub fn shown(&self) -> impl Iterator<Item = (Range<u64>, Backing)> + '_ {
-        self.ranges.iter().filter(|(_, (_, backing))| backing.shown.is_some()).map(|(&start, &(end, backing))| (start..end, backing))
+    #[must_use]
+    pub fn shown(&self) -> Vec<(Range<u64>, Backing)> {
+        let mut shown = Vec::new();
+        for (&start, &(end, backing)) in &self.ranges {
+            if backing.shown.is_some() {
+                shown.push((start..end, backing));
+            }
+        }
+        shown
     }
 
     /// `range` を、写したファイルの境で分ける。

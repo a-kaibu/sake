@@ -152,18 +152,6 @@ impl Tree {
         Ok(())
     }
 
-    /// 内容を変えたことを残す。
-    pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
-        self.look(id)?;
-        let now = self.now;
-        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        node.times.note_write(now);
-        if let Some(count) = self.changes.get_mut(&id) {
-            *count = count.wrapping_add(1);
-        }
-        Ok(())
-    }
-
     /// 状態を変えたことを残す。
     fn altered(&mut self, id: NodeId) -> Answer<()> {
         self.look(id)?;

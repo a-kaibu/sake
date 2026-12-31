@@ -34,6 +34,18 @@ impl Tree {
         Ok((node, count))
     }
 
+    /// 内容を変えたことを残す。
+    pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
+        self.look(id)?;
+        let now = self.now;
+        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.times.note_write(now);
+        if let Some(count) = self.changes.get_mut(&id) {
+            *count = count.wrapping_add(1);
+        }
+        Ok(())
+    }
+
     /// 覚えた名前の使っているもの。
     pub(crate) fn mapped_holds(&self) -> Vec<NodeId> {
         self.mapped.iter().flat_map(Program::uses).collect()

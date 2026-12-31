@@ -27,7 +27,7 @@ proptest! {
             }
         }
         let pieces = backings.split(&(0..SIZE));
-        let shown: Vec<u64> = backings.shown().flat_map(|(range, _)| range).collect();
+        let shown: Vec<u64> = backings.shown().into_iter().flat_map(|(range, _)| range).collect();
         let wanted: Vec<u64> = pieces.iter().filter(|piece| piece.backing.is_some_and(|backing| backing.shown.is_some())).flat_map(|piece| piece.range.clone()).collect();
         prop_assert_eq!(shown, wanted);
         let mut at = 0;
