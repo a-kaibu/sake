@@ -1,5 +1,6 @@
 //! 翻訳したブロックを走らせる。
 
+use crate::fusion::MultiplyAdd;
 use sake_cpu::exec::BlockLimit;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
@@ -36,10 +37,13 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// 不正確の印が初めて立ったなら、立っていないと仮定したブロックを捨てて、これからは立っている形で翻訳する。
     ///
     /// # 契約
-    /// - 後: `cpu` の印が立っていれば、仮定は立っている方で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    /// - 後: `cpu` の印が立っていれば、仮定は立っている方 (実行器の積和が一度だけ丸めるなら [`Rounding::Fused`]) で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
     pub(super) fn follow(&mut self, cpu: &I::Cpu) {
         if self.rounding == Rounding::Exact && I::rounding(cpu) == Rounding::Rounded {
-            self.rounding = Rounding::Rounded;
+            self.rounding = match self.shelf.engine.multiply_add() {
+                MultiplyAdd::Once => Rounding::Fused,
+                MultiplyAdd::Unproven => Rounding::Rounded,
+            };
             for start in self.shelf.blocks.starts(|content| content.exact) {
                 self.shelf.discard(start);
             }

@@ -217,15 +217,6 @@ pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
     user.cursors.is_shared_icon(handle)
 }
 
-/// 共有の資源のカーソルか。
-///
-/// # 契約
-/// - 後: LoadCursorA が資源から作った共有のハンドルなら真 @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
-#[must_use]
-pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
-    user.cursors.loaded.values().any(|loaded| *loaded == handle)
-}
-
 /// LoadIconA・LoadIconW・LoadImageA の (モジュール, 名前) の共有の大きさ `size` のアイコン。資源のディレクトリのあるモジュール。
 ///
 /// # 契約

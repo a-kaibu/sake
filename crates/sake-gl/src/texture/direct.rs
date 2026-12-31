@@ -39,7 +39,7 @@ impl Direct {
             Wrap::Clamp => Reach::Clamp,
         };
         let [across, up] = params.wrap;
-        let sampler = Sampler { reduction: Reduction::Weighted, blends: [mixed, grow, step == Step::Two], reach: [reach(across), reach(up)], bias: 0.0, range: [0.0, f32::MAX], border: params.border, anisotropy: 1 };
+        let sampler = Sampler { reduction: Reduction::Weighted, blends: [mixed, grow, step == Step::Two], reach: [reach(across), reach(up), Reach::Clamp], bias: 0.0, range: [0.0, f32::MAX], border: params.border, anisotropy: 1 };
         let stopped = params.wrap.map(|wrap| smooth && wrap == Wrap::Clamp);
         Some(Direct { picture: Picture::chain(chain, sampler), stopped, line })
     }

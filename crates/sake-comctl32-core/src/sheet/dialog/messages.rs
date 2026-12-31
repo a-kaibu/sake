@@ -1,5 +1,17 @@
 //! プロパティシートが使うメッセージと様式の番号。
 
+use sake_winapi::error::WinError;
+
+/// PSP_DLGINDIRECT。
+pub(super) const PSP_DLGINDIRECT: u32 = 0x0001;
+/// PSP_USETITLE。
+pub(super) const PSP_USETITLE: u32 = 0x0008;
+/// PSP_USECALLBACK。
+pub(super) const PSP_USECALLBACK: u32 = 0x0080;
+/// RT_DIALOG。
+pub(super) const RT_DIALOG: u32 = 5;
+/// 資源のひな形のページのあるシートで、PSCB_INITIALIZED の前に残る最後のエラー (ERROR_MUI_FILE_NOT_FOUND)。
+pub(super) const RESOURCE_ERROR: WinError = WinError::code::<15106>();
 /// PSH_PROPSHEETPAGE。
 pub(super) const PSH_PROPSHEETPAGE: u32 = 0x0008;
 /// PSH_NOAPPLYNOW。
@@ -20,8 +32,6 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
 /// PSPCB_CREATE。
 pub(super) const PSPCB_CREATE: u32 = 2;
-/// 測ったページの旗 (PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK)。
-pub(super) const PAGE_FLAGS: u32 = 0x0089;
 /// TCM_INSERTITEMA。
 pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
 pub(super) const TCM_INSERTITEMW: u32 = 0x133E;

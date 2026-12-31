@@ -5,7 +5,6 @@ use core::fmt::Debug;
 use sake::end::End;
 use sake::win::api::{Api, Dll, api};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_comctl32_core::sheet::dialog::{PropertySheet, Request, Sheets, Target, Told};
 use sake_save::Save;
@@ -59,8 +58,8 @@ impl Carry<Comctl32> for Request {
                 Told::Done
             }
             Self::Procedure => Told::Value(ctx.whole().0.api_gate(Dll::Sakecomctl32, "PropSheetDlgProc")?),
-            Self::ClearError => {
-                ctx.set_last_error(WinError::SUCCESS)?;
+            Self::SetError(code) => {
+                ctx.set_last_error(code)?;
                 Told::Done
             }
         };

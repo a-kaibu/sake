@@ -8,47 +8,19 @@
 pub use sake_gdi32_core::smooth::Smooth;
 pub(super) use sake_gdi32_core::smooth::{Unsmooth, bytes_trace, text_trace};
 pub(super) use sake_gdi32_core::state::Trace;
-use super::font::Font;
+use sake_gdi32_core::fonted;
+
 use super::sysfont_of;
-use crate::surface::Depth;
-use crate::{Bitmap, DcState, Format, Gdi, Hgdi, Life, Object, Surface};
+use crate::{Gdi, Hgdi};
 
 impl Gdi {
-    /// DC の状態 `state` の選んだ生きたフォント。
-    ///
-    /// # 契約
-    /// - 拒む: 消したフォントなら `None`
-    /// - 後: 論理フォント @test(sake::guests textkeep::the_default_host_matches_windows)
-    fn live_font(&self, state: &DcState) -> Option<&Font> {
-        if let Object::Font(logical, Life::Live) = self.get(state.font.handle())? { Some(logical) } else { None }
-    }
-
-    /// DC の状態 `state` の面が、1 画素 16 ビット以上か。
-    ///
-    /// # 契約
-    /// - 後: 画面とウィンドウと、画面と同じ装置のビットマップと、読み込んだ絵のビットマップと、16 ビット以上の DIB なら真 @test(sake::guests textkeep::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows)
-    fn is_deep(&self, state: &DcState) -> bool {
-        match state.surface() {
-            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => true,
-            Surface::Bitmap(bitmap) => match self.bitmap(bitmap) {
-                Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
-                Some(Bitmap::Device(device)) => matches!(device.format, Format::Screen),
-                Some(Bitmap::Artwork(_)) => true,
-                Some(Bitmap::Default) | None => false,
-            },
-        }
-    }
-
     /// DC `dc` に選んだフォントの、今の字の作り方。
     ///
     /// # 契約
-    /// - 拒む: DC でないか生きたフォントでなければ [`Unsmooth::Unmeasured`]、[`Smooth::of`] の拒むもの
-    /// - 後: 品質と面の深さと、選んでから ClearType で使ったかで決まる [`Smooth::of`] @test(sake::guests textkeep::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Smooth, Unsmooth>)]
+    /// - 拒む: [`fonted::smooth_of`] の拒むもの
+    /// - 後: [`fonted::smooth_of`] の答え @test(sake::guests textkeep::the_default_host_matches_windows)
     pub(crate) fn smooth_of(&self, dc: u32) -> Result<Smooth, Unsmooth> {
-        let state = self.dc_ref(Hgdi(dc)).ok_or(Unsmooth::Unmeasured)?;
-        let logical = self.live_font(state).ok_or(Unsmooth::Unmeasured)?;
-        Smooth::of(logical.quality(), self.is_deep(state), state.font.trace)
+        fonted::smooth_of(self, dc)
     }
 
     /// DC `dc` のフォントを、字の形を決める関数で使った。

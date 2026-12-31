@@ -178,6 +178,15 @@ export class Jit {
           this.instantiateNanos += this.now() - started;
         }
       },
+      jit_probe: (ptr, len) => {
+        // relaxed SIMD を持たない V8 は module を読み込めず、-1 になる。
+        try {
+          const instance = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(ptr, len).slice()));
+          return instance.exports.fused();
+        } catch {
+          return -1;
+        }
+      },
       jit_release: (index) => this.release(index),
       jit_link: (index, slot, low, high) => {
         const block = this.blocks[index];

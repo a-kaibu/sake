@@ -37,6 +37,9 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
     let lowest = blocks.iter().map(|block| block.start().long()).min()?;
     let bytes = blocks.iter().map(|block| block.end.long().wrapping_sub(lowest)).max()?;
     let span = Span { start: Addr64::new(lowest), bytes: u32::try_from(bytes).ok()? };
+    if rounding == Rounding::Fused {
+        stats.fused = stats.fused.saturating_add(sake_num::len64(blocks.len()));
+    }
     let open = meter.enter(Frame::Phase(Phase::Emit));
     let wasm = crate::wide::joined(head, &blocks, continuation.as_ref(), memory_path);
     meter.leave(open);

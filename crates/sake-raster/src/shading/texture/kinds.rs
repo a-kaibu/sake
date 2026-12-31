@@ -77,21 +77,80 @@ pub struct Texture {
     pub memory: Contents,
     /// テクセルの並び。
     pub texels: Texels,
-    /// 見える枚ごとの、見える段の面 (大きい順)。一枚のテクスチャは一枚の並び。どの枚も段の数は同じ。
-    pub layers: Vec<Vec<Slab>>,
+    /// 見える面。
+    pub surfaces: Surfaces,
     /// 8 ビットの線形の標本の端数を切り捨てるか ([`Recipe::passes_through`] のシェーダーが、混ぜずに 8 ビットの描く先へ書くとき)。
     pub truncates: bool,
 }
 
-impl Texture {
-    /// 枚の番号の座標 `at` の読む枚の、段の面。
+/// テクスチャの見える面。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Surfaces {
+    /// 2D: 見える枚ごとの、見える段の面 (大きい順)。一枚のテクスチャは一枚の並び。どの枚も段の数は同じ。
+    Layers(Vec<Vec<Slab>>),
+    /// 3D: 見える段 (大きい順) ごとの、奥行きの順の面。
+    Volume(Vec<Vec<Slab>>),
+}
+
+/// 一つの画素が読む、段の並び。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::shading) enum Stack<'a> {
+    /// 一枚の、段の面。
+    Flat(&'a [Slab]),
+    /// 段ごとの奥行きの面と、奥行きの座標。
+    Deep(&'a [Vec<Slab>], f32),
+}
+
+impl Surfaces {
+    /// 三つ目の座標が `at` の画素の読む段の並び。2D では `at` は枚の番号。
     ///
     /// # 契約
-    /// - 後: `at` を偶数丸めして、0 と最後の枚の番号の間に止めた枚。NaN は 0、枚が無ければ空 @test(a_layer_is_rounded_to_even_and_kept_inside) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
-    pub(in crate::shading) fn layer(&self, at: f32) -> &[Slab] {
-        let rounded = if at.is_nan() { 0 } else { trunc_i32(at.round_ties_even()) };
-        let index = sake_num::host_len(rounded.max(0).cast_unsigned()).min(self.layers.len().saturating_sub(1));
-        self.layers.get(index).map(Vec::as_slice).absent(sake_num::Absent::PastEnd, &[])
+    /// - 後: 2D は `at` を偶数丸めして 0 と最後の枚の番号の間に止めた枚 (NaN は 0、枚が無ければ空)、3D は全ての段 @test(a_layer_is_rounded_to_even_and_kept_inside) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
+    pub(in crate::shading) fn stack(&self, at: f32) -> Stack<'_> {
+        match self {
+            Surfaces::Layers(layers) => {
+                let rounded = if at.is_nan() { 0 } else { trunc_i32(at.round_ties_even()) };
+                let index = sake_num::host_len(rounded.max(0).cast_unsigned()).min(layers.len().saturating_sub(1));
+                Stack::Flat(layers.get(index).map(Vec::as_slice).absent(sake_num::Absent::PastEnd, &[]))
+            }
+            Surfaces::Volume(levels) => Stack::Deep(levels, at),
+        }
+    }
+
+    /// 一番大きい段の初めの面。
+    ///
+    /// # 契約
+    /// - 後: 面が無ければ `None` @test(a_layer_is_rounded_to_even_and_kept_inside)
+    #[must_use]
+    pub(in crate::shading) fn first(&self) -> Option<Slab> {
+        match self {
+            Surfaces::Layers(layers) => layers.first().and_then(|levels| levels.first()).copied(),
+            Surfaces::Volume(levels) => levels.first().and_then(|slices| slices.first()).copied(),
+        }
+    }
+
+    /// 段の数。
+    ///
+    /// # 契約
+    /// - 後: 2D は初めの枚の段の数、3D は段の数 @test(a_layer_is_rounded_to_even_and_kept_inside)
+    #[must_use]
+    pub(in crate::shading) fn count(&self) -> usize {
+        match self {
+            Surfaces::Layers(layers) => layers.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0),
+            Surfaces::Volume(levels) => levels.len(),
+        }
+    }
+
+    /// 3D の一番大きい段の奥行き。2D は `None`。
+    ///
+    /// # 契約
+    /// - 後: 3D の初めの段の面の数 @test(a_layer_is_rounded_to_even_and_kept_inside)
+    #[must_use]
+    pub(in crate::shading) fn depth(&self) -> Option<usize> {
+        match self {
+            Surfaces::Layers(_) => None,
+            Surfaces::Volume(levels) => levels.first().map(Vec::len),
+        }
     }
 }
 
@@ -180,8 +239,8 @@ pub struct Sampler {
     pub reduction: Reduction,
     /// 縮めるとき、広げるとき、段の間で混ぜるか。
     pub blends: [bool; 3],
-    /// 横と縦の外の扱い。
-    pub reach: [Reach; 2],
+    /// 横と縦と奥行きの外の扱い。
+    pub reach: [Reach; 3],
     /// 段に足す値。
     pub bias: f32,
     /// 段の範囲。
