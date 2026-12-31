@@ -14,7 +14,6 @@ use super::super::ask::query_interface_surface;
 use super::super::attach::enum_attached_surfaces;
 use super::super::surface::surfaces;
 use sake_ddraw_core::surface::calls;
-use super::super::transfer::{blt, blt_fast};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -28,9 +27,9 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::Blt", narrow step(surfaces) sake_ddraw_core::transfer::Blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::BltBatch", narrow pure(surfaces) overlay_calls::blt_batch)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::BltFast", narrow step(surfaces) sake_ddraw_core::transfer::BltFast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::DeleteAttachedSurface", narrow step(surfaces) unlink_attached::DeleteAttachedSurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::EnumAttachedSurfaces", enum_attached_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::EnumOverlayZOrders", narrow pure(surfaces) overlay_calls::enum_overlay_z_orders)),
@@ -72,9 +71,9 @@ pub static IDIRECTDRAWSURFACE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Blt", narrow step(surfaces) sake_ddraw_core::transfer::Blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::BltBatch", narrow pure(surfaces) overlay_calls::blt_batch)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::BltFast", narrow step(surfaces) sake_ddraw_core::transfer::BltFast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::DeleteAttachedSurface", narrow step(surfaces) unlink_attached::DeleteAttachedSurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::EnumAttachedSurfaces", enum_attached_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::EnumOverlayZOrders", narrow pure(surfaces) overlay_calls::enum_overlay_z_orders)),
@@ -119,9 +118,9 @@ pub static IDIRECTDRAWSURFACE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Blt", narrow step(surfaces) sake_ddraw_core::transfer::Blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::BltBatch", narrow pure(surfaces) overlay_calls::blt_batch)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::BltFast", narrow step(surfaces) sake_ddraw_core::transfer::BltFast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::DeleteAttachedSurface", narrow step(surfaces) unlink_attached::DeleteAttachedSurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::EnumAttachedSurfaces", enum_attached_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::EnumOverlayZOrders", narrow pure(surfaces) overlay_calls::enum_overlay_z_orders)),
@@ -167,9 +166,9 @@ pub static IDIRECTDRAWSURFACE4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Blt", narrow step(surfaces) sake_ddraw_core::transfer::Blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::BltBatch", narrow pure(surfaces) overlay_calls::blt_batch)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::BltFast", narrow step(surfaces) sake_ddraw_core::transfer::BltFast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::DeleteAttachedSurface", narrow step(surfaces) unlink_attached::DeleteAttachedSurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::EnumAttachedSurfaces", enum_attached_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::EnumOverlayZOrders", narrow pure(surfaces) overlay_calls::enum_overlay_z_orders)),
@@ -220,9 +219,9 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddOverlayDirtyRect", narrow pure(surfaces) overlay_calls::add_overlay_dirty_rect)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Blt", blt)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Blt", narrow step(surfaces) sake_ddraw_core::transfer::Blt)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::BltBatch", narrow pure(surfaces) overlay_calls::blt_batch)),
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::BltFast", blt_fast)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::BltFast", narrow step(surfaces) sake_ddraw_core::transfer::BltFast)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::DeleteAttachedSurface", narrow step(surfaces) unlink_attached::DeleteAttachedSurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::EnumAttachedSurfaces", enum_attached_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::EnumOverlayZOrders", narrow pure(surfaces) overlay_calls::enum_overlay_z_orders)),

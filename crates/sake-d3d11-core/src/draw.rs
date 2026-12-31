@@ -1,8 +1,7 @@
 //! 三角形を描く命令の組み立て: 状態の語と形の番号を、描く側の型に写す。頂点の番号を並べる。
 
-use super::resource::Subresource;
+use super::resource::Part;
 use sake_num::{Absent, OrAbsent as _};
-use super::resource::Resource;
 use core::ops::Range;
 use sake_raster::fixed3d::Block;
 use sake_raster::shading::indices::Width;
@@ -19,15 +18,14 @@ pub use areas::*;
 /// 一つの描く命令の、使う頂点の番号の幅の限り。
 pub const MOST_VERTICES: u32 = 1 << 20;
 
-/// 番ごとの置き場所の、描く面。
+/// 番の置き場所の、描く面。
 ///
 /// # 契約
-/// - 拒む: 番が無いか、幅か高さが 16 ビットに収まらなければ `None`
+/// - 拒む: 幅か高さが 16 ビットに収まらなければ `None`
 /// - 後: 番の先頭と行の歩幅と大きさ @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn<M>(&Resource<M>, Subresource) -> Option<Slab>)]
+#[flux_rs::spec(fn(Part) -> Option<Slab>)]
 #[must_use]
-pub fn surface<M>(resource: &Resource<M>, at: Subresource) -> Option<Slab> {
-    let part = resource.at(at)?;
+pub fn surface(part: Part) -> Option<Slab> {
     let [width, height, _] = part.level.size;
     Some(Slab {
         offset: usize::try_from(part.offset).ok()?,

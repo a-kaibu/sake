@@ -2,10 +2,11 @@
 
 use kome::ObjectId;
 use sake_input_core::dinput::custom::{self, Custom};
+use sake_input_core::dinput::edition::Api as Abi;
 use sake_input_core::dinput::layout::Layout;
-use sake_input_core::dinput::queue::{Buffer, Feed, Shape};
+use sake_input_core::dinput::queue::{Buffer, Feed, Read, Shape};
 use sake_user32_core::pointer::Travel;
-use sake_winapi::args::Hwnd;
+use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
@@ -15,7 +16,11 @@ use crate::cases::Dinput8Case;
 use crate::device::{DI_OK, Device, Front};
 use crate::object::{Edition, Gear, Kind, Objects};
 
+pub mod data;
+pub mod enumerate;
 pub mod format;
+pub mod notice;
+pub mod property;
 pub mod holding;
 pub mod reading;
 #[cfg(test)]
@@ -23,6 +28,12 @@ mod tests;
 
 /// E_POINTER。
 pub const E_POINTER: u32 = 0x8000_4003;
+
+/// 借りるたびの [`Desk`] の型 (中断をまたぐ操作は、借りの長さを型に持てない)。
+pub trait Desks: 'static {
+    /// `'a` の間だけ借りる [`Desk`]。
+    type Desk<'a>: Desk;
+}
 
 /// 方法の借りる状態。
 pub struct View<'a, D> {
@@ -88,6 +99,10 @@ pub trait Desk {
     fn close(&mut self, feed: u32);
     /// 行き先を開いて番号を返す。
     fn open(&mut self, listening: Listening) -> u32;
+    /// 行き先 `feed` の緩衝から多くて `want` 個を読む。`peek` なら残す (行き先が無ければ `None`)。
+    fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read>;
+    /// ハンドル `handle` のイベント (イベントでなければ `None`)。
+    fn event(&self, handle: Handle) -> Option<ObjectId>;
 }
 
 /// 装置の状態を書き換えられる形で借りる。
@@ -157,6 +172,14 @@ pub fn custom_at(formats: &[Custom], number: u32) -> Result<Custom, Halt> {
 pub fn front<D: Desk>(view: &mut View<'_, D>, this: u32) -> Result<Front, Halt> {
     let window = device(view.objects, this)?.window();
     Ok(view.desk.front(window))
+}
+
+/// 装置を作った DLL。
+const fn api(edition: Edition) -> Abi {
+    match edition {
+        Edition::Classic => Abi::Classic,
+        Edition::Eight => Abi::Eight,
+    }
 }
 
 /// 最後のエラーを `error` にして (`None` は変えない) `value` を返す答え。

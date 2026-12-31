@@ -15,6 +15,7 @@ mod combo;
 mod constants;
 mod containers;
 mod decor;
+mod events;
 mod fields;
 mod method;
 mod menus;
@@ -30,6 +31,7 @@ mod timers;
 pub use class::Class;
 pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
+pub use events::{DateMethod, EventMethod};
 pub use menus::MenuMethod;
 use constants::Placed;
 pub use notifications::{CenterMethod, NoteMethod};
@@ -173,9 +175,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
     let looks = decor::tables(&mut assembly);
+    let events = events::tables(&mut assembly);
     let [note, center, center_class] = notifications::tables(&mut assembly);
     let menus = menus::tables(&mut assembly);
-    let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).collect();
+    let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).chain(events.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
@@ -227,6 +230,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Timer => (&timer, &[&timer_class]),
             Class::RunLoop => (&run_loop, &[&run_loop_class]),
             Class::Notification => (&note, &[]),
+            Class::Event => (&events.event, &[]),
+            Class::Date => (const { &Vec::new() }, &[&events.date_class]),
             Class::NotificationCenter => (&center, &[&center_class]),
             Class::Responder => (const { &Vec::new() }, &[]),
         };

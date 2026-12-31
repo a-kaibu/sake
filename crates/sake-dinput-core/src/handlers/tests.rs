@@ -1,11 +1,15 @@
+mod buffered;
+mod enumerating;
+
 use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 use sake_input_core::dinput::custom::{self, Custom};
 use sake_input_core::dinput::layout::Layout;
-use sake_input_core::dinput::queue::Buffer;
+use kome::{InstanceId, ObjectId};
+use sake_input_core::dinput::queue::{Buffer, Item, Read, Stamp};
 use sake_user32_core::pointer::Travel;
-use sake_winapi::args::{ComObject, DataLength, Flags, Hwnd};
+use sake_winapi::args::{ComObject, DataLength, Flags, Handle, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -29,6 +33,7 @@ struct FakeDesk {
     travel: Travel,
     opened: u32,
     stopped: u32,
+    queued: u32,
 }
 
 impl Desk for &mut FakeDesk {
@@ -77,6 +82,15 @@ impl Desk for &mut FakeDesk {
     fn open(&mut self, _: Listening) -> u32 {
         self.opened = self.opened.saturating_add(1);
         self.opened
+    }
+
+    fn read(&mut self, _: u32, want: u32, _: bool) -> Option<Read> {
+        let items = (0..self.queued.min(want)).map(|at| Item { offset: at, data: 0x80, stamp: Stamp { time: 5, sequence: at } }).collect();
+        Some(Read { overflowed: self.queued > want, items })
+    }
+
+    fn event(&self, handle: Handle) -> Option<ObjectId> {
+        (handle.0 == 4).then(|| ObjectId::saved(7, core::num::NonZeroU32::MIN, InstanceId::new(1)))
     }
 }
 

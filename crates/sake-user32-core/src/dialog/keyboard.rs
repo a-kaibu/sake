@@ -1,6 +1,7 @@
 //! ダイアログのキーの扱いが見る状態と、答えで決まる続きの値。
 
 use kome::ThreadId;
+use sake_geom::Point;
 use sake_input_core::key::Vk;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
@@ -10,7 +11,7 @@ use crate::cases::User32Case;
 use crate::dialog::defid;
 use crate::dialog::end::{Act, Session};
 use crate::focus::Focused;
-use crate::message::{Msg, narrow};
+use crate::message::{Msg, TickCount, narrow};
 use crate::wintext::Roles;
 
 /// WM_GETDLGCODE。
@@ -58,6 +59,46 @@ pub trait Keyboard: Session + Roles + Focused {
     fn blinks(&self, message: &Msg) -> bool;
 }
 
+/// 送りの段に持てる大きさのキーのメッセージ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct KeyMsg {
+    hwnd: u32,
+    message: u16,
+    wparam: u16,
+    lparam: u32,
+    time: TickCount,
+    pt: Point<i32>,
+}
+
+impl KeyMsg {
+    /// キーのメッセージ `message` を詰める。
+    ///
+    /// # Errors
+    ///
+    /// 番号か wParam が 16 ビット、lParam が 32 ビットに収まらない。
+    ///
+    /// # 契約
+    /// - 後: [`KeyMsg::message`] が同じメッセージを返す @test(dialog::modal::tests::keys_are_asked_with_a_copy_of_the_message)
+    pub fn new(message: Msg) -> Result<KeyMsg, Halt> {
+        let Msg { hwnd, message, wparam, lparam, time, pt } = message;
+        let (Ok(message), Ok(wparam)) = (u16::try_from(message), u16::try_from(wparam)) else { return Err(refused(User32Case::DialogInputMessage)) };
+        Ok(KeyMsg { hwnd, message, wparam, lparam: word(lparam)?, time, pt })
+    }
+
+    /// 詰めたメッセージ。
+    #[must_use]
+    pub fn message(self) -> Msg {
+        let KeyMsg { hwnd, message, wparam, lparam, time, pt } = self;
+        Msg { hwnd, message: u32::from(message), wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt }
+    }
+
+    /// WPARAM (仮想キーか文字)。
+    #[must_use]
+    pub fn wparam(self) -> u32 {
+        u32::from(self.wparam)
+    }
+}
+
 /// 一つのメッセージの、扱いの途中の情報。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Input {
@@ -65,8 +106,8 @@ pub struct Input {
     pub dialog: Hwnd,
     /// メッセージ。
     pub message: Msg,
-    /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。
-    pub msg: u32,
+    /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。ダイアログの輪が取り出したメッセージは番地を持たず、送る間だけ写しを置く。
+    pub msg: Option<u32>,
 }
 
 /// 既定の押しボタンの移し先。
@@ -115,6 +156,10 @@ pub enum Follow {
     Typed,
     /// 移した後の DM_GETDEFID の答え。
     Settled,
+    /// 押しボタンでない所へ移した後の、ダイアログの DM_GETDEFID の答え。
+    Former(Hwnd),
+    /// DM_GETDEFID の番号の押しボタンの符号。
+    Regain(Hwnd),
     /// 一行の Edit への文字の宛先の、文字を渡した符号。
     Lettered(Input),
     /// DM_SETDEFID の移す先の符号。
@@ -150,6 +195,15 @@ pub(crate) fn word(value: u64) -> Result<u32, Halt> {
 /// `hwnd` へ値の引数で送り、答えを `follow` へ渡す二段。
 pub(crate) const fn asked(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, follow: Follow) -> [Act; 2] {
     [Act::Ask { hwnd, message, wparam, lparam }, Act::Follow(follow)]
+}
+
+/// `input` のメッセージを渡して `hwnd` の符号を聞き、答えを `follow` へ渡す二段。
+pub(crate) fn asked_key(hwnd: Hwnd, input: Input, follow: Follow) -> Result<[Act; 2], Halt> {
+    let Input { message, msg, .. } = input;
+    Ok(match msg {
+        Some(msg) => asked(hwnd, WM_GETDLGCODE, word(message.wparam)?, msg, follow),
+        None => [Act::AskKey { hwnd, key: KeyMsg::new(message)? }, Act::Follow(follow)],
+    })
 }
 
 /// 値の引数で送る段。

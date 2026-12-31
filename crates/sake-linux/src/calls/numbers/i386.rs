@@ -1,5 +1,6 @@
 //! i386 の番号の表。
 
+use sake_linux_core::adjtime::Layout;
 use crate::calls::Call;
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -190,6 +191,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         96 => Call::Priority,
         97 => Call::SetPriority,
         289 => Call::SetIoPriority,
+        124 => Call::AdjustTime(Layout::Narrow),
+        343 => Call::AdjustClock(Layout::Narrow),
+        405 => Call::AdjustClock(Layout::Wide),
         290 => Call::IoPriority,
         241 => Call::SetAffinity,
         242 => Call::Affinity,

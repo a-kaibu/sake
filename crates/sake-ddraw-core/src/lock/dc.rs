@@ -10,12 +10,12 @@ use sake_winapi::args::{ComObject, Hdc};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::pixels_of;
 use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, DDERR_CANTCREATEDC, DDERR_DCALREADYCREATED, DDERR_INVALIDPARAMS, DDERR_NODC};
 use crate::device7::broken;
 use crate::palette::dc::DC_COLORS;
 use crate::planes::Entries;
+use crate::transfer::band::pixels_of;
 
 /// PALETTEENTRY (赤・緑・青・フラグ) から GDI の Quad (青・緑・赤・予約) へ。
 const fn quad_of(entry: u32) -> Quad {

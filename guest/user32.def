@@ -73,6 +73,9 @@ TranslateMDISysAccel@8
 IsMouseInPointerEnabled@0
 ChangeWindowMessageFilterEx@16
 GetPointerType@8
+GetPointerDevices@8
+GetPointerInfo@8
+GetShellWindow@0
 DefWindowProcA@16
 DefWindowProcW@16
 DeferWindowPos@32
