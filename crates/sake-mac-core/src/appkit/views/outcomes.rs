@@ -1,6 +1,7 @@
 //! 操作の結果と、受け付けない理由。
 
 use super::{Action, Rgb, Sends, Target, Wiring};
+use crate::appkit::fonts::Face;
 
 /// ボタンを押した結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,8 @@ pub enum Pressed {
     },
     /// 色のパネルで色を選んだ。`changeColor:` を主な窓の応答の連なりに送る。
     Picked(Rgb),
+    /// フォントのパネルで書体を選んだ。`changeFont:` を主な窓の応答の連なりに送る。
+    Chose(Face),
     /// 欄が入力先になった。
     Focused,
     /// 動作の無いボタンで、何も起きない。
@@ -75,6 +78,8 @@ pub enum Refused {
     NotNumber,
     /// 色の欄に入れた文字の扱いを測っていない。
     NotColor,
+    /// 測っていない選び方。
+    Unmeasured,
     /// シートの付いた窓の部品。
     BehindSheet,
     /// 一覧が開いている間の、一覧の項目でない部品。

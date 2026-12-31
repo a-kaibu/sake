@@ -66,3 +66,18 @@ fn a_colour_typed_into_the_panel_reaches_the_window() {
     assert_eq!(agent.process.set_value(field.0, &"12".encode_utf16().collect::<Vec<_>>()), Err(Refused::NotColor));
     assert_eq!(String::from_utf8_lossy(agent.host.stdout()), "exists 1 kept 1\nchangeColor 1 0 0.501961 1\n");
 }
+
+/// フォントのパネルで選ぶと `changeFont:` が届き、その中の `selectedFont` は前のフォント、`convertFont:` は選んだフォント。
+#[test]
+fn a_typeface_picked_in_the_panel_reaches_the_window() {
+    let mut agent = Agent::start(&build("font", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    agent.press(&button("Font..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    for item in ["Arial", "Bold", "Helvetica"] {
+        agent.press(&format!("listitem \"{item}\"").parse().unwrap());
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    let said = "changeFont 1 selected .AppleSystemUIFont picked ArialMT\nchangeFont 1 selected ArialMT picked Arial-BoldMT\nchangeFont 1 selected Arial-BoldMT picked Helvetica-Bold\n";
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()), said);
+}
