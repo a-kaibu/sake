@@ -72,7 +72,7 @@ pub static APIS: [Api; 55] = [
     api!(Gdi32, "GdiTransparentBlt", pure(blitting) blend::transparent_blt),
     api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
     api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
-    api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
+    api!(Gdi32, "GetClipBox", pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
     api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
     api!(Gdi32, "RectVisible", pure(clipping) clipping::rect_visible),

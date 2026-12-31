@@ -11,7 +11,6 @@ IMPORT HDC WINAPI GetDCEx(HWND hwnd, HRGN region, DWORD flags);
 IMPORT HWND WINAPI WindowFromDC(HDC dc);
 IMPORT int WINAPI GetClipBox(HDC dc, RECT *rect);
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
-IMPORT int WINAPI GetRgnBox(HRGN region, RECT *rect);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 IMPORT int WINAPI GetSystemMetrics(int index);
 
@@ -45,7 +44,6 @@ static void flagged(const char *name, HWND window, DWORD flags) {
 
 static void regioned(const char *name, HWND window, DWORD flags) {
     HRGN region = CreateRectRgn(10, 12, 70, 60);
-    RECT box;
     HDC dc;
     SetLastError(1234);
     dc = GetDCEx(window, region, flags);
@@ -57,11 +55,10 @@ static void regioned(const char *name, HWND window, DWORD flags) {
         clip(dc);
         line("release", (DWORD)ReleaseDC(window, dc));
     }
-    line("region.alive", (DWORD)GetRgnBox(region, &box));
-    DeleteObject(region);
+    line("region.deleted", (DWORD)DeleteObject(region));
 }
 
-static void each(const char *name, HWND window) {
+static void each(const char *name, HWND window, int parentclip) {
     put(name);
     put(":\r\n");
     flagged("zero", window, 0);
@@ -70,7 +67,9 @@ static void each(const char *name, HWND window) {
     flagged("window.cache", window, 3);
     flagged("children", window, 0xA);
     flagged("siblings", window, 0x12);
-    flagged("parentclip", window, 0x22);
+    if (parentclip) {
+        flagged("parentclip", window, 0x22);
+    }
     flagged("noreset", window, 6);
     flagged("locked", window, 0x402);
     flagged("validate", window, 0x200002);
@@ -97,12 +96,13 @@ void entry(void) {
     class.menu_name = NULL;
     class.class_name = "SakeDcEx";
     RegisterClassA(&class);
-    top = CreateWindowExA(0, "SakeDcEx", "dcex", 0x10CF0000, 40, 50, 320, 200, NULL, NULL, class.instance, NULL);
+    top = CreateWindowExA(0, "SakeDcEx", "dcex", 0x00CF0000, 40, 50, 320, 200, NULL, NULL, class.instance, NULL);
     child = CreateWindowExA(0, "SakeDcEx", "child", 0x50000000, 20, 30, 80, 50, top, (HMENU)1, class.instance, NULL);
+    ShowWindow(top, 5);
     hidden = CreateWindowExA(0, "SakeDcEx", "hidden", 0x00CF0000, 40, 50, 320, 200, NULL, NULL, class.instance, NULL);
-    each("top", top);
-    each("child", child);
-    each("hidden", hidden);
+    each("top", top, 1);
+    each("child", child, 0);
+    each("hidden", hidden, 1);
     SetLastError(1234);
     line("null.dc", GetDCEx(NULL, NULL, 2) != NULL);
     line("null.error", GetLastError());

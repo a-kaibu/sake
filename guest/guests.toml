@@ -7614,6 +7614,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "x64dcex"
+about = "guest/dcex.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
