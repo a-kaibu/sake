@@ -41,7 +41,7 @@ impl Machine<'_> {
         if let Some(uniform) = name.strip_prefix("u_") {
             return input(Source::Uniform(uniform.as_bytes().to_vec(), 0));
         }
-        if name == "gl_ModelViewProjectionMatrix" {
+        if crate::MATRICES.contains(&name) {
             return input(Source::Uniform(name.as_bytes().to_vec(), 0));
         }
         if let Some(attribute) = name.strip_prefix("i.a_") {

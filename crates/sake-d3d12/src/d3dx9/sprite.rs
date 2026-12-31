@@ -97,6 +97,7 @@ impl Carry<D3dx9> for Request {
 /// 装置の呼び出しの戻り。
 pub(super) fn answered(arrived: Arrived<'_>) -> Result<Answered, End> {
     match arrived {
+        Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         Arrived::Returned(result, contents) => Ok(Answered { result, contents: contents.to_vec() }),
         Arrived::Woken(_) => Err(state("装置の呼び出しの戻りを待つ続きに、待ちの解けた知らせが届いた")),
     }

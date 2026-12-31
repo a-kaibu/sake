@@ -178,7 +178,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
-    if encoding == Encoding::Ansi || addr >> 16 == 0 {
+    if encoding == Encoding::Ansi || sake_user32_core::control::calc::high_word(addr) == 0 {
         return name(ctx, api, addr);
     }
     let at = ctx.at();

@@ -17,7 +17,7 @@ pub use asks::{After, DefAsk, Letter, Proceeding, Procedures};
 
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
-use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::step::{MessageAnswer, Answer, Halt, Operation, Step};
 use sake_winapi::word::TRUE;
 
 use crate::cases::User32Case;
@@ -57,6 +57,10 @@ pub type Turn = Result<Step<DefAsk, After>, Halt>;
 
 const fn done(value: u32) -> Turn {
     Ok(Step::Done(Answer::new(value)))
+}
+
+const fn answered(answer: MessageAnswer) -> Turn {
+    Ok(Step::Done(answer.answer()))
 }
 
 const fn ask(ask: DefAsk, after: After) -> Turn {
@@ -185,22 +189,22 @@ fn start(state: Proceeding<'_>, wide: bool, (hwnd, message, wparam, lparam): (Hw
 }
 
 /// 頼みの答え `reply` を受ける。
-fn resumed(state: Proceeding<'_>, after: After, reply: Option<u32>) -> Turn {
+fn resumed(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) -> Turn {
     match after {
-        After::Answered => done(reply.ok_or(refused(User32Case::DefDlgNonDialog))?),
+        After::Answered => answered(reply.ok_or(refused(User32Case::DefDlgNonDialog))?),
         After::Boxed { wide, letter } => default(state, wide, letter),
         After::Called { wide, letter } => {
             let result = reply.ok_or(refused(User32Case::DefDlgNonDialog))?;
             if !state.state.windows().contains_key(&letter.hwnd) {
-                return done(result);
+                return answered(result);
             }
-            if result == 0 {
+            if result.0 == 0 {
                 return defaulted(state, wide, letter);
             }
             if direct_result(letter.message) {
-                return done(result);
+                return answered(result);
             }
-            done(state.state.result(letter.hwnd, letter.width).ok_or(refused(User32Case::DialogWideResult))?)
+            answered(state.state.result(letter.hwnd, letter.width))
         }
     }
 }
@@ -220,7 +224,7 @@ macro_rules! procedure {
                 start(state, $wide, args)
             }
 
-            fn resume(state: Proceeding<'_>, after: After, reply: Option<u32>) -> Turn {
+            fn resume(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) -> Turn {
                 resumed(state, after, reply)
             }
         }

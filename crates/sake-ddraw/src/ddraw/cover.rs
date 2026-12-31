@@ -66,7 +66,7 @@ impl Carry<Ddraw> for Screenwise {
 
     fn received(arrived: Arrived<'_>) -> Result<Told, End> {
         match arrived {
-            Arrived::Returned(..) => Ok(Told::Shifted(true)),
+            Arrived::Returned(..) | Arrived::Long(..) => Ok(Told::Shifted(true)),
             Arrived::Woken(_) => Err(state("画面の手を待つ関数に、待ちの解けた知らせが届いた")),
         }
     }

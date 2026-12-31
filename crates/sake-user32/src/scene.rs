@@ -4,6 +4,7 @@
 //! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
 //! ウィンドウなら隠れている。
 
+use sake_user32_core::shapes::placed_in;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::win::kernel32::codepage::{cp932::Invalid, widen};
@@ -175,7 +176,7 @@ fn written(user: &User, drawn: &[(Hwnd, Vec<Written>)], (hwnd, window): (Hwnd, &
             // 描いた文字はクライアントの座標なので、画面の座標にする。
             let origin = window.client();
             let area = text.area;
-            let rect = crate::Rect { left: origin.left.saturating_add(area.left), top: origin.top.saturating_add(area.top), right: origin.left.saturating_add(area.right), bottom: origin.top.saturating_add(area.bottom) };
+            let rect = placed_in(origin, area);
             let reach = reach(user, hwnd, rect, takes, stopped);
             found.push(Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() });
         }

@@ -81,11 +81,11 @@ impl Parser {
                 self.shader.colored = true;
                 return found("i.gl_Color", Kind::Vec4, false);
             }
-            b"gl_ModelViewProjectionMatrix" => {
-                self.shader.transformed = true;
-                return found("gl_ModelViewProjectionMatrix", Kind::Mat4, false);
-            }
             _ => {}
+        }
+        if let Some((matrix, used)) = crate::MATRICES.iter().zip(&mut self.shader.matrices).find(|(matrix, _)| matrix.as_bytes() == name) {
+            *used = true;
+            return found(matrix, Kind::Mat4, false);
         }
         if let Some((unit, held)) = fixed::UNITS.iter().zip(&mut self.shader.multi).find(|(unit, _)| vertex && unit.as_bytes() == name) {
             *held = true;
@@ -246,8 +246,10 @@ impl Parser {
         if self.shader.stage != Stage::Vertex {
             return Err(Refused::Name);
         }
-        self.shader.transformed = true;
-        let matrix = Expr { node: Node::Name("gl_ModelViewProjectionMatrix".to_owned()), kind: Kind::Mat4 };
+        let [product, ..] = &mut self.shader.matrices;
+        *product = true;
+        let [name, ..] = crate::MATRICES;
+        let matrix = Expr { node: Node::Name(name.to_owned()), kind: Kind::Mat4 };
         self.shader.positioned = true;
         let vertex = Expr { node: Node::Name("i.gl_Vertex".to_owned()), kind: Kind::Vec4 };
         Ok(Expr { node: Node::Binary(Operator::Multiply, Box::new(matrix), Box::new(vertex)), kind: Kind::Vec4 })

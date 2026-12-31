@@ -81,6 +81,7 @@ where
 /// 鈴を待つ続きに届いた知らせ。
 pub(crate) const fn rung(arrived: Arrived<'_>) -> Result<(), End> {
     match arrived {
+        Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         Arrived::Woken(Woken::Signaled(_) | Woken::TimedOut) => Ok(()),
         Arrived::Returned(..) | Arrived::Woken(_) => Err(state("鈴を待つ続きに、別の知らせが届いた")),
     }

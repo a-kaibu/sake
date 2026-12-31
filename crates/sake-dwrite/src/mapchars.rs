@@ -117,6 +117,7 @@ impl Carry<Dwrite> for Seek {
 
     fn received(arrived: Arrived<'_>) -> Result<Sought, End> {
         match arrived {
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Returned(result, contents) => Ok(Sought::Answered { result, contents: contents.to_vec() }),
             Arrived::Woken(_) => Err(state("渡し手の戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }

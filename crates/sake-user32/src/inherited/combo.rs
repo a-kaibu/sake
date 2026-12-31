@@ -13,6 +13,7 @@
 //! - WM_NCCREATE は様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送る。開く一覧の知らせは親へも送って TRUE、WM_WINDOWPOSCHANGING は TRUE、高さの変化は SWP_NOCOPYBITS を付ける。
 //! - CB_ADDSTRING と選びの替わる CB_SETCURSEL は最後のエラーを 0 にし、WM_SETTEXT と CB_LIMITTEXT は書かず、WM_SETREDRAW は変えない。
 
+use sake_user32_core::control::calc::Bit;
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -84,7 +85,7 @@ fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> 
     let hwnd = holder.hwnd;
     let mut steps = vec![Step::Succeed];
     steps.extend(restyle(hwnd, GWL_STYLE, [style; 2]));
-    steps.extend(restyle(hwnd, GWL_STYLE, [style, style & !WS_VSCROLL]));
+    steps.extend(restyle(hwnd, GWL_STYLE, [style, Bit { mask: WS_VSCROLL, on: false }.applied(style)]));
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
@@ -160,7 +161,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         WM_NCCREATE if super::super::derived::class::common_controls_6(ctx, API)? => themed_nccreate(ctx, holder, lparam.0),
         WM_NCCREATE => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(holder.hwnd) {
-                window.style &= !WS_VSCROLL;
+                window.style = Bit { mask: WS_VSCROLL, on: false }.applied(window.style);
             }
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }

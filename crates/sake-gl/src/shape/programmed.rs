@@ -12,7 +12,6 @@ use crate::frame::pen::programmed::Programmed;
 use crate::matrix::Matrix;
 use crate::names::{Primitive, Shade};
 use crate::shared::Shared;
-use crate::shader::uniforms::TRANSFORM;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::painter::Painter;
@@ -27,13 +26,13 @@ use self::parts::{Part, parts};
 /// 段の間の色の、画素の段の入力のレジスタ。位置の次の一番初めに置く (`sake_glsl::link`)。
 const FRONT: usize = 1;
 
-/// 持っている値 `values` の固定の行列の所に、`transform` の列を入れた定数のレジスタ。
-fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32; 4]> {
+/// 持っている値 `values` の固定の行列の所に、`fixed` ([`sake_glsl::MATRICES`] の順) の列を入れた定数のレジスタ。
+fn constants(built: &Built, values: &[[u32; 4]], fixed: &[Matrix; 3]) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
     for uniform in &built.uniforms {
-        if uniform.name.as_slice() == TRANSFORM {
-            for (held, column) in made.iter_mut().skip(start).zip(transform.0) {
+        if let Some((_, matrix)) = sake_glsl::MATRICES.iter().zip(fixed).find(|(name, _)| name.as_bytes() == uniform.name.as_slice()) {
+            for (held, column) in made.iter_mut().skip(start).zip(matrix.0) {
                 *held = column.map(f32::to_bits);
             }
         }
@@ -92,8 +91,8 @@ impl Context {
     /// # 契約
     /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
-        let transform = self.matrices.projection.top().times(&self.matrices.modelview.top());
-        let constants = vec![constants(built, values, &transform)];
+        let (projection, modelview) = (self.matrices.projection.top(), self.matrices.modelview.top());
+        let constants = vec![constants(built, values, &[projection.times(&modelview), projection, modelview])];
         let Some(pictures) = self.pictures(shared, built, values) else { return };
         let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
         let locations = shared.shaders.locations(self.program);

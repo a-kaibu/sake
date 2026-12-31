@@ -6,6 +6,7 @@ mod proofs;
 mod tests;
 
 use sake_save::Save;
+use sake_winapi::step::{Halves, MessageAnswer};
 use sake_winapi::word::Word;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::{Guest, Va};
@@ -55,7 +56,7 @@ pub struct Modal {
     /// 見せたときにフォーカスを移す子。
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
-    pub ended: Option<u32>,
+    pub ended: Option<Halves>,
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
     pub owner: Option<Hwnd>,
     /// 開き方。
@@ -83,8 +84,8 @@ impl Modal {
     /// # 契約
     /// - 後: `ended` が `Some(value)` で、他の欄は同じ (Windows 実機 guest/dialog.golden の end.again と init.result: 二度目の値が答え) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_end_value)
     #[must_use]
-    pub const fn ended_with(self, value: u32) -> Self {
-        Modal { ended: Some(value), ..self }
+    pub const fn ended_with(self, value: MessageAnswer) -> Self {
+        Modal { ended: Some(value.halves()), ..self }
     }
 }
 

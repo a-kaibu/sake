@@ -91,7 +91,7 @@ fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
 /// - 後: 子は親のクライアントの左上からの長方形、他は画面の座標のまま @test(sake::guests childmove::the_default_host_matches_windows)
 pub(super) fn told(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
     let (x, y) = origin(user, family)?;
-    Ok(rect.wrapped(Point { x: x.wrapping_neg(), y: y.wrapping_neg() }))
+    Ok(rect.wrapped(sake_user32_core::extents::negated(Point { x, y })))
 }
 
 /// [`told`] の逆: `family` のウィンドウがメッセージで答えた長方形を、画面の座標にする。
@@ -136,7 +136,7 @@ pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End
 pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     let rect = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
     let window = user.window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
-    let client = window.client().wrapped(Point { x: rect.left.wrapping_sub(window.window.left), y: rect.top.wrapping_sub(window.window.top) });
+    let client = window.client().wrapped(sake_user32_core::shapes::Move { from: Point { x: window.window.left, y: window.window.top }, to: Point { x: rect.left, y: rect.top } }.offset());
     user.windows.place(surfaces, hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
 }
 

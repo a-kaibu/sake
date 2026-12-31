@@ -191,15 +191,6 @@ pub(super) fn attach(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32
     Ok(())
 }
 
-/// グラフの解放でイベントを放す。
-pub(super) fn put_out(ctx: &mut Ctx<'_, '_, Quartz>, lamp: Option<Lamp>) -> Result<(), End> {
-    let Some(lamp) = lamp else { return Ok(()) };
-    let process = ctx.core().process;
-    ctx.env().kernel.drop_timer(lamp.timer)?;
-    ctx.env().kernel.release_object(process, lamp.object)?;
-    Ok(())
-}
-
 /// `value` を `at` へ書く。
 fn put(ctx: &mut Ctx<'_, '_, Quartz>, at: Va, value: u32) -> Result<Result<(), Reply>, End> {
     ctx.write_or_raise(at, &value.to_le_bytes())

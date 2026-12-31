@@ -3,6 +3,7 @@
 //! 動きは合計で覚えるので、装置は最後に読んだときの合計を持つだけで、読んでからの動きを差で作れる (走査コードの
 //! [`super::scans::Scans`] と同じ作り)。SetCursorPos はカーソルだけを動かし、ここには載らない (guest/dinput5.golden の cursor_pos)。
 
+use sake_user32_core::shapes::Move;
 use sake_save::Save;
 use super::Point;
 use sake::host::Button;
@@ -78,7 +79,8 @@ impl Pointer {
     /// # 契約
     /// - 後: 軸ごとに、差の [`unaccelerated`] を合計に足す @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_travel)
     pub const fn carried(&mut self, from: Point, to: Point) {
-        self.moved(Travel { x: unaccelerated(to.x.wrapping_sub(from.x)), y: unaccelerated(to.y.wrapping_sub(from.y)), wheel: 0 });
+        let by = Move { from, to }.offset();
+        self.moved(Travel { x: unaccelerated(by.x), y: unaccelerated(by.y), wheel: 0 });
     }
 
     /// SendInput の絶対の位置の移動で、ポインタが `from` から `to` へ動いた。

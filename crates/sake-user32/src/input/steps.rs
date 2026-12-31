@@ -1,5 +1,7 @@
 //! ウィンドウを活性・非活性にするときに送る段。
 
+use sake_user32_core::control::calc::size_word;
+use sake_user32_core::shapes::xywh;
 use crate::seq::Words;
 use super::api::OTHER_APP_WINDOW;
 use super::{point_lparam, OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
@@ -34,7 +36,7 @@ pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32, raise: Ra
     let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
     user.refuse_minimized("SetForegroundWindow", hwnd)?;
     let rect = window.window;
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
+    let size = xywh(rect);
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
     let mut steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), zorder_pos(hwnd, [0; 4], SWP_ZORDER)),
@@ -130,7 +132,7 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 pub(crate) fn size_and_move(hwnd: Hwnd, client: Rect) -> [Step; 2] {
     let (width, height) = client.size();
     [
-        Step::Send(Send::values(hwnd, Words { message: WM_SIZE, wparam: SIZE_RESTORED, lparam: (height & 0xFFFF) << 16 | (width & 0xFFFF) })),
+        Step::Send(Send::values(hwnd, Words { message: WM_SIZE, wparam: SIZE_RESTORED, lparam: size_word(sake_geom::Size { width, height }) })),
         Step::Send(Send::values(hwnd, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(Point { x: client.left, y: client.top }) })),
     ]
 }
