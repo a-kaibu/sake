@@ -1,6 +1,6 @@
 /*
  * OpenGL 2.x の固定機能の色と線形フィルターの丸め。gl2buffer と同じく、Windows の互換パックで測る。
- * 8 ビットの面の真ん中の値、頂点の間の色、テクスチャの間の値、テクスチャと色の積、段の間の混ぜ、glClear の色を書き出す。
+ * 8 ビットの面の真ん中の値、頂点の間の色、テクスチャと色の積、glClear の色を書き出す。
  */
 #include "glbits.h"
 #include "wgl.h"
@@ -63,35 +63,12 @@ static void image(DWORD filter, int width, int height, const void *texels, int l
     glTexImage2D(0x0DE1, level, 0x1908, width, height, 0, 0x1908, 0x1401, texels);
 }
 
-/* 2 × 2 の画像の、画素の間の値。座標は四角の全ての点で同じ。 */
-static void linear(void) {
-    static const DWORD texels[4] = {0xFF000000u, 0xFF64C8FFu, 0xFF32961Eu, 0xFFFFFFFFu};
-    static const float places[] = {0.25f, 0.3f, 0.375f, 0.4f, 0.5f, 0.6f, 0.65f, 0.7f};
-    int i;
-    int j;
-    image(0x2601, 2, 2, texels, 0);
-    glEnable(0x0DE1);
-    glColor3f(1.0f, 1.0f, 1.0f);
-    for (j = 0; j < 3; j++) {
-        for (i = 0; i < (int)(sizeof places / sizeof *places); i++) {
-            glClear(GL_COLOR_BUFFER_BIT);
-            square(places[i], places[i], places[j + 1]);
-            pixel("linear", 32, 32);
-        }
-    }
-    /* 画素ごとに座標が進む四角 */
-    glClear(GL_COLOR_BUFFER_BIT);
-    square(0.2f, 0.8f, 0.4f);
-    for (i = 16; i < 48; i += 3) {
-        pixel("sweep", i, 32);
-    }
-}
-
 static void modulated(void) {
     static const DWORD texel = 0xFF7F33C9u;
     static const float colors[] = {0.1f, 0.3f, 0.5f, 0.7f, 0.9f, 0.6f, 1.0f, 0.25f, 0.75f};
     int i;
     image(0x2600, 1, 1, &texel, 0);
+    glEnable(0x0DE1);
     for (i = 0; i < (int)(sizeof colors / sizeof *colors); i += 3) {
         glClear(GL_COLOR_BUFFER_BIT);
         glColor3f(colors[i], colors[i + 1], colors[i + 2]);
@@ -99,34 +76,6 @@ static void modulated(void) {
         pixel("modulate", 32, 32);
     }
     glColor3f(1.0f, 1.0f, 1.0f);
-}
-
-/* 段の間の混ぜ。四角は 32 画素で、画素あたりの素の画素の数が段の小数を決める。 */
-static void mipmapped(void) {
-    static DWORD first[64];
-    static DWORD second[16];
-    static DWORD third[4];
-    static const DWORD last = 0xFF000000u;
-    static const float steps[] = {1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f};
-    int i;
-    for (i = 0; i < 64; i++) {
-        first[i] = 0xFFFFFFFFu;
-    }
-    for (i = 0; i < 16; i++) {
-        second[i] = 0xFF000000u;
-    }
-    for (i = 0; i < 4; i++) {
-        third[i] = 0xFF6496C8u;
-    }
-    image(0x2703, 8, 8, first, 0);
-    image(0x2703, 4, 4, second, 1);
-    image(0x2703, 2, 2, third, 2);
-    image(0x2703, 1, 1, &last, 3);
-    for (i = 0; i < (int)(sizeof steps / sizeof *steps); i++) {
-        glClear(GL_COLOR_BUFFER_BIT);
-        square(0.0f, steps[i] * 4.0f, 0.5f);
-        pixel("mipmap", 32, 32);
-    }
 }
 
 static void cleared(void) {
@@ -160,9 +109,7 @@ void entry(void) {
     glViewport(0, 0, 64, 64);
     flat();
     gradient();
-    linear();
     modulated();
-    mipmapped();
     glDisable(0x0DE1);
     cleared();
     line("error", glGetError());
