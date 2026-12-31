@@ -244,6 +244,59 @@ jobs:
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
           SAKE_CRC_MODULE_DIR: ${{ github.event_name == 'pull_request' && format('{0}/target/crc-modules', github.workspace) || '' }}
         run: sake-ci test "$BASE" ${{ matrix.share }}/${{ strategy.job-total }}
+      - name: "Temporary #2951 writeloop allocation diagnosis"
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 2951 && matrix.share == 1
+        timeout-minutes: 10
+        env:
+          PR_BASE: ${{ needs.scope.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse --verify 'HEAD^{commit}')
+          test "$actual" = "$GITHUB_SHA"
+          test "$(git rev-parse --verify 'HEAD^1^{commit}')" = "$PR_BASE"
+          test "$(git rev-parse --verify 'HEAD^2^{commit}')" = "$PR_HEAD"
+          printf 'writeloop checkout=%s base=%s head=%s\n' "$actual" "$PR_BASE" "$PR_HEAD"
+          rustc -Vv
+          "$SAKE_LLVM_BIN/clang" --version
+          CARGO_TARGET_DIR=target RUSTC_WRAPPER="$(command -v sake-ci)" cargo build --release --locked -p sake-bench
+          sha256sum target/release/sake-bench
+          counts=$(mktemp -d "$RUNNER_TEMP/writeloop-counts.XXXXXX")
+          trap 'rm -rf "$counts"' EXIT
+          for scenario in writeloop.1x.optimizing writeloop.2x.optimizing; do
+            target/release/sake-bench --no-instructions --only "$scenario" --update --table "$counts"
+          done
+          python3 - "$counts" <<'PY'
+          import pathlib
+          import sys
+
+          def read(name):
+              result = {}
+              for line in (pathlib.Path(sys.argv[1]) / (name + ".tsv")).read_text().splitlines():
+                  if not line or line.startswith("#"):
+                      continue
+                  key, value = line.split("\t")
+                  if key in result or not value.isascii() or not value.isdecimal():
+                      raise SystemExit("invalid count row")
+                  result[key] = int(value)
+              return result
+
+          one = read("writeloop.1x.optimizing")
+          two = read("writeloop.2x.optimizing")
+          grown = two["allocs"] - one["allocs"]
+          print(f'writeloop allocs_64={one["allocs"]} allocs_128={two["allocs"]} delta={grown}')
+          print(f'host.write_bytes_64={one["host.write_bytes"]} host.write_bytes_128={two["host.write_bytes"]}')
+          if not 1464 <= grown <= 1480:
+              raise SystemExit("writeloop allocation contract: expected 1472 +/- 8")
+          if one["exit"] != 1 or two["exit"] != 1:
+              raise SystemExit("writeloop CloseHandle did not succeed")
+          if two["host.write_bytes"] - one["host.write_bytes"] != 1024:
+              raise SystemExit("writeloop host.write_bytes contract")
+          for key in ("jit.translated", "jit.invalidated", "jit.flushes", "jit.optimized", "jit.interpreted",
+                      "fallback.cold", "fallback.unplaced", "fallback.inside", "fallback.short"):
+              if one[key] != two[key]:
+                  raise SystemExit(f"writeloop translation contract: {key}")
+          PY
       - name: CRC の生成 module の比較を保存
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('target/crc-modules/*.wasm') != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
