@@ -19,8 +19,8 @@ pub(super) fn sample_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume
     let Format::Index(depth) = resume.to else { return Err(state("パレットを選ぶ変換の形式").into()) };
     let chosen = made(ctx, Object::Palette(Palette::default()))?;
     let resume = Resume { init: Init { chosen, ..resume.init }, ..resume };
-    let start = sample::Start { this: chosen, source: resume.init.source, count: u32::try_from(words::entries(depth)).map_err(|_| Refusal::ValueOverflow)?, transparent: resume.clear, converting: Some(resume) };
-    if resume.first == Format::Cmyk32 { sample::inked_from(ctx, start, resume.size) } else { sample::start(ctx, start) }
+    let start = sample::Start { this: chosen, source: resume.init.source, count: u32::try_from(words::entries(depth)).map_err(|_| Refusal::ValueOverflow)?, transparent: resume.clear };
+    if resume.first == Format::Cmyk32 { sample::inked_from(ctx, start, resume.size, resume) } else { sample::start(ctx, start, Some(resume)) }
 }
 
 /// 源の色を読み終えた (`code` はその答え) 後の、初期化の続き。

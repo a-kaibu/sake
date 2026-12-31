@@ -15,25 +15,14 @@ use sake_num::{Absent, OrAbsent};
 use sake_user32_core::drawtext::Metrics;
 
 use super::paint::{API, label, shown};
-use super::look::{self, Align, Label, Paints};
-use super::{SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK};
+use super::look::{self, Label, Paints};
+use sake_user32_core::control::calc::static_align;
+use super::{SS_NOPREFIX, SS_TYPEMASK};
 use sake_user32_core::control::style::SS_LEFTNOWORDWRAP;
 use crate::cases::User32Case;
 use crate::drawtext::{laid_lines, laid_picture, wrapped_rows};
 use crate::syscolor::{Color, rgb};
 use crate::{User, needs};
-
-/// 様式 `style` の固定文の揃え方。
-///
-/// # 契約
-/// - 後: SS_CENTER は中央、SS_RIGHT は右、他は左 @test(sake::guests ctlwrap::the_default_host_matches_windows)
-pub(super) const fn align(style: u32) -> Align {
-    match style & SS_TYPEMASK {
-        SS_CENTER => Align::Center,
-        SS_RIGHT => Align::Right,
-        _ => Align::Left,
-    }
-}
 
 /// 一行の絵で描けない固定文の絵: 折り返さない固定文と、幅に入らない固定文。他は `None`。
 ///
@@ -46,7 +35,7 @@ pub(super) fn paragraph(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], style: u
     let color = rgb(Color::WindowText);
     if style & SS_TYPEMASK != SS_LEFTNOWORDWRAP {
         let Some(rows) = wrapped_labels(ctx, dc, text, prefix, width)? else { return Ok(None) };
-        return Ok(Some(look::paragraph(align(style), whole, &rows, Paints { brush, text: color })));
+        return Ok(Some(look::paragraph(static_align(style), whole, &rows, Paints { brush, text: color })));
     }
     let letterless = || unsupported(API, User32Case::ControlTextMarks);
     let code_page = ctx.core().code_page;

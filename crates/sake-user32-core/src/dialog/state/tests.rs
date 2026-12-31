@@ -11,7 +11,9 @@ use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::{Guest, Va};
 
-use super::{Dialogs, Mapping, Modal, Mode, map_dialog_rect};
+use sake_winapi::word::Word;
+
+use super::{Dialogs, Mapping, Modal, Mode, dlgproc_offset, map_dialog_rect, sign_narrowed};
 use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::Handles;
 use crate::testing::thread_of;
@@ -51,7 +53,7 @@ proptest! {
         let mut windows = Windows::default();
         let mut surfaces = WindowSurfaces::new(Screen::Xga);
         windows.open(&mut surfaces, dialog, NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: false, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() });
-        let modal = Modal { font: 0, units: (across, down), def_id: 0, def_chosen: false, focus: None, ended: None, param: 0, owner: None, mode: Mode::Modeless, wide: false, idle_told: false };
+        let modal = Modal { font: 0, units: (across, down), def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: Mode::Modeless, wide: false, idle_told: false };
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let mut memory = sake_ordered::BTreeMap::new();
         let fields = given.map(i32::from);
@@ -65,5 +67,18 @@ proptest! {
         let expected: Vec<u8> = to_pixels(Units { x, y, cx, cy }, Base { across, down }).iter().flat_map(|value| value.to_le_bytes()).collect();
         let written = Guest::new(&mut memory, process).read::<16>(rect).unwrap();
         prop_assert_eq!(written.to_vec(), expected);
+    }
+
+    #[test]
+    fn a_value_that_fits_32_bits_comes_back(low in any::<u32>(), high in 1u32..u32::MAX) {
+        let widened = u64::from_le_bytes(i64::from(low.cast_signed()).to_le_bytes());
+        prop_assert_eq!(sign_narrowed(widened), Some(low));
+        prop_assert_eq!(sign_narrowed(widened ^ (u64::from(high) << 32)), None);
+    }
+
+    #[test]
+    fn the_procedure_word_follows_the_result(wide in any::<bool>()) {
+        let (word, offset) = if wide { (Word::Wide, 8) } else { (Word::Narrow, 4) };
+        prop_assert_eq!(dlgproc_offset(word), offset);
     }
 }

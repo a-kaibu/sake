@@ -10,5 +10,5 @@ pub enum Step {
     /// 源からビットマップを作る。
     Create(create::Next),
     /// 源の色からパレットを選ぶ。
-    Sample(sample::Step),
+    Sample(sample::Next, Option<convert::Resume>),
 }

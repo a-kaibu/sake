@@ -1,0 +1,300 @@
+full name
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c one "two three"]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+open verb and directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000001
+ child in exe directory=0x00000000
+ child startup flags=0x00000001
+ child startup show=0x00000001
+upper case verb
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+bare name
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+bare name without extension
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+bare name in the directory
+ instance=0x00000002
+ error=0x00000002
+empty parameters
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c ]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+missing file
+ instance=0x00000002
+ error=0x00000002
+missing directory
+ instance=0x00000002
+ error=0x00000002
+missing bare name
+ instance=0x00000002
+ error=0x00000002
+missing working directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+name in the directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+name only in the other directory
+ instance=0x00000002
+ error=0x00000002
+relative name
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+relative name with directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000001
+ child in exe directory=0x00000000
+ child startup flags=0x00000001
+ child startup show=0x00000001
+relative name from the current directory
+ instance=0x00000002
+ error=0x00000002
+empty directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+quoted file
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+null parameters and missing
+ instance=0x00000002
+ error=0x00000002
+null parameters
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ ]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+empty text parameters
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ ]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+bare name beside the executable
+ instance=0x00000002
+ error=0x00000002
+bare name beside the executable with directory
+ instance=0x00000002
+ error=0x00000002
+name only in PATH
+ instance=0x0000002a
+ error=0x00000000
+name only in PATH without extension
+ instance=0x0000002a
+ error=0x00000000
+name only in PATH with directory
+ instance=0x0000002a
+ error=0x00000000
+show hidden
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000000
+show maximized
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000003
+show no activate
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000004
+show default
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x0000000a
+relative name with missing directory
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+relative directory
+ instance=0x00000002
+ error=0x00000002
+ex with directory
+ returned=0x00000001
+ instance=0x0000002a
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000001
+ child in exe directory=0x00000000
+ child startup flags=0x00000001
+ child startup show=0x00000001
+unknown window
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+unknown window and missing
+ instance=0x00000002
+ error=0x00000002
+wide full name
+ instance=0x0000002a
+ error=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c wide]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+wide missing
+ instance=0x00000002
+ error=0x00000002
+wide ex
+ returned=0x00000001
+ error=0x00000000
+ instance=0x0000002a
+ process set=0x00000001
+ process null=0x00000000
+ signalled=0x00000000
+ child quoted=0x00000001
+ child name from the root=0x00000001
+ child tail=[ /c ex]
+ child in work directory=0x00000000
+ child in exe directory=0x00000001
+ child startup flags=0x00000001
+ child startup show=0x00000001
+ code=0x00000007
+wide ex missing
+ returned=0x00000000
+ error=0x00000002
+ instance=0x00000002
+ process set=0x00000000
+ process null=0x00000001
+ex missing without verb
+ returned=0x00000000
+ error=0x00000002
+ instance=0x00000002
+ process set=0x00000000
+ process null=0x00000001

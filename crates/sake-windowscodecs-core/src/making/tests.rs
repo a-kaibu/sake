@@ -1,6 +1,5 @@
 use proptest::prelude::*;
 use sake_image::{Format, Size};
-use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::Step;
 
 use super::*;
@@ -8,7 +7,7 @@ use crate::bitmap::{Held, Pixels};
 use crate::format::guid_of;
 use crate::object::Object;
 use crate::source::Objects;
-use crate::testing::{SOURCE, TARGETS, blank_word, holding, source_memory, word};
+use crate::testing::{SOURCE, source_answered, blank_word, holding, source_memory, word};
 
 const OUT: u32 = 0x8000;
 
@@ -24,15 +23,8 @@ impl Host {
     fn answered(&mut self, wanted: &Wanted) -> Supplied {
         match wanted {
             Wanted::Call(invoke) => {
-                let slot = invoke.target.checked_sub(TARGETS).unwrap();
-                self.asked.push(slot);
-                let value = if slot == 0 { 0x8000_4002 } else if slot == 7 { self.copy_result } else { 0 };
-                let blocks = invoke.args.iter().skip(1).filter_map(|argument| match argument {
-                    Argument::Block(block) => Some(block.len()),
-                    Argument::Value(_) | Argument::LongPtr(_) => None,
-                });
-                let filled = blocks.enumerate().map(|(at, len)| self.filled(slot, at, len)).collect();
-                Supplied::Returned(Returned { value, blocks: filled })
+                let (format, size) = (self.format, self.size);
+                Supplied::Returned(source_answered(invoke, &mut self.asked, self.copy_result, |slot, at, len| filled(format, size, slot, at, len)))
             }
             Wanted::Placed { .. } => Supplied::Placed(Ok(Held { at: 0x4000, stride: 16 })),
             Wanted::Object { .. } => Supplied::Made(0x5000),
@@ -40,14 +32,15 @@ impl Host {
             Wanted::Use(_) => panic!("写していないビットマップは無い"),
         }
     }
+}
 
-    fn filled(&self, slot: u32, at: usize, len: usize) -> Vec<u8> {
-        match slot {
-            3 => (if at == 0 { self.size.width } else { self.size.height }).to_le_bytes().to_vec(),
-            4 => guid_of(self.format).to_vec(),
-            5 => 96.0_f64.to_le_bytes().to_vec(),
-            _ => vec![0; len],
-        }
+/// 呼び先 `slot` の `at` 番目の置き場の中身。
+fn filled(format: Format, size: Size, slot: u32, at: usize, len: usize) -> Vec<u8> {
+    match slot {
+        3 => (if at == 0 { size.width } else { size.height }).to_le_bytes().to_vec(),
+        4 => guid_of(format).to_vec(),
+        5 => 96.0_f64.to_le_bytes().to_vec(),
+        _ => vec![0; len],
     }
 }
 

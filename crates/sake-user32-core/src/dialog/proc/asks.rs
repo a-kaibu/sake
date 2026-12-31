@@ -4,6 +4,7 @@ use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::step::Ask;
+use sake_winapi::word::Word;
 
 use crate::dialog::end::Sequence;
 use crate::dialog::keyboard::Keyboard;
@@ -11,11 +12,11 @@ use crate::dialog::keyboard::Keyboard;
 /// DefDlgProc の見るものと変えるもの。
 pub trait Procedures: Keyboard {
     /// DWLP_DLGPROC の手続き (無ければ 0)。
-    fn dlgproc(&self, hwnd: Hwnd) -> u32;
-    /// DWLP_MSGRESULT。
-    fn result(&self, hwnd: Hwnd) -> u32;
+    fn dlgproc(&self, hwnd: Hwnd, width: Word) -> u32;
+    /// DWLP_MSGRESULT。32 ビットの値を符号で広げたものでなければ `None`。
+    fn result(&self, hwnd: Hwnd, width: Word) -> Option<u32>;
     /// DWLP_MSGRESULT を 0 にする。
-    fn clear_result(&mut self, hwnd: Hwnd);
+    fn clear_result(&mut self, hwnd: Hwnd, width: Word);
     /// MessageBox の箱か。
     fn message_box(&self, hwnd: Hwnd) -> bool;
     /// ゲストのクラスの、ダイアログの欄を持つウィンドウか。
@@ -34,9 +35,11 @@ pub struct Letter {
     /// 番号。
     pub message: u32,
     /// 一つ目の引数。
-    pub wparam: u32,
+    pub wparam: u64,
     /// 二つ目の引数。
-    pub lparam: u32,
+    pub lparam: u64,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
 }
 
 /// DefDlgProc の外への頼み。答えは手続きか箱の答えで、扱わなければ `None`。

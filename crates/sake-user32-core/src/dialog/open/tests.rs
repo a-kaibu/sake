@@ -26,7 +26,7 @@ fn the_name_decides_the_opening() {
 }
 
 fn given(row: Row) -> Given {
-    Given { row, instance: 0x40_0000, owner: Hwnd(0), dlgproc: 0x40_1000, param: 7 }
+    Given { row, instance: 0x40_0000, owner: Hwnd(0), dlgproc: 0x40_1000, param: 7, width: sake_winapi::word::Word::Narrow }
 }
 
 /// テンプレートの `style` の箱を持ち主 `owner` で開くまでの頼みと結果。

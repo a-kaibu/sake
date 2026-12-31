@@ -28,6 +28,7 @@ use kome::{IoId, ProcessId};
 
 use crate::end::End;
 use crate::guest::Va;
+use sake_winapi::portable::ShellExecuteAt;
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;
@@ -67,9 +68,9 @@ pub enum Answer {
     /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
     Process(Va),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    Shell(Va),
+    Shell(ShellExecuteAt),
     /// `ShellExecuteExW`: SHELLEXECUTEINFOW (この番地) の hInstApp と hProcess を書く。
-    ShellWide(Va),
+    ShellWide(ShellExecuteAt),
     /// `ShellExecuteA`: 0x2A を返し、子のハンドルは残さない。
     Instance,
     /// `ShellExecuteW`: 0x2A を返し、子のハンドルは残さない。

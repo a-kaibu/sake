@@ -28,7 +28,10 @@ use crate::dxgi::views::unknown;
 use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write_eviction_priority};
 use sake_d3d11_core::object::unknown::GetSurfaceResource;
 use sake_d3d11_core::object::watching::EnqueueSetEvent;
-use super::swap::{create_swap_chain, create_swap_chain_for_hwnd, get_buffer, present, resize_buffers, resize_target};
+use sake_d3d11_core::object::chain::founding::{CreateSwapChain, CreateSwapChainForHwnd};
+use sake_d3d11_core::object::chain::resizing::ResizeBuffers;
+use sake_d3d11_core::object::chain::showing::{Present, ResizeTarget};
+use sake_d3d11_core::object::unknown::GetSwapChainBuffer;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -47,12 +50,12 @@ pub static IDXGIFACTORY2: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", narrow step(machine) EnumAdapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", narrow step(watching) MakeWindowAssociation)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", narrow pure(described) get_window_association)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChain", create_swap_chain)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChain", narrow step(watching) CreateSwapChain)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", narrow pure(described) create_software_adapter)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters1", narrow step(machine) EnumAdapters)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", narrow pure(described) is_current)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::IsWindowedStereoEnabled", narrow pure(described) is_windowed_stereo_enabled)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChainForHwnd", create_swap_chain_for_hwnd)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChainForHwnd", narrow step(watching) CreateSwapChainForHwnd)),
         Slot::Missing("IDXGIFactory2::CreateSwapChainForCoreWindow"),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::GetSharedResourceAdapterLuid", narrow pure(described) shared_resource_adapter_luid)),
         Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusWindow", narrow step(watching) RegisterStereoWindow)),
@@ -125,13 +128,13 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", narrow step(unknown) GetOwner)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", present)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetBuffer", get_buffer)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", narrow step(watching) Present)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetBuffer", narrow step(unknown) GetSwapChainBuffer)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetFullscreenState", narrow pure(machine) set_fullscreen_state)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetFullscreenState", narrow pure(machine) get_fullscreen_state)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDesc", narrow pure(machine) chain_desc)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeBuffers", resize_buffers)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeTarget", resize_target)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeBuffers", narrow step(watching) ResizeBuffers)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeTarget", narrow step(watching) ResizeTarget)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetContainingOutput", narrow step(machine) GetContainingOutput)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetFrameStatistics", narrow pure(machine) get_frame_statistics)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetLastPresentCount", narrow pure(machine) get_last_present_count)),

@@ -194,8 +194,8 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(_) => return Err(unsupported(API, User32Case::UnmeasuredRichEditCreation)),
         Err(reply) => return Ok(reply),
     }
-    let origin = ctx.dll().window(parent).map(|window| (window.client().left, window.client().top)).ok_or(state("ダイアログが無い"))?;
-    let window = super::control::child::child_rect(origin, [x, y, cx, cy]);
+    let origin = ctx.dll().window(parent).map(|window| sake_geom::Point { x: window.client().left, y: window.client().top }).ok_or(state("ダイアログが無い"))?;
+    let window = sake_user32_core::control::calc::child_rect(origin, sake_geom::Point { x, y }, sake_geom::Size { width: cx, height: cy });
     let ex_style = control::WS_EX_CLIENTEDGE;
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
     let kind = Kind::RichEdit { limit: DEFAULT_LIMIT, whole: false };

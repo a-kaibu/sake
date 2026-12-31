@@ -10,9 +10,9 @@ use super::super::compose::{Composed, Leg, compose};
 use super::super::headers::{ADD_IF_NEW, add_lines};
 use super::super::redirect::{MOST_HOPS, Place, Reject, Server, Target, followed, moving, resolve};
 use super::super::strings::{Kind, read, read_counted};
-use super::super::transfer::Journey;
+use super::super::transfer::{Destination, Journey};
 use super::super::{Entry, Header, Hinternet, Node, case};
-use super::{Endpoint, Sending};
+use super::Sending;
 use crate::WininetCase;
 
 /// INTERNET_FLAG_RELOAD。
@@ -29,16 +29,6 @@ const NO_AUTO_REDIRECT: u32 = 0x0020_0000;
 const UNTERMINATED: u32 = u32::MAX;
 /// 本文の長さの上限。
 const LONGEST_BODY: u32 = 0x0100_0000;
-
-/// 相手の番地。IPv4 の番地の文字列か `localhost` だけを引ける。
-fn address(host: &[u8]) -> Option<[u8; 4]> {
-    if host.eq_ignore_ascii_case(b"localhost") {
-        return Some([127, 0, 0, 1]);
-    }
-    let text = core::str::from_utf8(host).ok()?;
-    let address: core::net::Ipv4Addr = text.parse().ok()?;
-    Some(address.octets())
-}
 
 /// 本文のバイト。
 fn body_of(state: &mut Sending<'_>, body: Va, length: u32) -> Result<Vec<u8>, Halt> {
@@ -94,7 +84,7 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
     let Plan { session, agent, place, verb, headers, flags, .. } = plan;
-    let target = Endpoint { address: address(&place.server.host).ok_or_else(|| case(WininetCase::HostByName))?, port: place.server.port };
+    let target = Destination { host: place.server.host.to_ascii_lowercase(), port: place.server.port };
     let composed = Composed {
         verb: &verb, path: &place.path, headers: &headers, agent: &agent, host: &place.server.host, port: place.server.port, body,
         keep_connection: flags & KEEP_CONNECTION != 0, reload: flags & RELOAD != 0, leg,
@@ -124,7 +114,7 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
 /// 要求を組み立てて送り始める。断るなら最後のエラー。
 ///
 /// # 契約
-/// - 拒む: HTTPS、番地でない相手、キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
+/// - 拒む: HTTPS、キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
 /// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
 pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number)) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {

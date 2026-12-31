@@ -129,3 +129,13 @@ fn other_objects_stop() {
     assert_eq!(world.call(|state| initialize_from_palette(state, (other, FIRST))), stopped);
     assert_eq!(world.call(|state| initialize_predefined(state, (other, EnumNumber(2), Bool32(0)))), stopped);
 }
+
+proptest! {
+    #[test]
+    fn picked_colors_fit_the_count(pixels in prop::collection::vec(any::<[u8; 4]>(), 1..32), count in 2_usize..16) {
+        let bytes: Vec<u8> = pixels.iter().flatten().copied().collect();
+        let width = u32::try_from(pixels.len()).unwrap();
+        let picked = picked(sake_image::Format::Bgra32, None, width, &bytes, count, false).unwrap();
+        prop_assert!(picked.colors().len() <= count);
+    }
+}

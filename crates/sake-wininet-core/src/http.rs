@@ -19,6 +19,8 @@ pub mod transfer;
 #[cfg(test)]
 mod transfer_tests;
 #[cfg(test)]
+mod names_tests;
+#[cfg(test)]
 mod redirect_tests;
 #[cfg(test)]
 mod tests;
