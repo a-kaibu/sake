@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{Flags, ValueType};
 use sake_winapi::guest::Va;
 
@@ -83,7 +84,7 @@ proptest! {
                 Turn::Threads { object, streamed } => {
                     let object = OBJECTS.get(object).copied().unwrap();
                     world.put(IID, &iid(streamed));
-                    prop_assert_eq!(world.run::<CoMarshalInterThreadInterfaceInStream>((IID, Va::new(object), OUT), World::errand).value, 0);
+                    prop_assert_eq!(world.run::<CoMarshalInterThreadInterfaceInStream>((IID, Va::new(object), WordOut::narrow(OUT)), World::errand).value, 0);
                     let stream = Va::new(world.word(OUT));
                     prop_assert_eq!(world.sheets.position(stream), Some(0));
                     passed.push(Passed { stream, stub: count(&mut stubs, object, streamed), table: false });
@@ -92,7 +93,7 @@ proptest! {
                     let Some(&Passed { stream, stub, table }) = passed.get(at) else { continue };
                     world.sheets.rewind(stream);
                     let stub = stubs.get_mut(stub).unwrap();
-                    let args = (stream, IID, OUT);
+                    let args = (stream, IID, WordOut::narrow(OUT));
                     let answer = if release {
                         passed.remove(at);
                         world.run::<CoGetInterfaceAndReleaseStream>(args, World::errand)
@@ -131,11 +132,11 @@ proptest! {
     fn a_broken_stream_reaches_no_stub(cut in 0_usize..68, spoiled in 0_usize..8) {
         let mut world = World::new();
         world.put(IID, &iid(false));
-        prop_assert_eq!(world.run::<CoMarshalInterThreadInterfaceInStream>((IID, Va::new(OBJECTS[0]), OUT), World::errand).value, 0);
+        prop_assert_eq!(world.run::<CoMarshalInterThreadInterfaceInStream>((IID, Va::new(OBJECTS[0]), WordOut::narrow(OUT)), World::errand).value, 0);
         let stream = Va::new(world.word(OUT));
         let whole = world.sheets.bytes(stream);
         world.sheets.put(stream, whole.get(..cut).unwrap().to_vec());
-        prop_assert_eq!(world.run::<CoUnmarshalInterface>((stream, IID, OUT), World::errand).value, 0x8003_001E);
+        prop_assert_eq!(world.run::<CoUnmarshalInterface>((stream, IID, WordOut::narrow(OUT)), World::errand).value, 0x8003_001E);
         let mut other = whole;
         *other.get_mut(spoiled).unwrap() ^= 0xFF;
         world.sheets.put(stream, other);

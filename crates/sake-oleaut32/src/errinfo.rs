@@ -9,6 +9,6 @@ use crate::Oleaut32;
 
 /// エラーの情報の関数。
 pub static APIS: [Api; 2] = [
-    api!(Oleaut32, "GetErrorInfo", narrow step(informed::<Oleaut32>) GetErrorInfo),
-    api!(Oleaut32, "SetErrorInfo", narrow step(informed::<Oleaut32>) SetErrorInfo),
+    api!(Oleaut32, "GetErrorInfo", step(informed::<Oleaut32>) GetErrorInfo),
+    api!(Oleaut32, "SetErrorInfo", step(informed::<Oleaut32>) SetErrorInfo),
 ];

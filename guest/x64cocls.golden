@@ -1,0 +1,169 @@
+cocls: start
+before: = 800401f0 cookie=kept
+before.get:!0 = 800401f0 null
+before.revoke: = 800401f0
+before.suspend: = 00000000
+before.resume: = 00000000
+init: = 00000000
+null.object: = 80070057 cookie=0
+null.cookie: = 80070057
+context0: a+2 = 00000000 cookie=set
+context0.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+context0.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+flags.bad: = 80070057 cookie=0
+flags.bad.revoke: = 00000000
+a: a+2 = 00000000 cookie=set
+a.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+a.get.unknown: a+3 a?0 a+4 a-3!36b7 = 00000000 a a-2
+a.get.other: a+3 a?11111111 a-2!36b7 = 80004002 null
+a.get.local:!57 = 80040154 null
+a.get.all: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+a.get.zero:!36b7 = 80040154 null
+a.make: a+3 a?1 a+4 a-3 a.create:0- a+4 a-3!36b7 = 00000000 a a-2
+a.make.local:!57 = 80040154 null
+a.twice: b+2 = 00000000 cookie=set
+a.twice.get: b+3 b?1 b+4 b-3!36b7 = 00000000 b b-2
+a.twice.revoke: b?3 b?0 b+3 b-2 b-1 = 00000000
+a.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+a.revoke.again: = 00000000
+revoke.zero: = 00000000
+a.gone:!36b7 = 80040154 null
+local: a+2 = 00000000 cookie=set
+local.get.inproc: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+local.get.all: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+local.get.handler:!36b7 = 80040154 null
+local.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+local.single: a+2 = 00000000 cookie=set
+local.single.inproc:!36b7 = 80040154 null
+local.single.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+separate: a+2 = 00000000 cookie=set
+separate.get.inproc:!36b7 = 80040154 null
+separate.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+handler: = 80070057 cookie=0
+handler.get.inproc:!36b7 = 80040154 null
+handler.get.handler:!36b7 = 80040154 null
+handler.revoke: = 00000000
+both: a+2 = 00000000 cookie=set
+both.get.inproc: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+both.get.again:!36b7 = 80040154 null
+both.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+suspended: a+2 = 00000000 cookie=set
+suspended.get:!36b7 = 80040154 null
+resumed.get:!36b7 = 80040154 null
+suspend: = 00000000
+suspend.get:!36b7 = 80040154 null
+while.suspended: b+2 = 00000000 cookie=set
+while.suspended.get: b+3 b?1 b+4 b-3!36b7 = 00000000 b b-2
+while.suspended.revoke: b?3 b?0 b+3 b-2 b-1 = 00000000
+suspended.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+older: a+2 = 00000000 cookie=set
+newer: b+2 = 00000000 cookie=set
+newer.get: b+3 b?1 b+4 b-3!36b7 = 00000000 b b-2
+older.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+older.gone.get: b+3 b?1 b+4 b-3!36b7 = 00000000 b b-2
+older2: a+2 = 00000000 cookie=set
+older2.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+older2.used.get: b+3 b?1 b+4 b-3!36b7 = 00000000 b b-2
+newer.revoke: b?3 b?0 b+3 b-2 b-1 = 00000000
+older2.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+revoke.unknown: = 00000000
+same: a+2 = 00000000 cookie=set
+same.other: a+3 = 00000000 cookie=set
+same.cookies: = n
+same.other.revoke: a?3 a?0 a+4 a-3 a-2 = 00000000
+same.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+same.revoke.again: = 00000000
+ctx2.f0: = 80070057 cookie=0
+ctx2.f0.get:!36b7 = 80040154 null
+ctx2.f0.revoke: = 00000000
+ctx3: = 80070057 cookie=0
+ctx3.get:!36b7 = 80040154 null
+ctx3.revoke: = 00000000
+ctx8: a+2 = 00000000 cookie=set
+ctx8.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+ctx8.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx10: a+2 = 00000000 cookie=set
+ctx10.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+ctx10.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx11: a+2 = 00000000 cookie=set
+ctx11.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+ctx11.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx100: = 80070057 cookie=0
+ctx100.get:!36b7 = 80040154 null
+ctx100.revoke: = 00000000
+ctx.high: = 80070057 cookie=0
+ctx.high.get:!36b7 = 80040154 null
+ctx.high.revoke: = 00000000
+ctx0.f0: a+2 = 00000000 cookie=set
+ctx0.f0.get:!36b7 = 80040154 null
+ctx0.f0.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx0.f2: a+2 = 00000000 cookie=set
+ctx0.f2.get:!36b7 = 80040154 null
+ctx0.f2.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+f3: a+2 = 00000000 cookie=set
+f3.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+f3.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+f6: a+2 = 00000000 cookie=set
+f6.get:!36b7 = 80040154 null
+f6.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+f8: = 80070057 cookie=0
+f8.get:!36b7 = 80040154 null
+f8.revoke: = 00000000
+f10: a?334d391f a?3 = 80070057 cookie=0
+f10.get:!36b7 = 80040154 null
+f10.revoke: = 00000000
+f20: = 80070057 cookie=0
+f20.get:!36b7 = 80040154 null
+f20.revoke: = 00000000
+f.sep.inproc: a+2 = 00000000 cookie=set
+f.sep.inproc.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+f.sep.inproc.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+single.fail: a+2 = 00000000 cookie=set
+single.fail.other: a+3 a?11111111 a-2!36b7 = 80004002 null
+single.fail.then:!36b7 = 80040154 null
+single.fail.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+running: a+2 = 00000000 cookie=set
+running.suspend: = 00000000
+running.suspended.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+running.resumed.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+running.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx8.f0: a+2 = 00000000 cookie=set
+ctx8.f0.get:!36b7 = 80040154 null
+ctx8.f0.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx10.f2: a+2 = 00000000 cookie=set
+ctx10.f2.get:!36b7 = 80040154 null
+ctx10.f2.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+ctx5.f6: a+2 = 00000000 cookie=set
+ctx5.f6.get:!36b7 = 80040154 null
+ctx5.f6.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+local.f3: a+2 = 00000000 cookie=set
+local.f3.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+local.f3.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+local.f5: a+2 = 00000000 cookie=set
+local.f5.get:!36b7 = 80040154 null
+local.f5.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+local.f4: a+2 = 00000000 cookie=set
+local.f4.get:!36b7 = 80040154 null
+local.f4.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+agile: a?334d391f.3b150e79.c6eaffc9.427cd05d a?3.0.c0.46000000 = 80070057 cookie=0
+under: a+2 = 00000000 cookie=set
+over: b+2 = 00000000 cookie=set
+over.get: a+3 a?1 a+4 a-3!36b7 = 00000000 a a-2
+over.make: a+3 a?1 a+4 a-3 a.create:0- a+4 a-3!36b7 = 00000000 a a-2
+over.revoke: b?3 b?0 b+3 b-2 b-1 = 00000000
+under.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+local.only: a+2 = 00000000 cookie=set
+suspend.local: = 00000000
+local.only.revoke: a?3 a?0 a+3 a-2 a-1 = 00000000
+plain: p+2 = 00000000 cookie=set
+plain.get: p+3 p?1 p-2!36b7 = 80004002 null
+plain.get.unknown: p+3 p?0 p+4 p-3!36b7 = 00000000 other p-2
+plain.make: p+3 p?1 p-2!36b7 = 80004002 null
+plain.revoke: p?3 p?0 p+3 p-2 p-1 = 00000000
+kept: b+2 = 00000000 cookie=set
+kept2: a+2 = 00000000 cookie=set
+uninit: a?3 a?0 a+3 a-2 a-1 b?3 b?0 b+3 b-2 b-1
+init.again: = 00000000
+after.get:!36b7 = 80040154 null
+after.revoke: = 00000000
+cocls: end

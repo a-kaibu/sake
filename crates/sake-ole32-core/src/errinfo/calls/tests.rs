@@ -6,7 +6,9 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::Reserved;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Returned};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, KeepError, Operation, Step};
+use sake_winapi::word::Word;
 
 use super::{GetErrorInfo, Informed, Next, SetErrorInfo};
 use crate::errinfo::Errors;
@@ -34,13 +36,13 @@ fn memory() -> BTreeMap<u32, u8> {
 }
 
 /// 頼みを `query` の答えで済ませて終わりまで進め、答えと、頼みの並び (最後のエラーは 0、関数は (番地, オブジェクト)) を返す。
-fn run<T>(memory: &mut BTreeMap<u32, u8>, errors: &mut Errors, target: u32, query: u32) -> (u32, Vec<(u32, u32)>)
+fn run<T>(memory: &mut BTreeMap<u32, u8>, errors: &mut Errors, args: T::Args, query: u32) -> (u32, Vec<(u32, u32)>)
 where
-    T: for<'a> Operation<Args = (Reserved, Va), State<'a> = Informed<'a>, Ask = Request, Next = Next>,
+    T: for<'a> Operation<State<'a> = Informed<'a>, Ask = Request, Next = Next>,
 {
     let thread = thread();
     let mut calls = Vec::new();
-    let mut step = T::start(Informed { guest: Guest::sole(memory), errors, thread }, (Reserved(0), Va::new(target))).unwrap();
+    let mut step = T::start(Informed { guest: Guest::sole(memory), word: Word::Narrow, errors, thread }, args).unwrap();
     loop {
         let (ask, next) = match step {
             Step::Done(answer) => return (answer.value, calls),
@@ -57,7 +59,7 @@ where
                 Told::Returned(Returned { value: if invoke.target == 0xA0 { query } else { 7 }, blocks: Vec::new() })
             }
         };
-        step = T::resume(Informed { guest: Guest::sole(memory), errors, thread }, next, told).unwrap();
+        step = T::resume(Informed { guest: Guest::sole(memory), word: Word::Narrow, errors, thread }, next, told).unwrap();
     }
 }
 
@@ -72,12 +74,12 @@ proptest! {
             let query = if agrees { 0 } else { 0x8000_4002 };
             let calls = if set {
                 let new = OBJECTS.get(which).copied().unwrap_or(0);
-                let (answer, calls) = run::<SetErrorInfo>(&mut memory, &mut errors, new, query);
+                let (answer, calls) = run::<SetErrorInfo>(&mut memory, &mut errors, (Reserved(0), Va::new(new)), query);
                 prop_assert_eq!(answer, 0);
                 held = new;
                 calls
             } else {
-                let (answer, calls) = run::<GetErrorInfo>(&mut memory, &mut errors, OUT, query);
+                let (answer, calls) = run::<GetErrorInfo>(&mut memory, &mut errors, (Reserved(0), WordOut::narrow(Va::new(OUT))), query);
                 prop_assert_eq!(answer, if held == 0 { 1 } else { query });
                 if held == 0 || !agrees {
                     prop_assert_eq!(Guest::sole(&mut memory).read::<4>(Va::new(OUT)).unwrap(), [0; 4]);
@@ -104,11 +106,11 @@ proptest! {
     fn a_reserved_argument_touches_nothing(reserved in 1_u32..) {
         let (mut memory, mut errors) = (memory(), Errors::default());
         let thread = thread();
-        let state = Informed { guest: Guest::sole(&mut memory), errors: &mut errors, thread };
-        let Ok(Step::Done(answer)) = GetErrorInfo::start(state, (Reserved(reserved), Va::new(OUT))) else { panic!("終わらない") };
+        let state = Informed { guest: Guest::sole(&mut memory), word: Word::Narrow, errors: &mut errors, thread };
+        let Ok(Step::Done(answer)) = GetErrorInfo::start(state, (Reserved(reserved), WordOut::narrow(Va::new(OUT)))) else { panic!("終わらない") };
         prop_assert_eq!(answer.value, 0x8007_0057);
-        let state = Informed { guest: Guest::sole(&mut memory), errors: &mut errors, thread };
-        let faulted = GetErrorInfo::start(state, (Reserved(reserved), Va::new(0x1000)));
+        let state = Informed { guest: Guest::sole(&mut memory), word: Word::Narrow, errors: &mut errors, thread };
+        let faulted = GetErrorInfo::start(state, (Reserved(reserved), WordOut::narrow(Va::new(0x1000))));
         prop_assert!(matches!(faulted, Err(Halt::Fault(_))));
         prop_assert!(errors.0.is_empty());
     }

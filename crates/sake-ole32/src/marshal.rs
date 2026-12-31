@@ -10,9 +10,9 @@ use crate::porter::Porter;
 
 /// 受け渡しの関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "CoMarshalInterface", narrow step(registry, via Porter) CoMarshalInterface),
-    api!(Ole32, "CoUnmarshalInterface", narrow step(registry, via Porter) CoUnmarshalInterface),
-    api!(Ole32, "CoReleaseMarshalData", narrow step(registry, via Porter) CoReleaseMarshalData),
-    api!(Ole32, "CoMarshalInterThreadInterfaceInStream", narrow step(registry, via Porter) CoMarshalInterThreadInterfaceInStream),
-    api!(Ole32, "CoGetInterfaceAndReleaseStream", narrow step(registry, via Porter) CoGetInterfaceAndReleaseStream),
+    api!(Ole32, "CoMarshalInterface", step(registry, via Porter) CoMarshalInterface),
+    api!(Ole32, "CoUnmarshalInterface", step(registry, via Porter) CoUnmarshalInterface),
+    api!(Ole32, "CoReleaseMarshalData", step(registry, via Porter) CoReleaseMarshalData),
+    api!(Ole32, "CoMarshalInterThreadInterfaceInStream", step(registry, via Porter) CoMarshalInterThreadInterfaceInStream),
+    api!(Ole32, "CoGetInterfaceAndReleaseStream", step(registry, via Porter) CoGetInterfaceAndReleaseStream),
 ];

@@ -73,6 +73,10 @@ width_shaped! {
     DsNotifiesAt,
     /// ACMSTREAMHEADER を指す引数。dwUser・pbSrc・pbDst などが番地の幅で、後ろの欄の場所は幅で決まる。
     StreamHeaderAt,
+    /// PROPVARIANT を指す引数。値の欄が番地の幅の二語分なので、大きさと二番目の語の場所は幅で決まる。
+    PropVariantAt,
+    /// SOLE_AUTHENTICATION_SERVICE の列を指す引数。要素の欄が番地の幅。
+    AuthServicesAt,
     /// acmFormatSuggest の写す先。形式の形は同じだが、x64 は 0 バイトの写す先を引数の検めで断る。
     SuggestedAt,
     /// ACMDRIVERDETAILS の書き戻し先。hicon が番地の幅なので、後ろの文字の欄の場所は幅で決まる。

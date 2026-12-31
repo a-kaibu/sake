@@ -8,9 +8,9 @@ use crate::needs::unit;
 
 /// クラスのオブジェクトの関数。
 pub static APIS: [Api; 5] = [
-    api!(Ole32, "CoRegisterClassObject", narrow step(registry) CoRegisterClassObject),
-    api!(Ole32, "CoRevokeClassObject", narrow step(registry) CoRevokeClassObject),
-    api!(Ole32, "CoSuspendClassObjects", narrow pure(unit) class_objects_gate),
-    api!(Ole32, "CoResumeClassObjects", narrow pure(unit) class_objects_gate),
-    api!(Ole32, "CoGetClassObject", narrow step(registry) CoGetClassObject),
+    api!(Ole32, "CoRegisterClassObject", step(registry) CoRegisterClassObject),
+    api!(Ole32, "CoRevokeClassObject", step(registry) CoRevokeClassObject),
+    api!(Ole32, "CoSuspendClassObjects", pure(unit) class_objects_gate),
+    api!(Ole32, "CoResumeClassObjects", pure(unit) class_objects_gate),
+    api!(Ole32, "CoGetClassObject", step(registry) CoGetClassObject),
 ];
