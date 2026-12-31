@@ -194,7 +194,7 @@ impl<S: Store> Files<S> {
             let freed = self.tree.unname(to.0, &to.1, self.rules.reading)?;
             self.discard(freed)?;
         }
-        let target = to.clone();
+        let target = (to.0, to.1.clone());
         self.tree.rename((from.0, &from.1), to, place)?;
         let cookie = self.tree.cookie();
         self.tree.tell_entry(from.0, &from.1, directory, Entry::MovedFrom { cookie });

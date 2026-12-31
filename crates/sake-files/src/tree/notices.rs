@@ -11,13 +11,13 @@ use crate::{Answer, Failure, FileId};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Reached {
     pub(crate) node: NodeId,
-    under: Option<(NodeId, Name, bool)>,
+    under: Option<Program>,
 }
 
 impl Reached {
     /// 引いた名前の分かるもの。
     pub(crate) fn by(program: &Program) -> Reached {
-        Reached { node: program.node, under: Some((program.parent, program.name.clone(), program.gone)) }
+        Reached { node: program.node, under: Some(program.clone()) }
     }
 }
 
@@ -26,7 +26,7 @@ impl Tree {
     pub(crate) fn reached(&self, found: &Found) -> Answer<Reached> {
         let node = found.node.ok_or(Failure::Refused(crate::Refusal::NoEntry))?;
         match &found.last {
-            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some((found.parent, name.clone(), false)) }),
+            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some(Program { node, parent: found.parent, name: name.clone(), gone: false }) }),
             Last::Program(program) | Last::Opened(program) => Ok(Reached::by(program)),
             Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) => self.about(node),
         }
@@ -40,8 +40,8 @@ impl Tree {
         let directory = self.directory(node)?;
         let parent = directory.parent;
         let under = match self.directory(parent)?.name_of(node) {
-            Some(name) => Some((parent, name.clone(), false)),
-            None => directory.lost.as_ref().map(|name| (parent, name.clone(), true)),
+            Some(name) => Some(Program { node, parent, name: name.clone(), gone: false }),
+            None => directory.lost.as_ref().map(|name| Program { node, parent, name: name.clone(), gone: true }),
         };
         Ok(Reached { node, under })
     }
@@ -76,7 +76,7 @@ impl Tree {
             return Ok(());
         }
         let directory = self.is_directory(reached.node)?;
-        let under = reached.under.as_ref().map(|(parent, name, unlinked)| Under { directory: FileId(*parent), name: name.spelled().to_vec(), unlinked: *unlinked });
+        let under = reached.under.as_ref().map(|program| Under { directory: FileId(program.parent), name: program.name.spelled().to_vec(), unlinked: program.gone });
         self.keep(Notice::Object { file: FileId(reached.node), directory, under, change });
         Ok(())
     }

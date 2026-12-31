@@ -200,7 +200,7 @@ impl<S: Store> Files<S> {
             }
             Space::Trusted | Space::Security { named: true } => return Err(Refusal::NotPermitted.into()),
             Space::Security { named: false } => return Err(Refusal::Invalid.into()),
-            Space::AccessList => return self.set_access_list(&reached, name, value),
+            Space::AccessList => return self.set_access_list(reached, name, value),
             Space::Other => {
                 self.tree.permit(id, self.own.identity, WRITE)?;
                 return Err(Refusal::NotSupported.into());
@@ -219,7 +219,7 @@ impl<S: Store> Files<S> {
         if placing.replace && !there {
             return Err(Refusal::NoData.into());
         }
-        self.tree.keep_attribute(&reached, name, Some(value))
+        self.tree.keep_attribute(reached, name, Some(value))
     }
 
     /// ACL を置く。三つの項目だけの ACL は権限の下の 9 ビットにして、属性は残さない (Linux の `posix_acl_update_mode`)。
@@ -279,6 +279,6 @@ impl<S: Store> Files<S> {
         if !self.tree.node(id)?.attributes.contains_key(name) {
             return Err(Refusal::NoData.into());
         }
-        self.tree.keep_attribute(&reached, name, None)
+        self.tree.keep_attribute(reached, name, None)
     }
 }

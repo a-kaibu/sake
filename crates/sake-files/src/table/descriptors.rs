@@ -127,7 +127,7 @@ impl Table {
     }
 
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
-    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<(u64, Target)>, Failure>)]
+    #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<(u64, Target, Access)>, Failure>)]
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target, Access)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         self.changes = self.changes.saturating_add(1);
