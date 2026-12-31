@@ -19,7 +19,7 @@ impl Parser {
         let name = self.declared(Kind::Float)?.name;
         let mut cells = Vec::new();
         self.cells(id, &name, &mut cells)?;
-        self.declare_record(name, id);
+        self.declare_record(name, id, None);
         cells.into_iter().map(|cell| {
             // 配列の欄の写しは読まない。
             if cell.length.is_some() {
@@ -52,7 +52,7 @@ impl Parser {
         let start = self.at;
         if self.instance(&word).is_some() {
             self.at = self.at.saturating_add(1);
-            if let super::Member::Whole(_, held) = self.member(&word)? {
+            if let super::Member::Whole(_, held, _) = self.member(&word)? {
                 self.at = start;
                 let values = self.record_value(held)?;
                 return Ok(Argument::Record(held, values, true));

@@ -8,15 +8,15 @@ use sake::win::args::ComObject;
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, S_FALSE};
+use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, S_FALSE};
 use sake_input_core::dinput::layout::Layout;
 use sake_input_core::dinput::custom::{self};
 use sake_input_core::dinput::property;
 use sake_input_core::dinput::property::{Answer, Change, Header as PropertyHeader};
 use sake_input_core::dinput::queue::Shape;
-use super::super::appdata::Slot;
+use sake_dinput_core::appdata::Slot;
 use sake_num::{Absent, OrAbsent};
-use super::super::object::Gear;
+use sake_dinput_core::object::Gear;
 use super::super::needs;
 use super::*;
 

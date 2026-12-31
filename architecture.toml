@@ -338,6 +338,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-dinput-core]
+about = "DirectInput の装置の状態と規則。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "kome", "sake-input-core", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
 dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num", "sake-winapi"]
@@ -673,7 +684,7 @@ process_globals = []
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-xinput-core", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "sake-dinput-core", "kome", "sake", "sake-save", "sake-user32", "sake-user32-core", "sake-imm32-core", "sake-input-core", "sake-xinput-core", "sake-num", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
