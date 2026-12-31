@@ -13,7 +13,7 @@ use crate::faces::calls::file_of;
 use crate::grains::{Grain, NON_JOINER};
 use crate::marks::is_mark;
 use crate::matching::BOLD;
-use crate::shaping::{Drawn, Em, Outline, follow};
+use crate::shaping::{Drawn, Edges, Em, Outline, follow};
 use crate::units::is_selector;
 
 /// 並び `strip` の文字のまとまり `grains` の、組み替えたグリフと送り幅。`usize` は元の文字の数。
@@ -76,9 +76,15 @@ pub(super) fn drawn(files: &[FontFile], strip: &Strip<'_>, fit: Option<&Fit<'_>>
         let advance = match fit {
             _ if marks || first == Some(NON_JOINER) || first == Some(0x200D) && glyph == joiner => 0.0,
             Some(fit) => fit.advance(glyph, width)?,
-            None => em.advance(width, strip.style.size, Outline::of(file.ink(face, glyph).ok_or_else(broken)?)),
+            None => em.advance(width, strip.style.size, Outline::of(edges(file, face, glyph).ok_or_else(broken)?)),
         };
         made.push((Drawn { glyph, advance }, count));
     }
     Ok(made)
+}
+
+/// グリフの輪郭の箱。読めないグリフは `None`。
+fn edges(file: &FontFile, face: usize, glyph: u16) -> Option<Edges> {
+    let [left, bottom, right, top] = file.ink(face, glyph)?;
+    Some(Edges { left, bottom, right, top })
 }

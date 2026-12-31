@@ -46,13 +46,26 @@ pub enum Outline {
     Blank,
 }
 
+/// グリフの輪郭の箱 (em の単位)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edges {
+    /// 左の端。
+    pub left: i16,
+    /// 下の端。
+    pub bottom: i16,
+    /// 右の端。
+    pub right: i16,
+    /// 上の端。
+    pub top: i16,
+}
+
 impl Outline {
-    /// グリフの輪郭の箱 (左・下・右・上) から。
+    /// グリフの輪郭の箱から。
     ///
     /// # 契約
     /// - 後: 幅か高さのある箱は `Inked`、他は `Blank` @test(a_box_with_no_area_is_blank)
     #[must_use]
-    pub const fn of([left, bottom, right, top]: [i16; 4]) -> Outline {
+    pub const fn of(Edges { left, bottom, right, top }: Edges) -> Outline {
         if left < right || bottom < top { Outline::Inked } else { Outline::Blank }
     }
 }

@@ -1,6 +1,6 @@
 use crate::grains::Grain;
 use crate::wrap::Role;
-use super::{Em, Outline, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
+use super::{Edges, Em, Outline, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
 use crate::grains::grains;
 use crate::ink::is_bare;
 use proptest::prelude::*;
@@ -37,9 +37,9 @@ proptest! {
     /// 面積の無い箱は輪郭の無いグリフ。
     #[test]
     fn a_box_with_no_area_is_blank(x in -100_i16..100, y in -100_i16..100, wide in 1_i16..100) {
-        prop_assert_eq!(Outline::of([x, y, x, y]), Outline::Blank);
-        prop_assert_eq!(Outline::of([x, y, x.strict_add(wide), y]), Outline::Inked);
-        prop_assert_eq!(Outline::of([x, y, x, y.strict_add(wide)]), Outline::Inked);
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x, top: y }), Outline::Blank);
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x.strict_add(wide), top: y }), Outline::Inked);
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x, top: y.strict_add(wide) }), Outline::Inked);
     }
 
     /// 前のグリフに入る文字は、その位置の文字を持つグリフにだけ足る。
