@@ -7242,6 +7242,12 @@ about = "見えるウィンドウの中の見える子の作成・表示・大�
 golden = true
 
 [[guest]]
+name = "childcaption"
+about = "題名の欄と大きさの枠とシステムメニューのある子のウィンドウを作って見せるゲスト (`guest/childcaption.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
