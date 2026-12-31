@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 use super::{Block, Entry, Found, GifPart, Kind, Meta, Miss, Name, Place, Value};
 use crate::file::tests::{code, files, number, sections, text, value};
-use crate::{Container, File, Unread};
+use crate::{Container, File, Label, Unread};
 
 /// 記録の文字列の書き方。印字できない文字は番号にする。
 fn shown(units: impl IntoIterator<Item = u16>) -> String {
@@ -203,4 +203,22 @@ fn unread_parts_are_unmeasured() {
     assert_eq!(whole.entries.iter().filter(|entry| **entry == Entry::Unmeasured).count(), 1);
     let picture = Meta::gif(head, parts.iter().copied(), Some(0));
     assert_eq!(picture.entries.len(), 2);
+}
+
+#[test]
+fn pending_parts_are_read_when_asked() {
+    let head = *b"GIF89a\x01\0\x01\0\x80\0\0";
+    let parts = [GifPart::Pending { label: Label::Comment, index: 0 }, GifPart::Pending { label: Label::Application, index: 1 }, GifPart::Pending { label: Label::Image, index: 2 }];
+    let picture = Meta::gif(head, parts.iter().copied(), Some(0));
+    let pending: Vec<Option<u32>> = picture.entries.iter().map(|entry| match entry {
+        Entry::Block(block) => block.unread,
+        Entry::Broken(_) | Entry::Unmeasured => panic!("塊でない"),
+    }).collect();
+    assert_eq!(pending, [Some(2)]);
+    let whole = Meta::gif(head, parts.iter().copied(), None);
+    let pending: Vec<Option<u32>> = whole.entries.iter().filter_map(|entry| match entry {
+        Entry::Block(block) => Some(block.unread),
+        Entry::Broken(_) | Entry::Unmeasured => None,
+    }).collect();
+    assert_eq!(pending, [None, Some(0), Some(1)]);
 }

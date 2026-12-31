@@ -7263,6 +7263,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childraise"
+about = "隠れた親の中の隠れた子を SetWindowPos で一番上に見せるゲスト (`guest/childraise.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -16881,5 +16887,11 @@ codepage = 1252
 [[guest]]
 name = "wicgifmeta"
 about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifdemand"
+about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
 golden = true
 codepage = 1252
