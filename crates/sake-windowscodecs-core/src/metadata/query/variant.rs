@@ -4,10 +4,11 @@ use sake_winapi::word::Word;
 use sake_core::end::Broken;
 use sake_image::Value;
 use sake_save::Save;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::{Next, State, Stepped, Wanted};
+use crate::refusal::Refusal;
 
 /// VT_UNKNOWN。
 pub(super) const VT_UNKNOWN: u8 = 13;
@@ -66,6 +67,12 @@ pub fn shaped(laid: [u8; 16], counted: bool, word: Word) -> Vec<u8> {
         Word::Wide if counted => vec![a, b, c, d, e, f, g, h, i, j, k, l, 0, 0, 0, 0, m, n, o, p, 0, 0, 0, 0],
         Word::Wide => vec![a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, 0, 0, 0, 0, 0, 0, 0, 0],
     }
+}
+
+/// 書く所の PROPVARIANT が VT_EMPTY か (NULL は書かないので調べない)。
+pub(super) fn vacant(guest: &mut Guest<'_>, out: Va) -> Result<Result<(), Refusal>, Halt> {
+    let kind: [u8; 2] = if out.get() == 0 { [0; 2] } else { guest.read(out)? };
+    Ok(if kind == [0; 2] { Ok(()) } else { Err(Refusal::InvalidArgument) })
 }
 
 /// 長さを PROPVARIANT の数にする。

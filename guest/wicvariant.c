@@ -56,20 +56,38 @@ static void query(void *reader, const WCHAR *name, const char *shown, DWORD kind
     finish();
 }
 
+/* 新しいデコーダーの最初のフレームのメタデータの読み手。 */
+static void *opened(void *factory) {
+    void *stream = NULL, *decoder = NULL, *frame = NULL, *reader = NULL;
+    say("stream", (DWORD)CALL1(factory, 14, &stream));
+    say("memory", (DWORD)CALL2(stream, 16, picture, sizeof picture));
+    say("decoder", (DWORD)CALL4(factory, 4, stream, 0, 0, &decoder));
+    say("frame", (DWORD)CALL2(decoder, 13, 0, &frame));
+    say("reader", (DWORD)CALL1(frame, 8, &reader));
+    return reader;
+}
+
 void entry(void) {
     static const DWORD kinds[] = {0, 1, 3, 8, 12, 14, 15, 30, 64, 72, 73, 0x1000, 0x1003, 0x2003, 0x4003, 0xDDDD, 0xFFFF};
-    void *factory = NULL, *stream = NULL, *decoder = NULL, *frame = NULL, *reader = NULL;
+    void *factory = NULL, *reader = NULL;
     HANDLE module;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wicvariant: start\r\n");
     module = LoadLibraryA("windowscodecs.dll");
     say("factory", (DWORD)((CREATE)GetProcAddress(module, "WICCreateImagingFactory_Proxy"))(0x236, &factory));
-    say("stream", (DWORD)CALL1(factory, 14, &stream));
-    say("memory", (DWORD)CALL2(stream, 16, picture, sizeof picture));
-    say("decoder", (DWORD)CALL4(factory, 4, stream, 0, 0, &decoder));
-    say("frame", (DWORD)CALL2(decoder, 13, 0, &frame));
-    say("reader", (DWORD)CALL1(frame, 8, &reader));
+    /* 最後のエラーを 0 にするのはどの呼び出しか。断った呼び出しで塊を読むか。 */
+    reader = opened(factory);
+    query(reader, u"/tEXt/{str=none}", "first absent", 3);
+    query(reader, u"/tEXt/{str=none}", "first absent", 0);
+    query(reader, u"/tEXt/{str=none}", "first absent", 0);
+    reader = opened(factory);
+    query(reader, u"/tEXt/{str=none}", "second absent", 0);
+    query(reader, u"/sRGB/RenderingIntent", "second found", 0);
+    query(reader, u"/tEXt/{str=none}", "second absent", 0);
+    query(reader, u"/gAMA/ImageGamma", "second found", 0);
+    query(reader, u"/gAMA/ImageGamma", "second found", 0);
+    reader = opened(factory);
     for (i = 0; i < sizeof kinds / sizeof *kinds; i++) {
         query(reader, u"/sRGB/RenderingIntent", "found", kinds[i]);
         query(reader, u"/tEXt/{str=none}", "absent", kinds[i]);

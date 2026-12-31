@@ -26,7 +26,7 @@ mod proofs;
 mod tests;
 mod variant;
 
-use variant::{VT_UNKNOWN, shaped, strung, varied};
+use variant::{VT_UNKNOWN, shaped, strung, vacant, varied};
 pub use variant::{Head, Words, laid, vector};
 
 /// 問い合わせる途中で殻に頼むこと。
@@ -211,11 +211,11 @@ impl Operation for GetMetadataByName {
 
     /// # 契約
     /// - 拒む: 読み手でない物は `NotWicObject` で止まる。名前を読めなければ access violation
-    /// - 後: 名前の NULL は E_INVALIDARG。他は名前を探し、したことを見せる @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::query::tests::a_value_is_written_after_the_reading_is_shown)
+    /// - 後: 名前の NULL と、書く所の種類が VT_EMPTY でないものは E_INVALIDARG で何も書かない @test(sake::guests wicvariant::the_default_host_matches_windows)。他は名前を探し、したことを見せる @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::query::tests::a_value_is_written_after_the_reading_is_shown)
     fn start(mut state: State<'_>, (this, name, out): Self::Args) -> Stepped {
         let Some(Object::Reader(reader)) = state.objects.kind_ref(this.0) else { return Err(foreign()) };
         let reader = reader.clone();
-        if let Err(refusal) = given(name.get()) {
+        if let Err(refusal) = given(name.get()).and(vacant(&mut state.guest, out)?) {
             return Ok(Step::Done(settled(Err(Stop::Refused(refusal)))?));
         }
         let text = state.guest.wide_string(name, usize::MAX)?.ok_or(Halt::Broken(Broken::State("終わりの無い名前")))?;
