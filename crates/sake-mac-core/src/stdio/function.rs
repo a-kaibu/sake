@@ -91,6 +91,22 @@ pub enum Function {
     StackBytes,
     /// `pthread_setname_np`。
     SetName,
+    /// `pthread_mutexattr_init`。
+    AttributesInit,
+    /// `pthread_mutexattr_destroy`。
+    AttributesDestroy,
+    /// `pthread_mutexattr_settype`。
+    AttributesSetType,
+    /// `pthread_mutex_init`。
+    MutexInit,
+    /// `pthread_mutex_destroy`。
+    MutexDestroy,
+    /// `pthread_mutex_lock`。
+    MutexLock,
+    /// `pthread_mutex_trylock`。
+    MutexTryLock,
+    /// `pthread_mutex_unlock`。
+    MutexUnlock,
     /// `_tlv_atexit`。
     TlvAtexit,
     /// 今のスレッドが終わるときに次に呼ぶ、`_tlv_atexit` の関数 (無ければ 0)。

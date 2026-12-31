@@ -1,35 +1,63 @@
-//! wintrust (ファイルの署名の検証) の関数。判定は [`sake_crypt32_core::authenticode::judge`]。
+//! wintrust (ファイルの署名の検証) の関数の表。処理は [`sake_crypt32_core::trust::verify`]。
 
-use sake::win::ctx::DllState as _;
-use sake::win::leaf::enter;
+use sake::win::api::{Api, api};
+use sake::win::companions::Deed;
+use sake::win::ctx::Ctx;
+use sake::win::step::Blocks;
+use sake_crypt32_core::trust::verify::{Loaded, Verifier, WinVerifyTrust};
+use sake_ordered::BTreeSet;
 use sake_save::Save;
+use sake_winapi::word::Word;
+use sake_winfiles::directories::Directories;
 
-pub mod cases;
-mod verify;
-
-/// 渡して閉じていない状態のハンドル (番地ごと)。
+/// wintrust の状態 (プロセスごと)。
 #[derive(Debug, Default, Save)]
 pub struct Wintrust {
-    /// ファイルを読むのを待つ WinVerifyTrust。
-    reads: sake_ordered::BTreeMap<kome::IoId, verify::Waiting>,
-    /// WTD_STATEACTION_VERIFY で渡して閉じていないハンドル (番地ごとに 1)。
-    states: sake_ordered::BTreeMap<u32, u8>,
+    /// WTD_STATEACTION_VERIFY で渡して閉じていないハンドル (番地ごと)。
+    states: BTreeSet<u32>,
 }
 
-sake::win::leaf::leaf!(Wintrust, Wintrust, reads READS);
-
-/// ファイルの読み込みの続き。
-const READS: sake::win::leaf::Reads = sake::win::leaf::Reads {
-    settled: |loans, process, at, finished| verify::settled(&mut enter(loans, process, at)?, finished),
-    resumed: None,
-    forget: |loans, win, io| {
-        let (wintrust, _, _) = Wintrust::lend(loans, win.process()).ok_or(sake::win::state("wintrust の状態"))?;
-        wintrust.reads.remove(&io);
-        Ok(())
-    },
-};
+sake::win::leaf::leaf!(Wintrust, Wintrust);
 
 /// この DLL の関数の表。
-static TABLES: &[&[sake::win::api::Api]] = &[&verify::APIS];
+static TABLES: &[&[Api]] = &[&APIS];
+
+/// 署名を検証する関数。
+static APIS: [Api; 1] = [api!(Wintrust, "WinVerifyTrust", step(verifier) WinVerifyTrust<Wintrust>)];
+
+/// 関数の文脈から検証の口を借りる。
+fn verifier<'a>(ctx: &'a mut Ctx<'_, '_, Wintrust>) -> &'a mut dyn Verifier<Wintrust> {
+    ctx
+}
+
+impl Verifier<Wintrust> for Ctx<'_, '_, Wintrust> {
+    fn blocks(&mut self) -> &mut dyn Blocks {
+        self
+    }
+
+    fn names(&mut self) -> &mut dyn Directories {
+        self
+    }
+
+    fn states(&mut self) -> &mut BTreeSet<u32> {
+        &mut self.dll_mut().states
+    }
+
+    fn word(&self) -> Word {
+        self.view().word()
+    }
+
+    fn now(&mut self) -> u64 {
+        sake::win::kernel32::stat::file_time(&mut self.base())
+    }
+
+    fn loaded(&mut self, loaded: Loaded) {
+        self.parts().1.deeds.mark(match loaded {
+            Loaded::Unsigned => Deed::TrustUnsigned,
+            Loaded::Signed => Deed::TrustSigned,
+            Loaded::Accepted => Deed::TrustAccepted,
+        });
+    }
+}
 
 impl sake::win::ctx::SetsLastError for Wintrust {}

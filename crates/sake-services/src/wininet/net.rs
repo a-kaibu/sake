@@ -29,7 +29,7 @@ impl Carry<Wininet> for Request {
         match arrived {
             // 手続きは戻り値を持たない
             Arrived::Returned(..) | Arrived::Long(..) => Ok(()),
-            Arrived::Woken(_) => rung(arrived),
+            Arrived::Woken(_) | Arrived::Whole(_) => rung(arrived),
         }
     }
 }

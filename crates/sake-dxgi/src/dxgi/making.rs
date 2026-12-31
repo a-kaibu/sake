@@ -170,11 +170,7 @@ impl Carry<Dxgi> for Hold {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Held, End> {
-        match arrived {
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Woken(woken) => Ok(Held::Woken(woken)),
-            Arrived::Returned(..) => Err(state("錠の待ちの続きに、手続きの戻りが届いた")),
-        }
+        arrived.woken().map(Held::Woken)
     }
 }
 

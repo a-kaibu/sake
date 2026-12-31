@@ -2,6 +2,7 @@
 
 use super::{WIDE, spot};
 use crate::Point;
+use sake_vector::real::Real;
 use crate::paint::area::Reach;
 use crate::paint::cover::Cover;
 use crate::paint::shape::{Shape, Spot};
@@ -13,6 +14,8 @@ const KIND: u8 = 7;
 const START: u8 = 0;
 /// ベジエの点。
 const BEZIER: u8 = 3;
+/// 図形を閉じる印 (`PathPointTypeCloseSubpath`)。
+const CLOSE: u8 = 0x80;
 
 /// 画素の座標の角 `corners` を順に結んで閉じた多角形を、塗り方 `alternate` (真なら交わりの偶奇) と縁の滑らかさ
 /// `smoothing` で塗ると届く所。角が有限でないか大きすぎれば `None`。
@@ -45,39 +48,73 @@ pub fn figures(nodes: &[(Point, u8)], alternate: bool, smoothing: u32) -> Option
     if !near(nodes.iter().map(|(at, _)| at)) {
         return None;
     }
-    let contours = flattened(nodes)?;
+    let contours = flattened(nodes)?.into_iter().map(|(contour, _)| contour).collect::<Vec<_>>();
     let shape = Shape::contours(&contours, smoothing);
     Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
+}
+
+/// 点の種類 `kind` がベジエの点か。
+///
+/// # 契約
+/// - 後: 下の 3 ビットがベジエの種類か @proptest(sake_gdiplus_rules::stroke::tests::the_close_mark_keeps_the_kind)
+#[must_use]
+pub const fn is_bezier(kind: u8) -> bool {
+    kind & KIND == BEZIER
+}
+
+/// 画素の座標の点と種類の並び `nodes` の図形の枠線の線分。図形ごとに、閉じる印のある図形は終わりから始めへも結ぶ。
+/// ベジエは [`figures`] と同じ折れ線にする。
+///
+/// # 契約
+/// - 拒む: [`figures`] の拒む点なら `None`
+/// - 後: 線分の端は 1/16 画素の位置 @proptest(sake_gdiplus_rules::stroke::tests::a_closed_figure_traces_back_to_its_start)
+#[must_use]
+pub fn traced(nodes: &[(Point, u8)]) -> Option<Vec<[Point; 2]>> {
+    if !near(nodes.iter().map(|(at, _)| at)) {
+        return None;
+    }
+    let sixteenth = Real::from_bits(0x3d80_0000);
+    let point = |(x, y): Spot| Point { x: Real::from_int(x) * sixteenth, y: Real::from_int(y) * sixteenth };
+    let segments = flattened(nodes)?.into_iter().flat_map(|(contour, closed)| {
+        let closing = contour.last().copied().zip(contour.first().copied()).filter(|_| closed);
+        let open: Vec<[Spot; 2]> = contour.windows(2).filter_map(|pair| Some([*pair.first()?, *pair.get(1)?])).collect();
+        open.into_iter().chain(closing.map(|(last, first)| [last, first]))
+    });
+    Some(segments.map(|ends| ends.map(point)).collect())
 }
 
 fn near<'a>(mut points: impl Iterator<Item = &'a Point>) -> bool {
     points.all(|at| at.x.abs().at_most(WIDE) && at.y.abs().at_most(WIDE))
 }
 
-fn flattened(nodes: &[(Point, u8)]) -> Option<Vec<Vec<Spot>>> {
+/// 図形ごとの 1/16 画素の点と、閉じる印があるか。
+fn flattened(nodes: &[(Point, u8)]) -> Option<Vec<(Vec<Spot>, bool)>> {
     let narrow = |value: i64| {
         let [low, second, third, high, ..] = value.to_le_bytes();
         i32::from_le_bytes([low, second, third, high])
     };
     let wide = |(x, y): Spot| (i64::from(x), i64::from(y));
-    let mut contours: Vec<Vec<Spot>> = Vec::new();
+    let closes = |kind: u8| kind & CLOSE != 0;
+    let mut contours: Vec<(Vec<Spot>, bool)> = Vec::new();
     let mut rest = nodes;
     while let Some((&(at, kind), after)) = rest.split_first() {
         let current = contours.last_mut().filter(|_| kind & KIND != START);
         match current {
             None => {
-                contours.push(vec![spot(at)]);
+                contours.push((vec![spot(at)], closes(kind)));
                 rest = after;
             }
-            Some(contour) if kind & KIND == BEZIER => {
-                let (&[(first, _), (second, _), (end, _)], remaining) = rest.split_first_chunk::<3>()?;
+            Some((contour, closed)) if kind & KIND == BEZIER => {
+                let (&[(first, _), (second, _), (end, ending)], remaining) = rest.split_first_chunk::<3>()?;
                 let start = *contour.last()?;
                 let line = flatten_quarter([start, spot(first), spot(second), spot(end)].map(wide))?;
                 contour.extend(line.into_iter().map(|(x, y)| (narrow(x), narrow(y))));
+                *closed = closes(ending);
                 rest = remaining;
             }
-            Some(contour) => {
+            Some((contour, closed)) => {
                 contour.push(spot(at));
+                *closed = closes(kind);
                 rest = after;
             }
         }

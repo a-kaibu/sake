@@ -184,6 +184,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         158 => Call::Groups,
         160 => Call::Name,
         163 => Call::Limit,
+        164 => Call::SetLimit,
         167 => Call::ProcessControl,
         169 => Call::TimeOfDay,
         172 => Call::Process,

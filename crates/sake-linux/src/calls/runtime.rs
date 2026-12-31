@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
-use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
+use crate::calls::{Outcome, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
@@ -27,42 +27,12 @@ const RANDOM: u32 = 2;
 const INSECURE: u32 = 4;
 const RANDOM_FLAGS: u32 = 7;
 /// 上限が無い (RLIM64_INFINITY)。
-const UNLIMITED: u64 = u64::MAX;
-/// スレッドの番号の上限 (PID_MAX_LIMIT)。
-const PROCESS_LIMIT: u32 = 4 * 1024 * 1024;
 /// 届けを取り消す旗 (RSEQ_FLAG_UNREGISTER)。
 const UNREGISTER: u32 = 1;
 /// 届ける並びの中の、CPU の番号 (cpu_id_start・cpu_id)、区間の番地 (rseq_cs)、まとまりの番号 (node_id・mm_cid) の場所。
 const CPU_AT: u64 = 0;
 const SECTION_AT: u64 = 8;
 const NODE_AT: u64 = 20;
-
-/// 資源 `resource` の、今の上限と上げられる上限。
-///
-/// # 契約
-/// - 拒む: 無い資源なら `None`
-/// - 後: 版 [`crate::calls::RELEASE`] の、メモリが 4 GiB の機械の既定の値 @test(runtime_calls_match_linux)
-pub(super) const fn limit(resource: u32) -> Option<(u64, u64)> {
-    match resource {
-        // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。
-        0..=2 | 5 | 9 | 10 | 15 => Some((UNLIMITED, UNLIMITED)),
-        // スタック。
-        3 => Some((8 * 1024 * 1024, UNLIMITED)),
-        // コア。
-        4 => Some((0, UNLIMITED)),
-        // プロセスの数、待っているシグナルの数。
-        6 | 11 => Some((SIGNAL_QUEUE, SIGNAL_QUEUE)),
-        // 記述子の数。
-        7 => Some((1024, 4096)),
-        // 留めるメモリ。
-        8 => Some((8 * 1024 * 1024, 8 * 1024 * 1024)),
-        // 伝言の待ち行列。
-        12 => Some((819_200, 819_200)),
-        // 優先度。
-        13 | 14 => Some((0, 0)),
-        _ => None,
-    }
-}
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// getrandom(2)。
@@ -96,41 +66,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         Ok(len64(done))
-    }
-
-    /// getrlimit(2)。`most` は `long` の欄で表す最大。
-    ///
-    /// # 契約
-    /// - 拒む: 無い資源なら EINVAL、書けない番地なら EFAULT
-    /// - 後: `at` に、今の上限と上げられる上限。`most` より大きければ `most` @test(runtime_calls_match_linux)
-    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, u64, u64) -> Result<u64, Failure>)]
-    pub(super) fn limit(&mut self, resource: u32, at: u64, most: u64) -> Result<u64, Failure> {
-        let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
-        let bytes = self.abi.encode(&[now.min(most), highest.min(most)]);
-        if self.memory.copy_out(at, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
-    }
-
-    /// prlimit64(2)。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられない番地なら EFAULT、無いプロセスなら ESRCH、無い資源なら EINVAL。上限を替えるか、他のプロセスの上限は扱わない使い方
-    /// - 後: `old` があれば、そこに今の上限と上げられる上限 @test(runtime_calls_match_linux)
-    /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u64, u64) -> Result<u64, Failure>)]
-    pub(super) fn limits(&mut self, process: u32, resource: u32, new: u64, old: u64) -> Result<u64, Failure> {
-        let new = self.given(new, 16)?;
-        if process > PROCESS_LIMIT {
-            return Err(Errno::NoProcess.into());
-        }
-        if process != 0 && process != self.identity().process && process != self.number {
-            return Err(Failure::Unsupported(Case::OtherProcess));
-        }
-        let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
-        if new.is_some() {
-            return Err(Failure::Unsupported(Case::ChangeLimit));
-        }
-        self.give(old, &[now.to_le_bytes(), highest.to_le_bytes()].concat())
     }
 
     /// getresuid(2) と getresgid(2)。実・実効・保存の識別はどれも `id`。

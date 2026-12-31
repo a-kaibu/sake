@@ -14,7 +14,6 @@ use sake::win::args::ComObject;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::factory::system::Asked;
 use sake_dwrite_core::fallback::{Fallbacks, JAPANESE_FALLBACK, Tongue, WESTERN_FALLBACK};
@@ -116,10 +115,7 @@ impl Carry<Dwrite> for Seek {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Sought, End> {
-        match arrived {
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Returned(result, contents) => Ok(Sought::Answered { result, contents: contents.to_vec() }),
-            Arrived::Woken(_) => Err(state("渡し手の戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        let (result, blocks) = arrived.returned()?;
+        Ok(Sought::Answered { result, contents: blocks.to_vec() })
     }
 }

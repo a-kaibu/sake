@@ -25,6 +25,7 @@ mod sorting;
 mod threads;
 pub use threads::{Local, Spawned};
 mod standard;
+mod mutexes;
 mod program;
 mod state;
 use state::Done;
