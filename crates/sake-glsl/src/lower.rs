@@ -4,7 +4,8 @@
 //! 全て `void` にして、答えを最後の引数 [`GIVEN`] に置く。式の中の呼び出しは、先に文にして変数に受ける。
 //! `&&`、`||`、`?:` の片方の呼び出しは `if` の中に置く (HLSL は両方を計算する)。
 
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::tree::{Expr, Node, Place, Statement};
 
 /// 答えを置く引数の名前。利用者の名前の書き方と重ならない。

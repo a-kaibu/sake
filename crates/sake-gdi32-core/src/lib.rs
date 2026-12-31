@@ -96,6 +96,7 @@ pub mod strip;
 pub mod surface;
 #[cfg(test)]
 mod testing;
+pub mod textdraw;
 pub mod textface;
 pub mod textmetrics;
 pub mod textout;

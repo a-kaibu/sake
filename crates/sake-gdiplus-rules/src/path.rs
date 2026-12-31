@@ -46,6 +46,8 @@ pub struct Path {
     pub fill: u32,
     /// 点。
     pub nodes: Vec<Node>,
+    /// 次に足す点が図形を始めるか (GdipStartPathFigure の後)。
+    pub fresh: bool,
 }
 
 /// 点の種類の並び `types` を道として受け取るか。
@@ -119,7 +121,7 @@ impl Path {
     /// 塗りの決まり `fill` の空の道。
     #[must_use]
     pub const fn new(fill: u32) -> Path {
-        Path { fill, nodes: Vec::new() }
+        Path { fill, nodes: Vec::new(), fresh: false }
     }
 
     /// 点 `points` と種類 `types` の道 (GdipCreatePath2)。
@@ -163,9 +165,8 @@ impl Path {
             self.nodes.push(Node { at: *at, kind: next });
             next = kind;
         }
-        if let Some(last) = self.nodes.last_mut() {
-            last.kind |= CLOSE;
-        }
+        self.fresh = false;
+        self.close_figure();
     }
 
     /// 多角形を足す (GdipAddPathPolygon)。
@@ -210,3 +211,6 @@ impl Path {
         Status::Ok
     }
 }
+
+pub mod arc;
+mod building;

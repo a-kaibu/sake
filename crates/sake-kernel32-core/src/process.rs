@@ -2,6 +2,8 @@
 
 pub mod info;
 pub mod toolhelp;
+
+use sake_num::{Absent, OrAbsent as _};
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -35,16 +37,14 @@ pub struct ModulePath {
 /// - 後: `units` が `size` より短ければ全ての文字と 0、そうでなければ先頭の `size - 1` 文字と 0 を、文字の幅のバイトで並べる。`size` が 0 なら収まらず、0 の一文字だけ (呼び手は書かない) @test(module_paths_end_in_one_zero_and_keep_the_front) @kani(module_path_written)
 /// - 拒む: `units` の長さが 32 ビットに収まらないか、`size` が番地の幅に収まらなければ `None`
 #[must_use]
-pub fn module_path(mut units: Vec<u16>, width: Width, size: u32) -> Option<ModulePath> {
+pub fn module_path(units: &[u16], width: Width, size: u32) -> Option<ModulePath> {
     let length = u32::try_from(units.len()).ok()?;
     let fits = length < size;
-    if !fits {
-        units.truncate(usize::try_from(size.saturating_sub(1)).ok()?);
-    }
-    units.push(0);
+    let kept = if fits { units } else { units.get(..usize::try_from(size.saturating_sub(1)).ok()?).absent(Absent::PastEnd, units) };
+    let units = kept.iter().copied().chain([0]);
     let bytes = match width {
-        Width::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
-        Width::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
+        Width::Ansi => units.map(u16::to_le_bytes).map(|[low, _]| low).collect(),
+        Width::Wide => units.flat_map(u16::to_le_bytes).collect(),
     };
     Some(ModulePath { bytes, length: fits.then_some(length) })
 }

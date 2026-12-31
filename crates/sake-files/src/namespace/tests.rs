@@ -1,0 +1,40 @@
+use proptest::prelude::*;
+
+use super::*;
+use crate::tests::files;
+use crate::{Failure, Identity, LastLink, Open, Path, Refusal};
+
+const SYSTEM: Identity = Identity { user: 0, group: 0 };
+
+/// `path` を読む向きに開く。
+fn reading(path: &[u8], files: &mut crate::Files<crate::store::InMemory>) -> Answer<i32> {
+    let how = Open { access: Access::Read, status: Status::NONE, create: crate::Create::No, truncate: false, directory: false, link: LastLink::Follow, close_on_exec: false, largest: None, kept: 0 };
+    files.open(Path::here(path), how)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 開いて閉じる列のどこでも、記述子の指す名前空間は開いた名前の種類で、閉じた後は開いていない。
+    #[test]
+    fn a_descriptor_names_the_namespace_it_opened(opened in proptest::collection::vec((0..LINKS.len(), any::<bool>()), 1..12)) {
+        let mut files = files();
+        files.show_processes(SYSTEM).unwrap();
+        let other = reading(b"/proc/uptime", &mut files).unwrap();
+        prop_assert_eq!(files.namespace_of(other).unwrap(), None);
+        for (at, closes) in opened {
+            let (name, space) = LINKS.get(at).copied().unwrap();
+            let fd = reading(&[b"/proc/self/ns/".as_slice(), name].concat(), &mut files).unwrap();
+            let held = files.namespace_of(fd).unwrap();
+            prop_assert_eq!(held, Some(Namespace::initial(space)));
+            let again = files.open_namespace(Namespace::initial(space), true).unwrap();
+            prop_assert_eq!(files.namespace_of(again).unwrap(), held);
+            files.close(again).unwrap();
+            if closes {
+                files.close(fd).unwrap();
+                prop_assert_eq!(files.namespace_of(fd), Err(Failure::Refused(Refusal::BadDescriptor)));
+            }
+            files.audit().unwrap();
+        }
+    }
+}

@@ -16,6 +16,7 @@ fn called(invoke: Invoke, then: Then) -> Reply {
     let args = invoke.args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Arg::Value(value),
         Argument::LongPtr(value) => Arg::Exact(value),
+        Argument::Double(value) => Arg::Double(value),
         Argument::Block(bytes) => Arg::Record(bytes),
     });
     Reply::Call(Callback { target: invoke.target, args: args.collect(), then })
@@ -28,6 +29,15 @@ fn called(invoke: Invoke, then: Then) -> Reply {
 #[must_use]
 pub fn told(invoke: Invoke) -> Reply {
     called(invoke, Then::Value(0))
+}
+
+/// 裏のスレッドから呼ぶ頼み `invoke` の呼び出し。戻ったら裏のスレッドの次の一回分へ移る。
+///
+/// # 契約
+/// - 後: 引数はそのまま @test(sake::guests wininetasync::the_default_host_matches_windows)
+#[must_use]
+pub fn served(invoke: Invoke) -> Reply {
+    called(invoke, Then::Service)
 }
 
 impl<D: DllState> Carry<D> for Floating {

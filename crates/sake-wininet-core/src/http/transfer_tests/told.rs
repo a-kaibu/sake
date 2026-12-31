@@ -38,7 +38,7 @@ impl World {
                             _ => return None,
                         },
                         Request::Net(NetAsk::Wait(_)) => self.serve(),
-                        Request::Net(NetAsk::Ring) => {}
+                        Request::Net(NetAsk::Ring | NetAsk::Wake) => {}
                     }
                     step = <ToldSendRequestA as Operation>::resume(self.state().lend(), next, ()).ok()?;
                 }

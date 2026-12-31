@@ -21,6 +21,7 @@ sake-ordered.workspace = true
 sake-save.workspace = true
 sake-text.workspace = true
 sake-winapi.workspace = true
+smallvec.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, cosmetic, figures, outlined, polygon, reached, stretches, stroke, under};
+use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, stretches, stroke, under};
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -17,6 +17,30 @@ fn point((x, y): (i32, i32)) -> Point {
 const HAIR: Nib = Nib { thickness: Real::ONE, width: Real::ONE, scales: false, opaque: true, widens: true };
 
 proptest! {
+    #[test]
+    fn the_close_mark_keeps_the_kind(kind in 0u8..8, marks in 0u8..32) {
+        prop_assert_eq!(is_bezier(kind | (marks << 3)), kind == 3);
+    }
+
+    #[test]
+    fn a_closed_figure_traces_back_to_its_start(corners in proptest::collection::vec((-60i32..60, -60i32..60), 2..6)) {
+        let count = corners.len();
+        let kind = |index: usize| if index == 0 { 0 } else if index == count.wrapping_sub(1) { 0x81 } else { 1 };
+        let nodes: Vec<_> = corners.iter().enumerate().map(|(index, &at)| (point(at), kind(index))).collect();
+        let segments = traced(&nodes).unwrap_or_default();
+        prop_assert_eq!(segments.len(), count);
+        prop_assert_eq!(segments.last().map(|ends| ends[1]), corners.first().map(|&at| point(at)));
+    }
+
+    #[test]
+    fn the_identity_keeps_the_nib(thickness in 1i32..40, scales in any::<bool>()) {
+        let thick = Real::from_int(thickness);
+        let nib = Nib { thickness: thick, width: thick, scales, ..HAIR };
+        let identity = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+        let placed = placed_nib(nib, &identity);
+        prop_assert_eq!((placed.thickness, placed.width, placed.scales, placed.opaque, placed.widens), (thick, thick, scales, nib.opaque, nib.widens));
+    }
+
     #[test]
     fn outlines_hold_one_shape_at_most(ends in proptest::collection::vec((-60i32..60, -60i32..60, -60i32..60, -60i32..60), 0..6), smoothing in 0u32..6, opaque in any::<bool>()) {
         let nib = Nib { opaque, ..HAIR };

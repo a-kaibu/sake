@@ -69,7 +69,7 @@ impl Picture {
         Picture { size, colours, pixels: Vec::new(), unknown: Region::default() }
     }
 
-    pub(super) fn bounds(&self) -> Rect<i32> {
+    pub(in crate::server) fn bounds(&self) -> Rect<i32> {
         bounds(self.size)
     }
 
@@ -80,12 +80,12 @@ impl Picture {
         Some(y.saturating_mul(usize::from(self.size.width)).saturating_add(x))
     }
 
-    pub(super) fn read(&self, at: Point<i32>) -> u32 {
+    pub(in crate::server) fn read(&self, at: Point<i32>) -> u32 {
         self.index(at).and_then(|index| self.pixels.get(index)).copied().absent(Absent::NotFound, 0)
     }
 
     /// `area` の pixmap の中の各点に `over` の画素を合わせる。
-    pub(super) fn draw(&mut self, area: &Region, paint: Paint, over: impl Fn(Point<i32>) -> u32) -> Result<(), Fail> {
+    pub(in crate::server) fn draw(&mut self, area: &Region, paint: Paint, over: impl Fn(Point<i32>) -> u32) -> Result<(), Fail> {
         let area = area.intersection(&Region::new(self.bounds()));
         if area.is_empty() {
             return Ok(());
@@ -115,12 +115,12 @@ impl Picture {
     }
 
     /// `area` は中身を計算できない。
-    pub(super) fn lose(&mut self, area: &Region) {
+    pub(in crate::server) fn lose(&mut self, area: &Region) {
         self.unknown = self.unknown.union(&area.intersection(&Region::new(self.bounds())));
     }
 
     /// `area` の全ての点の中身が分かるか。
-    pub(super) fn knows(&self, area: &Region) -> bool {
+    pub(in crate::server) fn knows(&self, area: &Region) -> bool {
         self.unknown.intersection(area).is_empty()
     }
 }

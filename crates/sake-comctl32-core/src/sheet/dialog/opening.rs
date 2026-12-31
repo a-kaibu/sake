@@ -16,6 +16,8 @@ use crate::sheet::{layout, template};
 pub enum Stage {
     /// 枠のひな形のブロックを取った。
     Framed { sheet: Sheet },
+    /// 持ち主のあるシートが、最後のエラーを消した。`block` は枠のひな形。
+    Owned { sheet: Sheet, block: u32 },
     /// PSCB_PRECREATE が戻った。`block` は枠のひな形。
     Precreated { sheet: Sheet, block: u32 },
     /// WM_INITDIALOG へ渡す欄のブロックを取った。
@@ -46,6 +48,10 @@ pub enum Stage {
     Unnoted { sheet: Sheet, hwnd: u32 },
     /// 資源のひな形のシートが、最後のエラーを置いた。
     Noted { sheet: Sheet, hwnd: u32 },
+    /// 持ち主のあるシートの印を付けた。
+    Adopted { sheet: Sheet, hwnd: u32 },
+    /// 持ち主のあるシートへ SetFocus した。
+    Held { sheet: Sheet, hwnd: u32 },
     /// PSCB_INITIALIZED の後の最後のエラーを消した。
     Cleared { sheet: Sheet, hwnd: u32 },
     /// PSCB_INITIALIZED が戻った。
@@ -69,20 +75,26 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     // 答えの値の無い頼みの後。
     match stage {
         Stage::Uncalled { sheet, hwnd } => return Ok(cleared(sheet, hwnd)),
+        // 持ち主のあるシートは、始めのページを作る前に活性になる (guest/sheetowned.golden の owner 0x00000006 0)。
+        Stage::Cleared { sheet, hwnd } if sheet.parent != 0 => return call(Export::SheetDialog, vec![hwnd], Stage::Adopted { sheet, hwnd }),
         Stage::Cleared { sheet, hwnd } => return initialized(state, sheet, hwnd),
         Stage::Unnoted { sheet, hwnd } => return Ok(sake_winapi::step::Step::Ask(super::Request::SetError(RESOURCE_ERROR), Stage::Noted { sheet, hwnd }.into())),
         Stage::Noted { sheet, hwnd } => return announce(Vec::new(), sheet, hwnd),
-        Stage::Framed { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
+        Stage::Owned { sheet, block } => return prepared(state, sheet, block),
+        Stage::Framed { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
     }
     let result = value(reply)?;
     match stage {
-        Stage::Framed { sheet } if sheet.callback == 0 => precreated(state, sheet, result),
-        Stage::Framed { sheet } => precreate(sheet, result),
+        // 持ち主のあるシートは、PSCB_PRECREATE の前に最後のエラーが 0 になる (guest/sheetowned.golden)。
+        Stage::Framed { sheet } if sheet.parent != 0 => Ok(sake_winapi::step::Step::Ask(super::Request::SetError(WinError::SUCCESS), Stage::Owned { sheet, block: result }.into())),
+        Stage::Framed { sheet } => prepared(state, sheet, result),
+        // 値の無い答えの段は上で振り分ける。
+        Stage::Owned { sheet, block } => prepared(state, sheet, block),
         Stage::Precreated { sheet, block } => precreated(state, sheet, block),
         Stage::Cookie { sheet, block } => Ok(sake_winapi::step::Step::Ask(super::Request::Procedure, Stage::Procedured { sheet, block, cookie: result }.into())),
         Stage::Procedured { sheet, block, cookie } => {
             let open = Export::DialogBox { wide: sheet.wide };
-            call(open, vec![sheet.instance, block, 0, result, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages, owned: sheet.owned, templates: sheet.templates })
+            call(open, vec![sheet.instance, block, sheet.parent, result, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages, owned: sheet.owned, templates: sheet.templates })
         }
         Stage::Titled { sheet, hwnd } => allocate(Vec::new(), super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
         Stage::Sized { sheet, hwnd } => call(Export::MapDialogRect, vec![hwnd, result], Stage::Mapped { sheet, hwnd, rect: result }),
@@ -120,7 +132,8 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         // 呼び返しの無いシートは PSCB_INITIALIZED の後と同じ所へ進む (上で答えの前に振り分ける)。
         Stage::Initialized { sheet, hwnd } | Stage::Uncalled { sheet, hwnd } => Ok(cleared(sheet, hwnd)),
-        Stage::Cleared { sheet, hwnd } => initialized(state, sheet, hwnd),
+        Stage::Cleared { sheet, hwnd } | Stage::Held { sheet, hwnd } => initialized(state, sheet, hwnd),
+        Stage::Adopted { sheet, hwnd } => call(Export::Focus, vec![hwnd], Stage::Held { sheet, hwnd }),
         Stage::Unnoted { sheet, hwnd } | Stage::Noted { sheet, hwnd } => announce(Vec::new(), sheet, hwnd),
         Stage::Picked { sheet, hwnd } => allow(state, sheet, hwnd),
         Stage::Allowed { sheet, hwnd } => {
@@ -161,6 +174,14 @@ fn announce(free: Returns, sheet: Sheet, hwnd: u32) -> Procedure {
     call_after(free, Target::Guest(sheet.callback), vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized { sheet, hwnd }.into())
 }
 
+/// 枠のひな形 `block` のできたシートの PSCB_PRECREATE。呼び返しが無ければその後へ進む。
+fn prepared(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
+    if sheet.callback == 0 {
+        return precreated(state, sheet, block);
+    }
+    precreate(sheet, block)
+}
+
 /// PSCB_PRECREATE の呼び返しを呼ぶ。
 fn precreate(sheet: Sheet, block: u32) -> Procedure {
     guest_call(sheet.callback, vec![0, PSCB_PRECREATE, block], Stage::Precreated { sheet, block })
@@ -199,7 +220,7 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
     let found = state.guest.read_vec(Va::new(block), length).map_err(|_| refused(Comctl32Case::SheetShape))?;
     let dialog = template::without_tab(&found).ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources)]);
+    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
 }
 

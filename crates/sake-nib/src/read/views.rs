@@ -32,7 +32,14 @@ fn button(cell: Node<'_>) -> Result<Kind, Unread> {
         Some(image) => return Err(Unread::Class(name(image))),
         None => Style::Push,
     };
-    Ok(Kind::Button { title, style, on: flags(cell)? & STATE != 0 })
+    let bezel = match cell.integer(b"NSBezelStyle")? {
+        Some(bezel) => match u64::try_from(bezel) {
+            Ok(bezel) => bezel,
+            Err(_) => return Err(Unread::Field("NSBezelStyle".to_owned())),
+        },
+        None => 0,
+    };
+    Ok(Kind::Button { title, style, on: flags(cell)? & STATE != 0, bezel })
 }
 
 fn text_field(cell: Node<'_>) -> Result<Kind, Unread> {
@@ -43,6 +50,7 @@ fn text_field(cell: Node<'_>) -> Result<Kind, Unread> {
         selectable: flags & (SELECTABLE | EDITABLE) != 0,
         bordered: flags & BORDERED != 0,
         bezeled: flags & BEZELED != 0,
+        background: matches!(cell.boolean(b"NSDrawsBackground")?, Some(true)),
     })
 }
 

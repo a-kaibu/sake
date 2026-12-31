@@ -1,6 +1,7 @@
 //! プログラムの実行のためのファイル: 実行できるものを引く、動いているプログラム、プロセスを見せる `/proc`。
 
 mod run;
+mod namespaces;
 
 #[cfg(flux)]
 use crate::Failure;
@@ -137,13 +138,14 @@ impl<S: Store> Files<S> {
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
     fn show_settings(&mut self, system: Identity) -> Answer<()> {
-        for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
         for (name, fixed, rights) in [
             (&b"/proc/sys/fs/inotify/max_user_watches"[..], Fixed::MostWatches, SETTING_RIGHTS),
             (b"/proc/sys/fs/inotify/max_user_instances", Fixed::MostInstances, SETTING_RIGHTS),
             (b"/proc/sys/fs/inotify/max_queued_events", Fixed::MostEvents, SETTING_RIGHTS),
+            (b"/proc/sys/vm/overcommit_memory", Fixed::Overcommit, SETTING_RIGHTS),
             (b"/proc/sys/kernel/version", Fixed::Build, TOLD_RIGHTS),
             (b"/proc/sys/kernel/tainted", Fixed::Tainted, SETTING_RIGHTS),
             (b"/proc/sys/kernel/ostype", Fixed::SystemName, TOLD_RIGHTS),
@@ -237,6 +239,7 @@ impl<S: Store> Files<S> {
         for (name, told) in [(&b"/route"[..], Told::Fixed(Fixed::Routes)), (b"/unix", Told::LocalSockets), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/tcp", Told::Fixed(Fixed::Tcp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/dev", Told::Fixed(Fixed::Devices))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
+        self.expose_namespaces(&[&inner, b"/ns".as_slice()].concat(), system)?;
         let descriptors = [&inner, b"/fd".as_slice()].concat();
         self.expose_descriptors(&descriptors, process, system)
     }

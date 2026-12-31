@@ -19,6 +19,8 @@ enum Parameter {
     Matrix,
     /// `vec2`・`vec3`・`vec4`。一つの呼び出しの中では同じ型。
     Vector,
+    /// `vec2`・`vec3`・`vec4`。他の引数と同じ大きさでなくてよい。
+    Sized,
 }
 
 /// 答えの型。
@@ -28,8 +30,10 @@ enum Answer {
     Same,
     /// `float`
     Float,
-    /// 引数のベクトルと同じ大きさの正方行列。
-    Square,
+    /// 一つ目のベクトルの大きさの行と、二つ目の大きさの列の行列。
+    Product,
+    /// 引数の行列の行と列を入れ替えた行列。
+    Transposed,
 }
 
 /// 組み込み関数の受ける引数の並びの組。
@@ -65,7 +69,7 @@ enum Form {
     Outer,
 }
 
-use Parameter::{Float, Matrix, Same, Three, Vector};
+use Parameter::{Float, Matrix, Same, Sized, Three, Vector};
 
 /// 形の受ける引数の並び。
 const fn lists(form: Form) -> &'static [&'static [Parameter]] {
@@ -83,7 +87,7 @@ const fn lists(form: Form) -> &'static [&'static [Parameter]] {
         Form::Crossed => &[&[Three, Three]],
         Form::Matrices => &[&[Matrix, Matrix]],
         Form::Flipped => &[&[Matrix]],
-        Form::Outer => &[&[Vector, Vector]],
+        Form::Outer => &[&[Vector, Sized]],
     }
 }
 
@@ -129,8 +133,8 @@ const fn signature(name: &[u8]) -> Option<(&'static str, Form, Answer)> {
         b"refract" => ("refract", Form::Refracted),
         b"cross" => ("cross", Form::Crossed),
         b"matrixCompMult" => ("", Form::Matrices),
-        b"transpose" => ("transpose", Form::Flipped),
-        b"outerProduct" => return Some(("", Form::Outer, Answer::Square)),
+        b"transpose" => return Some(("transpose", Form::Flipped, Answer::Transposed)),
+        b"outerProduct" => return Some(("", Form::Outer, Answer::Product)),
         b"dFdx" => ("ddx", Form::One),
         b"dFdy" => ("ddy", Form::One),
         b"fwidth" => ("fwidth", Form::One),
@@ -166,11 +170,13 @@ fn accepted(takes: &[Parameter], given: &[Kind], version: Version) -> Option<(Ve
     let mut wanted = Vec::new();
     for (takes, &kind) in takes.iter().zip(given) {
         let (target, allowed) = match takes {
-            Same => (first, first.base() == Kind::Float && first.order().is_none()),
+            Same => (first, first.base() == Kind::Float && first.shape().is_none()),
             Float => (Kind::Float, true),
             Three => (Kind::Vec3, true),
-            Matrix => (first, first.order().is_some()),
-            Vector => (first, first.base() == Kind::Float && first.order().is_none() && first.components() > 1),
+            Matrix => (first, first.shape().is_some()),
+            Vector => (first, first.base() == Kind::Float && first.shape().is_none() && first.components() > 1),
+            // 大きさの自由な二つ目のベクトル。
+            Sized => (converted(kind), converted(kind).base() == Kind::Float && kind.is_vector()),
         };
         if !allowed || converted(kind) != target {
             return None;
@@ -207,7 +213,8 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
     let kind = match answer {
         Answer::Same => shared,
         Answer::Float => Kind::Float,
-        Answer::Square => [Kind::Mat2, Kind::Mat3, Kind::Mat4].into_iter().find(|made| made.order() == Some(shared.components())).ok_or(Refused::Invalid)?,
+        Answer::Product => wanted.get(1).and_then(|across| Kind::matrix(across.components(), shared.components())).ok_or(Refused::Invalid)?,
+        Answer::Transposed => shared.shape().and_then(|(columns, rows)| Kind::matrix(rows, columns)).ok_or(Refused::Invalid)?,
     };
     // 同じ型の引数と並ぶ `float` の引数は、HLSL では同じ型に広げる。`refract` の比は広げない。
     if !matches!(form, Form::Refracted) {
@@ -227,7 +234,7 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
         return Ok(Expr { node: Node::Componentwise(parts), kind });
     }
     if matches!(form, Form::Outer) {
-        return Ok(Expr { node: Node::Call(prelude::outer(shared), parts), kind });
+        return Ok(Expr { node: Node::Call(prelude::outer(kind), parts), kind });
     }
     if name == b"dFdy" {
         // 窓の向きは面ごとに違うので、画素を作る側が `gl_Turned` に 1 か -1 を入れる。

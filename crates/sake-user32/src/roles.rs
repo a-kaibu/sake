@@ -106,6 +106,15 @@ impl User {
         self.paints.get(hwnd).is_some_and(|paint| !paint.update.is_empty())
     }
 
+    /// `hwnd` が WM_PAINT を待っているか: 領域があるか、縮めて空になった描き直しが残る ([`sake_user32_core::update::Update::pending`])。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは偽 @test(sake::guests movedirty::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn awaits_paint(&self, hwnd: Hwnd) -> bool {
+        self.paints.get(hwnd).is_some_and(|paint| paint.update.pending())
+    }
+
     /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。
     ///
     /// # 契約

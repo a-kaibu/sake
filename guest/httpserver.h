@@ -1,6 +1,6 @@
 /*
  * 自分のプロセスのスレッドが 127.0.0.1 で待ち受け、wininet の要求をそのまま書き出して、道筋ごとに決めた返事を返す。外とは話さない。
- * 使う側は answer_of (道から返事) と closes (返事の後に閉じるか) を定義する。
+ * 使う側は answer_of (道から返事) と closes (返事の後に閉じるか) を定義する。AFTER_REPLY を定義すれば after_reply (返事の後にすること) も。
  * CONCURRENT を定義すると接続ごとのスレッドで受け、要求を受けた接続の番号を served に置く。定義しなければ接続を一本ずつ受ける。
  */
 #ifndef SAKE_GUEST_HTTPSERVER_H
@@ -43,6 +43,10 @@ static Order swap;
 
 static const char *answer_of(const char *path);
 static int closes(const char *path);
+#ifdef AFTER_REPLY
+/* 返事を送った後にすること。 */
+static void after_reply(SOCKET accepted, const char *path);
+#endif
 
 /* 待ち受けの側が受け取った要求。返事を送る前に書き、相手のスレッドが返事を受けた後で読む。 */
 static char received[32768];
@@ -119,6 +123,9 @@ static void serve(SOCKET accepted, char *data, int room
         const char *reply = answer_of(data + path + 1);
         int closing = closes(data + path + 1);
         send_to(accepted, reply, (int)length(reply), 0);
+#ifdef AFTER_REPLY
+        after_reply(accepted, data + path + 1);
+#endif
         used = 0;
         if (closing) {
             break;

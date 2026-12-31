@@ -7,7 +7,7 @@
 //!   (今の位置と大きさ、旗に SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE も
 //!   足す。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送る。
 //!   メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は WM_UAHINITMENU を送り、まだ計っていないメニューなら
-//!   項目ごとの WM_UAHMEASUREMENUITEM も送る ([`crate::menu::calc_size`])。
+//!   項目ごとの WM_UAHMEASUREMENUITEM も送る ([`crate::menu::measure`])。
 //! - SetMenu はメニューを替えて TRUE。外したメニューは壊さない。メニューでないハンドルは何も送らずに FALSE と
 //!   ERROR_INVALID_MENU_HANDLE。DrawMenuBar は TRUE。
 //! - 最後のエラー (guest/menuicon.golden の手続きに入ったときのエラー): プロセスで最初に枠を変える SetMenu・DrawMenuBar は

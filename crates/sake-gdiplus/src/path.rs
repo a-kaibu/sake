@@ -21,13 +21,28 @@ fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 道の関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 32] = [
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
     api!(Gdiplus, "GdipAddPathPolygon", narrow pure(paths) calls::add_path_polygon),
     api!(Gdiplus, "GdipAddPathPolygonI", narrow pure(paths) calls::add_path_polygon_i),
     api!(Gdiplus, "GdipAddPathRectangle", narrow pure(paths) calls::add_path_rectangle),
     api!(Gdiplus, "GdipAddPathRectangleI", narrow pure(paths) calls::add_path_rectangle_i),
+    api!(Gdiplus, "GdipStartPathFigure", narrow pure(paths) calls::start_path_figure),
+    api!(Gdiplus, "GdipClosePathFigure", narrow pure(paths) calls::close_path_figure),
+    api!(Gdiplus, "GdipClosePathFigures", narrow pure(paths) calls::close_path_figures),
+    api!(Gdiplus, "GdipAddPathLine", narrow pure(paths) calls::add_path_line),
+    api!(Gdiplus, "GdipAddPathLineI", narrow pure(paths) calls::add_path_line_i),
+    api!(Gdiplus, "GdipAddPathLine2", narrow pure(paths) calls::add_path_line2),
+    api!(Gdiplus, "GdipAddPathLine2I", narrow pure(paths) calls::add_path_line2_i),
+    api!(Gdiplus, "GdipAddPathBezier", narrow pure(paths) calls::add_path_bezier),
+    api!(Gdiplus, "GdipAddPathBezierI", narrow pure(paths) calls::add_path_bezier_i),
+    api!(Gdiplus, "GdipAddPathBeziers", narrow pure(paths) calls::add_path_beziers),
+    api!(Gdiplus, "GdipAddPathBeziersI", narrow pure(paths) calls::add_path_beziers_i),
+    api!(Gdiplus, "GdipAddPathArc", narrow pure(paths) calls::add_path_arc),
+    api!(Gdiplus, "GdipAddPathArcI", narrow pure(paths) calls::add_path_arc_i),
+    api!(Gdiplus, "GdipAddPathPie", narrow pure(paths) calls::add_path_pie),
+    api!(Gdiplus, "GdipAddPathPieI", narrow pure(paths) calls::add_path_pie_i),
     api!(Gdiplus, "GdipClonePath", narrow pure(paths) calls::clone_path),
     api!(Gdiplus, "GdipCreatePath", narrow pure(paths) calls::create_path),
     api!(Gdiplus, "GdipCreatePath2", narrow pure(paths) calls::create_path2),

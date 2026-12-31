@@ -39,16 +39,15 @@ pub struct Menu {
 }
 
 impl Menu {
-    /// GetMenuItemRect が忘れた行を並べ直すときの UAHMENU の旗 (全ての最上段の項目を計った行だけ。計っていない項目のある行を
-    /// 並べ直すときの WM_UAHMEASUREMENUITEM は測っていない)。
+    /// ウィンドウが覚えた長方形の数 `laid` の行を、描くか長方形を問う前に並べ直すか: 数が最上段の項目と違う (項目を足したか、
+    /// 位置で消して忘れた) か、題名の欄のあるウィンドウ (`captioned`) でまだ計っていない項目がある (Windows 実機
+    /// guest/menulazy.golden・killmenu.golden)。
     ///
     /// # 契約
-    /// - 拒む: 計っていない項目があるか、[`Bar::relaid_flags`] の拒む行は `None`
-    /// - 後: [`Bar::relaid_flags`] の旗 @test(sake::guests killmenu::the_default_host_matches_windows) @test(only_a_measured_active_laid_out_bar_is_relaid)
+    /// - 後: 上の通りなら真 @test(a_bar_is_stale_when_its_row_differs_from_the_menu) @test(sake::guests menulazy::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::sig(fn(&Menu) -> Option<u32{v: v == 0x800}>)]
-    pub fn relaid_flags(&self) -> Option<u32> {
-        if self.items.iter().all(|item| item.measured) { self.bar.relaid_flags() } else { None }
+    pub fn stale(&self, laid: usize, captioned: bool) -> bool {
+        laid != self.items.len() || (captioned && self.items.iter().any(|item| !item.measured))
     }
 }
 

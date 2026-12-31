@@ -6,7 +6,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
-use sake_winmm_core::wasapi::calls::{Endpoints, Gone, Wanting};
+use sake_winmm_core::wasapi::calls::{Block, Endpoints, Gone, Wanting};
 
 use super::{finish, interface_of, second_interface_of};
 use crate::views::sounding;
@@ -38,12 +38,22 @@ fn dispose(ctx: &mut Ctx<'_, '_, Winmm>, Gone { wake, stream, second, main }: Go
     ctx.free_com_object(main)
 }
 
+/// ブロックを作る関数の名前。
+const fn name(of: Block) -> &'static str {
+    match of {
+        Block::Id => "IMMDevice::GetId",
+        Block::Value => "IPropertyStore::GetValue",
+        Block::Mix => "IAudioClient::GetMixFormat",
+        Block::Closest => "IAudioClient::IsFormatSupported",
+    }
+}
+
 impl Carry<Winmm> for Wanting {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let address = match self {
             Wanting::Make(thing) => ctx.com_object(interface_of(thing))?,
             Wanting::MakeSecond(thing) => ctx.com_object(second_interface_of(thing))?,
-            Wanting::Text { bytes, value } => needs::task_block(ctx, if value { "IPropertyStore::GetValue" } else { "IMMDevice::GetId" }, &bytes)?,
+            Wanting::Block { bytes, of } => needs::task_block(ctx, name(of), &bytes)?,
             Wanting::Dispose(gone) => {
                 for one in gone {
                     dispose(ctx, one)?;

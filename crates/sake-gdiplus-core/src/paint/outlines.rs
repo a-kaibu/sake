@@ -2,8 +2,11 @@
 //! 1.5 画素以下のペンの枠線は、辺ごとの線を順に引いた画素になる。
 
 use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::clip::Block;
+use sake_gdiplus_rules::matrix::Matrix;
+use sake_gdiplus_rules::paint::area::Reach;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{cosmetic, moved_ends, outlined, reached, stroke, under};
+use sake_gdiplus_rules::stroke::{Nib, cosmetic, moved_ends, outlined, reached, stroke, under};
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, DataLength, Extent, GpGraphics, GpPen};
@@ -13,8 +16,56 @@ use sake_winapi::step::Halt;
 use crate::cases::GdiplusCase;
 use crate::objects::{held, rows};
 use crate::paint::calls::{Order, drawing};
-use crate::paint::{Drawn, State, canvas_of, cover_with};
+use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with};
 use sake_gdiplus_rules::brush::Brush;
+
+/// 枠線を引く描く先とペン。
+pub(super) struct Stroking {
+    pub(super) smoothing: u32,
+    pub(super) color: u32,
+    pub(super) nib: Nib,
+    pub(super) world: Matrix,
+    pub(super) dots: Real,
+    pub(super) canvas: Canvas,
+}
+
+/// 描く先とペンのハンドルを引き、描く絵を用意する。角のある枠線 (`cornered`) は一画素のペンだけを受け取る。
+pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered: bool) -> Result<Result<Stroking, Status>, Halt> {
+    let graphics = match held(state.image.graphics, graphics)? {
+        Ok(found) => found.clone(),
+        Err(status) => return Ok(Err(status)),
+    };
+    let pen = match held(state.pens, pen)? {
+        Ok(found) => *found,
+        Err(status) => return Ok(Err(status)),
+    };
+    let (world, dots) = (graphics.placing(), graphics.page.dots());
+    let nib = pen.nib(dots);
+    if cornered && !cosmetic(nib, &world) {
+        return Err(Halt::Refused(GdiplusCase::WidePath.into()));
+    }
+    let canvas = match canvas_of(state, &graphics)? {
+        Ok(canvas) => canvas,
+        Err(status) => return Ok(Err(status)),
+    };
+    Ok(Ok(Stroking { smoothing: graphics.smoothing, color: pen.color(), nib, world, dots, canvas }))
+}
+
+/// 一つの図形の線分の届く所 `places` を、重なる画素を一度だけ塗って引く。
+pub(super) fn lay(state: &mut State<'_>, canvas: &Canvas, color: u32, places: Vec<(Reach, Block)>) -> Result<Drawn, Halt> {
+    // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
+    let seen = canvas.held.seen();
+    if places.iter().any(|(_, block)| !seen.leaves_whole(*block)) {
+        return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into()));
+    }
+    for place in outlined(places.into_iter().map(|(place, _)| place).collect()) {
+        match cover_with(state, canvas, &Brush::Solid { color }, place)? {
+            Drawn::Done(Status::Ok) => {}
+            other @ (Drawn::Done(_) | Drawn::Split(_)) => return Ok(other),
+        }
+    }
+    Ok(Drawn::Done(Status::Ok))
+}
 
 /// ペンで引く線分の並び。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -29,49 +80,27 @@ pub struct Lines {
 impl Lines {
     /// 線分を順に引く。
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
-        let held_graphics = match held(state.image.graphics, self.graphics)? {
-            Ok(found) => found.clone(),
+        let Stroking { smoothing, color, nib, world, dots, canvas } = match stroking(state, (self.graphics, self.pen), self.figures.iter().flatten().count() > 1)? {
+            Ok(found) => found,
             Err(status) => return Ok(Drawn::Done(status)),
         };
-        let pen = match held(state.pens, self.pen)? {
-            Ok(found) => *found,
-            Err(status) => return Ok(Drawn::Done(status)),
-        };
-        let world = held_graphics.placing();
-        let dots = held_graphics.page.dots();
-        let nib = pen.nib(dots);
-        if self.figures.iter().flatten().count() > 1 && !cosmetic(nib, &world) {
-            return Err(Halt::Refused(GdiplusCase::WidePath.into()));
-        }
-        let how = (dots, held_graphics.smoothing);
-        let canvas = match canvas_of(state, &held_graphics)? {
-            Ok(canvas) => canvas,
-            Err(status) => return Ok(Drawn::Done(status)),
-        };
+        let how = (dots, smoothing);
         for segments in &self.figures {
-            let mut places = Vec::new();
-            for &[x1, y1, x2, y2] in segments {
+            let places = segments.iter().map(|&[x1, y1, x2, y2]| {
                 let ends = [Point { x: x1, y: y1 }, Point { x: x2, y: y2 }];
                 // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
-                let (place, block) = match world.uniform() {
+                match world.uniform() {
                     Some((scale, shift)) => {
                         let ends = moved_ends(ends, (scale, shift));
                         let nib = nib.magnified(scale);
                         (stroke(ends, nib, how, canvas.size), reached(ends, nib, dots))
                     }
                     None => under(ends, nib, &world, how, canvas.size),
-                };
-                // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
-                if !canvas.held.seen().leaves_whole(block) {
-                    return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into()));
                 }
-                places.push(place);
-            }
-            for place in outlined(places) {
-                match cover_with(state, &canvas, &Brush::Solid { color: pen.color() }, place)? {
-                    Drawn::Done(Status::Ok) => {}
-                    other @ (Drawn::Done(_) | Drawn::Split(_)) => return Ok(other),
-                }
+            });
+            match lay(state, &canvas, color, places.collect())? {
+                Drawn::Done(Status::Ok) => {}
+                other @ (Drawn::Done(_) | Drawn::Split(_)) => return Ok(other),
             }
         }
         Ok(Drawn::Done(Status::Ok))

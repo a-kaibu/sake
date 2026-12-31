@@ -9,8 +9,8 @@ use crate::marks::WindowMarks;
 
 /// 任意の移り先と様子。
 fn gains() -> impl Strategy<Value = Gain> {
-    (1..4_u32, any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), 0..3_u32)
-        .prop_map(|(to, behind, to_detached, from_detached, shown, partner)| Gain { to: Hwnd(to), behind, to_detached, from_detached, shown, partner })
+    (1..4_u32, any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), 0..3_u32)
+        .prop_map(|(to, behind, to_detached, from_detached, from_ended_sheet, shown, partner)| Gain { to: Hwnd(to), behind, to_detached, from_detached, from_ended_sheet, shown, partner })
 }
 
 /// `at` を `notices` の何番目に持つか。
@@ -39,7 +39,8 @@ proptest! {
             let Ok(Gained::Moved(notices)) = second else { return Err(TestCaseError::fail("移らない")) };
             let kill = place(&notices, Notice::Kill { from: from.to, next: to.to.0 });
             let succeed = place(&notices, Notice::Succeed);
-            prop_assert_eq!(kill < succeed, to.behind);
+            prop_assert_eq!(kill < succeed, to.behind || to.from_ended_sheet);
+            prop_assert_eq!(notices.contains(&Notice::InvalidParameter), to.from_ended_sheet);
             let lost = place(&notices, Notice::Context { at: from.to, gained: false });
             let got = place(&notices, Notice::Context { at: to.to, gained: true });
             prop_assert!(kill < lost && lost < got);
