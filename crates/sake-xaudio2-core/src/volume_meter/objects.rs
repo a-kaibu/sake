@@ -106,7 +106,7 @@ operation!(
     Release, (ComObject,), release
 );
 
-fn create(_: Calls<'_>, (out,): (Va,)) -> Result<Step<Wanting, Pending>, Halt> {
+const fn create(_: Calls<'_>, (out,): (Va,)) -> Result<Step<Wanting, Pending>, Halt> {
     Ok(Step::Ask(Wanting::Make(Face::Meter), Pending::Meter { out: out.get() }))
 }
 
