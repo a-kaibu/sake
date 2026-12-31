@@ -17,6 +17,7 @@ pub mod acl;
 pub mod bcrypt;
 pub mod cases;
 pub mod cred;
+pub mod crypt;
 pub mod descriptor;
 pub mod entries;
 pub mod handle;
@@ -32,7 +33,6 @@ pub mod privilege;
 pub mod public_key;
 pub mod profile;
 pub mod random;
-pub mod regget;
 pub mod sid;
 pub mod store;
 #[cfg(test)]

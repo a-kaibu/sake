@@ -1,6 +1,7 @@
 //! 動的リンカが書く番地を決める。
 //!
-//! 読み込めるライブラリは自前で持つ [`LIBSYSTEM`]・[`LIBOBJC`]・`Foundation`・`CoreFoundation`・`AppKit` だけ。名前を解けない取り込みは、弱いものでも誤りにする
+//! 読み込めるライブラリは自前で持つ [`LIBSYSTEM`]・[`LIBOBJC`]・`Foundation`・`CoreFoundation`・`AppKit` と、名前を一つも持たない
+//! [`NAMELESS`] (macOS にあるので読み込みは成り、そこから取り込む名前があれば断る) だけ。名前を解けない取り込みは、弱いものでも誤りにする
 //! (本物のライブラリにある名前を 0 にすると、macOS と違う答えになる)。
 
 use sake_macho::{Linking, Source, Value};
@@ -12,6 +13,9 @@ use crate::foundation::library::{COREFOUNDATION, FOUNDATION};
 pub const LIBSYSTEM: &[u8] = b"/usr/lib/libSystem.B.dylib";
 /// Objective-C のランタイム。
 pub const LIBOBJC: &[u8] = b"/usr/lib/libobjc.A.dylib";
+
+/// macOS にあって、名前をまだ一つも持たないライブラリ。
+pub const NAMELESS: [&[u8]; 3] = [b"/usr/lib/libiconv.2.dylib", b"/usr/lib/libz.1.dylib", b"/System/Library/Frameworks/Security.framework/Versions/A/Security"];
 
 /// 書けない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +46,7 @@ pub struct Write {
 /// # Errors
 /// 上の拒む条件なら [`Unbound`]。
 pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8]) -> Option<u64>) -> Result<Vec<Write>, Unbound<'a>> {
-    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT].contains(&library.name)) {
+    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT].contains(&library.name) && !NAMELESS.contains(&library.name)) {
         return Err(Unbound::Library(other.name));
     }
     let mut targets = Vec::new();
@@ -50,7 +54,8 @@ pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8
         let Source::Library(number) = import.source else { return Err(Unbound::Source(import.name)) };
         // (番号は、表を読むときに範囲を確かめてある)
         let library = linking.libraries.get(number).ok_or(Unbound::Source(import.name))?;
-        targets.push(symbol(library.name, import.name).ok_or(Unbound::Symbol(import.name))?);
+        let found = if NAMELESS.contains(&library.name) { None } else { symbol(library.name, import.name) };
+        targets.push(found.ok_or(Unbound::Symbol(import.name))?);
     }
     let mut writes = Vec::new();
     for fixup in &linking.fixups {

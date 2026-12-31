@@ -10,6 +10,7 @@ use super::{Check, Covering, Initial, Looked, Switch, Switching};
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::{CO_E_NOTINITIALIZED, DD_OK, E_INVALIDARG, E_NOTIMPL};
+use crate::directdraw::mode::{Shown, chosen_rate};
 use crate::cover::{Change, Extent, HOME_BITS, moves};
 use crate::release::Free;
 
@@ -101,27 +102,25 @@ fn unhold(state: &mut Surfaces<'_>, this: u32, freed: &mut Vec<Free>) -> Result<
 }
 
 /// SetDisplayMode の引数を確かめる。
-fn check_mode(state: &Surfaces<'_>, this: ComObject, (width, height, bpp): (u32, u32, u32), (refresh, flags): (Number, Flags)) -> Result<Check<(u32, u32, u32, u32)>, Halt> {
+fn check_mode(state: &Surfaces<'_>, this: ComObject, (width, height, bpp): (u32, u32, u32), (refresh, flags): (Number, Flags)) -> Result<Check<(u32, Shown)>, Halt> {
     state.table.directdraw(this.0)?;
     // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
     if flags.0 & !1 != 0 {
         return Ok(Check::Done(E_INVALIDARG));
     }
-    if refresh.0 != 0 {
-        return Err(Halt::Refused(DdrawCase::RefreshRate.into()));
-    }
     // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (sdm-w0/h0/bpp0/bpp12/huge/bogus)。列挙するのは 32 ビットだけでも、8 と 16 ビットは決まる (ddfull.golden)。
-    if !MODES.contains(&(width, height, 32)) || !matches!(bpp, 8 | 16 | 32) {
-        return Ok(Check::Done(E_NOTIMPL));
-    }
-    Ok(Check::Look { window: None, size: Some(Extent { width, height }), kept: (this.0, width, height, bpp) })
+    let listed = MODES.contains(&(width, height, 32)) && matches!(bpp, 8 | 16 | 32);
+    // 実機: 0 と 1 は既定の周波数、列挙しない周波数はモードと同じ E_NOTIMPL で、モードは変わらない (ddhertz.golden)。
+    let Some(rate) = chosen_rate(refresh.0).filter(|_| listed) else { return Ok(Check::Done(E_NOTIMPL)) };
+    Ok(Check::Look { window: None, size: Some(Extent { width, height }), kept: (this.0, Shown { mode: (width, height, bpp), rate }) })
 }
 
 /// 表示モードを決めて、画面を切り替える手。
-fn switch_mode(mut state: Surfaces<'_>, (this, width, height, bpp): (u32, u32, u32, u32), looked: Looked, freed: &mut Vec<Free>) -> Result<Covering, Halt> {
+fn switch_mode(mut state: Surfaces<'_>, (this, shown): (u32, Shown), looked: Looked, freed: &mut Vec<Free>) -> Result<Covering, Halt> {
     unhold(&mut state, this, freed)?;
     let device = state.table.directdraw_mut(this)?;
-    device.display.mode = Some((width, height, bpp));
+    let (width, height, bpp) = shown.mode;
+    device.display.mode = Some(shown);
     device.display.before.get_or_insert(looked.screen);
     let (window, exclusive) = (device.level.map(|hwnd| hwnd.0), device.exclusive);
     // 実機: 16 ビットの表示モードは、最後のエラーを ERROR_ACCESS_DENIED にしてから知らせる (guest/ddwindow.golden)。
@@ -156,12 +155,12 @@ impl ModeArgs for (ComObject, Number, Number, Number) {
 /// SetDisplayMode。
 ///
 /// # 契約
-/// - 後: 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows) @test(sake::guests ddlegacy::the_default_host_matches_windows)
+/// - 後: 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモード・並べない周波数・幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows) @test(sake::guests ddlegacy::the_default_host_matches_windows) @test(sake::guests ddhertz::the_default_host_matches_windows)
 pub struct Mode<A>(PhantomData<A>);
 
 impl<A: ModeArgs> Switching for Mode<A> {
     type Args = A;
-    type Kept = (u32, u32, u32, u32);
+    type Kept = (u32, Shown);
 
     fn check(state: Surfaces<'_>, args: A) -> Result<Check<Self::Kept>, Halt> {
         let (this, mode, rest) = args.parts();

@@ -1,7 +1,9 @@
 //! 写しの頼みと状態。
 
+use sake_winapi::portable::WordOut;
 use sake_image::{Rect, Size};
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask;
@@ -28,7 +30,7 @@ pub struct Look {
     /// 尋ねること。
     pub goal: Goal,
     /// 出力先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// 流れを呼んでいる途中の写し。
@@ -51,7 +53,7 @@ pub struct Copying {
     /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
     pub(super) pull: Option<Pull>,
     /// 画素を写すのでなく、GIF の絵の数か後ろの絵を尋ねているなら、その中身。
-    pub(super) goal: Option<Goal>,
+    pub(super) goal: Option<(Goal, WordOut)>,
 }
 
 impl Copying {
@@ -85,7 +87,7 @@ pub enum Wanted {
         /// 番目。
         number: u32,
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
 }
 
@@ -133,4 +135,6 @@ pub struct State<'a> {
     pub objects: &'a mut Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }

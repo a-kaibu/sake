@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use crate::Refused;
+use crate::declared::{constants, globals, uniforms};
 use crate::active::{Active, active};
 use crate::expression::spelled;
 use crate::fixed;
@@ -10,7 +11,7 @@ use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
 use crate::lower::GIVEN;
-use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage};
 use crate::write::{body, zeroed};
 
 /// 一様変数の宣言。
@@ -47,6 +48,15 @@ impl Uniform {
     }
 }
 
+/// 表と裏の色を別に書くプログラムの、画素の段の入力のレジスタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Backed {
+    /// 裏の色。
+    pub color: usize,
+    /// 裏の色を使う画素に 1 を入れる値。
+    pub flag: usize,
+}
+
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Linked {
@@ -62,6 +72,8 @@ pub struct Linked {
     pub positioned: bool,
     /// 段の間に色 `gl_FrontColor` を渡すか。
     pub fronted: bool,
+    /// 表と裏の色を別に書くプログラムの、画素の段の裏の色の入力のレジスタ。
+    pub backed: Option<Backed>,
     /// `gl_FragCoord` を入れる画素の段の入力のレジスタ。読まなければ無い。
     pub located: Option<usize>,
     /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
@@ -136,68 +148,6 @@ fn code(shader: &Shader) -> Result<String, Refused> {
     Ok(out)
 }
 
-/// 種類が `storage` の大域の変数。
-fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
-    let mut found = Vec::new();
-    for Global { storage: kept, variable, .. } in &shader.globals {
-        if *kept == storage {
-            found.push(variable);
-        }
-    }
-    found
-}
-
-/// 両方の段の一様変数。同じ名前は同じ型と長さ。
-fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
-    let mut all: Vec<Uniform> = Vec::new();
-    // テクスチャの行列は固定の行列より前に並ぶ (guest/gl2texmatrix)。
-    if vertex.textured || fragment.textured {
-        let (name, length) = crate::TEXTURE_MATRIX;
-        all.push(Uniform { name: name.as_bytes().to_vec(), kind: Kind::Mat4, length: Some(length) });
-    }
-    for ((&(name, kind), first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
-        if first || second {
-            all.push(Uniform { name: name.as_bytes().to_vec(), kind, length: None });
-        }
-    }
-    for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
-        let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
-        match all.iter().find(|held| held.name == made.name) {
-            Some(held) if *held == made => {}
-            Some(_) => return Err(Refused::Mismatch),
-            None => all.push(made),
-        }
-    }
-    Ok(all)
-}
-
-/// 定数の区画。配列の要素は、レジスタの境から始まる。
-fn constants(uniforms: &[Uniform]) -> String {
-    let mut out = String::new();
-    let mut register = 0_usize;
-    let mut samplers = String::new();
-    let mut units = 0_usize;
-    for uniform in uniforms {
-        let name = &uniform.name;
-        if uniform.kind == Kind::Sampler2D {
-            let text = String::from_utf8_lossy(name);
-            samplers.push_str(&format!("Texture2D u_{text} : register(t{units});\nSamplerState s_{text} : register(s{units});\n"));
-            units = units.saturating_add(1);
-            register = register.saturating_add(uniform.registers());
-            continue;
-        }
-        let spelled = if name.starts_with(b"gl_") { String::from_utf8_lossy(name).into_owned() } else { spelled("u_", name) };
-        let sized = match uniform.length {
-            Some(length) => format!("[{length}]"),
-            None => String::new(),
-        };
-        out.push_str(&format!("    {} {spelled}{sized} : packoffset(c{register});\n", uniform.kind.hlsl()));
-        register = register.saturating_add(uniform.registers());
-    }
-    let block = if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") };
-    samplers + &block
-}
-
 /// 頂点と画素の組を一つにする。画素の段の `varying` は、頂点の段が同じ型で宣言する。
 ///
 /// # Errors
@@ -216,7 +166,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
     let mut at = 0_usize;
     // 段の間の色は一番初めに置く。平らな陰の描き方が、この位置の値を置き換える。
-    let fronted = vertex.fronted || fragment.fronted;
+    let fronted = vertex.fronted || fragment.fronted || vertex.backed;
     if fronted {
         between.push_str("    float4 gl_FrontColor : VARY0;\n");
         at = 1;
@@ -245,6 +195,16 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         between.push_str(&format!("    {} {}{sized} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
         at = at.saturating_add(usize::from(variable.kind.registers()).saturating_mul(elements));
     }
+    // 裏の色。表の色を書かないプログラムでは、裏の色が両面の色になる (guest/gl2backcolor.golden)。
+    // 両方を書くときは、画素を作る側が裏の面の色を使う画素に 1 を入れて、画素の段が選ぶ。
+    let mut backed = None;
+    if vertex.backed {
+        between.push_str(&format!("    float4 gl_BackColor : VARY{at};\n"));
+        if vertex.fronted {
+            between.push_str(&format!("    float4 gl_Backside : VARY{};\n", at.saturating_add(1)));
+            backed = Some(Backed { color: at.saturating_add(1), flag: at.saturating_add(2) });
+        }
+    }
     between.push_str("};\n");
 
     let mut attributes = vec![b"gl_Vertex".to_vec()];
@@ -270,7 +230,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     inputs.push_str("};\n");
 
     // 頂点の色は、補間の前に 0 から 1 に止める。
-    let clamped = if fronted { "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n" } else { "" };
+    let clamped = match (fronted, vertex.backed, vertex.fronted) {
+        (_, true, true) => "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n    o.gl_BackColor = saturate(o.gl_BackColor);\n",
+        (_, true, false) => "    o.gl_FrontColor = saturate(o.gl_BackColor);\n",
+        (true, false, _) => "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n",
+        (false, false, _) => "",
+    };
     let prelude = prelude::definitions();
     let first = format!(
         "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
@@ -281,10 +246,11 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     } else {
         ("static float4 o_color;\n", "    o_color = (float4)0;\n", "o_color")
     };
+    let picked = if backed.is_some() { "    if (input.gl_Backside.x > 0.5) i.gl_FrontColor = input.gl_BackColor;\n" } else { "" };
     let second = format!(
-        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{cleared}    glsl_main();\n    return {returned};\n}}\n",
+        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{picked}{cleared}    glsl_main();\n    return {returned};\n}}\n",
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, turned, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, backed, located, sided, turned, active })
 }

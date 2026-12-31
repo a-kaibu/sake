@@ -27,7 +27,12 @@ const ACCEPT_LIMIT: u32 = 128;
 
 /// ハンドルを足して返す。
 fn made(state: Wire<'_>, entry: Entry) -> Result<Answer, Halt> {
-    Ok(Answer::fail(WinError::SUCCESS, state.handles.insert(entry)?))
+    let parent = entry.parent;
+    let handle = state.handles.insert(entry)?;
+    if parent != 0 {
+        state.handles.created(parent, handle);
+    }
+    Ok(Answer::fail(WinError::SUCCESS, handle))
 }
 
 /// `InternetOpen(名乗り, 種類, 代理, 代理を通さない相手, フラグ)`。

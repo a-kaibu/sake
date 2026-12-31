@@ -32,7 +32,7 @@ fn memory() -> BTreeMap<u32, u8> {
 
 fn state<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
     let guest = Guest::sole(memory);
-    State { objects, guest }
+    State { objects, guest, word: sake_winapi::word::Word::Narrow }
 }
 
 fn factory() -> Objects {
@@ -57,7 +57,7 @@ proptest! {
         let mut objects = factory();
         let mut memory = memory();
         let out = if null { 0 } else { OUT };
-        let step = QueryInterface::start(state(&mut objects, &mut memory), (ComObject(THIS), Va::new(IID), Va::new(out)));
+        let step = QueryInterface::start(state(&mut objects, &mut memory), (ComObject(THIS), Va::new(IID), sake_winapi::portable::WordOut::narrow(Va::new(out))));
         let answered = match step {
             Ok(Step::Done(Answer { value, .. })) => Some(value),
             Ok(Step::Ask(..)) | Err(_) => None,

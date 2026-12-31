@@ -1,0 +1,21 @@
+//! コンパイルした nib の読み込み。
+//!
+//! `ibtool` が作る NIBArchive の形のバイト列から、オブジェクトの並びと、それぞれのクラスの名前と欄を
+//! 読む純粋な計算。形は komodaru/kikizake の mac/objc/ の記録 (本物の macOS 26 の `ibtool` の出力) に
+//! 合わせる。頭は `NIBArchive`、版の二つの数、オブジェクト・鍵・値・クラスの名前のそれぞれの数と位置。
+//! どの番号も読むときに範囲を確かめるので、読めた [`Archive`] の中の番号は必ず当たる。
+//!
+//! オブジェクトを作ることと、欄をその状態へ移すことは呼ぶ側が行う。
+
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
+#[cfg(flux)]
+extern crate flux_core;
+
+mod archive;
+mod reader;
+
+#[cfg(test)]
+mod tests;
+
+pub use crate::archive::{Archive, Object, Reference, Value};
+pub use crate::reader::Broken;

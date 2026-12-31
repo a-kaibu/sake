@@ -20,6 +20,7 @@ use crate::cases::DdrawCase;
 use crate::codes::{CO_E_NOTINITIALIZED, DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG};
 use crate::create::NewFace;
 use crate::device7::broken;
+use crate::directdraw::mode::Shown;
 use crate::display::Depth;
 use crate::faces::DrawVersion;
 use crate::planning::{Body, Group, Plan, plan, root_plane, shaded};
@@ -132,7 +133,7 @@ impl Operation for CreateSurface {
         let Some(desc) = described(&mut state, desc, version)? else { return Ok(Step::Done(Answer::new(E_INVALIDARG))) };
         let device = state.table.directdraw(this.0)?;
         let (level, exclusive) = (device.level, device.exclusive);
-        let depth = device.display.mode.map(|(_, _, bits)| Depth::of(bits)).absent(Absent::Unset, Depth::True);
+        let depth = device.display.mode.map(|shown| Depth::of(shown.mode.2)).absent(Absent::Unset, Depth::True);
         let plan = match plan(version, &desc, exclusive) {
             Ok(plan) => shaded(plan, &desc, depth),
             Err(error) => return refused(&mut state, out, error),
@@ -167,7 +168,7 @@ impl Order {
         if self.plan.body != Body::Screen {
             return root_plane(screen, &self.plan);
         }
-        if let Some((width, height, bits)) = state.table.directdraw(self.this)?.display.mode {
+        if let Some(Shown { mode: (width, height, bits), .. }) = state.table.directdraw(self.this)?.display.mode {
             return Plane::surface(Size { width, height }, Depth::of(bits).format()).ok_or(broken("画面の大きさ"));
         }
         let width = u32::try_from(screen.width).map_err(|_| broken("画面の幅"))?;

@@ -29,6 +29,7 @@ pub mod path;
 pub mod pathconf;
 pub mod reader;
 pub mod socket;
+pub mod sysconf;
 pub mod sort;
 pub mod stdio;
 mod strings;

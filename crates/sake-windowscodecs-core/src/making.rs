@@ -57,7 +57,7 @@ type Stepped = Result<Step<Wanted, Next>, Stop>;
 pub fn start(mut state: State<'_>, start: Start) -> Result<Step<Wanted, Next>, Halt> {
     stepped(match start.part {
         types::Part::Fill(_) => asking::converting(&mut state, start),
-        types::Part::Whole(_) | types::Part::Cut { .. } => ask_format(&mut state.guest, start.source, Next::Format(start)),
+        types::Part::Whole(_) | types::Part::Cut { .. } => ask_format(&mut state.guest, (start.source, state.word), Next::Format(start)),
     })
 }
 

@@ -1,0 +1,41 @@
+x64wicmake: start
+factory=0 out=2
+null=80070057 out=2
+query=0 out=2
+palette=0 out=2
+converter=0 out=2
+scaler=0 out=2
+clipper=0 out=2
+flip=0 out=2
+stream=0 out=2
+bitmap=0 out=2
+memory=0 out=2
+size=0
+width=2
+height=2
+format=0
+guid: 24 c3 dd 6f 03 4e fe 4b b1 85 3d 77 76 8d c9 0f
+lock=0 out=2
+lock size=0
+stride=0
+stride value=8
+data=0 out=2
+data size=10
+first: 01 02 03 ff
+source=0 out=2
+part=0 out=2
+convert=0 out=2
+pixels=0
+converted: 03 02 01 ff 06 05 04 80 09 08 07 00 0c 0b 0a ff
+guid to name=88982f40
+needed=0
+name to guid=0
+png: f4 fa 7c 1b 3f 71 3c 47 bb cd 61 37 42 5f ae af
+png to name=0
+needed=4
+name: 70 00 6e 00 67 00 00 00
+schema=88982f40
+needed=0
+section=0 out=2
+section ex=0 out=2
+x64wicmake: end

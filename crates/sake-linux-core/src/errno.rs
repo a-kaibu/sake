@@ -69,6 +69,8 @@ pub enum Errno {
     NotEmpty,
     /// ELOOP: シンボリックリンクが多すぎる。
     TooManyLinks,
+    /// EDEADLK: 待てば行き詰まる。
+    Deadlock,
     /// EOVERFLOW: 答えの欄に収まらない。
     Overflow,
     /// EOPNOTSUPP: 対象がその操作を持たない。
@@ -187,6 +189,7 @@ impl Errno {
             Errno::TooLong => 36,
             Errno::NotEmpty => 39,
             Errno::TooManyLinks => 40,
+            Errno::Deadlock => 35,
             Errno::Overflow => 75,
             Errno::NotSupported => 95,
             Errno::NoCall => 38,

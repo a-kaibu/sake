@@ -6,10 +6,16 @@ use super::{Cap, Enables, Group, Mask};
 fn caps_have_one_group() {
     for cap in Cap::ALL {
         assert_eq!(Cap::new(cap.word()), Some(*cap));
-        assert_eq!((0..20).filter(|bit| Mask(1 << bit).has(cap.group())).count(), 1);
-        assert!(!Mask(0).has(cap.group()) && cap.group() != Group::Enable);
+        let Some(group) = cap.group() else {
+            assert_eq!(*cap, Cap::VertexProgramTwoSide);
+            continue;
+        };
+        assert_eq!((0..20).filter(|bit| Mask(1 << bit).has(group)).count(), 1);
+        assert!(!Mask(0).has(group) && group != Group::Enable);
     }
     assert_eq!(Cap::new(0x8074), None);
+    assert_eq!([false, true].map(|exact| Cap::offered(0x8643, exact)), [None, Some(Cap::VertexProgramTwoSide)]);
+    assert_eq!(Cap::offered(0xb50, false), Some(Cap::Lighting));
 }
 
 #[test]

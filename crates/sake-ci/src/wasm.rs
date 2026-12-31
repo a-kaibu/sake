@@ -100,16 +100,19 @@ pub fn size_report(bytes: &[u8]) -> Result<String, String> {
     Ok(format!("bytes={} section_payloads=[{payloads}] code_bodies={} code_body_bytes={}", bytes.len(), measured.bodies, measured.body_bytes))
 }
 
-/// `bytes` の中の関数の名前 (名前の節に残る Rust の v0 の記号) のうち、シェーダーを回す所 (`sake_raster::shading`) で
-/// 展開されずに残った配列の `map` のもの。展開されないと、値の並び (64 バイト) を呼ぶたびに写し続ける。
+/// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
+///
+/// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
+/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
 ///
 /// # 契約
-/// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found)
-pub fn unfolded_maps(bytes: &[u8]) -> Vec<String> {
+/// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found) @test(a_texel_mix_left_in_the_shader_is_found)
+pub fn unfolded_calls(bytes: &[u8]) -> Vec<String> {
     bytes
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))
         .filter_map(|word| std::str::from_utf8(word).ok())
-        .filter(|word| word.starts_with("_R") && word.contains("4core5array5drain") && word.contains("11sake_raster7shading"))
+        .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums")))
+        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl"))
         .map(str::to_owned)
         .collect()
 }
@@ -161,7 +164,17 @@ mod tests {
         let left = "_RNvXs0_NtNtCs1_4core5array5drainQINtB5_5DrainRNtNtNtCs2_11sake_raster7shading7program4ReadE";
         let elsewhere = "_RNvXs0_NtNtCs1_4core5array5drainQINtB5_5DrainRNtNtNtCs2_11sake_raster7fixed3d5stage5StageE";
         let names = format!("\x01\x7f{left}\x05{elsewhere}\x06_RNvNtCs2_11sake_raster7shading3run6binary");
-        assert_eq!(unfolded_maps(names.as_bytes()), vec![left.to_owned()]);
-        assert!(unfolded_maps(b"").is_empty());
+        assert_eq!(unfolded_calls(names.as_bytes()), vec![left.to_owned()]);
+        assert!(unfolded_calls(b"").is_empty());
+        let sums = "_RNvXs0_NtNtCs1_4core5array5drainQINtB5_5DrainNCNvMs_NtNtNtCs2_11sake_raster7fixed3d7texture4sumsNtB2_8Weighted5mixed0";
+        assert_eq!(unfolded_calls(format!("\x01{sums}").as_bytes()), vec![sums.to_owned()]);
+    }
+
+    #[test]
+    fn a_texel_mix_left_in_the_shader_is_found() {
+        let left = "_RINvNtNtNtCs1_11sake_raster7shading7texture6mixing6acrosslEB8_";
+        let elsewhere = "_RINvNtNtNtCs1_11sake_raster7shading7texture6mixing6acrossfEB8_";
+        let names = format!("\x01\x7f{left}\x05{elsewhere}");
+        assert_eq!(unfolded_calls(names.as_bytes()), vec![left.to_owned()]);
     }
 }

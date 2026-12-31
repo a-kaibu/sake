@@ -30,7 +30,6 @@ use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::seek::{Part, Stretch};
 use super::{Listed, Windowscodecs};
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::ctx::Ctx;

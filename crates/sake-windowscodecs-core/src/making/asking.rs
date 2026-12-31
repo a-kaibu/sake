@@ -10,7 +10,7 @@ use super::{
 use crate::answering::foreign;
 use crate::buffer::aligned;
 use crate::cases::WindowscodecsCase;
-use crate::guestly::{ask_format, ask_size, format_in, size_in};
+use crate::guestly::{pointed, queried_of, ask_format, ask_size, format_in, size_in};
 use crate::object::Object;
 use crate::rect::{Wish, cut};
 use crate::refusal::Refusal;
@@ -25,8 +25,8 @@ pub(super) fn converting(state: &mut State<'_>, start: Start) -> Stepped {
     if state.objects.kind_ref(source).is_some() {
         return queried(state, start, &Returned { value: E_NOINTERFACE, blocks: Vec::new() });
     }
-    let args = vec![Argument::Block(IID_CONVERTING.to_vec()), Argument::Block(vec![0; 4])];
-    called(&mut state.guest, source, QUERY_INTERFACE, args, Next::Query(start))
+    let args = queried_of(state.word, IID_CONVERTING);
+    called(&mut state.guest, (source, state.word), QUERY_INTERFACE, args, Next::Query(start))
 }
 
 /// GetResolution の答え: 横と縦の double の語。
@@ -61,7 +61,7 @@ fn format_told(state: &mut State<'_>, start: Start, returned: &Returned) -> Step
     // 写していないビットマップは、0 の作り方では形式を聞いた後でそのまま返す。
     if matches!(start.part, Part::Whole(0)) && matches!(state.objects.kind_ref(start.source), Some(Object::GuestBitmap(_))) {
         state.objects.add_ref(start.source, foreign())?;
-        state.guest.write(sake_winapi::guest::Va::new(start.out), &start.source.to_le_bytes())?;
+        pointed(&mut state.guest, start.out, start.source)?;
         return Ok(done(0));
     }
     if matches!(start.part, Part::Whole(1)) {
@@ -84,7 +84,7 @@ fn queried(state: &mut State<'_>, start: Start, returned: &Returned) -> Stepped 
     if matches!(start.part, Part::Whole(option) if option > 2) {
         return Err(Refusal::InvalidArgument.into());
     }
-    ask_size(&mut state.guest, start.source, Next::Size(start))
+    ask_size(&mut state.guest, (start.source, state.word), Next::Size(start))
 }
 
 /// 二度目の形式を聞いた後。
@@ -97,7 +97,7 @@ fn formatted_again(state: &mut State<'_>, chosen: Chosen, returned: &Returned) -
     let stride = aligned(format.row_bytes(rect.size.width))?;
     turned::bounded(format, rect.size, stride)?;
     let args = vec![Argument::Block(vec![0; 8]), Argument::Block(vec![0; 8])];
-    called(&mut state.guest, chosen.start.source, GET_RESOLUTION, args, Next::Resolution(chosen, format))
+    called(&mut state.guest, (chosen.start.source, state.word), GET_RESOLUTION, args, Next::Resolution(chosen, format))
 }
 
 /// 解像度を聞いた後。
@@ -133,12 +133,12 @@ fn resolved(state: &State<'_>, chosen: Chosen, format: Format, returned: &Return
 
 /// 作ったパレットの物に、源の色を写させる。
 pub(super) fn palette(state: &mut State<'_>, copying: Copying) -> Stepped {
-    called(&mut state.guest, copying.source, COPY_PALETTE, vec![Argument::Value(copying.palette)], Next::Colors(copying))
+    called(&mut state.guest, (copying.source, state.word), COPY_PALETTE, vec![Argument::Value(copying.palette)], Next::Colors(copying))
 }
 
 /// 源の参照を一つ足す呼び出し。答えは見ない。
 pub(super) fn add_ref(state: &mut State<'_>, source: u32) -> Stepped {
-    called(&mut state.guest, source, ADD_REF, Vec::new(), Next::Ended)
+    called(&mut state.guest, (source, state.word), ADD_REF, Vec::new(), Next::Ended)
 }
 
 /// 源を呼んで戻った続き。
@@ -152,15 +152,15 @@ pub(super) fn returned(state: &mut State<'_>, next: Next, returned: &Returned) -
             }
             let chosen = Chosen { start, rect: chosen(start.part, size_in(returned)?)? };
             match start.part {
-                Part::Whole(_) | Part::Fill(_) => ask_format(&mut state.guest, start.source, Next::Again(chosen)),
-                Part::Cut { .. } => ask_size(&mut state.guest, start.source, Next::Resized(chosen)),
+                Part::Whole(_) | Part::Fill(_) => ask_format(&mut state.guest, (start.source, state.word), Next::Again(chosen)),
+                Part::Cut { .. } => ask_size(&mut state.guest, (start.source, state.word), Next::Resized(chosen)),
             }
         }
         Next::Resized(chosen) => {
             if failed(returned.value) {
                 return Ok(done(returned.value));
             }
-            ask_format(&mut state.guest, chosen.start.source, Next::Again(chosen))
+            ask_format(&mut state.guest, (chosen.start.source, state.word), Next::Again(chosen))
         }
         Next::Again(chosen) => formatted_again(state, chosen, returned),
         Next::Resolution(chosen, format) => resolved(state, chosen, format, returned),

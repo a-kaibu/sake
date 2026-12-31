@@ -51,7 +51,7 @@ impl Table {
     /// 8 と 16 ビットの表示モードの主面の連鎖 `ring` を、表示の層が参照し続ける。
     pub(super) fn hold(&mut self, this: u32, (front, ring): (u32, &[u32])) -> Result<(), Halt> {
         let mode = self.directdraw(this)?.display.mode;
-        let depth = mode.map(|(_, _, bits)| Depth::of(bits)).absent(Absent::Unset, Depth::True);
+        let depth = mode.map(|shown| Depth::of(shown.mode.2)).absent(Absent::Unset, Depth::True);
         if depth.held() {
             for at in ring {
                 self.retain(ComObject(*at), 1)?;

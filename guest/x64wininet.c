@@ -19,6 +19,9 @@ IMPORT BOOL WINAPI HttpSendRequestA(void *request, const char *headers, DWORD le
 IMPORT BOOL WINAPI InternetReadFile(void *request, void *buffer, DWORD length, DWORD *count);
 IMPORT BOOL WINAPI InternetQueryDataAvailable(void *request, DWORD *bytes, DWORD flags, DWORD_PTR context);
 IMPORT BOOL WINAPI InternetCloseHandle(void *handle);
+typedef void(WINAPI *Status)(void *handle, DWORD_PTR context, DWORD status, void *info, DWORD length);
+IMPORT Status WINAPI InternetSetStatusCallbackA(void *handle, Status callback);
+IMPORT Status WINAPI InternetSetStatusCallbackW(void *handle, Status callback);
 IMPORT void *WINAPI InternetOpenUrlA(void *net, const char *url, const char *headers, DWORD length, DWORD flags, DWORD_PTR context);
 IMPORT void *WINAPI InternetOpenUrlW(void *net, const WCHAR *url, const WCHAR *headers, DWORD length, DWORD flags, DWORD_PTR context);
 IMPORT BOOL WINAPI InternetSetOptionA(void *handle, DWORD option, void *buffer, DWORD length);
@@ -46,6 +49,25 @@ static char text[1024];
         DWORD_PTR value_ = (DWORD_PTR)(call); \
         result(name, value_, GetLastError()); \
     } while (0)
+
+static void *watched;
+
+/* 知らせ: 番号、呼び出し側の値の上下、長さ、渡されたハンドルが親のハンドルか、作った (閉じる) ハンドルがあるか。 */
+static void WINAPI told(void *handle, DWORD_PTR context, DWORD status, void *info, DWORD length) {
+    add_text("cb=");
+    add_number(status);
+    add(' ');
+    add_number((DWORD)(context >> 32));
+    add(' ');
+    add_number((DWORD)context);
+    add(' ');
+    add_number(length);
+    add(' ');
+    add_number(handle == watched);
+    add(' ');
+    add_number(info != NULL && *(void **)info != NULL);
+    finish();
+}
 
 static void result(const char *name, DWORD_PTR value, DWORD error) {
     add_text(name);
@@ -204,6 +226,15 @@ void entry(void) {
     RESULT("read-session", InternetReadFile(net, text, 10, &count));
     result("read-session-count", count, 0);
     RESULT("available-connection", InternetQueryDataAvailable(connection, &count, 0, 0));
+
+    void *heard = InternetOpenA("heard", 1, NULL, NULL, 0);
+    watched = heard;
+    result("setcb", (DWORD_PTR)InternetSetStatusCallbackA(heard, told) == 0, 0);
+    result("setcb-again", InternetSetStatusCallbackW(heard, told) == told, 0);
+    void *noted = InternetConnectA(heard, "127.0.0.1", 80, NULL, NULL, 3, 0, 0x1122334455667788ull);
+    result("noted", noted != NULL, 0);
+    RESULT("close-noted", InternetCloseHandle(noted));
+    RESULT("close-heard", InternetCloseHandle(heard));
 
     RESULT("close-request", InternetCloseHandle(request));
     RESULT("close-wide-net", InternetCloseHandle(wide_net));

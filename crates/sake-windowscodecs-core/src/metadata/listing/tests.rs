@@ -24,7 +24,7 @@ fn table(entries: usize) -> Objects {
 }
 
 fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, guest: Guest::sole(memory) }
+    State { objects, guest: Guest::sole(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 proptest! {
@@ -32,7 +32,7 @@ proptest! {
     fn every_block_is_named_in_order(entries in 0_usize..5, wanted in 0_u32..7) {
         let mut objects = table(entries);
         let mut memory: BTreeMap<u32, u8> = (OUT..OUT + 28).chain(COUNT..COUNT + 4).map(|at| (at, 0xcc)).collect();
-        let args = (ComObject(THIS), Number(wanted), Va::new(OUT), Va::new(COUNT));
+        let args = (ComObject(THIS), Number(wanted), sake_winapi::portable::WordOut::narrow(Va::new(OUT)), Va::new(COUNT));
         let mut step = NextNames::start(lent(&mut objects, &mut memory), args);
         let mut names = Vec::new();
         while let Ok(Step::Ask(asked, next)) = step {

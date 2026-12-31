@@ -7,6 +7,7 @@
 //!
 //! 中身は開いたときに全て読む。開いている間は書き手がいないので、Windows が後から読む中身と同じ。
 
+use sake_winapi::portable::WordOut;
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -36,9 +37,9 @@ pub(super) enum Purpose {
     /// 番号の流れをファイルの流れにする (IWICStream::InitializeFromFilename)。
     Stream(u32),
     /// デコーダーを作り、番地へ書く (IWICImagingFactory::CreateDecoderFromFilename)。
-    Decoder(Va),
+    Decoder(WordOut),
     /// [`Purpose::Decoder`] を WICDecodeMetadataCacheOnLoad で。
-    Loaded(Va),
+    Loaded(WordOut),
 }
 
 impl Purpose {

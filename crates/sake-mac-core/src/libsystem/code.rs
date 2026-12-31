@@ -26,6 +26,17 @@ pub(super) const CHKSTK: (&[u8], &[u8]) = (
     ],
 );
 
+/// データの頁の `offset` の番地を返す。
+#[flux_rs::spec(fn(&mut Vec<u8>, usize))]
+pub(super) fn address(code: &mut Vec<u8>, offset: usize) {
+    // lea rax, [rip+距離] ; ret
+    code.extend_from_slice(&[0x48, 0x8D, 0x05]);
+    let after = code.len().saturating_add(4);
+    // (コードは四枚の頁に収まるので、距離は下の四バイトが全て)
+    let [a, b, c, d, ..] = PAGE.saturating_add(offset).saturating_sub(after).to_le_bytes();
+    code.extend_from_slice(&[a, b, c, d, 0xC3]);
+}
+
 /// 次の命令の位置 `after` から、データの頁の先頭 (`errno`) までの距離。
 pub(super) const fn to_errno(after: usize) -> [u8; 4] {
     // (コードは一枚の頁に収まるので、距離は一頁より小さく、下の四バイトが全て)
@@ -57,6 +68,22 @@ pub(super) fn wrapper(code: &mut Vec<u8>, number: u16) {
     let after = code.len().saturating_add(4);
     code.extend_from_slice(&to_errno(after));
     code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
+}
+
+/// `mmap`: カーネルを呼ぶ前に、長さが 0 か、ファイルの位置がページの境でなければ EINVAL で失敗する (macOS の
+/// libSystem がする確認で、システムコールはどちらも受ける)。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn map(code: &mut Vec<u8>) {
+    // test rsi, rsi ; jz 失敗 ; test r9, 0xFFF ; jz 呼ぶ
+    code.extend_from_slice(&[0x48, 0x85, 0xF6, 0x74, 0x09, 0x49, 0xF7, 0xC1, 0xFF, 0x0F, 0x00, 0x00, 0x74, 0x12]);
+    // 失敗: mov dword [rip+errno], 22
+    code.extend_from_slice(&[0xC7, 0x05]);
+    let after = code.len().saturating_add(8);
+    code.extend_from_slice(&to_errno(after));
+    code.extend_from_slice(&[22, 0, 0, 0]);
+    // mov rax, -1 ; ret ; 呼ぶ:
+    code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
+    wrapper(code, 197);
 }
 
 /// C の `exit` の、システムコールの前: `atexit` の関数が無くなるまで呼び、stdio の溜めた分を書く。状態は EBX に持つ

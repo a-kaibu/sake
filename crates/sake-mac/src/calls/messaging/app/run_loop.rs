@@ -101,7 +101,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                             return Ok(());
                         }
                     }
-                    if self.ring(messaging, cpu)? {
+                    if self.ring(messaging, cpu, false)? {
                         return Ok(());
                     }
                     self.validate_menus(messaging)?;

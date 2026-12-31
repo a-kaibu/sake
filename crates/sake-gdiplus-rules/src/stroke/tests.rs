@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, reached, stroke};
+use super::{Nib, curved, polygon, reached, stretches, stroke, under};
+use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
 use crate::paint::cover::Cover;
@@ -41,5 +42,33 @@ proptest! {
         for (x, y) in [from, to] {
             prop_assert!(block.left < x && x < block.right && block.top < y && y < block.bottom, "{block:?}");
         }
+    }
+
+    #[test]
+    fn the_stretches_of_a_scale_are_its_factors(across in 1i32..100, down in 1i32..100) {
+        let [a, d] = [across, down].map(Real::from_int);
+        let by = Matrix::of([a, Real::ZERO, Real::ZERO, d, Real::ZERO, Real::ZERO]);
+        prop_assert_eq!(stretches(&by), (a.smaller(d), a.larger(d)));
+    }
+
+    #[test]
+    fn a_thin_line_under_an_even_scale_is_the_line_of_the_moved_ends(from in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), smoothing in 0u32..6) {
+        let ends = [point(from), point(to)];
+        let same = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+        let size = Size { width: 64, height: 64 };
+        let (place, block) = under(ends, HAIR, &same, (Real::ONE, smoothing), size);
+        prop_assert_eq!(place, stroke(ends, HAIR, (Real::ONE, smoothing), size));
+        prop_assert_eq!(block, reached(ends, HAIR, Real::ONE));
+    }
+
+    #[test]
+    fn a_polygon_of_fewer_than_three_corners_paints_nothing(at in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), alternate in any::<bool>(), smoothing in 0u32..6) {
+        prop_assert_eq!(polygon(&[point(at), point(to)], alternate, smoothing), Some(Reach::Outside));
+        prop_assert_eq!(polygon(&[point(at)], alternate, smoothing), Some(Reach::Outside));
+    }
+
+    #[test]
+    fn a_curve_far_from_the_picture_is_refused(far in 20_000_000i32..30_000_000, smoothing in 0u32..6) {
+        prop_assert_eq!(curved(&[point((far, 0)), point((0, 0)), point((0, 1)), point((1, 1))], smoothing), None);
     }
 }

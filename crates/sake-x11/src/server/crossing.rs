@@ -56,6 +56,8 @@ impl Server {
         let at = self.pointer.at;
         let origin = self.windows.origin(window);
         let time = self.time;
+        // 1 は焦点の中、2 は同じ画面。
+        let flags = if self.focused(window) { 3 } else { 2 };
         for client in self.crossed(window, events) {
             self.event(client, edge.code, edge.detail, |out| {
                 out.u32(time)
@@ -68,8 +70,7 @@ impl Server {
                     .i16(at.y.saturating_sub(origin.y))
                     .u16(crossing.state)
                     .u8(crossing.mode.number())
-                    // 入力の焦点は PointerRoot なので、どのウィンドウも焦点の中。同じ画面の旗と合わせて 3。
-                    .u8(3)
+                    .u8(flags)
             });
         }
     }
@@ -90,6 +91,8 @@ pub(super) enum Mode {
     Normal,
     Grab,
     Ungrab,
+    /// 掴みの間に焦点を移した。
+    WhileGrabbed,
 }
 
 impl Mode {
@@ -99,6 +102,7 @@ impl Mode {
             Mode::Normal => 0,
             Mode::Grab => 1,
             Mode::Ungrab => 2,
+            Mode::WhileGrabbed => 3,
         }
     }
 }

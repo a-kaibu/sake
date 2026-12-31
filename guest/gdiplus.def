@@ -83,6 +83,12 @@ GdipDisposeImage@4
 GdipDrawLineI@24
 GdipDrawString@28
 GdipEndContainer@8
+GdipFillEllipse@24
+GdipFillEllipseI@24
+GdipFillPolygon@20
+GdipFillPolygonI@20
+GdipFillPolygon2@16
+GdipFillPolygon2I@16
 GdipFillRectangle@24
 GdipFillRectangleI@24
 GdipFlush@8
