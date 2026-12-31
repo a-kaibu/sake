@@ -20,7 +20,12 @@ pub enum Releasing {
     /// 表から外したものを返す。
     Free(Cleanup),
     /// 画面の大きさを戻す手。
-    Shift(Shift),
+    Shift {
+        /// 手。
+        shift: Shift,
+        /// 手の前に最後のエラーを 0 にするか。
+        clears: bool,
+    },
 }
 
 impl Ask for Releasing {
@@ -36,6 +41,8 @@ pub struct Released {
     left: u32,
     /// 画面の大きさを戻すか。
     restores: bool,
+    /// まだ手を一つも頼んでいないか。
+    first: bool,
 }
 
 /// 残りの手を一つ頼む。無ければ答える。
@@ -46,7 +53,10 @@ fn advance(mut released: Released) -> Step<Releasing, Released> {
         return Step::Done(answer);
     }
     let step = released.rest.remove(0);
-    Step::Ask(Releasing::Shift(Shift { window: None, step }), released)
+    // 実機: 画面を戻す Release は、知らせを送る前に最後のエラーを 0 にする (guest/ddwindow.golden の release)。
+    let clears = released.first;
+    released.first = false;
+    Step::Ask(Releasing::Shift { shift: Shift { window: None, step }, clears }, released)
 }
 
 /// どのインターフェイスの Release も行う。
@@ -75,7 +85,7 @@ impl Operation for Release {
         let restored = before.filter(|_| !state.table.objects.contains_key(&core));
         let restores = restored.is_some();
         let rest = restored.into_iter().flat_map(|screen| moves(Change::Mode { exclusive: false, screen, bits: HOME_BITS })).collect();
-        let released = Released { rest, left, restores };
+        let released = Released { rest, left, restores, first: true };
         Ok(if freed.is_empty() { advance(released) } else { Step::Ask(Releasing::Free(Cleanup(freed)), released) })
     }
 

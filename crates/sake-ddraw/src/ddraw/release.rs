@@ -9,7 +9,7 @@ use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::api::Dll;
 use sake::win::args::Hwnd;
 use sake::win::callback::{Arg, Callback};
-use sake::win::Reply;
+use sake::win::{Reply, WinError};
 use sake_ddraw_core::cover::{Move, Shift};
 use sake_ddraw_core::release::calls::Releasing;
 use sake_save::Save;
@@ -43,14 +43,19 @@ impl Carry<Ddraw> for Releasing {
                 free(ctx, cleanup.0)?;
                 Ok(Carried::Now((), keep))
             }
-            Self::Shift(shift) => match entry(ctx, shift) {
-                None => Ok(Carried::Now((), keep)),
-                Some((name, args)) => {
-                    let target = ctx.entry_address(Dll::User32, name)?;
-                    let args = args.into_iter().map(Arg::Value).collect();
-                    Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+            Self::Shift { shift, clears } => {
+                if clears {
+                    ctx.set_last_error(WinError::SUCCESS)?;
                 }
-            },
+                match entry(ctx, shift) {
+                    None => Ok(Carried::Now((), keep)),
+                    Some((name, args)) => {
+                        let target = ctx.entry_address(Dll::User32, name)?;
+                        let args = args.into_iter().map(Arg::Value).collect();
+                        Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+                    }
+                }
+            }
         }
     }
 
