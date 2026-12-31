@@ -39,11 +39,7 @@ const WINDOW: usize = 15;
 fn first(bytes: &[u8; WINDOW], len: u8) -> u128 {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o] = *bytes;
     let word = u128::from_le_bytes([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, 0]);
-    let bits = match len.checked_mul(8) {
-        Some(bits) => bits,
-        None => 0,
-    };
-    word & !u128::MAX.wrapping_shl(u32::from(bits))
+    word & !u128::MAX.wrapping_shl(u32::from(len).wrapping_mul(8))
 }
 
 impl Decoded {

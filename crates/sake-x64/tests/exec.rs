@@ -221,4 +221,20 @@ fn remembering_runs_as_without() {
         assert_eq!(remembered, plain);
     }
 }
+
+proptest::proptest! {
+    /// 同じ覚えで続けて動かすどんなバイト列も、覚え無しと同じに止まる。
+    #[test]
+    fn remembering_matches_plain_on_any_bytes(codes in proptest::collection::vec(proptest::collection::vec(proptest::prelude::any::<u8>(), 1..24), 1..6)) {
+        let mut decoded = Decoded::default();
+        for code in &codes {
+            let (mut plain, mut remembered) = (fresh(), fresh());
+            let (mut left, mut right) = (memory(code), memory(code));
+            let ran = run(&mut plain, &mut left, None, 8);
+            proptest::prop_assert_eq!(run_remembering(&mut remembered, &mut right, None, 8, &mut decoded), ran);
+            proptest::prop_assert_eq!(remembered, plain);
+            proptest::prop_assert_eq!(right.bytes, left.bytes);
+        }
+    }
+}
 }
