@@ -12,7 +12,7 @@ use sake_linux::abi::Abi;
 use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::end::End;
-use sake_linux::machine::{Arm64, I386};
+use sake_linux::machine::{Arm64, I386, X64};
 use sake_linux::run::{Progress, Options, Outcome, run_between};
 use sake_linux::stack::{Contents, Identity};
 
@@ -134,6 +134,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let mut network = Network::new(operating_system, alias);
     finish(&match machine(&exe) {
         Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
+        Some(Abi::X64) => run_between(&mut host, &mut input, &mut disk, X64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
         Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
     })
 }

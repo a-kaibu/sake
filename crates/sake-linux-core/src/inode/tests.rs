@@ -60,6 +60,14 @@ proptest! {
             expect(&long, &[(at, 8, second), (at.saturating_add(8), 8, nano)])?;
         }
 
+        let x64 = written(&a.fields(Layout::X64).unwrap());
+        prop_assert_eq!(x64.len(), 144);
+        expect(&x64, &[(0, 8, a.device.into()), (8, 8, a.number), (16, 8, a.links.into()), (24, 4, a.mode.into()), (28, 4, a.user.into()), (32, 4, a.group.into()), (40, 8, a.special.into()), (48, 8, a.size), (56, 8, a.block.into()), (64, 8, a.blocks)])?;
+        for (index, &(second, nano)) in seconds.iter().enumerate() {
+            let at = index.saturating_mul(16).saturating_add(72);
+            expect(&x64, &[(at, 8, second), (at.saturating_add(8), 8, nano)])?;
+        }
+
         let wide = written(&a.fields(Layout::Wide).unwrap());
         prop_assert_eq!(wide.len(), 96);
         expect(&wide, &[(0, 8, a.device.into()), (12, 4, a.number), (16, 4, a.mode.into()), (20, 4, a.links.into()), (24, 4, a.user.into()), (28, 4, a.group.into()), (32, 4, a.special.into()), (44, 8, a.size), (52, 4, a.block.into()), (56, 8, a.blocks), (88, 8, a.number)])?;

@@ -27,14 +27,14 @@ proptest! {
         let mut segments = Segments::default();
         let get = Get { key: PRIVATE, flags: 0o600, most: MOST_SEGMENTS };
         let id = segments.open(Opening { get, size, memory: 1 << 30 }, caller, Visit { process: 9, time: 3 }).unwrap();
-        for layout in [Layout::Old, Layout::Narrow, Layout::Wide] {
+        for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let (answer, record) = segments.described(id, Command::Stat, layout, caller).unwrap();
             prop_assert_eq!(answer, 0);
             prop_assert_eq!(record.len(), self::size(layout));
             let at = match layout {
                 Layout::Old => 16,
                 Layout::Narrow => 36,
-                Layout::Wide => 48,
+                Layout::Wide | Layout::Padded => 48,
             };
             prop_assert_eq!(u64::from(number(&record, at)), size);
             prop_assert_eq!(layout.ownership(&record).unwrap(), Ownership { owner: caller, mode: 0o600 });

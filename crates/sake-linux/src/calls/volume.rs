@@ -50,7 +50,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn volume(&mut self, name: Address, out: Address) -> Result<u64, Failure> {
         let record = match self.abi {
             Abi::I386 => Record::Narrow,
-            Abi::Arm64 => Record::Long,
+            Abi::Arm64 | Abi::X64 => Record::Long,
         };
         self.named_volume(name, out, record)
     }
@@ -73,7 +73,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn volume_open(&mut self, fd: i32, out: Address) -> Result<u64, Failure> {
         let record = match self.abi {
             Abi::I386 => Record::Narrow,
-            Abi::Arm64 => Record::Long,
+            Abi::Arm64 | Abi::X64 => Record::Long,
         };
         let counts = self.disk.files.volume_open(fd).map_err(failure)?;
         self.write_volume(counts, out, record)
