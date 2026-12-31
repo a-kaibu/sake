@@ -65,3 +65,46 @@ pub const fn placed_in(origin: Rect<i32>, area: Rect<i32>) -> Rect<i32> {
 pub const fn nudged(from: Point<i32>, by: Size<i32>) -> Point<i32> {
     Point { x: from.x.saturating_add(by.width), y: from.y.saturating_add(by.height) }
 }
+
+/// `origin` を原点にした、長方形の左上と大きさ (64 ビットで引く)。
+///
+/// # 契約
+/// - 後: 左上は `origin` との差、大きさは負なら 0 @test(a_rect_is_seen_from_an_origin)
+#[must_use]
+pub fn relative(origin: Point<i32>, rect: Rect<i32>) -> (Point<i64>, Size<i64>) {
+    let (width, height) = rect.size();
+    let back = backwards(origin);
+    let at = Point { x: back.x.saturating_add(i64::from(rect.left)), y: back.y.saturating_add(i64::from(rect.top)) };
+    (at, Size { width: i64::from(width), height: i64::from(height) })
+}
+
+/// 原点へ戻る移り。
+///
+/// # 契約
+/// - 後: 軸ごとの符号を変えた値 @test(a_rect_is_seen_from_an_origin)
+#[must_use]
+pub fn backwards(at: Point<i32>) -> Point<i64> {
+    Point { x: i64::from(at.x).saturating_neg(), y: i64::from(at.y).saturating_neg() }
+}
+
+/// タブの中身の余白。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TabBody {
+    /// 左右と下の余白。
+    pub edge: i32,
+    /// フォントの高さ。
+    pub font: i32,
+    /// 見出しの行の他の高さ。
+    pub row: i32,
+}
+
+impl TabBody {
+    /// タブの長方形の中身。
+    ///
+    /// # 契約
+    /// - 後: 左右と下を `edge`、上を `font` + `row` だけ縮める (32 ビットで回る) @test(a_tab_body_is_inside)
+    #[must_use]
+    pub const fn inside(self, Rect { left, top, right, bottom }: Rect<i32>) -> Rect<i32> {
+        Rect { left: left.wrapping_add(self.edge), top: top.wrapping_add(self.font).wrapping_add(self.row), right: right.wrapping_sub(self.edge), bottom: bottom.wrapping_sub(self.edge) }
+    }
+}

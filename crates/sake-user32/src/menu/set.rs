@@ -109,7 +109,7 @@ impl Reframe {
     /// # 契約
     /// - 後: 二つの旗から SWP_NOREDRAW を除き、他は同じ @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
     pub const fn shown(self) -> Reframe {
-        Reframe { calc: self.calc & !SWP_NOREDRAW, placed: self.placed & !SWP_NOREDRAW, ..self }
+        Reframe { calc: sake_user32_core::masks::Mask(SWP_NOREDRAW).cleared(self.calc), placed: sake_user32_core::masks::Mask(SWP_NOREDRAW).cleared(self.placed), ..self }
     }
 }
 

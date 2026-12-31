@@ -57,7 +57,7 @@ fn makers<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
 #[flux_rs::spec(fn((u32, u32), Option<(u32, u32)>) -> Option<(u32, u32)>)]
 const fn extent(mask: (u32, u32), color: Option<(u32, u32)>) -> Option<(u32, u32)> {
     match color {
-        None => Some((mask.0, mask.1 / 2)),
+        None => Some((mask.0, sake_user32_core::masks::half(mask.1))),
         Some((width, height)) => if width == mask.0 && height == mask.1 { Some(mask) } else { None },
     }
 }
@@ -68,7 +68,7 @@ const fn extent(mask: (u32, u32), color: Option<(u32, u32)>) -> Option<(u32, u32
 /// - 後: カーソルなら `asked`、アイコンなら幅と高さの半分 (切り捨て) @kani(user_icon_extent) @test(sake::guests iconmade::the_default_host_matches_windows)
 #[flux_rs::spec(fn(bool, (u32, u32), (u32, u32)) -> (i32, i32))]
 const fn hot_spot(icon: bool, asked: (u32, u32), size: (u32, u32)) -> (i32, i32) {
-    let (x, y) = if icon { (size.0 / 2, size.1 / 2) } else { asked };
+    let (x, y) = if icon { (sake_user32_core::masks::half(size.0), sake_user32_core::masks::half(size.1)) } else { asked };
     (x.cast_signed(), y.cast_signed())
 }
 
@@ -101,7 +101,7 @@ fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (IconInfoIn,)) -> 
     let icon = icon != 0;
     let mut and = packed_plane(&mask.pixels, Size { width: mask.size.0, height: mask.size.1 });
     let under = and.split_off(plane_len(Size { width: size.0, height: size.1 }).min(and.len()));
-    let odd = color.is_none() && mask.size.1 % 2 == 1;
+    let odd = color.is_none() && sake_user32_core::masks::is_odd(mask.size.1);
     let made = Cursor { hot: hot_spot(icon, (x, y), size), size, and, xor: color.map(|color| Xor::Solid(color.pixels)).absent(Absent::Unset, Xor::Mono(under)), odd };
     let cursors = &mut ctx.dll_mut().cursors;
     let handle = if icon { cursors.create_icon(Picture::Indirect(made)) } else { cursors.insert(made) };

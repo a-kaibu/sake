@@ -86,7 +86,7 @@ pub(crate) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4
     let mut insets = crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window, ctx.dll().roles.of(handle))?;
     if ctx.dll().bars.has(Hwnd(hwnd)) {
         // 前の行の高さ (幅が広がれば行は増えない)。
-        insets.top = window.client().top.saturating_sub(window.window.top);
+        insets.top = sake_user32_core::masks::Less { from: window.client().top, by: window.window.top }.value();
     }
     let presence = if ctx.dll().desktop.activation.active() == Some(handle) { Presence::Active } else { Presence::Inactive };
     let change = if target == window.window {

@@ -47,6 +47,9 @@ use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake::win::{Reply, access_violation};
 
+/// 最上段の行に並べ方を測っていない項目の種類。
+const UNLAID_KINDS: u32 = KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY);
+
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
 pub(super) const LAYOUT: &str = "DefWindowProcA";
 /// WM_UAHINITMENU (メニューの行を計り始める)。
@@ -238,7 +241,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(UNLAID_KINDS) || item.bitmap != 0) {
         return Err(unsupported(LAYOUT, User32Case::LayOutTopItemKind));
     }
     let mut steps = vec![Step::Send(Send {
@@ -304,7 +307,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     if placed.items.len() != menu.items.len() {
         return Err(unsupported(DRAW, User32Case::DrawUnlaidMenuBar));
     }
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(UNLAID_KINDS) || item.bitmap != 0) {
         return Err(unsupported(DRAW, User32Case::LayOutTopItemKind));
     }
     if menu.items.iter().any(|item| item.state.bits() & !GRAY != 0) {

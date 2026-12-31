@@ -105,8 +105,6 @@ mod send;
 pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
-#[cfg(test)]
-mod geometry_tests;
 pub(crate) mod resource;
 pub(crate) mod bytemap;
 mod notices;

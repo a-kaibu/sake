@@ -145,7 +145,7 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
         return Err(unsupported(api, User32Case::TableResourceTooLarge));
     }
     let mut bytes = vec![0u8; sake::guest::host_len(data.size)];
-    let at = module.wrapping_add(data.rva);
+    let at = sake_user32_core::masks::Rva { base: module, offset: data.rva }.address();
     if abi::read_into(core.process, env, Va::new(at), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, User32Case::UnreadableTableResource));
     }
@@ -162,7 +162,7 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
     if data.size > IMAGE_LIMIT {
         return Err(unsupported(api, User32Case::CursorResourceTooLarge));
     }
-    let Ok(bytes) = abi::read_vec(core.process, env, Va::new(module.wrapping_add(data.rva)), sake::guest::host_len(data.size)).or_fault()? else {
+    let Ok(bytes) = abi::read_vec(core.process, env, Va::new(sake_user32_core::masks::Rva { base: module, offset: data.rva }.address()), sake::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, User32Case::UnreadableCursorResource));
     };
     Ok(bytes)

@@ -345,3 +345,5 @@ pub use self::tool::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;
 pub use self::styles::{VisiblePopup, overlapped_style, visible_popup};
+#[cfg(test)]
+mod tests;

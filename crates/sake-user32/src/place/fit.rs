@@ -43,7 +43,7 @@ pub(crate) const fn fit(class: u32, old: (u32, u32), new: (u32, u32)) -> Result<
     if new.0 == old.0 && new.1 == old.1 {
         return Ok(Fit::Same);
     }
-    match class & CS_REDRAW {
+    match sake_user32_core::masks::Mask(CS_REDRAW).kept(class) {
         CS_REDRAW => Ok(Fit::Whole),
         0 if new.0 > old.0 || new.1 > old.1 => Err(User32Case::FitGrown),
         0 => Ok(Fit::Shrunk),

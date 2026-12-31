@@ -68,7 +68,7 @@ const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
     const SIZEABLE: u32 = WS_CAPTION | WS_THICKFRAME;
     let (hit, mouse) = (low_word(lparam), high_word(lparam));
     if let Some(arrow) = sizing_arrow(hit) {
-        return match style & SIZEABLE {
+        return match sake_user32_core::masks::Mask(SIZEABLE).kept(style) {
             0 | SIZEABLE => Ok(Choice::Sizing(arrow)),
             WS_CAPTION => Ok(Choice::Arrow),
             _ => Err(User32Case::SizingCursorOtherFrame),

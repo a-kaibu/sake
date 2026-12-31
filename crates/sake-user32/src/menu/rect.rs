@@ -107,7 +107,7 @@ pub(crate) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<
         super::super::needs::discard_dc(ctx, dc);
     }
     let window = ctx.dll().window(relaying.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
-    let width = window.window.right.saturating_sub(window.window.left);
+    let width = sake_user32_core::masks::Less { from: window.window.right, by: window.window.left }.value();
     let (_, items, _) = bar_layout(ctx, relaying.hwnd, width)?;
     ctx.dll_mut().bars.lay(relaying.hwnd, items.into_boxed_slice());
     item_rect(ctx, relaying)
@@ -141,7 +141,7 @@ pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Res
     let handle = ctx.dll().bars.handle(hwnd).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
     let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
-    let right = width.saturating_sub(insets.border);
+    let right = sake_user32_core::masks::Less { from: width, by: insets.border }.value();
     let strip = Strip { at: Point { x: insets.border, y: insets.top }, right, item_height: ITEM_HEIGHT };
     let Row { mut items, height } = layout(&item_widths, strip).map_err(|_| unsupported(LAYOUT, User32Case::ItemOverflowsRow))?;
     let menu = ctx.dll().menus.bar(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;

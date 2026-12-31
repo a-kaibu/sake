@@ -1,6 +1,7 @@
 //! スクロールバーを置く呼び出しを受けるウィンドウの Kani の検証。
 
-use super::{WS_HSCROLL, WS_VSCROLL, shown_unchanged};
+use super::shown_unchanged;
+use crate::frame::{WS_HSCROLL, WS_VSCROLL};
 
 /// 見えるウィンドウで測った形は、前にも後にもバーの無いもの。
 #[kani::proof]

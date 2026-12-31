@@ -139,7 +139,7 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
-            match (found.next(), found.next(), flags & !known) {
+            match (found.next(), found.next(), sake_user32_core::masks::Mask(known).cleared(flags)) {
                 (Some((_, Some((button, down)))), None, 0) => Ok(Sent::Event(InputEvent::Button { button: *button, down: *down })),
                 (Some((_, None)), None, 0) => Ok(Sent::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, InputCase::WheelOver16Bits))? })),
                 (_, _, _) => Err(unsupported(API, InputCase::OtherMouseEvent)),
@@ -162,7 +162,7 @@ pub(crate) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (Da
     }
     let mut events = Vec::new();
     for index in 0..count.0 {
-        let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
+        let addr = Va::new(sake_user32_core::masks::Items { base: inputs.get(), size: INPUT_LEN }.at(index));
         let words = match ctx.read_or_raise::<[u32; 7]>(addr)? {
             Ok(words) => words,
             Err(reply) => return Ok(reply),
