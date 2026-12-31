@@ -5,7 +5,6 @@
 
 mod request;
 
-use sake_net_core::inet::Endpoint;
 use sake_save::Save;
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
