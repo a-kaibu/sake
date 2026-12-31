@@ -21,7 +21,11 @@ static void put(const char *text) {
         if (filled == sizeof store) {
             flush();
         }
-        store[filled++] = *text++;
+        store[filled++] = *text;
+        /* 途中で落ちても、そこまでの行が残るように、行ごとに書き出す。 */
+        if (*text++ == '\n') {
+            flush();
+        }
     }
 }
 static void hex(DWORD value) {
