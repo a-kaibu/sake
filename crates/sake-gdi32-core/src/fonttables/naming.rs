@@ -1,6 +1,7 @@
 //! フォントの文字集合と名前。
 
 use sake_font::ttf::Reader;
+use sake_kernel32_core::codepage::CodePage;
 
 use super::*;
 use crate::lettering::{is_stock, system_halt};
