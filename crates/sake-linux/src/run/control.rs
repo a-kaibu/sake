@@ -13,6 +13,7 @@ use sake_linux_core::jobcontrol;
 use sake_linux_core::system::{System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::ioprio::IoPriority;
 use sake_linux_core::schedule::self;
 use crate::end::{Case, End, Signal};
 use crate::machine::Machine;
@@ -34,16 +35,21 @@ impl<M: Machine> Processes<M> {
             }
         }
         self.tasks.hold(&mut holders);
+        holders.extend_from_slice(&self.outsiders);
         holders
     }
 
-    /// 番号 `thread` のスレッドの nice 値を `niceness` にする。
-    pub(super) fn renice(&mut self, task: &mut Task<M::Cpu>, thread: u32, niceness: Niceness) {
+    /// 番号 `thread` のスレッド (実行の外のプロセスは、その番号) の nice 値と I/O の優先度。
+    pub(super) fn standing<'a>(&'a mut self, task: &'a mut Task<M::Cpu>, thread: u32) -> Option<(&'a mut Niceness, &'a mut IoPriority)> {
         if thread == task.thread {
-            task.own.niceness = niceness;
-            return;
+            return Some((&mut task.own.niceness, &mut task.own.io));
         }
-        self.tasks.renice(thread, niceness);
+        for outsider in &mut self.outsiders {
+            if outsider.process == thread {
+                return Some((&mut outsider.niceness, &mut outsider.io));
+            }
+        }
+        self.tasks.standing(thread)
     }
 
     /// 呼んだプロセスを除く、動けるプロセスの数 (割り込めずに待つものも数える)。

@@ -167,9 +167,16 @@ int start(word *stack) {
     add_string(path);
     deliver();
 
+    // (引数があれば、点滅するキャレットと同じ時限で起き続ける: 出て 800 ミリ秒、消えて 400 ミリ秒)
+    int blinking = stack[0] > 1, shown_caret = 1;
     for (;;) {
         struct { int fd; short events, revents; } watched[2] = {{server, 1, 0}, {bus, 1, 0}};
-        wants(call3(SYS_poll, (word)watched, 2, (word)-1) > 0);
+        int ready = (int)call3(SYS_poll, (word)watched, 2, (word)(blinking ? (shown_caret ? 800 : 400) : -1));
+        wants(ready > 0 || (blinking && ready == 0));
+        if (ready == 0) {
+            shown_caret = !shown_caret;
+            continue;
+        }
         if (watched[0].revents) event();
         if (watched[1].revents) {
             struct incoming incoming;

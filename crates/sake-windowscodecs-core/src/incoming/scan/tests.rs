@@ -1,6 +1,8 @@
 use super::*;
 use sake_image::Shrink;
 
+mod progressive;
+
 const BIG: &[u8] = include_bytes!("../../../../sake-image/src/file/jpeg/consume/data/big.jpg");
 
 /// `stream` の写しを、`at` を流れの位置として読みに答えながら終わりまで進める。呼び出しと最後の答えを返す。

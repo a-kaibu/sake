@@ -38,7 +38,7 @@ impl Tree {
     pub fn fold(&self, item: ItemId, fold: Fold, action: Action) -> Result<Flow, Unmeasured> {
         let node = self.node(item).ok_or(Unmeasured::NoItem)?;
         let open = node.state() & EXPANDED != 0;
-        let tell = action == Action::Keyboard || node.state() & EXPANDEDONCE == 0;
+        let tell = action != Action::Message || node.state() & EXPANDEDONCE == 0;
         let mut steps = Vec::new();
         match fold {
             Fold::Expand if open => return Ok(Flow::answered(1)),
@@ -51,7 +51,10 @@ impl Tree {
                 steps.push(Step::Tell(Notice::Expanding(item, Fold::Expand)));
                 return Ok(Flow::from_steps(steps, 0));
             }
-            Fold::Expand => opening(&mut steps, item, tell),
+            Fold::Expand => {
+                opening(&mut steps, item, tell);
+                steps.push(Step::RevealChildren(item));
+            }
             Fold::Collapse if !open => return Ok(Flow::answered(0)),
             Fold::Collapse => {
                 if tell {
@@ -110,6 +113,7 @@ impl Tree {
                 stack(&mut pending, node.children());
             }
         }
+        steps.push(Step::RevealChildren(item));
         Ok(Flow::from_steps(steps, 1))
     }
 
@@ -134,7 +138,8 @@ impl Tree {
         }
         steps.push(Step::Move(item));
         steps.push(Step::Changed(self.caret(), action));
-        steps.extend(item.map(Step::Reveal));
+        // マウスで選んだ項目は、下の端で欠けていても送らない (guest/treemouse.golden の below)。
+        steps.extend(item.filter(|_| action != Action::Mouse).map(Step::Reveal));
         Ok(Flow::from_steps(steps, 1))
     }
 

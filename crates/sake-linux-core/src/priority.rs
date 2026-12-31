@@ -1,6 +1,7 @@
 //! nice 値の判断: `getpriority`・`setpriority` の相手と答え、順番の長さの重み。
 
 use crate::errno::Errno;
+use crate::ioprio::IoPriority;
 
 /// 一番高い優先度の nice 値。
 const LOWEST: i32 = -20;
@@ -123,6 +124,8 @@ pub struct Holder {
     pub user: u32,
     /// nice 値。
     pub niceness: Niceness,
+    /// I/O の優先度。
+    pub io: IoPriority,
 }
 
 /// `getpriority` の答え。
@@ -180,4 +183,4 @@ pub fn change(holders: &[Holder], user: u32, which: Which, wanted: Niceness) -> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

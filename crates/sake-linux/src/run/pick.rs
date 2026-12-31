@@ -1,6 +1,7 @@
 //! 次に動く thread を選び、待ち、プログラムを入れ替える。
 
 use std::ffi::CString;
+use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use crate::calls::{Interruption, Loaded};
@@ -96,6 +97,9 @@ impl<M: Machine> Processes<M> {
                 if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.tasks.blocked())) {
                     return Ok(Progress::Waiting);
                 }
+                if options.yields && let Some(until) = self.dozing(disk) {
+                    return Ok(Progress::Dozing(until));
+                }
                 if !self.idle(host, input)? {
                     break;
                 }
@@ -124,6 +128,14 @@ impl<M: Machine> Processes<M> {
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
     pub(super) fn answerable(&self) -> bool {
         matches!(self.tasks.awaited(), Idle::Input(None) | Idle::Never) && self.tasks.blocked()
+    }
+
+    /// ホストの相手がいて、途中で待つ呼び出しがあり、それらが時刻を待つなら、一番早い時刻。
+    pub(super) fn dozing<S: Store>(&self, disk: &Disk<S>) -> Option<Instant> {
+        match self.tasks.awaited() {
+            Idle::Until(until) if disk.files.hosting() && self.tasks.blocked() => Some(until),
+            Idle::Until(_) | Idle::Input(_) | Idle::Never => None,
+        }
     }
 
     /// どのプロセスも進めず、時刻を待つものも無く、待つ入力がまだ届いていないか。

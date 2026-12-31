@@ -1,6 +1,7 @@
 //! 絵を尋ねる関数の性質。画素の表の値がそのまま出力先に書かれ、写しは画素を分け合う。
 
 use proptest::prelude::*;
+use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::graphics::{Graphics, Target};
@@ -63,7 +64,7 @@ proptest! {
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, source: None, resized: false };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, source: None, resolution: Resolution::Screen };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image { sheet: 3 })]), sheets, memory: Mapped::new(&[7; PLACES]) };

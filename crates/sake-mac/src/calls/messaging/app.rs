@@ -26,6 +26,7 @@ mod flags;
 mod menu;
 mod tabs;
 mod dispatch;
+mod events;
 mod range;
 mod run_loop;
 mod text_style;
@@ -39,6 +40,7 @@ use crate::calls::{Service, Stop};
 use crate::end;
 use alert::Answering;
 use notifications::Notifying;
+use events::Pumping;
 
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
@@ -102,6 +104,8 @@ pub(super) struct App {
     dropping: Option<u64>,
     /// 通知センターと、配っている知らせ。
     notifying: Notifying,
+    /// 自分で取り出すイベント。
+    pumping: Pumping,
 }
 
 /// 操作で送ることになったもの。
@@ -128,7 +132,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -136,9 +140,9 @@ impl App {
         self.interactive = true;
     }
 
-    /// 次に鳴るタイマーの時刻。
+    /// 次に鳴るタイマーか、待っている取り出しが起きる時刻の早い方。
     pub(super) fn deadline(&self) -> Option<u64> {
-        self.timers.deadline()
+        [self.timers.deadline(), self.pumping.deadline()].into_iter().flatten().min()
     }
 
     /// 今の画面の木。
@@ -211,6 +215,7 @@ impl App {
         self.screen.tab_items.remove(&at);
         self.screen.menus.menus.remove(&at);
         self.screen.menus.items.remove(&at);
+        self.pumping.forget(at);
         Ok(())
     }
 }

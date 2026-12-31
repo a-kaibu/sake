@@ -111,11 +111,11 @@ pub(crate) fn storing<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Storing<'a> {
     Storing { objects: &mut dll.objects, guest: Guest::new(env, process) }
 }
 
-/// 共有の資源の方法の、オブジェクトの表と渡したハンドルとゲストのメモリ。
+/// 共有の資源の方法の、オブジェクトの表と渡したハンドルとカーネルのハンドルとゲストのメモリ。
 pub(crate) fn sharing<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Sharing<'a> {
     let process = ctx.process();
-    let (dll, _, _, env) = ctx.layers();
-    Sharing { objects: &dll.objects, shared: &mut dll.shared, guest: Guest::new(env, process) }
+    let (dll, _, core, env) = ctx.layers();
+    Sharing { objects: &mut dll.objects, shared: &mut dll.shared, shares: &mut dll.shares, handles: &core.handles, code_page: core.code_page, guest: Guest::new(env, process) }
 }
 
 /// 状態の物の方法の、オブジェクトの表とゲストのメモリ。

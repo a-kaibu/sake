@@ -1,6 +1,7 @@
 //! 一つの要求の接続を進める。
 
 use sake_net_core::inet::Endpoint;
+use sake_net_core::inet::outbound::Secure;
 use sake_net_core::winsock::Denied;
 use sake_net_core::winsock::resolve::Found;
 use sake_net_core::winsock::stream::{Connected, Dial};
@@ -96,7 +97,7 @@ impl Flight {
                 self.stage = Stage::Failed(Fault::InvalidName);
                 return;
             };
-            line.net.connect_secure(owner, dial, name.to_owned())
+            line.net.connect_secure(owner, dial, Secure { name: name.to_owned(), ignored: self.target.ignored })
         } else {
             line.net.connect(owner, dial)
         };

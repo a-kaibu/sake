@@ -121,7 +121,7 @@ impl Namespace for Ctx<'_, '_, Kernel32> {
                 self.dll_mut().mutexes.remove(key);
             }
             Shared::Timer(object) => needs::forget_waitable(self, object).map_err(stopped)?,
-            Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_) => {}
+            Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_) | Shared::Resource(_) => {}
         }
         Ok(())
     }

@@ -15,9 +15,11 @@ use crate::value::Value;
 
 mod looks;
 mod read;
+mod shrink;
 
 pub use looks::{At, Base, Internal, Keep, LevelName, Looks, Tried};
 use looks::Texels;
+pub(in crate::texture) use shrink::Unmeasured;
 
 /// 段へ渡す画像の色。
 #[derive(Clone, Copy, Debug, PartialEq)]

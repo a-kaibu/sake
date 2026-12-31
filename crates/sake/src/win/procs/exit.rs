@@ -35,7 +35,7 @@ impl Windows {
                     Closed::Open => {}
                     Closed::Last => self.own.kernel32.waitables.forget(&mut self.core.cycles, env.kernel, object, Some(self.core.process))?,
                 },
-                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_))) => drop(self.own.kernel32.objects.closed(shared).map_err(state)?),
+                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_) | Shared::Resource(_))) => drop(self.own.kernel32.objects.closed(shared).map_err(state)?),
                 None => {}
             }
         }
@@ -117,6 +117,7 @@ pub(in crate::win) const fn exit_count(object: &Object) -> Option<Shared> {
         Object::Timer(timer) => Some(Shared::Timer(timer.object)),
         Object::Mutex(mutex) => Some(Shared::Mutex(mutex.key)),
         Object::Section(key, _) => Some(Shared::Section(key)),
+        Object::Shared(shared) => Some(Shared::Resource(shared.key)),
         Object::Null
         | Object::Pipe(_)
         | Object::ConsoleOutput(_)

@@ -7,6 +7,8 @@ use super::super::flow::{Action, Flow, Fold};
 use super::super::keys::Stroke;
 use super::super::metrics::Client;
 use super::super::order::Side;
+use super::super::scroll::Scroll;
+use super::super::paint::{Channels, Draw, Ink, Look, mixed};
 use super::super::{After, EXPANDED, ItemId, SELECTED, Tree};
 use super::{CLIENT, content, run};
 
@@ -106,7 +108,7 @@ fn apply(tree: &mut Tree, call: &Call) {
         Call::Select(at) => Some(tree.select(some(tree, at), Action::Message)),
         Call::Delete(at) => Some(tree.delete(some(tree, at))),
         Call::Ensure(at) => some(tree, at).map(|item| tree.ensure(item)),
-        Call::Key(key, control) => Some(tree.key(Stroke { key: u32::from(key), shift: false, control }, CLIENT)),
+        Call::Key(key, control) => Some(tree.key(Stroke { key: u32::from(key), control }, CLIENT)),
         Call::Sort(at) => {
             let parent = some(tree, at);
             tree.sort(parent).expect("英数字の名前は並べられる");
@@ -127,7 +129,7 @@ fn apply(tree: &mut Tree, call: &Call) {
         }
         Call::Scroll(row, down) => {
             tree.scroll_to(usize::from(row), CLIENT);
-            tree.line(down, CLIENT);
+            tree.scroll(if down { Scroll::LineDown } else { Scroll::LineUp }, CLIENT);
             return;
         }
         Call::Return => Some(Ok(Tree::entered())),
@@ -138,6 +140,7 @@ fn apply(tree: &mut Tree, call: &Call) {
 }
 
 proptest! {
+
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
@@ -181,6 +184,34 @@ proptest! {
     }
 
     #[test]
+    fn painting_covers_the_visible_rows(calls in proptest::collection::vec(call(), 0..40), height in 0..200_i32, lines in any::<bool>(), focused in any::<bool>(), show_selection in any::<bool>()) {
+        let mut tree = Tree::default();
+        for call in &calls {
+            apply(&mut tree, call);
+        }
+        let client = Client { width: 200, height };
+        let look = Look { client, lines, show_selection, focused, tall: 15 };
+        if let Ok(draws) = tree.paint(look) {
+            let grounded = draws.iter().filter(|draw| matches!(draw, Draw::Fill(rect, Ink::Window) if rect.left == 0)).count();
+            let labelled: Vec<ItemId> = draws.iter().filter_map(|draw| match draw {
+                Draw::Label { item, .. } => Some(*item),
+                Draw::Fill(..) | Draw::Focus { .. } => None,
+            }).collect();
+            let mut seen = Vec::new();
+            let mut top = 0;
+            for item in tree.rows().into_iter().skip(tree.top()) {
+                if top >= height {
+                    break;
+                }
+                seen.push(item);
+                top = top.saturating_add(tree.metrics.height);
+            }
+            prop_assert_eq!(grounded, seen.len());
+            prop_assert_eq!(labelled, seen);
+        }
+    }
+
+    #[test]
     fn layout_agrees_with_the_tree(calls in proptest::collection::vec(call(), 0..40), pick in any::<u8>(), x in -20..220_i32, y in -20..120_i32) {
         let mut tree = Tree::default();
         for call in &calls {
@@ -202,8 +233,16 @@ proptest! {
             }
         }
         if let Some(found) = tree.hit(Point { x, y }, CLIENT, |_| 30) {
-            let inside = (0..CLIENT.width).contains(&x) && y >= 0;
+            let inside = (0..CLIENT.width).contains(&x) && (0..=CLIENT.height).contains(&y);
             prop_assert_eq!(found.item.is_some(), inside);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn mixing_twice_restores_the_colour(one in any::<[u8; 3]>(), other in any::<[u8; 3]>()) {
+        let once = mixed(Channels { one, other });
+        prop_assert_eq!(mixed(Channels { one: once, other }), one);
     }
 }

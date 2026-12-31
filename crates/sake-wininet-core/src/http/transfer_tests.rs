@@ -59,13 +59,13 @@ impl World {
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
     fn open(&mut self) -> Option<(u32, u32)> {
         let session = self.handles.insert(Entry { parent: 0, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }).ok()?;
-        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new() };
+        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new(), owned: false };
         let connection = self.handles.insert(Entry { parent: session, timeouts: Timeouts::default(), context: 0, node }).ok()?;
         Some((session, connection))
     }
 
     fn request(&mut self, connection: u32) -> Option<u32> {
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, sent: None, response: None, moved: None };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, security: super::security::Mask::default(), sent: None, response: None, moved: None };
         self.handles.insert(Entry { parent: connection, timeouts: Timeouts::default(), context: 0, node }).ok()
     }
 
@@ -189,7 +189,7 @@ proptest! {
         } else {
             [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat()
         };
-        let journey = Journey { session: 4, target: Destination { host: b"127.0.0.1".to_vec(), port: SERVER.port, secure: false }, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() };
+        let journey = Journey { session: 4, target: Destination { host: b"127.0.0.1".to_vec(), port: SERVER.port, secure: false, ignored: sake_net_core::inet::outbound::Checks::default() }, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() };
         let World { exchanges, net, .. } = &mut world;
         let started = exchanges.start(&mut Line { net, process: process(), now: 0, changed: false }, 8, journey);
         prop_assert!(started);

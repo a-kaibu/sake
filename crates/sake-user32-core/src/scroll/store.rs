@@ -8,7 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
-use super::{Arrows, Memory, Range, Ranges, Trail, Wanted};
+use super::{Arrows, Memory, Range, Ranges, Trail, WS_HSCROLL, WS_VSCROLL, Wanted};
 use crate::bar::Extent;
 
 /// ウィンドウのスクロールバーの覚え。
@@ -48,6 +48,13 @@ impl Scrolls {
     /// `window` の覚えを `scroll` にする。
     pub fn keep(&mut self, window: Hwnd, scroll: Scroll) {
         self.0.insert(window, scroll);
+    }
+
+    /// 作った子ウィンドウ `window` の様式 `style` にスクロールバーがあれば、どちらのバーにも既定の範囲 (0 から 100) を置く。
+    pub fn born_child(&mut self, window: Hwnd, style: u32) {
+        if style & (WS_HSCROLL | WS_VSCROLL) != 0 {
+            self.keep(window, Scroll { memory: Memory::Held(Ranges::DEFAULT), ..Scroll::default() });
+        }
     }
 
     /// 手続きが自分で置いた範囲を覚える。次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) が残る。

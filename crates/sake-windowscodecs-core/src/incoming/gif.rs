@@ -60,6 +60,17 @@ pub struct Found {
 }
 
 impl Found {
+    /// 画素の小塊が 1 つの窓に収まる大きさの絵か。1 画素の符号は 2 バイトを超えない。
+    ///
+    /// # 契約
+    /// - 後: 画素の数の 2 倍が窓以下 @test(sake_windowscodecs_core::incoming::gif::animation::tests::a_failed_pixel_read_leaves_zeros)
+    #[must_use]
+    pub(super) fn fits(&self) -> bool {
+        let [_, _, _, _, w0, w1, h0, h1, _] = self.descriptor;
+        let pixels = u32::from(u16::from_le_bytes([w0, w1])).saturating_mul(u32::from(u16::from_le_bytes([h0, h1])));
+        pixels.saturating_mul(2) <= WINDOW
+    }
+
     /// 画素の小塊が始まる位置。
     ///
     /// # 契約

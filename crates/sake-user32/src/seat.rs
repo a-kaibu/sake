@@ -12,10 +12,13 @@ impl User {
     /// - 後: 表に入り、gdi32 の面の表にも同じ場所の描いていない面があり、描き直しの状態は何も待たない @test(sake::guests reframeshown::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, NewWindow, Birth))]
     pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, new: NewWindow, birth: Birth) {
+        if matches!(new.family, Family::Child { .. }) {
+            self.scrolls.born_child(hwnd, new.style);
+        }
         self.windows.open(surfaces, hwnd, new);
         self.roles.put(hwnd, birth.role);
         self.words.reserve(hwnd, birth.extra);
-        self.marks.set_cues_hidden(hwnd, birth.cues_hidden);
+        self.marks.set_cues(hwnd, birth.cues);
         self.marks.set_size_pending(hwnd, birth.size_pending);
         self.paints.open(hwnd);
     }

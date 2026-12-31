@@ -668,6 +668,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdpr"
+about = "画面と違う解像度の読み込んだ絵を大きさを指定せずに描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdps"
+about = "画面と違う解像度の絵を大きさを指定せずに描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdpt"
+about = "解像度の違う絵の描く端と負の位置と上書きの合成"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
@@ -2257,6 +2275,21 @@ codepage = 1252
 name = "defer"
 about = "まとめて窓を動かす関数のゲスト (`guest/defer.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "scrollask"
+about = "GetScrollInfo の fMask と大きさごとの答えのゲスト (`guest/scrollask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64scrollask"
+about = "x64 の guest/scrollask.c (`guest/x64scrollask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -7662,6 +7695,13 @@ about = "shlwapi の SHCreateMemStream と、その流れの IStream の全て�
 golden = true
 
 [[guest]]
+name = "x64memstream"
+about = "x64 の SHCreateMemStream の流れのゲスト (`guest/x64memstream.c`、memstream と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "loadcdlg"
 about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
 golden = true
@@ -8160,6 +8200,20 @@ codepage = 1252
 [[guest]]
 name = "x64rawbuffer"
 about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "shellwin"
+about = "GetShellWindow・GetPointerDevices・GetPointerInfo の答えを確かめるゲスト (`guest/shellwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64shellwin"
+about = "同じゲストの x64 版 (`guest/x64shellwin.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
@@ -9130,6 +9184,11 @@ about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GET
 golden = true
 
 [[guest]]
+name = "dlgkeys"
+about = "モーダルのダイアログの輪が投函されたキーをどう扱うかを問うゲスト (`guest/dlgkeys.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgnext"
 about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
 golden = true
@@ -9154,6 +9213,18 @@ exit = 42
 [[guest]]
 name = "treeview"
 about = "隠れた SysTreeView32 がメッセージとキーで何をするかを問うゲスト (`guest/treeview.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "treepaint"
+about = "SysTreeView32 が何を描くかを問うゲスト (`guest/treepaint.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "treemouse"
+about = "SysTreeView32 がマウスと縦の送りで何をするかを問うゲスト (`guest/treemouse.c`)。"
 golden = true
 exit = 42
 
@@ -9910,6 +9981,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcomposite"
+about = "Direct2D の DrawImage の重ね方 BOUNDED_SOURCE_COPY と MASK_INVERT のゲスト (`guest/d2dcomposite.c`)。"
 golden = true
 exit = 42
 
@@ -13484,6 +13561,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstj422"
+about = "ゲストの作った流れの 4:2:2 の JPEG: 写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstreamgif"
 about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
 golden = true
@@ -15977,6 +16060,11 @@ about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト
 golden = true
 
 [[guest]]
+name = "d3d11nthandle"
+about = "Direct3D 11 の NT ハンドルでの共有のゲスト (`guest/d3d11nthandle.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11keyed"
 about = "Direct3D 11 の錠付きの共有資源のゲスト (`guest/d3d11keyed.c`)。"
 golden = true
@@ -16097,6 +16185,18 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2later"
+about = "2.x より後の版と ARB_shader_objects の OpenGL の関数を確かめるゲスト (`guest/gl2later.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2alias"
+about = "2.x の OpenGL の関数の ARB と EXT の名前を確かめるゲスト (`guest/gl2alias.c`)。"
 golden = true
 compat = true
 
@@ -16549,6 +16649,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "httpopenurl"
+about = "wininet の InternetOpenUrl: URL の分け方、送る要求、返るハンドル、断る URL (`guest/httpopenurl.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
@@ -16601,3 +16708,20 @@ name = "hatchmode"
 about = "透明の背景で網かけのブラシが図形の中の線の間の画素を残すか (`guest/hatchmode.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "wicstpg"
+about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstgiff"
+about = "ゲストの作った流れの GIF: 絵を写す読みの失敗と、その後の写し"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d11layers"
+about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲスト (`guest/d3d11layers.c`)。"
+golden = true

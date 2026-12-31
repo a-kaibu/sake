@@ -16,6 +16,8 @@ use sake_d3d11_core::lives::{Cleanup, Id, Object, Refused, Remains};
 use super::vtables;
 use super::Dxgi;
 use sake::end::End;
+use sake::win::kernel32::Kernel32;
+use sake::win::kernel32::objects::Shared;
 pub(crate) use sake::win::step::ended;
 use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
@@ -90,6 +92,22 @@ pub(super) const fn refused(why: Refused) -> End {
         Refused::Missing => state("DXGI のオブジェクトが無い"),
         Refused::NotHeld => state("内の参照が無いオブジェクトを手放す"),
     }
+}
+
+/// 最後の NT ハンドルが閉じた資源の、ハンドルの持っていた参照を手放す。
+///
+/// # 契約
+/// - 拒む: [`let_go`] の拒む場合
+/// - 後: 名前の表に無くなった鍵を忘れ、資源の内の参照を一つずつ手放す @test(sake::guests d3d11nthandle::the_default_host_matches_windows)
+pub(super) fn forget_shares(ctx: &mut Ctx<'_, '_, Dxgi>) -> Result<(), End> {
+    let mut shares = core::mem::take(&mut ctx.dll_mut().shares);
+    let gone = {
+        let kernel = ctx.base::<Kernel32>();
+        let objects = &kernel.dll().objects;
+        shares.closed(|key| objects.holds(Shared::Resource(key)))
+    };
+    ctx.dll_mut().shares = shares;
+    gone.into_iter().try_for_each(|id| let_go(ctx, id))
 }
 
 /// 消えたオブジェクトの残したものを、順に片付ける。

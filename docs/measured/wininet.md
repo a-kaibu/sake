@@ -37,8 +37,18 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 
 - 要求のバイトは平文と同じ。ポートの 0 は INTERNET_FLAG_SECURE でも 80 で、443 は URL と `Host` に書かない。
 - 信じられない発行元は 12045、期限の外は 12037、名前の違う証明書は 12038、返事をせずに閉じる相手と届かない相手は 12029、TLS でない返事をする相手は 12157。
-- INTERNET_OPTION_SECURITY_FLAGS は、TLS の返事を受けた要求が 0x20000001、他は 0。
+- INTERNET_OPTION_SECURITY_FLAGS の問い合わせは、要求の指定に、TLS の返事を受けていれば 0x20000001 を足した値。
+- 指定は InternetSetOption で足すだけで、0 を渡しても消えない。残るのは 0x13380 のビット (失効 0x80、発行元 0x100、用途 0x200、名前 0x1000、期限 0x2000、0x10000) だけ。要求でないハンドル (NULL を含む) と 4 でない大きさは FALSE で、GetLastError は 203。
+- HttpOpenRequest の INTERNET_FLAG_IGNORE_CERT_CN_INVALID と _DATE_INVALID は、送った後の指定に足される。
+- サーバーの用途でない証明書は 12169。複数の誤りは発行元 (12045)、用途 (12169)、期限 (12037)、名前 (12038) の順で初めの一つが返り、無視の指定は自分の検査だけを外す。
 - `http:` と `https:` の間のリダイレクトは、INTERNET_FLAG_IGNORE_REDIRECT_TO_HTTPS や _HTTP が無くてもたどる。
+
+## InternetOpenUrl (guest/httpopenurl.golden)
+
+- InternetConnect と HttpOpenRequest (GET) と HttpSendRequest を続けてした要求のハンドル (種類 13) を返す。親は作った接続で、要求を閉じると接続も閉じる。
+- 要求の道は `?` と `#` から後ろも含み、`.` と `..` を解き、空白は `%20` にする。ASCII の外のバイトはそのまま送る (W の関数は UTF-8)。末尾の空白は除く。
+- 利用者と合言葉のある URL も、401 が返るまで `Authorization` は付けない。
+- 親が NULL は 6、接続と要求のハンドルは 12018、非同期の InternetOpen は 997。URL が NULL か空は 87。先頭の空白、`\`、`//` の無い URL、`gopher:`・`mailto:` と知らないスキームは 12006、空の相手と 65535 を超えるポートは 12005。
 
 ## リダイレクト (guest/httpredirect.golden)
 

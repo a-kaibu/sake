@@ -26,7 +26,7 @@ use crate::dialog::calls::child_by_id;
 use crate::dialog::command_id;
 use crate::dialog::defid;
 use crate::dialog::end::Act;
-use crate::dialog::keyboard::{BM_SETDONTCLICK, BM_SETSTYLE, DEFAULT, DLGC_BUTTON, DLGC_DEFPUSHBUTTON, DLGC_HASSETSEL, DLGC_RADIOBUTTON, DLGC_STATIC, DLGC_UNDEFPUSHBUTTON, DLGC_WANTCHARS, DM_GETDEFID, Follow, IDCANCEL, IDOK, Input, Keyboard, PLAIN, PUSH, Shift, VK_SPACE, WM_GETDLGCODE, asked, dispatch, refused, shift_acts, tell, word};
+use crate::dialog::keyboard::{BM_SETDONTCLICK, BM_SETSTYLE, DEFAULT, DLGC_BUTTON, DLGC_DEFPUSHBUTTON, DLGC_HASSETSEL, DLGC_RADIOBUTTON, DLGC_STATIC, DLGC_UNDEFPUSHBUTTON, DLGC_WANTCHARS, DM_GETDEFID, Follow, IDCANCEL, IDOK, Input, Keyboard, PLAIN, PUSH, Shift, VK_SPACE, WM_GETDLGCODE, asked, asked_key, dispatch, refused, shift_acts, tell, word};
 use crate::dialog::walk::{Key, Stop, Way, key, next_in_group, next_tab, wanted};
 use crate::keys::VK_SHIFT;
 use crate::message::Msg;
@@ -72,6 +72,18 @@ fn command(state: &dyn Keyboard, dialog: Hwnd, id: u32) -> Result<Vec<Act>, Halt
     Ok(vec![tell(dialog, WM_COMMAND, id, child.map(|child| child.0).absent(Absent::NotFound, 0))])
 }
 
+/// DM_GETDEFID の答え `answer` の番号。下の語が番号で上の語が DC_HASDEFID。答えが 0 なら既定の番号が無い。
+fn default_id(answer: u32) -> Result<Option<u32>, Halt> {
+    match (answer >> 16, answer) {
+        (DC_HASDEFID, _) => Ok(Some(answer & 0xFFFF)),
+        (_, 0) => Ok(None),
+        _ => Err(refused(User32Case::DialogDefaultId)),
+    }
+}
+
+/// DM_GETDEFID の答えの上の語 (既定の番号がある)。
+const DC_HASDEFID: u32 = 0x534B;
+
 /// フォーカスを移す先の符号 `code` が、中の文字を選ばないものか。
 fn selectable(code: u32) -> Result<(), Halt> {
     if code & DLGC_HASSETSEL != 0 { Err(refused(User32Case::DialogFocusSelectsText)) } else { Ok(()) }
@@ -79,7 +91,7 @@ fn selectable(code: u32) -> Result<(), Halt> {
 
 /// フォーカスのコントロールの符号 `code` を受けて、押したキーを扱う。
 fn pressed_with(state: &dyn Keyboard, thread: ThreadId, input: Input, code: u32) -> Result<Vec<Act>, Halt> {
-    let Input { dialog, message, msg } = input;
+    let Input { dialog, message, .. } = input;
     let focus = Hwnd(message.hwnd);
     let kind = key(word(message.wparam)?);
     if wanted(code, kind) || kind == Key::Other {
@@ -101,7 +113,7 @@ fn pressed_with(state: &dyn Keyboard, thread: ThreadId, input: Input, code: u32)
             if to == focus {
                 return Ok(Vec::new());
             }
-            Ok(asked(to, WM_GETDLGCODE, word(message.wparam)?, msg, Follow::Arrowed(Shift { dialog, from: focus, to })).to_vec())
+            Ok(asked_key(to, input, Follow::Arrowed(Shift { dialog, from: focus, to }))?.to_vec())
         }
     }
 }
@@ -133,10 +145,10 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             Ok(asked(input.dialog, DM_GETDEFID, 0, 0, Follow::Chosen(input.dialog)).to_vec())
         }
         Follow::Chosen(dialog) => {
-            if answer != 0 {
-                return Err(refused(User32Case::DialogDefaultId));
+            match default_id(answer)? {
+                Some(id) => command(state, dialog, id),
+                None => command(state, dialog, IDOK),
             }
-            command(state, dialog, IDOK)
         }
         Follow::Tabbed(shift) => {
             selectable(answer)?;
@@ -179,7 +191,7 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             if code & DLGC_UNDEFPUSHBUTTON != 0 {
                 acts.push(tell(shift.to, BM_SETSTYLE, DEFAULT, 1));
             } else {
-                acts.extend(asked(shift.dialog, DM_GETDEFID, 0, 0, Follow::Settled));
+                acts.extend(asked(shift.dialog, DM_GETDEFID, 0, 0, Follow::Former(shift.dialog)));
             }
             Ok(acts)
         }
@@ -193,6 +205,11 @@ pub fn act(state: &mut dyn Keyboard, thread: ThreadId, follow: Follow, answer: u
             }
             Ok(Vec::new())
         }
+        Follow::Former(dialog) => {
+            let Some(button) = default_id(answer)?.and_then(|id| child_by_id(state.windows(), dialog, id)) else { return Ok(Vec::new()) };
+            Ok(asked(button, WM_GETDLGCODE, 0, 0, Follow::Regain(button)).to_vec())
+        }
+        Follow::Regain(button) => Ok(if answer & DLGC_UNDEFPUSHBUTTON != 0 { vec![tell(button, BM_SETSTYLE, DEFAULT, 1)] } else { Vec::new() }),
         Follow::Settled => {
             if answer != 0 {
                 return Err(refused(User32Case::DialogDefaultId));
@@ -224,7 +241,7 @@ pub(crate) fn pressed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Ha
     if state.windows().get(&focus).is_none_or(|window| !matches!(window.family, Family::Child { parent, .. } if parent == input.dialog)) {
         return Err(refused(User32Case::DialogKeyOutsideControl));
     }
-    Ok(asked(focus, WM_GETDLGCODE, word(input.message.wparam)?, input.msg, Follow::Pressed(input)).to_vec())
+    Ok(asked_key(focus, input, Follow::Pressed(input))?.to_vec())
 }
 
 /// 文字のメッセージの段。
@@ -241,5 +258,5 @@ pub(crate) fn typed(state: &dyn Keyboard, input: Input) -> Result<Vec<Act>, Halt
     } else {
         return Err(refused(User32Case::DialogInputMessage));
     };
-    Ok(asked(target, WM_GETDLGCODE, word(input.message.wparam)?, input.msg, follow).to_vec())
+    Ok(asked_key(target, input, follow)?.to_vec())
 }

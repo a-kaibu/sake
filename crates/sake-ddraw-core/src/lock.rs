@@ -13,13 +13,13 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::borrow::Surfaces;
-use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, DDERR_INVALIDPARAMS, DDERR_INVALIDRECT, DDERR_NOTLOCKED, DDERR_SURFACEBUSY};
 use crate::device7::broken;
 use crate::effects::{Effect, Effecting};
 use crate::faces::form_of;
 use crate::planes::Held;
-use crate::surface::{Surface, describe};
+use crate::surface::describe;
+use crate::transfer::band::pixels_of;
 
 /// DDLOCK_WAIT。
 pub const DDLOCK_WAIT: u32 = 0x1;
@@ -63,20 +63,6 @@ pub const fn lock_flags(flags: u32) -> bool {
     flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY | DDLOCK_NOSYSLOCK | NOOVERWRITE | DISCARDCONTENTS | DDLOCK_DONOTWAIT | HASVOLUMETEXTUREBOXRECT) == 0
 }
 
-/// 面の画素の番地。主面は画素を持たない。
-fn pixels_of(surface: &Surface) -> Result<u32, Halt> {
-    surface.backing.map(|backing| backing.pixels).ok_or(Halt::Refused(DdrawCase::PrimaryDirectAccess.into()))
-}
-
-/// RECT を読む (NULL なら `None`)。
-fn rect_at(state: &mut Surfaces<'_>, at: Va) -> Result<Option<Rect>, Halt> {
-    if at.get() == 0 {
-        return Ok(None);
-    }
-    let bytes = state.read(at, 16)?.try_into().map_err(|_| broken("RECT の長さ"))?;
-    Ok(Some(Rect::from_bytes(bytes)))
-}
-
 /// 面の矩形を Lock する。
 ///
 /// # 契約
@@ -88,7 +74,7 @@ fn hold(state: &mut Surfaces<'_>, (this, rect): (u32, Va), readonly: bool) -> Re
     if current.dc.is_some() {
         return Ok(Err(DDERR_SURFACEBUSY));
     }
-    let area = rect_at(state, rect)?;
+    let area = state.rect(rect)?;
     let current = state.table.surface_mut(this)?;
     let pixels = pixels_of(current)?;
     let full = full_rect(&current.plane)?;
@@ -152,7 +138,7 @@ impl Effecting for Unlock {
         if current.dc.is_some() {
             return Ok(DDERR_INVALIDRECT);
         }
-        let area = rect_at(&mut state, rect)?;
+        let area = state.rect(rect)?;
         let current = state.table.surface_mut(this.0)?;
         // 実機: NULL は最初の Lock を外す (kikizake ddlock)。面いっぱいの矩形は NULL で Lock した全体にも合う (Lock が全体の矩形で覚える)。
         let held = match area {

@@ -15,8 +15,7 @@ mod classes;
 pub mod api;
 mod ask;
 mod attach;
-mod between;
-mod clippers; mod cover; mod effects; mod flip; mod lock; mod screen;
+mod clippers; mod cover; mod effects; mod lock; mod screen;
 mod create;
 pub(crate) mod drivers;
 mod formats;
@@ -44,9 +43,7 @@ use sake_user32::desk::Desk;
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
 
-
-
-pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
+pub(crate) use sake_ddraw_core::creation::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
 /// プロセスの DirectDraw の状態: オブジェクトの表。
 #[derive(Debug, Default, Save)]

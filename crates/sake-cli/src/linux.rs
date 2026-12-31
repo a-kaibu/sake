@@ -109,7 +109,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
         }
     };
     for mount in &invocation.mounts {
-        if let Err(message) = mount.put(&mut disk) {
+        if let Err(message) = mount.put(|path, what| disk.host_put(path, what)) {
             eprintln!("sake: {message}");
             return ExitCode::from(crate::NOT_EXITED);
         }
@@ -141,7 +141,8 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
 /// 外との通信を運ぶ側に伝える進み具合。
 const fn guest(progress: &Progress) -> Guest {
     match progress {
-        Progress::Ran => Guest::Ran,
+        // (時刻まで待つのは `run_between` がする)
+        Progress::Ran | Progress::Dozing(_) => Guest::Ran,
         Progress::Waiting => Guest::Waiting,
         Progress::Over(_) => Guest::Over,
     }

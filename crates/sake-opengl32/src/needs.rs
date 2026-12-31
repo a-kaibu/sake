@@ -9,7 +9,7 @@ use core::ops::Range;
 use sake_gl::format::Format;
 use sake_gl::frame::cells::Cells;
 use sake_gl::frame::indexed;
-use sake_gl::query::GlString;
+use sake_gl::query::{DRIVER_EXTENSIONS, GlString};
 
 use sake::run::OpenGl;
 use sake::end::End;
@@ -126,7 +126,7 @@ pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl It
 const fn worded(text: GlString, driver: OpenGl) -> &'static str {
     match (driver, text) {
         (OpenGl::Driver, GlString::Version) => "2.1.0",
-        (OpenGl::Driver, GlString::Extensions) => "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture GL_ARB_vertex_buffer_object",
+        (OpenGl::Driver, GlString::Extensions) => DRIVER_EXTENSIONS,
         (OpenGl::Driver | OpenGl::Generic, _) => text.text(),
     }
 }
@@ -144,4 +144,19 @@ pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> R
         ctx.dll_mut().texts = placed;
     }
     ctx.dll().texts.iter().find(|(known, _)| *known == text).map(|(_, at)| *at).ok_or(state("置いていない文字列"))
+}
+
+/// 拡張の名前 `index` 番目の、ゲストから見える番地。初めて求められたときに全ての名前を一つの領域に置く。
+///
+/// # 契約
+/// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)、番号の外は `End`
+/// - 後: 0 で終わる名前の番地 @test(sake::guests gl2later::the_default_host_matches_windows)
+pub(super) fn extension_address(ctx: &mut Ctx<'_, '_, Opengl32>, index: u32) -> Result<Va, End> {
+    if ctx.dll().extensions.is_empty() {
+        let names = DRIVER_EXTENSIONS.split(' ').map(|name| ((), [name.as_bytes(), &[0]].concat()));
+        let placed = place_strings(ctx, names)?;
+        ctx.dll_mut().extensions = placed.into_iter().map(|((), at)| at).collect();
+    }
+    let held = usize::try_from(index).ok().and_then(|index| ctx.dll().extensions.get(index).copied());
+    held.ok_or(state("置いていない拡張の名前"))
 }

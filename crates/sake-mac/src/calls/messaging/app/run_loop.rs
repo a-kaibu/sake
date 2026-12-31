@@ -34,13 +34,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(None)
     }
 
-    pub(super) fn next_message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, next: Next) -> Result<(), Stop> {
-        if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
-            return Err(receiver());
-        }
-        // (直前に送ったものの答え)
-        let mut told = yes(cpu.reg(Reg::Rdx));
-        // (鳴ったタイマーと答え終えたシートの後始末は、次の知らせを決める前: ブロックの片付けを呼んで戻っても知らせを失わない)
+    /// 直前に送ったもの (タイマーの動作、シートの答えのブロック) が戻った後始末。ブロックを片付ける呼び出しを送るなら真。
+    ///
+    /// 鳴ったタイマーと答え終えたシートの後始末は、次の知らせを決める前: ブロックの片付けを呼んで戻っても知らせを失わない。
+    /// `ending` (終えるとき) は、ブロックを片付けずにプロセスが終わる。
+    pub(super) fn returned(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, ending: bool) -> Result<bool, Stop> {
         if let Some(fired) = app(messaging)?.firing.take() {
             self.rang(messaging, fired)?;
         }
@@ -49,13 +47,22 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         if let Some(Answering { window, block }) = app(messaging)?.answering.take() {
             Self::end_sheet(messaging, window)?;
-            // (終えるときは片付けずにプロセスが終わる)
-            if next != Next::Terminate
-                && let Some(message) = self.drop_block(messaging, block)?
-            {
+            if !ending && let Some(message) = self.drop_block(messaging, block)? {
                 send(cpu, Some(message));
-                return Ok(());
+                return Ok(true);
             }
+        }
+        Ok(false)
+    }
+
+    pub(super) fn next_message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, next: Next) -> Result<(), Stop> {
+        if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
+            return Err(receiver());
+        }
+        // (直前に送ったものの答え)
+        let mut told = yes(cpu.reg(Reg::Rdx));
+        if self.returned(messaging, cpu, next == Next::Terminate)? {
+            return Ok(());
         }
         loop {
             let state = app(messaging)?;

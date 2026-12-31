@@ -89,7 +89,7 @@ fn the_host_puts_folders_programs_and_links() {
             let link = format!("/usr/{name}.link");
             disk.host_put(link.as_bytes(), Hosted::Link(file.as_bytes())).unwrap();
             let shown = disk.files.stat(sake_files::Path::here(link.as_bytes()), true).unwrap();
-            proptest::prop_assert_eq!((shown.mode, usize::try_from(shown.size).unwrap(), shown.owner), (PROGRAM_MODE, contents.len(), SYSTEM));
+            proptest::prop_assert_eq!((shown.mode, usize::try_from(shown.size).unwrap(), shown.owner), (0o755, contents.len(), SYSTEM));
             proptest::prop_assert_eq!(disk.files.link_target(sake_files::Path::here(link.as_bytes())).unwrap().into_owned(), file.into_bytes());
         }
     });

@@ -1,89 +1,12 @@
-//! プロセスとスレッドの番号と、番号から開くスレッド (kernel32 の `GetProcessId`・`GetThreadId`・`OpenThread`)。
-//!
-//! 測った規則 (guest/procthr.golden の ids と ended): 番号を問うには問う権利のどちらかが要る。開いたハンドルは求めた権利だけを持つ。
-//! 終わったスレッドも、ハンドルが残る間は番号から開ける。
+//! プロセスとスレッドの番号の関数の表。処理は [`sake_kernel32_core::thread::calls`]。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake_kernel32_core::thread::frames::Clear;
-use sake::win::args::{AccessMask, Bool32, ThreadNumber};
-use sake::win::handles::{Handle, Object, ThreadRef};
-use kome::Resource;
-use sake::end::End;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::{Reply, state};
-use crate::settings::own_process;
-use sake::win::kernel32::{Kernel32, needs};
+use sake::win::api::{Api, api};
+use sake::win::kernel32::roster::roster;
+use sake_kernel32_core::thread::calls::{get_process_id, get_thread_id, open_thread};
 
 /// 番号の関数。
 pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetProcessId", get_process_id),
-    api!(Kernel32, "GetThreadId", get_thread_id),
-    api!(Kernel32, "OpenThread", open_thread),
+    api!(Kernel32, "GetProcessId", narrow pure(roster) get_process_id),
+    api!(Kernel32, "GetThreadId", narrow pure(roster) get_thread_id),
+    api!(Kernel32, "OpenThread", narrow pure(roster) open_thread),
 ];
-
-/// `GetProcessId(プロセス)`。
-///
-/// # 契約
-/// - 拒む: 子のプロセスのハンドルは `Unsupported`
-/// - 後: 自分のプロセスの番号で、最後のエラーは変えない。使えないハンドルは [`own_process`] のエラーで 0 @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn get_process_id(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
-    match own_process(ctx, "GetProcessId", process, crate::settings::QUERY_ANY)? {
-        Ok(()) => Ok(Reply::Return(ctx.core().pid)),
-        Err(error) => ctx.fail(error, 0),
-    }
-}
-
-/// `GetThreadId(スレッド)`。
-///
-/// # 契約
-/// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`
-/// - 後: スレッドの番号 (終わっていても) で、最後のエラーは変えない。使えないハンドルは [`priority::thread_id`] のエラーで 0 @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (Handle,)) -> Result<Reply, End> {
-    match crate::priority::thread_id(ctx, "GetThreadId", thread, crate::priority::QUERY_ANY)? {
-        Ok(id) => Ok(Reply::Return(id)),
-        Err(error) => ctx.fail(error, 0),
-    }
-}
-
-/// 渡された番号 `id` が指すプロセスかスレッドの番号。
-///
-/// # 契約
-/// - 後: `id` の下位 2 ビットを 0 にした 4 の倍数 @kani(ids_are_multiples_of_four) @test(sake::guests procthr::the_default_host_matches_windows)
-pub(super) const fn numbered(id: u32) -> u32 {
-    Clear { flags: id, mask: 3 }.apply()
-}
-
-/// `OpenThread(権利, 継承, 番号)`。
-///
-/// # 契約
-/// - 拒む: THREAD_ALL_ACCESS の外の権利と、他のプロセスのスレッドの番号は `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの記録のあるスレッドの番号 (下位 2 ビットは見ない) なら、求めた権利のハンドルを返し、最後のエラーを変えない。権利が 0 なら ERROR_ACCESS_DENIED、他の番号は ERROR_INVALID_PARAMETER で NULL @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, ThreadNumber)) -> Result<Reply, End>)]
-fn open_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (AccessMask, Bool32, ThreadNumber)) -> Result<Reply, End> {
-    const API: &str = "OpenThread";
-    if access.0 & !ThreadRef::ALL_ACCESS != 0 {
-        return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
-    }
-    if access.0 == 0 {
-        return ctx.fail(WinError::ACCESS_DENIED, 0);
-    }
-    let id = numbered(id.0);
-    if needs::records(ctx).exit(id).is_none() {
-        if needs::foreign_thread(ctx, id) {
-            return Err(unsupported(API, Kernel32Case::ThreadId));
-        }
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    let Some(handle) = ctx.parts().1.handles.insert(Object::Thread(ThreadRef { id, access: access.0 })) else {
-        return Err(End::Limit(Resource::HostMemory));
-    };
-    needs::records_mut(ctx).open_handle(id).ok_or(state("開いたスレッドの記録が無い"))?;
-    Ok(Reply::Return(handle.0))
-}

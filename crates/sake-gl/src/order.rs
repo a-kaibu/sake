@@ -185,6 +185,8 @@ pub enum Order {
     ColorTable(NewTable, [u32; 2], Option<Kept>),
     /// glColorSubTableEXT (形式と型の語)。
     ColorSubTable(OldTable, [u32; 2], Kept),
+    /// glGenerateMipmap。
+    Mipmap(u32),
     /// glCopyTexImage。
     CopyTexture(NewLevel, [i32; 2]),
     /// glCopyTexSubImage。
@@ -224,7 +226,7 @@ impl Order {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),
             Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
-            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
+            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) | Order::UseProgram(_) | Order::Uniform(_) | Order::Mipmap(_) => false,
         }
     }
 }

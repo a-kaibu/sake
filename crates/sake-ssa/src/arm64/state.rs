@@ -21,6 +21,8 @@ pub struct State {
     pub held: [Value; 2],
     /// FPSR。
     pub status: Value,
+    /// FPCR。
+    pub control: Value,
     /// 次の命令の番地。
     pub pc: Value,
     /// V0 から V31。
@@ -28,13 +30,13 @@ pub struct State {
 }
 
 /// 一語の状態の数。128 ビットの状態はその後に並ぶ。
-pub(super) const WORDS: usize = 38;
+pub(super) const WORDS: usize = 39;
 
 impl State {
     /// 入口の状態 `input` に当たる、命令の後の値。
     ///
     /// # 契約
-    /// - 拒む: ブロックが変えない状態 (`TPIDRRO_EL0`・FPCR) なら `None`
+    /// - 拒む: ブロックが変えない状態 (`TPIDRRO_EL0`) なら `None`
     /// - 後: 命令の後の値 @test(arm64_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub fn of(&self, input: Input) -> Option<Value> {
@@ -44,7 +46,8 @@ impl State {
             Input::Sp => Some(self.sp),
             Input::Nzcv => Some(self.nzcv),
             Input::Tpidr => Some(self.tpidr),
-            Input::TpidrRo | Input::FloatControl => None,
+            Input::TpidrRo => None,
+            Input::FloatControl => Some(self.control),
             Input::HeldAddr => Some(addr),
             Input::HeldBytes => Some(bytes),
             Input::FloatStatus => Some(self.status),
@@ -54,11 +57,11 @@ impl State {
 }
 
 impl Statepoint for State {
-    type Values = Chain<Chain<IntoIter<Value, 31>, IntoIter<Value, 7>>, IntoIter<Value, 32>>;
+    type Values = Chain<Chain<IntoIter<Value, 31>, IntoIter<Value, 8>>, IntoIter<Value, 32>>;
 
     fn values(self) -> Self::Values {
         let [addr, bytes] = self.held;
-        self.x.into_iter().chain([self.sp, self.nzcv, self.tpidr, addr, bytes, self.status, self.pc]).chain(self.v.map(|value| value.0))
+        self.x.into_iter().chain([self.sp, self.nzcv, self.tpidr, addr, bytes, self.status, self.control, self.pc]).chain(self.v.map(|value| value.0))
     }
 
     fn flags(self) -> Value {
@@ -70,7 +73,7 @@ impl Statepoint for State {
     }
 
     fn map(self, mut map: impl FnMut(Value) -> Value) -> State {
-        State { x: self.x.map(&mut map), sp: map(self.sp), nzcv: map(self.nzcv), tpidr: map(self.tpidr), held: self.held.map(&mut map), status: map(self.status), pc: map(self.pc), v: self.v.map(|value| value.map(&mut map)) }
+        State { x: self.x.map(&mut map), sp: map(self.sp), nzcv: map(self.nzcv), tpidr: map(self.tpidr), held: self.held.map(&mut map), status: map(self.status), control: map(self.control), pc: map(self.pc), v: self.v.map(|value| value.map(&mut map)) }
     }
 
     fn operand(at: usize) -> Kind {

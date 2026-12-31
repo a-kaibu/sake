@@ -26,4 +26,22 @@ proptest! {
         prop_assert_eq!(objects.find(&name), None);
         prop_assert!(objects.closed(object).is_err());
     }
+
+    /// 大文字と小文字の違う名前は、同じ名前空間の選んだ種類だけが引け、共有の資源の鍵は重ならない。
+    #[test]
+    fn names_are_found_in_every_case(text in "[a-z]{1,8}", global in any::<bool>(), made in 1u32..20) {
+        let mut objects = Objects::default();
+        let keys: Vec<_> = (0..made).filter_map(|_| objects.next_share()).collect();
+        let mut apart = keys.clone();
+        apart.dedup();
+        prop_assert_eq!(apart.len(), keys.len());
+        let object = Shared::Resource(keys[0]);
+        let name = |text: &str, global| ObjectName { global, text: text.encode_utf16().collect() };
+        prop_assert_eq!(objects.insert(object, Some(name(&text, global))), Ok(()));
+        let upper = name(&text.to_ascii_uppercase(), global);
+        prop_assert_eq!(objects.find_any_case(&upper, |_| true), Some(object));
+        prop_assert_eq!(objects.find_any_case(&upper, |other| other != object), None);
+        prop_assert_eq!(objects.find_any_case(&name(&text, !global), |_| true), None);
+        prop_assert!(objects.holds(object));
+    }
 }
