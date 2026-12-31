@@ -23,14 +23,14 @@ use super::multi;
 use sake_gl::driver::swap::{self, Swap};
 
 use super::{attributes, extensions::blit_order};
-
-mod aliases;
 use super::contexts::wgl;
 use sake_gl::driver::calls::{self as wgl_calls, Aimed};
 use sake_gl::driver::pixel::{self, Borrowed};
 
+mod aliases;
+
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-const CORE: [Api; 229] = [
+pub static ENTRIES: [Api; 320] = aliases::and_aliases![
     api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
@@ -261,18 +261,6 @@ const CORE: [Api; 229] = [
     api!(Opengl32, "glClearDepthf", Do(|[depth]: [f32; 1]| Command::ClearDepth(f64::from(depth)))),
     api!(Opengl32, "glDrawRangeElements", narrow step(view) Issue<draw::DrawRangeElements>),
 ];
-
-/// export しない入口の全て: [`CORE`] の後に、別の名前 [`aliases::ALIASES`]。
-pub static ENTRIES: [Api; CORE.len() + aliases::ALIASES.len()] = joined(&CORE, &aliases::ALIASES);
-
-/// `first` の後に `second` を並べた表。
-const fn joined<const N: usize>(first: &[Api], second: &[Api]) -> [Api; N] {
-    let mut all = [CORE[0]; N];
-    let (head, tail) = all.split_at_mut(first.len());
-    head.copy_from_slice(first);
-    tail.copy_from_slice(second);
-    all
-}
 
 /// [`ENTRIES`] の中の、2.x の関数の始まり。
 pub(super) const MODERN: usize = 12;
