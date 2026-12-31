@@ -23,39 +23,36 @@ sake::win::leaf::leaf!(Wintrust, Wintrust);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// 署名を検証する関数。
-static APIS: [Api; 1] = [api!(Wintrust, "WinVerifyTrust", step(verifier) WinVerifyTrust)];
+static APIS: [Api; 1] = [api!(Wintrust, "WinVerifyTrust", step(verifier) WinVerifyTrust<Wintrust>)];
 
 /// 関数の文脈から検証の口を借りる。
-fn verifier<'a>(ctx: &'a mut Ctx<'_, '_, Wintrust>) -> Box<dyn Verifier + 'a> {
-    Box::new(Trust(ctx))
+fn verifier<'a>(ctx: &'a mut Ctx<'_, '_, Wintrust>) -> &'a mut dyn Verifier<Wintrust> {
+    ctx
 }
 
-/// 関数の文脈の、検証の口。
-struct Trust<'a, 'w, 'e>(&'a mut Ctx<'w, 'e, Wintrust>);
-
-impl Verifier for Trust<'_, '_, '_> {
+impl Verifier<Wintrust> for Ctx<'_, '_, Wintrust> {
     fn blocks(&mut self) -> &mut dyn Blocks {
-        self.0
+        self
     }
 
-    fn names(&mut self) -> Box<dyn Directories + '_> {
-        Box::new(self.0.base())
+    fn names(&mut self) -> &mut dyn Directories {
+        self
     }
 
     fn states(&mut self) -> &mut BTreeSet<u32> {
-        &mut self.0.dll_mut().states
+        &mut self.dll_mut().states
     }
 
     fn word(&self) -> Word {
-        self.0.view().word()
+        self.view().word()
     }
 
     fn now(&mut self) -> u64 {
-        sake::win::kernel32::stat::file_time(&mut self.0.base())
+        sake::win::kernel32::stat::file_time(&mut self.base())
     }
 
     fn loaded(&mut self, loaded: Loaded) {
-        self.0.parts().1.deeds.mark(match loaded {
+        self.parts().1.deeds.mark(match loaded {
             Loaded::Unsigned => Deed::TrustUnsigned,
             Loaded::Signed => Deed::TrustSigned,
             Loaded::Accepted => Deed::TrustAccepted,

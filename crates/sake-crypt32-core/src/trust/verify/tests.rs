@@ -22,7 +22,7 @@ const FILE: u32 = 0x7200;
 const NAME: u32 = 0x7300;
 
 struct World {
-    heap: SoleHeap,
+    names: SoleDirectories<SoleHeap>,
     states: BTreeSet<u32>,
     word: Word,
     loaded: Option<Loaded>,
@@ -57,11 +57,11 @@ fn measured(word: Word, action: u32, state: u32) -> [Field; 12] {
 
 impl World {
     fn new(word: Word) -> World {
-        let mut world = World { heap: SoleHeap::new(), states: BTreeSet::new(), word, loaded: None };
+        let mut world = World { names: SoleDirectories::new(SoleHeap::new()), states: BTreeSet::new(), word, loaded: None };
         world.put(ACTION, &GENERIC_VERIFY_V2.map(Dword));
         world.put(FILE, &[Dword(super::file_size(word)), Pointer(NAME), Pointer(0), Pointer(0)]);
         let name: Vec<u8> = "a.exe\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        world.heap.guest().write(Va::new(NAME), &name).unwrap();
+        world.names.memory.guest().write(Va::new(NAME), &name).unwrap();
         world
     }
 
@@ -77,19 +77,19 @@ impl World {
                 }
             }
         }
-        self.heap.guest().write(Va::new(at), &bytes).unwrap();
+        self.names.memory.guest().write(Va::new(at), &bytes).unwrap();
     }
 
     fn start(&mut self, fields: &[Field; 12]) -> Result<Step<ReadWhole, Waiting>, Halt> {
         self.put(DATA, fields);
-        WinVerifyTrust::start(Box::new(self), (Hwnd(0), Va::new(ACTION), Va::new(DATA)))
+        WinVerifyTrust::<()>::start(self, (Hwnd(0), Va::new(ACTION), Va::new(DATA)))
     }
 
     /// 測った形で検証を始め、ファイルの中身 `read` で終わりまで進める。
     fn verify(&mut self, action: u32, read: Result<Vec<u8>, Unread>) -> Result<Answer, Halt> {
         let Ok(Step::Ask(ask, next)) = self.start(&measured(self.word, action, 0)) else { panic!("読まない") };
         assert_eq!(ask, ReadWhole { path: HostPath::new(vec!["a.exe".into()]), writers: Writers::Allowed });
-        match WinVerifyTrust::resume(Box::new(self), next, read)? {
+        match WinVerifyTrust::<()>::resume(self, next, read)? {
             Step::Done(answer) => Ok(answer),
             Step::Ask(..) => panic!("二度読む"),
         }
@@ -97,18 +97,18 @@ impl World {
 
     fn state_field(&mut self) -> u32 {
         let at = super::state_at(self.word, DATA).unwrap();
-        let [handle] = self.heap.guest().words::<1>(Va::new(at)).unwrap();
+        let [handle] = self.names.memory.guest().words::<1>(Va::new(at)).unwrap();
         handle
     }
 }
 
-impl Verifier for &mut World {
+impl Verifier<()> for World {
     fn blocks(&mut self) -> &mut dyn Blocks {
-        &mut self.heap
+        &mut self.names.memory
     }
 
-    fn names(&mut self) -> Box<dyn Directories + '_> {
-        Box::new(SoleDirectories::new(&mut self.heap))
+    fn names(&mut self) -> &mut dyn Directories {
+        &mut self.names
     }
 
     fn states(&mut self) -> &mut BTreeSet<u32> {
@@ -187,7 +187,7 @@ proptest! {
             } else {
                 prop_assert!(matches!(closing, Err(halt) if halt == refusal(WintrustCase::UnknownState)));
             }
-            prop_assert_eq!(world.heap.blocks.len(), open.len());
+            prop_assert_eq!(world.names.memory.blocks.len(), open.len());
             prop_assert_eq!(world.states.len(), open.len());
         }
     }

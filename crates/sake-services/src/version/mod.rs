@@ -47,9 +47,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
 /// ファイルの版の情報の関数が借りる状態。
 fn files<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Files<'a> {
     let info = OwnInfo::of(ctx.core().image_base(), ctx.core().own_resources());
-    let names = ctx.base();
-    let file = HostPath::new(vec![Wtf8::from(exe_file_name(&names))]).folded();
-    Files { names: Box::new(names), own: Own { file, info } }
+    let file = HostPath::new(vec![Wtf8::from(exe_file_name(&ctx.base()))]).folded();
+    Files { names: ctx, own: Own { file, info } }
 }
 
 impl sake::win::ctx::SetsLastError for Version {}

@@ -23,13 +23,13 @@ const OUTPUTS: [u32; 6] = [0x200, 0x210, 0x220, 0x230, 0x240, 0x250];
 const BEFORE: u32 = 0xCCCC_CCCC;
 
 struct World {
-    memory: BTreeMap<u32, u8>,
+    names: SoleDirectories<BTreeMap<u32, u8>>,
     store: Store,
 }
 
-impl Inquirer for &mut World {
-    fn names(&mut self) -> Box<dyn Directories + '_> {
-        Box::new(SoleDirectories::new(&mut self.memory))
+impl Inquirer<()> for World {
+    fn names(&mut self) -> &mut dyn Directories {
+        &mut self.names
     }
 
     fn store(&mut self) -> &mut Store {
@@ -42,19 +42,19 @@ impl World {
         let mut memory: BTreeMap<u32, u8> = (0x100..0x300).map(|at| (at, 0xCC)).collect();
         let name: Vec<u8> = "a.exe\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
         Guest::sole(&mut memory).write(Va::new(NAME), &name).unwrap();
-        World { memory, store: Store::default() }
+        World { names: SoleDirectories::new(memory), store: Store::default() }
     }
 
     fn start(&mut self, (kind, contents, formats, flags): (u32, u32, u32, u32), [encoding, content, format, store, message, context]: [Va; 6], word: Word) -> Result<Step<ReadWhole, Waiting>, Halt> {
         let handle = |at| HandleOut::field(word, at);
-        QueryObject::start(Box::new(self), (Flags(kind), Va::new(NAME), Flags(contents), Flags(formats), Flags(flags), encoding, content, format, handle(store), handle(message), handle(context)))
+        QueryObject::<()>::start(self, (Flags(kind), Va::new(NAME), Flags(contents), Flags(formats), Flags(flags), encoding, content, format, handle(store), handle(message), handle(context)))
     }
 
     /// 出力 `outputs` (NULL もある) で、ファイルの中身 `read` に求めた種類 `contents` を聞く。
     fn ask(&mut self, contents: u32, outputs: [Va; 6], word: Word, read: Result<Vec<u8>, Unread>) -> Result<Answer, Halt> {
         let Ok(Step::Ask(ask, next)) = self.start((1, contents, 2, 0), outputs, word) else { panic!("読まない") };
         assert_eq!(ask.path, HostPath::new(vec!["a.exe".into()]));
-        match QueryObject::resume(Box::new(self), next, read)? {
+        match QueryObject::<()>::resume(self, next, read)? {
             Step::Done(answer) => Ok(answer),
             Step::Ask(..) => panic!("二度読む"),
         }
@@ -62,7 +62,7 @@ impl World {
 
     fn outputs(&mut self) -> [u32; 6] {
         OUTPUTS.map(|at| {
-            let [value] = Guest::sole(&mut self.memory).words::<1>(Va::new(at)).unwrap();
+            let [value] = self.names.guest().words::<1>(Va::new(at)).unwrap();
             value
         })
     }

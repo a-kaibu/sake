@@ -9,23 +9,29 @@ use sake_winapi::guest::{Guest, Memory};
 use super::Directories;
 
 /// メモリ `memory` を持つ、今のディレクトリが根のプロセス。
-pub struct SoleDirectories<'a> {
-    memory: &'a mut dyn Memory,
+pub struct SoleDirectories<M> {
+    /// プロセスのメモリ。
+    pub memory: M,
     current: HostPath,
     environment: Environment,
 }
 
-impl<'a> SoleDirectories<'a> {
+impl<M: Memory> SoleDirectories<M> {
     /// メモリが `memory` のもの。
     #[must_use]
-    pub fn new(memory: &'a mut dyn Memory) -> Self {
+    pub fn new(memory: M) -> Self {
         SoleDirectories { memory, current: HostPath::new(Vec::new()), environment: Environment::default() }
+    }
+
+    /// 今のディレクトリを `path` にする。
+    pub fn enter(&mut self, path: HostPath) {
+        self.current = path;
     }
 }
 
-impl Directories for SoleDirectories<'_> {
+impl<M: Memory> Directories for SoleDirectories<M> {
     fn guest(&mut self) -> Guest<'_> {
-        Guest::sole(self.memory)
+        Guest::sole(&mut self.memory)
     }
 
     fn code_page(&self) -> CodePage {

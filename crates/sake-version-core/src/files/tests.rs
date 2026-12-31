@@ -7,8 +7,9 @@ use sake_ordered::BTreeMap;
 use sake_pe::{Data, Key, Resources};
 use sake_winapi::args::{Capacity, Reserved};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winfiles::directories::Directories as _;
 use sake_winfiles::directories::sole::SoleDirectories;
 use sake_winfiles::whole::{ReadWhole, Unread};
 
@@ -26,12 +27,12 @@ const IMAGE: u32 = 0x8000;
 const BEFORE: u8 = 0xAA;
 
 struct World {
-    memory: BTreeMap<u32, u8>,
+    names: SoleDirectories<BTreeMap<u32, u8>>,
 }
 
 impl World {
     fn new(name: &str, wide: bool) -> World {
-        let mut world = World { memory: BTreeMap::new() };
+        let mut world = World { names: SoleDirectories::new(BTreeMap::new()) };
         let mut spelled = Vec::new();
         for unit in name.encode_utf16().chain([0]) {
             let [low, high] = unit.to_le_bytes();
@@ -41,19 +42,19 @@ impl World {
             }
         }
         for (at, bytes) in [(NAME, spelled), (HANDLE, vec![BEFORE; 4]), (DATA, vec![BEFORE; 0x1000]), (IMAGE, measured_tree())] {
-            world.memory.extend((at..).zip(bytes));
+            world.names.memory.extend((at..).zip(bytes));
         }
         world
     }
 
     fn bytes(&mut self, at: u32, len: usize) -> Vec<u8> {
         let mut read = vec![0; len];
-        Guest::sole(&mut self.memory).read_into(Va::new(at), &mut read).unwrap();
+        self.names.guest().read_into(Va::new(at), &mut read).unwrap();
         read
     }
 
     fn files(&mut self, info: OwnInfo) -> Files<'_> {
-        Files { names: Box::new(SoleDirectories::new(&mut self.memory)), own: Own { file: own_file(), info } }
+        Files { names: &mut self.names, own: Own { file: own_file(), info } }
     }
 }
 

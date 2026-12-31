@@ -1,5 +1,7 @@
 //! WinVerifyTrust。値は Windows 実機 (guest/wintrust.golden)。
 
+use core::marker::PhantomData;
+
 use sake_kernel32_core::files::chars::Chars;
 use sake_ordered::BTreeSet;
 use sake_save::Save;
@@ -14,7 +16,7 @@ use sake_winfiles::directories::Directories;
 use sake_winfiles::path::reading::read_path;
 use sake_winfiles::whole::{ReadWhole, Unread, Writers};
 
-use super::{Data, data, data_size, file_info, file_size, state_at};
+use super::{data, data_size, file_info, file_size, state_at};
 use crate::authenticode::{Judged, Status, judge};
 
 #[cfg(test)]
@@ -60,12 +62,12 @@ pub enum Loaded {
     Accepted,
 }
 
-/// 関数の借りる口。
-pub trait Verifier {
+/// 関数の借りる口。`D` は DLL の状態 (実行の文脈に、その DLL の crate で口を付けるための印)。
+pub trait Verifier<D> {
     /// 呼んだプロセスのメモリとヒープ。
     fn blocks(&mut self) -> &mut dyn Blocks;
     /// 名前を読む今のディレクトリ。
-    fn names(&mut self) -> Box<dyn Directories + '_>;
+    fn names(&mut self) -> &mut dyn Directories;
     /// 渡して閉じていない状態のハンドル。
     fn states(&mut self) -> &mut BTreeSet<u32>;
     /// プログラムの番地の幅。
@@ -93,9 +95,9 @@ fn guest(blocks: &mut dyn Blocks) -> Guest<'_> {
 }
 
 /// `at` の `len` バイトを読む。
-fn bytes(state: &mut dyn Verifier, at: Va, len: u32) -> Result<Vec<u8>, Halt> {
+fn bytes(blocks: &mut dyn Blocks, at: Va, len: u32) -> Result<Vec<u8>, Halt> {
     let mut read = vec![0; sake_num::host_len(len)];
-    refuse_fault(guest(state.blocks()).read_into(at, &mut read), WintrustCase::UnreadablePointer)?;
+    refuse_fault(guest(blocks).read_into(at, &mut read), WintrustCase::UnreadablePointer)?;
     Ok(read)
 }
 
@@ -105,8 +107,8 @@ fn address(pointer: u64) -> Result<Va, Halt> {
 }
 
 /// hWVTStateData の欄 `out` にハンドル `value` を書く。
-fn put(state: &mut dyn Verifier, out: HandleOut, value: u32) -> Result<(), Halt> {
-    refuse_fault(guest(state.blocks()).write(out.at(), &out.encoded(value)), WintrustCase::UnwritableOut)
+fn put(blocks: &mut dyn Blocks, out: HandleOut, value: u32) -> Result<(), Halt> {
+    refuse_fault(guest(blocks).write(out.at(), &out.encoded(value)), WintrustCase::UnwritableOut)
 }
 
 /// 判定に対応する戻り値 (失敗の戻り値は最後のエラーにも書く値と同じ)。
@@ -130,64 +132,35 @@ const fn loaded_by(judged: Judged) -> Loaded {
     }
 }
 
-/// 状態のハンドルを閉じる。
-fn close(state: &mut dyn Verifier, request: Data, out: HandleOut) -> Result<Answer, Halt> {
-    if request.state != 0 {
-        let handle = u32::try_from(request.state).map_err(|_| refused(WintrustCase::UnknownState))?;
-        if !state.states().remove(&handle) || !state.blocks().give(handle)? {
-            return Err(refused(WintrustCase::UnknownState));
-        }
-        put(state, out, 0)?;
-    }
-    Ok(Answer::new(0))
-}
-
-/// 読んだ中身か、読めない訳 `read` の答え。状態を作る呼び出しならハンドルを渡す。
-fn conclude(state: &mut dyn Verifier, read: Result<Vec<u8>, Unread>, waiting: Waiting) -> Result<Answer, Halt> {
-    let error = match read {
-        Ok(file) => {
-            let now = state.now();
-            let judged = judge(&file, now).ok_or(refused(WintrustCase::UnreadSignature))?;
-            state.loaded(loaded_by(judged));
-            error_of(judged.status)
-        }
-        Err(Unread::Missing) => WinError::CRYPT_FILE_ERROR,
-        Err(Unread::Empty) => WinError::TRUST_SUBJECT_FORM_UNKNOWN,
-        Err(Unread::NoDirectory | Unread::Unopenable | Unread::Shared | Unread::TooLarge | Unread::NoResources | Unread::Changed) => {
-            return Err(refused(WintrustCase::UnopenableFile));
-        }
-    };
-    if let Some(out) = waiting.handle {
-        let handle = state.blocks().take(STATE_SIZE, false)?.ok_or(refused(WintrustCase::HeapExhausted))?;
-        state.states().insert(handle);
-        put(state, out, handle)?;
-    }
-    Ok(Answer::fail(error, error.number()))
-}
-
 /// `WinVerifyTrust(ウィンドウ, 動作, WINTRUST_DATA)`。
 #[derive(Clone, Copy, Debug)]
-pub struct WinVerifyTrust;
+pub struct WinVerifyTrust<D>(PhantomData<D>);
 
-impl Operation for WinVerifyTrust {
-    type State<'a> = Box<dyn Verifier + 'a>;
+impl<D: 'static> Operation for WinVerifyTrust<D> {
+    type State<'a> = &'a mut dyn Verifier<D>;
     type Args = (Hwnd, Va, Va);
     type Ask = ReadWhole;
     type Next = Waiting;
 
-    fn start(mut state: Self::State<'_>, (_, action, given): (Hwnd, Va, Va)) -> Result<Step<ReadWhole, Waiting>, Halt> {
-        let state = state.as_mut();
+    fn start(state: Self::State<'_>, (_, action, given): (Hwnd, Va, Va)) -> Result<Step<ReadWhole, Waiting>, Halt> {
         if refuse_fault(guest(state.blocks()).words::<4>(action), WintrustCase::UnreadablePointer)? != GENERIC_VERIFY_V2 {
             return Err(refused(WintrustCase::UnreadAction));
         }
         let word = state.word();
-        let request = data(word, &bytes(state, given, data_size(word))?).ok_or(refused(WintrustCase::UnreadData))?;
+        let request = data(word, &bytes(state.blocks(), given, data_size(word))?).ok_or(refused(WintrustCase::UnreadData))?;
         let out = HandleOut::field(word, state_at(word, given.get()).map(Va::new).ok_or(refused(WintrustCase::UnreadablePointer))?);
         if request.size != data_size(word) {
             return Err(refused(WintrustCase::UnreadData));
         }
         if request.action == CLOSE {
-            return close(state, request, out).map(Step::Done);
+            if request.state != 0 {
+                let handle = u32::try_from(request.state).map_err(|_| refused(WintrustCase::UnknownState))?;
+                if !state.states().remove(&handle) || !state.blocks().give(handle)? {
+                    return Err(refused(WintrustCase::UnknownState));
+                }
+                put(state.blocks(), out, 0)?;
+            }
+            return Ok(Step::Done(Answer::new(0)));
         }
         let measured = [request.policy, request.sip, request.url] == [0; 3]
             && [request.revocation, request.context] == [0; 2]
@@ -197,15 +170,33 @@ impl Operation for WinVerifyTrust {
         if !measured || (request.action != 0 && request.action != VERIFY) {
             return Err(refused(WintrustCase::UnreadData));
         }
-        let info = file_info(word, &bytes(state, address(request.file)?, file_size(word))?).ok_or(refused(WintrustCase::UnreadData))?;
+        let info = file_info(word, &bytes(state.blocks(), address(request.file)?, file_size(word))?).ok_or(refused(WintrustCase::UnreadData))?;
         if info.size != file_size(word) || info.handle != 0 || info.subject != 0 {
             return Err(refused(WintrustCase::UnreadData));
         }
-        let Ok((path, _)) = read_path(state.names().as_mut(), address(info.path)?, Chars::Wide)? else { return Err(refused(WintrustCase::UnopenableFile)) };
+        let Ok((path, _)) = read_path(state.names(), address(info.path)?, Chars::Wide)? else { return Err(refused(WintrustCase::UnopenableFile)) };
         Ok(Step::Ask(ReadWhole { path, writers: Writers::Allowed }, Waiting { handle: (request.action == VERIFY).then_some(out) }))
     }
 
-    fn resume(mut state: Self::State<'_>, waiting: Waiting, read: Result<Vec<u8>, Unread>) -> Result<Step<ReadWhole, Waiting>, Halt> {
-        conclude(state.as_mut(), read, waiting).map(Step::Done)
+    fn resume(state: Self::State<'_>, waiting: Waiting, read: Result<Vec<u8>, Unread>) -> Result<Step<ReadWhole, Waiting>, Halt> {
+        let error = match read {
+            Ok(file) => {
+                let now = state.now();
+                let judged = judge(&file, now).ok_or(refused(WintrustCase::UnreadSignature))?;
+                state.loaded(loaded_by(judged));
+                error_of(judged.status)
+            }
+            Err(Unread::Missing) => WinError::CRYPT_FILE_ERROR,
+            Err(Unread::Empty) => WinError::TRUST_SUBJECT_FORM_UNKNOWN,
+            Err(Unread::NoDirectory | Unread::Unopenable | Unread::Shared | Unread::TooLarge | Unread::NoResources | Unread::Changed) => {
+                return Err(refused(WintrustCase::UnopenableFile));
+            }
+        };
+        if let Some(out) = waiting.handle {
+            let handle = state.blocks().take(STATE_SIZE, false)?.ok_or(refused(WintrustCase::HeapExhausted))?;
+            state.states().insert(handle);
+            put(state.blocks(), out, handle)?;
+        }
+        Ok(Step::Done(Answer::fail(error, error.number())))
     }
 }

@@ -1,5 +1,7 @@
 //! ファイルを読んで答える CryptQueryObject。
 
+use core::marker::PhantomData;
+
 use sake_kernel32_core::files::chars::Chars;
 use sake_save::Save;
 use sake_winapi::args::Flags;
@@ -20,10 +22,10 @@ mod tests;
 /// CERT_QUERY_OBJECT_FILE。
 const FILE_OBJECT: u32 = 1;
 
-/// 関数の借りる口。
-pub trait Inquirer {
+/// 関数の借りる口。`D` は DLL の状態 (実行の文脈に、その DLL の crate で口を付けるための印)。
+pub trait Inquirer<D> {
     /// 呼んだプロセスのメモリと、名前を読む今のディレクトリ。
-    fn names(&mut self) -> Box<dyn Directories + '_>;
+    fn names(&mut self) -> &mut dyn Directories;
     /// 開いたものと渡したもの。
     fn store(&mut self) -> &mut Store;
 }
@@ -66,8 +68,7 @@ fn put_handle(guest: &mut Guest<'_>, out: HandleOut, value: u32) -> Result<(), H
 }
 
 /// 全ての出力に値を書く。CERT_CONTEXT の出力はいつも NULL。
-fn write_all(state: &mut dyn Inquirer, outputs: Outputs, values: Values) -> Result<(), Halt> {
-    let mut names = state.names();
+fn write_all(names: &mut dyn Directories, outputs: Outputs, values: Values) -> Result<(), Halt> {
     let mut guest = names.guest();
     put(&mut guest, outputs.encoding, values.encoding)?;
     put(&mut guest, outputs.content, values.content)?;
@@ -78,60 +79,56 @@ fn write_all(state: &mut dyn Inquirer, outputs: Outputs, values: Values) -> Resu
 }
 
 /// `message` を `what` として開いたハンドル。出力 `out` が NULL なら開かずに 0。
-fn opened(state: &mut dyn Inquirer, out: HandleOut, what: Opening, message: &[u8]) -> Result<u32, Halt> {
+fn opened(store: &mut Store, out: HandleOut, what: Opening, message: &[u8]) -> Result<u32, Halt> {
     if out.at().get() == 0 {
         return Ok(0);
     }
-    state.store().open(what, message).ok_or(refused(Crypt32Case::HandlesExhausted))
-}
-
-/// 読んだ中身か、読めない訳 `read` の答え。
-fn answer(state: &mut dyn Inquirer, read: &Result<Vec<u8>, Unread>, Waiting { contents, outputs }: Waiting) -> Result<Answer, Halt> {
-    let found = match read {
-        Ok(file) => find(file, contents),
-        Err(Unread::Missing | Unread::Empty) => Found::Absent,
-        Err(Unread::NoDirectory | Unread::Unopenable | Unread::Shared | Unread::TooLarge | Unread::NoResources | Unread::Changed) => {
-            return Err(refused(Crypt32Case::UnopenableFile));
-        }
-    };
-    match found {
-        Found::Signed(signed) => {
-            let store = opened(state, outputs.store, Opening::Store, signed)?;
-            let message = opened(state, outputs.message, Opening::Message, signed)?;
-            write_all(state, outputs, Values { encoding: ENCODING, content: CONTENT, format: FORMAT, store, message })?;
-            Ok(Answer::fail(WinError::SUCCESS, 1))
-        }
-        Found::Absent => {
-            write_all(state, outputs, Values::default())?;
-            Ok(Answer::fail(WinError::CRYPT_NO_MATCH, 0))
-        }
-        Found::Unread => Err(refused(Crypt32Case::UnreadContent)),
-    }
+    store.open(what, message).ok_or(refused(Crypt32Case::HandlesExhausted))
 }
 
 /// `CryptQueryObject(対象の種類, 対象, 求める種類, 求める形, 指定, 出力…)`。
 #[derive(Clone, Copy, Debug)]
-pub struct QueryObject;
+pub struct QueryObject<D>(PhantomData<D>);
 
-impl Operation for QueryObject {
-    type State<'a> = Box<dyn Inquirer + 'a>;
+impl<D: 'static> Operation for QueryObject<D> {
+    type State<'a> = &'a mut dyn Inquirer<D>;
     type Args = (Flags, Va, Flags, Flags, Flags, Va, Va, Va, HandleOut, HandleOut, HandleOut);
     type Ask = ReadWhole;
     type Next = Waiting;
 
-    fn start(mut state: Self::State<'_>, (kind, object, contents, formats, flags, encoding, content, format, store, message, context): Self::Args) -> Result<Step<ReadWhole, Waiting>, Halt> {
+    fn start(state: Self::State<'_>, (kind, object, contents, formats, flags, encoding, content, format, store, message, context): Self::Args) -> Result<Step<ReadWhole, Waiting>, Halt> {
         if kind.0 != FILE_OBJECT || flags.0 != 0 {
             return Err(refused(Crypt32Case::UnreadObject));
         }
         if !reads_binary(formats.0) {
             return Ok(Step::Done(Answer::fail(WinError::CRYPT_NO_MATCH, 0)));
         }
-        let Ok((path, _)) = read_path(state.names().as_mut(), object, Chars::Wide)? else { return Err(refused(Crypt32Case::UnopenableFile)) };
+        let Ok((path, _)) = read_path(state.names(), object, Chars::Wide)? else { return Err(refused(Crypt32Case::UnopenableFile)) };
         let outputs = Outputs { encoding, content, format, store, message, context };
         Ok(Step::Ask(ReadWhole { path, writers: Writers::Allowed }, Waiting { contents: contents.0, outputs }))
     }
 
-    fn resume(mut state: Self::State<'_>, waiting: Waiting, read: Result<Vec<u8>, Unread>) -> Result<Step<ReadWhole, Waiting>, Halt> {
-        answer(state.as_mut(), &read, waiting).map(Step::Done)
+    fn resume(state: Self::State<'_>, waiting: Waiting, read: Result<Vec<u8>, Unread>) -> Result<Step<ReadWhole, Waiting>, Halt> {
+        let Waiting { contents, outputs } = waiting;
+        let found = match &read {
+            Ok(file) => find(file, contents),
+            Err(Unread::Missing | Unread::Empty) => Found::Absent,
+            Err(Unread::NoDirectory | Unread::Unopenable | Unread::Shared | Unread::TooLarge | Unread::NoResources | Unread::Changed) => {
+                return Err(refused(Crypt32Case::UnopenableFile));
+            }
+        };
+        match found {
+            Found::Signed(signed) => {
+                let store = opened(state.store(), outputs.store, Opening::Store, signed)?;
+                let message = opened(state.store(), outputs.message, Opening::Message, signed)?;
+                write_all(state.names(), outputs, Values { encoding: ENCODING, content: CONTENT, format: FORMAT, store, message })?;
+                Ok(Step::Done(Answer::fail(WinError::SUCCESS, 1)))
+            }
+            Found::Absent => {
+                write_all(state.names(), outputs, Values::default())?;
+                Ok(Step::Done(Answer::fail(WinError::CRYPT_NO_MATCH, 0)))
+            }
+            Found::Unread => Err(refused(Crypt32Case::UnreadContent)),
+        }
     }
 }

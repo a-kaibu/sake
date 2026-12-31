@@ -41,7 +41,7 @@ const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 /// 関数の借りる状態。
 pub struct Files<'a> {
     /// 呼んだプロセスのメモリと、名前を読む今のディレクトリ。
-    pub names: Box<dyn Directories + 'a>,
+    pub names: &'a mut dyn Directories,
     /// 動いている実行ファイル自身。
     pub own: Own,
 }
@@ -157,7 +157,7 @@ fn answer(files: &mut Files<'_>, info: Found, query: Query) -> Result<Answer, Ha
 /// 名前 `name` (`chars` の文字) のファイルを探す。動いている実行ファイル自身 (大文字と小文字を区別しない) ならすぐに答え、他のファイルは読む。
 /// `handle` が NULL でなければ、答えの前に 0 を書く。
 fn look(files: &mut Files<'_>, (chars, name, handle): (Chars, Va, Va), query: Query) -> Result<Step<ReadWhole, Query>, Halt> {
-    let Ok((path, _)) = read_path(files.names.as_mut(), name, chars)? else { return Err(refused(VersionCase::InvalidName)) };
+    let Ok((path, _)) = read_path(files.names, name, chars)? else { return Err(refused(VersionCase::InvalidName)) };
     // NULL のハンドルの出力は書かずに同じ答え (guest/krkrpaths.golden の null_handle.*、guest/verw.golden の own_null)。
     let found = if path.folded() == files.own.file { Some(own_info(files)?) } else { None };
     if handle.get() != 0 {

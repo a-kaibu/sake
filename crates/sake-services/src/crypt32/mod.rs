@@ -36,7 +36,7 @@ fn strings<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> calls::Strings<'a> {
 
 /// 開いたメッセージと証明書を読む関数。処理は sake-crypt32-core。
 static CERTIFICATES: [sake::win::api::Api; 10] = [
-    api!(Crypt32, "CryptQueryObject", step(inquirer) QueryObject),
+    api!(Crypt32, "CryptQueryObject", step(inquirer) QueryObject<Crypt32>),
     api!(Crypt32, "CryptMsgGetParam", pure(certificates) messages::msg_get_param),
     api!(Crypt32, "CryptMsgClose", pure(certificates) messages::msg_close),
     api!(Crypt32, "CertCloseStore", pure(certificates) messages::store_close),
@@ -57,20 +57,17 @@ fn certificates<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> store::View<'a> {
 }
 
 /// CryptQueryObject が借りる口。
-fn inquirer<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> Box<dyn Inquirer + 'a> {
-    Box::new(Inquiry(ctx))
+fn inquirer<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> &'a mut dyn Inquirer<Crypt32> {
+    ctx
 }
 
-/// 関数の文脈の、ファイルと開いたものの口。
-struct Inquiry<'a, 'w, 'e>(&'a mut Ctx<'w, 'e, Crypt32>);
-
-impl Inquirer for Inquiry<'_, '_, '_> {
-    fn names(&mut self) -> Box<dyn Directories + '_> {
-        Box::new(self.0.base())
+impl Inquirer<Crypt32> for Ctx<'_, '_, Crypt32> {
+    fn names(&mut self) -> &mut dyn Directories {
+        self
     }
 
     fn store(&mut self) -> &mut store::Store {
-        &mut self.0.dll_mut().store
+        &mut self.dll_mut().store
     }
 }
 
