@@ -85,8 +85,8 @@ pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, fir
 /// # 契約
 /// - 後: 装置の座標の長方形 @test(sake::guests gdipvis::the_default_host_matches_windows)
 #[must_use]
-pub fn program_clip(gdi: &Gdi, dc: Hgdi) -> Option<&[Area]> {
-    gdi.dc_ref(dc)?.clip.as_ref().map(|held| held.points().areas())
+pub fn program_clip(gdi: &Gdi, dc: Hgdi) -> Option<Vec<Area>> {
+    gdi.dc_ref(dc)?.selected().map(|region| region.areas().to_vec())
 }
 
 /// 描く先 `sheet` を借りる。

@@ -80,9 +80,10 @@ pub enum Increase {
 /// 変更前の数 `before` と変更後の数 `measured` を照らす。`only` があれば、そのシナリオだけを照らす。
 ///
 /// # 契約
+/// - 後: `waived` に幅のある数は、変更前と幅の和 (命令の数は上限と幅の和) までは落とさずに報告する @test(a_waiver_covers_only_its_own_width)
 /// - 後: 落ちる理由は、増えた数 (Increase::Refused のとき。命令の数は上限を超えたときだけ)。減った数・認めた増加・変更前に無い数・測らなくなった数は報告 @test(the_gate_refuses_increases_and_reports_the_rest) @test(the_gate_fails_exactly_on_increases)
 #[must_use]
-pub fn compare(before: &Table, measured: &Table, only: Option<&str>, increase: Increase) -> Comparison {
+pub fn compare(before: &Table, measured: &Table, waived: &Table, only: Option<&str>, increase: Increase) -> Comparison {
     let mut out = Comparison::default();
     let wanted = |scenario: &str| only.is_none_or(|only| only == scenario);
     for ((scenario, name), value) in measured {
@@ -90,16 +91,18 @@ pub fn compare(before: &Table, measured: &Table, only: Option<&str>, increase: I
             out.notes.push(format!("{scenario} の {name} ({value}) は変更前に無い新しい数"));
             continue;
         };
+        let width = waived.get(&(scenario.clone(), name.clone())).copied().unwrap_or(0);
         let grew = if name == INSTRUCTIONS {
             let limit = old.saturating_mul(INSTRUCTION_LIMIT_PERCENT) / 100;
-            (*value > limit).then(|| format!("{scenario} の {name} が {value} で、上限 {limit} (変更前 {old} の {INSTRUCTION_LIMIT_PERCENT} %) を超えた"))
+            (*value > limit.saturating_add(width)).then(|| format!("{scenario} の {name} が {value} で、上限 {limit} (変更前 {old} の {INSTRUCTION_LIMIT_PERCENT} %) と認めた幅 {width} を超えた"))
         } else {
-            (value > old).then(|| format!("{scenario} の {name} が {old} から {value} に増えた"))
+            (*value > old.saturating_add(width)).then(|| format!("{scenario} の {name} が {old} から {value} に増えた (認めた幅 {width})"))
         };
         match (grew, increase) {
             (Some(reason), Increase::Refused) => out.failures.push(reason),
             (Some(reason), Increase::Allowed) => out.notes.push(format!("{reason} (増加を認めた)")),
             (None, _) if value < old => out.notes.push(format!("{scenario} の {name} が {old} から {value} に減った")),
+            (None, _) if width > 0 && value > old => out.notes.push(format!("{scenario} の {name} が {old} から {value} に増えた (理由つきで認めた幅 {width})")),
             (None, _) => {}
         }
     }

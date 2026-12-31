@@ -6,7 +6,7 @@ use crate::checksum::image_sum;
 /// 印の版が受けられる像。表は位置 0x200 から。
 const START: usize = 0x200;
 
-fn image(lengths: &[u32], size_change: i32, extra: usize, version: (u8, u8)) -> Vec<u8> {
+pub(super) fn image(lengths: &[u32], size_change: i32, extra: usize, version: (u8, u8)) -> Vec<u8> {
     let mut file = vec![0; START];
     file[..2].copy_from_slice(b"MZ");
     file[0x3C] = 0x80;
