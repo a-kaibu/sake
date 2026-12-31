@@ -50,6 +50,35 @@ pub struct Parameter {
     pub annotations: Vec<u32>,
     /// 値の語の、[`Table::values`] の中の始まり。
     pub at: u32,
+    /// サンプラーの状態。
+    pub states: Vec<State>,
+}
+
+/// パスかサンプラーの状態一つ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct State {
+    /// 操作の番号 (効果の 2 進の形の状態の表の番号)。
+    pub operation: u32,
+    /// 段、サンプラー、ライト、定数の場所などの添字。
+    pub index: u32,
+    /// 値を持つ引数の番号。
+    pub value: u32,
+    /// 値の出どころ。
+    pub source: Source,
+}
+
+/// 状態の値の出どころ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub enum Source {
+    /// 状態が自分で持つ値。
+    #[default]
+    Own,
+    /// ほかの引数の値。
+    Parameter(u32),
+    /// 式 (FXLC) の結果。
+    Expression(Vec<u8>),
+    /// 式の添字で選ぶ配列の要素。
+    Selector(Vec<u8>),
 }
 
 /// パスが装置に渡すシェーダー。
@@ -75,6 +104,8 @@ pub struct Pass {
     pub vertex: Shader,
     /// 画素シェーダー。
     pub pixel: Shader,
+    /// 状態 (宣言の順)。
+    pub states: Vec<State>,
 }
 
 /// テクニック。
