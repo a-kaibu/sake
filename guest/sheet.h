@@ -42,6 +42,9 @@ enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 static int refused_code;
 static LONG refused_with;
 static HWND sheet, pages[5];
+/* 番号 skipper のページは PSN_SETACTIVE に skip_with を、番号 chooser のページは PSN_QUERYINITIALFOCUS に取り消しのボタンを答える */
+static int skipper = -1, chooser = -1;
+static LONG skip_with;
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
 static HWND owner;
@@ -365,6 +368,12 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
         SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
+        if (hwnd == pages[skipper < 0 ? 4 : skipper] && ((const NOTIFY *)lparam)->code == -200) {
+            SetWindowLongA(hwnd, 0, skip_with);
+        }
+        if (hwnd == pages[chooser < 0 ? 4 : chooser] && ((const NOTIFY *)lparam)->code == -213) {
+            SetWindowLongA(hwnd, 0, (LONG)GetDlgItem(sheet, 2));
+        }
         return TRUE;
     }
     return FALSE;
