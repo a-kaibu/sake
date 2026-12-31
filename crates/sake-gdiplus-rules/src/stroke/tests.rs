@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, figures, polygon, reached, stretches, stroke, under};
+use super::{Nib, cosmetic, figures, outlined, polygon, reached, stretches, stroke, under};
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -17,6 +17,15 @@ fn point((x, y): (i32, i32)) -> Point {
 const HAIR: Nib = Nib { thickness: Real::ONE, width: Real::ONE, scales: false, opaque: true, widens: true };
 
 proptest! {
+    #[test]
+    fn outlines_hold_one_shape_at_most(ends in proptest::collection::vec((-60i32..60, -60i32..60, -60i32..60, -60i32..60), 0..6), smoothing in 0u32..6, opaque in any::<bool>()) {
+        let nib = Nib { opaque, ..HAIR };
+        let size = Size { width: 64, height: 64 };
+        let places = ends.iter().map(|&(x1, y1, x2, y2)| stroke([point((x1, y1)), point((x2, y2))], nib, (Real::ONE, smoothing), size));
+        let shapes = outlined(places.collect()).iter().filter(|reach| matches!(reach, Reach::Touches(Some(Cover::Shape(_))))).count();
+        prop_assert!(shapes <= 1);
+    }
+
     #[test]
     fn a_line_without_length_paints_nothing(at in (-500i32..500, -500i32..500), thickness in 0i32..20, smoothing in 0u32..6) {
         let thick = Real::from_int(thickness);
@@ -70,5 +79,12 @@ proptest! {
     #[test]
     fn a_curve_far_from_the_picture_is_refused(far in 20_000_000i32..30_000_000, smoothing in 0u32..6) {
         prop_assert_eq!(figures(&[(point((far, 0)), 0), (point((0, 0)), 3), (point((0, 1)), 3), (point((1, 1)), 3)], false, smoothing), None);
+    }
+
+    #[test]
+    fn a_thin_pen_is_cosmetic_under_the_identity(thickness in 0i32..10) {
+        let same = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+        let nib = Nib { thickness: Real::from_int(thickness), ..HAIR };
+        prop_assert_eq!(cosmetic(nib, &same), thickness <= 1);
     }
 }

@@ -1,8 +1,10 @@
 //! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden、
-//! guest/d2daffine.golden)。
+//! guest/d2daffine.golden、
+//! guest/d2dfilter.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
+use sake_vector::effect::colors::{Pair, arithmetic, saturated};
 use sake_vector::effect::shapes::{Choice, Sampling, Trim, cropped, warped};
 use sake_vector::effect::{Above, composed, flood};
 use sake_vector::form::{BGRA, PREMULTIPLIED};
@@ -66,6 +68,17 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let [x, y] = placed.origin;
             placed.origin = [x.saturating_add(left), y.saturating_add(top)];
             Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Arithmetic { coefficients, inputs: [first, second] } => {
+            let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
+            let image = arithmetic(pair, coefficients).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
+        }
+        Effect::Saturation { amount, input } => {
+            let pixels = picture(painting, input)?;
+            let placed = placed(canvas, pixels, offset)?;
+            Ok(Some(laid(canvas, saturated(pixels, amount), placed)))
         }
         Effect::Composite { mode, inputs: [first, second] } => {
             let under = picture(painting, first)?;

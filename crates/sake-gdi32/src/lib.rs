@@ -669,13 +669,10 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &text::extent::APIS,
     &text::draw::APIS,
     &text::font::APIS,
-    &text::outline::APIS,
     &text::widths::APIS,
     &text::extents::APIS,
     &text::tables::APIS,
     &enumerating::APIS,
-    &text::outlinetm::APIS,
-    &text::glyphform::APIS,
     &text::fontfile::APIS,
 ];
 
