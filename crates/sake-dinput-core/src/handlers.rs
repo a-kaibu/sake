@@ -20,6 +20,7 @@ pub mod com;
 pub mod data;
 pub mod enumerate;
 pub mod factory;
+pub mod force;
 pub mod format;
 pub mod notice;
 pub mod property;
@@ -106,8 +107,8 @@ pub trait Desk {
     fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read>;
     /// ハンドル `handle` のイベント (イベントでなければ `None`)。
     fn event(&self, handle: Handle) -> Option<ObjectId>;
-    /// `at` が読み込んだイメージの基底か。
-    fn image_base(&self, at: u32) -> bool;
+    /// `at` を含む読み込んだイメージの基底 (イメージの中でなければ `None`)。
+    fn image_of(&self, at: u32) -> Option<u32>;
 }
 
 /// 装置の状態を書き換えられる形で借りる。
