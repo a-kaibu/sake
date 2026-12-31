@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/wizrun.ja-golden) で測ったこと: 見えない親の中に作ると、縦の棒と縁の様式を自分で外し、開く一覧のウィンドウを番号 1000 の
 //! 子として作って自分から親へ知らせ (できた一覧に親は無い)、書体の高さに 8 を足した高さになる。
 
+use sake_user32_core::control::calc::Bit;
 use crate::seq::Words;
 use sake_save::Save;
 use sake::end::End;
@@ -107,7 +108,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
     super::adopt(ctx, hwnd, Derived::ComboBox(choice))?;
     let mut steps = vec![Step::Succeed];
     steps.extend(restyle(hwnd, GWL_STYLE, [MEASURED_STYLE; 2]));
-    steps.extend(restyle(hwnd, GWL_STYLE, [MEASURED_STYLE, MEASURED_STYLE & !WS_VSCROLL]));
+    steps.extend(restyle(hwnd, GWL_STYLE, [MEASURED_STYLE, Bit { mask: WS_VSCROLL, on: false }.applied(MEASURED_STYLE)]));
     steps.extend(restyle(hwnd, GWL_EXSTYLE, [MEASURED_EX_STYLE, 0]));
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))

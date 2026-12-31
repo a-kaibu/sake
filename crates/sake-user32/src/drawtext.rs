@@ -10,6 +10,8 @@
 //! - 行の終わりの他の文字があれば最後のエラーは 0 になり、無ければ変わらない。
 //! - DT_WORDBREAK を足した 0x550 と 0xD50 は長方形の幅で折り返す (`sake_user32_core::drawtext::wrap`)。幅が正でなければ 1 を返して長方形と最後のエラーを変えない。
 
+use sake_geom::{Point, Size};
+use sake_user32_core::extents::{box_at, lines_height, row_bottom, wide_bytes, width_between};
 use sake_user32_core::drawtext::{Advance, Measured, Measuring, Piece, Refusal, TabStep, pieces, wrap};
 use self::caption::draw_text_a;
 use super::User;
@@ -113,7 +115,7 @@ pub(crate) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], widt
     wrap::rows(&glyphs, width, step, |head, count, _| {
         let text = letters.iter().skip(head).take(count).copied().flatten().collect();
         rows.push(Row { top, head, text });
-        top = top.saturating_add(i64::from(line));
+        top = row_bottom(top, line.cast_unsigned());
         Ok(())
     }).map_err(|why| refused(API, why))?;
     Ok(rows)
@@ -131,7 +133,7 @@ fn measure_wrapped(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, 
     let step = TabStep::of(average).ok_or_else(too_wide)?;
     let glyphs = glyphs(ctx, dc, text, marks)?;
     let found = wrap::wrapped(&glyphs, width, step).map_err(|why| refused(API, why))?;
-    let height = found.lines.checked_mul(line).ok_or_else(too_wide)?;
+    let height = lines_height(line, found.lines).ok_or_else(too_wide)?;
     Ok(Measured { width: found.width, height, drawn: glyphs.iter().any(|glyph| *glyph != wrap::Glyph::Break) })
 }
 
@@ -153,7 +155,7 @@ fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u
         let found = abi::read_wide(process, ctx.env(), Va::new(text), limit).or_unsupported(API, User32Case::UnreadableDrawText)?;
         return found.map(|text| text.units().to_vec()).ok_or(unsupported(API, User32Case::DrawTextTooLong));
     }
-    let bytes = abi::read_vec(process, ctx.env(), Va::new(text), limit.saturating_mul(2)).or_unsupported(API, User32Case::UnreadableDrawText)?;
+    let bytes = abi::read_vec(process, ctx.env(), Va::new(text), wide_bytes(limit)).or_unsupported(API, User32Case::UnreadableDrawText)?;
     let mut units = Vec::with_capacity(limit);
     for &pair in bytes.as_chunks::<2>().0 {
         units.push(u16::from_le_bytes(pair));
@@ -178,7 +180,7 @@ fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc
     }
     let at = ctx.at();
     let Ok([left, top, limit, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
-    let room = (flags & WORD_BREAK != 0).then(|| limit.checked_sub(left).ok_or(unsupported(API, User32Case::DrawTextTooLong))).transpose()?;
+    let room = (flags & WORD_BREAK != 0).then(|| width_between(Point { x: left, y: limit }).ok_or(unsupported(API, User32Case::DrawTextTooLong))).transpose()?;
     if room.is_some_and(|room| room <= 0) {
         text_cell(ctx, API, dc)?;
         return Ok(Reply::Return(1));
@@ -205,8 +207,8 @@ fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32
     if units.is_empty() {
         found.height = 0;
     }
-    let (Some(right), Some(bottom)) = (left.checked_add(found.width), top.checked_add(found.height)) else { return Err(unsupported(API, User32Case::DrawTextTooLong)) };
-    let bytes = super::Rect { left, top, right, bottom }.bytes();
+    let size = Size { width: found.width, height: found.height };
+    let bytes = box_at(Point { x: left, y: top }, size).ok_or(unsupported(API, User32Case::DrawTextTooLong))?.bytes();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnwritableRect)?;
     if found.drawn {
         needs::text_measured(ctx)?;

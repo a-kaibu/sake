@@ -12,6 +12,7 @@ mod draw;
 mod note;
 
 pub(crate) use self::note::{Note, bytes as note_bytes, measured};
+use sake_user32_core::{control::calc::Bit, extents::{row_span, total_height}};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use self::note::items;
@@ -27,10 +28,9 @@ use sake::win::error::WinError;
 use crate::User;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
-use super::super::retrieve::WM_NCHITTEST;
+use super::super::retrieve::{WM_NCHITTEST, WM_PAINT};
 use super::super::defproc::{WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW, def_window_proc_a};
 use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::retrieve::WM_PAINT;
 use super::super::seq::{self, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Hwnd, Role};
@@ -127,7 +127,7 @@ impl Items {
         let at = usize::try_from(index).ok()?;
         let entry = self.entries.get(at)?;
         let top = tall(self.entries.get(..at)?)?;
-        Some((top, top.checked_add(i32::try_from(entry.height).ok()?)?))
+        row_span(top, entry.height)
     }
 }
 
@@ -138,7 +138,7 @@ impl Items {
 /// - 後: 高さの和 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&[Entry]) -> Option<i32>)]
 fn tall(entries: &[Entry]) -> Option<i32> {
-    entries.iter().try_fold(0i32, |sum, entry| sum.checked_add(i32::try_from(entry.height).ok()?))
+    total_height(entries.iter().map(|entry| entry.height))
 }
 
 /// 作り方 `creation` の一覧の始めの状態。
@@ -160,9 +160,9 @@ pub(super) fn created(creation: Creation) -> Option<Derived> {
 #[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(super) const fn without_bar(style: u32) -> Option<u32> {
     if style & WS_VSCROLL != 0 {
-        Some(style & !WS_VSCROLL)
+        Some(Bit { mask: WS_VSCROLL, on: false }.applied(style))
     } else if style & WS_HSCROLL != 0 {
-        Some(style & !WS_HSCROLL)
+        Some(Bit { mask: WS_HSCROLL, on: false }.applied(style))
     } else {
         None
     }
