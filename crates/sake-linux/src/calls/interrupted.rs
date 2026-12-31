@@ -33,6 +33,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (System V IPC の呼び出しは、動作が何であってもやり直さない)
+        if matches!(call, Call::Message(_) | Call::Semaphore(_)) {
+            self.ipc.forget(self.number);
+            return Ok(interrupted);
+        }
         // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
         if matches!(call, Call::Futex(_)) {
             self.futexes.waiters.leave(self.number);

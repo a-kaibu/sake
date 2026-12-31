@@ -10,6 +10,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::strings::{Kind, pointer, read};
 use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, refuse};
 use crate::WininetCase;
+use crate::auth::{Credentials, Login};
 
 /// INTERNET_FLAG_SECURE。
 const SECURE: u32 = 0x0080_0000;
@@ -85,7 +86,7 @@ fn connect(mut state: Wire<'_>, (net, host, port, user, password, service, _, co
     };
     let user = read(&mut state.guest, user, strings)?.absent_default(Absent::Omitted);
     let password = read(&mut state.guest, password, strings)?.absent_default(Absent::Omitted);
-    made(state, Entry { parent: net.0, timeouts, context: context.0, node: Node::Connect { host, port, user, password, owned: false } })
+    made(state, Entry { parent: net.0, timeouts, context: context.0, node: Node::Connect { host, port, login: Login::given(Credentials { user, password }), owned: false } })
 }
 
 /// `InternetConnectA`。
@@ -159,7 +160,7 @@ fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accep
     if !accept.is_empty() {
         headers.push(Header { name: b"Accept".to_vec(), value: accept });
     }
-    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers, flags: flags.0, security: super::security::Mask::default(), sent: None, response: None, moved: None };
+    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers, flags: flags.0, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(), report: None, revalidating: false };
     made(state, Entry { parent: connection.0, timeouts, context: context.0, node })
 }
 

@@ -75,8 +75,32 @@ pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
     }).collect()
 }
 
+/// TCS_BUTTONS。
+pub const TCS_BUTTONS: u32 = 0x0100;
+
+/// ウィンドウの様式の書き換え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TabStyles {
+    /// 今の様式。
+    pub old: u32,
+    /// 書く様式。
+    pub new: u32,
+}
+
+impl TabStyles {
+    /// TCS_BUTTONS だけを足すか。
+    ///
+    /// # 契約
+    /// - 後: 上の形なら真 @test(only_adding_the_button_style_becomes_buttons) @test(sake::guests tabown::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn becomes_buttons(self) -> bool {
+        self.old != self.new && self.old | TCS_BUTTONS == self.new
+    }
+}
+
 /// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
-/// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測った ([`owner`])。
+///
+/// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測り ([`owner`])、そのタブは TCS_BUTTONS も持てる。
 ///
 /// # 契約
 /// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)
@@ -86,7 +110,10 @@ pub const fn measured(style: u32) -> bool {
     const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
     /// WS_CHILD。
     const CHILD: u32 = 0x4000_0000;
-    style & !OPTIONAL == CHILD
+    /// TCS_OWNERDRAWFIXED。
+    const OWNER_DRAWN: u32 = 0x2000;
+    let drawn = if style & OWNER_DRAWN == 0 { OPTIONAL } else { OPTIONAL | OWNER_DRAWN | TCS_BUTTONS };
+    style & !drawn == CHILD
 }
 
 /// 見出し `items` が幅 `width` の一行に入るか。TCS_MULTILINE のタブは入らなければ折り返すが、その形は測っていない。

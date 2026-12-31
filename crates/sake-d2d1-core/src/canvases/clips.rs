@@ -46,6 +46,9 @@ pub fn drawable(target: &mut Target) -> Result<bool, D2d1Case> {
         target.scene.record(WRONG_STATE, target.state.tags);
         return Ok(false);
     }
+    if ready && matches!(target.place, Place::Recording(_)) {
+        return Err(D2d1Case::UnmeasuredList);
+    }
     Ok(ready)
 }
 

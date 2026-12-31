@@ -3,7 +3,7 @@
 use sake_ssa::ir::{Step, V128, Value};
 use wasm_encoder::{BlockType, Instruction};
 use crate::wide::places::STATUS;
-use crate::wide::{Data, Target, abi, fast};
+use crate::wide::{Data, MemoryPath, Target, abi, fast};
 use crate::abi::{Code, Stored};
 use crate::emit::at;
 use super::{LOAD, STORE, Writer};
@@ -34,14 +34,18 @@ impl<M: Target> Writer<'_, M> {
     pub(super) fn read(&mut self, k: usize, read: fast::Read, addr: Value, before: Option<&Step<M>>, index: u32) {
         let addr = self.local(addr);
         let access = fast::Access::Load(read);
-        fast::open(&mut self.code, access, addr);
+        if self.path == MemoryPath::Guarded {
+            fast::open(&mut self.code, access, addr);
+        }
         self.bus_address(addr);
         self.op(Instruction::I32Const(access.bytes().cast_signed()));
         self.op(Instruction::Call(LOAD));
         self.leave_if(before, index);
         self.op(Instruction::I32Const(0));
         self.op(fast::load(read, at(abi::SCRATCH, 0)));
-        self.op(Instruction::End);
+        if self.path == MemoryPath::Guarded {
+            self.op(Instruction::End);
+        }
         self.op(match self.loaded.get(k).copied().flatten().and_then(Value::at).and_then(|value| self.places.value(value)) {
             Some(local) => Instruction::LocalSet(local),
             None => Instruction::Drop,
@@ -63,7 +67,9 @@ impl<M: Target> Writer<'_, M> {
             Data::Pair([V128(low), V128(high)]) => fast::Access::StoreVectors([self.local(low), self.local(high)]),
             Data::Zeros => fast::Access::StoreZeros,
         };
-        fast::open(&mut self.code, access, addr);
+        if self.path == MemoryPath::Guarded {
+            fast::open(&mut self.code, access, addr);
+        }
         let mut stage = |value: u32, instruction: Instruction<'static>| {
             self.op(Instruction::I32Const(0));
             self.op(Instruction::LocalGet(value));
@@ -118,7 +124,9 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::If(BlockType::Empty));
         self.exit(Some(step), index.saturating_add(1), Code::Next);
         self.op(Instruction::End);
-        self.op(Instruction::End);
+        if self.path == MemoryPath::Guarded {
+            self.op(Instruction::End);
+        }
     }
 
     /// スタックの上の i32 が 0 でなければ、命令の前の状態で抜ける。

@@ -20,6 +20,7 @@ sake-num.workspace = true
 sake-ordered.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
+sake-win16.workspace = true
 sake-winapi.workspace = true
 
 [build-dependencies]

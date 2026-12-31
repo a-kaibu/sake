@@ -1,14 +1,11 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
-use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
-use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Wparam};
+use sake::win::args::{Flags, MessageNumber};
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::MsgAt};
-use sake::win::error::WinError;
 use crate::User;
 use crate::seq::Words;
 use sake_user32_core::changes::MessageRange;
-use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 pub(crate) mod queued;
@@ -22,6 +19,7 @@ pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
+pub(crate) use send::{observed, timing};
 pub use send::{CopiedBack, Passing, procedure_words, write_back};
 pub(crate) use send::sending;
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -30,14 +28,11 @@ use super::message::words;
 use super::{Encoding, Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
 use sake::end::{End, or_limit};
 
-use sake::guest::Va;
-use sake::win::api::{FALSE, TRUE, unsupported};
+use sake::win::api::{FALSE, unsupported};
 use crate::then::UserThen;
-use sake::win::callback::{Arg, Callback, Then};
+use sake::win::callback::{Arg, Callback};
 use sake::win::{Env, Reply, state};
 
-/// HWND_BROADCAST。
-const HWND_BROADCAST: u32 = 0xFFFF;
 /// GetMessageA・PeekMessageA の hwnd の -1 (スレッドへのメッセージだけ)。
 pub(super) const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 /// PM_REMOVE・PM_NOYIELD。
@@ -116,140 +111,6 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
         THREAD_ONLY => Some(Target::Thread),
         hwnd => ctx.dll().window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
     }
-}
-
-/// 手続きの答えを `out` (NULL でなければ) へ書いて TRUE を返す。
-///
-/// # 契約
-/// - 拒む: 書けない番地は `Unsupported` (Windows で測っていない)
-/// - 後: 上の通り。手続きの置いた最後のエラーは変えない (guest/sendtimeout.golden の a.normal) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-pub(crate) fn timeout_returned(ctx: &mut Ctx<'_, '_, User>, out: Va, result: u32) -> Result<Reply, End> {
-    write_result(ctx, "SendMessageTimeoutA", out, result)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// `out` が NULL でなければ `value` を書く。
-///
-/// # 契約
-/// - 拒む: 書けない番地は `Unsupported`
-/// - 後: 上の通り @test(sake::guests sendtimeout::the_default_host_matches_windows)
-fn write_result(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: Va, value: u32) -> Result<(), End> {
-    if out.get() == 0 {
-        return Ok(());
-    }
-    if abi::write_bytes(ctx.core().process, ctx.env(), out, &value.to_le_bytes()).or_fault()?.is_err() {
-        return Err(unsupported(api, User32Case::UnwritableSendResult));
-    }
-    Ok(())
-}
-
-/// `SendMessageTimeoutA(hwnd, message, wparam, lparam, fuFlags, uTimeout, lpdwResult)`。
-///
-/// # 契約
-/// - 拒む: [`send_message_timeout`] の拒むもの
-/// - 後: [`send_message_timeout`] の A 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
-pub(super) fn send_message_timeout_a(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
-    send_message_timeout(ctx, (Encoding::Ansi, "SendMessageTimeoutA"), args)
-}
-
-/// `SendMessageTimeoutW(hwnd, message, wparam, lparam, fuFlags, uTimeout, lpdwResult)`。
-///
-/// # 契約
-/// - 拒む: [`send_message_timeout`] の拒むもの
-/// - 後: [`send_message_timeout`] の W 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
-pub(super) fn send_message_timeout_w(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
-    send_message_timeout(ctx, (Encoding::Wide, "SendMessageTimeoutW"), args)
-}
-
-/// SendMessageTimeoutA・W の引数。
-type TimeoutArgs = (Hwnd, MessageNumber, Wparam, Lparam, Flags, Millis, Va);
-
-/// SendMessageTimeoutA と SendMessageTimeoutW の共通。同じスレッドのウィンドウは待たないので、旗と期限は結果を変えない。
-///
-/// # 契約
-/// - 拒む: HWND_BROADCAST、知らない旗、別のスレッドのウィンドウ、既定の IME のウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `Unsupported`
-/// - 後: 無いウィンドウは `out` に 0 を書き ERROR_INVALID_WINDOW_HANDLE で 0 (guest/sendtimeout.golden の a.gone)。他は手続きを呼び [`timeout_returned`] @test(sake::guests sendtimeout::the_default_host_matches_windows)
-fn send_message_timeout(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam, flags, _millis, out): TimeoutArgs) -> Result<Reply, End> {
-    if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(api, User32Case::Broadcast));
-    }
-    if !timeout_flags_known(flags.0) {
-        return Err(unsupported(api, User32Case::OtherSendTimeoutFlags));
-    }
-    if super::imewnd::is_own(ctx, hwnd.0)? {
-        return Err(unsupported(api, User32Case::SendTimeoutToImeWindow));
-    }
-    let thread = ctx.thread();
-    let Some(owner) = ctx.dll().window(hwnd.0).map(|window| window.thread) else {
-        write_result(ctx, api, out, 0)?;
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
-    };
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, (message, sake::win::portable::MessageWparam(u64::from(wparam.0))))?;
-    if owner != thread {
-        return Err(unsupported(api, User32Case::OtherThreadsWindow));
-    }
-    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), UserThen::Timeout { out }.then())
-}
-
-/// 知らせを断る最後のエラー。
-const fn refused(refusal: Refusal) -> WinError {
-    match refusal {
-        Refusal::SyncOnly => WinError::MESSAGE_SYNC_ONLY,
-        Refusal::InvalidParameter => WinError::INVALID_PARAMETER,
-        Refusal::InvalidAddress => WinError::INVALID_ADDRESS,
-        Refusal::AccessDenied => WinError::ACCESS_DENIED,
-        Refusal::InvalidWindowHandle => WinError::INVALID_WINDOW_HANDLE,
-    }
-}
-
-/// `SendNotifyMessageA(hwnd, message, wparam, lparam)`。
-///
-/// # 契約
-/// - 拒む: [`send_notify_message`] の拒むもの
-/// - 後: [`send_notify_message`] の A 版 @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    send_notify_message(ctx, (super::Encoding::Ansi, "SendNotifyMessageA"), args)
-}
-
-/// `SendNotifyMessageW(hwnd, message, wparam, lparam)`。
-///
-/// # 契約
-/// - 拒む: [`send_notify_message`] の拒むもの
-/// - 後: [`send_notify_message`] の W 版 @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn send_notify_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    send_notify_message(ctx, (super::Encoding::Wide, "SendNotifyMessageW"), args)
-}
-
-/// SendNotifyMessageA と SendNotifyMessageW の共通。
-///
-/// # 契約
-/// - 拒む: HWND_BROADCAST、無いウィンドウ (測っていない)、ポインタを渡すメッセージの測っていない lParam、[`super::wintext::same_encoding`] と [`super::sent::notify_other_thread`] の拒むものは `Unsupported`
-/// - 後: ポインタを渡すメッセージは [`notify`] の答えで FALSE。他は、同じスレッドのウィンドウは手続きをその場で呼んで TRUE、別のスレッドの
-///   ウィンドウは [`super::sent::notify_other_thread`]。どちらも最後のエラーを変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(api, User32Case::Broadcast));
-    }
-    // 無いウィンドウへの知らせは測っていない。
-    let owner = ctx.dll().window(hwnd.0).map(|window| window.thread).ok_or(unsupported(api, User32Case::MissingWindow))?;
-    match notify(message.0, lparam.0 == 0) {
-        Notify::Sends => {}
-        Notify::Fails(refusal) => return ctx.fail(refused(refusal), FALSE),
-        Notify::FailsSilently => return Ok(Reply::Return(FALSE)),
-        Notify::Unmeasured => return Err(unsupported(api, User32Case::PostedPointer)),
-    }
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, (message, sake::win::portable::MessageWparam(u64::from(wparam.0))))?;
-    if owner != ctx.at().thread {
-        return super::sent::notify_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
-    }
-    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Value(TRUE))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。

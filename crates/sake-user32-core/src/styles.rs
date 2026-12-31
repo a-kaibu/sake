@@ -22,6 +22,10 @@ pub const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
 pub const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
 pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
+/// クラスの様式 CS_OWNDC。
+pub const CS_OWNDC: u32 = 0x0020;
+/// クラスの様式 CS_CLASSDC。
+pub const CS_CLASSDC: u32 = 0x0040;
 /// クラスの様式 CS_PARENTDC。
 pub const CS_PARENTDC: u32 = 0x0080;
 /// WS_CLIPCHILDREN。

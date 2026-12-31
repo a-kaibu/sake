@@ -6,11 +6,12 @@ use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::isa::Isa;
 use sake_ssa::lift::lift;
-use sake_ssa::simplify::simplify;
+use sake_ssa::simplify::{simplify, simplify_dedupe_owned_recycling};
 use sake_ssa::smt::{equivalence, outcome};
 
 use super::harness::{CODE, case, length, sse_case, stack_case, z3};
 
+mod flags;
 mod sse;
 mod guest;
 
@@ -117,6 +118,19 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
     all_same_outcome(&pairs, 50);
 }
 
+/// スタックの枠を読み書きするブロックで、融合した簡約と重複ロードの削減の前後は同じ結果になる。
+#[test]
+fn fused_simplify_dedupe_is_equivalent_on_stack_blocks() {
+    let mut pairs = Vec::new();
+    for seed in 0..40u64 {
+        let case = stack_case(seed.wrapping_add(90_000));
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+        let (fused, _) = simplify_dedupe_owned_recycling(block.clone(), None);
+        pairs.push((format!("種 {seed}"), block, fused));
+    }
+    all_same_outcome(&pairs, 10);
+}
+
 /// メモリの模型つきの問いは違いを見逃さない: 読み出しを定数にした、書き込みを除いた、書き込みの
 /// 番地を変えたブロックは、同じ結果にならない。同じブロックどうしは同じ結果になる。
 /// 20 個の種を 5 個ずつに分け、各組で三つの崩し方を確かめる。
@@ -189,11 +203,20 @@ fn smt_finds_a_wrong_transformation() {
         let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         let mut wrong = simplify(&block);
         let last = wrong.steps.len().checked_sub(1).unwrap();
-        let flags = wrong.steps[last].after.flags;
-        let carry = Value(u32::try_from(wrong.nodes.len()).unwrap());
-        wrong.nodes.push(Node::Const(Flags::CF));
-        wrong.nodes.push(Node::Bin(Bin::Xor, flags, carry));
-        wrong.steps[last].after.flags = Value(carry.0.checked_add(1).unwrap());
+        // 遅延形では statepoint の旗の欄は実際のフラグを表さない。演算の決めない DF を反転する。
+        let (flags, bit) = match wrong.steps[last].lazy {
+            Some(lazy) => (lazy.prior, Flags::DF),
+            None => (wrong.steps[last].after.flags, Flags::CF),
+        };
+        let bit_value = Value(u32::try_from(wrong.nodes.len()).unwrap());
+        wrong.nodes.push(Node::Const(bit));
+        wrong.nodes.push(Node::Bin(Bin::Xor, flags, bit_value));
+        let different = Value(bit_value.0.checked_add(1).unwrap());
+        if let Some(lazy) = &mut wrong.steps[last].lazy {
+            lazy.prior = different;
+        } else {
+            wrong.steps[last].after.flags = different;
+        }
         queries.push(equivalence(&block, &wrong).unwrap());
         // 書き込む値の、幅の中の最下位ビットを変える。
         if let Some(at) = wrong.effects.iter().position(|effect| matches!(effect, Effect::Store { .. })) {

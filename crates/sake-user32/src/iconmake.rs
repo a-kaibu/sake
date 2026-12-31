@@ -5,11 +5,11 @@
 
 use sake_num::{Absent, OrAbsent};
 use super::User;
-use super::cursor::{Cursor, Cursors, Xor};
+use super::cursor::{Cursor, Xor};
 use sake::win::step::Guest as Caller;
-use sake_user32_core::iconres::{Icons, Made, Plane, View, create_icon_from_resource, create_icon_from_resource_ex};
+use sake_user32_core::iconres::{View, create_icon_from_resource, create_icon_from_resource_ex};
 use sake_user32_core::icon::{packed_plane, plane_len};
-use super::picture::Picture;
+use super::cursor::Picture;
 use crate::cases::User32Case;
 use sake::end::{End, Unsupported};
 use sake::win::portable::IconInfoIn;
@@ -28,19 +28,6 @@ pub static APIS: [Api; 3] = [
     row!(User32, "CreateIconFromResource", pure(makers) create_icon_from_resource),
     row!(User32, "CreateIconFromResourceEx", pure(makers) create_icon_from_resource_ex),
 ];
-
-impl Icons for Cursors {
-    fn keep(&mut self, icon: bool, made: Made) -> Option<u32> {
-        let xor = match made.xor {
-            Plane::Mono(plane) => Xor::Mono(plane),
-            Plane::Color(colors) => Xor::Color(colors),
-            Plane::Alpha(colors) => Xor::Solid(colors),
-        };
-        let cursor = Cursor { hot: made.hot, size: made.size, and: made.and, xor, odd: false };
-        let handle = if icon { self.create_icon(Picture::Indirect(cursor)) } else { self.insert(cursor) };
-        handle.map(|handle| handle.0)
-    }
-}
 
 /// 資源の像から作る関数の借りる状態。
 fn makers<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {

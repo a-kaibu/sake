@@ -37,7 +37,7 @@ proptest! {
         let made = safe_array_create(&mut fake, (ValueType(INT), Number(1), Va::new(ARGS))).unwrap().value;
         let array = Array::read(&mut fake.guest(), Va::new(made), 0).unwrap();
         prop_assert_eq!((array.dims, array.element), (1, 4));
-        prop_assert_eq!(fake.read(array.data, count.saturating_mul(4)), vec![0; sake_num::host_len(count.saturating_mul(4))]);
+        prop_assert_eq!(fake.read(Va::new(array.data), count.saturating_mul(4)), vec![0; sake_num::host_len(count.saturating_mul(4))]);
         prop_assert_eq!(fake.blocks.len(), 2);
         let none = safe_array_create(&mut fake, (ValueType(INT), Number(0), Va::new(ARGS))).unwrap().value;
         let odd = safe_array_create_ex(&mut fake, (ValueType(0), Number(1), Va::new(ARGS), Va::new(0))).unwrap().value;

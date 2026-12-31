@@ -20,7 +20,7 @@ use crate::state::Groups;
 use super::Held;
 use crate::state::FIRST_COORDS;
 
-mod parts;
+pub(super) mod parts;
 mod pictures;
 
 use self::parts::{Part, parts};
@@ -29,12 +29,19 @@ use self::parts::{Part, parts};
 const FRONT: usize = 1;
 
 /// 持っている値 `values` の固定の行列の所に、`fixed` ([`sake_glsl::MATRICES`] の順) の列を入れた定数のレジスタ。
-fn constants(built: &Built, values: &[[u32; 4]], fixed: &[Matrix; 4]) -> Vec<[u32; 4]> {
+fn constants(built: &Built, values: &[[u32; 4]], (fixed, textures): (&[Matrix; 4], [Matrix; 2])) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
     for uniform in &built.uniforms {
         if let Some((_, matrix)) = sake_glsl::MATRICES.iter().zip(fixed).find(|((name, _), _)| name.as_bytes() == uniform.name.as_slice()) {
             for (held, column) in made.iter_mut().skip(start).zip(matrix.0).take(uniform.registers()) {
+                *held = column.map(f32::to_bits);
+            }
+        }
+        if uniform.name.as_slice() == sake_glsl::TEXTURE_MATRIX.0.as_bytes() {
+            // 固定の機能で変えられない単位の行列は、初めの単位行列のまま。
+            let every = textures.into_iter().chain(core::iter::repeat(Matrix::IDENTITY)).flat_map(|matrix| matrix.0);
+            for (held, column) in made.iter_mut().skip(start).zip(every).take(uniform.registers()) {
                 *held = column.map(f32::to_bits);
             }
         }
@@ -107,7 +114,11 @@ impl Context {
         let (projection, modelview) = (self.matrices.projection.top(), self.matrices.modelview.top());
         // 逆の無い行列で法線の行列を読むプログラムは、描く前に断る ([`Context::draws_shapes`])。
         let normals = modelview.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
-        let constants = vec![constants(built, values, &[normals, projection.times(&modelview), projection, modelview])];
+        let mut textures = [self.matrices.texture.top(), self.matrices.other_texture.top()];
+        if self.groups.other.active != 0 {
+            textures.reverse();
+        }
+        let constants = vec![constants(built, values, (&[normals, projection.times(&modelview), projection, modelview], textures))];
         let Some(pictures) = self.pictures(shared, built, values) else { return };
         let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
         let locations = shared.shaders.locations(self.program);
@@ -122,7 +133,7 @@ impl Context {
         let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).into_iter().map(|(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let offscreen = self.framebuffers.current(Way::Draw).is_some();
-        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
+        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes).onto(offscreen);
         let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
         let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
         let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };

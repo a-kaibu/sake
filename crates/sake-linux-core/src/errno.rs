@@ -117,6 +117,10 @@ pub enum Errno {
     AlreadyConnected,
     /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
     BadLibrary,
+    /// 選んだ型の伝文が無い (ENOMSG)。
+    NoMessage,
+    /// 待つ間に IPC の対象が消された (EIDRM)。
+    Removed,
 }
 
 impl Errno {
@@ -158,6 +162,8 @@ impl Errno {
             Errno::ConnectionReset => 104,
             Errno::AlreadyConnected => 106,
             Errno::BadLibrary => 80,
+            Errno::NoMessage => 42,
+            Errno::Removed => 43,
             Errno::WrongType => 91,
             Errno::MessageTooLong => 90,
             Errno::AddressInUse => 98,

@@ -15,12 +15,14 @@ mod tests;
 
 pub use self::divide::{UnsignedMagic, unsigned_magic};
 
-mod seen;
+pub(crate) mod seen;
 use self::seen::{Seen, Slot};
 mod table;
 use self::table::{Table};
 mod sweep;
-use self::sweep::{top, mapped_root, fold, rebuild, remap_refs, sweep};
+mod fused;
+pub use self::fused::{SimplifyDedupe, simplify_dedupe_owned_recycling};
+use self::sweep::{top, mapped_root, fold, rebuild, remap_refs, sweep, Folded};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///
@@ -31,9 +33,12 @@ pub fn simplify<M: Isa>(block: &Block<M>) -> Block<M> {
     if !block.well_formed() {
         return block.clone();
     }
-    let Some((nodes, map)) = fold(block) else { return block.clone() };
-    let mut live = alloc::vec![false; nodes.len()];
-    let folded = rebuild(block, nodes, |value| mapped_root(&map, &mut live, value));
+    let Some(Folded { table, map }) = fold(block) else { return block.clone() };
+    // 共有の索引はもう引かない。作用と statepoint の新しい列を確保する前にその分を返す。
+    drop(table.seen);
+    let len = table.nodes.len();
+    let mut live = alloc::vec![false; len];
+    let folded = rebuild(block, table.nodes, |value| mapped_root(&map, &mut live, value));
     sweep(folded, map, live)
 }
 
@@ -54,8 +59,10 @@ pub fn simplify_owned_recycling<M: Isa>(mut block: Block<M>, recycle: Option<&mu
     if !block.well_formed() {
         return block;
     }
-    let Some((nodes, map)) = fold(&block) else { return block };
-    let mut old = core::mem::replace(&mut block.nodes, nodes);
+    let Some(Folded { table, map }) = fold(&block) else { return block };
+    // 共有の索引はもう引かない。作用と statepoint の新しい列を確保する前にその分を返す。
+    drop(table.seen);
+    let mut old = core::mem::replace(&mut block.nodes, table.nodes);
     if let Some(recycle) = recycle
         && old.capacity() <= 4096
     {

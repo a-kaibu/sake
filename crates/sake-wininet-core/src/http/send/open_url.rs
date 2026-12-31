@@ -15,6 +15,7 @@ use super::super::url::canonical_path;
 use super::super::{Entry, FALSE, Hinternet, Node, case};
 use super::{NetAsk, SendRequestA, Sending, Sent, request};
 use crate::WininetCase;
+use crate::auth::{Credentials, Login};
 use crate::crack::Mode;
 use crate::crack::parse::{Cracked, Piece, Refusal, crack};
 
@@ -94,11 +95,11 @@ fn opened(state: &mut Sending<'_>, (net, url, _, _, flags, context): Args, strin
         Ok(destination) => destination,
         Err(error) => return Ok(Err(error)),
     };
-    let node = Node::Connect { host, port, user, password, owned: true };
+    let node = Node::Connect { host, port, login: Login::given(Credentials { user, password }), owned: true };
     let connection = state.wire.handles.insert(Entry { parent: net.0, timeouts, context: context.0, node })?;
     let node = Node::Request {
         verb: b"GET".to_vec(), path, secure: secure || flags.0 & SECURE != 0, headers: Vec::new(), flags: flags.0,
-        security: super::super::security::Mask::default(), sent: None, response: None, moved: None,
+        security: super::super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(), report: None, revalidating: false,
     };
     Ok(Ok(state.wire.handles.insert(Entry { parent: connection, timeouts, context: context.0, node })?))
 }
@@ -131,7 +132,7 @@ fn start(mut state: Sending<'_>, args: Args, strings: Kind) -> Result<Step<NetAs
     if let Some(error) = request::begin(&mut state, (Hinternet(request), headers, headers_length, Va::new(0), Number(0)), strings)? {
         return Ok(failed(state, request, error));
     }
-    resume(state, Opening::Sending(Sent { request, hops: 0, draining: false, failure: None }))
+    resume(state, Opening::Sending(Sent::first(request, Va::new(0), 0)))
 }
 
 fn resume(mut state: Sending<'_>, next: Opening) -> Result<Step<NetAsk, Opening>, Halt> {

@@ -143,6 +143,9 @@ pub(super) fn order_of(state: &mut State<'_>, (graphics, text, length, font, rec
     let units = read_text(state, text, length)?;
     // 縦横が同じ拡大の下の文章は、フォントと長方形を倍率だけ大きくした文章と同じ画素と寸法になる (guest/gdipzoomtext.golden)
     let Some((zoom, _)) = graphics.placing().uniform() else { return Err(refused(GdiplusCase::TransformedDrawing)) };
+    if !graphics.converts(font.unit) {
+        return Err(refused(GdiplusCase::ImageDpi));
+    }
     let page = graphics.page.dots();
     let order = Order { units, hint: graphics.hint, font, format, dots: Zoomed { page, zoom }.dots(), em: font.sized(page), rect, laid: false };
     Ok(Ok((graphics, order)))

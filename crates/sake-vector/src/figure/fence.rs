@@ -77,7 +77,7 @@ fn guarded(points: &[Point], down: bool) -> Result<Vec<Point>, Refusal> {
 }
 
 /// 塗る図形。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Figure {
     /// 変換する前の輪郭と、内側から順の変換。
     pub parts: Vec<(Outline, Vec<Matrix>)>,

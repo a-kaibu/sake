@@ -42,6 +42,8 @@ pub const BLOCKS_MOST: usize = 64;
 pub const INSTS_MOST: usize = 512;
 /// 周の無い領域の命令の数の上限。
 pub const FORWARD_MOST: usize = 32;
+/// 64 ビットの周の無い領域の命令の数の上限。32 まで広げると翻訳の量が倍になり、短い実行の起動が遅くなる (docs/measurements.md)。
+pub const WIDE_FORWARD_MOST: usize = 16;
 
 /// 実際の復帰の行き先が target に等しいときにだけ続ける、追加のブロック。
 #[derive(Clone, Debug)]

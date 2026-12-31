@@ -4,6 +4,7 @@
 
 use sake_ordered::BTreeMap;
 
+mod chooser;
 mod combo;
 mod controls;
 mod decor;
@@ -17,6 +18,7 @@ mod tabs;
 mod tuning;
 mod windows;
 
+pub use chooser::{Chooser, FAMILIES, faces, style};
 pub use combo::{Choice, Combo, Offered};
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use decor::Layering;
@@ -89,6 +91,8 @@ pub struct Screen {
     pub backgrounds: BTreeMap<u64, u64>,
     /// 共有の色のパネル。
     pub panel: Option<ColorPanel>,
+    /// 共有のフォントのパネル。
+    pub chooser: Option<Chooser>,
     /// アプリのメニュー。
     pub menus: crate::appkit::menus::Menus,
     /// これまでに配った番号。

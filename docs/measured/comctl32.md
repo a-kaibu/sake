@@ -159,6 +159,11 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。
 - LVM_SETITEM で像の番号を替えると CHANGING と CHANGED の uChanged は LVIF_IMAGE。同じ番号なら CHANGING だけで、CHANGED は送らない。
 
+## SysListView32 の LVM_SORTITEMS (guest/listsort.golden)
+
+- 併合整列で比べる関数を呼ぶ: 前の半分 (端数は後ろ) を並べてから後ろを並べ、併合では答えが 0 以下なら前を先に取る。
+- 項目の状態は項目に付いて行き、選びの起点も指していた項目に付いて行く。親への知らせは無く、答えは TRUE。
+
 ## ReBarWindow32 (guest/rebar.golden・rebar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (様式 0x56800649・拡張の様式 0x80 で作成、RB_SETBARINFO、ツールバーの子を持つ帯の RB_INSERTBANDW) を、版 5.82 と版 6 の manifest のプロセスで測った。

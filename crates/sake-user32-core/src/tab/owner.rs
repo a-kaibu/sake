@@ -4,10 +4,13 @@
 //! - 見出しの幅の下限は tmAveCharWidth の 6 倍に左右の余白の 2 倍を足した幅。
 //! - この二つは WM_SETFONT、TCM_SETIMAGELIST、TCM_SETITEMSIZE のたびに決め直し、TCM_SETPADDING だけでは決め直さない。
 //! - 幅は文字の幅に左右の余白を足し、像があれば像の幅と左右の余白一つを足して、下限より狭ければ下限にする。
-//! - 見出しは左の 2 画素目から隙間なく並ぶ。
+//! - 見出しは左の 2 画素目から隙間なく並ぶ。TCS_BUTTONS のタブは上の端から 3 画素ずつ空けて並び、TCM_SETITEMSIZE で高さを決めていなければ
+//!   高さが 3 増える。
 
 /// 最初の見出しの左と、見出しの上。
 const ORIGIN: i32 = 2;
+/// TCS_BUTTONS の見出しの間と、高さの足し分。
+const BUTTON_GAP: i32 = 3;
 /// 下限の、平均の文字の幅の数。
 const NARROWEST_CHARS: i32 = 6;
 
@@ -62,6 +65,33 @@ pub fn cell(font: Font, icon: Option<i32>, pad: Padding) -> Option<Cell> {
     Some(Cell { narrowest, height })
 }
 
+/// 見出しの並べ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strip {
+    /// 見出しの並び。
+    Tabs,
+    /// TCS_BUTTONS のボタンの並び。
+    Buttons {
+        /// TCM_SETITEMSIZE で高さを決めた。
+        fixed: bool,
+    },
+}
+
+impl Strip {
+    /// 寸法の高さが `height` のときの、見出し一つの高さ。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットを超えれば `None`
+    /// - 後: 高さを決めていないボタンの並びは 3 を足し、他はそのまま @test(only_unfixed_buttons_grow)
+    #[must_use]
+    pub const fn row(self, height: i32) -> Option<i32> {
+        match self {
+            Self::Tabs | Self::Buttons { fixed: true } => Some(height),
+            Self::Buttons { fixed: false } => height.checked_add(BUTTON_GAP),
+        }
+    }
+}
+
 /// 見出し一つの、文字の幅と、像を持つか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Label {
@@ -75,10 +105,14 @@ pub struct Label {
 ///
 /// # 契約
 /// - 拒む: 座標が 32 ビットを超えれば `None`
-/// - 後: 左の 2 画素目から隙間なく並ぶ、下限以上の幅の長方形 @test(owner_items_touch_and_keep_the_narrowest_width) @test(sake::guests tabown::the_default_host_matches_windows)
+/// - 後: 左の 2 画素目から `strip` の間を空けて並ぶ、下限以上の幅の長方形 @test(owner_items_touch_and_keep_the_narrowest_width) @test(sake::guests tabown::the_default_host_matches_windows)
 #[must_use]
-pub fn items(labels: &[Label], icon: Option<i32>, pad: Padding, cell: Cell) -> Option<Vec<[i32; 4]>> {
-    let bottom = ORIGIN.checked_add(cell.height)?;
+pub fn items(labels: &[Label], icon: Option<i32>, pad: Padding, cell: Cell, strip: Strip) -> Option<Vec<[i32; 4]>> {
+    let (top, gap) = match strip {
+        Strip::Tabs => (ORIGIN, 0),
+        Strip::Buttons { .. } => (0, BUTTON_GAP),
+    };
+    let bottom = top.checked_add(strip.row(cell.height)?)?;
     let mut left = ORIGIN;
     labels.iter().map(|label| {
         let picture = match icon {
@@ -87,8 +121,8 @@ pub fn items(labels: &[Label], icon: Option<i32>, pad: Padding, cell: Cell) -> O
         };
         let width = label.text.checked_add(i32::from(pad.x).checked_mul(2)?)?.checked_add(picture)?.max(cell.narrowest);
         let right = left.checked_add(width)?;
-        let item = [left, ORIGIN, right, bottom];
-        left = right;
+        let item = [left, top, right, bottom];
+        left = right.checked_add(gap)?;
         Some(item)
     }).collect()
 }

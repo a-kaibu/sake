@@ -27,7 +27,7 @@ impl Brushes for D2d1 {
     fn look(&mut self, at: u32) -> Option<&mut Look> {
         match self.owned(at)? {
             Thing::Solid(Solid { look, .. }) | Thing::Linear(LinearBrush { look, .. }) | Thing::Radial(RadialBrush { look, .. }) | Thing::BitmapBrush(BitmapBrush { look, .. }) => Some(look),
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => None,
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => None,
         }
     }
 

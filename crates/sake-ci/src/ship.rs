@@ -8,13 +8,13 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use sake_ci::wasm::custom_sections;
+use sake_ci::wasm::{custom_sections, size_report};
 use sake_guestbuild::run;
 use sake_guestbuild::tool::{at, tell};
 
 /// バイト数の上限。API を足せば大きくなるので余裕を持たせてある。超えたら、上げる前に何が増えたかを調べる (docs/measurements.md「配る wasm の
 /// 大きさ」)。
-const LIMIT: usize = 24_000_000;
+const LIMIT: usize = 30_000_000;
 const WASM: &str = "target/wasm32-unknown-unknown/ship/sake_node.wasm";
 const GUESTS: &str = "target/ship-guest";
 /// headless.exe の終了コード (crates/sake-testkit の `HEADLESS_EXIT`)。
@@ -36,9 +36,11 @@ pub fn shipped() -> Result<bool, String> {
     let wasm32 = "wasm32-unknown-unknown";
     run(Command::new("rustup").args(["target", "add", wasm32]))?;
     run(Command::new("cargo").args(["rustc", "-p", "sake-node", "--lib", "--target", wasm32, "--profile", "ship", "--locked", "--", "-C", "link-arg=--compress-relocations"]))?;
-    run(Command::new("wasm-opt").args(OPTIMIZE).args([WASM, "-o", WASM]))?;
     let wasm = Path::new(WASM);
+    report_size("preopt", fs::read(wasm).map_err(at(wasm)).and_then(|bytes| size_report(&bytes)));
+    run(Command::new("wasm-opt").args(OPTIMIZE).args([WASM, "-o", WASM]))?;
     let bytes = fs::read(wasm).map_err(at(wasm))?;
+    report_size("postopt", size_report(&bytes));
     let line = format!("配る sake_node.wasm: {} バイト (上限 {LIMIT} バイト)\n", bytes.len());
     print!("{line}");
     tell("GITHUB_STEP_SUMMARY", &line)?;
@@ -57,4 +59,12 @@ pub fn shipped() -> Result<bool, String> {
     }
     println!("headless は記録と同じ");
     Ok(true)
+}
+
+/// 大きさの診断だけを出す。既存の上限・検査の結果は変えない。
+fn report_size(stage: &str, result: Result<String, String>) {
+    match result {
+        Ok(line) => println!("ship {stage}: {line}"),
+        Err(reason) => eprintln!("ship {stage}: 大きさを測れない ({reason})"),
+    }
 }

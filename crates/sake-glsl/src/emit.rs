@@ -150,6 +150,11 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
 /// 両方の段の一様変数。同じ名前は同じ型と長さ。
 fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
     let mut all: Vec<Uniform> = Vec::new();
+    // テクスチャの行列は固定の行列より前に並ぶ (guest/gl2texmatrix)。
+    if vertex.textured || fragment.textured {
+        let (name, length) = crate::TEXTURE_MATRIX;
+        all.push(Uniform { name: name.as_bytes().to_vec(), kind: Kind::Mat4, length: Some(length) });
+    }
     for ((&(name, kind), first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
         if first || second {
             all.push(Uniform { name: name.as_bytes().to_vec(), kind, length: None });

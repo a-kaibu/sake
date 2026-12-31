@@ -173,6 +173,10 @@ pub struct Effect {
     pub copies: BTreeMap<u32, u32>,
     /// Begin の後の状態。
     pub run: operation::run::Run,
+    /// テクニックごとの、状態のブロックが覚える範囲。
+    pub coverage: BTreeMap<u32, operation::saving::Coverage>,
+    /// 持っている状態のブロックの番地。
+    pub blocks: BTreeMap<operation::saving::Slot, u32>,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

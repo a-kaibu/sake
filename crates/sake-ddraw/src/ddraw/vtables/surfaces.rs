@@ -1,5 +1,6 @@
 //! IDirectDrawSurface の表。
 
+use sake_ddraw_core::create::lending::interfaces;
 use sake_ddraw_core::palette::effects as palette_effects;
 use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;
@@ -10,7 +11,6 @@ use sake_ddraw_core::surface::calls as surface_calls;
 use sake_ddraw_core::surface::overlay as overlay_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
-use super::super::ask::query_interface_surface;
 use super::super::surface::surfaces;
 use sake_ddraw_core::surface::calls;
 use sake::win::api::api;
@@ -21,7 +21,7 @@ pub static IDIRECTDRAWSURFACE1: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
@@ -65,7 +65,7 @@ pub static IDIRECTDRAWSURFACE2: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface2",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface2::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface2::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
@@ -112,7 +112,7 @@ pub static IDIRECTDRAWSURFACE3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface3",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface3::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface3::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
@@ -160,7 +160,7 @@ pub static IDIRECTDRAWSURFACE4: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface4",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface4::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface4::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),
@@ -213,7 +213,7 @@ pub static IDIRECTDRAWSURFACE7: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawSurface7",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawSurface7::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawSurface7::AddAttachedSurface", narrow pure(surfaces) unlink_attached::add_attached_surface)),

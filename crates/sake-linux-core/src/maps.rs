@@ -15,7 +15,16 @@ pub struct Backing {
     /// 範囲の先頭に当たる、ファイルの中の位置。
     pub offset: u64,
     /// 後のファイルの変更を映す対応 (`MAP_SHARED`) なら、今置いてある内容の版。自分だけの写しは `None`。
-    pub shown: Option<u64>,
+    pub shown: Option<Tracked>,
+}
+
+/// 後のファイルの変更を映す対応の、今の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tracked {
+    /// 今置いてある内容の版。
+    pub version: u64,
+    /// 書けるように開いた記述子で写した。Linux では後から書けるようにできて、書いた内容はファイルに戻る。
+    pub writable: bool,
 }
 
 /// 範囲の一続きと、そこに写したファイル。

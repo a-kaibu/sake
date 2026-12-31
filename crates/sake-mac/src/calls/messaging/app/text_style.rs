@@ -1,6 +1,6 @@
 //! `NSFont`・`NSFontManager`・`NSColor` の呼び出し。
 
-use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
+use sake_mac_core::appkit::fonts::{Face, Family, Font, Points, Srgb, Trait};
 use sake_mac_core::appkit::library::{Class, FontMethod, Manager};
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
@@ -76,10 +76,16 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let font = Self::font_at(messaging, value)?;
         if method == Manager::Traits {
+            // (細い書体の特徴は測っていない)
+            if font.face.family == Family::HelveticaLight {
+                return Err(argument());
+            }
             return Ok(font.face.traits());
         }
         let added = Trait::of(cpu.reg(Reg::R10)).ok_or_else(argument)?;
-        self.font_object(messaging, Font { face: font.face.with(added), ..font })
+        // (細い書体の変換は測っていない)
+        let face = font.face.with(added).ok_or_else(argument)?;
+        self.font_object(messaging, Font { face, ..font })
     }
 
     /// `+[NSColor colorWithSRGBRed:green:blue:alpha:]`。

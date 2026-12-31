@@ -64,10 +64,10 @@ proptest! {
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, source: None, resolution: Resolution::Screen };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, flags: format.image_flags(), source: None, resolution: Resolution::SCREEN };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
-        let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image { sheet: 3 })]), sheets, memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
         let image = GpImage(9);
         let out = Va::new(BASE);
         let asks: [(Ask, u32); 5] = [(get_image_width, width), (get_image_height, height), (get_image_pixel_format, code), (get_image_flags, format.image_flags()), (get_image_type, 1)];
@@ -105,7 +105,7 @@ proptest! {
         prop_assert_eq!(clone_image(world.state(), (GpImage(0), out)), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(clone_image(world.state(), (image, out)), Ok(status(Status::Ok)));
         let copy = world.told(0);
-        prop_assert_eq!(copy.and_then(|handle| world.images.get(&handle).copied()), Some(Image { sheet: 3 }));
+        prop_assert_eq!(copy.and_then(|handle| world.images.get(&handle).copied()), Some(Image::of(3)));
         prop_assert_eq!(world.sheets.held.get(&3).map(|sheet| sheet.users), Some(2));
     }
 }
@@ -142,7 +142,7 @@ proptest! {
         prop_assert_eq!(world.sheets.held.get(&key).map(|sheet| (sheet.plane.scan0, sheet.owned, sheet.users)), Some((expected, owned, 1)));
         prop_assert_eq!(world.pixels.contains(&block), owned);
 
-        let source = (holds > 0).then_some(Source { flags: 1, stream: 0x44, holds, file: None });
+        let source = (holds > 0).then_some(Source { stream: 0x44, holds, file: None });
         if let Some(sheet) = world.sheets.held.get_mut(&key) {
             sheet.source = source;
         }
@@ -214,3 +214,22 @@ proptest! {
 
 /// 一つの値を書く関数。
 type Ask = fn(State<'_>, (GpImage, Va)) -> Result<Answer, Halt>;
+
+proptest! {
+    #[test]
+    fn a_resolution_is_kept_only_when_both_sides_are_positive(across in any::<u32>(), down in any::<u32>()) {
+        let mut world = World::new();
+        let format = PixelFormat::of(0x0026_200a).ok_or_else(|| TestCaseError::fail("並びが無い"))?;
+        let plane = Plane { format, width: 1, height: 1, stride: 4, scan0: 0x4000 };
+        let sheet = world.sheets.add(plane, Palette::default(), true).ok_or_else(|| TestCaseError::fail("絵を足せない"))?;
+        world.images.insert(1, Image::of(sheet));
+        let asked = [across, down].map(Real::from_bits);
+        let answer = set_resolution(world.state(), (GpImage(1), asked[0], asked[1])).unwrap();
+        let taken = asked.iter().all(|&side| Real::ZERO.below(side));
+        prop_assert_eq!(answer, status(if taken { Status::Ok } else { Status::InvalidParameter }));
+        get_horizontal_resolution(world.state(), (GpImage(1), Va::new(BASE))).unwrap();
+        get_vertical_resolution(world.state(), (GpImage(1), Va::new(BASE.wrapping_add(4)))).unwrap();
+        let held = if taken { [across, down] } else { [96_f32.to_bits(); 2] };
+        prop_assert_eq!([world.told(0), world.told(4)], held.map(Some));
+    }
+}

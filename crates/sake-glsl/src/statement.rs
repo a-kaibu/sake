@@ -18,7 +18,7 @@ impl Parser {
     /// 型の名前の後の、新しく宣言する変数の名前。同じ `{ }` の中の名前は二度使えない。
     pub(crate) fn declared(&mut self, kind: Kind) -> Result<Variable, Refused> {
         let name = self.word()?;
-        let reserved = RESERVED.contains(&name.as_slice()) || Kind::named(&name).is_some() || name.starts_with(b"gl_");
+        let reserved = RESERVED.contains(&name.as_slice()) || Kind::named(&name, self.version).is_some() || name.starts_with(b"gl_");
         let start = match self.scopes.last() {
             Some(&start) => start,
             None => 0,
@@ -221,7 +221,7 @@ impl Parser {
         if let Some(id) = self.record_named(&word).filter(|_| matches!(self.peek(), Some(Token::Word(_)))) {
             return self.record_local(id, false, out);
         }
-        if let Some(kind) = Kind::named(&word) {
+        if let Some(kind) = Kind::named(&word, self.version) {
             return self.declaration(kind, false, out);
         }
         let statement = if word == b"return" {

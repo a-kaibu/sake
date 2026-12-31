@@ -2,7 +2,6 @@
 
 use sake_xaudio2_core::args::VoiceRef;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -11,42 +10,8 @@ use sake_xaudio2_core::voice::{Kind, VoiceId};
 
 use super::chain::{self, After};
 use sake_xaudio2_core::effects::Leaving;
-use super::making::{NO_SRC, sends_at};
-use super::state::{Resting, Xaudio2, caller, time, voice, relax_clock};
-use super::{REFUSED, S_OK, output, service};
-use sake_xaudio2_core::engine::Sender;
-use sake_xaudio2_core::format::Speakers;
-
-/// `bytes` を `out` へ書いて戻る。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va, &[u8]) -> Result<Reply, End>)]
-pub(super) fn put(ctx: &mut Ctx<'_, '_, Xaudio2>, out: Va, bytes: &[u8]) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, Reply::Return(S_OK)))
-}
-
-/// IXAudio2Voice::SetOutputVoices — 行列とフィルタは、同じ送り先でも初めに戻る。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va)) -> Result<Reply, End>)]
-pub(super) fn set_output_voices(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), list): (VoiceRef, Va)) -> Result<Reply, End> {
-    const API: &str = "IXAudio2Voice::SetOutputVoices";
-    let (engine, found) = voice(ctx, API, this)?;
-    let (stage, speakers) = match found.kind() {
-        Kind::Source(source) => (None, source.format().speakers()),
-        Kind::Submix { stage } => (Some(*stage), Speakers::Usual),
-        Kind::Master => return Ok(Reply::Return(REFUSED)),
-    };
-    let fixed = (found.source().is_some() && found.flags() & NO_SRC != 0).then_some(found.rate());
-    let sender = Sender { stage, channels: found.channels(), speakers, fixed };
-    if caller(ctx, engine)? == Caller::Sound {
-        return Ok(Reply::Return(REFUSED));
-    }
-    match sends_at(ctx, API, list, engine, sender)? {
-        Ok(sends) => {
-            let now = time(ctx);
-            ctx.dll_mut().instance_mut(engine)?.engine.set_sends(VoiceId(this), sends, now);
-            Ok(Reply::Return(S_OK))
-        }
-        Err(reply) => Ok(reply),
-    }
-}
+use super::state::{Resting, Xaudio2, caller, voice, relax_clock};
+use super::{S_OK, output, service};
 
 /// IXAudio2Voice::DestroyVoice — 知らせの中か、この声へ送る声が残っていれば何もしない。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef,)) -> Result<Reply, End>)]

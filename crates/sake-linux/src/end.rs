@@ -59,6 +59,12 @@ pub enum Case {
     SocketOperation,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
+    /// System V の共有メモリ。
+    SharedMemory,
+    /// 値の足りないままの `semop`。
+    EndlessSemaphore,
+    /// 送り手の来ない伝文の受け取りか、空きのできない列への送り。
+    EndlessMessage,
     /// ソケット、端末、`/proc`、他の epoll の見張りと、`EPOLLEXCLUSIVE`。
     Watching,
     /// 写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定の madvise と、ファイルの内容に戻す `MADV_DONTNEED`。

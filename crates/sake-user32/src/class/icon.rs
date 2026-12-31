@@ -148,38 +148,5 @@ pub(crate) fn replace(user: &mut User, atom: u16, slot: Slot, value: u32) -> Res
     Ok((old, error))
 }
 
-/// CreateIcon のアイコン `icon` の、クラスの大きいアイコンとしての使われ方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Usage {
-    /// 使うクラスが無い。
-    Free,
-    /// 一つのクラスが使い、小さいアイコンはまだ作っていない。
-    Registered,
-    /// 一つのクラスが使い、小さいアイコンを作った。
-    Shown,
-}
-
-/// アイコン `icon` を使うクラス。
-///
-/// # 契約
-/// - 拒む: 二つより多いクラスか、小さいアイコンを渡して登録したクラスが使う (Windows で測っていない) ならその場合
-/// - 後: 今のプロセスのクラスでの使われ方 @test(sake::guests iconclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&User, Hcursor) -> Result<Usage, User32Case>)]
-pub(crate) fn icon_usage(user: &User, icon: Hcursor) -> Result<Usage, User32Case> {
-    let mut usage = Usage::Free;
-    for class in user.local.classes.values() {
-        let icons = class.icons;
-        if icons.big != icon.0 && icons.small != Small::Given(icon.0) {
-            continue;
-        }
-        usage = match (usage, icons.small) {
-            (Usage::Free, Small::Missing) => Usage::Registered,
-            (Usage::Free, Small::Made) => Usage::Shown,
-            (Usage::Free, Small::Given(_)) | (Usage::Registered | Usage::Shown, _) => return Err(User32Case::DestroyClassIcon),
-        };
-    }
-    Ok(usage)
-}
-
 #[cfg(kani)]
 mod proofs;

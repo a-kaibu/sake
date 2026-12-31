@@ -51,9 +51,9 @@ proptest! {
     fn closing_an_opened_url_closes_its_connection(owned in any::<bool>()) {
         let mut handles = Handles::default();
         let net = handles.insert(entry(0)).map_err(|_| TestCaseError::fail("ハンドル"))?;
-        let node = Node::Connect { host: b"h".to_vec(), port: 80, user: Vec::new(), password: Vec::new(), owned };
+        let node = Node::Connect { host: b"h".to_vec(), port: 80, login: crate::auth::Login::default(), owned };
         let connection = handles.insert(Entry { node, ..entry(net) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
-        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: 0, security: Mask::default(), sent: None, response: None, moved: None };
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: 0, security: Mask::default(), sent: None, response: None, moved: None, login: crate::auth::Login::default(), auth: Box::default(), report: None, revalidating: false };
         let request = handles.insert(Entry { node, ..entry(connection) }).map_err(|_| TestCaseError::fail("ハンドル"))?;
         prop_assert_eq!(handles.closing(net), net);
         prop_assert_eq!(handles.closing(connection), connection);
@@ -108,7 +108,7 @@ proptest! {
         prop_assert!(handle.is_ok());
         if let Ok(handle) = handle {
             let guest = Guest::sole(&mut memory);
-            let answer = options::set(Wire { guest, handles: &mut handles }, (Hinternet(handle), Number(id), Va::new(4096), Number(4)));
+            let answer = options::set_a(Wire { guest, handles: &mut handles }, (Hinternet(handle), Number(id), Va::new(4096), Number(4)));
             prop_assert!(answer.is_ok_and(|answer| answer.value == 1));
             let timeouts = handles.get(handle).map(|entry| entry.timeouts);
             let read = timeouts.map(|timeouts| match id {
