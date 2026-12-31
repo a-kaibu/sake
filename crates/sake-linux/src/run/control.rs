@@ -89,7 +89,7 @@ impl<M: Machine> Processes<M> {
         let files = root.blocks.saturating_sub(root.free).saturating_mul(PAGE_BYTES);
         // (写したプロセスと分け合う所は番号ごとに、vfork で借りたメモリは空間ごとに、一度数える)
         let mut mappings = BTreeMap::new();
-        let (mut counted, mut committed) = (Vec::new(), 0_u64);
+        let (mut counted, mut committed, mut locked) = (Vec::new(), 0_u64, 0_u64);
         let mut placed = self.tasks.placed();
         placed.push(task.placed.process);
         for space in placed {
@@ -99,6 +99,7 @@ impl<M: Machine> Processes<M> {
             counted.push(space);
             let memory = memories.of(space)?;
             committed = committed.saturating_add(memory.committed());
+            locked = locked.saturating_add(memory.locked_bytes());
             for (number, size, bytes) in memory.shared_resident()? {
                 let held = mappings.entry(number).or_insert((0_u64, 0_u64));
                 *held = (held.0.max(size), held.1.max(bytes));
@@ -120,6 +121,7 @@ impl<M: Machine> Processes<M> {
             private: held.saturating_sub(mapped),
             mapped,
             committed: committed.saturating_add(size),
+            locked,
         })
     }
 

@@ -195,6 +195,14 @@ pub enum Call {
     AdviseWide,
     /// copy_file_range。
     CopyRange,
+    /// mlock。
+    LockMemory,
+    /// mlock2。
+    LockMemoryWith,
+    /// munlock。
+    UnlockMemory,
+    /// munlockall。
+    UnlockAllMemory,
     /// madvise。
     MemoryAdvise,
     /// msync。
