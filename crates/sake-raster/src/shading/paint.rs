@@ -4,7 +4,10 @@
 
 mod pipeline;
 
-pub use self::pipeline::{Coloring, Draw};
+mod targets;
+
+pub use self::pipeline::Draw;
+pub use self::targets::Coloring;
 
 mod vertices;
 
@@ -75,12 +78,9 @@ impl Action {
                 }
             }
             Action::Draw(draw) => {
-                let Some((first, rest)) = planes.split_first_mut() else { return };
-                let (color, deep) = match &draw.color {
-                    Some(_) => (first.as_mut_slice(), rest.first_mut().map(Vec::as_mut_slice).absent(Absent::Empty, &mut [])),
-                    None => (&mut [][..], first.as_mut_slice()),
-                };
-                draw.paint(painter, color, deep);
+                let Some((colors, rest)) = planes.split_at_mut_checked(draw.planes()) else { return };
+                let deep = rest.first_mut().map(Vec::as_mut_slice).absent(Absent::Empty, &mut []);
+                draw.paint(painter, colors, deep);
             }
         }
     }

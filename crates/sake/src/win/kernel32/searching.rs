@@ -4,7 +4,7 @@ use sake_winfiles::searching::Searching;
 use sake_winfiles::searching::finds::Finds;
 
 use crate::host::{HostPath, Listed, StorageError};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 
 /// 検索する関数の触る所。
@@ -13,12 +13,12 @@ pub fn searching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Searchin
     ctx
 }
 
-impl Searching for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Searching for Ctx<'_, '_, D> {
     fn list(&mut self, dir: &HostPath) -> Result<Vec<Listed>, StorageError> {
         self.env().host.list(dir)
     }
 
     fn finds(&mut self) -> &mut Finds {
-        &mut self.dll_mut().finds
+        &mut self.whole().0.own.kernel32.finds
     }
 }

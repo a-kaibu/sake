@@ -70,7 +70,7 @@ impl<S> Seen<'_, S> {
     #[must_use]
     pub fn waiting(&self) -> u32 {
         let timer = self.timers.iter().any(|timer| timer.thread == self.thread && timer.fires() <= self.now);
-        let paint = self.windows.iter().any(|(hwnd, window)| window.thread == self.thread && self.paints.get(*hwnd).is_some_and(|paint| !paint.update.is_empty()) && self.windows.shown(*hwnd));
+        let paint = self.windows.iter().any(|(hwnd, window)| window.thread == self.thread && self.paints.get(*hwnd).is_some_and(|paint| paint.update.pending()) && self.windows.shown(*hwnd));
         self.queue.waiting() | if timer { QS_TIMER } else { 0 } | if paint { QS_PAINT } else { 0 }
     }
 

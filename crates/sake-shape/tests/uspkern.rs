@@ -66,7 +66,7 @@ fn script_place_adds_the_kern_feature() {
             assert_eq!(designed, record.widths, "{} は実機の測った書体でない", record.face);
         }
         let tables = file.kerning(face).expect("表の目録");
-        let tables = Positioning { gpos: tables.gpos.expect("GPOS"), gdef: tables.gdef };
+        let tables = Positioning { gpos: tables.gpos, gdef: tables.gdef, kern: None };
         let found = kerned(tables, Em { pixels: record.pixels, units: face.upm }, &record.glyphs).expect("組める");
         let measured: Vec<i32> = record.steps.iter().zip(&record.widths).map(|(step, width)| step.strict_sub(*width)).collect();
         assert_eq!(found, measured, "{} -{} {:?}", record.face, record.pixels, record.glyphs);

@@ -3,6 +3,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 
+use super::{Uptime, get_tick_count, get_tick_count64};
 use super::{
     Clocked, Counting, PERFORMANCE_FREQUENCY, Wall, compare_file_time, file_time_to_local_file_time, file_time_to_system_time,
     get_local_time, get_system_time, get_system_time_as_file_time, get_time_zone_information, local_file_time_to_file_time,
@@ -72,5 +73,24 @@ proptest! {
         query_performance_frequency(Guest::new(&mut memory, id), (Va::new(OUT.saturating_add(9)),)).unwrap();
         prop_assert_eq!(word(&memory, OUT), count);
         prop_assert_eq!(word(&memory, OUT.saturating_add(9)), PERFORMANCE_FREQUENCY);
+    }
+}
+
+struct Since(u64);
+
+impl Uptime for Since {
+    fn millis(&self) -> u64 {
+        self.0
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_tick_counts_share_one_clock(millis in any::<u64>()) {
+        let long = get_tick_count64(&mut Since(millis), ()).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let short = get_tick_count(&mut Since(millis), ()).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        prop_assert_eq!(long.long(), Some(millis));
+        prop_assert_eq!(short.long(), Some(millis % (1 << 32)));
+        prop_assert_eq!((long.error, short.error), (None, None));
     }
 }

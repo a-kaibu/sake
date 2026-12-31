@@ -112,7 +112,8 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Modules | Fixed::Partitions) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
             Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
-            Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
+            // (汚れは無く、記憶の約束しすぎの方針は Linux の始めの値の 0: 目安で判断する)
+            Told::Fixed(Fixed::Tainted | Fixed::Overcommit) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
             Told::Fixed(Fixed::NodeName) => Some(system::setting(calls::NODE_NAME)),
             Told::Fixed(Fixed::DomainName) => Some(system::setting(calls::DOMAIN_NAME)),

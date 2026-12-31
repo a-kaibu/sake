@@ -38,10 +38,10 @@ fn the_gate_refuses_increases_and_reports_the_rest() {
         (&[("s", "steps", 100), ("s", "allocs", 6), ("s", INSTRUCTIONS, 1000)], "増えた"),
     ];
     for (measured, reason) in refused {
-        let out = compare(&before, &table(measured), None, Increase::Refused);
+        let out = compare(&before, &table(measured), &Table::new(), None, Increase::Refused);
         assert!(out.failures.iter().any(|failure| failure.contains(reason)), "{reason}: {out:?}");
         // 増加を認めれば落とさず、報告に残す。
-        let allowed = compare(&before, &table(measured), None, Increase::Allowed);
+        let allowed = compare(&before, &table(measured), &Table::new(), None, Increase::Allowed);
         assert!(allowed.failures.is_empty() && allowed.notes.iter().any(|note| note.contains(reason) && note.contains("認めた")), "{reason}: {allowed:?}");
     }
     let reported: [(Rows<'_>, &str); 3] = [
@@ -50,15 +50,15 @@ fn the_gate_refuses_increases_and_reports_the_rest() {
         (&[("s", "steps", 100), ("s", INSTRUCTIONS, 1000)], "測らなくなった"),
     ];
     for (measured, reason) in reported {
-        let out = compare(&before, &table(measured), None, Increase::Refused);
+        let out = compare(&before, &table(measured), &Table::new(), None, Increase::Refused);
         assert!(out.failures.is_empty() && out.notes.iter().any(|note| note.contains(reason)), "{reason}: {out:?}");
     }
     // 命令の数は上限の中なら揺れても落ちない (CPU ごとの C ライブラリの違い)。
-    assert!(compare(&before, &table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1050)]), None, Increase::Refused).failures.is_empty());
+    assert!(compare(&before, &table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1050)]), &Table::new(), None, Increase::Refused).failures.is_empty());
     // 一つのシナリオだけを照らすときは、他のシナリオを測らなくなったとは言わない。
     let two = table(&[("s", "steps", 1), ("t", "steps", 2)]);
-    assert_eq!(compare(&two, &table(&[("s", "steps", 1)]), Some("s"), Increase::Refused), Comparison::default());
-    assert!(!compare(&two, &table(&[("s", "steps", 1)]), None, Increase::Refused).notes.is_empty());
+    assert_eq!(compare(&two, &table(&[("s", "steps", 1)]), &Table::new(), Some("s"), Increase::Refused), Comparison::default());
+    assert!(!compare(&two, &table(&[("s", "steps", 1)]), &Table::new(), None, Increase::Refused).notes.is_empty());
 }
 
 proptest! {
@@ -66,14 +66,14 @@ proptest! {
     #[test]
     fn the_gate_fails_exactly_on_increases(values in proptest::collection::vec(1u64..1000, 1..20), at in any::<prop::sample::Index>(), delta in 1u64..10, up in any::<bool>()) {
         let before: Table = values.iter().enumerate().map(|(index, value)| (("s".to_owned(), format!("n{index}")), *value)).collect();
-        prop_assert_eq!(compare(&before, &before, None, Increase::Refused), Comparison::default());
+        prop_assert_eq!(compare(&before, &before, &Table::new(), None, Increase::Refused), Comparison::default());
         let mut changed = before.clone();
         let key = changed.keys().nth(at.index(changed.len())).cloned().unwrap();
         let value = changed.get_mut(&key).unwrap();
         *value = if up { value.saturating_add(delta) } else { value.saturating_sub(delta.min(*value)) };
         let grew = up;
         let shrank = !up && changed != before;
-        let out = compare(&before, &changed, None, Increase::Refused);
+        let out = compare(&before, &changed, &Table::new(), None, Increase::Refused);
         prop_assert_eq!(out.failures.len(), usize::from(grew));
         prop_assert_eq!(out.notes.len(), usize::from(shrank));
     }
@@ -206,7 +206,7 @@ fn clean() -> Table {
     }
     let calls = i64::from(crate::synth::CALLS);
     crate::contracts::nudge(&mut out, "writeloop.2x.optimizing", "host.write_bytes", calls.saturating_mul(16));
-    for (scenario, per) in [("allocloop", 2), ("writeloop", 23), ("rewriteloop", 1), ("readloop", 1), ("blitloop", 1)] {
+    for (scenario, per) in [("allocloop", 2), ("writeloop", 12), ("rewriteloop", 1), ("readloop", 1), ("blitloop", 1), ("openloop", 10)] {
         crate::contracts::nudge(&mut out, &format!("{scenario}.2x.optimizing"), "allocs", calls.saturating_mul(per));
     }
     out

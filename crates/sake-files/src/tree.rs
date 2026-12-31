@@ -14,6 +14,7 @@ use sake_ordered::BTreeMap;
 use crate::{Answer, Case, Failure, Identity, Refusal};
 use crate::directory::Directory;
 use crate::name::Name;
+use crate::namespace::Namespace;
 use crate::notice::Notice;
 use crate::processes::Process;
 use crate::program::Program;
@@ -26,6 +27,7 @@ mod descriptors;
 mod mapped;
 mod programs;
 mod told;
+mod namespaces;
 mod notices;
 mod stamps;
 
@@ -94,6 +96,8 @@ pub(crate) struct Tree {
     notices: Option<Vec<Notice>>,
     /// 前の付け替えの番号。
     cookie: u32,
+    /// 名前空間の節。名前を持たず、木が使い続ける。
+    namespaces: BTreeMap<Namespace, NodeId>,
 }
 
 impl Tree {
@@ -104,7 +108,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), changes: BTreeMap::new(), settled: None, notices: None, cookie: 0 }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), changes: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
@@ -126,7 +130,7 @@ impl Tree {
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -134,7 +138,7 @@ impl Tree {
     pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -151,7 +155,7 @@ impl Tree {
     /// ものの種類。
     pub(crate) fn kind(&self, id: NodeId) -> Answer<Kind> {
         Ok(match self.node(id)?.body {
-            Body::File | Body::Told(..) => Kind::File,
+            Body::File | Body::Told(..) | Body::Namespace(_) => Kind::File,
             Body::Directory(_) => Kind::Directory,
             Body::Link(_) | Body::Magic(_) => Kind::Link,
             Body::Device(device) => Kind::Device(device),
@@ -171,6 +175,10 @@ impl Tree {
             return Err(Failure::Unmeasured(Case::Superuser));
         }
         let node = self.node(id)?;
+        // (名前空間は書き換えられない印を持ち、権限より先に断る)
+        if want & WRITE != 0 && matches!(node.body, Body::Namespace(_)) {
+            return Err(Refusal::NotPermitted.into());
+        }
         if granted(node.mode, node.owner, who) & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
     }
 

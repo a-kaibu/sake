@@ -28,6 +28,11 @@ fn held(objects: &Objects) -> (Option<Palette>, [u32; 4]) {
     (bitmap.palette.clone(), bitmap.resolution)
 }
 
+/// 下の語と上の語を並べた二つの解像度。
+fn doubles([a, b, c, d]: [u32; 4]) -> [DoubleBits; 2] {
+    [(a, b), (c, d)].map(|(low, high)| DoubleBits(u64::from(high) << 32 | u64::from(low)))
+}
+
 proptest! {
     #[test]
     fn a_change_lands_in_the_bitmap(words in any::<[u32; 4]>(), pending in any::<bool>(), palette in any::<bool>()) {
@@ -37,8 +42,8 @@ proptest! {
         let started = if palette {
             SetPalette::start(State { objects: &mut objects }, (ComObject(THIS), ComObject(PALETTE)))
         } else {
-            let [x0, x1, y0, y1] = words.map(Offset);
-            SetResolution::start(State { objects: &mut objects }, (ComObject(THIS), x0, x1, y0, y1))
+            let [x, y] = doubles(words);
+            SetResolution::start(State { objects: &mut objects }, (ComObject(THIS), x, y))
         };
         let done = match started {
             Ok(Step::Ask(Wanted::Load { this }, next)) => {
@@ -67,8 +72,8 @@ proptest! {
     #[test]
     fn an_unfilled_bitmap_asks_for_its_source(words in any::<[u32; 4]>()) {
         let mut objects = placed(Object::GuestBitmap(Lazy { source: SOURCE }));
-        let [x0, x1, y0, y1] = words.map(Offset);
-        let started = SetResolution::start(State { objects: &mut objects }, (ComObject(THIS), x0, x1, y0, y1));
+        let [x, y] = doubles(words);
+        let started = SetResolution::start(State { objects: &mut objects }, (ComObject(THIS), x, y));
         let asked = match started {
             Ok(Step::Ask(wanted, _)) => Some(wanted),
             _ => None,

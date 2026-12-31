@@ -12,6 +12,7 @@
 //! | [`inotify`] | inotify の見張りの表と知らせの列 |
 //! | [`interface`] | ソケットへの口の `ioctl` |
 //! | [`ioctl`] | 装置だけが知る `ioctl` の命令 |
+//! | [`namespace`] | 名前空間の記述子への `ioctl` |
 //! | [`groups`] | プロセスグループとセッション、`kill` と `wait4` の相手 |
 //! | [`priority`] | nice 値の相手と許し、順番の長さ |
 //! | [`privileged`] | 特権の要る呼び出しの、特権の無い利用者への答え |
@@ -54,6 +55,7 @@ pub mod locks;
 pub mod net;
 pub mod limits;
 pub mod maps;
+pub mod namespace;
 pub mod netlink;
 pub mod persona;
 pub mod posix_timer;

@@ -5449,6 +5449,8 @@ static void path_opens(void) {
 }
 
 
+#include "namespaces.h"
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -5484,6 +5486,7 @@ int start(word *stack) {
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
     else if (same(scene, "listings")) listings();
+    else if (same(scene, "namespaces")) namespaces();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
