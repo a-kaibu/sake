@@ -18,12 +18,14 @@ use crate::cases::Comctl32Case;
 pub use crate::outside::Function;
 
 mod bands;
+mod cursor;
 mod painting;
 mod proc;
 mod walk;
 #[cfg(test)]
 mod tests;
 
+pub use cursor::Cursor;
 pub use painting::{Announcing, Screen, Then};
 pub use proc::RebarProc;
 
@@ -163,6 +165,8 @@ pub enum Next {
     Erasing(Hwnd, u32),
     /// 画面の絵の途中。
     Screen(Screen),
+    /// WM_SETCURSOR の途中。
+    Cursor(Cursor),
 }
 
 type Procedure = Result<Progress<Request, Next>, Halt>;

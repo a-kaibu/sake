@@ -76,7 +76,7 @@ pub enum Screen {
     Framed,
 }
 
-fn next(screen: Screen) -> Next {
+const fn next(screen: Screen) -> Next {
     Next::Screen(screen)
 }
 
@@ -178,9 +178,8 @@ pub(super) fn step(state: &mut Rebars<'_>, screen: Screen, reply: Told) -> Proce
         (Screen::Answered(job, header), Told::Value(answer)) => {
             let then = match job.then {
                 Then::Test(_) => Then::Answer(if answer == 0 { HTCLIENT } else { answer }),
-                then @ Then::Default(..) => then,
                 Then::Erase(_) | Then::EndPaint(..) if answer != 0 => return Err(refused(Comctl32Case::RebarDraw)),
-                then => then,
+                then @ (Then::Erase(_) | Then::EndPaint(..) | Then::Default(..) | Then::Answer(_)) => then,
             };
             ask(Request::Return(header), next(Screen::Returned(Announcing { then, ..job })))
         }

@@ -7,7 +7,7 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::bands::{self, Measure};
-use super::{Function, Next, Procedure, Rebars, Request, Seen, Told, ask, done, held, lacking, message, mismatched, painting, refused, walk};
+use super::{Function, Next, Procedure, Rebars, Request, Seen, Told, ask, cursor, done, held, lacking, message, mismatched, painting, refused, walk};
 use super::super::{Rebar, framed, paint, style};
 use crate::cases::Comctl32Case;
 
@@ -77,13 +77,14 @@ impl Operation for RebarProc {
                 state.bars.remove(&hwnd.0);
                 done(0)
             }
-            WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_SETCURSOR | WM_CONTEXTMENU | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN => {
+            WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_CONTEXTMENU | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN => {
                 ask(Request::Call(Function::DefaultProcedure, vec![hwnd.0, message_number, value, pointer]), Next::Defaulted)
             }
             WM_SIZE => walk::arrange(hwnd, true, 0),
             // 子の知らせは親へ回す (guest/rebar.golden の foreign、guest/rebarshow.golden の around)。
             WM_COMMAND | WM_DRAWITEM | WM_MEASUREITEM | WM_NOTIFY => ask(Request::Seen(hwnd), Next::Forwarding(message_number, value, pointer)),
             WM_NCHITTEST => painting::tested(state.bars, hwnd, pointer),
+            WM_SETCURSOR => cursor::start(hwnd, value, pointer),
             WM_RBUTTONUP => painting::released(state.bars, hwnd, (value, pointer)),
             WM_NCPAINT => painting::border(state.bars, hwnd, (value, pointer)),
             WM_ERASEBKGND if value != 0 => painting::erase(state.bars, hwnd, value),
@@ -136,6 +137,7 @@ impl Operation for RebarProc {
             (Next::Sent(walking, header, band), Told::Value(_)) => walk::sent(&mut state.guest, walking, header, band),
             (Next::Returned(walking, index, rect), Told::Done) => walk::place(state.bars, walking, index, rect),
             (Next::Erasing(hwnd, dc), Told::Client(size)) => erase(state.bars, hwnd, dc, size),
+            (Next::Cursor(step), reply) => cursor::step(step, reply),
             (Next::Screen(screen), reply) => painting::step(&mut state, screen, reply),
             _ => Err(mismatched()),
         }

@@ -155,7 +155,7 @@ proptest! {
 
     #[test]
     fn the_border_stays_inside_the_window(width in 4i32..2000, height in 4i32..2000) {
-        let window = Rect { left: 10, top: 20, right: 10 + width, bottom: 20 + height };
+        let window = Rect { left: 10, top: 20, right: 10_i32.saturating_add(width), bottom: 20_i32.saturating_add(height) };
         prop_assert!(etched(window, 0x5600_0649).is_none());
         for fill in etched(window, 0x5680_0649).unwrap() {
             let inside = fill.rect.left >= 0 && fill.rect.top >= 0 && fill.rect.right <= width && fill.rect.bottom <= height;
