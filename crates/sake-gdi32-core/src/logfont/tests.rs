@@ -56,7 +56,7 @@ proptest! {
         prop_assert_eq!(font.is_decorated(), underline != 0 || strike_out != 0);
         prop_assert_eq!(font.is_turned(), escapement != 0 || orientation != 0);
         prop_assert_eq!(font.charset(), charset);
-        prop_assert_eq!(font.face_len(), (font.name().len() + 1).min(FACE_LEN));
+        prop_assert_eq!(font.face_len(), font.name().len().saturating_add(1).min(FACE_LEN));
         prop_assert_eq!(font.is_shiftjis(), charset == 0x80);
         prop_assert_eq!(font.bound_memfont_id(), None);
         font.bound = Bound::Memory(id);

@@ -6,7 +6,6 @@
 //! ビットマップは 24 より小さければ何も書かずに 0、フォントは 28 から 124 までの大きさをそのまま返す、既定の色空間は
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
-use sake_gdi32_core::logfont::written;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::DataLength;
 use crate::cases::Gdi32Case;
@@ -139,8 +138,8 @@ impl Form {
     /// - 後: 60 か 92 @test(sake::guests objectw::the_default_host_matches_windows)
     pub(crate) const fn logfont_len(self) -> u32 {
         match self {
-            Form::Ansi => written::NARROW_LEN,
-            Form::Wide => written::WIDE_LEN,
+            Form::Ansi => sake_gdi32_core::logfont::written::NARROW_LEN,
+            Form::Wide => sake_gdi32_core::logfont::written::WIDE_LEN,
         }
     }
 
