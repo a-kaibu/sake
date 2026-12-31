@@ -10,7 +10,7 @@ use sake_winapi::args::Hdc;
 use sake_winapi::step::{Answer, Halt};
 
 use super::using::taken;
-use crate::brushing::pattern;
+use crate::brushing::Inside;
 use crate::canvas::Target;
 use crate::cases::Gdi32Case;
 use crate::dash::Phase;
@@ -43,7 +43,7 @@ fn loop_rows(target: &Target, loops: &Loops) -> Rows {
 fn fill_loops(board: &mut Board<'_, '_>, loops: &Loops) -> Result<(), Halt> {
     let target = board.target;
     let brush = board.brush()?;
-    let Some(pat) = pattern(board.canvas, brush, target)? else { return Ok(()) };
+    let Some(pat) = Inside::of(board.canvas, brush, target)? else { return Ok(()) };
     board.fill_rows(&loop_rows(target, loops), &pat, Mixing::Alone)
 }
 

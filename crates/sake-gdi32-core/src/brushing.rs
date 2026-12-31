@@ -3,6 +3,7 @@
 mod colors;
 mod fill;
 mod inks;
+mod inside;
 mod pattern;
 #[cfg(test)]
 mod tests;
@@ -11,7 +12,9 @@ pub mod calls;
 
 pub use colors::{hatch_raw, solid_raw, transferred};
 pub use fill::{fill, fill_shape, paint};
+pub(crate) use fill::fill_region;
 pub use inks::{Inks, tile_cells};
+pub use inside::{Inside, LaidInside};
 pub use pattern::{Laid, Pattern, pattern};
 pub use tile::{BS_PATTERN, Cells, Painting, Tile, painted, white_of};
 
