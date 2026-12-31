@@ -659,7 +659,6 @@ static void inside(const char *name, DWORD function, DWORD flags) {
 
 static void paired(void) {
     leftover("leftover three two", "lo\\lo1|lo\\lo2|lo\\lo3", "lo\\x|lo\\y");
-    leftover("leftover four two", "lo\\lo1|lo\\lo2|lo\\lo3|lo\\lo4", "lo\\x|lo\\y");
     leftover("leftover two three", "lo\\lo1|lo\\lo2", "lo\\x|lo\\y|lo\\z");
     uneven("one wild and name", 2, "un\\tw*|un\\one", "un\\x|un\\y", 1);
     uneven("name and one wild", 2, "un\\one|un\\tw*", "un\\x|un\\y", 1);

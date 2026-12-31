@@ -10,7 +10,7 @@ use sake_shell32_core::fileop::pairing::{Lists, Pairing, Situation, into_directo
 use sake_shell32_core::fileop::{self, Function, Question};
 
 use super::run::{Run, Source, leaf, parents};
-use super::{DIRECTORY_ONTO_FILE, INTO_ITSELF, INVALID_NAME, MISSING, MOVE_ONTO_FILE, NOT_A_DIRECTORY, SAME_DIRECTORY, SAME_FILE};
+use super::{DIRECTORY_ONTO_FILE, INTO_ITSELF, MOVE_INTO_ITSELF, INVALID_NAME, MISSING, MOVE_ONTO_FILE, NOT_A_DIRECTORY, SAME_DIRECTORY, SAME_FILE};
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
 
@@ -27,13 +27,13 @@ enum Destination {
 }
 
 impl Destination {
-    /// 元 `source` を置く道筋。ワイルドカードの行き先は `None`。
-    fn target(&self, source: &Source) -> Option<HostPath> {
+    /// 元 `source` を置く道筋。ワイルドカードの行き先には置かない。
+    fn target(&self, source: &Source) -> Result<HostPath, End> {
         match self {
-            Destination::InPlace => Some(source.path.clone()),
-            Destination::Into(directory) => Some(shellfile::child(directory, &leaf(&source.path))),
-            Destination::Exact(path) => Some(path.clone()),
-            Destination::Wild(_) => None,
+            Destination::InPlace => Ok(source.path.clone()),
+            Destination::Into(directory) => Ok(shellfile::child(directory, &leaf(&source.path))),
+            Destination::Exact(path) => Ok(path.clone()),
+            Destination::Wild(_) => Err(sake::win::state("ワイルドカードの行き先へ置く操作")),
         }
     }
 }
@@ -71,9 +71,13 @@ impl Run {
             }
         }
         let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };
+        // ワイルドカードの行き先が一つでもあれば、何も置かずに断る。
+        if destinations.iter().any(|destination| matches!(destination, Destination::Wild(_))) {
+            return Ok(INVALID_NAME);
+        }
         for (sources, destination) in all.iter().zip(destinations) {
             for source in sources {
-                let Some(target) = destination.target(source) else { return Ok(INVALID_NAME) };
+                let target = destination.target(source)?;
                 let code = self.place(ctx, function, source, target)?;
                 if code != 0 {
                     return Ok(code);
@@ -146,8 +150,14 @@ impl Run {
             }
         }
         if source.kind == Kind::Directory && !same {
+            // 名前を避ける旗があると、中へ写すのは成功し (作る前の中身だけを写す)、移すのは 0x85。
             if target.folded().parts().starts_with(source.path.folded().parts()) {
-                return Ok(INTO_ITSELF);
+                if !renaming {
+                    return Ok(INTO_ITSELF);
+                }
+                if function == Function::Move {
+                    return Ok(MOVE_INTO_ITSELF);
+                }
             }
             if shellfile::look(&mut ctx.base(), &target)? == Some(Kind::File) {
                 if function == Function::Move {

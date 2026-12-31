@@ -54,6 +54,8 @@ const NOT_A_DIRECTORY: u32 = 0x10B;
 const DIRECTORY_ONTO_FILE: u32 = 0x06;
 /// ディレクトリを在るファイルへ移すとき。
 const MOVE_ONTO_FILE: u32 = 0x7E;
+/// 名前を避ける旗で、ディレクトリを自分の中へ移すとき。
+const MOVE_INTO_ITSELF: u32 = 0x85;
 
 /// `SHFileOperationA(操作)` (名前は既定の ANSI コードページ)。
 ///

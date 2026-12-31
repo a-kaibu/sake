@@ -77,10 +77,12 @@ impl Run {
                 if shellfile::look(&mut ctx.base(), to)? == Some(Kind::Directory) {
                     self.ask(Question::Overwrite)?;
                 }
+                // 自分の中へ写すときに作った先を写し続けないように、作る前に中身を読む。
+                let children = shellfile::children(&mut ctx.base(), from)?;
                 if self.make(ctx, to.parts())? != 0 {
                     return Err(unsupported(self.api, Shell32Case::FileOperationShape));
                 }
-                for (name, kind) in shellfile::children(&mut ctx.base(), from)? {
+                for (name, kind) in children {
                     self.copy(ctx, &shellfile::child(from, &name), kind, &shellfile::child(to, &name))?;
                 }
                 Ok(())
