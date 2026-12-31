@@ -39,7 +39,7 @@ pub const fn is_root(name: &[u8]) -> bool {
 #[must_use]
 pub fn split(name: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
     let mut leaf = name.rsplit(|&byte| byte == b'\\').next()?;
-    while let [rest @ .., b'.'] = leaf {
+    while let Some(rest) = leaf.strip_suffix(b".") {
         leaf = rest;
     }
     if leaf.is_empty() {
