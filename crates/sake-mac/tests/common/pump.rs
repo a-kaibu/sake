@@ -2,6 +2,7 @@
 
 use sake_mac::end::End;
 use sake_mac::run::Progress;
+use sake_mac_core::appkit::views::Refused;
 
 use super::runs::execute;
 use super::screen::{Agent, build, button};
@@ -47,4 +48,21 @@ fn a_press_reaches_an_application_taking_its_events() {
     agent.press(&button("Quit"));
     assert_eq!(agent.wait(), Progress::Over(End::Exited(0)));
     assert_eq!(String::from_utf8_lossy(agent.host.stdout()), "type 1 then 1\ntype 2 then 2\naction 1\ntype 1 then 1\ntype 2 then 2\nquit\n");
+}
+
+/// 色のパネルは白の欄で出て、16 進の欄に入れた色が `changeColor:` で主な窓に届く。
+#[test]
+fn a_colour_typed_into_the_panel_reaches_the_window() {
+    let mut agent = Agent::start(&build("color", false));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    agent.press(&button("Color..."));
+    assert_eq!(agent.wait(), Progress::Waiting);
+    let hex = "edit \"Hex Color #\"".parse().unwrap();
+    let field = agent.process.scene().find(&hex).map(|element| element.id).unwrap();
+    for typed in ["0080ff", "zz"] {
+        agent.process.set_value(field.0, &typed.encode_utf16().collect::<Vec<_>>()).unwrap();
+        assert_eq!(agent.wait(), Progress::Waiting);
+    }
+    assert_eq!(agent.process.set_value(field.0, &"12".encode_utf16().collect::<Vec<_>>()), Err(Refused::NotColor));
+    assert_eq!(String::from_utf8_lossy(agent.host.stdout()), "exists 1 kept 1\nchangeColor 1 0 0.501961 1\n");
 }

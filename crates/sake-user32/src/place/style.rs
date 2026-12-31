@@ -2,7 +2,7 @@
 
 
 use sake_user32_core::longs::Reach;
-use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, edge_kept, ex_style_rewrite, kept_style, style_rewrite};
+use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use super::offscreen;
@@ -11,6 +11,7 @@ use sake::win::{Reply, state};
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 use crate::family::WS_CHILD;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
@@ -70,7 +71,21 @@ pub(crate) const fn restyle(window: &mut Window, value: u32) {
 pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map(|window| window.ex_style).absent(Absent::NotFound, 0);
-    let ExStyles { told, stored } = ex_style_rewrite(Change { old, new: value }).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
+    let change = Change { old, new: value };
+    let unseen = ctx.dll().window(hwnd.0).is_some_and(|window| hidden_bare_child(ctx.dll(), window));
+    let edged = if unseen { edge_rewrite(change) } else { None };
+    let ExStyles { told, stored } = edged.or_else(|| ex_style_rewrite(change)).ok_or(unsupported(api, User32Case::RewriteExtendedStyle))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)], Done::Value(old))
+    let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)];
+    steps.extend(edged.map(|_| Step::Error(WinError::INVALID_HANDLE)));
+    seq::run(ctx, at.thread, steps, Done::Value(old))
+}
+
+/// 隠れた親の中の、スクロールバーの様式の無い子か。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(sake::guests exedge::the_default_host_matches_windows)
+fn hidden_bare_child(user: &User, window: &Window) -> bool {
+    let bare = sake_user32_core::styles::without_bars(window.style) == window.style;
+    matches!(window.family, crate::Family::Child { parent, .. } if bare && !user.windows.shown(parent))
 }

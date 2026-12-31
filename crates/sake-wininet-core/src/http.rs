@@ -15,7 +15,7 @@ pub mod redirect;
 pub mod response;
 pub mod security;
 pub mod send;
-mod strings;
+pub(crate) mod strings;
 pub mod transfer;
 #[cfg(test)]
 mod transfer_tests;

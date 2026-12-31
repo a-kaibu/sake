@@ -1,6 +1,88 @@
 //! 子のウィンドウの非クライアント (縁と棒) の幅と描画。
 
 use super::*;
+use sake_user32_core::order::remeasure_flags;
+use crate::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_SYSMENU, WS_THICKFRAME, WS_VSCROLL};
+use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
+
+/// 題名の欄と大きさの枠とシステムメニューのある子 (guest/childcaption.golden) か。棒の幅は枠に含まない。
+pub(crate) const fn captioned_child(style: u32, ex_style: u32) -> bool {
+    let framed = WS_CHILD | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+    style & framed == framed && style & !(framed | WS_VISIBLE | WS_CLIP | WS_VSCROLL | CLASS_STYLES) == 0 && ex_style & !WS_EX_WINDOWEDGE == 0
+}
+
+/// CreateWindowExA の引数 `args` に足す拡張の様式: 題名の欄のある子には WS_EX_WINDOWEDGE が足され、CREATESTRUCT にも現れる。
+///
+/// # 契約
+/// - 後: [`captioned_child`] なら先頭の拡張の様式に WS_EX_WINDOWEDGE を足し、他は変えない @test(sake::guests childcaption::the_default_host_matches_windows)
+pub(super) const fn styled(args: [u32; 12]) -> [u32; 12] {
+    let [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param] = args;
+    let ex_style = if captioned_child(style, ex_style) { ex_style | WS_EX_WINDOWEDGE } else { ex_style };
+    [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param]
+}
+
+/// 子の作成の最初のメッセージ: 題名の欄のある子は、親のクライアントを最大化の広さにした WM_GETMINMAXINFO、他は WM_NCCREATE。
+///
+/// # 契約
+/// - 拒む: 親が無ければ内部の不変条件の違反
+/// - 後: 上のメッセージを送る @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
+pub(super) fn first_message(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
+    let [ex_style, _, _, style, _, _, _, _, _, _, _, _] = *args;
+    let then = |step| UserThen::Create { hwnd, step }.then();
+    if captioned_child(style, ex_style) {
+        let area = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client().size();
+        let insets = insets(style, ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
+        let info = crate::frame::min_max_within(ctx.dll().desktop.screen(), Size { width: area.0.cast_signed(), height: area.1.cast_signed() }, insets);
+        return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), then(CreateStep::MinMax));
+    }
+    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(args)), then(CreateStep::NcCreate))
+}
+
+/// 最初の wParam 0 の WM_NCCALCSIZE の既定の処理が残す最後のエラー: 題名の欄のある子は ERROR_INVALID_HANDLE
+/// (guest/childcaption.golden)、他は 0。
+///
+/// # 契約
+/// - 後: 上の値 @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests createerr::the_default_host_matches_windows)
+pub(crate) const fn sizing_error(style: u32) -> WinError {
+    if captioned_child(style, WS_EX_WINDOWEDGE) { WinError::INVALID_HANDLE } else { WinError::SUCCESS }
+}
+
+/// 見える親 `parent` の中で子 `hwnd` を見せる段。題名の欄のある子は、題名の欄のアイコンを初めて尋ねる時に、尋ねた後で枠を測り直し、
+/// 親をもう一度消す (guest/childcaption.golden)。
+///
+/// # 契約
+/// - 拒む: 題名の欄のある子を、見せる間に描く親 (WS_CLIPCHILDREN) の中で見せるのは `ChildInShownParent`
+/// - 後: [`reveal_steps`] の段に、上の段を続ける @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+pub(super) fn revealed(user: &User, (hwnd, parent): (Hwnd, Hwnd), spot: Spot, drawing: Drawing, api: &'static str) -> Result<Vec<Step>, End> {
+    let mut steps = reveal_steps(hwnd, parent, spot, drawing);
+    let remeasured = remeasure_steps(user, hwnd, REVEAL_FLAGS | PLACED_FLAGS);
+    if !remeasured.is_empty() {
+        if drawing == Drawing::Now {
+            return Err(unsupported(api, User32Case::ChildInShownParent));
+        }
+        steps.extend(remeasured);
+        steps.extend([Step::Effect(Effect::Uncover { hwnd: parent, rect: spot.rect }), erase(parent)]);
+    }
+    Ok(steps)
+}
+
+/// 見せた子 `hwnd` の題名の欄のアイコンを初めて尋ね、枠を測り直す段。`changed` は見せた WM_WINDOWPOSCHANGED の旗。
+///
+/// # 契約
+/// - 後: 題名の欄のある子でアイコンを尋ねていなければ、最後のエラーを 0 にして尋ね、WM_NCCALCSIZE を送る段。他は無し @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childraise::the_default_host_matches_windows)
+pub(super) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step> {
+    let captioned = user.window(hwnd.0).is_some_and(|child| captioned_child(child.style, child.ex_style));
+    if !captioned || user.caption_icons.of(hwnd).asked() {
+        return Vec::new();
+    }
+    let calc = Param::CalcSize { hwnd, after: 0, flags: remeasure_flags(changed) };
+    vec![
+        Step::Succeed,
+        Step::AskIcons(hwnd),
+        Step::Effect(Effect::Unmoved(hwnd)),
+        crate::place::sending(hwnd, WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(hwnd)),
+    ]
+}
 
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
@@ -14,6 +96,9 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | WS_BORDER | CLASS_STYLES) == WS_CHILD;
     let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW) == 0;
     let bordered = style & WS_BORDER != 0;
+    if captioned_child(style, ex_style) {
+        return Ok(crate::frame::captioned_insets(crate::frame::FrameEra::sizing()));
+    }
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 || bordered && ex_style & WS_EX_CLIENTEDGE != 0 {
         return Err(User32Case::ChildStyle);
     }

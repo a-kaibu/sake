@@ -53,6 +53,10 @@ pub enum Device {
     Random,
     /// 乱数を読ませる (`/dev/urandom`)。
     Urandom,
+    /// 開くと疑似端末の元側になる (`/dev/ptmx`)。
+    Ptmx,
+    /// 疑似端末の従属側 (`/dev/pts/N`)。
+    Terminal(u32),
 }
 
 /// `stat` の示すもの。

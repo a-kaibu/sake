@@ -82,8 +82,20 @@ static void *shader_table[] = {(void *)shader_query, (void *)shader_add_ref, (vo
 static Shader vertex_shader = {shader_table, NULL, "vertex"};
 static Shader pixel_shader = {shader_table, NULL, "pixel"};
 
+#ifdef D3DXFXPASS
+/* どのシェーダーを付けたかを番号で分けるために、作るたびに別の物を返す。 */
+static Shader made_shaders[32];
+static DWORD made_count;
+#endif
+
 static void fx_shader(DWORD slot, const DWORD *code, void **out) {
     Shader *shader = slot == 91 ? &vertex_shader : &pixel_shader;
+#ifdef D3DXFXPASS
+    made_shaders[made_count % 32] = *shader;
+    shader = &made_shaders[made_count % 32];
+    made_count++;
+    line("made shader", made_count);
+#endif
     shader->code = code;
     line("code bytes", code_bytes(code));
     *out = shader;
@@ -254,7 +266,7 @@ static void queried(const DWORD *data, DWORD length_of) {
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
-#ifndef D3DXFXSET
+#if !defined(D3DXFXSET) && !defined(D3DXFXPASS)
 void entry(void) {
     (void)plain_font;
     out = GetStdHandle(STD_OUTPUT_HANDLE);

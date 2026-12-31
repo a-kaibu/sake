@@ -12,9 +12,6 @@ const UNREAD: [&[u8]; 22] = [
     b"noise3", b"noise4", b"struct", b"sampler1D", b"sampler2D", b"sampler3D", b"samplerCube", b"sampler1DShadow", b"sampler2DShadow",
 ];
 
-/// 画素の段だけの関数。
-const FRAGMENT: [&[u8]; 3] = [b"dFdx", b"dFdy", b"fwidth"];
-
 /// 頂点の段だけの関数。
 const VERTEX: [&[u8]; 10] = [
     b"texture1DLod", b"texture1DProjLod", b"texture2DLod", b"texture2DProjLod", b"texture3DLod", b"texture3DProjLod", b"textureCubeLod",
@@ -22,12 +19,12 @@ const VERTEX: [&[u8]; 10] = [
 ];
 
 /// 1.20 からの型と関数。
-const LATER: [&[u8]; 11] = [b"mat2x2", b"mat2x3", b"mat2x4", b"mat3x2", b"mat3x3", b"mat3x4", b"mat4x2", b"mat4x3", b"mat4x4", b"outerProduct", b"transpose"];
+const LATER: [&[u8]; 9] = [b"mat2x2", b"mat2x3", b"mat2x4", b"mat3x2", b"mat3x3", b"mat3x4", b"mat4x2", b"mat4x3", b"mat4x4"];
 
 impl Parser {
     /// 読む型でも組み込み関数でもない名前 `word` が、この版と段の言語にあるか。
     pub(crate) fn exists_unread(&self, word: &[u8]) -> bool {
-        let stage = if self.shader.stage == Stage::Vertex { VERTEX.contains(&word) || word == b"shadow1DProjLod" } else { FRAGMENT.contains(&word) };
+        let stage = self.shader.stage == Stage::Vertex && (VERTEX.contains(&word) || word == b"shadow1DProjLod");
         stage || UNREAD.contains(&word) || (self.version == Version::V120 && LATER.contains(&word))
     }
 

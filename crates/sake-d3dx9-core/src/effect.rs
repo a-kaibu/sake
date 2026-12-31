@@ -2,11 +2,14 @@
 //!
 //! 読むのは [`parse`]、名前と番号の引き方は [`lookup`]、ゲストに置く文字列と答えの語は [`image`]、関数の処理は [`operation`]。
 
+pub mod apply;
+pub mod expression;
 pub mod image;
 pub mod lookup;
 pub mod operation;
 pub mod parse;
 pub mod values;
+pub mod written;
 #[cfg(test)]
 mod tests;
 
@@ -50,6 +53,35 @@ pub struct Parameter {
     pub annotations: Vec<u32>,
     /// 値の語の、[`Table::values`] の中の始まり。
     pub at: u32,
+    /// サンプラーの状態。
+    pub states: Vec<State>,
+}
+
+/// パスかサンプラーの状態一つ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct State {
+    /// 操作の番号 (効果の 2 進の形の状態の表の番号)。
+    pub operation: u32,
+    /// 段、サンプラー、ライト、定数の場所などの添字。
+    pub index: u32,
+    /// 値を持つ引数の番号。
+    pub value: u32,
+    /// 値の出どころ。
+    pub source: Source,
+}
+
+/// 状態の値の出どころ。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub enum Source {
+    /// 状態が自分で持つ値。
+    #[default]
+    Own,
+    /// ほかの引数の値。
+    Parameter(u32),
+    /// 式 (FXLC) の結果。
+    Expression(Vec<u8>),
+    /// 式の添字で選ぶ配列の要素。
+    Selector(Vec<u8>),
 }
 
 /// パスが装置に渡すシェーダー。
@@ -75,6 +107,8 @@ pub struct Pass {
     pub vertex: Shader,
     /// 画素シェーダー。
     pub pixel: Shader,
+    /// 状態 (宣言の順)。
+    pub states: Vec<State>,
 }
 
 /// テクニック。
@@ -132,11 +166,13 @@ pub struct Effect {
     /// 装置が作ったシェーダー ([`Table::shaders`] の順)。
     pub created: Vec<u32>,
     /// 引数の今の値の語 ([`Table::values`] の並び)。
-    pub values: Vec<u32>,
+    pub values: written::Values,
     /// 選んでいるテクニックの番号。
     pub technique: u32,
     /// SetString の写しを置いた番地 (値の語の場所ごと)。
     pub copies: BTreeMap<u32, u32>,
+    /// Begin の後の状態。
+    pub run: operation::run::Run,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

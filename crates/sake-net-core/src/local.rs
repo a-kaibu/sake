@@ -49,6 +49,8 @@ pub struct Ready {
     pub banded: bool,
     /// 相手が閉じたソケット (`POLLRDHUP`)。
     pub shut: bool,
+    /// 優先の知らせがある (パケットモードの端末の `POLLPRI`)。
+    pub urgent: bool,
 }
 
 /// ソケットのつながり。

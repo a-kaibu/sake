@@ -75,6 +75,8 @@ pub enum Case {
     PartialSegment,
     /// パイプに届いている長さ・待たない読み書き・知らせと、端末の組に無い命令 (`ioctl`)。
     PipeControl,
+    /// 端末を制御端末にする使い方 (`TIOCSCTTY`、セッションの長の `O_NOCTTY` なしの `open`) と、特権の要る端末の命令。
+    ControllingTerminal,
     /// 起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待つ (`poll`)。
     EndlessPoll,
     /// ファイルの対応づけ (`mmap2`)。

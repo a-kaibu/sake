@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textspan.golden、docs/measured/gdi32.md)。
 
+use sake_geom::{Size};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Extent, Hdc};
 use super::smooth::text_trace;
@@ -117,7 +118,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u3
 fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: [u32; 4]) -> Result<Reply, End> {
     let units = read_units(ctx, api, text, len)?;
     if units.is_empty() {
-        return written_true(ctx, api, out, &wire::size_bytes(0, 0));
+        return written_true(ctx, api, out, &wire::size_bytes(Size { width: 0, height: 0 }));
     }
     if is_no_dc(ctx.dll(), dc) {
         return match (units.iter().all(|unit| *unit < 0x80), dc) {
@@ -129,7 +130,7 @@ fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: 
     ctx.dll_mut().text_used(dc, text_trace(&units));
     let found = measured(ctx, api, dc, &units)?;
     let width = found.ends.last().copied().absent(Absent::Empty, 0);
-    let reply = written_true(ctx, api, out, &wire::size_bytes(width, found.height))?;
+    let reply = written_true(ctx, api, out, &wire::size_bytes(Size { width, height: found.height }))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(reply)
 }
@@ -174,7 +175,7 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
         if fit.get() != 0 {
             written_true(ctx, API, fit.get(), &[0; 4])?;
         }
-        return written_true(ctx, API, out.get(), &wire::size_bytes(0, 0));
+        return written_true(ctx, API, out.get(), &wire::size_bytes(Size { width: 0, height: 0 }));
     }
     if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
@@ -198,7 +199,7 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
         written_true(ctx, API, steps.get(), &bytes)?;
     }
     let width = found.ends.last().copied().absent(Absent::Empty, 0);
-    let reply = written_true(ctx, API, out.get(), &wire::size_bytes(width, found.height))?;
+    let reply = written_true(ctx, API, out.get(), &wire::size_bytes(Size { width, height: found.height }))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(reply)
 }

@@ -4140,6 +4140,228 @@ static void envelopes(void) {
     number("done", 0);
 }
 
+// 疑似端末。
+#ifdef __aarch64__
+enum { CALL_PTY_POLL = CALL_PPOLL };
+#else
+enum { CALL_PTY_POLL = CALL_POLL };
+#endif
+
+enum { PTY_NONBLOCK = 04000, PTY_NOCTTY = 0400 };
+
+// 今の `poll` の様子。
+static sword terminal_events(int fd) {
+    struct { int fd; short events, revents; } entry = {fd, 0x3c7, 0};
+    sword zero[2] = {0, 0};
+    word timeout = sizeof(word) == 8 ? (word)zero : 0;
+    sword got = call5(CALL_PTY_POLL, (word)&entry, 1, timeout, 0, 8);
+    return got < 0 ? got : entry.revents;
+}
+
+// 読んだ長さと内容。
+static void terminal_reading(const char *name, int fd, word room) {
+    static char data[256];
+    sword got = call3(CALL_READ, (word)fd, (word)data, room);
+    number(name, got);
+    if (got > 0) put(data, (word)got), text("\n");
+}
+
+// 書いた後、本物が別の仕事として届けるのを待つ。
+static void terminal_writing(const char *name, int fd, const char *data) {
+    number(name, call3(CALL_WRITE, (word)fd, (word)data, length(data)));
+    sword pause[2] = {0, 20000000};
+    call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+}
+
+static sword terminal_command(const char *name, int fd, word command, word argument) {
+    sword got = call3(SYS_ioctl, (word)fd, command, argument);
+    number(name, got);
+    return got;
+}
+
+// 4 バイトの値を読む命令。
+static void terminal_asking(const char *name, int fd, word command) {
+    int value = -1;
+    terminal_command(name, fd, command, (word)&value);
+    number("value", value);
+}
+
+static char terminal_path[32];
+
+// `/dev/ptmx` を開き、従属側の名前を `terminal_path` に作る。
+static int terminal_master(void) {
+    int master = (int)call4(SYS_openat, (word)-100, (word)"/dev/ptmx", 2 | PTY_NOCTTY | PTY_NONBLOCK, 0);
+    number("master", master >= 0);
+    unsigned int index = 0;
+    call3(SYS_ioctl, (word)master, 0x80045430u, (word)&index);
+    const char *prefix = "/dev/pts/";
+    word used = 0;
+    while (prefix[used]) terminal_path[used] = prefix[used], used++;
+    char digits[12];
+    int count = 0;
+    do digits[count++] = (char)('0' + index % 10); while (index /= 10);
+    while (count) terminal_path[used++] = digits[--count];
+    terminal_path[used] = 0;
+    return master;
+}
+
+static int terminal_slave(word flags) { return (int)call4(SYS_openat, (word)-100, (word)terminal_path, 2 | PTY_NOCTTY | flags, 0); }
+
+// 行単位とこだまをやめて、`VMIN` と `VTIME` を決める。
+static void terminal_raw(int fd, unsigned char minimum, unsigned char time) {
+    static unsigned char settings[36];
+    call3(SYS_ioctl, (word)fd, 0x5401, (word)settings);
+    settings[12] &= (unsigned char)~(2 | 8);
+    settings[17 + 5] = time;
+    settings[17 + 6] = minimum;
+    number("set", call3(SYS_ioctl, (word)fd, 0x5402, (word)settings));
+}
+
+static void terminals(void) {
+    int master = terminal_master();
+    int zero = 0, one = 1;
+    number("locked slave", terminal_slave(0));
+    terminal_asking("lock", master, 0x80045439u);
+    number("unopened poll", terminal_events(master));
+    terminal_reading("unopened read", master, 16);
+    terminal_writing("unopened write", master, "ab");
+    terminal_command("unlock", master, 0x40045431u, (word)&zero);
+    int slave = terminal_slave(PTY_NONBLOCK);
+    number("slave", slave >= 0);
+    number("master poll", terminal_events(master));
+    number("slave poll", terminal_events(slave));
+    terminal_reading("echo", master, 16);
+    terminal_reading("partial", slave, 16);
+    terminal_asking("partial waiting", slave, 0x541b);
+    terminal_writing("line", master, "cd\nef\x7fg\n");
+    number("master poll", terminal_events(master));
+    number("slave poll", terminal_events(slave));
+    terminal_asking("waiting", slave, 0x541b);
+    terminal_asking("shown", master, 0x541b);
+    terminal_reading("first", slave, 3);
+    terminal_reading("rest", slave, 16);
+    terminal_reading("second", slave, 16);
+    terminal_reading("echo", master, 64);
+    terminal_writing("output", slave, "out\tx\n");
+    terminal_reading("cooked", master, 64);
+    number("lseek", call3(CALL_LSEEK, (word)master, 0, 0));
+    number("slave lseek", call3(CALL_LSEEK, (word)slave, 0, 0));
+
+    static unsigned char settings[44];
+    terminal_command("get", slave, 0x5401, (word)settings);
+    put(settings, 36), text("\n");
+    terminal_command("get2", master, 0x802c542au, (word)settings);
+    put(settings, 44), text("\n");
+    terminal_command("get old", slave, 0x5405, (word)settings);
+    put(settings, 17), text("\n");
+
+    static unsigned short window[4] = {25, 80, 1, 2}, seen[4];
+    terminal_command("set window", master, 0x5414, (word)window);
+    terminal_command("window", slave, 0x5413, (word)seen);
+    number("rows", seen[0]), number("columns", seen[1]);
+
+    terminal_asking("number on slave", slave, 0x80045430u);
+    terminal_command("foreground", slave, 0x540f, (word)&one);
+    terminal_asking("master foreground", master, 0x540f);
+    terminal_command("set foreground", slave, 0x5410, (word)&one);
+    terminal_command("not mine", slave, 0x5422, 0);
+    terminal_command("modem", slave, 0x5415, (word)&one);
+    terminal_command("break", slave, 0x5409, 1);
+    terminal_command("bad flush", slave, 0x540b, 3);
+    terminal_command("bad flow", slave, 0x540a, 9);
+    terminal_asking("carrier", slave, 0x5419);
+    terminal_command("set carrier", slave, 0x541a, (word)&one);
+    terminal_asking("carrier", master, 0x5419);
+    // (在りえない番号。1 は、ディストリビューションの設定で答えが違う)
+    static int missing = 100;
+    terminal_command("bad discipline", slave, 0x5423, (word)&missing);
+    terminal_asking("discipline", slave, 0x5424);
+    terminal_asking("unsent", slave, 0x5411);
+    terminal_command("fsync", slave, 0x5432, (word)settings);
+
+    terminal_command("exclusive", slave, 0x540c, 0);
+    number("excluded open", terminal_slave(0));
+    terminal_asking("exclusive is", master, 0x80045440u);
+    terminal_command("shared", slave, 0x540d, 0);
+    sword peer = call3(SYS_ioctl, (word)master, 0x5441, 2 | PTY_NOCTTY | PTY_NONBLOCK);
+    number("peer", peer >= 0);
+    terminal_writing("to peer", master, "p\n");
+    terminal_reading("peer read", (int)peer, 16);
+    terminal_reading("echo", master, 64);
+    call3(SYS_close, (word)peer, 0, 0);
+
+    // 捨てる、止める、パケットモード。
+    terminal_writing("typed", master, "gone\n");
+    terminal_command("flush input", slave, 0x540b, 0);
+    terminal_reading("flushed", slave, 16);
+    terminal_reading("echo stays", master, 64);
+    terminal_command("packet", master, 0x5420, (word)&one);
+    terminal_asking("packet is", master, 0x80045438u);
+    terminal_writing("data", slave, "hi");
+    terminal_reading("packet data", master, 16);
+    terminal_command("flush both", slave, 0x540b, 2);
+    number("urgent poll", terminal_events(master));
+    terminal_reading("flush status", master, 16);
+    terminal_command("stop", slave, 0x540a, 0);
+    terminal_reading("stop status", master, 16);
+    terminal_writing("stopped write", slave, "zz");
+    number("stopped poll", terminal_events(slave));
+    terminal_command("start", slave, 0x540a, 1);
+    terminal_reading("start status", master, 16);
+    terminal_writing("ctrl-s", master, "\x13");
+    terminal_reading("stop status", master, 16);
+    terminal_writing("ctrl-q", master, "\x11");
+    terminal_reading("start status", master, 16);
+    terminal_command("unpacket", master, 0x5420, (word)&zero);
+
+    // 非行単位の読み。
+    terminal_raw(slave, 1, 0);
+    terminal_reading("raw empty", slave, 16);
+    terminal_raw(slave, 0, 0);
+    terminal_reading("nothing", slave, 16);
+    terminal_raw(slave, 3, 0);
+    terminal_writing("two", master, "xy");
+    number("below minimum poll", terminal_events(slave));
+    terminal_reading("below minimum", slave, 16);
+    int waiting = terminal_slave(0);
+    terminal_raw(slave, 0, 1);
+    terminal_reading("timed out", waiting, 16);
+    terminal_raw(slave, 3, 1);
+    terminal_writing("two", master, "pq");
+    terminal_reading("between bytes", waiting, 16);
+    terminal_raw(slave, 1, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        sword pause[2] = {0, 20000000};
+        call3(CALL_NANOSLEEP, (word)pause, 0, 0);
+        call3(CALL_WRITE, (word)master, (word)"late", 4);
+        leave(0);
+    }
+    terminal_reading("woken", waiting, 16);
+    reap(child);
+    call3(SYS_close, (word)waiting, 0, 0);
+
+    // 閉じる。
+    terminal_writing("last words", slave, "bye");
+    call3(SYS_close, (word)slave, 0, 0);
+    number("closed poll", terminal_events(master));
+    terminal_reading("remaining", master, 64);
+    number("drained poll", terminal_events(master));
+    terminal_reading("broken", master, 64);
+    terminal_writing("write closed", master, "k\n");
+    slave = terminal_slave(PTY_NONBLOCK);
+    number("reopened", slave >= 0);
+    number("reopened poll", terminal_events(master));
+    call3(SYS_close, (word)master, 0, 0);
+    number("hung poll", terminal_events(slave));
+    terminal_reading("hung read", slave, 16);
+    terminal_writing("hung write", slave, "q");
+    terminal_command("hung get", slave, 0x5401, (word)settings);
+    terminal_command("hung window", slave, 0x5413, (word)seen);
+    number("gone", terminal_slave(0));
+    call3(SYS_close, (word)slave, 0, 0);
+}
+
 // IPv6 の無い機械 (`ipv6.disable=1`) の AF_INET6。
 static void inet6(void) {
     static const word asked[][2] = {{1, 0}, {1, 6}, {2, 17}, {3, 58}, {4, 0}, {1, 999}, {1 | 04000, 0}, {11, 0}, {1 | 0x10, 0}};
@@ -4973,6 +5195,7 @@ int start(word *stack) {
     else if (same(scene, "pairs")) pairs();
     else if (same(scene, "nodes")) nodes();
     else if (same(scene, "inet6")) inet6();
+    else if (same(scene, "terminals")) terminals();
     else if (same(scene, "naming")) naming();
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();

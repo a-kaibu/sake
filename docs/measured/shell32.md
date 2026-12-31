@@ -128,3 +128,12 @@
 - 最後のエラーは、COM を初期化していないスレッドでは誤った名前が ERROR_NO_TOKEN。初期化していると SHParseDisplayName の `/` だけが
   ERROR_NO_TOKEN で、他の誤った名前と ILCreateFromPathW は ERROR_MORE_DATA。成功の SHParseDisplayName は ERROR_MORE_DATA、ILCreateFromPathW は
   ファイルとフォルダーで ERROR_INVALID_PARAMETER。無いドライブはプロセスで最初の SHParseDisplayName だけ ERROR_NO_MORE_ITEMS。
+
+## SHBrowseForFolderA/W の従来型の窓 (guest/shbrowse.golden)
+
+- 窓は #32770 で様式 0x14c808cc・拡張 0x10101、外形 334×345、クライアント 318×306 (テンプレートは DS_SHELLFONT の 212×188 単位)。
+- 子は順に説明の Static (0x3742)、状態の Static (0x3743)、SysTreeView32 (0x3741)、OK、Cancel。
+- 木の書体はダイアログの書体と同じで、項目の高さは 18。根は開いて選んでいる。
+- 呼び返しは BFFM_INITIALIZED (1)、続けて根の BFFM_SELCHANGED (2)。BFFM_SETSELECTION は 0 を答える。
+- OK の後は表示名が選んだフォルダーの名前、iImage が 3、最後のエラーが 0。Cancel は NULL と空の表示名で、iImage は変わらない。
+

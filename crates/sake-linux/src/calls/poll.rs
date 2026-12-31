@@ -208,7 +208,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
         if self.disk.files.is_epoll(fd).map_err(failure)? {
             let read = self.epoll_readable(fd)?;
-            return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false }));
+            return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }));
         }
         let ready = self.disk.files.ready(fd).map_err(failure)?;
         Ok(if self.disk.files.counts(fd) { Seen::Counter(ready) } else { Seen::File(ready) })
@@ -255,7 +255,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Wait::Until(until) => (Some(Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos()))), Some(until)),
             Wait::Forever => (None, None),
         };
-        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false, opened: None };
+        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false, opened: None, queued: 0 };
         // 他のプロセスがあれば、ホストでは待たない。
         let patient = self.others && limit != Some(NOW);
         let arrival = if watches {

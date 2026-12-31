@@ -24,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
-        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
+        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0 });
         let left = waits.until.map(|until| until.nanos().saturating_sub(self.host.now().nanos())).absent(Absent::Omitted, 0);
         let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };

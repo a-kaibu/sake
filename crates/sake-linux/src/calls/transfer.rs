@@ -58,7 +58,7 @@ pub(super) struct Gathered {
 }
 
 /// 頼まれた長さの合計。
-fn asked(pieces: &[Piece]) -> u64 {
+pub(super) fn asked(pieces: &[Piece]) -> u64 {
     pieces.iter().fold(0, |sum, (_, len)| sum.saturating_add(*len))
 }
 

@@ -70,6 +70,7 @@ pub(crate) mod volume;
 pub(crate) mod time;
 mod touch;
 mod transfer;
+mod terminal;
 
 pub use self::execute::Loaded;
 pub use self::numbers::FileCall;

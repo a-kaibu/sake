@@ -14,8 +14,8 @@ use sake::win::state;
 
 use super::api::{device, device_mut, kind, surface};
 use super::desc::{PixelFormat, SurfaceDesc};
-use super::create::{Body, Pixels, Plan};
-use super::formats::{DDPF_RGB, DISPLAY, colors};
+use sake_ddraw_core::planning::{Body, Pixels, Plan};
+use sake_ddraw_core::planning::formats::{DDPF_RGB, DISPLAY, colors};
 use super::refs::{drop_ref, retain};
 use super::transfer::read_surface_band;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Entries, Kind};

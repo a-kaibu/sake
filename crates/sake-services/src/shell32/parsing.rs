@@ -15,7 +15,7 @@ use sake_shell32_core::item::{self as core, Call, Item, Kind, Left, Parsed, Read
 use crate::shell32::Shell32;
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::item::facts;
-use crate::shell32::itemlist::give;
+use crate::shell32::itemlist::{give, heap_copy};
 
 /// ITEMIDLIST を作る関数。
 pub static APIS: [Api; 2] = [
@@ -166,10 +166,7 @@ fn il_create_from_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (name,): (Va,)) -> Resu
     let block = match &answered.item {
         Some(item) => {
             let bytes = item.id_list().ok_or(unsupported(API, Shell32Case::UnmeasuredItemName))?;
-            let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Shell32Case::HeapExhausted))?;
-            let block = ctx.heap_alloc(len)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-            abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
-            block
+            heap_copy(ctx, API, &bytes)?
         }
         None => 0,
     };

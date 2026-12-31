@@ -253,6 +253,19 @@ impl Srgb {
         channels.iter().all(|channel| channel.is_finite()).then(|| Self { red: red.to_bits(), green: green.to_bits(), blue: blue.to_bits(), alpha: alpha.to_bits() })
     }
 
+    /// 0 から 1 の成分の、0 から 255 の値 (四捨五入。測った 0.25・0.5・0.75 は 64・128・191)。範囲の外は `None`。
+    ///
+    /// # 契約
+    /// - 後: 255 分の n の成分は n @test(sake-mac-core appkit::fonts::tests::a_byte_channel_reads_back)
+    #[must_use]
+    pub fn byte(self, channel: Channel) -> Option<u8> {
+        let value = f64::from_bits(self.bits(channel));
+        if !(0.0..=1.0).contains(&value) {
+            return None;
+        }
+        (0..=u8::MAX).find(|&byte| f64::from(byte) + 0.5 > value * 255.0)
+    }
+
     /// 成分の倍精度のビット。
     #[must_use]
     pub const fn bits(self, channel: Channel) -> u64 {
