@@ -12,6 +12,7 @@ pub mod com;
 pub mod controls;
 pub mod events;
 pub mod graph;
+pub mod making;
 pub mod movie;
 pub mod notices;
 pub mod playback;

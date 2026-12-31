@@ -8,11 +8,11 @@ extern crate flux_core;
 
 pub mod graph;
 pub mod host;
-mod movie;
 mod music;
 mod events;
 mod needs;
 mod view;
+mod making;
 mod com;
 
 use sake_user32::desk::Desk;
