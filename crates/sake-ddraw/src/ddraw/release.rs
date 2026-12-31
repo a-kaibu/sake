@@ -61,7 +61,7 @@ impl Carry<Ddraw> for Releasing {
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {
         match arrived {
-            Arrived::Returned(..) => Ok(()),
+            Arrived::Returned(..) | Arrived::Long(..) => Ok(()),
             Arrived::Woken(_) => Err(state("画面の手を待つ Release に、待ちの解けた知らせが届いた")),
         }
     }
