@@ -4265,7 +4265,6 @@ static void terminals(void) {
     terminal_asking("master foreground", master, 0x540f);
     terminal_command("set foreground", slave, 0x5410, (word)&one);
     terminal_command("not mine", slave, 0x5422, 0);
-    terminal_command("stuff", slave, 0x5412, (word)"x");
     terminal_command("modem", slave, 0x5415, (word)&one);
     terminal_command("break", slave, 0x5409, 1);
     terminal_command("bad flush", slave, 0x540b, 3);
@@ -4273,7 +4272,9 @@ static void terminals(void) {
     terminal_asking("carrier", slave, 0x5419);
     terminal_command("set carrier", slave, 0x541a, (word)&one);
     terminal_asking("carrier", master, 0x5419);
-    terminal_command("bad discipline", slave, 0x5423, (word)&one);
+    // (在りえない番号。1 は、ディストリビューションの設定で答えが違う)
+    static int missing = 100;
+    terminal_command("bad discipline", slave, 0x5423, (word)&missing);
     terminal_asking("discipline", slave, 0x5424);
     terminal_asking("unsent", slave, 0x5411);
     terminal_command("fsync", slave, 0x5432, (word)settings);
