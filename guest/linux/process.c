@@ -4435,6 +4435,31 @@ static void terminal_front(int slave) {
     number("front", call3(SYS_ioctl, (word)slave, 0x5410, (word)&group));
 }
 
+// `/proc/self/stat` の制御端末の欄: `tty_nr` が端末のものか、`tpgid` が `front` か。
+static void terminal_stat(sword front) {
+    static char line[1024];
+    sword fd = call4(SYS_openat, (word)-100, (word)"/proc/self/stat", 0, 0);
+    sword got = call3(CALL_READ, (word)fd, (word)line, sizeof line);
+    call3(SYS_close, (word)fd, 0, 0);
+    sword at = got - 1;
+    while (at > 0 && line[at] != ')') at--;
+    // `)` の後の、状態、親、グループ、セッションを飛ばす。
+    for (int field = 0; field < 5; field++) {
+        while (at < got && line[at] != ' ') at++;
+        at++;
+    }
+    sword values[2] = {0, 0};
+    for (int index = 0; index < 2; index++) {
+        sword sign = 1;
+        if (line[at] == '-') sign = -1, at++;
+        while (at < got && line[at] != ' ') values[index] = values[index] * 10 + (line[at++] - '0');
+        values[index] *= sign;
+        at++;
+    }
+    number("stat terminal", values[0] >> 8);
+    number("stat front", values[1] < 0 ? values[1] : values[1] == front);
+}
+
 static void terminal_leader(void) {
     // SIGHUP、SIGINT、SIGQUIT、SIGCONT、SIGTTOU、SIGWINCH を止めて、残ったものを読む。
     static unsigned long long held = 1ull << 0 | 1ull << 1 | 1ull << 2 | 1ull << 17 | 1ull << 21 | 1ull << 27;
@@ -4460,6 +4485,7 @@ static void terminal_leader(void) {
     number("mine", value == me);
     number("asked", call3(SYS_ioctl, (word)master, 0x5429, (word)&value));
     number("mine", value == me);
+    terminal_stat(me);
     sword own = terminal_open_own();
     static unsigned char room[256];
     number("stat", call3(CALL_FSTAT, (word)own, (word)room, 0));
@@ -4537,6 +4563,7 @@ static void terminal_leader(void) {
     terminal_signals("before release");
 
     terminal_command("release", slave, 0x5422, 0);
+    terminal_stat(me);
     terminal_signals("after release");
     terminal_open_own();
     terminal_asking("released foreground", slave, 0x540f);

@@ -8,7 +8,7 @@ use sake_tty_core::{Access as Use, Caller, Controlling, Verdict};
 use crate::store::Store;
 use crate::table::Target;
 use crate::tree::NodeId;
-use crate::{Answer, Files, Refusal};
+use crate::{Answer, Files, Process, Refusal};
 
 /// 端末がプロセスグループに送るシグナル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +91,17 @@ impl<S: Store> Files<S> {
         let (number, session) = self.own.terminal?;
         let controlling = self.table.terminals.get(&number)?.pseudo.controlling()?;
         (controlling.session == session).then_some(number)
+    }
+
+    /// プロセス `process` (終わって受け取られていないものも) の制御端末の番号と、その端末のセッションと前面のグループ。
+    ///
+    /// # 契約
+    /// - 後: 居なければ `None` @test(sake-files terminal::tests::sessions_hold_their_terminal)
+    #[must_use]
+    pub fn terminal_of_process(&self, process: Process) -> Option<(u32, Controlling)> {
+        let (number, session) = self.terminal_held_by(process)?;
+        let controlling = self.terminal_controlling(number)?;
+        (controlling.session == session).then_some((number, controlling))
     }
 
     /// 端末 `number` を制御端末にしているセッションと前面のグループ。
