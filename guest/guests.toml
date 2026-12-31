@@ -17057,6 +17057,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "polydraw"
+about = "PolyDraw の描く線と断り方 (`guest/polydraw.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
 golden = true
