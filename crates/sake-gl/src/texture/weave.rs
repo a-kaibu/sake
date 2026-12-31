@@ -39,6 +39,14 @@ fn single(value: i64) -> f32 {
     narrow(real(value))
 }
 
+/// 幅 `size` の画像を繰り返したときの、番号 `at` の画素の、初めの一枚の中の番号。
+///
+/// # 契約
+/// - 後: 0 以上 `size` 未満の余り。幅が 0 なら 0 @test(sake-gl texture::cloth::tests::texels_wrap_at_the_sides)
+fn round_about(at: i64, size: u32) -> i64 {
+    at.checked_rem_euclid(i64::from(size)).absent(Absent::OutOfRange, 0)
+}
+
 /// 幅 `size` の画像の、座標 `at` の最も近い画素。
 ///
 /// # 契約
@@ -46,8 +54,8 @@ fn single(value: i64) -> f32 {
 pub(super) fn nearest(at: f32, size: u32, wrap: Wrap) -> i64 {
     let (wide, last) = (single(i64::from(size)), i64::from(size.saturating_sub(1)));
     match wrap {
-        Wrap::Repeat if at >= 0.0 => cut(at * wide) & last,
-        Wrap::Repeat => last.saturating_sub(cut(-at * wide) & last),
+        Wrap::Repeat if at >= 0.0 => round_about(cut(at * wide), size),
+        Wrap::Repeat => last.saturating_sub(round_about(cut(-at * wide), size)),
         Wrap::Clamp if at >= 1.0 => last,
         Wrap::Clamp if at <= 0.0 => 0,
         Wrap::Clamp => cut(at * wide),
@@ -59,7 +67,7 @@ pub(super) fn nearest(at: f32, size: u32, wrap: Wrap) -> i64 {
 /// # 契約
 /// - 後: 画素の中央の間。繰り返すなら幅の余り、止めるなら端の外 (-1 と幅) もある @test(sake-gl texture::cloth::tests::texels_wrap_at_the_sides) @kani(gl_texture_sides)
 pub(super) fn between(at: f32, size: u32, wrap: Wrap) -> (i64, i64, f32) {
-    let (wide, last) = (single(i64::from(size)), i64::from(size.saturating_sub(1)));
+    let wide = single(i64::from(size));
     let at = match wrap {
         Wrap::Clamp => at.clamp(0.0, 1.0),
         Wrap::Repeat => at,
@@ -67,7 +75,7 @@ pub(super) fn between(at: f32, size: u32, wrap: Wrap) -> (i64, i64, f32) {
     let low = cut(at.floor());
     let (high, part) = (low.saturating_add(1), at - single(low));
     match wrap {
-        Wrap::Repeat => (low & last, high & last, part),
+        Wrap::Repeat => (round_about(low, size), round_about(high, size), part),
         Wrap::Clamp => (low, high, part),
     }
 }

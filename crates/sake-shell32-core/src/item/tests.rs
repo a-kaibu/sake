@@ -101,3 +101,25 @@ proptest! {
         prop_assert_eq!(order(&left, &left, Hint::Display, upper), Some((0, S_OK)));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_node_lists_as_its_path(parts in prop::collection::vec("[A-Za-z ]{1,12}", 1..6)) {
+        let item = Item::Node(parts.iter().map(|part| part.encode_utf16().collect()).collect());
+        let listed = item.id_list();
+        let names: Vec<&str> = parts.iter().map(String::as_str).collect();
+        prop_assert_eq!(listed, crate::itemlist::encode(&crate::itemlist::items(crate::itemlist::Shown::Under(&names))));
+        prop_assert_eq!(Item::Desktop.id_list(), None);
+        prop_assert_eq!(Item::Node(vec![vec![0x3042]]).id_list(), None);
+    }
+
+    #[test]
+    fn a_missing_item_keeps_its_error(nested in any::<bool>(), com in any::<bool>()) {
+        let missing = if nested { Left::PathNotFound } else { Left::FileNotFound };
+        for call in [Call::Parse, Call::Create] {
+            prop_assert_eq!(last_error(call, Read::Missing { nested }, com), Some(missing));
+            prop_assert_eq!(last_error(call, Read::Malformed(missing), false), Some(Left::NoToken));
+        }
+        prop_assert_eq!(last_error(Call::Parse, Read::Malformed(missing), true), Some(missing));
+    }
+}

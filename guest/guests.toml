@@ -2796,6 +2796,13 @@ about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/tr
 golden = true
 
 [[guest]]
+name = "parsename"
+about = "SHParseDisplayName と ILCreateFromPathW の ITEMIDLIST のゲスト (`guest/parsename.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -16256,6 +16263,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2npot"
+about = "2 の累乗でない大きさのテクスチャのゲスト (`guest/gl2npot.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16758,3 +16771,9 @@ codepage = 1252
 name = "d3d11layers"
 about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲスト (`guest/d3d11layers.c`)。"
 golden = true
+
+[[guest]]
+name = "wicexif"
+about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
+golden = true
+codepage = 1252

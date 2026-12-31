@@ -13,7 +13,7 @@ use crate::image::{Element, Image, Packing, PixelFormat};
 use crate::texture::Target;
 use crate::texture::level::Keep;
 use crate::texture::tests::Loom;
-use crate::texture::upload::{NewLevel, Place, Rect, Shown, Size, Whole};
+use crate::texture::upload::{NewLevel, Place, Rect, Shown, Sides, Size, Whole};
 use crate::value::Value;
 
 fn formats() -> impl Strategy<Value = PixelFormat> {
@@ -42,7 +42,7 @@ proptest! {
     fn proxies_remember_the_tried_size(width in 0u32..8, height in 0u32..8) {
         let size = [1i32 << width, 1i32 << height];
         let mut loom = Loom::new();
-        let (whole, _) = Whole::given(Target::Plane, Spot { word: 0x8064, level: 0 }, 4, Size { width: size[0], height: size[1], border: 0 }, BYTES).unwrap();
+        let (whole, _) = Whole::given(Target::Plane, Spot { word: 0x8064, level: 0 }, 4, Size { width: size[0], height: size[1], border: 0 }, BYTES, Sides::Powers).unwrap();
         let Ok(Place::Proxy(proxy)) = Place::new(0x8064) else { return Err(TestCaseError::fail("代理の語")) };
         loom.context.try_texture(proxy, &whole);
         let told = [0x1000, 0x1001].map(|name| loom.context.level_value(&loom.shared, Ask { of: 0x8064, name }, 0));

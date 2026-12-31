@@ -119,6 +119,8 @@ pub enum Case {
     Administration,
     /// 起こすものの無い待ちを、限りなく待つ (`futex`)。
     EndlessFutex,
+    /// `SCHED_NORMAL` の他の順番の決め方と、`sched_setattr` の旗。
+    Scheduling,
 }
 
 /// 実行の終わり方。
