@@ -8,7 +8,6 @@ use sake_linux_core::adjtime::{self, Asked, Layout, Now};
 use super::since_1970;
 use crate::calls::Service;
 use crate::end::Case;
-use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
@@ -20,10 +19,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `at` に同期していない時計の様子を書き、TIME_ERROR @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     pub(in crate::calls) fn adjust_time(&mut self, clock: Option<u32>, at: u64, layout: Layout) -> Result<u64, Failure> {
-        let mut record = vec![0; layout.size()];
-        if self.memory.copy_in(at, &mut record)? < record.len() {
-            return Err(Errno::BadAddress.into());
-        }
+        let mut record = self.read_all(at, layout.size())?;
         if let Some(clock) = clock {
             adjtime::adjustable(clock)?;
         }
@@ -37,9 +33,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let now = since_1970(self.host.wall());
         adjtime::answer(layout, &mut record, Now { seconds: now.seconds, microseconds: now.nanos / 1000 });
-        if self.memory.copy_out(at, &record)? < record.len() {
-            return Err(Errno::BadAddress.into());
-        }
+        self.write_all(at, &record)?;
         Ok(adjtime::UNSYNCHRONIZED)
     }
 }
