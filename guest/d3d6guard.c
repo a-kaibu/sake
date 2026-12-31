@@ -48,6 +48,39 @@ static void states(void) {
     }
 }
 
+/* 索引の組に `count` 本の索引を足して終える。 */
+static void few(DWORD count) {
+    DWORD i;
+    say("begin indexed", DEVICE(begin_indexed)(device, 4, form, QUAD, 4, 0));
+    for (i = 0; i < count; i++) {
+        say("index", DEVICE(index)(device, i));
+    }
+    wipe();
+    say("end", DEVICE(end)(device, 0));
+    dump();
+}
+
+/* 索引の無い組に `before` 頂点の後で `count` 本の索引を足し、`after` 頂点を足して終える。`early` なら最初にも索引を足す。 */
+static void late(DWORD early, DWORD before, DWORD count, DWORD after) {
+    DWORD i;
+    say("begin", DEVICE(begin)(device, 4, form, 0));
+    if (early != 0) {
+        say("early index", DEVICE(index)(device, 0));
+    }
+    for (i = 0; i < before; i++) {
+        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
+    }
+    for (i = 0; i < count; i++) {
+        say("index", DEVICE(index)(device, i));
+    }
+    for (i = 0; i < after; i++) {
+        say("vertex", DEVICE(vertex)(device, &QUAD[before + i]));
+    }
+    wipe();
+    say("end", DEVICE(end)(device, 0));
+    dump();
+}
+
 static void batches(void) {
     DWORD i;
     say("scene", DEVICE(begin_scene)(device));
@@ -102,6 +135,13 @@ static void batches(void) {
     wipe();
     say("end", DEVICE(end)(device, 0));
     dump();
+    few(1);
+    few(2);
+    few(3);
+    late(0, 3, 3, 0);
+    late(0, 3, 3, 1);
+    late(0, 4, 2, 0);
+    late(1, 3, 3, 0);
     /* 0 でない旗の End。 */
     say("begin", DEVICE(begin)(device, 4, form, 0));
     for (i = 0; i < 3; i++) {
