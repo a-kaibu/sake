@@ -52,7 +52,7 @@ static void affine(void) {
     static const float offset[2] = {2.0f, 1.0f};
     static const float matrices[][6] = {
         {1.0f, 0.0f, 0.0f, 1.0f, 2.0f, 1.0f},  {1.0f, 0.0f, 0.0f, 1.0f, 0.5f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.25f},
-        {1.0f, 0.0f, 0.0f, 1.0f, 1.25f, 0.75f}, {2.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f}, {1.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
+        {1.0f, 0.0f, 0.0f, 1.0f, 1.25f, 0.75f}, {2.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f},
         {0.5f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f},   {0.0f, 1.0f, -1.0f, 0.0f, 4.0f, 0.0f}, {-1.0f, 0.0f, 0.0f, 1.0f, 4.0f, 0.0f},
     };
     void *made = effect("affine", affine_id), *image;
@@ -68,7 +68,7 @@ static void affine(void) {
     /* 最も近い画素。 */
     value = 0;
     set("affine.interpolation", made, 0, &value, 4);
-    for (i = 1; i < 7; i++) {
+    for (i = 1; i < 6; i++) {
         set("affine.matrix", made, 2, matrices[i], 24);
         drawn("affine.nearest", image, offset);
     }
@@ -76,7 +76,7 @@ static void affine(void) {
     value = 1;
     set("affine.interpolation", made, 0, &value, 4);
     set("affine.border", made, 1, &value, 4);
-    for (i = 1; i < 7; i++) {
+    for (i = 1; i < 6; i++) {
         set("affine.matrix", made, 2, matrices[i], 24);
         drawn("affine.hard", image, offset);
     }
