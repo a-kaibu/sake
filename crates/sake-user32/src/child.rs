@@ -153,7 +153,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 #[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12]) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12]) -> Result<Reply, End> {
-    create_of(ctx, encoding, args, None)
+    create_of(ctx, encoding, nonclient::styled(args), None)
 }
 
 /// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
@@ -166,11 +166,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, arg
 pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12], system: Option<u16>) -> Result<Reply, End> {
     let api = encoding.create_window();
     let thread = ctx.thread();
-    let [given_ex, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
-    // 題名の欄のある子には WS_EX_WINDOWEDGE が足され、CREATESTRUCT にも現れる (guest/childcaption.golden)。
-    let ex_style = if nonclient::captioned_child(style, given_ex) { given_ex | crate::frame::WS_EX_WINDOWEDGE } else { given_ex };
-    let mut args = args;
-    args[0] = ex_style;
+    let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
         Ok(parent) => parent.life == Life::Freeing,
         Err(reply) => return Ok(reply),

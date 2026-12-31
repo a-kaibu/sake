@@ -9,6 +9,16 @@ pub(crate) const fn captioned_child(style: u32, ex_style: u32) -> bool {
     style & framed == framed && style & !(framed | WS_VISIBLE | WS_CLIP | WS_VSCROLL | CLASS_STYLES) == 0 && ex_style & !WS_EX_WINDOWEDGE == 0
 }
 
+/// CreateWindowExA の引数 `args` に足す拡張の様式: 題名の欄のある子には WS_EX_WINDOWEDGE が足され、CREATESTRUCT にも現れる。
+///
+/// # 契約
+/// - 後: [`captioned_child`] なら先頭の拡張の様式に WS_EX_WINDOWEDGE を足し、他は変えない @test(sake::guests childcaption::the_default_host_matches_windows)
+pub(super) const fn styled(args: [u32; 12]) -> [u32; 12] {
+    let [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param] = args;
+    let ex_style = if captioned_child(style, ex_style) { ex_style | WS_EX_WINDOWEDGE } else { ex_style };
+    [ex_style, class_name, title, style, x, y, cx, cy, parent, id, instance, param]
+}
+
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 
