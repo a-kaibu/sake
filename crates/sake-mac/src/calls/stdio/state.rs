@@ -1,0 +1,54 @@
+//! libSystem の状態の始まりと、関数の終わり方。
+
+use sake_macho::Template;
+
+use super::{Libc, Spawned, streams};
+use crate::calls::Messaging;
+
+impl Libc {
+    /// Objective-C のランタイムの状態。
+    pub(crate) const fn messaging(&self) -> Option<&Messaging> {
+        self.messaging.as_ref()
+    }
+
+    /// Objective-C のランタイムの状態。
+    pub(crate) const fn messaging_mut(&mut self) -> Option<&mut Messaging> {
+        self.messaging.as_mut()
+    }
+
+    /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
+    pub(crate) fn new(streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>, template: Option<Template>) -> Libc {
+        // (標準入力は、開いたストリームの一つめ)
+        Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, template, ..Libc::default() }
+    }
+}
+
+/// `FILE *` の指すストリーム。
+/// 関数の終わり方。
+pub(super) enum Done {
+    /// 戻り値。
+    Value(u64),
+    /// XMM0 に置く倍精度の戻り値のビット。
+    Double(u64),
+    /// `abort` する。
+    Abort,
+    /// スレッドを作る。
+    Spawn(Spawned),
+    /// 待つスレッドが終わっていない。
+    Blocked,
+    /// 今のスレッドが終わる。
+    Over,
+    /// 他のスレッドに譲る。
+    Yield,
+    /// ゲストの後始末の関数 `at` を `value` で呼ぶ。
+    Destroy {
+        at: u64,
+        value: u64,
+    },
+    /// ゲストの比較関数 `at` を二つの番地で呼ぶ。
+    Compare {
+        at: u64,
+        left: u64,
+        right: u64,
+    },
+}
