@@ -234,10 +234,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if !std::mem::take(&mut resumed) {
             queue.looked(fresh.filter.range, now);
             if covered(fresh.filter.range.map(MessageRange::from)) & QS_PAINT != 0 {
-                {
-                    let User { windows, paints, .. } = ctx.dll_mut();
-                    sake_user32_core::queuestatus::painted_noticed(windows, paints, thread);
-                }
+                super::msgstate::painted_noticed(ctx.dll_mut(), thread);
             }
         }
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;

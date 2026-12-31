@@ -17,7 +17,7 @@ use super::input::late;
 use super::queue::Last;
 use sake_user32_core::fixed;
 use sake_user32_core::queue::calls;
-use sake_user32_core::queuestatus::{GetQueueStatus, Seen, View};
+use sake_user32_core::queuestatus::{self, GetQueueStatus, Seen, View};
 use sake::end::End;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
@@ -54,6 +54,12 @@ pub(super) fn waiting(user: &User, thread: ThreadId, now: Instant) -> Result<u32
 /// - 後: 列の立っている印、最後に確かめた後で出せるようになったタイマ、まだ見ていない更新の領域のある見えるウィンドウの種類 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
 pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, End> {
     Ok(seen(user, thread, now)?.fresh())
+}
+
+/// `thread` の見えるウィンドウの更新の領域を見たとする ([`queuestatus::painted_noticed`])。
+pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
+    let User { windows, paints, .. } = user;
+    queuestatus::painted_noticed(windows, paints, thread);
 }
 
 /// 列の種類を数えるのに読むもの。
