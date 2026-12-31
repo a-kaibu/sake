@@ -14,7 +14,6 @@
 
 use crate::text::TextDc;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest as _};
 use sake::win::args::{Coord, DataLength, Hdc};
 use crate::cases::Gdi32Case;
 use crate::api::dc_ref_of;
@@ -24,7 +23,7 @@ use sake_gdi32_core::textout::{self, Mapped, Pixel, Stroke, TextLength, UnitRefu
 use sake_geom::{Point, Size};
 use crate::surface::{Area, Depth, Region, Rgb};
 use super::font::Font;
-use super::extents::read_units;
+use super::extents::{read_bytes, read_units};
 use super::ttf::{self, Ttf};
 use sake_gdi32_core::lettering::is_no_dc;
 use super::rasters::raster_of;
@@ -342,14 +341,7 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && raster_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
-    if len.cast_signed() < 0 {
-        return Err(unsupported(api, Gdi32Case::NegativeLength));
-    }
-    if len == 0 {
-        return Ok(Vec::new());
-    }
-    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
-    abi::read_vec(ctx.core().process, ctx.env(), sake::guest::Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
+    read_bytes(ctx, api, text, len)
 }
 
 /// GDI の TextOutA: 文字列を描く。
