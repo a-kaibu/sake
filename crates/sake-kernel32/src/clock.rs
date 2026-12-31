@@ -7,20 +7,16 @@
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
 //! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
 
-#[cfg(kani)]
-mod proofs;
 
-use sake_kernel32_core::counts::Tally;
-use sake_kernel32_core::counts::Per;
 use sake::win::{Env, Reply};
 use sake::win::api::{Api, api};
 use sake::end::End;
-use sake::win::ticks::{TICK_PHASE_NANOS, tick_count_millis};
+use sake::win::ticks::tick_count_millis;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use kome::Instant;
 use sake_kernel32_core::clock::{calendar, to_local};
 pub use sake_kernel32_core::clock::calls::PERFORMANCE_FREQUENCY;
+pub use sake_kernel32_core::ticks::performance_count;
 use sake_kernel32_core::clock::calls::{
     Clocked, Counting, Wall, compare_file_time, file_time_to_local_file_time, file_time_to_system_time, get_local_time,
     get_system_time, get_system_time_as_file_time, get_time_zone_information, local_file_time_to_file_time,
@@ -102,16 +98,4 @@ const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
     Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }
 
-/// 高分解能の時計の 1 刻みのナノ秒。
-const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
-
-/// 高分解能の時計の値: GetTickCount と同じ位相を足した kome の時刻を 100 ナノ秒で数える (起動からの時計で、
-/// GetTickCount の増え方と 32 ミリ秒より離れない。guest/perfcounter.golden の sleep.near_tick)。
-///
-/// # 契約
-/// - 後: (kome の時刻 + 1 ミリ秒) / 100 ナノ秒 (0 にならず、時刻とともに減らない) @test(sake::guests perfcounter::the_default_host_matches_windows)
-#[must_use]
-pub const fn performance_count(now: Instant) -> u64 {
-    Per { value: Tally { sum: now.nanos(), more: TICK_PHASE_NANOS }.total(), unit: PERFORMANCE_TICK_NANOS }.whole()
-}
 
