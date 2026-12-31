@@ -17,6 +17,8 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template, HWND owner, DLGPROC proc, LPARAM param);
 
 static int logging;
@@ -50,7 +52,8 @@ static void note(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_value(" right", (DWORD)rect->right);
         put_value(" bottom", (DWORD)rect->bottom);
     } else if (msg == 0x46u || msg == 0x47u) {
-        put_value(" flags", ((const DWORD *)lparam)[6]);
+        /* WINDOWPOS の flags は、二つの HWND と四つの int の後。 */
+        put_value(" flags", ((const DWORD *)lparam)[sizeof(HWND) / 2 + 4]);
     } else if (msg == 0x05u || msg == 0x03u) {
         put_value(" l", (DWORD)lparam);
     }
@@ -156,6 +159,9 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     report(name, hwnd);
     put_value(" active dialog", GetActiveWindow() == hwnd);
     put_value(" active owner", GetActiveWindow() == owner);
+    put_value(" focus dialog", GetFocus() == hwnd);
+    put_value(" focus button", GetFocus() == GetDlgItem(hwnd, 0x41A));
+    put_value(" focus none", GetFocus() == NULL);
     put("\r\n");
     DestroyWindow(hwnd);
 }

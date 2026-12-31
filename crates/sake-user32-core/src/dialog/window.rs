@@ -22,8 +22,12 @@ const DS_MODALFRAME: u32 = 0x0080;
 pub const DS_CENTER: u32 = 0x0800;
 /// DS_CONTEXTHELP (DS_MODALFRAME と一緒のものを測った。WS_EX_CONTEXTHELP を足す)。
 const DS_CONTEXTHELP: u32 = 0x2000;
+/// DS_SETFOREGROUND (guest/toolframe.golden: 隠れたモードレスのダイアログの作成は、有無で変わらない)。
+const DS_SETFOREGROUND: u32 = 0x0200;
+/// WS_EX_TOOLWINDOW (guest/toolframe.golden: 枠とメッセージは変わらない)。
+const WS_EX_TOOLWINDOW: u32 = 0x0080;
 /// 測ったダイアログの様式。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN;
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN | DS_SETFOREGROUND;
 /// WS_EX_DLGMODALFRAME。
 pub const WS_EX_DLGMODALFRAME: u32 = 0x0001;
 /// WS_EX_CONTEXTHELP。
@@ -38,11 +42,11 @@ const THIN_POPUP: u32 = 0x8040_0000;
 /// テンプレートの様式が、測った組か。
 ///
 /// # 契約
-/// - 後: 下の語が測った印だけで、拡張の様式が 0 で、DS_CONTEXTHELP が DS_MODALFRAME なしに立っていなければ真 @test(only_measured_styles_are_accepted)
+/// - 後: 下の語が測った印だけで、拡張の様式が 0 か WS_EX_TOOLWINDOW で、DS_CONTEXTHELP が DS_MODALFRAME なしに立っていなければ真 @test(only_measured_styles_are_accepted)
 #[must_use]
 pub const fn measured(Styles { style, ex_style }: Styles) -> bool {
     let lone_help = style & DS_CONTEXTHELP != 0 && style & DS_MODALFRAME == 0;
-    style & 0xFFFF & !DS_MEASURED == 0 && !lone_help && ex_style == 0
+    style & 0xFFFF & !DS_MEASURED == 0 && !lone_help && ex_style & !WS_EX_TOOLWINDOW == 0
 }
 
 /// テンプレートの様式 `style` の、枠を決める上の語。
