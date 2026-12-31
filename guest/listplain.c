@@ -258,23 +258,40 @@ static void advance(void) {
         break;
     case 11:
         state();
+        /* 末尾でさらに下、当たる項目の無い字、項目の無い所のクリック。 */
+        key(0x23, 0x014f0001);
+        break;
+    case 12:
+        state();
+        key(0x28, 0x01500001);
+        break;
+    case 13:
+        state();
+        PostMessageA(list, 0x0102u, 'z', 0x002c0001);
+        break;
+    case 14:
+        state();
+        click(0x0201u, 150);
+        break;
+    case 15:
+        state();
         for (i = 0; i < 6; i++) {
             add(MORE[i]);
         }
         state();
         break;
-    case 12:
+    case 16:
         picture();
         ask("setcursel", 0x0186u, 11, 0);
         state();
         break;
-    case 13:
+    case 17:
         picture();
         ask("setcursel", 0x0186u, 0, 0);
         state();
         key(0x22, 0x01510001);
         break;
-    case 14:
+    case 18:
         state();
         ask("deletestring", 0x0182u, 0, 0);
         ask("deletestring", 0x0182u, 99, 0);
@@ -283,12 +300,12 @@ static void advance(void) {
         ask("insertstring", 0x0181u, 99, (LPARAM) "Far");
         state();
         break;
-    case 15:
+    case 19:
         picture();
         ask("resetcontent", 0x0184u, 0, 0);
         state();
         break;
-    case 16:
+    case 20:
         picture();
         /* 一文字の項目を続けて足して、どこで最後のエラーが 0 になるかを見る。 */
         for (i = 0; i < 40; i++) {
@@ -313,7 +330,7 @@ static void advance(void) {
         ask("deletestring", 0x0182u, 0, 0);
         ask("resetcontent", 0x0184u, 0, 0);
         break;
-    case 17:
+    case 21:
         EndDialog(dialog, 7);
         break;
     default:
