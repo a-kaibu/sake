@@ -287,8 +287,8 @@ proptest! {
     fn a_deeper_slice_is_whole_pitches_further(offset in any::<u32>(), slice in any::<u32>(), z in any::<u32>()) {
         let level = Level { offset: 0, row: 4, slice, size: [1, 1, 1] };
         let found = Part { level, offset }.deeper(z);
-        let start = u64::from(offset) + u64::from(slice) * u64::from(z);
-        let fits = start <= u64::from(u32::MAX) && u64::from(slice) * u64::from(z) <= u64::from(u32::MAX);
-        prop_assert_eq!(found.map(|part| (u64::from(part.offset), part.level)), fits.then_some((start, level)));
+        let step = u64::from(slice).checked_mul(u64::from(z)).filter(|step| *step <= u64::from(u32::MAX));
+        let start = step.and_then(|step| u64::from(offset).checked_add(step)).filter(|start| *start <= u64::from(u32::MAX));
+        prop_assert_eq!(found.map(|part| (u64::from(part.offset), part.level)), start.map(|start| (start, level)));
     }
 }
