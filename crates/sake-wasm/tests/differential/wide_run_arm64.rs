@@ -105,6 +105,31 @@ fn arm64_blocks_chain_without_returning_to_the_host() {
     assert!(stats.calls < 20 && stats.links == 4 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
 }
 
+/// 周の中の、一つのブロックの内側の周は、同じ module の中で回る。フラグを読んで書くブロックでも、書かないブロックでも、どの実行量でも
+/// 参照実行器と同じに止まる。
+#[test]
+fn arm64_inner_blocks_loop_inside_their_region() {
+    // 0: movz x2,#5    1: adcs x3,x3,x4; subs x2,x2,#1; b.ne 1    4: movz x6,#3    5: sub x6,x6,#1; cbnz x6,5
+    // 7: subs x1,x1,#1; b.ne 0; udf
+    let words = [0xD280_00A2, 0xBA04_0063, 0xF100_0442, 0x54FF_FFC1, 0xD280_0066, 0xD100_04C6, 0xB5FF_FFE6, 0xF100_0421, 0x54FF_FF01, 0];
+    let mut pair = program(&words, 0);
+    let start = |cpu: &mut Cpu, rounds: u64| {
+        cpu.pc = CODE;
+        cpu.set(x(1), Size::X, rounds);
+        cpu.set(x(4), Size::X, u64::MAX);
+    };
+    let initial = pair.cpu;
+    start(&mut pair.cpu, 1000);
+    let ran = pair.run("内側", None, 100_000);
+    assert_eq!((ran.steps, matches!(ran.exit, Exit::Trap(_))), (25_000, true));
+    assert_eq!(pair.jit.blocks(), 1, "{:?}", pair.jit.stats());
+    for budget in 1..=60 {
+        pair.cpu = initial;
+        start(&mut pair.cpu, 3);
+        pair.run(&format!("実行量 {budget}"), None, budget);
+    }
+}
+
 /// 誤差の無い和のループは、不正確の印が立つ前も翻訳したコードの中で終わり、割り算が印を立てた後のループも、印の仮定を替えて続く。
 #[test]
 fn arm64_floats_stay_translated_before_and_after_the_first_rounding() {

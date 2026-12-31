@@ -2,21 +2,15 @@
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
 mod codes;
-mod guest;
-pub(super) use codes::{DD_OK, E_INVALIDARG};
-pub(super) use guest::{read_in, read_words, write_out};
 
 use crate::ddraw::cases::DdrawCase;
-use sake::win::abi::{self, Guest};
 
 use sake_ddraw_core::create::Create;
 use sake_ddraw_core::create::direct_draw::{DirectDrawCreate, DirectDrawCreateEx, FreeClipper};
 use super::refs::core_of;
 use super::{Device, Kind, Surface};
 use sake::end::End;
-use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 
 use super::surface::surfaces;

@@ -35,8 +35,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.largest = self.layout.largest.max(self.mapped_bytes());
         self.layout.most = self.layout.most.max(self.resident()?);
         self.space.unmap(&(start..end))?.map_err(no_memory)?;
+        self.layout.note_removal(&(start..end));
         self.layout.areas.remove(&(start..end));
         self.layout.backings.clear(&(start..end));
+        self.layout.unmapped();
         Ok(())
     }
 
@@ -102,7 +104,11 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Err(Failure::Unsupported(Case::FileMapping));
         }
         let sealed = guarded.map(|(range, _)| range.start.max(start));
-        let covered = self.layout.areas.protect(&(start..reach.min(sealed.absent(Absent::NotFound, end))), prot);
+        // 読むだけで対応づけた共有メモリも、書けるようにできない。
+        let sealed = [sealed, self.layout.read_only_attachment(&(start..end), prot)].into_iter().flatten().min();
+        let range = start..reach.min(sealed.absent(Absent::NotFound, end));
+        self.layout.note_protection(&range, prot);
+        let covered = self.layout.areas.protect(&range, prot);
         if covered > start {
             self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }

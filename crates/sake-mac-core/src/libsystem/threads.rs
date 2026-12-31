@@ -2,7 +2,7 @@
 
 use crate::stdio::Function;
 
-use super::code::host;
+use super::code::{host, until_none};
 
 /// `pthread_once`: 制御の語 (署名の後ろ) が 0 なら 1 にして初期化の関数を呼び、終われば 2 にする。他のスレッドが呼んでいる
 /// 間は実行を譲って待つ。
@@ -33,11 +33,22 @@ pub(super) fn create(code: &mut Vec<u8>) {
     code.push(0xC3);
     // 始まり: call rsi ; mov rbx, rax
     code.extend_from_slice(&[0xFF, 0xD6, 0x48, 0x89, 0xC3]);
-    // 繰り返し: 次の後始末 (関数は RAX、値は RDI) ; test rax, rax ; jz 抜ける ; call rax ; jmp 繰り返し
-    host(code, Function::ThreadDestructor);
-    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x04, 0xFF, 0xD0, 0xEB, 0xF0]);
+    // スレッドごとの変数の後始末、鍵の後始末の順 (関数は RAX、値は RDI)
+    until_none(code, Function::NextTlvHandler);
+    until_none(code, Function::ThreadDestructor);
     // mov rdi, rbx
     code.extend_from_slice(&[0x48, 0x89, 0xDF]);
     host(code, Function::ThreadOver);
     code.extend_from_slice(&[0x0F, 0x0B]);
+}
+
+/// `__tlv_bootstrap`: RDI の指す記述子の変数の番地を RAX に返す。他のレジスタは変えない (システムコールが壊す
+/// RCX と R11 は積んで戻す)。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn variable(code: &mut Vec<u8>) {
+    // push rcx ; push r11
+    code.extend_from_slice(&[0x51, 0x41, 0x53]);
+    host(code, Function::TlvAddress);
+    // pop r11 ; pop rcx ; ret
+    code.extend_from_slice(&[0x41, 0x5B, 0x59, 0xC3]);
 }

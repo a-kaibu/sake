@@ -115,7 +115,7 @@ pub(crate) fn show_window_async(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (H
 
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
-/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests showmissing::the_default_host_matches_windows)。隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた活性のウィンドウへの SW_SHOW と、枠つきでメニューの行が無ければ SW_SHOWDEFAULT は [`show_active`]。他の隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
+/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests showmissing::the_default_host_matches_windows)。隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた活性のウィンドウへの SW_SHOW と、枠つきでメニューの行が無ければ SW_SHOWDEFAULT と、メニューの行があれば SW_SHOWNORMAL は [`show_active`]。他の隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る。最後のエラーは WM_SHOWWINDOW の後で 0 にする (guest/imewnd.golden)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ShowCommand)) -> Result<Reply, End>)]
 pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, ShowCommand)) -> Result<Reply, End> {
@@ -157,7 +157,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     }
     let window = own_window(ctx, API, hwnd.0)?;
     let framed = window.window != window.client();
-    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && !ctx.dll().bars.has(hwnd);
+    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && !ctx.dll().bars.has(hwnd) || command.0 == SW_SHOWNORMAL && ctx.dll().bars.has(hwnd);
     if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {
         return show_active(ctx, hwnd);
     }
@@ -227,14 +227,14 @@ pub enum FramedCall {
 ///
 /// # 契約
 /// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE と、大きさのあるメニューの行の無いウィンドウへの SW_SHOWNORMAL と、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOWDEFAULT は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、他の指定
-/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、見える大きさのあるメニューの行の無いウィンドウへの SW_RESTORE と SW_SHOWDEFAULT (guest/showcmds.golden) と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と、まだ送っていないメニューの行の無い見えるウィンドウ (SetWindowPos で見せたもの) への SW_SHOWDEFAULT は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden・unitywin.golden)、見えるメニューの行の無い大きさのあるウィンドウへの SW_SHOWNOACTIVATE は `Already` (guest/showna.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @test(sake::guests showna::the_default_host_matches_windows) @kani(user_framed_call)
+/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、見える大きさのあるメニューの行の無いウィンドウへの SW_RESTORE と SW_SHOWDEFAULT (guest/showcmds.golden) と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と、まだ送っていないメニューの行の無い見えるウィンドウ (SetWindowPos で見せたもの) への SW_SHOWDEFAULT は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden・unitywin.golden)、見えるメニューの行の無い大きさのあるウィンドウへの SW_SHOWNOACTIVATE は `Already` (guest/showna.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) と、まだ送っていないメニューの行のあるウィンドウへの SW_SHOWNORMAL (guest/showmenunormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @test(sake::guests showna::the_default_host_matches_windows) @test(sake::guests showmenunormal::the_default_host_matches_windows) @kani(user_framed_call)
 const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<FramedCall, User32Case> {
     match (visible, shape, command) {
         (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL | SW_RESTORE | SW_SHOWDEFAULT) | (true, FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) | (true, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOWNOACTIVATE) => Ok(FramedCall::Already),
         (true, _, SW_RESTORE) => Err(User32Case::RestoreOtherFramed),
         (false, _, SW_RESTORE) => Err(User32Case::RestoreHiddenFramed),
         (true, _, SW_SHOWDEFAULT) => Err(User32Case::ShowVisibleFramed),
-        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOW) | (false, FramedShow::WithoutMenuBar, SW_SHOWNORMAL) => Ok(FramedCall::Front),
+        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOW) | (false, FramedShow::WithoutMenuBar | FramedShow::MenuBar, SW_SHOWNORMAL) => Ok(FramedCall::Front),
         (false, FramedShow::PopupWithArea, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedPopupWithArea),
         (false, FramedShow::AfterSizeMove, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedAfterSizeMove),
         (false, FramedShow::EmptyPopup, SW_SHOW | SW_SHOWDEFAULT) | (false, FramedShow::MenuBar | FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) => Ok(FramedCall::Behind),

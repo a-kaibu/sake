@@ -97,13 +97,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         while done < part.len() {
             let Some(rest) = part.get_mut(done..) else { break };
             let from = offset.saturating_add(i64::try_from(done).map_err(|_| Errno::Overflow)?);
-            let count = self.disk.files.read_at(fd, rest, from).map_err(failure)?;
+            let count = self.disk.files.peek_at(fd, rest, from).map_err(failure)?;
             if count == 0 {
                 break;
             }
             done = done.saturating_add(count);
         }
         part.truncate(done);
+        // (対応づけは読んだ時刻を残すが、見張りには読んだと知らせない)
+        self.disk.files.notice(fd).map_err(failure)?;
         Ok(part)
     }
 }

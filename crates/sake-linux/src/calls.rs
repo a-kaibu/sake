@@ -65,6 +65,11 @@ mod ipc;
 pub use ipc::MessageCall;
 mod semaphores;
 pub use semaphores::SemaphoreCall;
+mod shared_memory;
+pub use shared_memory::SegmentCall;
+mod inotify;
+pub use inotify::NotifyCall;
+pub(crate) use inotify::Notifiers;
 mod signal;
 mod usage;
 mod sleep;
@@ -144,6 +149,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub futexes: &'a mut Futexes,
     /// System V IPC の列と組。
     pub ipc: &'a mut Namespace,
+    /// inotify の知らせの列。
+    pub notify: &'a mut Notifiers,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }
@@ -160,7 +167,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(call) = numbers::numbered(self.abi, number) else {
             return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
         };
-        settle(number, self.perform(call, request))
+        let outcome = settle(number, self.perform(call, request));
+        self.settle_segments()?;
+        self.notify.settle(&mut self.disk.files);
+        outcome
     }
 
     /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。

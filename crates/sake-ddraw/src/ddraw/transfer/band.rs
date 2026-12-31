@@ -1,4 +1,4 @@
-//! まだ core に移していない描画が読み書きする画素の帯。
+//! 画面に見せる面の画素の帯。
 
 use kome::ProcessId;
 use sake::end::End;
@@ -10,7 +10,7 @@ use sake::win::{Env, state};
 use sake_ddraw_core::transfer::band::Band;
 use sake_raster::surface::plane::Rect;
 
-use super::{Ddraw, present};
+use super::Ddraw;
 use crate::ddraw::api::surface;
 use crate::ddraw::Surface;
 
@@ -30,12 +30,4 @@ pub(in crate::ddraw) fn read_surface_band(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'s
     let process = ctx.process();
     let (ddraw, _, env) = ctx.parts();
     read_band(process, env, api, (id, surface(ddraw, api, id)?), rect)
-}
-
-/// 帯のバイト列をその番地へ書き、排他の協調レベルの主面なら画面に見せる。
-pub(in crate::ddraw) fn write_band(ctx: &mut Ctx<'_, '_, Ddraw>, band: &Band) -> Result<(), End> {
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
-        return Err(state("面の画素へ書けない"));
-    }
-    present(ctx, band.surface)
 }

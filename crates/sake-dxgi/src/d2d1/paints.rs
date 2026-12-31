@@ -16,6 +16,8 @@ use sake_vector::stroke::Stroke;
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::object::{Body, Object, Thing, owned};
+use sake_d2d1_core::effects::Effect;
+use sake_d2d1_core::interfaces::Face;
 use super::path::Path;
 
 /// 番地 `at` の図形か線の書式。
@@ -76,6 +78,16 @@ impl Painting for D2d1 {
         super::draw::inked(self, brush, (canvas, placed))
     }
 
+    fn output(&self, at: u32) -> Option<Effect> {
+        if self.objects.face(at, Face::Output) != Some(at) {
+            return None;
+        }
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Effect(effect))) => Some(*effect),
+            _ => None,
+        }
+    }
+
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
         let held = super::bitmap::drawn_from(self, bitmap)?;
         Ok((&held.image, held.scale))
@@ -84,7 +96,7 @@ impl Painting for D2d1 {
     fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {
         match owned(self, brush)?.1 {
             Thing::Solid(solid) => Ok(blend::solid(solid.color, solid.look.opacity)),
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => {
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
                 Err(D2d1Case::UnmeasuredList)
             }
         }
@@ -93,14 +105,14 @@ impl Painting for D2d1 {
     fn layer(&self, at: u32) -> Result<(), D2d1Case> {
         match owned(self, at)?.1 {
             Thing::Layer(_) | Thing::List(_) => Ok(()),
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => Err(D2d1Case::NotObject),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Effect(_) => Err(D2d1Case::NotObject),
         }
     }
 
     fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case> {
         match owned(self, brush)?.1 {
             Thing::Solid(solid) => Ok([solid.color[3], solid.look.opacity]),
-            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Err(D2d1Case::UnmeasuredLayer),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Err(D2d1Case::UnmeasuredLayer),
         }
     }
 

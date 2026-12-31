@@ -77,6 +77,8 @@ width_shaped! {
     PropVariantAt,
     /// SOLE_AUTHENTICATION_SERVICE の列を指す引数。要素の欄が番地の幅。
     AuthServicesAt,
+    /// SAFEARRAY を指す引数。pvData が番地の幅なので、欄の場所は幅で決まる。
+    SafeArrayAt,
     /// acmFormatSuggest の写す先。形式の形は同じだが、x64 は 0 バイトの写す先を引数の検めで断る。
     SuggestedAt,
     /// ACMDRIVERDETAILS の書き戻し先。hicon が番地の幅なので、後ろの文字の欄の場所は幅で決まる。

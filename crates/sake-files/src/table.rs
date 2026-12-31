@@ -12,6 +12,7 @@ mod internet;
 mod remote;
 mod local;
 mod descriptors;
+mod mapped;
 mod pipes;
 
 pub use self::status::{Access, Status};
@@ -66,6 +67,8 @@ pub(crate) enum Target {
     Counter(u64),
     /// epoll。
     Watcher(u64),
+    /// ファイルの見張り (inotify)。知らせの列は OS の層が持つ。
+    Notifier(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -170,6 +173,8 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     counters: BTreeMap<u64, Counter>,
+    /// ファイルの見張りと、読める知らせがあるか。
+    notifiers: BTreeMap<u64, bool>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。
@@ -194,6 +199,7 @@ pub(crate) struct Table {
     limit: i32,
     /// 記述子の指すものが変わった回数。
     changes: u64,
+    mappings: mapped::Mappings,
 }
 
 /// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。

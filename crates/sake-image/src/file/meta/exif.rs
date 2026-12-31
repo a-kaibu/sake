@@ -1,7 +1,6 @@
 //! JPEG の Exif の塊: TIFF の IFD を、Windows の読み手の並べる名前と値にする。
 //!
-//! 型ごとの値は Windows 実機 (guest/wicexif.golden・guest/wicexthumb.golden) で測った。測っていない作り (特別な中身の番号、番号の順でない
-//! 項目、壊れた位置、初めと縮小した絵のほかの IFD) を持つ塊は、塊の全体を [`Entry::Unmeasured`] にする。
+//! 型ごとの値は Windows 実機 (guest/wicexif.golden・guest/wicexthumb.golden) で測った。測っていない作り (特別な中身の番号、壊れた位置、初めと縮小した絵のほかの IFD) を持つ塊は、塊の全体を [`Entry::Unmeasured`] にする。
 
 use std::rc::Rc;
 
@@ -13,6 +12,8 @@ mod fields;
 pub(super) const EXIF: u16 = 0x8769;
 /// GPS の IFD を指す番号。
 pub(super) const GPS: u16 = 0x8825;
+/// Exif の IFD の中の、相互運用の IFD を指す番号。
+pub(super) const INTEROP: u16 = 0xa005;
 /// app1 の塊の中の、縮小した絵の IFD の番号。
 pub(super) const THUMB: u16 = 1;
 
@@ -37,7 +38,7 @@ struct Tiff<'data> {
 ///
 /// # 契約
 /// - 拒む: 測っていない作りは [`Entry::Unmeasured`] @test(a_broken_offset_is_unmeasured)
-/// - 後: 名前の無い番号 0 に IFD、次の IFD があれば番号 1 に縮小した絵の IFD を持つ app1 の塊 @test(blocks_match_windows) @test(thumbnails_are_read)
+/// - 後: 名前の無い番号 0 に IFD、次の IFD があれば番号 1 に縮小した絵の IFD を持つ app1 の塊 @test(blocks_match_windows) @test(thumbnails_are_read) @test(entries_are_listed_by_number_without_repeats)
 pub(super) fn block(tiff: &[u8]) -> Entry {
     match opened(tiff) {
         Ok((image, thumb)) => {
@@ -77,23 +78,23 @@ fn opened(data: &[u8]) -> Result<(Rc<Block>, Option<Rc<Block>>), Unknown> {
 fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<(Rc<Block>, u32), Unknown> {
     let at = usize::try_from(at).map_err(|_| Unknown)?;
     let count = usize::from(tiff.short(at)?);
-    let mut items = Vec::new();
-    let mut before = None;
+    let mut entries = Vec::new();
     for index in 0..count {
         let entry = at.saturating_add(2).saturating_add(index.saturating_mul(12));
         let tag = tiff.short(entry)?;
-        if before.is_some_and(|before| before >= tag) {
-            return Err(Unknown);
-        }
-        before = Some(tag);
         let value = match (kind, tag) {
             (Kind::Ifd, EXIF) => Value::Block(inner(tiff, entry, Kind::Exif)?),
             (Kind::Ifd, GPS) => Value::Block(inner(tiff, entry, Kind::Gps)?),
+            (Kind::Exif, INTEROP) => Value::Block(inner(tiff, entry, Kind::Interop)?),
             (Kind::Thumb, EXIF | GPS) => return Err(Unknown),
             _ => fields::value(tiff, entry, tag)?,
         };
-        items.push(Item { name: Name::Number(tag), value });
+        entries.push((tag, value));
     }
+    // Windows は番号の順に並べ、同じ番号は初めの項目だけを持つ。
+    entries.sort_by_key(|&(tag, _)| tag);
+    entries.dedup_by_key(|&mut (tag, _)| tag);
+    let mut items: Vec<Item> = entries.into_iter().map(|(tag, value)| Item { name: Name::Number(tag), value }).collect();
     if kind == Kind::Thumb {
         items.splice(0..0, pictured(tiff, &items)?);
     }

@@ -186,7 +186,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
     let used = if shader.is_some() { STAGE_COUNT } else { stages_on(state) };
     for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
-            // 立方体の標本で測っていないもの: 小さい段や体積を読む画素シェーダー、法線と位置から作る座標、凹凸の段の次、異方性、小さい段の線形の混ぜ、成分で割る座標。
+            // 立方体と体積の標本で測っていないもの: 画素シェーダーの下の組の外の読み方、法線と位置から作る座標、凹凸の段の次、異方性、立方体の小さい段の線形の混ぜ、成分で割る座標。
             Some(Some(held)) if held.layout != Kind::Flat && is_unmeasured_shape(state, index, held) => return Err(Refusal::Texture),
             Some(Some(held)) if held.layout != Kind::Flat && shader.as_ref().is_some_and(|(program, _)| !is_measured_in_shader(state, index, held, program)) => return Err(Refusal::Texture),
             Some(Some(held)) if held.layout != Kind::Flat && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
@@ -213,10 +213,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         fill: Fill::of(word(8)).ok_or(Refusal::State)?,
         view: view(state).ok_or(Refusal::State)?,
         space: match layout {
-            Some(layout) => space(state, layout),
+            Some(layout) => space(state, layout).ok_or(Refusal::State)?,
             None => unmoved(state),
-        }
-        .ok_or(Refusal::State)?,
+        },
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output, generation: Generation::Eight,
     })
@@ -225,7 +224,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
 /// 頂点シェーダーの出力を変換するときのビューポートと D3DRS_CLIPPING。
 ///
 /// # 契約
-/// - 拒む: ビューポートが 16 ビットに収まらないか、切り取りの面が有効 (頂点シェーダーでは測っていない) なら `None`
+/// - 拒む: ビューポートが 16 ビットに収まらないか、切り取りの面が有効 (頂点シェーダーの ProcessVertices では測っていない) なら `None`
 /// - 後: 今のビューポートと D3DRS_CLIPPING @test(sake::guests d3d8vsout::the_default_host_matches_windows)
 #[must_use]
 pub fn shaded_view(state: &State) -> Option<(View, bool)> {

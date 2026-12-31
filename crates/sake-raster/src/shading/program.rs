@@ -50,6 +50,8 @@ pub enum Form {
     Planes,
     /// 3D。
     Volume,
+    /// 立方体。
+    Cube,
 }
 
 /// 読んだシェーダー。

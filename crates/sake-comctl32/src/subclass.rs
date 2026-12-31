@@ -49,7 +49,7 @@ fn called<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Subclasses<'a> {
 
 /// 次の手続きへ渡す引数。渡せなければ関数の答えになる返事。
 fn words(ctx: &mut Ctx<'_, '_, Comctl32>, sent: Sent) -> Result<Result<sake_user32::msg::Passing, Reply>, End> {
-    procedure_words(&mut ctx.on::<User>(), API, sent.number(), sent.wparam(), sent.lparam())
+    procedure_words(&mut ctx.on::<User>(), API, Some(sent.hwnd), sent.number(), sent.wparam(), sent.lparam())
 }
 
 impl Carry<Comctl32> for Request {

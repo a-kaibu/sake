@@ -1,6 +1,7 @@
 //! 疑似端末: `/dev/ptmx` を開いて作り、`/dev/pts/N` で従属側を開く。端末の振る舞いは [`Pseudo`] が持ち、ここは
 //! 名前と記述子につなぐ。端末の読み書きと制御は、OS の層が [`Files::terminal`] で行う。
 
+use crate::notice::Entry;
 use sake_tty_core::{End, Opener, Pseudo, Readiness, Refused};
 
 use sake_net_core::local::Ready;
@@ -93,6 +94,7 @@ impl<S: Store> Files<S> {
         let system = self.tree.node(node)?.owner;
         let path = [b"/dev/pts/".as_slice(), number.to_string().as_bytes()].concat();
         let name = self.tree.plant(&self.rules, &path, NewBody::Device(Device::Terminal(number)), system, self.own.identity, SLAVE_RIGHTS)?;
+        self.tree.tell_entry(name.parent, &name.name, false, Entry::Created);
         let object = self.table.fresh()?;
         self.table.terminals.insert(number, Terminal { pseudo: Pseudo::default(), object, name: Some(name) });
         Ok(Target::Terminal { node, number, end: End::Master })
@@ -115,8 +117,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn discard_unplugged(&mut self) -> Answer<()> {
         for name in std::mem::take(&mut self.table.unplugged) {
             if self.tree.directory(name.parent)?.entry(&name.name) == Some(name.node) {
-                let freed = self.tree.unname(name.parent, &name.name, self.rules.reading)?;
-                self.discard(freed)?;
+                self.remove_entry(name.parent, &name.name)?;
             }
         }
         Ok(())
@@ -130,7 +131,7 @@ impl<S: Store> Files<S> {
     pub fn terminal_of(&self, fd: i32) -> Answer<Option<(u32, End)>> {
         Ok(match self.table.description(fd)?.target {
             Target::Terminal { number, end, .. } => Some((number, end)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => None,
         })
     }
 

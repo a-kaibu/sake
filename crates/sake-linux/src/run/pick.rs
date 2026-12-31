@@ -85,6 +85,7 @@ impl<M: Machine> Processes<M> {
                         Step::Over(end) => {
                             moved = true;
                             let now = since_1970(host.wall()).seconds;
+                            self.seconds = now;
                             self.over(memories, disk, process, task, (end, now))?;
                         }
                         Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),

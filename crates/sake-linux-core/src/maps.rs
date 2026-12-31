@@ -94,6 +94,14 @@ impl Backings {
         shown
     }
 
+    /// 覚えている、写したファイルの番号。
+    ///
+    /// # 契約
+    /// - 後: どこかの番地に写している番号の全て @test(sake-linux-core maps::tests::backings_match_a_table_of_every_address)
+    pub fn files(&self) -> impl Iterator<Item = u32> + '_ {
+        self.ranges.values().map(|&(_, backing)| backing.file)
+    }
+
     /// `range` を、写したファイルの境で分ける。
     ///
     /// # 契約

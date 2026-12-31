@@ -14,7 +14,7 @@ use crate::dc::Hgdi;
 use crate::logfont::{Bound, Font, SystemFace};
 use crate::memfonts::Registered;
 use crate::runs::utf16_bytes;
-use crate::state::{Bitmap, DcState};
+use crate::state::{Bitmap, DcState, Trace};
 use crate::stockraster::Raster;
 use crate::typeface::system::{Choice, SystemError};
 
@@ -43,6 +43,9 @@ pub trait Lettering {
 
     /// DC に選んだビットマップ `handle`。
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap>;
+
+    /// DC `dc` のフォントで、機械のフォントなら跡 `trace` を残す文字列を描いたか、その寸法を読んだ。
+    fn text_used(&mut self, dc: Hgdi, trace: Trace);
 
     /// DC `dc` のフォントを、字の形を決める関数で使った。
     fn used(&mut self, dc: Hgdi);
@@ -185,6 +188,12 @@ pub(crate) fn read_units(guest: &mut Guest<'_>, at: Va, len: u32) -> Result<Vec<
 /// 出力先に `bytes` を書く。
 pub(crate) fn written(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
     guest.write(out, bytes).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnwritableOut))
+}
+
+/// 出力先に `bytes` を書いて TRUE。
+pub(crate) fn written_true(lent: &mut Lettered<'_>, out: Va, bytes: &[u8]) -> Result<Answer, Halt> {
+    written(&mut lent.guest, out, bytes)?;
+    Ok(Answer::new(1))
 }
 
 /// 数の答え。

@@ -8,9 +8,11 @@ use crate::space::commands;
 use crate::{Head, fat};
 
 mod opcodes;
+mod template;
+use template::template;
 mod types;
 
-pub use types::{Fixup, Import, Library, Linking, Source, Unlinkable, Value};
+pub use types::{Fixup, Import, Library, Linking, Source, Template, Unlinkable, Value};
 
 /// 一つのセグメントの、番地とファイルの中の位置。
 #[derive(Clone, Copy)]
@@ -31,6 +33,8 @@ pub(crate) struct Section {
     pub(crate) size: u64,
     /// 旗の下の 8 ビット。
     kind: u8,
+    /// 番地を揃える 2 の冪の指数。
+    align: u32,
 }
 
 /// ロードコマンドから集めたもの。
@@ -43,6 +47,8 @@ pub(crate) struct Found<'a> {
     chains: Option<(u32, u32)>,
     /// 古い形の表 (`LC_DYLD_INFO`) のコマンドの中身。
     opcodes: Option<&'a [u8]>,
+    /// 頭が、スレッドごとの変数があると言う (`MH_HAS_TLV_DESCRIPTORS`)。
+    described: bool,
 }
 
 /// `LC_LOAD_DYLIB`・`LC_LOAD_WEAK_DYLIB`・`LC_REEXPORT_DYLIB`・`LC_LAZY_LOAD_DYLIB`・`LC_LOAD_UPWARD_DYLIB`。
@@ -53,11 +59,13 @@ const SEGMENT: u32 = 0x19;
 const SECTION: usize = 80;
 const SECTION_ADDRESS: usize = 32;
 const SECTION_SIZE: usize = 40;
+const SECTION_ALIGN: usize = 52;
 const SECTION_FLAGS: usize = 64;
 /// 動的リンカの働きが要るセクションの種類: 始めと終わりに呼ぶ関数 (`S_MOD_INIT_FUNC_POINTERS`・
-/// `S_MOD_TERM_FUNC_POINTERS`・`S_INIT_FUNC_OFFSETS`) と、スレッドごとの変数 (`S_THREAD_LOCAL_VARIABLES`・
-/// `S_THREAD_LOCAL_INIT_FUNCTION_POINTERS`)。
-const WORKING_SECTIONS: [u8; 5] = [0x9, 0xA, 0x16, 0x13, 0x15];
+/// `S_MOD_TERM_FUNC_POINTERS`・`S_INIT_FUNC_OFFSETS`) と、スレッドごとの変数の初期化の関数
+/// (`S_THREAD_LOCAL_INIT_FUNCTION_POINTERS`)。
+const WORKING_SECTIONS: [u8; 4] = [0x9, 0xA, 0x16, 0x15];
+const HAS_TLV_DESCRIPTORS: u32 = 0x80_0000;
 const CHAINED: u32 = 0x8000_0034;
 const DYLD_INFO: [u32; 2] = [0x22, 0x8000_0022];
 
@@ -112,7 +120,7 @@ fn sections(body: &[u8]) -> Option<Vec<Section>> {
     let section = |number: usize| {
         let fields = table.get(number.checked_mul(SECTION)?..)?;
         let [kind, ..] = word(fields, SECTION_FLAGS)?.to_le_bytes();
-        Some(Section { name: *fields.first_chunk()?, address: long(fields, SECTION_ADDRESS)?, size: long(fields, SECTION_SIZE)?, kind })
+        Some(Section { name: *fields.first_chunk()?, address: long(fields, SECTION_ADDRESS)?, size: long(fields, SECTION_SIZE)?, kind, align: word(fields, SECTION_ALIGN)? })
     };
     (0..count).map(section).collect()
 }
@@ -235,7 +243,8 @@ pub(crate) fn open(file: &[u8]) -> Result<(&[u8], Found<'_>), Unlinkable> {
     let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).ok_or(Unlinkable::Commands)?;
     let program = usize::try_from(slice.size).ok().and_then(|size| program.get(..size)).ok_or(Unlinkable::Commands)?;
     let list = commands(file, &slice, header.size, header.bytes).ok_or(Unlinkable::Commands)?;
-    let found = collect(list, header.count).ok_or(Unlinkable::Commands)?;
+    let mut found = collect(list, header.count).ok_or(Unlinkable::Commands)?;
+    found.described = header.flags & HAS_TLV_DESCRIPTORS != 0;
     Ok((program, found))
 }
 
@@ -244,12 +253,14 @@ pub(crate) fn resolve<'a>(program: &'a [u8], found: Found<'a>) -> Result<Linking
     if let Some(section) = found.sections.iter().find(|section| WORKING_SECTIONS.contains(&section.kind)) {
         return Err(Unlinkable::Section(section.kind));
     }
+    // (印の無いファイルの記述子は、動的リンカが手を付けない)
+    let thread_local = if found.described { template(&found.sections)? } else { None };
     let Some((offset, size)) = found.chains else {
         let (imports, fixups) = match found.opcodes {
             Some(command) => opcodes::read(program, command, &found.segments, found.libraries.len())?,
             None => (Vec::new(), Vec::new()),
         };
-        return Ok(Linking { libraries: found.libraries, imports, fixups });
+        return Ok(Linking { libraries: found.libraries, imports, fixups, thread_local });
     };
     // ファイルの先頭を持つセグメントが、実行ファイルの番地
     let base = found.segments.iter().find(|segment| segment.offset == 0 && segment.bytes != 0).ok_or(Unlinkable::Commands)?.address;
@@ -271,7 +282,7 @@ pub(crate) fn resolve<'a>(program: &'a [u8], found: Found<'a>) -> Result<Linking
         }
     }
     let imports = imports.into_iter().map(|(import, _)| import).collect();
-    Ok(Linking { libraries: found.libraries, imports, fixups })
+    Ok(Linking { libraries: found.libraries, imports, fixups, thread_local })
 }
 
 #[cfg(test)]

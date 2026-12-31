@@ -13,6 +13,8 @@ pub enum Call {
     Exit,
     /// exit_group。
     ExitGroup,
+    /// mbind・get_mempolicy・set_mempolicy。NUMA を持たない作りのカーネルには無く、ENOSYS。
+    MemoryPolicy,
     /// gettid。
     ThreadNumber,
     /// read。
@@ -127,6 +129,10 @@ pub enum Call {
     Message(crate::calls::MessageCall),
     /// System V のセマフォの呼び出し。
     Semaphore(crate::calls::SemaphoreCall),
+    /// inotify の呼び出し。
+    Notify(NotifyCall),
+    /// System V の共有メモリの呼び出し。
+    Segment(crate::calls::SegmentCall),
     /// ioprio_get。
     IoPriority,
     /// ioprio_set。

@@ -228,9 +228,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     match flags.0 {
         SWP_NOZORDER => return move_shown(ctx, hwnd, given),
-        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
-        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS),
-        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
+        MOVE_FLAGS | super::reshape::SPOT_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
+        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS, None),
+        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS, None),
         SHOW_QUIET => return show_quiet(ctx, hwnd, given),
         _ => {}
     }

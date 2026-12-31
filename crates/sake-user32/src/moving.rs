@@ -21,6 +21,9 @@
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
 
+#[cfg(kani)]
+mod proofs;
+
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_gdi32::windowed::WindowSurfaces;
@@ -30,10 +33,8 @@ use sake::win::args::{Bool32, Coord, Extent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
-use super::api::WM_NCCALCSIZE;
-use super::input::WM_WINDOWPOSCHANGED;
-use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, asking, positioning, relocation, spanned};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::place::{MOVE_FLAGS, SWP_NOREDRAW, SWP_NOSIZE, asking, spanned};
+use super::seq::{self, Done, Step, WindowPos};
 use super::{Family, Hwnd, Rect, User, Window};
 
 /// 描き直さずに位置だけを変える SetWindowPos の旗 ([`MOVE_FLAGS`] に SWP_NOSIZE と SWP_NOREDRAW)。
@@ -62,17 +63,6 @@ pub(super) const fn move_window_case(family: Family, control: bool, style: u32) 
 /// - 後: 描き直しを求めれば [`MOVE_FLAGS`]、求めなければ SWP_NOREDRAW も @kani(user_move_flags) @test(sake::guests movequiet::the_default_host_matches_windows)
 const fn move_flags(repaint: bool) -> u32 {
     if repaint { MOVE_FLAGS } else { MOVE_FLAGS | SWP_NOREDRAW }
-}
-
-/// 見えるウィンドウの MoveWindow のうち測った形か: 左上を変えず大きさだけを変えて (`change`)、描き直しを求め (`repaint`)、クラスの様式
-/// `class_style` に CS_HREDRAW・CS_VREDRAW の無い、`plain` (WS_CLIPCHILDREN でない親の、フォーカスも子も無い子) のもの。
-///
-/// # 契約
-/// - 拒む: 上の形でなければ `MoveVisibleWindow` @kani(user_resize_shown_case)
-/// - 後: 上の形 (guest/childseen.golden の view.shrink・view.grow) なら、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗
-pub(super) const fn resize_shown_case(change: Relocation, class_style: u32, repaint: bool, plain: bool) -> Result<(u32, u32), User32Case> {
-    let Relocation::Sized { calc, placed } = change else { return Err(User32Case::MoveVisibleWindow) };
-    if placed & SWP_NOMOVE != 0 && class_style & CS_REDRAW == 0 && repaint && plain { Ok((calc, placed)) } else { Err(User32Case::MoveVisibleWindow) }
 }
 
 /// 家族の位置 `family` のウィンドウが、メッセージの長方形の座標の元にする点 ([`super::family::origin`])。
@@ -171,14 +161,16 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     ctx.dll().refuse_minimized(API, hwnd)?;
     let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
     if !ctx.dll().windows.shown(handle) {
-        return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0));
+        return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None);
     }
     match window.family {
-        Family::Child { parent, .. } => move_child(ctx, API, handle, parent, given, repaint.0 != 0),
+        Family::Child { .. } => move_child(ctx, API, handle, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
+        // 長方形の変わる重なるウィンドウは、SetWindowPos と同じ列 (guest/topsize.golden)。
+        Family::Top | Family::Owned { .. } if repaint.0 != 0 && window.window != spanned(given) => super::reshape::reshape(ctx, hwnd.0, given, MOVE_FLAGS, true),
         Family::Top | Family::Owned { .. } => {
             stay_case(ctx.dll().bars.has(handle), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
-            move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0))
+            move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None)
         }
     }
 }
@@ -203,100 +195,31 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 /// - 拒む: 無いウィンドウ、[`target`] の拒む形なら `End`
 /// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
-pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32, Option<Step>) -> Result<Reply, End>)]
+pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32, then: Option<Step>) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
     let target = target(ctx.dll(), api, (handle, window), given)?;
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
-    seq::run(ctx, thread, vec![asking(handle, given, flags)], Done::Value(TRUE))
+    seq::run(ctx, thread, std::iter::once(asking(handle, given, flags)).chain(then).collect(), Done::Value(TRUE))
 }
 
-/// 見える親 `parent` の中の見える子 `handle` を `given` に置く (MoveWindow の `api`)。大きさが変わらないか親が最小化していれば
-/// [`slide_steps`]、他は [`resize_steps`] の列。
+/// 見える親 `parent` の中の見える子 `handle` を `given` に置く (MoveWindow の `api`)。見えるまま置く列は
+/// [`super::child::shift::shown::steps`] で、SetWindowPos と同じ。
 ///
 /// # 契約
-/// - 拒む: [`target`] の拒む形と、選んだ列の拒む形なら `End`。無い子は内部の不変条件の違反
-/// - 後: 移す先の長方形を覚えて、選んだ列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows)
-/// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
-fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, parent: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
-    let window = ctx.dll().window(handle.0).ok_or(state("動かす子が無い"))?;
-    let target = target(ctx.dll(), api, (handle, window), given)?;
-    let slid = window.window.size() == target.size() || ctx.dll().iconics.minimized(parent);
-    let steps = if slid { slide_steps(ctx.dll(), api, (handle, parent), target, given, repaint)? } else { resize_steps(ctx.dll(), api, (handle, parent), target, given, repaint)? };
-    ctx.dll_mut().placing.insert(handle, target);
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
-}
-
-/// 子 `handle` を大きさを変えずに `target` へ動かす列 (guest/minimize.golden の child.*)。親が最小化していれば何も描かない。親が見えて
-/// いれば、親を消してから、前の長方形が親のクライアントの外だった子は枠と中も描く。
-///
-/// # 契約
-/// - 拒む: 大きさが変わるか位置が変わらないか、子のある子かフォーカスのある押しボタンでない子か、描き直しを求めないか、WS_CLIPCHILDREN でない見える
-///   親の中の子か、前の長方形が親のクライアントに一部だけ重なる子は `MoveVisibleWindow`。無い子は内部の不変条件の違反
-/// - 後: 動かす列 @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movebutton::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&User, &str, (Hwnd, Hwnd), Rect, [i32; 4], bool) -> Result<Vec<Step>, End>)]
-fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), target: Rect, given: [i32; 4], repaint: bool) -> Result<Vec<Step>, End> {
-    let refused = || unsupported(api, User32Case::MoveVisibleWindow);
+/// - 拒む: 描き直しを求めない、大きさを変える CS_HREDRAW・CS_VREDRAW のクラスの子、押しボタンを動かすのでないフォーカスのある子は
+///   `MoveVisibleWindow`。[`move_hidden`] の拒む形なら `End`。無い子は内部の不変条件の違反
+/// - 後: [`move_hidden`] の列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
+fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
+    let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("動かす子が無い"))?;
-    let (old, client) = (window.window, window.client());
-    // フォーカスのある押しボタンは、他の子と同じに動かし、最後のエラーを 0 にする (guest/movebutton.golden)。
-    let held = super::family::holds_focus(user, handle);
-    let plain = window.children.is_empty() && (!held || user.roles.of(handle).push_button());
-    if old.size() != target.size() || (old.left, old.top) == (target.left, target.top) || !plain || !repaint {
-        return Err(refused());
-    }
-    let shows = !user.iconics.minimized(parent);
-    let fresh = shows && super::exposure::outside(user, parent, old)?;
-    if shows && (!super::child::clips_children(user, parent) || !(fresh || super::exposure::inside(user, parent, old)?)) {
-        return Err(refused());
-    }
-    let Relocation::Moved { placed } = relocation(MOVE_FLAGS, true, false) else { return Err(refused()) };
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let mut steps = vec![positioning(handle, HWND_TOP, given, MOVE_FLAGS), Step::Effect(Effect::Slide(handle))];
-    if shows {
-        steps.extend([Step::Effect(Effect::Slid { hwnd: handle, old }), super::child::erase(parent)]);
-    }
-    if fresh {
-        steps.extend([
-            Step::Effect(Effect::Framed(handle)),
-            send(super::input::api::WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),
-            super::child::erase(handle),
-        ]);
-    }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags: placed, since: client }, Check::Nothing));
-    if shows {
-        steps.push(Step::Effect(Effect::Present(handle)));
-    }
-    steps.extend(held.then_some(Step::Succeed));
-    Ok(steps)
-}
-
-/// 見える親 `parent` の中の見える子 `handle` の大きさを `target` に変える列。
-///
-/// # 契約
-/// - 拒む: [`resize_shown_case`] の拒む形なら `End`。無い子は内部の不変条件の違反
-/// - 後: WM_NCCALCSIZE の後に描き直しを入れる、このモジュールの初めに書いた列 @test(sake::guests childseen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&User, &str, (Hwnd, Hwnd), Rect, [i32; 4], bool) -> Result<Vec<Step>, End>)]
-fn resize_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), target: Rect, given: [i32; 4], repaint: bool) -> Result<Vec<Step>, End> {
-    let window = user.window(handle.0).ok_or(state("大きさを変える子が無い"))?;
-    let (old, client) = (window.window, window.client());
-    let change = relocation(MOVE_FLAGS, (old.left, old.top) != (target.left, target.top), old.size() != target.size());
+    let sized = window.window.size() != spanned(given).size();
     let class_style = user.local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
-    let plain = window.children.is_empty() && !super::family::holds_focus(user, handle) && !super::child::clips_children(user, parent);
-    let (calc, flags) = resize_shown_case(change, class_style, repaint, plain).map_err(|case| unsupported(api, case))?;
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    Ok(vec![
-        positioning(handle, HWND_TOP, given, MOVE_FLAGS),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: calc }, Check::CalcSize(handle)),
-        Step::Effect(Effect::Resized { hwnd: handle, old }),
-        super::child::erase(parent),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags, since: client }, Check::Nothing),
-        Step::Effect(Effect::Present(handle)),
-    ])
+    let held = super::family::holds_focus(user, handle) && (sized || !user.roles.of(handle).push_button());
+    if !repaint || held || sized && class_style & CS_REDRAW != 0 {
+        return Err(unsupported(api, User32Case::MoveVisibleWindow));
+    }
+    move_hidden(ctx, api, handle, given, MOVE_FLAGS, None)
 }
-
-#[cfg(kani)]
-mod proofs;

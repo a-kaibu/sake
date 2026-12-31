@@ -1,5 +1,7 @@
 //! thread を一歩ずつ進め、止まった訳を処理する。
 
+use crate::mman::Layout;
+use super::broken;
 use super::ringing;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -28,7 +30,23 @@ impl<M: Machine> Processes<M> {
         let mut layouts = std::mem::take(&mut self.layouts);
         let progress = self.turn(&mut Memories { spaces, layouts: &mut layouts }, host, input, disk, options);
         self.layouts = layouts;
-        progress
+        let progress = progress?;
+        self.release_mapped(disk)?;
+        Ok(progress)
+    }
+
+    /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。
+    fn release_mapped<S: Store>(&mut self, disk: &mut Disk<S>) -> Result<(), End> {
+        let mut unmapped = self.layouts.is_empty();
+        for layout in self.layouts.values_mut() {
+            unmapped |= layout.take_unmapped();
+        }
+        if unmapped || disk.files.has_fresh_mappings() {
+            let live: sake_ordered::BTreeSet<u32> = self.layouts.values().flat_map(Layout::mapped_files).collect();
+            disk.files.unmap_except(&live).map_err(broken)?;
+            self.notify.settle(&mut disk.files);
+        }
+        Ok(())
     }
 
     /// [`Processes::advance`] の中身。区画は `self` の外に置いて、`self` と別に借りる。
@@ -68,11 +86,13 @@ impl<M: Machine> Processes<M> {
             Step::Over(end) => {
                 let process = task.process.number();
                 let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
                 self.over(memories, disk, process, task, (end, now))?;
             }
             Step::Halt(signal) => self.halt(task, signal),
             Step::Left(code) => {
                 let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
                 self.left(memories, disk, task, (code, now))?;
             }
         }

@@ -5,7 +5,7 @@ use sake_isa::Addr64;
 use sake_ssa::{Rounding, ir::Block, lift::Reach};
 use super::dispatch::Arch;
 
-pub(super) fn lifted<M: Arch>(seed: u64) -> Block<M> where M::Cpu: Guest {
+pub(crate) fn lifted<M: Arch>(seed: u64) -> Block<M> where M::Cpu: Guest {
     let input = case::<M::Cpu>(seed, 8, |ram, pc| {
         match M::reach(M::decode(ram, Addr64::new(pc)).ok()?) {
             Reach::Inside => Some(false),

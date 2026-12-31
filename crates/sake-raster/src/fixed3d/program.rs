@@ -162,17 +162,26 @@ impl PixelProgram {
         self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(fetch, Fetch::Kill { .. } | Fetch::KillTemp(_)))
     }
 
-    /// 段 `stage` を読む命令が、立方体のテクスチャで画素を測ったものだけか。
+    /// 段 `stage` を読む命令が、立方体と体積のテクスチャで画素を測ったものだけか。
     ///
     /// # 契約
-    /// - 後: 段の座標か三つの内積の向きで読む命令だけなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows)
+    /// - 後: 段の座標か三つの内積の向きで読む命令だけなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows) @test(sake::guests d3d8psvolume::the_default_host_matches_windows)
     #[must_use]
-    pub fn reads_cube(&self, stage: usize) -> bool {
+    pub fn reads_directions(&self, stage: usize) -> bool {
         self.fetches.iter().chain(&self.later.fetches).all(|fetch| match *fetch {
             Fetch::Load { stage: read, .. } => read != stage,
             Fetch::Dependent { stage: read, lookup, .. } => read != stage || matches!(lookup, Lookup::Rows3 | Lookup::Mirrored(_) | Lookup::Viewed | Lookup::Dot | Lookup::Product),
             Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Copy { .. } | Fetch::Kill { .. } | Fetch::KillTemp(_) | Fetch::DepthRows { .. } | Fetch::DepthRatio(_) => true,
         })
+    }
+
+    /// 段 `stage` を読むのが、段の座標そのままの命令だけか。
+    ///
+    /// # 契約
+    /// - 後: 前の段の値から座標を作る読み方が無ければ真 @test(tests::a_stage_samples_its_own_coordinates_unless_it_depends)
+    #[must_use]
+    pub fn samples_its_own(&self, stage: usize) -> bool {
+        !self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(*fetch, Fetch::Dependent { stage: read, .. } if read == stage))
     }
 
     /// 頂点の色 `colors`、定数 `constants`、段の値 `inputs` の画素の色。

@@ -18,7 +18,6 @@ impl<S: Store> Files<S> {
         holds.extend(self.table.audit(&descriptors)?);
         holds.extend(self.tree.running());
         holds.extend(self.tree.named_openings());
-        holds.extend(self.tree.mapped_holds());
         holds.extend(self.store.watched());
         self.tree.audit(&holds)
     }

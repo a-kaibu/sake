@@ -12,8 +12,19 @@ use crate::borrow::Surfaces;
 use crate::release::Free;
 use crate::transfer::band::{self, Band};
 
+mod arrays;
 pub mod clear;
 pub mod depths;
+pub mod early;
+pub mod execute;
+mod hal;
+mod image;
+pub mod immediate;
+mod meshed;
+pub mod primitives;
+pub mod process;
+pub mod render;
+mod transform;
 
 /// 描いた後に外へ頼むこと。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -88,3 +99,6 @@ impl<T: Painting> Operation for Paint<T> {
         Ok(Step::Done(Answer::new(value)))
     }
 }
+
+#[cfg(kani)]
+mod proofs;

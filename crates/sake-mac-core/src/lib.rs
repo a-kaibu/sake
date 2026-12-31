@@ -16,6 +16,7 @@ pub mod format;
 pub mod heap;
 pub mod libsystem;
 pub mod locale;
+pub mod locals;
 pub mod message;
 pub mod mode;
 pub mod poll;
