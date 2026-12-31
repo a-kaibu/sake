@@ -62,7 +62,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 36/4113a000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=4113a000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/41100000,36/4113a000 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=4113a000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/41100000,36/4113a000 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=41dba000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 57/41100000,36/4113a000,57/41100000,36/4113a000,57/41100000,36/4113a000,57/411f0000 offsets=1 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 0 split hr=0 4113a000/00000001 41200000/00000001 4113a000/00000001 41100000/00000001 4113a000/00000001 41100000/00000001 4113a000/00000001 41100000/00000001 4113a000/00000001 411f0000/00010001
@@ -146,7 +146,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,42d80000 measuring=0 em=42c80000 sideways=0 level=0 effect=0 sim=0 count=1 36/4266aa00 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=4266aa00,42d80000 measuring=0 em=42c80000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/42610000,36/4266aa00 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=4266aa00,42d80000 measuring=0 em=42c80000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/42610000,36/4266aa00 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=432b9500,42d80000 measuring=0 em=42c80000 sideways=0 level=0 effect=0 sim=0 count=7 57/42610000,36/4266aa00,57/42610000,36/4266aa00,57/42610000,36/4266aa00,57/42787000 offsets=1 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 1 split hr=0 4266aa00/00000001 42650000/00000001 4266aa00/00000001 42610000/00000001 4266aa00/00000001 42610000/00000001 4266aa00/00000001 42610000/00000001 4266aa00/00000001 42787000/00010001
@@ -230,7 +230,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,41300000 measuring=0 em=41280000 sideways=0 level=0 effect=0 sim=0 count=1 36/40c1c200 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=40c1c200,41300000 measuring=0 em=41280000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/40bd0000,36/40c1c200 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=40c1c200,41300000 measuring=0 em=41280000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/40bd0000,36/40c1c200 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=41902100,41300000 measuring=0 em=41280000 sideways=0 level=0 effect=0 sim=0 count=7 57/40bd0000,36/40c1c200,57/40bd0000,36/40c1c200,57/40bd0000,36/40c1c200,57/40d0b000 offsets=1 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 2 split hr=0 40c1c200/00000001 40dd0000/00000001 40c1c200/00000001 40bd0000/00000001 40c1c200/00000001 40bd0000/00000001 40c1c200/00000001 40bd0000/00000001 40c1c200/00000001 40d0b000/00010001
@@ -314,7 +314,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,42000000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 36/41a78000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=41a78000,42000000 measuring=0 em=42000000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/41a78000,36/41a78000 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=41a78000,42000000 measuring=0 em=42000000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/41a78000,36/41a78000 offsets=1 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=427b4000,42000000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=7 57/41a78000,36/41a78000,57/41a78000,36/41a78000,57/41a78000,36/41a78000,57/41af0000 offsets=1 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 5 split hr=0 41a78000/00000001 41af8000/00000001 41a78000/00000001 41a78000/00000001 41a78000/00000001 41a78000/00000001 41a78000/00000001 41a78000/00000001 41a78000/00000001 41af0000/00010001
@@ -396,7 +396,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,41f00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 36/41aac000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=41aac000,41f00000 measuring=0 em=42000000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/41aac000,36/41aac000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=41aac000,41f00000 measuring=0 em=42000000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/41aac000,36/41aac000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=42801000,41f00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=7 57/41aac000,36/41aac000,57/41aac000,36/41aac000,57/41aac000,36/41aac000,57/41aac000 offsets=0 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 7 split hr=0 41aac000/00000001 41b2c000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00000001 41aac000/00010001
@@ -481,7 +481,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 36/41800000 offsets=0 position=0 length=1 locale="en-us" clusters=0 text=0041
-  run context=7 at=41800000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=4210688 sim=0 count=2 57/41800000,36/41800000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
+  run context=7 at=41800000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=536870912 sim=0 count=2 57/41800000,36/41800000 offsets=0 position=1 length=2 locale="en-us" clusters=0,1 text=0056,0041
   run context=7 at=42400000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=7 57/41800000,36/41800000,57/41800000,36/41800000,57/41800000,36/41800000,57/41800000 offsets=0 position=3 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 8 split hr=0 41800000/00000001 41880000/00000001 41800000/00000001 41800000/00000001 41800000/00000001 41800000/00000001 41800000/00000001 41800000/00000001 41800000/00000001 41800000/00010001
@@ -564,7 +564,7 @@ draw effect
   ppd context=7
   transform context=7
   run context=7 at=00000000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 16109/41a20000 offsets=0 position=0 length=1 locale="ja-jp" clusters=0 text=0041
-  run context=7 at=41a20000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=4210688 sim=0 count=2 16130/41a20000,16109/41a20000 offsets=0 position=1 length=2 locale="ja-jp" clusters=0,1 text=0056,0041
+  run context=7 at=41a20000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=536870912 sim=0 count=2 16130/41a20000,16109/41a20000 offsets=0 position=1 length=2 locale="ja-jp" clusters=0,1 text=0056,0041
   run context=7 at=42730000,41e00000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=7 16130/41a20000,16109/41a20000,16130/41a20000,16109/41a20000,16130/41a20000,16109/41a20000,16130/41a20000 offsets=0 position=3 length=7 locale="ja-jp" clusters=0,1,2,3,4,5,6 text=0056,0041,0056,0041,0056,0041,0056
  hr=00000000 error=4660 calls=6
 spacing 9 split hr=0 41a20000/00000001 41aa0000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00000001 41a20000/00010001

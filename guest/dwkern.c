@@ -38,7 +38,16 @@ static DWORD WINAPI quiet_count(void *self) {
     return 2;
 }
 static const void *const QUIET_METHODS[] = {(const void *)quiet_query, (const void *)quiet_count, (const void *)quiet_count};
-static const void *const *quiet = QUIET_METHODS;
+/* 効果の番地は出力に出るので、決まった番地に置く (exe の番地は Windows の実行ごとに変わる)。 */
+IMPORT void *WINAPI VirtualAlloc(void *address, DWORD size, DWORD type, DWORD protect);
+static void *quiet(void) {
+    static const void **placed;
+    if (placed == NULL) {
+        placed = VirtualAlloc((void *)0x20000000, 0x1000, 0x3000, 4);
+        placed[0] = QUIET_METHODS;
+    }
+    return (void *)placed;
+}
 
 static const WCHAR T_PAIRS[] = {'A', 'V', 'A', 'T', 'A', 'R', ' ', 'T', 'o', '.', ' ', 'T', 'y', ',', ' ', 'y', '.', ' ', 'L', 'T', ' ', 'P', '.', ' ', 'r', '.'};
 static const WCHAR T_MORE[] = {'W', 'a', 'V', 'e', 'Y', 'o', 'F', '.', 'r', ',', 'f', 'j', 'f', 'f', 'i', 'T', '\'', 'J', '"', 'A', '(', 'j', ')', '1', '1', '7', '4'};
@@ -107,7 +116,7 @@ static void one(DWORD k) {
             if (n == 3) SLOT(layout, 36, RANGEFN)(layout, 1, 1, 2);
             if (n == 4) SLOT(layout, 37, RANGEFN)(layout, 1, 3, 2);
             if (n == 5) SLOT(layout, 41, RANGEFN)(layout, (DWORD)JAPANESE, 1, 2);
-            if (n == 6) SLOT(layout, 38, RANGEFN)(layout, (DWORD)&quiet, 1, 2);
+            if (n == 6) SLOT(layout, 38, RANGEFN)(layout, (DWORD)quiet(), 1, 2);
             if (n == 7) SLOT(layout, 69, SPACEDFN4)(layout, 0, 0x3f800000u, 0, 1, 1);
             if (n == 8) SLOT(layout, 31, RANGEFN)(layout, (DWORD)VERDANA, 1, 1);
             if (n == 9) SLOT(layout, 34, RANGEFN)(layout, 3, 1, 1);
