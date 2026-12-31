@@ -2,7 +2,7 @@
 
 mod address;
 mod control;
-pub use self::control::{ancillary, control_length, Ancillary, Sender};
+pub use self::control::{ancillary, control_length, descriptors_fitting, rights, Ancillary, Sender, MOST_CARRIED};
 pub use self::address::{internet_binding, internet_peer, internet_destination, unspecified, internet_address};
 mod names;
 pub use self::names::{Name, Peer, peer, Accepting, accepting, Message, message, Receiving, receiving, binding, name};

@@ -171,7 +171,8 @@ impl<S: crate::store::Store> Files<S> {
             SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
             SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
             SocketKind::Stream => {
-                if self.table.queue(id, peer, self.credentials())? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
+                let caller = self.credentials();
+                if self.table.queue(id, peer, caller)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
             }
         }
     }
@@ -244,7 +245,8 @@ impl<S: crate::store::Store> Files<S> {
         if self.table.bound(id).is_none() || self.table.pairs().holds(id) {
             return Err(Refusal::Invalid.into());
         }
-        self.table.socket_mut(id)?.peer = Some(self.credentials());
+        let owner = self.credentials();
+        self.table.socket_mut(id)?.peer = Some(owner);
         self.table.listen(id, backlog);
         Ok(())
     }

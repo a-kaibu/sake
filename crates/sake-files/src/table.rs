@@ -14,6 +14,7 @@ mod local;
 mod descriptors;
 mod mapped;
 mod pipes;
+mod passing;
 
 pub use self::status::{Access, Status};
 pub use self::kinds::Credentials;
@@ -191,6 +192,8 @@ pub(crate) struct Table {
     bound: BTreeMap<u64, Bound>,
     /// 名前の節のうち、放すもの。
     released: Vec<NodeId>,
+    /// 届かなくなった (受け手の閉じた) 開いたもの。持つものを一つ減らして片付ける。
+    orphaned: Vec<u64>,
     /// 次に選ぶ、名前の無い名前の番号。
     names: u32,
     listeners: Listeners,

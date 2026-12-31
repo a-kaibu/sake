@@ -1632,6 +1632,7 @@ static sword polled(sword fd) {
 }
 #include "inotify.h"
 #include "listings.h"
+#include "rights.h"
 #include "peers.h"
 #include "locks.h"
 #include "ppoll.h"
@@ -5487,6 +5488,7 @@ int start(word *stack) {
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
     else if (same(scene, "listings")) listings();
+    else if (same(scene, "rights")) rights();
     else if (same(scene, "namespaces")) namespaces();
     else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "shared_volume")) shared_volume();

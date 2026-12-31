@@ -182,12 +182,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         };
         let length = socket::setting_length(level, i32::from_le_bytes(room), answer)?;
         let bytes = answer.to_le_bytes();
-        let shown = bytes.get(..length).ok_or_else(|| state("設定の長さ"))?;
-        if self.memory.copy_out(value, shown)? < shown.len() {
-            return Err(Errno::BadAddress.into());
-        }
-        let written = u32::try_from(length).map_err(|_| state("設定の長さ"))?.to_le_bytes();
-        if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+        self.answer_setting((value, size), bytes.get(..length).ok_or_else(|| state("設定の長さ"))?)
     }
 
     /// `SO_PEERCRED`: 相手の資格を、呼び手の置き場に入るだけ書く。
@@ -195,11 +190,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let peer = self.disk.files.peer_credentials(fd).map_err(failure)?;
         let record = socket::peer_record(peer.map(|peer| (peer.process, peer.identity.user, peer.identity.group)));
         let length = socket::peer_length(room)?;
-        let shown = record.get(..length).ok_or_else(|| state("資格の長さ"))?;
+        self.answer_setting((value, size), record.get(..length).ok_or_else(|| state("資格の長さ"))?)
+    }
+
+    /// `getsockopt` の値と、書いた長さを書く。
+    fn answer_setting(&mut self, (value, size): Piece, shown: &[u8]) -> Result<u64, Failure> {
         if self.memory.copy_out(value, shown)? < shown.len() {
             return Err(Errno::BadAddress.into());
         }
-        let written = u32::try_from(length).map_err(|_| state("資格の長さ"))?.to_le_bytes();
+        let written = u32::try_from(shown.len()).map_err(|_| state("設定の長さ"))?.to_le_bytes();
         if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 
