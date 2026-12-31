@@ -37,7 +37,7 @@ use crate::frame::FirstUse;
 pub(crate) use sake_user32_core::menu::item;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
-use self::item::{MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY, UNLAID_KINDS};
+use self::item::{MFS_DISABLED, MFS_GRAYED, UNLAID_KINDS};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use sake::end::End;
