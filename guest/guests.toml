@@ -16947,3 +16947,9 @@ name = "wicgifdemand"
 about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicexthumb"
+about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
