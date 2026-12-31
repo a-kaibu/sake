@@ -100,8 +100,10 @@ pub fn size_report(bytes: &[u8]) -> Result<String, String> {
     Ok(format!("bytes={} section_payloads=[{payloads}] code_bodies={} code_body_bytes={}", bytes.len(), measured.bodies, measured.body_bytes))
 }
 
-/// `bytes` の中の関数の名前 (名前の節に残る Rust の v0 の記号) のうち、シェーダーを回す所 (`sake_raster::shading`) と固定機能の
-/// テクスチャの和 (`fixed3d::texture::sums`) で展開されずに残った配列の `map` と、8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`) のもの。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
+/// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
+///
+/// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
+/// 8 ビットの色を整数で混ぜる `across` (記号の型が `l` = `i32`)。展開されないと、画素ごとに呼び出して値の並びを写し続ける。
 ///
 /// # 契約
 /// - 後: 当たる記号を出た順に返す。無ければ空 @test(an_array_map_left_in_the_shader_is_found) @test(a_texel_mix_left_in_the_shader_is_found)
