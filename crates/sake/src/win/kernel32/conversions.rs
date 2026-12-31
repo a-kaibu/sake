@@ -25,7 +25,7 @@ pub fn length(api: &'static str, value: u32) -> Result<Length, End> {
 /// # Errors
 /// kome の失敗。
 pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
-    sake_kernel32_core::codepage::calls::read_bytes(Guest::new(env, process), Va::new(at), len).map(|read| read.map(|bytes| bytes.into_vec())).map_err(|halt| ended("ReadString", halt))
+    sake_kernel32_core::codepage::calls::read_bytes(Guest::new(env, process), Va::new(at), len).map(|read| read.map(|bytes| bytes.to_vec())).map_err(|halt| ended("ReadString", halt))
 }
 
 /// ゲストの UTF-16 の列 ([`sake_kernel32_core::codepage::calls::read_units`])。
@@ -33,7 +33,7 @@ pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -
 /// # Errors
 /// kome の失敗。
 pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
-    sake_kernel32_core::codepage::calls::read_units(Guest::new(env, process), Va::new(at), len).map(|read| read.map(|units| units.into_vec())).map_err(|halt| ended("ReadString", halt))
+    sake_kernel32_core::codepage::calls::read_units(Guest::new(env, process), Va::new(at), len).map(|read| read.map(|units| units.to_vec())).map_err(|halt| ended("ReadString", halt))
 }
 
 /// 呼び出しの文脈を、変換の処理の触る所にする。
