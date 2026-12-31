@@ -38,15 +38,6 @@ impl Dxgi {
         Ok(device)
     }
 
-    /// 面 `this` のアダプタの番号と、列挙の番号。
-    pub(crate) fn adapter(&self, api: &'static str, this: u32) -> Result<(Id, usize), End> {
-        let id = self.id(api, this)?;
-        let Kind::Adapter { index } = self.object(id)?.kind else {
-            return Err(unsupported(api, DxgiCase::NotAdapter));
-        };
-        Ok((id, index))
-    }
-
     /// 装置が生きている間ずっと持つ、最初の相手 (直ちの文脈)。
     pub(crate) fn kept(&self, id: Id) -> Result<Id, End> {
         self.object(id)?.held().first().copied().ok_or(state("装置の直ちの文脈が無い"))

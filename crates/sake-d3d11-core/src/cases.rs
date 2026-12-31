@@ -3,6 +3,9 @@
 sake_core::cases! {
     /// d3d11-core の、扱わない使い方。
     D3d11CoreCase {
+        CreationFlags = "測っていない組の装置の旗",
+        NullOut = "装置も文脈も鎖の説明も無く、鎖の出力先だけがある",
+        HugeChain = "大きさの尽きた鎖と装置",
         ChainDesc = "測っていない組の鎖の説明",
         ChainFormat = "8 ビットずつの 4 つの色でない、画面へ出せる形",
         ChainOutput = "出力を一つに決めた鎖",
