@@ -28,16 +28,3 @@ pub(in crate::ddraw) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 pub(in crate::ddraw) fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     ddraw.counted(this)
 }
-
-/// DirectDraw のインターフェイス `this` の版。
-///
-/// # 契約
-/// - 拒む: DirectDraw のインターフェイスでなければ `End`
-/// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
-pub(in crate::ddraw) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<DrawVersion, End> {
-    match crate::ddraw::api::kind(ddraw, api, this)? {
-        Kind::Device(device) => Ok(device.faces.made()),
-        Kind::DrawFace { core: _, version } => Ok(*version),
-        Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-    }
-}
