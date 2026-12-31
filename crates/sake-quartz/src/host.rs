@@ -1,6 +1,8 @@
 //! ゲストの quartz.dll (guest/crt/quartz.c) だけが呼ぶ口の DLL (guest/sakequartz.def)。状態は quartz のもの。
 
-use super::movie::{mpeg_bit_rate, mpeg_close, mpeg_decode, mpeg_draw, mpeg_end, mpeg_facts, mpeg_feed, mpeg_full, mpeg_open, mpeg_rewind, mpeg_sound, mpeg_tail, music_graph, music_graph_on};
+use super::movie::{music_graph, music_graph_on};
+use super::view::movies;
+use sake_quartz_core::movie::{self, output};
 use sake::win::api::{Api, api};
 
 sake::win::leaf::leaf!(Sakequartz);
@@ -12,16 +14,16 @@ static TABLES: &[&[Api]] = &[&APIS];
 pub static APIS: [Api; 14] = [
     api!(Sakequartz, "MusicGraph", music_graph),
     api!(Sakequartz, "MusicGraphOn", music_graph_on),
-    api!(Sakequartz, "MpegOpen", mpeg_open),
-    api!(Sakequartz, "MpegClose", mpeg_close),
-    api!(Sakequartz, "MpegFeed", mpeg_feed),
-    api!(Sakequartz, "MpegEnd", mpeg_end),
-    api!(Sakequartz, "MpegTail", mpeg_tail),
-    api!(Sakequartz, "MpegRewind", mpeg_rewind),
-    api!(Sakequartz, "MpegFacts", mpeg_facts),
-    api!(Sakequartz, "MpegFull", mpeg_full),
-    api!(Sakequartz, "MpegDecode", mpeg_decode),
-    api!(Sakequartz, "MpegBitRate", mpeg_bit_rate),
-    api!(Sakequartz, "MpegDraw", mpeg_draw),
-    api!(Sakequartz, "MpegSound", mpeg_sound),
+    api!(Sakequartz, "MpegOpen", narrow pure(movies) movie::open),
+    api!(Sakequartz, "MpegClose", narrow pure(movies) movie::close),
+    api!(Sakequartz, "MpegFeed", narrow pure(movies) movie::feed),
+    api!(Sakequartz, "MpegEnd", narrow pure(movies) movie::end),
+    api!(Sakequartz, "MpegTail", narrow pure(movies) movie::tail),
+    api!(Sakequartz, "MpegRewind", narrow pure(movies) movie::rewind),
+    api!(Sakequartz, "MpegFacts", narrow pure(movies) movie::facts),
+    api!(Sakequartz, "MpegFull", narrow pure(movies) movie::full),
+    api!(Sakequartz, "MpegDecode", narrow pure(movies) output::decode),
+    api!(Sakequartz, "MpegBitRate", narrow pure(movies) output::bit_rate),
+    api!(Sakequartz, "MpegDraw", narrow pure(movies) output::draw),
+    api!(Sakequartz, "MpegSound", narrow pure(movies) output::sound),
 ];
