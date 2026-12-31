@@ -156,6 +156,31 @@ fn refused_forms_are_refused() {
     assert_eq!(resolve(b"\xE3\x81\x82", NamePage::ansi(CodePage::Western), &root()).map(|path| strings(&path)), Ok(vec!["ã\u{81}‚".to_owned()]));
 }
 
+/// 最初のコロン、途中のコロン、コロンに似た非 ASCII 文字を区別する。
+#[test]
+fn a_leading_colon_is_not_a_stream_name() {
+    for name in [&[0x00e9][..], &[0x083a], &[0xff1a], &[0xd800], &[0xdc00], &[0xd83d, 0xde00]] {
+        let ordinary = HostPath::new(vec![Wtf8::from_units(name)]);
+        assert_eq!(resolve_units(name, &root()), Ok(ordinary));
+        let mut leading = vec![u16::from(b':')];
+        leading.extend_from_slice(name);
+        assert_eq!(resolve_units(&leading, &root()), Err(PathError::Guest(WinError::INVALID_NAME)));
+        let mut stream = name.to_vec();
+        stream.extend([u16::from(b':'), u16::from(b'x')]);
+        assert_eq!(resolve_units(&stream, &root()), Err(PathError::Unsupported(Kernel32Case::ColonInName)));
+        stream.extend([u16::from(b'\\'), u16::from(b'x')]);
+        assert_eq!(resolve_units(&stream, &root()), Err(PathError::Guest(WinError::INVALID_NAME)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_first_wtf8_byte_detects_an_ascii_colon(units in prop::collection::vec(any::<u16>(), 0..40)) {
+        let name = Wtf8::from_units(&units);
+        prop_assert_eq!(name.as_bytes().first() == Some(&b':'), units.first() == Some(&u16::from(b':')));
+    }
+}
+
 /// guest/findfile.golden の型紙と名前 (Windows 実機の答え)。
 const MEASURED: [(&str, &[&str]); 5] = [
     ("*", &[".", "..", "Alpha.txt", "beta.TXT", "gamma.dat", "LongFileName.text", "sub"]),

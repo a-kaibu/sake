@@ -239,7 +239,8 @@ pub fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathE
             return Err(PathError::Guest(WinError::INVALID_NAME));
         }
         // ストリームの前のファイルの名前が空の名前 (SQLite の ":memory:") は、名前の形が正しくない (guest/x64text.golden の colon)。
-        if last.to_units().first() == Some(&COLON) {
+        // ASCII のコロンは WTF-8 でも 1 バイトで、他の符号点の途中には現れない。
+        if last.as_bytes().first() == Some(&b':') {
             return Err(PathError::Guest(WinError::INVALID_NAME));
         }
         if coloned(last) {
