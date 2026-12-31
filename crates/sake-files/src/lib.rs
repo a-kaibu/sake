@@ -58,6 +58,7 @@ mod shown;
 mod spelled;
 pub mod store;
 mod table;
+mod terminal;
 mod times;
 mod touch;
 mod told;

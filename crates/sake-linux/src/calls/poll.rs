@@ -196,7 +196,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
         if self.disk.files.is_epoll(fd).map_err(failure)? {
             let read = self.epoll_readable(fd)?;
-            return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false }));
+            return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }));
         }
         let ready = self.disk.files.ready(fd).map_err(failure)?;
         Ok(if self.disk.files.counts(fd) { Seen::Counter(ready) } else { Seen::File(ready) })

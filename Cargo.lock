@@ -2041,6 +2041,7 @@ dependencies = [
  "sake-net-core",
  "sake-num",
  "sake-ordered",
+ "sake-tty-core",
 ]
 
 [[package]]

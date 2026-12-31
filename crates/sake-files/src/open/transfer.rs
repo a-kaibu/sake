@@ -62,6 +62,8 @@ impl<S: Store> Files<S> {
                 }
                 Ok(count)
             }
+            // (端末の読み書きは、OS の層が [`Files::terminal`] で行う)
+            Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
             Target::Socket(id) if self.table.paired(fd).is_some() => {
@@ -137,6 +139,8 @@ impl<S: Store> Files<S> {
                     self.tree.written(node)?;
                 }
             }
+            // (端末の読み書きは、OS の層が [`Files::terminal`] で行う)
+            Target::Terminal { .. } => return Err(Refusal::Invalid.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
             Target::Socket(id) if self.table.paired(fd).is_some() => {
@@ -175,7 +179,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) => Ok(None),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 
@@ -191,7 +195,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) => Err(Refusal::BadDescriptor.into()),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -209,7 +213,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().look(id, out)?),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().peek(id, out)?),
-            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) => Err(Refusal::BadDescriptor.into()),
+            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -258,7 +262,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         let (target, status) = (description.target, description.opened.status);
         match target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => self.noticed(id, status),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.noticed(id, status),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => Ok(()),
         }
     }

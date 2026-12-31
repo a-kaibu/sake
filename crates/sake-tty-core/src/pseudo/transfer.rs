@@ -10,7 +10,7 @@ impl Pseudo {
     /// # 契約
     /// - 後: 開いた数が増える @test(sake-tty-core pseudo::tests::the_ends_open_and_close_like_linux)
     pub const fn open_slave(&mut self) -> Result<(), Stall> {
-        if self.locked {
+        if self.locked || !self.master {
             return Err(Stall::Broken);
         }
         self.slaves = self.slaves.saturating_add(1);
