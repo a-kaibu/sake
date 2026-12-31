@@ -1189,4 +1189,49 @@ count
     slot=8 room0 local=0
     answer=80004005
     count=55
+frame resolution
+    resolution this=1 40580000 0 40580000 0
+  answer=0
+  error=4d
+    resolution this=1 40522000 0 4072c000 0
+  answer=0
+  error=4d
+  answer=80070057
+  error=4d2
+  answer=80070057
+  error=4d2
+  answer=80070057
+  error=4d2
+  answer=80070057
+  error=4d2
+  answer=80070057
+  error=4d2
+  null=80070057
+bitmap resolution
+    resolution this=1 40580000 0 40580000 0
+  answer=0
+  error=4d
+    resolution this=1 40522000 0 4072c000 0
+  answer=0
+  error=4d
+    resolution this=1 0 0 40580000 0
+  answer=0
+  error=4d
+    resolution this=1 40580000 0 0 0
+  answer=0
+  error=4d
+    resolution this=1 bff00000 0 40580000 0
+  answer=0
+  error=4d
+    resolution this=1 40580000 0 bff00000 0
+  answer=0
+  error=4d
+    resolution this=1 3bc79ca1 c924223 40580000 0
+  answer=0
+  error=4d
+  null=80070057
+initialize
+    initialize this=1 1 1 1 1 40290000 0 2
+  answer=0
+  null=80070057
 x64wicproxy: end
