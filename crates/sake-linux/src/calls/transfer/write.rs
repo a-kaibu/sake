@@ -231,6 +231,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk — SIGPIPE を送る
     #[flux_rs::spec(fn(&mut Self, i32, Gathered, usize, bool) -> Result<u64, Failure>)]
     pub(in crate::calls) fn send_pieces(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<u64, Failure> {
+        let data = self.sendable(fd, gathered, piece, quiet)?;
+        self.send(fd, &data, quiet)?;
+        Ok(len64(data.len()))
+    }
+
+    /// 集めた内容のうち、流れのソケット `fd` へ送るもの。読めない番地に当たった塊は送らない。
+    pub(in crate::calls) fn sendable(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<Vec<u8>, Failure> {
         let Gathered { mut data, whole } = gathered;
         // (相手が受けないことは、内容を読むより先に分かる)
         self.send(fd, &[], quiet)?;
@@ -240,11 +247,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::BadAddress.into());
             }
         }
-        self.send(fd, &data, quiet)?;
-        Ok(len64(data.len()))
+        Ok(data)
     }
 
-    pub(super) fn send(&mut self, fd: i32, data: &[u8], quiet: bool) -> Result<(), Failure> {
+    pub(in crate::calls) fn send(&mut self, fd: i32, data: &[u8], quiet: bool) -> Result<(), Failure> {
         match self.disk.files.write(fd, data) {
             Err(sake_files::Failure::Refused(Refusal::NoReader)) if quiet => Err(Errno::NoReader.into()),
             Err(sake_files::Failure::Refused(Refusal::NoReader)) => Err(self.unread()),

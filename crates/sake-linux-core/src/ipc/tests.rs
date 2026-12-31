@@ -45,7 +45,7 @@ proptest! {
     #[test]
     fn ownership_round_trips_through_every_layout(mode in 0_u16..0o1000, user in 0_u32..60_000, group in 0_u32..60_000) {
         let permission = Permission { key: 3, owner: credentials(user, group), creator: credentials(user, group), mode };
-        for layout in [Layout::Old, Layout::Narrow, Layout::Wide] {
+        for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let mut record = [0; 120];
             layout.describe(&mut record, &permission, View::INITIAL);
             let ownership = Ownership { user, group, mode: mode.into() };

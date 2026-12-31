@@ -102,13 +102,13 @@ fn gl_matrix_projections() {
 }
 
 /// テクスチャの名前を戻すのを何もしないものにする (名前の表は、状態の組の戻し方の証明に要らず、解けなくなる)。
-fn keep_names(_: &mut Textures, _: &mut Shared, _: &Pair<Held>) -> Result<(), GlError> {
+fn keep_names(_: &mut Textures, _: &mut Shared, _: &[Pair<Held>]) -> Result<(), GlError> {
     Ok(())
 }
 
 /// 状態を積んで変えて下ろすと、マスクの組だけが戻る。テクスチャの名前の戻し方は sake-gl の texture の試験が見る。
 #[kani::proof]
-#[kani::stub(Textures::give_back, keep_names)]
+#[kani::stub(Textures::give_back_all, keep_names)]
 #[kani::unwind(66)]
 fn gl_attributes() {
     let (mask, width, size): (u32, f32, f32) = kani::any();

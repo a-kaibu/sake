@@ -4,9 +4,19 @@ use sake_net_core::inet::Endpoint;
 use sake_net_core::local::Shut;
 
 use crate::route::RouteKind;
+use crate::rules::Identity;
 use crate::shown::SocketKind;
 use crate::times::{Time, Times};
 use crate::tree::NodeId;
+
+/// ソケットの相手として覚える、プロセスの資格。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Credentials {
+    /// プロセスの番号。
+    pub process: u32,
+    /// 利用者とグループ。
+    pub identity: Identity,
+}
 
 /// ソケットのファイルとしての状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,12 +34,14 @@ pub(crate) struct Socket {
     pub(crate) keepalive: bool,
     /// 届かなかった知らせを、相手を決めていなくても受ける (`IP_RECVERR`)。
     pub(crate) reports: bool,
+    /// 相手の資格 (`SO_PEERCRED`)。組を作ったか、待ち受けたか、つないだときに決まり、後で替わらない。
+    pub(crate) peer: Option<Credentials>,
 }
 
 impl Socket {
     /// 作ったばかりの `kind` のソケット。
     pub(super) fn new(kind: SocketKind) -> Socket {
-        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, keepalive: false, reports: false }
+        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, keepalive: false, reports: false, peer: None }
     }
 }
 

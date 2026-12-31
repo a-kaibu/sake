@@ -194,7 +194,7 @@ impl<M: Machine> Processes<M> {
             SchedulerCall::Affinity { process, length, at } => {
                 let wide = match M::ABI {
                     Abi::I386 => false,
-                    Abi::Arm64 => true,
+                    Abi::Arm64 | Abi::X64 => true,
                 };
                 match affinity::told(length, wide) {
                     Ok(mask) => {

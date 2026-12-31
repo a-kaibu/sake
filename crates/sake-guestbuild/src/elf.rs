@@ -18,6 +18,8 @@ pub enum LinuxCpu {
     I386,
     /// Arm64。
     Arm64,
+    /// x86-64。
+    X64,
 }
 
 /// `dir/<名前>.c` を、静的に結合した Linux の実行ファイル `exe` にする。C のランタイムを使わない。
@@ -61,6 +63,7 @@ fn linux_link(cpu: LinuxCpu, dir: &Path, name: &str, code: &str, link: &[&str], 
     let (target, emulation): (&[&str], _) = match cpu {
         LinuxCpu::I386 => (&["--target=i386-linux-gnu", "-march=i686", "-mno-sse"], "elf_i386"),
         LinuxCpu::Arm64 => (&["--target=aarch64-linux-gnu"], "aarch64linux"),
+        LinuxCpu::X64 => (&["--target=x86_64-linux-gnu"], "elf_x86_64"),
     };
     run(Command::new(tool("clang"))
         .args(target)

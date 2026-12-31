@@ -110,6 +110,7 @@ impl Windows {
         loaded?;
         let thread_exit = thread_exit.ok_or(state("子の最初のスレッドの記録が無い"))?;
 
+        let mut error = WinError::SUCCESS;
         let value = match launch.answer {
             crate::win::kernel32::child::Answer::Exec => crate::win::kernel32::child::EXEC_STARTED,
             crate::win::kernel32::child::Answer::Instance | crate::win::kernel32::child::Answer::InstanceWide => crate::win::kernel32::child::shell::STARTED_INSTANCE,
@@ -121,13 +122,16 @@ impl Windows {
                 crate::win::kernel32::child::write_information(parent, env, information, [process_handle, thread_handle.0, pid, thread_id])?;
                 TRUE
             }
-            crate::win::kernel32::child::Answer::Shell(info) | crate::win::kernel32::child::Answer::ShellWide(info) => {
-                let process_handle = self.hand_child(env, parent, process, exit_signal)?;
+            crate::win::kernel32::child::Answer::Shell(info, given) | crate::win::kernel32::child::Answer::ShellWide(info, given) => {
+                let process_handle = if given.process { self.hand_child(env, parent, process, exit_signal)? } else { 0 };
+                if given.pending {
+                    error = WinError::PENDING;
+                }
                 crate::win::kernel32::child::shell::write_answer(parent, env, info, crate::win::kernel32::child::shell::Answer::Started(process_handle))?;
                 TRUE
             }
         };
-        Ok(crate::win::Answered { value, error: WinError::SUCCESS })
+        Ok(crate::win::Answered { value, error })
     }
 
     /// 子のプロセスのハンドルを親に作る (終了の知らせを一つ保持する)。

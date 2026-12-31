@@ -29,7 +29,7 @@ int start(word *stack) {
     hex("break", (word)call3(SYS_brk, 0, 0, 0));
     static const u32 who[] = {
         SYS_getpid, SYS_gettid, SYS_getppid,
-#ifndef __aarch64__
+#ifdef __i386__
         SYS_getuid, SYS_geteuid, SYS_getgid, SYS_getegid,
 #endif
         SYS_getuid32, SYS_geteuid32, SYS_getgid32, SYS_getegid32,

@@ -41,6 +41,7 @@ pub mod color;
 #[cfg(test)]
 mod corners;
 pub mod desktop_window;
+pub mod dcex;
 pub mod dialog;
 pub mod dde;
 pub mod derived;
@@ -142,7 +143,10 @@ pub mod lastpopup;
 pub mod layout;
 pub mod hotkey;
 pub mod icon;
+pub mod icondraw;
 pub mod iconinfo;
+pub mod iconload;
+pub mod iconmake;
 pub mod iconres;
 pub mod le;
 pub mod listview;

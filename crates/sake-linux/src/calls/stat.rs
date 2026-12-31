@@ -50,11 +50,12 @@ const FSTATAT_FLAGS: u32 = 0x1900;
 /// 大きさの欄が 64 ビットの、`abi` の並び。
 ///
 /// # 契約
-/// - 後: i386 は stat64、Arm64 は stat @test(files_match_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
+/// - 後: i386 は stat64、Arm64 と x86-64 はそれぞれの stat @test(files_match_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 pub(super) const fn whole(abi: Abi) -> Layout {
     match abi {
         Abi::I386 => Layout::Wide,
         Abi::Arm64 => Layout::Long,
+        Abi::X64 => Layout::X64,
     }
 }
 

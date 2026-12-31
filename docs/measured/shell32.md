@@ -63,6 +63,16 @@
 - 子の起動の情報は dwFlags 1 (STARTF_USESHOWWINDOW) で、wShowWindow は nShow (0・1・3・4・10 で確かめた)。
 - 知らない窓のハンドル (0x12345) でも結果は同じ。
 
+## ShellExecuteExA の構造体の形と旗 (guest/shellmask.golden・guest/x64shellmask.golden、CI の windows-2025)
+
+- cbSize が 60 (x64 は 112) でなければ FALSE、最後のエラー 5、hInstApp 5。hProcess は書かない。
+- fMask の 0x40・0x100・0x200・0x400・0x4000・0x8000・0x100000・0x800000・0x2000000・0x4000000 は起こせる。旗を立てていない lpIDList・lpClass・hkeyClass・dwHotKey・hIcon と hwnd に値があっても結果は同じ。
+- SEE_MASK_NOCLOSEPROCESS が無ければ hProcess に NULL を書く。SEE_MASK_NOASYNC の無い SEE_MASK_ASYNCOK は、起こせても最後のエラーが 0x8000000A で、SEE_MASK_NOCLOSEPROCESS があっても hProcess は NULL。
+- nShow は下位 16 ビットが子の wShowWindow になる。
+- SEE_MASK_DOENVSUBST は lpFile と lpDirectory の `%名前%` を展開し、lpParameters は展開しない。
+- 有る実行ファイルの sakeverb・print・edit は FALSE、最後のエラー 1155、hInstApp 31 (ShellExecuteA も 31 と 1155)。無いファイルは動詞に関わらず 2。空の動詞は NULL と同じ。
+- 拡張子の無いファイルと知らない拡張子のファイルは、TRUE を返して「このファイルを開く方法」の窓を出すプロセスを残すので、ゲストには入れない (残った窓が次の実行を止めた)。
+
 ## ウィンドウのプロパティの保管所 (guest/winprops.golden、CI の windows-2025)
 
 - SHGetPropertyStoreForWindow は CoInitialize の前でも成功し、問うたびに新しいオブジェクトを返す。NULL のウィンドウは E_INVALIDARG、IPersist は E_NOINTERFACE で出力先を NULL にする。無いウィンドウは S_OK で、最後のエラーが 1400。

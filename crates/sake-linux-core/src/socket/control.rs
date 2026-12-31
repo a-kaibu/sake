@@ -13,6 +13,8 @@ const CREDENTIALS: u32 = 2;
 const UCRED: usize = 12;
 /// 一つの呼び出しに添えられる長さ (`net.core.optmem_max` の既定)。
 const MOST: u64 = 131_072;
+/// 一つの呼び出しで渡せる記述子の数 (`SCM_MAX_FD`)。
+pub const MOST_CARRIED: usize = 253;
 
 /// 送る側のプロセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,12 +30,12 @@ pub struct Sender {
 }
 
 /// 受け付けた後に、相手へ渡すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ancillary {
     /// 何も渡さない (資格は、`SO_PASSCRED` を頼んだ受け手にだけ見える)。
     Nothing,
-    /// 記述子を渡す。
-    Descriptors,
+    /// 記述子を渡す。並びの順。
+    Descriptors(Vec<i32>),
     /// 特権のある利用者が、自分でない資格を名乗る。
     Impersonation,
 }
@@ -56,8 +58,8 @@ pub fn control_length(length: u64) -> Result<usize, Errno> {
 /// 先に確かめ、見出し一つに足りない並びを断る。64 ビットのプロセスの並びは、順に読み、足りない所で終わる。
 ///
 /// # 契約
-/// - 拒む: 長さが合わない組や知らない種類なら EINVAL、自分のものでない資格なら EPERM
-/// - 後: 渡すもの @test(credentials_must_be_the_senders_own) @test(walking_stops_where_no_header_fits)
+/// - 拒む: 長さが合わない組や知らない種類や、253 を超える記述子なら EINVAL、自分のものでない資格なら EPERM
+/// - 後: 渡すもの @test(credentials_must_be_the_senders_own) @test(walking_stops_where_no_header_fits) @test(descriptors_are_gathered_in_order)
 pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary, Errno> {
     let messages = Messages { rest: bytes, word };
     if word == 4 && !bytes.is_empty() {
@@ -71,7 +73,8 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
             return Err(Errno::Invalid);
         }
     }
-    let mut given = Ancillary::Nothing;
+    let mut carried = Vec::new();
+    let mut impersonates = false;
     let mut rest = messages;
     while let Some(message) = rest.message() {
         let Message { level, kind, data } = message?;
@@ -79,19 +82,79 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
             continue;
         }
         if kind == RIGHTS {
-            given = Ancillary::Descriptors;
+            // (番号に足りない端の内容は読まない)
+            let (numbers, _) = data.as_chunks::<4>();
+            if numbers.len() > MOST_CARRIED.saturating_sub(carried.len()) {
+                return Err(Errno::Invalid);
+            }
+            carried.extend(numbers.iter().map(|number| i32::from_le_bytes(*number)));
         } else if kind == CREDENTIALS {
             if data.len() != UCRED {
                 return Err(Errno::Invalid);
             }
             if matches!(claim(data, sender)?, Claim::Other) {
-                given = Ancillary::Impersonation;
+                impersonates = true;
             }
         } else {
             return Err(Errno::Invalid);
         }
     }
-    Ok(given)
+    Ok(if impersonates {
+        Ancillary::Impersonation
+    } else if carried.is_empty() {
+        Ancillary::Nothing
+    } else {
+        Ancillary::Descriptors(carried)
+    })
+}
+
+/// 長さの 64 ビットの値。
+fn wide(length: usize) -> u64 {
+    match u64::try_from(length) {
+        Ok(wide) => wide,
+        Err(std::num::TryFromIntError { .. }) => u64::MAX,
+    }
+}
+
+/// 個数。番地の幅を超える数は、入るだけ。
+fn narrowed(count: u64) -> usize {
+    match usize::try_from(count) {
+        Ok(count) => count,
+        Err(std::num::TryFromIntError { .. }) => usize::MAX,
+    }
+}
+
+/// `cmsghdr` の長さ。
+const fn header_length(word: usize) -> usize {
+    word.saturating_add(8)
+}
+
+/// 長さ `room` の補助の内容の置き場に入る記述子の数 (`scm_max_fds`)。
+///
+/// # 契約
+/// - 後: 見出しの後に入る 4 バイトの組の数 @test(received_descriptors_fit_the_room)
+#[must_use]
+pub fn descriptors_fitting(room: u64, word: usize) -> usize {
+    let after = room.saturating_sub(wide(header_length(word)));
+    narrowed(after / 4)
+}
+
+/// 受けた記述子 `fds` を知らせる補助の内容と、`msg_controllen` に書く長さ。
+///
+/// # 契約
+/// - 後: 記述子が無ければ空で長さ 0。長さは次の組の境までで、置き場の長さ `room` を超えない @test(received_descriptors_fit_the_room)
+#[must_use]
+pub fn rights(fds: &[i32], word: usize, room: u64) -> (Vec<u8>, u64) {
+    if fds.is_empty() {
+        return (Vec::new(), 0);
+    }
+    let length = header_length(word).saturating_add(fds.len().saturating_mul(4));
+    let mut bytes: Vec<u8> = wide(length).to_le_bytes().into_iter().take(word).collect();
+    bytes.extend(SOCKET_LEVEL.to_le_bytes());
+    bytes.extend(RIGHTS.to_le_bytes());
+    bytes.extend(fds.iter().flat_map(|fd| fd.to_le_bytes()));
+    let taken = length.checked_next_multiple_of(word).absent(Absent::PastEnd, usize::MAX);
+    (bytes, wide(taken).min(room))
 }
 
 /// 並びの一つの組。

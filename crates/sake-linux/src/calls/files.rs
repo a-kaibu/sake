@@ -179,7 +179,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 // (32 ビットのプロセスは、位置と長さを半分ずつ二つの引数で渡す)
                 let length = match self.abi {
                     Abi::I386 => self.abi.position([fifth, sixth]),
-                    Abi::Arm64 => self.abi.signed(fourth),
+                    Abi::Arm64 | Abi::X64 => self.abi.signed(fourth),
                 };
                 let offset = self.abi.position([third, fourth]);
                 done(self.disk.files.allocate(fd, second32, sake_files::Part { offset, length }))
@@ -207,7 +207,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::TouchAt => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Long)),
             FileCall::TouchAtWide => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Wide)),
             FileCall::ListOne => self.list_one(fd, second),
-            FileCall::List => self.list(fd, second, third32, listing::Layout::Narrow),
+            FileCall::List => self.list(fd, second, third32, listing::old(self.abi)),
             FileCall::ListWide => self.list(fd, second, third32, listing::Layout::Wide),
             FileCall::Current => self.current(first, second),
         }

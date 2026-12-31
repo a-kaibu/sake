@@ -1,4 +1,4 @@
-//! システムコールの番号から種類を引く。命令の種類ごとの表は [`i386`] と [`arm64`]。
+//! システムコールの番号から種類を引く。命令の種類ごとの表は [`i386`]・[`arm64`]・[`x64`]。
 
 use crate::abi::Abi;
 use crate::calls::Call;
@@ -6,6 +6,8 @@ use crate::calls::Call;
 mod arm64;
 mod file_call;
 mod i386;
+mod x64;
+mod x64_files;
 
 pub use self::file_call::FileCall;
 
@@ -19,5 +21,6 @@ pub(crate) const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386::call(number),
         Abi::Arm64 => arm64::call(number),
+        Abi::X64 => x64::call(number),
     }
 }

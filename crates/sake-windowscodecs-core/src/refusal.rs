@@ -38,6 +38,12 @@ pub enum Refusal {
     BadHeader,
     /// WINCODEC_ERR_STREAMREAD。
     StreamRead,
+    /// WINCODEC_ERR_BADMETADATAHEADER。
+    BadMetadataHeader,
+    /// x:xmpmeta の中の形の違う XMP の HRESULT (0x88982F8F)。
+    BadMetadataShape,
+    /// E_FAIL。
+    Failed,
     /// WINCODEC_ERR_BADIMAGE。
     BadImage,
     /// WINCODEC_ERR_FRAMEMISSING。
@@ -112,6 +118,9 @@ pub const fn code(refusal: Refusal) -> u32 {
         Refusal::UnknownImage => 0x8898_2F07,
         Refusal::BadHeader => 0x8898_2F61,
         Refusal::StreamRead => 0x8898_2F72,
+        Refusal::BadMetadataHeader => 0x8898_2F63,
+        Refusal::BadMetadataShape => 0x8898_2F8F,
+        Refusal::Failed => 0x8000_4005,
         Refusal::BadImage => 0x8898_2F60,
         Refusal::FrameMissing => 0x8898_2F62,
         Refusal::UnsupportedOperation => 0x8898_2F81,
@@ -152,5 +161,9 @@ pub const fn faulted(fault: Fault) -> Refusal {
         Fault::Memory => Refusal::OutOfMemory,
         Fault::Nothing => Refusal::FrameMissing,
         Fault::Range => Refusal::ValueOutOfRange,
+        Fault::MetadataHeader => Refusal::BadMetadataHeader,
+        Fault::MetadataShape => Refusal::BadMetadataShape,
+        Fault::Failed => Refusal::Failed,
+        Fault::Interface => Refusal::NoInterface,
     }
 }

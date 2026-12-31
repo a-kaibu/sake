@@ -56,7 +56,7 @@ proptest! {
         queues.configure(id, wanted, caller, View::INITIAL, 4).unwrap();
         let (highest, usage) = queues.limits(true);
         prop_assert_eq!((highest, take::<4>(&usage, 0)), (id, Ok(1_u32.to_le_bytes())));
-        for layout in [Layout::Old, Layout::Narrow, Layout::Wide] {
+        for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let described = queues.described(id, Command::AnyByPlace(layout), caller, View::INITIAL);
             prop_assert_eq!(described, Ok((id, state(layout, queues.table.get(id).unwrap(), View::INITIAL))));
             let record = state(layout, queues.table.get(id).unwrap(), View::INITIAL);

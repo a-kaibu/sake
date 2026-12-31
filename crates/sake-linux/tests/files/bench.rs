@@ -10,7 +10,7 @@ use sake_files::Reading;
 use sake_harness::Scratch;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
-use sake_linux::machine::{Arm64, I386};
+use sake_linux::machine::{Arm64, I386, X64};
 use sake_linux::stack::Identity;
 use sake_testkit::linux;
 use sake_wasm::dispatch::Limits;
@@ -18,6 +18,7 @@ use sake_wasm::wide::dispatch::{Profile, WideTranslator};
 use sake_wasmi::wide::Wasmi;
 
 use crate::arm64;
+use crate::x86_64;
 use crate::on_sake::{Seen, Start, jit, on, reading};
 use crate::real::{Finish, LIMITS, NOBODY, Tried, owner, watch};
 use crate::settle::settle;
@@ -29,13 +30,32 @@ const STEPS: u64 = 4_000_000_000;
 const ENVIRONMENT: [(&str, &str); 1] = [("LANG", "C")];
 
 /// この機械の Linux で動かすゲストの CPU。
-pub(super) const HERE: Abi = if cfg!(target_arch = "aarch64") { Abi::Arm64 } else { Abi::I386 };
+pub(super) const HERE: &[Abi] = if cfg!(target_arch = "aarch64") { &[Abi::Arm64] } else { &[Abi::I386, Abi::X64] };
+
+/// `abi` の呼び出しのゲスト。
+const fn guest(abi: Abi) -> &'static [u8] {
+    match abi {
+        Abi::I386 => linux::CALLS,
+        Abi::Arm64 => linux::arm64::CALLS,
+        Abi::X64 => linux::x64::CALLS,
+    }
+}
+
+/// `abi` のゲストを置くファイルの名前と、setarch の名乗る CPU の名前。
+const fn named(abi: Abi) -> (&'static str, &'static str) {
+    match abi {
+        Abi::I386 => ("i386", "i386"),
+        Abi::Arm64 => ("arm64", "aarch64"),
+        Abi::X64 => ("x64", "x86_64"),
+    }
+}
 
 /// i386 の行 `lines` を、`abi` のシステムコールの行にする。
 pub(super) fn spoken(abi: Abi, lines: &str) -> String {
     match abi {
         Abi::I386 => lines.to_owned(),
         Abi::Arm64 => arm64::lines(lines),
+        Abi::X64 => x86_64::lines(lines),
     }
 }
 
@@ -48,6 +68,11 @@ pub(super) fn sake(abi: Abi, identity: Identity, reading: Reading, lines: &str) 
             let wasmi = Wasmi::<sake_ssa::arm64::Arm64>::new().map_err(|failure| format!("{failure:?}"))?;
             let mut executor = WideJit(WideTranslator::new(wasmi, Profile::OPTIMIZING, Limits::DEFAULT));
             on(Arm64::new(&mut executor), &start(linux::arm64::CALLS), reading, STEPS)?
+        }
+        Abi::X64 => {
+            let wasmi = Wasmi::<sake_ssa::x64::X64>::new().map_err(|failure| format!("{failure:?}"))?;
+            let mut executor = WideJit(WideTranslator::new(wasmi, Profile::OPTIMIZING, Limits::DEFAULT));
+            on(X64::new(&mut executor), &start(linux::x64::CALLS), reading, STEPS)?
         }
     };
     seen.out = settle(abi, lines, &seen.out, "/home/sake");
@@ -66,14 +91,19 @@ impl Bench {
     pub(super) fn new() -> Tried<Bench> {
         let owner = owner()?;
         let guest = Scratch::new("linux")?;
-        let path = guest.path().join("guest");
-        std::fs::write(&path, if HERE == Abi::Arm64 { linux::arm64::CALLS } else { linux::CALLS })?;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+        for abi in HERE {
+            let path = guest.path().join(named(*abi).0);
+            std::fs::create_dir(&path)?;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+            let path = path.join("guest");
+            std::fs::write(&path, self::guest(*abi))?;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+        }
         Ok(Bench { guest, owner })
     }
 
-    /// この機械の CPU の行 `lines` への、Linux の tmpfs の答え。
-    pub(super) fn native(&self, lines: &str) -> Tried<(Seen, Identity)> {
+    /// `abi` の行 `lines` への、Linux の tmpfs の答え。
+    pub(super) fn native(&self, abi: Abi, lines: &str) -> Tried<(Seen, Identity)> {
         assert!(!syncs_the_disk(lines), "本物の sync は全てのディスクの書き出しを待つ。sake だけの試験で確かめる");
         let base = Scratch::under(Path::new("/dev/shm"), "files")?;
         std::fs::set_permissions(base.path(), std::fs::Permissions::from_mode(0o700))?;
@@ -83,22 +113,30 @@ impl Bench {
         if self.owner.0 == NOBODY {
             command.args(["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups"]);
         }
-        let cpu = if HERE == Abi::Arm64 { "aarch64" } else { "i386" };
-        command.args(["/usr/bin/setarch", cpu, "-R"]).arg(self.guest.path().join("guest")).current_dir(base.path());
+        let (directory, cpu) = named(abi);
+        command.args(["/usr/bin/setarch", cpu, "-R"]).arg(self.guest.path().join(directory).join("guest")).current_dir(base.path());
         let (mut seen, identity) = watch(command, self.owner, &ENVIRONMENT, lines.as_bytes()).map(Seen::of)?;
-        seen.out = settle(HERE, lines, &seen.out, base.path().to_str().ok_or("名前が UTF-8 でない")?);
+        seen.out = settle(abi, lines, &seen.out, base.path().to_str().ok_or("名前が UTF-8 でない")?);
         Ok((seen, identity))
     }
 
     /// i386 の行 `lines` を、この機械の CPU の行にして呼んだ答えの、この機械の Linux と sake とで違う所。
     pub(super) fn wrong(&self, lines: &str) -> Tried<Vec<String>> {
-        let lines = spoken(HERE, lines);
-        let (linux, identity) = self.native(&lines)?;
-        if linux.end != Finish::Exited(0) {
-            return Err(format!("Linux で {:?} で終わった", linux.end).into());
+        let mut wrong = Vec::new();
+        for abi in HERE {
+            wrong.extend(self.wrong_as(*abi, &spoken(*abi, lines))?);
         }
-        let sake = sake(HERE, identity, reading()?, &lines)?;
-        Ok(Bench::differences(&lines, &sake, &linux))
+        Ok(wrong)
+    }
+
+    /// `abi` の行 `lines` への答えの、この機械の Linux と sake とで違う所。
+    pub(super) fn wrong_as(&self, abi: Abi, lines: &str) -> Tried<Vec<String>> {
+        let (linux, identity) = self.native(abi, lines)?;
+        if linux.end != Finish::Exited(0) {
+            return Err(format!("{abi:?}: Linux で {:?} で終わった", linux.end).into());
+        }
+        let sake = sake(abi, identity, reading()?, lines)?;
+        Ok(Bench::differences(lines, &sake, &linux).into_iter().map(|wrong| format!("{abi:?}: {wrong}")).collect())
     }
 
     /// i386 の行 `lines` の答えが、この機械の Linux と sake で同じ。

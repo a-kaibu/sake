@@ -22,7 +22,7 @@ pub(super) const SET: u64 = 8;
 #[flux_rs::spec(fn(Abi) -> u64{v: v >= 2048})]
 pub(crate) const fn smallest_stack(abi: Abi) -> u64 {
     match abi {
-        Abi::I386 => 2048,
+        Abi::I386 | Abi::X64 => 2048,
         Abi::Arm64 => 5120,
     }
 }

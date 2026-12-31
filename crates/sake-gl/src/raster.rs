@@ -6,7 +6,7 @@ use crate::enable::Cap;
 use crate::number::narrow;
 use crate::shape::grid::Window;
 use crate::shape::smooth::BIAS;
-use crate::state::{Groups, Viewport};
+use crate::state::{FIRST_COORDS, Groups, UNITS, Viewport};
 
 /// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。縦は面の上からの長さで持つので、面の高さが変わっても上からの所は同じ。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -19,17 +19,16 @@ pub struct Raster {
     single: [f32; 4],
     /// 読める色 (番号の形式では初めの値が番号)。
     pub color: [f32; 4],
-    /// テクスチャの座標。
-    pub coords: [f32; 4],
+    /// 単位ごとのテクスチャの座標。
+    pub coords: [[f32; 4]; UNITS],
     /// 目の座標の奥行き。
     pub eye: f32,
     /// 光の無い色の、成分の倍率を往復させる前の値。テクスチャを貼る画像はこの値に倍率を掛ける (往復した値に掛けると単位の下の桁がずれる)。
     pub given: Option<[f32; 4]>,
-    /// 単位 1 のテクスチャの座標。
-    pub second: [f32; 4],
 }
 
 impl Raster {
+
     /// 高さ `height` の面の、窓の座標 `window` と切り取りの w `clip` の位置。色は白、テクスチャの座標は原点。
     ///
     /// # 契約
@@ -37,7 +36,7 @@ impl Raster {
     #[must_use]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
-        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0, given: None, second: [0.0, 0.0, 0.0, 1.0] }
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [FIRST_COORDS; UNITS], eye: 0.0, given: None }
     }
 
     /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。

@@ -6,7 +6,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
-use super::digest::{Algorithm, Hashing};
+use super::digest::{Algorithm, Hashing, refused_everywhere};
 use super::state::{Class, Held};
 use super::{Crypto, Receiver, Room, Stop, TRUE, finish, unmeasured};
 use crate::cases::Advapi32Case;
@@ -27,8 +27,8 @@ fn no_flags(Flags(flags): Flags) -> Result<(), Stop> {
 /// `CryptCreateHash(提供者, 種類, 鍵, 旗, 受け取り先)`。
 ///
 /// # 契約
-/// - 拒む: 開いていない提供者、CALG_MD5 と CALG_SHA1 でない種類、鍵、0 でない旗
-/// - 後: 空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(a_hash_does_not_see_how_the_data_was_cut) @test(sake::guests cryptmd5::the_default_host_matches_windows)
+/// - 拒む: 開いていない提供者、測っていない種類、鍵、0 でない旗
+/// - 後: 空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。提供者の持たない種類は NTE_BAD_ALGID で FALSE。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptsha2::the_default_host_matches_windows) @test(a_hash_does_not_see_how_the_data_was_cut) @test(sake::guests cryptmd5::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
@@ -39,9 +39,14 @@ pub fn crypt_create_hash(crypto: Crypto<'_>, args: (Hcrypt, AlgorithmId, Hcrypt,
 
 /// [`crypt_create_hash`] の中身。
 fn create(mut crypto: Crypto<'_>, (provider, alg, key, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Answer, Stop> {
-    let algorithm = Algorithm::of(alg.0).filter(|_| key.0 == 0).ok_or_else(|| unmeasured(Advapi32Case::OtherHashAlgorithm))?;
+    let other = || unmeasured(Advapi32Case::OtherHashAlgorithm);
+    let algorithm = Algorithm::of(alg.0);
+    if key.0 != 0 || (algorithm.is_none() && !refused_everywhere(alg.0)) {
+        return Err(other());
+    }
     no_flags(flags)?;
-    crypto.state.provider(provider)?;
+    let suite = crypto.state.provider(provider)?;
+    let algorithm = algorithm.filter(|&algorithm| suite.hashes(algorithm)).ok_or(Stop::Told(WinError::BAD_ALGID))?;
     crypto.hand_out_first(out, Held::Hash { provider: provider.0, hashing: Hashing::new(algorithm) })
 }
 

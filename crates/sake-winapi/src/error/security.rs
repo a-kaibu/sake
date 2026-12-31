@@ -60,6 +60,8 @@ impl WinError {
     pub const BAD_FLAGS: WinError = WinError(0x8009_0009);
     /// NTE_BAD_PROV_TYPE (範囲の外の提供者の種類、guest/cryptw.golden)
     pub const BAD_PROV_TYPE: WinError = WinError(0x8009_0014);
+    /// NTE_PROV_TYPE_NO_MATCH (名前と種類の食い違う提供者、guest/cryptsha2.golden)
+    pub const PROV_TYPE_NO_MATCH: WinError = WinError(0x8009_001B);
     /// NTE_PROV_TYPE_NOT_DEF (既定の提供者の無い種類、guest/cryptw.golden)
     pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
     /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)

@@ -158,6 +158,7 @@ GetCursor@0
 GetCursorInfo@4
 GetCursorPos@4
 GetDC@4
+GetDCEx@12
 GetDesktopWindow@0
 GetDialogBaseUnits@0
 GetDlgCtrlID@4

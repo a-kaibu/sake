@@ -3,6 +3,7 @@
 mod setup;
 mod transfer;
 mod message;
+mod passing;
 mod serve;
 
 use crate::end::state;
@@ -74,6 +75,8 @@ const CONTROL_LENGTH_FIELD: u64 = 5;
 const FLAGS_FIELD: u64 = 6;
 /// 出力の旗の MSG_TRUNC。
 const TRUNCATED: u32 = 0x20;
+/// MSG_CTRUNC。
+const CONTROL_TRUNCATED: u32 = 0x8;
 /// 一度の呼び出しの並びの数の上限 (`UIO_MAXIOV`)。
 const MOST_PIECES: u64 = 1024;
 /// MSG_OOB。

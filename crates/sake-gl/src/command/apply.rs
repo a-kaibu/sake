@@ -23,6 +23,7 @@ impl Context {
         if self.drawing.is_some() && !command.inside() {
             return Err(GlError::InvalidOperation);
         }
+        let fixed = self.has_fixed_unit();
         let groups = &mut self.groups;
         match *command {
             Command::Begin(primitive) => {
@@ -35,7 +36,12 @@ impl Context {
             Command::Flush => {}
             Command::Enable(cap, on) => {
                 let cap = known(Cap::offered(cap, groups.exact))?;
-                groups.enables.switch(cap, on);
+                if !fixed && Enables::is_generator(cap) {
+                    return Err(GlError::InvalidOperation);
+                }
+                if fixed || !Enables::is_per_unit(cap) {
+                    groups.enables.switch(cap, on);
+                }
                 if cap == Cap::ColorMaterial {
                     self.track_color();
                 }
@@ -114,9 +120,9 @@ impl Context {
                 groups.current.color = color;
                 self.track_color();
             }
-            Command::TexCoord(coords) => groups.current.coords = coords,
+            Command::TexCoord(coords) => groups.current.set_unit_coords(TEXTURE0, coords),
             Command::ActiveTexture(unit) => {
-                let unit = unit.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
+                let unit = unit.checked_sub(TEXTURE0).filter(|unit| *unit < IMAGE_UNITS).ok_or(GlError::InvalidEnum)?;
                 self.activate(unit);
             }
             Command::MultiTexCoord(unit, coords) => groups.current.set_unit_coords(unit, coords),
@@ -142,8 +148,14 @@ impl Context {
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
             Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
-            Command::TexEnv(target, name, value) => groups.env.set(Ask { of: target, name }, value)?,
-            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(Ask { of: axis, name }, value)?),
+            Command::TexEnv(target, name, value) => self.set_env(Ask { of: target, name }, value)?,
+            Command::TexGen(axis, name, value) => {
+                let change = GenChange::new(Ask { of: axis, name }, value)?;
+                if !fixed {
+                    return Err(GlError::InvalidOperation);
+                }
+                self.set_gen(change);
+            }
         }
         Ok(())
     }

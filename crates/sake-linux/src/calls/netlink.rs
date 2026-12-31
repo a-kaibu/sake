@@ -42,7 +42,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let internet = self.disk.files.internet_endpoint(fd).is_some();
         let layout = match self.abi {
             Abi::I386 => Layout::Narrow,
-            Abi::Arm64 => Layout::Wide,
+            Abi::Arm64 | Abi::X64 => Layout::Wide,
         };
         let interfaces = netlink::interfaces(self.disk.files.network_source());
         match command {

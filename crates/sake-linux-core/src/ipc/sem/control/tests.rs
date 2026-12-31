@@ -61,7 +61,7 @@ proptest! {
         let mut queues = Queues::default();
         let caller = Credentials { user: Global::new(user), group: Global::new(user) };
         let id = queues.open(Get { key: 0, flags: mode, most: 4 }, count, caller, 3).unwrap();
-        for layout in [Layout::Old, Layout::Narrow, Layout::Wide] {
+        for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let record = state(layout, queues.table.get(id).unwrap(), View::INITIAL);
             prop_assert_eq!(record.len(), size(layout));
             prop_assert_eq!(layout.ownership(&record), Ok(Ownership { user, group: user, mode }));

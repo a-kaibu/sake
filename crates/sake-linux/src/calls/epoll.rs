@@ -70,12 +70,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 登録を足すか、替えるか、解く @test(processes_behave_like_linux)
     pub(super) fn epoll_control(&mut self, Controlled { watch, operation, event }: Controlled) -> Result<u64, Failure> {
         let change = epoll::change(operation);
-        let word = self.abi.longs();
+        let shape = self.abi.events();
         let asked = if change == Some(Change::Delete) {
             None
         } else {
-            let bytes = self.given(event, epoll::size(word))?.ok_or(Errno::BadAddress)?;
-            Some(epoll::read(&bytes, word)?)
+            let bytes = self.given(event, epoll::size(shape))?.ok_or(Errno::BadAddress)?;
+            Some(epoll::read(&bytes, shape)?)
         };
         let Watch { epoll, fd } = watch;
         let itself = self.disk.files.is_epoll(epoll).map_err(failure)?;
@@ -123,8 +123,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.memory, self.signals — 待った後で断る
     pub(super) fn epoll_wait(&mut self, epoll: i32, [at, mask, len]: [u64; 3], maxevents: u64, timeout: u32) -> Result<u64, Failure> {
         let mask = self.waiting_mask(mask, len)?;
-        let word = self.abi.longs();
-        let most = epoll::most(low32(maxevents), word)?;
+        let shape = self.abi.events();
+        let most = epoll::most(low32(maxevents), shape)?;
         if !self.disk.files.is_epoll(epoll).map_err(failure)? {
             return Err(Errno::Invalid.into());
         }
@@ -195,7 +195,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// 起きた物を `at` へ書いて、その数を返す。
     fn deliver(&mut self, epoll: i32, at: u64, most: usize) -> Result<u64, Failure> {
-        let size = epoll::size(self.abi.longs());
+        let size = epoll::size(self.abi.events());
         // (書ける所の分だけ取り出す。書けない所の分は列に残る)
         let mut room = vec![0; size.saturating_mul(most.min(usize::try_from(crate::disk::DESCRIPTORS).map_err(|_| Errno::Invalid)?))];
         let read = self.memory.copy_in(at, &mut room)?;
@@ -206,7 +206,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let input = self.disk.fed.bits();
         let told = self.disk.files.epoll_harvest(epoll, fits, |happening| bits(happening, input)).map_err(failure)?;
-        let bytes: Vec<u8> = told.iter().flat_map(|interest| epoll::write(Event { events: interest.events, data: interest.data }, self.abi.longs())).collect();
+        let bytes: Vec<u8> = told.iter().flat_map(|interest| epoll::write(Event { events: interest.events, data: interest.data }, self.abi.events())).collect();
         if self.memory.copy_out(at, &bytes)? < bytes.len() {
             return Err(Errno::BadAddress.into());
         }

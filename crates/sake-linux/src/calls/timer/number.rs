@@ -45,6 +45,25 @@ impl TimerCall {
         })
     }
 
+    /// x86-64 の番号 `number` のシステムコール。
+    ///
+    /// # 契約
+    /// - 拒む: タイマーのシステムコールの番号でなければ `None`
+    /// - 後: x86-64 の番号 `number` のシステムコール @test(sake-linux::files x86_64_timers_match_linux)
+    pub(in crate::calls) const fn x64(number: u32) -> Option<TimerCall> {
+        Some(match number {
+            36 => TimerCall::GetInterval,
+            37 => TimerCall::Alarm,
+            38 => TimerCall::SetInterval,
+            222 => TimerCall::Create,
+            223 => TimerCall::Set(Shape::Long),
+            224 => TimerCall::Get(Shape::Long),
+            225 => TimerCall::Overrun,
+            226 => TimerCall::Delete,
+            _ => return None,
+        })
+    }
+
     /// Arm64 の番号 `number` のシステムコール。
     ///
     /// # 契約

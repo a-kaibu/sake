@@ -67,6 +67,7 @@ impl Command {
     pub const fn requested(command: u32, way: Way) -> Result<Command, Errno> {
         let (command, layout) = match way {
             Way::Wide => (command, Layout::Wide),
+            Way::Padded => (command, Layout::Padded),
             Way::Multiplexed if command & VERSIONED != 0 => (command & !VERSIONED, Layout::Narrow),
             Way::Multiplexed => (command, Layout::Old),
             Way::Direct => match command {
@@ -97,12 +98,13 @@ impl Command {
 
 /// `semid_ds` の長さ。
 #[must_use]
-#[flux_rs::spec(fn(Layout) -> usize{v: 44 <= v && v <= 88})]
+#[flux_rs::spec(fn(Layout) -> usize{v: 44 <= v && v <= 104})]
 pub const fn size(layout: Layout) -> usize {
     match layout {
         Layout::Old => 44,
         Layout::Narrow => 64,
         Layout::Wide => 88,
+        Layout::Padded => 104,
     }
 }
 
@@ -124,8 +126,12 @@ pub fn state(layout: Layout, entry: &Entry<Set>, reader: View) -> Vec<u8> {
             }
             put(to, 40, &sake_num::low_half(count).to_le_bytes());
         }
-        Layout::Narrow | Layout::Wide => {
-            let [operated, changed, semaphores] = if matches!(layout, Layout::Narrow) { [36, 44, 52] } else { [48, 56, 64] };
+        Layout::Narrow | Layout::Wide | Layout::Padded => {
+            let [operated, changed, semaphores] = match layout {
+                Layout::Narrow => [36, 44, 52],
+                Layout::Padded => [48, 64, 80],
+                Layout::Old | Layout::Wide => [48, 56, 64],
+            };
             put(to, operated, &set.operated.to_le_bytes());
             put(to, changed, &set.changed.to_le_bytes());
             put(to, semaphores, &count.to_le_bytes());

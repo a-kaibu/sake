@@ -52,6 +52,7 @@ stat.jit.calls	79478
 stat.jit.compiled	599741009
 stat.jit.deduped	48
 stat.jit.flushes	0
+stat.jit.fused	0
 stat.jit.interpreted	258991
 stat.jit.invalidated	3
 stat.jit.links	2870

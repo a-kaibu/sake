@@ -36,7 +36,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 59] = [
+pub static APIS: [Api; 60] = [
     row!(User32, "RegisterClassA", step(registering) sake_user32_core::classes::register::RegisterClass<false, false>, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", step(registering) sake_user32_core::classes::register::RegisterClass<false, true>, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<false>),
@@ -83,8 +83,9 @@ pub static APIS: [Api; 59] = [
     row!(User32, "GetKeyState", pure(inputask::key_state) ask::get_key_state),
     row!(User32, "GetAsyncKeyState", narrow pure(inputask::async_keys) ask::get_async_key_state, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "TranslateMessage", portable translate_message),
-    row!(User32, "WindowFromDC", window_from_dc),
+    row!(User32, "WindowFromDC", portable window_from_dc),
     row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDCEx", portable crate::paint::dcex::get_dc_ex, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReleaseDC", portable release_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),
