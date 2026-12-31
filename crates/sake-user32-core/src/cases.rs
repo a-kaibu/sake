@@ -217,6 +217,7 @@ sake_core::cases! {
         ImeFirstOnThread = "他のスレッドがフォーカスを得た後の、フォーカスを得たことの無いスレッドで初めての WINNLSEnableIME",
         InSendMessageExReserved = "NULL でない InSendMessageEx の予約",
         InactiveAmongShown = "見えるウィンドウか、他のウィンドウの見えるときの、活性でないウィンドウへのフォーカス",
+        MessageBoxResourceWithoutModule = "hInstance が NULL の MSGBOXPARAMS の文字列の資源",
         ImeWindowOtherUse = "既定の IME のウィンドウの、WM_IME_CONTROL の開閉・クラスの名前・様式・持ち主のスレッドの他の使い方",
         IndeterminateCheck = "BST_CHECKED より大きい BM_SETCHECK",
         IndexOutsideMeasured = "測った範囲の外の番号",

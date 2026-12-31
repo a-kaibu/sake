@@ -1632,3 +1632,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   フックの文字種によらない。U+3042 を W で投げると、A のフックは `?` (0x3F) を、W のフックは 0x3042 を見る。
 - 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
 - 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。
+
+## MessageBoxEx と MessageBoxIndirect (guest msgboxex)
+
+- MessageBoxExA・W の言語の番号は、英語版の Windows では箱を変えない (0・0x409・0x411・0x407 とも英語のボタンと、題が NULL なら Error)。
+- MessageBoxIndirectA・W は MSGBOXPARAMS の cbSize を見ない (0・36・44 でも同じ箱が出て 1 を返す)。
+- 本文と題の HIWORD が 0 の番地は hInstance の文字列の資源の番号。無い番号は空の文字列になり、題でも "Error" にならない。

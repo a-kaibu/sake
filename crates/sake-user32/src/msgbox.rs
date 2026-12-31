@@ -136,7 +136,7 @@ fn folded(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>,
 /// # 契約
 /// - 拒む: 読めない、長すぎる、既定の ANSI コードページにできない文字列なら `End`
 /// - 後: 終わりの 0 を含めないバイト @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests msgboxw::the_default_host_matches_windows)
-fn read(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: Va) -> Result<Vec<u8>, End> {
+pub(crate) fn read(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: Va) -> Result<Vec<u8>, End> {
     let unreadable = || unsupported(API, User32Case::UnreadableName);
     let too_long = || unsupported(API, User32Case::ControlTextTooLong);
     let process = ctx.process();
@@ -183,6 +183,23 @@ fn child(ctx: &mut Ctx<'_, '_, User>, instance: u32, parent: Hwnd, class: System
     dialog::insert(ctx, instance, shape)
 }
 
+/// 番地で渡した本文と題。題の NULL は `None`。
+///
+/// # 契約
+/// - 拒む: 本文が NULL、[`read`] の拒むもの
+/// - 後: 本文と題のバイト @test(sake::guests msgbox::the_default_host_matches_windows)
+pub(crate) fn pointed(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (text, caption): (Va, Va)) -> Result<Texts, End> {
+    if text.get() == 0 {
+        return Err(unsupported(API, User32Case::UnreadableName));
+    }
+    let body = read(ctx, encoding, text)?;
+    let caption = if caption.get() == 0 { None } else { Some(read(ctx, encoding, caption)?) };
+    Ok((body, caption))
+}
+
+/// 本文と題。
+pub(crate) type Texts = (Vec<u8>, Option<Vec<u8>>);
+
 /// MessageBoxA と MessageBoxW。
 ///
 /// # 契約
@@ -190,18 +207,15 @@ fn child(ctx: &mut Ctx<'_, '_, User>, instance: u32, parent: Hwnd, class: System
 /// - 後: 箱を作って見せ、モーダルの輪に入る。閉じた押しボタンの番号を返す @test(sake::guests msgbox::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — フォントか窓を作った後で止まる
 /// - 順序: 文字列を読む → 寸法を決める → 箱と子を作る → 持ち主を止める → 活性を移す → 描く → 輪
-fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+pub(crate) fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, flags): (Handle, Flags), texts: impl FnOnce(&mut Ctx<'_, '_, User>) -> Result<Texts, End>) -> Result<Reply, End> {
     let flags = flags.0;
     let kind = core::kind(flags).ok_or(unsupported(API, User32Case::MessageBoxFlags))?;
     if ctx.core().code_page != CodePage::Western {
         return Err(unsupported(API, User32Case::MessageBoxCodePage));
     }
     let owner = owner_of(ctx, owner.0)?;
-    if text.get() == 0 {
-        return Err(unsupported(API, User32Case::UnreadableName));
-    }
-    let body = read(ctx, encoding, text)?;
-    let caption = if caption.get() == 0 { b"Error".to_vec() } else { read(ctx, encoding, caption)? };
+    let (body, caption) = texts(ctx)?;
+    let caption = caption.absent(Absent::Omitted, b"Error".to_vec());
 
     let code_page = ctx.core().code_page;
     let font = ctx.under_mut().message_font(TEXT_FONT, code_page).ok_or(End::Limit(kome::Resource::Objects))?;
@@ -236,6 +250,9 @@ fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, ca
     };
     let hwnd = dialog::insert(ctx, instance, shape)?;
     ctx.dll_mut().message_boxes.insert(hwnd, flags);
+    if encoding == Encoding::Wide {
+        dialog::adopt_wide_proc(ctx, hwnd)?;
+    }
 
     let origin = (client.left, client.top);
     let mut buttons = Vec::new();
@@ -257,8 +274,8 @@ fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, ca
 /// # 契約
 /// - 後: [`message_box`] の ANSI 版 @test(sake::guests msgbox::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`message_box`] の失敗
-fn message_box_a(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
-    message_box(ctx, Encoding::Ansi, args)
+fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Ansi, (owner, flags), |ctx| pointed(ctx, Encoding::Ansi, (text, caption)))
 }
 
 /// MessageBoxW。
@@ -266,8 +283,8 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> 
 /// # 契約
 /// - 後: [`message_box`] の Unicode 版 @test(sake::guests msgboxw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`message_box`] の失敗
-fn message_box_w(ctx: &mut Ctx<'_, '_, User>, args: (Handle, Va, Va, Flags)) -> Result<Reply, End> {
-    message_box(ctx, Encoding::Wide, args)
+fn message_box_w(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Wide, (owner, flags), |ctx| pointed(ctx, Encoding::Wide, (text, caption)))
 }
 
 /// 持ち主を止め、活性とフォーカスを箱へ移して描く列。

@@ -94,6 +94,7 @@ pub use sake_user32_core::timers::{Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, T
 mod queue;
 mod msgstate;
 pub(crate) mod msgbox;
+mod msgboxex;
 pub(crate) mod msgwait;
 pub mod waited;
 pub(crate) mod filter;
