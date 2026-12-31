@@ -7529,6 +7529,11 @@ about = "持ち主つきの道具のウィンドウとその隠れた子の番�
 golden = true
 
 [[guest]]
+name = "movetree"
+about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
+golden = true
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
