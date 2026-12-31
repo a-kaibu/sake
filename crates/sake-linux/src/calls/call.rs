@@ -91,8 +91,10 @@ pub enum Call {
     Control,
     /// poll。
     Poll,
-    /// ppoll。
-    PollFor,
+    /// setrlimit。
+    SetLimit,
+    /// ppoll と ppoll_time64。値は待つ時間の形。
+    PollFor(Shape),
     /// `_newselect` と `pselect6`。値は待つ時間の形。
     Select(Timeout),
     /// rt_sigaction。

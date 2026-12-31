@@ -5344,6 +5344,11 @@ about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名�
 golden = true
 
 [[guest]]
+name = "shfileop2"
+about = "SHFileOperationA の行き先の無い呼び出し・ワイルドカードの行き先・数の合わない並び・残りの旗の答えのゲスト (`guest/shfileop2.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
@@ -7594,6 +7599,18 @@ golden = true
 name = "topsize"
 about = "見える一番外のウィンドウの大きさと位置を替えるゲスト (`guest/topsize.c`)。"
 golden = true
+
+[[guest]]
+name = "dispcfg"
+about = "画面の構成を問うゲスト (`guest/dispcfg.c`)。"
+golden = true
+
+[[guest]]
+name = "x64dispcfg"
+about = "guest/dispcfg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "showtree"
@@ -10456,6 +10473,12 @@ exit = 42
 [[guest]]
 name = "d2daffine"
 about = "Direct2D の 2D アフィン変換と整数でない Crop のエフェクトを DrawImage するゲスト (`guest/d2daffine.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dfilter"
+about = "Direct2D の算術合成と彩度のエフェクトを DrawImage するゲスト (`guest/d2dfilter.c`)。"
 golden = true
 exit = 42
 
@@ -13544,7 +13567,15 @@ safeseh = false
 
 [[guest]]
 name = "dwsign"
-about = "DirectWrite の文字のレイアウトの、当たり判定と折り返しの要る最小の幅のゲスト (`guest/dwsign.c`)。"
+about = "DirectWrite の切り詰めの「…」の印のゲスト (`guest/dwsign.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwover"
+about = "DirectWrite の文字のレイアウトのはみ出し (GetOverhangMetrics) のゲスト (`guest/dwover.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -15247,6 +15278,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d6guard"
+about = "Direct3D 5・6 の番号や順の外れた状態の呼び方のゲスト (`guest/d3d6guard.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d6odd"
 about = "Direct3D 5・6 の変わった使い方"
 golden = true
@@ -15922,6 +15959,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetowned"
+about = "comctl32 の PropertySheetA の持ち主のあるシートのゲスト (`guest/sheetowned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetforms"
 about = "comctl32 の PropertySheetA の、呼び返しの無いシート、適用の無いシート、ページの配列のシートを問うゲスト (`guest/sheetforms.c`)。"
 golden = true
@@ -16017,6 +16060,21 @@ about = "guest/tooltip.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "tabbottom"
+about = "Common-Controls 6 で TCS_BOTTOM の自分で描くタブを CreateWindowExW とダイアログのテンプレートで作るゲスト (`guest/tabbottom.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tabbottom"
+about = "guest/tabbottom.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -16866,6 +16924,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2rect"
+about = "GLSL の正方でない行列と glUniformMatrix*x*fv を確かめるゲスト (`guest/gl2rect.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17360,6 +17424,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetasync"
+about = "wininet の非同期の送受信: 戻り値と ERROR_IO_PENDING、裏のスレッドの知らせと完了、取り消し、InternetOpenUrl (`guest/wininetasync.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "wininetcookie"
 about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
 golden = true
@@ -17600,6 +17671,11 @@ about = "Direct3D 11 の 3D テクスチャの標本を調べるゲスト (`gues
 golden = true
 
 [[guest]]
+name = "d3d11mrt"
+about = "Direct3D 11 の複数の描く先を調べるゲスト (`guest/d3d11mrt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -17660,4 +17736,31 @@ behaviors = "none"
 name = "metargn"
 about = "SetMetaRgn・GetMetaRgn・GetRandomRgn と切り抜き (`guest/metargn.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
+
+[[guest]]
+name = "gdippath2"
+about = "GDI+ の道の塗りの画素を、直線とベジエの図形と塗り方を変えて確かめるゲスト (`guest/gdippath2.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipoutlf"
+about = "GDI+ の一画素の枠線 (多角形・折れ線・長方形・線) の画素と、引数の誤りの答えを確かめるゲスト (`guest/gdipoutlf.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipoutc"
+about = "GDI+ の長方形の並びの塗りと、楕円・ベジエ・道の枠線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippthb"
+about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
+golden = true
+codepage = 1252
 behaviors = "none"

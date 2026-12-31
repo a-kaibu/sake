@@ -21,7 +21,7 @@ fn read(guest: &mut Guest<'_>, header: WaveHeaderAt, size: DataLength) -> Result
     if size.0 < layout.size {
         return Err(Halt::Refused(WaveCase::WaveHeaderTooSmall.into()));
     }
-    let bytes = refuse_fault(guest.read_vec(header.at(), sake_num::host_len(layout.loops.saturating_add(4))), WaveCase::UnreadableWaveHeader)?;
+    let bytes = refuse_fault(guest.short_vec(header.at(), sake_num::host_len(layout.loops.saturating_add(4))), WaveCase::UnreadableWaveHeader)?;
     Ok(layout.header(&bytes))
 }
 

@@ -179,7 +179,10 @@ impl Recipe {
                 self.systems.push((at, system));
                 self.inputs = self.inputs.max(at.saturating_add(1));
             }
-            Declared::Output(at) => self.outputs = self.outputs.max(at.saturating_add(1)),
+            Declared::Output(at) => {
+                self.outputs = self.outputs.max(at.saturating_add(1));
+                self.declared |= u32::try_from(at).ok().and_then(|at| 1u32.checked_shl(at))?;
+            }
             Declared::Position(at) => {
                 self.position = Some(at);
                 self.outputs = self.outputs.max(at.saturating_add(1));

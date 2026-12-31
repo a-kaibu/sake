@@ -1,6 +1,9 @@
 //! 式と文を HLSL で書く。
 
-use crate::kind::{Kind, Operator, Sides};
+use sake_num::{Absent, OrAbsent as _};
+
+use crate::algebra::{Operator, Sides};
+use crate::kind::Kind;
 use crate::tree::{Expr, Node, Statement};
 
 /// 括弧に入れた引数の並び。
@@ -28,9 +31,10 @@ pub(crate) fn written(out: &mut String, expr: &Expr) {
             list(out, parts);
         }
         Node::Columns(parts) => {
-            // HLSL の組み立ては行の順なので、並べた後で転置して列の順にする。
+            // HLSL の組み立ては行の順なので、列を行に並べた行列を作って転置する。
             out.push_str("transpose(");
-            out.push_str(expr.kind.hlsl());
+            let (columns, rows) = expr.kind.shape().absent(Absent::Unset, (0, 0));
+            out.push_str(&format!("float{columns}x{rows}"));
             list(out, parts);
             out.push(')');
         }

@@ -4,7 +4,7 @@ use super::Function;
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 88] = [
+    pub const ALL: [Function; 96] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -42,6 +42,14 @@ impl Function {
         Function::NextHandler,
         Function::TlvAddress,
         Function::TlvAtexit,
+        Function::AttributesInit,
+        Function::AttributesDestroy,
+        Function::AttributesSetType,
+        Function::MutexInit,
+        Function::MutexDestroy,
+        Function::MutexLock,
+        Function::MutexTryLock,
+        Function::MutexUnlock,
         Function::Sysconf,
         Function::Getentropy,
         Function::PthreadSelf,

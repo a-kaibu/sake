@@ -26,8 +26,8 @@ impl ProcessFacts for World {
         CommandLines { narrow: 1, wide: 2 }
     }
 
-    fn image_path(&self, module: Hinstance) -> Option<Vec<u8>> {
-        (module.0 == 0).then(|| self.path.as_bytes().to_vec())
+    fn image_path(&self, module: Hinstance) -> Option<sake_winapi::guest::Short<u8>> {
+        (module.0 == 0).then(|| sake_winapi::guest::Short::from_slice(self.path.as_bytes()))
     }
 
     fn table_path(&self, _: Hinstance) -> TablePath<'_> {

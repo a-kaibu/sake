@@ -8,7 +8,7 @@ use sake_winapi::word::Word;
 use crate::sakenet::Web;
 use sake_wininet_core::cookie::calls::{self, Cookies};
 use sake_wininet_core::time::{self, Timing};
-use sake_wininet_core::http::send::{Sending, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
+use sake_wininet_core::http::send::{Jobs, Sending, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
 use sake_wininet_core::http::transfer::{Exchanges, Line};
 use sake_wininet_core::http::{Handles, Wire, handles, headers, options, query, status};
 
@@ -26,11 +26,13 @@ pub struct Wininet {
     handles: Handles,
     /// 要求の接続。
     exchanges: Exchanges,
+    /// 非同期の仕事。
+    jobs: Jobs,
     /// 通信で止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     bells: sake_ordered::BTreeMap<kome::ThreadId, kome::ObjectId>,
 }
 
-sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(net::thread_ended), ..sake::win::leaf::Hooks::NONE });
+sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::Hooks { serve: Some(net::serve), thread_ended: Some(net::thread_ended), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/wininet/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[Api]] = &[&url::APIS, &HTTP, &COOKIES];
@@ -93,6 +95,7 @@ fn sending<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Sending<'a> {
     Sending {
         wire: Wire { guest: Guest::new(env, process), handles: &mut wininet.handles },
         exchanges: &mut wininet.exchanges,
+        jobs: &mut wininet.jobs,
         line: Line { net, process, now, changed: false },
         jar,
         vault,

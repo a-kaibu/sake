@@ -14,6 +14,10 @@ pub(super) enum Call {
     Metrics(u32),
     /// GetBreakConditions。
     Breaks(u32),
+    /// 行の中のオブジェクトの GetOverhangMetrics。
+    Overhang(u32),
+    /// 切り詰めの印の GetOverhangMetrics。
+    SignOverhang(u32),
     /// 切り詰めの印の GetMetrics。
     SignMetrics(u32),
     /// Release。
@@ -65,16 +69,22 @@ pub(super) fn steps(layout: &Layout) -> Vec<Call> {
         steps.extend(run.iter().map(|(object, _)| Call::Metrics(*object)));
         steps.extend(run.iter().map(|(object, _)| Call::Breaks(*object)));
     }
-    let mut again: Vec<u32> = Vec::new();
-    for object in &objects {
-        if !again.contains(object) {
-            again.push(*object);
-        }
-    }
+    let mut again = objects.clone();
+    again.dedup();
     steps.extend(again.into_iter().map(Call::Metrics));
     if signed(layout) {
         steps.push(Call::SignMetrics(layout.format.sign));
     }
+    steps.reverse();
+    steps
+}
+
+/// はみ出しを読む呼び出し。並びは終わりから呼ぶ順。`signs` が空なら、範囲ごとの行の中のオブジェクトの GetMetrics と GetOverhangMetrics。
+/// 他は `signs` (切り詰めた行ごとの印) の全ての GetMetrics の後で全ての GetOverhangMetrics。
+pub(super) fn overhang_steps(layout: &Layout, signs: &[u32]) -> Vec<Call> {
+    let mut steps: Vec<Call> = inline_objects(layout).into_iter().flat_map(|object| [Call::Metrics(object), Call::Overhang(object)]).collect();
+    steps.extend(signs.iter().map(|sign| Call::SignMetrics(*sign)));
+    steps.extend(signs.iter().map(|sign| Call::SignOverhang(*sign)));
     steps.reverse();
     steps
 }

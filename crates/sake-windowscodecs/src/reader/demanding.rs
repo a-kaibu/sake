@@ -3,7 +3,6 @@
 use sake::end::End;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::state;
 use sake::win::step::Arrived;
 use sake_winapi::invoke::Returned;
 use sake_windowscodecs_core::metadata::fetching::{Delivered, Demand};
@@ -45,8 +44,6 @@ pub(crate) fn met(ctx: &mut Ctx<'_, '_, Windowscodecs>, demand: Demand) -> Resul
 /// - 拒む: ほかの知らせは `End`
 /// - 後: 戻りの値とブロック @test(sake::guests wicgifdemand::the_default_host_matches_windows)
 pub(crate) fn delivered(arrived: Arrived<'_>) -> Result<Delivered, End> {
-    match arrived {
-        Arrived::Returned(value, blocks) => Ok(Delivered::Returned(Returned { value, blocks: blocks.to_vec() })),
-        Arrived::Long(..) | Arrived::Woken(_) => Err(state("流れの方法の戻りでない知らせ")),
-    }
+    let (value, blocks) = arrived.returned()?;
+    Ok(Delivered::Returned(Returned { value, blocks: blocks.to_vec() }))
 }

@@ -220,13 +220,9 @@ impl Handles {
         children
     }
 
-    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。閉じる知らせは、子を作った順に、親より先に溜める。
-    ///
-    /// # 契約
-    /// - 後: `handle` の下の木は残らず、他は変わらない @test(handles_form_a_tree)
-    fn close(&mut self, handle: u32) -> Option<Vec<u32>> {
-        self.entries.get(&handle)?;
-        // 子を作った順に閉じてから親 (後ろから並べた行きがけ順を返す)
+    /// `handle` とそこから作ったハンドル。子を作った順で、親より先に並ぶ。
+    pub(crate) fn subtree(&self, handle: u32) -> Vec<u32> {
+        // 後ろから並べた行きがけ順
         let mut gone = Vec::new();
         let mut waiting = vec![handle];
         while let Some(next) = waiting.pop() {
@@ -234,6 +230,16 @@ impl Handles {
             waiting.append(&mut self.children(next));
         }
         gone.reverse();
+        gone
+    }
+
+    /// ハンドルと、そこから作ったハンドルを全て閉じて、閉じた番号を返す。無ければ `None`。閉じる知らせは、子を作った順に、親より先に溜める。
+    ///
+    /// # 契約
+    /// - 後: `handle` の下の木は残らず、他は変わらない @test(handles_form_a_tree)
+    fn close(&mut self, handle: u32) -> Option<Vec<u32>> {
+        self.entries.get(&handle)?;
+        let gone = self.subtree(handle);
         for &closed in &gone {
             // InternetOpenUrl の作った接続は呼んだ側に見せない
             if !matches!(self.entries.get(&closed), Some(Entry { node: Node::Connect { owned: true, .. }, .. })) {

@@ -15,6 +15,8 @@ mod fail;
 mod id;
 mod image;
 mod line;
+mod point;
+mod polygon;
 mod input;
 mod property;
 mod query;

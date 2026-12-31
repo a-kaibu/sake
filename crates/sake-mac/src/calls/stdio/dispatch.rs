@@ -144,6 +144,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::StackAddress => self.stack_top(first),
             Function::StackBytes => self.stack_bytes(first),
             Function::SetName => self.name_thread(first),
+            Function::AttributesInit => self.attributes_made(first),
+            Function::AttributesDestroy => self.attributes_gone(first),
+            Function::AttributesSetType => self.attributes_typed(first, second),
+            Function::MutexInit => self.mutex_made(first, second),
+            Function::MutexDestroy => self.mutex_gone(first),
+            Function::MutexLock => return self.mutex_locked(first),
+            Function::MutexTryLock => self.mutex_tried(first),
+            Function::MutexUnlock => self.mutex_unlocked(first),
             Function::TlvAddress => return self.thread_variable(first),
             Function::TlvAtexit => {
                 self.libc.local.variables.later(Destructor { at: first, value: second });

@@ -1,6 +1,7 @@
-//! エフェクト (ID2D1Effect): Flood、ColorMatrix、Composite、Crop、2D アフィン変換。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ
+//! エフェクト (ID2D1Effect): Flood、ColorMatrix、Composite、Crop、2D アフィン変換、算術合成、彩度。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ
 //! (guest/d2deffect.golden、guest/d2dcompose.golden、
-//! guest/d2daffine.golden)。
+//! guest/d2daffine.golden、
+//! guest/d2dfilter.golden)。
 
 use sake_save::Save;
 use sake_vector::blit::Composite;
@@ -33,6 +34,11 @@ const CROP: u128 = 0x5BF3_460C_2C6A_47AF_4324_0E9A_E23F_7110;
 
 /// CLSID_D2D12DAffineTransform。
 const AFFINE: u128 = 0x6CC9_624F_A7E4_8C90_4CFC_6354_6AA9_7485;
+
+/// CLSID_D2D1ArithmeticComposite。
+const ARITHMETIC: u128 = 0x8709_F2DA_C4F1_4AA2_4784_049A_FC15_1437;
+/// CLSID_D2D1Saturation。
+const SATURATION: u128 = 0xF76B_08B2_C040_CEA0_459F_327D_5CB2_D9CF;
 
 /// 作ったエフェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -73,13 +79,27 @@ pub enum Effect {
         /// 入力のビットマップのポインタ。無ければ 0。
         input: u32,
     },
+    /// 二つの入力の画素を係数で足し合わせる。
+    Arithmetic {
+        /// 積、入力 0、入力 1、定数の係数。
+        coefficients: [Real; 4],
+        /// 二つの入力のポインタ。無ければ 0。
+        inputs: [u32; 2],
+    },
+    /// 入力の彩度を変える。
+    Saturation {
+        /// 彩度の倍率。
+        amount: Real,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
 }
 
 impl Effect {
     /// CLSID のエフェクトの、作ったときの値。測っていない CLSID は `None`。
     ///
     /// # 契約
-    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
     #[must_use]
     pub const fn of(clsid: [u8; 16]) -> Option<Effect> {
         match u128::from_le_bytes(clsid) {
@@ -88,6 +108,8 @@ impl Effect {
             COMPOSITE => Some(Effect::Composite { mode: Composite::Over, inputs: [0; 2] }),
             CROP => Some(Effect::Crop { area: [i32::MIN, i32::MIN, i32::MAX, i32::MAX], hard: false, input: 0 }),
             AFFINE => Some(Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }),
+            ARITHMETIC => Some(Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }),
+            SATURATION => Some(Effect::Saturation { amount: Real::HALF, input: 0 }),
             _ => None,
         }
     }
@@ -100,21 +122,21 @@ impl Effect {
     pub const fn inputs(&self) -> (u32, u32) {
         match self {
             Effect::Flood(_) => (0, 0),
-            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } => (*input, 0),
-            Effect::Composite { inputs: [first, second], .. } => (*first, *second),
+            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Saturation { input, .. } => (*input, 0),
+            Effect::Composite { inputs: [first, second], .. } | Effect::Arithmetic { inputs: [first, second], .. } => (*first, *second),
         }
     }
 
     /// 入力 `index` の欄。
     ///
     /// # 契約
-    /// - 後: Composite は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
+    /// - 後: Composite と算術合成は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
     pub const fn slot(&mut self, index: u32) -> Option<&mut u32> {
         match (self, index) {
-            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. }, 0) => Some(input),
-            (Effect::Composite { inputs: [first, _], .. }, 0) => Some(first),
-            (Effect::Composite { inputs: [_, second], .. }, 1) => Some(second),
-            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. }, _) => None,
+            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Saturation { input, .. }, 0) => Some(input),
+            (Effect::Composite { inputs: [first, _], .. } | Effect::Arithmetic { inputs: [first, _], .. }, 0) => Some(first),
+            (Effect::Composite { inputs: [_, second], .. } | Effect::Arithmetic { inputs: [_, second], .. }, 1) => Some(second),
+            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Saturation { .. }, _) => None,
         }
     }
 }

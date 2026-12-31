@@ -1,0 +1,1513 @@
+dwover: start
+factory=0x00000000
+collection=0x00000000
+wide 0 abc hr=0 bf400000,bfb80000,c38a6000,c2acc000
+small 0 abc hr=0 bf300000,bfb80000,c09c0000,419d0000
+zero 0 abc hr=0 bf300000,c0a20000,40e80000,42368000
+wide 0 fj hr=0 bf400000,bfb80000,c3860800,c2a86000
+small 0 fj hr=0 bf300000,bfb80000,c0820000,41ae0000
+zero 0 fj hr=0 80000000,bfb80000,40fe0000,427d4000
+wide 0 j hr=0 bfb00000,bfb80000,c3931800,c2a86000
+small 0 j hr=0 bfb00000,bfb80000,c1630000,40ba0000
+zero 0 j hr=0 bfb00000,bfb80000,40ba0000,417d0000
+wide 0 spaces hr=0 c1860000,c0a20000,c38a6000,c2acc000
+small 0 spaces hr=0 bf400000,c1a88000,c14c0000,419d0000
+zero 0 spaces hr=0 bf400000,c1a88000,40e80000,41ed0000
+wide 0 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 0 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 0 blank hr=0 00000000,80000000,80000000,00000000
+wide 0 lines hr=0 bf400000,bfb80000,c38e5800,c250c000
+small 0 lines hr=0 bf400000,bfb80000,c0960000,42174000
+zero 0 lines hr=0 bf100000,bfb80000,40ea0000,429fa000
+wide 0 tail hr=0 be800000,bfb80000,c3922000,c2acc000
+small 0 tail hr=0 be800000,bfb80000,c1440000,40680000
+zero 0 tail hr=0 be800000,bfb80000,40f80000,415a0000
+wide 0 head hr=0 bfa80000,c1e20000,c394a000,c28cc000
+small 0 head hr=0 bfa80000,c1e20000,c18a0000,419d0000
+zero 0 head hr=0 bfa80000,c1e20000,40300000,41ed0000
+wide 0 kana hr=0 c00c0000,bf500000,c3830800,c2a9a000
+small 0 kana hr=0 bfc80000,bf500000,c0a00000,42148000
+zero 0 kana hr=0 bfc80000,bf500000,41700000,423c8000
+wide 0 tab hr=0 bf400000,bfb80000,c364e000,c2acc000
+small 0 tab hr=0 bf400000,c0a20000,c14c0000,419d0000
+zero 0 tab hr=0 bf400000,c0a20000,40e80000,41ed0000
+wide 0 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 0 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 0 empty hr=0 00000000,80000000,80000000,00000000
+wide 1 abc hr=0 bfc00000,c0100000,c375a000,c2918000
+small 1 abc hr=0 bfb00000,c1180000,40580000,42a28000
+zero 1 abc hr=0 bfb00000,c1180000,41bb0000,42b68000
+wide 1 fj hr=0 bfc00000,c0100000,c36a0000,c288c000
+small 1 fj hr=0 3f900000,c0100000,40600000,42e94000
+zero 1 fj hr=0 3f900000,c0100000,41bc0000,42fd4000
+wide 1 j hr=0 bfa00000,c0100000,c38ba000,c288c000
+small 1 j hr=0 bfa00000,c0100000,3f400000,41ad0000
+zero 1 j hr=0 bfa00000,c0100000,41a60000,41fd0000
+wide 1 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 1 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 1 blank hr=0 00000000,80000000,80000000,00000000
+wide 1 lines hr=0 bfa00000,c0100000,c3831000,c08c0000
+small 1 lines hr=0 3ec00000,c0100000,40600000,4315a000
+zero 1 lines hr=0 3ec00000,c0100000,41bc0000,431fa000
+wide 1 tail hr=0 bf000000,c0100000,c389b000,c2918000
+small 1 tail hr=0 bf000000,c0100000,40940000,418a0000
+zero 1 tail hr=0 bf000000,c0100000,41c50000,41da0000
+wide 1 head hr=0 c0280000,c25f8000,c3926000,c2230000
+small 1 head hr=0 c0280000,c25f8000,c14c0000,42450000
+zero 1 head hr=0 c0280000,c25f8000,40e80000,426d0000
+wide 1 kana hr=0 c0580000,bf800000,c35c0000,c28b4000
+small 1 kana hr=0 c0080000,bf800000,419a0000,42a88000
+zero 1 kana hr=0 c0080000,bf800000,421d0000,42bc8000
+wide 1 tab hr=0 bfc00000,c0100000,c314a000,c2918000
+small 1 tab hr=0 bfc00000,c1180000,40580000,42450000
+zero 1 tab hr=0 bfc00000,c1180000,41bb0000,426d0000
+wide 1 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 1 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 1 empty hr=0 00000000,80000000,80000000,00000000
+wide 2 abc hr=0 bf100000,c0380000,c38a9000,c2ac8000
+small 2 abc hr=0 bf100000,c0380000,c0a80000,419e0000
+zero 2 abc hr=0 bf100000,c0ce0000,40ea0000,42370000
+wide 2 fj hr=0 80000000,c0300000,c38bb800,c2a84000
+small 2 fj hr=0 80000000,c0300000,c08a0000,41aa8000
+zero 2 fj hr=0 3ff80000,c0300000,40ea0000,427d4000
+wide 2 j hr=0 3ff80000,c03c0000,c394d000,c2a84000
+small 2 j hr=0 3ff80000,c03c0000,c18d0000,40bc0000
+zero 2 j hr=0 3ff80000,c03c0000,40180000,417e0000
+wide 2 spaces hr=0 c1250000,c0ce0000,c38d9800,c2aca000
+small 2 spaces hr=0 c1250000,c0ce0000,c04c0000,406c0000
+zero 2 spaces hr=0 bf100000,c1b38000,40e20000,41ed8000
+wide 2 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 2 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 2 blank hr=0 00000000,80000000,80000000,00000000
+wide 2 lines hr=0 3ff80000,c0300000,c38fd800,c2508000
+small 2 lines hr=0 3ff80000,c0300000,c0f60000,42178000
+zero 2 lines hr=0 3ff80000,c0300000,40ee0000,429fc000
+wide 2 tail hr=0 be400000,c0300000,c3910800,c2ace000
+small 2 tail hr=0 be400000,c0300000,c1210000,40640000
+zero 2 tail hr=0 be400000,c0300000,411f0000,41590000
+wide 2 head hr=0 bf700000,c1e18000,c394d000,c28ce000
+small 2 head hr=0 bf700000,c1e18000,c18d0000,419c8000
+zero 2 head hr=0 bf700000,c1e18000,40180000,41ec8000
+wide 2 kana hr=0 bfa00000,bf500000,c383f000,c2a9a000
+small 2 kana hr=0 bfa00000,bf500000,c0bc0000,42148000
+zero 2 kana hr=0 bfa00000,bf500000,41620000,423c8000
+wide 2 tab hr=0 bf100000,c0380000,c364e000,c2aca000
+small 2 tab hr=0 bf100000,c0ce0000,c14e0000,419d8000
+zero 2 tab hr=0 bf100000,c0ce0000,40e40000,41ed8000
+wide 2 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 2 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 2 empty hr=0 00000000,80000000,80000000,00000000
+wide 3 abc hr=0 befc0000,c0210000,c38bfe00,c2aff000
+small 3 abc hr=0 befc0000,c0210000,c0e30000,41804000
+zero 3 abc hr=0 befc0000,c0b44000,40ccc000,42202000
+wide 3 fj hr=0 80000000,c01a0000,c38d0100,c2ac3800
+small 3 fj hr=0 80000000,c01a0000,c0008000,40790000
+zero 3 fj hr=0 3fd90000,c01a0000,40ccc000,425d9800
+wide 3 j hr=0 3fd90000,c0248000,c394f600,c2ac3800
+small 3 j hr=0 3fd90000,c0248000,c18f6000,40790000
+zero 3 j hr=0 3fd90000,c0248000,40050000,415e4000
+wide 3 spaces hr=0 c1106000,c0b44000,c38ea500,c2b00c00
+small 3 spaces hr=0 c1106000,c0b44000,c0a94000,3ffd0000
+zero 3 spaces hr=0 befc0000,c19d1000,40c5c000,41cfd000
+wide 3 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 3 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 3 blank hr=0 00000000,80000000,80000000,00000000
+wide 3 lines hr=0 3fd90000,c01a0000,c3909d00,c2687000
+small 3 lines hr=0 3fd90000,c01a0000,c113a000,41ff2000
+zero 3 lines hr=0 3fd90000,c01a0000,40d04000,428bc800
+wide 3 tail hr=0 be280000,c01a0000,c391a700,c2b04400
+small 3 tail hr=0 be280000,c01a0000,c134e000,3fef0000
+zero 3 tail hr=0 be280000,c01a0000,410b2000,413de000
+wide 3 head hr=0 bf520000,c1c55000,c394f600,c2944400
+small 3 head hr=0 bf520000,c1c55000,c18f6000,417de000
+zero 3 head hr=0 bf520000,c1c55000,40050000,41cef000
+wide 3 kana hr=0 bf8c0000,bf280000,c387f900,c2ad8800
+small 3 kana hr=0 bf8c0000,bf280000,c1102000,41f9e000
+zero 3 kana hr=0 bf8c0000,bf280000,412fe000,4224f000
+wide 3 tab hr=0 befc0000,c0210000,c36dc400,c2b00c00
+small 3 tab hr=0 befc0000,c0b44000,c15c4000,417fa000
+zero 3 tab hr=0 befc0000,c0b44000,40c78000,41cfd000
+wide 3 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 3 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 3 empty hr=0 00000000,80000000,80000000,00000000
+wide 4 abc hr=0 bf340000,c0ad8000,c389d800,c2a51800
+small 4 abc hr=0 bf340000,c0ad8000,c04d0000,41e5e000
+zero 4 abc hr=0 bf340000,c1114000,410a8000,42701000
+wide 4 fj hr=0 bed40000,c0a80000,c3898700,c29df000
+small 4 fj hr=0 80000000,c0a80000,c03f8000,41f6f000
+zero 4 fj hr=0 3fc60000,c0a80000,41020000,42a6dc00
+wide 4 j hr=0 3fc60000,c0b24000,c3949a00,c29df000
+small 4 j hr=0 3fc60000,c0b24000,c189a000,41308000
+zero 4 j hr=0 3fc60000,c0b24000,40330000,41a84000
+wide 4 spaces hr=0 c1178000,c1114000,c38e1b00,c2a51800
+small 4 spaces hr=0 c1178000,c1114000,c086c000,40ee8000
+zero 4 spaces hr=0 bf340000,c1f2e000,40e0c000,421af000
+wide 4 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 4 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 4 blank hr=0 00000000,80000000,80000000,00000000
+wide 4 lines hr=0 3fc60000,c0a80000,c38f2f00,c211a000
+small 4 lines hr=0 3fc60000,c0a80000,c0cbc000,42566000
+zero 4 lines hr=0 3fc60000,c0a80000,410a0000,42d42400
+wide 4 tail hr=0 be300000,c0c20000,c390ee00,c2a57800
+small 4 tail hr=0 be300000,c0c20000,c11dc000,40e88000
+zero 4 tail hr=0 be300000,c0c20000,41224000,418a2000
+wide 4 head hr=0 bf600000,c213d800,c394b000,c2752000
+small 4 head hr=0 bf600000,c213d800,c18b0000,41e5c000
+zero 4 head hr=0 bf600000,c213d800,40280000,421ae000
+wide 4 tab hr=0 bf340000,c0ad8000,c3635800,c2a51800
+small 4 tab hr=0 bf340000,c1114000,c1358000,41e5e000
+zero 4 tab hr=0 bf340000,c1114000,410a8000,421af000
+wide 4 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 4 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 4 empty hr=0 00000000,80000000,80000000,00000000
+wide 5 abc hr=0 c00ca000,c1878c00,c3600600,c235d600
+small 5 abc hr=0 c00ca000,c1e2f400,40e1a000,43318c80
+zero 5 abc hr=0 c00ca000,c1e2f400,41d86800,433b8c80
+wide 5 fj hr=0 bfa5a000,c1834000,c35e0bc0,c2091c00
+small 5 fj hr=0 409ab000,c1834000,40ac8000,437ab7c0
+zero 5 fj hr=0 409ab000,c1834000,41cb2000,43825be0
+wide 5 j hr=0 409ab000,c18b4200,c391a140,c2091c00
+small 5 j hr=0 409ab000,c18b4200,c1342800,425ee400
+zero 5 j hr=0 409ab000,c18b4200,410bd800,42837200
+wide 5 spaces hr=0 c1ecb800,c1e2f400,c37aa8c0,c235d600
+small 5 spaces hr=0 c00ca000,c2bdbf00,3ff96000,42de1700
+zero 5 spaces hr=0 c00ca000,c2bdbf00,41af9600,42f21700
+wide 5 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 5 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 5 blank hr=0 00000000,80000000,80000000,00000000
+wide 5 lines hr=0 409ab000,c1834000,c380b2e0,42c57600
+small 5 lines hr=0 409ab000,c1834000,40de8000,43a0bc20
+zero 5 lines hr=0 409ab000,c1834000,41d7a000,43a5bc20
+wide 5 tail hr=0 bf098000,c1979000,c38627c0,c2382e00
+small 5 tail hr=0 bf098000,c1979000,413b0800,422fd200
+zero 5 tail hr=0 bf098000,c1979000,41fd8400,4257d200
+wide 5 head hr=0 c02f0000,c2e70180,c391e600,41a7f800
+small 5 head hr=0 c02f0000,c2e70180,c13cc000,42ddfe00
+zero 5 head hr=0 c02f0000,c2e70180,41034000,42f1fe00
+wide 5 tab hr=0 c00ca000,c1878c00,c291e600,c235d600
+small 5 tab hr=0 c00ca000,c1e2f400,40e1a000,42de1700
+zero 5 tab hr=0 c00ca000,c1e2f400,41d86800,42f21700
+wide 5 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 5 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 5 empty hr=0 00000000,80000000,80000000,00000000
+wide 6 abc hr=0 bf500000,c07b8000,c3884300,c2a75800
+small 6 abc hr=0 bf500000,c07b8000,bfa20000,41cdd000
+zero 6 abc hr=0 bf500000,c0e4c000,41120000,425cb000
+wide 6 fj hr=0 bf080000,c0768000,c3865900,c2a13800
+small 6 fj hr=0 3d000000,c0768000,c11cc000,423d4800
+zero 6 fj hr=0 3ef80000,c0768000,41234000,42998800
+wide 6 j hr=0 3ef80000,c08c0000,c393eb00,c2a13800
+small 6 j hr=0 3ef80000,c08c0000,c17d6000,41164000
+zero 6 j hr=0 3ef80000,c08c0000,40854000,419b2000
+wide 6 spaces hr=0 c1410000,c0e4c000,c38c4300,c2a75800
+small 6 spaces hr=0 bf500000,c1d4c000,c13c6000,41ce3000
+zero 6 spaces hr=0 bf500000,c1d4c000,4103a000,420f1800
+wide 6 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 6 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 6 blank hr=0 00000000,80000000,80000000,00000000
+wide 6 lines hr=0 3ef80000,c0768000,c38ebf00,c226e000
+small 6 lines hr=0 3ef80000,c0768000,c0afc000,42412000
+zero 6 lines hr=0 3ef80000,c0768000,410e2000,42c22c00
+wide 6 tail hr=0 be500000,c08e8000,c390a200,c2a7d400
+small 6 tail hr=0 be500000,c08e8000,c1144000,40c2c000
+zero 6 tail hr=0 be500000,c08e8000,412bc000,4180b000
+wide 6 head hr=0 bffd0000,c2053800,c3941400,c280f000
+small 6 head hr=0 bffd0000,c2053800,c1814000,41cc4000
+zero 6 head hr=0 bffd0000,c2053800,40760000,420e2000
+wide 6 tab hr=0 bf500000,c07b8000,c362e000,c2a75800
+small 6 tab hr=0 bf500000,c0e4c000,c12e0000,41ce3000
+zero 6 tab hr=0 bf500000,c0e4c000,41120000,420f1800
+wide 6 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 6 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 6 empty hr=0 00000000,80000000,80000000,00000000
+wide 7 abc hr=0 bf1c0000,c0530000,c3893500,c2aa1c00
+small 7 abc hr=0 bf100000,c0530000,c0310000,41b87000
+zero 7 abc hr=0 bf100000,c0c8c000,41056000,424ca800
+wide 7 fj hr=0 be000000,c0468000,c3890b00,c2a3c800
+small 7 fj hr=0 3dc00000,c0468000,c0834000,41cb0000
+zero 7 fj hr=0 3f100000,c0468000,410ec000,428f3000
+wide 7 j hr=0 3f100000,c0530000,c394b800,c2a3d000
+small 7 j hr=0 3f100000,c0530000,c18b8000,41018000
+zero 7 j hr=0 3f100000,c0530000,40240000,4190c000
+wide 7 spaces hr=0 c111c000,c0c8c000,c38dd900,c2aa1c00
+small 7 spaces hr=0 c111c000,c0c8c000,c06c8000,409e4000
+zero 7 spaces hr=0 bf1c0000,c1c31000,40f9c000,42043800
+wide 7 blank hr=0 00000000,80000000,c3960000,c2c80000
+small 7 blank hr=0 00000000,80000000,c1a00000,c1200000
+zero 7 blank hr=0 00000000,80000000,80000000,00000000
+wide 7 lines hr=0 3f100000,c0468000,c38f9c00,c236c000
+small 7 lines hr=0 3f100000,c0468000,c0e70000,42314000
+zero 7 lines hr=0 3f100000,c0468000,41056000,42b4c000
+wide 7 tail hr=0 3c800000,c0530000,c390a800,c2aa8000
+small 7 tail hr=0 3c800000,c0530000,c1150000,40980000
+zero 7 tail hr=0 3c800000,c0530000,412b0000,416c0000
+wide 7 head hr=0 bfb60000,c1fa1000,c3947d00,c2864800
+small 7 head hr=0 bfb60000,c1fa1000,c187d000,41b6e000
+zero 7 head hr=0 bfb60000,c1fa1000,40418000,42037000
+wide 7 tab hr=0 bf1c0000,c0530000,c363aa00,c2aa1c00
+small 7 tab hr=0 bf1c0000,c0c8c000,c13aa000,41b87000
+zero 7 tab hr=0 bf1c0000,c0c8c000,41056000,42043800
+wide 7 empty hr=0 00000000,80000000,c3960000,c2c80000
+small 7 empty hr=0 00000000,80000000,c1a00000,c1200000
+zero 7 empty hr=0 00000000,80000000,80000000,00000000
+align 0/0
+aligned 0 abc hr=0 bf400000,bfb80000,c330c000,c2acc000
+align 0/1
+aligned 0 abc hr=0 bf400000,c2aae000,c330c000,c0180000
+align 0/2
+aligned 0 abc hr=0 bf400000,c22dc000,c330c000,c2318000
+align 1/0
+aligned 0 abc hr=0 c330c000,bfb80000,bf400000,c2acc000
+align 1/1
+aligned 0 abc hr=0 c330c000,c2aae000,bf400000,c0180000
+align 1/2
+aligned 0 abc hr=0 c330c000,c22dc000,bf400000,c2318000
+align 2/0
+aligned 0 abc hr=0 c2b18000,bfb80000,c2b18000,c2acc000
+align 2/1
+aligned 0 abc hr=0 c2b18000,c2aae000,c2b18000,c0180000
+align 2/2
+aligned 0 abc hr=0 c2b18000,c22dc000,c2b18000,c2318000
+align 3/0
+aligned 0 abc hr=0 bf400000,bfb80000,c330c000,c2acc000
+align 3/1
+aligned 0 abc hr=0 bf400000,c2aae000,c330c000,c0180000
+align 3/2
+aligned 0 abc hr=0 bf400000,c22dc000,c330c000,c2318000
+rtl 0 abc hr=0 c330c000,bfb80000,bf400000,c2acc000
+rtlcenter 0 abc hr=0 c2b18000,bfb80000,c2b18000,c2acc000
+tight 0 abc hr=0 bf400000,41050000,c330c000,c2c04000
+loose 0 abc hr=0 bf400000,c18d8000,c330c000,c28c4000
+underline 0 abc hr=0 bf400000,bfb80000,c330c000,c2acc000
+strike 0 abc hr=0 bf400000,bfb80000,c330c000,c2acc000
+align 0/0
+aligned 0 fj hr=0 bf400000,bfb80000,c3281000,c2a86000
+align 0/1
+aligned 0 fj hr=0 bf400000,c2aae000,c3281000,be400000
+align 0/2
+aligned 0 fj hr=0 bf400000,c22dc000,c3281000,c228c000
+align 1/0
+aligned 0 fj hr=0 c328c000,bfb80000,bd800000,c2a86000
+align 1/1
+aligned 0 fj hr=0 c328c000,c2aae000,bd800000,be400000
+align 1/2
+aligned 0 fj hr=0 c328c000,c22dc000,bd800000,c228c000
+align 2/0
+aligned 0 fj hr=0 c2a98000,bfb80000,c2a82000,c2a86000
+align 2/1
+aligned 0 fj hr=0 c2a98000,c2aae000,c2a82000,be400000
+align 2/2
+aligned 0 fj hr=0 c2a98000,c22dc000,c2a82000,c228c000
+align 3/0
+aligned 0 fj hr=0 bf400000,bfb80000,c3281000,c2a86000
+align 3/1
+aligned 0 fj hr=0 bf400000,c2aae000,c3281000,be400000
+align 3/2
+aligned 0 fj hr=0 bf400000,c22dc000,c3281000,c228c000
+tight 0 fj hr=0 bf400000,41050000,c3281000,c2bbe000
+loose 0 fj hr=0 bf400000,c18d8000,c3281000,c287e000
+underline 0 fj hr=0 bf400000,bfb80000,c3281000,c2a86000
+strike 0 fj hr=0 bf400000,bfb80000,c3281000,c2a86000
+align 0/0
+aligned 0 lines hr=0 bf400000,bfb80000,c338b000,c250c000
+align 0/1
+aligned 0 lines hr=0 bf400000,c255c000,c338b000,be400000
+align 0/2
+aligned 0 lines hr=0 bf400000,c1db8000,c338b000,c1d18000
+align 1/0
+aligned 0 lines hr=0 c338c000,bfb80000,bf300000,c250c000
+align 1/1
+aligned 0 lines hr=0 c338c000,c255c000,bf300000,be400000
+align 1/2
+aligned 0 lines hr=0 c338c000,c1db8000,bf300000,c1d18000
+align 2/0
+aligned 0 lines hr=0 c2b98000,bfb80000,c2b96000,c250c000
+align 2/1
+aligned 0 lines hr=0 c2b98000,c255c000,c2b96000,be400000
+align 2/2
+aligned 0 lines hr=0 c2b98000,c1db8000,c2b96000,c1d18000
+align 3/0
+aligned 0 lines hr=0 bf400000,bfb80000,c338b000,c250c000
+align 3/1
+aligned 0 lines hr=0 bf400000,c255c000,c338b000,be400000
+align 3/2
+aligned 0 lines hr=0 bf400000,c1db8000,c338b000,c1d18000
+rtl 0 lines hr=0 c338c000,bfb80000,bf300000,c250c000
+rtlcenter 0 lines hr=0 c2b98000,bfb80000,c2b96000,c250c000
+tight 0 lines hr=0 bf400000,41050000,c338b000,c293e000
+loose 0 lines hr=0 bf400000,c18d8000,c338b000,41410000
+underline 0 lines hr=0 bf400000,bfb80000,c338b000,c250c000
+strike 0 lines hr=0 bf400000,bfb80000,c338b000,c250c000
+width 0 granularity 0
+narrow 0 words hr=0 bf400000,bfb80000,c1300000,3fe00000
+width 0 granularity 1
+narrow 0 words hr=0 bf400000,bfb80000,c06c0000,c1830000
+width 0 granularity 2
+narrow 0 words hr=0 bf400000,bfb80000,c19d8000,c1830000
+width 1 granularity 0
+narrow 0 words hr=0 bf300000,bfb80000,c09a0000,42070000
+width 1 granularity 1
+narrow 0 words hr=0 bf400000,c0a20000,40140000,c1830000
+width 1 granularity 2
+narrow 0 words hr=0 bf400000,c0a20000,40140000,c1830000
+align 0/0
+aligned 1 abc hr=0 bfc00000,c0100000,c311a000,c2918000
+align 0/1
+aligned 1 abc hr=0 bfc00000,c28c8000,c311a000,c0980000
+align 0/2
+aligned 1 abc hr=0 bfc00000,c2110000,c311a000,c21b0000
+align 1/0
+aligned 1 abc hr=0 c317a000,c0100000,40900000,c2918000
+align 1/1
+aligned 1 abc hr=0 c317a000,c28c8000,40900000,c0980000
+align 1/2
+aligned 1 abc hr=0 c317a000,c2110000,40900000,c21b0000
+align 2/0
+aligned 1 abc hr=0 c2992000,c0100000,c28d2000,c2918000
+align 2/1
+aligned 1 abc hr=0 c2992000,c28c8000,c28d2000,c0980000
+align 2/2
+aligned 1 abc hr=0 c2992000,c2110000,c28d2000,c21b0000
+align 3/0
+aligned 1 abc hr=0 bfc00000,c0100000,c311a000,c2918000
+align 3/1
+aligned 1 abc hr=0 bfc00000,c28c8000,c311a000,c0980000
+align 3/2
+aligned 1 abc hr=0 bfc00000,c2110000,c311a000,c21b0000
+rtl 1 abc hr=0 c317a000,c0100000,40900000,c2918000
+rtlcenter 1 abc hr=0 c2992000,c0100000,c28d2000,c2918000
+tight 1 abc hr=0 bfc00000,41aa0000,c311a000,c2c08000
+loose 1 abc hr=0 bfc00000,c0980000,c311a000,c28c8000
+underline 1 abc hr=0 bfc00000,c0100000,c311a000,c2918000
+strike 1 abc hr=0 bfc00000,c0100000,c311a000,c2918000
+align 0/0
+aligned 1 fj hr=0 bfc00000,c0100000,c3060000,c288c000
+align 0/1
+aligned 1 fj hr=0 bfc00000,c28c8000,c3060000,bec00000
+align 0/2
+aligned 1 fj hr=0 bfc00000,c2110000,c3060000,c2098000
+align 1/0
+aligned 1 fj hr=0 c3070000,c0100000,bf000000,c288c000
+align 1/1
+aligned 1 fj hr=0 c3070000,c28c8000,bf000000,bec00000
+align 1/2
+aligned 1 fj hr=0 c3070000,c2110000,bf000000,c2098000
+align 2/0
+aligned 1 fj hr=0 c2888000,c0100000,c2868000,c288c000
+align 2/1
+aligned 1 fj hr=0 c2888000,c28c8000,c2868000,bec00000
+align 2/2
+aligned 1 fj hr=0 c2888000,c2110000,c2868000,c2098000
+align 3/0
+aligned 1 fj hr=0 bfc00000,c0100000,c3060000,c288c000
+align 3/1
+aligned 1 fj hr=0 bfc00000,c28c8000,c3060000,bec00000
+align 3/2
+aligned 1 fj hr=0 bfc00000,c2110000,c3060000,c2098000
+tight 1 fj hr=0 bfc00000,41aa0000,c3060000,c2b7c000
+loose 1 fj hr=0 bfc00000,c0980000,c3060000,c283c000
+underline 1 fj hr=0 bfc00000,c0100000,c3060000,c288c000
+strike 1 fj hr=0 bfc00000,c0100000,c3060000,c288c000
+align 0/0
+aligned 1 lines hr=0 bfa00000,c0100000,c3222000,c08c0000
+align 0/1
+aligned 1 lines hr=0 bfa00000,c0c80000,c3222000,bec00000
+align 0/2
+aligned 1 lines hr=0 bfa00000,c0880000,c3222000,c0180000
+align 1/0
+aligned 1 lines hr=0 c3280000,c0100000,40940000,c08c0000
+align 1/1
+aligned 1 lines hr=0 c3280000,c0c80000,40940000,bec00000
+align 1/2
+aligned 1 lines hr=0 c3280000,c0880000,40940000,c0180000
+align 2/0
+aligned 1 lines hr=0 c2a94000,c0100000,c29d8000,c08c0000
+align 2/1
+aligned 1 lines hr=0 c2a94000,c0c80000,c29d8000,bec00000
+align 2/2
+aligned 1 lines hr=0 c2a94000,c0880000,c29d8000,c0180000
+align 3/0
+aligned 1 lines hr=0 bfa00000,c0100000,c3222000,c08c0000
+align 3/1
+aligned 1 lines hr=0 bfa00000,c0c80000,c3222000,bec00000
+align 3/2
+aligned 1 lines hr=0 bfa00000,c0880000,c3222000,c0180000
+rtl 1 lines hr=0 c3280000,c0100000,40940000,c08c0000
+rtlcenter 1 lines hr=0 c2a94000,c0100000,c29d8000,c08c0000
+tight 1 lines hr=0 bfa00000,41aa0000,c3222000,c28fc000
+loose 1 lines hr=0 bfa00000,c0980000,c3222000,41620000
+underline 1 lines hr=0 bfa00000,c0100000,c3222000,c08c0000
+strike 1 lines hr=0 bfa00000,c0100000,c3222000,c08c0000
+width 0 granularity 0
+narrow 1 words hr=0 80000000,c0100000,c11e0000,42c30000
+width 0 granularity 1
+narrow 1 words hr=0 bfc00000,c1180000,3f200000,c0300000
+width 0 granularity 2
+narrow 1 words hr=0 bfc00000,c1180000,3f200000,c0300000
+width 1 granularity 0
+narrow 1 words hr=0 80000000,c1180000,40600000,435d4000
+width 1 granularity 1
+narrow 1 words hr=0 bfc00000,c1180000,41f50000,c0300000
+width 1 granularity 2
+narrow 1 words hr=0 bfc00000,c1180000,41f50000,c0300000
+align 0/0
+aligned 2 abc hr=0 bf100000,c0380000,c3312000,c2ac8000
+align 0/1
+aligned 2 abc hr=0 bf100000,c2adc000,c3312000,c0100000
+align 0/2
+aligned 2 abc hr=0 bf100000,c2338000,c3312000,c2310000
+align 1/0
+aligned 2 abc hr=0 c3310000,c0380000,bf300000,c2ac8000
+align 1/1
+aligned 2 abc hr=0 c3310000,c2adc000,bf300000,c0100000
+align 1/2
+aligned 2 abc hr=0 c3310000,c2338000,bf300000,c2310000
+align 2/0
+aligned 2 abc hr=0 c2b19000,c0380000,c2b1d000,c2ac8000
+align 2/1
+aligned 2 abc hr=0 c2b19000,c2adc000,c2b1d000,c0100000
+align 2/2
+aligned 2 abc hr=0 c2b19000,c2338000,c2b1d000,c2310000
+align 3/0
+aligned 2 abc hr=0 bf100000,c0380000,c3312000,c2ac8000
+align 3/1
+aligned 2 abc hr=0 bf100000,c2adc000,c3312000,c0100000
+align 3/2
+aligned 2 abc hr=0 bf100000,c2338000,c3312000,c2310000
+rtl 2 abc hr=0 c3310000,c0380000,bf300000,c2ac8000
+rtlcenter 2 abc hr=0 c2b19000,c0380000,c2b1d000,c2ac8000
+tight 2 abc hr=0 bf100000,40dc0000,c3312000,c2c00000
+loose 2 abc hr=0 bf100000,c1990000,c3312000,c28c0000
+underline 2 abc hr=0 bf100000,c0380000,c3312000,c2ac8000
+strike 2 abc hr=0 bf100000,c0380000,c3312000,c2ac8000
+align 0/0
+aligned 2 fj hr=0 80000000,c0300000,c3337000,c2a84000
+align 0/1
+aligned 2 fj hr=0 80000000,c2ad8000,c3337000,be000000
+align 0/2
+aligned 2 fj hr=0 80000000,c2330000,c3337000,c2288000
+align 1/0
+aligned 2 fj hr=0 c3336000,c0300000,bd800000,c2a84000
+align 1/1
+aligned 2 fj hr=0 c3336000,c2ad8000,bd800000,be000000
+align 1/2
+aligned 2 fj hr=0 c3336000,c2330000,bd800000,c2288000
+align 2/0
+aligned 2 fj hr=0 c2b36000,c0300000,c2b38000,c2a84000
+align 2/1
+aligned 2 fj hr=0 c2b36000,c2ad8000,c2b38000,be000000
+align 2/2
+aligned 2 fj hr=0 c2b36000,c2330000,c2b38000,c2288000
+align 3/0
+aligned 2 fj hr=0 80000000,c0300000,c3337000,c2a84000
+align 3/1
+aligned 2 fj hr=0 80000000,c2ad8000,c3337000,be000000
+align 3/2
+aligned 2 fj hr=0 80000000,c2330000,c3337000,c2288000
+tight 2 fj hr=0 80000000,40e00000,c3337000,c2bbc000
+loose 2 fj hr=0 80000000,c1980000,c3337000,c287c000
+underline 2 fj hr=0 80000000,c0300000,c3337000,c2a84000
+strike 2 fj hr=0 80000000,c0300000,c3337000,c2a84000
+align 0/0
+aligned 2 lines hr=0 3ff80000,c0300000,c33bb000,c2508000
+align 0/1
+aligned 2 lines hr=0 3ff80000,c25b0000,c33bb000,be000000
+align 0/2
+aligned 2 lines hr=0 3ff80000,c1e60000,c33bb000,c1d10000
+align 1/0
+aligned 2 lines hr=0 c33aa000,c0300000,bf300000,c2508000
+align 1/1
+aligned 2 lines hr=0 c33aa000,c25b0000,bf300000,be000000
+align 1/2
+aligned 2 lines hr=0 c33aa000,c1e60000,bf300000,c1d10000
+align 2/0
+aligned 2 lines hr=0 c2b8b000,c0300000,c2bc6000,c2508000
+align 2/1
+aligned 2 lines hr=0 c2b8b000,c25b0000,c2bc6000,be000000
+align 2/2
+aligned 2 lines hr=0 c2b8b000,c1e60000,c2bc6000,c1d10000
+align 3/0
+aligned 2 lines hr=0 3ff80000,c0300000,c33bb000,c2508000
+align 3/1
+aligned 2 lines hr=0 3ff80000,c25b0000,c33bb000,be000000
+align 3/2
+aligned 2 lines hr=0 3ff80000,c1e60000,c33bb000,c1d10000
+rtl 2 lines hr=0 c33aa000,c0300000,bf300000,c2508000
+rtlcenter 2 lines hr=0 c2b8b000,c0300000,c2bc6000,c2508000
+tight 2 lines hr=0 3ff80000,40e00000,c33bb000,c293c000
+loose 2 lines hr=0 3ff80000,c1980000,c33bb000,41420000
+underline 2 lines hr=0 3ff80000,c0300000,c33bb000,c2508000
+strike 2 lines hr=0 3ff80000,c0300000,c33bb000,c2508000
+width 0 granularity 0
+narrow 2 words hr=0 bf100000,c0380000,c1670000,3ff00000
+width 0 granularity 1
+narrow 2 words hr=0 bf100000,c0380000,c0e80000,c1820000
+width 0 granularity 2
+narrow 2 words hr=0 bf100000,c0380000,c1a10000,c1828000
+width 1 granularity 0
+narrow 2 words hr=0 bf000000,c0380000,c09c0000,42078000
+width 1 granularity 1
+narrow 2 words hr=0 bf100000,c0ce0000,3ff80000,c1828000
+width 1 granularity 2
+narrow 2 words hr=0 bf100000,c0ce0000,3ff80000,c1828000
+align 0/0
+aligned 3 abc hr=0 befc0000,c0210000,c333fc00,c2aff000
+align 0/1
+aligned 3 abc hr=0 befc0000,c2b10800,c333fc00,bffc0000
+align 0/2
+aligned 3 abc hr=0 befc0000,c2361000,c333fc00,c233e000
+align 1/0
+aligned 3 abc hr=0 c333e000,c0210000,bf1a0000,c2aff000
+align 1/1
+aligned 3 abc hr=0 c333e000,c2b10800,bf1a0000,bffc0000
+align 1/2
+aligned 3 abc hr=0 c333e000,c2361000,bf1a0000,c233e000
+align 2/0
+aligned 3 abc hr=0 c2b45e00,c0210000,c2b49600,c2aff000
+align 2/1
+aligned 3 abc hr=0 c2b45e00,c2b10800,c2b49600,bffc0000
+align 2/2
+aligned 3 abc hr=0 c2b45e00,c2361000,c2b49600,c233e000
+align 3/0
+aligned 3 abc hr=0 befc0000,c0210000,c333fc00,c2aff000
+align 3/1
+aligned 3 abc hr=0 befc0000,c2b10800,c333fc00,bffc0000
+align 3/2
+aligned 3 abc hr=0 befc0000,c2361000,c333fc00,c233e000
+rtl 3 abc hr=0 c333e000,c0210000,bf1a0000,c2aff000
+rtlcenter 3 abc hr=0 c2b45e00,c0210000,c2b49600,c2aff000
+tight 3 abc hr=0 befc0000,40b08000,c333fc00,c2c00000
+loose 3 abc hr=0 befc0000,c1a3e000,c333fc00,c28c0000
+underline 3 abc hr=0 befc0000,c0210000,c333fc00,c2aff000
+strike 3 abc hr=0 befc0000,c0210000,c333fc00,c2aff000
+align 0/0
+aligned 3 fj hr=0 80000000,c01a0000,c3360200,c2ac3800
+align 0/1
+aligned 3 fj hr=0 80000000,c2b0d000,c3360200,bde00000
+align 0/2
+aligned 3 fj hr=0 80000000,c235a000,c3360200,c22c7000
+align 1/0
+aligned 3 fj hr=0 c335f400,c01a0000,bd600000,c2ac3800
+align 1/1
+aligned 3 fj hr=0 c335f400,c2b0d000,bd600000,bde00000
+align 1/2
+aligned 3 fj hr=0 c335f400,c235a000,bd600000,c22c7000
+align 2/0
+aligned 3 fj hr=0 c2b5f400,c01a0000,c2b61000,c2ac3800
+align 2/1
+aligned 3 fj hr=0 c2b5f400,c2b0d000,c2b61000,bde00000
+align 2/2
+aligned 3 fj hr=0 c2b5f400,c235a000,c2b61000,c22c7000
+align 3/0
+aligned 3 fj hr=0 80000000,c01a0000,c3360200,c2ac3800
+align 3/1
+aligned 3 fj hr=0 80000000,c2b0d000,c3360200,bde00000
+align 3/2
+aligned 3 fj hr=0 80000000,c235a000,c3360200,c22c7000
+tight 3 fj hr=0 80000000,40b40000,c3360200,c2bc4800
+loose 3 fj hr=0 80000000,c1a30000,c3360200,c2884800
+underline 3 fj hr=0 80000000,c01a0000,c3360200,c2ac3800
+strike 3 fj hr=0 80000000,c01a0000,c3360200,c2ac3800
+align 0/0
+aligned 3 lines hr=0 3fd90000,c01a0000,c33d3a00,c2687000
+align 0/1
+aligned 3 lines hr=0 3fd90000,c271a000,c33d3a00,bde00000
+align 0/2
+aligned 3 lines hr=0 3fd90000,c1fb4000,c33d3a00,c1e8e000
+align 1/0
+aligned 3 lines hr=0 c33c4c00,c01a0000,bf1a0000,c2687000
+align 1/1
+aligned 3 lines hr=0 c33c4c00,c271a000,bf1a0000,bde00000
+align 1/2
+aligned 3 lines hr=0 c33c4c00,c1fb4000,bf1a0000,c1e8e000
+align 2/0
+aligned 3 lines hr=0 c2ba9a00,c01a0000,c2bdd400,c2687000
+align 2/1
+aligned 3 lines hr=0 c2ba9a00,c271a000,c2bdd400,bde00000
+align 2/2
+aligned 3 lines hr=0 c2ba9a00,c1fb4000,c2bdd400,c1e8e000
+align 3/0
+aligned 3 lines hr=0 3fd90000,c01a0000,c33d3a00,c2687000
+align 3/1
+aligned 3 lines hr=0 3fd90000,c271a000,c33d3a00,bde00000
+align 3/2
+aligned 3 lines hr=0 3fd90000,c1fb4000,c33d3a00,c1e8e000
+rtl 3 lines hr=0 c33c4c00,c01a0000,bf1a0000,c2687000
+rtlcenter 3 lines hr=0 c2ba9a00,c01a0000,c2bdd400,c2687000
+tight 3 lines hr=0 3fd90000,40b40000,c33d3a00,c2944800
+loose 3 lines hr=0 3fd90000,c1a30000,c33d3a00,413dc000
+underline 3 lines hr=0 3fd90000,c01a0000,c33d3a00,c2687000
+strike 3 lines hr=0 3fd90000,c01a0000,c33d3a00,c2687000
+width 0 granularity 0
+narrow 3 words hr=0 bee00000,c01a0000,c0098000,c0070000
+width 0 granularity 1
+narrow 3 words hr=0 befc0000,c0210000,c0b4c000,c18fc000
+width 0 granularity 2
+narrow 3 words hr=0 befc0000,c0210000,c0b4c000,c18fc000
+width 1 granularity 0
+narrow 3 words hr=0 bee00000,c0210000,c0d88000,41cf2000
+width 1 granularity 1
+narrow 3 words hr=0 befc0000,c0b44000,bf4e0000,c1903000
+width 1 granularity 2
+narrow 3 words hr=0 befc0000,c0b44000,bf4e0000,c1903000
+align 0/0
+aligned 4 abc hr=0 bf340000,c0ad8000,c32fb000,c2a51800
+align 0/1
+aligned 4 abc hr=0 bf340000,c2a84800,c32fb000,c0750000
+align 0/2
+aligned 4 abc hr=0 bf340000,c2332000,c32fb000,c22cc000
+align 1/0
+aligned 4 abc hr=0 c32fc400,c0ad8000,bf200000,c2a51800
+align 1/1
+aligned 4 abc hr=0 c32fc400,c2a84800,bf200000,c0750000
+align 1/2
+aligned 4 abc hr=0 c32fc400,c2332000,bf200000,c22cc000
+align 2/0
+aligned 4 abc hr=0 c2b07800,c0ad8000,c2b05000,c2a51800
+align 2/1
+aligned 4 abc hr=0 c2b07800,c2a84800,c2b05000,c0750000
+align 2/2
+aligned 4 abc hr=0 c2b07800,c2332000,c2b05000,c22cc000
+align 3/0
+aligned 4 abc hr=0 bf340000,c0ad8000,c32fb000,c2a51800
+align 3/1
+aligned 4 abc hr=0 bf340000,c2a84800,c32fb000,c0750000
+align 3/2
+aligned 4 abc hr=0 bf340000,c2332000,c32fb000,c22cc000
+rtl 4 abc hr=0 c32fc400,c0ad8000,bf200000,c2a51800
+rtlcenter 4 abc hr=0 c2b07800,c0ad8000,c2b05000,c2a51800
+tight 4 abc hr=0 bf340000,40fb0000,c32fb000,c2bfa000
+loose 4 abc hr=0 bf340000,c1914000,c32fb000,c28ba000
+underline 4 abc hr=0 bf340000,c0ad8000,c32fb000,c2a51800
+strike 4 abc hr=0 bf340000,c0ad8000,c32fb000,c2a51800
+align 0/0
+aligned 4 fj hr=0 bed40000,c0a80000,c32f0e00,c29df000
+align 0/1
+aligned 4 fj hr=0 bed40000,c2a7f000,c32f0e00,be800000
+align 0/2
+aligned 4 fj hr=0 bed40000,c2327000,c32f0e00,c21e7000
+align 1/0
+aligned 4 fj hr=0 c32f7800,c0a80000,00000000,c29df000
+align 1/1
+aligned 4 fj hr=0 c32f7800,c2a7f000,00000000,be800000
+align 1/2
+aligned 4 fj hr=0 c32f7800,c2327000,00000000,c21e7000
+align 2/0
+aligned 4 fj hr=0 c2afe200,c0a80000,c2af0e00,c29df000
+align 2/1
+aligned 4 fj hr=0 c2afe200,c2a7f000,c2af0e00,be800000
+align 2/2
+aligned 4 fj hr=0 c2afe200,c2327000,c2af0e00,c21e7000
+align 3/0
+aligned 4 fj hr=0 bed40000,c0a80000,c32f0e00,c29df000
+align 3/1
+aligned 4 fj hr=0 bed40000,c2a7f000,c32f0e00,be800000
+align 3/2
+aligned 4 fj hr=0 bed40000,c2327000,c32f0e00,c21e7000
+tight 4 fj hr=0 bed40000,41004000,c32f0e00,c2b87800
+loose 4 fj hr=0 bed40000,c18fe000,c32f0e00,c2847800
+underline 4 fj hr=0 bed40000,c0a80000,c32f0e00,c29df000
+strike 4 fj hr=0 bed40000,c0a80000,c32f0e00,c29df000
+align 0/0
+aligned 4 lines hr=0 3fc60000,c0a80000,c33a5e00,c211a000
+align 0/1
+aligned 4 lines hr=0 3fc60000,c225a000,c33a5e00,be800000
+align 0/2
+aligned 4 lines hr=0 3fc60000,c1baa000,c33a5e00,c192a000
+align 1/0
+aligned 4 lines hr=0 c3392800,c0a80000,bf400000,c211a000
+align 1/1
+aligned 4 lines hr=0 c3392800,c225a000,bf400000,be800000
+align 1/2
+aligned 4 lines hr=0 c3392800,c1baa000,bf400000,c192a000
+align 2/0
+aligned 4 lines hr=0 c2b79c00,c0a80000,c2bb1e00,c211a000
+align 2/1
+aligned 4 lines hr=0 c2b79c00,c225a000,c2bb1e00,be800000
+align 2/2
+aligned 4 lines hr=0 c2b79c00,c1baa000,c2bb1e00,c192a000
+align 3/0
+aligned 4 lines hr=0 3fc60000,c0a80000,c33a5e00,c211a000
+align 3/1
+aligned 4 lines hr=0 3fc60000,c225a000,c33a5e00,be800000
+align 3/2
+aligned 4 lines hr=0 3fc60000,c1baa000,c33a5e00,c192a000
+rtl 4 lines hr=0 c3392800,c0a80000,bf400000,c211a000
+rtlcenter 4 lines hr=0 c2b79c00,c0a80000,c2bb1e00,c211a000
+tight 4 lines hr=0 3fc60000,41004000,c33a5e00,c2907800
+loose 4 lines hr=0 3fc60000,c18fe000,c33a5e00,415c4000
+underline 4 lines hr=0 3fc60000,c0a80000,c33a5e00,c211a000
+strike 4 lines hr=0 3fc60000,c0a80000,c33a5e00,c211a000
+width 0 granularity 0
+narrow 4 words hr=0 bf340000,c0ad8000,c148e000,41450000
+width 0 granularity 1
+narrow 4 words hr=0 bf340000,c0ad8000,c120a000,c148c000
+width 0 granularity 2
+narrow 4 words hr=0 bf340000,c0ad8000,c1ae8000,c148c000
+width 1 granularity 0
+narrow 4 words hr=0 bf340000,c0ad8000,c0290000,425b8000
+width 1 granularity 1
+narrow 4 words hr=0 bf340000,c1114000,bf9c0000,c148c000
+width 1 granularity 2
+narrow 4 words hr=0 bf340000,c1114000,bf9c0000,c148c000
+align 0/0
+aligned 5 abc hr=0 c00ca000,c1878c00,c2f80c00,c235d600
+align 0/1
+aligned 5 abc hr=0 c00ca000,c249c200,c2f80c00,c13f6800
+align 0/2
+aligned 5 abc hr=0 c00ca000,c206c400,c2f80c00,c1e5b000
+align 1/0
+aligned 5 abc hr=0 c2f88900,c1878c00,bffa0000,c235d600
+align 1/1
+aligned 5 abc hr=0 c2f88900,c249c200,bffa0000,c13f6800
+align 1/2
+aligned 5 abc hr=0 c2f88900,c206c400,bffa0000,c1e5b000
+align 2/0
+aligned 5 abc hr=0 c27cee00,c1878c00,c27bf400,c235d600
+align 2/1
+aligned 5 abc hr=0 c27cee00,c249c200,c27bf400,c13f6800
+align 2/2
+aligned 5 abc hr=0 c27cee00,c206c400,c27bf400,c1e5b000
+align 3/0
+aligned 5 abc hr=0 c00ca000,c1878c00,c2f80c00,c235d600
+align 3/1
+aligned 5 abc hr=0 c00ca000,c249c200,c2f80c00,c13f6800
+align 3/2
+aligned 5 abc hr=0 c00ca000,c206c400,c2f80c00,c1e5b000
+rtl 5 abc hr=0 c2f88900,c1878c00,bffa0000,c235d600
+rtlcenter 5 abc hr=0 c27cee00,c1878c00,c27bf400,c235d600
+tight 5 abc hr=0 c00ca000,42040c00,c2f80c00,c2bed400
+loose 5 abc hr=0 c00ca000,40e06000,c2f80c00,c28ad400
+underline 5 abc hr=0 c00ca000,c1878c00,c2f80c00,c235d600
+strike 5 abc hr=0 c00ca000,c1878c00,c2f80c00,c235d600
+align 0/0
+aligned 5 fj hr=0 bfa5a000,c1834000,c2f41780,c2091c00
+align 0/1
+aligned 5 fj hr=0 bfa5a000,c2479c00,c2f41780,bf480000
+align 0/2
+aligned 5 fj hr=0 bfa5a000,c2049e00,c2f41780,c18c3c00
+align 1/0
+aligned 5 fj hr=0 c2f6ae00,c1834000,00000000,c2091c00
+align 1/1
+aligned 5 fj hr=0 c2f6ae00,c2479c00,00000000,bf480000
+align 1/2
+aligned 5 fj hr=0 c2f6ae00,c2049e00,00000000,c18c3c00
+align 2/0
+aligned 5 fj hr=0 c2794480,c1834000,c2741780,c2091c00
+align 2/1
+aligned 5 fj hr=0 c2794480,c2479c00,c2741780,bf480000
+align 2/2
+aligned 5 fj hr=0 c2794480,c2049e00,c2741780,c18c3c00
+align 3/0
+aligned 5 fj hr=0 bfa5a000,c1834000,c2f41780,c2091c00
+align 3/1
+aligned 5 fj hr=0 bfa5a000,c2479c00,c2f41780,bf480000
+align 3/2
+aligned 5 fj hr=0 bfa5a000,c2049e00,c2f41780,c18c3c00
+tight 5 fj hr=0 bfa5a000,42063200,c2f41780,c2a87700
+loose 5 fj hr=0 bfa5a000,40f19000,c2f41780,c268ee00
+underline 5 fj hr=0 bfa5a000,c1834000,c2f41780,c2091c00
+strike 5 fj hr=0 bfa5a000,c1834000,c2f41780,c2091c00
+align 0/0
+aligned 5 lines hr=0 409ab000,c1834000,c31d65c0,42c57600
+align 0/1
+aligned 5 lines hr=0 409ab000,42a63600,c31d65c0,bf480000
+align 0/2
+aligned 5 lines hr=0 409ab000,42056600,c31d65c0,4243e600
+align 1/0
+aligned 5 lines hr=0 c3199d00,c1834000,c0160000,42c57600
+align 1/1
+aligned 5 lines hr=0 c3199d00,42a63600,c0160000,bf480000
+align 1/2
+aligned 5 lines hr=0 c3199d00,42056600,c0160000,4243e600
+align 2/0
+aligned 5 lines hr=0 c294c780,c1834000,c29fbdc0,42c57600
+align 2/1
+aligned 5 lines hr=0 c294c780,42a63600,c29fbdc0,bf480000
+align 2/2
+aligned 5 lines hr=0 c294c780,42056600,c29fbdc0,4243e600
+align 3/0
+aligned 5 lines hr=0 409ab000,c1834000,c31d65c0,42c57600
+align 3/1
+aligned 5 lines hr=0 409ab000,42a63600,c31d65c0,bf480000
+align 3/2
+aligned 5 lines hr=0 409ab000,42056600,c31d65c0,4243e600
+rtl 5 lines hr=0 c3199d00,c1834000,c0160000,42c57600
+rtlcenter 5 lines hr=0 c294c780,c1834000,c29fbdc0,42c57600
+tight 5 lines hr=0 409ab000,42063200,c31d65c0,c2807700
+loose 5 lines hr=0 409ab000,40f19000,c31d65c0,41ae2400
+underline 5 lines hr=0 409ab000,c1834000,c31d65c0,42c57600
+strike 5 lines hr=0 409ab000,c1834000,c31d65c0,42c57600
+width 0 granularity 0
+narrow 5 words hr=0 c00ca000,c1e2f400,c0ee4800,43d37d40
+width 0 granularity 1
+narrow 5 words hr=0 c00ca000,c1e2f400,410b1000,41c45400
+width 0 granularity 2
+narrow 5 words hr=0 c00ca000,c1e2f400,410b1000,41c45400
+width 1 granularity 0
+narrow 5 words hr=0 bfa5a000,c1e2f400,40e1a000,43f4bdc0
+width 1 granularity 1
+narrow 5 words hr=0 c00ca000,c1e2f400,421ac400,41c45400
+width 1 granularity 2
+narrow 5 words hr=0 c00ca000,c1e2f400,421ac400,41c45400
+align 0/0
+aligned 6 abc hr=0 bf500000,c07b8000,c32c8600,c2a75800
+align 0/1
+aligned 6 abc hr=0 bf500000,c2a8f800,c32c8600,c0478000
+align 0/2
+aligned 6 abc hr=0 bf500000,c230d400,c32c8600,c22d9400
+align 1/0
+aligned 6 abc hr=0 c32ce600,c07b8000,bee00000,c2a75800
+align 1/1
+aligned 6 abc hr=0 c32ce600,c2a8f800,bee00000,c0478000
+align 1/2
+aligned 6 abc hr=0 c32ce600,c230d400,bee00000,c22d9400
+align 2/0
+aligned 6 abc hr=0 c2adb600,c07b8000,c2acf600,c2a75800
+align 2/1
+aligned 6 abc hr=0 c2adb600,c2a8f800,c2acf600,c0478000
+align 2/2
+aligned 6 abc hr=0 c2adb600,c230d400,c2acf600,c22d9400
+align 3/0
+aligned 6 abc hr=0 bf500000,c07b8000,c32c8600,c2a75800
+align 3/1
+aligned 6 abc hr=0 bf500000,c2a8f800,c32c8600,c0478000
+align 3/2
+aligned 6 abc hr=0 bf500000,c230d400,c32c8600,c22d9400
+rtl 6 abc hr=0 c32ce600,c07b8000,bee00000,c2a75800
+rtlcenter 6 abc hr=0 c2adb600,c07b8000,c2acf600,c2a75800
+tight 6 abc hr=0 bf500000,41028000,c32c8600,c2bf8400
+loose 6 abc hr=0 bf500000,c18ec000,c32c8600,c28b8400
+underline 6 abc hr=0 bf500000,c07b8000,c32c8600,c2a75800
+strike 6 abc hr=0 bf500000,c07b8000,c32c8600,c2a75800
+align 0/0
+aligned 6 fj hr=0 bf080000,c0768000,c328b200,c2a13800
+align 0/1
+aligned 6 fj hr=0 bf080000,c2a8d000,c328b200,bd600000
+align 0/2
+aligned 6 fj hr=0 bf080000,c2308400,c328b200,c2215400
+align 1/0
+aligned 6 fj hr=0 c3294200,c0768000,3d000000,c2a13800
+align 1/1
+aligned 6 fj hr=0 c3294200,c2a8d000,3d000000,bd600000
+align 1/2
+aligned 6 fj hr=0 c3294200,c2308400,3d000000,c2215400
+align 2/0
+aligned 6 fj hr=0 c2a9ca00,c0768000,c2a8aa00,c2a13800
+align 2/1
+aligned 6 fj hr=0 c2a9ca00,c2a8d000,c2a8aa00,bd600000
+align 2/2
+aligned 6 fj hr=0 c2a9ca00,c2308400,c2a8aa00,c2215400
+align 3/0
+aligned 6 fj hr=0 bf080000,c0768000,c328b200,c2a13800
+align 3/1
+aligned 6 fj hr=0 bf080000,c2a8d000,c328b200,bd600000
+align 3/2
+aligned 6 fj hr=0 bf080000,c2308400,c328b200,c2215400
+tight 6 fj hr=0 bf080000,4103c000,c328b200,c2b96400
+loose 6 fj hr=0 bf080000,c18e2000,c328b200,c2856400
+underline 6 fj hr=0 bf080000,c0768000,c328b200,c2a13800
+strike 6 fj hr=0 bf080000,c0768000,c328b200,c2a13800
+align 0/0
+aligned 6 lines hr=0 3ef80000,c0768000,c3397e00,c226e000
+align 0/1
+aligned 6 lines hr=0 3ef80000,c2361000,c3397e00,bd600000
+align 0/2
+aligned 6 lines hr=0 3ef80000,c1c57800,c3397e00,c1a71800
+align 1/0
+aligned 6 lines hr=0 c3380a00,c0768000,bf540000,c226e000
+align 1/1
+aligned 6 lines hr=0 c3380a00,c2361000,bf540000,bd600000
+align 1/2
+aligned 6 lines hr=0 c3380a00,c1c57800,bf540000,c1a71800
+align 2/0
+aligned 6 lines hr=0 c2b78e00,c0768000,c2ba5200,c226e000
+align 2/1
+aligned 6 lines hr=0 c2b78e00,c2361000,c2ba5200,bd600000
+align 2/2
+aligned 6 lines hr=0 c2b78e00,c1c57800,c2ba5200,c1a71800
+align 3/0
+aligned 6 lines hr=0 3ef80000,c0768000,c3397e00,c226e000
+align 3/1
+aligned 6 lines hr=0 3ef80000,c2361000,c3397e00,bd600000
+align 3/2
+aligned 6 lines hr=0 3ef80000,c1c57800,c3397e00,c1a71800
+rtl 6 lines hr=0 c3380a00,c0768000,bf540000,c226e000
+rtlcenter 6 lines hr=0 c2b78e00,c0768000,c2ba5200,c226e000
+tight 6 lines hr=0 3ef80000,4103c000,c3397e00,c2916400
+loose 6 lines hr=0 3ef80000,c18e2000,c3397e00,4154e000
+underline 6 lines hr=0 3ef80000,c0768000,c3397e00,c226e000
+strike 6 lines hr=0 3ef80000,c0768000,c3397e00,c226e000
+width 0 granularity 0
+narrow 6 words hr=0 bf500000,c07b8000,c0fe0000,410d6000
+width 0 granularity 1
+narrow 6 words hr=0 bf500000,c07b8000,c0984000,c15ac000
+width 0 granularity 2
+narrow 6 words hr=0 bf500000,c07b8000,c195c000,c15ac000
+width 1 granularity 0
+narrow 6 words hr=0 bf500000,c07b8000,bfa20000,427f7800
+width 1 granularity 1
+narrow 6 words hr=0 bf500000,c0e4c000,3fa80000,c15ac000
+width 1 granularity 2
+narrow 6 words hr=0 bf500000,c0e4c000,3fa80000,c15ac000
+align 0/0
+aligned 7 abc hr=0 bf1c0000,c0530000,c32e6a00,c2aa1c00
+align 0/1
+aligned 7 abc hr=0 bf1c0000,c2aa6000,c32e6a00,c04a8000
+align 0/2
+aligned 7 abc hr=0 bf1c0000,c230f800,c32e6a00,c2307000
+align 1/0
+aligned 7 abc hr=0 c32ed000,c0530000,be580000,c2aa1c00
+align 1/1
+aligned 7 abc hr=0 c32ed000,c2aa6000,be580000,c04a8000
+align 1/2
+aligned 7 abc hr=0 c32ed000,c230f800,be580000,c2307000
+align 2/0
+aligned 7 abc hr=0 c2af6c00,c0530000,c2aea000,c2aa1c00
+align 2/1
+aligned 7 abc hr=0 c2af6c00,c2aa6000,c2aea000,c04a8000
+align 2/2
+aligned 7 abc hr=0 c2af6c00,c230f800,c2aea000,c2307000
+align 3/0
+aligned 7 abc hr=0 bf1c0000,c0530000,c32e6a00,c2aa1c00
+align 3/1
+aligned 7 abc hr=0 bf1c0000,c2aa6000,c32e6a00,c04a8000
+align 3/2
+aligned 7 abc hr=0 bf1c0000,c230f800,c32e6a00,c2307000
+rtl 7 abc hr=0 c32ed000,c0530000,be580000,c2aa1c00
+rtlcenter 7 abc hr=0 c2af6c00,c0530000,c2aea000,c2aa1c00
+tight 7 abc hr=0 bf1c0000,40ee8000,c32e6a00,c2bf9c00
+loose 7 abc hr=0 bf1c0000,c1946000,c32e6a00,c28b9c00
+underline 7 abc hr=0 bf1c0000,c0530000,c32e6a00,c2aa1c00
+strike 7 abc hr=0 bf1c0000,c0530000,c32e6a00,c2aa1c00
+align 0/0
+aligned 7 fj hr=0 be000000,c0468000,c32e1600,c2a3c800
+align 0/1
+aligned 7 fj hr=0 be000000,c2a9fc00,c32e1600,00000000
+align 0/2
+aligned 7 fj hr=0 be000000,c2303000,c32e1600,c223c800
+align 1/0
+aligned 7 fj hr=0 c32e4e00,c0468000,3dc00000,c2a3c800
+align 1/1
+aligned 7 fj hr=0 c32e4e00,c2a9fc00,3dc00000,00000000
+align 1/2
+aligned 7 fj hr=0 c32e4e00,c2303000,3dc00000,c223c800
+align 2/0
+aligned 7 fj hr=0 c2ae6e00,c0468000,c2adfe00,c2a3c800
+align 2/1
+aligned 7 fj hr=0 c2ae6e00,c2a9fc00,c2adfe00,00000000
+align 2/2
+aligned 7 fj hr=0 c2ae6e00,c2303000,c2adfe00,c223c800
+align 3/0
+aligned 7 fj hr=0 be000000,c0468000,c32e1600,c2a3c800
+align 3/1
+aligned 7 fj hr=0 be000000,c2a9fc00,c32e1600,00000000
+align 3/2
+aligned 7 fj hr=0 be000000,c2303000,c32e1600,c223c800
+tight 7 fj hr=0 be000000,40f4c000,c32e1600,c2b94800
+loose 7 fj hr=0 be000000,c192d000,c32e1600,c2854800
+underline 7 fj hr=0 be000000,c0468000,c32e1600,c2a3c800
+strike 7 fj hr=0 be000000,c0468000,c32e1600,c2a3c800
+align 0/0
+aligned 7 lines hr=0 3f100000,c0468000,c33b3800,c236c000
+align 0/1
+aligned 7 lines hr=0 3f100000,c2431800,c33b3800,bc800000
+align 0/2
+aligned 7 lines hr=0 3f100000,c1cf8000,c33b3800,c1b6d000
+align 1/0
+aligned 7 lines hr=0 c33ac800,c0468000,bf100000,c236c000
+align 1/1
+aligned 7 lines hr=0 c33ac800,c2431800,bf100000,bc800000
+align 1/2
+aligned 7 lines hr=0 c33ac800,c1cf8000,bf100000,c1b6d000
+align 2/0
+aligned 7 lines hr=0 c2ba5400,c0468000,c2bbc800,c236c000
+align 2/1
+aligned 7 lines hr=0 c2ba5400,c2431800,c2bbc800,bc800000
+align 2/2
+aligned 7 lines hr=0 c2ba5400,c1cf8000,c2bbc800,c1b6d000
+align 3/0
+aligned 7 lines hr=0 3f100000,c0468000,c33b3800,c236c000
+align 3/1
+aligned 7 lines hr=0 3f100000,c2431800,c33b3800,bc800000
+align 3/2
+aligned 7 lines hr=0 3f100000,c1cf8000,c33b3800,c1b6d000
+rtl 7 lines hr=0 c33ac800,c0468000,bf100000,c236c000
+rtlcenter 7 lines hr=0 c2ba5400,c0468000,c2bbc800,c236c000
+tight 7 lines hr=0 3f100000,40f4c000,c33b3800,c2915000
+loose 7 lines hr=0 3f100000,c192d000,c33b3800,41558000
+underline 7 lines hr=0 3f100000,c0468000,c33b3800,c236c000
+strike 7 lines hr=0 3f100000,c0468000,c33b3800,c236c000
+width 0 granularity 0
+narrow 7 words hr=0 bf100000,c0530000,c1426000,40c70000
+width 0 granularity 1
+narrow 7 words hr=0 bf1c0000,c0530000,c02e0000,c170e000
+width 0 granularity 2
+narrow 7 words hr=0 bf1c0000,c0530000,c02e0000,c170e000
+width 1 granularity 0
+narrow 7 words hr=0 bf100000,c0530000,c0310000,4229c000
+width 1 granularity 1
+narrow 7 words hr=0 bf1c0000,c0c8c000,c0310000,c170e000
+width 1 granularity 2
+narrow 7 words hr=0 bf1c0000,c0c8c000,c0310000,c170e000
+custom 0
+custom 0 words  object 3 metrics
+  object 3 metrics
+  object 3 metrics
+  object 3 overhang
+ hr=0 bf400000,40880000,40a00000,c0880000
+again 0 words hr=0 bf400000,40880000,40a00000,c0880000
+references 3
+custom hr=00000000 80000000,00000000,42400000,42400000,41800000,42480000,41f00000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+measured 0 words hr=0 bf400000,40880000,40a00000,c0880000
+custom 1
+custom 0 words  object 3 metrics
+  object 3 metrics
+  object 3 metrics
+  object 3 overhang
+ hr=0 bf400000,40880000,41300000,c0880000
+again 0 words hr=0 bf400000,40880000,41300000,c0880000
+references 3
+custom hr=00000000 80000000,00000000,41c00000,41c00000,41800000,41a00000,41f00000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+measured 0 words hr=0 bf400000,40880000,41300000,c0880000
+custom 2
+custom 0 words  object 3 metrics
+ hr=0 bf400000,bfb80000,c3550000,c1640000
+again 0 words hr=0 bf400000,bfb80000,c3550000,c1640000
+references 2
+custom hr=00000000 80000000,00000000,42b00000,42b00000,41800000,43960000,41f00000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+measured 0 words hr=0 bf400000,bfb80000,c3550000,c1640000
+mixed 0
+mixed 0 two  object 3 metrics
+  object 3 metrics
+  object 3 metrics
+  object 3 metrics
+  object 3 overhang
+  object 3 overhang
+ hr=0 bf400000,40880000,40e00000,c31e4000
+again 0 two hr=0 bf400000,40880000,40e00000,c31e4000
+  object 1 metrics
+  object 1 breaks
+  object 2 metrics
+  object 2 breaks
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 2 metrics
+  object 1 metrics
+ordered hr=00000000 80000000,00000000,43100000,43100000,42480000,43960000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42480000/42200000/0
+references 5 3
+after 0 words  object 1 metrics
+  object 1 overhang
+  object 2 metrics
+  object 2 overhang
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,40a00000,c31d0000,c2340000
+references 5 3
+twice 0 words hr=0 bf400000,40a00000,c31d0000,c2340000
+changed 0 words hr=0 bf400000,40a00000,c31d0000,c2340000
+ordered hr=00000000 80000000,00000000,43100000,43100000,42480000,43960000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42480000/42200000/0
+measured 0 words hr=0 bf400000,40a00000,c31d0000,c2340000
+set
+narrower 0 words  object 1 metrics
+  object 1 breaks
+  object 2 metrics
+  object 2 breaks
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 2 metrics
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+  object 2 metrics
+  object 2 overhang
+  object 1 metrics
+  object 1 overhang
+ hr=0 42200000,40a00000,c1e80000,c1da0000
+set
+aligned 0 words  object 1 metrics
+  object 1 breaks
+  object 2 metrics
+  object 2 breaks
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 2 metrics
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+  object 2 metrics
+  object 2 overhang
+  object 1 metrics
+  object 1 overhang
+ hr=0 41400000,40a00000,40a00000,c1da0000
+set
+replaced 0 words  object 1 metrics
+  object 1 breaks
+  object 2 metrics
+  object 2 breaks
+  object 1 metrics
+  object 1 breaks
+  object 2 metrics
+  object 2 breaks
+  object 1 metrics
+  object 2 metrics
+  object 1 metrics
+  object 2 metrics
+  object 1 metrics
+  object 1 overhang
+  object 2 metrics
+  object 2 overhang
+  object 1 metrics
+  object 1 overhang
+  object 2 metrics
+  object 2 overhang
+ hr=0 41400000,40a00000,40a00000,40a00000
+draw ordered
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=42100000,42200000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=42a80000,42200000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 70/41000000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=0063
+  run context=7 at=42c80000,42200000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42880000,42b40000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 73/41000000 offsets=1 position=7 length=1 locale="en-us" clusters=0 text=0066
+  run context=7 at=42a80000,42b40000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 1 metrics
+  inline context=7 at=42300000,41e00000 sideways=0 rtl=0
+  object 2 metrics
+  inline context=7 at=42b80000,00000000 sideways=0 rtl=0
+  object 1 metrics
+  inline context=7 at=41e00000,429c0000 sideways=0 rtl=0
+  object 2 metrics
+  inline context=7 at=42980000,42480000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=12
+drawn 0 words hr=0 41400000,40a00000,40a00000,40a00000
+references 1 1
+over 0 range 0
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 80000000,bfb80000,c3350000,c2a48000
+again 0 words hr=0 80000000,bfb80000,c3350000,c2a48000
+references 3
+over 0 range 1
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,bfb80000,c33d0000,c2a48000
+again 0 words hr=0 bf400000,bfb80000,c33d0000,c2a48000
+references 3
+over 0 range 2
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,bfb80000,c3340000,c2a48000
+again 0 words hr=0 bf400000,bfb80000,c3340000,c2a48000
+references 3
+over 0 range 3
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 80000000,80000000,c3820000,c2a80000
+again 0 words hr=0 80000000,80000000,c3820000,c2a80000
+references 3
+over 1 range 0
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 40a00000,41040000,c3350000,c2790000
+again 0 words hr=0 40a00000,41040000,c3350000,c2790000
+references 3
+over 1 range 1
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,41040000,c33d0000,c2790000
+again 0 words hr=0 bf400000,41040000,c33d0000,c2790000
+references 3
+over 1 range 2
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,41040000,c3250000,c2790000
+again 0 words hr=0 bf400000,41040000,c3250000,c2790000
+references 3
+over 1 range 3
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 40a00000,41200000,c3750000,c2800000
+again 0 words hr=0 40a00000,41200000,c3750000,c2800000
+references 3
+over 2 range 0
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 c0a00000,bfb80000,c3350000,c2a88000
+again 0 words hr=0 c0a00000,bfb80000,c3350000,c2a88000
+references 3
+over 2 range 1
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,bfb80000,c33d0000,c2a88000
+again 0 words hr=0 bf400000,bfb80000,c33d0000,c2a88000
+references 3
+over 2 range 2
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf400000,bfb80000,c3430000,c2a88000
+again 0 words hr=0 bf400000,bfb80000,c3430000,c2a88000
+references 3
+over 2 range 3
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 c0a00000,c1200000,c3898000,c2d00000
+again 0 words hr=0 c0a00000,c1200000,c3898000,c2d00000
+references 3
+over 3 range 0
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 42c80000,42c48000,c3200000,418e0000
+again 0 words hr=0 42c80000,42c48000,c3200000,418e0000
+references 3
+over 3 range 1
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 42980000,42c48000,c3080000,418e0000
+again 0 words hr=0 42980000,42c48000,c3080000,418e0000
+references 3
+over 3 range 2
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 41a00000,42c48000,c2a00000,418e0000
+again 0 words hr=0 41a00000,42c48000,c2a00000,418e0000
+references 3
+over 3 range 3
+object 0 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 42c80000,42c80000,c3200000,41800000
+again 0 words hr=0 42c80000,42c80000,c3200000,41800000
+references 3
+failing 1 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf400000,bfb80000,c3650000,c2848000
+failing 2 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf400000,41040000,c33d0000,c2790000
+failing 3 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf400000,41040000,c33d0000,c2790000
+over 0 range 0
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 80000000,c0a80000,c33de600,c29d7800
+again 4 words hr=0 80000000,c0a80000,c33de600,c29d7800
+references 3
+over 0 range 1
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,c0a80000,c3469200,c29d7800
+again 4 words hr=0 bf340000,c0a80000,c3469200,c29d7800
+references 3
+over 0 range 2
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,c0a80000,c33db200,c29d7800
+again 4 words hr=0 bf340000,c0a80000,c33db200,c29d7800
+references 3
+over 0 range 3
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 80000000,80000000,c3820000,c2a80000
+again 4 words hr=0 80000000,80000000,c3820000,c2a80000
+references 3
+over 1 range 0
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 40a00000,40978000,c33de600,c26af000
+again 4 words hr=0 40a00000,40978000,c33de600,c26af000
+references 3
+over 1 range 1
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,40978000,c3469200,c26af000
+again 4 words hr=0 bf340000,40978000,c3469200,c26af000
+references 3
+over 1 range 2
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,40978000,c32eb200,c26af000
+again 4 words hr=0 bf340000,40978000,c32eb200,c26af000
+references 3
+over 1 range 3
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 40a00000,41200000,c3750000,c2800000
+again 4 words hr=0 40a00000,41200000,c3750000,c2800000
+references 3
+over 2 range 0
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 c0a00000,c0a80000,c33de600,c29df000
+again 4 words hr=0 c0a00000,c0a80000,c33de600,c29df000
+references 3
+over 2 range 1
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,c0a80000,c3469200,c29df000
+again 4 words hr=0 bf340000,c0a80000,c3469200,c29df000
+references 3
+over 2 range 2
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 bf340000,c0a80000,c34cb200,c29df000
+again 4 words hr=0 bf340000,c0a80000,c34cb200,c29df000
+references 3
+over 2 range 3
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 c0a00000,c1200000,c3898000,c2d00000
+again 4 words hr=0 c0a00000,c1200000,c3898000,c2d00000
+references 3
+over 3 range 0
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 42c80000,42bd7800,c3200000,41aa2000
+again 4 words hr=0 42c80000,42bd7800,c3200000,41aa2000
+references 3
+over 3 range 1
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 429c2400,42bd7800,c30a1200,41aa2000
+again 4 words hr=0 429c2400,42bd7800,c30a1200,41aa2000
+references 3
+over 3 range 2
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 41ed9000,42bd7800,c2b36400,41aa2000
+again 4 words hr=0 41ed9000,42bd7800,c2b36400,41aa2000
+references 3
+over 3 range 3
+object 4 words  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+  object 1 metrics
+  object 1 overhang
+ hr=0 42c80000,42c80000,c3200000,41800000
+again 4 words hr=0 42c80000,42c80000,c3200000,41800000
+references 3
+failing 1 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf340000,c0a80000,c36e9200,c27af000
+failing 2 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf340000,40978000,c3469200,c26af000
+failing 3 words  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+  object 2 metrics
+  object 2 overhang
+ hr=0 bf340000,40978000,c3469200,c26af000
+dwover: done

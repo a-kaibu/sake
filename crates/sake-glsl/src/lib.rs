@@ -10,6 +10,7 @@ pub const MATRICES: [(&str, Kind); 4] = [("gl_NormalMatrix", Kind::Mat3), ("gl_M
 pub const TEXTURE_MATRIX: (&str, u16) = ("gl_TextureMatrix", 8);
 
 mod active;
+mod algebra;
 mod build;
 mod arrays;
 mod builtins;

@@ -1,14 +1,10 @@
-//! DC に選んだ標準のフォントの点の文字のフォントと、添えたファイルの読み込み。
+//! 添えたファイルの点の文字のフォントの読み込み。
 
 use sake::end::{End, Unsupported};
 use sake::run::{CodePage, MachineFont};
 use sake::win::gui::is_raster;
 
-use sake_gdi32_core::fonted;
-
-use super::TextDc;
-use super::raster::{Raster, Rasters};
-use crate::Gdi;
+use super::raster::Rasters;
 
 /// 添えた機械のフォント `fonts` のうちの点の文字のファイルから、`code_page` の Windows が標準のフォントに使うものを読む。
 ///
@@ -23,13 +19,4 @@ pub(crate) fn load(fonts: &[MachineFont<'_>], code_page: CodePage) -> Result<Ras
         }
     }
     Rasters::load(files.into_iter(), code_page).map_err(|name| End::Unsupported(Unsupported::MachineFont(name.to_owned())))
-}
-
-/// DC `dc` に選んだ標準のフォントの、点の文字のフォント。
-///
-/// # 契約
-/// - 拒む: DC でないハンドルか、点の文字の標準のフォントを選んでいないか、そのファイルを添えていなければ `None`
-/// - 後: [`fonted::raster`] の答え @test(sake::guests stockfont::the_default_host_matches_windows)
-pub(super) fn raster_of(gdi: &Gdi, dc: TextDc) -> Option<&Raster> {
-    fonted::raster(gdi, dc.handle())
 }

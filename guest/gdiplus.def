@@ -81,10 +81,20 @@ GdipDeleteRegion@4
 GdipDeleteStringFormat@4
 GdipDisposeImage@4
 GdipDrawLineI@24
+GdipDrawPolygonI@16
+GdipDrawLinesI@16
+GdipDrawRectangleI@24
+GdipDrawPolygon@16
+GdipDrawLines@16
+GdipDrawRectangle@24
+GdipDrawRectangles@16
+GdipDrawRectanglesI@16
+GdipDrawLine@24
 GdipDrawString@28
 GdipEndContainer@8
 GdipFillEllipse@24
 GdipFillEllipseI@24
+GdipFillPath@12
 GdipFillPolygon@20
 GdipFillPolygonI@20
 GdipFillPolygon2@16
@@ -329,3 +339,18 @@ GdipDrawImagePoints@16
 GdipDrawImagePointsI@16
 GdipDrawImagePointsRect@48
 GdipDrawImagePointsRectI@48
+  GdipFillRectangles@16
+  GdipDrawEllipse@24
+  GdipDrawBezier@40
+  GdipDrawPath@12
+  GdipStartPathFigure@4
+  GdipClosePathFigure@4
+  GdipClosePathFigures@4
+  GdipAddPathLine@20
+  GdipAddPathLineI@20
+  GdipAddPathLine2@12
+  GdipAddPathLine2I@12
+  GdipAddPathBezier@36
+  GdipAddPathBezierI@36
+  GdipAddPathBeziers@12
+  GdipAddPathBeziersI@12
