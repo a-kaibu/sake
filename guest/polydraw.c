@@ -7,6 +7,7 @@
 
 IMPORT BOOL WINAPI PolyDraw(HDC dc, const POINT *points, const BYTE *types, int count);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
+IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
 IMPORT BOOL WINAPI BeginPath(HDC dc);
 IMPORT BOOL WINAPI EndPath(HDC dc);
@@ -66,14 +67,10 @@ static void draw(const char *name, const POINT *points, const BYTE *types, int c
     picture();
 }
 
-static void record(const char *name, const POINT *points, const BYTE *types, int count) {
+static void points_of(void) {
     POINT got[16];
     BYTE kinds[16];
     int n, i;
-    reset();
-    BeginPath(dc);
-    ANSWER(name, PolyDraw(dc, points, types, count));
-    EndPath(dc);
     n = GetPath(dc, got, kinds, 16);
     ANSWER(" path", n);
     for (i = 0; i < n; i++) {
@@ -83,6 +80,14 @@ static void record(const char *name, const POINT *points, const BYTE *types, int
         triple[2] = kinds[i];
         words(" point", triple, 3);
     }
+}
+
+static void record(const char *name, const POINT *points, const BYTE *types, int count) {
+    reset();
+    BeginPath(dc);
+    ANSWER(name, PolyDraw(dc, points, types, count));
+    EndPath(dc);
+    points_of();
     picture();
 }
 
@@ -104,6 +109,20 @@ static const BYTE CURVES[7] = { MOVE, BEZIER, BEZIER, BEZIER, BEZIER, BEZIER, BE
 static const BYTE SHORT_CURVE[7] = { MOVE, BEZIER, BEZIER, LINE, LINE, LINE, LINE };
 static const BYTE CLOSE_INSIDE[7] = { MOVE, BEZIER, BEZIER | CLOSE, BEZIER, LINE, LINE, LINE };
 static const BYTE TAIL_CURVE[7] = { MOVE, LINE, LINE, LINE, LINE, BEZIER, BEZIER };
+
+/* 閉じた後と Move の後に続ける線の始まりを見る。 */
+static void after(const char *name, const BYTE *types) {
+    reset();
+    PolyDraw(dc, ZIG, types, 4);
+    ANSWER(name, LineTo(dc, 2, 1));
+    picture();
+    reset();
+    BeginPath(dc);
+    PolyDraw(dc, ZIG, types, 4);
+    LineTo(dc, 2, 1);
+    EndPath(dc);
+    points_of();
+}
 
 static void all(void) {
     draw("lines", ZIG, LINES, 4);
@@ -151,6 +170,11 @@ void entry(void) {
     record("path.bare", ZIG, LINES, 4);
     record("path.type.zero", ZIG, ZERO, 4);
     record("path.curve.short", CURVE, SHORT_CURVE, 7);
+
+    after("after.closed", CLOSED);
+    after("after.moves", MOVES);
+    after("after.move.only", MOVE_ONLY);
+    after("after.move.close", MOVE_CLOSE);
 
     put("dashed\r\n");
     SelectObject(dc, CreatePen(1, 1, INK));
