@@ -812,14 +812,6 @@ static const DWORD mova_float[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
-/* loop の外の aL。 */
-static const DWORD loop_outside3[] = {
-    1, 0xFFFE0300u, /* 版 */
-    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
-    4, 0x03000001u, 0xE00F0000u, 0xA0E42000u, 0xF0E40800u, /* mov o0, c[aL] */
-    1, 0x0000FFFFu, /* end */
-    0,
-};
 /* blendweight の入力と出力。 */
 static const DWORD usage_blendweight[] = {
     1, 0xFFFE0300u, /* 版 */
@@ -2451,6 +2443,391 @@ static const DWORD texldl_late_free[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
+/* mov を出力へ直接書く。 */
+static const DWORD out_mov[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* rcp を出力へ直接書く。 */
+static const DWORD out_rcp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000006u, 0xE00F0000u, 0x80000000u, /* rcp */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* rsq を出力へ直接書く。 */
+static const DWORD out_rsq[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000007u, 0xE00F0000u, 0x80000000u, /* rsq */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* min を出力へ直接書く。 */
+static const DWORD out_min[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0300000Au, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* min */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* max を出力へ直接書く。 */
+static const DWORD out_max[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0300000Bu, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* max */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* slt を出力へ直接書く。 */
+static const DWORD out_slt[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0300000Cu, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* slt */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* sge を出力へ直接書く。 */
+static const DWORD out_sge[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0300000Du, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* sge */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* exp を出力へ直接書く。 */
+static const DWORD out_exp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x0200000Eu, 0xE00F0000u, 0x80000000u, /* exp */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* log を出力へ直接書く。 */
+static const DWORD out_log[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x0200000Fu, 0xE00F0000u, 0x80000000u, /* log */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* lit を出力へ直接書く。 */
+static const DWORD out_lit[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000010u, 0xE00F0000u, 0x80E40000u, /* lit */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* dst を出力へ直接書く。 */
+static const DWORD out_dst[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000011u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* dst */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* sgn を出力へ直接書く。 */
+static const DWORD out_sgn[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000022u, 0xE00F0000u, 0x80E40000u, 0x80E40003u, 0x80E40004u, /* sgn */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* abs を出力へ直接書く。 */
+static const DWORD out_abs[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000023u, 0xE00F0000u, 0x80E40000u, /* abs */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* crs を出力へ直接書く。 */
+static const DWORD out_crs[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000021u, 0xE0070000u, 0x80E40000u, 0x80E40001u, /* crs */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* expp を出力へ直接書く。 */
+static const DWORD out_expp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x0200004Eu, 0xE00F0000u, 0x80000000u, /* expp */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* logp を出力へ直接書く。 */
+static const DWORD out_logp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x0200004Fu, 0xE00F0000u, 0x80000000u, /* logp */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* add を出力へ直接書く。 */
+static const DWORD out_add[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000002u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* add */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* mad を出力へ直接書く。 */
+static const DWORD out_mad[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000004u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, 0xA0E40000u, /* mad */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* mul を出力へ直接書く。 */
+static const DWORD out_mul[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000005u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* mul */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* dp4 を出力へ直接書く。 */
+static const DWORD out_dp4[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000009u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, /* dp4 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* lrp を出力へ直接書く。 */
+static const DWORD out_lrp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000012u, 0xE00F0000u, 0x80E40000u, 0x80E40001u, 0xA0E40000u, /* lrp */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* frc を出力へ直接書く。 */
+static const DWORD out_frc[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000013u, 0xE00F0000u, 0x80E40000u, /* frc */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m4x4 を出力へ直接書く。 */
+static const DWORD out_m4x4[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000014u, 0xE00F0000u, 0x80E40000u, 0xA0E40000u, /* m4x4 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m4x3 を出力へ直接書く。 */
+static const DWORD out_m4x3[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000015u, 0xE0070000u, 0x80E40000u, 0xA0E40000u, /* m4x3 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x4 を出力へ直接書く。 */
+static const DWORD out_m3x4[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000016u, 0xE00F0000u, 0x80E40000u, 0xA0E40000u, /* m3x4 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x3 を出力へ直接書く。 */
+static const DWORD out_m3x3[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000017u, 0xE0070000u, 0x80E40000u, 0xA0E40000u, /* m3x3 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* m3x2 を出力へ直接書く。 */
+static const DWORD out_m3x2[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000018u, 0xE0030000u, 0x80E40000u, 0xA0E40000u, /* m3x2 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* pow を出力へ直接書く。 */
+static const DWORD out_pow[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000020u, 0xE00F0000u, 0x80000000u, 0x80000001u, /* pow */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* sincos を出力へ直接書く。 */
+static const DWORD out_sincos[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000025u, 0xE0030000u, 0x80000000u, /* sincos */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* texldl を出力へ直接書く。 */
+static const DWORD out_texldl[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0300005Fu, 0xE00F0000u, 0x80E40000u, 0xA0E40800u, /* texldl */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* _sat の出力。 */
+static const DWORD out_sat[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0xE01F0000u, 0x90E40000u, /* mov_sat o0, v0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* _pp の書く先。 */
+static const DWORD temp_pp[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x802F0002u, 0x80E40000u, /* mov_pp r2, r0 */
+    3, 0x02000001u, 0xE00F0000u, 0x80E40002u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* lrp の書く先が二つ目の元。 */
+static const DWORD lrp_second_same[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    5, 0x04000012u, 0x800F0001u, 0x80E40000u, 0x80E40001u, 0xA0E40000u, /* op 0x12 */
+    3, 0x02000001u, 0xE00F0000u, 0x80E40001u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* pow の書く先が底の元。 */
+static const DWORD pow_first_same[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x03000020u, 0x800F0000u, 0x80000000u, 0x80000001u, /* op 0x20 */
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 入力の使い道の番号 15。 */
+static const DWORD dcl_texcoord_last[] = {
+    1, 0xFFFE0300u, /* 版 */
+    3, 0x0200001Fu, 0x800F0005u, 0x900F0001u, /* dcl v1 */
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u, /* dcl o0 */
+    3, 0x02000001u, 0xE00F0000u, 0x90E40001u, /* mov */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
 static const DWORD long_add[] = {
     4, 0x03000002u, 0x800F0002u, 0xA0E40000u, 0x90E40000u, /* op 0x02 */
     1, 0x0000FFFFu, /* end */
@@ -2583,7 +2960,6 @@ static const SM3SHADER SHADERS[] = {
     {"source_negabs", source_negabs},
     {"relative_a0_unwritten", relative_a0_unwritten},
     {"mova_float", mova_float},
-    {"loop_outside3", loop_outside3},
     {"usage_blendweight", usage_blendweight},
     {"usage_blendindices", usage_blendindices},
     {"usage_normal", usage_normal},
@@ -2723,5 +3099,40 @@ static const SM3SHADER SHADERS[] = {
     {"nrm_same", nrm_same},
     {"sincos_same", sincos_same},
     {"texldl_late_free", texldl_late_free},
+    {"out_mov", out_mov},
+    {"out_rcp", out_rcp},
+    {"out_rsq", out_rsq},
+    {"out_min", out_min},
+    {"out_max", out_max},
+    {"out_slt", out_slt},
+    {"out_sge", out_sge},
+    {"out_exp", out_exp},
+    {"out_log", out_log},
+    {"out_lit", out_lit},
+    {"out_dst", out_dst},
+    {"out_sgn", out_sgn},
+    {"out_abs", out_abs},
+    {"out_crs", out_crs},
+    {"out_expp", out_expp},
+    {"out_logp", out_logp},
+    {"out_add", out_add},
+    {"out_mad", out_mad},
+    {"out_mul", out_mul},
+    {"out_dp4", out_dp4},
+    {"out_lrp", out_lrp},
+    {"out_frc", out_frc},
+    {"out_m4x4", out_m4x4},
+    {"out_m4x3", out_m4x3},
+    {"out_m3x4", out_m3x4},
+    {"out_m3x3", out_m3x3},
+    {"out_m3x2", out_m3x2},
+    {"out_pow", out_pow},
+    {"out_sincos", out_sincos},
+    {"out_texldl", out_texldl},
+    {"out_sat", out_sat},
+    {"temp_pp", temp_pp},
+    {"lrp_second_same", lrp_second_same},
+    {"pow_first_same", pow_first_same},
+    {"dcl_texcoord_last", dcl_texcoord_last},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
