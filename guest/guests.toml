@@ -10371,6 +10371,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dcompose"
+about = "Direct2D の Composite と Crop のエフェクトを DrawImage するゲスト (`guest/d2dcompose.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -12605,6 +12611,14 @@ codepage = 1252
 [[guest]]
 name = "x64vardivzero"
 about = "x64 の oleaut32 の 0 での商の答えのゲスト (`guest/vardivzero.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64safearray"
+about = "x64 の oleaut32 の SAFEARRAY の関数のゲスト (`guest/x64safearray.c`)。"
 golden = true
 exit = 42
 machine = "x64"

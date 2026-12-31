@@ -1,0 +1,145 @@
+//! HAL の装置の、画面座標の頂点の描画。
+//!
+//! 状態を描画の手順に直す計算は [`crate::hal`] にあり、ここは面と頂点を読み、描いた画素を書き戻す。
+//! 実機 (guest/d3d7haltri.golden・d3d7halcopy.golden)。
+
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_raster::fixed3d::lines::{Lines, narrow, turned, unturned, widened};
+use sake_raster::fixed3d::{Depths, Layout, Shape, Target, fvf_stride};
+use sake_raster::surface::plane::Format;
+use sake_winapi::step::Halt;
+
+use super::Shown;
+use super::arrays::read_run;
+use super::depths::hal_depth;
+use super::meshed::Meshed;
+use crate::borrow::Surfaces;
+use crate::buffers::Run;
+use crate::cases::DdrawCase;
+use crate::codes::DD_OK;
+use crate::creation::{DDPF_STENCILBUFFER, DDSCAPS_LOCALVIDMEM, DDSCAPS_MIPMAP, DDSCAPS_TEXTURE};
+use crate::depth::HalDepth;
+use crate::device7::broken;
+use crate::devices::Rasterizer;
+use crate::hal::{PixelMasks, Picture, Scene, is_measured_format, is_whole, pipeline, texture_format};
+use crate::surface::Surface;
+use crate::transfer::band::{self, Band};
+
+fn refused() -> Halt {
+    Halt::Refused(DdrawCase::HardwareDevice.into())
+}
+
+/// 描ける面か: ビデオメモリにあって、Lock も GetDC もしていない。
+const fn usable(surface: &Surface) -> bool {
+    surface.is(DDSCAPS_LOCALVIDMEM) && surface.locks.is_empty() && surface.dc.is_none()
+}
+
+/// 面の全体の帯。
+fn whole_band(state: &mut Surfaces<'_>, id: u32) -> Result<Band, Halt> {
+    let bounds = state.table.surface(id)?.plane.bounds();
+    band::read(state, id, bounds)
+}
+
+/// HAL の装置で、画面座標の頂点を描く。
+///
+/// 覆った画素が描かれ、深度の比べと書き込みをする設定なら深度の面も変わる。シーンの外でも描く。旗は使わない。
+pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u32, Halt> {
+    let Meshed { this, kind, fvf, vertices, count, flags: _, indices } = args;
+    let dev = state.table.any_device7(this)?;
+    let shape = Shape::of(kind).ok_or_else(refused)?;
+    let drawn = indices.map(|indices| indices.count).absent(Absent::Omitted, count);
+    if dev.rasterizer != Rasterizer::Hal || !is_measured_format(fvf) || !is_whole(shape, drawn) {
+        return Err(refused());
+    }
+    let (states, stages, viewport, target) = (dev.states, dev.texstates.clone(), dev.viewport, dev.surface);
+    let bound = match dev.textures[..] {
+        [] => None,
+        [(0, texture)] if texture != target => Some(texture),
+        _ => return Err(refused()),
+    };
+    let onto = state.table.surface(target)?;
+    if !usable(onto) || onto.format() != Format::Rgb32 {
+        return Err(refused());
+    }
+    let (plane, zbuffer) = (onto.plane, onto.zbuf());
+    let width = u16::try_from(plane.width()).map_err(|_| refused())?;
+    let height = u16::try_from(plane.height()).map_err(|_| refused())?;
+    // 深度のテストもステンシルも切れていれば、深度の面に触れない。
+    let zbuffer = match zbuffer {
+        Some(id) => {
+            let depth = state.table.surface(id)?;
+            let tested = states.get(7) != Some(&0) || states.get(52) != Some(&0) && depth.described.flags & DDPF_STENCILBUFFER != 0;
+            match tested.then(|| hal_depth(depth).ok_or_else(refused)).transpose()? {
+                Some(form) if usable(depth) && (depth.plane.width(), depth.plane.height()) == (plane.width(), plane.height()) => Some((id, form)),
+                Some(_) => return Err(refused()),
+                None => None,
+            }
+        }
+        None => None,
+    };
+    let held = match bound {
+        Some(texture) => {
+            let source = state.table.surface(texture)?;
+            let mipped = source.is(DDSCAPS_MIPMAP);
+            if !source.is(DDSCAPS_TEXTURE) || !usable(source) || source.key.is_some() {
+                return Err(refused());
+            }
+            let described = source.described;
+            let format = texture_format(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
+            let size = (u16::try_from(source.plane.width()).map_err(|_| refused())?, u16::try_from(source.plane.height()).map_err(|_| refused())?);
+            Some((whole_band(state, texture)?, size, format, mipped))
+        }
+        None => None,
+    };
+    let mut depth_band = match zbuffer {
+        Some((id, form)) => Some((whole_band(state, id)?, form)),
+        None => None,
+    };
+    let mut depths = depth_band.as_ref().map(|(band, form)| {
+        let lines = Lines { pitch: usize::clamped(band.plane.pitch()), width: usize::clamped(plane.width()) };
+        match form {
+            HalDepth::Sixteen => widened(&band.bytes, lines),
+            HalDepth::Packed { .. } => turned(&band.bytes, lines),
+        }
+    });
+    let stride = fvf_stride(fvf);
+    let bytes = read_run(state, vertices, Run { count, stride })?;
+    let order: Vec<usize> = match indices {
+        Some(indices) => {
+            let words = read_run(state, indices.at, Run { count: indices.count, stride: 2 })?;
+            words.as_chunks::<2>().0.iter().map(|two| usize::from(u16::from_le_bytes(*two))).collect()
+        }
+        None => (0..usize::clamped(count)).collect(),
+    };
+    let mut band = whole_band(state, target)?;
+    let picture = held.as_ref().map(|(texels, (width, height), format, _)| Picture { width: *width, height: *height, pitch: usize::clamped(texels.plane.pitch()), texels: &texels.bytes, format: *format });
+    let scene = Scene { states: &states, stages: &stages, viewport, depth: zbuffer.map(|(_, form)| form), texture: picture };
+    // ミップの段のあるテクスチャは、段を選ばない設定 (D3DTFP_NONE) だけを測った。
+    if held.as_ref().is_some_and(|(_, _, _, mipped)| *mipped && scene.word(18) != 1) {
+        return Err(refused());
+    }
+    let made = pipeline(&scene).ok_or_else(refused)?;
+    let corners: Vec<&[u8]> = bytes.chunks_exact(usize::clamped(stride).max(1)).collect();
+    let mut onto = Target {
+        width,
+        height,
+        pitch: usize::clamped(band.plane.pitch()),
+        format: sake_raster::fixed3d::Format::of(22).ok_or(broken("描画先の形式"))?,
+        pixels: &mut band.bytes,
+        depths: depths.as_mut().zip(zbuffer).map(|(pixels, (_, form))| Depths { grain: form.grain(), pitch: usize::clamped(plane.width()), pixels, stops_at_far: true }),
+    };
+    let layout = Layout::of(fvf).ok_or_else(refused)?;
+    if made.draw(&mut onto, layout, shape, (&corners, &order)) != Some(true) {
+        return Err(refused());
+    }
+    shown.write(state, &band)?;
+    if let (Some((band, form)), Some(depths)) = (depth_band.as_mut(), depths) {
+        let lines = Lines { pitch: usize::clamped(band.plane.pitch()), width: usize::clamped(plane.width()) };
+        match form {
+            HalDepth::Sixteen => narrow(&depths, &mut band.bytes, lines),
+            HalDepth::Packed { .. } => unturned(&depths, &mut band.bytes, lines),
+        }
+        shown.write(state, band)?;
+    }
+    Ok(DD_OK)
+}

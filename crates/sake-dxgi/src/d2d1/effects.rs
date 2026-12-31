@@ -3,6 +3,7 @@
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d2d1_core::effects::{Effect, Effects, Outputs, Tuning};
+use sake_d2d1_core::interfaces::Face;
 
 use super::D2d1;
 use super::object::{Object, Thing};
@@ -11,6 +12,10 @@ impl Effects for D2d1 {
     fn effect(&mut self, at: u32) -> Option<&mut Effect> {
         let Some(Object::Owned(_, Thing::Effect(effect))) = self.objects.kind_mut(at) else { return None };
         Some(effect)
+    }
+
+    fn flooded(&mut self, at: u32) -> bool {
+        self.objects.face(at, Face::Output) == Some(at) && matches!(self.effect(at), Some(Effect::Flood(_)))
     }
 }
 
