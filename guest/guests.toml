@@ -16115,6 +16115,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwizard"
+about = "comctl32 の PropertySheetA の、ウィザード形式のシートを問うゲスト (`guest/sheetwizard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true

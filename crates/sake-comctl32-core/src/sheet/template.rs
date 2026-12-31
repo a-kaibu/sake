@@ -16,11 +16,16 @@ const FACE: &str = "MS Shell Dlg";
 /// 押しボタンのクラスの番号 (0xFFFF の後の語)。
 const BUTTON_CLASS: u16 = 0x0080;
 
+/// ウィザードの枠の位置と大きさ。
+const WIZARD_FRAME: [u16; 4] = [20, 20, 290, 46];
+/// 静的な部品のクラスの番号。
+const STATIC_CLASS: u16 = 0x0082;
+
 /// 部品のクラス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Class {
-    /// 番号の押しボタン。
-    Button,
+    /// 番号の決まったクラス (押しボタンか静的)。
+    Number(u16),
     /// 名前のクラス。
     Named(&'static str),
 }
@@ -41,7 +46,7 @@ struct Item {
 }
 
 const fn button(style: u32, x: u16, id: u16, text: &'static str) -> Item {
-    Item { style, place: [x, 122, 50, 14], id, class: Class::Button, text }
+    Item { style, place: [x, 122, 50, 14], id, class: Class::Number(BUTTON_CLASS), text }
 }
 
 /// ひな形の部品 (並びはそのまま作る順)。
@@ -51,6 +56,26 @@ const ITEMS: [Item; 5] = [
     button(0x5801_0000, 112, 12321, "&Apply"),
     button(0x5003_0000, 166, 9, "Help"),
     Item { style: TAB_STYLE, place: [4, 4, 212, 114], id: 12320, class: Class::Named("SysTabControl32"), text: "" },
+];
+
+const fn lower(style: u32, x: u16, id: u16, text: &'static str) -> Item {
+    Item { style, place: [x, 26, 50, 14], id, class: Class::Number(BUTTON_CLASS), text }
+}
+
+const fn line(style: u32, place: [u16; 4], id: u16) -> Item {
+    Item { style, place, id, class: Class::Number(STATIC_CLASS), text: "" }
+}
+
+/// ウィザードのひな形の部品 (並びはそのまま作る順)。
+const WIZARD_ITEMS: [Item; 8] = [
+    Item { style: 0x5802_0000, place: [7, 7, 276, 3], id: 12320, class: Class::Named("SysTabControl32"), text: "" },
+    line(0x5000_1000, [7, 17, 276, 1], 12326),
+    lower(0x5001_0000, 12, 12323, "< &Back"),
+    lower(0x5001_0001, 62, 12324, "&Next >"),
+    lower(0x5001_0000, 119, 12325, "Finish"),
+    lower(0x5001_0000, 176, 2, "Cancel"),
+    lower(0x5003_0000, 233, 9, "Help"),
+    line(0x5000_1000, [0, 35, 290, 1], 12327),
 ];
 
 fn word(out: &mut Vec<u8>, value: u16) {
@@ -73,11 +98,26 @@ fn text(out: &mut Vec<u8>, value: &str) {
 /// - 後: 上の様式 (`context_help` でなければ DS_CONTEXTHELP を除く)・位置・部品の DLGTEMPLATE。部品は 4 バイトの境に置く (@test(sake_comctl32_core::sheet::template::tests::the_template_reads_back))
 #[must_use]
 pub fn frame(context_help: bool) -> Vec<u8> {
+    written(if context_help { STYLE } else { STYLE & !DS_CONTEXTHELP }, FRAME, &ITEMS)
+}
+
+/// ウィザードの枠のひな形のバイト列。
+///
+/// # 契約
+/// - 後: DS_CONTEXTHELP の無い様式と、タブ・線・戻る・次へ・完了・Cancel・ヘルプ・線の DLGTEMPLATE
+///   (@test(sake::guests sheetwizard::the_default_host_matches_windows))
+#[must_use]
+pub fn wizard() -> Vec<u8> {
+    written(STYLE & !DS_CONTEXTHELP, WIZARD_FRAME, &WIZARD_ITEMS)
+}
+
+/// 様式 `style`・位置 `place`・部品 `items` の DLGTEMPLATE。
+fn written(style: u32, place: [u16; 4], items: &[Item]) -> Vec<u8> {
     let mut out = Vec::new();
-    dword(&mut out, if context_help { STYLE } else { STYLE & !DS_CONTEXTHELP });
+    dword(&mut out, style);
     dword(&mut out, 0);
-    word(&mut out, 5);
-    for value in FRAME {
+    word(&mut out, sake_num::Clamped::clamped(items.len()));
+    for value in place {
         word(&mut out, value);
     }
     // メニュー・クラス・題名は無い。
@@ -86,7 +126,7 @@ pub fn frame(context_help: bool) -> Vec<u8> {
     }
     word(&mut out, POINTS);
     text(&mut out, FACE);
-    for item in ITEMS {
+    for &item in items {
         while !out.len().is_multiple_of(4) {
             out.push(0);
         }
@@ -97,9 +137,9 @@ pub fn frame(context_help: bool) -> Vec<u8> {
         }
         word(&mut out, item.id);
         match item.class {
-            Class::Button => {
+            Class::Number(number) => {
                 word(&mut out, 0xFFFF);
-                word(&mut out, BUTTON_CLASS);
+                word(&mut out, number);
             }
             Class::Named(name) => text(&mut out, name),
         }
@@ -144,6 +184,18 @@ const COUNT_AT: usize = 8;
 /// タブの部品の始まり (最後の部品の様式の位置)。
 fn tab_at(whole: &[u8]) -> Option<usize> {
     whole.windows(4).rposition(|found| found == TAB_STYLE.to_le_bytes())
+}
+
+/// 呼び返しの後のウィザードの枠のひな形 `bytes`。部品は作るまで変わらない。
+///
+/// # 契約
+/// - 拒む: 部品が [`wizard`] と違うか、長さが違えば `None`
+/// - 後: 渡したもの (@test(sake::guests sheetwizard::the_default_host_matches_windows))
+#[must_use]
+pub fn kept(bytes: &[u8]) -> Option<Vec<u8>> {
+    let whole = wizard();
+    let same = bytes.len() == whole.len() && bytes.get(HEAD..)? == whole.get(HEAD..)? && bytes.get(COUNT_AT)? == whole.get(COUNT_AT)?;
+    same.then(|| bytes.to_vec())
 }
 
 /// ページのひな形から外す様式: DS_FIXEDSYS・DS_MODALFRAME・WS_THICKFRAME・WS_SYSMENU・WS_CAPTION・WS_DISABLED・WS_VISIBLE・WS_POPUP。

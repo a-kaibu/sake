@@ -26,6 +26,7 @@ mod paging;
 mod placing;
 mod proc;
 mod state;
+mod stepping;
 mod switching;
 #[cfg(test)]
 mod tests;
@@ -34,8 +35,9 @@ pub use asks::{Export, Request, Target, Told};
 pub use entry::PropertySheet;
 pub use next::Next;
 pub use proc::SheetProc;
-pub use state::{After, Closing, Frame, Open, Sheet, Slot, Switch};
+pub use state::{After, Asked, Closing, Frame, Open, Sheet, Slot, Switch};
 use state::Notice;
+use stepping::Way;
 
 /// 手続きの借りるもの。
 pub struct Sheets<'a> {
