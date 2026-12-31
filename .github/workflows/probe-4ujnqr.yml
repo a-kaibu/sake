@@ -13,6 +13,7 @@ jobs:
       - name: rebar
         shell: bash
         run: |
+          set +e
           base64 -d <<'B64' | gunzip > rebar.exe
           H4sIAAAAAAACA+0Zf3RT1fkGUgi1NFFb6LRoCs8dFOzey++kSewkaD0HXNqQPJxFDc0rLyFNavpKi8OtEDp5ZkXm5MydOX8Mpp4j87DJ0T6cHsTOjjl/TKSdYzp0c0YQf6CAVOTtu/e+tCmtzn/2l75zbu79vvfd7/f33dvXpd/vRjqEkB6Nf+rR/366YZRfvLsc7Zrx
           Qk2/bskLNcvEeIe5PZNelYm2mVuiqVRaMq8UzJnOlDmeMge+FzK3pWNCLYNQcDFCS3R61Dz7j4kCv0Noiu4cXTlCJgAMGtKkjYJWeD0FoWkapjCj4JgRU1F9LyE0aQxMY6wKz465dMsXPiDqE3DMFqCrRl/9WTYPoeVf8r5WErolmI+VF9l2lvPNCN1Um4lFpShCxhKK
