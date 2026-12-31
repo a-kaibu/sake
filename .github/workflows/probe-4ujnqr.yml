@@ -1,0 +1,38 @@
+name: probe-4ujnqr
+on:
+  push:
+    branches: [claude/project-thread-4ujnqr]
+    paths: ['.github/workflows/probe-4ujnqr.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: guests
+        shell: bash
+        run: |
+          set +e
+          base64 -d <<'B64' | gunzip > movewin.exe
+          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
+          B64
+          timeout 60 ./movewin.exe > movewin.txt; echo exit=$?
+          echo BEGIN-movewin; gzip -9nc movewin.txt | base64 -w 4000; echo END-movewin
