@@ -45,11 +45,7 @@ fn refused(case: User32Case) -> Halt {
 impl View<'_> {
     /// 呼んだスレッドのウィンドウか。
     fn own_window(&self, hwnd: Hwnd) -> Result<(), Halt> {
-        let window = self.windows.get(&hwnd).ok_or(refused(User32Case::MissingWindow))?;
-        if window.thread != self.thread {
-            return Err(refused(User32Case::OtherThreadsWindow));
-        }
-        Ok(())
+        self.windows.owned_by_thread(hwnd, self.thread).map_err(refused)
     }
 
     /// 呼んだスレッドの挿入点がウィンドウ `hwnd` のものかの答え。
