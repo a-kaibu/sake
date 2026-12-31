@@ -24,14 +24,14 @@ impl Windows {
     }
 }
 
-/// 初めの四つの引数の値のレジスタ。`classes` が単精度の小数の番は同じ番の XMM の下の 64 ビット、他は RCX・RDX・R8・R9。
+/// 初めの四つの引数の値のレジスタ。`classes` が小数の番は同じ番の XMM の下の 64 ビット、他は RCX・RDX・R8・R9。
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests x64dwmonitor::the_default_host_matches_windows)
 pub(super) fn registers(cpu: &Cpu, classes: &[Class]) -> [u64; 4] {
     let mut values = INTEGER_ARGS.map(|reg| cpu.reg(reg));
     for ((number, value), class) in (0_u8..).zip(&mut values).zip(classes) {
-        if *class == Class::Single {
+        if matches!(class, Class::Single | Class::Double) {
             *value = sake_cpu::f80::low(cpu.xmm(XmmReg::from_bits(number)));
         }
     }

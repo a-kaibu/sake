@@ -1,9 +1,12 @@
 /*
  * x64 の windowscodecs.dll の、COM のメソッドを関数にしたもの (名前の終わりが _Proxy) の測定。guest/wicproxy.c の x64 版で、
  * 呼ばれたメソッドの番号と引数を書くだけの物を作って渡す。引数は全て 8 バイトのレジスターと積み場で渡る。
- * 引数に double がある IWICBitmapFrameEncode_SetResolution_Proxy・IWICBitmap_SetResolution_Proxy・IWICFormatConverter_Initialize_Proxy は x64 から呼べない関数で、ここでは呼ばない。
+ * 引数に double がある IWICBitmapFrameEncode_SetResolution_Proxy・IWICBitmap_SetResolution_Proxy は XMM レジスターで、IWICFormatConverter_Initialize_Proxy の
+ * しきい値は積み場で渡る。double は 8 バイトのビット列で書く。
  */
 #include "row.h"
+
+int _fltused = 0;
 
 typedef unsigned long long U64;
 typedef long HRESULT;
@@ -124,6 +127,82 @@ static void special(HANDLE module) {
         say("    answer", (DWORD)invoke(function, args));
         say("    count", room[4]);
     }
+}
+
+static void bits(double value) {
+    union {
+        double number;
+        U64 whole;
+    } both;
+    both.number = value;
+    add(' ');
+    add_number((DWORD)(both.whole >> 32));
+    add(' ');
+    add_number((DWORD)both.whole);
+}
+
+static HRESULT WINAPI resolution_called(void *object, double x, double y) {
+    add_text("    resolution this=");
+    add_number(object == (void *)room);
+    bits(x);
+    bits(y);
+    finish();
+    SetLastError(77);
+    return (HRESULT)answers;
+}
+
+static HRESULT WINAPI initialize_called(void *object, void *source, void *format, U64 dither, void *palette, double threshold, U64 type) {
+    add_text("    initialize this=");
+    add_number(object == (void *)room);
+    add(' ');
+    add_number(source == (void *)&room[4]);
+    add(' ');
+    add_number(format == (void *)&room[8]);
+    add(' ');
+    add_number((DWORD)dither);
+    add(' ');
+    add_number(palette == (void *)&room[12]);
+    bits(threshold);
+    add(' ');
+    add_number((DWORD)type);
+    finish();
+    SetLastError(77);
+    return (HRESULT)answers;
+}
+
+typedef HRESULT(WINAPI *Resolution)(void *, double, double);
+typedef HRESULT(WINAPI *Initialize)(void *, void *, void *, U64, void *, double, U64);
+
+/* 引数に double がある関数。 */
+static void doubles(HANDLE module) {
+    static const double values[][2] = {{96, 96}, {72.5, 300}, {0, 96}, {96, 0}, {-1, 96}, {96, -1}, {1e-20, 96}};
+    static void *mine[SLOTS];
+    Resolution frame = (Resolution)found(module, "IWICBitmapFrameEncode_SetResolution_Proxy");
+    Resolution bitmap = (Resolution)found(module, "IWICBitmap_SetResolution_Proxy");
+    Initialize converter = (Initialize)found(module, "IWICFormatConverter_Initialize_Proxy");
+    DWORD i, k;
+    for (i = 0; i < SLOTS; i++) {
+        mine[i] = table[i];
+    }
+    /* IWICBitmapFrameEncode::SetResolution は 5 番目、IWICBitmap::SetResolution は 10 番目、IWICFormatConverter::Initialize は 8 番目。 */
+    mine[5] = (void *)resolution_called;
+    mine[10] = (void *)resolution_called;
+    mine[8] = (void *)initialize_called;
+    *(void ***)room = mine;
+    answers = 0;
+    for (k = 0; k < 2; k++) {
+        put(k == 0 ? "frame resolution\r\n" : "bitmap resolution\r\n");
+        for (i = 0; i < sizeof values / sizeof *values; i++) {
+            SetLastError(MARK);
+            say("  answer", (DWORD)(k == 0 ? frame : bitmap)(room, values[i][0], values[i][1]));
+            say("  error", GetLastError());
+        }
+        SetLastError(MARK);
+        say("  null", (DWORD)(k == 0 ? frame : bitmap)(NULL, 96, 96));
+    }
+    put("initialize\r\n");
+    say("  answer", (DWORD)converter(room, &room[4], &room[8], 1, &room[12], 12.5, 2));
+    say("  null", (DWORD)converter(NULL, &room[4], &room[8], 1, &room[12], 12.5, 2));
 }
 
 /* 引数の NULL を一つずつ変えて呼び、答えと最後のエラーと書かれた所を書く。 */
@@ -275,6 +354,7 @@ void entry(void) {
     measure(found(module, "IWICStream_InitializeFromIStream_Proxy"), "IWICStream_InitializeFromIStream_Proxy", 2);
     measure(found(module, "IWICStream_InitializeFromMemory_Proxy"), "IWICStream_InitializeFromMemory_Proxy", 3);
     special(module);
+    doubles(module);
     put("x64wicproxy: end\r\n");
     ExitProcess(42);
 }
