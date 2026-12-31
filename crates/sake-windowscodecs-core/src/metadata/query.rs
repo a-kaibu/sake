@@ -9,8 +9,7 @@ use sake_core::end::Broken;
 use sake_image::{Found, Miss, Place, Value};
 use sake_save::Save;
 use super::fetching::{self, Delivered, Demand, Fetching, Progress};
-use sake_winapi::{args::ComObject, word::Word};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::{args::ComObject, guest::{Guest, Va}, word::Word};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::listing::Stir;
@@ -27,7 +26,7 @@ mod proofs;
 mod tests;
 mod variant;
 
-use variant::{VT_UNKNOWN, strung, varied};
+use variant::{VT_UNKNOWN, shaped, strung, varied};
 pub use variant::{Head, Words, laid, vector};
 
 /// 問い合わせる途中で殻に頼むこと。
@@ -239,7 +238,8 @@ impl Operation for GetMetadataByName {
                     None => Words { first: address, second: 0 },
                 };
                 let bytes = laid(head.kind, words);
-                state.guest.write(out, &if head.many { vector(bytes) } else { bytes })?;
+                let bytes = if head.many { vector(bytes) } else { bytes };
+                state.guest.write(out, &shaped(bytes, head.count.is_some(), state.word))?;
                 Ok(Step::Done(Answer::new(0)))
             }
             (Next::Text { out, left, mut placed }, Supplied::Placed(address)) => {
@@ -256,7 +256,7 @@ impl Operation for GetMetadataByName {
                 Outcome::Value(_) | Outcome::Missing { .. } => Err(foreign()),
             },
             (Next::Made(out), Supplied::Made(unknown)) => {
-                state.guest.write(out, &laid(VT_UNKNOWN, Words { first: unknown, second: 0 }))?;
+                state.guest.write(out, &shaped(laid(VT_UNKNOWN, Words { first: unknown, second: 0 }), false, state.word))?;
                 Ok(Step::Ask(Wanted::Automation, Next::Automated))
             }
             (Next::Automated, Supplied::Loaded) => Ok(Step::Done(Answer::new(0))),

@@ -54,6 +54,20 @@ pub const fn vector(laid: [u8; 16]) -> [u8; 16] {
     [kind, VECTOR, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
 }
 
+/// 呼んだプログラムの番地の幅の PROPVARIANT。x64 は 24 バイトで、数とブロックの番地を持つ値 (`counted`) は番地が 16 バイト目に来る。
+///
+/// # 契約
+/// - 後: 32 ビットは `laid` のまま。x64 は後ろに 8 バイトの 0 を足し、`counted` なら番地の 4 バイトを 16 バイト目へ移す @test(sake_windowscodecs_core::metadata::query::tests::a_counted_value_keeps_its_address_past_the_padding) @test(sake::guests x64wicmeta::the_default_host_matches_windows)
+#[must_use]
+pub fn shaped(laid: [u8; 16], counted: bool, word: Word) -> Vec<u8> {
+    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = laid;
+    match word {
+        Word::Narrow => laid.to_vec(),
+        Word::Wide if counted => vec![a, b, c, d, e, f, g, h, i, j, k, l, 0, 0, 0, 0, m, n, o, p, 0, 0, 0, 0],
+        Word::Wide => vec![a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, 0, 0, 0, 0, 0, 0, 0, 0],
+    }
+}
+
 /// 長さを PROPVARIANT の数にする。
 fn count(len: usize) -> Result<u32, Halt> {
     u32::try_from(len).map_err(|_| Halt::Broken(Broken::State("値の長さが 32 ビットに収まらない")))
@@ -62,7 +76,7 @@ fn count(len: usize) -> Result<u32, Halt> {
 /// 値の PROPVARIANT。文字列と並びはブロックを頼む。
 pub(super) fn varied(mut state: State<'_>, out: Va, value: Value) -> Stepped {
     let done = |state: &mut State<'_>, bytes: [u8; 16]| -> Stepped {
-        state.guest.write(out, &bytes)?;
+        state.guest.write(out, &shaped(bytes, false, state.word))?;
         Ok(Step::Done(Answer::new(0)))
     };
     let placing = |bytes: Vec<u8>, head: Head| Ok(Step::Ask(Wanted::Place(bytes), Next::Placed { out, head }));
