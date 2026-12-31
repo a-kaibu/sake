@@ -16494,6 +16494,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texmatrix"
+about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
 golden = true
