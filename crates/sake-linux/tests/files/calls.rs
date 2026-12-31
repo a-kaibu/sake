@@ -241,3 +241,15 @@ fn files_match_linux() {
     // 一度の実行に多くの場面を並べ、起動の時間を分け合う。
     scenes_agree(operation(), (30, 60), 40, |scene| format!("@\n{}\n{}", scene.join("\n"), survey()));
 }
+
+/// タイマーのシステムコールの番号は x86-64 だけのもの。時刻の欄は 0 にして、答えが時計に依らないようにする。
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn x86_64_timers_match_linux() {
+    let zeros = "0".repeat(64);
+    let lines = format!(
+        "@\n37 0\n37 100\n37 0\n38 0 <{zeros} >32\n36 0 >32\n36 7 >32\n222 1 0 >4\n223 0 0 <{zeros} >32\n224 0 >32\n225 0\n226 0\n224 0 >32\n"
+    );
+    let wrong = Bench::new().unwrap().wrong_as(Abi::X64, &lines).unwrap();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}

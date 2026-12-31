@@ -17880,6 +17880,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shellmask"
+about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shellmask"
+about = "ShellExecuteExA の構造体の形の x64 のゲスト (`guest/shellmask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdiparc"
 about = "GDI+ の道への円弧と扇形"
 golden = true

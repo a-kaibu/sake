@@ -141,6 +141,12 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
             let outcome = sake_linux::run::run(host, input, disk, I386::new(&mut translator), contents, options);
             (outcome, Some(narrow_counts(&translator)))
         }
+        (Abi::X64, None) => (sake_linux::run::run(host, input, disk, X64Machine::new(&mut Reference), contents, options), None),
+        (Abi::X64, Some(profile)) => {
+            let mut translator = wide_translator::<sake_ssa::x64::X64>(profile)?;
+            let outcome = sake_linux::run::run(host, input, disk, X64Machine::new(&mut translator), contents, options);
+            (outcome, Some(wide_counts(&translator)))
+        }
         (Abi::Arm64, None) => (sake_linux::run::run(host, input, disk, Arm64::new(&mut Reference), contents, options), None),
         (Abi::Arm64, Some(profile)) => {
             let mut translator = wide_translator::<sake_ssa::arm64::Arm64>(profile)?;
@@ -150,7 +156,7 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
     })
 }
 
-/// 入力の領域の Linux の実行ファイル (静的リンクの i386 か Arm64。CPU は ELF の見出しで選ぶ) を、`translate` が 1 なら製品の形の
+/// 入力の領域の Linux の実行ファイル (静的リンクの i386・x86-64・Arm64。CPU は ELF の見出しで選ぶ) を、`translate` が 1 なら製品の形の
 /// V8 の翻訳で、2 なら初めて実行するときから全てを訳す V8 の翻訳で、0 なら参照実行器で、最大 `step_limit` 個の命令まで動かす。
 ///
 /// # 契約

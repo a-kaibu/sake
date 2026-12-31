@@ -42,9 +42,13 @@ int start(word *stack) {
         while ((answer = call3(SYS_read, 0, pages, 0x3000)) > 0) {}
         hex("again", (word)call3(SYS_read, 0, 16, 1));
     }
-#ifdef __aarch64__
+#ifndef __i386__
     // 利用者の番地の終わりを越える範囲と、上のバイトに印の付いた番地は、写す前に断られる。
+#ifdef __x86_64__
+    const word end = 0x7ffffffff000, tag = (word)0x5a << 56;
+#else
     const word end = (word)1 << 48, tag = (word)0x5a << 56;
+#endif
     if (same(name, "write-past")) answer = call3(SYS_write, 2, end - 16, 17);
     if (same(name, "write-nothing-past")) answer = call3(SYS_write, 2, end + 1, 0);
     if (same(name, "write-to-last")) answer = call3(SYS_write, 2, end - 8, 8);

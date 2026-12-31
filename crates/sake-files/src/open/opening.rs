@@ -211,6 +211,7 @@ impl<S: Store> Files<S> {
     /// 閉じたソケットの名前の節と、元側を閉じた端末の名前を放す。
     pub(crate) fn discard_released(&mut self) -> Answer<()> {
         self.discard_unplugged()?;
+        self.discard_orphaned()?;
         for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
