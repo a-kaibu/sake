@@ -13,12 +13,10 @@ pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod cred;
-mod credstore;
 mod crypt;
 mod descriptor;
 mod entries;
 mod named;
-mod needs;
 mod lsa;
 mod perf;
 mod registry;
@@ -58,7 +56,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &account::APIS,
     &acl::APIS,
     &cred::APIS,
-    &credstore::APIS,
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,
@@ -66,8 +63,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &trace::APIS,
     &perf::APIS,
     &unicode::APIS,
-    &lsa::names::APIS,
-    &lsa::query::APIS,
     &named::APIS,
     &registry::APIS,
     &registry::values::APIS,

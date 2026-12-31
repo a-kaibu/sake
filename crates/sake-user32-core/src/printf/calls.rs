@@ -10,6 +10,7 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
 use super::page::Written;
+use sake_winapi::guest::Short;
 use super::render::{Stack, broken, render};
 
 /// 処理の関数の見る状態。
@@ -48,7 +49,7 @@ pub fn write(view: View<'_>, encoding: Encoding, (buffer, format, arguments): (V
     let format = stack.text(encoding, format)?;
     let Written { units, count } = render(&format, &mut stack)?;
     let count = u32::try_from(count).map_err(|_| broken("書いた文字の数"))?;
-    let bytes: Vec<u8> = match encoding {
+    let bytes: Short<u8> = match encoding {
         // A 版の単位はどれも 1 バイトの値 (書式・文字列・`%c` のバイトと ASCII)。
         Encoding::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
         Encoding::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),

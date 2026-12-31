@@ -17,10 +17,8 @@ pub(crate) mod pacer;
 mod device;
 pub mod vtables;
 
-use kome::ThreadId;
-use sake_save::Save;
-use sake_ordered::BTreeMap;
 
+use sake_winapi::step::Halt;
 use sake_winmm_core::wasapi::stream::Stream;
 use super::Winmm;
 use sake::end::End;
@@ -28,7 +26,8 @@ use sake::host::{Output, Sound, SoundStream};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Counted, Interface};
+use sake::win::ole32::com::Interface;
+use sake::win::step::ended;
 use sake_winmm_core::wasapi::objects::{Face, Thing, Wanted};
 use sake::win::{Env, state};
 
@@ -63,42 +62,21 @@ const fn second_interface_of(thing: Thing) -> &'static Interface {
     }
 }
 
-/// 音の終端のオブジェクトの全て。
-#[derive(Debug, Default, Save)]
-pub struct Audio {
-    /// 主なポインタからオブジェクトへ。
-    things: Counted<Thing>,
-    /// もう一つのポインタから主なポインタへ。
-    seconds: BTreeMap<u32, u32>,
-    /// クライアントから、用意した流れへ。
-    streams: BTreeMap<u32, Stream>,
-    /// 知らせのスレッドから、その知らせへ。
-    pacers: BTreeMap<ThreadId, pacer::Pacer>,
-    /// プロセスに一つの、終端を列挙する物。
-    enumerator: Option<u32>,
-    /// 混ぜる形式を尋ねたことがあるか。
-    mixed: bool,
-    /// 流れを用意したことがあるか。
-    prepared: bool,
-    /// 区画を貸したままの Reset を断ったことがあるか。
-    pending: bool,
+pub use sake_winmm_core::wasapi::audio::{Audio, Pacer};
+
+/// 開いている音の流れを全て閉じる (実行の終わり)。
+///
+/// # 契約
+/// - 後: 今までに装置が取ったフレームを渡し、用意した流れごとに閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+pub(crate) fn close(audio: &mut Audio, env: &mut Env<'_>) {
+    for (client, mut stream) in core::mem::take(&mut audio.streams) {
+        finish(&mut stream, env, client);
+    }
 }
 
-impl Audio {
-    /// `thread` が知らせのスレッドか。
-    pub(crate) fn paces(&self, thread: ThreadId) -> bool {
-        self.pacers.contains_key(&thread)
-    }
-
-    /// 開いている音の流れを全て閉じる (実行の終わり)。
-    ///
-    /// # 契約
-    /// - 後: 今までに装置が取ったフレームを渡し、用意した流れごとに閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    pub(crate) fn close(&mut self, env: &mut Env<'_>) {
-        for (client, mut stream) in core::mem::take(&mut self.streams) {
-            finish(&mut stream, env, client);
-        }
-    }
+/// 表の失敗を `api` の実行の終わりにする。
+fn on_table<T>(api: &'static str, result: Result<T, Halt>) -> Result<T, End> {
+    result.map_err(|halt| ended(api, halt))
 }
 
 /// クライアント `client` の流れ `stream` の装置を今まで進め、取ったフレームをホストへ渡す。
@@ -140,6 +118,6 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, iid: [u8
         ctx.dll_mut().audio.enumerator = Some(made);
     }
     let enumerator = ctx.dll().audio.enumerator.ok_or(state("作ったばかりの装置の列挙の物が無い"))?;
-    ctx.dll_mut().audio.things.counted_add(enumerator)?;
+    on_table(api, ctx.dll_mut().audio.things.add(enumerator))?;
     Ok(Some(enumerator))
 }

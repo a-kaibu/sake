@@ -1,3 +1,5 @@
+use sake_vector::blit::Composite;
+use crate::effects::Effect;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::brush::Look;
@@ -56,11 +58,15 @@ impl Effects for World {
     fn effect(&mut self, at: u32) -> Option<&mut Effect> {
         (at == 6).then_some(&mut self.effect)
     }
+
+    fn flooded(&mut self, at: u32) -> bool {
+        at == 7
+    }
 }
 
 impl Rebinding for World {
     fn owner(&self, at: u32) -> Option<u32> {
-        (at == 1 || at == 6).then_some(9)
+        (at == 1 || at == 6 || at == 7).then_some(9)
     }
 
     fn bitmap_owner(&self, at: u32) -> Option<u32> {
@@ -120,5 +126,17 @@ proptest! {
         for (at, refs) in &world.refs {
             prop_assert_eq!(*refs, if *at == last { 2 } else { 1 });
         }
+    }
+
+    #[test]
+    fn a_flood_goes_only_on_top(index in 0u32..3, composite in any::<bool>()) {
+        let mut world = World::new();
+        world.refs.insert(7, 1);
+        if composite {
+            world.effect = Effect::Composite { mode: Composite::SourceIn, inputs: [0; 2] };
+        }
+        let mut memory = BTreeMap::new();
+        let given = SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(index), ComObject(7), Bool32(1)));
+        prop_assert_eq!(given.is_ok(), composite && index == 1);
     }
 }

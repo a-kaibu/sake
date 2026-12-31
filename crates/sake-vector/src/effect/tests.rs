@@ -3,7 +3,8 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 
-use super::{Recolor, flood};
+use super::{Above, Recolor, composed, cropping, flood, overlap};
+use crate::blit::Composite;
 use crate::form::{BGRA, Format, PREMULTIPLIED};
 use crate::image::Image;
 use crate::real::Real;
@@ -41,5 +42,41 @@ proptest! {
         let made = matrix.recolored(&image);
         prop_assert_eq!(made.pixels(), image.pixels());
         prop_assert_eq!(made.color(Point { x, y }), Some(matrix.applied(pixel)));
+    }
+
+    #[test]
+    fn crop_areas_are_sorted_whole_pixels(edges in any::<[i16; 4]>(), fraction in 0..4_usize) {
+        let [left, top, right, bottom] = edges.map(i32::from);
+        let rect = edges.map(|edge| Real::of(f32::from(edge)));
+        prop_assert_eq!(cropping(rect), Some([left.min(right), top.min(bottom), left.max(right), top.max(bottom)]));
+        let mut uneven = rect;
+        uneven[fraction] = Real::of(f32::from(edges[fraction]) + 0.5);
+        prop_assert_eq!(cropping(uneven), None);
+        let far = Real::of(f32::MAX);
+        prop_assert_eq!(cropping([far.minus(), far.minus(), far, far]), Some([i32::MIN, i32::MIN, i32::MAX, i32::MAX]));
+    }
+
+    #[test]
+    fn overlaps_are_inside_both(first in any::<[i8; 4]>(), second in any::<[i8; 4]>(), x in any::<i8>(), y in any::<i8>()) {
+        let inside = |[left, top, right, bottom]: [i32; 4]| (left..right).contains(&i32::from(x)) && (top..bottom).contains(&i32::from(y));
+        let (first, second) = (first.map(i32::from), second.map(i32::from));
+        prop_assert_eq!(inside(overlap(first, second)), inside(first) && inside(second));
+    }
+
+    #[test]
+    fn composed_pixels_follow_the_mode(number in 0..13_usize, under in any::<[u8; 4]>(), over in any::<[u8; 4]>(), x in 0..3_u32, y in 0..3_u32) {
+        let mode = Composite::ALL[number];
+        let format = Format { code: BGRA, alpha: PREMULTIPLIED };
+        let (Some(mut below), Some(mut above)) = (Image::new([3, 2], format), Image::new([2, 3], format)) else { return Err(TestCaseError::fail("too large")) };
+        below.paint(Point { x, y }, under);
+        above.paint(Point { x, y }, over);
+        let Some(made) = composed(mode, &below, Above::Picture(&above)) else { return Err(TestCaseError::fail("too large")) };
+        prop_assert_eq!(made.pixels(), [3, 3]);
+        let at = Point { x, y };
+        let lower = if y < 2 { under } else { [0; 4] };
+        let expected = if x < 2 { mode.mix(over, lower) } else if mode == Composite::BoundedCopy { lower } else { mode.mix([0; 4], lower) };
+        prop_assert_eq!(made.color(at), Some(expected));
+        let Some(tinted) = composed(mode, &below, Above::Solid(over)) else { return Err(TestCaseError::fail("too large")) };
+        prop_assert_eq!(tinted.pixels(), below.pixels());
     }
 }

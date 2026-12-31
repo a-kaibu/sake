@@ -12,10 +12,12 @@ use sake_winapi::args::{DataLength, Number, Offset, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::portable::{SafeArrayAt, WordOut};
+use sake_winapi::word::Word;
 
 use super::{Array, E_INVALIDARG, Fail, S_OK, after, bounds_at, settled};
 use crate::cases::Oleaut32Case;
-use crate::descriptor::{Front, HIDDEN, VECTOR_DATA, block_len, vector_room};
+use crate::descriptor::{Front, HIDDEN, block_len, vector_data, vector_room};
 use crate::layout::{self, Bound, CREATE_VECTOR, VT_RECORD, size};
 
 #[cfg(test)]
@@ -25,6 +27,14 @@ mod tests;
 pub const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// E_POINTER。
 pub const E_POINTER: u32 = 0x8000_4003;
+
+/// 配列を作る関数が借りる、メモリとヒープと、呼んだプログラムの番地の幅。
+pub struct Heap<'a> {
+    /// メモリとヒープ。
+    pub machine: &'a mut dyn Blocks,
+    /// 番地の幅。
+    pub word: Word,
+}
 
 /// 呼んだプロセスのメモリ。
 pub(crate) fn guest(machine: &mut dyn Blocks) -> Guest<'_> {
@@ -70,8 +80,8 @@ pub fn release(machine: &mut dyn Blocks, start: u32) -> Result<(), Halt> {
 }
 
 /// `front` の欄の記述。後ろに `room` バイトのデータを続ける。取れなければ `None`。
-fn descriptor(machine: &mut dyn Blocks, front: Front, room: u32) -> Result<Option<u32>, Halt> {
-    let Some(start) = block(machine, block_len(front.dims, room))? else {
+fn descriptor(machine: &mut dyn Blocks, front: Front, (room, word): (u32, Word)) -> Result<Option<u32>, Halt> {
+    let Some(start) = block(machine, block_len(front.dims, room, word))? else {
         return Ok(None);
     };
     guest(machine).write(Va::new(start), &front.bytes())?;
@@ -79,13 +89,13 @@ fn descriptor(machine: &mut dyn Blocks, front: Front, room: u32) -> Result<Optio
 }
 
 /// 次元の数 `dims` の、型 `vartype` の空の記述を `out` へ書く。
-fn describe(machine: &mut dyn Blocks, vartype: Option<u16>, dims: u32, out: Va) -> Result<u32, Fail> {
+fn describe(machine: &mut dyn Blocks, vartype: Option<u16>, dims: u32, out: WordOut) -> Result<u32, Fail> {
     let dims = u16::try_from(dims).ok().filter(|dims| *dims != 0).ok_or(Fail::Code(E_INVALIDARG))?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(Fail::Code(E_POINTER));
     }
-    let made = descriptor(machine, Front { dims, vartype, element: 0, features: 0 }, 0)?.ok_or(Fail::Code(E_OUTOFMEMORY))?;
-    guest(machine).write(out, &made.to_le_bytes())?;
+    let made = descriptor(machine, Front { dims, vartype, element: 0, features: 0 }, (0, out.width()))?.ok_or(Fail::Code(E_OUTOFMEMORY))?;
+    guest(machine).write(out.at(), &out.width().address(made))?;
     Ok(S_OK)
 }
 
@@ -106,12 +116,14 @@ fn fill(machine: &mut dyn Blocks, array: Array, bounds: &[Bound]) -> Result<bool
 /// # Errors
 ///
 /// 上の拒むものと、ヒープの覚えの失敗。
-pub fn apart(machine: &mut dyn Blocks, vartype: u16, bounds: &[Bound]) -> Result<u32, Fail> {
-    let (element, features) = layout::element(vartype).ok_or(Fail::Code(0))?;
+pub fn apart(heap: &mut Heap<'_>, vartype: u16, bounds: &[Bound]) -> Result<u32, Fail> {
+    let word = heap.word;
+    let machine = &mut *heap.machine;
+    let (element, features) = layout::element(vartype, word).ok_or(Fail::Code(0))?;
     let dims = u16::try_from(bounds.len()).map_err(|_| Fail::Code(0))?;
-    let made = descriptor(machine, Front { dims, vartype: Some(vartype), element, features }, 0)?.ok_or(Fail::Code(0))?;
+    let made = descriptor(machine, Front { dims, vartype: Some(vartype), element, features }, (0, word))?.ok_or(Fail::Code(0))?;
     let bytes: Vec<u8> = bounds.iter().flat_map(|bound| bound.to_bytes()).collect();
-    let array = Array::read(&mut guest(machine), Va::new(made), 0)?;
+    let array = Array::read(&mut guest(machine), (Va::new(made), word), 0)?;
     guest(machine).write(array.bounds(), &bytes)?;
     if fill(machine, array, bounds)? {
         return Ok(made);
@@ -121,12 +133,13 @@ pub fn apart(machine: &mut dyn Blocks, vartype: u16, bounds: &[Bound]) -> Result
 }
 
 /// 型 `vartype` と、番地 `bounds` の `dims` 個の範囲 (左の次元から) の配列。`iid` は要素の IID の番地 (0 なら決まった IID)。
-fn create(machine: &mut dyn Blocks, (vartype, dims): (u16, u32), bounds: Va, iid: Va) -> Result<u32, Fail> {
-    layout::element(vartype).ok_or(Fail::Code(0))?;
+fn create(heap: &mut Heap<'_>, (vartype, dims): (u16, u32), bounds: Va, iid: Va) -> Result<u32, Fail> {
+    layout::element(vartype, heap.word).ok_or(Fail::Code(0))?;
     let dims = u16::try_from(dims).ok().filter(|dims| *dims != 0 && bounds.get() != 0).ok_or(Fail::Code(0))?;
-    let mut bounds = bounds_at(&mut guest(machine), bounds, dims)?;
+    let mut bounds = bounds_at(&mut guest(heap.machine), bounds, dims)?;
     bounds.reverse();
-    let made = apart(machine, vartype, &bounds)?;
+    let made = apart(heap, vartype, &bounds)?;
+    let machine = &mut *heap.machine;
     if made != 0 && iid.get() != 0 && layout::hidden(vartype) == layout::HAVE_IID {
         let iid = guest(machine).read_vec(iid, sake_num::host_len(HIDDEN))?;
         guest(machine).write(Va::new(made.wrapping_sub(HIDDEN)), &iid)?;
@@ -135,19 +148,21 @@ fn create(machine: &mut dyn Blocks, (vartype, dims): (u16, u32), bounds: Va, iid
 }
 
 /// 型 `vartype` の、下限 `low` で `count` 個の一次元の配列。
-fn vector(machine: &mut dyn Blocks, vartype: u16, bound: Bound) -> Result<u32, Fail> {
-    let (element, features) = layout::element(vartype).ok_or(Fail::Code(0))?;
-    let room = vector_room(element, bound).ok_or(Fail::Code(0))?;
-    let made = descriptor(machine, Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR }, room)?.ok_or(Fail::Code(0))?;
-    let array = Array::read(&mut guest(machine), Va::new(made), 0)?;
+fn vector(heap: &mut Heap<'_>, vartype: u16, bound: Bound) -> Result<u32, Fail> {
+    let word = heap.word;
+    let machine = &mut *heap.machine;
+    let (element, features) = layout::element(vartype, word).ok_or(Fail::Code(0))?;
+    let room = vector_room(element, bound, word).ok_or(Fail::Code(0))?;
+    let made = descriptor(machine, Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR }, (room, word))?.ok_or(Fail::Code(0))?;
+    let array = Array::read(&mut guest(machine), (Va::new(made), word), 0)?;
     guest(machine).write(array.bounds(), &bound.to_bytes())?;
-    array.set_data(&mut guest(machine), after(made, VECTOR_DATA).get())?;
+    array.set_data(&mut guest(machine), after(made, vector_data(word)).get())?;
     Ok(made)
 }
 
 /// 番地 `array` の配列に新しいデータを持たせる。
-fn allocate(machine: &mut dyn Blocks, array: Va) -> Result<u32, Fail> {
-    let array = Array::read(&mut guest(machine), array, E_INVALIDARG)?;
+fn allocate(machine: &mut dyn Blocks, array: SafeArrayAt) -> Result<u32, Fail> {
+    let array = Array::read(&mut guest(machine), (array.at(), array.width()), E_INVALIDARG)?;
     let bounds = bounds_at(&mut guest(machine), array.bounds(), array.dims)?;
     Ok(if fill(machine, array, &bounds)? { S_OK } else { E_OUTOFMEMORY })
 }
@@ -161,8 +176,8 @@ fn allocate(machine: &mut dyn Blocks, array: Va) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_alloc_data(machine: &mut dyn Blocks, (array,): (Va,)) -> Result<Answer, Halt> {
-    settled(allocate(machine, array))
+pub fn safe_array_alloc_data(heap: Heap<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
+    settled(allocate(heap.machine, array))
 }
 
 /// `SafeArrayAllocDescriptor(次元の数, 出力)`。
@@ -174,8 +189,8 @@ pub fn safe_array_alloc_data(machine: &mut dyn Blocks, (array,): (Va,)) -> Resul
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_alloc_descriptor(machine: &mut dyn Blocks, (Number(dims), out): (Number, Va)) -> Result<Answer, Halt> {
-    settled(describe(machine, None, dims, out))
+pub fn safe_array_alloc_descriptor(heap: Heap<'_>, (Number(dims), out): (Number, WordOut)) -> Result<Answer, Halt> {
+    settled(describe(heap.machine, None, dims, out))
 }
 
 /// `SafeArrayAllocDescriptorEx(型, 次元の数, 出力)`。
@@ -187,8 +202,8 @@ pub fn safe_array_alloc_descriptor(machine: &mut dyn Blocks, (Number(dims), out)
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_alloc_descriptor_ex(machine: &mut dyn Blocks, (ValueType(vartype), Number(dims), out): (ValueType, Number, Va)) -> Result<Answer, Halt> {
-    settled(describe(machine, Some(kind(vartype)), dims, out))
+pub fn safe_array_alloc_descriptor_ex(heap: Heap<'_>, (ValueType(vartype), Number(dims), out): (ValueType, Number, WordOut)) -> Result<Answer, Halt> {
+    settled(describe(heap.machine, Some(kind(vartype)), dims, out))
 }
 
 /// `SafeArrayCreate(型, 次元の数, 範囲)`。
@@ -200,8 +215,8 @@ pub fn safe_array_alloc_descriptor_ex(machine: &mut dyn Blocks, (ValueType(varty
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_create(machine: &mut dyn Blocks, (ValueType(vartype), Number(dims), bounds): (ValueType, Number, Va)) -> Result<Answer, Halt> {
-    settled(create(machine, (kind(vartype), dims), bounds, Va::new(0)))
+pub fn safe_array_create(mut heap: Heap<'_>, (ValueType(vartype), Number(dims), bounds): (ValueType, Number, Va)) -> Result<Answer, Halt> {
+    settled(create(&mut heap, (kind(vartype), dims), bounds, Va::new(0)))
 }
 
 /// `SafeArrayCreateEx(型, 次元の数, 範囲, IID か IRecordInfo)`。
@@ -213,11 +228,11 @@ pub fn safe_array_create(machine: &mut dyn Blocks, (ValueType(vartype), Number(d
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn safe_array_create_ex(machine: &mut dyn Blocks, (ValueType(vartype), Number(dims), bounds, extra): (ValueType, Number, Va, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_create_ex(mut heap: Heap<'_>, (ValueType(vartype), Number(dims), bounds, extra): (ValueType, Number, Va, Va)) -> Result<Answer, Halt> {
     if kind(vartype) == VT_RECORD && extra.get() != 0 {
         return Err(Halt::Refused(Oleaut32Case::RecordArray.into()));
     }
-    settled(create(machine, (kind(vartype), dims), bounds, extra))
+    settled(create(&mut heap, (kind(vartype), dims), bounds, extra))
 }
 
 /// `SafeArrayCreateVector(型, 下限, 数)`。
@@ -229,6 +244,6 @@ pub fn safe_array_create_ex(machine: &mut dyn Blocks, (ValueType(vartype), Numbe
 /// # Errors
 ///
 /// ヒープの覚えの失敗。
-pub fn safe_array_create_vector(machine: &mut dyn Blocks, (ValueType(vartype), Offset(low), DataLength(count)): (ValueType, Offset, DataLength)) -> Result<Answer, Halt> {
-    settled(vector(machine, kind(vartype), Bound { count, low: low.cast_signed() }))
+pub fn safe_array_create_vector(mut heap: Heap<'_>, (ValueType(vartype), Offset(low), DataLength(count)): (ValueType, Offset, DataLength)) -> Result<Answer, Halt> {
+    settled(vector(&mut heap, kind(vartype), Bound { count, low: low.cast_signed() }))
 }

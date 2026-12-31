@@ -14,7 +14,7 @@ use sake_winmm_core::wasapi::convert;
 use sake_winmm_core::wasapi::format::{self, Converted, EXTRA_LEN, Layout, PLAIN_LEN, Shape, Verdict};
 use sake_winmm_core::wasapi::stream::{Area, Pace, Stream, frames_for};
 use super::pacer::{self, Turn};
-use super::{E_INVALIDARG, E_OUTOFMEMORY, ARITHMETIC_OVERFLOW, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
+use super::{on_table, E_INVALIDARG, E_OUTOFMEMORY, ARITHMETIC_OVERFLOW, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Output, Sound, SoundFormat, SoundSample, SoundStream};
@@ -272,12 +272,12 @@ pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComOb
         }
     }
     let render = if let Some(render) = held {
-        ctx.dll_mut().audio.things.counted_add(render)?;
+        on_table("IAudioClient::GetService", ctx.dll_mut().audio.things.add(render))?;
         render
     } else {
         let render = make(ctx, Thing::Render(client))?;
         let audio = &mut ctx.dll_mut().audio;
-        audio.things.counted_add(client)?;
+        on_table("IAudioClient::GetService", audio.things.add(client))?;
         audio.streams.get_mut(&client).ok_or(state("用意した流れが無い"))?.render = Some(render);
         render
     };

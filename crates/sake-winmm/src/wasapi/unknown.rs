@@ -25,7 +25,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (C
         Face::Second => second(ctx, main, thing)?,
         Face::Refused => return refuse(ctx, API, out.get(), E_NOINTERFACE),
     };
-    ctx.dll_mut().audio.things.counted_add(main)?;
+    on_table(API, ctx.dll_mut().audio.things.add(main))?;
     put(ctx, API, out.get(), &found.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -38,7 +38,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (C
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this.0)?;
-    Ok(Reply::Return(ctx.dll_mut().audio.things.counted_add(main)?))
+    Ok(Reply::Return(on_table("IMMDeviceEnumerator::AddRef", ctx.dll_mut().audio.things.add(main))?))
 }
 
 /// IUnknown::Release。
@@ -49,12 +49,12 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this.0)?;
-    let (refs, removed) = ctx.dll_mut().audio.things.counted_release(main)?;
+    let (refs, removed) = on_table("IMMDeviceEnumerator::Release", ctx.dll_mut().audio.things.release(main))?;
     let mut gone: Vec<(u32, Thing)> = removed.map(|thing| (main, thing)).into_iter().collect();
     while let Some((addr, thing)) = gone.pop() {
         forget(ctx, addr, thing)?;
         for held in thing.holds().into_iter().flatten() {
-            gone.extend(ctx.dll_mut().audio.things.counted_release(held)?.1.map(|thing| (held, thing)));
+            gone.extend(on_table("IMMDeviceEnumerator::Release", ctx.dll_mut().audio.things.release(held))?.1.map(|thing| (held, thing)));
         }
     }
     Ok(Reply::Return(refs))

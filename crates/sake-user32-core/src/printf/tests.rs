@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Argument, arguments, ascii};
+use super::{Argument, arguments, ascii, render};
 
 proptest! {
     /// 書式の引数は、幅や精度や間の文字によらず、書いた順に一つずつになる。`%%` は引数を読まない。32 ビットで増えた字を
@@ -37,5 +37,15 @@ proptest! {
         prop_assert_eq!(got.fill, width.saturating_sub(used));
         let spec = super::Spec { left: false, prefix: false, zero: false, width, precision, size: super::Size::Plain };
         prop_assert_eq!(super::short_of(spec, digits), width.saturating_sub(digits));
+    }
+}
+
+proptest! {
+    #[test]
+    fn digits_are_the_formatted_ones_reversed(magnitude in any::<u64>()) {
+        let reversed = |text: String| text.bytes().rev().map(u16::from).collect::<Vec<u16>>();
+        prop_assert_eq!(render::reversed_digits(magnitude, 10, false).to_vec(), reversed(magnitude.to_string()));
+        prop_assert_eq!(render::reversed_digits(magnitude, 16, false).to_vec(), reversed(format!("{magnitude:x}")));
+        prop_assert_eq!(render::reversed_digits(magnitude, 16, true).to_vec(), reversed(format!("{magnitude:X}")));
     }
 }

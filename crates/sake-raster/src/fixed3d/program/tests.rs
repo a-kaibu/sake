@@ -152,6 +152,15 @@ proptest::proptest! {
         let lookups = [Lookup::Rows3, Lookup::Viewed, Lookup::Mirrored(0), Lookup::AlphaRed, Lookup::Rows2, Lookup::DotAlong];
         let lookup = lookups.get(at).copied().unwrap_or(Lookup::Rows3);
         let program = PixelProgram { fetches: vec![Fetch::Dependent { to: Register::Texture(other), stage: other, source: super::Operand { register: Register::Texture(0), replicate: None, modifier: super::Modifier::Plain }, lookup }], ..PixelProgram::default() };
-        proptest::prop_assert_eq!(program.reads_cube(stage), stage != other || at < 3);
+        proptest::prop_assert_eq!(program.reads_directions(stage), stage != other || at < 3);
+    }
+
+    /// 前の段の値から座標を作る命令が読む段は、段の座標そのままで読む段ではない。
+    #[test]
+    fn a_stage_samples_its_own_coordinates_unless_it_depends(stage in 0_usize..6, other in 0_usize..6) {
+        use super::{Fetch, Lookup, PixelProgram, Register};
+        let fetch = Fetch::Dependent { to: Register::Texture(other), stage: other, source: super::Operand { register: Register::Texture(0), replicate: None, modifier: super::Modifier::Plain }, lookup: Lookup::Rows3 };
+        let program = PixelProgram { fetches: vec![fetch], ..PixelProgram::default() };
+        proptest::prop_assert_eq!(program.samples_its_own(stage), stage != other);
     }
 }

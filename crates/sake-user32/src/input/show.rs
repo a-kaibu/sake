@@ -37,15 +37,15 @@ const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, 
     }
 }
 
-/// もう活性の、隠れたウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
+/// もう活性の、隠れたウィンドウを SW_SHOW か SW_SHOWNORMAL で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
 /// 活性にした)。Windows 実機 (guest/swpmenu.golden・bootdlg.golden・widewin.golden・showsized.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
 /// WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、メニューの行があれば
-/// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE (送ってあれば無い。体験版 4025 の全画面のポップアップ。guest/fullpop.golden・restyle.golden)。活性化は済んでいるので送らず、前面も変えない。
+/// WM_UAHINITMENU (WM_SIZE と WM_MOVE をまだ送っていなければその後に送る。guest/showchildren.golden)、無ければまだ送っていない WM_SIZE と WM_MOVE (送ってあれば無い。体験版 4025 の全画面のポップアップ。guest/fullpop.golden・restyle.golden)。活性化は済んでいるので送らず、前面も変えない。
 ///
 /// # 契約
 /// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
-/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、[`shown_flags`] の拒む組なら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::Local::unsorted`]) なら、並べ直したことにする @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 拒む: [`shown_flags`] の拒む組なら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::Local::unsorted`]) なら、並べ直したことにする @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows) @test(sake::guests showchildren::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
@@ -61,7 +61,11 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         }
         // 隠れたまま動かして WM_SIZE と WM_MOVE を送ってあれば、何も続けない (guest/fullpop.golden の show)。
         (false, false) => vec![Step::Effect(Effect::Arranged)],
-        (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
+        // メニューの行の下の大きさをまだ送っていなければ、メニューの準備の後に送る (guest/showchildren.golden の focused)。
+        (true, true) => {
+            ctx.dll_mut().marks.set_size_pending(handle, false);
+            std::iter::once(init_step(handle)).chain(size_and_move(handle, client)).collect()
+        }
     };
     let restyled = ctx.under().windows.style_hidden(handle);
     let sorts = ctx.dll_mut().local.unsorted.take_if(|unsorted| *unsorted == handle).is_some();

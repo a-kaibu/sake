@@ -7,6 +7,7 @@
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::SafeArrayAt;
 
 use super::destroy::DISP_E_ARRAYISLOCKED;
 use super::make::{self, E_OUTOFMEMORY};
@@ -28,12 +29,12 @@ pub struct Change {
 }
 
 /// 番地 `array` の配列の最後の次元を、番地 `bound` の範囲にする手順を積む。落ちる要素の持つものを番地の順に放してから [`resize`]。最後のエラーは 0。
-fn change(state: &mut Calling<'_>, work: &mut Errand, (array, bound): (Va, Va)) -> Result<(), Fail> {
+fn change(state: &mut Calling<'_>, work: &mut Errand, (array, bound): (SafeArrayAt, Va)) -> Result<(), Fail> {
     if bound.get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
     let mut memory = state.memory();
-    let array = Array::read(&mut memory, array, E_INVALIDARG)?;
+    let array = Array::read(&mut memory, (array.at(), array.width()), E_INVALIDARG)?;
     if array.locks != 0 || array.has(FIXED_SIZE) {
         return Err(Fail::Code(DISP_E_ARRAYISLOCKED));
     }
@@ -95,5 +96,5 @@ fn moved(state: &mut Calling<'_>, array: Array, old: u32, new: u32) -> Result<()
 
 errand!(
     /// `SafeArrayRedim(配列, 新しい範囲)`。
-    SafeArrayRedim((Va, Va)) => change
+    SafeArrayRedim((SafeArrayAt, Va)) => change
 );

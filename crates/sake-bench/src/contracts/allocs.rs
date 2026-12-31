@@ -30,7 +30,7 @@ pub const PER_ITERATION: [u16; 10] = [
     2,  // VirtualAlloc と VirtualFree
     23, // CreateFileA と WriteFile と CloseHandle
     1,  // WriteFile (ホストへ渡す内容の置き場)
-    0,  // 文字コードの変換と比較
+    0,  // 文字コードの変換と比較と書式
     0,  // 入力とメッセージの処理
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
 ];
