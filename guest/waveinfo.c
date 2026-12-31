@@ -26,12 +26,25 @@ IMPORT void WINAPI Sleep(DWORD ms);
 
 #define MARK 1234u
 
+/*
+ * x64 の Windows は、装置の番号を渡す音量の呼び出し (ミキサーの装置へ変えた後) が成功で最後のエラーを 0 にするかが、同じ仮想機の像でも
+ * 走らせるたびに違う (CI の run 52980451412・52989286360 は 1234 のまま、他の run は 0)。その範囲の成功は、どちらでも同じ字を書く。
+ * 32 ビットは 0 に固定して照らす。
+ */
+static int unsteady;
+
 static void answer(const char *name, DWORD got) {
     DWORD error = GetLastError();
     put(name);
     put("=");
     put_hex(got);
     put(" error=");
+#ifdef _WIN64
+    if (unsteady && got == 0 && (error == 0 || error == MARK)) {
+        put("either");
+        return;
+    }
+#endif
     put_hex(error);
 }
 
@@ -261,6 +274,7 @@ void entry(void) {
     show("volume.mapper", (HWAVEOUT)WAVE_MAPPER);
     show("volume.past", (HWAVEOUT)5);
     change("change.past", (HWAVEOUT)5, 0);
+    unsteady = 1;
     change("change.mapper", (HWAVEOUT)WAVE_MAPPER, 0x80008000u);
     show("volume.after.mapper", (HWAVEOUT)0);
     SetLastError(MARK);
@@ -270,6 +284,7 @@ void entry(void) {
         change("change", (HWAVEOUT)0, volumes[i]);
         show(" volume", (HWAVEOUT)0);
     }
+    unsteady = 0;
     identify("id.device", (HWAVEOUT)0);
     identify("id.mapper", (HWAVEOUT)WAVE_MAPPER);
     identify("id.past", (HWAVEOUT)5);
@@ -298,7 +313,9 @@ void entry(void) {
     SetLastError(MARK);
     answer("id.noout", waveOutGetID(wave, NULL));
     end();
+    unsteady = 1;
     show("handle.volume", wave);
+    unsteady = 0;
     for (i = 0; i < sizeof volumes / sizeof volumes[0]; i++) {
         change("handle.change", wave, volumes[i]);
         show(" handle.volume", wave);
