@@ -52,7 +52,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 覚えの無い番号なら `Failure::Broken`、読めなければ `Refusal::Io`
     /// - 後: ファイルの終わりより手前の内容 @test(sake-files::mapped a_mapped_file_keeps_showing_its_contents)
-    /// - 失敗: 変えうる self — 読む途中で止まる
     pub fn mapped_part(&mut self, file: u32, range: Range<u64>) -> Answer<Vec<u8>> {
         let node = self.tree.mapped_changes(file)?.0;
         let length = self.length(FileId(node))?.min(range.end).saturating_sub(range.start);
