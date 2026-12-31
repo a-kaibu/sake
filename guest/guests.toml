@@ -17110,6 +17110,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2matattr"
+about = "行列の頂点属性の場所と値を確かめるゲスト (`guest/gl2matattr.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
