@@ -1,0 +1,116 @@
+//! 性質の試験の模型: 記憶域の木とヒープを持つ一つのプロセス。
+
+use sake_text::Wtf8;
+use sake_winapi::alloc::{Blocks, SoleHeap};
+use sake_winapi::guest::Va;
+use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
+use sake_winfiles::searching::Searching;
+use sake_winfiles::searching::sole::SoleTree;
+
+use super::{Known, Shell};
+use crate::com::Interface;
+
+/// 引数の文字列を置く番地 (ヒープの後ろ)。
+pub(crate) const TEXT: u32 = 0x6000;
+/// 出力先の番地。
+pub(crate) const OUT: u32 = 0x7000;
+/// 模型の実行ファイルのパス。
+pub(crate) const PROGRAM: &str = "C:\\app\\program.exe";
+
+/// 一つのプロセス。
+pub(crate) struct Alone {
+    /// 記憶域の木と、メモリとヒープ。
+    pub tree: SoleTree<SoleHeap>,
+    known: Known,
+    word: Word,
+    /// COM を初期化したか。
+    pub com: bool,
+    /// 空けていない COM の区画。
+    pub made: Vec<u32>,
+}
+
+impl Alone {
+    /// 記憶域が空のもの。
+    pub(crate) fn new(word: Word) -> Self {
+        Alone { tree: SoleTree::new(SoleHeap::new()), known: Known::default(), word, com: true, made: Vec::new() }
+    }
+
+    /// `at` に `bytes` を置く。
+    pub(crate) fn put(&mut self, at: u32, bytes: &[u8]) -> Va {
+        self.tree.process.memory.guest().write(Va::new(at), bytes).unwrap();
+        Va::new(at)
+    }
+
+    /// `at` に 0 で終わる UTF-16 の `text` を置く。
+    pub(crate) fn put_wide(&mut self, at: u32, text: &str) -> Va {
+        let mut bytes = Vec::new();
+        for unit in text.encode_utf16().chain([0]) {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        self.put(at, &bytes)
+    }
+
+    /// `at` の 32 ビットの語。
+    pub(crate) fn number(&mut self, at: u32) -> u32 {
+        let [word] = self.tree.process.memory.guest().words(Va::new(at)).unwrap();
+        word
+    }
+
+    /// `at` の 0 で終わる UTF-16。
+    pub(crate) fn wide(&mut self, at: u32) -> String {
+        let units = self.tree.process.memory.guest().wide_string(Va::new(at), 0x400).unwrap().unwrap();
+        String::from(Wtf8::from_units(&units).as_str().unwrap())
+    }
+
+    /// `at` の 0 で終わるバイト列。
+    pub(crate) fn narrow(&mut self, at: u32) -> String {
+        String::from_utf8(self.tree.process.memory.guest().c_string(Va::new(at), 0x400).unwrap().unwrap()).unwrap()
+    }
+
+    /// 取って放していないブロックの数。
+    pub(crate) fn held(&self) -> usize {
+        self.tree.process.memory.blocks.len()
+    }
+}
+
+impl Shell for Alone {
+    fn files(&mut self) -> &mut dyn Searching {
+        &mut self.tree
+    }
+
+    fn heap(&mut self) -> &mut dyn Blocks {
+        &mut self.tree.process.memory
+    }
+
+    fn known(&mut self) -> &mut Known {
+        &mut self.known
+    }
+
+    fn word(&self) -> Word {
+        self.word
+    }
+
+    fn exe_path(&self) -> Vec<u16> {
+        PROGRAM.encode_utf16().collect()
+    }
+
+    fn com_ready(&mut self) -> bool {
+        self.com
+    }
+
+    fn create(&mut self, _: Interface) -> Result<u32, Halt> {
+        let mut pointer = 0x10_0000_u32;
+        while self.made.contains(&pointer) {
+            pointer = pointer.saturating_add(4);
+        }
+        self.made.push(pointer);
+        Ok(pointer)
+    }
+
+    fn discard(&mut self, pointer: u32) -> Result<(), Halt> {
+        let place = self.made.iter().position(|made| *made == pointer).unwrap();
+        self.made.remove(place);
+        Ok(())
+    }
+}

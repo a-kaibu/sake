@@ -5,8 +5,8 @@
 use crate::abi::Slot;
 
 /// つなぎの表の欄の数 ([`crate::abi::LINK_SLOTS`] を配列の長さにしたもの)。
-const SLOTS: usize = 4096;
-const _: () = assert!(crate::abi::LINK_SLOTS == 4096, "欄の表の長さはつなぎの表の欄の数");
+const SLOTS: usize = 16_384;
+const _: () = assert!(crate::abi::LINK_SLOTS == 16_384, "欄の表の長さはつなぎの表の欄の数");
 /// 組の二つの欄を他のブロックが持つときに入れ替えた回数がこれに届くと、組は取り合われている (三つ以上の
 /// ブロックが行き来する) とみなし、入れ替えを [`RETRY`] 回の求めに一度へ減らす。
 const CONTENDED: u8 = 4;

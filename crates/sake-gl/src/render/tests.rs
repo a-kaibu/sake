@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_mem::guest::Va;
 use sake_ordered::BTreeMap;
 
-use super::{Rendering, Stepped, calls, resume, submit};
+use super::{Rendering, Stepped, resume, submit};
 use crate::command::Command;
 use crate::driver::Driver;
 use crate::driver::calls::Wgl;
@@ -16,8 +16,8 @@ use sake_winapi::guest::Guest;
 use crate::surface::Aim;
 use sake_winapi::step::{Operation, Step};
 
-use crate::render::calls::{DrawPixels, Images, ReadPixels};
-use sake_winapi::args::{Coord, Extent, GlEnum};
+use crate::render::calls::{Bits, DrawPixels, Images, ReadPixels};
+use sake_winapi::args::{Coord, Extent, GlEnum, SingleBits};
 
 /// GL_COLOR_BUFFER_BIT。
 const COLOR: u32 = 0x4000;
@@ -100,7 +100,9 @@ proptest! {
         prop_assert!(memory.get(&0x2003).copied() != Some(7));
         let before = driver.current_state(thread(1)).unwrap().0.groups.current.raster;
         let bitmap = Bitmap { size: [width, height], origin: [0.0, 0.0], step: [f32::from(step), 0.0] };
-        let stepped = named(calls::bitmap(wgl(&mut driver, &mut memory), bitmap, Va::new(0x1000)).unwrap());
+        let [x, y, dx, dy] = [bitmap.origin[0], bitmap.origin[1], bitmap.step[0], bitmap.step[1]].map(|value| SingleBits(value.to_bits()));
+        let args = (Extent(width), Extent(height), x, y, dx, dy, Va::new(0x1000));
+        let stepped = Images::<Bits>::start(wgl(&mut driver, &mut memory), args).map_err(drop);
         drive(&mut driver, &mut memory, aim, stepped);
         let after = driver.current_state(thread(1)).unwrap().0.groups.current.raster;
         prop_assert_eq!(after == before, step == 0);

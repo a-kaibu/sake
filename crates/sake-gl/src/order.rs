@@ -19,7 +19,9 @@ use crate::texture::upload::{Place, Rect, Size};
 
 mod apply;
 pub mod rect;
+pub mod paint;
 pub mod perform;
+pub mod raster;
 
 /// 読んである画像の一行。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]

@@ -16,7 +16,7 @@ use crate::placement::Placement;
 use super::*;
 
 /// DC 1 だけがある表。
-struct One(Attributes);
+pub(in crate::dc) struct One(pub(in crate::dc) Attributes);
 
 impl Dcs for One {
     fn attributes(&self, dc: Hdc) -> Option<&Attributes> {

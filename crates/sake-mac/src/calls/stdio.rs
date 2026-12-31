@@ -38,7 +38,7 @@ mod variadic;
 
 use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp, xmm};
 use crate::dynamic::LIBRARY;
-use crate::end::{Case, End, Signal, Unsupported};
+use crate::end::{Case, End, Unsupported};
 use crate::transfer::{self, Sink};
 
 /// C の `EOF`。
@@ -127,7 +127,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rsi, right);
                 Ok(Outcome::Continue)
             }
-            Ok(Done::Abort) => Ok(Outcome::Signaled(Signal::Abort)),
+            // (libSystem の `abort` から続ける。ハンドラがあれば呼ばれる)
+            Ok(Done::Abort) => {
+                cpu.rip = self.signals.abort;
+                Ok(Outcome::Continue)
+            }
             Ok(Done::Spawn(spawned)) => {
                 cpu.set_reg(Reg::Rax, 0);
                 Ok(Outcome::Spawn(spawned))
@@ -149,7 +153,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Buffering))),
             // (標準入力がまだ届いていなければ、同じ呼び出しをやり直す。読めた分はストリームに残してある)
             Err(Stop::Wait) => Ok(Outcome::Wait),
-            Err(Stop::Signaled(signal)) => Ok(Outcome::Signaled(signal)),
         }
     }
 
@@ -192,10 +195,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Sink::Host(stream) => {
                 self.pipe.send(stamp(self.host.wall()));
                 if self.host.write(stream, data).map_err(End::Host)? == Written::Unread {
-                    return Err(Stop::End(End::Signaled(Signal::Pipe)));
+                    return Err(self.broken_pipe());
                 }
             }
-            Sink::Here => self.files.write(fd, data)?,
+            Sink::Here => match self.files.write(fd, data) {
+                Err(sake_files::Failure::Refused(Refusal::NoReader) | sake_files::Failure::Unmeasured(sake_files::Case::NoReader)) => return Err(self.broken_pipe()),
+                other => other?,
+            },
             Sink::At(offset) => self.files.write_at(fd, data, offset)?,
         }
         Ok(())

@@ -14,6 +14,9 @@ const fn region_of(pages: Pages) -> Region {
     Region { base: pages.first, len: pages.len() }
 }
 
+/// 権限ごとの並び。一つの呼び出しの範囲はたいてい少ないので、少ないうちは置き場を確保しない。
+pub(crate) type Runs = smallvec::SmallVec<[Run; 4]>;
+
 impl Vm<'_> {
     /// `at` を含むマッピングの権限と、`end` までで切ったその終わり。
     pub(crate) fn mapping_span(&mut self, at: u32, end: u32) -> Result<(Option<Prot>, u32), Halt> {
@@ -22,8 +25,8 @@ impl Vm<'_> {
     }
 
     /// `pages` を、権限ごとの並びに分ける。
-    pub(crate) fn runs(&mut self, pages: Pages) -> Result<Vec<Run>, Halt> {
-        let mut runs = Vec::new();
+    pub(crate) fn runs(&mut self, pages: Pages) -> Result<Runs, Halt> {
+        let mut runs = Runs::new();
         let mut at = pages.first;
         while at < pages.end {
             let (committed, end) = self.mapping_span(at, pages.end)?;
@@ -39,7 +42,7 @@ impl Vm<'_> {
     /// # Errors
     /// kome の失敗。
     pub fn commit_pages(&mut self, pages: Pages, prot: Prot) -> Result<Result<(), Resource>, Halt> {
-        let mut done: Vec<Run> = Vec::new();
+        let mut done = Runs::new();
         for (run, committed) in self.runs(pages)? {
             let region = region_of(run);
             let outcome = match committed {
@@ -64,7 +67,7 @@ impl Vm<'_> {
     }
 
     /// 並びを、変える前の権限 (確定していなかった所は予約) に戻す。
-    fn undo(&mut self, done: Vec<Run>) -> Result<(), Halt> {
+    fn undo(&mut self, done: Runs) -> Result<(), Halt> {
         for (run, before) in done {
             match before {
                 Some(prot) => self.mapper.protect(region_of(run), prot)?.map_err(Halt::Exhausted)?,
