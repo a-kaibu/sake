@@ -91,6 +91,8 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         pixel: Program::new(Rc::new(pixel), constants),
         textures,
         samplers: vec![(0, Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 3], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 })],
+        vertex_textures: Vec::new(),
+        vertex_samplers: Vec::new(),
         elements: vec![Element { register: 0, stream: 0, offset: 0, field: Field::Singles(2) }, Element { register: 1, stream: 0, offset: 8, field: Field::Singles(2) }],
         streams: vec![Stream { bytes, stride: 16 }],
         indices: vec![0, 1, 2, 2, 1, 3],

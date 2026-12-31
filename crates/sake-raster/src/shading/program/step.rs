@@ -60,6 +60,8 @@ pub(in crate::shading) enum Step {
     Load(Write, Source, Read, Read, [usize; PARTS]),
     /// バッファの構造の番号とその中の位置へ、値の初めから数だけの語を書く。
     Poke(Source, usize, Read, Read, Read),
+    /// テクスチャのテクセルを読み、並べ替えて書く。
+    Texel(TexelLoad),
     /// 型のあるバッファの要素を読み、並べ替えて書く。
     Fetch(Write, Source, Read, [usize; PARTS]),
     /// 口の隠れた数えを一つ足して前の値を書くか、一つ引いて後の値を書く。

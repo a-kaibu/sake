@@ -17836,6 +17836,11 @@ about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲ�
 golden = true
 
 [[guest]]
+name = "d3d11fetch"
+about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダーの標本を調べるゲスト (`guest/d3d11fetch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
