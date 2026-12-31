@@ -6,6 +6,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dpiorder.c"),
     include_str!("../../../../guest/dpiafter2.c"),
     include_str!("../../../../guest/memstream.c"),
+    include_str!("../../../../guest/memstream.c"),
+    include_str!("../../../../guest/shmalloc.c"),
     include_str!("../../../../guest/x64call.c"),
     include_str!("../../../../guest/x64floodfill.c"),
     include_str!("../../../../guest/uuid.c"),

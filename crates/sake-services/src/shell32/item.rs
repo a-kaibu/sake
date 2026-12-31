@@ -3,7 +3,7 @@
 //!
 //! 測っていない形 (URL などの名前、他の IID、結合の文脈、表示と順序の測っていない形) は `Unsupported`。
 
-mod facts;
+pub(super) mod facts;
 mod methods;
 
 use methods::{bind_to_handler, compare, get_attributes, get_display_name, get_parent};
