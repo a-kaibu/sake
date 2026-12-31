@@ -10,7 +10,7 @@ use crate::win::api::unsupported;
 use crate::win::kernel32::look::Kind;
 use crate::win::Reply;
 use crate::end::End;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::host::{Create, FoldedPath, HostPath, OpenHow};
 use crate::svc::attributes::Marks;
 use crate::svc::watches::Kinds;
@@ -118,9 +118,9 @@ pub fn marking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Marking {
     ctx
 }
 
-impl Marking for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Marking for Ctx<'_, '_, D> {
     fn remembered(&mut self, path: &FoldedPath) -> Option<Marks> {
-        marks_of_name(self, path)
+        marks_of_name(&mut self.base(), path)
     }
 
     fn keep(&mut self, path: FoldedPath, marks: Marks) {

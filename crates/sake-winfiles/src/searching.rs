@@ -24,6 +24,7 @@ pub mod finds;
 pub mod matching;
 #[cfg(kani)]
 mod proofs;
+pub mod sole;
 #[cfg(test)]
 mod tests;
 
