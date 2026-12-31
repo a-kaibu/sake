@@ -5,6 +5,7 @@
 
 use super::ORIGIN;
 use crate::shapes::TAB_EDGE;
+use sake_geom::Rect;
 
 /// TCS_BOTTOM。
 pub const TCS_BOTTOM: u32 = 0x0002;
@@ -60,19 +61,19 @@ pub struct Band {
     pub adjust: Adjust,
 }
 
-/// 見出しの側を見出しの高さと 4 画素、他の三辺を 4 画素とする縁で、長方形 `rect` (左・上・右・下) を直す (32 ビットで回る)。
+/// 見出しの側を見出しの高さと 4 画素、他の三辺を 4 画素とする縁で、長方形 `rect` を直す (32 ビットで回る)。
 ///
 /// # 契約
 /// - 後: 上の長方形。内と外は互いに逆 @test(the_two_adjustments_undo_each_other) @test(sake::guests tabbottom::the_default_host_matches_windows)
 #[must_use]
-pub const fn adjusted([left, top, right, bottom]: [i32; 4], Band { height, side, adjust }: Band) -> [i32; 4] {
+pub const fn adjusted(Rect { left, top, right, bottom }: Rect<i32>, Band { height, side, adjust }: Band) -> Rect<i32> {
     let strip = height.wrapping_add(TAB_EDGE);
     let (above, below) = match side {
         Side::Top => (strip, TAB_EDGE),
         Side::Bottom => (TAB_EDGE, strip),
     };
     match adjust {
-        Adjust::Inner => [left.wrapping_add(TAB_EDGE), top.wrapping_add(above), right.wrapping_sub(TAB_EDGE), bottom.wrapping_sub(below)],
-        Adjust::Outer => [left.wrapping_sub(TAB_EDGE), top.wrapping_sub(above), right.wrapping_add(TAB_EDGE), bottom.wrapping_add(below)],
+        Adjust::Inner => Rect { left: left.wrapping_add(TAB_EDGE), top: top.wrapping_add(above), right: right.wrapping_sub(TAB_EDGE), bottom: bottom.wrapping_sub(below) },
+        Adjust::Outer => Rect { left: left.wrapping_sub(TAB_EDGE), top: top.wrapping_sub(above), right: right.wrapping_add(TAB_EDGE), bottom: bottom.wrapping_add(below) },
     }
 }

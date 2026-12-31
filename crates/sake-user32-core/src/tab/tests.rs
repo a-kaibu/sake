@@ -145,8 +145,9 @@ proptest! {
     }
 
     #[test]
-    fn the_two_adjustments_undo_each_other(rect in any::<[i32; 4]>(), height in any::<i32>(), bottom in any::<bool>()) {
+    fn the_two_adjustments_undo_each_other(left in any::<i32>(), top in any::<i32>(), right in any::<i32>(), bottom_edge in any::<i32>(), height in any::<i32>(), bottom in any::<bool>()) {
         let side = if bottom { body::Side::Bottom } else { body::Side::Top };
+        let rect = sake_geom::Rect { left, top, right, bottom: bottom_edge };
         let inner = body::adjusted(rect, body::Band { height, side, adjust: body::Adjust::Inner });
         prop_assert_eq!(body::adjusted(inner, body::Band { height, side, adjust: body::Adjust::Outer }), rect);
     }

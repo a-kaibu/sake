@@ -6,7 +6,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
-use sake_geom::Size;
+use sake_geom::{Rect, Size};
 use sake_user32_core::tab::Draw;
 use sake_user32_core::tab::body::{self, Adjust, Band, Side};
 
@@ -38,7 +38,9 @@ pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, outer: u32, ad
     let adjusted = match (owner, outer) {
         (Some(_), outer) => {
             let adjust = if outer == 0 { Adjust::Inner } else { Adjust::Outer };
-            body::adjusted(rect, Band { height, side: Side::of(holder.style), adjust })
+            let [left, top, right, bottom] = rect;
+            let body = body::adjusted(Rect { left, top, right, bottom }, Band { height, side: Side::of(holder.style), adjust });
+            [body.left, body.top, body.right, body.bottom]
         }
         (None, 0) => inner(rect, height, row),
         (None, _) => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
