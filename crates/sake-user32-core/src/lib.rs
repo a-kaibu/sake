@@ -36,6 +36,7 @@ pub mod childpoint;
 pub mod classscope;
 pub mod clipask;
 pub mod clipboard;
+pub mod clipcalls;
 pub mod control;
 pub mod color;
 #[cfg(test)]

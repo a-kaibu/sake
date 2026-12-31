@@ -9,11 +9,12 @@
 //!   0 まで写し、残りは 0。CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。
 //! - 作った中身の最後の字は必ず 0 にする。
 
-use sake::run::CodePage;
-use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{CP932_INFO, encode_into, western, western_unit};
-use sake_user32_core::bytemap::{Mapping, map};
-use sake_user32_core::clipboard::formats::{Source, TextFormat, terminate};
+use sake_kernel32_core::codepage::cp932::{self, Invalid};
+use sake_kernel32_core::codepage::western::{western, western_unit};
+use sake_kernel32_core::codepage::{CP932_INFO, CodePage, encode_into};
+
+use crate::bytemap::{Mapping, map};
+use crate::clipboard::formats::{Source, TextFormat, terminate};
 
 /// CF_LOCALE の地域の ANSI コードページ。
 ///
@@ -53,7 +54,11 @@ fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
         CodePage::Western => bytes.iter().map(|byte| western_unit(*byte)).collect(),
         CodePage::Japanese => cp932::decode(bytes, Invalid::Replace).ok()?,
     };
-    Some(sake::guest::le_bytes(&units))
+    let mut out = Vec::with_capacity(units.len().saturating_mul(2));
+    for unit in units {
+        out.extend_from_slice(&unit.to_le_bytes());
+    }
+    Some(out)
 }
 
 /// UTF-16 のバイトを地域のコードページ `page` (`oem` ならその地域の OEM コードページ) のバイトにする。
