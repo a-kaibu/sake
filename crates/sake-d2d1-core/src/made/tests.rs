@@ -9,6 +9,7 @@ use crate::bbrush::{Modes, Sampling};
 use crate::stops::{self, Asked, Rejected, described, LegacyAsked, legacy_acceptable};
 use crate::tests::{put as place, words as read};
 
+mod lists;
 mod pixels;
 
 /// 番地 1 は装置 7 の描画先、2 は色の並び、3 は装置 7 のビットマップ、4 は別の装置のビットマップ。
@@ -146,17 +147,6 @@ proptest! {
         let Ok(Step::Ask(_, next)) = CreateLayer::start(world.maker(), (TARGET, NULL, OUT)) else { return Err(TestCaseError::fail("頼まない")) };
         prop_assert_eq!(CreateLayer::resume(world.maker(), next, address), Ok(Step::Done(Answer::new(0))));
         prop_assert_eq!(read(&mut world.memory, 0x170, 1), vec![address]);
-    }
-}
-
-proptest! {
-    #[test]
-    fn command_lists_start_empty(address in any::<u32>()) {
-        let mut world = world();
-        prop_assert_eq!(kept(CreateCommandList::start(world.maker(), (TARGET, OUT))), Some(Kept::List));
-        prop_assert!(CreateCommandList::start(world.maker(), (STOPS, OUT)).is_err());
-        let Ok(Step::Ask(_, next)) = CreateCommandList::start(world.maker(), (TARGET, OUT)) else { return Err(TestCaseError::fail("頼まない")) };
-        prop_assert_eq!(CreateCommandList::resume(world.maker(), next, address), Ok(Step::Done(Answer::new(0))));
     }
 }
 
