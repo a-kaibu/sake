@@ -81,9 +81,14 @@ impl Turns {
     /// プロセスに届いた `number` を受ける、今のもの以外のスレッド。今のもの (`current`) が受けるか、どれも止めていれば
     /// `None`: どのスレッドも止めていれば今のものが持ち、解いたスレッドで配る。
     pub(super) fn receiver(&mut self, number: Number, current: &Threaded) -> Option<&mut Parked> {
-        let open = |signals: &Threaded| signals.mask & number.bit() == 0;
-        let oldest = self.others.iter().filter(|thread| open(&thread.signals)).map(|thread| thread.born).min()?;
-        if open(current) && self.born < oldest {
+        let mut oldest: Option<u64> = None;
+        for thread in &self.others {
+            if open(&thread.signals, number) && oldest.is_none_or(|born| thread.born < born) {
+                oldest = Some(thread.born);
+            }
+        }
+        let oldest = oldest?;
+        if open(current, number) && self.born < oldest {
             return None;
         }
         self.others.iter_mut().find(|thread| thread.born == oldest)
@@ -109,6 +114,11 @@ impl Turns {
     pub(super) const fn moved(&mut self) {
         self.stalled = 0;
     }
+}
+
+/// そのスレッドが `number` を止めていないか。
+fn open(signals: &Threaded, number: Number) -> bool {
+    signals.mask & number.bit() == 0
 }
 
 impl Process {
