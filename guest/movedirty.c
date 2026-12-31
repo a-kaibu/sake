@@ -59,12 +59,12 @@ static void region(const char *name, HWND hwnd) {
 }
 
 /* `style` の子 `bar` と二つの孫を作り、bar (と invalid なら孫) を描き直し待ちにして width x height にする。 */
-static void family(const char *name, DWORD style, int invalid, int width, int height) {
+static void family(const char *name, DWORD style, int invalid, int width, int height, int start) {
     HWND top, bar, one, two;
     put(name);
     put("\r\n");
     top = make("top", 0, NULL, 0x00CF0000u, 60, 60, 400, 260);
-    bar = make("bar", 1, top, style, 0, 0, 300, 24);
+    bar = make("bar", 1, top, style, 0, 0, 300, start);
     one = make("one", 2, bar, 0x50000000u, 32, 0, 268, 24);
     two = make("two", 3, bar, 0x50000000u, 2, 0, 23, 24);
     ShowWindow(top, 5);
@@ -104,16 +104,20 @@ void entry(void) {
     put("\r\n");
     on_screen = 1;
     watched_by_others = 1;
-    family("flat", 0x56000000u, 1, 304, 0);
-    family("flat.clean", 0x56000000u, 0, 304, 0);
-    family("short", 0x56000000u, 1, 304, 12);
-    family("tall", 0x56000000u, 1, 304, 40);
-    family("narrow", 0x56000000u, 1, 200, 24);
-    family("short.clean", 0x56000000u, 0, 304, 12);
-    family("tall.clean", 0x56000000u, 0, 304, 40);
-    family("narrow.clean", 0x56000000u, 0, 200, 24);
-    family("plain.tall.clean", 0x50000000u, 0, 304, 40);
-    family("plain.flat", 0x50000000u, 1, 304, 0);
-    family("plain.tall", 0x50000000u, 1, 304, 40);
+    family("flat", 0x56000000u, 1, 304, 0, 24);
+    family("flat.clean", 0x56000000u, 0, 304, 0, 24);
+    family("short", 0x56000000u, 1, 304, 12, 24);
+    family("tall", 0x56000000u, 1, 304, 40, 24);
+    family("narrow", 0x56000000u, 1, 200, 24, 24);
+    family("short.clean", 0x56000000u, 0, 304, 12, 24);
+    family("tall.clean", 0x56000000u, 0, 304, 40, 24);
+    family("narrow.clean", 0x56000000u, 0, 200, 24, 24);
+    family("plain.tall.clean", 0x50000000u, 0, 304, 40, 24);
+    family("plain.flat", 0x50000000u, 1, 304, 0, 24);
+    family("plain.tall", 0x50000000u, 1, 304, 40, 24);
+    family("grown", 0x56000000u, 0, 300, 24, 0);
+    family("grown.dirty", 0x56000000u, 1, 300, 24, 0);
+    family("grown.wider", 0x56000000u, 0, 400, 24, 0);
+    family("grown.plain", 0x50000000u, 0, 300, 24, 0);
     ExitProcess(42);
 }
