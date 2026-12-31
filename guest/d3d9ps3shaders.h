@@ -4012,6 +4012,30 @@ static const DWORD ps_input_neg[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
+/* 述語の入れ替えが違う。 */
+static const DWORD ps_p_bad_swizzle[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    4, 0x13000001u, 0x800F0800u, 0xB01B1000u, 0xA0E40000u, /* (p0) mov oC0, c0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 述語の !p0.xy。 */
+static const DWORD ps_p_bad_swizzle_neg[] = {
+    1, 0xFFFF0300u, /* 版 */
+    3, 0x0200001Fu, 0x80000005u, 0x900F0000u, /* dcl v0 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40000u, /* mov */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov */
+    4, 0x0301005Eu, 0xB00F1000u, 0x80E40000u, 0x80E40001u, /* setp p0 */
+    4, 0x13000001u, 0x800F0800u, 0xBD041000u, 0xA0E40000u, /* (p0) mov oC0, c0 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
 static const DWORD ps_long_add[] = {
     4, 0x03000002u, 0x800F0800u, 0xA0E40000u, 0x80E40000u, /* op 0x02 */
     1, 0x0000FFFFu, /* end */
@@ -4418,5 +4442,7 @@ static const PS3SHADER SHADERS[] = {
     {"ps_log_mixed_out", ps_log_mixed_out},
     {"ps_relative_output", ps_relative_output},
     {"ps_input_neg", ps_input_neg},
+    {"ps_p_bad_swizzle", ps_p_bad_swizzle},
+    {"ps_p_bad_swizzle_neg", ps_p_bad_swizzle_neg},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
