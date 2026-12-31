@@ -44,7 +44,7 @@ fn user_style_change_asks() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_icon_destroyed() {
-    use crate::class::icon::Usage;
+    use crate::cursor::Usage;
     let usage = match kani::any::<u8>() % 3 {
         0 => Usage::Free,
         1 => Usage::Registered,
