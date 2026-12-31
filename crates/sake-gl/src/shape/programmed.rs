@@ -154,7 +154,6 @@ impl Painter<'_> {
                     let [first, second, third] = boundary;
                     let held = |corner: Corner, slot: usize, outer: bool| Vertex { corner: Corner { edge: outer && corner.edge, ..weighted(corner, slot, 3) }, back: None, generic: 0 };
                     self.pen.hold(&corners);
-                    self.pen.turned(self.is_front(&[a, b, c]));
                     self.polygon(&[held(a, 0, first), held(b, 1, second), held(c, 2, third)], 0);
                 }
             }

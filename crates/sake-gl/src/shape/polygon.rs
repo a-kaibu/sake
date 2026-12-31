@@ -26,7 +26,7 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
-    pub(super) fn is_front(&self, corners: &[Corner]) -> bool {
+    fn is_front(&self, corners: &[Corner]) -> bool {
         (area(corners) > 0.0) == (self.groups.polygon.front == Winding::Ccw)
     }
 
@@ -105,6 +105,7 @@ impl Painter<'_> {
     #[flux_rs::spec(fn(&mut Self, &[Vertex], usize))]
     pub(super) fn polygon(&mut self, vertices: &[Vertex], leading: usize) {
         let Some((mut corners, front)) = self.faced(vertices) else { return };
+        self.pen.turned(front);
         let mut fogged = corners.clone();
         for corner in &mut fogged {
             corner.color = self.fogged(corner);
