@@ -13,7 +13,7 @@ use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 use sake_mac_core::thread::Destructor;
 use super::math::Libm;
-use super::super::{Service, Stop, errno};
+use super::super::{Service, Stop, errno, int};
 use crate::end::Case;
 use super::{Done, EOF, LONGEST, NO_MEMORY, Target};
 
@@ -34,6 +34,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return self.assertion(first, second, third, fourth);
         }
         let value = match function {
+            Function::Signal => match self.set_handler(int(first), second) {
+                Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
+                other => other,
+            },
+            Function::ThreadMask => self.thread_mask(int(first), second, third),
             Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
                 let target = self.writable(first)?;

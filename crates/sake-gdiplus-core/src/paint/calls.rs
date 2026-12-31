@@ -42,6 +42,8 @@ pub enum Order {
     Polygon(Polygon),
     /// 楕円を筆で塗る。
     Ellipse(Ellipse),
+    /// 領域を筆で塗る。
+    Region(crate::paint::regions::Filling),
     /// 道を筆で塗る。
     Path {
         /// 描く先。
@@ -88,6 +90,7 @@ impl Order {
             Order::Fill { graphics, brush, rect } => fill(state, (*graphics, *brush), *rect),
             Order::Polygon(polygon) => polygon.run(state),
             Order::Ellipse(ellipse) => ellipse.run(state),
+            Order::Region(filling) => filling.run(state),
             Order::Path { graphics, brush, path } => filled::run(state, (*graphics, *brush), path),
             Order::Clear { graphics, color } => clear(state, *graphics, *color),
             Order::Lines(lines) => lines.run(state),

@@ -7,6 +7,8 @@ use sake_winapi::step::{Answer, Halt};
 use crate::command::Command;
 use crate::view::View;
 
+pub mod attribute;
+pub mod blend;
 pub mod coords;
 pub mod current;
 pub mod fragment;

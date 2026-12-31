@@ -105,6 +105,19 @@ pub const fn low_half(value: u32) -> u16 {
     u16::from_le_bytes([low, high])
 }
 
+/// `bytes` の `at` からの `N` バイト (外は 0)。構造体の欄を読む。
+///
+/// # 契約
+/// - 後: 中の欄はそのまま、外は 0 @test(sake-num tests::a_field_is_read_where_it_lies)
+#[must_use]
+pub fn field<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
+    let mut out = [0; N];
+    for (byte, from) in out.iter_mut().zip(bytes.iter().skip(at)) {
+        *byte = *from;
+    }
+    out
+}
+
 /// 64 ビットの値の下の 32 ビット。
 ///
 /// # 契約
@@ -201,6 +214,12 @@ mod tests {
     }
 
     proptest! {
+        #[test]
+        fn a_field_is_read_where_it_lies(bytes in proptest::collection::vec(any::<u8>(), 0..8), at in 0usize..10) {
+            let want: [u8; 4] = core::array::from_fn(|i| bytes.get(at.wrapping_add(i)).copied().unwrap_or(0));
+            prop_assert_eq!(super::field::<4>(&bytes, at), want);
+        }
+
         #[test]
         fn the_low_word_drops_the_upper_bits(low in any::<u32>(), high in any::<u32>()) {
             prop_assert_eq!(super::low_word(u64::from(high) << 32 | u64::from(low)), low);

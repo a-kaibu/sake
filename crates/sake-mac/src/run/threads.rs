@@ -4,6 +4,7 @@ use kome::ThreadId;
 use sake_files::store::Store;
 use sake_files::Files;
 use sake_guestmem::region::Region;
+use sake_mac_core::handling::{self, Actions, Change, Number, deliver::Threaded};
 use sake_mac_core::libsystem::PAGE;
 use sake_mac_core::threads::QUANTUM;
 use sake_mem::guest::len64;
@@ -29,6 +30,11 @@ pub(super) struct Parked {
     local: Local,
     pending: Pending,
     errno: [u8; 4],
+    pub(super) signals: Threaded,
+    /// 作られた順 (始めのスレッドは 0)。
+    born: u64,
+    /// 標準入力か外との通信が届くのを待つ呼び出しで止まっている。
+    pub(super) waits: bool,
 }
 
 /// 今のスレッドの順番。
@@ -40,6 +46,12 @@ pub(super) struct Turns {
     left: u64,
     /// 進めないスレッドが続いた数。
     stalled: usize,
+    /// 今のスレッドの、作られた順。
+    born: u64,
+    /// 作ったスレッドの数。
+    made: u64,
+    /// 今のスレッドが、標準入力か外との通信を待っている。
+    waits: bool,
 }
 
 impl Turns {
@@ -60,10 +72,53 @@ impl Turns {
         !self.others.is_empty() && self.left == 0
     }
 
+    /// 次に作るスレッドの番号。
+    const fn make(&mut self) -> u64 {
+        self.made = self.made.saturating_add(1);
+        self.made
+    }
+
+    /// プロセスに届いた `number` を受ける、今のもの以外のスレッド。今のもの (`current`) が受けるか、どれも止めていれば
+    /// `None`: どのスレッドも止めていれば今のものが持ち、解いたスレッドで配る。
+    pub(super) fn receiver(&mut self, number: Number, current: &Threaded) -> Option<&mut Parked> {
+        let mut oldest: Option<u64> = None;
+        for thread in &self.others {
+            if open(&thread.signals, number) && oldest.is_none_or(|born| thread.born < born) {
+                oldest = Some(thread.born);
+            }
+        }
+        let oldest = oldest?;
+        if open(current, number) && self.born < oldest {
+            return None;
+        }
+        self.others.iter_mut().find(|thread| thread.born == oldest)
+    }
+
+    /// `sigprocmask` の変更を他のスレッドにも行う。
+    pub(super) fn mask_others(&mut self, how: i32, set: u32) {
+        for thread in &mut self.others {
+            if let Ok(mask) = handling::masked(thread.signals.mask, Change { how, set }) {
+                thread.signals.mask = mask;
+            }
+        }
+    }
+
+    /// 捨てる動作になった番号の待ちを、他のスレッドでも捨てる。
+    pub(super) fn forget_in_others(&mut self, actions: &Actions, number: Number) {
+        for thread in &mut self.others {
+            thread.signals.forget(actions, number);
+        }
+    }
+
     /// 進んだ。
     pub(super) const fn moved(&mut self) {
         self.stalled = 0;
     }
+}
+
+/// そのスレッドが `number` を止めていないか。
+fn open(signals: &Threaded, number: Number) -> bool {
+    signals.mask & number.bit() == 0
 }
 
 impl Process {
@@ -73,7 +128,7 @@ impl Process {
             self.turns.moved();
         }
         let progress = match called {
-            Called::Continue => {
+            Called::Continue | Called::Sigreturn => {
                 self.resume(spaces)?;
                 if over {
                     self.rotate(spaces, files)?;
@@ -90,9 +145,12 @@ impl Process {
                 Progress::Ran
             }
             Called::Over => self.retire(spaces, files)?,
-            Called::Wait | Called::Blocked => self.stall(spaces, files)?,
+            Called::Wait => {
+                self.turns.waits = true;
+                self.stall(spaces, files)?
+            }
+            Called::Blocked => self.stall(spaces, files)?,
             Called::Exit(code) => return Ok(Step::End(End::Exited(code))),
-            Called::Signaled(signal) => return Ok(Step::End(End::Signaled(signal))),
         };
         Ok(Step::Progress(progress))
     }
@@ -106,7 +164,8 @@ impl Process {
         cpu.set_reg(Reg::Rsp, spawned.top.wrapping_sub(16));
         cpu.set_reg(Reg::Rdi, spawned.argument);
         cpu.set_reg(Reg::Rsi, spawned.start);
-        self.turns.others.push_back(Parked { thread, cpu, local: Local::of(spawned.id), pending: Pending::default(), errno: [0; 4] });
+        let born = self.turns.make();
+        self.turns.others.push_back(Parked { thread, cpu, local: Local::of(spawned.id), pending: Pending::default(), errno: [0; 4], signals: Threaded { mask: self.signals.thread.mask, ..Threaded::default() }, born, waits: false });
         Ok(())
     }
 
@@ -156,6 +215,9 @@ impl Process {
         std::mem::swap(&mut self.cpu, &mut other.cpu);
         std::mem::swap(&mut self.libc.local, &mut other.local);
         std::mem::swap(&mut self.pending, &mut other.pending);
+        std::mem::swap(&mut self.signals.thread, &mut other.signals);
+        std::mem::swap(&mut self.turns.born, &mut other.born);
+        other.waits = std::mem::take(&mut self.turns.waits);
         Ok(())
     }
 }
