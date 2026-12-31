@@ -25,7 +25,7 @@ use sake_windowscodecs_core::incoming::Ask;
 use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
-pub(crate) use sake_windowscodecs_core::decoder::idat::{Chunk, Idat};
+pub(crate) use sake_windowscodecs_core::decoder::idat::Idat;
 use super::pulled::{self, Pull};
 use super::gif::Goal;
 use super::{Waiting, answered, bmp, gif, jpg, prepared};

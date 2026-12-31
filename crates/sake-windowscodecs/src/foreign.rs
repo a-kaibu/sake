@@ -22,6 +22,7 @@ use sake::win::ctx::Ctx;
 
 mod steps;
 mod calls;
+pub(crate) use calls::{called, pending};
 mod answers;
 
 pub use steps::Step;
