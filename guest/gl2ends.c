@@ -1,5 +1,5 @@
 /*
- * 線の端が画素の角や辺の真ん中にあるときに、どの画素が点くかを確かめる。Windows の互換パックで測る。
+ * 縦と横の線の端が画素の角や辺の上にあるときに、どの画素が点くかを確かめる。Windows の互換パックで測る。
  */
 #include "glbits.h"
 #include "glcalls.h"
@@ -28,39 +28,10 @@ static void drawn(float x0, float y0, float x1, float y1) {
     line("count", count);
 }
 
-/* 傾きが 45 度でない線。 */
-static void slanted(void) {
-    static const int WAY[8][2] = {{4, 1}, {-4, -1}, {1, 4}, {-1, -4}, {-4, 2}, {4, -2}, {2, -3}, {-2, 3}};
-    int way, fx, fy;
-    for (way = 0; way < 8; way++) {
-        for (fx = 0; fx < 4; fx++) {
-            for (fy = 0; fy < 4; fy++) {
-                float x = 16.0f + 0.25f * (float)fx;
-                float y = 16.0f + 0.25f * (float)fy;
-                line("case", (DWORD)(800 + way * 100 + fx * 10 + fy));
-                drawn(x - (float)WAY[way][0], y - (float)WAY[way][1], x, y);
-            }
-        }
-    }
-}
-
-/* 45 度の線を、端を 8 分の 1 画素ずつずらして描く。 */
-static void diagonal(void) {
-    int fx, fy;
-    for (fx = 0; fx < 8; fx++) {
-        for (fy = 0; fy < 8; fy++) {
-            float x = 16.0f + 0.125f * (float)fx;
-            float y = 16.0f + 0.125f * (float)fy;
-            line("case", (DWORD)(1600 + fx * 10 + fy));
-            drawn(x - 3.0f, y - 3.0f, x, y);
-        }
-    }
-}
-
 static void all(void) {
-    static const int WAY[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+    static const int WAY[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     int way, fx, fy;
-    for (way = 0; way < 8; way++) {
+    for (way = 0; way < 4; way++) {
         for (fx = 0; fx < 4; fx++) {
             for (fy = 0; fy < 4; fy++) {
                 float x = 16.0f + 0.25f * (float)fx;
@@ -70,6 +41,26 @@ static void all(void) {
             }
         }
     }
+}
+
+IMPORT void *WINAPI wglGetProcAddress(const char *name);
+
+/* 画面の上下を返さないフレームバッファーでも同じ線を描く。 */
+static void offscreen(void) {
+    void(WINAPI * generate)(int count, DWORD *names) = (void(WINAPI *)(int, DWORD *))wglGetProcAddress("glGenFramebuffers");
+    void(WINAPI * bind)(DWORD target, DWORD name) = (void(WINAPI *)(DWORD, DWORD))wglGetProcAddress("glBindFramebuffer");
+    void(WINAPI * attach)(DWORD target, DWORD point, DWORD kind, DWORD name, int level) =
+        (void(WINAPI *)(DWORD, DWORD, DWORD, DWORD, int))wglGetProcAddress("glFramebufferTexture2D");
+    DWORD frame = 0, texture = 0;
+    generate(1, &frame);
+    bind(0x8D40, frame);
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE1, texture);
+    glTexImage2D(0x0DE1, 0, 0x1908, 64, 64, 0, 0x1908, 0x1401, NULL);
+    attach(0x8D40, 0x8CE0, 0x0DE1, texture, 0);
+    line("offscreen", glGetError());
+    all();
+    bind(0x8D40, 0);
 }
 
 void entry(void) {
@@ -92,8 +83,7 @@ void entry(void) {
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     glViewport(0, 0, 64, 64);
     all();
-    slanted();
-    diagonal();
+    offscreen();
     line("error", glGetError());
     wglMakeCurrent(NULL, NULL);
     put("gl2ends: exit\r\n");

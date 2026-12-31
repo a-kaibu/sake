@@ -249,6 +249,7 @@ impl GdiLine {
     }
 }
 
+mod axis;
 #[cfg(kani)]
 mod proofs;
 

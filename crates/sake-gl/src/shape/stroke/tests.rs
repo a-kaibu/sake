@@ -69,3 +69,42 @@ fn gdi_lines_step_as_line_to() {
     // 1/16 のちょうど半分は、割った座標が半分以上なら小さい方。
     assert_eq!([0.0, 0.5].map(|flat| super::device(1.5 - 1.0 / 32.0, flat)), [1, 0]);
 }
+
+/// Direct3D の向きで見た、点 (`dx`, `dy`) が画素の中心の菱形の中か (座標は 1/512 画素)。
+fn in_diamond((dx, dy): (i64, i64), upright: bool) -> bool {
+    let far = dx.abs() + dy.abs();
+    far < 256 || (far == 256 && (dy > 0 || (dy == 0 && dx > 0 && upright)))
+}
+
+proptest::proptest! {
+    #[test]
+    fn axis_lines_leave_their_diamonds(start in 0i64..2048, end in 0i64..2048, side in 0i64..2048, upright: bool, flipped: bool, coarse: bool) {
+        // 境目にちょうど乗る線を多く出す。
+        let side = if coarse { side / 64 * 64 } else { side };
+        let point = |at: i64| if upright { spot(side, at) } else { spot(at, side) };
+        let Some(stroke) = Stroke::on_axis(point(start), point(end), flipped) else {
+            proptest::prop_assert_eq!(start, end);
+            return Ok(());
+        };
+        let mut got: Vec<(i64, i64)> = stroke.steps(-2..12).map(|at| stroke.run(at)).map(|run| {
+            assert_eq!(run.end, run.first + 1);
+            if upright { (run.first, run.at) } else { (run.at, run.first) }
+        }).collect();
+        got.sort_unstable();
+        let lies = |x: i64, y: i64, at: i64| {
+            let p = point(0);
+            let (px, py) = if upright { (p.x.0 * 2, at) } else { (at, p.y.0 * 2) };
+            let dy = py - (y * 512 + 256);
+            in_diamond((px - (x * 512 + 256), if flipped { -dy } else { dy }), upright)
+        };
+        let mut want = Vec::new();
+        for x in -2..12 {
+            for y in -2..12 {
+                if (start.min(end) * 2..=start.max(end) * 2).any(|at| lies(x, y, at)) && !lies(x, y, end * 2) {
+                    want.push((x, y));
+                }
+            }
+        }
+        proptest::prop_assert_eq!(got, want);
+    }
+}
