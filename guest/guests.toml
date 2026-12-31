@@ -17775,3 +17775,9 @@ about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "smalldc"
+about = "DC の小さな関数の答え (`guest/smalldc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
