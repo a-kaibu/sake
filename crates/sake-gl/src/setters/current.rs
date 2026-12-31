@@ -64,7 +64,7 @@ impl Passed for f64 {
 }
 
 /// 番地 `at` の `N` 個の成分を読み、`command` の作る呼び出しを行う。文脈が無ければ何も読まない。
-fn behind<T: Stored + Default, const N: usize>(mut state: View<'_>, at: Va, command: impl FnOnce([T; N]) -> Command) -> Result<Answer, Halt> {
+pub(super) fn behind<T: Stored + Default, const N: usize>(mut state: View<'_>, at: Va, command: impl FnOnce([T; N]) -> Command) -> Result<Answer, Halt> {
     if state.current.is_none() {
         return Ok(Answer::new(0));
     }

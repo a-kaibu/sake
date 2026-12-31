@@ -36,8 +36,8 @@ fn srgb_values_rise_from_nothing_to_one() {
     }
 }
 
-const FORMS: [Wide; 12] = [
-    Wide::SrgbRgba, Wide::SrgbBgra, Wide::Ten, Wide::Word1, Wide::Word2, Wide::Word4,
+const FORMS: [Wide; 13] = [
+    Wide::SrgbRgba, Wide::SrgbBgra, Wide::Ten, Wide::Eleven, Wide::Word1, Wide::Word2, Wide::Word4,
     Wide::Half1, Wide::Half2, Wide::Half4, Wide::Single1, Wide::Single2, Wide::Single4,
 ];
 

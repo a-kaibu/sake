@@ -21,7 +21,7 @@ sake_core::cases! {
         UnmeasuredExecute = "測っていない fMask の旗か 4 GiB 以上の番地の SHELLEXECUTEINFOA",
         UnmeasuredExecuteDialog = "SEE_MASK_FLAG_NO_UI の無い ShellExecuteExA の失敗 (Windows は知らせの窓を出す)",
         UnmeasuredFile = "拡張子が .exe でない有るファイル、ディレクトリ、URL などを起こす ShellExecute (Windows は関連付けの窓やアプリを開く)",
-        UnmeasuredFileInfo = "測った形 (ディレクトリの属性と SHGFI_ICONLOCATION、または測った在るディレクトリ) でない SHGetFileInfoA",
+        UnmeasuredFileInfo = "アイコンや実行形式の種類を問う旗、測っていない属性や名前の形の SHGetFileInfoA (Windows で測っていないか、まだ持たない絵の一覧が要る)",
         UnmeasuredFolder = "道筋を測っていないフォルダー",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
         UnmeasuredPrepare = "固定のドライブの、在るか途中の無い道筋の他か、持ち主・見る所・旗のあるか、プロセスで最初に在る道筋を渡す SHPathPrepareForWriteA (Windows で測っていない)",

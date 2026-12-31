@@ -706,3 +706,10 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 ## ペンの色・太さ・単位と、続きのベジエ (guest/gdippenset.golden・gdipbezs.golden、windows-2025 と日本語版、2026-12-31)
 - `GdipSetPenWidth` は値を確かめずに持ち、`GdipGetPenWidth` はそのまま返す。`GdipSetPenUnit` は 1 (UnitDisplay) と 6 より大きい値 (負も) を 2 で拒み、変えない。
 - `GdipDrawBeziers` は数が 1 より少なければ 2、1 から 3 は何も引かず Ok、4 以上は 3n+1 でなければ 2。
+
+## 画素の中心のずらし方 (PixelOffsetMode、guest/gdippo.golden)
+
+- 値は 0 から 4。そのまま読み返せる。範囲の外と NULL は InvalidParameter。
+- HighQuality (2) と Half (4) は、塗りと線と曲線を装置の画素で左上へ半画素ずらして描く。0・1・3 はずらさない。
+- ずらした設定で決めた切り抜きは、ずらさない設定で決めたものと画素が違う。sake はずらした設定の下の切り抜きの操作、絵と文章と一色でない筆の描き込みを拒む。
+- ずらさない設定で決めた切り抜きは、ずらして描いても同じ画素。

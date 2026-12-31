@@ -85,6 +85,10 @@ proptest! {
         prop_assert_eq!(set_smoothing_mode(world.state(), (GRAPHICS, EnumNumber(value))), Ok(status(rule.err().unwrap_or(Status::Ok))));
         prop_assert_eq!(get_smoothing_mode(world.state(), (GRAPHICS, Va::new(OUT))), Ok(status(Status::Ok)));
         prop_assert_eq!(world.word(OUT), expected.smoothing);
+        let rule = expected.set_offset(value);
+        prop_assert_eq!(set_pixel_offset_mode(world.state(), (GRAPHICS, EnumNumber(value))), Ok(status(rule.err().unwrap_or(Status::Ok))));
+        prop_assert_eq!(get_pixel_offset_mode(world.state(), (GRAPHICS, Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.word(OUT), expected.offset);
         let rule = expected.set_hint(value);
         prop_assert_eq!(set_text_rendering_hint(world.state(), (GRAPHICS, EnumNumber(value))), Ok(status(rule.err().unwrap_or(Status::Ok))));
         prop_assert_eq!(get_text_rendering_hint(world.state(), (GRAPHICS, Va::new(OUT))), Ok(status(Status::Ok)));

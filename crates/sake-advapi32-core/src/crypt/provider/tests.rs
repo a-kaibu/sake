@@ -66,7 +66,7 @@ proptest! {
     }
 }
 
-/// 鍵の操作は既定の RSA_FULL の提供者でだけ受け、他の提供者とそのハッシュでは止まる。
+/// 鍵を作る操作は既定の RSA_FULL の提供者でだけ受け、他の提供者とそのハッシュでは止まる。署名の確かめは種類の違う提供者の鍵とハッシュを混ぜない。
 #[test]
 fn key_operations_stop_outside_the_measured_provider() {
     let mut machine = Machine::new();
@@ -78,6 +78,10 @@ fn key_operations_stop_outside_the_measured_provider() {
     assert!(stopped(&derived(&mut machine, aes)));
     assert!(stopped(&derived(&mut machine, strong)));
     assert!(stopped(&crate::crypt::pairs::crypt_gen_key(machine.crypto(), (aes, AlgorithmId(1), PLAIN, out()))));
+    assert!(crate::crypt::pairs::crypt_gen_key(machine.crypto(), (strong, AlgorithmId(1), PLAIN, out())).is_ok_and(|answer| answer.value == 1));
+    let pair = machine.handle();
+    let mixed = crate::crypt::public::crypt_verify_signature(machine.crypto(), (weak, DATA, Capacity(4), pair, NULL, PLAIN));
+    assert!(stopped(&mixed));
 }
 
 #[test]

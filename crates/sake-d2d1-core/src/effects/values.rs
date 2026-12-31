@@ -4,6 +4,7 @@ use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::shapes::{Given, Warp, cropping};
+use sake_vector::effect::spread::{Edge, Spread};
 use sake_vector::effect::tones::Tone;
 use sake_vector::real::Real;
 use sake_winapi::args::Capacity;
@@ -25,6 +26,17 @@ pub(super) fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Ca
         return Err(unmeasured());
     }
     words::<N>(guest, data)
+}
+
+/// 並べる長方形。整数の、中身のある長方形だけを測った。
+fn tile(area: [Real; 4]) -> Option<[i32; 4]> {
+    let whole = |value: Real| {
+        let down = value.floored();
+        (Real::from_int(down).equals(value) && value.abs().below(Real::of(65536.0))).then_some(down)
+    };
+    let [left, top, right, bottom] = area;
+    let [left, top, right, bottom] = [whole(left)?, whole(top)?, whole(right)?, whole(bottom)?];
+    (left < right && top < bottom).then_some([left, top, right, bottom])
 }
 
 /// 番地 `data` の 0 か 1 の値。
@@ -83,12 +95,27 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
         (Effect::Tone { tone: Tone::Opacity(_), input }, 0) => Ok(Effect::Tone { tone: Tone::Opacity(within(guest, value, Real::ONE)?), input }),
         (Effect::Tone { tone: Tone::Hue(_), input }, 0) => Ok(Effect::Tone { tone: Tone::Hue(within(guest, value, Real::of(360.0))?), input }),
         (Effect::Transfer { transfer, input }, index) => Ok(Effect::Transfer { transfer: transfers::changed(guest, transfer, index, value)?, input }),
+        (Effect::Spread { spread: Spread::Tile(_), input }, 0) => {
+            let area = tile(sized::<4>(guest, value)?.map(Real::from_bits)).ok_or_else(unmeasured)?;
+            Ok(Effect::Spread { spread: Spread::Tile(area), input })
+        }
+        (Effect::Spread { spread: Spread::Border(edges), input }, 0 | 1) => {
+            let edge = match sized::<1>(guest, value)? {
+                [0] => Edge::Clamp,
+                [1] => Edge::Wrap,
+                [2] => Edge::Mirror,
+                _ => return Err(unmeasured()),
+            };
+            let [across, down] = edges;
+            let edges = if index == 0 { [edge, down] } else { [across, edge] };
+            Ok(Effect::Spread { spread: Spread::Border(edges), input })
+        }
         (Effect::Blend { inputs, .. }, 0) => {
             let [number] = sized::<1>(guest, value)?;
             let mode = Blend::of(number).ok_or_else(unmeasured)?;
             Ok(Effect::Blend { mode, inputs })
         }
-        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Blend { .. }, _) => Err(unmeasured()),
+        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Spread { .. } | Effect::Blend { .. }, _) => Err(unmeasured()),
     }
 }
 

@@ -7783,6 +7783,13 @@ about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 
 golden = true
 
 [[guest]]
+name = "wrapa"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextA の DT_CALCRECT と DT_WORDBREAK、`guest/wrapa.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawtextex"
 about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
 golden = true
@@ -9876,6 +9883,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptaessig"
+about = "PROV_RSA_AES などの提供者で RSA の公開鍵を読み SHA-2 の署名を確かめるゲスト (`guest/cryptaessig.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptsha2"
 about = "暗号のサービスの SHA-256・SHA-384・SHA-512 と名前のある提供者を確かめるゲスト (`guest/cryptsha2.c`)。"
 golden = true
@@ -10532,6 +10545,12 @@ exit = 42
 [[guest]]
 name = "d2dtransfer"
 about = "Direct2D の色の変換、透けの掛け外しのエフェクトを DrawImage するゲスト (`guest/d2dtransfer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtile"
+about = "Direct2D の Tile と Border のエフェクトを DrawImage するゲスト (`guest/d2dtile.c`)。"
 golden = true
 exit = 42
 
@@ -17829,6 +17848,11 @@ about = "Direct3D 11 の浮動小数の描く先への混ぜ方を調べるゲ�
 golden = true
 
 [[guest]]
+name = "d3d11fetch"
+about = "Direct3D 11 のテクスチャの読み込みと頂点シェーダーの標本を調べるゲスト (`guest/d3d11fetch.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -17955,6 +17979,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shinfo"
+about = "SHGetFileInfoA の表示する名前と型の名前の x64 のゲスト (`guest/shinfo.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippenset"
 about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
 golden = true
@@ -17964,6 +18003,13 @@ behaviors = "none"
 [[guest]]
 name = "gdipbezs"
 about = "GDI+ の続きのベジエの枠線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippo"
+about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗りと線"
 golden = true
 codepage = 1252
 behaviors = "none"

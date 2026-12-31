@@ -18,7 +18,8 @@ use sake_winapi::step::{Answer, Operation, Step};
 
 use super::*;
 use crate::objects::answer;
-use crate::paint::calls::{FillRectangle, FillRectangleI, GraphicsClear, get_visible_clip_bounds, is_visible_clip_empty};
+use crate::paint::calls::{FillRectangle, FillRectangleI, GraphicsClear};
+use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty};
 use crate::paint::outlines::DrawLineI;
 use crate::paint::print::{Figure, Print, Rule, print};
 use crate::paint::picture::calls::{DrawImage, DrawImageI, DrawImagePoints, DrawImagePointsI, DrawImagePointsRect, DrawImagePointsRectI, DrawImageRect, DrawImageRectI, DrawImageRectRect, DrawImageRectRectI};
