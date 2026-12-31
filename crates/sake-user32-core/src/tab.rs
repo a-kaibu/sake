@@ -80,14 +80,14 @@ pub const TCS_BUTTONS: u32 = 0x0100;
 
 /// ウィンドウの様式の書き換え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StyleRewrite {
+pub struct TabStyles {
     /// 今の様式。
     pub old: u32,
     /// 書く様式。
     pub new: u32,
 }
 
-impl StyleRewrite {
+impl TabStyles {
     /// TCS_BUTTONS だけを足すか。
     ///
     /// # 契約
