@@ -7,8 +7,9 @@ use super::{Extras, measured_arguments, name_ends_at, quoted_end, with_extension
 #[kani::unwind(1)]
 fn child_measured_arguments() {
     let extras: Extras = kani::any();
-    let fields = [extras.process_security, extras.thread_security, extras.flags, extras.environment, extras.directory];
-    assert!(measured_arguments(extras) == (fields == [0; 5]));
+    let Extras { process_security, thread_security, flags, environment, directory } = extras;
+    let zero = process_security == 0 && thread_security == 0 && flags == 0 && environment == 0 && directory == 0;
+    assert!(measured_arguments(extras) == zero);
 }
 
 /// 4 バイトまでのどのコマンド行と位置でも、名前の終わりは空でない語の終わりで、空白とタブの直前か終わり。先頭が語なら
