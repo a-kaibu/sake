@@ -112,10 +112,17 @@ impl Screen {
         self.paint(Rgb::WHITE);
     }
 
+    /// パネルの `-color` が返すオブジェクトを `color` にする。パネルが無ければ何もしない。
+    pub const fn take_color(&mut self, color: u64) {
+        if let Some(panel) = self.panel {
+            self.panel = Some(ColorPanel { color, ..panel });
+        }
+    }
+
     /// パネルの欄を `shown` の色にする。パネルが無ければ何もしない。
     pub fn paint(&mut self, shown: Rgb) {
-        let Some(panel) = &mut self.panel else { return };
-        panel.shown = shown;
+        let Some(panel) = self.panel else { return };
+        self.panel = Some(ColorPanel { shown, ..panel });
         let parts = panel.parts;
         for ([_, at], value) in parts.channels.into_iter().zip([shown.red, shown.green, shown.blue]) {
             self.write(at, units(&value.to_string()));
@@ -138,8 +145,20 @@ impl Screen {
     /// パネルを除いて、出ている一番前の窓の中身の部品。
     #[must_use]
     pub fn main_content(&self) -> Option<u64> {
-        let windows = self.windows.iter().filter(|(at, window)| window.visible && !self.is_panel(**at));
-        windows.max_by_key(|(_, window)| window.raised).map(|(_, window)| window.content)
+        let mut front: Option<(u32, u64)> = None;
+        for (&at, window) in &self.windows {
+            let above = match front {
+                Some((raised, _)) => window.raised > raised,
+                None => true,
+            };
+            if window.visible && !self.is_panel(at) && above {
+                front = Some((window.raised, window.content));
+            }
+        }
+        match front {
+            Some((_, content)) => Some(content),
+            None => None,
+        }
     }
 }
 

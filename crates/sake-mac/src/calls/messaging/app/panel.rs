@@ -29,10 +29,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(match method {
             PanelMethod::Shared => {
                 Self::panel_class(messaging, this)?;
-                match app(messaging)?.screen.panel {
-                    Some(panel) => panel.parts.window,
-                    None => self.open_panel(messaging)?,
+                if app(messaging)?.screen.panel.is_none() {
+                    self.open_panel(messaging)?;
                 }
+                app(messaging)?.screen.panel.ok_or_else(receiver)?.parts.window
             }
             PanelMethod::Exists => {
                 Self::panel_class(messaging, this)?;
@@ -47,18 +47,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let rgb = Self::rgb(messaging, value)?;
                 messaging.objects.retain(value);
                 let state = app(messaging)?;
-                if let Some(panel) = &mut state.screen.panel {
-                    panel.color = value;
-                }
+                state.screen.take_color(value);
                 state.screen.paint(rgb);
                 0
             }
             PanelMethod::Background => {
                 Self::shown(messaging, this)?;
-                match app(messaging)?.painting.backgrounds.get(&this) {
-                    Some(&color) => color,
-                    None => self.window_color(messaging)?,
-                }
+                let set = app(messaging)?.painting.backgrounds.get(&this).copied();
+                if let Some(color) = set { color } else { self.window_color(messaging)? }
             }
             PanelMethod::SetBackground => {
                 Self::shown(messaging, this)?;
@@ -80,7 +76,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 出ていない色のパネルを作る。
-    fn open_panel(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
+    fn open_panel(&mut self, messaging: &mut Messaging) -> Result<(), Stop> {
         let window = self.owned(messaging, Class::ColorPanel)?;
         let content = self.owned(messaging, Class::View)?;
         let mut channels = [[0; 2]; 3];
@@ -94,7 +90,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let state = app(messaging)?;
         state.colors.insert(color, None);
         state.screen.open_panel(PanelParts { window, content, channels, caption, hex }, color);
-        Ok(window)
+        Ok(())
     }
 
     fn window_color(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
@@ -134,9 +130,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let srgb = Srgb::new([part(rgb.red), part(rgb.green), part(rgb.blue), 1.0]).ok_or_else(argument)?;
         let state = app(messaging)?;
         state.colors.insert(color, Some(srgb));
-        let panel = state.screen.panel.as_mut().ok_or_else(receiver)?;
-        panel.color = color;
-        let window = panel.parts.window;
+        let window = state.screen.panel.ok_or_else(receiver)?.parts.window;
+        state.screen.take_color(color);
         let Some(content) = state.screen.main_content() else { return Ok(None) };
         let selector = state.page.change_color;
         self.chained(messaging, selector, content, window)
