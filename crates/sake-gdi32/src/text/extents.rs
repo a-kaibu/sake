@@ -37,3 +37,20 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u3
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(api, Gdi32Case::UnreadableString)?;
     Ok(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
 }
+
+/// ゲストの A の文字列のバイト。
+///
+/// # 契約
+/// - 拒む: 負の長さ、読めない文字列なら `End`
+/// - 後: `len` バイト @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+pub(super) fn read_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u32, len: u32) -> Result<Vec<u8>, End> {
+    if len.cast_signed() < 0 {
+        return Err(unsupported(api, Gdi32Case::NegativeLength));
+    }
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
+}

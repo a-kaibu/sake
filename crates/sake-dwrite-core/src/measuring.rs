@@ -22,7 +22,7 @@ use crate::drawing;
 use crate::layout::measured::{GET_METRICS, Item, Measured, Words};
 use crate::layout::state::Layout;
 
-pub use operations::{Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1};
+pub use operations::{DetermineMinWidth, Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1, HitTestPoint, HitTestTextPosition, HitTestTextRange, TextLength, TextPosition, Trailing};
 pub use types::{Asked, Measurer, Measuring, Passed, Phase, Table, Then, Want};
 pub use types::Got;
 use steps::{Call, held_of, inline_objects, signed, steps, unmeasured};

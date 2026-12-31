@@ -59,6 +59,22 @@ pub(super) fn wrapper(code: &mut Vec<u8>, number: u16) {
     code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
 }
 
+/// `mmap`: カーネルを呼ぶ前に、長さが 0 か、ファイルの位置がページの境でなければ EINVAL で失敗する (macOS の
+/// libSystem がする確認で、システムコールはどちらも受ける)。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn map(code: &mut Vec<u8>) {
+    // test rsi, rsi ; jz 失敗 ; test r9, 0xFFF ; jz 呼ぶ
+    code.extend_from_slice(&[0x48, 0x85, 0xF6, 0x74, 0x09, 0x49, 0xF7, 0xC1, 0xFF, 0x0F, 0x00, 0x00, 0x74, 0x12]);
+    // 失敗: mov dword [rip+errno], 22
+    code.extend_from_slice(&[0xC7, 0x05]);
+    let after = code.len().saturating_add(8);
+    code.extend_from_slice(&to_errno(after));
+    code.extend_from_slice(&[22, 0, 0, 0]);
+    // mov rax, -1 ; ret ; 呼ぶ:
+    code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
+    wrapper(code, 197);
+}
+
 /// C の `exit` の、システムコールの前: `atexit` の関数が無くなるまで呼び、stdio の溜めた分を書く。状態は EBX に持つ
 /// (呼び出しの時の RSP は 16 の倍数)。
 #[flux_rs::spec(fn(&mut Vec<u8>))]

@@ -75,6 +75,10 @@ impl Lettering for Gdi {
         Gdi::text_used(self, dc.0, trace);
     }
 
+    fn measured(&mut self, cached: bool) -> bool {
+        Gdi::measured(self, cached)
+    }
+
     fn used(&mut self, dc: Hgdi) {
         self.font_used(dc.0);
     }

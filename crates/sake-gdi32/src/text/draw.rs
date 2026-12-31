@@ -23,12 +23,13 @@ use sake_gdi32_core::textout::{self, Mapped, Pixel, Stroke, TextLength, UnitRefu
 use sake_geom::{Point, Size};
 use crate::surface::{Area, Depth, Region, Rgb};
 use super::font::Font;
-use super::extents::read_units;
+use super::extents::{read_bytes, read_units};
 use super::ttf::{self, Ttf};
 use sake_gdi32_core::lettering::is_no_dc;
 use super::rasters::raster_of;
 use super::smooth::{Trace, bytes_trace, text_trace};
-use super::{memfont_of, sysfont_of, system, system_codes, system_error};
+use super::{memfont_of, sysfont_of, system, system_error};
+use sake_gdi32_core::ruler::system_codes;
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
 use crate::{Brush, Hgdi, SYSTEM_FONT, mapping::Mapped as _};
@@ -36,8 +37,7 @@ use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};
 use sake::win::ctx::Ctx;
-use crate::Gdi;
-use crate::Object;
+use crate::{Gdi, Object};
 use sake::run::CodePage;
 use sake::win::kernel32::codepage::wide;
 
@@ -145,7 +145,7 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// - 後: 文字ごとの符号位置か番号 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
 fn system_letters(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
-        Text::Ansi(bytes) => Ok(system_codes(gdi, api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
+        Text::Ansi(bytes) => Ok(system_codes(&gdi.system, face, logical, bytes).map_err(|halt| sake::win::step::ended(api, halt))?.into_iter().map(system::Letter::Code).collect()),
         Text::Wide(units) => {
             let mut letters = Vec::with_capacity(units.len());
             for &unit in units {
@@ -340,7 +340,7 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && raster_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
-    super::read_text(ctx, api, text, len)
+    read_bytes(ctx, api, text, len)
 }
 
 /// GDI の TextOutA: 文字列を描く。
