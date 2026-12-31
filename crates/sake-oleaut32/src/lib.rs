@@ -32,7 +32,7 @@ mod picture;
 /// oleaut32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
 pub struct Oleaut32 {
-    pub(crate) pictures: picture::Pictures,
+    pub(crate) pictures: sake_oleaut32_core::picture::Pictures,
 }
 
 sake::win::leaf::leaf!(Oleaut32, Oleaut32, over Gdi, interfaces &picture::INTERFACES);

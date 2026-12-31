@@ -5,12 +5,12 @@
 
 use sake_raster::gdi::path::Bracket;
 
-use super::draw::{fill_path, stroke_and_fill_path, stroke_path};
+use crate::draw::drawing_lent;
 use super::{Gdi, Hgdi};
 use sake_gdi32_core::paths::Paths;
 use sake_gdi32_core::paths::calls::{self, Altering, Reading};
 use sake_gdi32_core::clipping;
-use sake_gdi32_core::paths::using;
+use sake_gdi32_core::paths::{drawing, using};
 use sake::win::step::Guest;
 use sake::win::api::{Api, api};
 use sake::win::args::Hdc;
@@ -27,9 +27,9 @@ pub static APIS: [Api; 14] = [
     api!(Gdi32, "WidenPath", narrow pure(objects) using::widen_path),
     api!(Gdi32, "SetMiterLimit", narrow pure(reading) calls::set_miter_limit),
     api!(Gdi32, "GetMiterLimit", pure(reading) calls::get_miter_limit),
-    api!(Gdi32, "StrokePath", stroke_path),
-    api!(Gdi32, "FillPath", fill_path),
-    api!(Gdi32, "StrokeAndFillPath", stroke_and_fill_path),
+    api!(Gdi32, "StrokePath", narrow pure(drawing_lent) drawing::stroke_path),
+    api!(Gdi32, "FillPath", narrow pure(drawing_lent) drawing::fill_path),
+    api!(Gdi32, "StrokeAndFillPath", narrow pure(drawing_lent) drawing::stroke_and_fill_path),
     api!(Gdi32, "PathToRegion", narrow pure(objects) using::path_to_region),
     api!(Gdi32, "SelectClipPath", narrow pure(objects) using::select_clip_path),
 ];

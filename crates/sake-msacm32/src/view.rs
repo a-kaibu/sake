@@ -2,6 +2,7 @@
 
 use sake_msacm32_core::calls::Naming;
 use sake_msacm32_core::state::handles::Handles;
+use sake_msacm32_core::describing::Described;
 use sake_msacm32_core::driven::{Drive, View};
 use sake_msacm32_core::visit::Visit;
 use sake_save::Save;
@@ -33,6 +34,13 @@ pub(crate) fn driven<'a>(ctx: &'a mut Ctx<'_, '_, Msacm32>) -> View<'a> {
     let process = ctx.process();
     let (msacm32, _, env) = ctx.parts();
     View { guest: Guest::new(env, process), handles: &mut msacm32.handles }
+}
+
+/// 説明の関数の借りる状態。
+pub(crate) fn described<'a>(ctx: &'a mut Ctx<'_, '_, Msacm32>) -> Described<'a> {
+    let code_page = ctx.view().core.code_page;
+    let View { guest, handles } = driven(ctx);
+    Described { guest, handles, code_page, icon: super::needs::driver_icon() }
 }
 
 impl Carry<Msacm32> for Drive {

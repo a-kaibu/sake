@@ -17,16 +17,16 @@ use crate::testing::Placed;
 use crate::tools::Brush;
 
 /// 試験の DC。8x8 の黒いビットマップを選び、白いブラシを持つ。
-pub(super) const DC: u32 = 5;
+pub(crate) const DC: u32 = 5;
 
 /// 描いた画素の数を覚えるメモリ。
-pub(super) struct Counted {
+pub(crate) struct Counted {
     placed: Placed,
     pub drawn: u64,
 }
 
 impl Counted {
-    pub(super) fn new(bytes: BTreeMap<u32, u8>) -> Self {
+    pub(crate) fn new(bytes: BTreeMap<u32, u8>) -> Self {
         Self { placed: Placed(bytes), drawn: 0 }
     }
 }
@@ -51,7 +51,7 @@ impl Painting for Counted {
     }
 }
 
-pub(super) fn canvas() -> Fake {
+pub(crate) fn canvas() -> Fake {
     let mut table = Fake::default();
     table.memory_dc((Hgdi(DC), Hgdi(7)), 8);
     table.put_brush(Brush::Solid(ColorRef::of(Rgb { red: 255, green: 255, blue: 255 })));

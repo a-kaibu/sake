@@ -42,6 +42,7 @@ sake_core::cases! {
         NonBaselineScan = "baseline でない scan (Ss・Se・Ah・Al)",
         NonInterleavedScan = "成分ごとに分かれた scan",
         NotAtMarker = "印でない位置",
+        NullOrUnwritableOut = "NULL か書けない出力先",
         NotPicture = "絵でないポインタ",
         OtherPictureIid = "IID_IPicture でない IID",
         OtherSofKind = "SOF0 以外の SOF (拡張・プログレッシブ・可逆・算術)",

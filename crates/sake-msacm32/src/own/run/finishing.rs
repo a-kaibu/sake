@@ -6,13 +6,15 @@ use super::super::{OwnFlow, OpenOwn};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::env::abi::{self, Guest};
+use sake::win::env::abi::{self, Guest as _};
+use sake::win::step::{Guest, ended};
+use sake_msacm32_core::describing::hand;
 use sake::win::api::unsupported;
 use sake_msacm32_core::cases::Msacm32Case;
 use sake::win::ctx::Ctx;
 use crate::Msacm32;
 use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
-use crate::{details, stream};
+use crate::stream;
 use sake_msacm32_core::describe::driver::converted as described;
 use sake_msacm32_core::describe::tag::converted as tagged;
 use sake::win::state;
@@ -58,7 +60,9 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Re
             let support = word(&block, SUPPORT_AT) | local;
             let block = with_word(with_word(block, SUPPORT_AT, support), 0, size);
             let told = described(ctx.view().core.code_page, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
-            return details::hand(ctx, api, out, told, size, kind);
+            let process = ctx.process();
+            let (_, _, env) = ctx.parts();
+            hand(&mut Guest::new(env, process), Va::new(out), told, size, kind).map_err(|halt| ended(api, halt))?
         }
         Done::Tagged(block) => {
             let Operation::Tag { out, kind, .. } = operation else { return Err(state("種類を聞かない手順")) };
