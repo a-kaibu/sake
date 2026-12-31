@@ -69,6 +69,16 @@ fn the_window_position_is_read_only_across_and_down() {
     assert_eq!(pair(drawn, whole).err(), Some(Refused::Name));
 }
 
+/// `texture2DProj` の座標は `vec3` か `vec4`。二度読む式に利用者の関数は書けない。
+#[test]
+fn projected_coordinates_are_three_or_four() {
+    let drawn = "void main() { gl_Position = ftransform(); }";
+    for (coordinates, answer) in [("vec3(1.0)", None), ("vec4(1.0)", None), ("vec2(1.0)", Some(Refused::Invalid)), ("made()", Some(Refused::Syntax))] {
+        let pixel = format!("uniform sampler2D s;\nvec3 made() {{ return vec3(1.0); }}\nvoid main() {{ gl_FragColor = texture2DProj(s, {coordinates}); }}");
+        assert_eq!(pair(drawn, &pixel).err(), answer, "{coordinates}");
+    }
+}
+
 #[test]
 fn integers_become_floats_from_version_120() {
     let fragment = |version: &str, text: &str| read(Stage::Fragment, format!("{version}void main() {{ {text} }}").as_bytes()).err();
