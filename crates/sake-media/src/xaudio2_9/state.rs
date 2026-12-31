@@ -1,8 +1,6 @@
 //! プロセスの xaudio2_9 の状態。
 
 use sake_xaudio2_core::queries::VoiceCase;
-use sake_num::{Absent, OrAbsent as _};
-
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_xaudio2_core::engine::{Caller, Time};
@@ -15,7 +13,6 @@ use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_xaudio2_core::voice::{Voice, VoiceId};
 
-use super::cases::Xaudio2Case;
 use sake::win::api::unsupported;
 
 /// プロセスの全てのエンジン ([`state::Xaudio2`])。効果の列を作る途中の控えは [`super::chain::Build`]。
@@ -61,7 +58,7 @@ pub(super) fn controlling<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Controlling<
     let (process, now, thread) = (ctx.process(), time(ctx), ctx.thread());
     let (dll, _, env) = ctx.parts();
     let audio = &mut dll.0;
-    Controlling { guest: Guest::new(env, process), engines: &mut audio.engines, voices: &audio.voices, services: &audio.services, now, thread }
+    Controlling { guest: Guest::new(env, process), engines: &mut audio.engines, unknowns: &audio.unknowns, voices: &audio.voices, services: &audio.services, now, thread }
 }
 
 /// 今の時刻。
@@ -72,18 +69,14 @@ pub(super) const fn time(ctx: &Ctx<'_, '_, Xaudio2>) -> Time {
 /// `this` のエンジンの IXAudio2 の番地 (IUnknown ならその持ち主)。2.7 の Initialize 前のエンジンは、実機が落ちるので止める
 /// (呼べる方法は [`any_owner`] を使う)。
 pub(super) fn owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
-    let engine = any_owner(ctx, api, this)?;
-    if ctx.dll().instance(engine)?.generation == (Generation::Legacy { initialized: false }) {
-        return Err(unsupported(api, Xaudio2Case::Uninitialized));
-    }
-    Ok(engine)
+    let audio = ctx.dll();
+    sake_xaudio2_core::control::engine::owner(&audio.engines, &audio.unknowns, this).map_err(|case| unsupported(api, case))
 }
 
 /// Initialize の前でも呼べる方法の `this` のエンジン。
 pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
     let audio = ctx.dll();
-    let engine = audio.unknowns.get(&this).copied().absent(Absent::NotFound, this);
-    if audio.engines.contains_key(&engine) { Ok(engine) } else { Err(unsupported(api, Xaudio2Case::NotEngine)) }
+    sake_xaudio2_core::control::engine::any_owner(&audio.engines, &audio.unknowns, this).map_err(|case| unsupported(api, case))
 }
 
 /// 声 `this` のエンジンの番地と声。

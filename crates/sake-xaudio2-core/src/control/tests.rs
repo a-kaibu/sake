@@ -10,6 +10,8 @@ use super::effects::{GetParameters, SetParameters, Switch};
 use super::mixing::{SetChannelVolumes, SetFilter, SetOutputFilter, SetOutputMatrix, SetVolume};
 use super::playing::{Cut, ExitLoop, SetRate, SetRatio, Start, Stop, Submit};
 use super::*;
+use super::engine::{AddRef, Commit, DebugConfiguration, DeviceCount, DeviceDetails, Initialize, Performance, Register, StartEngine, any_owner, owner};
+use crate::args::{CreateFlags, DeviceIndex, EngineRef, ListenerRef, Processor};
 use crate::args::{ByteCount, ChannelCount, EffectIndex, OperationArg, PlayFlags, SampleRate, VoiceRef};
 use crate::engine::{Engine, Idling};
 use crate::quantum::Quantum;
@@ -32,7 +34,8 @@ fn run<R: Request>(state: &mut (BTreeMap<u32, Instance>, BTreeMap<u32, u8>), arg
     voices.insert(VOICE, ENGINE);
     let services = BTreeMap::new();
     let thread = ThreadId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1));
-    let view = Controlling { guest: Guest::sole(memory), engines, voices: &voices, services: &services, now: Time(0), thread };
+    let unknowns = BTreeMap::new();
+    let view = Controlling { guest: Guest::sole(memory), engines, unknowns: &unknowns, voices: &voices, services: &services, now: Time(0), thread };
     Control::<R>::start(view, args)
 }
 
@@ -68,5 +71,30 @@ proptest! {
             prop_assert!(answer.is_ok());
         }
         prop_assert_eq!(operation_set(0), None);
+    }
+
+    #[test]
+    fn prop_engine_requests_answer(listener: u32, set: u32, index in 0u32..3, at in DATA..DATA + 16, null: bool) {
+        let mut engines = BTreeMap::new();
+        engines.insert(ENGINE, instance());
+        let none = BTreeMap::new();
+        prop_assert_eq!(owner(&engines, &none, ENGINE).ok(), Some(ENGINE));
+        prop_assert!(any_owner(&engines, &none, ENGINE.wrapping_add(1)).is_err());
+        let mut state = (engines, (DATA..DATA + 4096).map(|at| (at, 0u8)).collect::<BTreeMap<u32, u8>>());
+        let (this, out) = (EngineRef(ENGINE), Va::new(if null { 0 } else { at }));
+        let answers = [
+            run::<AddRef>(&mut state, (this,)),
+            run::<Register>(&mut state, (this, ListenerRef(listener))),
+            run::<StartEngine>(&mut state, (this,)),
+            run::<Commit>(&mut state, (this, OperationArg(set))),
+            run::<Performance>(&mut state, (this, out)),
+            run::<DebugConfiguration>(&mut state, (this, out, out)),
+            run::<DeviceCount>(&mut state, (this, Va::new(at))),
+            run::<DeviceDetails>(&mut state, (this, DeviceIndex(index), Va::new(at))),
+            run::<Initialize>(&mut state, (this, CreateFlags(set), Processor(set))),
+        ];
+        for answer in answers {
+            prop_assert!(answer.is_ok() || matches!(answer, Err(Halt::Refused(_))));
+        }
     }
 }
