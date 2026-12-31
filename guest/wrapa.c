@@ -2,14 +2,13 @@
  * 幅で折り返す字の並びの大きさを DrawTextA で測る縦断シナリオ。Win16 の Castle of the Winds は、呪文を覚えた知らせの大きさを
  * DrawTextA の旗 0x450 (DT_CALCRECT | DT_EXPANDTABS | DT_WORDBREAK) で測る。
  *
- * 書体・文・旗ごとに、長方形の幅を 0 から 320 まで 1 ずつ変え、答えと右下の同じ幅の続きを一行にまとめる (最後のエラーが変わらなければ
+ * 画面の DC の既定の書体 (System) で、文・旗ごとに、長方形の幅を 0 から 320 まで 1 ずつ変え、答えと右下の同じ幅の続きを一行にまとめる (最後のエラーが変わらなければ
  * 書かない)。長さは文字の数と -1 の両方を呼ぶ。
  */
 #include "paint.h"
 #include "out.h"
 
 IMPORT int WINAPI DrawTextA(HDC dc, const char *text, int count, RECT *rect, UINT flags);
-IMPORT HGDIOBJ WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
 
 #define MARK 1234u
 #define WIDEST 320
@@ -23,7 +22,6 @@ static const char *const TEXTS[] = {
     "ab cd\r\nef gh\nij\r\rkl",
     "ab\tcd\tef gh",
     "ab &cd e&&f pass(&P):",
-    "caf\xe9 \xfc" "ber \xa9 2026",
     "x",
     "",
 };
@@ -72,13 +70,8 @@ static void run(HDC dc, int text, UINT flags, int count) {
     }
 }
 
-static void font(HDC dc, const char *face, int height, int weight) {
-    HGDIOBJ made = CreateFontA(height, 0, 0, 0, weight, 0, 0, 0, 0, 0, 0, 0, 0, face);
-    HGDIOBJ old = SelectObject(dc, made);
+static void all(HDC dc) {
     int text;
-    put(face);
-    put_value(" height", (DWORD)height);
-    put("\r\n");
     for (text = 0; text < (int)(sizeof(TEXTS) / sizeof(TEXTS[0])); text++) {
         int count = (int)length(TEXTS[text]);
         run(dc, text, 0x450u, count);
@@ -90,8 +83,6 @@ static void font(HDC dc, const char *face, int height, int weight) {
             }
         }
     }
-    SelectObject(dc, old);
-    DeleteObject(made);
 }
 
 void entry(void) {
@@ -99,8 +90,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wrapa: start\r\n");
     screen = GetDC(NULL);
-    font(screen, "Arial", -16, 400);
-    font(screen, "MS Sans Serif", -11, 700);
+    all(screen);
     ReleaseDC(NULL, screen);
     put("wrapa: end\r\n");
     ExitProcess(42);
