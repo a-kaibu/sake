@@ -161,7 +161,7 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
 }
 
 mod under;
-pub use under::{least_stretch, under};
+pub use under::{stretches, under};
 
 #[cfg(test)]
 mod tests;

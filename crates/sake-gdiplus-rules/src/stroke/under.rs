@@ -11,18 +11,18 @@ use crate::paint::shape::Shape;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-/// 変換の一次の部分が、長さを伸ばす小さい方の倍率 (特異値の小さい方)。
+/// 変換の一次の部分が、長さを伸ばす倍率 (特異値) の小さい方と大きい方。
 ///
 /// # 契約
-/// - 後: 上の倍率 @proptest(sake_gdiplus_rules::stroke::tests::the_least_stretch_of_a_scale_is_the_smaller_one)
+/// - 後: 上の組 @proptest(sake_gdiplus_rules::stroke::tests::the_stretches_of_a_scale_are_its_factors)
 #[must_use]
-pub fn least_stretch(by: &Matrix) -> Real {
+pub fn stretches(by: &Matrix) -> (Real, Real) {
     let [a, b, c, d, ..] = by.elements();
     let total = a * a + b * b + c * c + d * d;
     let lean = a * a + b * b - c * c - d * d;
     let cross = a * c + b * d;
     let spread = (lean * lean + Real::from_int(4) * cross * cross).root();
-    ((total - spread) * Real::HALF).larger(Real::ZERO).root()
+    (((total - spread) * Real::HALF).larger(Real::ZERO).root(), ((total + spread) * Real::HALF).root())
 }
 
 /// 変換 `by` (移動は長さの単位) の下で、長さの単位の端 `ends` の線をペン `nib` で引くと届く所と、その画素を全て含む
@@ -34,11 +34,11 @@ pub fn least_stretch(by: &Matrix) -> Real {
 #[must_use]
 pub fn under(ends: [Point; 2], nib: Nib, by: &Matrix, (dots, smoothing): (Real, u32), size: Size<u32>) -> (Reach, Block) {
     let moved = ends.map(|end| by.point(end));
-    let least = if nib.scales { least_stretch(by) } else { Real::ONE };
+    let (least, most) = if nib.scales { stretches(by) } else { (Real::ONE, Real::ONE) };
     let thickness = nib.thickness * least;
     // ワールドの単位の太さは、大きい方の伸びでも一画素の太さなら移した端の線、そうでなく小さい方の伸びで
     // 一画素以下なら装置の一画素の幅の四角を塗る。他はワールドで太らせる (guest/gdiptline.c)
-    let narrow = !nib.scales || (nib.thickness * most_stretch(by)).at_most(THIN);
+    let narrow = !nib.scales || (nib.thickness * most).at_most(THIN);
     if narrow {
         let nib = Nib { thickness: if nib.scales { thickness } else { nib.thickness }, ..nib };
         return (stroke(moved, nib, (dots, smoothing), size), super::reached(moved, nib, dots));
@@ -68,13 +68,4 @@ pub fn under(ends: [Point; 2], nib: Nib, by: &Matrix, (dots, smoothing): (Real, 
         Reach::Touches(Some(Cover::Shape(Shape::of(&corners.map(spot), smoothing))))
     };
     (reach, block)
-}
-
-fn most_stretch(by: &Matrix) -> Real {
-    let [a, b, c, d, ..] = by.elements();
-    let total = a * a + b * b + c * c + d * d;
-    let lean = a * a + b * b - c * c - d * d;
-    let cross = a * c + b * d;
-    let spread = (lean * lean + Real::from_int(4) * cross * cross).root();
-    ((total + spread) * Real::HALF).root()
 }

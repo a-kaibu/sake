@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, least_stretch, reached, stroke, under};
+use super::{Nib, reached, stretches, stroke, under};
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -45,10 +45,10 @@ proptest! {
     }
 
     #[test]
-    fn the_least_stretch_of_a_scale_is_the_smaller_one(across in 1i32..100, down in 1i32..100) {
+    fn the_stretches_of_a_scale_are_its_factors(across in 1i32..100, down in 1i32..100) {
         let [a, d] = [across, down].map(Real::from_int);
         let by = Matrix::of([a, Real::ZERO, Real::ZERO, d, Real::ZERO, Real::ZERO]);
-        prop_assert_eq!(least_stretch(&by), a.smaller(d));
+        prop_assert_eq!(stretches(&by), (a.smaller(d), a.larger(d)));
     }
 
     #[test]
