@@ -42,6 +42,8 @@ enum Operation {
     Multiply,
     Fraction,
     Sine,
+    /// 左が右より小さければ 1、そうでなければ 0。
+    Less,
 }
 
 impl Operation {
@@ -50,6 +52,7 @@ impl Operation {
             (0x100, 1) => Self::Move,
             (0x104, 1) => Self::Fraction,
             (0x108, 1) => Self::Sine,
+            (0x202, 2) => Self::Less,
             (0x204, 2) => Self::Add,
             (0x205, 2) => Self::Multiply,
             _ => return None,
@@ -203,6 +206,7 @@ impl Expression {
                     (Operation::Multiply, [left, right]) => left * right,
                     (Operation::Fraction, [value]) => value - libm::floor(*value),
                     (Operation::Sine, [value]) => libm::sin(*value),
+                    (Operation::Less, [left, right]) => f64::from(u8::from(left < right)),
                     _ => return Err(Refusal::Broken),
                 };
                 results.push(result);
