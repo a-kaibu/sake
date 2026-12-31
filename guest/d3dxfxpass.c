@@ -35,12 +35,21 @@ static const char STATES_SOURCE[] =
     " FogStart = <fog>; FogColor = 0xff102030; ZFunc = (zfunc + 1); StencilRef = <stencil>; ColorWriteEnable = Red|Blue;"
     " Sampler[0] = <smp>; Texture[1] = <tex2>; ColorOp[0] = Modulate; ColorArg1[0] = Texture; TexCoordIndex[1] = 1;"
     " AddressV[2] = Mirror; BumpEnvMat00[0] = 1.5;"
+    " }"
+    " pass p1 { ZEnable = false; Sampler[1] = <smp>; MaterialAmbient = <color>; LightEnable[1] = false; } }"
+    "technique empty { pass p {} }";
+
+static const char FIXED_SOURCE[] =
+    "float4 color = {0.25,0.5,0.75,1}; int zfunc = 2; int stencil = 7; float fog = 0.5; texture tex; texture tex2;"
+    "float4x4 world = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}; float3 dir = {0,0,1};"
+    "sampler smp = sampler_state { Texture = <tex>; MinFilter = Linear; MagFilter = Point; AddressU = Clamp; MaxAnisotropy = 4;"
+    " BorderColor = 0x80402010; MipMapLodBias = 0.25; };"
+    "technique fixed { pass p0 {"
     " WorldTransform[0] = <world>; ViewTransform = (world); ProjectionTransform = <world>; TextureTransform[1] = <world>;"
     " MaterialDiffuse = <color>; MaterialPower = <fog>; MaterialEmissive = (color * 2);"
     " LightType[0] = Directional; LightDirection[0] = <dir>; LightDiffuse[0] = <color>; LightRange[1] = 100; LightEnable[0] = true;"
-    " ClipPlaneEnable = 1; FVF = XYZ|Diffuse; NPatchMode = 1.5; PointSize = 3; VertexShader = null; PixelShader = null; }"
-    " pass p1 { ZEnable = false; Sampler[1] = <smp>; MaterialAmbient = <color>; LightEnable[1] = false; } }"
-    "technique empty { pass p {} }";
+    " ClipPlaneEnable = 1; FVF = XYZ|Diffuse; PatchSegments = 1.5; PointSize = 3; VertexShader = null; PixelShader = null; }"
+    " }";
 
 static const char SHADERS_SOURCE[] =
     "float4x4 wvp = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; float4 tint = {0.5,0.25,0.125,1}; float time = 2; float4 arr[3] = {1,2,3,4,5,6,7,8,9,10,11,12};"
@@ -233,6 +242,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     scenes("states effect", STATES_SOURCE, sizeof STATES_SOURCE - 1, "fog");
+    scenes("fixed effect", FIXED_SOURCE, sizeof FIXED_SOURCE - 1, "fog");
     scenes("shaders effect", SHADERS_SOURCE, sizeof SHADERS_SOURCE - 1, "time");
     put("d3dxfxpass: end\r\n");
     ExitProcess(42);
