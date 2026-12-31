@@ -48,5 +48,16 @@ pub fn launching(list: &Value) -> Option<Launching> {
     Some(found)
 }
 
+/// 束の実行ファイルの名前 (`CFBundleExecutable`)。`Contents/MacOS` の直下の名前でなければ `None`。
+///
+/// # 契約
+/// - 後: 一つの名前の文字列だけ @test(sake-mac-core appkit::bundle::tests::the_executable_is_one_name)
+#[must_use]
+pub fn executable(list: &Value) -> Option<&str> {
+    let Value::Dictionary(held) = list else { return None };
+    let Some(Value::String(name)) = held.get("CFBundleExecutable") else { return None };
+    (!matches!(name.as_str(), "" | "." | "..") && !name.contains('/')).then_some(name.as_str())
+}
+
 #[cfg(test)]
 mod tests;
