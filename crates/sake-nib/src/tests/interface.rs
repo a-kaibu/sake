@@ -44,15 +44,15 @@ fn the_recorded_window_and_its_controls() {
         assert!(*enabled && children.is_empty());
         views.push((kind, *frame));
     }
-    let button = |title: &str, style, on| Kind::Button { title: title.to_owned(), style, on };
-    let field = |text: &str, editable, bezeled| Kind::TextField { text: text.to_owned(), editable, selectable: editable, bordered: false, bezeled };
+    let button = |title: &str, style, on, bezel| Kind::Button { title: title.to_owned(), style, on, bezel };
+    let field = |text: &str, editable, bezeled| Kind::TextField { text: text.to_owned(), editable, selectable: editable, bordered: false, bezeled, background: false };
     assert_eq!(
         views,
         [
-            (&button("OK", Style::Push, false), at(20.0, 20.0, 80.0, 32.0)),
+            (&button("OK", Style::Push, false, 1), at(20.0, 20.0, 80.0, 32.0)),
             (&field("hello", true, true), at(20.0, 120.0, 200.0, 22.0)),
             (&field("Name", false, false), at(20.0, 160.0, 100.0, 17.0)),
-            (&button("Check", Style::Check, true), at(20.0, 70.0, 100.0, 18.0)),
+            (&button("Check", Style::Check, true, 2), at(20.0, 70.0, 100.0, 18.0)),
         ]
     );
 }
