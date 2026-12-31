@@ -24,7 +24,7 @@ static TARGET into;
 
 static void *build(const char *entry, DWORD *size) {
     void *code = NULL, *errors = NULL;
-    DWORD answer = compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_1", 0, 0, &code, &errors);
+    DWORD answer = compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_0", 0, 0, &code, &errors);
     if (answer != 0 && errors != NULL) {
         put(SLOT(BLOB_DATA, errors, 3)(errors));
     }

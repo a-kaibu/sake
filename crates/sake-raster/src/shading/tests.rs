@@ -177,7 +177,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers());
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), levels: vec![surface(4, 2)] };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(4, 2)]] };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers());
     let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
@@ -202,5 +202,21 @@ proptest! {
         prop_assert!(shaded.iter().map(|made| made.position).eq(vertices.iter().map(|(position, _)| *position)));
         let colors = linkage.pixels(&shaded.into_iter().map(|made| made.varyings).collect::<Vec<_>>());
         prop_assert!(colors.into_iter().eq(vertices.iter().map(|(_, color)| Some(*color))));
+    }
+}
+
+proptest! {
+    /// 読む枚は、座標を偶数丸めした番号を枚の中に止めたもの。
+    #[test]
+    fn a_layer_is_rounded_to_even_and_kept_inside(count in 1usize..6, step in -40i16..40) {
+        let layers: Vec<Vec<Slab>> = (0..count).map(|at| vec![Slab { offset: at, row: 4, width: 1, height: 1 }]).collect();
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers };
+        let at = f32::from(step) / 4.0;
+        let found = texture.layer(at).first().map(|slab| slab.offset);
+        // 四分の一ずつの座標の偶数丸め。
+        let (whole, rest) = (step.div_euclid(4), step.rem_euclid(4));
+        let even = whole + i16::from(rest == 3 || (rest == 2 && whole.rem_euclid(2) == 1));
+        let expected = usize::try_from(even.max(0)).unwrap_or(0).min(count - 1);
+        prop_assert_eq!(found, Some(expected));
     }
 }

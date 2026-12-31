@@ -36,7 +36,7 @@ impl Picture {
     #[must_use]
     pub fn new(rgba: Vec<u8>, Size { width, height }: Size<u16>, sampler: Sampler) -> Picture {
         let level = Slab { offset: 0, row: usize::from(width).saturating_mul(4), width, height };
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), levels: vec![level] };
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers: vec![vec![level]] };
         Picture { texture, bytes: Rc::new(rgba), sampler }
     }
 }

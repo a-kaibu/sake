@@ -50,7 +50,9 @@ const fn floor(value: f32) -> i32 {
 
 /// 標本する所: 真ん中の座標と、引き伸ばした向きの跡。
 #[derive(Clone, Copy, Debug)]
-struct Spot {
+struct Spot<'a> {
+    /// 読む枚の段の面。
+    levels: &'a [Slab],
     /// 座標。
     at: [f32; 2],
     /// 異方性の取り方の跡。
@@ -124,27 +126,27 @@ impl Texture {
     /// - 後: 冒頭の規則の四つの要素。無い要素は 0・0・0・1、段が無ければ 0 @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         let mut made = [NONE; PARTS];
-        let Some(first) = self.levels.first() else { return made };
+        let Some(first) = self.layers.first().and_then(|levels| levels.first()) else { return made };
         let lods = match level {
             Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height)]),
             Level::Given(lods) => lods.map(f32::from_bits),
         };
-        let count = self.levels.iter().fold(0, |count: u16, _| count.saturating_add(1));
-        let [u, v, _, _] = at;
+        let count = self.layers.first().into_iter().flatten().fold(0, |count: u16, _| count.saturating_add(1));
+        let [u, v, w, _] = at;
         let footprints = match level {
             Level::Slopes if sampler.anisotropy > 1 => Some(stretched::footprints(at, [f32::from(first.width), f32::from(first.height)], sampler.anisotropy)),
             Level::Slopes | Level::Given(_) => None,
         };
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
-        for (lane, (((u, v), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(lods).zip(into).enumerate() {
+        for (lane, ((((u, v), w), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(w).zip(lods).zip(into).enumerate() {
             let at = [*u, *v].map(f32::from_bits);
             let found = footprints.and_then(|found| found.get(lane).copied());
             let chosen = sampler.choose(match found {
                 Some(found) => found.lod,
                 None => lod,
             }, count);
-            let spot = Spot { at, found };
+            let spot = Spot { levels: self.layer(f32::from_bits(*w)), at, found };
             let value = match (sampler.reduction, reference.and_then(|reference| reference.get(lane).copied())) {
                 (Reduction::Compare(compare), Some(word)) => self.compared(bytes, sampler, spot, chosen, Against { compare, reference: f32::from_bits(word) }),
                 _ => self.lane(bytes, sampler, spot, chosen),
@@ -224,10 +226,10 @@ impl Texture {
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
     #[inline]
-    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, Spot { at, found }: Spot, chosen: Chosen, load: F) -> Four<T> {
+    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, Spot { levels, at, found }: Spot, chosen: Chosen, load: F) -> Four<T> {
         let blends = sampler.smooth(chosen);
         let sheet = |level: usize| {
-            let surface = self.levels.get(level).or(self.levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
+            let surface = levels.get(level).or(levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
             Sheet { bytes, surface }
         };
         let level = |level: usize| {

@@ -84,19 +84,20 @@ fn format(texels: Texels) -> (u32, u32) {
     (code | present, kind)
 }
 
-/// WGSL が読む中身と、その面。圧縮した塊はそのまま、他はテクセルを一つずつ、8 ビットの形は赤・緑・青・アルファの 8 ビット、
+/// WGSL が読む中身と、枚の順・段の順に並べた面。圧縮した塊はそのまま、他はテクセルを一つずつ、8 ビットの形は赤・緑・青・アルファの 8 ビット、
 /// 広い形は単精度の四つに並べ直す。
 ///
 /// # 契約
 /// - 後: `texture.wgsl` が CPU の標本と同じ値を読む並び @test(cases_run_on_the_cpu)
 fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
+    let surfaces = texture.layers.iter().flatten().copied();
     let size = match texture.texels {
-        Texels::Packed(_) => return (bytes.to_vec(), texture.levels.clone()),
+        Texels::Packed(_) => return (bytes.to_vec(), surfaces.collect()),
         Texels::Octets(_) => 4,
         Texels::Wide(_) => 16,
     };
     let (mut made, mut levels) = (Vec::new(), Vec::new());
-    for &surface in &texture.levels {
+    for surface in surfaces {
         let sheet = Sheet { bytes, surface };
         levels.push(Slab { offset: made.len(), row: usize::from(surface.width).saturating_mul(size), ..surface });
         for row in 0..u32::from(surface.height) {
@@ -142,7 +143,9 @@ impl Bindings {
             let (format, kind) = format(texture.texels);
             let (bytes, levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
-            made.tables.extend([start, number(bytes.len()), format, kind, number(levels.len())]);
+            let layers = texture.layers.len();
+            let count = texture.layers.first().map_or(0, Vec::len);
+            made.tables.extend([start, number(bytes.len()), format, kind, number(count), number(layers)]);
             for Slab { offset, row, width, height } in levels {
                 made.tables.extend([number(offset), number(row), u32::from(width), u32::from(height)]);
             }
