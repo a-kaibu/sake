@@ -75,6 +75,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         (matches!(told, Told::Name(_)) && offset >= 0).then(|| Err(Errno::NotSeekable.into()))
     }
 
+    /// `setuid`。番号は呼んだプロセスの名前空間のもの。
+    pub(super) fn set_user_id(&mut self, wanted: u32) -> Result<u64, Failure> {
+        let ids = self.view().users;
+        let capable = self.disk.users.capable(self.process.number());
+        self.thread.set_user(wanted, ids, capable).map_err(Failure::from)
+    }
+
+    /// `setgid`。番号は呼んだプロセスの名前空間のもの。
+    pub(super) fn set_group_id(&mut self, wanted: u32) -> Result<u64, Failure> {
+        let ids = self.view().groups;
+        let capable = self.disk.users.capable(self.process.number());
+        self.thread.set_group(wanted, ids, capable).map_err(Failure::from)
+    }
+
     /// 一つの塊を書く。
     fn write_id(&mut self, touching: Touching, own: Credentials, file: IdFile, (at, len): Piece) -> Result<(), Failure> {
         let wanted = transfer(len);

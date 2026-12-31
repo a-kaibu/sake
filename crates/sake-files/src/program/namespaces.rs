@@ -31,13 +31,11 @@ impl<S: Store> Files<S> {
     /// - 拒む: 居ないプロセスなら内部の食い違い
     /// - 後: `/proc/<番号>/ns/user` は `number` を指し、許しの判断は `overridden` を使う @test(sake-linux::native processes_behave_like_linux)
     pub fn join_user_namespace(&mut self, process: Process, number: u32, overridden: Option<Identity>, system: Identity) -> Answer<()> {
-        let own = if process == self.tree.process() {
-            &mut self.own
+        if process == self.tree.process() {
+            self.own.join(number, overridden);
         } else {
-            &mut self.others.get_mut(&process).ok_or(Failure::Broken("居ないプロセス"))?.0
-        };
-        own.overridden = overridden;
-        own.user_namespace = Some(number);
+            self.others.get_mut(&process).ok_or(Failure::Broken("居ないプロセス"))?.0.join(number, overridden);
+        }
         let namespace = Namespace { space: Space::User, number };
         self.tree.found_namespace(namespace, system)?;
         self.tree.move_user_namespace(&self.rules, process, namespace)?;

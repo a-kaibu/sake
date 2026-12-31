@@ -14,7 +14,7 @@ use super::node::{Body, Found, Node, Origin};
 
 impl Tree {
     /// 名前の導いた、何も無い所に新しいものを置く。
-    #[flux_rs::spec(fn(&mut Self, &Rules, Identity, Found, NewBody, u16) -> Result<NodeId, Failure>)]
+    #[flux_rs::spec(fn(&mut Self, &Rules, Own, Found, NewBody, u16) -> Result<NodeId, Failure>)]
     pub(crate) fn create(&mut self, rules: &Rules, who: Own, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
         let name = named(at.last, Refusal::Exists)?;
         let parent = self.node(at.parent)?;

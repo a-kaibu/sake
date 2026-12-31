@@ -71,11 +71,15 @@ impl Ids {
     /// ゲストの渡した番号 `number` の指す始めの番号。無ければ `None`。-1 はどこにも無い。
     #[must_use]
     pub const fn global(self, number: u32) -> Option<Global> {
-        match self {
-            _ if number == u32::MAX => None,
-            Ids::Initial => Some(Global(number)),
-            Ids::Mapped(Some(mapping)) if mapping.inside == number => Some(mapping.outside),
-            Ids::Mapped(_) => None,
+        if number == u32::MAX {
+            return None;
+        }
+        let Ids::Mapped(mapping) = self else {
+            return Some(Global(number));
+        };
+        match mapping {
+            Some(mapping) if mapping.inside == number => Some(mapping.outside),
+            _ => None,
         }
     }
 }

@@ -31,6 +31,14 @@ pub(crate) struct Own {
     pub(crate) user_namespace: Option<u32>,
 }
 
+impl Own {
+    /// 利用者の名前空間 `number` に入る。`overridden` はその権限で許しを越えられる持ち主。
+    pub(crate) const fn join(&mut self, number: u32, overridden: Option<Identity>) {
+        self.overridden = overridden;
+        self.user_namespace = Some(number);
+    }
+}
+
 /// 居ないプロセスを指している。
 const ABSENT: Failure = Failure::Broken("居ないプロセス");
 
