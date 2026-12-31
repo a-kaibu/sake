@@ -143,7 +143,8 @@ fn enum_key_ex(keys: &mut Keys<'_>, chars: Chars, (key, index, name, len, reserv
     put_name(keys, name, room, &child)?;
     keys.put(len, child.lengths.length)?;
     if class.get() != 0 {
-        put_name(keys, class, Capacity(class_room), &spelled(chars, keys.code_page, &[])?)?;
+        let empty = spelled(chars, keys.code_page, &[])?;
+        put_name(keys, class, Capacity(class_room), &empty)?;
     }
     Ok(keys.put(class_len, 0)?)
 }
