@@ -1,0 +1,132 @@
+//! ポインタの出入りの知らせ (`EnterNotify`・`LeaveNotify`)。
+
+use super::id::WindowId;
+use super::window::{EventMask, mask};
+use super::{Client, ROOT, Server};
+
+impl Server {
+    /// ポインタのある一番深いウィンドウを調べ直し、変わっていれば出入りを知らせる。
+    pub(super) fn retarget(&mut self, mode: Mode) {
+        let now = self.windows.at(self.pointer.at);
+        let before = self.pointer.within;
+        self.pointer.within = now;
+        self.cross(before, now, Crossing { mode, state: 0 });
+    }
+
+    /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events)。
+    pub(super) fn cross(&mut self, from: WindowId, to: WindowId, crossing: Crossing) {
+        if from == to {
+            return;
+        }
+        let up = self.windows.lineage(from);
+        let down = self.windows.lineage(to);
+        // 共通の先祖より下の、`from` の側 (下から) と `to` の側 (下から)。
+        let mut left = Vec::new();
+        for &id in &up {
+            if down.contains(&id) {
+                break;
+            }
+            left.push(id);
+        }
+        let mut entered = Vec::new();
+        for &id in &down {
+            if up.contains(&id) {
+                break;
+            }
+            entered.push(id);
+        }
+        // detail: Ancestor 0、Virtual 1、Inferior 2、Nonlinear 3、NonlinearVirtual 4。
+        let linear = left.is_empty() || entered.is_empty();
+        if left.is_empty() {
+            self.crossing(from, Edge { code: 8, detail: 2, child: None }, crossing);
+        }
+        for (at, &id) in left.iter().enumerate() {
+            self.crossing(id, Edge::along(&left, at, linear, 8), crossing);
+        }
+        for (at, &id) in entered.iter().enumerate().rev() {
+            self.crossing(id, Edge::along(&entered, at, linear, 7), crossing);
+        }
+        if entered.is_empty() {
+            self.crossing(to, Edge { code: 7, detail: 2, child: None }, crossing);
+        }
+    }
+
+    fn crossing(&mut self, window: WindowId, edge: Edge, crossing: Crossing) {
+        let events = if edge.code == 7 { mask::ENTER } else { mask::LEAVE };
+        let at = self.pointer.at;
+        let origin = self.windows.origin(window);
+        let time = self.time;
+        for client in self.crossed(window, events) {
+            self.event(client, edge.code, edge.detail, |out| {
+                out.u32(time)
+                    .u32(ROOT.0)
+                    .u32(window.0)
+                    .u32(WindowId::or_none(edge.child))
+                    .i16(at.x)
+                    .i16(at.y)
+                    .i16(at.x.saturating_sub(origin.x))
+                    .i16(at.y.saturating_sub(origin.y))
+                    .u16(crossing.state)
+                    .u8(crossing.mode.number())
+                    // 入力の焦点は PointerRoot なので、どのウィンドウも焦点の中。同じ画面の旗と合わせて 3。
+                    .u8(3)
+            });
+        }
+    }
+
+    /// `window` の出入りを受ける接続。ポインタを掴んでいる間は掴んだ接続だけで、掴んだウィンドウでは掴みの選びで、
+    /// `owner_events` ならその接続の選びでも受ける (Xorg の `CoreEnterLeaveEvent`)。
+    fn crossed(&self, window: WindowId, events: EventMask) -> Vec<Client> {
+        let Some(grab) = self.grabs.pointer else { return self.listeners(window, events) };
+        let chosen = window == grab.window && grab.events.intersects(events);
+        let own = grab.owner_events && self.listeners(window, events).contains(&grab.client);
+        if chosen || own { vec![grab.client] } else { Vec::new() }
+    }
+}
+
+/// 出入りの理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mode {
+    Normal,
+    Grab,
+    Ungrab,
+}
+
+impl Mode {
+    /// 出来事の欄の番号。
+    pub(super) const fn number(self) -> u8 {
+        match self {
+            Mode::Normal => 0,
+            Mode::Grab => 1,
+            Mode::Ungrab => 2,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Crossing {
+    pub(super) mode: Mode,
+    pub(super) state: u16,
+}
+
+/// 出入りの出来事の、ウィンドウごとに違う欄。
+#[derive(Clone, Copy)]
+struct Edge {
+    code: u8,
+    detail: u8,
+    child: Option<WindowId>,
+}
+
+impl Edge {
+    /// ポインタの側から数えて `at` 番目のウィンドウの出入り。`path` は共通の先祖より下の道で、下から。`linear` は片方が他方の
+    /// 子孫であること。
+    fn along(path: &[WindowId], at: usize, linear: bool, code: u8) -> Edge {
+        let detail = match (at, linear) {
+            (0, true) => 0,
+            (_, true) => 1,
+            (0, false) => 3,
+            (_, false) => 4,
+        };
+        Edge { code, detail, child: at.checked_sub(1).and_then(|below| path.get(below)).copied() }
+    }
+}

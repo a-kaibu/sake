@@ -12,6 +12,8 @@ mod tests;
 
 /// LVIF_TEXT。
 const LVIF_TEXT: u32 = 0x0001;
+/// LVIF_IMAGE。
+const LVIF_IMAGE: u32 = 0x0002;
 /// LVIF_STATE。
 const LVIF_STATE: u32 = 0x0008;
 /// 項目の無い番号 (-1)。
@@ -147,6 +149,10 @@ pub struct Ask {
     pub buffer: u32,
     /// 入れ物の大きさ。
     pub room: u32,
+    /// 文字を問うか。
+    pub text: bool,
+    /// 像の番号を問うなら、答えを書く呼び出し側の欄の番地 (問わなければ 0)。
+    pub image: u32,
 }
 
 /// 知らせを送る一覧。
@@ -238,17 +244,28 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
     })
 }
 
-/// 親に文字を問う NMLVDISPINFO の中身。問う項目が無ければ `None`。
+/// 親に文字と像の番号を問う NMLVDISPINFO の中身。問う項目が無ければ `None`。
 ///
 /// # 契約
-/// - 後: 文字を問う欄と呼び出し側の入れ物 @test(a_text_question_names_the_item_and_the_buffer) @test(sake::guests listview::the_default_host_matches_windows)
+/// - 後: 問う欄と呼び出し側の入れ物 @test(a_text_question_names_the_item_and_the_buffer) @test(sake::guests listview::the_default_host_matches_windows)
 #[must_use]
 pub fn ask_bytes(list: &Sender<'_>, ask: Ask) -> Option<Vec<u8>> {
     let param = list.row(ask.item)?.param;
+    let text = if ask.text { LVIF_TEXT } else { 0 };
+    let asked = if ask.image == 0 { text } else { text | LVIF_IMAGE };
     let code = if list.unicode { LVN_GETDISPINFOW } else { LVN_GETDISPINFOA };
-    let mut head = vec![list.hwnd, list.id, code, LVIF_TEXT, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, param];
+    let mut head = vec![list.hwnd, list.id, code, asked, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, param];
     head.extend_from_slice(&[0; ITEM_REST]);
     Some(words(&head))
+}
+
+/// NMLVDISPINFO の戻りの iImage。
+///
+/// # 契約
+/// - 後: 中身の十一番目の語、短ければ `None` @test(an_answer_is_read_from_its_own_word)
+#[must_use]
+pub fn image_answered(block: &[u8]) -> Option<u32> {
+    block.as_chunks::<4>().0.get(10).map(|&bytes| u32::from_le_bytes(bytes))
 }
 
 /// 答えを読み戻す知らせの、手続きが戻った中身の答え。NMLVDISPINFO は pszText、NMLVFINDITEM は lvfi.lParam。

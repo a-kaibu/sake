@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::create::lending::interfaces;
 use sake_ddraw_core::palette::effects as palette_effects;
 use sake_ddraw_core::cover::calls::handlers as cover_calls;
 use sake_ddraw_core::create::lending::query as face_query;
@@ -12,11 +13,6 @@ use sake_ddraw_core::gamma::calls as gamma_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
-use super::super::ask::query_interface_surface;
-use super::super::make::create_surface;
-use super::super::api::restore_all_surfaces;
-use super::super::query::duplicate_surface;
-use super::super::clippers::set_hwnd;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -31,8 +27,8 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::CreateSurface", create_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::CreateSurface", narrow step(surfaces) sake_ddraw_core::making::CreateSurface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::DuplicateSurface", narrow step(surfaces) sake_ddraw_core::making::DuplicateSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
@@ -50,7 +46,7 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", restore_all_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::RestoreAllSurfaces", narrow pure(surfaces) sake_ddraw_core::directdraw::restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::StartModeTest", narrow pure(surfaces) abilities::start_mode_test)),
@@ -69,8 +65,8 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", narrow step(surfaces) sake_ddraw_core::making::CreateSurface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", narrow step(surfaces) sake_ddraw_core::making::DuplicateSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
         Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
@@ -100,8 +96,8 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", narrow step(surfaces) sake_ddraw_core::making::CreateSurface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", narrow step(surfaces) sake_ddraw_core::making::DuplicateSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
@@ -132,8 +128,8 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::Compact", narrow pure(surfaces) directdraw::compact)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreateClipper", narrow step(surfaces) create_draw::CreateClipper)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", narrow step(surfaces) sake_ddraw_core::making::CreateSurface)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", narrow step(surfaces) sake_ddraw_core::making::DuplicateSurface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
@@ -151,7 +147,7 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::WaitForVerticalBlank", narrow pure(surfaces) directdraw::wait_for_vertical_blank)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetAvailableVidMem", narrow pure(surfaces) directdraw::get_available_vid_mem)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetSurfaceFromDC", narrow step(surfaces) face_calls::GetSurfaceFromDc)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", restore_all_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::RestoreAllSurfaces", narrow pure(surfaces) sake_ddraw_core::directdraw::restore_all_surfaces)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::TestCooperativeLevel", narrow pure(surfaces) directdraw::test_cooperative_level)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDeviceIdentifier", narrow pure(surfaces) directdraw::get_device_identifier)),
     ],
@@ -185,7 +181,7 @@ pub static IDIRECTDRAWCLIPPER: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::Initialize", narrow pure(surfaces) clip_calls::initialize_clipper)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::IsClipListChanged", narrow pure(surfaces) clip_calls::is_clip_list_changed)),
         Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetClipList", narrow pure(surfaces) clip_calls::set_clip_list)),
-        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", set_hwnd)),
+        Slot::Api(api!(Ddraw, "IDirectDrawClipper::SetHWnd", narrow step(surfaces) sake_ddraw_core::hosted::SetHwnd)),
     ],
 };
 
@@ -194,7 +190,7 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirectDrawGammaControl",
     slots: &[
-        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", query_interface_surface)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::QueryInterface", narrow step(surfaces) interfaces::QuerySurface)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", narrow pure(surfaces) gamma_calls::get_gamma_ramp)),

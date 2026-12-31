@@ -4,6 +4,7 @@ use sake_num::Clamped as _;
 use sake_raster::gdi::styled::UserRuns;
 use sake_winapi::step::Halt;
 
+use super::trace::COPY_PEN;
 use super::{Board, broken, refused};
 use crate::brushing::{self, paint, solid_raw};
 use crate::canvas::{Canvas, Target};
@@ -105,7 +106,16 @@ impl Board<'_, '_> {
             None
         };
         for (index, &spot) in spots.iter().enumerate() {
-            let color = if lit_after(&pattern, start, index) { Some(pen.color) } else { gap };
+            let color = if lit_after(&pattern, start, index) {
+                if !pattern.is_empty() {
+                    self.lit.insert(spot);
+                }
+                Some(pen.color)
+            } else if self.lit.contains(&spot) && self.target.dc.attributes.rop2() == COPY_PEN {
+                None
+            } else {
+                gap
+            };
             if let Some(color) = color {
                 self.paint_pixel(spot, color)?;
             }

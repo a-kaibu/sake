@@ -29,6 +29,8 @@ proptest! {
         prop_assert_eq!(String::from_utf8(path).unwrap(), format!("C:\\{}", parts.join("\\")));
         prop_assert_eq!(read(&encode(&items(Shown::Computer)).unwrap()), Vec::<u8>::new());
         prop_assert_eq!(read(&encode(&items(Shown::Whole("C:\\a"))).unwrap()), b"C:\\a".to_vec());
+        prop_assert!(items(Shown::Root).is_empty() && items(Shown::Virtual(2)).len() == 2);
+        prop_assert_eq!(read(&encode(&items(Shown::Virtual(2))).unwrap()), Vec::<u8>::new());
     }
 
     #[test]
@@ -80,10 +82,11 @@ fn an_item_names_its_kind() {
 proptest! {
     /// 最後のエラーは、作る指定が先、次に初めての問い合わせ。幅で違うのはネットワークの初めての問い合わせだけ。
     #[test]
-    fn only_the_network_folder_differs_by_width(creating: bool, first: bool, network: bool) {
-        let located = Located { creating, first, network };
+    fn only_the_network_folder_differs_by_width(creating: bool, first: bool, network: bool, desktop: bool) {
+        let located = Located { creating, first, network, desktop };
         let [narrow, wide] = [Word::Narrow, Word::Wide].map(|word| located.error(word));
-        prop_assert_eq!(narrow == wide, creating || !first || !network);
-        prop_assert_eq!(narrow == WinError::SUCCESS, !creating && first);
+        prop_assert_eq!(narrow == wide, creating || !first || !network || desktop);
+        prop_assert_eq!(narrow == WinError::SUCCESS, !creating && first && !desktop);
+        prop_assert_eq!(narrow == WinError::MOD_NOT_FOUND, !creating && first && desktop);
     }
 }

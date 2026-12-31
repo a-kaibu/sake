@@ -88,7 +88,7 @@ impl Server {
     }
 
     /// `parent` の子のうち、`descendant` かその先祖。
-    fn child_towards(&self, parent: WindowId, descendant: WindowId) -> Option<WindowId> {
+    pub(super) fn child_towards(&self, parent: WindowId, descendant: WindowId) -> Option<WindowId> {
         self.windows.lineage(descendant).windows(2).find_map(|pair| match *pair {
             [child, above] if above == parent => Some(child),
             _ => None,

@@ -58,6 +58,7 @@ pub(in crate::server) mod mask {
     pub(in crate::server) const RESIZE_REDIRECT: EventMask = EventMask(1 << 18);
     pub(in crate::server) const SUBSTRUCTURE: EventMask = EventMask(1 << 19);
     pub(in crate::server) const SUBSTRUCTURE_REDIRECT: EventMask = EventMask(1 << 20);
+    pub(in crate::server) const FOCUS: EventMask = EventMask(1 << 21);
     pub(in crate::server) const PROPERTY: EventMask = EventMask(1 << 22);
     /// 一つの接続だけが選べる出来事。
     pub(in crate::server) const EXCLUSIVE: EventMask = BUTTON_PRESS.or(RESIZE_REDIRECT).or(SUBSTRUCTURE_REDIRECT);

@@ -7,7 +7,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::query::Asking;
-use super::strings::{Kind, Output, deliver, deliver_bytes, deliver_word, put, shaped, word};
+use super::strings::{Kind, Output, deliver, deliver_bytes, deliver_word, put, read_counted, shaped, word};
 use super::url::Target;
 use super::{Hinternet, Node, Timeouts, Wire, case, done, refuse};
 use crate::WininetCase;
@@ -28,6 +28,8 @@ const USERNAME: u32 = 28;
 const PASSWORD: u32 = 29;
 /// INTERNET_OPTION_SECURITY_FLAGS。
 const SECURITY_FLAGS: u32 = 31;
+/// INTERNET_OPTION_REQUEST_FLAGS。
+const REQUEST_FLAGS: u32 = 23;
 /// INTERNET_OPTION_URL。
 const URL: u32 = 34;
 /// INTERNET_OPTION_USER_AGENT。
@@ -71,11 +73,19 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (PARENT, _) => long(u64::from(entry.parent)),
         (CONTEXT, _) => long(entry.context),
         (SECURITY_FLAGS, Node::Request { secure, response, security, .. }) => number(security.reported(*secure && response.is_some())),
+        (REQUEST_FLAGS, Node::Request { report: Some(report), .. }) => number(*report),
         (AGENT, Node::Internet { agent, .. }) => text(agent),
-        (USERNAME, Node::Connect { user, .. }) => text(user),
-        (PASSWORD, Node::Connect { password, .. }) => text(password),
+        (USERNAME, Node::Connect { login, .. }) => text(&login.credentials.user),
+        (PASSWORD, Node::Connect { login, .. }) => text(&login.credentials.password),
+        // 要求に設定していない欄は接続のものを答える
+        (USERNAME, Node::Request { login, .. }) if !login.credentials.user.is_empty() => text(&login.credentials.user),
+        (PASSWORD, Node::Request { login, .. }) if !login.credentials.password.is_empty() => text(&login.credentials.password),
         (USERNAME, Node::Request { .. }) => match parent.map(|parent| &parent.node) {
-            Some(Node::Connect { user, .. }) => text(user),
+            Some(Node::Connect { login, .. }) => text(&login.credentials.user),
+            _ => Err(case(WininetCase::UnmeasuredOption)),
+        },
+        (PASSWORD, Node::Request { .. }) => match parent.map(|parent| &parent.node) {
+            Some(Node::Connect { login, .. }) => text(&login.credentials.password),
             _ => Err(case(WininetCase::UnmeasuredOption)),
         },
         (URL, Node::Request { path, secure, moved, .. }) => match parent.map(|parent| &parent.node) {
@@ -157,16 +167,21 @@ pub fn query_w(state: Asking<'_>, args: (Hinternet, Number, WordOut, Va)) -> Res
     query(state, args, Kind::Wide)
 }
 
-/// `InternetSetOption(ハンドル, 番号, 値, 大きさ)` (時間切れの三つと INTERNET_OPTION_SECURITY_FLAGS。A と W は同じ)。
+/// `InternetSetOption(ハンドル, 番号, 値, 大きさ)` (時間切れの三つ、INTERNET_OPTION_SECURITY_FLAGS、利用者の名前と合言葉)。
 ///
 /// # 契約
-/// - 拒む: 時間切れと INTERNET_OPTION_SECURITY_FLAGS の他の番号は `Refused`
+/// - 拒む: 他の番号、接続と要求のほかのハンドルや大きさ 0 の利用者の名前と合言葉は `Refused`
+/// - 後: 利用者の名前と合言葉は接続か要求のハンドルに覚え、次の認証で覚えより先に使う。値は大きさの文字の数までで、0 で終わる
+///   @test(sake::guests wininetauth::the_default_host_matches_windows)
 /// - 後: INTERNET_OPTION_SECURITY_FLAGS は要求のハンドルに指定を足し、要求でないハンドル (NULL を含む) と大きさの違いは 203 で失敗する @test(set_flags_accumulate)
 /// - 後: 時間切れは、NULL の値は ERROR_INVALID_PARAMETER、大きさが 4 でなければ ERROR_INTERNET_BAD_OPTION_LENGTH。ハンドルが NULL なら後で開くハンドルが写す値を、
 ///   他はそのハンドルの値を変える @test(sake::guests wininethandles::the_default_host_matches_windows)
-pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
+fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, Va, Number), kind: Kind) -> Result<Answer, Halt> {
     if id.0 == SECURITY_FLAGS {
         return set_security(state, handle.0, buffer, size.0);
+    }
+    if matches!(id.0, USERNAME | PASSWORD) {
+        return set_login(state, handle.0, id.0 == USERNAME, (buffer, size.0), kind);
     }
     if !matches!(id.0, CONNECT_TIMEOUT | SEND_TIMEOUT | RECEIVE_TIMEOUT) {
         return Err(case(WininetCase::UnmeasuredOption));
@@ -184,6 +199,38 @@ pub fn set(mut state: Wire<'_>, (handle, id, buffer, size): (Hinternet, Number, 
     }
     let Some(entry) = state.handles.get_mut(handle.0) else { return Ok(refuse(WinError::INVALID_HANDLE)) };
     entry.timeouts = changed(entry.timeouts, id.0, value);
+    Ok(done())
+}
+
+/// `InternetSetOptionA`。
+pub fn set_a(state: Wire<'_>, args: (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
+    set(state, args, Kind::Ansi)
+}
+
+/// `InternetSetOptionW`。
+pub fn set_w(state: Wire<'_>, args: (Hinternet, Number, Va, Number)) -> Result<Answer, Halt> {
+    set(state, args, Kind::Wide)
+}
+
+/// 利用者の名前 (`user`) か合言葉を接続か要求のハンドルに覚える。
+fn set_login(mut state: Wire<'_>, handle: u32, user: bool, (buffer, size): (Va, u32), kind: Kind) -> Result<Answer, Halt> {
+    if buffer.get() == 0 || size == 0 {
+        return Err(case(WininetCase::UnmeasuredOption));
+    }
+    let mut value = read_counted(&mut state.guest, buffer, sake_num::host_len(size), kind)?;
+    if let Some(end) = value.iter().position(|&byte| byte == 0) {
+        value.truncate(end);
+    }
+    let Some(entry) = state.handles.get_mut(handle) else { return Ok(refuse(WinError::INVALID_HANDLE)) };
+    let (Node::Connect { login, .. } | Node::Request { login, .. }) = &mut entry.node else {
+        return Err(case(WininetCase::UnmeasuredOption));
+    };
+    if user {
+        login.credentials.user = value;
+    } else {
+        login.credentials.password = value;
+    }
+    login.fresh = true;
     Ok(done())
 }
 

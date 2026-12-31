@@ -22,7 +22,7 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 
 - 送る順は、要求の行、呼んだ側のヘッダー、User-Agent、Host、Content-Length、Connection: Keep-Alive、Cache-Control: no-cache、Cookie。
 - Content-Length は本文が空でも、GET と HEAD 以外は付ける。道の空白は %20 にする。呼んだ側の `Connection: close` は `Connection: Close` になる。
-- RELOAD の無い要求は、前に取った返事をキャッシュから返す (何も送らない)。
+- GET でない要求には `Cache-Control: no-cache` を付ける。覚えた返事から返す要求は何も送らない (下の「キャッシュ」)。
 - Set-Cookie は覚えて、合う要求に `Cookie:` で付ける (下の「Cookie」)。
 - 返事は HTTP/ で始まらなければ HTTP/0.9 (200、全体が本文)。100 Continue は読み飛ばす。`:` の無い行と空白で始まる行と名前の空の行は捨てる。
 - chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
@@ -47,7 +47,7 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 
 - InternetConnect と HttpOpenRequest (GET) と HttpSendRequest を続けてした要求のハンドル (種類 13) を返す。親は作った接続で、要求を閉じると接続も閉じる。
 - 要求の道は `?` と `#` から後ろも含み、`.` と `..` を解き、空白は `%20` にする。ASCII の外のバイトはそのまま送る (W の関数は UTF-8)。末尾の空白は除く。
-- 利用者と合言葉のある URL も、401 が返るまで `Authorization` は付けない。
+- 利用者と合言葉のある URL も、401 が返るまで `Authorization` は付けない (覚えのある道は「認証」のとおり)。
 - 親が NULL は 6、接続と要求のハンドルは 12018、非同期の InternetOpen は 997。URL が NULL か空は 87。先頭の空白、`\`、`//` の無い URL、`gopher:`・`mailto:` と知らないスキームは 12006、空の相手と 65535 を超えるポートは 12005。
 
 ## リダイレクト (guest/httpredirect.golden)
@@ -76,3 +76,78 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 - 数の並びと英字の並びを 8 個まで語にする。英字は頭の文字で曜日・月・`GMT` を決め、どれでもなければ失敗して出力に触れない。
 - 2 番目の語が英字なら曜日・月・日・時・分・秒・年、数なら曜日・日・月・年・時・分・秒。欄は 16 ビットに切り、無ければ 0。年は 80 未満が 2000 台、80 から 99 が 1900 台。
 - 語が 2 個より少なければ今の日時、4 個より少なければ時・分・秒は今の値。日 31、時 23、分と秒 59 を超えると欄は書くが失敗。文字列か出力が NULL、予約が 0 でなければ 87。成功は最後のエラーを変えない。
+
+## 認証 (guest/wininetauth.golden)
+
+Windows Server 2025、127.0.0.1 の平文。代理は使わない。
+
+### 問いと方式
+
+- 使える Digest があれば、並びに関わらず Basic より先に選ぶ。
+- 一つのヘッダーの初めの語が方式で、大文字小文字は区別しない。`Foo x, Basic realm="cb"` は Foo と読み、Basic は見ない。
+- 知らない方式は答えず、401 をそのまま返す。`algorithm=SHA-256` の Digest だけのときは、認証を付けずに一度送り直してから 401 を返す。407 (代理を使っていないとき) もそのまま返す。
+- NTLM と Negotiate は、利用者と合言葉が無ければ 401 をそのまま返す。
+
+### 送る値
+
+- Basic は `名前:合言葉` の base64。
+- Digest の欄は `username,realm,nonce,uri,cnonce,nc,algorithm,response,qop,opaque` の順。`uri` は要求の行の道。`cnonce` と `nc` は qop があるときだけ、`algorithm` は問いに書かれたときだけ、書かれた字で付ける。
+- `Authorization` は `Cookie` の後ろに付ける。付けるときは呼んだ側の `Authorization` を送らない。
+- 送り直しは、他の送り直しと同じく `Connection: Keep-Alive` を足す。
+- 送った見出しの問い合わせ (HTTP_QUERY_FLAG_REQUEST_HEADERS) に、こちらで付けた `Authorization` は出ない。
+
+### 利用者と合言葉
+
+- InternetConnect と InternetOpenUrl の URL と InternetSetOption (28・29) で設定する。名前と合言葉の両方が揃わなければ使わない。要求のハンドルの値が接続のものより先。
+- 設定してから一度使うまでは、覚えより先に使う。使った後は覚えに従う。
+- 要求のハンドルの InternetQueryOption は、要求に設定していない欄は接続の値を答える。
+
+### 覚え
+
+- プロセスで一つ。InternetOpen をまたいで使う。相手 (名前とポート)・方式・realm ごとに、最後に送った利用者と合言葉を持つ。通らなかった値も残る。
+- 401 に、送ったのと同じ利用者と合言葉しか無ければ送り直さない。Digest の `stale=true` で nonce が変わったときは同じ値で送り直す。
+- 通った要求 (401 でない返事。404 や 302 も含む) の道のディレクトリの下の要求には、401 を待たずに付ける。大文字小文字は区別する。`/a` は `/a/` の下ではない。
+- 通ったことのある領域は、401 を受けた道のディレクトリにも付くようになる。一度も通らない領域はどの道にも付かない。
+- 移った先の要求には、移る前の要求の認証を引き継がない。
+- Digest は同じ nonce の間、同じ cnonce で `nc` を進める。
+- INTERNET_FLAG_NO_AUTH の要求には付けず、401 にも答えない。
+
+cnonce の値は実機では呼ぶたびに違う。sake は通し番号の MD5 で、実行ごとに同じ値になる。
+
+### 接続
+
+- 401 を待たずに付けた認証が断られ、401 を呼んだ側へ返すと、その接続は要求のハンドルが持つ。次の要求は別の接続を使い、ハンドルを閉じると接続も閉じる。
+- 401 に答えて送り直した後の 401 や、認証を付けていない 401 の接続は使い回す。
+- 401 を受けた要求のハンドルは問いを覚える。その後で利用者と合言葉を設定して送り直すと、401 を待たずに付ける。
+
+## キャッシュ (guest/wininetcache.golden)
+
+InternetOpen・プロセス・名乗りをまたいで一つ。鍵は URL で、相手の名前だけ大文字小文字を区別しない。道と問い合わせと `#` の後ろは区別する。
+
+### 覚える返事
+
+- GET への状態 200 の返事だけ。201・203・204・206・300・404・410 は覚えない。
+- `Cache-Control: no-store` と `Vary: *` は覚えない。証明書の名前の誤りを無視した HTTPS の返事も覚えない。INTERNET_FLAG_NO_CACHE_WRITE は覚えを作らず消さない。
+- 本文の終わりまで読んだ返事だけ。InternetReadFile が 0 を返すか InternetQueryDataAvailable が 0 を答えた時に覚える。ちょうど長さだけ読んで閉じた返事、読まずに閉じた返事、途中で切れた返事は覚えない。
+- 本文を送る POST・PUT・DELETE は、その URL の覚えを捨てる。本文の無い要求と HEAD は捨てない。
+- GET への 200・404・410 の返事は前の覚えを捨てる (RELOAD の返事を読み切らなくても前の覚えは残らない)。500 と 203 は前の覚えを残す。
+
+### 新しさ
+
+- `no-cache` と `max-age=0` はいつも古い。次に `max-age` (`Age` と `Date` の経過を引く)、次に `Expires` (読めなければ古い)。`s-maxage` と `Pragma` は使わない。
+- どれも無く `Last-Modified` があれば、(Date − Last-Modified) の 1 割の間は新しい。先の日付は古い。
+- 何も無ければ、受けたプロセスの間だけ新しい。
+- 古い返事は、`Last-Modified` があれば `If-Modified-Since`、`ETag` があれば `If-None-Match` (順は If-Modified-Since が先、どちらも Cookie の前) を付けて問い直し、どちらも無ければ取り直す。
+
+### 返す返事
+
+- 状態 200。捨てるヘッダーは Server、Accept-Ranges、Cache-Control、Connection、Proxy-Connection、Set-Cookie、Via、Date、Age。
+- 期限があれば `Expires:` を、`Last-Modified` があれば次に `Last-Modified:` を、日時の形を整えて後ろに付ける。`no-cache` と `max-age=0` の期限は受けた時の 1 時間前。
+- 304 は本文の無い返事として受け、ヘッダーを覚えに重ねる。`Content-` で始まるもの、ETag、Keep-Alive、Proxy-Authenticate、Upgrade、WWW-Authenticate、X-Frame-Options、X-Content-Type-Options と、捨てるヘッダー、Expires、Last-Modified は前のまま。他は同じ名前を除いて後ろに足す。
+- INTERNET_OPTION_REQUEST_FLAGS は、覚えから返せば 1、覚えを作れない要求 (GET でない、NO_CACHE_WRITE、no-store、206) は 0x40、覚えが無い FROM_CACHE は 8。
+
+### 旗と呼んだ側のヘッダー
+
+- FROM_CACHE は古くても返し、覚えが無ければ HttpSendRequest が 2 で失敗する (読むと 0 バイト)。
+- RELOAD は引かずに取る。RESYNCHRONIZE はいつも問い直す。HYPERLINK は、期限も `Last-Modified` も無いか古ければ問い直す。
+- 呼んだ側の `If-Modified-Since`・`If-None-Match`・`Range` がある要求は覚えを引かない (304 は本文の無い返事として渡す)。`If-Unmodified-Since` と `Cache-Control` は引くのを変えない。

@@ -1,6 +1,7 @@
 //! ゲストの呼んだシステムコールの形。
 
 use super::*;
+use sake_linux_core::select::Timeout;
 
 mod schedule;
 pub use self::schedule::SchedulerCall;
@@ -90,6 +91,8 @@ pub enum Call {
     Poll,
     /// ppoll。
     PollFor,
+    /// `_newselect` と `pselect6`。値は待つ時間の形。
+    Select(Timeout),
     /// rt_sigaction。
     SignalAction,
     /// rt_sigprocmask。
@@ -120,6 +123,10 @@ pub enum Call {
     AdjustTime(sake_linux_core::adjtime::Layout),
     /// clock_adjtime。
     AdjustClock(sake_linux_core::adjtime::Layout),
+    /// System V の伝文の列の呼び出し。
+    Message(crate::calls::MessageCall),
+    /// System V のセマフォの呼び出し。
+    Semaphore(crate::calls::SemaphoreCall),
     /// ioprio_get。
     IoPriority,
     /// ioprio_set。

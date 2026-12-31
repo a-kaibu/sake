@@ -22,10 +22,10 @@ use crate::image::sheets::Source;
 use crate::objects::{Shelf, answer, give, give_nothing, refused};
 use crate::paint::Placed as _;
 
-/// 流れから絵を読む関数の頼み。流れは ole32 のもので、画素のブロックはプロセスのヒープのもの。
+/// 流れから絵を読む関数の頼み。流れは ole32 か shlwapi (SHCreateMemStream) のもので、画素のブロックはプロセスのヒープのもの。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wanted {
-    /// 流れを初めから終わりまで読む。CreateStreamOnHGlobal の流れでなければ `None`。
+    /// 流れを初めから終わりまで読む。CreateStreamOnHGlobal か SHCreateMemStream の流れでなければ `None`。
     Read(u32),
     /// 流れの位置を `at` にする。
     Seek {
@@ -181,13 +181,13 @@ fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: 
 
 /// 画素 `sheet` の絵のポインタを `out` へ渡す。
 fn given(mut state: State<'_>, sheet: u32, out: Va) -> Result<Answer, Halt> {
-    give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet }, out)
+    give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image::of(sheet), out)
 }
 
 /// `GdipLoadImageFromStream(流れ, 出力先)`、`GdipLoadImageFromStreamICM`、`GdipCreateBitmapFromStream`、`GdipCreateBitmapFromStreamICM`。
 ///
 /// # 契約
-/// - 拒む: ole32 の流れでなければ `ForeignImageStream`、測っていない作りのファイルは `UnmeasuredImage`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
+/// - 拒む: ole32 か SHCreateMemStream の流れでなければ `ForeignImageStream`、測っていない作りのファイルは `UnmeasuredImage`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter、読めないファイルは InvalidParameter で出力先に NULL を書き、流れの位置は PNG の署名があれば終わり、他は初め。画素を確保できなければ OutOfMemory で最後のエラーは ERROR_NOT_ENOUGH_MEMORY。読めれば絵を渡して Ok @test(sake::guests gdipload::the_default_host_matches_windows)
 pub struct LoadFromStream;
 

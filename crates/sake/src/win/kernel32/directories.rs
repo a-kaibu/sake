@@ -5,7 +5,8 @@ use sake_kernel32_core::environ::Environment;
 pub use sake_winfiles::directories::{
     Directories, Out, full_name, full_units, get_current_directory_a, get_current_directory_w, get_full_path_name_a, get_full_path_name_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name,
 };
-use sake_winapi::guest::Guest;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::Halt;
 use sake_kernel32_core::files::names::NamePage;
 
 use crate::host::HostPath;
@@ -21,6 +22,11 @@ impl Directories for Ctx<'_, '_, Kernel32> {
     fn guest(&mut self) -> Guest<'_> {
         let process = self.process();
         Guest::new(self.env(), process)
+    }
+
+    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
+        let process = self.process();
+        crate::win::abi::read_c_string(process, self.env(), name, limit).map_err(crate::win::step::touched)
     }
 
     fn code_page(&self) -> CodePage {

@@ -15,9 +15,19 @@ use sake::win::leaf::Bell;
 use sake_ordered::BTreeMap;
 use sake_net_core::winsock::Machine;
 use sake_save::Save;
+use sake_wininet_core::auth::Vault;
 use sake_wininet_core::cookie::Jar;
+use sake_wininet_core::http::cache::Cache;
 
 sake::win::leaf::leaf!(Sakenet, Sakenet);
+
+/// wininet が借りる、通信の表と覚え。
+pub(crate) struct Web<'a> {
+    pub(crate) machine: &'a mut Machine<NetOwner>,
+    pub(crate) jar: &'a mut Jar,
+    pub(crate) vault: &'a mut Vault,
+    pub(crate) cache: &'a mut Cache,
+}
 
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[];
@@ -28,6 +38,10 @@ pub struct Sakenet {
     pub(crate) machine: Machine<NetOwner>,
     /// wininet の Cookie の保管庫。
     pub(crate) jar: Jar,
+    /// wininet の認証の覚え。
+    vault: Vault,
+    /// wininet の URL キャッシュ。
+    cache: Cache,
     /// ソケットの呼び出しで止まっているスレッドの鈴。表が変わるたびに全て鳴らし、起きたスレッドが確かめ直す。
     pub(crate) blocked: BTreeMap<(ProcessId, ThreadId), ObjectId>,
 }
@@ -50,15 +64,17 @@ impl Sakenet {
         self.bells()
     }
 
-    /// 通信の表と Cookie の保管庫を同時に。
-    pub(crate) const fn wire_and_jar(&mut self) -> (&mut Machine<NetOwner>, &mut Jar) {
-        (&mut self.machine, &mut self.jar)
+    /// 通信の表と、wininet の機械に一つの覚えを同時に。
+    pub(crate) const fn web(&mut self) -> Web<'_> {
+        Web { machine: &mut self.machine, jar: &mut self.jar, vault: &mut self.vault, cache: &mut self.cache }
     }
 
     /// プロセス `process` のソケットを全て閉じ、鳴らす鈴を返す。
     pub fn ended(&mut self, process: ProcessId) -> Vec<Bell> {
         self.machine.close_where(|owner| owner.process() == process);
         self.jar.ended(process);
+        self.vault.ended(process);
+        self.cache.ended(process);
         self.blocked.retain(|&(owner, _), _| owner != process);
         self.bells()
     }

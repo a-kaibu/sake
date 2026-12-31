@@ -71,7 +71,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resolution: Resolution::Screen });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resolution: Resolution::SCREEN });
         Some(key)
     }
 

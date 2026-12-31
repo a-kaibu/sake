@@ -5,6 +5,19 @@ use sake::win::ctx::Ctx;
 
 use crate::Comctl32;
 
+/// comctl32 の手続きの呼ぶ関数のある DLL。
+pub(crate) const fn dll_of(library: sake_comctl32_core::outside::Library) -> sake::win::api::Dll {
+    use sake::win::api::Dll;
+    use sake_comctl32_core::outside::Library;
+    match library {
+        Library::User32 => Dll::User32,
+        Library::Gdi32 => Dll::Gdi32,
+        Library::Uxtheme => Dll::Uxtheme,
+        Library::Sakeuser32 => Dll::Sakeuser32,
+        Library::Comctl32 => Dll::Comctl32,
+    }
+}
+
 /// 呼んだ user32 の関数の戻り値。
 ///
 /// # 契約

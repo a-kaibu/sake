@@ -17,9 +17,11 @@ use super::response::Response;
 mod destination;
 mod fault;
 mod flight;
+mod keeping;
 
 pub use destination::Destination;
 pub use flight::Flight;
+pub use keeping::Keeping;
 use flight::Stage;
 
 /// 使い回せる接続。
@@ -38,8 +40,6 @@ pub struct Exchanges {
     idle: Vec<Idle>,
     /// 配った接続の番号の数。
     made: u32,
-    /// 実機ならキャッシュに入る URL (INTERNET_FLAG_NO_CACHE_WRITE の無い要求)。
-    cached: BTreeMap<Vec<u8>, ()>,
 }
 
 /// 進めた結果。
@@ -102,17 +102,6 @@ impl Exchanges {
         self.flights.get_mut(&request)
     }
 
-    /// 実機ならこの URL の返事がキャッシュにある。
-    #[must_use]
-    pub fn cached(&self, url: &[u8]) -> bool {
-        self.cached.contains_key(url)
-    }
-
-    /// `url` の返事をキャッシュに入れたことにする。
-    pub fn cache(&mut self, url: Vec<u8>) {
-        self.cached.insert(url, ());
-    }
-
     /// 接続の番号を配る。番号が尽きれば `None`。
     fn number(&mut self) -> Option<u32> {
         self.made = self.made.checked_add(1)?;
@@ -138,13 +127,23 @@ impl Exchanges {
         let Some(socket) = reused.or_else(|| self.number()) else { return false };
         let mut flight = Flight {
             socket, session, target, addresses: Vec::new(), request: bytes, written: 0, stage: Stage::Writing, response: Response::new(headless), headless,
-            reused: reused.is_some(), retried: false, deadline: None, timeouts, asked: false,
+            reused: reused.is_some(), retried: false, deadline: None, timeouts, asked: false, held: false, keeping: None,
         };
         if reused.is_none() {
             flight.depart(line);
         }
         self.flights.insert(request, flight);
         true
+    }
+
+    /// 要求 `request` に、通信しない返事を持たせる。
+    ///
+    /// # 契約
+    /// - 後: どこまで進めても通信せず、覚えた本文を読み出せる @test(a_replayed_answer_needs_no_connection)
+    pub fn replay(&mut self, line: &mut Line<'_>, request: u32, journey: Journey, response: Response) {
+        self.drop_flight(line, request);
+        let Journey { session, target, timeouts, .. } = journey;
+        self.flights.insert(request, Flight::replayed(session, target, response, timeouts));
     }
 
     /// 要求 `request` の接続を `goal` まで進める。要求が無ければ `None`。
@@ -157,7 +156,8 @@ impl Exchanges {
         if flight.stage == Stage::Reading && flight.response.finished() {
             let idle = Idle { socket: flight.socket, session: flight.session, target: flight.target.clone() };
             flight.stage = Stage::Released;
-            if flight.keeps() {
+            if flight.held {
+            } else if flight.keeps() {
                 self.idle.push(idle);
             } else {
                 line.close(idle.socket);
@@ -168,11 +168,20 @@ impl Exchanges {
 
     /// 要求 `request` の接続を捨てる。受け取り終えていなければ閉じる。
     pub fn drop_flight(&mut self, line: &mut Line<'_>, request: u32) {
-        if let Some(flight) = self.flights.remove(&request)
-            && flight.stage != Stage::Released
-        {
+        let Some(flight) = self.flights.remove(&request) else { return };
+        if flight.stage != Stage::Released {
             flight.abandon(line);
+        } else if flight.held {
+            line.close(flight.socket);
         }
+    }
+
+    /// 要求 `request` の接続を使い回しに出さず、要求が捨てるまで持つ。
+    pub fn hold(&mut self, request: u32) {
+        let Some(flight) = self.flights.get_mut(&request) else { return };
+        flight.held = true;
+        let socket = flight.socket;
+        self.idle.retain(|idle| idle.socket != socket);
     }
 
     /// InternetOpen のハンドル `session` の手放した接続を閉じる。

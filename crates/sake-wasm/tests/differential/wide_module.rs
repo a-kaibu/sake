@@ -12,7 +12,7 @@ use sake_ssa::simplify::simplify;
 use sake_wasm::abi::{Bases, Code, Stored};
 use sake_wasm::wide::dispatch::Arch;
 use sake_wasm::wide::head::Head;
-use sake_wasm::wide::{abi, answer, module};
+use sake_wasm::wide::{MemoryPath, abi, answer, module, module_with_memory};
 use wasmi::{Caller, Engine, Linker, Memory, MemoryType, Module, Store, TypedFunc};
 
 /// ゲストの記憶の中の、領域の先頭 (その前は速い経路の表)。
@@ -89,7 +89,11 @@ fn write(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
 
 impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
     pub(super) fn new(engine: &Engine, head: &Head, block: &Block<I>, case: &Case<I::Cpu>, table: Table) -> Loaded<I> {
-        let wasm = module::<I>(head, core::slice::from_ref(block)).expect("module を作れる");
+        Self::with_memory(engine, head, block, case, table, MemoryPath::Guarded)
+    }
+
+    pub(super) fn with_memory(engine: &Engine, head: &Head, block: &Block<I>, case: &Case<I::Cpu>, table: Table, path: MemoryPath) -> Loaded<I> {
+        let wasm = module_with_memory::<I>(head, core::slice::from_ref(block), path).expect("module を作れる");
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
         let state = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();

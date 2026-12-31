@@ -13,6 +13,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Streams, query_interface, read, seek, stat};
 use crate::heap::Heap;
+use crate::memstream::held::{Dropped, rest};
 use crate::memstream::life::{Create, Release, Twin};
 use crate::memstream::resize::{CopyTo, Resized, SetSize, Write};
 use crate::memstream::streams::MemStreams;
@@ -202,6 +203,13 @@ proptest! {
                     let answer = seek(world.view(), (ComObject(model.this), LargeInteger(u64::from(to)), origin, Va::new(OUTPUT))).expect("動かせる");
                     prop_assert_eq!((answer.value, world.word(OUTPUT)), (0, to));
                     model.at = usize::try_from(to).expect("小さい数");
+                    // 他の DLL が持つときの読み方も、同じ位置を動かす。
+                    let this = ComObject(model.this);
+                    prop_assert!(world.streams.position_of(this).expect("記録がある") == Some(to));
+                    let want = take(model, u32::MAX);
+                    prop_assert_eq!(rest(world.view(), this).expect("読める"), want);
+                    world.streams.move_to(this, to).expect("流れである");
+                    model.at = usize::try_from(to).expect("小さい数");
                 }
                 Call::SetSize(index, length) => {
                     let model = &open[pick(index)];
@@ -234,6 +242,8 @@ proptest! {
                 }
                 Call::Query(index) => {
                     let this = open[pick(index)].this;
+                    world.streams.retain(ComObject(this)).expect("流れである");
+                    prop_assert!(world.streams.let_go(ComObject(this)).expect("流れである") == Dropped::Kept(1));
                     world.place(IID, &sake_num::guid(0x0000000C_0000_0000_C000_000000000046));
                     let answer = query_interface(world.view(), (ComObject(this), Va::new(IID), WordOut::narrow(Va::new(OUTPUT)))).expect("知る IID");
                     prop_assert_eq!((answer.value, world.word(OUTPUT)), (0, this));

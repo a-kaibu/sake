@@ -54,8 +54,10 @@ fn open_mapped(mut state: State<'_>, (graphics, dst, src, unit, out): (GpGraphic
     if let Some(status) = refused(state.running, &[out, dst, src]) {
         return Ok(answer(status));
     }
-    let Some(unit) = Unit::of(unit.0).filter(|&unit| unit != Unit::Display) else { return Ok(answer(Status::InvalidParameter)) };
+    let number = unit.0;
+    let Some(unit) = Unit::of(number).filter(|&unit| unit != Unit::Display) else { return Ok(answer(Status::InvalidParameter)) };
     let settings = match held(state.graphics, graphics.0)? {
+        Ok(held) if !held.converts(number) => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
         Ok(held) => held.settings(),
         Err(status) => return Ok(answer(status)),
     };

@@ -10,6 +10,7 @@ use sake_save::Save;
 use super::fault::Fault;
 use super::{Destination, Goal, Line, Pumped};
 use crate::http::Timeouts;
+use super::Keeping;
 use crate::http::head::Broken;
 use crate::http::response::Response;
 
@@ -52,6 +53,8 @@ pub struct Flight {
     pub(super) headless: bool,
     /// 使い回した接続。
     pub(super) reused: bool,
+    /// 使い回しに出さず、要求が捨てるまで持つ。
+    pub(super) held: bool,
     /// 送り直した。
     pub(super) retried: bool,
     /// 待ちの期限 (ナノ秒)。
@@ -59,6 +62,8 @@ pub struct Flight {
     pub(super) timeouts: Timeouts,
     /// InternetQueryDataAvailable が答えた。
     pub asked: bool,
+    /// 本文を読み切ったら覚える返事。
+    pub(super) keeping: Option<Box<Keeping>>,
 }
 
 fn after(now: u64, millis: u32) -> u64 {

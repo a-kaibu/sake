@@ -87,7 +87,7 @@ fn keep(mut state: State<'_>, (out, file): (Va, FileKey), loaded: &Loaded, block
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         sheet.source = Some(Source { flags: loaded.flags, stream: 0, holds: 0, file: Some(file) });
     }
-    let mut given = give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet: key }, out)?;
+    let mut given = give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image::of(key), out)?;
     given.error = Some(WinError::SUCCESS);
     Ok(given)
 }

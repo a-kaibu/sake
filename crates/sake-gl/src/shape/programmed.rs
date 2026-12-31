@@ -20,7 +20,7 @@ use crate::state::Groups;
 use super::Held;
 use crate::state::FIRST_COORDS;
 
-mod parts;
+pub(super) mod parts;
 mod pictures;
 
 use self::parts::{Part, parts};
@@ -122,7 +122,7 @@ impl Context {
         let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).into_iter().map(|(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let offscreen = self.framebuffers.current(Way::Draw).is_some();
-        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
+        let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes).onto(offscreen);
         let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
         let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
         let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };

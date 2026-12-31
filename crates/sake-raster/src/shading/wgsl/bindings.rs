@@ -8,7 +8,7 @@ use super::super::paint::Slab;
 use super::super::texture::{Reach, Sampler, Sheet, Texels, Texture};
 use crate::drawing::mixed_share;
 use crate::fixed3d::Block;
-use sake_num::{Clamped as _, len64};
+use sake_num::{Clamped as _, OrAbsent as _, len64};
 
 /// 資源の口の数 (D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT)。
 const VIEWS: usize = 128;
@@ -68,6 +68,9 @@ const PRESENT: u32 = 4;
 /// 要素の少ない 8 ビットの形のしるし。
 const NARROW: u32 = 1 << 8;
 
+/// 線形の標本の端数を切り捨てるしるし。
+const TRUNCATES: u32 = 1 << 9;
+
 /// テクセルの形の語と、圧縮した塊の番号。
 ///
 /// # 契約
@@ -84,19 +87,20 @@ fn format(texels: Texels) -> (u32, u32) {
     (code | present, kind)
 }
 
-/// WGSL が読む中身と、その面。圧縮した塊はそのまま、他はテクセルを一つずつ、8 ビットの形は赤・緑・青・アルファの 8 ビット、
+/// WGSL が読む中身と、枚の順・段の順に並べた面。圧縮した塊はそのまま、他はテクセルを一つずつ、8 ビットの形は赤・緑・青・アルファの 8 ビット、
 /// 広い形は単精度の四つに並べ直す。
 ///
 /// # 契約
 /// - 後: `texture.wgsl` が CPU の標本と同じ値を読む並び @test(cases_run_on_the_cpu)
 fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
+    let surfaces = texture.layers.iter().flatten().copied();
     let size = match texture.texels {
-        Texels::Packed(_) => return (bytes.to_vec(), texture.levels.clone()),
+        Texels::Packed(_) => return (bytes.to_vec(), surfaces.collect()),
         Texels::Octets(_) => 4,
         Texels::Wide(_) => 16,
     };
     let (mut made, mut levels) = (Vec::new(), Vec::new());
-    for &surface in &texture.levels {
+    for surface in surfaces {
         let sheet = Sheet { bytes, surface };
         levels.push(Slab { offset: made.len(), row: usize::from(surface.width).saturating_mul(size), ..surface });
         for row in 0..u32::from(surface.height) {
@@ -139,10 +143,15 @@ impl Bindings {
             let Viewed { slot, texture, bytes } = *viewed;
             let Some(place) = usize::try_from(slot).ok().filter(|slot| *slot < VIEWS).map(|slot| places.saturating_add(slot)) else { continue };
             let at = number(made.tables.len());
-            let (format, kind) = format(texture.texels);
+            let (mut format, kind) = format(texture.texels);
+            if texture.truncates {
+                format |= TRUNCATES;
+            }
             let (bytes, levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
-            made.tables.extend([start, number(bytes.len()), format, kind, number(levels.len())]);
+            let layers = texture.layers.len();
+            let count = texture.layers.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0);
+            made.tables.extend([start, number(bytes.len()), format, kind, number(count), number(layers)]);
             for Slab { offset, row, width, height } in levels {
                 made.tables.extend([number(offset), number(row), u32::from(width), u32::from(height)]);
             }

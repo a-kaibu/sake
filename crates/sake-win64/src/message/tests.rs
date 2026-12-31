@@ -18,6 +18,14 @@ proptest::proptest! {
     }
 }
 
+/// 値かハンドルを LPARAM に取るシステムのメッセージは、手続きの幅をまたいで渡せる ([`Lparam::Plain`])。
+#[test]
+fn messages_taking_values_are_plain() {
+    for message in [0x0030, 0x0031, 0x0032, 0x0033, 0x007F, 0x0080] {
+        assert_eq!(lparam(Sent { message, wparam: 0 }), Lparam::Plain, "{message:#x}");
+    }
+}
+
 /// 形を答えるメッセージの構造体は型の表にあり、範囲の表は順に並んで重ならない。
 #[test]
 fn the_shapes_are_in_the_type_table() {

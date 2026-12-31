@@ -1211,6 +1211,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-win16",
  "sake-winapi",
 ]
 
@@ -1235,6 +1236,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shlwapi",
  "sake-user32",
  "sake-vector",
  "sake-winapi",
@@ -2226,8 +2228,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "md-5",
  "psl",
  "sake-core",
+ "sake-crypt32-core",
  "sake-kernel32-core",
  "sake-net-core",
  "sake-num",
@@ -2323,6 +2327,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-vector",
  "sake-winapi",
 ]
 

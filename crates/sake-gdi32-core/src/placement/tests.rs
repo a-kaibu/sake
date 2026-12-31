@@ -93,3 +93,16 @@ proptest! {
         prop_assert_eq!(placement.displaced(by).start(), Start::Device((x.wrapping_add(i64::from(across).wrapping_mul(16)), y.wrapping_add(i64::from(down).wrapping_mul(16)))));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_remap_after_a_closed_figure_is_told_apart(logical in (coordinate(), coordinate()), at in (fixed(), fixed()), across in 1i32..1000) {
+        let mut placement = Placement::INITIAL;
+        placement.close_at([logical.0, logical.1], at);
+        prop_assert!(!placement.closed_then_remapped());
+        prop_assert_eq!(placement.start(), Start::Closed { at, logical: [logical.0, logical.1] });
+        prop_assert!(moved(&mut placement, (across, 0)));
+        prop_assert!(placement.closed_then_remapped());
+        prop_assert_eq!(placement.start(), Start::Logical([logical.0, logical.1]));
+    }
+}

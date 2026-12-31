@@ -8,7 +8,7 @@ proptest! {
     #[test]
     fn an_edit_tells_only_about_the_first_column(subitem in 0u32..3, item in 0u32..4, param in any::<u32>()) {
         let mut rows = Row::blank(2);
-        let edit = Edit { item, mask: 0x0001 | 0x0004, subitem, cell: Cell::Set(Some(vec![65])), param };
+        let edit = Edit { item, mask: 0x0001 | 0x0004, subitem, cell: Cell::Set(Some(vec![65])), param, image: 0 };
         let told = apply(&mut rows, edit);
         let present = usize::try_from(item).is_ok_and(|item| item < 2);
         prop_assert_eq!(told.is_some(), present && subitem == 0);

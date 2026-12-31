@@ -174,11 +174,13 @@ impl LazyFlags for LazyOp<Width> {
         kind.wrapping_add(width)
     }
 
+    /// [`LazyFlags::code`] の逆。番号は種類ごとに 8 個で、幅、上位の保持の順に並ぶので、探さずに引く
+    /// (翻訳したコードがフラグを計算させるたびに通る)。
     fn from_code(code: u32) -> Option<Self> {
-        [LazyKind::Add, LazyKind::Sub, LazyKind::Logic]
-            .into_iter()
-            .flat_map(|kind| WIDTHS.into_iter().flat_map(move |width| [false, true].into_iter().map(move |keeps_carry| LazyOp { kind, width, keeps_carry })))
-            .find(|op| op.code() == code)
+        let at = code.checked_sub(1)?;
+        let kind = *[LazyKind::Add, LazyKind::Sub, LazyKind::Logic].get(usize::try_from(at >> 3).ok()?)?;
+        let width = *WIDTHS.get(usize::try_from((at >> 1) & 3).ok()?)?;
+        Some(LazyOp { kind, width, keeps_carry: at & 1 == 1 })
     }
 
     fn defines(self) -> u32 {

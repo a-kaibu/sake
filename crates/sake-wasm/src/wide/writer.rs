@@ -67,6 +67,7 @@ pub(super) struct Writer<'a, M: Target> {
     pub(super) loaded: Vec<Option<usize>>,
     /// 領域の中のブロックなら、その領域。抜け道は状態を局所変数へ移し、領域の出口が記憶へ書く。
     pub(super) region: Option<&'a Shared<M>>,
+    pub(super) path: super::MemoryPath,
 }
 
 /// 演算 `op` の Wasm の命令。引数は二つとも i64 で、比較は i32 を、他は i64 を積む。

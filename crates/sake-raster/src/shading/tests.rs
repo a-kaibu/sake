@@ -10,12 +10,13 @@ use super::compute::{Bank, Window, group};
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
-use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
+use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Picture, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
 use super::texture::{Reach, Reduction, Sampler, Octets, Texels, Texture};
 use crate::fixed3d::Block;
+use sake_geom::Size;
 mod compute;
 mod wave;
 
@@ -177,7 +178,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers());
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), levels: vec![surface(4, 2)] };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(4, 2)]], truncates: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers());
     let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
@@ -191,6 +192,16 @@ fn a_drawn_square_samples_an_unpainted_target() {
 }
 
 proptest! {
+    #[test]
+    fn chains_are_sampled_by_their_levels(first in any::<u8>(), second in any::<u8>()) {
+        let sampler = Sampler { reduction: Reduction::Weighted, blends: [false, false, true], reach: [Reach::Wrap; 2], bias: 0.0, range: [0.0, f32::MAX], border: [0.0; 4], anisotropy: 1 };
+        let picture = Picture::chain(vec![(vec![first; 16], Size { width: 2, height: 2 }), (vec![second; 4], Size { width: 1, height: 1 })], sampler);
+        let value = |byte: u8| [f32::from(byte) / 255.0; 4];
+        // 差が無ければ初めの段、二つ分の差なら二つ目の段。
+        prop_assert_eq!(picture.sample([0.25, 0.25], [[0.0; 2]; 2]), value(first));
+        prop_assert_eq!(picture.sample([0.25, 0.25], [[1.0, 0.0], [0.0, 0.0]]), value(second));
+    }
+
     #[test]
     fn stages_carry_values_from_vertex_to_pixel(vertices in proptest::collection::vec(([-4.0f32..4.0, -4.0f32..4.0, -4.0f32..4.0, 1.0f32..4.0], [0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0]), 0..40)) {
         // 1 番の入力の値を、そのまま色にする。
@@ -208,5 +219,21 @@ proptest! {
         prop_assert!(quads.into_iter().flatten().eq(vertices.iter().take(whole).map(|(_, color)| Some(*color))));
         let colors = linkage.pixels(&values);
         prop_assert!(colors.into_iter().eq(vertices.iter().map(|(_, color)| Some(*color))));
+    }
+}
+
+proptest! {
+    /// 読む枚は、座標を偶数丸めした番号を枚の中に止めたもの。
+    #[test]
+    fn a_layer_is_rounded_to_even_and_kept_inside(count in 1usize..6, step in -40i16..40) {
+        let layers: Vec<Vec<Slab>> = (0..count).map(|at| vec![Slab { offset: at, row: 4, width: 1, height: 1 }]).collect();
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers, truncates: false };
+        let at = f32::from(step) / 4.0;
+        let found = texture.layer(at).first().map(|slab| slab.offset);
+        // 四分の一ずつの座標の偶数丸め。
+        let (whole, rest) = (step.div_euclid(4), step.rem_euclid(4));
+        let even = whole.saturating_add(i16::from(rest == 3 || (rest == 2 && whole.rem_euclid(2) == 1)));
+        let expected = usize::try_from(even.max(0)).unwrap_or(0).min(count.saturating_sub(1));
+        prop_assert_eq!(found, Some(expected));
     }
 }

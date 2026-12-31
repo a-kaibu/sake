@@ -87,3 +87,12 @@ proptest! {
         prop_assert_eq!(held.placing(), Matrix::IDENTITY.under(&outer, held.page.dots()));
     }
 }
+
+proptest! {
+    #[test]
+    fn only_a_physical_unit_needs_the_screen(unit in 0_u32..9, skewed in any::<bool>()) {
+        let mut graphics = Graphics::on(Target::Image(1));
+        graphics.skewed = skewed;
+        prop_assert_eq!(graphics.converts(unit), !skewed || !(3..=6).contains(&unit));
+    }
+}

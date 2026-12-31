@@ -29,7 +29,7 @@ const IID_IDIRECT3DVERTEXBUFFER: [u8; 16] = guid(0x7A503555_4A83_11D1_A5DB_00A0C
 const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF5049E7D_4861_11D2_A407_00A0C90629A8);
 
 /// 問い合わせの IID。
-fn iid_at(state: &mut Surfaces<'_>, at: Va) -> Result<[u8; 16], Halt> {
+pub(super) fn iid_at(state: &mut Surfaces<'_>, at: Va) -> Result<[u8; 16], Halt> {
     state.read(at, 16)?.try_into().map_err(|_| broken("IID の長さ"))
 }
 

@@ -267,6 +267,8 @@ impl Function {
     /// - 後: [`Function::number`] の逆。他の値は None @test(numbers_and_functions_match)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Function> {
-        Function::ALL.into_iter().find(|function| function.number() == number)
+        // 番号は並びの位置なので、探さずに引く (libSystem の呼び出しのたびに通る)。
+        let at = usize::try_from(number.checked_sub(CLASS)?).ok()?;
+        Function::ALL.get(at).copied()
     }
 }

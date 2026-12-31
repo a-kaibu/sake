@@ -42,7 +42,7 @@ struct World {
 }
 
 fn world(kind: Option<u32>, pixels: [u32; 2], dots: [u32; 2]) -> World {
-    let facts = Facts { kind, format: Format { code: 87, alpha: 1 }, pixels, dots: dots.map(Real::from_bits) };
+    let facts = Facts { kind, format: Format { code: 87, alpha: 1 }, pixels, dots: dots.map(Real::from_bits), endless: false };
     let state = State::new([0; 12]);
     World { one: One { state, facts }, memory: (BASE..BASE.wrapping_add(LENGTH)).map(|at| (at, 0xEE)).collect() }
 }
