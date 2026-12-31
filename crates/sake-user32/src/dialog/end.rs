@@ -1,5 +1,6 @@
 //! ダイアログを終える EndDialog の送りの列の運び方と、そのダイアログの状態。処理は [`sake_user32_core::dialog::end`]。
 
+use sake::win::step::MessageAnswer;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::WM_NCACTIVATE;
 use core::fmt::Debug;
@@ -32,7 +33,7 @@ pub(crate) fn finish_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, 
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
     let modal = modal_mut(ctx.dll_mut(), hwnd)?;
-    *modal = modal.ended_with(result.0);
+    *modal = modal.ended_with(MessageAnswer::short(result.0));
     Ok(Reply::Return(TRUE))
 }
 

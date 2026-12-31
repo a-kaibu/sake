@@ -12,6 +12,7 @@ use crate::Comctl32;
 /// - 後: 戻り値 @test(sake::guests tooltip::the_default_host_matches_windows)
 pub(crate) const fn returned(arrived: sake::win::step::Arrived<'_>) -> Result<u32, End> {
     match arrived {
+        sake::win::step::Arrived::Long(..) => Err(sake::win::state("x64 の手続きの 32 ビットに収まらない答え")),
         sake::win::step::Arrived::Returned(result, _) => Ok(result),
         sake::win::step::Arrived::Woken(_) => Err(sake::win::state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
     }

@@ -31,7 +31,7 @@ pub struct Destruction {
     /// 待っている段。
     pub stage: Stage,
     /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
-    pub done: u32,
+    pub done: sake::win::step::MessageAnswer,
 }
 
 /// 待っている段。
@@ -107,7 +107,7 @@ pub(crate) enum Next {
         then: Box<Destruction>,
     },
     /// 壊し終えた。値は関数の結果。
-    Finished(u32),
+    Finished(sake::win::step::MessageAnswer),
 }
 
 impl From<Next> for Turn {
@@ -132,7 +132,7 @@ fn sequence(mut it: Box<Destruction>, steps: Vec<Step>, stage: Stage) -> Turn {
 ///
 /// # 契約
 /// - 後: 子でなければ最後のエラーを 0 にして、WM_UAHDESTROYWINDOW を送る (Windows 実機 guest/createerr.golden・menuicon.golden・showframed.golden: 壊し始めると、WM_UAHDESTROYWINDOW の前に 0 になる) @test(sake::guests createerr::the_default_host_matches_windows)
-pub(crate) fn start(user: &User, hwnd: Hwnd, done: u32) -> Turn {
+pub(crate) fn start(user: &User, hwnd: Hwnd, done: sake::win::step::MessageAnswer) -> Turn {
     begin(user, Box::new(Destruction { hwnd, owners: Vec::new(), stage: Stage::UahDestroy, done }))
 }
 
@@ -146,7 +146,7 @@ fn begin(user: &User, it: Box<Destruction>) -> Turn {
 ///
 /// # 契約
 /// - 後: [`free`] @test(sake::guests childwin::the_default_host_matches_windows)
-pub(crate) fn abandon(user: &mut User, hwnd: Hwnd, done: u32) -> Turn {
+pub(crate) fn abandon(user: &mut User, hwnd: Hwnd, done: sake::win::step::MessageAnswer) -> Turn {
     free(user, Box::new(Destruction { hwnd, owners: Vec::new(), stage: Stage::Unfocused, done }), hwnd, Vec::new())
 }
 

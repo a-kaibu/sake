@@ -212,7 +212,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
-        return super::destroy::abandon(ctx, hwnd, 0);
+        return super::destroy::abandon(ctx, hwnd, sake::win::step::MessageAnswer::short(0));
     }
     user.windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     user.creating.insert(hwnd, args);
@@ -393,8 +393,8 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
     window.life = Life::Alive;
     ctx.dll_mut().creating.remove(&hwnd);
     match step {
-        CreateStep::NcCreate => super::destroy::abandon(ctx, hwnd, 0),
-        CreateStep::MinMax | CreateStep::NcCalcSize | CreateStep::Create | CreateStep::Size | CreateStep::Move => super::destroy::start_destroy(ctx, hwnd, 0),
+        CreateStep::NcCreate => super::destroy::abandon(ctx, hwnd, sake::win::step::MessageAnswer::short(0)),
+        CreateStep::MinMax | CreateStep::NcCalcSize | CreateStep::Create | CreateStep::Size | CreateStep::Move => super::destroy::start_destroy(ctx, hwnd, sake::win::step::MessageAnswer::short(0)),
     }
 }
 

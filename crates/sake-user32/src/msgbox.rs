@@ -318,7 +318,7 @@ pub(crate) fn close(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, answer: u32) -> Res
     if modal.ended.is_some() {
         return Ok(Reply::Return(0));
     }
-    *modal = modal.ended_with(answer);
+    *modal = modal.ended_with(sake::win::step::MessageAnswer::short(answer));
     let owner = modal.owner.take();
     let mut steps = dialog::owner::enable_steps(owner);
     if let Some(owner) = owner {

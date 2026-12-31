@@ -62,7 +62,7 @@ static INT_PTR WINAPI modal(HWND hwnd, unsigned int msg, WPARAM wparam, LPARAM l
         wide("init.user", (unsigned long long)GetWindowLongPtrA(hwnd, 16));
         wide("user.old", (unsigned long long)SetWindowLongPtrA(hwnd, 16, 0x1122334455667788LL));
         wide("user.new", (unsigned long long)GetWindowLongPtrA(hwnd, 16));
-        line("end", (DWORD)EndDialog(hwnd, -0x1234567LL));
+        line("end", (DWORD)EndDialog(hwnd, 0x123456789abcdefLL));
         return 1;
     }
     return 0;
@@ -76,15 +76,15 @@ static INT_PTR WINAPI modeless(HWND hwnd, unsigned int msg, WPARAM wparam, LPARA
     if (msg == WM_USER + 1) {
         wide("user.wparam", wparam);
         wide("user.lparam", (unsigned long long)lparam);
-        SetWindowLongPtrA(hwnd, 0, -0x789abcdfLL);
+        SetWindowLongPtrA(hwnd, 0, 0x0fedcba987654321LL);
         return 1;
     }
     if (msg == WM_USER + 2) {
-        SetWindowLongPtrA(hwnd, 0, -0x789abcdfLL);
+        SetWindowLongPtrA(hwnd, 0, 0x0fedcba987654321LL);
         return 0;
     }
     if (msg == WM_CTLCOLORDLG) {
-        return (INT_PTR)-0x12345678LL;
+        return (INT_PTR)0x1234567890LL;
     }
     return 0;
 }

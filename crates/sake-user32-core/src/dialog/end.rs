@@ -7,11 +7,10 @@ mod tests;
 
 use sake_kernel32_core::codepage::CodePage;
 use sake_save::Save;
-use super::state::sign_narrowed;
 use sake_winapi::args::Hwnd;
 use sake_winapi::portable::MessageLparam;
 use sake_winapi::error::WinError;
-use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, MessageAnswer, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
 mod act;
@@ -147,10 +146,8 @@ impl Operation for EndDialog {
         let owned = modeless_owner(session, hwnd);
         let held = shown || session.holds_focus(hwnd);
         let Some(modal) = session.modal_mut(hwnd) else { return Err(refused(User32Case::EndNonDialog)) };
-        // INT_PTR の結果のうち、32 ビットのプログラムの DialogBoxParam の戻り値は下の 32 ビット。x64 のメッセージの答えは 32 ビットの
-        // 値を符号で広げたものだけを運ぶので、他の値は扱わない。
-        let value = sign_narrowed(result.0).ok_or(refused(User32Case::EndWideResult))?;
-        *modal = modal.ended_with(value);
+        // INT_PTR の結果は番地の幅の値 (32 ビットのプログラムの値は符号を広げてある)。
+        *modal = modal.ended_with(MessageAnswer(result.0));
         let owner = modal.owner.take();
         // 持ち主を止めて開いた、見えて活性のモーダルは、隠してから持ち主へ活性を返す (guest/dlgfront.golden・dlgsplash.golden)。
         let returned = owner.filter(|_| shown && session.active() == Some(hwnd));
