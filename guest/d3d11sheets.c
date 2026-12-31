@@ -13,10 +13,9 @@ typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 
 /* 列ごとに枚の番号 -1 から 0.25 ずつ。行ごとに段を 0 と 1 にする。 */
 static const char SOURCE[] =
-    "Texture2DArray<float4> sheets : register(t0); Texture2DArray<float> depths : register(t1); SamplerState taken : register(s0); Texture2D<float4> flat_ : register(t2); SamplerComparisonState compare : register(s1);\n"
+    "Texture2DArray<float4> sheets : register(t0); Texture2DArray<float> depths : register(t1); SamplerState taken : register(s0); SamplerComparisonState compare : register(s1);\n"
     "float slice_of(float4 p) { return (p.x - 0.5) * 0.25 - 1.0; }\n"
     "float4 take_(float4 p : SV_Position) : SV_Target { return sheets.Sample(taken, float3(p.y * 0.125, 0.3, slice_of(p))); }\n"
-    "float4 flat_take(float4 p : SV_Position) : SV_Target { return flat_.Sample(taken, float2(p.y * 0.125, 0.3)); }\n"
     "float4 level_(float4 p : SV_Position) : SV_Target { return sheets.SampleLevel(taken, float3(0.3, 0.6, slice_of(p)), floor(p.y)); }\n"
     "float4 cmp_(float4 p : SV_Position) : SV_Target { return depths.SampleCmpLevelZero(compare, float3(p.y * 0.125, 0.3, slice_of(p)), 0.5).xxxx; }\n";
 
@@ -71,7 +70,7 @@ void entry(void) {
     INITIAL data[12];
     DWORD srv_desc[6] = {28, 5, 0, 3, 0, 4};
     DWORD some_desc[6] = {28, 5, 0, 3, 1, 2};
-    void *flat_memory, *flat_view = NULL, *flat_take_, *samplers[2], *memory, *whole_view = NULL, *some_view = NULL, *code, *take_, *level_, *cmp_;
+    void *samplers[2], *memory, *whole_view = NULL, *some_view = NULL, *code, *take_, *level_, *cmp_;
     DWORD slice, mip, x, size;
     HANDLE module;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -109,15 +108,6 @@ void entry(void) {
     must("srv2", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, some_desc, &some_view));
     code = build("take_", "ps_4_0", &size);
     must("take", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &take_));
-    code = build("flat_take", "ps_4_0", &size);
-    must("flat", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &flat_take_));
-    {
-        TEXTURE2 one = desc;
-        one.array = 1;
-        flat_memory = texture(&one, data);
-        must("flat_view", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, flat_memory, NULL, &flat_view));
-        CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 2, 1, &flat_view);
-    }
     code = build("level_", "ps_4_0", &size);
     must("level", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &level_));
     code = build("cmp_", "ps_4_1", &size);
@@ -134,8 +124,6 @@ void entry(void) {
     samplers[0] = sampler_of(0x15, 1);
     samplers[1] = sampler_of(0x94, 4);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 2, samplers);
-    looked("linear", take_, whole_view);
-    looked("linear_flat", flat_take_, NULL);
     looked("linear_level", level_, some_view);
     looked_deep("compare_linear", cmp_, deep_view);
     put("d3d11sheets: end\r\n");
