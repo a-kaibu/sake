@@ -15,6 +15,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use super::cache::Cache;
 use super::strings::{Kind, put};
 use super::transfer::{Exchanges, Goal, Line, Pumped};
 use crate::auth::Vault;
@@ -48,6 +49,8 @@ pub struct Sending<'a> {
     pub jar: &'a mut Jar,
     /// 認証の覚え。
     pub vault: &'a mut Vault,
+    /// URL キャッシュ。
+    pub cache: &'a mut Cache,
     /// 今 (FILETIME)。
     pub wall: u64,
 }
@@ -61,6 +64,7 @@ impl Sending<'_> {
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
             jar: self.jar,
             vault: self.vault,
+            cache: self.cache,
             wall: self.wall,
         }
     }
@@ -143,11 +147,15 @@ impl Operation for SendRequestA {
                         return Ok(Step::Done(Answer::fail(error, FALSE)));
                     }
                     Some(After::Follow) => {
-                        request::follow(&mut state, next.request)?;
+                        if let Some(error) = request::follow(&mut state, next.request)? {
+                            return Ok(Step::Done(Answer::fail(error, FALSE)));
+                        }
                         next = Sent { after: None, ..next };
                     }
                     Some(After::Answer) => {
-                        request::again(&mut state, next.request, next.body, next.length)?;
+                        if let Some(error) = request::again(&mut state, next.request, next.body, next.length)? {
+                            return Ok(Step::Done(Answer::fail(error, FALSE)));
+                        }
                         next = Sent { after: None, ..next };
                     }
                     None => match request::received(&mut state, next.request, next.hops, next.answers == 0)? {
@@ -167,7 +175,8 @@ impl Operation for SendRequestA {
 fn sent(state: &Sending<'_>, request: u32) -> Result<Option<WinError>, Halt> {
     match state.wire.handles.get(request) {
         None => Ok(Some(WinError::INVALID_HANDLE)),
-        Some(Entry { node: Node::Request { response: Some(_), .. }, .. }) => Ok(None),
+        // 覚えだけを引いて無かった要求は、空の本文を返す
+        Some(Entry { node: Node::Request { response: Some(_), .. } | Node::Request { report: Some(8), .. }, .. }) => Ok(None),
         Some(Entry { node: Node::Request { .. }, .. }) => Err(case(WininetCase::UnmeasuredSend)),
         Some(_) => Ok(Some(WinError::code::<12018>())),
     }
@@ -210,7 +219,13 @@ impl Operation for ReadFile {
             Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
             Ok(_) => {
                 let flight = state.exchanges.flight(next.request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
-                let bytes = flight.response.take(length);
+                let bytes = flight.take(length);
+                // 終わりを読んだ返事を覚える
+                if bytes.is_empty() && length > 0
+                    && let Some(kept) = flight.kept()
+                {
+                    state.cache.keep(kept.url, kept.entry, kept.body);
+                }
                 state.wire.guest.write(next.buffer, &bytes)?;
                 let count = sake_num::len32(bytes.len()).ok_or_else(|| case(WininetCase::LongText))?;
                 put(&mut state.wire.guest, next.count, &count.to_le_bytes())?;
@@ -253,6 +268,11 @@ impl Operation for QueryDataAvailable {
                 // チャンクの返事の初めの問いだけは、最後のエラーを 0 にする。
                 let first = !flight.asked && flight.response.chunked();
                 flight.asked = true;
+                if there == 0
+                    && let Some(kept) = flight.kept()
+                {
+                    state.cache.keep(kept.url, kept.entry, kept.body);
+                }
                 if next.count.get() != 0 {
                     put(&mut state.wire.guest, next.count, &there.to_le_bytes())?;
                 }

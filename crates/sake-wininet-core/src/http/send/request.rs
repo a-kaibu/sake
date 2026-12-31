@@ -1,5 +1,6 @@
 //! `HttpSendRequest` の要求の組み立てと、受け取った見出しの扱い。
 
+mod cached;
 mod present;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -12,7 +13,9 @@ use super::super::compose::{Composed, Cookies, Leg, compose};
 use super::super::headers::{ADD_IF_NEW, add_lines};
 use super::super::security::Mask;
 use super::super::redirect::{MOST_HOPS, Place, Reject, Server, Target, followed, moving, resolve};
+use super::super::cache::Lookup;
 use super::super::head::Head;
+use super::super::response::Response;
 use super::super::strings::{Kind, read, read_counted};
 use super::super::transfer::{Destination, Journey};
 use super::super::{Entry, Header, Hinternet, Node, case};
@@ -74,10 +77,10 @@ impl Plan {
         Authority { process: state.line.process, host: self.place.server.host.to_ascii_lowercase(), port: self.place.server.port }
     }
 
-    /// URL (キャッシュの鍵)。
+    /// URL (キャッシュの鍵)。相手の名前は大文字小文字を区別しない。
     fn url(&self) -> Vec<u8> {
         let scheme: &[u8] = if self.place.secure { b"https://" } else { b"http://" };
-        [scheme, self.place.server.host.as_slice(), b":", self.place.server.port.to_string().as_bytes(), &self.place.path].concat()
+        [scheme, self.place.server.host.to_ascii_lowercase().as_slice(), b":", self.place.server.port.to_string().as_bytes(), &self.place.path].concat()
     }
 }
 
@@ -129,8 +132,13 @@ fn remember(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<(), Ha
 }
 
 /// 要求を組み立てて送り始め、送った見出しを覚える。
-fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<(), Halt> {
-    let url = plan.url();
+fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<Option<WinError>, Halt> {
+    let lookup = cached::consult(state, &plan, body);
+    let report = cached::before(&plan);
+    let conditions = match &lookup {
+        Lookup::Revalidate(conditions) => conditions.as_slice(),
+        Lookup::Serve(..) | Lookup::Fetch | Lookup::Miss => &[],
+    };
     let authority = plan.authority(state);
     let resent = matches!(state.wire.handles.get(request), Some(Entry { node: Node::Request { sent: Some(_), .. }, .. }));
     let Plan { session, agent, place, verb, headers, flags, security: asked, .. } = plan;
@@ -146,14 +154,9 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
             None => Cookies::Caller,
         },
         authorization: presented.as_ref().map(|(value, _)| value.as_slice()),
+        conditions,
     };
     let bytes = compose(&composed).map_err(|_| case(WininetCase::UnmeasuredSend))?;
-    if flags & RELOAD == 0 && state.exchanges.cached(&url) {
-        return Err(case(WininetCase::CachedResponse));
-    }
-    if flags & NO_CACHE_WRITE == 0 && verb == b"GET" {
-        state.exchanges.cache(url);
-    }
     // 送った見出しの問い合わせは、こちらで付けた Authorization を答えない
     let head = bytes.get(..bytes.len().saturating_sub(body.len())).absent_default(Absent::PastEnd);
     let head = match &presented {
@@ -162,17 +165,33 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
     };
     let timeouts = state.wire.handles.get(request).map(|entry| entry.timeouts).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
     let journey = Journey { session, target, headless: verb.eq_ignore_ascii_case(b"HEAD"), bytes: bytes.clone(), timeouts };
-    if !state.exchanges.start(&mut state.line, request, journey) {
-        return Err(case(WininetCase::HandlesRunOut));
-    }
-    if let Some(Entry { node: Node::Request { sent, response, headers: held, security, auth, .. }, .. }) = state.wire.handles.get_mut(request) {
+    let asking = matches!(lookup, Lookup::Revalidate(_));
+    let (report, failure) = match lookup {
+        Lookup::Serve(head, body) => {
+            state.exchanges.replay(&mut state.line, request, journey, Response::replayed(Some((head, body))));
+            (cached::SERVED, None)
+        }
+        Lookup::Miss => {
+            state.exchanges.replay(&mut state.line, request, journey, Response::replayed(None));
+            (cached::NO_HEADERS, Some(WinError::code::<2>()))
+        }
+        Lookup::Fetch | Lookup::Revalidate(_) => {
+            if !state.exchanges.start(&mut state.line, request, journey) {
+                return Err(case(WininetCase::HandlesRunOut));
+            }
+            (report, None)
+        }
+    };
+    if let Some(Entry { node: Node::Request { sent, response, headers: held, security, auth, report: told, revalidating, .. }, .. }) = state.wire.handles.get_mut(request) {
+        *told = Some(report);
+        *revalidating = asking;
         *security = asked;
         *sent = head;
         auth.sent = presented.map(|(_, sent)| sent);
         *response = None;
         *held = headers;
     }
-    Ok(())
+    Ok(failure)
 }
 
 /// 前の呼び出しでたどった要求は、行き先へ直に送る。
@@ -186,8 +205,8 @@ fn leg(state: &Sending<'_>, request: u32, plan: &Plan) -> Leg {
 /// 要求を組み立てて送り始める。断るなら最後のエラー。
 ///
 /// # 契約
-/// - 拒む: キャッシュから返る要求、リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
-/// - 後: 接続を始めて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read)
+/// - 拒む: リダイレクトをたどった要求の送り直し、書けないヘッダーは `Refused`
+/// - 後: 接続を始めるか覚えた返事を持たせて、要求の側の送った見出しを覚える @test(a_request_is_sent_and_read) @test(a_fresh_answer_is_served_again)
 pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, body, body_length): (Hinternet, Va, Number, Va, Number), strings: Kind) -> Result<Option<WinError>, Halt> {
     let mut plan = match plan(state, request.0)? {
         Ok(plan) => plan,
@@ -202,8 +221,7 @@ pub(super) fn begin(state: &mut Sending<'_>, (request, headers, headers_length, 
     }
     let body = body_of(state, body, body_length.0)?;
     let leg = leg(state, request.0, &plan);
-    depart(state, request.0, plan, &body, leg)?;
-    Ok(None)
+    depart(state, request.0, plan, &body, leg)
 }
 
 /// 返事を受けた後にすること。
@@ -230,16 +248,17 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32, first: 
     {
         remember(state, request, &head)?;
     }
+    let head = cached::arrived(state, request, head)?;
     let answer = present::answered(state, request, &head, first)?;
     let Some(Entry { node: Node::Request { response, flags, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
     if answer {
-        *response = Some(head);
+        *response = Some(Box::new(head));
         return Ok(Verdict::Answer);
     }
     let follows = moving(head.status) && *flags & NO_AUTO_REDIRECT == 0;
     let location = head.value(b"location").map(<[u8]>::to_vec);
     let status = head.status;
-    *response = Some(head);
+    *response = Some(Box::new(head));
     if !follows {
         return Ok(Verdict::Respond);
     }
@@ -284,7 +303,7 @@ pub(super) fn received(state: &mut Sending<'_>, request: u32, hops: u32, first: 
 }
 
 /// 401 に答えて、同じ要求をもう一度送る。
-pub(super) fn again(state: &mut Sending<'_>, request: u32, body: Va, length: u32) -> Result<(), Halt> {
+pub(super) fn again(state: &mut Sending<'_>, request: u32, body: Va, length: u32) -> Result<Option<WinError>, Halt> {
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let body = body_of(state, body, length)?;
     let leg = leg(state, request, &plan);
@@ -292,7 +311,7 @@ pub(super) fn again(state: &mut Sending<'_>, request: u32, body: Va, length: u32
 }
 
 /// 移した行き先へ、本文の無い要求を送る。
-pub(super) fn follow(state: &mut Sending<'_>, request: u32) -> Result<(), Halt> {
+pub(super) fn follow(state: &mut Sending<'_>, request: u32) -> Result<Option<WinError>, Halt> {
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let leg = Leg::Followed { host_moved: plan.place.server != plan.origin };
     depart(state, request, plan, &[], leg)
