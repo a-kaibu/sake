@@ -76,25 +76,4 @@ fn ddraw_hardware_transform() {
 }
 
 use super::api::ClipperRefusal;
-/// 貸した DC の有無とハンドルの全ての組。記録と同じ数値で照合する (DDERR_NODC・DDERR_INVALIDPARAMS)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_returnable_dc() {
-    let lent: Option<u32> = kani::any();
-    let hdc: u32 = kani::any();
-    let expected = match lent {
-        None => Err(0x8876_024A),
-        Some(dc) => if dc == hdc { Ok(()) } else { Err(0x8007_0057) },
-    };
-    assert_eq!(super::lock::returnable(lent, hdc), expected);
-}
 
-/// 標準の 256 色の一つから DIB の色へ: 任意の 32 ビットの値で、三つの色はそれぞれの桁に残り、余りは 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_standard_colors_keep_their_channels() {
-    let color: u32 = kani::any();
-    let quad = super::lock::quad_of_rgb(color);
-    assert_eq!((u32::from(quad.red), u32::from(quad.green), u32::from(quad.blue)), (color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF));
-    assert_eq!(quad.reserved, 0);
-}

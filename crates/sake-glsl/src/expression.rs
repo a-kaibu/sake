@@ -1,6 +1,7 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
 use crate::relational;
+pub(crate) use crate::spelling::{spelled, unspelled};
 use crate::Refused;
 use crate::builtins;
 use crate::fixed;
@@ -20,22 +21,6 @@ pub(crate) struct Named {
     pub(crate) writable: bool,
     /// 配列なら要素の数。
     pub(crate) length: Option<u16>,
-}
-
-/// 利用者の名前の、HLSL での書き方。
-pub(crate) fn spelled(prefix: &str, name: &[u8]) -> String {
-    let text = String::from_utf8_lossy(name);
-    // 構造体の欄の名前の `.` は HLSL に書けない。利用者の名前は数字で始まらないので、`0` の後の書き方は重ならない。
-    if text.contains('.') { format!("{prefix}0{}", text.replace('_', "_u").replace('.', "_d")) } else { format!("{prefix}{text}") }
-}
-
-/// [`spelled`] の、前置きを除いた書き方から名前を戻す。
-pub(crate) fn unspelled(text: &str) -> Vec<u8> {
-    match text.strip_prefix('0') {
-        // `_u` は先に戻すと `.` の `_d` と混ざるので、後に戻す。利用者の `_` は全て `_u` なので、`_d` は `.` だけ。
-        Some(encoded) => encoded.replace("_d", ".").replace("_u", "_").into_bytes(),
-        None => text.as_bytes().to_vec(),
-    }
 }
 
 /// 一つの組の成分の字から、`xyzw` の書き方を作る。`limit` より後の成分は指せない。
@@ -134,14 +119,18 @@ impl Parser {
         if word == b"gl_FragCoord" {
             return Err(Refused::Invalid);
         }
-        let Member::Leaf(word) = self.member(word)? else { return Err(Refused::Syntax) };
+        if self.instance(word).is_some_and(|shape| shape.uniform) {
+            return Err(Refused::Invalid);
+        }
+        let Member::Leaf(word, chosen) = self.member(word)? else { return Err(Refused::Syntax) };
         let named = self.named(&word)?;
         if !named.writable {
             return Err(Refused::Invalid);
         }
-        let element = match named.length {
-            Some(length) => Some(self.placed(length)?),
-            None => None,
+        let element = match (chosen, named.length) {
+            (Some(index), _) => Some(index),
+            (None, Some(length)) => Some(self.placed(length)?),
+            (None, None) => None,
         };
         let mut place = Place { element, ..Place::whole(named.text, named.kind) };
         if !self.eat(b".") {
@@ -188,9 +177,12 @@ impl Parser {
     fn referred(&mut self, word: &[u8], depth: u8) -> Result<Expr, Refused> {
         if self.instance(word).is_some() {
             // 構造体の全体は、代入と初めの値の他では読まない。
-            let Member::Leaf(path) = self.member(word)? else { return Err(Refused::Syntax) };
+            let Member::Leaf(path, chosen) = self.member(word)? else { return Err(Refused::Syntax) };
             let named = self.named(&path)?;
-            return self.valued(named, depth);
+            return match chosen {
+                Some(index) => Ok(Expr { node: Node::Element(named.text, index), kind: named.kind }),
+                None => self.valued(named, depth),
+            };
         }
         if self.constructs_record(word) {
             return Err(Refused::Syntax);

@@ -104,6 +104,7 @@ pub mod touch;
 pub mod progress;
 pub mod queue;
 pub mod queued;
+pub mod queuestatus;
 pub mod fronting;
 pub mod rects;
 pub mod screenchange;

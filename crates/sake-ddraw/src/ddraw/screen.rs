@@ -148,7 +148,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
             Entries::Indices(_) => return Err(state("256 色でない色表を付けた主面")),
         },
         Some(_) => return Err(state("主面の色表が色表でない")),
-        None => super::tables::DC_COLORS.iter().map(|color| { let [blue, green, red, _] = color.to_le_bytes(); [red, green, blue, 0] }).collect(),
+        None => sake_ddraw_core::palette::dc::DC_COLORS.iter().map(|color| { let [blue, green, red, _] = color.to_le_bytes(); [red, green, blue, 0] }).collect(),
     };
     let band = read_surface_band(ctx, API_MODE, this, plane.bounds())?;
     let (width, height) = client.size();

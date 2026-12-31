@@ -111,6 +111,17 @@ fn bench_stays_off_pull_requests() {
     assert!(job.lines().any(|line| line.starts_with("    if:") && line.contains("github.event_name != 'pull_request'")));
 }
 
+/// 変異は一件に作り直しと試験で 3 分ほどかかる。一つの shard の件数が打ち切りに収まらないと、結果が一つも出ないまま赤になる。
+#[test]
+fn a_nightly_mutant_shard_fits_its_time() {
+    let nightly = include_str!("../../../../.github/workflows/nightly.yml");
+    let job = nightly.split_once("\n  mutants:\n").map_or("", |(_, job)| job);
+    let number = |after: &str, end: char| job.split_once(after).and_then(|(_, rest)| rest.split_once(end)).and_then(|(number, _)| number.trim().parse::<u64>().ok());
+    let (minutes, total, most) = (number("timeout-minutes:", '\n'), number("found > ", '?'), number("(found + 39) /", ':'));
+    assert_eq!(total, most.map(|most| most * 8));
+    assert!(most.zip(minutes).is_some_and(|(most, minutes)| most * 3 <= minutes), "{most:?} {minutes:?}");
+}
+
 const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
 /// ワークスペースの外の crate は本体の crate に依存し、本体の依存を変えると lock が古くなる。変えたディレクトリだけを調べると、古い lock が

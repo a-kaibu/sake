@@ -31,12 +31,22 @@ pub(crate) struct Record {
     fields: Vec<Field>,
 }
 
-/// 名前の指すもの。
+/// 名前の指すもの。構造体の配列の要素なら、番号を持つ。
 pub(crate) enum Member {
     /// 構造体でない変数か欄の名前。
-    Leaf(Vec<u8>),
+    Leaf(Vec<u8>, Option<Box<Expr>>),
     /// 構造体の全体。
-    Whole(Vec<u8>, usize),
+    Whole(Vec<u8>, usize, Option<Box<Expr>>),
+}
+
+/// 構造体の変数の型と形。
+#[derive(Clone, Copy)]
+pub(crate) struct Shape {
+    pub(crate) id: usize,
+    /// 配列なら要素の数。欄の変数は、要素の数の配列になる。
+    pub(crate) length: Option<u16>,
+    /// 一様変数の配列の写し。書けない。
+    pub(crate) uniform: bool,
 }
 
 /// 一つの欄の変数。
@@ -57,11 +67,11 @@ impl Parser {
         self.records.iter().position(|record| !record.name.is_empty() && record.name == name)
     }
 
-    /// 構造体の変数の名前なら、その型。内側の別の変数が隠していれば違う。
-    pub(crate) fn instance(&self, name: &[u8]) -> Option<usize> {
+    /// 構造体の変数の名前なら、その形。内側の別の変数が隠していれば違う。
+    pub(crate) fn instance(&self, name: &[u8]) -> Option<Shape> {
         match self.locals.iter().rev().find(|local| local.variable.name == name) {
-            Some(local) => local.record,
-            None => self.instances.iter().find(|(held, _)| held == name).map(|&(_, id)| id),
+            Some(local) => local.record.map(|id| Shape { id, length: local.variable.length, uniform: false }),
+            None => self.instances.iter().find(|(held, _)| held == name).map(|&(_, shape)| shape),
         }
     }
 
@@ -77,20 +87,27 @@ impl Parser {
         Ok(())
     }
 
-    /// `word` に続く `.欄` を、構造体でない欄まで取る。
+    /// `word` に続く `[番号]` と `.欄` を、構造体でない欄まで取る。
     pub(crate) fn member(&mut self, word: &[u8]) -> Result<Member, Refused> {
-        let Some(mut id) = self.instance(word) else { return Ok(Member::Leaf(word.to_vec())) };
+        let Some(shape) = self.instance(word) else { return Ok(Member::Leaf(word.to_vec(), None)) };
+        let mut id = shape.id;
+        // 配列の全体と `.length()` は読まない。
+        let element = match shape.length {
+            Some(length) if matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"[") => Some(self.placed(length)?),
+            Some(_) => return Err(Refused::Syntax),
+            None => None,
+        };
         let mut path = word.to_vec();
         while self.eat(b".") {
             let wanted = self.word()?;
             let field = self.records.get(id).and_then(|record| record.fields.iter().find(|field| field.name == wanted)).ok_or(Refused::Invalid)?;
             path = joined(&path, &wanted);
             match field.spec {
-                Spec::Plain(_) => return Ok(Member::Leaf(path)),
+                Spec::Plain(_) => return Ok(Member::Leaf(path, element)),
                 Spec::Record(inner) => id = inner,
             }
         }
-        Ok(Member::Whole(path, id))
+        Ok(Member::Whole(path, id, element))
     }
 
     /// `struct` の後の、名前と `{ 欄 }`。
@@ -151,7 +168,7 @@ impl Parser {
         if self.instance(&word).is_none() && self.record_named(&word) == Some(id) {
             return self.record_built(id);
         }
-        let Member::Whole(path, held) = self.member(&word)? else { return Err(Refused::Syntax) };
+        let Member::Whole(path, held, element) = self.member(&word)? else { return Err(Refused::Syntax) };
         if held != id {
             return Err(Refused::Invalid);
         }
@@ -163,7 +180,11 @@ impl Parser {
                 return Err(Refused::Syntax);
             }
             let text = self.named(&cell.name)?.text;
-            Ok(Expr { node: Node::Name(text), kind: cell.kind })
+            let node = match &element {
+                Some(index) => Node::Element(text, index.clone()),
+                None => Node::Name(text),
+            };
+            Ok(Expr { node, kind: cell.kind })
         }).collect()
     }
 
@@ -205,7 +226,7 @@ mod tests {
 
     #[test]
     fn member_names_come_back_from_their_spelling() {
-        for name in ["plain", "a_u", "one.b_c", "one_b.c", "a._d.u_", "one.two.three"] {
+        for name in ["plain", "a_u", "a[1].b_c", "one.b_c", "one_b.c", "a._d.u_", "one.two.three"] {
             let text = spelled("", name.as_bytes());
             assert!(!text.contains('.'), "{text}");
             assert_eq!(unspelled(&text), name.as_bytes(), "{text}");
@@ -217,7 +238,11 @@ mod tests {
     fn unsupported_or_wrong_uses_of_structures_are_refused() {
         for (body, refused) in [
             ("S a; S b; bool c = a == b;", Refused::Syntax),
-            ("S a[2];", Refused::Syntax),
+            ("S a[2]; S b[2] = a;", Refused::Invalid),
+            ("S a[2]; a = a;", Refused::Syntax),
+            ("S a[2]; float c = a[2].x;", Refused::Invalid),
+            ("held[0].x = 1.0;", Refused::Invalid),
+            ("held[1] = S(1.0);", Refused::Invalid),
             ("S a; float c = a.y;", Refused::Invalid),
             ("S a = S(1.0, 2.0);", Refused::Invalid),
             ("T t; S a = t;", Refused::Invalid),
@@ -228,7 +253,7 @@ mod tests {
             ("set(S(1.0));", Refused::Invalid),
             ("T t = made();", Refused::Invalid),
         ] {
-            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nS made() {{ return S(1.0); }}\nvoid take(S s) {{}}\nvoid set(out S s) {{ s = S(2.0); }}\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
+            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nS made() {{ return S(1.0); }}\nvoid take(S s) {{}}\nvoid set(out S s) {{ s = S(2.0); }}\nuniform S held[2];\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
             assert_eq!(read(Stage::Vertex, source.as_bytes()).err(), Some(refused), "{body}");
         }
         for source in ["struct S { float x; };\nvarying S s;\nvoid main() {}", "struct S { float x; };\nattribute S s;\nvoid main() {}"] {
