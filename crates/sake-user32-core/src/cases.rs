@@ -174,7 +174,6 @@ sake_core::cases! {
         EmptyNameOrSystemClass = "空の名前またはシステムのクラス",
         EndNonDialog = "ダイアログでないウィンドウの EndDialog",
         EndOwnedDialogHoldingFocus = "フォーカスを中に持つ、持ち主のあるダイアログを終えること",
-        FinishInactiveOwned = "活性でないか見えない、持ち主のあるプロパティシートを終えること",
         DialogWideResult = "32 ビットに収まらない DWLP_MSGRESULT のダイアログの答え",
         EnumThreadZero = "スレッドの番号 0 の EnumThreadWindows",
         EnumWithDc = "DC を渡した列挙",

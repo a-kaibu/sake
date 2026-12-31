@@ -94,28 +94,18 @@ fn returning(session: &dyn Session, dialog: Hwnd, owner: Hwnd) -> Returning {
 }
 
 /// 終わったプロパティシート `hwnd` の輪が、壊す前に持ち主を返す段。持ち主の無いシートと、他のダイアログは `None`。
-/// 活性を返してから持ち主を (一度だけ) 動かして WM_ENABLE を送る (guest/sheetowned.golden)。
-///
-/// # Errors
-///
-/// 見えて活性でない持ち主のあるシート。
+/// 見えて活性のシートは活性を返してから持ち主を (一度だけ) 動かして WM_ENABLE を送る。そうでないシートは EndDialog と同じく、活性を
+/// 変えずに持ち主を動かす (guest/sheetowned.golden)。
 ///
 /// # 契約
-/// - 拒む: 見えて活性でない持ち主のあるシート ([`User32Case::FinishInactiveOwned`])
 /// - 後: 活性を返す列の後に WS_DISABLED を外して WM_ENABLE (1) @test(sake::guests sheetowned::the_default_host_matches_windows)
-pub fn release_owner(session: &mut dyn Session, hwnd: Hwnd) -> Result<Option<Vec<Act>>, User32Case> {
+pub fn release_owner(session: &mut dyn Session, hwnd: Hwnd) -> Option<Vec<Act>> {
     let usable = session.windows().shown(hwnd) && session.active() == Some(hwnd);
-    let Some(modal) = session.modal_mut(hwnd) else { return Ok(None) };
-    if modal.mode != Mode::Sheet || modal.owner.is_none() {
-        return Ok(None);
-    }
-    if !usable {
-        return Err(User32Case::FinishInactiveOwned);
-    }
-    let Some(owner) = modal.owner.take() else { return Ok(None) };
-    let mut acts = hand_back(hwnd, owner, &returning(session, hwnd, owner));
+    let modal = session.modal_mut(hwnd).filter(|modal| modal.mode == Mode::Sheet)?;
+    let owner = modal.owner.take()?;
+    let mut acts = if usable { hand_back(hwnd, owner, &returning(session, hwnd, owner)) } else { Vec::new() };
     acts.extend([Act::Undisable(owner), Act::Send { hwnd: owner, message: WM_ENABLE, wparam: TRUE, lparam: 0 }]);
-    Ok(Some(acts))
+    Some(acts)
 }
 
 /// 活性の持ち主のあるダイアログ `dialog` を終えるときに持ち主 `owner` を活性にする段: ダイアログを非活性にし、持ち主とその持つ他の
