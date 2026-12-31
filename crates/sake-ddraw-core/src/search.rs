@@ -91,6 +91,28 @@ enum Rest {
     Creatable(Creatable),
 }
 
+/// 残りから取り出したもの。
+enum Picked {
+    /// 画面の大きさが要る。
+    Screen,
+    /// 作れる面の記述。
+    Described(Vec<u8>),
+    /// 作った面の本体。
+    Surface(u32),
+    /// 残りが無い。
+    End,
+}
+
+/// 並べた面の末尾から、もう無い面を除いて取り出した、まだある面。
+fn next_live(rest: &mut Vec<Listed>, table: &Table) -> Option<u32> {
+    while let Some(listed) = rest.pop() {
+        if let Some(core) = listed.live(table) {
+            return Some(core);
+        }
+    }
+    None
+}
+
 /// 面の列挙の続き: 呼び返しと、渡す面の版と、残り。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
@@ -131,23 +153,22 @@ impl Walk {
         Ok(self.call(face, desc))
     }
 
+    /// 次に渡すものを残りから取り出す。
+    fn pick(&mut self, table: &Table) -> Result<Picked, Halt> {
+        Ok(match &mut self.rest {
+            Rest::Asking(_) => Picked::Screen,
+            Rest::Creatable(creatable) => creatable.next()?.map_or(Picked::End, Picked::Described),
+            Rest::Made(rest) => next_live(rest, table).map_or(Picked::End, Picked::Surface),
+        })
+    }
+
     /// 次の面か記述で呼び返しを呼ぶ。残りが無ければ DD_OK で終える。作れる面なら NULL と記述で呼ぶ。
     fn advance(mut self, table: &mut Table) -> Result<Step<WalkAsk, Self>, Halt> {
-        let core = match &mut self.rest {
-            Rest::Asking(_) => return Ok(Step::Ask(WalkAsk::Screen, self)),
-            Rest::Creatable(creatable) => {
-                let offered = creatable.next()?;
-                return Ok(match offered {
-                    Some(desc) => self.call(0, desc),
-                    None => Step::Done(Answer::new(DD_OK)),
-                });
-            }
-            Rest::Made(rest) => loop {
-                let Some(listed) = rest.pop() else { return Ok(Step::Done(Answer::new(DD_OK))) };
-                if let Some(core) = listed.live(table) {
-                    break core;
-                }
-            },
+        let core = match self.pick(table)? {
+            Picked::Screen => return Ok(Step::Ask(WalkAsk::Screen, self)),
+            Picked::Described(desc) => return Ok(self.call(0, desc)),
+            Picked::End => return Ok(Step::Done(Answer::new(DD_OK))),
+            Picked::Surface(core) => core,
         };
         let face = Face::Surface { core, version: self.version };
         if let Some(at) = table.known_face(face)? {
