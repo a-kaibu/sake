@@ -1,6 +1,10 @@
 //! このモジュールの試験。
 
-use super::Order;
+use sake_ssa::demand::{FlagsWrite, flags_write};
+use sake_ssa::ir::Value;
+use sake_ssa::x64::X64;
+
+use super::{Order, Way, flags_through};
 
 /// 番地順の番号を保ったまま継続先を末尾に置き、他の相対順を変えない。
 #[test]
@@ -17,4 +21,22 @@ fn a_tail_layout_keeps_all_other_indices_in_order() {
             assert_eq!(others, (0..count.saturating_sub(1)).collect::<Vec<_>>());
         }
     }
+}
+
+/// 自分へ分岐して、フラグを書くブロックは、自分の要るビットを次のブロックの要るビットとして数え、最後のフラグの値を作る。
+#[test]
+fn a_block_that_branches_to_itself_needs_its_own_flags() {
+    let writer = (0..1000u64)
+        .map(crate::wide::state_cases::lifted::<X64>)
+        .find(|block| block.steps.last().is_some_and(|step| flags_write(block, step) != FlagsWrite::Unchanged))
+        .unwrap();
+    let other = crate::wide::state_cases::lifted::<X64>(0);
+    let start = writer.start();
+    let blocks = [other, writer];
+    let after = |way| {
+        let ways = [Way::Anywhere(Value::at(0).unwrap()), way];
+        flags_through(&blocks, &ways, 1, |block, _| u32::from(core::ptr::eq(block, &raw const blocks[1])), |_| None)
+    };
+    assert_eq!(after(Way::To(start)), [(0, false), (1, true)]);
+    assert_eq!(after(Way::To(start.wrapping_add(1))), [(0, false), (1, false)]);
 }
