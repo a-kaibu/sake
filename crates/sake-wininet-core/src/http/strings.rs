@@ -90,18 +90,18 @@ pub(super) fn shaped(value: &[u8], kind: Kind, page: CodePage) -> Result<Vec<u8>
 
 /// 文字列の答えの出力先。
 #[derive(Clone, Copy)]
-pub(super) struct Output {
+pub(crate) struct Output {
     /// 入れ物。
-    pub(super) buffer: Va,
+    pub(crate) buffer: Va,
     /// 大きさの置き場。
-    pub(super) size: Va,
+    pub(crate) size: Va,
     /// 入れ物の大きさ (バイト)。
-    pub(super) room: u32,
+    pub(crate) room: u32,
 }
 
 /// 文字列の答え (終わりの 0 を含まない) を渡し、`written` を大きさにする。入れ物に終わりの 0 まで入らなければ、要るバイト数を大きさに書いて
 /// 偽を返す。
-pub(super) fn deliver(guest: &mut Guest<'_>, out: Output, mut bytes: Vec<u8>, kind: Kind, written: u32) -> Result<bool, Halt> {
+pub(crate) fn deliver(guest: &mut Guest<'_>, out: Output, mut bytes: Vec<u8>, kind: Kind, written: u32) -> Result<bool, Halt> {
     let nul: usize = match kind {
         Kind::Ansi => 1,
         Kind::Wide => 2,
