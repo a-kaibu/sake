@@ -1,0 +1,4 @@
+a=0x00000034
+public: virtual void __cdecl C::m(void)const __ptr64
+w=0x00000005
+int n
