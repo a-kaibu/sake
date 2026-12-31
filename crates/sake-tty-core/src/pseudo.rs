@@ -30,6 +30,24 @@ pub enum Stall {
     Broken,
 }
 
+/// 従属側を開けないわけ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// 錠がかかっているか、元側が閉じている (`EIO`)。
+    Closed,
+    /// `TIOCEXCL` の後で、特権が無い (`EBUSY`)。
+    Exclusive,
+}
+
+/// 開く者の特権。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opener {
+    /// `CAP_SYS_ADMIN` を持つ。
+    Privileged,
+    /// 持たない。
+    Ordinary,
+}
+
 /// 読みがどこまで待てるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Urgency {
@@ -116,11 +134,13 @@ pub struct Pseudo {
     packet: Option<u8>,
     /// 元側が `TCOOFF` で書くのを止めた。
     master_stopped: bool,
+    /// `TIOCEXCL` を受けた側。印は側ごとで、開くのを断るのは従属側の印。
+    exclusive: [bool; 2],
 }
 
 impl Default for Pseudo {
     /// `/dev/ptmx` を開いた直後。
     fn default() -> Pseudo {
-        Pseudo { termios: Termios::default(), discipline: Discipline::default(), window: [0; 8], locked: true, master: true, slaves: 0, abandoned: false, packet: None, master_stopped: false }
+        Pseudo { termios: Termios::default(), discipline: Discipline::default(), window: [0; 8], locked: true, master: true, slaves: 0, abandoned: false, packet: None, master_stopped: false, exclusive: [false; 2] }
     }
 }

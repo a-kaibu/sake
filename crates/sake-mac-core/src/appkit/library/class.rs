@@ -67,11 +67,13 @@ pub enum Class {
     Event,
     /// `NSDate` (Foundation)
     Date,
+    /// `NSColorPanel`
+    ColorPanel,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 32] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date];
+    pub(super) const ALL: [Self; 33] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -107,6 +109,7 @@ impl Class {
             Self::NotificationCenter => b"NSNotificationCenter",
             Self::Event => b"NSEvent",
             Self::Date => b"NSDate",
+            Self::ColorPanel => b"NSColorPanel",
         }
     }
 
@@ -117,6 +120,7 @@ impl Class {
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView => Some(Self::View),
             Self::ComboBox => Some(Self::TextField),
+            Self::ColorPanel => Some(Self::Window),
             Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator | Self::ImageView => Some(Self::Control),
         }
     }
@@ -153,6 +157,7 @@ impl Class {
             Self::MenuItem => Some([b"_OBJC_CLASS_$_NSMenuItem", b"_OBJC_METACLASS_$_NSMenuItem"]),
             Self::Event => Some([b"_OBJC_CLASS_$_NSEvent", b"_OBJC_METACLASS_$_NSEvent"]),
             Self::Date => Some([b"_OBJC_CLASS_$_NSDate", b"_OBJC_METACLASS_$_NSDate"]),
+            Self::ColorPanel => Some([b"_OBJC_CLASS_$_NSColorPanel", b"_OBJC_METACLASS_$_NSColorPanel"]),
             Self::Notification | Self::Array | Self::Layer => None,
         }
     }

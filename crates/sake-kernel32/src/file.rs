@@ -4,18 +4,17 @@
 //! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
 //! FALSE。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::portable::OverlappedAt;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Direction, Outgoing, Pending, Reply, abi, state};
-use sake::win::args::{DataLength, Number};
+use sake::win::args::DataLength;
+use sake::win::kernel32::standard_handles::standard_handles;
+use sake_kernel32_core::handles::standard::{get_std_handle, set_std_handle};
 use sake::win::cases::Kernel32Case;
-use sake::win::error::{INVALID_HANDLE_VALUE, Side, WinError};
+use sake::win::error::{Side, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::report::{Progress, Report};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -34,56 +33,12 @@ use sake::win::kernel32::file::{Asked, granted, issue, refuse, transfer, whole_b
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "GetStdHandle", portable get_std_handle),
-    api!(Kernel32, "SetStdHandle", portable set_std_handle),
+    api!(Kernel32, "GetStdHandle", pure(standard_handles) get_std_handle),
+    api!(Kernel32, "SetStdHandle", pure(standard_handles) set_std_handle),
     api!(Kernel32, "ReadFile", portable read_file),
     api!(Kernel32, "WriteFile", portable write_file),
     api!(Kernel32, "SetEndOfFile", portable set_end_of_file),
 ];
-
-const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;
-
-const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
-
-const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
-
-/// 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number,)) -> Result<Reply, End>)]
-fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (Number,)) -> Result<Reply, End> {
-    match std_slot(which.0).and_then(|slot| ctx.dll().std_handles.get(slot)) {
-        Some(handle) => Ok(Reply::Return(handle.0)),
-        None => ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
-    }
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 標準の入力・出力・エラーのハンドルを、確かめずに `handle` にして TRUE (最後のエラーは変えない)。他の番号なら ERROR_INVALID_HANDLE で FALSE @test(sake::guests pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Handle)) -> Result<Reply, End>)]
-fn set_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which, handle): (Number, Handle)) -> Result<Reply, End> {
-    match std_slot(which.0).and_then(|slot| ctx.dll_mut().std_handles.get_mut(slot)) {
-        Some(slot) => {
-            *slot = handle;
-            Ok(Reply::Return(TRUE))
-        }
-        None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
-    }
-}
-
-/// 標準の入力・出力・エラーの順に並んだハンドルの中の、番号 `which` のものの順番。
-///
-/// # 契約
-/// - 拒む: 三つの番号の他は `None`
-/// - 後: STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE が 0・1・2 @kani(standard_handles_are_kept_apart) @test(sake::guests pipe::the_default_host_matches_windows)
-#[flux_rs::spec(fn(u32) -> Option<usize{at: at < 3}>)]
-const fn std_slot(which: u32) -> Option<usize> {
-    match which {
-        STD_INPUT_HANDLE => Some(0),
-        STD_OUTPUT_HANDLE => Some(1),
-        STD_ERROR_HANDLE => Some(2),
-        _ => None,
-    }
-}
 
 /// # 契約
 /// - 拒む: [`resize`] の拒むもの

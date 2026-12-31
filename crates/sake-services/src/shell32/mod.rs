@@ -4,6 +4,8 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 
 mod argv;
+mod browse;
+pub mod host;
 mod change;
 pub mod cases;
 mod com;
@@ -33,6 +35,8 @@ use sake::win::state;
 pub struct Shell32 {
     /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
     path_prepared: bool,
+    /// 開いているフォルダーの箱。
+    boxes: sake_ordered::BTreeMap<u32, sake_shell32_core::browse::Open>,
     /// 無いドライブの名前を ITEMIDLIST の呼び出しが読んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
     drive_missed: bool,
     /// 尋ねた利用者のフォルダー。
@@ -69,6 +73,7 @@ const READS: Reads = Reads {
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &argv::APIS,
+    &browse::APIS,
     &change::APIS,
     &sysicons::APIS,
     &malloc::APIS,

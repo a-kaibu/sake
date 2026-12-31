@@ -43,19 +43,6 @@ pub(in crate::ddraw) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32
     }
 }
 
-/// 面のインターフェイス `this` の版。
-///
-/// # 契約
-/// - 拒む: 面のインターフェイスでなければ `End`
-/// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
-pub(in crate::ddraw) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<SurfaceVersion, End> {
-    match crate::ddraw::api::kind(ddraw, api, this)? {
-        Kind::Surface(surface) => Ok(surface.faces.made()),
-        Kind::SurfaceFace { core: _, version } => Ok(*version),
-        Kind::Device(_) | Kind::DrawFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-    }
-}
-
 /// 面 `this` の `version` のインターフェイス。まだ無ければ、参照 0 で作る。
 ///
 /// # 契約

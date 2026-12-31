@@ -1,6 +1,7 @@
 //! 子のウィンドウの非クライアント (縁と棒) の幅と描画。
 
 use super::*;
+use sake_user32_core::order::remeasure_flags;
 use crate::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_SYSMENU, WS_THICKFRAME, WS_VSCROLL};
 use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 
@@ -54,26 +55,34 @@ pub(crate) const fn sizing_error(style: u32) -> WinError {
 /// - 後: [`reveal_steps`] の段に、上の段を続ける @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 pub(super) fn revealed(user: &User, (hwnd, parent): (Hwnd, Hwnd), spot: Spot, drawing: Drawing, api: &'static str) -> Result<Vec<Step>, End> {
     let mut steps = reveal_steps(hwnd, parent, spot, drawing);
-    let captioned = user.window(hwnd.0).is_some_and(|child| captioned_child(child.style, child.ex_style));
-    if captioned && !user.caption_icons.of(hwnd).asked() {
+    let remeasured = remeasure_steps(user, hwnd, REVEAL_FLAGS | PLACED_FLAGS);
+    if !remeasured.is_empty() {
         if drawing == Drawing::Now {
             return Err(unsupported(api, User32Case::ChildInShownParent));
         }
-        let calc = Param::CalcSize { hwnd, after: 0, flags: CALC_ON_SHOW };
-        steps.extend([
-            Step::Succeed,
-            Step::AskIcons(hwnd),
-            Step::Effect(Effect::Unmoved(hwnd)),
-            crate::place::sending(hwnd, WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(hwnd)),
-            Step::Effect(Effect::Uncover { hwnd: parent, rect: spot.rect }),
-            erase(parent),
-        ]);
+        steps.extend(remeasured);
+        steps.extend([Step::Effect(Effect::Uncover { hwnd: parent, rect: spot.rect }), erase(parent)]);
     }
     Ok(steps)
 }
 
-/// [`revealed`] の WM_NCCALCSIZE の WINDOWPOS の旗。
-const CALC_ON_SHOW: u32 = 0x0100_1837;
+/// 見せた子 `hwnd` の題名の欄のアイコンを初めて尋ね、枠を測り直す段。`changed` は見せた WM_WINDOWPOSCHANGED の旗。
+///
+/// # 契約
+/// - 後: 題名の欄のある子でアイコンを尋ねていなければ、最後のエラーを 0 にして尋ね、WM_NCCALCSIZE を送る段。他は無し @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childraise::the_default_host_matches_windows)
+pub(super) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step> {
+    let captioned = user.window(hwnd.0).is_some_and(|child| captioned_child(child.style, child.ex_style));
+    if !captioned || user.caption_icons.of(hwnd).asked() {
+        return Vec::new();
+    }
+    let calc = Param::CalcSize { hwnd, after: 0, flags: remeasure_flags(changed) };
+    vec![
+        Step::Succeed,
+        Step::AskIcons(hwnd),
+        Step::Effect(Effect::Unmoved(hwnd)),
+        crate::place::sending(hwnd, WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(hwnd)),
+    ]
+}
 
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
