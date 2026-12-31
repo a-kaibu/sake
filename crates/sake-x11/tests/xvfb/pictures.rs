@@ -140,3 +140,38 @@ fn bitmap_contents_match_xvfb() {
     compare(Order::Little, bits);
     compare(Order::Big, bits);
 }
+
+/// 幅 0 の線分を、八分円の全部と、誤差が丁度半分になる傾きで描いて読み戻す。
+fn segments(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    pixmap(talk, 1, 24, root, (40, 40));
+    let first = talk.id(1);
+    // 白の地の GC、xor の線の GC (cap-style は Butt と NotLast)。
+    for (number, function, foreground, cap) in [(2, 3, 0, 1), (3, 6, 0x00FF_00FF, 1), (4, 6, 0x0000_FF00, 0)] {
+        let request = talk.request(55, 0).u32(talk.id(number)).u32(first).u32(0x45).u32(function).u32(foreground).u32(cap);
+        talk.send(request);
+    }
+    let [blank, butt, open] = [2, 3, 4].map(|number| talk.id(number));
+    let reaches: [(i16, i16); 16] = [(0, 0), (8, 0), (8, 4), (6, 6), (4, 8), (0, 8), (-4, 8), (-6, 6), (-8, 4), (-8, 0), (-8, -4), (-6, -6), (-4, -8), (0, -8), (4, -8), (8, -4)];
+    for context in [butt, open] {
+        for (across, down) in reaches.into_iter().chain([(13, 5), (5, 13), (-11, 3), (-3, -11), (17, -2)]) {
+            let request = talk.request(70, 0).u32(first).u32(blank).i16(0).i16(0).u16(40).u16(40);
+            talk.send(request);
+            let request = talk.request(66, 0).u32(first).u32(context).i16(20).i16(20).i16(20_i16.wrapping_add(across)).i16(20_i16.wrapping_add(down));
+            talk.send(request);
+            ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+        }
+    }
+    // 端をはみ出る線と、同じ画素を二度通る線と、長さの合わない要求。
+    let request = talk.request(66, 0).u32(first).u32(butt).i16(-30).i16(-7).i16(70).i16(33).i16(5).i16(5).i16(25).i16(5).i16(25).i16(5).i16(5).i16(5);
+    talk.send(request);
+    ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+    let request = talk.request(66, 0).u32(first).u32(butt).i16(1).i16(1);
+    talk.send(request);
+}
+
+#[test]
+fn thin_segments_match_xvfb() {
+    compare(Order::Little, segments);
+    compare(Order::Big, segments);
+}
