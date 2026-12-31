@@ -7,7 +7,7 @@ fn lock() -> impl Strategy<Value = Option<Lock>> {
 }
 
 fn extent() -> impl Strategy<Value = Extent> {
-    (0_u64..24, 0_u64..8).prop_map(|(first, more)| Extent { first, last: first + more })
+    (0_u64..24, 0_u64..8).prop_map(|(first, more)| Extent { first, last: first.saturating_add(more) })
 }
 
 fn at(ranges: &[(Extent, Lock)], byte: u64) -> Option<Lock> {
@@ -25,12 +25,12 @@ proptest! {
             for byte in extent.first..=extent.last {
                 bytes[usize::try_from(byte).unwrap()] = lock;
             }
-            for (byte, expected) in bytes.iter().enumerate() {
-                prop_assert_eq!(at(&ranges, byte as u64), *expected);
+            for (byte, expected) in (0_u64..).zip(bytes.iter()) {
+                prop_assert_eq!(at(&ranges, byte), *expected);
             }
             for pair in ranges.windows(2) {
                 prop_assert!(pair[0].0.last < pair[1].0.first);
-                prop_assert!(pair[0].1 != pair[1].1 || pair[0].0.last + 1 < pair[1].0.first);
+                prop_assert!(pair[0].1 != pair[1].1 || pair[0].0.last.saturating_add(1) < pair[1].0.first);
             }
         }
     }
@@ -71,7 +71,7 @@ proptest! {
     fn wait_refuses_cycles(chain in 1_u64..6) {
         let mut records = Records::new();
         for waiter in 0..chain {
-            prop_assert!(records.wait(waiter, Owner::Table(waiter + 1)));
+            prop_assert!(records.wait(waiter, Owner::Table(waiter.saturating_add(1))));
         }
         prop_assert!(!records.wait(chain, Owner::Table(0)));
         records.stop_waiting(0);
