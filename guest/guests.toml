@@ -16807,6 +16807,12 @@ about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲス�
 golden = true
 
 [[guest]]
+name = "gdipiu"
+about = "元の範囲を画素でない単位で指定して絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexif"
 about = "Exif を持つ JPEG のメタデータの読み手の中身と、よく使う名前の答え"
 golden = true
