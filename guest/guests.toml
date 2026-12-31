@@ -3785,6 +3785,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "msgboxex"
+about = "MessageBoxExA・W と MessageBoxIndirectA・W の箱と戻り値のゲスト (`guest/msgboxex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "msgboxw"
 about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
 golden = true

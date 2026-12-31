@@ -111,7 +111,7 @@ const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
 
 /// 資源を共有する二つの入り口。新しい W だけは塊の 16 個すべての境界を確かめる。
 #[derive(Clone, Copy)]
-enum StringApi {
+pub(crate) enum StringApi {
     Ansi,
     Wide,
 }
@@ -152,7 +152,7 @@ impl Carry<User> for Text {
 /// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
 /// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
 #[flux_rs::spec(fn(StringApi, &mut Ctx<User>, u32, u32) -> Result<Option<Vec<u16>>, End>)]
-fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
+pub(crate) fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
     let name = api.name();
     let module = if hinst == 0 { ctx.core().image_base } else { hinst };
     let Ok(resources) = ctx.core().resources_of(module) else {
