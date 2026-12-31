@@ -182,6 +182,24 @@ static void located(int folder) {
     ask("  documents", 0x05);
 }
 
+static void known_created(int index) {
+    WCHAR *path = NULL;
+    LONG hr;
+    DWORD error;
+    SetLastError(1234u);
+    hr = SHGetKnownFolderPath(IDS[index], 0x8000u, NULL, &path);
+    error = GetLastError();
+    put("  create hr=");
+    put_hex((DWORD)hr);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    if (path != NULL) {
+        CoTaskMemFree(path);
+    }
+    marks();
+}
+
 static void first(int folder) {
     ask("  ask", folder);
     ask("  again", folder);
@@ -235,6 +253,8 @@ void entry(void) {
             defaulted(FOLDERS[number]);
         } else if (line_text[len - 1u] == 'l') {
             located(FOLDERS[number]);
+        } else if (line_text[len - 1u] == 'g') {
+            known_created(number);
         } else if (line_text[len - 1u] == 'k') {
             known_first(number);
         } else {
@@ -267,6 +287,7 @@ void entry(void) {
         put("\r\n");
         run(command, at, i, 'k');
         run(command, at, i, 'e');
+        run(command, at, i, 'g');
     }
     ExitProcess(42);
 }
