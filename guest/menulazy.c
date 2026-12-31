@@ -158,6 +158,31 @@ static void changed_later(HINSTANCE instance) {
     DestroyWindow(hwnd);
 }
 
+/* 項目の長方形を問わずに、空のメニューへ足した行を、見せるときと活性の切り替えで描かせる。 */
+static void drawn_unasked(HINSTANCE instance) {
+    HWND hwnd;
+    put("unasked hidden\r\n");
+    hwnd = window_with(instance, CreateMenu());
+    logging = 1;
+    AppendMenuA(created, 0, 100, "&File");
+    AppendMenuA(created, MF_HELP, 101, "X");
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    state("shown", hwnd);
+    logging = 0;
+    DestroyWindow(hwnd);
+    put("unasked shown\r\n");
+    hwnd = window_with(instance, CreateMenu());
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    UpdateWindow(hwnd);
+    logging = 1;
+    AppendMenuA(created, 0, 100, "&File");
+    AppendMenuA(created, MF_HELP, 101, "X");
+    activated(hwnd);
+    state("activated", hwnd);
+    logging = 0;
+    DestroyWindow(hwnd);
+}
+
 void entry(void) {
     static WNDCLASSA wc;
     wc.proc = proc;
@@ -168,6 +193,7 @@ void entry(void) {
     RegisterClassA(&wc);
     filled_later(wc.instance);
     changed_later(wc.instance);
+    drawn_unasked(wc.instance);
     put("menulazy: end\r\n");
     ExitProcess(42);
 }
