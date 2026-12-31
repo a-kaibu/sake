@@ -1,7 +1,7 @@
 //! 装置の集まりの数と中身。
 
 use sake::win::args::{ComObject, Index};
-use super::super::{E_INVALIDARG, E_POINTER, Thing, put, refuse, thing};
+use super::super::{on_table, E_INVALIDARG, E_POINTER, Thing, put, refuse, thing};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -53,7 +53,7 @@ pub fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (ComObject, Index
     }
     match held {
         Some(device) if number.0 == 0 => {
-            ctx.dll_mut().audio.things.counted_add(device)?;
+            on_table("IMMDeviceCollection::Item", ctx.dll_mut().audio.things.add(device))?;
             put(ctx, API, out.get(), &device.to_le_bytes())?;
             Ok(Reply::Return(S_OK))
         }
