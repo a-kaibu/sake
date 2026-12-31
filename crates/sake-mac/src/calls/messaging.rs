@@ -21,26 +21,23 @@ use super::{Outcome, Service, Stop, stamp};
 mod agent;
 mod app;
 mod info;
+mod selectors;
+use selectors::Place;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
 /// セレクタの名前の長さの上限。
 const LONGEST: usize = 1024;
 
-/// 決まったセレクタの番地の在り処。
-#[derive(Clone, Copy, Debug)]
-enum Place {
-    /// 実行ファイルが使うセレクタの欄。同じ名前は同じ番地にする。
-    Slot(u64),
-    /// libobjc のデータの中の名前。
-    Literal(u64),
-}
-
 /// 一つのプロセスの Objective-C のランタイムの状態。
 pub struct Messaging {
     runtime: Runtime,
     objects: Objects,
     selectors: BTreeMap<&'static [u8], Place>,
+    /// 実行ファイルのセレクタの名前から、欄。
+    used: BTreeMap<Vec<u8>, u64>,
+    /// 実行ファイルに無い名前で作ったセレクタ。
+    written: BTreeMap<Vec<u8>, u64>,
     /// すぐ戻る所と、RDI を返す所と、手放してから返す所。
     back: u64,
     kept: u64,
@@ -79,7 +76,8 @@ impl Messaging {
             let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
-        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
+        let used = used.into_iter().collect();
+        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
     }
 }
 
