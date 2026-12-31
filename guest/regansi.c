@@ -3,7 +3,8 @@
  * RegEnumKeyExA・RegEnumValueA・RegQueryInfoKeyA・RegDeleteValueA・RegDeleteKeyA)。日本語の題名の下に設定を書くゲームがある。
  *
  * 名前と文字列は ANSI のコードページのバイトで渡し、W の版で読んで変換の結果を確かめる。欧文の Windows (1252) と日本語の
- * Windows (932) で同じバイトを渡すので、932 の 2 バイト目が '\' の字と、切れた 1 バイト目も入れる。
+ * Windows (932) で同じバイトを渡すので、932 の 2 バイト目が '\' の字も入れる。932 で切れた 2 バイト文字 (1 バイト目で
+ * 終わる名前など) は、NUL を含む名前のキーができて消せなくなるので渡さない。
  */
 #include "out.h"
 
@@ -20,6 +21,7 @@ IMPORT LONG WINAPI RegEnumValueW(HANDLE key, DWORD index, unsigned short *name, 
 IMPORT LONG WINAPI RegQueryInfoKeyA(HANDLE key, char *class_name, DWORD *class_length, DWORD *reserved, DWORD *keys, DWORD *max_key, DWORD *max_class, DWORD *values, DWORD *max_name, DWORD *max_data, DWORD *security, void *written);
 IMPORT LONG WINAPI RegDeleteValueA(HANDLE key, LPCSTR name);
 IMPORT LONG WINAPI RegDeleteKeyA(HANDLE key, LPCSTR name);
+IMPORT LONG WINAPI RegDeleteKeyW(HANDLE key, WSTR name);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 
 #define HKCU ((HANDLE)0x80000001u)
@@ -28,10 +30,8 @@ IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 
 /* 体験版。932 の 2 バイト文字だけ。 */
 #define TITLE "\x91\xcc\x8c\xb1\x94\xc5"
-/* 表ソ。932 ではどちらも 2 バイト目が '\'。 */
-#define SLASHED "\x95\x5c\x83\x5c"
-/* 切れた 1 バイト目で終わる。 */
-#define CUT "a\x81"
+/* 932 では表ソX で、表とソの 2 バイト目が '\'。1252 では 3 段のキー。 */
+#define SLASHED "\x95\x5c\x83\x5cX"
 /* 半角カナと 1252 の未定義のバイト。 */
 #define KANA "\xb1\xb2\x8d\x90"
 
@@ -94,6 +94,13 @@ static void query_wide(const char *name, HANDLE key, WSTR value) {
     end();
 }
 
+/* 変換した大きさがちょうど入る受け取り先。 */
+static void exact(HANDLE key) {
+    DWORD got = 0;
+    RegQueryValueExA(key, "v", NULL, NULL, NULL, &got);
+    query(" exact", key, "v", got, 1);
+}
+
 static void value(const char *name, HANDLE key, DWORD type, const char *data, DWORD size) {
     static const unsigned short V[] = {'v', 0};
     DWORD got = 0, length;
@@ -106,6 +113,7 @@ static void value(const char *name, HANDLE key, DWORD type, const char *data, DW
     RegQueryValueExA(key, "v", NULL, NULL, NULL, &got);
     length = got ? got - 1 : 0;
     query(" short", key, "v", length, 1);
+    exact(key);
 }
 
 static void enumerate(HANDLE key) {
@@ -137,6 +145,15 @@ static void enumerate(HANDLE key) {
             name[at] = (char)0xCC;
         }
         row(" short", RegEnumKeyExA(key, i, name, &length, NULL, NULL, NULL, NULL));
+        number("length", length);
+        dump((const unsigned char *)name, 16);
+        end();
+        /* さらに 1 小さい大きさ。 */
+        length = wide_length ? wide_length : 1;
+        for (at = 0; at < sizeof name; at++) {
+            name[at] = (char)0xCC;
+        }
+        row(" shorter", RegEnumKeyExA(key, i, name, &length, NULL, NULL, NULL, NULL));
         number("length", length);
         dump((const unsigned char *)name, 16);
         end();
@@ -190,21 +207,18 @@ static void remove_key(const char *name, HANDLE parent, LPCSTR path) {
 }
 
 void entry(void) {
-    HANDLE root, title, slashed, cut, kana, opened;
+    HANDLE root, title, slashed, kana, opened;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("regansi: start\r\n");
     root = create("root", HKCU, ROOT);
     title = create("create.title", root, TITLE);
     slashed = create("create.slashed", root, SLASHED);
-    cut = create("create.cut", root, CUT);
     kana = create("create.kana", root, KANA);
     row("open.title", RegOpenKeyExA(HKCU, ROOT "\\" TITLE, 0, KEY_ALL, &opened));
     end();
     RegCloseKey(opened);
     value("sz", title, 1, TITLE "\0", 7);
     value("sz.unterminated", title, 1, TITLE, 6);
-    value("sz.half", title, 1, TITLE, 3);
-    value("sz.cut", title, 1, CUT "\0", 3);
     value("sz.kana", title, 1, KANA "\0", 5);
     value("expand", title, 2, "%x%" TITLE "\0", 10);
     value("multi", title, 7, TITLE "\0" SLASHED "\0\0", 13);
@@ -226,13 +240,14 @@ void entry(void) {
     end();
     RegCloseKey(title);
     RegCloseKey(slashed);
-    RegCloseKey(cut);
     RegCloseKey(kana);
     remove_key("delete.title", root, TITLE);
     remove_key("delete.slashed", root, SLASHED);
-    remove_key("delete.slashed.parent", root, "\x95");
-    remove_key("delete.slashed.first", root, "\x95\x5c\x83");
-    remove_key("delete.cut", root, CUT);
+    /* 1252 だけにある親。932 では無い。 */
+    row("delete.parent", RegDeleteKeyW(root, u"\x2022\\\x0192"));
+    end();
+    row("delete.grandparent", RegDeleteKeyW(root, u"\x2022"));
+    end();
     remove_key("delete.kana", root, KANA);
     enumerate(root);
     RegCloseKey(root);
