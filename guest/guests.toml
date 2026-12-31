@@ -836,6 +836,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprtb"
+about = "四分の一の回転の下で、双三次の補間で拡大縮小した絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
