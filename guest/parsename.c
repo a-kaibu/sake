@@ -8,6 +8,7 @@
 typedef unsigned short WCHAR;
 
 IMPORT long WINAPI OleInitialize(void *reserved);
+IMPORT void WINAPI OleUninitialize(void);
 IMPORT BOOL WINAPI CreateDirectoryW(const WCHAR *path, void *security);
 IMPORT HANDLE WINAPI CreateFileW(const WCHAR *path, DWORD access, DWORD share, void *security, DWORD disposition, DWORD flags, HANDLE model);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
@@ -125,5 +126,7 @@ void entry(void) {
     run("before ole");
     line("ole", (DWORD)OleInitialize(NULL));
     run("after ole");
+    OleUninitialize();
+    run("uninitialized again");
     ExitProcess(42);
 }

@@ -20,6 +20,8 @@ pub use self::parse::{Malformed, Parsed, parse};
 
 use sake_save::Save;
 
+use crate::itemlist::{Shown, encode, items};
+
 /// S_OK。
 pub const S_OK: u32 = 0;
 /// S_FALSE。
@@ -68,6 +70,32 @@ impl Item {
             Item::Node(parts) => {
                 let (_, above) = parts.split_last()?;
                 Some(if above.is_empty() { Item::Drive } else { Item::Node(above.to_vec()) })
+            }
+        }
+    }
+
+    /// 項目の ITEMIDLIST のバイト。
+    ///
+    /// # 契約
+    /// - 拒む: デスクトップと、ASCII でない名前の項目は `None` (sake の項目の文字は ASCII で、他の名前の形は測っていない)
+    /// - 後: 道筋を読み戻すと項目の道筋になる @test(tests::a_node_lists_as_its_path)
+    #[must_use]
+    pub fn id_list(&self) -> Option<Vec<u8>> {
+        match self {
+            Item::Desktop => None,
+            Item::Computer => encode(&items(Shown::Computer)),
+            Item::Drive => encode(&items(Shown::Under(&[]))),
+            Item::Node(parts) => {
+                let mut names = Vec::with_capacity(parts.len());
+                for part in parts {
+                    let name = String::from_utf16(part).ok()?;
+                    if !name.is_ascii() {
+                        return None;
+                    }
+                    names.push(name);
+                }
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                encode(&items(Shown::Under(&names)))
             }
         }
     }
