@@ -18,7 +18,6 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
-IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template, HWND owner, DLGPROC proc, LPARAM param);
 
 static int logging;
@@ -65,9 +64,16 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    (void)hwnd;
     note(msg, wparam, lparam);
+    /* WS_TABSTOP の子の無いダイアログの WM_INITDIALOG の wParam。 */
+    if (logging && msg == 0x110u) {
+        put_value("  init wparam none", wparam == 0);
+        put_value(" button", (HWND)wparam == GetDlgItem(hwnd, 0x41A));
+        put("\r\n");
+    }
     return msg == 0x110u;
 }
 
