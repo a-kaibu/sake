@@ -7,7 +7,6 @@ use sake_windowscodecs_core::object::releasing;
 use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
 use sake_windowscodecs_core::source::calls as sourcing;
-use sake::win::step::Guest;
 use sake_windowscodecs_core::turning::{calls, rotating};
 pub(crate) use sake_windowscodecs_core::turning::Turning;
 use super::objects::{releasing, counting};
@@ -53,15 +52,13 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
 
 /// 向きの変換の初期化の行が借りる状態。
 fn rotating<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> rotating::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
+    let (windowscodecs, guest, word) = crate::reached(ctx);
     let Windowscodecs { objects, listed, .. } = windowscodecs;
-    rotating::State { objects, listed, guest: Guest::new(env, process) }
+    rotating::State { objects, listed, guest, word }
 }
 
 /// 切り抜きの初期化の行が借りる状態。
 fn clipping<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    calls::State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
+    let (windowscodecs, guest, word) = crate::reached(ctx);
+    calls::State { objects: &mut windowscodecs.objects, guest, word }
 }

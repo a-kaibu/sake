@@ -24,7 +24,7 @@ fn table(entries: usize) -> Objects {
 }
 
 fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, guest: Guest::sole(memory) }
+    State { objects, guest: Guest::sole(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 proptest! {

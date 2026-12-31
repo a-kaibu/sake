@@ -51,7 +51,7 @@ pub fn start(mut state: State<'_>, request: Request) -> Result<Step<Wanted, Next
 /// - 後: 次の頼みか、呼び出しの答え @test(sake::guests wicincoming::the_default_host_matches_windows) @test(sake_windowscodecs_core::incoming::creating::tests::a_missing_block_is_out_of_memory)
 pub fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Result<Step<Wanted, Next>, Halt> {
     match (next, supplied) {
-        (Next::Allocated(making, len), Supplied::Block(block)) => stepped(allocated(&mut state.guest, *making, len, block)),
+        (Next::Allocated(making, len), Supplied::Block(block)) => stepped(allocated(&mut state.guest, state.word, *making, len, block)),
         (Next::Called(making), Supplied::Returned(returned)) => stepped(replied(&mut state, *making, &returned)),
         (Next::Taken(making, result), Supplied::Taken(bytes)) => stepped(advanced(&mut state, *making, &Answer { result, value: 0, bytes })),
         (Next::Refused(value), Supplied::Done) => Ok(Step::Done(Done::new(value))),
@@ -68,7 +68,7 @@ fn begun(state: &mut State<'_>, request: Request) -> Stepped {
         opening.load_eagerly();
     }
     let Request { stream, out, on_load } = request;
-    asked(&mut state.guest, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None, marking: None }, ask)
+    asked(&mut state.guest, state.word, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None, marking: None }, ask)
 }
 
 impl Calling for Making {
@@ -114,7 +114,7 @@ fn advanced(state: &mut State<'_>, mut making: Making, answer: &Answer) -> Stepp
         *state.sniffing = state.sniffing.read();
     }
     match next {
-        Opened::Ask(ask) => asked(&mut state.guest, making, ask),
+        Opened::Ask(ask) => asked(&mut state.guest, state.word, making, ask),
         Opened::Opened(opened) => heads::finished(state, making, &opened),
         Opened::Bitmap(found) => heads::bitmapped(state, making, found),
         Opened::Jpeg(found) => heads::photographed(state, making, found),
@@ -150,7 +150,7 @@ fn walked(state: &mut State<'_>, mut making: Making, mut walking: Walking, answe
     match taken {
         Taken::Ask(ask) => {
             making.walking = Some(walking);
-            asked(&mut state.guest, making, ask)
+            asked(&mut state.guest, state.word, making, ask)
         }
         Taken::Done => {
             let names = walking.walk.blocks().iter().map(|block| block.name);

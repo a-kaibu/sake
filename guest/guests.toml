@@ -6345,6 +6345,11 @@ about = "D3DRS_LINEPATTERN を据えた描画を測る Direct3D 8 のゲスト (
 golden = true
 
 [[guest]]
+name = "d3d8pscubemip"
+about = "画素シェーダーが小さい段のある立方体を読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscubemip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9657,6 +9662,13 @@ codepage = 1252
 [[guest]]
 name = "placechild"
 about = "子のウィンドウの GetWindowPlacement を問うゲスト (`guest/placechild.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "movefocus"
+about = "フォーカスのある子や孫を持つ見える子を置き直すゲスト (`guest/movefocus.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -14373,6 +14385,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wicproxy"
+about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "wicreach"
 about = "GIF と JPEG のデコーダーが、見出しを読むために流れのどこまでを読むかの測定のゲスト (`guest/wicreach.c`)。"
 golden = true
@@ -17511,6 +17531,20 @@ behaviors = "none"
 [[guest]]
 name = "gdiptlinec"
 about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明のペンと長さの単位の倍率のある線を確かめるゲスト (`guest/gdiptlinec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippoly"
+about = "GDI+ の多角形の塗りの画素を、塗り方と縁の滑らかさを変えて確かめるゲスト (`guest/gdippoly.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippolye"
+about = "GDI+ の多角形の塗りの、引数の誤りと点の端の値と変換を確かめるゲスト (`guest/gdippolye.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"

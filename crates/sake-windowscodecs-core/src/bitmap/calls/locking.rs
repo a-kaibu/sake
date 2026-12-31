@@ -190,7 +190,7 @@ impl Operation for LockBitmap {
             (Next::Placed { request, rect, source }, Supplied::Block(block)) => {
                 let bytes = grid(block).wrapped_area(request.rect.size.height);
                 let args = [source, rect.get(), block.stride, bytes, block.at].map(Argument::Value).to_vec();
-                let call = method(&mut state.guest, source, COPY_PIXELS, args)?;
+                let call = method(&mut state.guest, (source, state.word), COPY_PIXELS, args)?;
                 Ok(Step::Ask(Wanted::Call(call), Next::Called { request, block }))
             }
             (Next::Called { block, .. }, Supplied::Returned(Returned { value, .. })) if failed(value) => Ok(Step::Ask(Wanted::Return { at: block.at }, Next::Refused(value))),

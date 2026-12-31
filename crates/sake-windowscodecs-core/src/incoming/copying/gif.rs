@@ -73,7 +73,7 @@ pub(super) fn returned(state: &mut State<'_>, copying: Copying, answer: &Answer)
 /// 次にすること `step` をする。呼び順を測っていない形と、読めない画素は測っていない。
 fn pursued(state: &mut State<'_>, copying: Copying, step: Read) -> Stepped {
     match (step, copying.goal) {
-        (Read::Ask(ask), _) => asked(&mut state.guest, copying, ask),
+        (Read::Ask(ask), _) => asked(&mut state.guest, state.word, copying, ask),
         (Read::Known, Some(goal)) => found(state, &copying, goal),
         (Read::Missing, Some(_)) => Err(Refusal::FrameMissing.into()),
         (Read::Short, Some(_)) => Err(Refusal::StreamRead.into()),
