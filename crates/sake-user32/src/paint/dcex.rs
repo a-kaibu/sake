@@ -9,7 +9,7 @@ use sake::win::args::{Flags, Hrgn};
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::{Area, Region};
 use sake_geom::Point;
-use sake_user32_core::dcex::{Cut, Read, Wanted, read};
+use sake_user32_core::dcex::{Cut, Read, Wanted, read, shift};
 use sake_user32_core::shapes;
 
 use super::{DcKind, WindowDc, kept_kind, screen_window};
@@ -130,7 +130,8 @@ fn limits(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, region: Hrgn, wanted: Wanted,
 /// - 後: `origin` を引いた領域 @test(sake::guests dcex::the_default_host_matches_windows)
 fn cut_region(ctx: &mut Ctx<'_, '_, User>, region: Hrgn, origin: Point<i32>) -> Result<Region, End> {
     let Some(sake_gdi32::Object::Region(held)) = ctx.under_mut().get(Hgdi(region.0)) else { return Err(refuse()) };
-    let by = Point { x: i64::from(origin.x).saturating_neg(), y: i64::from(origin.y).saturating_neg() };
+    let (x, y) = shift(origin.x, origin.y);
+    let by = Point { x, y };
     Ok(held.points().offset(by))
 }
 

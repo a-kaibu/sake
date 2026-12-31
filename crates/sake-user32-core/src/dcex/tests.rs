@@ -17,4 +17,10 @@ proptest! {
             Read::Unmeasured => prop_assert!(flags & !KNOWN != 0 || flags & 0xC0 == 0xC0),
         }
     }
+
+    #[test]
+    fn a_region_moves_by_the_opposite_of_the_corner(x in any::<i32>(), y in any::<i32>()) {
+        let (dx, dy) = shift(x, y);
+        prop_assert_eq!((dx.saturating_add(i64::from(x)), dy.saturating_add(i64::from(y))), (0, 0));
+    }
 }
