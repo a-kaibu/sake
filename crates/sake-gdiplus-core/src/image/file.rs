@@ -85,7 +85,8 @@ fn error_of(failure: Failure) -> Result<WinError, Halt> {
 fn keep(mut state: State<'_>, (out, file): (Va, FileKey), loaded: &Loaded, block: u32) -> Result<Answer, Halt> {
     let Some(key) = lay(&mut state, loaded, block)? else { return Err(unmeasured()) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        sheet.source = Some(Source { flags: loaded.flags, stream: 0, holds: 0, file: Some(file) });
+        sheet.flags = loaded.flags;
+        sheet.source = Some(Source { stream: 0, holds: 0, file: Some(file) });
     }
     let mut given = give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image::of(key), out)?;
     given.error = Some(WinError::SUCCESS);

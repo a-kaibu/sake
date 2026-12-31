@@ -7024,6 +7024,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiptxia"
+about = "GDI+ の絵の属性を通した絵の筆の、塗り方と写しの画素・並び・旗を測るゲスト (`guest/gdiptxia.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipnear"
 about = "GDI+ のパレットの絵へ書く色に最も近い番号を、5 ビットずつの全ての色と、替えたパレットで測るゲスト (`guest/gdipnear.c`)。"
 golden = true

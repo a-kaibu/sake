@@ -57,3 +57,17 @@ proptest! {
         prop_assert_eq!(attributes.for_bitmap().and_then(|found| found.wrap()), Some(wrap));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_texture_follows_every_type_but_paints_like_a_bitmap(kind in 0_u32..6, keyed: bool, mode in proptest::option::of(0_u32..7)) {
+        let mut attributes = Attributes { wrap: mode.map(|mode| Wrap { mode, color: 0 }), ..Attributes::default() };
+        if keyed {
+            attributes.set(kind, Change::Key(Some(ColorKey { low: 0, high: 0xff })));
+        }
+        let wrap = mode.unwrap_or(4);
+        let made = attributes.textured();
+        prop_assert_eq!(made.map(|made| (made.wrap, made.converted)), (wrap <= 4).then_some((wrap, keyed && kind < 5)));
+        prop_assert_eq!(made.map(|made| made.adjust), (wrap <= 4).then_some(attributes.for_bitmap()));
+    }
+}
