@@ -17313,3 +17313,10 @@ golden = true
 name = "d3d11filterfine"
 about = "Direct3D 11 の線形の標本の丸めを細かく調べるゲスト (`guest/d3d11filterfine.c`)。"
 golden = true
+
+[[guest]]
+name = "gdipkanat"
+about = "比例する書体の仮名を GDI+ の活字の並べ方で描くのを測るゲスト (`guest/gdipkanat.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"

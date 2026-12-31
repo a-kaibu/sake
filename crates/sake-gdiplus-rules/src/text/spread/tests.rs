@@ -1,4 +1,4 @@
-use super::{Cell, Fit, fit_summed, inner};
+use super::{Cell, Fit, fit_summed, inner, tail_counts};
 use proptest::prelude::*;
 
 fn cells(blanks: bool) -> impl Strategy<Value = Vec<Cell>> {
@@ -47,5 +47,17 @@ proptest! {
         let delta = measured.saturating_sub(stepped).saturating_add(8).checked_div(16).unwrap_or(0);
         let steps: i64 = cells.iter().map(|cell| i64::from(cell.step)).sum();
         prop_assert_eq!(total(&fitted.widths).saturating_sub(steps), delta.saturating_sub(fitted.absorbed));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_run_that_does_not_open_a_typographic_line_counts_the_tail(units in prop::collection::vec(any::<u16>(), 0..8)) {
+        prop_assert!(tail_counts(false, units));
+    }
+
+    #[test]
+    fn an_opening_run_with_kana_does_not(before in prop::collection::vec(any::<u16>(), 0..4), kana in 0x3042_u16..=0x3093) {
+        prop_assert!(!tail_counts(true, before.into_iter().chain([kana])));
     }
 }
