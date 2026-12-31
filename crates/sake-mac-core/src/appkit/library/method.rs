@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -42,6 +42,8 @@ pub enum Method {
     Events(EventMethod),
     /// `NSDate` のクラスメソッド。
     Date(DateMethod),
+    /// 色のパネルと窓の地の色。
+    Panel(PanelMethod),
     /// `NSNotificationCenter` のメソッド。
     Center(CenterMethod),
     /// `NSNotification` のメソッド。
@@ -50,7 +52,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 181] = [
+    pub const ALL: [Self; 187] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -59,6 +61,12 @@ impl Method {
         Self::Date(DateMethod::Past),
         Self::Date(DateMethod::Future),
         Self::Date(DateMethod::SinceNow),
+        Self::Panel(PanelMethod::Shared),
+        Self::Panel(PanelMethod::Exists),
+        Self::Panel(PanelMethod::Color),
+        Self::Panel(PanelMethod::SetColor),
+        Self::Panel(PanelMethod::Background),
+        Self::Panel(PanelMethod::SetBackground),
         Self::Sending(Sending::Await),
         Self::Sending(Sending::SendEvent),
         Self::Sending(Sending::Post),

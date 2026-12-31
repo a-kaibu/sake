@@ -20,6 +20,8 @@ const NAMES: usize = CONSTANT_STRINGS + constants::TAKEN.len() * 32;
 
 /// `performClose:` が送るセレクタ。
 const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
+/// 色のパネルで色を選んだときに送るセレクタ。
+const CHANGE_COLOR: &[u8] = b"changeColor:";
 
 /// 送るセレクタ。
 const NOTICES: [(Notice, &[u8]); 5] = [
@@ -40,6 +42,8 @@ pub(super) struct Filled {
     pub(super) selectors: [(Notice, &'static [u8], u64); 5],
     /// `windowShouldClose:` のセレクタの番地。
     pub(super) should_close: u64,
+    /// `changeColor:` のセレクタの番地。
+    pub(super) change_color: u64,
 }
 
 /// クラスの構造体を置いた `data` の続きを置く。`isa` はクラスの番地。
@@ -66,5 +70,8 @@ pub(super) fn fill(data: &mut Vec<u8>, placed: Placed, isa: impl Fn(Class) -> u6
     let should_close = place(data.len());
     data.extend_from_slice(SHOULD_CLOSE);
     data.push(0);
-    Filled { symbols, modes: written.modes, selectors, should_close }
+    let change_color = place(data.len());
+    data.extend_from_slice(CHANGE_COLOR);
+    data.push(0);
+    Filled { symbols, modes: written.modes, selectors, should_close, change_color }
 }
