@@ -5,22 +5,15 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。GetFourCCCodes は DD_OK で個数を変えない。
 
 
-use crate::ddraw::faces::Interfaced as _;
 use sake::guest::Va;
-use sake::win::args::{ComObject, Hdc};
-use crate::ddraw::cases::DdrawCase;
+use sake::win::args::Hdc;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, surface, write_out};
 use super::faces::SurfaceVersion;
-use super::refs::{draw_version, lend, new_object, surface_face};
-use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
+use super::refs::{lend, surface_face};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::win::api::unsupported;
 use sake::win::Reply;
-
-/// 主面は写せない。
-const DDERR_CANTDUPLICATE: u32 = 0x8876_0247;
 
 /// ddraw.dll の関数 GetSurfaceFromDC: DC の面と、面の DirectDraw の表示の装置の DC。
 ///
@@ -55,30 +48,5 @@ pub(super) fn surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (hdc, out, device_dc
     let face = surface_face(ctx, API, core, SurfaceVersion::First)?;
     lend(ctx, API, out.get(), face)?;
     write_out(ctx, API, device_dc.get(), &screen.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先、深度の面の付いた面か、Flip の連鎖の裏の面か、下の段なら `End`
-/// - 後: 面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。面の写し ([`super::Surface::duplicate`]) を、呼んだ版で作って DD_OK @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::guests ddrest::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out): (ComObject, ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::DuplicateSurface";
-    device(ctx.dll(), API, this.0)?;
-    if surf.0 == 0 || out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let version = draw_version(ctx.dll(), API, this.0)?.surface();
-    let original = surface(ctx.dll(), API, surf.0)?;
-    if original.is(DDSCAPS_PRIMARYSURFACE) {
-        return Ok(Reply::Return(DDERR_CANTDUPLICATE));
-    }
-    if !original.links.all().is_empty() || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
-        return Err(unsupported(API, DdrawCase::DuplicateWithAttachments));
-    }
-    let copy = original.duplicate(this.0, version);
-    let addr = new_object(ctx, version.interface(), Kind::Surface(Box::new(copy)))?;
-    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

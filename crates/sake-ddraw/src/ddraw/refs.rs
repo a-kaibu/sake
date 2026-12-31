@@ -4,14 +4,12 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 mod face;
-use crate::ddraw::faces::Interfaced as _;
 pub(super) use face::{new_object, core_of, counted, draw_version, surface_face, texture_face, gamma_face};
 
 use sake_ddraw_core::release::Free;
 use sake::win::args::ComObject;
-use sake_num::{Absent, OrAbsent as _};
 use super::VertexBufferVersion;
-use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
+use super::faces::{DrawVersion, SurfaceVersion, TextureVersion};
 use super::{Kind, Object, Owner};
 use super::api::{surface_mut, write_out};
 use sake::end::End;
@@ -95,40 +93,6 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 pub(super) fn owned(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, face: u32, refs: u32) -> Result<Owner, End> {
     retain_many(ctx, api, face, refs)?;
     Ok(Owner { face, refs })
-}
-
-/// DirectDraw `this` から作る面・色表・クリッパの持ち主。
-///
-/// # 契約
-/// - 拒む: DirectDraw のインターフェイスでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: [`DrawVersion::held`] の版なら一つ、ほかは 0 の参照を持つ [`Owner`] @test(sake::guests ddrefs::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<Owner, End>)]
-pub(super) fn owned_by(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Owner, End> {
-    let refs = u32::from(draw_version(ctx.dll(), api, this)?.held());
-    owned(ctx, api, this, refs)
-}
-
-/// DirectDraw `this` の本体の `version` の IDirect3D。まだ無ければ `this` を持ち主にして作る。参照は増やさない。
-///
-/// 実機: 番地は本体ごとに一つで、参照はいつも、初めに作らせた DirectDraw のインターフェイスが数える (guest/ddshare.golden)。
-/// DirectDrawCreateEx の本体のテクスチャの面も、作るときに作らせる (guest/ddowner.golden)。
-///
-/// # 契約
-/// - 拒む: DirectDraw のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 本体の `version` の IDirect3D の番地。作ったなら最後のエラーは 0 @test(sake::guests ddshare::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Direct3dVersion) -> Result<u32, End>)]
-pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: Direct3dVersion) -> Result<u32, End> {
-    if let Some(known) = super::api::body(ctx.dll(), api, this)?.d3d.find(version) {
-        return Ok(known);
-    }
-    // 実機: どの版の IDirect3D も一つの物で、初めに作らせた DirectDraw のインターフェイスがまとめて数える (guest/d3d6make.golden)。
-    let [first, ..] = super::api::body(ctx.dll(), api, this)?.d3d.all();
-    let owner = first.map(|known| counted(ctx.dll(), known)).absent(Absent::Unset, this);
-    let made = new_object(ctx, version.interface(), Kind::Direct3d { owner, version })?;
-    set_refs(ctx.dll_mut(), made, 0);
-    super::faces::kept(super::api::body_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made))?;
-    ctx.set_last_error(sake::win::WinError::SUCCESS)?;
-    Ok(made)
 }
 
 /// 参照を `count` 減らし、本体のどの版の参照も尽きたら本体を壊す。残りの数を返す。
