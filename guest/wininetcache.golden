@@ -531,17 +531,57 @@ send=1 status=200 flags=0
 body=v1
 request=GET /max#two HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
 == /hop
-send=1 status=200 flags=0
+send=1 status=200 flags=40
 body=v1
 request=GET /hop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
 == /hop
-send=1 status=200 flags=1
+send=1 status=200 flags=41
 body=v1
 request=GET /hop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
 == /max/hopped
 send=1 status=200 flags=1
 body=v1
 request=
+== /hop301
+send=1 status=200 flags=0
+body=v1
+request=GET /hop301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped3 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop301
+send=1 status=200 flags=1
+body=v1
+request=GET /hop301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop302max
+send=1 status=200 flags=0
+body=v1
+request=GET /hop302max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped2 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop302max
+send=1 status=200 flags=1
+body=v1
+request=GET /hop302max HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop303
+send=1 status=200 flags=40
+body=v1
+request=GET /hop303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped4 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop303
+send=1 status=200 flags=41
+body=v1
+request=GET /hop303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop307
+send=1 status=200 flags=40
+body=v1
+request=GET /hop307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped5 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop307
+send=1 status=200 flags=41
+body=v1
+request=GET /hop307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
+== /hop308
+send=1 status=200 flags=0
+body=v1
+request=GET /hop308 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\nGET /max/hopped6 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\nConnection: Keep-Alive\r\n\r\n
+== /hop308
+send=1 status=200 flags=1
+body=v1
+request=GET /hop308 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38886\r\n\r\n
 == /max/name
 send=1 status=200 flags=0
 body=v1

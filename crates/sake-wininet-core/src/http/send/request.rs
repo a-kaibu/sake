@@ -137,7 +137,8 @@ fn remember(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<(), Ha
 /// 要求を組み立てて送り始め、送った見出しを覚える。
 fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: Leg) -> Result<Option<WinError>, Halt> {
     let lookup = cached::consult(state, &plan, body);
-    let report = cached::before(&plan);
+    let carried = cached::carried(state, request, leg);
+    let report = cached::before(&plan) | carried;
     let conditions = match &lookup {
         Lookup::Revalidate(conditions) => conditions.as_slice(),
         Lookup::Serve(..) | Lookup::Fetch | Lookup::Miss => &[],
@@ -172,7 +173,7 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
     let (report, failure) = match lookup {
         Lookup::Serve(head, body) => {
             state.exchanges.replay(&mut state.line, request, journey, Response::replayed(Some((head, body))));
-            (cached::SERVED, None)
+            (cached::SERVED | carried, None)
         }
         Lookup::Miss => {
             state.exchanges.replay(&mut state.line, request, journey, Response::replayed(None));

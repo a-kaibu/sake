@@ -144,6 +144,11 @@ static const char *answer_of(const char *path) {
     if (has(path, "/cut")) return "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n" MAX "\r\nabc";
     if (has(path, "/chunk")) return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n" MAX "X-Y: 1\r\n\r\n2\r\nok\r\n0\r\n\r\n";
     if (has(path, "/toeof")) return "HTTP/1.1 200 OK\r\n" MAX "\r\nwhole";
+    if (has(path, "/hop302max")) return reply("302 Found", "Location: /max/hopped2\r\n" MAX, n);
+    if (has(path, "/hop301")) return reply("301 Moved", "Location: /max/hopped3\r\n", n);
+    if (has(path, "/hop303")) return reply("303 See Other", "Location: /max/hopped4\r\n", n);
+    if (has(path, "/hop307")) return reply("307 Temporary", "Location: /max/hopped5\r\n", n);
+    if (has(path, "/hop308")) return reply("308 Permanent", "Location: /max/hopped6\r\n", n);
     if (has(path, "/hop")) return reply("302 Found", "Location: /max/hopped\r\n", n);
     return reply("200 OK", MAX, n);
 }
@@ -394,6 +399,11 @@ static void keys(void) {
     get("/hop", 0);
     get("/hop", 0);
     get("/max/hopped", 0);
+    twice("/hop301");
+    twice("/hop302max");
+    twice("/hop303");
+    twice("/hop307");
+    twice("/hop308");
     void *ours = host;
     host = internet_connect(net, "localhost", PORT, NULL, NULL, 3, 0, 0);
     get("/max/name", 0);

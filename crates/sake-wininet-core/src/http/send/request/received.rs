@@ -45,6 +45,10 @@ pub(in crate::http::send) fn received(state: &mut Sending<'_>, request: u32, hop
     let follows = moving(head.status) && *flags & NO_AUTO_REDIRECT == 0;
     let location = head.value(b"location").map(<[u8]>::to_vec);
     let status = head.status;
+    if follows {
+        cached::leaving(state, request, &head);
+    }
+    let Some(Entry { node: Node::Request { response, .. }, .. }) = state.wire.handles.get_mut(request) else { return Err(case(WininetCase::UnmeasuredSend)) };
     *response = Some(Box::new(head));
     if !follows {
         return Ok(Verdict::Respond);

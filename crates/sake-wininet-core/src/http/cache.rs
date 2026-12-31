@@ -14,7 +14,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 pub use fresh::{Life, stamp};
-pub use stored::{storable, uncacheable};
+pub use stored::{passing, storable, uncacheable};
 
 use super::Header;
 use super::head::Head;

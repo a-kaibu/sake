@@ -46,6 +46,15 @@ pub fn uncacheable(head: &Head) -> bool {
     head.status == 206 || directives(head).iter().any(|directive| directive == b"no-store")
 }
 
+/// 新しさを言わない一時的な移り先の返事。これをたどった要求は、行き先を覚えても REQUEST_FLAGS が覚えを作れないと答える。
+///
+/// # 契約
+/// - 後: 302・303・307 のうち `max-age` も `no-cache` も `Expires` も無いもの @test(only_silent_temporary_moves_are_unwritten)
+#[must_use]
+pub fn passing(head: &Head, now: u64) -> bool {
+    matches!(head.status, 302 | 303 | 307) && matches!(Life::of(head, now), Life::Heuristic(_) | Life::Session)
+}
+
 /// `Last-Modified` の値を返すときの形にする。読めなければそのまま。
 fn restated(text: &[u8], now: u64) -> Vec<u8> {
     let read = match time::parse(text, now) {

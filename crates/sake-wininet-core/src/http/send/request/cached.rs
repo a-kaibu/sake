@@ -6,7 +6,8 @@ use sake_winapi::step::Halt;
 
 use super::{NO_CACHE_WRITE, Plan, RELOAD, plan};
 use crate::WininetCase;
-use crate::http::cache::{Asker, Lookup, Policy, Stored, storable, uncacheable};
+use crate::http::cache::{Asker, Lookup, Policy, Stored, passing, storable, uncacheable};
+use crate::http::compose::Leg;
 use crate::http::head::Head;
 use crate::http::response::Response;
 use crate::http::send::Sending;
@@ -23,7 +24,7 @@ pub(super) const SERVED: u32 = 0x1;
 /// INTERNET_REQFLAG_NO_HEADERS。
 pub(super) const NO_HEADERS: u32 = 0x8;
 /// INTERNET_REQFLAG_CACHE_WRITE_DISABLED。
-const NOT_WRITTEN: u32 = 0x40;
+pub(super) const NOT_WRITTEN: u32 = 0x40;
 /// 呼んだ側が付けると覚えを使わないヘッダー。
 const BYPASSING: [&[u8]; 3] = [b"if-modified-since", b"if-none-match", b"range"];
 
@@ -67,7 +68,7 @@ pub(super) fn consult(state: &mut Sending<'_>, plan: &Plan, body: &[u8]) -> Look
 pub(super) fn arrived(state: &mut Sending<'_>, request: u32, head: Head) -> Result<Head, Halt> {
     let Some(Entry { node: Node::Request { report, revalidating, .. }, .. }) = state.wire.handles.get(request) else { return Ok(head) };
     let (report, revalidating) = (report.absent(Absent::Unset, 0), *revalidating);
-    if report == SERVED {
+    if report & SERVED != 0 {
         return Ok(head);
     }
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
@@ -80,7 +81,7 @@ pub(super) fn arrived(state: &mut Sending<'_>, request: u32, head: Head) -> Resu
         let Some((shown, body)) = state.cache.renew(&url, &head, asker) else { return Ok(head) };
         let flight = state.exchanges.flight(request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
         flight.response = Response::replayed(Some((shown.clone(), body)));
-        reported(state, request, SERVED);
+        reported(state, request, report | SERVED);
         return Ok(shown);
     }
     if plan.flags & NO_CACHE_WRITE == 0 {
@@ -95,6 +96,23 @@ pub(super) fn arrived(state: &mut Sending<'_>, request: u32, head: Head) -> Resu
         reported(state, request, report | NOT_WRITTEN);
     }
     Ok(head)
+}
+
+/// 移り先へ送る要求が、前の返事から引き継ぐ REQUEST_FLAGS。
+pub(super) fn carried(state: &Sending<'_>, request: u32, leg: Leg) -> u32 {
+    match (leg, state.wire.handles.get(request)) {
+        (Leg::Followed { .. }, Some(Entry { node: Node::Request { report: Some(report), .. }, .. })) => report & NOT_WRITTEN,
+        _ => 0,
+    }
+}
+
+/// たどる返事 `head` が、要求の REQUEST_FLAGS に残すもの。
+pub(super) fn leaving(state: &mut Sending<'_>, request: u32, head: &Head) {
+    if passing(head, state.wall)
+        && let Some(Entry { node: Node::Request { report: Some(report), .. }, .. }) = state.wire.handles.get_mut(request)
+    {
+        *report |= NOT_WRITTEN;
+    }
 }
 
 /// 要求の REQUEST_FLAGS を `value` にする。

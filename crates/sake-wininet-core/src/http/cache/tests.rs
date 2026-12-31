@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 
-use super::{Asker, Cache, Life, Lookup, Policy, Stored, stamp, storable, uncacheable};
+use super::{Asker, Cache, Life, Lookup, Policy, Stored, passing, stamp, storable, uncacheable};
 use crate::http::Header;
 use crate::http::head::Head;
 
@@ -135,6 +135,13 @@ proptest! {
         prop_assert_eq!(can, status == 200 && !refused);
         let forbidden = uncacheable(&answer);
         prop_assert_eq!(forbidden, status == 206 || headers.contains(&("Cache-Control", "no-store")));
+    }
+
+    #[test]
+    fn only_silent_temporary_moves_are_unwritten(status in 300u16..310, headers in prop::collection::vec(any_header(), 0..4)) {
+        let silent = !["Cache-Control", "Expires"].iter().any(|name| headers.iter().any(|header| header.0 == *name && header.1 != "no-store"));
+        let answer = passing(&head(status, &headers), NOW);
+        prop_assert_eq!(answer, matches!(status, 302 | 303 | 307) && silent);
     }
 
     #[test]
