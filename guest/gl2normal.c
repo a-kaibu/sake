@@ -203,7 +203,10 @@ void entry(void) {
         int at;
         glViewport(0, 0, 64, 64);
         for (at = 0; at < 6; at++) {
-            matrix(at);
+            /* 4 番 (回してから同じ比で伸ばす) の行列の語は、固定の行列の計算の測定 (docs/measured/opengl32.md) に分ける。 */
+            if (at != 4) {
+                matrix(at);
+            }
         }
         for (i = 0; i < (int)(sizeof CASES / sizeof CASES[0]); i++) {
             line("case", (DWORD)i);

@@ -26,7 +26,7 @@ use crate::texture::cloth::Cloth;
 use std::borrow::Cow;
 use crate::shape::corner::Corner;
 use crate::context::Context;
-use crate::state::Generic;
+pub use self::generic::Held;
 use crate::enable::Cap;
 use crate::error::GlError;
 use crate::frame::{Frame, indexed};
@@ -44,8 +44,8 @@ pub struct Batch {
     pub camera: Camera,
     /// 頂点。
     pub vertices: Vec<Vertex>,
-    /// プログラムを使う形の、頂点の指す汎用の属性の値 ([`Vertex::generic`])。
-    pub generics: Vec<Generic>,
+    /// プログラムを使う形の、頂点の指す属性の値と法線 ([`Vertex::generic`])。
+    pub generics: Vec<Held>,
 }
 
 impl Batch {
@@ -116,7 +116,7 @@ impl Context {
     pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
         self.settle(shared);
         let camera = self.camera();
-        self.batch.generics = vec![self.groups.current.generic];
+        self.batch.generics = vec![self.held()];
         let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
         let mut groups = self.groups;
         if groups.enables.has(Cap::DepthTest) && groups.depth.compare == Compare::Never {

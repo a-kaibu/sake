@@ -31,7 +31,7 @@ pub enum Shape {
 
 /// 固定の行列の名前か。値は描くときの行列で、場所は無い。
 pub(crate) fn fixed(name: &[u8]) -> bool {
-    sake_glsl::MATRICES.iter().any(|matrix| matrix.as_bytes() == name)
+    sake_glsl::MATRICES.iter().any(|(matrix, _)| matrix.as_bytes() == name)
 }
 
 /// 読む組の数の上限。配列の一様変数はこれより長くないので、後ろの組は置く所が無い。
