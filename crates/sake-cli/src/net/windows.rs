@@ -2,9 +2,6 @@
 
 use std::io;
 use std::net::{SocketAddr, TcpStream};
-use std::sync::Arc;
-
-use rustls::ClientConfig;
 
 use sake::end::{Broken, End};
 use sake::run::Courier;
@@ -18,8 +15,8 @@ use super::names::{Lookups, Resolve};
 pub(crate) struct Outside<C> {
     network: Network<C, u64, u64, u64>,
     names: Lookups,
-    /// TLS の信じる根の設定。初めて TLS でつなぐまで作らない。
-    tls: Option<Arc<ClientConfig>>,
+    /// TLS の信じる根と接続の設定。OS の根は初めて外へ運ぶときに読む。
+    tls: Option<tls::Trust>,
 }
 
 impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Outside<C> {
@@ -40,11 +37,8 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Courie
     fn carry(&mut self, leaves: &mut All) -> Result<Vec<Bell>, End> {
         let network = leaves.network();
         let wire = network.wire();
-        let config = match &self.tls {
-            Some(config) => config,
-            None => self.tls.insert(tls::trusting(tls::operating_system_roots()).map_err(|_| End::Broken(Broken::State("TLS の設定を作れない")))?),
-        };
-        let secured = self.network.secure(wire, config).map_err(ended)?;
+        let trust = self.tls.get_or_insert_with(tls::Trust::of_operating_system);
+        let secured = self.network.secure(wire, trust).map_err(ended)?;
         let pumped = self.network.pump(wire).map_err(ended)?;
         let moved = self.names.pump(wire) || pumped || secured;
         Ok(if moved { network.bells() } else { Vec::new() })

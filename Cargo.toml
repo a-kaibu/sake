@@ -15,6 +15,7 @@ dns-lookup = "4"
 # sake コマンドがゲストの代わりに外と話す TLS と、OS の信頼する根の証明書。
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-native-certs = "0.8"
+rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "std"] }
 # 試験の TLS の相手の証明書。
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "aws_lc_rs"] }
 # ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
