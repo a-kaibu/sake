@@ -88,6 +88,9 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     if lengths && !resolution.is_screen() {
         return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
     }
+    if held.shifted() {
+        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+    }
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {

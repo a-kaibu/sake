@@ -17979,3 +17979,10 @@ about = "GDI+ の続きのベジエの枠線"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippo"
+about = "GDI+ の画素の中心のずらし方 (PixelOffsetMode) の下の塗りと線"
+golden = true
+codepage = 1252
+behaviors = "none"

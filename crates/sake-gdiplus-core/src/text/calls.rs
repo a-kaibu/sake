@@ -183,6 +183,9 @@ fn written(state: &mut State<'_>, (graphics, text, length, font, rect, format, b
     if compose == Compose::Copy && matches!(graphics.hint, 0 | 5) {
         return done(Status::InvalidParameter);
     }
+    if graphics.shifted() {
+        return Err(refused(GdiplusCase::ShiftedPixels));
+    }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
         let shift = Shift { zoom, by: shift };
