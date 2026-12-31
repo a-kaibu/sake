@@ -1,6 +1,7 @@
 //! 頂点のレジスタの詰め方と、テクスチャの標本の口。
 
 use super::*;
+use super::super::run::Lane;
 
 /// 頂点シェーダーの答え。
 #[derive(Clone, Debug, Default)]
@@ -50,7 +51,7 @@ impl Sampling for Nothing {
     ///
     /// # 契約
     /// - 後: 0
-    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
         [NONE; PARTS]
     }
 }
@@ -69,9 +70,9 @@ impl Sampling for Sheets<'_> {
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
-    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>) -> Register {
+    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
-        texture.sample(bytes, sampler, at, level)
+        texture.sample(bytes, sampler, at, level, reference)
     }
 }
 

@@ -81,5 +81,14 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
     for &slot in code.samplers() {
         samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(Stage::Pixel, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
     }
+    for tap in code.taps() {
+        let texture = textures.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.view)).map(|(_, texture)| texture.texels);
+        let reduction = samplers.iter().find(|(slot, _)| usize::try_from(*slot) == Ok(tap.sampler)).map(|(_, sampler)| sampler.reduction).ok_or_else(|| state("標本の取り方の口が無い"))?;
+        match unfit(tap.compared, reduction, texture) {
+            None => {}
+            Some(Unfit::Sampler) => return Err(unsupported(api, D3d11Case::DrawSampler)),
+            Some(Unfit::Texture) => return Err(refused()),
+        }
+    }
     Ok((textures, samplers))
 }

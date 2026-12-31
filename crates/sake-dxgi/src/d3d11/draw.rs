@@ -24,7 +24,7 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, unfit, Unfit, viewport, width};
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::output::Depths;
 use sake_raster::shading::paint::{self, Action, Element, Numbering, Stream, Slab};
