@@ -8,7 +8,7 @@ use sake_gdi32::windowed::WindowSurfaces;
 use kome::ThreadId;
 
 use super::Life;
-use crate::clipboard::WM_RENDERALLFORMATS;
+use sake_user32_core::clipcalls::WM_RENDERALLFORMATS;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
