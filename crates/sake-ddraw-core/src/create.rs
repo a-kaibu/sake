@@ -19,6 +19,8 @@ pub mod lending;
 /// 区画を作るインターフェイス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NewFace {
+    /// 新しい面の本体の、この版のインターフェイス。
+    Surface(crate::faces::SurfaceVersion),
     /// IDirect3DViewport3。
     Viewport,
     /// IDirect3DMaterial・2・3。
