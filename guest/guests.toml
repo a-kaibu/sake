@@ -6323,6 +6323,11 @@ about = "頂点シェーダーの出力を切り取りの面で切る描画を�
 golden = true
 
 [[guest]]
+name = "d3d8psvolume"
+about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7531,6 +7536,11 @@ golden = true
 [[guest]]
 name = "movetree"
 about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
+golden = true
+
+[[guest]]
+name = "topsize"
+about = "見える一番外のウィンドウの大きさと位置を替えるゲスト (`guest/topsize.c`)。"
 golden = true
 
 [[guest]]

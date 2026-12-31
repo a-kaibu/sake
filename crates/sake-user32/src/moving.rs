@@ -166,6 +166,8 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     match window.family {
         Family::Child { .. } => move_child(ctx, API, handle, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
+        // 長方形の変わる重なるウィンドウは、SetWindowPos と同じ列 (guest/topsize.golden)。
+        Family::Top | Family::Owned { .. } if repaint.0 != 0 && window.window != spanned(given) => super::reshape::reshape(ctx, hwnd.0, given, MOVE_FLAGS, true),
         Family::Top | Family::Owned { .. } => {
             stay_case(ctx.dll().bars.has(handle), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
             move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None)
