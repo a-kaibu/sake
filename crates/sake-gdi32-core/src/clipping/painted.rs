@@ -10,7 +10,7 @@ use sake_winapi::args::{Extent, Hbrush, Hdc, Hrgn};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Clipping, Table, current, drawn, refused, shift};
-use crate::brushing::{fill, paint};
+use crate::brushing::{fill_region, paint};
 use crate::canvas::{Target, target, undrawable};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
@@ -18,8 +18,6 @@ use crate::figures::frame_of;
 use crate::surface::{Area, Region};
 use crate::tools::Brush;
 
-/// PATCOPY の番号。
-const PATCOPY: u8 = 0xF0;
 
 /// 描く先と、塗る領域。
 struct Painted {
@@ -57,17 +55,17 @@ fn device_areas(by: Point<i64>, region: &Region) -> Result<Vec<Area>, Halt> {
     Ok(out)
 }
 
-/// `areas` をブラシで PATCOPY する。
+/// `areas` を図形の中と同じに塗る。DC の ROP2 と透明の背景に従う (guest/hatchmode.golden)。
 fn filled(lent: &mut Clipping<'_>, target: &Target, areas: &[Area], brush: Brush) -> Result<(), Halt> {
     for area in areas {
         let clipped = target.clip.intersect(*area);
-        fill(lent.table, &mut lent.guest, target, &clipped, brush, PATCOPY).map_err(drawn)?;
+        fill_region(lent.table, &mut lent.guest, target, &clipped, brush).map_err(drawn)?;
     }
     Ok(())
 }
 
-/// 指定したブラシ、指定がなければ選択中のブラシで領域を PATCOPY して 1。DC か領域が NULL なら 0。
-fn fill_region(mut lent: Clipping<'_>, (dc, region): (Hdc, Hrgn), brush: Option<Hgdi>) -> Result<Answer, Halt> {
+/// 指定したブラシ、指定がなければ選択中のブラシで領域を塗って 1。DC か領域が NULL なら 0。
+fn painted_region(mut lent: Clipping<'_>, (dc, region): (Hdc, Hrgn), brush: Option<Hgdi>) -> Result<Answer, Halt> {
     let Some(Painted { target, region }) = painted(lent.table, dc, region)? else {
         return Ok(Answer::new(0));
     };
@@ -80,22 +78,22 @@ fn fill_region(mut lent: Clipping<'_>, (dc, region): (Hdc, Hrgn), brush: Option<
     Ok(Answer::new(1))
 }
 
-/// `FillRgn`: 領域の矩形を装置の座標にし、ブラシで PATCOPY して 1。NULL なら 0。
+/// `FillRgn`: 領域の矩形を装置の座標にし、ブラシで塗って 1。NULL なら 0。
 ///
 /// # Errors
 ///
 /// 描けない DC、領域でないハンドル、ブラシでないハンドル、平行移動でない写像。
 pub fn fill_rgn(lent: Clipping<'_>, (dc, region, brush): (Hdc, Hrgn, Hbrush)) -> Result<Answer, Halt> {
-    fill_region(lent, (dc, region), Some(Hgdi(brush.0)))
+    painted_region(lent, (dc, region), Some(Hgdi(brush.0)))
 }
 
-/// `PaintRgn`: 領域を DC の選んであるブラシで PATCOPY して 1。NULL なら 0。
+/// `PaintRgn`: 領域を DC の選んであるブラシで塗って 1。NULL なら 0。
 ///
 /// # Errors
 ///
 /// 描けない DC、領域でないハンドル、平行移動でない写像。
 pub fn paint_rgn(lent: Clipping<'_>, (dc, region): (Hdc, Hrgn)) -> Result<Answer, Halt> {
-    fill_region(lent, (dc, region), None)
+    painted_region(lent, (dc, region), None)
 }
 
 /// `InvertRgn`: 領域の画素を反転して 1。NULL なら 0。
