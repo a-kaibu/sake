@@ -69,7 +69,7 @@ impl Dll {
     /// Windows に無く、sake のゲストの DLL だけが呼ぶ DLL か。
     #[must_use]
     pub const fn is_hosted(self) -> bool {
-        matches!(self, Dll::Sake | Dll::Sakecomctl32 | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Sakenet)
+        matches!(self, Dll::Sake | Dll::Sakecomctl32 | Dll::Sakequartz | Dll::Sakeshell32 | Dll::Sakeuser32 | Dll::Sakenet)
     }
 }
 
@@ -203,6 +203,9 @@ macro_rules! api {
             classes: $crate::win::portable::classes_of(&$handler),
             resume: $crate::win::step::Resumer::NONE,
         }
+    };
+    ($dll:ident, $name:literal, address_answer pure($view:expr) $handler:expr) => {
+        $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
     };
     ($dll:ident, $name:literal, address_answer $handler:expr $(, loads $deed:ident)?) => { $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) } };
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {

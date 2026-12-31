@@ -1,9 +1,11 @@
 //! GIF の塊。全体は画面の見出しと初めの絵より前の拡張、絵はその見出しと前の絵からの間の拡張を持つ。
 
+use std::rc::Rc;
+
 use sake_num::{Absent, OrAbsent as _};
 
 use super::super::gif::{Extension, Layout, Section, loops};
-use super::{Entry, Kind, Value, block, text, unknown};
+use super::{Block, Entry, Kind, Value, block, text, unknown};
 
 /// `picture` 番目の絵 (`None` ならファイル全体) の塊。
 ///
@@ -37,6 +39,24 @@ pub enum GifPart<'a> {
     Shot([u8; 9]),
     /// 中身を読んでいない塊。
     Unread,
+    /// 尋ねられてから読む塊。`index` は読むときに指す番目。
+    Pending {
+        /// 塊の種類。
+        label: Label,
+        /// 番目。
+        index: u32,
+    },
+}
+
+/// 尋ねられてから読む塊の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Label {
+    /// 注釈の拡張。
+    Comment,
+    /// 11 バイトの名前の応用の拡張。
+    Application,
+    /// 絵の記述子。
+    Image,
 }
 
 /// 画面の見出し `head` と区画の並び `parts` からの `picture` の塊。
@@ -48,6 +68,7 @@ pub(super) fn assembled<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<
     let mut before = Vec::new();
     let mut looped = false;
     let mut number = 0_u32;
+    let mut applications = 0_u32;
     for part in parts {
         match part {
             GifPart::Control(control) => {
@@ -56,6 +77,27 @@ pub(super) fn assembled<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<
                 }
             }
             GifPart::Unread => before.push(Entry::Unmeasured),
+            GifPart::Pending { label: Label::Image, index } => {
+                if picture.is_none_or(|wanted| wanted == number) {
+                    let first = if picture.is_some() { pending(Kind::Image, index) } else { screen(head) };
+                    return std::iter::once(first).chain(before).collect();
+                }
+                before.clear();
+                applications = 0;
+                number = number.saturating_add(1);
+            }
+            GifPart::Pending { label: Label::Comment, index } => {
+                if number > 0 || picture.is_none() {
+                    before.push(pending(Kind::Comment, index));
+                }
+            }
+            GifPart::Pending { label: Label::Application, index } => {
+                if number > 0 || picture.is_none() {
+                    // 二つ目の応用は、中身の繰り返しの塊で並ぶかが決まるので、読む前には分からない。
+                    applications = applications.saturating_add(1);
+                    before.push(if applications > 1 { Entry::Unmeasured } else { pending(Kind::Application, index) });
+                }
+            }
             GifPart::Extension { label, raw, body } => {
                 let repeats = loops(label, body).is_some_and(|rest| rest.first().is_some_and(|count| *count >= 3) && rest.get(1) == Some(&1));
                 let again = repeats && looped;
@@ -75,6 +117,14 @@ pub(super) fn assembled<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<
         }
     }
     Vec::new()
+}
+
+/// まだ読んでいない `kind` の塊。
+///
+/// # 契約
+/// - 後: 値の無い、番目を持つ塊 @test(pending_parts_are_read_when_asked)
+fn pending(kind: Kind, index: u32) -> Entry {
+    Entry::Block(Rc::new(Block { kind, items: Vec::new(), broken: false, unread: Some(index) }))
 }
 
 /// 旗 `flags` の下から `at` 番目のビット。

@@ -15,8 +15,6 @@ use super::super::surface::surfaces;
 use super::super::ask::query_interface_surface;
 use super::super::make::create_surface;
 use super::super::api::restore_all_surfaces;
-use super::super::search::enum_surfaces;
-use super::super::modes::enum_display_modes;
 use super::super::query::duplicate_surface;
 use super::super::clippers::set_hwnd;
 use sake::win::api::api;
@@ -35,8 +33,8 @@ pub static IDIRECTDRAW7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::DuplicateSurface", duplicate_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::EnumDisplayModes", enum_display_modes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw7::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw7::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw7::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
@@ -73,8 +71,8 @@ pub static IDIRECTDRAW: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::DuplicateSurface", duplicate_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", enum_display_modes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
@@ -104,8 +102,8 @@ pub static IDIRECTDRAW2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::DuplicateSurface", duplicate_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", enum_display_modes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw2::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw2::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),
@@ -136,8 +134,8 @@ pub static IDIRECTDRAW4: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreatePalette", narrow step(surfaces) create_draw::CreatePalette)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::CreateSurface", create_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::DuplicateSurface", duplicate_surface)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", enum_display_modes)),
-        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", enum_surfaces)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumDisplayModes", narrow step(surfaces) sake_ddraw_core::search::EnumModes)),
+        Slot::Api(api!(Ddraw, "IDirectDraw4::EnumSurfaces", narrow step(surfaces) sake_ddraw_core::search::Walked::<sake_ddraw_core::search::EnumSurfaces>)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::FlipToGDISurface", narrow pure(surfaces) directdraw::flip_to_gdi_surface)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetCaps", narrow pure(surfaces) abilities::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDraw4::GetDisplayMode", narrow pure(surfaces) directdraw::get_display_mode)),

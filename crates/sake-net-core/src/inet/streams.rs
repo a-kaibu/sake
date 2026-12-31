@@ -276,8 +276,7 @@ impl Streams {
             // (知らせ終えた失敗は、POLLERR にならない)
             unread: matches!(end.fate, Fate::Reset | Fate::Piped),
             banded: false,
-            shut: end.over(),
-        })
+            shut: end.over(), urgent: false })
     }
 }
 

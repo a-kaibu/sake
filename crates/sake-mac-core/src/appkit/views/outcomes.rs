@@ -1,6 +1,6 @@
 //! 操作の結果と、受け付けない理由。
 
-use super::{Action, Sends, Target, Wiring};
+use super::{Action, Rgb, Sends, Target, Wiring};
 
 /// ボタンを押した結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +39,8 @@ pub enum Pressed {
         /// `NSModalResponse`。
         code: u64,
     },
+    /// 色のパネルで色を選んだ。`changeColor:` を主な窓の応答の連なりに送る。
+    Picked(Rgb),
     /// 欄が入力先になった。
     Focused,
     /// 動作の無いボタンで、何も起きない。
@@ -71,6 +73,8 @@ pub enum Refused {
     NotEditable,
     /// スライダーの値が数でない。
     NotNumber,
+    /// 色の欄に入れた文字の扱いを測っていない。
+    NotColor,
     /// シートの付いた窓の部品。
     BehindSheet,
     /// 一覧が開いている間の、一覧の項目でない部品。

@@ -16,6 +16,11 @@ use crate::filter::Memory;
 use crate::rack::Rack;
 use crate::units::{Channels, Rate};
 
+/// XAUDIO2_VOICE_NOPITCH。
+pub const NO_PITCH: u32 = 2;
+/// XAUDIO2_VOICE_NOSRC。
+pub const NO_SRC: u32 = 4;
+
 /// 声の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct VoiceId(pub u32);
@@ -95,6 +100,16 @@ impl Voice {
     #[must_use]
     pub fn sends(&self) -> &[Send] {
         &self.sends
+    }
+
+    /// `to` への送り。`to` が 0 なら、一つだけの送り。
+    #[must_use]
+    pub fn send_to(&self, to: u32) -> Option<&Send> {
+        match (to, self.sends()) {
+            (0, [only]) => Some(only),
+            (0, _) => None,
+            (_, sends) => sends.iter().find(|send| send.to().0 == to),
+        }
     }
 
     /// 頼まれた音量 (GetVolume の答え)。

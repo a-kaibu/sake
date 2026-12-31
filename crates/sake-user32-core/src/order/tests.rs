@@ -4,7 +4,7 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_a
 use proptest::sample::Index;
 use sake_raster::geom::Rect;
 
-use super::{Slot, apart, covers, move_to, there};
+use super::{Slot, apart, covers, move_to, remeasure_flags, there};
 
 /// 互いに違う名前の兄弟の並び (0〜7 の一部の順列)。
 fn siblings() -> impl Strategy<Value = Vec<u8>> {
@@ -74,4 +74,20 @@ proptest! {
         prop_assert_eq!(covers(one, other), second.iter().all(|point| first.contains(point)));
         prop_assert!(!(apart(one, other) && covers(one, other)));
     }
+}
+
+proptest! {
+    #[test]
+    fn remeasuring_drops_the_show_and_reframes(changed in any::<u32>()) {
+        let got = remeasure_flags(changed);
+        prop_assert_eq!(got & 0x40, 0);
+        prop_assert_eq!(got & 0x0100_0024, 0x0100_0024);
+        prop_assert_eq!(got & !0x0100_0064, changed & !0x0100_0064);
+    }
+}
+
+#[test]
+fn measured_remeasure_flags() {
+    assert_eq!(remeasure_flags(0x1857), 0x0100_1837);
+    assert_eq!(remeasure_flags(0x185b), 0x0100_183f);
 }

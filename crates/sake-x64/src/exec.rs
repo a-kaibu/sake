@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_cpu::alu::Update;
-use sake_isa::{Addr64, Bus, Gate, MemFault, Interpreted};
+use sake_isa::{Addr64, Bus, MemFault, Interpreted};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, Inst, MemRef, Op, Place, Target, Trap, Value};
@@ -15,9 +15,13 @@ mod memory;
 mod mmx;
 mod narrow;
 mod operand;
+mod run;
 mod ops;
 mod sse;
 mod x87;
+
+pub use crate::decoded::Decoded;
+pub use run::{run, run_remembering};
 
 use memory::{Segment, address_after, address_of, linear, offset_of, reach, segment_base, segment_of, touch};
 
@@ -148,8 +152,13 @@ fn fetch<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> ([u8; 15], u8, Option<Exit>) 
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(sake-x64::exec contract::fetching_past_the_end_of_memory_faults_as_execute)
 #[flux_rs::spec(fn(&mut B, u64) -> Result<Inst, Exit>)]
 pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit> {
+    fetch_with(bus, rip, |bytes, len| decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, bytes), rip))
+}
+
+/// [`fetch_decode`] を、読めたバイトの解読の仕方 `decode` を差し替えて行う。
+fn fetch_with<B: Bus<Addr64>>(bus: &mut B, rip: u64, decode: impl FnOnce(&[u8; 15], u8) -> Result<Inst, DecodeError>) -> Result<Inst, Exit> {
     let (bytes, len, stopped) = fetch(bus, rip);
-    match decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, &bytes), rip) {
+    match decode(&bytes, len) {
         Ok(inst) => Ok(inst),
         // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
         Err(DecodeError::Short) => Err(stopped.absent(Absent::NotFound, Exit::Trap(Trap::TooLong))),
@@ -241,30 +250,6 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Fault(_)
         | Exit::Unsupported(_)
         | Exit::TimeStamp => 0,
-    }
-}
-
-/// 止まる理由が生じるまで、最大 `budget` 個の命令を実行する。
-///
-/// `gate` があれば、RIP がその範囲に入った時点で、その命令を読まずに止まる。
-///
-/// # 契約
-/// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(sake-x64::exec contract::running_stops_at_the_gate_and_the_budget)
-#[flux_rs::spec(fn(&mut Cpu, &mut B, Option<Gate<Addr64>>, u64) -> Ran)]
-pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> Ran {
-    let mut steps = 0u64;
-    loop {
-        let at = Addr64::new(cpu.rip);
-        if gate.is_some_and(|gate| gate.contains(at)) {
-            return Ran { exit: Exit::Gate(at), steps };
-        }
-        if steps >= budget {
-            return Ran { exit: Exit::Budget, steps };
-        }
-        match step(cpu, bus) {
-            Ok(_) => steps = steps.saturating_add(1),
-            Err(exit) => return Ran { exit, steps: steps.saturating_add(completed(exit)) },
-        }
     }
 }
 

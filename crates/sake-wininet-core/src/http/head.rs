@@ -65,7 +65,7 @@ impl Head {
 }
 
 /// 前後の空白とタブを除く。
-fn trimmed(bytes: &[u8]) -> &[u8] {
+pub(crate) fn trimmed(bytes: &[u8]) -> &[u8] {
     let start = bytes.iter().position(|&byte| !matches!(byte, b' ' | b'\t')).absent(Absent::NotFound, bytes.len());
     let end = bytes.iter().rposition(|&byte| !matches!(byte, b' ' | b'\t')).map(|last| last.saturating_add(1)).absent(Absent::NotFound, start);
     bytes.get(start..end).absent_default(Absent::PastEnd)

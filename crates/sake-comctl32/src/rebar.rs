@@ -94,6 +94,11 @@ impl Carry<Comctl32> for Request {
                 }
                 Told::Done
             }
+            Self::Frame { hwnd, fills } => {
+                let fills: Vec<_> = fills.into_iter().map(|Fill { rect, shade }| (rect, color(shade))).collect();
+                sake_user32::controls::fill_outside(&mut ctx.on::<User>(), sake::win::args::Hwnd(hwnd.0), &fills)?;
+                Told::Done
+            }
             Self::Draw { dc, fills } => {
                 draw(ctx, dc, fills)?;
                 Told::Done

@@ -1,6 +1,5 @@
 //! 装置を開き、ファイルを読み、装置の表へ加えて外す。
 
-use sake_save::Save;
 use kome::IoId;
 use sake::end::End;
 use sake::run::Speakers;
@@ -20,13 +19,6 @@ use sake_winmm_core::words::Order;
 use super::super::needs;
 use super::*;
 
-/// 読んでいるファイルと、読んだ中身。
-#[derive(Debug, Save)]
-pub(super) struct Load {
-    request: Request,
-    clip: Option<Clip>,
-}
-
 /// WAVE のファイルを読んで、装置を開き始める。
 ///
 /// # 契約
@@ -35,7 +27,7 @@ pub(super) struct Load {
 pub fn open(ctx: &mut Ctx<'_, '_, Winmm>, path: &sake::host::HostPath, request: Request) -> Result<Reply, End> {
     match needs::read_movie(ctx, path)? {
         Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().decks.loads.insert(io, Load { request, clip: None });
+            ctx.dll_mut().decks.load(io, request);
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Winmm), answer: None }))
         }
         Ok(Started::Missing) => refuse(ctx, &request, Code::FileNotFound),
@@ -70,7 +62,7 @@ pub(super) fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Finished) -> Result<Answered, End>)]
 pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる WAVE のファイルが表に無い"))?;
-    let load = ctx.dll_mut().decks.loads.get_mut(&io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
+    let load = ctx.dll_mut().decks.load_mut(io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
     let broken = unsupported(load.request.api.name, WinmmCase::BrokenWaveFile);
     let clip = match whole_bytes(outcome, expected, data)? {
         Some(bytes) => Clip::parse(bytes),
@@ -88,7 +80,7 @@ pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data 
 /// - 拒む: 覚えていない読み込みか、読み取っていない中身は `End`
 /// - 後: 音の装置が無ければ MCIERR_WAVE_OUTPUTSUNSUITABLE ([`refuse`])。他は最も小さい空いている番号で装置を開き、番号を答えるか、鳴らし始めて終わりを待つ @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::mciwave mciwave::a_machine_without_speakers_matches_windows)
 pub fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, End> {
-    let Load { request, clip } = ctx.dll_mut().decks.loads.remove(&io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
+    let decks::Load { request, clip } = ctx.dll_mut().decks.take_load(io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
     let clip = clip.ok_or(state("読み取っていない WAVE のファイル"))?;
     if ctx.core().speakers == Speakers::None {
         return refuse(ctx, &request, Code::NoWaveOutput);
@@ -145,7 +137,7 @@ pub(super) fn started(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: 
 pub(super) fn install(ctx: &mut Ctx<'_, '_, Winmm>, name: String, media: Option<Media>) -> Result<u32, End> {
     let owner = ctx.thread();
     let id = mci::lowest_free(ctx.dll())?;
-    ctx.dll_mut().decks.decks.insert(id, Deck::new(owner, name, media));
+    ctx.dll_mut().decks.insert(id, Deck::new(owner, name, media));
     Ok(id)
 }
 
@@ -168,7 +160,7 @@ pub fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
     advance(ctx, id)?;
     let at = position(ctx, id)?;
     halt(ctx, id, at)?;
-    let gone = ctx.dll_mut().decks.decks.remove(&id).ok_or(state("WAVE の装置が無い"))?;
+    let gone = ctx.dll_mut().decks.remove(id).ok_or(state("WAVE の装置が無い"))?;
     if let Some(ended) = gone.ended {
         let process = ctx.process();
         ctx.env().kernel.release_object(process, ended)?;

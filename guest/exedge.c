@@ -103,13 +103,14 @@ static void set_ex(const char *name, DWORD value) {
     report("  old", got, error);
 }
 
-static void reframe(void) {
+static void reframe(UINT flags) {
     DWORD got;
     DWORD error;
-    put("reframe\r\n");
+    put_value("reframe", flags);
+    put("\r\n");
     logging = 1;
     SetLastError(MARK);
-    got = (DWORD)SetWindowPos(watched, NULL, 0, 0, 0, 0, 0x37u);
+    got = (DWORD)SetWindowPos(watched, NULL, 0, 0, 0, 0, flags);
     error = GetLastError();
     logging = 0;
     report("  moved", got, error);
@@ -123,10 +124,36 @@ static void child(HINSTANCE module, HWND parent, const char *name, DWORD style, 
         ShowWindow(watched, 5);
     }
     set_ex("client edge", 0x200u);
-    reframe();
+    reframe(0x37u);
     set_ex("same", 0x200u);
     set_ex("none", 0);
-    reframe();
+    reframe(0x37u);
+    reframe(0x37u);
+    reframe(0x27u);
+    set_ex("client edge", 0x200u);
+    reframe(0x27u);
+    reframe(0x27u);
+    set_ex("none", 0);
+    reframe(0x27u);
+}
+
+/* スクロールバーの様式のある子。初めの呼び出しと、枠を変え直した後で、最後のエラーが違うかを見る。 */
+static void barred(HINSTANCE module, HWND parent, const char *name, DWORD style, int show, int reframed) {
+    put(name);
+    put("\r\n");
+    watched = CreateWindowExA(0, "SakeExEdge", "", WS_CHILD | style, 0, 0, 200, 150, parent, NULL, module, NULL);
+    if (show) {
+        ShowWindow(watched, 5);
+    }
+    if (reframed) {
+        reframe(0x27u);
+    }
+    set_ex("client edge", 0x200u);
+    set_ex("same", 0x200u);
+    reframe(0x27u);
+    set_ex("none", 0);
+    set_ex("client edge", 0x200u);
+    reframe(0x37u);
 }
 
 void entry(void) {
@@ -141,5 +168,11 @@ void entry(void) {
     parent = CreateWindowExA(0, "SakeExEdge", "", 0x06CF0000u, 100, 100, 400, 300, NULL, NULL, module, NULL);
     child(module, parent, "shown child", WS_CLIPCHILDREN, 1);
     child(module, parent, "hidden child", 0, 0);
+    barred(module, parent, "shown barred", WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL, 1, 0);
+    barred(module, parent, "hidden barred", WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL, 0, 0);
+    barred(module, parent, "vertical barred", WS_VSCROLL, 0, 0);
+    barred(module, parent, "reframed barred", WS_HSCROLL | WS_VSCROLL, 0, 1);
+    barred(module, parent, "second shown barred", WS_HSCROLL | WS_VSCROLL, 1, 0);
+    barred(module, parent, "horizontal shown barred", WS_HSCROLL, 1, 0);
     ExitProcess(42);
 }

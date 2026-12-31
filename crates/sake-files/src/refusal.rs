@@ -75,6 +75,8 @@ pub enum Refusal {
     Io,
     /// その装置にはできない操作 (`ENODEV`)。
     NoDevice,
+    /// 制御端末が無いのに `/dev/tty` を開いた (`ENXIO`)。
+    NoControllingTerminal,
     /// 相手と繋がっていないソケット (`ENOTCONN`)。
     NotConnected,
     /// 伝文が長すぎる。

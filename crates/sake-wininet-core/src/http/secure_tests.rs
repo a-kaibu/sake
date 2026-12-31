@@ -165,7 +165,7 @@ proptest! {
     /// 形の既定のポートは `Host` に書かず、同じハンドルの送り直しは KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
     #[test]
     fn resent_requests_and_default_ports(secure: bool, resent: bool, keep: bool, port in prop_oneof![Just(80u16), Just(443), 1u16..]) {
-        let composed = Composed { verb: b"GET", path: b"/a", headers: &[], agent: b"probe", host: b"localhost", port, body: b"", keep_connection: keep, reload: true, leg: Leg::First, secure, resent };
+        let composed = Composed { verb: b"GET", path: b"/a", headers: &[], agent: b"probe", host: b"localhost", port, body: b"", keep_connection: keep, reload: true, leg: Leg::First, secure, resent, cookies: crate::http::compose::Cookies::Jar(None) };
         let bytes = compose(&composed).map_err(|_| TestCaseError::fail("組めない"))?;
         let usual = default_port(secure);
         prop_assert_eq!(usual, if secure { 443 } else { 80 });

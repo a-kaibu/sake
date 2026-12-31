@@ -382,3 +382,27 @@ guest/d3dxfxset.c で測った。sake は `sake_d3dx9_core::effect::values` と 
 - GetXxxArray (ベクトルと行列も) の数が 0 なら、ハンドルが指すものを見ずに成功する (Set の方は見る)。
 - SetTechnique は NULL と無い名前が D3DERR_INVALIDCALL。
 
+
+## ID3DXEffect の状態の適用 (guest/d3dxfxapply.golden)
+
+状態を保存しない Begin (D3DXFX_DONOTSAVESTATE) の後の呼び出し。
+
+- 状態の操作の番号は状態の名前ごとで、0 から 102 が SetRenderState (CCW_StencilFail は D3DRS_STENCILFAIL に、BlendOpAlpha は D3DRS_BLENDOP に渡る)、103 から 120 が段の状態、121 が SetNPatchMode、122 が SetFVF、123 から 126 が射影・視点・世界・テクスチャの行列、127 から 131 が材質、132 から 145 がライト、146 と 147 がシェーダー、148 から 163 が定数、164 がテクスチャ、165 から 177 がサンプラーの状態、178 がサンプラー。
+- 値は引数の型から状態の型へ変える (単精度の状態は PointSize、Fog の始まりと終わりと濃さ、深度の偏り、分割の水準、段の BumpEnv、MipMapLodBias など)。BOOL の状態は 0 か 1 にしない。
+- BeginPass は状態の宣言の順に呼ぶ。サンプラーの状態は、サンプラーの中の状態の順に展開する。材質と一つのライトは欄を貯めて、そのパスで最後に書く欄の位置で一度だけ渡す。欄は Begin から次の Begin まで残る。
+- CommitChanges は、書いた順の引数ごとに、その引数を使う状態だけを宣言の逆の順に渡す。同じ値を書いても渡し直す。パスの外では何もしない。
+- 定数の状態: ConstantF は値の語を 4 語ずつ、Constant1 から Constant4 は値の一列を一本にしてその本数、Constant は一本。
+- 列が先の行列を入力にする式の結果は列の順なので、行列の状態では行の順に並べ直す。
+- End はパスの中でも成功し、パスは残るので次の EndPass は成功する。始める前の End と CommitChanges は S_OK、EndPass と BeginPass は D3DERR_INVALIDCALL。
+- 効果がテクスチャを手放す順は、引数の逆の順。
+
+### シェーダーを持つパス (guest/d3dxfxconst.golden)
+
+- パスのシェーダーの状態の位置で、SetVertexShader (か SetPixelShader)、float の定数、int4 の定数、BOOL の定数、サンプラー (レジスタの順) を渡す。
+- float の定数: 前処理の出力と CTAB の定数を合わせたレジスタが切れ目なければ一度で渡す。切れていれば前処理の出力を先に一度で渡し、定数は定数どうしが切れ目なければ一度で、切れていれば一つずつ渡す。
+- int4 と BOOL の定数: 切れ目なければ一度で、切れていれば一つずつ。int の値は (値, 0, 1, 0)、配列は要素ごと。
+- サンプラーは頂点シェーダーでは 257 段目から。状態はサンプラーの中の順で、配列は要素ごと。
+- CommitChanges は、書いた引数ごとに、描画の状態の次に頂点、画素のシェーダーの順で送り直す。前処理が使う引数なら出力をまるごと、定数の引数ならその定数だけ、テクスチャならそれを置くサンプラーの段だけ。
+- SetTexture に同じテクスチャを渡すと、書いたことにならず送り直さない。
+- 前処理の命令 0x202 は、左が右より小さければ 1、そうでなければ 0。
+- BOOL のベクトルは、実機が値の外の初期化していない語を渡すので扱わない。

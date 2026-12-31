@@ -11,7 +11,8 @@ use core::num::NonZeroU32;
 use sake_num::guid;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
-use sake_winapi::args::{ComObject, Flags, Hwnd, Offset};
+use sake_winapi::portable::{LargeInteger, WordOut};
+use sake_winapi::args::{ComObject, Flags, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
@@ -142,7 +143,7 @@ pub struct Taskbar<'a> {
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn query_interface(mut state: Taskbar<'_>, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface(mut state: Taskbar<'_>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     state.lists.refs(this.0)?;
     let iid = state.guest.read::<16>(iid)?;
     let (given, answer) = if wanted(iid).map_err(|case| Halt::Refused(case.into()))? {
@@ -151,7 +152,7 @@ pub fn query_interface(mut state: Taskbar<'_>, (this, iid, out): (ComObject, Va,
     } else {
         (0, E_NOINTERFACE)
     };
-    state.guest.write(out, &given.to_le_bytes())?;
+    state.guest.write(out.at(), &out.encoded(given))?;
     Ok(Answer::new(answer))
 }
 
@@ -190,7 +191,7 @@ pub fn init(state: Taskbar<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn set_progress_value(state: Taskbar<'_>, (this, _, _, _, _, _): (ComObject, Hwnd, Offset, Offset, Offset, Offset)) -> Result<Answer, Halt> {
+pub fn set_progress_value(state: Taskbar<'_>, (this, _, _, _): (ComObject, Hwnd, LargeInteger, LargeInteger)) -> Result<Answer, Halt> {
     state.lists.refs(this.0)?;
     Ok(Answer::new(S_OK))
 }

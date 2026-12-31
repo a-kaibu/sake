@@ -19,8 +19,11 @@ mod unusual;
 pub use listed::Listed;
 use listed::listed;
 pub use parts::Loaded;
-pub(super) use parts::{Extent, Part};
-use parts::{extension, extent};
+pub use parts::Extent;
+pub(super) use parts::Part;
+pub(super) use parts::extension;
+use parts::extent;
+pub(super) use unusual::UNMEASURED_APPLICATION;
 
 /// 絵の記述子の中身の長さ (区切りを除く)。
 const DESCRIPTOR_READ: u32 = 9;

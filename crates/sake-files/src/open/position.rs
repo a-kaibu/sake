@@ -119,7 +119,7 @@ impl<S: Store> Files<S> {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
                 self.cut(id, size)
             }
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
@@ -147,7 +147,7 @@ impl<S: Store> Files<S> {
         }
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSeekable.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Terminal { .. } => return Err(Refusal::NotSeekable.into()),
             Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NoDevice.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
@@ -204,7 +204,7 @@ impl<S: Store> Files<S> {
     pub(super) const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) => Err(Failure::Refused(Refusal::NotSeekable)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
@@ -217,7 +217,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 

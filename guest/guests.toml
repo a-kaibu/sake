@@ -2839,6 +2839,11 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shbrowse"
+about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -3115,6 +3120,19 @@ name = "olestream"
 about = "HGLOBAL の上の流れ (CreateStreamOnHGlobal) の全ての方法と GetHGlobalFromStreamを確かめるゲスト (`guest/olestream.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "hstreamwidth"
+about = "ole32 の HGLOBAL の上の流れの全ての関数を、番地の幅に依らない形で呼ぶゲスト (`guest/hstreamwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64hstreamwidth"
+about = "x64 の HGLOBAL の上の流れのゲスト (`guest/x64hstreamwidth.c`、hstreamwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "olepicpos"
@@ -5797,6 +5815,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -7263,6 +7293,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childraise"
+about = "隠れた親の中の隠れた子を SetWindowPos で一番上に見せるゲスト (`guest/childraise.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -7467,6 +7503,11 @@ golden = true
 [[guest]]
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "drawtextex"
+about = "DrawTextExA・W と DRAWTEXTPARAMS のゲスト (`guest/drawtextex.c`)。"
 golden = true
 
 [[guest]]
@@ -9303,6 +9344,11 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "treefont"
+about = "SysTreeView32 の WM_SETFONT を測るゲスト (`guest/treefont.c`)。"
+golden = true
+
+[[guest]]
 name = "treeview"
 about = "隠れた SysTreeView32 がメッセージとキーで何をするかを問うゲスト (`guest/treeview.c`)。"
 golden = true
@@ -10073,6 +10119,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dinterp"
+about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
 golden = true
 exit = 42
 
@@ -12915,6 +12967,14 @@ name = "taskbar"
 about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64taskbar"
+about = "x64 の CoCreateInstance とタスクバーの一覧のゲスト (`guest/x64taskbar.c`、taskbar と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -16766,6 +16826,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wininetcookie"
+about = "wininet の Cookie: 読み方と返す順、HTTP の返事の Set-Cookie と送る Cookie、日時の読み方 (`guest/wininetcookie.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
@@ -16836,6 +16903,22 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfxapply"
+about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
@@ -16865,7 +16948,73 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippgf"
+about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgs"
+about = "半透明の色と中心と小数の点の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgt"
+about = "道のグラデーションの塗りの下地への合成"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgu"
+about = "半透明の色と動かした中心の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgv"
+about = "小数の点と交わる辺の道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgw"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgx"
+about = "道のグラデーションの塗りの下地への合成 (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicgifmeta"
 about = "OnLoad で作ったゲストの作った流れの GIF のメタデータの読み手。尋ねても流れを読まない"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifdemand"
+about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicexthumb"
+about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252

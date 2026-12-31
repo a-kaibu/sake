@@ -187,6 +187,9 @@ impl Block {
         if step.index.is_some() {
             return Err(Miss::Argument);
         }
+        if let Some(index) = self.unread {
+            return Err(Miss::Unread(index));
+        }
         let value = self.value(&step.word, ansi)?;
         match (value, place) {
             (Value::Block(inner), Place::Entry(at) | Place::Directory(at, _)) => Ok(Found::Block(inner.place(at))),
@@ -208,6 +211,10 @@ impl Block {
                 if self.kind == Kind::App0 {
                     return self.numbered(0);
                 }
+                // 縮小した絵の IFD の名前の無い値は、絵の中身。無いときの答えは測っていない。
+                if self.kind == Kind::Thumb {
+                    return self.items.iter().find(|item| item.name == Name::Nothing).map(|item| &item.value).ok_or(Miss::Unmeasured);
+                }
                 if self.kind.of_exif() {
                     return Err(Miss::Unmeasured);
                 }
@@ -217,7 +224,7 @@ impl Block {
                 return match (self.kind, key) {
                     (Kind::Unknown | Kind::Xmp, _) => Err(Miss::Argument),
                     (Kind::Text, _) | (_, None) => Err(Miss::Absent),
-                    (Kind::Ifd | Kind::Exif | Kind::Gps, Some(key)) => self.numbered(*key).map_err(|_| Miss::Absent),
+                    (Kind::Ifd | Kind::Exif | Kind::Gps | Kind::Thumb, Some(key)) => self.numbered(*key).map_err(|_| Miss::Absent),
                     (Kind::App0 | Kind::App1, Some(key)) => self.numbered(*key),
                     (_, Some(key)) => key.checked_sub(1).and_then(|at| self.items.get(usize::from(at))).map(|item| &item.value).ok_or(Miss::Argument),
                 };

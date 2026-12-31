@@ -63,6 +63,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let name = self.name_at(name)?;
         let path = Path { from: start(from), name: &name };
         let fd = self.disk.files.open(path, how).map_err(failure)?;
+        self.acquires(fd, flags)?;
         if how.status.has(Status::NONBLOCK) { Ok(shown(fd)) } else { self.partner(fd) }
     }
 
@@ -75,7 +76,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.disk.files.partnered(fd).map_err(failure)? {
             Ok(shown(fd))
         } else {
-            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd) }))
+            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd), queued: 0 }))
         }
     }
 

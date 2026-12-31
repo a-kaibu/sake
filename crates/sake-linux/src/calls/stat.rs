@@ -123,6 +123,10 @@ impl Shape {
 /// - 後: `Documentation/admin-guide/devices.txt` の番号 @test(devices_match_linux)
 const fn numbered(device: Device) -> u32 {
     let minor = match device {
+        // (端末は大きい番号が 5 の 2 と、136 の下)
+        Device::Ptmx => return 0x502,
+        Device::Tty => return 0x500,
+        Device::Terminal(number) => return sake_linux_core::ttyctl::device_number(number),
         Device::Null => 3,
         Device::Zero => 5,
         Device::Full => 7,
