@@ -10,7 +10,11 @@ use crate::refusal::Refusal;
 use sake_image::Refused;
 
 pub mod calls;
+mod choosing;
 pub mod initializing;
+pub mod outside;
+
+pub use choosing::{chosen_dither, clears, target_colors};
 #[cfg(test)]
 mod tests;
 

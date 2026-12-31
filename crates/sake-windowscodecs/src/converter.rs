@@ -14,7 +14,7 @@ use std::rc::Rc;
 use super::Windowscodecs;
 use sake_windowscodecs_core::relay::Relay;
 use sake_windowscodecs_core::source::calls as sourcing;
-pub(crate) use sake_windowscodecs_core::converting::{Converter, OUTSIDE_HOLDS, Ready, Shown};
+pub(crate) use sake_windowscodecs_core::converting::{Converter, Ready, Shown};
 use super::factory::format_at;
 use super::info::component;
 use sake_windowscodecs_core::converting::calls;
@@ -39,7 +39,7 @@ mod copying;
 mod supplying;
 pub(crate) use sake_windowscodecs_core::converting::initializing::{Asked, ConvertBitmapSource, Initialize};
 
-pub(super) use choice::{chosen_dither, clears, converting, dithered, order_of, refusal, source_palette};
+pub(super) use choice::source_palette;
 pub(super) use copying::{converted};
 
 /// IWICFormatConverter。並びは wincodec.h の宣言の順。
