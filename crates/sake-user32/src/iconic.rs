@@ -32,16 +32,12 @@ use crate::place::WM_NCCALCSIZE;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Rect, User};
 use sake_user32_core::iconic::{OUTSIDE, SW_SHOWMINIMIZED, SW_SHOWNORMAL, View, get_window_placement};
-use sake_user32_core::stray::Strays;
 
 pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
 
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
-    let process = ctx.process();
-    let (user, _, _, env) = ctx.layers();
-    let user: &User = user;
-    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
-    View { windows: &user.windows, strays, iconics: &user.iconics, guest: sake::win::step::Guest::new(env, process) }
+    let (_, user, strays, guest) = crate::msg::observed(ctx);
+    View { windows: &user.windows, strays, iconics: &user.iconics, guest }
 }
 
 /// 最小化と、置き場所の関数。

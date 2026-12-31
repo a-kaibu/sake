@@ -166,19 +166,25 @@ impl Carry<User> for SendAsk {
     }
 }
 
+/// 送るものを手続きの幅へ写して、`act` で送る。写せなければその答え。
+fn lettered<N>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, letter: Letter, act: impl FnOnce(&mut Ctx<'_, '_, User>, Passing) -> Result<Reply, End>) -> Result<Carried<LResultReply, N>, End> {
+    match procedure_words(ctx, api, letter.message, letter.wparam, letter.lparam)? {
+        Ok(words) => act(ctx, words),
+        Err(reply) => Ok(reply),
+    }
+    .map(Carried::Later)
+}
+
 impl Carry<User> for Deliver {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
-        let Letter { message, wparam, lparam } = self.letter;
-        let words = match procedure_words(ctx, self.api, message, wparam, lparam)? {
-            Ok(words) => words,
-            Err(reply) => return Ok(Carried::Later(reply)),
-        };
-        if self.owner == ctx.thread() {
-            send(ctx, self.hwnd, message.0, words.wparam, words.lparam, Then::Value(TRUE)).map(Carried::Later)
-        } else {
+        let message = self.letter.message.0;
+        lettered(ctx, self.api, self.letter, |ctx, words| {
+            if self.owner == ctx.thread() {
+                return send(ctx, self.hwnd, message, words.wparam, words.lparam, Then::Value(TRUE));
+            }
             let (wparam, lparam) = words.narrow?;
-            crate::sent::notify_other_thread(ctx, self.api, self.owner, self.hwnd, message.0, wparam.0, lparam.0).map(Carried::Later)
-        }
+            crate::sent::notify_other_thread(ctx, self.api, self.owner, self.hwnd, message, wparam.0, lparam.0)
+        })
     }
 
     fn received(_: Arrived<'_>) -> Result<LResultReply, End> {
@@ -188,12 +194,8 @@ impl Carry<User> for Deliver {
 
 impl Carry<User> for Call {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
-        let Letter { message, wparam, lparam } = self.letter;
-        let words = match procedure_words(ctx, self.api, message, wparam, lparam)? {
-            Ok(words) => words,
-            Err(reply) => return Ok(Carried::Later(reply)),
-        };
-        send(ctx, self.hwnd, message.0, words.wparam, words.lparam, keep.then()).map(Carried::Later)
+        let then = keep.then();
+        lettered(ctx, self.api, self.letter, |ctx, words| send(ctx, self.hwnd, self.letter.message.0, words.wparam, words.lparam, then))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
@@ -201,12 +203,17 @@ impl Carry<User> for Call {
     }
 }
 
-/// SendMessageTimeout の借りる状態。
-pub(crate) fn timing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Timing<'a> {
+/// 呼んだスレッド、ユーザーの状態と、ゲストのメモリを、状態を変えずに借りる。
+pub(crate) fn observed<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> (kome::ThreadId, &'a User, Strays<'a>, sake::win::step::Guest<'a>) {
     let thread = ctx.thread();
     let process = ctx.process();
     let (user, _, _, env) = ctx.layers();
     let user: &User = user;
-    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
-    Timing { sending: Sending { thread, windows: &user.windows, roles: user, strays, ime: &user.ime_windows }, guest: sake::win::step::Guest::new(env, process) }
+    (thread, user, Strays { combo: &user.inherited, ime: &user.ime_windows }, sake::win::step::Guest::new(env, process))
+}
+
+/// SendMessageTimeout の借りる状態。
+pub(crate) fn timing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Timing<'a> {
+    let (thread, user, strays, guest) = observed(ctx);
+    Timing { sending: Sending { thread, windows: &user.windows, roles: user, strays, ime: &user.ime_windows }, guest }
 }
