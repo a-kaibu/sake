@@ -150,6 +150,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 
     /// 自分の DLL の状態、下の画面の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
     pub fn layers(&mut self) -> (&mut D, &mut D::Under, &mut Core, &mut Env<'e>) {
+        self.again().into_layers()
+    }
+
+    /// 同じ文脈を短い間だけ貸す。
+    pub fn again(&mut self) -> Ctx<'_, 'e, D> {
+        Ctx { win: self.win, lent: self.lent, side: self.side, under: self.under, env: self.env, at: self.at, dll: PhantomData }
+    }
+
+    /// [`Ctx::layers`] と同じものを、文脈を手放して借りる。[`Ctx::on`] で作った文脈から借りたものを、その文脈より長く使える。
+    #[must_use]
+    pub fn into_layers(self) -> (&'w mut D, &'w mut D::Under, &'w mut Core, &'w mut Env<'e>) {
         let (dll, core) = D::split(self.win, self.lent);
         (dll, self.under, core, self.env)
     }
