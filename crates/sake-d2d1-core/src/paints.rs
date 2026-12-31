@@ -14,12 +14,14 @@ use crate::canvases::Target;
 use crate::canvases::clips::{Targets, drawable};
 use crate::References;
 use crate::lists::Lists;
+use crate::effects::Effect;
 use crate::cases::{D2d1Case, WRONG_DOMAIN, WRONG_FACTORY};
 use crate::drawing::{given, refused, words};
 
 mod fills;
 mod layers;
 mod lines;
+mod effects;
 mod pictures;
 mod rules;
 #[cfg(test)]
@@ -36,6 +38,8 @@ const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;
 
 /// 描画先と、描くのに使う物を引く。
 pub trait Painting: Targets + References + Lists {
+    /// 番地 `at` がエフェクトの出力の画像のポインタなら、そのエフェクト。
+    fn output(&self, at: u32) -> Option<Effect>;
     /// 番地 `at` の装置の物が属する装置。
     fn device_of(&self, at: u32) -> Option<u32>;
     /// ブラシ `brush` で描けない訳の HRESULT。描けるブラシとブラシでない物は `None`。

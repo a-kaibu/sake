@@ -3,6 +3,7 @@
 //! 工場の作った物は工場の参照を一つ、図形の集まりと変換した図形は元の図形の参照を (同じ図形でも並びの数だけ)、口は道の参照を一つ持ち、
 //! 消えるときに返す (guest/d2dfact.golden の *.refs と *.release)。描画先の作った物は、作った描画先でなく、描画先の装置を持つ。
 
+use sake_d2d1_core::effects::Effect;
 use sake_d2d1_core::lists::List;
 use sake_save::Save;
 use super::layout;
@@ -95,6 +96,8 @@ pub(super) enum Thing {
     Layer([Real; 2]),
     /// 描画命令の記録。
     List(List),
+    /// エフェクト。
+    Effect(Effect),
 }
 
 impl Thing {
@@ -120,6 +123,7 @@ impl Thing {
             Thing::Stops(_) => Class::Stops,
             Thing::Layer(_) => Class::Layer,
             Thing::List(_) => Class::CommandList,
+            Thing::Effect(_) => Class::Effect,
         }
     }
 
@@ -130,7 +134,7 @@ impl Thing {
     const fn device_refs(&self) -> usize {
         match self {
             Thing::Target(_) => Place::DEVICE_REFS,
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => 1,
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => 1,
         }
     }
 
@@ -148,7 +152,8 @@ impl Thing {
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) => Vec::new(),
+            Thing::Effect(Effect::ColorMatrix { input, .. }) if *input != 0 => vec![*input],
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Vec::new(),
         }
     }
 }
