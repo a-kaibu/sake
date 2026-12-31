@@ -63,9 +63,9 @@ static void looked(const char *name, void *shader_, void *srv, void *sampler) { 
 void entry(void) {
     static DWORD texels[6][16 + 4 + 1];
     static const char *const SHADERS[] = {"xp_", "xn_", "yp_", "yn_", "zp_", "zn_", "long_", "ties_", "level_", "slope_", "turn_"};
-    static const DWORD FILTERS[] = {0, 0x15, 0x14, 0x15};
-    static const DWORD ADDRESS[] = {1, 1, 3, 4};
-    static const char *const NAMES[] = {"point_wrap", "linear_wrap", "linear_point_mip_clamp", "linear_border"};
+    static const DWORD FILTERS[] = {0, 0x15, 0x14, 0x15, 0x01};
+    static const DWORD ADDRESS[] = {1, 1, 3, 4, 3};
+    static const char *const NAMES[] = {"point_wrap", "linear_wrap", "linear_point_mip_clamp", "linear_border", "point_linear_mip"};
     TEXTURE2 desc = {4, 4, 3, 6, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 4};
     INITIAL data[18];
     void *memory, *view = NULL, *shaders[11], *code;
@@ -97,14 +97,14 @@ void entry(void) {
     }
     into = target(16, 4, 28);
     wide = target(16, 4, 2);
-    for (round = 0; round < 4; round++) {
+    for (round = 0; round < 5; round++) {
         void *sampler = sampler_of(FILTERS[round], ADDRESS[round]);
         put(NAMES[round]);
         done();
         for (which = 0; which < 11; which++) {
             looked(SHADERS[which], shaders[which], view, sampler);
         }
-        if (round == 1) {
+        if (round == 1 || round == 4) {
             for (which = 0; which < 11; which++) {
                 looked_into(SHADERS[which], &wide, shaders[which], view, sampler);
             }
