@@ -158,7 +158,8 @@ impl Server {
 
     fn release_pointer(&mut self) {
         if let Some(held) = self.grabs.pointer.take() {
-            self.cross(held.window, self.pointer.within, Crossing { mode: Mode::Ungrab, state: 0 });
+            let within = self.pointer.within;
+            self.cross(held.window, within, Crossing { mode: Mode::Ungrab, state: 0 });
         }
     }
 

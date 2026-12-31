@@ -4,7 +4,6 @@ use sake_geom::Point;
 use sake_geom::Size;
 
 use super::crossing::{Crossing, Mode};
-use super::grab::Held;
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use crate::keyboard::{SHIFT, Stroke};
@@ -29,6 +28,13 @@ impl Pointer {
     }
 }
 
+/// 入力を出す装置。
+#[derive(Clone, Copy)]
+enum Device {
+    Pointer,
+    Keyboard,
+}
+
 impl Server {
     /// ポインタを `at` に動かして、左のボタンを押して離す。`time` は出来事の時刻 (ミリ秒)。
     ///
@@ -45,12 +51,12 @@ impl Server {
         if at != self.pointer.at {
             self.pointer.at = at;
             self.retarget(Mode::Normal);
-            self.grabbable(self.grabs.pointer, target, mask::MOTION, (6, 0), 0);
+            self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
         }
         // 掴んでいる間は、押しても新しく掴まない。
         if self.grabs.pointer.is_some() {
-            self.grabbable(self.grabs.pointer, target, mask::BUTTON_PRESS, (4, 1), 0);
-            self.grabbable(self.grabs.pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, 1), 0);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
             return Ok(());
         }
         let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS) else { return Ok(()) };
@@ -87,13 +93,18 @@ impl Server {
             Key::Down => (2, mask::KEY_PRESS),
             Key::Up => (3, mask::KEY_RELEASE),
         };
-        self.grabbable(self.grabs.keyboard, self.windows.at(self.pointer.at), events, (number, code), state);
+        let source = self.windows.at(self.pointer.at);
+        self.grabbable(Device::Keyboard, source, events, (number, code), state);
     }
 
-    /// `source` のあるところで起きた入力の出来事 `code` を届ける。`grab` があれば、掴みの決まりで掴んだ接続にだけ届ける
+    /// `source` のあるところで起きた入力の出来事 `code` を届ける。`device` が掴まれていれば、掴みの決まりで掴んだ接続にだけ届ける
     /// (Xorg の `DeliverGrabbedEvent`)。
-    fn grabbable(&mut self, grab: Option<Held>, source: WindowId, events: EventMask, code: (u8, u8), state: u16) {
-        let Some(grab) = grab else {
+    fn grabbable(&mut self, device: Device, source: WindowId, events: EventMask, code: (u8, u8), state: u16) {
+        let held = match device {
+            Device::Pointer => self.grabs.pointer,
+            Device::Keyboard => self.grabs.keyboard,
+        };
+        let Some(grab) = held else {
             if let Some((event, child)) = self.receiver(source, events) {
                 for client in self.listeners(event, events) {
                     self.pointer_event(client, code, Delivery { event, child, state });
