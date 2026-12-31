@@ -208,7 +208,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 読んで実行できるコードの頁と、読み書きできるデータの頁 @test(a_dynamic_command_calls_libsystem)
     /// - 失敗: 変えうる self — 始める前なので、実行は終わる
     pub(crate) fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
-        let data = at.saturating_add(PAGE_BYTES);
+        let data = at.saturating_add(len64(sake_mac_core::libsystem::PAGE));
         let end = data.saturating_add(PAGE_BYTES);
         if self.layout.areas.overlaps(&(at..end)) {
             return Err(End::Unsupported(Unsupported::Linking(Linkage::Occupied)));
