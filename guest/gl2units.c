@@ -13,7 +13,8 @@ typedef void(WINAPI *Coord)(DWORD texture, float s, float t);
     f(client_active, "glClientActiveTexture", void, (DWORD texture))                \
     f(multi, "glMultiTexCoord2f", void, (DWORD texture, float s, float t))          \
     f(location_of, "glGetUniformLocation", int, (DWORD program, const char *name)) \
-    f(uniform_1i, "glUniform1i", void, (int location, int held))
+    f(uniform_1i, "glUniform1i", void, (int location, int held))                  \
+    f(active_attrib, "glGetActiveAttrib", void, (DWORD program, DWORD index, int room, int *length, int *size, DWORD *type, char *name))
 
 UNITS(DECLARE)
 #define FIND_ONE(pointer, name, result, arguments)                 \
@@ -271,6 +272,28 @@ static void sampler_units(DWORD program) {
     }
 }
 
+/* 8 個の単位の座標を読むプログラムの、有効な属性の並び。 */
+static void listed(void) {
+    DWORD program = built("void main() { gl_TexCoord[0] = gl_MultiTexCoord0 + gl_MultiTexCoord5 + gl_MultiTexCoord2 + gl_MultiTexCoord7 + gl_MultiTexCoord1;\n"
+                          "gl_FrontColor = gl_Color + gl_MultiTexCoord3 + gl_MultiTexCoord6 + gl_MultiTexCoord4; gl_Position = gl_Vertex; }\n",
+                          "void main() { gl_FragColor = gl_Color + gl_TexCoord[0]; }\n");
+    static int count, length, size;
+    static DWORD type;
+    static char name[64];
+    int i, at;
+    count = 0;
+    get_program(program, 0x8B89, &count);
+    value("attributes", (DWORD)count);
+    for (i = 0; i < count && i < 16; i++) {
+        length = 0;
+        for (at = 0; at < 64; at++) {
+            ((volatile char *)name)[at] = 0;
+        }
+        active_attrib(program, (DWORD)i, 64, &length, &size, &type, name);
+        line(name, type);
+    }
+}
+
 static void shaded(void) {
     DWORD program = built("void main() { gl_TexCoord[0] = gl_MultiTexCoord7; gl_TexCoord[7] = gl_MultiTexCoord3; gl_Position = gl_Vertex; }\n",
                           "uniform sampler2D a; uniform sampler2D b; void main() { gl_FragColor = vec4(texture2D(a, gl_TexCoord[0].st).rg, gl_TexCoord[7].s, 1.0) + texture2D(b, gl_TexCoord[7].st) * 0.25; }\n");
@@ -323,6 +346,7 @@ void entry(void) {
         combined(0x0104, 3);
         combined(0x2101, 5);
         shaded();
+        listed();
         beyond(8);
         beyond(31);
     }
