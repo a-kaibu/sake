@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use super::*;
 
 fn mount() -> impl Strategy<Value = Mount> {
-    prop_oneof![Just(Mount::Root), Just(Mount::Processes), Just(Mount::Devices), Just(Mount::Shared), Just(Mount::Pipes), Just(Mount::Sockets), Just(Mount::Anonymous)]
+    prop_oneof![Just(Mount::Root), Just(Mount::Processes), Just(Mount::Devices), Just(Mount::Shared), Just(Mount::Pipes), Just(Mount::Sockets), Just(Mount::Anonymous), Just(Mount::Namespaces)]
 }
 
 /// `bytes` の `at` からの `width` バイトの数。

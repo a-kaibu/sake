@@ -23,7 +23,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;

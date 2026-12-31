@@ -54,6 +54,7 @@ mod files;
 mod interrupted;
 mod listing;
 mod locks;
+mod namespaces;
 mod netlink;
 mod opening;
 pub mod numbers;
