@@ -7483,6 +7483,11 @@ about = "見える子と孫のあるウィンドウを見せるゲスト (`guest
 golden = true
 
 [[guest]]
+name = "hidowner"
+about = "見える持ち主のある隠れたポップアップの子への SetFocus のゲスト (`guest/hidowner.c`)。"
+golden = true
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true
