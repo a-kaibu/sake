@@ -35,7 +35,7 @@ operation!(
 );
 
 /// クライアント `this` の主なポインタ。
-fn client(state: &Endpoints<'_>, this: u32) -> Result<u32, Halt> {
+pub(super) fn client(state: &Endpoints<'_>, this: u32) -> Result<u32, Halt> {
     match thing(state.audio, this)? {
         (main, Thing::Client) => Ok(main),
         _ => Err(Halt::Refused(AudioCase::NotObject.into())),
