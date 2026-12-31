@@ -48,6 +48,8 @@ pub enum Library {
     Uxtheme,
     /// sake の user32 の口 (sakeuser32.dll)。
     Sakeuser32,
+    /// comctl32.dll 自身の関数。
+    Comctl32,
 }
 
 impl Function {

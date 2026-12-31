@@ -3,11 +3,10 @@
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::api::{Api, Dll, api};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_comctl32_core::outside::Library;
 use sake_comctl32_core::toolbar::calls::{Bars, CreateToolbarEx, Request, Seen, Told};
 use sake_comctl32_core::toolbar::{Label, Styles, added};
 use sake_gdi32::Hgdi;
@@ -78,12 +77,7 @@ impl Carry<Comctl32> for Request {
             Self::ImageSize(list) => Told::ImageSize(crate::imagelist::image_size(ctx.dll(), list)),
             Self::Atom => Told::Value(u32::from(sake_user32::controls::toolbar_atom(&mut ctx.on::<User>())?)),
             Self::Call(function, args) => {
-                let dll = match function.library() {
-                    Library::User32 => Dll::User32,
-                    Library::Gdi32 => Dll::Gdi32,
-                    Library::Uxtheme => Dll::Uxtheme,
-                    Library::Sakeuser32 => Dll::Sakeuser32,
-                };
+                let dll = needs::dll_of(function.library());
                 return needs::call(ctx, (dll, function.name()), args, keep);
             }
             Self::Divider(hwnd, lines) => {

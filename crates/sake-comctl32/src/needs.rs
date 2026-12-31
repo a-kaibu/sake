@@ -2,7 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 mod carry;
-pub(crate) use carry::{call, call_guest, call_user32, invoked, returned};
+pub(crate) use carry::{call, call_guest, call_user32, dll_of, invoked, returned};
 use sake_gdi32::Gdi;
 use sake_winapi::guest::Guest;
 use sake_user32::User;
