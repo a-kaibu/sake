@@ -164,10 +164,10 @@ fn target(user: &User, api: &'static str, (handle, window): (Hwnd, &Window), giv
 pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (Hwnd, Coord, Coord, Extent, Extent, Bool32)) -> Result<Reply, End> {
     const API: &str = "MoveWindow";
     let handle = hwnd;
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != ctx.thread() {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
+    if let Err(reply) = super::api::own_window_or_fail(ctx, API, hwnd.0)? {
+        return Ok(reply);
     }
+    let window = ctx.dll().window(hwnd.0).ok_or(state("動かすウィンドウが無い"))?;
     ctx.dll().refuse_minimized(API, hwnd)?;
     let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
     if !ctx.dll().windows.shown(handle) {

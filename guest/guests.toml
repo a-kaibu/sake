@@ -824,6 +824,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprts"
+about = "回転の下で元の範囲を指定して絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprtt"
+about = "回転の下で元の範囲を指定して絵を描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -16708,6 +16720,14 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "d3dxfxset"
+about = "ID3DXEffect の値の読み書きと、テクニックの選び方を呼ぶゲスト (`guest/d3dxfxset.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "wicstpg"

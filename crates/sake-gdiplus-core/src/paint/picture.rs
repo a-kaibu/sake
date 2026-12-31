@@ -1,7 +1,7 @@
 //! `GdipDrawImage` の仲間が共に使う描き方。呼び出しは [`calls`]。
 //!
 //! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。指定する位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を、
-//! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の絵の全体を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
+//! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の範囲を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
 
 use sake_winapi::step::Halt;
 use sake_gdiplus_rules::loaded::Resolution;
@@ -67,7 +67,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無い指定で、描く先の絵の解像度が画面と違うか、絵の解像度が測っていない書き方か、解像度が画面と違うかファイルの絵を変換して描くか、解像度の違う絵に元の範囲か色の変え方があれば `ImageDpi`、描く先が [`canvas_of`] の拒む DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、斜めの回転へ元の範囲を指定して双線形で描くか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant }: Place) -> Result<Painted, Halt> {
@@ -190,10 +190,6 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     } else {
         let source = Size { width: plane.width, height: plane.height };
         let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&placing, Setting { dest, source, taken })) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
-        // 元の範囲を指定した双線形は、軸に沿う変換で測った。斜めの回転は端の画素が分かっていない。
-        if part.is_some() && sampling == Sampling::Bilinear && !tilted.square() {
-            return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into()));
-        }
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };
