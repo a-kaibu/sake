@@ -45,6 +45,8 @@ mod x87;
 mod xmm;
 
 mod code;
+mod hoisted;
+use self::hoisted::Hoisted;
 mod prepare;
 pub use self::prepare::{Prepared, prepare};
 pub(crate) use self::prepare::{wide, prepare_recycling, optimize};
@@ -67,20 +69,6 @@ impl crate::divide::Stack for Tier<'_> {
     fn depth(&self) -> u32 {
         self.code.depth()
     }
-}
-
-/// 周で変わらない番地へのアクセスのために周の前に計算した三つ組。
-struct Hoisted {
-    /// 番地の値。
-    addr: Value,
-    /// アクセスのバイト数 (頁はバイト数ごとに違う)。
-    bytes: u32,
-    /// 表の項目の番地の局所変数。
-    entry: u32,
-    /// アクセスの最後のバイトの頁の局所変数。
-    page: u32,
-    /// 領域の先頭に番地を足したものの局所変数。
-    region: u32,
 }
 
 struct Tier<'a> {
