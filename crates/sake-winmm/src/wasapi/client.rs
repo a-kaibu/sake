@@ -3,8 +3,6 @@
 //! 流れの数え方は [`super::stream`]、形式の受け入れは [`super::format`]。用意 (Initialize) の前は、形式と周期の問い合わせの他は
 //! AUDCLNT_E_NOT_INITIALIZED。
 
-mod render;
-pub(super) use self::render::{get_buffer, release_buffer};
 use sake::win::args::{ComObject, Flags, Offset, ValueType};
 use sake_winmm_core::wasapi::Halves;
 use sake_winmm_core::wasapi::calls::formats;
@@ -37,18 +35,10 @@ const WRONG_ENDPOINT_TYPE: u32 = 0x8889_0003;
 const NOT_STOPPED: u32 = 0x8889_0005;
 /// AUDCLNT_E_EVENTHANDLE_NOT_SET。
 const HANDLE_NOT_SET: u32 = 0x8889_0014;
-/// AUDCLNT_E_BUFFER_TOO_LARGE。
-const BUFFER_TOO_LARGE: u32 = 0x8889_0006;
-/// AUDCLNT_E_OUT_OF_ORDER。
-const OUT_OF_ORDER: u32 = 0x8889_0007;
 /// AUDCLNT_E_UNSUPPORTED_FORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
-/// AUDCLNT_E_INVALID_SIZE。
-const INVALID_SIZE: u32 = 0x8889_0009;
 /// AUDCLNT_SHAREMODE_EXCLUSIVE。
 const EXCLUSIVE: u32 = 1;
-/// AUDCLNT_BUFFERFLAGS_SILENT。
-const SILENT: u32 = 2;
 
 /// クライアント `this` の主なポインタ。
 ///
