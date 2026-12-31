@@ -18141,3 +18141,22 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "dwyugo"
+about = "DirectWrite: 日本語の混じるレイアウトと Yu Gothic UI"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcover"
+about = "DirectWrite: 機械に置かない書体の持つ文字を実機で測るゲスト (`guest/dwcover.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
+safeseh = false
