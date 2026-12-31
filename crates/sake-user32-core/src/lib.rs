@@ -21,6 +21,7 @@ pub mod captionicons;
 pub mod windowmenu;
 pub mod windowwords;
 pub mod caret;
+pub mod callproc;
 pub mod cases;
 pub mod batch;
 pub mod bitmapload;
