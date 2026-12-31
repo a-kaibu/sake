@@ -189,11 +189,8 @@ fn to_system_time(mut state: Timing<'_>, (text, out, reserved): (Va, Va, Number)
     if out.get() == 0 || reserved.0 != 0 {
         return Ok(invalid);
     }
-    let reading = match read(&mut state.guest, text, kind)? {
-        None => Reading::Read { fields: fields_of(state.now), valid: true },
-        Some(text) => parse(&text, state.now),
-    };
-    let Reading::Read { fields, valid } = reading else { return Ok(invalid) };
+    let Some(text) = read(&mut state.guest, text, kind)? else { return Ok(invalid) };
+    let Reading::Read { fields, valid } = parse(&text, state.now) else { return Ok(invalid) };
     let bytes: Vec<u8> = fields.iter().flat_map(|field| field.to_le_bytes()).collect();
     put(&mut state.guest, out, &bytes)?;
     // 成功は最後のエラーを変えない
