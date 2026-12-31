@@ -30,6 +30,32 @@ static void put_number(const char *name, DWORD value) {
     put_hex(value);
 }
 
+typedef struct {
+    POINT reserved;
+    POINT max_size;
+    POINT max_position;
+    POINT min_track;
+    POINT max_track;
+} MinMax;
+
+static void put_pair(const char *name, const POINT *at) {
+    put_number(name, (DWORD)at->x);
+    put_value(",", (DWORD)at->y);
+}
+
+/* The child's WM_GETMINMAXINFO also prints what the system filled in. */
+static LRESULT CALLBACK limits_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == 0x24u && logging) {
+        const MinMax *info = (const MinMax *)lparam;
+        put_pair("  max_size", &info->max_size);
+        put_pair(" max_position", &info->max_position);
+        put_pair(" min_track", &info->min_track);
+        put_pair(" max_track", &info->max_track);
+        put("\r\n");
+    }
+    return naming_proc(hwnd, msg, wparam, lparam);
+}
+
 static void items(HWND child) {
     HMENU menu = GetSystemMenu(child, FALSE);
     int i;
@@ -109,7 +135,7 @@ void entry(void) {
     RECT client;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("childcaption: start\r\n");
-    wc.proc = naming_proc;
+    wc.proc = limits_proc;
     wc.instance = module;
     wc.background = (HBRUSH)6;
     wc.class_name = "SakeChildCaption";
