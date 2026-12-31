@@ -128,10 +128,11 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
             Param::Notice(notice) => crate::inherited::notice_arg(ctx.dll(), notice)?,
             Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
-            Param::Measure { hwnd, position, flags } => {
-                let handle = send_dc(ctx, hwnd)?;
-                lent = Some(Lent::Dc(handle));
-                let (bytes, after) = crate::menu::measure_message(ctx, hwnd, position, flags)?.bytes(handle);
+            Param::Measure { hwnd, position, flags, dc, last } => {
+                if last {
+                    lent = Some(Lent::Dc(dc));
+                }
+                let (bytes, after) = crate::menu::measure_message(ctx, hwnd, position, flags)?.bytes(dc);
                 if let Some(after) = after {
                     fixed = Some((after, Fixed::Measure));
                 }

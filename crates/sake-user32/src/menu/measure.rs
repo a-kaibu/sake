@@ -134,7 +134,7 @@ pub(super) enum Flagging {
 
 /// ウィンドウ `hwnd` のメニュー `handle` を計るメッセージの段: WM_UAHINITMENU (並べる前の旗) と、題名の欄のあるウィンドウなら、まだ
 /// 計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (並べた後の旗。手続きが既定の処理と違う中身を返せば拒む) を位置の順に。
-/// メニューを並べたことにして、最上段の項目を全て計ったことにする。
+/// どれも同じ DC を使う。メニューを並べたことにして、最上段の項目を全て計ったことにする。
 ///
 /// # 契約
 /// - 拒む: [`widths`] の拒むメニュー、丸の印と右寄せの他の種類かビットマップの最上段の項目なら `End`
@@ -142,6 +142,7 @@ pub(super) enum Flagging {
 pub(super) fn measuring(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, flagging: Flagging) -> Result<Vec<Step>, End> {
     widths(ctx, handle)?;
     let captioned = captioned_window(ctx, hwnd);
+    let dc = crate::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
     if menu.items.iter().any(|item| item.kind.has(UNLAID_KINDS) || item.bitmap != 0) {
@@ -151,14 +152,16 @@ pub(super) fn measuring(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, fl
         Flagging::Frame => bar.flags(),
         Flagging::Rect => bar.bare_flags(),
     };
-    let send = |message, position, flags, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Measure { hwnd, position, flags }, check });
-    let mut steps = vec![send(WM_UAHINITMENU, None, flags(menu.bar), Check::MenuInit(hwnd))];
+    let send = |message, position, flags, last, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Measure { hwnd, position, flags, dc, last }, check });
+    let initial = flags(menu.bar);
     menu.bar.laid_out = true;
     let laid = flags(menu.bar);
-    let unmeasured = if captioned { menu.items.as_slice() } else { &[] };
-    for (position, _) in unmeasured.iter().enumerate().filter(|(_, item)| !item.measured) {
-        let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
-        steps.push(send(WM_UAHMEASUREMENUITEM, Some(position), laid, Check::Nothing));
+    let measured = if captioned { menu.items.as_slice() } else { &[] };
+    let unmeasured = measured.iter().enumerate().filter(|(_, item)| !item.measured).map(|(position, _)| u32::try_from(position));
+    let unmeasured = unmeasured.collect::<Result<Vec<_>, _>>().map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
+    let mut steps = vec![send(WM_UAHINITMENU, None, initial, unmeasured.is_empty(), Check::MenuInit(hwnd))];
+    for (order, &position) in unmeasured.iter().enumerate() {
+        steps.push(send(WM_UAHMEASUREMENUITEM, Some(position), laid, order + 1 == unmeasured.len(), Check::Nothing));
     }
     for item in menu.items.iter_mut().filter(|_| captioned) {
         item.measured = true;
