@@ -16,7 +16,7 @@ use crate::shape::painter::Painter;
 use crate::shape::seam::Seam;
 use crate::shape::smooth::{Place, covered_index};
 use crate::shape::fill::Ties;
-use crate::shape::stroke::{GdiLine, Stroke, Width, slid, stippled};
+use crate::shape::stroke::{GdiLine, Stroke, snapped, Width, slid, stippled};
 use crate::shape::thread::{Dashes, End, flecks, specks, thickness, upper, within};
 
 /// 平らに塗る線の描き方。
@@ -154,7 +154,7 @@ impl Painter<'_> {
         };
         let (first, last) = (self.window.spot(from.clip), self.window.spot(to.clip));
         let axis = match (self.ties, width) {
-            (Ties::Direct3d { upper }, Width::Pixels(..=1)) => Stroke::on_axis(first, last, upper),
+            (Ties::Direct3d { upper }, Width::Pixels(..=1)) => Stroke::on_axis(snapped([x0, y0]), snapped([x1, y1]), upper),
             (Ties::Direct3d { .. } | Ties::Generic, Width::Pixels(_) | Width::Entering(..) | Width::Pair) => None,
         };
         let Some(stroke) = axis.or_else(|| Stroke::new(first, last, width)) else { return };

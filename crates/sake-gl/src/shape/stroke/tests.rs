@@ -1,7 +1,7 @@
 //! 決まった入力と性質で確かめる。
 
 use crate::shape::stroke::Along;
-use super::{GdiLine, Run, Stroke, Width, stippled};
+use super::{GdiLine, Run, Stroke, Width, snapped, stippled};
 use crate::format::Depth;
 use crate::shape::grid::{Spot, Sub};
 
@@ -82,6 +82,9 @@ proptest::proptest! {
         // 境目にちょうど乗る線を多く出す。
         let side = if coarse { side / 64 * 64 } else { side };
         let point = |at: i64| if upright { spot(side, at) } else { spot(at, side) };
+        // 窓の座標は 1/256 画素の最も近い所へ寄る。
+        let near = |at: i64| (at as f64 + 0.25) / 256.0;
+        proptest::prop_assert_eq!(snapped([near(start), near(end)]), spot(start, end));
         let Some(stroke) = Stroke::on_axis(point(start), point(end), flipped) else {
             proptest::prop_assert_eq!(start, end);
             return Ok(());

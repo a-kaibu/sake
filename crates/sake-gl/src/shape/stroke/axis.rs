@@ -5,6 +5,7 @@
 //! 線分が菱形に入り、終わりの端が菱形の中に無い画素が点く。
 
 use super::{Stroke, Width};
+use crate::number::whole;
 use crate::shape::grid::{Spot, Sub};
 
 /// 線に沿った向きで、一つの画素の菱形が線と重なる区間。
@@ -29,6 +30,16 @@ impl Chord {
             at.saturating_sub(short).saturating_sub(128).saturating_add(self.half) >> 8
         }
     }
+}
+
+/// 左と下から数えた窓の座標 `place` の、Direct3D の格子の点。
+///
+/// # 契約
+/// - 後: 1/256 画素の最も近い所 (ちょうど半分は偶数) @test(axis_lines_leave_their_diamonds)
+#[must_use]
+pub(crate) fn snapped([x, y]: [f64; 2]) -> Spot {
+    let count = |at: f64| Sub(whole((at * 256.0).round_ties_even()));
+    Spot { x: count(x), y: count(y) }
 }
 
 impl Stroke {
