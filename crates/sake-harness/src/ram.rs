@@ -30,6 +30,8 @@ pub struct Ram {
     /// 世代を進める。
     pub alias: Option<Alias>,
     generations: Vec<u64>,
+    /// [`END`] から後ろに足した命令の領域の終わり ([`Ram::with_far_code`]。足していなければ [`END`])。
+    far_end: u32,
     /// 全ての頁の世代を進めた回数の和 (どの頁の世代が変わっても変わる)。
     advanced: u64,
 }
@@ -40,7 +42,18 @@ impl Ram {
     pub fn new(code_writable: bool) -> Ram {
         let len = usize::clamped(END.wrapping_sub(CODE));
         let pages = usize::clamped(END >> PAGE_BITS);
-        Ram { bytes: vec![0; len], code_writable, alias: None, generations: vec![0; pages], advanced: 0 }
+        Ram { bytes: vec![0; len], code_writable, alias: None, generations: vec![0; pages], far_end: END, advanced: 0 }
+    }
+
+    /// [`END`] から `len` バイトを命令の領域 ([`CODE`] からの命令の領域と同じ許し) として足したメモリ。離れた番地に
+    /// 置いた命令が要る試験 (つなぎの表の同じ所に落ちる番地は、0x2000 バイトの中には二つまでしか無い) に使う。
+    #[must_use]
+    pub fn with_far_code(code_writable: bool, len: u32) -> Ram {
+        let mut ram = Ram::new(code_writable);
+        ram.far_end = END.saturating_add(len);
+        ram.bytes.resize(usize::clamped(ram.far_end.wrapping_sub(CODE)), 0);
+        ram.generations.resize(usize::clamped(ram.far_end.div_ceil(1 << PAGE_BITS)), 0);
+        ram
     }
 
     /// 頁 `page` (アドレスを [`PAGE_BITS`] だけずらした番号) の書き込みの世代。
@@ -91,13 +104,14 @@ impl Ram {
     fn check(&self, addr: u32, len: usize, access: Access) -> Result<impl Iterator<Item = usize> + use<>, MemFault> {
         for offset in 0..u32::try_from(len).map_err(|_| MemFault { addr, access, cause: Cause::NotPresent })? {
             let Some(at) = addr.checked_add(offset) else { return Err(MemFault { addr, access, cause: Cause::NotPresent }) };
-            if !(CODE..END).contains(&at) {
+            if !(CODE..self.far_end).contains(&at) {
                 return Err(MemFault { addr: at, access, cause: Cause::NotPresent });
             }
+            let code = !(DATA..END).contains(&at);
             let denied = match access {
                 Access::Read => false,
-                Access::Write => at < DATA && !self.code_writable,
-                Access::Execute => at >= DATA,
+                Access::Write => code && !self.code_writable,
+                Access::Execute => !code,
             };
             if denied {
                 return Err(MemFault { addr: at, access, cause: Cause::Protection });

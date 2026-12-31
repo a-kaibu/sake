@@ -31,7 +31,7 @@ pub(super) struct Parts {
 pub(super) fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
-    let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
+    let memory = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None))?;
     let pages = u64::try_from(guest_bytes.len()).map_err(|_| Failure::State)?.div_ceil(WASM_PAGE).max(u64::from(setup.region_at).div_ceil(WASM_PAGE));
     let guest = Memory::new(&mut store, MemoryType::new(u32::try_from(pages).map_err(|_| Failure::State)?, None))?;
     guest.data_mut(&mut store).get_mut(..guest_bytes.len()).ok_or(Failure::State)?.copy_from_slice(guest_bytes);

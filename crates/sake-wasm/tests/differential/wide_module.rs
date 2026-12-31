@@ -98,7 +98,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
         let wasm = module_with_memory::<I>(head, core::slice::from_ref(block), path).expect("module を作れる");
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
-        let state = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
+        let state = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).unwrap();
         let guest = Memory::new(&mut store, MemoryType::new(8, None)).unwrap();
         (store.data_mut().state, store.data_mut().guest) = (Some(state), Some(guest));
         let memory = guest.data_mut(&mut store);
