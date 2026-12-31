@@ -3,7 +3,7 @@ use sake_winapi::args::{ComObject, Flags, Handle, Number};
 use sake_winapi::guest::Va;
 
 use super::calls;
-use super::mode::{DEFAULT_MODE, NOW_RATE, Shown, mode_desc};
+use super::mode::{DEFAULT_MODE, NOW_RATE, RATES, Shown, chosen_rate, mode_desc};
 use crate::borrow::bench::{OUT, THIS, memory, run, table, word};
 use crate::codes::{DD_OK, DDERR_ALREADYINITIALIZED, DDERR_INVALIDPARAMS, DDERR_NOEXCLUSIVEMODE, E_INVALIDARG, E_NOTIMPL};
 use crate::faces::{DescForm, DrawVersion, Maker, SurfaceVersion};
@@ -75,11 +75,23 @@ proptest! {
         let short = mode_desc(shown, DescForm::First).unwrap();
         prop_assert_eq!((long.len(), short.len()), (0x7c, 0x6c));
         prop_assert_eq!(&long[4..0x6c], &short[4..]);
-        let mut table = directdraw(|device| device.display.mode = Some((width, height, 32)));
+        let mut table = directdraw(|device| device.display.mode = Some(Shown { mode: (width, height, 32), rate: NOW_RATE }));
         let mut memory = crate::borrow::bench::memory();
         prop_assert!(run(&mut table, &mut memory, |state| calls::get_display_mode(state, (THIS, OUT))).is_ok());
         prop_assert_eq!((word(&mut memory, Va::new(0x408)), word(&mut memory, Va::new(0x40c))), (height, width));
         prop_assert!(run(&mut table, &mut memory, |state| calls::get_device_identifier(state, (THIS, Va::new(0), Flags(0)))).is_ok());
         prop_assert_eq!(DEFAULT_MODE, (2560, 1440, 32));
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_listed_rates_are_chosen(asked in proptest::prop_oneof![0_u32..200, proptest::prelude::any::<u32>()]) {
+        let chosen = chosen_rate(asked);
+        match asked {
+            0 | 1 => prop_assert_eq!(chosen, Some(NOW_RATE)),
+            _ => prop_assert_eq!(chosen.is_some(), RATES.contains(&asked)),
+        }
+        prop_assert!(chosen.is_none_or(|rate| RATES.contains(&rate)));
     }
 }

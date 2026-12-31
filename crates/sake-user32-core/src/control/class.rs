@@ -13,6 +13,8 @@ pub enum SystemClass {
     Static,
     /// ComboBox。
     ComboBox,
+    /// ListBox (ダイアログの普通の一覧、sake-user32 の control::listbox)。
+    ListBox,
     /// msctls_progress32 (comctl32)。
     Progress,
     /// SysTabControl32 (comctl32 5.82。手続きは引き継ぐときと同じ sake-user32 の inherited::tab)。
@@ -60,6 +62,7 @@ impl SystemClass {
             Self::Edit => b"Edit",
             Self::Static => b"Static",
             Self::ComboBox => b"ComboBox",
+            Self::ListBox => b"ListBox",
             Self::Progress => b"msctls_progress32",
             Self::Tab => b"SysTabControl32",
             Self::ListView => b"SysListView32",
@@ -93,6 +96,7 @@ impl SystemClass {
             Self::Edit => Some(0x8081),
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
+            Self::ListBox => Some(0x8083),
             Self::ScrollBar => Some(0x8084),
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
@@ -110,7 +114,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Header | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx | Self::ToolTip | Self::TreeView => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::ListBox | Self::Progress | Self::ListView | Self::Header | Self::Screen | Self::PopupMenu | Self::Rebar | Self::ScrollBar | Self::StatusBar | Self::ComboBoxEx | Self::ToolTip | Self::TreeView => 0,
         }
     }
 }

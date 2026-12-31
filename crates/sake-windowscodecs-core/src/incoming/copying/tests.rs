@@ -22,7 +22,7 @@ proptest! {
     fn a_null_answer_place_is_refused(this in any::<u32>(), number in any::<u32>()) {
         let (mut objects, mut memory) = (Objects::default(), BTreeMap::new());
         for goal in [Goal::Count, Goal::Frame(number)] {
-            let asked = Look { this, goal, out: Va::new(0) };
+            let asked = Look { this, goal, out: sake_winapi::portable::WordOut::narrow(Va::new(0)) };
             let step = look(State { objects: &mut objects, guest: guest(&mut memory), word: sake_winapi::word::Word::Narrow }, asked).unwrap();
             let refused = Answer::new(code(Refusal::InvalidArgument));
             prop_assert!(matches!(step, Step::Done(answer) if answer == refused));

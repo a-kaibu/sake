@@ -163,25 +163,8 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
 mod under;
 pub use under::{stretches, under};
 
-/// 画素の座標の角 `corners` を順に結んで閉じた多角形を、塗り方 `alternate` (真なら交わりの偶奇) と縁の滑らかさ
-/// `smoothing` で塗ると届く所。角が有限でないか大きすぎれば `None`。
-///
-/// # 契約
-/// - 拒む: 角のどれかが NaN か大きさが [`WIDE`] を超えれば `None`
-/// - 後: 角が 3 つより少なければ `Outside`、他は角を結んだ形 @proptest(sake_gdiplus_rules::stroke::tests::a_polygon_of_fewer_than_three_corners_paints_nothing)
-#[must_use]
-pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Reach> {
-    let near = corners.iter().all(|corner| corner.x.abs().at_most(WIDE) && corner.y.abs().at_most(WIDE));
-    if !near {
-        return None;
-    }
-    if corners.len() < 3 {
-        return Some(Reach::Outside);
-    }
-    let spots: Vec<Spot> = corners.iter().copied().map(spot).collect();
-    let shape = Shape::of(&spots, smoothing);
-    Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
-}
+mod figures;
+pub use figures::{figures, polygon};
 
 #[cfg(test)]
 mod tests;

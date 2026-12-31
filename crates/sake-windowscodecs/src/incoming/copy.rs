@@ -2,6 +2,7 @@
 //!
 //! 写し方は core の [`sake_windowscodecs_core::incoming::copying`] が決め、ここは流れを呼び、置き場を扱い、絵のポインタを作る。
 
+use sake_winapi::portable::WordOut;
 use core::ops::ControlFlow;
 
 use sake::end::End;
@@ -41,7 +42,7 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, call: Call) -> Resul
 /// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
 /// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
 pub(crate) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, out: Va) -> Result<Reply, End> {
-    looked(ctx, Look { this, goal: Goal::Count, out })
+    looked(ctx, Look { this, goal: Goal::Count, out: WordOut::narrow(out) })
 }
 
 /// IWICBitmapDecoder::GetFrame。
@@ -49,7 +50,7 @@ pub(crate) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, out: Va) 
 /// # 契約
 /// - 拒む: 呼び順を測っていない形は `UnmeasuredFile`
 /// - 後: core の [`copying::look`] @test(sake::guests wicstreamgif::the_default_host_matches_windows)
-pub(crate) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, number: u32, out: Va) -> Result<Reply, End> {
+pub(crate) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, number: u32, out: WordOut) -> Result<Reply, End> {
     looked(ctx, Look { this, goal: Goal::Frame(number), out })
 }
 
@@ -111,7 +112,7 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, mut step: Result<Outcome<Wanted, 
             }
             Wanted::Show { decoder, number, out } => {
                 let addr = shown(ctx, decoder, Face::Frame(number))?;
-                write(ctx, out, &addr.to_le_bytes())?;
+                write(ctx, out.at(), &out.width().address(addr))?;
                 retain(ctx, API, addr)?;
                 Supplied::Done
             }

@@ -49,6 +49,7 @@ pub mod drawtext; pub mod drawtextex;
 pub mod edge;
 pub mod enumwindows;
 pub mod extents;
+pub mod listbox;
 pub mod edit_frame;
 pub mod field;
 pub mod memo;

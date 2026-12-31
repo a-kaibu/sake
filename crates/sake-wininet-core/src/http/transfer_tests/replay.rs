@@ -2,14 +2,30 @@ use proptest::prelude::*;
 use sake_winapi::args::Number;
 use sake_winapi::guest::Va;
 
-use super::{World, process};
+use super::{BUFFER, COUNT, World, process};
 use crate::http::head::Head;
 use crate::http::response::Response;
-use crate::http::send::SendRequestA;
+use crate::http::send::{ReadFile, SendRequestA};
 use crate::http::transfer::{Destination, Goal, Journey, Line, Pumped};
 use crate::http::{Entry, Hinternet, Node, Timeouts};
 
 impl World {
+    /// 本文を終わりまで読む。
+    pub(super) fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
+        let mut body = Vec::new();
+        loop {
+            let args = (Hinternet(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
+            if self.drive::<ReadFile>(args)? != 1 {
+                return None;
+            }
+            let count = self.word(COUNT);
+            if count == 0 {
+                return Some(body);
+            }
+            body.extend((BUFFER..).take(sake_num::host_len(count)).filter_map(|at| self.memory.get(&at).copied()));
+        }
+    }
+
     /// 要求の RELOAD を外す。
     fn plain(&mut self, request: u32) {
         if let Some(Entry { node: Node::Request { flags, .. }, .. }) = self.handles.get_mut(request) {

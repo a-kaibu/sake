@@ -32,13 +32,14 @@ pub fn add_ref(state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answer, Hal
     Ok(Answer::new(state.table.retain(this, 1)?))
 }
 
-/// IDirectDraw7::GetMonitorFrequency。参照機の答えの 100 Hz。
+/// IDirectDraw7::GetMonitorFrequency。SetDisplayMode で決めていればその周波数、決めていなければ参照機の答えの 100 Hz。
 ///
 /// # Errors
 ///
 /// DirectDraw の本体でないか、書けない出力先なら扱わない使い方。
 pub fn get_monitor_frequency(state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    answer_word(state, this, out, 0x64)
+    let rate = state.table.directdraw(this.0)?.display.mode.map(|shown| shown.rate);
+    answer_word(state, this, out, rate.absent(Absent::Unset, 0x64))
 }
 
 /// IDirectDraw7::GetScanLine。走査線の番号は時刻で変わるので、戻り値だけを合わせて 0 を書く。
@@ -156,9 +157,9 @@ pub fn get_display_mode(mut state: Surfaces<'_>, (this, desc): (ComObject, Va)) 
         return Ok(Answer::new(CO_E_NOTINITIALIZED));
     }
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
-    let mode = state.table.directdraw(this.0)?.display.mode.absent(Absent::Unset, DEFAULT_MODE);
+    let shown = state.table.directdraw(this.0)?.display.mode.absent(Absent::Unset, Shown { mode: DEFAULT_MODE, rate: NOW_RATE });
     let form = state.table.draw_version(this.0)?.surface().form();
-    state.put(desc, &mode_desc(Shown { mode, rate: NOW_RATE }, form)?)?;
+    state.put(desc, &mode_desc(shown, form)?)?;
     Ok(Answer::new(DD_OK))
 }
 

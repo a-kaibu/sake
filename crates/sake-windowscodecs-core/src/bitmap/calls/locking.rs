@@ -7,6 +7,7 @@
 
 use sake_core::end::Broken;
 use sake_image::{Rect, Size};
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Returned};
@@ -17,7 +18,7 @@ use crate::answering::{Stop, foreign, given, settled};
 use crate::bitmap::{Held, Lock, Place};
 use crate::buffer::Lines;
 use crate::grid::{Grid, column};
-use crate::guestly::{failed, method, words_at};
+use crate::guestly::{pointed, failed, method, words_at};
 use crate::lock::{Access, Locks};
 use crate::object::Object;
 use crate::rect::inside;
@@ -56,8 +57,8 @@ impl State<'_> {
     }
 
     /// 引数と据え付けを確かめる。
-    fn checked(&mut self, this: u32, rect: Va, flags: u32, out: Va) -> Result<Request, Stop> {
-        given(out.get())?;
+    fn checked(&mut self, this: u32, rect: Va, flags: u32, out: WordOut) -> Result<Request, Stop> {
+        given(out.at().get())?;
         let access = Access::of(flags)?;
         let size = self.bitmap(this)?.size;
         let rect = self.part(rect, size)?;
@@ -129,7 +130,7 @@ impl State<'_> {
     }
 
     /// 引数を確かめてから、ゲストの作った源 `source` を毎回読むビットマップはブロックを頼み、他は画素を持つ形で続ける。
-    fn bitmap_lock(&mut self, this: u32, source: Option<u32>, rect: Va, flags: u32, out: Va) -> Stepped {
+    fn bitmap_lock(&mut self, this: u32, source: Option<u32>, rect: Va, flags: u32, out: WordOut) -> Stepped {
         let request = match self.checked(this, rect, flags, out) {
             Ok(request) => request,
             Err(stop) => return settled(Err(stop)).map(Step::Done),
@@ -149,7 +150,7 @@ impl State<'_> {
 pub struct LockBitmap;
 
 impl Operation for LockBitmap {
-    type Args = (ComObject, Va, Flags, Va);
+    type Args = (ComObject, Va, Flags, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -166,8 +167,8 @@ impl Operation for LockBitmap {
             }
             Some(Object::GuestBitmap(lazy)) => {
                 let source = lazy.source;
-                match given(out.get()) {
-                    Ok(()) => Ok(Step::Ask(Wanted::Fill { this, source, rect: rect.get(), flags: flags.0, out: out.get() }, Next::Filled)),
+                match given(out.at().get()) {
+                    Ok(()) => Ok(Step::Ask(Wanted::Fill { this, source, rect: rect.get(), flags: flags.0, out }, Next::Filled)),
                     Err(refusal) => Ok(Step::Done(Answer::new(code(refusal)))),
                 }
             }
@@ -197,7 +198,7 @@ impl Operation for LockBitmap {
             (Next::Called { request, block }, Supplied::Returned(_)) => state.copied(request, block, None),
             (Next::Refused(value), Supplied::Done) => Ok(Step::Done(Answer::new(value))),
             (Next::Made(out), Supplied::Made(address)) => {
-                state.guest.write(out, &address.to_le_bytes())?;
+                pointed(&mut state.guest, out, address)?;
                 Ok(Step::Done(Answer::new(0)))
             }
             _ => Err(Halt::Broken(Broken::State("据え付けの頼みと違う答えが届いた"))),

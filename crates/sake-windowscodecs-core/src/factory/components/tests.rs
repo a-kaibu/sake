@@ -45,7 +45,7 @@ proptest! {
                 State { objects: &mut objects, infos: &mut infos, listed: &mut listed, component, guest: greeting(&mut false, &mut memory).guest }
             };
         }
-        let args = (ComObject(THIS), Va::new(CLSID), Va::new(OUT));
+        let args = (ComObject(THIS), Va::new(CLSID), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let started = CreateComponentInfo::start(state!(), args);
         match started {
             Ok(Step::Ask(NewWicObject(Object::Info(guid)), next)) => {
@@ -71,7 +71,7 @@ proptest! {
     fn only_the_two_versions_make_a_factory(version in 0x234u32..0x23a) {
         let mut greeted = false;
         let mut memory = memory(0);
-        let started = CreateImagingFactory::start(greeting(&mut greeted, &mut memory), (Revision(version), Va::new(OUT)));
+        let started = CreateImagingFactory::start(greeting(&mut greeted, &mut memory), (Revision(version), sake_winapi::portable::WordOut::narrow(Va::new(OUT))));
         let asked = matches!(started, Ok(Step::Ask(NewWicObject(Object::Factory), _)));
         prop_assert_eq!(asked, VERSIONS.contains(&version));
         prop_assert_eq!(greeted, asked);

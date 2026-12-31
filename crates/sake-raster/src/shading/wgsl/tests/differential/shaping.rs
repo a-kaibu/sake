@@ -60,6 +60,8 @@ pub(super) fn shaped(steps: &[Step]) -> Vec<Step> {
                     Lod::Given(level) => Lod::Given(runtime_only(level)),
                     Lod::Slopes => Lod::Slopes,
                     Lod::Zero => Lod::Zero,
+                    Lod::Biased(bias) => Lod::Biased(runtime_only(bias)),
+                    Lod::Gradients(across, down) => Lod::Gradients(runtime_only(across), runtime_only(down)),
                 };
                 sample.reference = sample.reference.map(runtime_only);
                 Step::Sample(sample)

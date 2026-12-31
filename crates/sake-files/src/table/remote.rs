@@ -168,6 +168,7 @@ impl Table {
     pub(crate) fn host_accept(&mut self, server: u64) -> Answer<Option<u64>> {
         let Some(end) = self.listeners.pop(server)? else { return Ok(None) };
         self.hosted.push(end);
+        self.pairs.host(end)?;
         self.touch();
         Ok(Some(end))
     }

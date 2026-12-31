@@ -6,6 +6,7 @@
 //! - 測った値を持つ間は、範囲ごとに一つオブジェクトの参照を持つ。印は行を切り詰めるときだけ持つ。新しい参照を持った後で前の参照を放す。
 
 mod answers;
+mod asked;
 mod operations;
 mod steps;
 #[cfg(test)]
@@ -22,8 +23,9 @@ use crate::drawing;
 use crate::layout::measured::{GET_METRICS, Item, Measured, Words};
 use crate::layout::state::Layout;
 
-pub use operations::{DetermineMinWidth, Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1, HitTestPoint, HitTestTextPosition, HitTestTextRange, TextLength, TextPosition, Trailing};
-pub use types::{Asked, Measurer, Measuring, Passed, Phase, Table, Then, Want};
+pub use operations::{DetermineMinWidth, Draw, DrawSign, GetSignMetrics, GetSignOverhang, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1, HitTestPoint, HitTestTextPosition, HitTestTextRange, TextLength, TextPosition, Trailing};
+pub use asked::Asked;
+pub use types::{Measurer, Measuring, Passed, Phase, Table, Then, Want};
 pub use types::Got;
 use steps::{Call, held_of, inline_objects, signed, steps, unmeasured};
 
@@ -42,8 +44,19 @@ pub(crate) fn layout_of(table: &dyn Table, this: u32) -> Result<&Layout, Halt> {
     table.layout(ComObject(this)).ok_or_else(|| refused(DwriteCase::NotObject))
 }
 
+/// ポインタ `this` のレイアウトか、印の持つレイアウト。後者なら `true`。
+pub(crate) fn subject_of(table: &dyn Table, this: u32) -> Result<(&Layout, bool), Halt> {
+    match table.sign(ComObject(this)) {
+        Some(layout) => Ok((layout, true)),
+        None => Ok((layout_of(table, this)?, false)),
+    }
+}
+
 /// 頼み `asked` を、測るものがあれば測ってから答える。
 fn begin(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
+    if subject_of(measurer.table, asked.this())?.1 {
+        return finish(measurer, asked);
+    }
     let layout = layout_of(measurer.table, asked.this())?;
     if !unmeasured(layout) {
         return finish(measurer, asked);
@@ -135,7 +148,7 @@ fn answered(mut measurer: Measurer<'_>, mut measuring: Measuring, result: u32, c
 
 /// 測り終えた (測るもののない) レイアウトの頼みに、プロセスで初めての準備をしてから答える。
 fn finish(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
-    let layout = layout_of(measurer.table, asked.this())?;
+    let (layout, _) = subject_of(measurer.table, asked.this())?;
     if is_analysed(layout) && !conflicts(layout) {
         return Ok(Step::Ask(Want::Shaping, Then::Answering(asked)));
     }
@@ -144,7 +157,7 @@ fn finish(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, 
 
 /// 頼みに答える: 描画は描き始め、寸法は書く。
 fn answer(mut measurer: Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
-    if let Asked::Draw { this, context, renderer, origin } = asked {
+    if let Asked::Draw { this, context, renderer, origin } | Asked::SignDraw { this, context, renderer, origin } = asked {
         return drawing::begin(measurer, (this, context, renderer, origin));
     }
     answers::written(&mut measurer, asked)

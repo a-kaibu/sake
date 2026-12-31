@@ -8,15 +8,29 @@ use crate::code::in_name;
 use crate::guests;
 use crate::map::Test;
 
+mod translated;
+
 /// 翻訳した実行で比べる試験の実行ファイル。
 const TRANSLATED: &str = "sake::translated";
+/// 翻訳する試験の選び方に効く。ここを変えたら、その試験の実行ファイルを全て走らせる。
+const TRANSLATED_POLICY: [&str; 4] = [
+    "crates/sake-ci/src/guests.rs",
+    "crates/sake-ci/src/suite/fixtures.rs",
+    "crates/sake-ci/src/suite/fixtures/translated.rs",
+    "crates/sake-ci/src/suite/fixtures/translated/",
+];
 
 impl Selection<'_> {
     pub(super) fn fixtures(&mut self, change: &Change) -> Result<(), String> {
-        let changed = guests::changed(change, self.repo)?;
+        let known = guests::listed(self.repo)?;
+        let changed = guests::changed_using_list(change, self.repo, &known)?;
+        if change.touches(&TRANSLATED_POLICY) {
+            self.chosen.fresh.insert((TRANSLATED.to_owned(), Part::Whole));
+        }
+        let translated = translated::names(&changed.own, &known);
         for (name, tests) in self.guests(&changed.own) {
             // 前からあるゲストも、一覧の欄を足すと翻訳した実行の試験が一つ増える。
-            if changed.translated.contains(&name) && !tests.iter().any(|test| test.binary == TRANSLATED) {
+            if translated.contains(&name) && !tests.iter().any(|test| test.binary == TRANSLATED) {
                 self.chosen.fresh.insert((TRANSLATED.to_owned(), Part::Module(name.clone())));
             }
             if let Some(own) = changed.tests.get(&name) {

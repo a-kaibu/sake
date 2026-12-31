@@ -221,7 +221,7 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
 ///
 /// # 契約
 /// - 後: 親の無いウィンドウなら `region`、子なら全ての先祖のクライアントとの重なり (Windows 実機 guest/formstay.golden の align: 縮んだ親の外の、子の前の枠は描かせない) @test(sake::guests formstay::the_default_host_matches_windows)
-fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
+pub(super) fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let parent = |hwnd: Hwnd| match user.window(hwnd.0)?.family {
         super::Family::Child { parent, .. } => Some(parent),
         super::Family::Top | super::Family::Owned { .. } => None,

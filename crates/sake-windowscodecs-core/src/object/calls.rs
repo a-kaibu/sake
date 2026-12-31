@@ -1,11 +1,13 @@
 //! 全ての物の IUnknown。
 
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::word::Word;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, settled};
 use crate::object::{Face, Object};
 use crate::object::faces::answering;
@@ -27,8 +29,8 @@ pub struct State<'a> {
 
 impl State<'_> {
     /// 出力先へ `addr` を書き、`this` の参照を一つ増やして S_OK。
-    fn handed(&mut self, this: u32, out: Va, addr: u32) -> Result<Step<NewFace, Shown>, Halt> {
-        self.guest.write(out, &addr.to_le_bytes())?;
+    fn handed(&mut self, this: u32, out: WordOut, addr: u32) -> Result<Step<NewFace, Shown>, Halt> {
+        pointed(&mut self.guest, out, addr)?;
         self.objects.add_ref(this, foreign())?;
         Ok(Step::Done(Answer::new(0)))
     }
@@ -61,7 +63,7 @@ pub struct Shown {
     /// 尋ねられた物。
     this: u32,
     /// ポインタの出力先。
-    out: Va,
+    out: WordOut,
 }
 
 /// IUnknown::AddRef。
@@ -77,7 +79,7 @@ pub fn add_ref(state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> 
 pub struct QueryInterface;
 
 impl Operation for QueryInterface {
-    type Args = (ComObject, Va, Va);
+    type Args = (ComObject, Va, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewFace;
     type Next = Shown;
@@ -86,12 +88,12 @@ impl Operation for QueryInterface {
     /// - 拒む: WIC の物でないポインタと、測っていない IID は止まる。読めないか書けなければ access violation
     /// - 後: 出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake_windowscodecs_core::object::calls::tests::a_known_face_is_handed_out_again)
     fn start(mut state: State<'_>, (this, iid, out): Self::Args) -> Result<Step<NewFace, Shown>, Halt> {
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
         }
         let iid = state.guest.read::<16>(iid)?;
         let Some(face) = answering(state.objects, this.0, iid).map_err(|case| Halt::Refused(case.into()))? else {
-            state.guest.write(out, &0u32.to_le_bytes())?;
+            pointed(&mut state.guest, out, 0)?;
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::NoInterface)))?));
         };
         match state.objects.face(this.0, face) {

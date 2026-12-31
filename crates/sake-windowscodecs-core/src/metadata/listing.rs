@@ -8,15 +8,16 @@ use std::rc::Rc;
 
 use sake_image::{Entry, Name, Place};
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::fetching::{self, Delivered, Demand, Fetching, Progress};
 use super::state::{Listing, Source};
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, settled};
 use crate::cases::WindowscodecsCase;
-use crate::grid::Grid;
 use crate::object::Object;
 use crate::refusal::{Refusal, code, faulted};
 
@@ -86,7 +87,7 @@ impl Ask for Wanted {
 pub struct Walk {
     this: u32,
     wanted: u32,
-    out: Va,
+    out: WordOut,
     count: Va,
     done: u32,
 }
@@ -216,15 +217,15 @@ fn finished(mut state: State<'_>, walk: Walk) -> Stepped {
 }
 
 /// 名前の出力先の `at` 番目。
-const fn slot(walk: Walk, at: u32) -> Va {
-    Va::new(Grid { at: walk.out.get(), stride: 4 }.row(at))
+const fn slot(walk: Walk, at: u32) -> WordOut {
+    walk.out.element(at)
 }
 
 /// IEnumString::Next。
 pub struct NextNames;
 
 impl Operation for NextNames {
-    type Args = (ComObject, Number, Va, Va);
+    type Args = (ComObject, Number, WordOut, Va);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -235,14 +236,14 @@ impl Operation for NextNames {
     fn start(mut state: State<'_>, (this, wanted, out, count): Self::Args) -> Stepped {
         listing_at(&state, this.0)?;
         let walk = Walk { this: this.0, wanted: wanted.0, out, count, done: 0 };
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             if count.get() != 0 {
                 state.guest.write(count, &[0; 4])?;
             }
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
         }
         for at in 0..walk.wanted {
-            state.guest.write(slot(walk, at), &[0; 4])?;
+            pointed(&mut state.guest, slot(walk, at), 0)?;
         }
         turn(state, walk)
     }
@@ -265,7 +266,7 @@ impl Operation for NextNames {
                 Turn::Cut(_) | Turn::Unmeasured => Err(Halt::Refused(WindowscodecsCase::Metadata.into())),
             },
             (Next::Placed(walk), Supplied::Placed(Ok(address))) => {
-                state.guest.write(slot(walk, walk.done), &address.to_le_bytes())?;
+                pointed(&mut state.guest, slot(walk, walk.done), address)?;
                 let Some(Object::Names(listing)) = state.objects.kind_mut(walk.this) else { return Err(foreign()) };
                 listing.at = listing.at.saturating_add(1);
                 turn(state, Walk { done: walk.done.saturating_add(1), ..walk })

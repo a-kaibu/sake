@@ -3,6 +3,7 @@
 mod basics;
 mod configure;
 mod events;
+mod focus;
 mod fonts;
 mod grabs;
 mod pictures;

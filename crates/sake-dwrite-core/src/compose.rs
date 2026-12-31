@@ -156,10 +156,14 @@ pub fn composed(setting: &Setting<'_>, layout: &Layout) -> Result<Result<Compose
     composed.top = top_of(composed.height(), side, paragraph);
     if backward {
         let clusters: Vec<(u32, Role)> = composed.pieces.iter().map(|piece| (piece.point, piece.cluster.role)).collect();
-        composed.turned = turned(&clusters, &composed.counts()).ok_or_else(|| refused(DwriteCase::BackwardText))?;
+        // 「…」だけの文章は右から並ぶ (guest/dwsign.golden)。字の無い他の記号の並びは測っていない。
+        composed.turned = if layout.text == [ELLIPSIS] { vec![true; clusters.len()] } else { turned(&clusters, &composed.counts()).ok_or_else(|| refused(DwriteCase::BackwardText))? };
     }
     Ok(Ok(composed))
 }
+
+/// HORIZONTAL ELLIPSIS。
+pub const ELLIPSIS: u16 = 0x2026;
 
 /// DWRITE_TEXT_ALIGNMENT_JUSTIFIED。
 pub const JUSTIFIED: u32 = 3;

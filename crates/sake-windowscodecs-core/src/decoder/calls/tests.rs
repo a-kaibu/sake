@@ -133,7 +133,7 @@ proptest! {
     /// 絵の縮小の絵は、JPEG の形式だけが出力先を見て NULL にする。
     #[test]
     fn only_jpeg_frames_clear_the_thumbnail(thumbnail in thumbnails(), given in any::<bool>()) {
-        let out = Va::new(if given { OUT } else { 0 });
+        let out = sake_winapi::portable::WordOut::narrow(Va::new(if given { OUT } else { 0 }));
         let mut world = World::new();
         let answered = world.call(&mut One::new(thumbnail), |state| get_frame_thumbnail(state, (THIS, out)));
         let expected = match (thumbnail, given) {

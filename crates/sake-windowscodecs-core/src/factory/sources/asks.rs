@@ -2,7 +2,7 @@
 
 use sake_image::{Palette, Rect};
 use sake_save::Save;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::Ask;
 
 use crate::bitmap::Bitmap;
@@ -34,7 +34,7 @@ pub enum Wanted {
         /// 源。
         under: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
         /// 作り方。
         part: Part,
     },
@@ -57,7 +57,7 @@ pub enum Wanted {
         /// 流れ。
         stream: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
         /// 作るときに全て読むか。
         on_load: bool,
     },
@@ -68,7 +68,7 @@ pub enum Wanted {
         /// 読み書きの指定。
         access: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
         /// 作るときに全て読むか。
         on_load: bool,
     },
@@ -95,14 +95,14 @@ pub enum Next {
     /// 答えは殻が決める。
     Forwarded,
     /// 写したビットマップを物にする。
-    Copied(Va),
+    Copied(WordOut),
     /// 源を毎回読むビットマップを作る。
     Viewed {
         /// 源。
         under: u32,
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 物を作った。
-    Made(Va),
+    Made(WordOut),
 }
