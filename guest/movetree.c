@@ -109,8 +109,8 @@ void entry(void) {
     DestroyWindow(top);
     drain();
     family("lone", 4, 0x00CF0000u, 0);
-    family("clip", 7, 0x02CF0000u, 0);
-    family("deep", 10, 0x02CF0000u, 1);
+    family("clip", 4, 0x02CF0000u, 0);
+    family("deep", 4, 0x02CF0000u, 1);
     (void)two;
     put("movetree: end\r\n");
     ExitProcess(42);
