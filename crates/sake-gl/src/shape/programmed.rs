@@ -8,9 +8,10 @@ use sake_raster::shading::paint::Linkage;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::frame::Frame;
-use crate::frame::pen::programmed::Programmed;
+use crate::frame::pen::programmed::{Programmed, Rows};
+use crate::framebuffer::Way;
 use crate::matrix::Matrix;
-use crate::names::{Primitive, Shade};
+use crate::names::{PolygonMode, Primitive, Shade};
 use crate::shared::Shared;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
@@ -74,8 +75,10 @@ impl Context {
     /// - 拒む: 逆の無いモデルビューの行列で `gl_NormalMatrix` を読むプログラムは偽 (実機の値を測っていない) @test(singular_normal_matrices_are_not_drawn)
     /// - 後: プログラムを使わないか、命令を持つプログラムなら真 @test(programs_without_both_stages_do_not_draw)
     #[must_use]
-    pub fn draws_shapes(&self, shared: &crate::shared::Shared) -> bool {
-        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| self.normal_ready(built) && self.pictures(shared, built, values).is_some())
+    pub fn draws_shapes(&self, shared: &crate::shared::Shared, primitive: Option<Primitive>) -> bool {
+        // 画面の差は面の形だけで測った。点と線は断る。
+        let filled = || self.groups.polygon.modes == [PolygonMode::Fill; 2] && !matches!(primitive, Some(Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop));
+        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| (built.turned.is_none() || filled()) && self.normal_ready(built) && self.pictures(shared, built, values).is_some())
     }
 
     /// 法線の行列を読むなら、それが作れるか。
@@ -118,10 +121,12 @@ impl Context {
         // `glShadeModel(GL_FLAT)` が平らにするのは固定の名前の色だけ。画素の段の入力のレジスタ 1 が、その色。
         let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).into_iter().map(|(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
+        let offscreen = self.framebuffers.current(Way::Draw).is_some();
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
         let filled = |register: Option<usize>| register.map(|register| linkage.read_from(register)).absent(Absent::Unset, Vec::new());
-        let (located, sided) = (filled(built.located), filled(built.sided));
-        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).windowed(located, sided));
+        let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
+        let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).windowed(located, sided).sloped(turned, rows));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }
@@ -198,7 +203,7 @@ mod tests {
         fn programs_without_both_stages_do_not_draw(program in 0u32..8, place in [-4i8..4, -4i8..4]) {
             let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 4, height: 4 });
             context.program = program;
-            prop_assert_eq!(context.draws_shapes(&Shared::default()), program == 0);
+            prop_assert_eq!(context.draws_shapes(&Shared::default(), None), program == 0);
             let [x, y] = place.map(f32::from);
             let vertex = context.unshaded([x, y, 0.0, 1.0], Primitive::Triangles);
             prop_assert_eq!((vertex.corner.clip, vertex.corner.color, vertex.back), ([x, y, 0.0, 1.0], context.color(), None));

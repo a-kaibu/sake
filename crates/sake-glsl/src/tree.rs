@@ -199,6 +199,8 @@ pub struct Shader {
     pub(crate) located: bool,
     /// 画素の段が `gl_FrontFacing` を読むか。
     pub(crate) sided: bool,
+    /// 画面の差 (`dFdx`・`dFdy`・`fwidth`) を読むか。
+    pub(crate) sloped: bool,
     /// 画素の段が `gl_FragColor` と `gl_FragData` のどちらを使うか。
     pub(crate) outputs: [bool; 2],
     /// 固定の機能の色 `gl_Color` を使う。

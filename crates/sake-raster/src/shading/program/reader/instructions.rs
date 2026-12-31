@@ -85,6 +85,10 @@ impl Reader {
         let here = self.code.steps.len();
         let step = if let Some(op) = unary(opcode) {
             let (to, from) = (write(words, saturate)?, read(words)?);
+            // 画面の差は画素の段だけにある。
+            if matches!(op, Unary::SlopeAcross | Unary::SlopeDown) && self.code.stage != Stage::Pixel {
+                return None;
+            }
             // 整数を読む命令の符号の印は、値を読むときの印とは別の計算になる。
             if matches!(op, Unary::FromInt | Unary::FromUint | Unary::Not | Unary::Negate) && (from.negative || from.absolute) {
                 return None;

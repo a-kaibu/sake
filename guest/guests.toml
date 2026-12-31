@@ -2326,6 +2326,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "exedge"
+about = "隠れた親の下の子ウィンドウの拡張様式の書き換えのゲスト (`guest/exedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64exedge"
+about = "x64 の guest/exedge.c (`guest/x64exedge.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -16298,6 +16313,12 @@ compat = true
 [[guest]]
 name = "gl2npot"
 about = "2 の累乗でない大きさのテクスチャのゲスト (`guest/gl2npot.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2deriv"
+about = "dFdx・dFdy・fwidth と transpose・outerProduct のゲスト (`guest/gl2deriv.c`)。"
 golden = true
 compat = true
 
