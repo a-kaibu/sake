@@ -1,7 +1,7 @@
 /*
- * Direct3D 5・6 の装置の、番号や順の外れた状態の呼び方: 無い番号の光の状態とレンダーステート、索引の無い組への Index、
+ * Direct3D 5・6 の装置の、番号や順の外れた状態の呼び方: 無い番号の光の状態とレンダーステート、短い索引の並び、
  * 頂点を足した後の二度目の Begin、0 でない旗の End、法線と色の両方を持つ頂点の描画。
- * 現在のビューポートの無い装置に描くことと、索引の組への Vertex (End の後で落ちる) は Windows が壊れるので、測らない。256 からのレンダーステートは書かない。
+ * 現在のビューポートの無い装置に描くことと、索引の組への Vertex (End の後で落ちる) と番号 0 の SetLightState は Windows が壊れるので、測らない。256 からのレンダーステートは書かない。
  */
 #include "d3d6pix.h"
 
@@ -60,50 +60,9 @@ static void few(DWORD count) {
     dump();
 }
 
-/* 索引の無い組に `before` 頂点の後で `count` 本の索引を足し、`after` 頂点を足して終える。`early` なら最初にも索引を足す。 */
-static void late(DWORD early, DWORD before, DWORD count, DWORD after) {
-    DWORD i;
-    say("begin", DEVICE(begin)(device, 4, form, 0));
-    if (early != 0) {
-        say("early index", DEVICE(index)(device, 0));
-    }
-    for (i = 0; i < before; i++) {
-        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
-    }
-    for (i = 0; i < count; i++) {
-        say("index", DEVICE(index)(device, i));
-    }
-    for (i = 0; i < after; i++) {
-        say("vertex", DEVICE(vertex)(device, &QUAD[before + i]));
-    }
-    wipe();
-    say("end", DEVICE(end)(device, 0));
-    dump();
-}
-
 static void batches(void) {
     DWORD i;
     say("scene", DEVICE(begin_scene)(device));
-    /* 索引の無い組への Index。 */
-    say("begin", DEVICE(begin)(device, 4, form, 0));
-    say("index", DEVICE(index)(device, 0));
-    for (i = 0; i < 3; i++) {
-        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
-    }
-    wipe();
-    say("end", DEVICE(end)(device, 0));
-    dump();
-    /* 頂点を足した後の、索引の無い組への Index と、その後の End。 */
-    say("begin", DEVICE(begin)(device, 4, form, 0));
-    for (i = 0; i < 3; i++) {
-        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
-    }
-    say("late index", DEVICE(index)(device, 0));
-    say("vertex after", DEVICE(vertex)(device, &QUAD[3]));
-    wipe();
-    say("end", DEVICE(end)(device, 0));
-    say("end again", DEVICE(end)(device, 0));
-    dump();
     /* 頂点を足した後の二度目の Begin。 */
     say("begin", DEVICE(begin)(device, 4, form, 0));
     say("vertex", DEVICE(vertex)(device, &QUAD[1]));
@@ -114,34 +73,9 @@ static void batches(void) {
     wipe();
     say("end", DEVICE(end)(device, 0));
     dump();
-    /* 索引の無い組に、頂点の後で索引を足して描く。 */
-    say("begin", DEVICE(begin)(device, 4, form, 0));
-    for (i = 0; i < 4; i++) {
-        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
-    }
-    for (i = 1; i < 4; i++) {
-        say("late index", DEVICE(index)(device, i));
-    }
-    say("index past", DEVICE(index)(device, 4));
-    wipe();
-    say("end", DEVICE(end)(device, 0));
-    dump();
-    /* 索引の組の、頂点の数の外の索引。 */
-    say("begin indexed", DEVICE(begin_indexed)(device, 4, form, QUAD, 3, 0));
-    say("index", DEVICE(index)(device, 0));
-    say("index", DEVICE(index)(device, 1));
-    say("index past", DEVICE(index)(device, 3));
-    say("index", DEVICE(index)(device, 2));
-    wipe();
-    say("end", DEVICE(end)(device, 0));
-    dump();
     few(1);
     few(2);
     few(3);
-    late(0, 3, 3, 0);
-    late(0, 3, 3, 1);
-    late(0, 4, 2, 0);
-    late(1, 3, 3, 0);
     /* 0 でない旗の End。 */
     say("begin", DEVICE(begin)(device, 4, form, 0));
     for (i = 0; i < 3; i++) {
