@@ -197,6 +197,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         290 => Call::IoPriority,
         241 => Call::SetAffinity,
         242 => Call::Affinity,
+        351 => Call::SetSchedulingAttributes,
+        352 => Call::SchedulingAttributes,
         43 => Call::Times,
         21 => Call::Privileged(Privileged::Mount),
         22 => Call::Privileged(Privileged::Unmount),

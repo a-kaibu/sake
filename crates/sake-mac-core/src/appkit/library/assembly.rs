@@ -32,6 +32,14 @@ impl Assembly {
         at
     }
 
+    /// 描く先が無いところの描画。描く先は画面を描く間だけにあり、外で呼ぶと macOS は何もせず戻る
+    /// (記録 `guest/mac/golden/appkit-draw.stdout`)。
+    pub(super) fn drawing(&mut self) -> u64 {
+        let at = self.code.begin();
+        self.code.put(&[0xC3]);
+        at
+    }
+
     /// ホストを呼んで戻る関数。
     pub(super) fn ask(&mut self, method: Method) -> u64 {
         self.code.ask(Call::App(method))

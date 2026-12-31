@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::paint::turned::Spot;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 
@@ -125,18 +126,27 @@ impl Row {
     /// # 契約
     /// - 拒む: `color` の失敗
     /// - 後: 上の説明の色 @test(sake::guests gdipbc::the_default_host_matches_windows)
-    pub fn color<E>(&self, x: u32, mut color: impl FnMut(Source) -> Result<u32, E>) -> Result<u32, E> {
+    pub fn color<E>(&self, x: u32, color: impl FnMut(Source) -> Result<u32, E>) -> Result<u32, E> {
         let position = i64::from(x).checked_sub(self.left).filter(|along| *along >= 0).and_then(|along| along.checked_mul(self.step)?.checked_add(self.start));
         let Some(position) = position else { return Ok(0) };
-        let ((column, along), (row, down)) = (split(position), split(self.down));
-        let mut columns = [0; 4];
-        for (to, across) in columns.iter_mut().zip(-1..) {
-            let mut pixels = [0; 4];
-            for (pixel, below) in pixels.iter_mut().zip(-1..) {
-                *pixel = color(Source { column: column.saturating_add(across), row: row.saturating_add(below) })?;
-            }
-            *to = blend(pixels, down);
-        }
-        Ok(blend(columns, along))
+        sampled(Spot { across: position, down: self.down }, color)
     }
+}
+
+/// 元の位置 `at` の周りの 16 画素を混ぜた色。縦の四つを先に混ぜる。
+///
+/// # 契約
+/// - 拒む: `color` の失敗
+/// - 後: 上の説明の色 @proptest(sake_gdiplus_rules::paint::cubic::tests::whole_positions_take_their_pixel)
+pub fn sampled<E>(at: Spot, mut color: impl FnMut(Source) -> Result<u32, E>) -> Result<u32, E> {
+    let ((column, along), (row, below_phase)) = (split(at.across), split(at.down));
+    let mut columns = [0; 4];
+    for (to, step) in columns.iter_mut().zip(-1..) {
+        let mut pixels = [0; 4];
+        for (pixel, below) in pixels.iter_mut().zip(-1..) {
+            *pixel = color(Source { column: column.saturating_add(step), row: row.saturating_add(below) })?;
+        }
+        *to = blend(pixels, below_phase);
+    }
+    Ok(blend(columns, along))
 }

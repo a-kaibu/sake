@@ -100,6 +100,7 @@ impl Accessibility {
             }
             (EVENTS, REGISTRY, "GetRegisteredEvents", []) => vec![empty("(ss)")?],
             (KEYS, "org.a11y.atspi.DeviceEventController", "GetKeystrokeListeners", []) => vec![empty("(souua(iisi)u(bbb))")?],
+            (KEYS, "org.a11y.atspi.DeviceEventController", "GetDeviceEventListeners", []) => vec![empty("(sou)")?],
             _ => return Err(unhandled()),
         };
         if call.flags & NO_REPLY_EXPECTED == 0 {

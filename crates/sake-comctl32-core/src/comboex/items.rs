@@ -18,6 +18,31 @@ pub struct Item {
     pub lparam: u32,
 }
 
+impl Item {
+    /// CBEM_SETITEMW の欄を置く。
+    ///
+    /// # 契約
+    /// - 後: 渡した欄だけ替わる @test(only_given_fields_change)
+    pub fn apply(&mut self, change: Change) {
+        let Change { text, image, selected_image, indent, lparam } = change;
+        if let Some(text) = text {
+            self.text = text;
+        }
+        if let Some(image) = image {
+            self.image = image;
+        }
+        if let Some(selected) = selected_image {
+            self.selected_image = selected;
+        }
+        if let Some(indent) = indent {
+            self.indent = indent;
+        }
+        if let Some(lparam) = lparam {
+            self.lparam = lparam;
+        }
+    }
+}
+
 /// 項目の並びと選び。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Items {
@@ -70,5 +95,67 @@ impl Items {
     pub fn clear(&mut self) -> Vec<Item> {
         self.selected = None;
         core::mem::take(&mut self.items)
+    }
+}
+
+/// 値の無い画像。親に CBEN_GETDISPINFOW で尋ねる (I_IMAGECALLBACK)。
+pub const IMAGE_CALLBACK: i32 = -1;
+
+/// CBEM_SETITEMW が項目 -1 (選びの欄) に置く欄。`None` の欄は変えない。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    /// 文字。
+    pub text: Option<Vec<u16>>,
+    /// iImage。
+    pub image: Option<i32>,
+    /// iSelectedImage。
+    pub selected_image: Option<i32>,
+    /// iIndent。
+    pub indent: Option<i32>,
+    /// lParam。
+    pub lparam: Option<u32>,
+}
+
+/// 項目 -1 の欄 (guest/comboex.golden の setitem と fresh)。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Edited {
+    /// 最後に置いた文字。一度も置いていなければ `None`。
+    pub text: Option<Vec<u16>>,
+    /// iImage。
+    pub image: i32,
+    /// iSelectedImage。
+    pub selected_image: i32,
+    /// iIndent。
+    pub indent: i32,
+    /// lParam。
+    pub lparam: u32,
+}
+
+impl Edited {
+    /// 欄を置いて、Edit に書き直す文字を返す。置いた文字があれば、この呼び出しが文字を置かなくても書き直し、
+    /// 渡していない画像は [`IMAGE_CALLBACK`] に戻る。
+    ///
+    /// # 契約
+    /// - 後: 置いた文字があればそれを返し、画像は渡した値か [`IMAGE_CALLBACK`]、無ければ渡した欄だけ替わる @test(a_stored_text_is_written_back)
+    pub fn change(&mut self, change: Change) -> Option<&[u16]> {
+        if let Some(text) = change.text {
+            self.text = Some(text);
+        }
+        if self.text.is_some() {
+            (self.image, self.selected_image) = (IMAGE_CALLBACK, IMAGE_CALLBACK);
+        }
+        if let Some(image) = change.image {
+            self.image = image;
+        }
+        if let Some(selected) = change.selected_image {
+            self.selected_image = selected;
+        }
+        if let Some(indent) = change.indent {
+            self.indent = indent;
+        }
+        if let Some(lparam) = change.lparam {
+            self.lparam = lparam;
+        }
+        self.text.as_deref()
     }
 }

@@ -55,4 +55,15 @@ pub enum Tap {
     Copy(Source),
     /// 囲む四つの画素を混ぜる。
     Mix(Cross),
+    /// この位置の周りの 16 画素を双三次で混ぜる。
+    Cubic(Spot),
+}
+
+/// 元の絵の中の位置 (16.16)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    /// 列の向き。
+    pub across: i64,
+    /// 行の向き。
+    pub down: i64,
 }

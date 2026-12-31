@@ -1,8 +1,9 @@
 //! IMalloc のメソッド。CoTaskMem の関数と同じヒープを使う。
 
 use sake_winapi::alloc::{Heap, Heaped};
-use sake_winapi::args::{ComObject, DataLength};
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::ByteSize;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Flow, Waiting, did_of, did_word, give_back, heap_operation, heaped, resize, take};
@@ -11,7 +12,7 @@ use crate::cases::Ole32Case;
 /// AddRef と Release の答え (guest/shmalloc.golden の ref.*)。
 const MALLOC_REFS: u32 = 1;
 /// GetSize の NULL の答え (guest/shmalloc.golden の size.null)。
-const NULL_SIZE: u32 = u32::MAX;
+const NULL_SIZE: u64 = u64::MAX;
 
 /// `this` が覚えた IMalloc `malloc` か (CoGetMalloc・SHGetMalloc が書いた番地だけを IMalloc の全ての関数が受ける)。
 ///
@@ -28,7 +29,7 @@ fn check_malloc(malloc: Option<u32>, this: ComObject) -> Result<(), Halt> {
 
 heap_operation!(
     /// `IMalloc::Alloc`。
-    Alloc, (ComObject, DataLength), Option<u32>, |malloc, (this, size): (ComObject, DataLength)| {
+    Alloc, (ComObject, ByteSize), Option<u32>, |malloc, (this, size): (ComObject, ByteSize)| {
         check_malloc(malloc, this)?;
         Ok(take(size.0))
     }
@@ -36,7 +37,7 @@ heap_operation!(
 
 heap_operation!(
     /// `IMalloc::Realloc`。
-    Realloc, (ComObject, Va, DataLength), Option<u32>, |malloc, (this, block, size): (ComObject, Va, DataLength)| {
+    Realloc, (ComObject, Va, ByteSize), Option<u32>, |malloc, (this, block, size): (ComObject, Va, ByteSize)| {
         check_malloc(malloc, this)?;
         Ok(resize(block.get(), size.0))
     }
@@ -51,10 +52,10 @@ heap_operation!(
 );
 
 heap_operation!(
-    /// `IMalloc::GetSize`。NULL は 0xFFFFFFFF。
+    /// `IMalloc::GetSize`。NULL は全ビットの立つ SIZE_T。
     GetSize, (ComObject, Va), Option<u32>, |malloc, (this, block): (ComObject, Va)| {
         check_malloc(malloc, this)?;
-        Ok(if block.get() == 0 { Step::Done(Answer::new(NULL_SIZE)) } else { Step::Ask(Heap::Size(block.get()), Waiting::Size) })
+        Ok(if block.get() == 0 { Step::Done(Answer::wide(None, NULL_SIZE)) } else { Step::Ask(Heap::Size(block.get()), Waiting::Size) })
     }
 );
 

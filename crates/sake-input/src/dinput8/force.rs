@@ -11,7 +11,7 @@ use sake_input_core::dinput::edition::{self, Records};
 use sake_input_core::dinput::force::{self, Callback, DIERR_DEVICENOTREG, E_POINTER, Text};
 
 use super::Dinput8;
-use super::api::{core_api, device, edition, front, same_face};
+use super::api::{core_api, device, edition, front, refused, same_face};
 use sake_dinput_core::cases::Dinput8Case;
 use sake_dinput_core::create::version_failure;
 use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, Standing};
@@ -191,7 +191,7 @@ fn unimplemented_out(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va) -> Result<Reply, E
     if out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    super::api::refused(ctx, out, sake_input_core::dinput::property::DIERR_UNSUPPORTED)
+    refused(ctx, out, sake_input_core::dinput::property::DIERR_UNSUPPORTED)
 }
 
 /// IDirectInputDevice8::CreateEffect — 効果を作れない。
@@ -265,5 +265,5 @@ pub(crate) fn send_device_data(ctx: &mut Ctx<'_, '_, Dinput8>, (this, object, _d
     if count.get() == 0 {
         return Err(unsupported(API, Dinput8Case::NullInterfaceOut));
     }
-    super::api::refused(ctx, count, sake_input_core::dinput::property::DIERR_UNSUPPORTED)
+    refused(ctx, count, sake_input_core::dinput::property::DIERR_UNSUPPORTED)
 }
