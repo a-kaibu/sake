@@ -7,38 +7,31 @@
 //! 実行ファイルである。実行ファイルを起こしたプロセスは終わっていて一覧に無い (Windows でも親の番号のプロセスは在るとは限らない)。
 
 pub(crate) mod modules;
-#[cfg(kani)]
-mod proofs;
 
-use sake_kernel32_core::process::toolhelp::{Running, SnapshotKey, contents, entry_bytes, wide_entry_bytes};
+use sake_kernel32_core::process::toolhelp::{Running, calls, contents};
+use sake::win::kernel32::walking::walking;
 use sake::win::args::{Flags, ProcessNumber};
+use sake::win::error::WinError;
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::handles::{Handle, Object};
-use sake::win::kernel32::codepage::{ansi, wide};
-use sake_kernel32_core::process::Width;
+use sake::win::handles::Object;
+use sake::win::kernel32::codepage::ansi;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::state;
 
 /// プロセスの一覧の関数。
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "CreateToolhelp32Snapshot", portable create_snapshot),
-    api!(Kernel32, "Process32First", process_first),
-    api!(Kernel32, "Process32Next", process_next),
-    api!(Kernel32, "Process32FirstW", process_first_wide),
-    api!(Kernel32, "Process32NextW", process_next_wide),
+    api!(Kernel32, "Process32First", narrow pure(walking) calls::process32_first),
+    api!(Kernel32, "Process32Next", narrow pure(walking) calls::process32_next),
+    api!(Kernel32, "Process32FirstW", narrow pure(walking) calls::process32_first_wide),
+    api!(Kernel32, "Process32NextW", narrow pure(walking) calls::process32_next_wide),
 ];
 
-/// PROCESSENTRY32 の大きさ。
-const ENTRY_LEN: u32 = 296;
-/// PROCESSENTRY32W の大きさ。
-const WIDE_ENTRY_LEN: u32 = 556;
 /// `System` の番号。
 pub const SYSTEM_ID: u32 = sake_kernel32_core::sessions::SYSTEM_PROCESS;
 /// `Registry` の番号。
@@ -88,117 +81,4 @@ fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, process): (Flags, Pr
     let key = ctx.dll_mut().snapshots.take(processes, modules).ok_or(state("写しの鍵の番号"))?;
     let handle = ctx.parts().1.handles.insert(Object::Snapshot(key)).ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(Reply::Return(handle.0))
-}
-
-/// 項目の dwSize とハンドルの確かめ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Checked {
-    /// この写しを読む。
-    Read(SnapshotKey),
-    /// このエラーで FALSE。
-    Fail(WinError),
-    /// Windows で測っていない。
-    Unmeasured,
-}
-
-/// 項目の dwSize `size` と、ハンドルの写し `key` (写しでなければ `None`) の確かめ。`least` は項目の大きさ、`short` はそれより
-/// 小さい dwSize のエラー。
-///
-/// # 契約
-/// - 後: `least` 以上の大きさと写しなら `Read`。小さい大きさは `short`、写しでないハンドルは ERROR_INVALID_HANDLE、両方は `Unmeasured` @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_entry_checks)
-pub(crate) const fn checked(size: u32, least: u32, short: WinError, key: Option<SnapshotKey>) -> Checked {
-    match (size < least, key) {
-        (true, Some(_)) => Checked::Fail(short),
-        (true, None) => Checked::Unmeasured,
-        (false, None) => Checked::Fail(WinError::INVALID_HANDLE),
-        (false, Some(key)) => Checked::Read(key),
-    }
-}
-
-/// ハンドル `handle` の写しの鍵。写しでなければ `None`。
-fn snapshot_key(ctx: &Ctx<'_, '_, Kernel32>, handle: Handle) -> Option<SnapshotKey> {
-    match ctx.core().handles.get(handle) {
-        Some(Object::Snapshot(key)) => Some(key),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Directory(_) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
-    }
-}
-
-/// 項目の dwSize を読んで、読む写しの鍵を決める。`Err` はそのまま返す答え。
-fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, entry: Va, least: u32, short: WinError) -> Result<Result<SnapshotKey, Reply>, End> {
-    let size = match ctx.read_or_raise::<u32>(entry)? {
-        Ok(size) => size,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let key = snapshot_key(ctx, handle);
-    match checked(size, least, short, key) {
-        Checked::Read(key) => Ok(Ok(key)),
-        Checked::Fail(error) => Ok(Err(ctx.fail(error, FALSE)?)),
-        Checked::Unmeasured => Err(unsupported(api, Kernel32Case::SnapshotSizeAndHandle)),
-    }
-}
-
-/// 項目の dwSize の後へ `bytes` を書いて TRUE を返す。
-fn filled(ctx: &mut Ctx<'_, '_, Kernel32>, entry: Va, bytes: &[u8]) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(Va::new(entry.get().wrapping_add(4)), bytes)?, Reply::Return(TRUE)))
-}
-
-/// Process32First (`first`) と Process32Next の答え。
-///
-/// # 契約
-/// - 拒む: 項目を読めないか書けなければ access violation。小さい dwSize と写しでないハンドルが重なれば `Unsupported`
-/// - 後: 項目の dwSize が項目より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE、終わりなら ERROR_NO_MORE_FILES で、どれも項目に触れず FALSE。他は [`step`] の項目を書いて TRUE、最後のエラーは変えない @test(sake::guests toolhelp::the_default_host_matches_windows) @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 位置を進めた後で項目を書けない
-fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, entry: Va, first: bool, width: Width) -> Result<Reply, End> {
-    let least = match width {
-        Width::Ansi => ENTRY_LEN,
-        Width::Wide => WIDE_ENTRY_LEN,
-    };
-    let key = match opened(ctx, api, handle, entry, least, WinError::BAD_LENGTH)? {
-        Ok(key) => key,
-        Err(reply) => return Ok(reply),
-    };
-    let Some(process) = ctx.dll_mut().snapshots.process(key, first).ok_or(state("ハンドルの写しが無い"))? else {
-        return ctx.fail(WinError::NO_MORE_FILES, FALSE);
-    };
-    let bytes = match width {
-        Width::Ansi => entry_bytes(&process),
-        Width::Wide => wide_entry_bytes(&process, &wide(&process.name, ctx.core().code_page).ok_or(state("ANSI の名前を UTF-16 にできない"))?),
-    };
-    filled(ctx, entry, &bytes)
-}
-
-/// # 契約
-/// - 拒む: [`answer`] の拒むもの
-/// - 後: 写しの最初の項目 ([`answer`])。位置を最初の後へ戻す @test(sake::guests toolhelp::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`answer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn process_first(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
-    answer(ctx, "Process32First", handle, entry, true, Width::Ansi)
-}
-
-/// # 契約
-/// - 拒む: [`answer`] の拒むもの
-/// - 後: 写しの次の項目 ([`answer`])。まだ読んでいない写しなら最初の項目 @test(sake::guests toolhelp::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`answer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn process_next(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
-    answer(ctx, "Process32Next", handle, entry, false, Width::Ansi)
-}
-
-/// # 契約
-/// - 拒む: [`answer`] の拒むもの
-/// - 後: [`process_first`] の PROCESSENTRY32W の版 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`answer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn process_first_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
-    answer(ctx, "Process32FirstW", handle, entry, true, Width::Wide)
-}
-
-/// # 契約
-/// - 拒む: [`answer`] の拒むもの
-/// - 後: [`process_next`] の PROCESSENTRY32W の版 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`answer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn process_next_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
-    answer(ctx, "Process32NextW", handle, entry, false, Width::Wide)
 }

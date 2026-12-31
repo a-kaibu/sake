@@ -1,6 +1,8 @@
 //! 写しの旗・位置の進め方・名前の欄の証明。
 
-use super::{contents, step};
+use super::calls::{Checked, checked};
+use super::{SnapshotKey, contents, step};
+use sake_winapi::error::WinError;
 
 /// 写しを作れる旗は TH32CS_SNAPPROCESS と TH32CS_SNAPMODULE の一つか両方に、TH32CS_INHERIT を足してもよいもの。任意の旗。
 #[kani::proof]
@@ -51,4 +53,20 @@ fn toolhelp_units() {
     let bytes = super::filled_units(&units, 3);
     assert_eq!(bytes.len(), 6);
     assert_eq!(bytes[4..], [0, 0]);
+}
+
+/// 読むのは項目の大きさ以上と写しが揃ったときだけで、渡した写しを読む。片方だけの誤りはそのエラー。任意の大きさと鍵。
+#[kani::proof]
+#[kani::unwind(1)]
+fn toolhelp_entry_checks() {
+    let size: u32 = kani::any();
+    let key = if kani::any() { Some(SnapshotKey::proof(kani::any())) } else { None };
+    match checked(size, 296, WinError::BAD_LENGTH, key) {
+        Checked::Read(read) => assert!(size >= 296 && key == Some(read)),
+        Checked::Fail(error) => {
+            assert!((size < 296) != key.is_none());
+            assert_eq!(error, if size < 296 { WinError::BAD_LENGTH } else { WinError::INVALID_HANDLE });
+        }
+        Checked::Unmeasured => assert!(size < 296 && key.is_none()),
+    }
 }
