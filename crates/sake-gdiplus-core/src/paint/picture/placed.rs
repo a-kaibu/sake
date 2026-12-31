@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use sake_geom::Point;
 use sake_gdiplus_rules::paint::cover::Line;
-use sake_gdiplus_rules::paint::cubic::Cubic;
+use sake_gdiplus_rules::paint::cubic::{Cubic, sampled};
 use sake_gdiplus_rules::paint::part::Part;
 use sake_gdiplus_rules::paint::resampled::Resampled;
 use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch, upright};
@@ -256,7 +256,8 @@ impl Placed {
     fn tilted(&self, memory: &mut Guest<'_>, tilted: &Tilted, (line, columns): (Line, Range<u32>)) -> Result<Vec<u32>, Halt> {
         let filter = match self.sampling {
             Sampling::Nearest => Filter::Nearest,
-            Sampling::Bilinear | Sampling::Cubic | Sampling::Stretched(_) => Filter::Bilinear,
+            Sampling::Cubic => Filter::Cubic,
+            Sampling::Bilinear | Sampling::Stretched(_) => Filter::Bilinear,
         };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
         let mut color = |at: Source| self.kept(memory, &mut lines, at);
@@ -265,6 +266,7 @@ impl Placed {
             colors.push(match tap {
                 Some(Tap::Copy(at)) => color(at)?,
                 Some(Tap::Mix(cross)) => cross.mix(&mut color)?,
+                Some(Tap::Cubic(at)) => sampled(at, &mut color)?,
                 None => 0,
             });
         }

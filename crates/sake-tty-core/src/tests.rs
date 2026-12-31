@@ -132,9 +132,12 @@ proptest! {
             discipline.receive(&termios, byte);
         }
         prop_assert_eq!(discipline.write(&termios, held.as_bytes()), 0);
+        // 止める前の出力は読める。止めている間のこだまは、再開するまで出ない。
+        prop_assert_eq!(discipline.take_output(100), Some(before.clone().into_bytes()));
+        discipline.receive(&termios, b'x');
         prop_assert_eq!(discipline.take_output(100), None);
         discipline.receive(&termios, 17);
-        prop_assert_eq!(discipline.take_output(100), Some(before.into_bytes()));
+        prop_assert_eq!(discipline.take_output(100), Some(b"x".to_vec()));
     }
 
     #[test]

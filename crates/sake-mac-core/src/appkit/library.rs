@@ -254,6 +254,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     }
     let filled = page::fill(&mut data, Placed { base: place(0), strings: imports.constant.0 }, |class| at(class)[0]);
     symbols.extend(filled.symbols);
+    symbols.push((b"_NSRectFill", assembly.drawing()));
     AppKit {
         send: imports.send.0,
         code: assembly.code.bytes,

@@ -61,6 +61,8 @@ struct Place {
     adjust: Option<Adjust>,
     /// 長方形でない描く先の、左上と右上と左下。指定すると `at` と `size` は使わない。
     slant: Option<Slant>,
+    /// 元の範囲を長さの単位で指定したか。
+    lengths: bool,
 }
 
 /// 描く先 `graphics` に絵 `image` を置く。
@@ -70,7 +72,7 @@ struct Place {
 ///   光の強さで混ぜるなら `DrawnGamma`、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   灰色など描けない色の絵か、色の変え方を指定した番号・555・48・64 ビットの絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
-fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant }: Place) -> Result<Painted, Halt> {
+fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y), size, part, adjust, slant, lengths }: Place) -> Result<Painted, Halt> {
     let held = match crate::objects::held(state.image.graphics, graphics)? {
         Ok(held) => held.clone(),
         Err(status) => return Ok(Painted::Done(status)),
@@ -79,6 +81,10 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resolution, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
         Err(status) => return Ok(Painted::Done(status)),
     };
+    // 長さの単位の画素の数は絵の解像度で変わる。
+    if lengths && resolution != Resolution::Screen {
+        return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
+    }
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
@@ -167,20 +173,25 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         _ if spans.is_some_and(|(across, down)| across.copies() && down.copies()) => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
-        BICUBIC if plain => Sampling::Cubic,
+        BICUBIC if plain || adjust.is_none() => Sampling::Cubic,
         // 高品質の補間の Clamp は、外の色の混ぜ方が分かっていない。
         HQ_BILINEAR if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Tent),
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(Halt::Refused(GdiplusCase::ImageSampling.into())),
     };
+    let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
+    let smoothing = matches!(sampling, Sampling::Cubic | Sampling::Stretched(_));
+    let smoothed = device.filter(|_| smoothing && (sampling != Sampling::Cubic || plain)).and_then(|dest| Some((dest, smooth(sampling, Frame { dest, picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap })?)));
+    // 世界の変換の下で整数の位置と大きさにならない双三次は、画素ごとに元の位置を引く (guest/gdiprtb.golden)。
+    let pointwise = sampling == Sampling::Cubic && adjust.is_none() && !placing.is_identity() && device.is_none();
+    let spans = spans.filter(|_| !pointwise);
     if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: straight.filter(|_| target.boxed().is_none()).map(|[across, upright]| [across.length, upright.length]) }) {
         return Err(Halt::Refused(case.into()));
     }
-    let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
-    let (laying, area) = if matches!(sampling, Sampling::Cubic | Sampling::Stretched(_)) {
-        let smoothed = device.and_then(|dest| Some((dest, smooth(sampling, Frame { dest, picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap })?)));
-        let Some((dest, laying)) = smoothed else { return Err(Halt::Refused(GdiplusCase::ImageSampling.into())) };
+    let (laying, area) = if let Some((dest, laying)) = smoothed {
         (laying, reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
+    } else if smoothing && spans.is_some() {
+        return Err(Halt::Refused(GdiplusCase::ImageSampling.into()));
     } else if let Some((across, down)) = spans {
         let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
         if wide <= 0 || tall <= 0 {
@@ -190,6 +201,11 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     } else {
         let source = Size { width: plane.width, height: plane.height };
         let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&placing, Setting { dest, source, taken })) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
+        // 回転の下の一対一の双三次は測っていない。
+        // 装置の軸に沿わない回転の双三次は、実機と一画素の一段の違いが残る行列の丸めがあるので引き受けない。
+        if sampling == Sampling::Cubic && (!tilted.square() || tilted.one_to_one()) {
+            return Err(Halt::Refused(GdiplusCase::ImageSampling.into()));
+        }
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };

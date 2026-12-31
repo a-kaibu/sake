@@ -130,6 +130,14 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - 塊は初めて探したときに順に読む。最後のエラーが 0 になるのは、プロセスで初めて塊を読むか塊の名前を探したとき、iTXt を初めて読んだとき、JPEG の塊を初めて探した
   とき、量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く
 - 並びの Clone は出どころの参照を増やすが、写しを放してもその参照は減らない
+- ファイルの JPEG の Exif (guest/wicexif.golden): `/app1` の中身は番号 0 の IFD の塊で、IFD の項目の名前は番号。Exif の IFD (34665) と GPS の
+  IFD (34853) は中の塊で、`ifd`・`exif`・`gps` の名前でも引ける。並びはファイルの順。項目の位置は桁の順がどちらでも同じ値を答える
+  - BYTE は VT_UI1、ASCII は VT_LPSTR (NUL で区切られた複数なら VT_VECTOR)、SHORT は VT_UI2、LONG は VT_UI4、RATIONAL は VT_UI8 (分子が下位)、
+    SBYTE は VT_I1、UNDEFINED は VT_BLOB、SSHORT は VT_I2、SLONG は VT_I4、SRATIONAL は VT_I8、FLOAT は VT_R4、DOUBLE は VT_R8。数が 2 以上なら
+    VT_VECTOR。UserComment (37510) の `ASCII` は VT_LPWSTR
+  - `/app1/{ushort=274}` は E_INVALIDARG、`/ifd/...` と IFD に無い番号は見つからない (0x88982f40)
+  - 測っていない形 (縮小画像の次の IFD、番号の順でない項目、別の読み手が読む番号、符号の付いた 8・16 ビットの並び、外を指す位置) の塊は
+    読まずに `Metadata` で止まる
 
 ## 変換器 (wicconvert・wicedge.golden)
 
@@ -597,6 +605,12 @@ WICDecodeMetadataCacheOnLoad は作成で終わりの印までの塊を全部読
 - 中身の読みの失敗は、その塊の残りを読まずに次の塊へ進む。読みの失敗は塊の始まりへ戻してから元の位置へ戻り、位置の問い合わせと移動の失敗はすぐ元の位置へ戻る。図形の制御が読めなければ透明色は無くなる。
 - 絵の記述子の読みの失敗は、最初の絵なら作成がその HRESULT で断り、後の絵ならその絵を足さずに終える。
 - 塊をたどる呼び出し (位置を聞く、塊へ移る、戻る、窓を読み直す) の失敗は、最初の絵の前なら断り、後ならそこまでの絵で作り終える (数えたことにならない)。
+
+メタデータの読み手 (guest/wicgifmeta.golden):
+
+- 読み手を作り、名前を尋ね、並べても、流れは呼ばない。作成で読んだ中身を答える
+- 作成の後の初めての塊の問い合わせは、読み手のクラスと oleaut32 がもう読み込まれているので、最後のエラーを変えない
+- OnDemand で作った場合は、塊の中身を初めて尋ねたときに流れから読む。この読みは扱わないので `ForeignStream` で止まる
 
 XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgifx):
 

@@ -2,7 +2,9 @@
 //!
 //! 塊の並びと値の読み方は全て Windows 実機 (guest/wickinds.golden) で測った。中身を測っていない塊は [`Entry::Unmeasured`] にする。
 
+mod exif;
 mod gif;
+pub use self::gif::GifPart;
 mod jpeg;
 mod number;
 mod png;
@@ -18,6 +20,9 @@ pub use self::query::{Answer, Found, Miss, Place};
 use super::{Container, Fault};
 
 mod kind;
+mod scalar;
+
+pub use scalar::Scalar;
 
 pub use kind::{Kind};
 
@@ -57,6 +62,12 @@ pub enum Value {
     Text(Vec<u8>),
     /// UTF-16 の文字列 (VT_LPWSTR)。
     Wide(Vec<u16>),
+    /// 型のある数一つ。小さい桁からの 8 バイトまで。
+    Number(Scalar, u64),
+    /// 型のある数の並び。小さい桁から詰めたバイト列。
+    Numbers(Scalar, Vec<u8>),
+    /// ANSI の文字列の並び (VT_VECTOR | VT_LPSTR)。
+    Texts(Vec<Vec<u8>>),
     /// 入れ子の塊 (VT_UNKNOWN)。
     Block(Rc<Block>),
 }
@@ -104,6 +115,15 @@ pub struct Meta {
 }
 
 impl Meta {
+    /// GIF の流れから読んだ画面の見出し `head` と区画 `parts` からの、`picture` の塊。
+    ///
+    /// # 契約
+    /// - 後: ファイルから読んだときと同じ並び @test(blocks_match_windows) @test(unread_parts_are_unmeasured)
+    #[must_use]
+    pub fn gif<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<'a>>, picture: Option<u32>) -> Meta {
+        Meta { container: Container::Gif, entries: gif::assembled(head, parts, picture), end: None }
+    }
+
     /// `picture` 番目の絵 (`None` ならファイル全体) の塊。
     ///
     /// # 契約

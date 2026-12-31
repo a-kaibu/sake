@@ -3248,6 +3248,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-tty-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+]
+
+[[package]]
 name = "sake-unit"
 version = "0.1.0"
 dependencies = [

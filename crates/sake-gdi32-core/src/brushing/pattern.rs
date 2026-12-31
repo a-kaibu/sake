@@ -78,6 +78,17 @@ impl Pattern {
 }
 
 impl Laid<'_> {
+    /// 装置の座標 `spot` が網かけの線の間か。透明の背景の図形の塗りは、この画素を残す。
+    ///
+    /// # 契約
+    /// - 後: 網かけの模様の線でない画素だけが真 @test(sake::guests hatchmode::the_default_host_matches_windows)
+    pub(crate) const fn gap(&self, spot: Point<u32>) -> bool {
+        match self.pattern {
+            Pattern::Hatch { style, origin, .. } => !hatch_line(*style, spot, Point { x: origin[0], y: origin[1] }),
+            Pattern::Solid(_) | Pattern::Dither(_) | Pattern::Tile { .. } => false,
+        }
+    }
+
     /// # 契約
     /// - 後: 装置の座標 `spot` の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
     #[must_use]

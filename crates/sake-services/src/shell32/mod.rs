@@ -9,6 +9,7 @@ pub mod cases;
 mod com;
 pub(super) mod malloc;
 mod needs;
+mod parsing;
 pub(super) mod folder;
 pub(super) mod special;
 pub(super) mod itemlist;
@@ -32,6 +33,8 @@ use sake::win::state;
 pub struct Shell32 {
     /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
     path_prepared: bool,
+    /// 無いドライブの名前を ITEMIDLIST の呼び出しが読んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
+    drive_missed: bool,
     /// 尋ねた利用者のフォルダー。
     pub(crate) lookups: sake_shell32_core::folders::Lookups,
     /// ITEMIDLIST を求めた CSIDL の番号の集合。
@@ -72,6 +75,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &folder::APIS,
     &special::APIS,
     &itemlist::APIS,
+    &parsing::APIS,
     &drag::APIS,
     &execute::APIS,
     &store::APIS,
