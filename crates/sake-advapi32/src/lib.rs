@@ -17,7 +17,6 @@ mod credstore;
 mod crypt;
 mod descriptor;
 mod entries;
-mod handled;
 mod named;
 mod needs;
 mod lsa;
@@ -69,7 +68,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &unicode::APIS,
     &lsa::names::APIS,
     &lsa::query::APIS,
-    &named::APIS, &handled::APIS,
+    &named::APIS,
     &registry::APIS,
     &registry::values::APIS,
     &registry::get::APIS,

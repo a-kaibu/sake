@@ -28,6 +28,8 @@ mod tests;
 pub const DISP_E_DIVBYZERO: u32 = 0x8002_0012;
 /// 中身の位置。
 pub const DATA: u32 = 8;
+/// 64 ビットの VARIANT で、中身の 8 バイトより後ろ (レコードの IRecordInfo の欄) の場所。
+pub const TAIL: u32 = 16;
 
 /// VARIANT の値を扱う関数が借りる、メモリとヒープと日付と、プロセスのコードページのロケール。
 pub struct Speaking<'a> {
