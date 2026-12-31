@@ -12,13 +12,13 @@ impl<I: Copy + Ord> Pipeline<I> {
         self.bound.get(&slot).copied()
     }
 
-    /// 0 番の描く先の他に、書く先が結び付いているか。
+    /// 描画の段の、順番の無い見え方が結び付いているか。
     ///
     /// # 契約
-    /// - 後: 1 番より後の描く先か、順番の無い見え方があれば真 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 後: 順番の無い見え方があれば真 @test(sake::guests d3d11views::the_default_host_matches_windows)
     #[must_use]
-    pub fn several_outputs(&self) -> bool {
-        self.bound.keys().any(|slot| matches!(slot, Slot::Target(1..) | Slot::OutputView(_)))
+    pub fn writes_views(&self) -> bool {
+        self.bound.keys().any(|slot| matches!(slot, Slot::OutputView(_)))
     }
 
     /// 結び付けた全ての物。

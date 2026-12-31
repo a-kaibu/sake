@@ -44,6 +44,24 @@ fn word(words: &[u32], at: usize) -> u32 {
     words.get(at).copied().absent(Absent::PastEnd, 0)
 }
 
+/// 一つの描く先の混ぜ方の語の数。
+const EACH: usize = 10;
+
+/// 混ぜる状態の語のうち、描く先の口 `target` の混ぜ方を、0 番の口の位置に置いた語。状態は口ごとの混ぜ方を全て持つ。
+///
+/// # 契約
+/// - 後: 初めの二語と、口の混ぜ方の語 @test(sake::guests d3d11mrt::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[u32], usize) -> Vec<u32>)]
+#[must_use]
+pub fn for_target(words: &[u32], target: usize) -> Vec<u32> {
+    let from = target.saturating_mul(EACH).saturating_add(2);
+    let mut made = vec![word(words, 0), word(words, 1)];
+    for more in 0..EACH {
+        made.push(word(words, from.saturating_add(more)));
+    }
+    made
+}
+
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。
 ///
 /// # 契約
