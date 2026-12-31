@@ -14,6 +14,7 @@
 //!   終わりより先なら位置まで伸ばす。
 
 pub mod calls;
+pub mod copy;
 pub mod life;
 pub mod table;
 pub mod transfer;

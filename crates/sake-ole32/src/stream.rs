@@ -5,7 +5,8 @@ use sake::win::api::{Api, api};
 use sake::win::ole32::com::{Interface, Slot};
 use sake_ole32_core::hstream::calls::{add_ref, commit, get_hglobal_from_stream, query_interface, region, revert, seek, stat};
 use sake_ole32_core::hstream::life::{Create, Release, Twin};
-use sake_ole32_core::hstream::transfer::{CopyTo, Read, SetSize, Write};
+use sake_ole32_core::hstream::copy::{CopyTo, SetSize};
+use sake_ole32_core::hstream::transfer::{Read, Write};
 
 use super::needs;
 use super::porter::Porter;
