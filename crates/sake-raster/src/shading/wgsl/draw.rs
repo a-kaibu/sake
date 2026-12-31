@@ -15,7 +15,7 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _, host_len, len64};
 use super::super::math::short;
 use super::super::mesh::Face;
 use super::super::output::Depths;
-use super::super::paint::{Draw, Pixels};
+use super::super::paint::{Coloring, Draw, Pixels};
 use super::super::program::{PARTS, Recipe, System};
 use super::super::texture::Reduction;
 use super::merging::{merging, testing};
@@ -187,7 +187,7 @@ impl Draw {
     /// - 後: CPU の [`Draw::paint`] の覆う列と平面 @test(cases_run_on_the_cpu)
     #[must_use]
     pub fn work(&self) -> Option<Work> {
-        let (surface, pixels) = &self.color;
+        let Coloring { surface, pixels, merge } = self.color.as_ref()?;
         let kind = gpu_kind(*pixels)?;
         if self.samplers.iter().any(|(_, sampler)| sampler.anisotropy > 1 || sampler.reduction != Reduction::Weighted) {
             return None;
@@ -217,12 +217,13 @@ impl Draw {
             Some((slab, test)) => match test.depths {
                 Depths::Single => (1, number(slab.row / 4), testing(test)),
                 Depths::Short => (2, u32::from(slab.width), testing(test)),
+                Depths::Plain | Depths::Packed => return None,
             },
         };
         let [near, far] = self.view.depths;
         let mut frame = vec![0, number(surface.row / 4), kind, deep_kind, deep_row];
-        frame.extend(merging(&self.merge));
-        frame.extend(self.merge.factor.map(f32::to_bits));
+        frame.extend(merging(merge));
+        frame.extend(merge.factor.map(f32::to_bits));
         frame.extend(test);
         frame.extend([u32::from(self.counter), near.min(far).to_bits(), far.max(near).to_bits()]);
         frame.extend([u32::from(left), u32::from(top)]);

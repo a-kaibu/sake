@@ -60,6 +60,8 @@ pub const fn pixels(format: u32) -> Option<Pixels> {
 pub const fn texels(format: u32) -> Option<Texels> {
     Some(match format {
         0x02 => Texels::Wide(Wide::Single4),
+        0x15 => Texels::Wide(Wide::DeepSingle),
+        0x2E => Texels::Wide(Wide::Deep24),
         0x0A => Texels::Wide(Wide::Half4),
         0x0B => Texels::Wide(Wide::Word4),
         0x10 => Texels::Wide(Wide::Single2),
@@ -94,6 +96,8 @@ pub const fn texels(format: u32) -> Option<Texels> {
 pub const fn depths(format: u32) -> Option<Depths> {
     Some(match format {
         0x14 => Depths::Single,
+        0x28 => Depths::Plain,
+        0x2D => Depths::Packed,
         0x37 => Depths::Short,
         _ => return None,
     })
@@ -146,13 +150,13 @@ pub enum Unfit {
 /// 比べるかが `compared` の標本の命令に、まとめ方が `reduction` の取り方と、並びが `texels` のテクスチャ (結び付いていなければ `None`) が合わないもの。
 ///
 /// # 契約
-/// - 後: 比べる命令と比べる取り方が揃わなければ取り方、比べる命令の読むのが R32_FLOAT か R16_UNORM でなければテクスチャ @test(comparisons_need_a_comparison_sampler_and_a_depth_like_texture)
+/// - 後: 比べる命令と比べる取り方が揃わなければ取り方、比べる命令の読むのが深さの読める形 (R32_FLOAT・R16_UNORM・R24_UNORM_X8・R32_FLOAT_X8X24) でなければテクスチャ @test(comparisons_need_a_comparison_sampler_and_a_depth_like_texture)
 #[must_use]
 pub const fn unfit(compared: bool, reduction: Reduction, texels: Option<Texels>) -> Option<Unfit> {
     if matches!(reduction, Reduction::Compare(_)) != compared {
         return Some(Unfit::Sampler);
     }
-    if compared && !matches!(texels, Some(Texels::Wide(Wide::Single1 | Wide::Word1))) {
+    if compared && !matches!(texels, Some(Texels::Wide(Wide::Single1 | Wide::Word1 | Wide::Deep24 | Wide::DeepSingle))) {
         return Some(Unfit::Texture);
     }
     None

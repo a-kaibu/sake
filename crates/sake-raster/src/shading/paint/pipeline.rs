@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// 色の描く先と、そこへの書き方。
+#[derive(Debug, Save)]
+pub struct Coloring {
+    /// 描く先の面。
+    pub surface: Slab,
+    /// 画素の並び。
+    pub pixels: Pixels,
+    /// 書き方。
+    pub merge: Merge,
+}
+
 /// 三角形を描く命令。
 #[derive(Debug, Save)]
 pub struct Draw {
@@ -29,10 +40,8 @@ pub struct Draw {
     pub counter: bool,
     /// 手前と奥でも切るか。
     pub clips: bool,
-    /// 描く先の面と並び。
-    pub color: (Slab, Pixels),
-    /// 描く先への書き方。
-    pub merge: Merge,
+    /// 色の描く先。深さだけの描画では `None`。
+    pub color: Option<Coloring>,
     /// 深さの面と、試し方。
     pub deep: Option<(Slab, Test)>,
     /// 頂点シェーダーに渡す番号。
@@ -133,9 +142,10 @@ impl Draw {
     pub fn covers(&self) -> bool {
         /// 確かめる三角形の番号の数の限り。
         const FEW: usize = 6;
-        let ([across, down], (surface, _)) = (&self.bounds, &self.color);
+        let Some(Coloring { surface, merge, .. }) = &self.color else { return false };
+        let [across, down] = &self.bounds;
         let tested = self.deep.as_ref().is_some_and(|(_, test)| !test.always());
-        if self.indices.len() > FEW || !self.merge.replaces() || self.pixel.code.discards || tested || *across != (0..surface.width) || *down != (0..surface.height) {
+        if self.indices.len() > FEW || !merge.replaces() || self.pixel.code.discards || tested || *across != (0..surface.width) || *down != (0..surface.height) {
             return false;
         }
         let mut spans = vec![Vec::new(); usize::from(surface.height)];
@@ -253,13 +263,13 @@ impl Draw {
             test(&mut wanted, if code.depth { machine.depth.map(f32::from_bits) } else { places.each().map(|[x, y]| face.depth.at(x, y)) });
         }
         let Some([red, green, blue, alpha]) = machine.outputs.first() else { return };
-        let (surface, pixels) = &self.color;
+        let Some(Coloring { surface, pixels, merge }) = &self.color else { return };
         let sources = red.iter().zip(green).zip(blue.iter().zip(alpha));
         for ((wanted, [x, y]), ((red, green), (blue, alpha))) in wanted.into_iter().zip(places.each()).zip(sources) {
             if wanted {
                 let column = usize::from(x);
                 let line = surface.line(color, usize::from(y), column..column.saturating_add(1), pixels.size());
-                self.merge.pixel(*pixels, [*red, *green, *blue, *alpha], line);
+                merge.pixel(*pixels, [*red, *green, *blue, *alpha], line);
             }
         }
     }

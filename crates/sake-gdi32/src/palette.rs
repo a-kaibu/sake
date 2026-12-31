@@ -5,11 +5,9 @@ use sake_gdi32_core::palette::system::{self, Depths};
 use sake_gdi32_core::palette::{Palettes, Selection, Table, calls};
 use sake_gdi32_core::state::{DcState, Surface};
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
-use sake::win::step::{Guest, concluded};
+use sake::win::step::Guest;
 
 use super::{Bitmap, Format, Gdi, Hgdi, Object, PaletteOrigin};
 use crate::cases::Gdi32Case;
@@ -38,17 +36,6 @@ fn palettes<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Palettes<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     Palettes { table: gdi, guest: Guest::new(env, process) }
-}
-
-/// GetObjectA のパレット。
-///
-/// # 契約
-/// - 拒む: [`calls::palette_object`] の拒むもの
-/// - 後: [`calls::palette_object`] の答え @test(sake::translated guest::palette::the_translated_run_matches_windows)
-pub(super) fn object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
-    let process = ctx.core().process;
-    let answer = calls::palette_object(Guest::new(ctx.env(), process), entries, size, Va::new(out));
-    concluded(ctx, api, answer)
 }
 
 impl Table for Gdi {

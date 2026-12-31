@@ -17,21 +17,29 @@ use sake_user32::waited;
 use sake::win::Reply;
 
 use super::Quartz;
-use super::music::VFW_E_NOT_FOUND;
+use sake::win::error::WinError;
 
 /// 関数 `api` のワイド文字の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///
 /// # 契約
 /// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
-/// - 後: 道筋。空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で VFW_E_NOT_FOUND、読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::guests japan::dsalloc::the_japanese_host_matches_windows)
+/// - 後: 道筋。空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME の失敗 (答えは呼んだ方が作る)、読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests graphmidi::the_default_host_matches_windows) @test(sake::guests japan::dsalloc::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
-pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
-    match read_path_in(&mut ctx.base(), api, name, Chars::Wide)? {
-        Named::Path(path) => Ok(Ok(path)),
-        Named::Raise(reply) => Ok(Err(reply)),
-        Named::Fail(error) => ctx.fail(error, VFW_E_NOT_FOUND).map(Err),
-    }
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<Result<HostPath, Unpathed>, End>)]
+pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: u32) -> Result<Result<HostPath, Unpathed>, End> {
+    Ok(match read_path_in(&mut ctx.base(), api, name, Chars::Wide)? {
+        Named::Path(path) => Ok(path),
+        Named::Raise(reply) => Err(Unpathed::Raise(reply)),
+        Named::Fail(error) => Err(Unpathed::Fail(error)),
+    })
+}
+
+/// 名前から道筋が作れなかった。
+pub(super) enum Unpathed {
+    /// 呼んだ位置の例外。
+    Raise(Reply),
+    /// 最後のエラーにする失敗。
+    Fail(WinError),
 }
 
 /// 道筋 `path` のファイル全体の読み込みを始める (kernel32 の [`read_whole`])。

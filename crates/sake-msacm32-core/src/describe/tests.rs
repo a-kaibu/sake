@@ -46,7 +46,7 @@ proptest! {
         prop_assert_eq!(told.len(), usize::try_from(driver_size(kind, Word::Narrow)).unwrap());
         prop_assert_eq!(told.get(..4), Some(&size.to_le_bytes()[..]));
         let wide = details(code_page, driver, Text::Wide, Head { size, icon, width: Word::Narrow }).unwrap();
-        let again = described(code_page, wide, kind).unwrap();
+        let again = described(code_page, wide, kind, Word::Narrow).unwrap();
         prop_assert_eq!(again.len(), told.len());
     }
 

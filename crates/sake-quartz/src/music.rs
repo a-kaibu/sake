@@ -6,7 +6,7 @@
 //! 実機の MIDI の出力は音量を受け付けない (E_FAIL) が、頼まれた値は覚えて答えるので、ホストへ音量は渡さない。
 
 mod loading;
-pub(super) use self::loading::{render_file, settled};
+pub(super) use self::loading::settled;
 
 use kome::IoId;
 
@@ -18,14 +18,6 @@ use sake::win::ctx::Ctx;
 use sake_quartz_core::graph::Graph;
 use super::Quartz;
 
-/// E_POINTER。
-const E_POINTER: u32 = 0x8000_4003;
-/// VFW_E_NOT_FOUND。
-pub(super) const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
-/// 空のファイルの答え (実機で測った値)。
-const UNKNOWN_FILE: u32 = 0x8004_0265;
-/// MIDI の見出しで始まる壊れたファイルの答え (Windows 11 で測った値)。
-const BROKEN_FILE: u32 = 0x8004_0266;
 
 impl Quartz {
     /// 待っていたスレッドの終わった読み込みを忘れる。

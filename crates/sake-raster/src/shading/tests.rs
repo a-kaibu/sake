@@ -10,7 +10,7 @@ use super::compute::{Bank, Window, group};
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
-use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
+use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
@@ -98,8 +98,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         cull: Cull::None,
         counter: false,
         clips: true,
-        color: (surface(width, height), Pixels::Rgba),
-        merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None },
+        color: Some(Coloring { surface: surface(width, height), pixels: Pixels::Rgba, merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None } }),
         deep: None,
         numbering: crate::shading::paint::Numbering::default(),
     }

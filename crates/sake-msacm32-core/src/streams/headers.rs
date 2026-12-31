@@ -1,13 +1,13 @@
 //! ACMSTREAMHEADER を読み、用意し、下ろし、変換する。
 
-use sake_num::{Absent, OrAbsent as _, host_len};
+use sake_num::host_len;
 use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::StreamHeaderAt;
 use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::layout::{Layout, layout};
+use super::layout::{Layout, kept as kept_bytes, layout};
 use super::{own_flow, used};
 use crate::driven::{Call, Drive, Driven, Turn, View, put};
 use crate::adpcm::Strides;
@@ -44,14 +44,6 @@ fn read(guest: &mut Guest<'_>, header: StreamHeaderAt) -> Result<Header, Halt> {
     layout.read(header.width(), &bytes).map(|(size, status, buffers)| Header { size, status, buffers }).ok_or(Halt::Refused(Msacm32Case::UnreadableArgs.into()))
 }
 
-/// 足した駆動部の流れの頭の番地。足せるのは 32 ビットのプログラムだけなので、x64 の呼び出しには流れが無い。
-const fn narrow_at(header: StreamHeaderAt) -> Result<u32, Halt> {
-    match header.width() {
-        Word::Narrow => Ok(header.at().get()),
-        Word::Wide => Err(Halt::Broken(sake_core::end::Broken::State("x64 の足した駆動部の流れ"))),
-    }
-}
-
 /// 流れと旗と頭の番地を確かめて頭を読む。拒めばその値。
 fn handed(view: &mut View<'_>, handle: u32, at: StreamHeaderAt, flags: u32) -> Result<Result<Header, u32>, Halt> {
     let answer = plain(view.handles.streaming(handle), flags);
@@ -66,9 +58,7 @@ fn handed(view: &mut View<'_>, handle: u32, at: StreamHeaderAt, flags: u32) -> R
 
 /// 頭の、用意した流れと元と先を覚える欄 (dwReservedDriver の後ろ) を書く。
 fn keep(guest: &mut Guest<'_>, at: StreamHeaderAt, kept: Option<(u32, Buffers)>) -> Result<(), Halt> {
-    let words = kept.map(|(handle, now)| [handle, now.source, now.given, now.target, now.room]).absent(Absent::Unset, [0; 5]);
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    put(guest, at.at().wrapping_add(layout(at.width()).kept), &bytes)
+    put(guest, at.at().wrapping_add(layout(at.width()).kept), &kept_bytes(at.width(), kept))
 }
 
 fn word(guest: &mut Guest<'_>, at: StreamHeaderAt, offset: fn(Layout) -> u32, value: u32) -> Result<(), Halt> {
@@ -108,7 +98,7 @@ impl Call for PrepareCall {
             return Ok(done(NOERROR));
         }
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers };
             return Ok(Step::Ask(Drive(drivers::Operation::Prepare { handle: handle.0, begun, head }), ()));
         }
         let Some(conversion) = view.handles.streams.get(&handle.0).map(|stream| stream.conversion) else { return Ok(done(INVALHANDLE)) };
@@ -144,7 +134,7 @@ impl Call for UnprepareCall {
         }
         let Some(before) = prepared(view.handles, handle.0, at) else { return Ok(done(INVALHANDLE)) };
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers: header.buffers };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers: header.buffers };
             return Ok(Step::Ask(Drive(drivers::Operation::Unprepare { handle: handle.0, begun, head, before }), ()));
         }
         let conversion = view.handles.streams.get_mut(&handle.0).map(|stream| {
@@ -193,7 +183,7 @@ impl Call for ConvertCall {
             return Ok(done(INVALPARAM));
         }
         if let Some(begun) = own_flow(view.handles, handle.0) {
-            let head = StreamHead { at: narrow_at(at)?, status: header.status, buffers: now };
+            let head = StreamHead { at: at.at().get(), status: header.status, buffers: now };
             return Ok(Step::Ask(Drive(drivers::Operation::Convert { begun, head, flags: flags.0 }), ()));
         }
         let Some(open) = view.handles.streams.get(&handle.0) else { return Ok(done(INVALHANDLE)) };

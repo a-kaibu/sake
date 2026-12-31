@@ -23,6 +23,8 @@ pub(crate) struct Parser {
     pub(crate) calls: Vec<usize>,
     /// 今の関数の答えの型。
     pub(crate) result: Option<Kind>,
+    /// 今の関数の構造体の答えの型。
+    pub(crate) gives: Option<usize>,
     /// 今の関数に、値を返す `return` がある。
     pub(crate) returns: bool,
     /// 今の文を囲む繰り返しの数。
@@ -117,6 +119,7 @@ impl Parser {
         self.locals.clear();
         self.calls.clear();
         self.result = None;
+        self.gives = None;
         self.shader.body = self.block()?.0;
         self.shader.calls = core::mem::take(&mut self.calls);
         Ok(())
@@ -148,7 +151,8 @@ impl Parser {
                 b"struct" => self.record_global(Storage::Private, b"struct")?,
                 named if self.record_named(named).is_some() && !matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(") => self.record_global(Storage::Private, named)?,
                 gives => {
-                    let result = if gives == b"void" { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
+                    let record = self.record_named(gives);
+                    let result = if gives == b"void" || record.is_some() { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
                     // 名前の後が `(` なら関数、他は修飾子の無い変数。
                     let function = matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(");
                     if result.is_some() && !function {
@@ -158,8 +162,8 @@ impl Parser {
                     }
                     let name = self.word()?;
                     if name != b"main" {
-                        self.function(result, name)?;
-                    } else if entered || result.is_some() {
+                        self.function(result, record, name)?;
+                    } else if entered || result.is_some() || record.is_some() {
                         return Err(Refused::Invalid);
                     } else {
                         self.main()?;
@@ -192,7 +196,7 @@ pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
         return Err(Refused::Invalid);
     }
     let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new() };
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, gives: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new() };
     parser.unit()?;
     crate::flow::assigned(&parser.shader)?;
     Ok(parser.shader)

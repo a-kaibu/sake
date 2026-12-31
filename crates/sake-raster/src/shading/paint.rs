@@ -4,7 +4,7 @@
 
 mod pipeline;
 
-pub use self::pipeline::Draw;
+pub use self::pipeline::{Coloring, Draw};
 
 mod vertices;
 
@@ -75,9 +75,12 @@ impl Action {
                 }
             }
             Action::Draw(draw) => {
-                if let Some((color, rest)) = planes.split_first_mut() {
-                    draw.paint(painter, color, rest.first_mut().map(Vec::as_mut_slice).absent(Absent::Empty, &mut []));
-                }
+                let Some((first, rest)) = planes.split_first_mut() else { return };
+                let (color, deep) = match &draw.color {
+                    Some(_) => (first.as_mut_slice(), rest.first_mut().map(Vec::as_mut_slice).absent(Absent::Empty, &mut [])),
+                    None => (&mut [][..], first.as_mut_slice()),
+                };
+                draw.paint(painter, color, deep);
             }
         }
     }
