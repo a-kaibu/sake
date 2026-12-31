@@ -15,6 +15,7 @@ mod tests;
 pub mod blends;
 pub mod colors;
 pub mod shapes;
+pub mod spread;
 pub mod tones;
 pub mod transfer;
 

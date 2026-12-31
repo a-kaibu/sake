@@ -4,12 +4,17 @@
 //! HeapAlloc・HeapReAlloc・HeapFree・HeapValidate・HeapCompact・HeapLock と Local・Global の確保と解放は、空くまで待ってから
 //! 初めからやり直す。HeapSize・HeapWalk と HEAP_NO_SERIALIZE の呼び出し、HEAP_NO_SERIALIZE で作ったヒープは待たない。
 
+use core::fmt::Debug;
+
+use sake_kernel32_core::memory::heaps::entry::HeapTurn;
+use sake_kernel32_core::memory::heaps::{HEAP_NO_SERIALIZE, Target};
+use sake_save::Save;
 
 use crate::win::args::{Flags, HeapHandle};
-use sake_kernel32_core::memory::heaps::HEAP_NO_SERIALIZE;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::step::{Arrived, Carried, Carry, Keep};
 use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// ヒープ `heap` の呼び出し (旗 `flags`) が、他のスレッドの持つ錠を待つなら、スレッドを止める答え。
@@ -28,6 +33,22 @@ pub fn serialized(ctx: &mut Ctx<'_, '_, Kernel32>, HeapHandle(heap): HeapHandle,
     let Some(lock) = win.own.kernel32.heap_locks.get_mut(&heap).filter(|lock| lock.held_by_other(thread)) else { return Ok(None) };
     lock.block(env, process, thread)?;
     Ok(Some(Reply::Block(Pending::Heap { heap })))
+}
+
+impl Carry<Kernel32> for HeapTurn {
+    /// # 契約
+    /// - 後: [`serialized`] が止めないなら順番は来ている。止めるならスレッドは起こされた後に呼び出しを初めからやり直すので、続きは積まない @test(sake::guests heaplock::the_default_host_matches_windows)
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Kernel32>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let Self(Target { heap, flags }) = self;
+        Ok(match serialized(ctx, HeapHandle(heap), Flags(flags))? {
+            None => Carried::Now((), keep),
+            Some(reply) => Carried::Later(reply),
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("ヒープの順番を待つ呼び出しに続きは無い"))
+    }
 }
 
 impl Windows {
