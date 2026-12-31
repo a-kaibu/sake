@@ -1,5 +1,6 @@
 //! ブラシで塗る画素の位置と模様の計算 (PatBlt と図形の中の塗り)。
 
+use core::iter::StepBy;
 use core::ops::Range;
 
 use sake_geom::{Point, Size};
@@ -81,13 +82,29 @@ pub const fn words(bytes: Range<usize>) -> Range<usize> {
 /// 幅 `width` の 32 ビットの面で、矩形 `area` を含む帯の画素 `cells` の中の、矩形の行ごとの画素の範囲。一行だけの矩形の帯は
 /// 既に矩形の列に切ってあるので、帯の全体。矩形が帯に収まらなければ `None`。
 #[must_use]
-pub fn runs(cells: Range<usize>, width: usize, area: Area) -> Option<impl Iterator<Item = Range<usize>> + use<>> {
+pub fn runs(cells: Range<usize>, width: usize, area: Area) -> Option<Runs> {
     let column = |value: i64| usize::try_from(value).ok();
     let (stride, columns) = if area.top.checked_add(1) == Some(area.bottom) { (cells.len(), 0..cells.len()) } else { (width, column(area.left)?..column(area.right)?) };
     if stride == 0 || columns.start >= columns.end || columns.end > stride || !cells.len().is_multiple_of(stride) {
         return None;
     }
-    Some(cells.step_by(stride).map(move |row| row.saturating_add(columns.start)..row.saturating_add(columns.end)))
+    Some(Runs { rows: cells.step_by(stride), columns })
+}
+
+/// [`runs`] の行ごとの画素の範囲。
+#[derive(Clone, Debug)]
+pub struct Runs {
+    rows: StepBy<Range<usize>>,
+    columns: Range<usize>,
+}
+
+impl Iterator for Runs {
+    type Item = Range<usize>;
+
+    fn next(&mut self) -> Option<Range<usize>> {
+        let row = self.rows.next()?;
+        Some(row.saturating_add(self.columns.start)..row.saturating_add(self.columns.end))
+    }
 }
 
 /// 幅 `width` の面の、上の行からの画素の番号。
