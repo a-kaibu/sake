@@ -96,6 +96,15 @@ pub struct Tap {
 }
 
 impl Recipe {
+    /// 段 `stage` の、何もしないシェーダー (シェーダーを結び付けていない段)。
+    ///
+    /// # 契約
+    /// - 後: 命令も入出力も無い @test(sake::guests d3d11shadow::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn nothing(stage: Stage) -> Self {
+        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+    }
+
     /// 読む定数のバッファの口と、読む数。
     ///
     /// # 契約

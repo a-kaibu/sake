@@ -207,29 +207,41 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     if pipeline.several_outputs() {
         return Err(refused());
     }
-    let (color_id, surface, format) = target(dxgi, api, pipeline, Slot::Target(0))?.ok_or_else(refused)?;
+    let color = target(dxgi, api, pipeline, Slot::Target(0))?;
     let deep = target(dxgi, api, pipeline, Slot::Depth)?;
+    // 色の描く先が無ければ、深さの面の大きさに描く。
+    let surface = color.or(deep).map(|(_, surface, _)| surface).ok_or_else(refused)?;
     let depths = match deep {
         None => Depths::Single,
         Some((_, _, format)) => depths(format).ok_or_else(refused)?,
     };
-    let pixels = pixels(format).ok_or_else(refused)?;
     let unknown = || unsupported(api, D3d11Case::DrawState);
-    let merge = merge(words(dxgi, pipeline, Slot::Blend, Class::Blend), pipeline.factor, pipeline.mask, pixels).ok_or_else(unknown)?;
+    let color = match color {
+        Some((id, surface, format)) => {
+            let pixels = pixels(format).ok_or_else(refused)?;
+            let merge = merge(words(dxgi, pipeline, Slot::Blend, Class::Blend), pipeline.factor, pipeline.mask, pixels).ok_or_else(unknown)?;
+            Some((id, paint::Coloring { surface, pixels, merge }))
+        }
+        None => None,
+    };
     let test = test(words(dxgi, pipeline, Slot::DepthState, Class::Depth), pipeline.reference, depths).ok_or_else(unknown)?;
     let faces = faces(words(dxgi, pipeline, Slot::Raster, Class::Raster)).ok_or_else(unknown)?;
     let view = pipeline.viewports.first().and_then(|words| viewport(*words)).ok_or_else(unknown)?;
     let scissor = faces.scissored.then(|| pipeline.scissors.first().copied().absent(Absent::Unset, [0; 4]));
     let bounds = bounds(&view, scissor, &surface);
-    let (vertex, pixel) = (code(dxgi, api, pipeline, Stage::Vertex)?, code(dxgi, api, pipeline, Stage::Pixel)?);
+    let vertex = code(dxgi, api, pipeline, Stage::Vertex)?;
+    // 深さだけの描画は、画素シェーダーが無くてもよい。
+    let pixel = if color.is_none() && pipeline.at(Slot::Shader(Stage::Pixel)).is_none() { Rc::new(Recipe::nothing(sake_raster::shading::program::Stage::Pixel)) } else { code(dxgi, api, pipeline, Stage::Pixel)? };
     if !vertex.views().is_empty() {
         return Err(unsupported(api, D3d11Case::DrawTexture));
     }
-    let alone = dxgi.resource_of(color_id)?.subs() == 1;
-    let mut targets = vec![held(dxgi, api, color_id)?];
-    if let Some((id, _, _)) = deep {
-        targets.push(held(dxgi, api, id)?);
-    }
+    let alone = match &color {
+        Some((id, _)) => dxgi.resource_of(*id)?.subs() == 1,
+        None => false,
+    };
+    // 描く先は色、在れば深さの順。
+    let ids: Vec<Id> = color.iter().map(|(id, _)| *id).chain(deep.map(|(id, _, _)| id)).collect();
+    let targets = ids.iter().map(|id| held(dxgi, api, *id)).collect::<Result<Vec<_>, _>>()?;
     let indices = indices(ctx, api, context, count, order)?;
     if indices.0.is_empty() || bounds.iter().any(Range::is_empty) {
         return Ok(());
@@ -242,13 +254,11 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
         textures, samplers, elements, streams, indices, view, bounds, numbering,
         cull: faces.cull, counter: faces.counter, clips: faces.clips,
-        color: (surface, pixels),
-        merge,
+        color: color.map(|(_, coloring)| coloring),
         deep: deep.map(|(_, surface, _)| (surface, test)),
     };
-    let covers = [alone && action.covers(), false];
+    let covers: Vec<bool> = (0..ids.len()).map(|at| at == 0 && alone && action.covers()).collect();
     // 描く先を先に手放すと、同じ描く先への次の命令は同じ列に続く。
-    let ids: Vec<Id> = core::iter::once(color_id).chain(deep.map(|(id, _, _)| id)).collect();
     for id in &ids {
         store::replace(ctx.dll_mut(), *id, Contents::default())?;
     }

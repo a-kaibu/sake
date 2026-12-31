@@ -34,6 +34,10 @@ pub enum Wide {
     Single2,
     /// 四つの単精度。
     Single4,
+    /// 下の 24 ビットが赤の深さ (R24_UNORM_X8_TYPELESS)。
+    Deep24,
+    /// 8 バイトの先頭の単精度が赤の深さ (R32_FLOAT_X8X24_TYPELESS)。
+    DeepSingle,
 }
 
 /// sRGB の値の線形の値。
@@ -72,8 +76,8 @@ impl Wide {
     pub const fn size(self) -> usize {
         match self {
             Wide::Half1 | Wide::Word1 => 2,
-            Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Word2 | Wide::Half2 | Wide::Single1 => 4,
-            Wide::Word4 | Wide::Half4 | Wide::Single2 => 8,
+            Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Word2 | Wide::Half2 | Wide::Single1 | Wide::Deep24 => 4,
+            Wide::Word4 | Wide::Half4 | Wide::Single2 | Wide::DeepSingle => 8,
             Wide::Single4 => 16,
         }
     }
@@ -84,7 +88,7 @@ impl Wide {
     /// - 後: 持たない要素は 0・0・0・1 になる @test(every_wide_form_reads_its_own_bytes)
     pub(super) const fn present(self) -> [bool; 4] {
         match self {
-            Wide::Word1 | Wide::Half1 | Wide::Single1 => [true, false, false, false],
+            Wide::Word1 | Wide::Half1 | Wide::Single1 | Wide::Deep24 | Wide::DeepSingle => [true, false, false, false],
             Wide::Word2 | Wide::Half2 | Wide::Single2 => [true, true, false, false],
             Wide::SrgbRgba | Wide::SrgbBgra | Wide::Ten | Wide::Word4 | Wide::Half4 | Wide::Single4 => [true; 4],
         }
@@ -110,7 +114,11 @@ impl Wide {
             }
             Wide::Word1 | Wide::Word2 | Wide::Word4 => words.map(|word| f32::from(word) / 65_535.0),
             Wide::Half1 | Wide::Half2 | Wide::Half4 => words.map(half),
-            Wide::Single1 | Wide::Single2 | Wide::Single4 => singles,
+            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::DeepSingle => singles,
+            Wide::Deep24 => {
+                let value = math::from_int(i32::from_le_bytes([a, b, c, 0]));
+                [value / 16_777_215.0, 0.0, 0.0, 1.0]
+            }
         };
         filled(self.present(), all)
     }

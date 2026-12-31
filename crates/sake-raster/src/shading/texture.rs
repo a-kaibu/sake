@@ -197,9 +197,9 @@ impl Texture {
         let Against { compare, reference } = against;
         // UNORM の形では、基準の値も同じ範囲に切り詰める。
         let reference = match kind {
-            Wide::Word1 if reference.is_nan() => 0.0,
-            Wide::Word1 => reference.clamp(0.0, 1.0),
-            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::SrgbRgba | Wide::SrgbBgra => reference,
+            Wide::Word1 | Wide::Deep24 if reference.is_nan() => 0.0,
+            Wide::Word1 | Wide::Deep24 => reference.clamp(0.0, 1.0),
+            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::SrgbRgba | Wide::SrgbBgra | Wide::DeepSingle => reference,
         };
         let [edge, ..] = sampler.border;
         self.mixed(bytes, sampler, at, chosen, |sheet, place| {
