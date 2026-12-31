@@ -232,7 +232,7 @@ proptest! {
         let deep = Surfaces::Volume(layers);
         prop_assert_eq!((deep.first().map(|slab| slab.offset), deep.count(), deep.depth()), (Some(0), count, Some(1)));
         let at = f32::from(step) / 4.0;
-        let Stack::Flat(levels) = flat.stack(at) else { return Err(TestCaseError::fail("2D は一枚の段の並び")) };
+        let (Stack::Flat(levels), _) = flat.spot([0.0, 0.0, at]) else { return Err(TestCaseError::fail("2D は一枚の段の並び")) };
         let found = levels.first().map(|slab| slab.offset);
         // 四分の一ずつの座標の偶数丸め。
         let (whole, rest) = (step.div_euclid(4), step.rem_euclid(4));

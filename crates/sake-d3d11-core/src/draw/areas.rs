@@ -171,5 +171,14 @@ pub fn unfit_volume(texels: Texels, sampler: &Sampler) -> Option<Unfit> {
     if matches!(texels, Texels::Packed(_)) {
         return Some(Unfit::Texture);
     }
+    unfit_reach(sampler)
+}
+
+/// 立方体テクスチャを標本できない取り方。実機と答えを比べていない、重み付きの混ぜでない取り方と異方性の取り方。
+///
+/// # 契約
+/// - 後: 重み付きの混ぜでないか異方性の取り方は [`Unfit::Sampler`]、他は `None` @test(volumes_take_only_the_measured_samplers) @test(sake::guests d3d11cube::the_default_host_matches_windows)
+#[must_use]
+pub fn unfit_reach(sampler: &Sampler) -> Option<Unfit> {
     (!matches!(sampler.reduction, Reduction::Weighted) || sampler.anisotropy > 1).then_some(Unfit::Sampler)
 }

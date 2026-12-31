@@ -43,7 +43,7 @@ use self::places::{Places, Room};
 use self::writer::Writer;
 
 #[cfg(test)]
-mod state_cases;
+pub(crate) mod state_cases;
 mod state_changes;
 use self::state_changes::Changes;
 mod target;

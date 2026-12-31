@@ -74,6 +74,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
             Form::Plane => Dimension::Plane,
             Form::Planes => Dimension::Planes,
             Form::Volume => Dimension::Volume,
+            Form::Cube => Dimension::Cube,
         };
         let texels = texels(view.format).filter(|_| view.dimension == wanted && resource.samples == 1).ok_or_else(refused)?;
         let surfaces = if form == Form::Volume {
@@ -94,7 +95,13 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
                 }
                 layers.push(levels);
             }
-            Surfaces::Layers(layers)
+            if form == Form::Cube {
+                // 立方体は 8 ビットの形の 6 面だけを持てる。
+                let Texels::Octets(kind) = texels else { return Err(refused()) };
+                Surfaces::Cube(kind, <[Vec<Slab>; 6]>::try_from(layers).map_err(|_| refused())?)
+            } else {
+                Surfaces::Layers(layers)
+            }
         };
         let memory = store::contents(ctx, view.resource)?;
         textures.push((slot, Texture { memory, texels, surfaces, truncates: false }));
@@ -114,6 +121,9 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
                 Unfit::Sampler => unsupported(api, D3d11Case::DrawSampler),
                 Unfit::Texture => refused(),
             });
+        }
+        if texture.is_some_and(|texture| matches!(texture.surfaces, Surfaces::Cube(..))) && unfit_reach(sampler).is_some() {
+            return Err(unsupported(api, D3d11Case::DrawSampler));
         }
         match unfit(tap.compared, sampler.reduction, texture.map(|texture| texture.texels)) {
             None => {}

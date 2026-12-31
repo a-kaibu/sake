@@ -3,7 +3,7 @@
 use super::{Entry, Notice};
 use crate::store::InMemory;
 use crate::tests::files;
-use crate::{Access, Create, Files, LastLink, Open, Ownership, Path, Replace, Stamp, Status, Time, Touch};
+use crate::{Access, Create, Files, Filled, Sought, LastLink, Open, Ownership, Path, Refusal, Replace, Stamp, Status, Time, Touch};
 
 /// 知らせ一つを短く書く。
 fn line(notice: &Notice) -> String {
@@ -133,4 +133,59 @@ fn setting_times_tells_what_was_asked() {
         files.touch(Path::here(b"f"), true, Touch { accessed, modified }).unwrap();
     }
     assert_eq!(told(&mut files), ["Attributes f", "Accessed f", "Modified f"]);
+}
+
+#[test]
+fn a_notifier_is_readable_when_filled() {
+    let mut files = files();
+    let (fd, id) = files.notifier_open(Status::NONE, false).unwrap();
+    assert_eq!(files.notifier_of(fd), Ok(id));
+    assert!(!files.ready(fd).unwrap().read);
+    files.notifier_filled(id, Filled { readable: true, arrived: true });
+    assert!(files.ready(fd).unwrap().read);
+    assert_eq!(files.notifiers(), [id]);
+    files.close(fd).unwrap();
+    assert!(files.notifiers().is_empty());
+}
+
+#[test]
+fn only_a_readable_file_is_watched() {
+    let mut files = files();
+    files.make_node(Path::here(b"f"), crate::Special::File, 0).unwrap();
+    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: true, only_directory: false }), Err(Refusal::Denied.into()));
+    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: true, only_directory: true }), Err(Refusal::NotDirectory.into()));
+    files.make_directory(Path::here(b"d"), 0o755).unwrap();
+    assert!(files.watchable_file(Path::here(b"d"), Sought { follow: true, only_directory: true }).is_ok());
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_watch_needs_the_right_to_read(mode in 0_u16..0o1000, only_directory: bool, directory: bool, follow: bool) {
+        let mut files = files();
+        if directory {
+            files.make_directory(Path::here(b"f"), mode).unwrap();
+        } else {
+            files.make_node(Path::here(b"f"), crate::Special::File, mode).unwrap();
+        }
+        let answer = files.watchable_file(Path::here(b"f"), Sought { follow, only_directory }).map(|_| ());
+        let expected = if only_directory && !directory {
+            Err(Refusal::NotDirectory.into())
+        } else if mode & 0o400 == 0 {
+            Err(Refusal::Denied.into())
+        } else {
+            Ok(())
+        };
+        proptest::prop_assert_eq!(answer, expected);
+    }
+
+    #[test]
+    fn only_a_notifier_answers_its_number(nonblock: bool, close_on_exec: bool, other in 3_i32..40) {
+        let mut files = files();
+        let status = if nonblock { Status::NONE.with(Status::NONBLOCK) } else { Status::NONE };
+        let (fd, id) = files.notifier_open(status, close_on_exec).unwrap();
+        proptest::prop_assert_eq!(files.notifier_of(fd), Ok(id));
+        if other != fd {
+            proptest::prop_assert_eq!(files.notifier_of(other), Err(Refusal::BadDescriptor.into()));
+        }
+    }
 }

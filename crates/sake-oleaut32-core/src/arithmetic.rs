@@ -12,12 +12,14 @@
 use sake_num::{Absent, OrAbsent};
 use sake_variant::Halves;
 use sake_variant::amount::{Amount, Kind};
-use sake_variant::math::compute::{Division, computed, divided, negated};
+use sake_variant::math::compute::{Division, computed, divided, negated, wide_quotient};
 use sake_variant::math::grade::{Grade, Sum};
 use sake_variant::math::made::Made;
 use sake_winapi::error::WinError;
+use sake_winapi::portable::VariantAt;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::bstr::shared::{contents, made};
 use crate::change::{Asked, Content, EMPTY, ERROR, NULL, TEXT, UNKNOWN, number_words};
@@ -43,7 +45,7 @@ fn null() -> Made {
 }
 
 /// 和・差・積・商。
-fn arithmetic(speaking: &mut Speaking<'_>, sum: Sum, left: Stored, right: Stored) -> Result<Made, Fail> {
+fn arithmetic(speaking: &mut Speaking<'_>, sum: Sum, (left, right, word): (Stored, Stored, Word)) -> Result<Made, Fail> {
     let (first, second) = (given(left)?, given(right)?);
     if sum == Sum::Add {
         if first == Given::Never || second == Given::Never {
@@ -52,7 +54,7 @@ fn arithmetic(speaking: &mut Speaking<'_>, sum: Sum, left: Stored, right: Stored
         if first == Given::Null || second == Given::Null {
             return Ok(null());
         }
-        if let Some(made) = joined(speaking, (left, &first), (right, &second))? {
+        if let Some(made) = joined(speaking, (left, &first), (right, &second), word)? {
             return Ok(made);
         }
     }
@@ -70,11 +72,13 @@ fn arithmetic(speaking: &mut Speaking<'_>, sum: Sum, left: Stored, right: Stored
         let made = computed(sum, &first, &second).map_err(refused)?;
         return Ok(Made { head: [made.head, vec![0; 6]].concat(), ..made });
     }
-    computed(sum, &first, &second).map_err(refused)
+    computed(sum, &first, &second).map_err(|reason| {
+        refused(if sum == Sum::Divide && word == Word::Wide { wide_quotient(reason, &first, &second) } else { reason })
+    })
 }
 
 /// 値を計算しない和: VT_EMPTY とならもう一方の写し、文字列どうしなら繋いだ文字列。計算の要る組は `None`。真偽の値は写さない (VT_I2 にする)。
-fn joined(speaking: &mut Speaking<'_>, left: (Stored, &Given), right: (Stored, &Given)) -> Result<Option<Made>, Fail> {
+fn joined(speaking: &mut Speaking<'_>, left: (Stored, &Given), right: (Stored, &Given), word: Word) -> Result<Option<Made>, Fail> {
     let empty = |given: &Given| matches!(given, Given::Ready(operand) if operand.grade == Grade::Empty);
     let (value, other) = if empty(left.1) { (right, 0) } else { (left, if let Given::Text(string) = right.1 { *string } else { 0 }) };
     if !empty(left.1) && !empty(right.1) && !matches!((left.1, right.1), (Given::Text(_), Given::Text(_))) {
@@ -86,7 +90,7 @@ fn joined(speaking: &mut Speaking<'_>, left: (Stored, &Given), right: (Stored, &
             let mut bytes = contents(speaking.machine, Va::new(*string))?;
             bytes.extend(contents(speaking.machine, Va::new(other))?);
             let string = made(speaking.machine, &bytes)?;
-            Ok(Some(Made::value(TEXT, &string.to_le_bytes())))
+            Ok(Some(Made::value(TEXT, &word.address(string))))
         }
         Given::Ready(operand) if operand.grade != Grade::Empty && !matches!(operand.amount, Amount::Truth(_)) => Ok(Some(Made::whole(value.0.words))),
         Given::Ready(_) | Given::Null | Given::Object(_) | Given::Never => Ok(None),
@@ -155,12 +159,14 @@ fn placed(speaking: &mut Speaking<'_>, to: Va, done: Result<Made, Fail>) -> Resu
 }
 
 /// 二つの値の計算 `sum` をする関数の本体。
-fn paired(mut speaking: Speaking<'_>, sum: Sum, (left, right, to): (Va, Va, Va)) -> Result<Answer, Halt> {
+fn paired(mut speaking: Speaking<'_>, sum: Sum, (left, right, to): (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
+    let word = to.width();
+    let (left, right, to) = (left.at(), right.at(), to.at());
     let done = (|| {
         let mut memory = guest(speaking.machine);
         let (first, second) = (Stored::read(&mut memory, left)?, Stored::read(&mut memory, right)?);
         match sum {
-            Sum::Add | Sum::Subtract | Sum::Multiply | Sum::Divide => arithmetic(&mut speaking, sum, first, second),
+            Sum::Add | Sum::Subtract | Sum::Multiply | Sum::Divide => arithmetic(&mut speaking, sum, (first, second, word)),
             Sum::Whole | Sum::Rest => quotient(&mut speaking, sum, (first, left), (second, right)),
         }
     })();
@@ -176,7 +182,7 @@ fn paired(mut speaking: Speaking<'_>, sum: Sum, (left, right, to): (Va, Va, Va))
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_add(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_add(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Add, places)
 }
 
@@ -189,7 +195,7 @@ pub fn var_add(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, H
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_sub(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_sub(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Subtract, places)
 }
 
@@ -202,7 +208,7 @@ pub fn var_sub(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, H
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_mul(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_mul(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Multiply, places)
 }
 
@@ -215,7 +221,7 @@ pub fn var_mul(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, H
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_div(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_div(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Divide, places)
 }
 
@@ -228,7 +234,7 @@ pub fn var_div(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, H
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_idiv(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_idiv(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Whole, places)
 }
 
@@ -241,7 +247,7 @@ pub fn var_idiv(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, 
 /// # Errors
 ///
 /// 上の拒むものと、触れられない番地。
-pub fn var_mod(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn var_mod(speaking: Speaking<'_>, places: (VariantAt, VariantAt, VariantAt)) -> Result<Answer, Halt> {
     paired(speaking, Sum::Rest, places)
 }
 
@@ -254,7 +260,8 @@ pub fn var_mod(speaking: Speaking<'_>, places: (Va, Va, Va)) -> Result<Answer, H
 /// # Errors
 ///
 /// 測っていない使い方と、触れられない番地。
-pub fn var_neg(mut speaking: Speaking<'_>, (value, to): (Va, Va)) -> Result<Answer, Halt> {
+pub fn var_neg(mut speaking: Speaking<'_>, (value, to): (VariantAt, VariantAt)) -> Result<Answer, Halt> {
+    let (value, to) = (value.at(), to.at());
     let done = opposite(&mut speaking, value);
     placed(&mut speaking, to, done)
 }

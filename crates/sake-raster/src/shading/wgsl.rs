@@ -25,7 +25,7 @@ pub mod draw;
 pub mod merging;
 
 /// 標本の関数 `sample` と、それが読むバッファの宣言。`translate` の後ろに足す。
-pub const TEXTURE: &str = include_str!("wgsl/texture.wgsl");
+pub const TEXTURE: &str = concat!(include_str!("wgsl/texture.wgsl"), include_str!("wgsl/level.wgsl"), include_str!("wgsl/cube.wgsl"));
 
 /// 深さとステンシルの試しと混ぜの WGSL。[`translate`] の答えの後に続ける。
 pub const OUTPUT: &str = include_str!("wgsl/output.wgsl");

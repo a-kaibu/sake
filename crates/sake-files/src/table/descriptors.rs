@@ -63,6 +63,7 @@ impl Table {
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
                 Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
                 Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
+                Target::Notifier(_) => Held::Unnamed(Unnamed::Notifier),
             };
             list.push((*fd, held, access));
         }
@@ -152,6 +153,10 @@ impl Table {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Counter(id) => {
                 self.counters.remove(&id);
+                return;
+            }
+            Target::Notifier(id) => {
+                self.notifiers.remove(&id);
                 return;
             }
             Target::Watcher(id) => {
@@ -247,7 +252,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => {}
             }
         }
         sides

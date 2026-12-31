@@ -123,6 +123,7 @@ impl<M: Machine> Processes<M> {
         let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
+            self.notify.settle(&mut disk.files);
         }
         self.orphan(disk, pid)?;
         self.hang_up(&attached);
