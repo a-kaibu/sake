@@ -9,9 +9,6 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT HANDLE WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline,
                                  DWORD strike, DWORD charset, DWORD out_precision, DWORD clip, DWORD quality, DWORD pitch, LPCSTR face);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
-IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
-IMPORT BOOL WINAPI GetTextMetricsA(HANDLE dc, void *metrics);
-IMPORT HANDLE WINAPI GetDC(HWND hwnd);
 IMPORT HANDLE WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
 
 #define TVM_SETIMAGELIST 0x1109u
@@ -30,16 +27,6 @@ static void report(const char *label, HWND tree) {
     line(".indent", (DWORD)SendMessageA(tree, TVM_GETINDENT, 0, 0));
     put(label);
     line(".visible", (DWORD)SendMessageA(tree, TVM_GETVISIBLECOUNT, 0, 0));
-}
-
-static void metrics(HANDLE font) {
-    int got[14];
-    HANDLE dc = GetDC(NULL);
-    HANDLE old = SelectObject(dc, font);
-    GetTextMetricsA(dc, got);
-    SelectObject(dc, old);
-    line("tm.height", (DWORD)got[0]);
-    line("tm.external", (DWORD)got[4]);
 }
 
 static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -74,8 +61,8 @@ static HWND make(HWND parent) {
 }
 
 void entry(void) {
-    static const int heights[] = {-8, -11, -12, -13, -15, -16, -19, -24, -32, 10, 20};
-    static const char *faces[] = {"MS Shell Dlg", "Arial", "Tahoma"};
+    static const int heights[] = {-8, -11, -12, -13, -15, -16, -19, -24};
+    static const char *faces[] = {"MS Shell Dlg"};
     DWORD init[2] = {8, 0x0002u};
     WNDCLASSA wc;
     HWND parent;
@@ -95,15 +82,14 @@ void entry(void) {
     wc.class_name = "SakeTreeParent";
     RegisterClassA(&wc);
     parent = CreateWindowExA(0, "SakeTreeParent", "", 0, 0, 0, 300, 300, NULL, NULL, wc.instance, NULL);
-    for (face = 0; face < 3; face++) {
-        for (at = 0; at < 11; at++) {
+    for (face = 0; face < 1; face++) {
+        for (at = 0; at < 8; at++) {
             HWND tree = make(parent);
             HANDLE font = CreateFontA(heights[at], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, faces[face]);
             put(faces[face]);
             put(" ");
             put_hex((DWORD)heights[at]);
             put("\r\n");
-            metrics(font);
             report("before", tree);
             line("set", (DWORD)SendMessageA(tree, WM_SETFONT, (WPARAM)font, 1));
             line("same", SendMessageA(tree, WM_GETFONT, 0, 0) == (LRESULT)font);

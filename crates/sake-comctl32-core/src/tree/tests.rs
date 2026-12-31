@@ -177,6 +177,20 @@ fn metrics_follow_the_record() {
 }
 
 #[test]
+fn metrics_follow_the_font() {
+    let mut tree = filled();
+    for (tall, height) in [(9, 12), (13, 16), (16, 18), (18, 20), (24, 26), (39, 42)] {
+        tree.metrics.set_font(tall);
+        assert_eq!(tree.metrics.height, height);
+    }
+    assert_eq!(tree.metrics.set_height(30), Some(42));
+    tree.metrics.set_font(9);
+    assert_eq!(tree.metrics.height, 30);
+    assert_eq!(tree.metrics.set_height(-1), Some(30));
+    assert_eq!(tree.metrics.height, 12);
+}
+
+#[test]
 fn rectangles_and_hits_follow_the_record() {
     let mut tree = filled();
     tree.metrics.root_lines = true;

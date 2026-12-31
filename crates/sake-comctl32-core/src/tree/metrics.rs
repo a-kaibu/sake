@@ -25,6 +25,12 @@ pub struct Metrics {
     pub indent: i32,
     /// 項目の高さ。
     pub height: i32,
+    /// 書体の tmHeight。
+    pub(super) tall: i32,
+    /// 書体だけで決まる項目の高さ。
+    pub(super) natural: i32,
+    /// TVM_SETITEMHEIGHT で高さを決めたか。決めた高さは書体と画像の一覧を替えても残る。
+    pub(super) fixed: bool,
     /// 根の項目にも線と開くボタンの場所があるか (TVS_LINESATROOT)。
     pub root_lines: bool,
     /// 開くボタンを持つか (TVS_HASBUTTONS)。
@@ -37,7 +43,7 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
-        Self { indent: INDENT, height: HEIGHT, root_lines: false, buttons: false, images: None, odd_heights: false }
+        Self { indent: INDENT, height: HEIGHT, tall: HEIGHT - 2, natural: HEIGHT, fixed: false, root_lines: false, buttons: false, images: None, odd_heights: false }
     }
 }
 
@@ -56,13 +62,37 @@ impl Metrics {
     /// - 拒む: -1 でない 2 より小さい高さは `None`
     /// - 後: 前の高さ @test(tests::metrics_follow_the_record)
     pub const fn set_height(&mut self, height: i32) -> Option<i32> {
-        let next = match height {
-            -1 => HEIGHT,
-            2.. if self.odd_heights => height,
-            2.. => height & !1,
+        let (next, fixed) = match height {
+            -1 => (self.fit(), false),
+            2.. if self.odd_heights => (height, true),
+            2.. => (height & !1, true),
             _ => return None,
         };
+        self.fixed = fixed;
         Some(core::mem::replace(&mut self.height, next))
+    }
+
+    /// 決めていない高さ: 書体の高さと画像の高さの大きい方。
+    pub(super) const fn fit(&self) -> i32 {
+        match self.images {
+            // 奇数の画像の高さは偶数に切り上げる (guest/treefont.golden の 17 画素)。
+            Some(found) if found.height.saturating_add(found.height & 1) > self.natural => found.height.saturating_add(found.height & 1),
+            Some(_) | None => self.natural,
+        }
+    }
+
+    /// 書体を替えた。`tall` は書体の tmHeight。項目の高さは 3 を足して偶数に切り下げた値と画像の高さの大きい方で、
+    /// TVM_SETITEMHEIGHT で決めた高さは残る (guest/treefont.golden)。
+    ///
+    /// # 契約
+    /// - 後: 高さは上の値 @test(tests::metrics_follow_the_font)
+    pub const fn set_font(&mut self, tall: i32) {
+        self.tall = tall;
+        let natural = tall.saturating_add(3);
+        self.natural = if self.odd_heights { natural } else { natural & !1 };
+        if !self.fixed {
+            self.height = self.fit();
+        }
     }
 }
 

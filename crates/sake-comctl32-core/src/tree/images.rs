@@ -3,12 +3,12 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::metrics::{HEIGHT, Metrics};
+use super::metrics::Metrics;
 
 /// 画像の一覧の間の隙間 (名前の左端までの画素)。
 const IMAGE_GAP: i32 = 3;
 /// 測った画像の一覧の一辺の下限。
-const LEAST_IMAGE: i32 = 16;
+const LEAST_IMAGE: i32 = 8;
 
 /// TVSIL_NORMAL の画像の一覧の寸法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -62,16 +62,22 @@ impl Metrics {
     /// 既定に戻り、字下げは残る (guest/treeimage.golden)。
     ///
     /// # 契約
-    /// - 拒む: 16 画素より小さいか奇数の高さの画像は [`UnmeasuredImages`]
+    /// - 拒む: 8 画素より小さいか奇数の高さの画像は [`UnmeasuredImages`]
     /// - 後: 前の一覧のハンドル @test(tests::images::a_list_widens_the_rows)
     pub fn set_images(&mut self, images: Option<Images>) -> Result<u32, UnmeasuredImages> {
-        if images.is_some_and(|found| found.width < LEAST_IMAGE || found.height < LEAST_IMAGE || found.height & 1 != 0) {
+        if images.is_some_and(|found| found.width < LEAST_IMAGE || found.height < LEAST_IMAGE || (found.height & 1 != 0 && !self.odd_heights)) {
             return Err(UnmeasuredImages);
         }
         let old = self.images.map(|found| found.list).absent(Absent::Unset, 0);
         self.images = images;
-        self.indent = self.indent.max(images.map(Images::slot).absent(Absent::Unset, 0));
-        self.height = images.map(|found| found.height.max(HEIGHT)).absent(Absent::Unset, HEIGHT);
+        // 字下げは画像の幅と隙間が超えるときだけ広がり、そのときは書体の高さに 2 を足した値も下回らない (guest/treefont.golden)。
+        let slot = images.map(Images::slot).absent(Absent::Unset, 0);
+        if slot > self.indent {
+            self.indent = slot.max(self.tall.saturating_add(2));
+        }
+        if !self.fixed {
+            self.height = self.fit();
+        }
         Ok(old)
     }
 

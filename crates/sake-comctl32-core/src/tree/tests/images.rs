@@ -16,18 +16,40 @@ fn a_list_widens_the_rows() {
     }
 }
 
+#[test]
+fn a_tall_font_widens_the_indent_with_the_list() {
+    let mut metrics = Metrics::default();
+    metrics.set_font(37);
+    let images = |side| Some(Images { list: 1, width: side, height: side });
+    assert_eq!(metrics.set_images(images(16)), Ok(0));
+    assert_eq!((metrics.indent, metrics.height), (19, 40));
+    assert_eq!(metrics.set_images(images(20)), Ok(1));
+    assert_eq!(metrics.indent, 39);
+}
+
 proptest! {
+    #[test]
+    fn the_font_sets_an_even_height_unless_one_was_set(tall in 1..200_i32, odd: bool) {
+        let mut metrics = Metrics { odd_heights: odd, ..Metrics::default() };
+        metrics.set_font(tall);
+        prop_assert!(metrics.height >= tall.saturating_add(2) && metrics.height <= tall.saturating_add(3));
+        prop_assert!(odd || metrics.height & 1 == 0);
+        prop_assert_eq!(metrics.set_height(40).is_some(), true);
+        metrics.set_font(tall);
+        prop_assert_eq!(metrics.height, 40);
+    }
+
     #[test]
     fn a_refused_list_changes_nothing(width in 0..64_i32, height in 0..64_i32) {
         let mut metrics = Metrics::default();
         let outcome = metrics.set_images(Some(Images { list: 1, width, height }));
-        if width < 16 || height < 16 || height & 1 != 0 {
+        if width < 8 || height < 8 || height & 1 != 0 {
             prop_assert_eq!(outcome, Err(UnmeasuredImages));
             prop_assert_eq!(metrics, Metrics::default());
         } else {
             prop_assert_eq!(outcome, Ok(0));
             prop_assert_eq!(metrics.image_slot(), width.saturating_add(3));
-            prop_assert!(metrics.indent >= metrics.image_slot() && metrics.height >= height);
+            prop_assert!(metrics.indent >= metrics.image_slot() && metrics.height >= height.max(18));
         }
     }
 
