@@ -187,3 +187,9 @@ pub(super) fn window_exists(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32) -> bool {
 pub(super) const fn is_desktop(hwnd: u32) -> bool {
     hwnd == sake_user32::desktop::DESKTOP
 }
+
+/// ゲストのメモリだけを借りるビュー。
+pub(super) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> sake_winapi::guest::Guest<'a> {
+    let process = ctx.process();
+    sake_winapi::guest::Guest::new(ctx.env(), process)
+}

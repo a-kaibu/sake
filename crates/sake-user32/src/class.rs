@@ -32,7 +32,7 @@ use sake::win::Reply;
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
 const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | sake_user32_core::styles::CS_PARENTDC | CS_GLOBALCLASS;
 /// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
-const WNDCLASSEX_LEN: u32 = 48;
+const WNDCLASSEX_LEN: u32 = sake_user32_core::classes::query::WNDCLASSEX_LEN;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
 const WNDCLASSEX_SHORT: u32 = 44;
 /// 登録を測ったクラスの追加のバイト数の上限 (guest/classlong.golden の limit)。
@@ -287,7 +287,7 @@ impl User {
 }
 
 mod query;
-pub(super) use query::{get_class_info_ex_w, get_class_info_w};
+pub(super) use query::class_info;
 #[cfg(kani)]
 mod proofs;
 

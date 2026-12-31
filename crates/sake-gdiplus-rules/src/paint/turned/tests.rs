@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::matrix::Order;
 
 /// 四分の一ずつの回転と裏返しの変換。移動は整数で、描く先は 64×64 の中。
 fn lined(turns: i32, flip: bool) -> Matrix {
@@ -55,7 +56,7 @@ proptest! {
     /// 同じ色の画素を混ぜると、どの重みでもその色になる。
     #[test]
     fn a_flat_picture_stays_flat(color: u32, across: u8, down: u8, down_first: bool) {
-        let cross = Cross { across: Blend { first: 0, weight: across }, down: Blend { first: 0, weight: down }, down_first };
+        let cross = Cross { across: Blend { first: 0, weight: across }, down: Blend { first: 0, weight: down }, down_first, rows: (i64::MIN, i64::MAX) };
         prop_assert_eq!(cross.mix(|_| Ok::<u32, ()>(color)), Ok(color));
     }
 }

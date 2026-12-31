@@ -6,7 +6,7 @@ use sake_winapi::args::{ComObject, Flags, Param, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Desk, Desks, E_POINTER, View, device, gear, gear_kind, shape};
+use super::{Desk, Desks, E_POINTER, View, same_face, device, gear, gear_kind, shape};
 use crate::cases::Dinput8Case;
 use crate::create::error_after_enumeration;
 use crate::device::{DI_OK, DIERR_INVALIDPARAM};
@@ -77,12 +77,7 @@ impl Series {
 /// 呼ばれた装置のポインタ `this` の文字の形と世代。
 fn form<D: Desk>(view: &View<'_, D>, this: u32) -> Result<Form, Halt> {
     let (edition, _) = gear(view.objects, this)?;
-    Ok(Form { classic: edition == Edition::Classic, wide: same_face(view, this) == Face::Wide })
-}
-
-/// ポインタ `this` が W の面か。
-fn same_face<D: Desk>(view: &View<'_, D>, this: u32) -> Face {
-    if view.objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
+    Ok(Form { classic: edition == Edition::Classic, wide: same_face(view.objects, this) == Face::Wide })
 }
 
 /// 列挙する物の型。
@@ -136,7 +131,7 @@ impl Listed for Devices {
         if callback.get() == 0 {
             return Ok(Step::Done(Answer::new(DIERR_INVALIDPARAM)));
         }
-        let form = Form { classic: edition == Edition::Classic, wide: same_face(view, this.0) == Face::Wide };
+        let form = Form { classic: edition == Edition::Classic, wide: same_face(view.objects, this.0) == Face::Wide };
         let listed = match objects::enumerate(Request { kind: kind.0, flags: flags.0 }, form.classic) {
             Enumeration::Invalid => return Ok(Step::Done(Answer::new(DIERR_INVALIDPARAM))),
             Enumeration::Unmeasured => return Err(Halt::Refused(Dinput8Case::OtherEnumeration.into())),

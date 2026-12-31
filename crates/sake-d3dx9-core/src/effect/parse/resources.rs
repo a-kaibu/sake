@@ -48,8 +48,11 @@ const fn assign(pass: &mut Pass, kind: u32, shader: Shader) {
     }
 }
 
+/// オブジェクトの番号ごとの中身。
+pub(super) type Objects<'a> = sake_ordered::BTreeMap<u32, &'a [u8]>;
+
 /// リソースの並びを読み、シェーダーの状態の中身を決める。
-pub(super) fn resources(reader: &mut Reader<'_>, strings: u32, count: u32, found: &mut Techniques) -> Result<Vec<Compiled>, Refusal> {
+pub(super) fn resources<'a>(reader: &mut Reader<'a>, strings: u32, count: u32, found: &mut Techniques) -> Result<(Vec<Compiled>, Objects<'a>), Refusal> {
     let mut objects = sake_ordered::BTreeMap::new();
     for _ in 0..strings {
         let id = reader.word()?;
@@ -83,7 +86,7 @@ pub(super) fn resources(reader: &mut Reader<'_>, strings: u32, count: u32, found
         };
         assign(target, *kind, shader);
     }
-    Ok(shaders)
+    Ok((shaders, objects))
 }
 
 /// 空でないコードを覚えて番号を返す。

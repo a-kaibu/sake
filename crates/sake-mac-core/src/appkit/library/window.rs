@@ -15,6 +15,8 @@ pub(super) fn table(assembly: &mut Assembly) -> Methods {
         (b"center", assembly.ask(Method::Window(Window::Center))),
         (b"setIsVisible:", assembly.ask(Method::Window(Window::SetIsVisible))),
         (b"makeMainWindow", assembly.ask(Method::Window(Window::MakeMain))),
+        // (key の窓かを読むメソッドは無いので、受けたときに変わるものは主な窓と同じ)
+        (b"makeKeyWindow", assembly.ask(Method::Window(Window::MakeMain))),
         (b"isMainWindow", assembly.ask(Method::Window(Window::IsMain))),
         (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
         (b"performClose:", assembly.closing()),

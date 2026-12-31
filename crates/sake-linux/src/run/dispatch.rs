@@ -18,6 +18,7 @@ use crate::mman::Waits;
 use crate::errno::Errno;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
+use super::scheduling::Setting;
 use super::{Processes, failure, broken};
 
 impl<M: Machine> Processes<M> {
@@ -110,7 +111,7 @@ impl<M: Machine> Processes<M> {
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Schedule(wanted) => {
-                let value = self.scheduler(memories, task, wanted)?;
+                let value = self.scheduler(memories, task, (wanted, request.number))?;
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Block(waits) => {
@@ -129,7 +130,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 実行の外のプロセス (番号 1 と始めの親) も指せる @test(processes_behave_like_linux)
     /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
-    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, wanted: SchedulerCall) -> Result<u64, End> {
+    pub(super) fn scheduler(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (wanted, call): (SchedulerCall, u32)) -> Result<u64, End> {
         let caller = task.process.holder(task.thread, &task.own);
         Ok(match wanted {
             SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who }, &caller) {
@@ -175,6 +176,8 @@ impl<M: Machine> Processes<M> {
                 }
                 Err(errno) => failure(errno),
             },
+            SchedulerCall::Attributes(wanted) => self.scheduling_attributes(memories, task, wanted)?,
+            SchedulerCall::SetAttributes { process, at, flags } => self.set_attributes(memories, task, Setting { process, at, flags, call })?,
             // (持ち分を使い切ったことにして、待っている相手に順番を譲る)
             SchedulerCall::Yield => {
                 self.used = u64::MAX;
