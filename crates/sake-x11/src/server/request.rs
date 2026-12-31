@@ -115,6 +115,7 @@ impl Server {
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
+            66 => self.poly_segment(fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
@@ -140,7 +141,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11 | 13 | 21 | 28..=30 | 33..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11 | 13 | 21 | 28..=30 | 33..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=65 | 67..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

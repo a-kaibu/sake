@@ -119,13 +119,17 @@ impl Tree {
     }
 
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
-    /// 口 `/dev/log` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
+    /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
         if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
             return Ok(true);
         }
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
+        }
+        // (FIPS を持たない作りのカーネルには、`/proc/sys/crypto` が無い)
+        if self.node(id)?.origin == Origin::Settings {
+            return Ok(text == b"crypto");
         }
         if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6") {
             return Ok(true);
