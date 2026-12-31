@@ -4,7 +4,7 @@
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("toolbarshow: start\r\n");
-    run();
+    toolbarshow_scenes();
     put("toolbarshow: end\r\n");
     ExitProcess(42);
 }

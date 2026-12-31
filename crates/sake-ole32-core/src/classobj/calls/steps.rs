@@ -142,7 +142,7 @@ fn refused_agile(state: &mut Registry<'_>, object: u32, marshal: bool, accepted:
 fn gotten(state: &mut Registry<'_>, answer: u32, factory: u32, instance: Option<Instance>) -> Result<Flow, Halt> {
     match instance {
         Some(Instance { iid, out }) if answer.cast_signed() >= 0 => {
-            let rest = [0, iid.get(), out.get()].map(Argument::Value).to_vec();
+            let rest = [0, iid.get(), out.at().get()].map(Argument::Value).to_vec();
             call(state, factory, Slot::CREATE_INSTANCE, rest, Next::Made { factory })
         }
         Some(_) | None => Ok(finish(answer)),
@@ -159,7 +159,7 @@ fn held(state: &mut Registry<'_>, object: u32, wanted: Wanted) -> Result<Flow, H
     match wanted {
         Wanted::Instance(instance) => probe(state, object, IID_CLASS_FACTORY, Next::Asked { object, instance: Some(instance) }),
         Wanted::Object(Instance { iid, out }) => {
-            let rest = [iid, out].map(|at: Va| Argument::Value(at.get())).to_vec();
+            let rest = [iid, out.at()].map(|at: Va| Argument::Value(at.get())).to_vec();
             call(state, object, Slot::QUERY_INTERFACE, rest, Next::Asked { object, instance: None })
         }
     }

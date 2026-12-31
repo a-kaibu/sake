@@ -31,6 +31,8 @@ pub(crate) struct ProcessState {
     pub(crate) handlers: ProcessSignals,
     /// ジョブ制御の様子。
     pub(crate) job: Job,
+    /// 呼び出しへ入ったとき、グループに外で見る親が居なかったか (制御端末を持つときだけ調べる)。
+    pub(crate) orphaned: bool,
     /// 他のスレッドより先に終わった長のスレッドが、終わったときに持っていたもの。
     pub(crate) departed: Option<Thread>,
 }
@@ -39,7 +41,7 @@ impl ProcessState {
     /// 番号が `identity` の、始めのプロセス。
     pub(crate) fn new(identity: Identity) -> ProcessState {
         let Identity { process, parent, process_group, session, .. } = identity;
-        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Alarms::default(), handlers: ProcessSignals::default(), job: Job::default(), departed: None }
+        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Alarms::default(), handlers: ProcessSignals::default(), job: Job::default(), orphaned: false, departed: None }
     }
 
     /// プロセスの番号。
@@ -108,6 +110,7 @@ impl ProcessState {
             timer: Alarms::default(),
             handlers: self.handlers.forked(),
             job: Job::default(),
+            orphaned: false,
             departed: None,
         }
     }

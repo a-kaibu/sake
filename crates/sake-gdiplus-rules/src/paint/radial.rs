@@ -49,8 +49,18 @@ fn snapped(point: Point) -> Point {
     Point { x: snap(point.x), y: snap(point.y) }
 }
 
+/// 変換・混ぜ方・倍率・光の強さの指定が既定で、塗り方が Clamp の、点の並びから作った筆 (ほかの形は測っていない)。
+pub(super) fn plain(brush: &PathGradient) -> bool {
+    brush.matrix.is_identity()
+        && brush.blend == Blend::One(Real::ONE)
+        && brush.gamma == 0
+        && brush.focus.iter().all(|scale| scale.is_zero())
+        && brush.wrap == CLAMP
+        && brush.outline.len() >= 3
+}
+
 /// ARGB の色の、不透明度を掛けた単精度の四つの値 (不透明度, 赤, 緑, 青)。
-fn weighted(color: u32) -> [Real; 4] {
+pub(super) fn weighted(color: u32) -> [Real; 4] {
     let [blue, green, red, alpha] = color.to_le_bytes().map(|part| Real::from_int(i32::from(part)));
     [alpha, red * alpha / Real::of(255.0), green * alpha / Real::of(255.0), blue * alpha / Real::of(255.0)]
 }
@@ -95,7 +105,6 @@ impl Wedge {
         }
         let [first, second] = found;
         let (first, second) = (first?, second?);
-        
         Some(ceiled(first.smaller(second))..ceiled(first.larger(second)))
     }
 
@@ -129,13 +138,8 @@ impl Radial {
     #[must_use]
     pub fn new(brush: &PathGradient) -> Option<Radial> {
         let around = brush.surround.first()?;
-        let plain = brush.surround.iter().all(|color| color == around)
-            && brush.matrix.is_identity()
-            && brush.blend == Blend::One(Real::ONE)
-            && brush.gamma == 0
-            && brush.focus.iter().all(|scale| scale.is_zero())
-            && brush.wrap == CLAMP;
-        if !plain || brush.outline.len() < 3 {
+        let uniform = brush.surround.iter().all(|color| color == around);
+        if !uniform || !plain(brush) {
             return None;
         }
         let [_, _, wide, tall] = brush.rect;

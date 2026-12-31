@@ -5815,6 +5815,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
@@ -10117,6 +10129,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dinterp"
+about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dcomposite"
 about = "Direct2D の DrawImage の重ね方 BOUNDED_SOURCE_COPY と MASK_INVERT のゲスト (`guest/d2dcomposite.c`)。"
 golden = true
@@ -12955,6 +12973,14 @@ name = "taskbar"
 about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64taskbar"
+about = "x64 の CoCreateInstance とタスクバーの一覧のゲスト (`guest/x64taskbar.c`、taskbar と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -16916,6 +16942,18 @@ codepage = 1252
 [[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
 golden = true
 codepage = 1252
 

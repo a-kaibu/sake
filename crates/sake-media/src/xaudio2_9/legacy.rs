@@ -1,6 +1,6 @@
 //! 2.7 にだけある IXAudio2 の方法と、引数や構造体が違う声の方法。
 
-use super::args::{CreateFlags, DeviceIndex, EngineRef, Processor, StateFlags, VoiceRef};
+use sake_xaudio2_core::args::{CreateFlags, DeviceIndex, EngineRef, Processor};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -8,8 +8,7 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 
 use super::cases::Xaudio2Case;
-use super::source::get_state;
-use super::state::{Generation, Xaudio2, any_owner, voice};
+use super::state::{Generation, Xaudio2, any_owner };
 use super::voice::put;
 use super::{REFUSED, S_OK};
 
@@ -67,18 +66,4 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(this), Creat
     }
     held.generation = Generation::Legacy { initialized: true };
     Ok(Reply::Return(S_OK))
-}
-
-/// IXAudio2Voice::GetVoiceDetails (2.7) — 作った旗、チャンネルの数、周波数。今の旗の欄は無い。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va)) -> Result<Reply, End>)]
-pub(super) fn get_voice_details(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), out): (VoiceRef, Va)) -> Result<Reply, End> {
-    let (_, found) = voice(ctx, "IXAudio2Voice::GetVoiceDetails", this)?;
-    let words = [found.flags(), u32::from(found.channels().count()), found.rate().hertz()];
-    if out.get() == 0 { Ok(Reply::Return(S_OK)) } else { put(ctx, out, &le_bytes(&words)) }
-}
-
-/// IXAudio2SourceVoice::GetState (2.7) — 旗の引数は無く、常に標本の数まで書く。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (VoiceRef, Va)) -> Result<Reply, End>)]
-pub(super) fn get_source_state(ctx: &mut Ctx<'_, '_, Xaudio2>, (this, out): (VoiceRef, Va)) -> Result<Reply, End> {
-    get_state(ctx, (this, out, StateFlags(0)))
 }

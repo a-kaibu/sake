@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::ValueType;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation};
@@ -18,7 +19,7 @@ proptest! {
         world.put(CLSID, &id);
         world.put(IID, &[u8::from(!offered); 16]);
         world.put(OUT, &[0xCC; 4]);
-        let args = (CLSID, Va::new(if outer { OBJECTS[0] } else { 0 }), ValueType(1), IID, OUT);
+        let args = (CLSID, Va::new(if outer { OBJECTS[0] } else { 0 }), ValueType(1), IID, WordOut::narrow(OUT));
         if outer && aggregation == Aggregation::Unmeasured {
             prop_assert!(matches!(CoCreateInstance::start(world.state(), args), Err(Halt::Refused(_))));
             return Ok(());
@@ -42,7 +43,7 @@ proptest! {
         prop_assume!(Class::of(&id).is_none());
         let mut world = World::new();
         world.put(CLSID, &id);
-        let started = CoCreateInstance::start(world.state(), (CLSID, Va::new(0), ValueType(1), IID, OUT));
+        let started = CoCreateInstance::start(world.state(), (CLSID, Va::new(0), ValueType(1), IID, WordOut::narrow(OUT)));
         prop_assert!(matches!(started, Err(Halt::Refused(_))));
     }
 }

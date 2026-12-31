@@ -10,6 +10,6 @@ use crate::wmi::instruments;
 
 /// クラスのオブジェクトの作成の関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CoCreateInstance", narrow step(registry, via Porter) CoCreateInstance),
+    api!(Ole32, "CoCreateInstance", step(registry, via Porter) CoCreateInstance),
     api!(Ole32, "CoSetProxyBlanket", narrow pure(instruments) co_set_proxy_blanket),
 ];

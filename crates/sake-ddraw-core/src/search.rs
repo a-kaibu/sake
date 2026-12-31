@@ -6,6 +6,7 @@
 //! まだ渡していない面を呼び返しの中で参照が尽きるまで手放すと、その面は渡さない (drop-calls=1)。作れる面の列挙の面は NULL。
 
 mod creatable;
+mod modes;
 mod request;
 #[cfg(kani)]
 mod proofs;
@@ -34,6 +35,7 @@ use crate::surface::describe;
 use crate::wire::{DESC_LEN, Layout as _, SurfaceDesc};
 
 pub use creatable::Creatable;
+pub use modes::{EnumModes, ModeCall, Modes};
 pub use request::Search;
 
 /// 列挙が外に頼むこと。

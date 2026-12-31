@@ -7,7 +7,7 @@ pub(super) fn errno(refusal: Refusal) -> u8 {
         Refusal::NotPermitted => 1,
         Refusal::NoEntry => 2,
         Refusal::Io => 5,
-        Refusal::NothingThere => 6,
+        Refusal::NothingThere | Refusal::NoControllingTerminal => 6,
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
         Refusal::Exists => 17,

@@ -5,12 +5,15 @@ use super::termios::{self, Control, Local};
 use super::{Discipline, Signaled, Termios};
 
 mod control;
+mod job;
 mod transfer;
 #[cfg(test)]
 mod tests;
 
 /// 読まれていない入力を置ける上限。
 const INPUT_LIMIT: usize = 20_480;
+
+pub use job::{Access, Caller, Controlling, Verdict};
 
 /// 端末のどちらの側か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,11 +139,13 @@ pub struct Pseudo {
     master_stopped: bool,
     /// `TIOCEXCL` を受けた側。印は側ごとで、開くのを断るのは従属側の印。
     exclusive: [bool; 2],
+    /// この端末を制御端末にしているセッション。
+    controlling: Option<Controlling>,
 }
 
 impl Default for Pseudo {
     /// `/dev/ptmx` を開いた直後。
     fn default() -> Pseudo {
-        Pseudo { termios: Termios::default(), discipline: Discipline::default(), window: [0; 8], locked: true, master: true, slaves: 0, abandoned: false, packet: None, master_stopped: false, exclusive: [false; 2] }
+        Pseudo { termios: Termios::default(), discipline: Discipline::default(), window: [0; 8], locked: true, master: true, slaves: 0, abandoned: false, packet: None, master_stopped: false, exclusive: [false; 2], controlling: None }
     }
 }

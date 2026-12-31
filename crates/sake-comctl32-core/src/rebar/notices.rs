@@ -1,12 +1,22 @@
 //! 帯が親へ送る知らせの語と、子の置き方と、帯の情報。
 
-use super::{Band, Placed};
-use sake_geom::Rect;
+use super::{Band, Hit, Placed};
+use sake_geom::{Point, Rect};
 
 /// RBN_CHILDSIZE・RBN_HEIGHTCHANGE・RBN_AUTOBREAK。
 const CHILD_SIZE: u32 = 0xFFFF_FCB9;
 const HEIGHT_CHANGE: u32 = 0xFFFF_FCC1;
 const AUTO_BREAK: u32 = 0xFFFF_FCAB;
+/// NM_RELEASEDCAPTURE。
+const RELEASED_CAPTURE: u32 = 0xFFFF_FFF0;
+/// NM_NCHITTEST。
+const HIT_TEST: u32 = 0xFFFF_FFF2;
+/// NM_CUSTOMDRAW。
+const CUSTOM_DRAW: u32 = 0xFFFF_FFF4;
+/// CDDS_PREPAINT。
+pub const PREPAINT: u32 = 1;
+/// CDDS_PREERASE。
+pub const PREERASE: u32 = 3;
 /// WM_NOTIFY の NMHDR を持つ帯。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Notice {
@@ -14,6 +24,45 @@ pub struct Notice {
     pub from: u32,
     /// idFrom。
     pub id: u32,
+}
+
+/// NM_CUSTOMDRAW が知らせる描画。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Drawing {
+    /// dwDrawStage。
+    pub stage: u32,
+    /// hdc。
+    pub dc: u32,
+    /// rc。
+    pub rect: [u32; 4],
+}
+
+/// NMCUSTOMDRAW: NMHDR、段、DC、矩形、dwItemSpec (0)、uItemState (0)、lItemlParam (0)。
+///
+/// # 契約
+/// - 後: 12 語 @test(notices_carry_the_band_and_its_rectangles) @test(sake::guests rebarshow::the_default_host_matches_windows)
+#[must_use]
+pub const fn custom_draw(notice: Notice, drawing: Drawing) -> [u32; 12] {
+    let [left, top, right, bottom] = drawing.rect;
+    [notice.from, notice.id, CUSTOM_DRAW, drawing.stage, drawing.dc, left, top, right, bottom, 0, 0, 0]
+}
+
+/// NMHDR だけの NM_RELEASEDCAPTURE。
+///
+/// # 契約
+/// - 後: 3 語 @test(notices_carry_the_band_and_its_rectangles)
+#[must_use]
+pub const fn released_capture(notice: Notice) -> [u32; 3] {
+    [notice.from, notice.id, RELEASED_CAPTURE]
+}
+
+/// NMMOUSE: NMHDR、dwItemSpec、dwItemData (0)、pt、dwHitInfo。
+///
+/// # 契約
+/// - 後: 8 語 @test(notices_carry_the_band_and_its_rectangles) @test(sake::guests rebarshow::the_default_host_matches_windows)
+#[must_use]
+pub const fn mouse(notice: Notice, hit: Hit, at: Point<i32>) -> [u32; 8] {
+    [notice.from, notice.id, HIT_TEST, hit.item, 0, at.x.cast_unsigned(), at.y.cast_unsigned(), hit.code]
 }
 
 /// NMREBARCHILDSIZE: NMHDR、uBand、wID (0)、rcChild、rcBand。

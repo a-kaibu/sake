@@ -80,8 +80,8 @@ const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
 /// WM_SETCURSOR の既定の処理: `hwnd` の手続きから、ウィンドウ `over` の上のマウスについて。子なら先に親へ同じメッセージを送る。
 ///
 /// # 契約
-/// - 拒む: `hwnd` でもその子でも NULL でもない `over`、[`choice`] の拒むもの、共有のカーソルのハンドルが無いとき、親の手続きが 0 でない答えを返す (Windows で測っていない) なら `End`
-/// - 後: `over` が NULL なら何もせず 0。他は、子なら親へ同じ引数の WM_SETCURSOR を送ってから、[`choice`] のカーソルを呼んだスレッドの今のカーソルにし、大きさを変える向きの矢印なら 1、他は 0。最後のエラーは変えない (Windows 実機 guest/setcurdef.golden・classcursor.golden) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcursor::the_default_host_matches_windows)
+/// - 拒む: `hwnd` でもその子でも NULL でもない `over`、[`choice`] の拒むもの、共有のカーソルのハンドルが無いときなら `End`
+/// - 後: `over` が NULL なら何もせず 0。他は、子なら親へ同じ引数の WM_SETCURSOR を送ってから、[`choice`] のカーソルを呼んだスレッドの今のカーソルにし、大きさを変える向きの矢印なら 1、他は 0。親が 0 でなく答えれば、カーソルを替えずに 1 (guest/rebarshow.golden)。最後のエラーは変えない (Windows 実機 guest/setcurdef.golden・classcursor.golden) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcursor::the_default_host_matches_windows)
 /// - 順序: 親の手続きが戻ってから今のカーソルを替える
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, over: u32, lparam: u32) -> Result<Reply, End> {
@@ -103,7 +103,7 @@ pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     };
     let mut steps = Vec::new();
     if let Family::Child { parent, .. } = family {
-        steps.push(Step::Send(Send { hwnd: parent, message: WM_SETCURSOR, wparam: Param::Value(over), lparam: Param::Value(lparam), check: Check::Equals(0) }));
+        steps.push(Step::Send(Send { hwnd: parent, message: WM_SETCURSOR, wparam: Param::Value(over), lparam: Param::Value(lparam), check: Check::ParentHandles }));
     }
     if cursor != 0 {
         steps.push(Step::Effect(Effect::Point { thread, cursor: Hcursor(cursor) }));
