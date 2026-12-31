@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
-use super::{CRS, DCL, DEF, DEFI, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+use super::{CRS, DCL, DEF, DEFI, ENDIF, IF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod flow;
 pub use flow::Flow;
 mod registers;
@@ -25,12 +25,8 @@ const SUB: u32 = 0x03;
 const REP: u32 = 0x26;
 /// 繰り返しの終わり endrep。
 const ENDREP: u32 = 0x27;
-/// 分岐の始まり if。
-const IF: u32 = 0x28;
 /// 分岐のもう一方 else。
 const ELSE: u32 = 0x2A;
-/// 分岐の終わり endif。
-const ENDIF: u32 = 0x2B;
 /// 真偽の定数を決める defb。
 const DEFB: u32 = 0x2F;
 /// vs_2_0 の分岐の入れ子の限り。

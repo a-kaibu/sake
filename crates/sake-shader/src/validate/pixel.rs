@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
 use super::vertex::Edition;
-use super::{CRS, DCL, DEF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
+use super::{CRS, DCL, DEF, ENDIF, IF, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod compute;
 
 /// 写す mov。
@@ -17,10 +17,6 @@ const LIT: u32 = 0x10;
 const TEXLD: u32 = 0x42;
 /// 詳しさを決めて標本する texldl。
 const TEXLDL: u32 = 0x5F;
-/// 分岐の始まり if。
-const IF: u32 = 0x28;
-/// 分岐の終わり endif。
-const ENDIF: u32 = 0x2B;
 
 /// 誤りの文の成分の名前。
 const NAMES: [&str; 4] = ["r/x/0", "g/y/1", "b/z/2", "a/w/3"];
