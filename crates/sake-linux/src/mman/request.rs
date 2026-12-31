@@ -1,6 +1,7 @@
 //! メモリの呼び出しの引数と、答えにならない失敗。
 
 use kome::Instant;
+use sake_linux_core::maps::Tracked;
 use sake_process::abort::Abort;
 
 use crate::end::{Case, End, Signal};
@@ -58,8 +59,8 @@ impl FileMap {
 pub struct Source {
     /// ファイルの層が覚えた番号。
     pub file: u32,
-    /// 後の変更を映すなら、置く内容の版。
-    pub shown: Option<u64>,
+    /// 後の変更を映すなら、その様子。
+    pub shown: Option<Tracked>,
 }
 
 /// 対応づけを頼まれた記述子の指すもの。

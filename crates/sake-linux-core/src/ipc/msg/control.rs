@@ -5,7 +5,8 @@ use sake_num::low_word;
 use super::queues::Queues;
 use super::{CAPACITY, LARGEST, MOST_QUEUES, Queue};
 use crate::errno::Errno;
-use crate::ipc::{Credentials, Entry, Permission, Want};
+use crate::ipc::record::{put, take};
+use crate::ipc::{Credentials, Entry, Layout, Ownership, Want};
 
 #[cfg(test)]
 mod tests;
@@ -18,17 +19,6 @@ pub enum Way {
     /// i386 の `ipc` にまとめた呼び出し。
     Multiplexed,
     /// 64 ビットの `msgctl`。
-    Wide,
-}
-
-/// `msqid_ds` の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layout {
-    /// i386 の古い `msqid_ds` (番号は 16 ビット)。
-    Old,
-    /// i386 の `msqid64_ds`。
-    Narrow,
-    /// 64 ビットの `msqid64_ds`。
     Wide,
 }
 
@@ -54,24 +44,10 @@ pub enum Command {
 /// `IPC_SET` で替える値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
-    /// 持ち主。
-    pub owner: Credentials,
-    /// 権限。
-    pub mode: u32,
+    /// 持ち主と権限。
+    pub ownership: Ownership,
     /// 持てる長さ。
     pub capacity: u64,
-}
-
-/// `at` からの `value`。
-fn put(record: &mut [u8], at: usize, value: &[u8]) {
-    for (held, byte) in record.iter_mut().skip(at).zip(value) {
-        *held = *byte;
-    }
-}
-
-/// `at` からの `N` バイト。
-fn take<const N: usize>(record: &[u8], at: usize) -> Result<[u8; N], Errno> {
-    record.get(at..).and_then(<[u8]>::first_chunk).copied().ok_or(Errno::BadAddress)
 }
 
 /// 古い並びの 16 ビットの欄の長さと数とプロセス。入らなければ 65535。
@@ -112,87 +88,73 @@ impl Command {
     }
 }
 
-impl Layout {
-    /// 構造体の長さ。
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> usize{v: 56 <= v && v <= 120})]
-    pub const fn size(self) -> usize {
-        match self {
-            Layout::Old => 56,
-            Layout::Narrow => 88,
-            Layout::Wide => 120,
+/// `msqid_ds` の長さ。
+#[must_use]
+#[flux_rs::spec(fn(Layout) -> usize{v: 56 <= v && v <= 120})]
+pub const fn size(layout: Layout) -> usize {
+    match layout {
+        Layout::Old => 56,
+        Layout::Narrow => 88,
+        Layout::Wide => 120,
+    }
+}
+
+/// `IPC_SET` の構造体 `record` の、替える値。
+///
+/// # 契約
+/// - 拒む: 短ければ EFAULT
+/// - 後: 持ち主と権限と持てる長さ。古い並びは、16 ビットの長さが 0 なら 32 ビットの方 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
+pub fn settings(layout: Layout, record: &[u8]) -> Result<Settings, Errno> {
+    let ownership = layout.ownership(record)?;
+    let capacity = match layout {
+        Layout::Old => {
+            let capacity = take(record, 48).map(u16::from_le_bytes)?;
+            if capacity == 0 { take(record, 40).map(u32::from_le_bytes)?.into() } else { capacity.into() }
         }
-    }
+        Layout::Narrow => take(record, 68).map(u32::from_le_bytes)?.into(),
+        Layout::Wide => take(record, 88).map(u64::from_le_bytes)?,
+    };
+    Ok(Settings { ownership, capacity })
+}
 
-    /// `IPC_SET` の構造体 `record` の、替える値。
-    ///
-    /// # 契約
-    /// - 拒む: 短ければ EFAULT
-    /// - 後: 持ち主と権限と持てる長さ。古い並びは、16 ビットの長さが 0 なら 32 ビットの方 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
-    pub fn settings(self, record: &[u8]) -> Result<Settings, Errno> {
-        let short = |at| take(record, at).map(|bytes| u32::from(u16::from_le_bytes(bytes)));
-        let word = |at| take(record, at).map(u32::from_le_bytes);
-        Ok(match self {
-            Layout::Old => {
-                let capacity = short(48)?;
-                let capacity = if capacity == 0 { word(40)? } else { capacity };
-                Settings { owner: Credentials { user: short(4)?, group: short(6)? }, mode: short(12)?, capacity: capacity.into() }
+/// 列の様子の構造体。
+///
+/// # 契約
+/// - 後: 長さは [`size`]。古い並びに入らない番号は 65534、長さと数は 65535 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
+#[must_use]
+pub fn state(layout: Layout, entry: &Entry<Queue>) -> Vec<u8> {
+    let Entry { permission, object: queue } = entry;
+    let (bytes, count, capacity) = (queue.bytes(), sake_num::len64(queue.count()), queue.capacity);
+    let mut record = vec![0; size(layout)];
+    let to = record.as_mut_slice();
+    layout.describe(to, permission);
+    match layout {
+        Layout::Old => {
+            for (at, value) in [(24, queue.sent.time), (28, queue.received.time), (32, queue.changed)] {
+                put(to, at, &low_word(value).to_le_bytes());
             }
-            Layout::Narrow => Settings { owner: Credentials { user: word(4)?, group: word(8)? }, mode: short(20)?, capacity: word(68)?.into() },
-            Layout::Wide => Settings { owner: Credentials { user: word(4)?, group: word(8)? }, mode: word(20)?, capacity: u64::from_le_bytes(take(record, 88)?) },
-        })
-    }
-
-    /// 列の様子の構造体。
-    ///
-    /// # 契約
-    /// - 後: 長さは [`Layout::size`]。古い並びに入らない番号は 65534、長さと数は 65535 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
-    #[must_use]
-    pub fn state(self, entry: &Entry<Queue>) -> Vec<u8> {
-        let Entry { permission, object } = entry;
-        let Permission { key, owner, creator, mode } = *permission;
-        let queue = object;
-        let (bytes, count, capacity) = (queue.bytes(), sake_num::len64(queue.count()), queue.capacity);
-        let mut record = vec![0; self.size()];
-        let to = record.as_mut_slice();
-        put(to, 0, &key.to_le_bytes());
-        match self {
-            Layout::Old => {
-                for (at, value) in [(4, owner.user), (6, owner.group), (8, creator.user), (10, creator.group)] {
-                    let value = if value > u32::from(u16::MAX) { 65534 } else { sake_num::low_half(value) };
-                    put(to, at, &value.to_le_bytes());
-                }
-                put(to, 12, &mode.to_le_bytes());
-                for (at, value) in [(24, queue.sent.time), (28, queue.received.time), (32, queue.changed)] {
+            for (at, value) in [(44, bytes), (46, count), (48, capacity), (50, queue.sent.process.into()), (52, queue.received.process.into())] {
+                put(to, at, &short(value).to_le_bytes());
+            }
+        }
+        Layout::Narrow | Layout::Wide => {
+            let (times, counts, processes): ([usize; 3], [usize; 3], [usize; 2]) = if matches!(layout, Layout::Narrow) { ([36, 44, 52], [60, 64, 68], [72, 76]) } else { ([48, 56, 64], [72, 80, 88], [96, 100]) };
+            for (at, value) in times.into_iter().zip([queue.sent.time, queue.received.time, queue.changed]) {
+                put(to, at, &value.to_le_bytes());
+            }
+            for (at, value) in counts.into_iter().zip([bytes, count, capacity]) {
+                if matches!(layout, Layout::Narrow) {
                     put(to, at, &low_word(value).to_le_bytes());
-                }
-                for (at, value) in [(44, bytes), (46, count), (48, capacity), (50, queue.sent.process.into()), (52, queue.received.process.into())] {
-                    put(to, at, &short(value).to_le_bytes());
+                } else {
+                    put(to, at, &value.to_le_bytes());
                 }
             }
-            Layout::Narrow | Layout::Wide => {
-                for (at, value) in [(4, owner.user), (8, owner.group), (12, creator.user), (16, creator.group)] {
-                    put(to, at, &value.to_le_bytes());
-                }
-                put(to, 20, &mode.to_le_bytes());
-                let (times, counts, processes): ([usize; 3], [usize; 3], [usize; 2]) = if matches!(self, Layout::Narrow) { ([36, 44, 52], [60, 64, 68], [72, 76]) } else { ([48, 56, 64], [72, 80, 88], [96, 100]) };
-                for (at, value) in times.into_iter().zip([queue.sent.time, queue.received.time, queue.changed]) {
-                    put(to, at, &value.to_le_bytes());
-                }
-                for (at, value) in counts.into_iter().zip([bytes, count, capacity]) {
-                    if matches!(self, Layout::Narrow) {
-                        put(to, at, &low_word(value).to_le_bytes());
-                    } else {
-                        put(to, at, &value.to_le_bytes());
-                    }
-                }
-                for (at, value) in processes.into_iter().zip([queue.sent.process, queue.received.process]) {
-                    put(to, at, &value.to_le_bytes());
-                }
+            for (at, value) in processes.into_iter().zip([queue.sent.process, queue.received.process]) {
+                put(to, at, &value.to_le_bytes());
             }
         }
-        record
     }
+    record
 }
 
 impl Queues {
@@ -213,7 +175,7 @@ impl Queues {
         if !matches!(command, Command::AnyByPlace(_)) {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, layout.state(entry)))
+        Ok((answer, state(layout, entry)))
     }
 
     /// `IPC_SET`。
@@ -227,11 +189,7 @@ impl Queues {
         if settings.capacity > CAPACITY && caller.user != 0 {
             return Err(Errno::NotPermitted);
         }
-        if settings.owner.user == u32::MAX || settings.owner.group == u32::MAX {
-            return Err(Errno::Invalid);
-        }
-        entry.permission.owner = settings.owner;
-        entry.permission.mode = u16::try_from(settings.mode & 0o777).map_err(|_| Errno::Invalid)?;
+        entry.permission.hand_over(settings.ownership)?;
         entry.object.capacity = settings.capacity;
         entry.object.changed = now;
         self.wake(id);

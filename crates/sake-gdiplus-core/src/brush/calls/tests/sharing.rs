@@ -14,8 +14,11 @@ use crate::image::create::Discarded;
 use crate::image::leave::Discard;
 use crate::image::sheets::Sheets;
 
+/// 絵の属性の無い表。
+static NONE: BTreeMap<u32, sake_gdiplus_rules::attributes::Attributes> = BTreeMap::new();
+
 fn state<'a>(world: &'a mut World, images: &'a mut BTreeMap<u32, Image>, sheets: &'a mut Sheets, pixels: &'a mut BTreeSet<u32>) -> sharing::State<'a> {
-    sharing::State { running: true, made: &mut world.made, brushes: &mut world.brushes, images, sheets, pixels, guest: world.memory.guest() }
+    sharing::State { running: true, made: &mut world.made, brushes: &mut world.brushes, images, attributes: &NONE, sheets, pixels, guest: world.memory.guest() }
 }
 
 proptest! {

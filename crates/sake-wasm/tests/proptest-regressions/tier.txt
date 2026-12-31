@@ -6,3 +6,6 @@
 # everyone who runs the test benefits from these saved cases.
 cc d74a3bd69f39abac998df5bfa0723e6fb710acb786b6914b5d8ccc0bbfeacb3c # shrinks to form = 0, eax = 4294967294, edx = 0, k = 3
 cc 9b9f5446afb2cf67ca1ebdd45342ecdb8fc1f0ff379213259301133b94aede4b # shrinks to seed = 18372369400506528510, count = 32
+cc b4c53de5ca476fa5baf79b0414085f5e11173a465642f97ed318d4eaa3e1709c # shrinks to seed = 9602449730418676237, count = 8
+cc 64d0df7e1271d5e106013db8dcd11e6de1c97a1dd859bd72226b59fde29e3274 # shrinks to seed = 6376774434053450254, count = 30
+cc 22c401f11260e41e44734def4fda23aa0468028eff98763c8cb6d9cd0ed6fb9e # shrinks to seed = 3642702037269739762, count = 6

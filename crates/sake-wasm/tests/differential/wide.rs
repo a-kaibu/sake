@@ -14,6 +14,8 @@ use wasmi::Engine;
 
 use super::wide_module::{Loaded, REGION, Table, case, compare, lifted, modules_match};
 
+mod sign_extension;
+
 /// 持ち上げる命令の場合。奇数の種では、最後に先頭へ戻る条件分岐を足す。
 fn looped_case(seed: u64) -> Case<Cpu> {
     let mut case = case::<X64>(seed);
@@ -102,14 +104,14 @@ fn x64_accesses_take_the_fast_path() {
 /// 番号と演算は一対一で、知らない番号は拒む。
 #[test]
 fn far_codes_round_trip() {
-    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=24).map(Far::Flags)).collect();
+    let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=64).map(Far::Flags)).collect();
     let codes: sake_ordered::BTreeSet<u32> = known.iter().map(|far| far.code()).collect();
     assert_eq!(codes.len(), known.len());
     for far in known {
         assert_eq!(Far::from_code(far.code()), Some(far));
         assert!(answer::<X64>(far.code(), [1, 2, 3]).is_some(), "{far:?}");
     }
-    for unknown in [8, 63, 64, 64 + 25, u32::MAX] {
+    for unknown in [8, 63, 64, 64 + 65, u32::MAX] {
         assert_eq!(answer::<X64>(unknown, [1, 2, 3]), None, "{unknown}");
     }
 }
@@ -157,7 +159,7 @@ fn an_unknown_lazy_code_changes_nothing() {
     let mut cpu = Cpu::new(CODE);
     let mut bytes = X64::encode(&cpu, Bases { tlb: 0, region: REGION });
     bytes[usize::try_from(abi::NEXT).unwrap()] = 0x55;
-    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 25;
+    bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 65;
     assert_eq!(X64::decode_state(&bytes, &mut cpu), None);
     assert_eq!(cpu, Cpu::new(CODE));
     bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 24;
@@ -233,5 +235,22 @@ fn x64_import_only_accesses_match_the_empty_table() {
                 }
             }
         }
+    }
+}
+
+/// 32 ビットの積の結果は両方の引数の幅に収まり、書き戻す前にもう一度幅を切らない。
+#[test]
+fn x64_dword_and_needs_no_result_mask() {
+    use sake_ssa::ir::{Bin, Node};
+    // and eax,ecx; jmp +0
+    let bytes = [0x21, 0xc8, 0xeb, 0];
+    for (a, b) in [(0, u64::MAX), (u64::MAX, 0xFFFF_FFFF_8000_0001), (0xA5A5_A5A5_FF00_FF00, 0x5A5A_5A5A_00FF_00FF)] {
+        let mut case = program(&bytes, b);
+        case.cpu.set_reg(Reg::Rax, a);
+        let block = simplify(&lifted::<X64>(&case));
+        let result = block.steps[0].after.regs[0];
+        let Some(Node::Bin(Bin::And, left, right)) = block.node(result) else { panic!("結果は積である") };
+        assert!(block.constant(left).is_none() && block.constant(right).is_none());
+        super::wide_module::check_standalone_budget::<X64>(&case);
     }
 }

@@ -1,5 +1,6 @@
 //! 絵の筆の画素を分け合う・手放すことのある、筆の写しと削除と、筆の絵を取り出す関数。
 
+use sake_gdiplus_rules::attributes::Attributes;
 use sake_gdiplus_rules::brush::{Brush, Image};
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -23,6 +24,8 @@ pub struct State<'a> {
     pub brushes: &'a mut BTreeMap<u32, Brush>,
     /// 絵の表。
     pub images: &'a mut BTreeMap<u32, Image>,
+    /// 絵の属性の表。
+    pub attributes: &'a BTreeMap<u32, Attributes>,
     /// 画素の表。
     pub sheets: &'a mut Sheets,
     /// 渡した画素のブロック。

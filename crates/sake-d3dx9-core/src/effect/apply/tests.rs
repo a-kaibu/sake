@@ -47,6 +47,18 @@ fn commit_goes_parameter_by_parameter_in_reverse() {
 }
 
 proptest::proptest! {
+    /// パスの状態の書く所は定数とサンプラーとテクスチャの状態だけで、描画の状態は書かない。
+    #[test]
+    fn only_constants_and_textures_are_stated(picks in proptest::collection::vec(0_usize..2, 0..8)) {
+        let table = table();
+        let values = Values::new(vec![0, 0, 0, 0, 3]);
+        // PointSize、PixelShaderConstantF。
+        let states: Vec<State> = picks.iter().map(|&pick| [state(60, 0, 1), state(160, 2, 0)][pick].clone()).collect();
+        let planner = Planner { table: &table, values: &values, created: &[] };
+        let calls = planner.stated(&Pass { states, ..Pass::default() }).unwrap();
+        proptest::prop_assert_eq!(calls.len(), picks.iter().filter(|&&pick| pick != 0).count());
+    }
+
     /// CommitChanges は書いた引数を使う状態だけを渡す。どれも書いていなければ何も呼ばない。
     #[test]
     fn commit_only_sends_what_uses_the_written_parameters(writes in proptest::collection::vec(0_usize..5, 0..8)) {

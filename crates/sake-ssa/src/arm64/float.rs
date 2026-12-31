@@ -35,7 +35,7 @@ impl Floats for ArmExec<'_> {
     const DENORMALS_SIGNAL: bool = false;
 
     fn packed(&mut self, op: Packed) -> Value {
-        self.b.push(Node::Packed(op))
+        self.b.intern(Node::Packed(op))
     }
 
     fn made(&self, value: V128) -> Option<Packed> {
@@ -231,7 +231,7 @@ impl ArmExec<'_> {
                 let form = Form::new(precision, 1)?;
                 let n = self.v(rn);
                 let whole = self.fixed(form, n, to, rounding)?;
-                let value = self.b.push(Node::Packed(Packed::ToWord(sign(to.signed), form.size, whole)));
+                let value = self.b.intern(Node::Packed(Packed::ToWord(sign(to.signed), form.size, whole)));
                 self.set(rd, to.size, value);
             }
             Float::FromGpr { precision, from, rd, rn } => {

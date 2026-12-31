@@ -107,8 +107,16 @@ impl Tier<'_> {
         let (loop_a, loop_b) = (self.loop_a, self.loop_b);
         let flags = [next_flags.map(|value| (value, ENTRY.saturating_add(8))),
             loop_flags.map(|lazy| (lazy.a, loop_a)), loop_flags.map(|lazy| (lazy.b, loop_b))];
-        for (value, _) in flags.into_iter().flatten() {
-            self.op(Instruction::LocalGet(local(block, value)));
+        // full の周で遅延した形のとき、入口の EFLAGS の局所変数に置く値は形を env.flags で作ったもの (積む順だけ合わせる)。
+        let rematerialize = match flags_write(block, &step) {
+            FlagsWrite::Lazy(lazy) if loop_full => Some(lazy),
+            FlagsWrite::Lazy(_) | FlagsWrite::Unchanged | FlagsWrite::Value(_) => None,
+        };
+        for (at, (value, _)) in flags.into_iter().flatten().enumerate() {
+            match rematerialize.filter(|_| at == 0) {
+                Some(lazy) => self.reconstruct(lazy),
+                None => self.op(Instruction::LocalGet(local(block, value))),
+            }
         }
         // The register set is fixed; reverse the original selection directly
         // instead of keeping a heap-allocated list of destination indices.

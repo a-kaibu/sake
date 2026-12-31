@@ -93,3 +93,50 @@ fn pixmap_contents_match_xvfb() {
     compare(Order::Little, pictures);
     compare(Order::Big, pictures);
 }
+
+/// 深さ 1 の pixmap の画素を書き、写し、読み戻す。Bitmap の画像は深さ 24 にも前景と背景の色で置ける。
+fn bits(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    pixmap(talk, 1, 1, root, (64, 6));
+    pixmap(talk, 2, 1, root, (48, 6));
+    pixmap(talk, 3, 24, root, (16, 3));
+    let [first, second, deep] = [1, 2, 3].map(|number| talk.id(number));
+    // 前景 1・背景 0 の GC、前景 0・背景 1 の GC、深さ 24 の色の GC。
+    for (number, drawable, foreground, background) in [(4, first, 1, 0), (5, first, 0, 1), (6, deep, 0x0033_6699, 0x0000_FF00)] {
+        let request = talk.request(55, 0).u32(talk.id(number)).u32(drawable).u32(0xC).u32(foreground).u32(background);
+        talk.send(request);
+    }
+    let [set, clear, colour] = [4, 5, 6].map(|number| talk.id(number));
+    for (drawable, context, width) in [(first, clear, 64), (second, clear, 48)] {
+        let request = talk.request(70, 0).u32(drawable).u32(context).i16(0).i16(0).u16(width).u16(6);
+        talk.send(request);
+    }
+    let request = talk.request(70, 0).u32(first).u32(set).i16(3).i16(1).u16(40).u16(2);
+    talk.send(request);
+    ask_image(talk, first, (0, 0), (64, 6), u32::MAX);
+    // Bitmap (左の詰め 0 と 5)、XYPixmap、ZPixmap。端をはみ出る置き場所を含む。
+    let data = [0x5A_u8, 0x0F, 0xC3, 0x81, 0x33, 0x99, 0xF0, 0x18, 0x24, 0x42, 0x7E, 0xE7];
+    for (format, context, left_pad, x, y) in [(0, set, 0, 1, 0), (0, clear, 5, 30, 3), (1, set, 0, 50, 2), (1, set, 3, -4, -1), (2, set, 0, 22, 4)] {
+        let request = talk.request(72, format).u32(first).u32(context).u16(20).u16(3).i16(x).i16(y).u8(left_pad).u8(1).u16(0);
+        let request = request.padded(&data);
+        talk.send(request);
+        ask_image(talk, first, (0, 0), (64, 6), u32::MAX);
+    }
+    let request = talk.request(62, 0).u32(first).u32(second).u32(set).i16(5).i16(0).i16(2).i16(1).u16(44).u16(5);
+    talk.send(request);
+    for (format, planes) in [(1, u32::MAX), (2, u32::MAX), (1, 0), (2, 2)] {
+        let request = talk.request(73, format).u32(first).i16(0).i16(0).u16(64).u16(6).u32(planes);
+        talk.send(request);
+    }
+    ask_image(talk, second, (0, 0), (32, 6), u32::MAX);
+    let request = talk.request(72, 0).u32(deep).u32(colour).u16(16).u16(3).i16(0).i16(0).u8(0).u8(1).u16(0);
+    let request = request.padded(&data);
+    talk.send(request);
+    ask_image(talk, deep, (0, 0), (16, 3), u32::MAX);
+}
+
+#[test]
+fn bitmap_contents_match_xvfb() {
+    compare(Order::Little, bits);
+    compare(Order::Big, bits);
+}

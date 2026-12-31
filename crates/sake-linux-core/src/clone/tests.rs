@@ -43,9 +43,9 @@ proptest! {
     }
 
     #[test]
-    fn threads_share_everything(dropped in prop::sample::select(vec![0_u64, 0x100, 0x200, 0x400, 0x800]), more in prop::sample::subsequence(vec![0x4_0000_u64, 0x8_0000, 0x10_0000, 0x20_0000, 0x100_0000], 0..=5), signal in 0_u64..64) {
+    fn threads_share_everything(dropped in prop::sample::select(vec![0_u64, 0x100, 0x200, 0x400, 0x800, 0x4_0000]), more in prop::sample::subsequence(vec![0x8_0000_u64, 0x10_0000, 0x20_0000, 0x100_0000], 0..=4), signal in 0_u64..64) {
         let extra: u64 = more.iter().sum();
-        let flags = (0x1_0F00 | extra) & !dropped;
+        let flags = (0x5_0F00 | extra) & !dropped;
         let expected = match dropped {
             0 => Ok(Kind::Thread),
             // (シグナルの動作やメモリを分け合わないスレッドは Linux も断る)

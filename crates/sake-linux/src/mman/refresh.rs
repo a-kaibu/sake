@@ -6,7 +6,7 @@ use kome::Prot;
 use sake_files::Files;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::maps::Backing;
+use sake_linux_core::maps::{Backing, Tracked};
 use sake_num::len64;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind};
@@ -27,8 +27,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         let mut stale = Vec::new();
         for (range, backing) in self.layout.backings.shown() {
             let version = files.mapped_version(backing.file).map_err(broken)?;
-            if backing.shown != Some(version) {
-                stale.push((range, Backing { shown: Some(version), ..backing }));
+            if let Some(shown) = backing.shown.filter(|shown| shown.version != version) {
+                stale.push((range, Backing { shown: Some(Tracked { version, ..shown }), ..backing }));
             }
         }
         for (range, backing) in stale {

@@ -30,7 +30,7 @@ pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, address: u32) 
     let (height, row) = match owner {
         // 見出しが無ければ行の高さを取らず、四方を縁だけ縮める (guest/tabown.golden の vacant)。
         _ if vacant => (0, sake_user32_core::shapes::TAB_EDGE),
-        Some(owner) => (owner.height().ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, sake_user32_core::shapes::TAB_EDGE),
+        Some(owner) => (owner.row(holder.style).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, sake_user32_core::shapes::TAB_EDGE),
         None => (needs::font_height(ctx, API, font)?, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA }),
     };
     let rect = read_rect_at(ctx, API, address)?;
@@ -64,7 +64,7 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
     if tab.owner.is_some() {
         return owner::layout(ctx, holder);
     }
-    if tab.themed || tab.font == 0 {
+    if tab.themed || tab.font == 0 || holder.style & sake_user32_core::tab::TCS_BUTTONS != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let (font, texts) = (tab.font, tab.items.iter().map(|item| item.text.clone()).collect::<Vec<_>>());
@@ -91,7 +91,7 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32,
     let (rect, found) = if let Some(&rect) = items.get(sake::guest::host_len(index)) {
         (rect, TRUE)
     } else {
-        let height = state_of(ctx.dll_mut(), holder)?.owner.and_then(owner::Owner::height);
+        let height = state_of(ctx.dll_mut(), holder)?.owner.and_then(|owner| owner.row(holder.style));
         ([0, 0, 0, height.ok_or(unsupported(API, User32Case::TabItemForm))?], 0)
     };
     write_rect_at(ctx, API, out, rect)?;

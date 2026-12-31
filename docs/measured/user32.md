@@ -1673,3 +1673,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 子と孫のあるウィンドウの ShowWindow (guest/showtree.golden、CI の Windows)
 
 - 見える子と孫のある隠れたウィンドウを ShowWindow で見せると、子と孫へは何も送らず、後の WM_PAINT の BeginPaint で WM_NCPAINT (1) と WM_ERASEBKGND を親から順に送る。
+
+## 見える持ち主のある隠れた窓の子への SetFocus
+
+持ち主が活性のとき、持ち主が WM_NCACTIVATE と WM_ACTIVATE (0) を受け、持たれる窓だけが WM_WINDOWPOSCHANGING の後で活性になる。WM_ACTIVATEAPP と持ち主の WM_WINDOWPOSCHANGING は届かない (`guest/hidowner.golden`)。

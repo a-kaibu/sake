@@ -22,7 +22,7 @@ const PARENT_WAITS: u64 = 0x4000;
 const SAME_PARENT: u64 = 0x8000;
 /// スレッドを作る旗 (CLONE_THREAD)。
 const THREAD: u64 = 0x1_0000;
-/// System V のセマフォの取り消しの並びを分け合う旗 (CLONE_SYSVSEM)。セマフォは無いので、何も変わらない。
+/// System V のセマフォの取り消しの並びを分け合う旗 (CLONE_SYSVSEM)。取り消しの並びはプロセスが持つので、スレッドはこれを分け合うものだけを作る。
 const SAME_UNDO: u64 = 0x4_0000;
 /// 子のスレッドの局所の場所を置く旗 (CLONE_SETTLS)。
 const SET_TLS: u64 = 0x8_0000;
@@ -43,9 +43,9 @@ const KNOWN: u64 = 0xFFFF_FFFF | CLEAR_HANDLERS | INTO_CGROUP;
 /// 作るプロセスで扱える旗。
 const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS;
 /// スレッドが分け合うもの。一つでも欠けるスレッドは扱わない使い方。
-const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD;
+const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD | SAME_UNDO;
 /// スレッドで扱える旗。`DETACHED` は `clone` では無視される。
-const THREAD_HANDLED: u64 = THREAD_SHARES | SAME_UNDO | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED;
+const THREAD_HANDLED: u64 = THREAD_SHARES | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED;
 
 /// `struct clone_args` の、最初の版のバイト数。
 const FIRST_VERSION: u64 = 64;
