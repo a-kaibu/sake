@@ -28,7 +28,7 @@ use sake::win::{Reply, state};
 use super::super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::super::control::edit::{EM_GETLIMITTEXT, EM_GETSEL, EN_CHANGE, EN_UPDATE};
 use super::super::super::control::{SM_CXVSCROLL, WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
-use super::super::super::defproc::{WM_NCPAINT, WM_SETTEXT, WM_SHOWWINDOW, def_window_proc_a, point};
+use super::super::super::defproc::{WM_NCPAINT, WM_SETTEXT, WM_SHOWWINDOW, def_window_proc_a};
 use super::super::super::hit::HTCLIENT;
 use super::super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::super::retrieve::{WM_NCHITTEST, WM_PAINT};
@@ -331,7 +331,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
         }
         WM_NCHITTEST => {
             let client = ctx.dll().window(hwnd.0).ok_or(state("当たりを尋ねる入力欄が無い"))?.client();
-            hit(point(lparam), client).map(Reply::Return).ok_or(refused)
+            hit(Point::from_words(lparam), client).map(Reply::Return).ok_or(refused)
         }
         WM_NCPAINT if wparam == 1 => ink::frame(ctx, hwnd, field),
         WM_PAINT => ink::paint(ctx, hwnd, field),

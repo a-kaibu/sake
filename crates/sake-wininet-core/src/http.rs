@@ -13,6 +13,7 @@ pub mod options;
 pub mod query;
 pub mod redirect;
 pub mod response;
+pub mod security;
 pub mod send;
 mod strings;
 pub mod transfer;
@@ -103,6 +104,8 @@ pub enum Node {
         headers: Vec<Header>,
         /// HttpOpenRequest の旗。
         flags: u32,
+        /// INTERNET_OPTION_SECURITY_FLAGS の指定。
+        security: security::Mask,
         /// 送った見出し (送る前は `None`)。
         sent: Option<Vec<u8>>,
         /// 受け取った見出し。

@@ -15,7 +15,7 @@ impl User {
         self.windows.open(surfaces, hwnd, new);
         self.roles.put(hwnd, birth.role);
         self.words.reserve(hwnd, birth.extra);
-        self.marks.set_cues_hidden(hwnd, birth.cues_hidden);
+        self.marks.set_cues(hwnd, birth.cues);
         self.marks.set_size_pending(hwnd, birth.size_pending);
         self.paints.open(hwnd);
     }

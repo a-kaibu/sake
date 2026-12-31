@@ -1490,7 +1490,6 @@ dependencies = [
  "proptest",
  "rcgen",
  "rustls",
- "rustls-native-certs",
  "sake",
  "sake-atspi",
  "sake-dbus",
@@ -1511,6 +1510,7 @@ dependencies = [
  "sake-prof",
  "sake-scene",
  "sake-testkit",
+ "sake-tls",
  "sake-trace",
  "sake-windows",
  "sake-x11",
@@ -3205,6 +3205,17 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-save",
+]
+
+[[package]]
+name = "sake-tls"
+version = "0.1.0"
+dependencies = [
+ "rustls",
+ "rustls-native-certs",
+ "rustls-webpki",
+ "sake-crypt32-core",
+ "sake-net-core",
 ]
 
 [[package]]
