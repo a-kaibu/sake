@@ -1,13 +1,13 @@
 //! ACMSTREAMHEADER を読み、用意し、下ろし、変換する。
 
-use sake_num::{Absent, OrAbsent as _, host_len};
+use sake_num::host_len;
 use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::StreamHeaderAt;
 use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
 
-use super::layout::{Layout, layout};
+use super::layout::{Layout, kept as kept_bytes, layout};
 use super::{own_flow, used};
 use crate::driven::{Call, Drive, Driven, Turn, View, put};
 use crate::adpcm::Strides;
@@ -44,8 +44,6 @@ fn read(guest: &mut Guest<'_>, header: StreamHeaderAt) -> Result<Header, Halt> {
     layout.read(header.width(), &bytes).map(|(size, status, buffers)| Header { size, status, buffers }).ok_or(Halt::Refused(Msacm32Case::UnreadableArgs.into()))
 }
 
-
-
 /// 流れと旗と頭の番地を確かめて頭を読む。拒めばその値。
 fn handed(view: &mut View<'_>, handle: u32, at: StreamHeaderAt, flags: u32) -> Result<Result<Header, u32>, Halt> {
     let answer = plain(view.handles.streaming(handle), flags);
@@ -60,9 +58,7 @@ fn handed(view: &mut View<'_>, handle: u32, at: StreamHeaderAt, flags: u32) -> R
 
 /// 頭の、用意した流れと元と先を覚える欄 (dwReservedDriver の後ろ) を書く。
 fn keep(guest: &mut Guest<'_>, at: StreamHeaderAt, kept: Option<(u32, Buffers)>) -> Result<(), Halt> {
-    let words = kept.map(|(handle, now)| [handle, now.source, now.given, now.target, now.room]).absent(Absent::Unset, [0; 5]);
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    put(guest, at.at().wrapping_add(layout(at.width()).kept), &bytes)
+    put(guest, at.at().wrapping_add(layout(at.width()).kept), &kept_bytes(at.width(), kept))
 }
 
 fn word(guest: &mut Guest<'_>, at: StreamHeaderAt, offset: fn(Layout) -> u32, value: u32) -> Result<(), Halt> {

@@ -32,6 +32,8 @@ IMPORT UINT WINAPI acmDriverRemove(HACMDRIVERID id, DWORD flags);
 #define STREAM_FIELDS "dpppvvddvp"
 #define SIZE_FIELDS "dddd"
 #define HEADER_FIELDS "ddvpddvpddv"
+/* x64 の dwReservedDriver の 15 語。流れと元と先は 8 バイトで、詰めて並ぶ。 */
+#define KEPT_FIELDS "dddddddppdpd"
 typedef UPTR __attribute__((aligned(1))) LOOSE;
 typedef DWORD __attribute__((aligned(1))) LOOSE_DWORD;
 
@@ -118,31 +120,17 @@ static void words_of(const char *name, const void *base, const char *kinds) {
     }
 }
 
-/* ACMSTREAMHEADER の後ろの欄。32 ビットは語の種類が分かっているので番地を伏せて書く。x64 は 15 語のそれぞれが何の値かを書く。 */
+/* ACMSTREAMHEADER の後ろの欄。番地は伏せ、後ろに覚えた流れが今の流れかを書く。 */
 static void put_reserved(const ACMSTREAMHEADER *header) {
     const DWORD *words = header->reserved;
     if (sizeof(void *) == 4) {
         words_of(" kept", words, "dpdddppdpd");
         put(words[5] == 0 ? " none" : words[5] == (DWORD)(UPTR)given_stream ? " stream" : " other");
     } else {
-        DWORD i;
-        put(" kept");
-        for (i = 0; i < 15; i++) {
-            put(i == 0 ? "=" : ",");
-            if (words[i] == 0) {
-                put("0");
-            } else if (words[i] == (DWORD)(UPTR)given_stream) {
-                put("stream");
-            } else if (words[i] == (DWORD)(UPTR)header->source) {
-                put("from");
-            } else if (words[i] == (DWORD)(UPTR)header->target) {
-                put("to");
-            } else if (words[i] < 0x10000) {
-                put_hex(words[i]);
-            } else {
-                put("other");
-            }
-        }
+        UPTR stream;
+        words_of(" kept", words, KEPT_FIELDS);
+        stream = field(words, KEPT_FIELDS, 7);
+        put(stream == 0 ? " none" : stream == (UPTR)given_stream ? " stream" : " other");
     }
 }
 

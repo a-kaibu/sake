@@ -11,7 +11,7 @@ use crate::answers::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
 use super::OPEN_QUERY;
 use crate::host::{Block, DONE, Offset, PREPARED, Status};
 use crate::record::Record;
-use crate::streams::layout::layout;
+use crate::streams::layout::{kept, layout};
 use sake_winapi::word::Word;
 
 /// ACMDRVSTREAMSIZE のバイト数。番地の欄は無い。
@@ -199,8 +199,8 @@ pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head:
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
-    let Buffers { source, given, target, room } = head.buffers;
-    script.store(head.at.wrapping_add(layout(begun.whom.width).kept), &[handle, source, given, target, room])?;
+    let bytes = kept(begun.whom.width, Some((handle, head.buffers)));
+    script.ask(Want::Store { at: head.at.wrapping_add(layout(begun.whom.width).kept), bytes })?;
     script.store(head.at.wrapping_add(4), &[head.status | PREPARED])?;
     Ok(NOERROR)
 }
@@ -239,7 +239,7 @@ pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &StreamHea
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }
-    script.store(head.at.wrapping_add(layout.kept), &[0; 5])?;
+    script.ask(Want::Store { at: head.at.wrapping_add(layout.kept), bytes: kept(begun.whom.width, None) })?;
     script.store(head.at.wrapping_add(4), &[Status(head.status).unprepared()])?;
     Ok(if *before == head.buffers { NOERROR } else { INVALPARAM })
 }

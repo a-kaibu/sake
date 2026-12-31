@@ -89,7 +89,8 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         tags.push(Tag { tag: word(&asked, 2), size: word(&asked, 3) });
     }
     script.tell(whom, ADDED, Values::default())?;
-    script.tell(whom, ABOUT, Values { first: ASK_ABOUT, second: 0 })?;
+    // lParam1 の -1 は番地の幅いっぱいに広げて渡る。
+    script.ask(Want::Send { whom, message: ABOUT, first: Param::Signed(ASK_ABOUT), second: Param::Value(0) })?;
     if global {
         announce(script, others)?;
         announce(script, &[whom])?;

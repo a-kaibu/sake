@@ -89,6 +89,8 @@ pub struct Shown {
 pub enum Param {
     /// 値。
     Value(u32),
+    /// 番地の幅の符号つきの値。x64 の手続きへは符号を広げて渡す。
+    Signed(u32),
     /// 手続きが読み書きする中身の番地。
     Block(Vec<u8>),
 }
