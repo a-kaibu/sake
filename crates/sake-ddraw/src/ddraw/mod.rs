@@ -62,7 +62,7 @@ impl std::ops::DerefMut for Ddraw {
     }
 }
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
+sake::win::leaf::leaf!(Ddraw, Ddraw, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 /// この DLL の関数の表。win/ddraw/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
