@@ -4,7 +4,7 @@
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_linux_core::limits::StackLimit;
+use sake_linux_core::limits::{MemoryLimit, StackLimit};
 use sake_linux_core::maps::Backings;
 use sake_linux_core::stat::Span;
 use kome::{Prot, Resource};
@@ -26,6 +26,7 @@ mod proofs;
 mod tests;
 mod observe;
 mod change;
+mod limited;
 mod map;
 mod listed;
 mod request;
@@ -118,6 +119,8 @@ pub struct Layout {
     top: u64,
     /// このメモリを使うプロセスの、スタックの今の上限。
     stack_limit: StackLimit,
+    /// このメモリを使うプロセスの、メモリの今の上限。
+    memory_limit: MemoryLimit,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
@@ -199,6 +202,7 @@ impl Layout {
             raised: lowest.max(abi.lowest()),
             top: abi.mmap_base(stack_limit),
             stack_limit,
+            memory_limit: MemoryLimit::default(),
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),

@@ -8,7 +8,7 @@ use crate::calls::{since_1970, Interruption, Loaded};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use sake_linux_core::schedule::{self, Idle, Reap};
-use crate::end::{End, Unsupported, state};
+use crate::end::{End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
 use crate::machine::Machine;
 use crate::stack::Contents;
@@ -176,7 +176,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 前の空間は無く、新しい空間のスレッドが入口から始まるのを待っている @test(running_programs_match_linux)
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
-    pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
+    pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<Step, End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
         self.dismiss(memories, task)?;
@@ -190,7 +190,8 @@ impl<M: Machine> Processes<M> {
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
         let serial = self.serial()?;
-        task.placed = place(memories, input, &self.machine, program, contents, (options, serial, task.process.limits.stack()))?;
-        Ok(())
+        task.placed = place(memories, input, &self.machine, program, contents, (options, serial, &task.process.limits))?;
+        // (上限に収まらないプログラムは、始まる前に SIGSEGV で終わる)
+        Ok(if memories.of(task.placed.process)?.within_limits() { Step::Again } else { Step::Over(End::Signaled(Signal::SEGMENTATION)) })
     }
 }

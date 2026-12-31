@@ -1,7 +1,7 @@
 //! 触れた番地までのスタックの伸び。
 
 use sake_guestmem::region::Region;
-use sake_linux_core::limits::StackLimit;
+use sake_linux_core::limits::{MemoryLimit, StackLimit};
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind};
 use sake_process::demand::Growth;
@@ -9,6 +9,7 @@ use sake_process::space::{Space, is_accessible};
 use kome::Access;
 
 use super::GUARD_GAP;
+use super::limited::{EVERYWHERE, held};
 
 /// スタックの伸び。
 pub(super) struct Growing {
@@ -16,6 +17,8 @@ pub(super) struct Growing {
     pub(super) raised: u64,
     /// スタックの大きさの上限。
     pub(super) limit: StackLimit,
+    /// 番地の範囲の上限を持つもの。
+    pub(super) memory: MemoryLimit,
 }
 
 impl Growth for Growing {
@@ -27,6 +30,9 @@ impl Growth for Growing {
     fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
         let crowded = areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
         if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > self.limit.bytes() || crowded {
+            return false;
+        }
+        if !self.memory.holds(held(areas, &EVERYWHERE, |_| true).saturating_add(area.start.saturating_sub(to))) {
             return false;
         }
         areas.extend_down(&(to..area.start));

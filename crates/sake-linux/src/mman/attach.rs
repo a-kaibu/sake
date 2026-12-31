@@ -73,6 +73,9 @@ impl<R: Region> ProcessMemory<'_, R> {
         let Segment { id, key, span } = segment;
         let start = if flags & EXPLICIT == 0 { self.place_for(0, span, false)? } else { self.fixed(at, span)? };
         let end = start.saturating_add(span);
+        if !self.admits(&(start..end), span, false) {
+            return Err(Errno::NoMemory.into());
+        }
         if self.layout.areas.overlaps(&(start..end)) {
             if flags & REMAP == 0 {
                 return Err(Errno::Invalid.into());
