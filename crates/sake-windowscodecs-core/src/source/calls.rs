@@ -4,6 +4,7 @@
 //! ときに決まったものは自分で答え、他は源の方法をそのまま呼ぶ。
 
 use sake_image::{Container, Format, Size, Turn};
+use sake_winapi::word::Word;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke};
@@ -34,6 +35,8 @@ pub struct State<'a> {
     pub objects: &'a Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 /// ゲストの作った源の上の物の答え方。
@@ -110,7 +113,7 @@ impl State<'_> {
     /// 源の方法 `slot` を出力先 `outs` で呼ぶ頼み。
     fn forward(&mut self, source: u32, slot: u32, outs: &[Va]) -> Result<Step<Invoke, ()>, Halt> {
         let args = core::iter::once(source).chain(outs.iter().map(|out| out.get())).map(Argument::Value).collect();
-        Ok(Step::Ask(method(&mut self.guest, source, slot, args)?, ()))
+        Ok(Step::Ask(method(&mut self.guest, (source, self.word), slot, args)?, ()))
     }
 
     /// 出力先へ幅と高さを書く。

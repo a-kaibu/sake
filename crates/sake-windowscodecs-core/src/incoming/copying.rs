@@ -72,7 +72,7 @@ pub fn look(mut state: State<'_>, look: Look) -> Result<Step<Wanted, Next>, Halt
 /// - 後: 次の頼みか、呼び出しの答え @test(sake::guests wicpixels::the_default_host_matches_windows) @test(sake_windowscodecs_core::incoming::copying::tests::a_missing_block_is_out_of_memory)
 pub fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Result<Step<Wanted, Next>, Halt> {
     match (next, supplied) {
-        (Next::Allocated(copying, len), Supplied::Block(block)) => stepped(allocated(&mut state.guest, *copying, len, block)),
+        (Next::Allocated(copying, len), Supplied::Block(block)) => stepped(allocated(&mut state.guest, state.word, *copying, len, block)),
         (Next::Called(copying), Supplied::Returned(returned)) => match received(copying.waiting, &returned)? {
             Received::Answer(answer) => stepped(advanced(&mut state, *copying, &answer)),
             Received::Take { block, count } => Ok(Step::Ask(Wanted::Take { block, count }, Next::Taken(copying, returned.value))),

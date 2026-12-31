@@ -28,6 +28,9 @@ mod menu;
 mod tabs;
 mod dispatch;
 mod events;
+mod files;
+mod forget;
+mod modal;
 mod range;
 mod run_loop;
 mod text_style;
@@ -43,6 +46,7 @@ use alert::Answering;
 use notifications::Notifying;
 use events::Pumping;
 use panel::Painting;
+use files::Filings;
 
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
@@ -110,6 +114,8 @@ pub(super) struct App {
     pumping: Pumping,
     /// 色のパネルと窓の地の色。
     painting: Painting,
+    /// 開く・保存のパネルと道。
+    filings: Filings,
 }
 
 /// 操作で送ることになったもの。
@@ -140,7 +146,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -205,29 +211,6 @@ impl App {
     fn class(&self, class: Class) -> Result<u64, Stop> {
         let [at, _] = self.page.class(class).ok_or_else(|| Stop::End(crate::end::state("AppKit のクラスが表に無い")))?;
         Ok(at)
-    }
-
-    /// 解放するオブジェクト `at` の状態を捨てる。
-    ///
-    /// # 契約
-    /// - 拒む: 窓と、下の部品を持つ部品の解放は `Unsupported` @test(sake-mac::messaging a_view_with_subviews_is_not_deallocated)
-    /// - 後: `at` の状態は無い
-    pub(super) fn forget(&mut self, at: u64) -> Result<(), Stop> {
-        if self.screen.windows.contains_key(&at) || self.screen.views.get(&at).is_some_and(|view| !view.subviews.is_empty()) {
-            return Err(receiver());
-        }
-        self.screen.views.remove(&at);
-        self.arrays.remove(&at);
-        self.timers.forget(at);
-        self.colors.remove(&at);
-        self.alerts.remove(&at);
-        self.notifying.forget(at);
-        self.screen.tab_items.remove(&at);
-        self.screen.menus.menus.remove(&at);
-        self.screen.menus.items.remove(&at);
-        self.pumping.forget(at);
-        self.painting.backgrounds.remove(&at);
-        Ok(())
     }
 }
 

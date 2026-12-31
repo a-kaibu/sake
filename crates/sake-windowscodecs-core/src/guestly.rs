@@ -3,40 +3,46 @@
 use sake_image::{Format, Size};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
+use sake_winapi::args::ComObject;
+use sake_winapi::invoke::Slot;
 use sake_winapi::step::{Ask, Halt, Step};
+use sake_winapi::word::Word;
 
 use crate::answering::foreign;
 use crate::cases::WindowscodecsCase;
 use crate::format::format_of;
-use crate::grid::Grid;
 use crate::listed::Listed;
 use crate::source::Objects;
 use crate::rect::Words;
 
-/// 物 `this` の今の表の `slot` 番目の方法を、`args` で呼ぶ頼み。表を読めなければ access violation。
-pub(crate) fn method(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
-    let table = u32::from_le_bytes(guest.read::<4>(Va::new(this))?);
-    let target = u32::from_le_bytes(guest.read::<4>(Va::new(Grid { at: table, stride: 4 }.row(slot)))?);
-    Ok(Invoke { target, args })
+/// 物 `this` の今の表の `slot` 番目の方法を、`args` (先頭は this) で呼ぶ頼み。表の番地の幅は `word`。表を読めなければ
+/// access violation。
+pub(crate) fn method(guest: &mut Guest<'_>, (this, word): (u32, Word), slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
+    Ok(Invoke { args, ..Invoke::method(guest, (ComObject(this), word), Slot(slot), Vec::new())? })
+}
+
+/// QueryInterface の引数。IID と、インターフェイスの番地を受ける幅 `word` の場所。
+pub(crate) fn queried_of(word: Word, iid: [u8; 16]) -> Vec<Argument> {
+    vec![Argument::Block(iid.to_vec()), Argument::Block(word.address(0))]
 }
 
 /// 物 `this` の方法 `slot` を、this と `args` で呼ぶ頼み。
-pub(crate) fn invoked(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
-    method(guest, this, slot, core::iter::once(Argument::Value(this)).chain(args).collect())
+pub(crate) fn invoked(guest: &mut Guest<'_>, this: (u32, Word), slot: u32, args: Vec<Argument>) -> Result<Invoke, Halt> {
+    method(guest, this, slot, core::iter::once(Argument::Value(this.0)).chain(args).collect())
 }
 
 /// [`invoked`] の呼び出しを頼んで、戻ったら `next` に続ける。
-pub(crate) fn called<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, this: u32, slot: u32, args: Vec<Argument>, next: N) -> Result<Step<A, N>, E> {
+pub(crate) fn called<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, this: (u32, Word), slot: u32, args: Vec<Argument>, next: N) -> Result<Step<A, N>, E> {
     Ok(Step::Ask(invoked(guest, this, slot, args)?.into(), next))
 }
 
 /// GetPixelFormat (源の表の 4 番) を聞いて、戻ったら `next` に続ける。
-pub(crate) fn ask_format<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: u32, next: N) -> Result<Step<A, N>, E> {
+pub(crate) fn ask_format<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: (u32, Word), next: N) -> Result<Step<A, N>, E> {
     called(guest, source, 4, vec![Argument::Block(vec![0; 16])], next)
 }
 
 /// GetSize (源の表の 3 番) を聞いて、戻ったら `next` に続ける。
-pub(crate) fn ask_size<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: u32, next: N) -> Result<Step<A, N>, E> {
+pub(crate) fn ask_size<A: Ask + From<Invoke>, N, E: From<Halt>>(guest: &mut Guest<'_>, source: (u32, Word), next: N) -> Result<Step<A, N>, E> {
     called(guest, source, 3, vec![Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])], next)
 }
 
@@ -80,12 +86,14 @@ pub struct Lent<'a> {
     pub listed: &'a mut Listed,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 impl Lent<'_> {
     /// 同じ状態を短い間だけ貸す。
     pub(crate) fn reborrow(&mut self) -> Lent<'_> {
-        Lent { objects: &mut *self.objects, listed: &mut *self.listed, guest: self.guest.reborrow() }
+        Lent { objects: &mut *self.objects, listed: &mut *self.listed, guest: self.guest.reborrow(), word: self.word }
     }
 }
 
