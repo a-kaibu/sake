@@ -19,6 +19,8 @@ static const char SOURCE[] =
     "float4 grad_(float4 p : SV_Position) : SV_Target { float k = exp2((p.x - 8.0) * 0.375 + p.y * 0.0625) / 16.0; return t.SampleGrad(s, at(p), float2(k, 0), float2(0, k)); }\n"
     "float4 skew_(float4 p : SV_Position) : SV_Target { float a = (p.x - 8.0) / 32.0, b = (p.y - 2.0) / 8.0; return t.SampleGrad(s, at(p), float2(a, b), float2(0.125, a * 0.5)); }\n"
     "float4 thin_(float4 p : SV_Position) : SV_Target { float a = exp2((p.x - 8.0) * 0.5) / 16.0; return t.SampleGrad(s, at(p), float2(a, a * 0.25), float2(0, p.y / 64.0)); }\n"
+    "float4 mix_(float4 p : SV_Position) : SV_Target { float odd = p.x - 2.0 * floor(p.x / 2.0); float a = odd < 1.0 ? 0.5 : p.y < 2.0 ? 0.03125 : 0.09375; return t.SampleGrad(s, at(p), float2(a, 0), float2(0, p.x < 8.0 ? 0.0625 : 0.125)); }\n"
+    "float4 rows_(float4 p : SV_Position) : SV_Target { float odd = p.y - 2.0 * floor(p.y / 2.0); float a = odd < 1.0 ? (p.x - 0.5) / 16.0 : 0.0625; return t.SampleGrad(s, at(p), float2(a, 0.015625), float2(0.015625, 0.0625)); }\n"
     "float4 still_(float4 p : SV_Position) : SV_Target { float a = p.x < 4.0 ? 0.0 : p.x < 8.0 ? 1e30 : p.x < 12.0 ? 1e-30 : -0.5; return t.SampleGrad(s, at(p), float2(a, 0), float2(0, p.y < 2.0 ? 0.0 : a)); }\n";
 
 static COMPILE compile;
@@ -56,7 +58,7 @@ static void looked(const char *name, void *shader_, void *srv, void *sampler) { 
 
 void entry(void) {
     static DWORD texels[2][256 + 64 + 16 + 4 + 1];
-    static const char *const SHADERS[] = {"bias_", "biasslope_", "biasfar_", "grad_", "skew_", "thin_", "still_"};
+    static const char *const SHADERS[] = {"bias_", "biasslope_", "biasfar_", "grad_", "skew_", "thin_", "still_", "mix_", "rows_"};
     static const struct { const char *name; DWORD filter, anisotropy; float bias, least, most; DWORD picture; } ROUNDS[] = {
         {"trilinear_flat", 0x15, 1, 0, 0, 1000.0f, 0},
         {"point_flat", 0, 1, 0, 0, 1000.0f, 0},
@@ -67,7 +69,7 @@ void entry(void) {
     };
     TEXTURE2 desc = {16, 16, 5, 1, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     INITIAL data[5];
-    void *views[2] = {NULL, NULL}, *shaders[7], *code;
+    void *views[2] = {NULL, NULL}, *shaders[9], *code;
     DWORD size, x, mip, picture, round, which;
     HANDLE module;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -89,7 +91,7 @@ void entry(void) {
         }
         must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture(&desc, data), NULL, &views[picture]));
     }
-    for (which = 0; which < 7; which++) {
+    for (which = 0; which < 9; which++) {
         code = build(SHADERS[which], &size);
         must(SHADERS[which], DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &shaders[which]));
     }
@@ -99,7 +101,7 @@ void entry(void) {
         void *sampler = sampler_of(ROUNDS[round].filter, ROUNDS[round].anisotropy, ROUNDS[round].bias, ROUNDS[round].least, ROUNDS[round].most);
         put(ROUNDS[round].name);
         done();
-        for (which = 0; which < 7; which++) {
+        for (which = 0; which < 9; which++) {
             looked(SHADERS[which], shaders[which], views[ROUNDS[round].picture], sampler);
             looked_into(SHADERS[which], &wide, shaders[which], views[ROUNDS[round].picture], sampler);
         }
