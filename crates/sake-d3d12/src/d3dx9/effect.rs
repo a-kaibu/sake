@@ -20,7 +20,8 @@ use sake_d3dx9_core::effect::operation::values::{
     Boolean, GetArray, GetMatrix, GetMatrixArray, GetMatrixPointerArray, GetScalar, GetValue, GetVector, GetVectorArray, Integer, Real, SetArray, SetBool, SetFloat,
     SetInt, SetMatrix, SetMatrixArray, SetMatrixPointerArray, SetValue, SetVector, SetVectorArray, Straight, Transposed,
 };
-use sake_d3dx9_core::effect::operation::{AddRef, Copied, Create, Created, Release, Request, Screen, Scripted};
+use sake_d3dx9_core::effect::image::Blocks;
+use sake_d3dx9_core::effect::operation::{AddRef, Copied, Kept, Create, Created, Release, Request, Screen, Scripted};
 use sake_d3dx9_core::effect::operation::script::{Popped, pop};
 use sake_d3dx9_core::sprite::operation::Answered;
 use sake_save::Save;
@@ -141,7 +142,7 @@ fn kept(ctx: &mut Ctx<'_, '_, D3dx9>, Copied { effect, at, mut text }: Copied) -
         return Ok(Some(reply));
     }
     let found = ctx.dll_mut().effects.each.get_mut(&effect).ok_or(state("写しを置く効果が無い"))?;
-    if let Some(old) = found.keep_copy(at, address) {
+    if let Some(old) = found.keep_copy(Kept { at, address }) {
         ctx.heap_return(old, "ID3DXEffect の文字列の写し")?;
     }
     Ok(None)
@@ -153,7 +154,7 @@ fn placed<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, D3dx9>, keep:
     let full = End::Limit(Resource::BackingBytes);
     let length = sake_num::len32(block.len()).ok_or(state("効果の文字列の長さ"))?;
     let strings = ctx.heap_alloc(length)?.ok_or(full.clone())?;
-    effect.place(strings, ctx.heap_alloc(handles.max(1))?.ok_or(full)?);
+    effect.place(Blocks { block: strings, handles: ctx.heap_alloc(handles.max(1))?.ok_or(full)? });
     if let Err(reply) = ctx.write_or_raise(Va::new(effect.block), &block)? {
         return Ok(Carried::Later(reply));
     }

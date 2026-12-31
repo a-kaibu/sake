@@ -79,8 +79,8 @@ fn level(value: f32) -> u8 {
 ///
 /// @test(effect::values::tests::colors_come_back)
 #[must_use]
-pub fn packed([red, green, blue, alpha]: [u32; 4]) -> u32 {
-    let [red, green, blue, alpha] = [red, green, blue, alpha].map(|word| level(f32::from_bits(word)));
+pub fn packed(parts: [u32; 4]) -> u32 {
+    let [red, green, blue, alpha] = parts.map(|word| level(f32::from_bits(word)));
     u32::from_le_bytes([blue, green, red, alpha])
 }
 

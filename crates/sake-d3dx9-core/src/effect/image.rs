@@ -26,6 +26,15 @@ pub struct Offsets {
     pub texts: Vec<u32>,
 }
 
+/// 効果のために取ったゲストのブロック。
+#[derive(Clone, Copy, Debug)]
+pub struct Blocks {
+    /// 文字列とシェーダーのコードのブロック。
+    pub block: u32,
+    /// ハンドルの番地を取るブロック。
+    pub handles: u32,
+}
+
 /// ブロックが 4 GiB を超える。
 struct Full;
 
@@ -112,7 +121,7 @@ impl Effect {
     /// ブロックとハンドルの番地を決めて、引数の値を初めの値にする。文字列はブロックの中身の番地、テクスチャは NULL。
     ///
     /// @test(sake::guests d3dxfxset::the_default_host_matches_windows)
-    pub fn place(&mut self, block: u32, handles: u32) {
+    pub fn place(&mut self, Blocks { block, handles }: Blocks) {
         (self.block, self.handles) = (block, handles);
         self.values.clone_from(&self.table.values);
         for parameter in &self.table.parameters {

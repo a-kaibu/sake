@@ -25,7 +25,7 @@ use super::queries::{Given, given};
 use super::{Begun, EffectCase, Screen, refused};
 use crate::effect::Effect;
 use crate::effect::lookup::Item;
-use crate::effect::values::{Kind, Shape};
+use crate::effect::values::{Kind, Shape, convert};
 use crate::sprite::operation::INVALIDCALL;
 
 /// 失敗の答え。
@@ -107,4 +107,15 @@ pub(super) fn write(screen: &mut Screen<'_>, base: Va, index: u32, word: u32) ->
 /// 数の型の引数の語の型 (構造体は `None`)。
 pub(super) fn kind(target: &Target) -> Option<(Target, Kind)> {
     target.shape.kind.filter(|_| target.shape.numeric()).map(|kind| (*target, kind))
+}
+
+/// 値の場所 `target` の語に、呼び出し側の (引数の中の場所, `from` の型の語) を引数の型にして置く。
+pub(super) fn assign(screen: &mut Screen<'_>, this: ComObject, (target, to): (&Target, Kind), given: Vec<(u32, u32)>, from: Kind) -> Result<Begun, Halt> {
+    let values = stored(screen.effect(this)?, target)?;
+    for (index, word) in given {
+        if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
+            *slot = convert(word, from, to);
+        }
+    }
+    Ok(done())
 }

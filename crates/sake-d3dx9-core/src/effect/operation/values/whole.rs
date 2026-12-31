@@ -1,5 +1,6 @@
 //! SetValue と GetValue。値の語をそのまま写し、BOOL の語は 0 か 1 にする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{ComObject, DataLength, Handle};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
@@ -25,10 +26,8 @@ fn value(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option
     if sort == Sort::Other {
         return Err(refused(EffectCase::UnmeasuredArgument));
     }
-    let kinds = match table.kinds(index) {
-        Some(kinds) => kinds,
-        None => Vec::new(),
-    };
+    // テクスチャと文字列には語の型が無い。
+    let kinds = table.kinds(index).absent(Absent::Omitted, Vec::new());
     Ok(Some(Value { sort, kinds, at: sake_num::host_len(parameter.at), bytes: parameter.bytes }))
 }
 

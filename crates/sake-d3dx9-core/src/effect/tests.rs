@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use super::operation::Kept;
 use super::lookup::{Child, Item, PassAt};
 use super::operation::script::{self, Item as Called};
 use super::parse::{self, Refusal, TAG};
@@ -105,5 +106,15 @@ proptest! {
             prop_assert!(parse::parse(&data) != Err(Refusal::Source));
         }
         prop_assert_eq!(parse::parse(b"float a;"), Err(Refusal::Source));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_new_copy_hands_back_the_old_one(first in 1_u32.., second in 1_u32..) {
+        let mut effect = super::Effect { values: vec![0; 2], ..super::Effect::default() };
+        prop_assert_eq!(effect.keep_copy(Kept { at: 1, address: first }), None);
+        prop_assert_eq!(effect.keep_copy(Kept { at: 1, address: second }), Some(first));
+        prop_assert_eq!(effect.values, vec![0, second]);
     }
 }

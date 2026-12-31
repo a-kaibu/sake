@@ -29,6 +29,14 @@ proptest! {
     }
 
     #[test]
+    fn only_numbers_are_numeric(class in 0u32..6, kind in 0u32..6, columns in 1u32..=4, elements in 0u32..3) {
+        let shape = Shape::of(&Parameter { class, kind, rows: 1, columns, elements, bytes: 16, ..Parameter::default() });
+        prop_assert_eq!(shape.numeric(), class < 4);
+        prop_assert_eq!(shape.color(), class == 1 && elements == 0 && columns >= 3 && kind == 3);
+        prop_assert_eq!(shape.packed_color(), class == 0 && kind == 2 && elements == 0 && columns == 1);
+    }
+
+    #[test]
     fn colors_come_back(color in any::<u32>()) {
         prop_assert_eq!(packed(unpacked(color)), color);
     }

@@ -61,20 +61,21 @@ impl Screen<'_> {
 impl Effect {
     /// 持っているテクスチャ (引数の順)。
     fn textures(&self) -> Vec<u32> {
-        (0..)
-            .zip(&self.table.parameters)
-            .filter(|(index, _)| self.table.sort(*index) == Sort::Texture)
-            .filter_map(|(_, parameter)| self.values.get(sake_num::host_len(parameter.at)).copied())
-            .filter(|object| *object != 0)
-            .collect()
+        let mut held = Vec::new();
+        for (index, parameter) in (0..).zip(&self.table.parameters) {
+            if self.table.sort(index) == Sort::Texture {
+                held.extend(self.values.get(sake_num::host_len(parameter.at)).copied().filter(|object| *object != 0));
+            }
+        }
+        held
     }
 }
 
 impl Effect {
     /// 値の語 `at` に写しの番地 `address` を置き、前の写しの番地を返す。
     ///
-    /// @test(sake::guests d3dxfxset::the_default_host_matches_windows)
-    pub fn keep_copy(&mut self, at: u32, address: u32) -> Option<u32> {
+    /// @test(effect::tests::a_new_copy_hands_back_the_old_one)
+    pub fn keep_copy(&mut self, Kept { at, address }: Kept) -> Option<u32> {
         if let Some(value) = self.values.get_mut(sake_num::host_len(at)) {
             *value = address;
         }
@@ -115,6 +116,15 @@ pub enum Request {
     Last(Method, Gone),
     /// 文字列の写しを置いて、値の語にする。
     Keep(Copied),
+}
+
+/// 置いた写し。
+#[derive(Clone, Copy, Debug)]
+pub struct Kept {
+    /// 値の語の場所。
+    pub at: u32,
+    /// 写しの番地。
+    pub address: u32,
 }
 
 /// 写しを置く文字列。

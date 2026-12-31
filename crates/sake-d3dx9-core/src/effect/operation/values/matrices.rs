@@ -2,11 +2,12 @@
 
 use core::marker::PhantomData;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{ComObject, Handle, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Target, done, invalid, kind, pointed, read, stored, target, word_at, write};
+use super::{Target, assign, done, invalid, kind, pointed, read, stored, target, word_at, write};
 use crate::effect::operation::{Begun, Function, Screen};
 use crate::effect::values::{Kind, convert};
 
@@ -76,10 +77,7 @@ fn matrices(found: Option<Target>, count: Option<u32>) -> Option<(Target, Kind)>
 fn set(screen: &mut Screen<'_>, this: ComObject, handle: u32, source: &Source, count: Option<u32>, transposed: bool) -> Result<Begun, Halt> {
     let Some((found, to)) = matrices(target(screen, this, handle)?, count) else { return Ok(invalid()) };
     let size = found.shape.rows.saturating_mul(found.shape.columns);
-    let elements = match count {
-        Some(count) => count,
-        None => 1,
-    };
+    let elements = count.absent(Absent::Omitted, 1);
     let mut given = Vec::new();
     for element in 0..elements {
         let from = source.matrix(screen, element)?;
@@ -87,13 +85,7 @@ fn set(screen: &mut Screen<'_>, this: ComObject, handle: u32, source: &Source, c
             given.push((element.saturating_mul(size).saturating_add(inner), read(screen, from, outer)?));
         }
     }
-    let values = stored(screen.effect(this)?, &found)?;
-    for (index, word) in given {
-        if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
-            *slot = convert(word, Kind::Float, to);
-        }
-    }
-    Ok(done())
+    assign(screen, this, (&found, to), given, Kind::Float)
 }
 
 /// 行列の読み出し。16 語の残りは 0。

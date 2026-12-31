@@ -7,7 +7,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::scalars::Typed;
-use super::{Target, done, invalid, kind, pointed, read, stored, target, write};
+use super::{Target, assign, done, invalid, kind, pointed, read, stored, target, write};
 use crate::effect::operation::{Begun, Function, Screen};
 use crate::effect::values::{Kind, convert};
 
@@ -24,13 +24,7 @@ impl<T: Typed> Function for SetArray<T> {
         for index in found.shape.visited(count) {
             given.push((index, read(screen, pointed(data)?, index)?));
         }
-        let values = stored(screen.effect(this)?, &found)?;
-        for (index, word) in given {
-            if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
-                *slot = convert(word, T::GIVEN, to);
-            }
-        }
-        Ok(done())
+        assign(screen, this, (&found, to), given, T::GIVEN)
     }
 }
 
@@ -76,13 +70,7 @@ impl Function for SetVectorArray {
                 given.push((to_index, read(screen, pointed(data)?, from)?));
             }
         }
-        let values = stored(screen.effect(this)?, &found)?;
-        for (index, word) in given {
-            if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
-                *slot = convert(word, Kind::Float, to);
-            }
-        }
-        Ok(done())
+        assign(screen, this, (&found, to), given, Kind::Float)
     }
 }
 
