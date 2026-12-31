@@ -22,6 +22,8 @@ IMPORT UINT WINAPI mixerClose(void *mixer);
 IMPORT UINT WINAPI mixerGetControlDetailsA(void *mixer, void *details, DWORD flags);
 IMPORT UINT WINAPI mixerSetControlDetails(void *mixer, void *details, DWORD flags);
 
+IMPORT void WINAPI Sleep(DWORD ms);
+
 #define MARK 1234u
 
 static void answer(const char *name, DWORD got) {
@@ -350,6 +352,15 @@ void entry(void) {
     mix();
     change("restore", (HWAVEOUT)0, 0xFFFFFFFFu);
     show("volume.last", (HWAVEOUT)0);
+    /* 成功した呼び出しが最後のエラーを 0 にするかは、同じ呼び出しを繰り返すと変わるか。 */
+    for (i = 0; i < 8; i++) {
+        change("probe.change", (HWAVEOUT)0, 0x80008000u);
+        show("probe.volume", (HWAVEOUT)0);
+        show("probe.again", (HWAVEOUT)0);
+        if (i % 3 == 2) {
+            Sleep(3000);
+        }
+    }
     text(0, 256);
     text(2, 256);
     text(2, 10);
