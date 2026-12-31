@@ -1,0 +1,132 @@
+focused
+focus.call
+  proc=win msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=win msg=0x00000046 result=0x00000000
+  proc=win msg=0x0000001c error=0x00000000 wparam=0x00000001
+  ret=win msg=0x0000001c result=0x00000000
+  proc=win msg=0x0000007f error=0x00000000 wparam=0x00000002 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x0000007f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x0000007f error=0x00000000 wparam=0x00000001 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x00000006 error=0x00000000 wparam=0x00000001 window=0
+    proc=win msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=win msg=0x00000281 result=0x00000000
+    proc=win msg=0x00000007 window=0 lparam=0x00000000
+    ret=win msg=0x00000007 result=0x00000000
+  ret=win msg=0x00000006 result=0x00000000
+  proc=win msg=0x00000008 error=0x00000000 window=right lparam=0x00000000
+  ret=win msg=0x00000008 result=0x00000000
+  proc=win msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=win msg=0x00000281 result=0x00000000
+  proc=right msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=right msg=0x00000281 result=0x00000000
+  proc=right msg=0x00000007 window=win lparam=0x00000000
+  ret=right msg=0x00000007 result=0x00000000
+focus result=0x00000001 error=0x00000000
+before focus=right active=win
+show.call
+  proc=win msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=win msg=0x00000018 result=0x00000000
+  proc=win msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=win msg=0x00000046 result=0x00000000
+  proc=win msg=0x00000085 whole=0x00000001
+  ret=win msg=0x00000085 result=0x00000000
+  proc=win msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=win msg=0x00000014 result=0x00000001
+  proc=win msg=0x00000047 wparam=0x00000000 pos=0x0000001e,0x00000028,0x0000012c,0x000000c8 flags=0x10001843 after=other
+  ret=win msg=0x00000047 result=0x00000000
+  proc=win msg=0x00000005 wparam=0x00000000 lparam=0x008d011c
+  ret=win msg=0x00000005 result=0x00000000
+  proc=win msg=0x00000003 wparam=0x00000000 lparam=0x005b0026
+  ret=win msg=0x00000003 result=0x00000000
+show result=0x00000000
+shown focus=right active=win
+update.call
+  proc=win msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+  ret=win msg=0x0000000f result=0x00000000
+  proc=left msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=left msg=0x00000085 whole=0x00000001
+    ret=left msg=0x00000085 result=0x00000000
+    proc=left msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=left msg=0x00000014 result=0x00000001
+  ret=left msg=0x0000000f result=0x00000000
+  proc=inner msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=inner msg=0x00000085 whole=0x00000001
+    ret=inner msg=0x00000085 result=0x00000000
+    proc=inner msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=inner msg=0x00000014 result=0x00000001
+  ret=inner msg=0x0000000f result=0x00000000
+  proc=right msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=right msg=0x00000085 whole=0x00000001
+    ret=right msg=0x00000085 result=0x00000000
+    proc=right msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=right msg=0x00000014 result=0x00000001
+  ret=right msg=0x0000000f result=0x00000000
+update result=0x00000001
+peek=win msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+proc=win msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+ret=win msg=0x0000031f result=0x00000000
+peeked_all=0x00000001
+plain
+before focus=0 active=0
+show.call
+  proc=win msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=win msg=0x00000018 result=0x00000000
+  proc=win msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=win msg=0x00000046 result=0x00000000
+  proc=win msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=win msg=0x00000046 result=0x00000000
+  proc=win msg=0x0000001c wparam=0x00000001
+  ret=win msg=0x0000001c result=0x00000000
+  proc=win msg=0x0000007f wparam=0x00000002 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x0000007f wparam=0x00000000 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x0000007f wparam=0x00000001 lparam=0x00000000
+  ret=win msg=0x0000007f found=0x00000000
+  proc=win msg=0x00000006 wparam=0x00000001 window=0
+    proc=win msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=win msg=0x00000281 result=0x00000000
+    proc=win msg=0x00000007 window=0 lparam=0x00000000
+    ret=win msg=0x00000007 result=0x00000000
+  ret=win msg=0x00000006 result=0x00000000
+  proc=win msg=0x00000085 whole=0x00000001
+  ret=win msg=0x00000085 result=0x00000000
+  proc=win msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=win msg=0x00000014 result=0x00000001
+  proc=win msg=0x00000047 wparam=0x00000000 pos=0x0000001e,0x00000028,0x0000012c,0x000000c8 flags=0x10001843 after=other
+  ret=win msg=0x00000047 result=0x00000000
+  proc=win msg=0x00000005 wparam=0x00000000 lparam=0x008d011c
+  ret=win msg=0x00000005 result=0x00000000
+  proc=win msg=0x00000003 wparam=0x00000000 lparam=0x005b0026
+  ret=win msg=0x00000003 result=0x00000000
+show result=0x00000000
+shown focus=win active=win
+update.call
+  proc=win msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+  ret=win msg=0x0000000f result=0x00000000
+  proc=left msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=left msg=0x00000085 whole=0x00000001
+    ret=left msg=0x00000085 result=0x00000000
+    proc=left msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=left msg=0x00000014 result=0x00000001
+  ret=left msg=0x0000000f result=0x00000000
+  proc=inner msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=inner msg=0x00000085 whole=0x00000001
+    ret=inner msg=0x00000085 result=0x00000000
+    proc=inner msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=inner msg=0x00000014 result=0x00000001
+  ret=inner msg=0x0000000f result=0x00000000
+  proc=right msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+    proc=right msg=0x00000085 whole=0x00000001
+    ret=right msg=0x00000085 result=0x00000000
+    proc=right msg=0x00000014 dc=0x00000001 lparam=0x00000000
+    ret=right msg=0x00000014 result=0x00000001
+  ret=right msg=0x0000000f result=0x00000000
+update result=0x00000001
+peek=win msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+proc=win msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+ret=win msg=0x0000031f result=0x00000000
+peeked_all=0x00000001

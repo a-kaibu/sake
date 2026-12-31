@@ -10,7 +10,7 @@ fn memory(objects: &[u32]) -> BTreeMap<u32, u8> {
 }
 
 fn lent(memory: &mut BTreeMap<u32, u8>) -> State<'_> {
-    State { guest: Guest::sole(memory) }
+    State { guest: Guest::sole(memory), word: sake_winapi::word::Word::Narrow }
 }
 
 /// 頼まれた順の呼び先と、最後の答え。

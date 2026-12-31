@@ -202,7 +202,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let path = self.text(a)?;
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
-            6 => Ok(self.files.close(int(a)).map(|()| DONE)?),
+            6 | 399 => Ok(self.files.close(int(a)).map(|()| DONE)?),
             9 => self.pair(a, b, |files, from, to| files.link(Path::here(from), true, Path::here(to))),
             10 => self.named(a, Files::unlink),
             12 => self.named(a, Files::enter),

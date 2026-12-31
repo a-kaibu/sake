@@ -117,7 +117,10 @@ fn step(state: &mut Calling<'_>, work: &mut Errand, op: Op) -> Result<Option<Inv
         Op::Keep(object) => return Ok(Some(ask(state, object, Slot::ADD_REF, Vec::new())?)),
         Op::Release(object) => return Ok(Some(ask(state, object, Slot::RELEASE, Vec::new())?)),
         Op::FreeText(string) => shared::release(&mut *state.machine, Va::new(string))?,
-        Op::Word { at, word } => state.memory().write(Va::new(at), &word.to_le_bytes())?,
+        Op::Word { at, word } => {
+            let bytes = state.word.address(word);
+            state.memory().write(Va::new(at), &bytes)?;
+        }
         Op::Kind { at, kind } => state.memory().write(Va::new(at), &kind.to_le_bytes())?,
         Op::Clear { at, quiet } => holding::clear(state, work, at, quiet)?,
         Op::Place { to, from } => holding::place(state, work, to, from)?,
@@ -132,7 +135,10 @@ fn step(state: &mut Calling<'_>, work: &mut Errand, op: Op) -> Result<Option<Inv
         Op::Elements(elements) => elements::step(state, work, elements)?,
         Op::Finish { array, bytes, whole } => destroy::finish(state, array, bytes, whole)?,
         Op::Resize(change) => redim::resize(state, change)?,
-        Op::Made { array, out } => state.memory().write(Va::new(out), &array.to_le_bytes())?,
+        Op::Made { array, out } => {
+            let bytes = state.word.address(array);
+            state.memory().write(Va::new(out), &bytes)?;
+        }
         Op::Discard { array, out } => copy::discard(state, work, array, out)?,
         Op::Unlock(array) => destroy::unlock(state, array)?,
     }

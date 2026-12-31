@@ -152,9 +152,22 @@ impl Thing {
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],
-            Thing::Effect(Effect::ColorMatrix { input, .. }) if *input != 0 => vec![*input],
+            Thing::Effect(effect) if effect.inputs() != (0, 0) => bound(effect.inputs()),
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => Vec::new(),
         }
+    }
+}
+
+/// エフェクトが参照を持つ入力。0 は入力の無い所。
+///
+/// # 契約
+/// - 後: 0 でない入力だけを順に返す @kani(d2d_device_objects_hold_their_parts)
+fn bound((first, second): (u32, u32)) -> Vec<u32> {
+    match (first == 0, second == 0) {
+        (false, false) => vec![first, second],
+        (false, true) => vec![first],
+        (true, false) => vec![second],
+        (true, true) => Vec::new(),
     }
 }
 

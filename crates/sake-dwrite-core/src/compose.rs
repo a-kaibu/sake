@@ -58,6 +58,8 @@ pub struct Composed {
     pub pieces: Vec<Piece>,
     /// 行。
     pub lines: Vec<Placed>,
+    /// 文字の無い所の書体の上下。
+    pub empty: Rise,
     /// 行の並びの上の端。
     pub top: f32,
     /// 右から読むときの、まとまりごとの、右から並ぶか (左から読むなら空)。

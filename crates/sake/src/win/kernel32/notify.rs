@@ -6,6 +6,7 @@
 //!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
 pub use sake_kernel32_core::handles::ChangeWatch;
+pub use sake_winfiles::watching::name_kind;
 use kome::SignalOp;
 
 use crate::end::End;
@@ -69,18 +70,6 @@ pub fn removed(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, kind: Kind
         raise(env, signals)?;
     }
     Ok(())
-}
-
-/// 種類 `kind` のものの名前の変化。
-///
-/// # 契約
-/// - 後: ファイルなら FILE_NAME、ディレクトリなら DIR_NAME @kani(change_filter)
-#[must_use]
-pub const fn name_kind(kind: Kind) -> Kinds {
-    match kind {
-        Kind::File => Kinds::FILE_NAME,
-        Kind::Directory => Kinds::DIR_NAME,
-    }
 }
 
 /// 名前を移したときに、先で起きたこと。

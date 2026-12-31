@@ -27,13 +27,13 @@ proptest! {
 }
 
 proptest! {
-    /// 隠れたウィンドウは拒む。
+    /// 渡した length は見ないで、置き場を書く。
     #[test]
     fn a_placement_is_written_for_a_top_window(length in prop_oneof![Just(44u32), 0u32..50]) {
         let windows = windows_of(&[(Hwnd(8), 1)]);
         let mut memory = memory_at(0x1_0000, &[length]);
         let view = View { windows: &windows, strays: no_strays(), iconics: &Iconics::default(), guest: guest_of(&mut memory) };
-        prop_assert_eq!(get_window_placement(view, (Hwnd(8), Va::new(0x1_0000))).is_ok(), length == 44);
+        prop_assert!(get_window_placement(view, (Hwnd(8), Va::new(0x1_0000))).is_ok());
     }
 }
 

@@ -120,7 +120,7 @@ pub(super) fn placed(frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Resul
     for (((line, row), range), below) in lines.iter().zip(&rows).zip(ranges).zip(below) {
         let next = range.end;
         let own = pieces.get_mut(range).absent_default(Absent::PastEnd);
-        let hidden = frame.trimming.delimiter == 0 && below.is_some_and(|below| !below.shown);
+        let hidden = frame.trimming.delimiter == 0 && line.newline == 0 && below.is_some_and(|below| !below.shown);
         let wide = frame.trimming.granularity != 0 && line.width > side;
         let trimmed = wide || !row.shown || hidden;
         let mut across = Across { left: 0.0, width: line.width, whole: line.whole };
@@ -153,5 +153,5 @@ pub(super) fn placed(frame: Frame, mut pieces: Vec<Piece>, empty: Rise) -> Resul
         across.left = left_of((across.width, across.whole), side, frame.alignment, frame.backward);
         placed.push(Placed { line: *line, row: *row, across, trimmed, kept, sign });
     }
-    Ok(Composed { pieces, lines: placed, top: 0.0, turned: Vec::new() })
+    Ok(Composed { pieces, lines: placed, empty, top: 0.0, turned: Vec::new() })
 }

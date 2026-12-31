@@ -69,16 +69,33 @@ pub(super) fn arithmetic<F: Fn(f32, f32) -> f32>(a: f32, b: f32, act: F) -> f32 
 
 /// 四つの要素を一つずつまとめた値。重みの付く混ぜ方は端数が 0 でも混ぜ、小さい値か大きい値を選ぶ方は端数が 0 の相手を見ない。
 ///
+/// 1 画素に何度も呼ぶので呼び出し元へ展開し、混ぜ方の分岐は要素の輪の外に置く。
+///
 /// # 契約
 /// - 後: 混ぜ方は要素ごとの [`Mixed::toward`]、選ぶ方は端数が 0 でなければ小さいか大きい要素 @test(sake::guests d3d11compare::the_default_host_matches_windows)
+#[inline]
 pub(super) fn across<T: Mixed>(reduction: Reduction, mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
-    for (from, to) in from.iter_mut().zip(to) {
-        *from = match reduction {
-            Reduction::Weighted | Reduction::Compare(_) => from.toward(to, share),
-            Reduction::Minimum if share != 0 && to < *from => to,
-            Reduction::Maximum if share != 0 && to > *from => to,
-            Reduction::Minimum | Reduction::Maximum => *from,
-        };
+    match reduction {
+        Reduction::Weighted | Reduction::Compare(_) => {
+            for (from, to) in from.iter_mut().zip(to) {
+                *from = from.toward(to, share);
+            }
+        }
+        Reduction::Minimum if share != 0 => {
+            for (from, to) in from.iter_mut().zip(to) {
+                if to < *from {
+                    *from = to;
+                }
+            }
+        }
+        Reduction::Maximum if share != 0 => {
+            for (from, to) in from.iter_mut().zip(to) {
+                if to > *from {
+                    *from = to;
+                }
+            }
+        }
+        Reduction::Minimum | Reduction::Maximum => {}
     }
     from
 }
@@ -87,6 +104,7 @@ pub(super) fn across<T: Mixed>(reduction: Reduction, mut from: Four<T>, to: Four
 ///
 /// # 契約
 /// - 後: 端数が 0 なら `from`
+#[inline]
 pub(super) fn toward<T: Mixed>(reduction: Reduction, mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
     if share != 0 {
         from = across(reduction, from, to, share);

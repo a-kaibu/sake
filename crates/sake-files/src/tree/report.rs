@@ -32,7 +32,7 @@ impl Tree {
                         Origin::Settings => 1,
                         Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2),
                         Origin::Descriptors(_) => 2,
-                        Origin::User | Origin::Devices | Origin::Processes => PROCESS_LINKS,
+                        Origin::User | Origin::Shared | Origin::Devices | Origin::Processes => PROCESS_LINKS,
                     };
                     return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, mounted });
                 }

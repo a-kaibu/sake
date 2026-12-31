@@ -25,6 +25,7 @@ pub mod gdi;
 pub mod giving;
 pub mod grains;
 pub mod groups;
+pub mod hit;
 pub mod ink;
 pub mod justify;
 pub mod layout;

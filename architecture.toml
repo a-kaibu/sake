@@ -47,7 +47,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["sake-kernel32", "sake-kernel32-core", "flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num", "sake-winfiles"]
+dependencies = ["sake-kernel32", "sake-kernel32-core", "flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sake-registry-core", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num", "sake-winfiles"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1089,6 +1089,17 @@ optional = ["proptest"]
 unsafe = false
 # GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。
 host_io = ["src/shading/wgsl/tests/differential.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-registry-core]
+about = "レジストリの木と、advapi32 の Reg の関数の処理。実行の文脈を知らない"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
 io_paths = []
 real_time = []
 thread_locals = []

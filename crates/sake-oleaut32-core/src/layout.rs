@@ -1,6 +1,7 @@
 //! SAFEARRAY の型・大きさ・添字の計算 (ゲストのメモリに触れない)。
 
 use sake_save::Save;
+use sake_winapi::word::Word;
 
 #[cfg(kani)]
 mod proofs;
@@ -95,19 +96,24 @@ impl Bound {
 ///
 /// # 契約
 /// - 拒む: 配列の要素にならない型なら `None` (VT_RECORD は IRecordInfo が要る)
-/// - 後: 1・2・4・8・16 バイトのどれかと、BSTR・IUnknown・IDispatch・VARIANT の旗 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
+/// - 後: 1・2・4・8・16・24 バイトのどれか (番地と VARIANT は番地の幅) と、BSTR・IUnknown・IDispatch・VARIANT の旗 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
 #[must_use]
-pub const fn element(vartype: u16) -> Option<(u32, u16)> {
+pub const fn element(vartype: u16, word: Word) -> Option<(u32, u16)> {
+    let (pointer, variant) = match word {
+        Word::Narrow => (4, 16),
+        Word::Wide => (8, 24),
+    };
     Some(match vartype {
         0x10 | 0x11 => (1, 0),
         2 | 0xB | 0x12 => (2, 0),
-        3 | 4 | 0xA | 0x13 | 0x16 | 0x17 | 0x25 | 0x26 => (4, 0),
+        3 | 4 | 0xA | 0x13 | 0x16 | 0x17 => (4, 0),
+        0x25 | 0x26 => (pointer, 0),
         5 | 6 | 7 | 0x14 | 0x15 => (8, 0),
         0xE => (16, 0),
-        8 => (4, BSTR),
-        VT_DISPATCH => (4, DISPATCH),
-        VT_UNKNOWN => (4, UNKNOWN),
-        0xC => (16, VARIANT),
+        8 => (pointer, BSTR),
+        VT_DISPATCH => (pointer, DISPATCH),
+        VT_UNKNOWN => (pointer, UNKNOWN),
+        0xC => (variant, VARIANT),
         _ => return None,
     })
 }

@@ -35,6 +35,7 @@ pub(in crate::calls) const fn refused(refusal: Refusal) -> Errno {
         Refusal::NotEmpty => Errno::NotEmpty,
         Refusal::TooLong => Errno::TooLong,
         Refusal::Busy => Errno::Busy,
+        Refusal::CrossDevice => Errno::CrossDevice,
         Refusal::NotSupported => Errno::NotSupported,
         Refusal::NoData => Errno::NoData,
         Refusal::Overflow => Errno::Overflow,

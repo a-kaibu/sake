@@ -13,12 +13,10 @@ pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod cred;
-mod credstore;
 mod crypt;
 mod descriptor;
 mod entries;
 mod named;
-mod needs;
 mod lsa;
 mod perf;
 mod registry;
@@ -32,7 +30,7 @@ pub mod userenv;
 #[derive(Debug, Default, Save)]
 pub struct Advapi32 {
     /// レジストリ。
-    pub(crate) registry: registry::Registry,
+    registry: sake_registry_core::Registry,
     /// 暗号のサービスの提供者とハッシュ。
     crypt: crypt::Crypt,
     /// 資格情報の置き場。
@@ -58,7 +56,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &account::APIS,
     &acl::APIS,
     &cred::APIS,
-    &credstore::APIS,
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,
@@ -66,14 +63,8 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &trace::APIS,
     &perf::APIS,
     &unicode::APIS,
-    &lsa::names::APIS,
-    &lsa::query::APIS,
     &named::APIS,
     &registry::APIS,
-    &registry::values::APIS,
-    &registry::get::APIS,
-    &registry::info::APIS,
-    &registry::listing::APIS,
     &sid::APIS,
     &token::APIS,
 ];
