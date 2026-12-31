@@ -41,9 +41,9 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::{Called, arrived};
 pub use stacked::begin_stacked;
-pub use memory::unfaulted;
+pub use memory::{stopped, unfaulted};
 pub use ported::{Port, begin_ported, proceed_ported};
-pub(in crate::win) use memory::{stopped, touched};
+pub(in crate::win) use memory::touched;
 pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{Broken, End};
 

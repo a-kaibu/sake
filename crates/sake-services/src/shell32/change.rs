@@ -13,5 +13,5 @@ pub(super) static APIS: [Api; 1] = [api!(Shell32, "SHChangeNotify", pure(notifie
 fn notifier<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> Notifier<'a> {
     let process = ctx.process();
     let (shell, _, _, env) = ctx.layers();
-    Notifier { namespace: &mut shell.namespace, guest: Guest::new(env, process) }
+    Notifier { namespace: &mut shell.known.namespace, guest: Guest::new(env, process) }
 }
