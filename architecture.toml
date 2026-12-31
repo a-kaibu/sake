@@ -662,7 +662,7 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-core", "sake-host", "sake-num", "sake-pe", "sake-text", "sake-winapi", "sake-winfiles"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
 optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
@@ -1201,7 +1201,7 @@ process_globals = []
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
-dependencies = ["flux-rs", "harfrust"]
+dependencies = ["flux-rs", "harfrust", "read-fonts"]
 optional = ["proptest", "sake-font", "sake-testkit"]
 unsafe = false
 host_io = []
@@ -1426,7 +1426,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

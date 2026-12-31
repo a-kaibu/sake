@@ -12,11 +12,42 @@ use crate::real::Real;
 #[cfg(test)]
 mod tests;
 
+pub mod blends;
 pub mod colors;
 pub mod shapes;
+pub mod tones;
 
 /// 一バイトの最も大きい値。
 const FULL: Real = Real::of(255.0);
+
+/// `image` の全ての画素を `change` にかけた、同じ大きさの画。
+fn mapped(image: &Image, change: impl Fn(Pixel) -> Pixel) -> Image {
+    let mut made = image.clone();
+    let [width, height] = image.pixels();
+    for y in 0..height {
+        for x in 0..width {
+            let at = Point { x, y };
+            if let Some(pixel) = image.color(at) {
+                made.paint(at, change(pixel));
+            }
+        }
+    }
+    made
+}
+
+/// 同じ大きさの二つの画の画素を `join` にかけた画。大きさの違う画は測っていないので `None`。
+fn zipped(colors::Pair { first, second }: colors::Pair<'_>, join: impl Fn(Pixel, Pixel) -> Pixel) -> Option<Image> {
+    (first.pixels() == second.pixels()).then_some(())?;
+    let [width, height] = first.pixels();
+    let mut made = Image::new([width, height], first.format())?;
+    for y in 0..height {
+        for x in 0..width {
+            let at = Point { x, y };
+            made.paint(at, join(first.color(at).absent(Absent::PastEnd, [0; 4]), second.color(at).absent(Absent::PastEnd, [0; 4])));
+        }
+    }
+    Some(made)
+}
 
 /// ColorMatrix の 5 行 4 列の行列。行は赤、緑、青、透け、定数の順で、列は出力の赤、緑、青、透け。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -65,17 +96,7 @@ impl Recolor {
     /// - 後: 同じ大きさと形式で、画素ごとに [`Recolor::applied`] @test(sake_vector::effect::tests::images_are_recolored_pixel_by_pixel)
     #[must_use]
     pub fn recolored(&self, image: &Image) -> Image {
-        let mut made = image.clone();
-        let [width, height] = image.pixels();
-        for y in 0..height {
-            for x in 0..width {
-                let at = sake_geom::Point { x, y };
-                if let Some(pixel) = image.color(at) {
-                    made.paint(at, self.applied(pixel));
-                }
-            }
-        }
-        made
+        mapped(image, |pixel| self.applied(pixel))
     }
 }
 
