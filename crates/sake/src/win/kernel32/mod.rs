@@ -37,6 +37,7 @@ pub mod environ;
 pub mod exception;
 pub mod file;
 pub mod find;
+pub mod handle_facts;
 pub mod folders;
 pub mod long_names;
 pub mod look;

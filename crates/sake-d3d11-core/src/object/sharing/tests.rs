@@ -11,8 +11,17 @@ use crate::object::parts::Memory;
 use crate::describe::buffer;
 use sake_raster::shading::contents::Contents;
 
-fn state<'a>(objects: &'a Objects<Kind>, shared: &'a mut Handles<Id>, memory: &'a mut BTreeMap<u32, u8>) -> Sharing<'a> {
-    Sharing { objects, shared, guest: Guest::sole(memory) }
+/// 表とハンドルと記憶の持ち物。
+#[derive(Default)]
+struct Held {
+    shared: Handles<Id>,
+    shares: Shares<ShareKey, Id>,
+    kernel: Kernel,
+}
+
+fn state<'a>(objects: &'a mut Objects<Kind>, held: &'a mut Held, memory: &'a mut BTreeMap<u32, u8>) -> Sharing<'a> {
+    let Held { shared, shares, kernel } = held;
+    Sharing { objects, shared, shares, handles: kernel, code_page: CodePage::Japanese, guest: Guest::sole(memory) }
 }
 
 /// 面 [`THIS`] の、共有の旗 `misc` の資源。
@@ -25,11 +34,11 @@ fn a_resource(misc: u32) -> Objects<Kind> {
 proptest! {
     #[test]
     fn a_shared_resource_keeps_one_handle(shared_flag in any::<bool>()) {
-        let objects = a_resource(if shared_flag { MISC_SHARING } else { 0 });
-        let mut handles = Handles::default();
+        let mut objects = a_resource(if shared_flag { MISC_SHARING } else { 0 });
+        let mut held = Held::default();
         let mut bytes = memory(0);
         let mut ask = |bytes: &mut BTreeMap<u32, u8>| {
-            prop_assert!(get_shared_handle(state(&objects, &mut handles, bytes), (ComObject(THIS), Va::new(OUT))).is_ok());
+            prop_assert!(get_shared_handle(state(&mut objects, &mut held, bytes), (ComObject(THIS), Va::new(OUT))).is_ok());
             Ok(words(bytes))
         };
         let first = ask(&mut bytes)?;
@@ -40,11 +49,11 @@ proptest! {
 
     #[test]
     fn an_unknown_handle_opens_nothing(handle in any::<u32>()) {
-        let objects = table(a_device());
-        let mut handles = Handles::default();
+        let mut objects = table(a_device());
+        let mut held = Held::default();
         let mut bytes = memory(0);
         let args = (ComObject(THIS), Handle(handle), Va::new(ROOM), Va::new(OUT));
-        let step = OpenSharedResource::start(state(&objects, &mut handles, &mut bytes), args);
+        let step = OpenSharedResource::start(state(&mut objects, &mut held, &mut bytes), args);
         prop_assert!(matches!(step, Ok(Step::Done(answer)) if answer == Answer::new(E_INVALIDARG)));
         prop_assert_eq!(words(&bytes), vec![0]);
         prop_assert_ne!(Face::Main, Face::Device10);

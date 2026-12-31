@@ -9,7 +9,7 @@ use super::key;
 use super::keys::{ChangeWatch, ChildProcess, ChildThread, FileKey, PortKey, SectionRights};
 use super::rights::Rights;
 use super::token;
-use crate::sync::{EndKey, MutexKey, SectionKey};
+use crate::sync::{EndKey, MutexKey, SectionKey, ShareKey};
 
 /// スレッドのハンドルが指すスレッドと、ハンドルの権利。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -41,6 +41,15 @@ pub struct MutexRef {
     pub key: MutexKey,
     /// 作るか開いたときに得た権利。
     pub rights: Rights,
+}
+
+/// NT ハンドルで共有する資源のハンドルが指すものと、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct SharedRef {
+    /// 共有の資源。
+    pub key: ShareKey,
+    /// ハンドルの権利 (DXGI_SHARED_RESOURCE_READ・WRITE と総称の権利)。
+    pub access: u32,
 }
 
 /// ソケットの通し番号 (ハンドルの番号は使い回すので、別の番号で引く)。
@@ -114,6 +123,8 @@ pub enum Object {
     Snapshot(crate::process::toolhelp::SnapshotKey),
     /// 開いたディレクトリ。
     Directory(FileKey),
+    /// NT ハンドルで共有する資源 (IDXGIResource1::CreateSharedHandle)。
+    Shared(SharedRef),
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、

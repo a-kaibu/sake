@@ -1,5 +1,5 @@
 //! 共有の資源のハンドルと錠の性質。
-use super::{Acquired, Handles, Mutex, NotHeld};
+use super::{Acquired, Handles, Mutex, NotHeld, Shares};
 use proptest::prelude::*;
 
 proptest! {
@@ -13,6 +13,20 @@ proptest! {
             prop_assert_eq!(handles.give(*target), Some(*handle));
         }
         prop_assert_eq!(handles.find(other).is_some(), given.contains(&other));
+    }
+
+    #[test]
+    fn shares_live_as_long_as_their_keys(targets in proptest::collection::vec(any::<u8>(), 0..16), alive in any::<u16>()) {
+        let mut shares = Shares::default();
+        for (key, target) in (0u8..).zip(&targets) {
+            shares.add(key, *target);
+        }
+        let gone = shares.closed(|key| alive >> key & 1 == 1);
+        let expected: Vec<u8> = (0u8..).zip(&targets).filter(|(key, _)| alive >> key & 1 == 0).map(|(_, target)| *target).collect();
+        prop_assert_eq!(gone, expected);
+        for (key, target) in (0u8..).zip(&targets) {
+            prop_assert_eq!(shares.find(key), (alive >> key & 1 == 1).then_some(*target));
+        }
     }
 
     #[test]

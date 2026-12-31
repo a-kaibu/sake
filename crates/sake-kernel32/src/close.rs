@@ -95,6 +95,7 @@ pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) ->
         Object::Mutex(mutex) => sake::win::kernel32::namespace::close(ctx, Shared::Mutex(mutex.key))?,
         Object::Timer(timer) => sake::win::kernel32::namespace::close(ctx, Shared::Timer(timer.object))?,
         Object::Section(key, _) => crate::mapping::close(ctx, key)?,
+        Object::Shared(shared) => sake::win::kernel32::namespace::close(ctx, Shared::Resource(shared.key))?,
         Object::Change(watch) => crate::notify::release(ctx, watch)?,
         Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
         // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。

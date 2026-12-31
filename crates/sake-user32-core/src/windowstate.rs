@@ -10,11 +10,13 @@ mod tests;
 use kome::ThreadId;
 use sake_core::end::Case;
 use sake_winapi::args::Hwnd;
+use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::ancestry::{id_word, listed, parent_answer};
 use crate::cases::User32Case;
+use crate::dpi::metrics::SCREEN_DPI;
 use crate::stray::{Strays, missing};
 use crate::styles::{WS_MAXIMIZE, WS_MINIMIZE};
 use crate::windowmenu::WindowMenus;
@@ -69,6 +71,21 @@ pub fn is_window(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
     }
     let exists = hwnd == view.desktop || view.windows.contains_key(&hwnd) || own_ime(&view, hwnd)?;
     Ok(Answer::new(u32::from(exists)))
+}
+
+/// `GetDpiForWindow`。画面の倍率は 100% なので、在るウィンドウはどれも画面の DPI。
+///
+/// # Errors
+///
+/// [`is_window`] の拒むハンドル。
+///
+/// # 契約
+/// - 後: 在るウィンドウ (デスクトップを含む) は 96 で最後のエラーは変えない。他は 0 と ERROR_INVALID_PARAMETER @test(only_windows_have_a_dpi) @test(sake::guests dpisys::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
+pub fn get_dpi_for_window(view: View<'_>, args: (Hwnd,)) -> Result<Answer, Halt> {
+    Ok(match is_window(view, args)?.value {
+        FALSE => Answer::fail(WinError::INVALID_PARAMETER, 0),
+        _ => Answer::new(SCREEN_DPI),
+    })
 }
 
 /// `IsWindowVisible`。
