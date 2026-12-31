@@ -4,6 +4,7 @@
 //! 他ならダイアログへ DM_GETDEFID を送ってから、子へ渡す (DM_GETDEFID の番号は替わらない)。手続きから戻る度に、EndDialog が済んでいればダイアログを壊して
 //! その値を返す。
 
+use sake::win::step::MessageAnswer;
 use kome::ThreadId;
 
 use sake::end::End;
@@ -86,7 +87,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
         ctx.dll_mut().message_boxes.remove(&hwnd);
-        return crate::destroy::begin_destroy(ctx, hwnd.0, value);
+        return crate::destroy::begin_destroy(ctx, hwnd.0, MessageAnswer::from_halves(value));
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
 }

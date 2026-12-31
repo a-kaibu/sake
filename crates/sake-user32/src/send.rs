@@ -36,6 +36,7 @@ impl Carry<User> for Lend {
     fn received(arrived: Arrived<'_>) -> Result<Lent, End> {
         match arrived {
             Arrived::Returned(result, blocks) => Ok(Lent { result: Lresult(result), block: blocks.first().cloned().absent(Absent::Empty, Vec::new()) }),
+            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
             Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
         }
     }

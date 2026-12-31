@@ -85,7 +85,7 @@ impl Caller {
     /// - 後: MsgWaitForMultipleObjects は WAIT_OBJECT_0 + `count`、WaitMessage は TRUE @kani(user_wait_message_answer) @test(the_callers_answer_as_measured)
     pub(super) const fn input(self, count: u32) -> u32 {
         match self {
-            Caller::MsgWait | Caller::MsgWaitEx => WAIT_OBJECT_0.saturating_add(count),
+            Caller::MsgWait | Caller::MsgWaitEx => sake_user32_core::bits::wait_object(count),
             Caller::WaitMessage => TRUE,
         }
     }
@@ -175,7 +175,7 @@ fn objects(ctx: &mut Ctx<'_, '_, User>, api: &'static str, count: DataLength, ha
     if count.0 > MOST_OBJECTS {
         return Err(unsupported(api, User32Case::TooManyWaitObjects));
     }
-    let len = usize::try_from(count.0).map_err(|_| state("対象の数"))?.saturating_mul(4);
+    let len = sake_user32_core::bits::handle_bytes(usize::try_from(count.0).map_err(|_| state("対象の数"))?);
     let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(api, User32Case::UnreadableWaitHandles)?;
     let mut objects = Vec::new();
     for word in bytes.as_chunks::<4>().0 {
@@ -217,7 +217,7 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait
     super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
     let watched = wait.watched()?;
     match outcome {
-        WaitOutcome::Signaled { index } if index < watched => Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
+        WaitOutcome::Signaled { index } if index < watched => Ok(Reply::Return(sake_user32_core::bits::wait_object(index))),
         WaitOutcome::Signaled { .. } | WaitOutcome::TimedOut => evaluate(ctx, thread, wait),
         WaitOutcome::AllSignaled if wait.all => taken(ctx, thread),
         WaitOutcome::AllSignaled => Err(state("列の「どれか」の待ちが「すべて」で解けた")),
@@ -268,7 +268,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
             (deadline, None) => deadline,
         };
         match or_limit(ctx.env().kernel.wait(thread, &targets, WaitMode::Any, until, interruptible(&wait)))? {
-            Ok(WaitStart::Done(WaitOutcome::Signaled { index })) if index < watched => return Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
+            Ok(WaitStart::Done(WaitOutcome::Signaled { index })) if index < watched => return Ok(Reply::Return(sake_user32_core::bits::wait_object(index))),
             // 残った合図が解く。WaitMessage は解けても、新しい入力が無ければ待ち続ける。
             Ok(WaitStart::Done(WaitOutcome::Signaled { .. } | WaitOutcome::TimedOut)) if lit => {
                 super::msg::queue(ctx.dll_mut(), thread)?.lit = false;

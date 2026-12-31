@@ -6,6 +6,7 @@
 //! なるが、クライアントは前の枠の幅のまま、投函したメッセージを取り出してから新しい様式の枠になる。戻すときは様式を戻してから画面の大きさを
 //! 戻し、窓の長方形は全画面のまま残り、最前面も残る。
 
+use sake_user32_core::control::calc::Bit;
 use sake_user32_core::mapping::{Spread, point_word, spread_client};
 use sake::end::End;
 use sake::run::Screen;
@@ -193,7 +194,7 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
     spread(ctx, hwnd)?;
-    let new = old & !REMOVED;
+    let new = Bit { mask: REMOVED, on: false }.applied(old);
     let kept = sake_user32_core::restyle::edge_kept(sake_user32_core::template::Styles { style: new, ex_style });
     if frame::captioned(old) {
         create::post_rendering(ctx, thread, hwnd, false)?;

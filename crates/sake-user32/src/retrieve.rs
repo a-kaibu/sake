@@ -432,7 +432,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// # 契約
 /// - 後: 当たりの番号の下位 16 ビットと、メッセージの番号 @test(the_input_scenario_matches_windows)
 const fn pointed(entry: &Queued, hit: Hit) -> u32 {
-    entry.message.message << 16 | (hit.code() & 0xFFFF)
+    sake_user32_core::bits::Pair { high: entry.message.message, low: hit.code() }.value()
 }
 
 /// 活性のウィンドウの子の上で押したボタン `entry` の、WM_SETCURSOR の前の段。
@@ -480,7 +480,7 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
 /// # 契約
 /// - 後: 間が [`DOUBLE_CLICK_TIME`] 以下なら真 @kani(user_double_click_time)
 pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
-    second.wrapping_sub(first) <= DOUBLE_CLICK_TIME
+    sake_user32_core::bits::Times { first, second }.within(DOUBLE_CLICK_TIME)
 }
 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。

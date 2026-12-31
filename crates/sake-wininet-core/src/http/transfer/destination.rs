@@ -1,14 +1,16 @@
-//! 要求の相手の名前と口。
+//! 要求の相手の名前と口と、TLS で包むか。
 
 use sake_save::Save;
 
-/// 要求の相手。同じ名前と口の接続は使い回す。
+/// 要求の相手。同じ名前と口と包み方の接続は使い回す。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Destination {
     /// 小文字にした名前か IPv4 の番地の文字列。
     pub host: Vec<u8>,
     /// ポート。
     pub port: u16,
+    /// TLS で包む (INTERNET_FLAG_SECURE)。
+    pub secure: bool,
 }
 
 impl Destination {

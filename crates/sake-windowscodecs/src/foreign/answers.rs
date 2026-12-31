@@ -10,14 +10,13 @@ pub(crate) struct Call(pub Va, pub u32, pub u32, pub u32);
 ///
 /// # 契約
 /// - 拒む: 各々の写しの拒み
-/// - 後: 変換器と写していないビットマップの写し。他の形は core の `source::pixels` が写す @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: 写していないビットマップの写し。他の形は core の `source::pixels` が写す @test(sake::guests wicguest::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Call) -> Result<Option<Reply>, Halt>)]
 pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Option<Reply>, Halt> {
     const API: &str = "IWICBitmapSource";
     match object(ctx, API, this)? {
-        Object::Converter(_) => convert::answered(ctx, this, call),
         Object::GuestBitmap(_) => lazy::answered(ctx, this, call).map(Some),
-        Object::GuestDirect(_) | Object::GuestDirectScaler(_) | Object::GuestScaler(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Ok(None),
+        Object::GuestDirect(_) | Object::GuestDirectScaler(_) | Object::GuestScaler(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Converter(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Ok(None),
     }
 }
 

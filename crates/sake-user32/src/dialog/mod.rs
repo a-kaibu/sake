@@ -428,7 +428,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
         DialogStep::UiState => {
             let ended = modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).ok_or(state("終わったダイアログの値が無い"))?;
             ctx.dll_mut().dialogs.remove(&hwnd);
-            super::destroy::begin_destroy(ctx, hwnd.0, ended)
+            super::destroy::begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::from_halves(ended))
         }
     }
 }

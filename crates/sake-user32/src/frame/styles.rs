@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::control::calc::Bit;
 use sake_user32_core::template::Styles;
 use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
 use crate::cases::User32Case;
@@ -20,7 +21,7 @@ pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
 /// - 後: 題名の欄のある様式はそのまま。様式 0 (WS_OVERLAPPED) と WS_DLGFRAME だけの様式は題名の欄 (WS_CAPTION) にする (guest/ovlzero.golden と guest/bootdlg.golden の style 0x04c00000) 下の語は残す @test(sake::guests tooltip::the_default_host_matches_windows) @test(sake::guests ovlzero::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_overlapped_style)
 #[must_use]
 pub const fn overlapped_style(style: u32) -> Option<u32> {
-    let framing = style & !CLASS_STYLES;
+    let framing = Bit { mask: CLASS_STYLES, on: false }.applied(style);
     if framing == 0 || framing == WS_DLGFRAME {
         return Some(WS_CAPTION | style & CLASS_STYLES);
     }
@@ -60,7 +61,7 @@ pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> 
 /// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、題名の欄、題名の欄とシステムメニュー、それに最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW の他なら `ExtendedStyle`
 /// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @kani(user_popup_frame)
 pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool), User32Case> {
-    let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+    let body = Bit { mask: WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, on: false }.applied(style);
     let sized = body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY;
     if body == 0 {
         return if ex_style == 0 || ex_style == WS_EX_TOPMOST || ex_style == WS_EX_TOOLWINDOW { Ok((ex_style, false)) } else { Err(User32Case::ExtendedStyle) };

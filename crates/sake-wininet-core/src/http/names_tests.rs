@@ -18,16 +18,16 @@ use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
 
 const REPLY: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
 
-fn line(net: &mut Machine<NetOwner>) -> Line<'_> {
+pub(super) fn line(net: &mut Machine<NetOwner>) -> Line<'_> {
     Line { net, process: ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)), now: 0, changed: false }
 }
 
 fn journey(host: &str) -> Journey {
-    let target = Destination { host: host.as_bytes().to_vec(), port: 80 };
+    let target = Destination { host: host.as_bytes().to_vec(), port: 80, secure: false };
     Journey { session: 1, target, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() }
 }
 
-fn pumped(net: &mut Machine<NetOwner>, exchanges: &mut Exchanges, request: u32) -> Option<Pumped> {
+pub(super) fn pumped(net: &mut Machine<NetOwner>, exchanges: &mut Exchanges, request: u32) -> Option<Pumped> {
     exchanges.pump(&mut line(net), request, Goal::Body(usize::MAX))?.ok()
 }
 

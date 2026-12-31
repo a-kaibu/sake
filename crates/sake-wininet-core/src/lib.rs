@@ -27,7 +27,6 @@ sake_core::cases! {
         UnmeasuredOpen = "測っていないハンドルの開き方",
         UnmeasuredSend = "測っていない形の HTTP の送受信",
         UnmeasuredResponse = "測っていない形の HTTP の返事",
-        SecureRequest = "HTTPS の要求",
         CachedResponse = "キャッシュから返る要求",
         Cookies = "Cookie を覚える返事",
         Redirects = "たどる先のある返事",

@@ -5,6 +5,7 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use sake_user32_core::bits::string_block;
 use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
@@ -221,10 +222,11 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
     if !resources.has_kind(&Key::Id(RT_STRING)) {
         return Err(unsupported(name, User32Case::ModuleWithoutStringTable));
     }
-    let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, User32Case::BlockNumber))?;
+    let (block, place) = string_block(id);
+    let block = u16::try_from(block).map_err(|_| unsupported(name, User32Case::BlockNumber))?;
     match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
         [] => Ok(None),
-        [data] => block_string(api, ctx, module, *data, id % BLOCK).map(Some),
+        [data] => block_string(api, ctx, module, *data, place).map(Some),
         _ => Err(unsupported(name, User32Case::MultilingualStringTable)),
     }
 }

@@ -1,6 +1,7 @@
 //! ダイアログの状態の証明。
 
 use sake_winapi::args::Hwnd;
+use sake_winapi::step::MessageAnswer;
 
 use super::Modal;
 
@@ -9,9 +10,9 @@ use super::Modal;
 #[kani::unwind(1)]
 fn user_dialog_end_value() {
     let modal = Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), def_chosen: kani::any(), focus: None, ended: None, owner: kani::any::<bool>().then(|| Hwnd(kani::any())), mode: kani::any(), wide: kani::any(), idle_told: kani::any() };
-    let first: u32 = kani::any();
-    let last: u32 = kani::any();
+    let first = MessageAnswer(kani::any());
+    let last = MessageAnswer(kani::any());
     let got = modal.ended_with(first).ended_with(last);
-    assert_eq!(got.ended, Some(last));
+    assert_eq!(got.ended, Some(last.halves()));
     assert_eq!(Modal { ended: None, ..got }, modal);
 }
