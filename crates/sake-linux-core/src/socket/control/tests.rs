@@ -5,7 +5,7 @@ const SENDER: Sender = Sender { process: 7, user: 1000, group: 100 };
 
 fn message(word: usize, level: u32, kind: u32, data: &[u32]) -> Vec<u8> {
     let header = if word == 8 { 16 } else { 12 };
-    let length = header + data.len() * 4;
+    let length = data.len().checked_mul(4).and_then(|bytes| bytes.checked_add(header)).unwrap();
     let mut bytes = u64::try_from(length).unwrap().to_le_bytes()[..word].to_vec();
     bytes.extend(level.to_le_bytes());
     bytes.extend(kind.to_le_bytes());
@@ -55,6 +55,12 @@ fn a_long_control_buffer_is_refused() {
 }
 
 proptest! {
+    #[test]
+    fn only_lengths_within_the_limit_are_copied(length in 0..MOST * 2) {
+        let wanted = if length <= MOST { Ok(usize::try_from(length).unwrap()) } else { Err(Errno::NoBuffers) };
+        prop_assert_eq!(control_length(length), wanted);
+    }
+
     #[test]
     fn any_bytes_are_accepted_or_refused(bytes in prop::collection::vec(any::<u8>(), 0..64), wide in any::<bool>()) {
         let answer = ancillary(&bytes, if wide { 8 } else { 4 }, SENDER);

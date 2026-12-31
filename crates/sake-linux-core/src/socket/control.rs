@@ -1,6 +1,7 @@
 //! `sendmsg` の補助の内容 (`cmsghdr` の並び) の確かめ (Linux の `__scm_send`・`scm_check_creds`)。
 
 use crate::errno::Errno;
+use sake_num::{Absent, OrAbsent};
 
 /// SOL_SOCKET。
 const SOCKET_LEVEL: u32 = 1;
@@ -59,7 +60,7 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
     let messages = Messages { rest: bytes, word };
     if word == 4 && !bytes.is_empty() {
         let mut found = false;
-        for message in messages {
+        for message in messages.clone() {
             message?;
             found = true;
         }
@@ -79,7 +80,7 @@ pub fn ancillary(bytes: &[u8], word: usize, sender: Sender) -> Result<Ancillary,
             if data.len() != UCRED {
                 return Err(Errno::Invalid);
             }
-            if let Claim::Other = claim(data, sender)? {
+            if matches!(claim(data, sender)?, Claim::Other) {
                 given = Ancillary::Impersonation;
             }
         } else {
@@ -97,7 +98,7 @@ struct Message<'a> {
 }
 
 /// 並びの組を順に取り出す。長さの合わない組は EINVAL で、そこで終わる。
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Messages<'a> {
     rest: &'a [u8],
     word: usize,
@@ -118,7 +119,7 @@ impl<'a> Iterator for Messages<'a> {
         let data = usize::try_from(little(size)).ok().and_then(|length| Some((length, rest.get(header..length)?)));
         let (Some(level), Some(kind), Some((length, data))) = (level, kind, data) else { return Some(Err(Errno::Invalid)) };
         // 次の組は `size_t` の境に始まる。
-        self.rest = length.checked_next_multiple_of(self.word).and_then(|next| rest.get(next..)).unwrap_or(&[]);
+        self.rest = length.checked_next_multiple_of(self.word).and_then(|next| rest.get(next..)).absent(Absent::PastEnd, &[]);
         Some(Ok(Message { level, kind, data }))
     }
 }
