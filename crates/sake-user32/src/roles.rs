@@ -93,7 +93,7 @@ impl User {
     /// - 後: 無いウィンドウは偽 @test(sake::guests bootdlg::the_default_host_matches_windows)
     #[must_use]
     pub(crate) fn dirty(&self, hwnd: Hwnd) -> bool {
-        self.paints.get(hwnd).is_some_and(|paint| !paint.update.is_empty())
+        self.paints.get(hwnd).is_some_and(|paint| paint.update.pending())
     }
 
     /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。
