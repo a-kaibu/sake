@@ -103,13 +103,14 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Wo
     give(ctx, api, &bytes, out)?;
     ctx.dll_mut().namespace.load();
     let first = first_located(&mut ctx.dll_mut().located, number);
-    let creating = flags == CREATE;
+    // 道筋の無いフォルダーは作る指定を見ない (guest/knownfolders.golden)。ネットワークは測っていないので、作る指定を見る。
+    let creating = flags == CREATE && (folder.is_some() || number == NETWORK);
     if let Some(folder) = folder {
         needs::present(ctx, folder.parts(word))?;
         ctx.dll_mut().lookups.after(folder, if creating { Asked::Create } else { Asked::Current });
     }
     ctx.dll_mut().lookups.listed();
-    ctx.set_last_error(Located { creating, first, network: number == NETWORK }.error(word))?;
+    ctx.set_last_error(Located { creating, first, network: number == NETWORK, desktop: number == DESKTOP }.error(word))?;
     Ok(Reply::Return(0))
 }
 

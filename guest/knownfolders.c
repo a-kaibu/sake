@@ -2,7 +2,7 @@
  * 特別なフォルダーの道筋と、最後のエラーの覚えを問うゲスト。
  *
  * 番号ごとに子プロセスを起こす。子は番号のフォルダーを二度尋ねてから、利用者・文書・全員のデータ・Windows・フォントの順に尋ね、
- * もう一つの子は先に文書を尋ねてから番号を尋ねる。道筋の利用者の名前は U にして書く。
+ * もう一つの子は先に文書を尋ねてから番号を尋ねる。道筋の利用者のフォルダーは {home}、全員の利用者のフォルダーは {public} にして書く。
  */
 #include "out.h"
 
@@ -59,21 +59,29 @@ static const DWORD IDS[][4] = {
 };
 #define IDCOUNT (sizeof IDS / sizeof IDS[0])
 
+/* 利用者のフォルダーの道筋は {home}、全員の利用者のフォルダーの道筋は {public} にして書く。 */
 static void write_path(const char *path) {
-    char shown[300];
+    static const char users[] = "C:\\Users\\";
+    static const char common[] = "Public";
     int from = 0;
-    int to = 0;
-    while (path[from] != 0 && to < 290) {
-        shown[to++] = path[from++];
-        if (to == 9 && shown[0] == 'C' && shown[3] == 'U' && shown[4] == 's' && shown[8] == '\\' && !(path[from] == 'P' && path[from + 1] == 'u')) {
-            shown[to++] = 'U';
-            while (path[from] != 0 && path[from] != '\\') {
-                from++;
-            }
-        }
+    while (users[from] != 0 && path[from] == users[from]) {
+        from++;
     }
-    shown[to] = 0;
-    put(shown);
+    if (users[from] != 0) {
+        put(path);
+        return;
+    }
+    {
+        int same = 0;
+        while (common[same] != 0 && path[from + same] == common[same]) {
+            same++;
+        }
+        put(common[same] == 0 ? "{public}" : "{home}");
+    }
+    while (path[from] != 0 && path[from] != '\\') {
+        from++;
+    }
+    put(path + from);
 }
 
 static DWORD type_of;
