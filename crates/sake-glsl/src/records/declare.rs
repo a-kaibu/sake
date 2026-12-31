@@ -162,20 +162,21 @@ impl Parser {
         // 配列の初めの値と `const` の配列は読まない。
         self.uninitialized(storage == Storage::Constant)?;
         let uniform = storage == Storage::Uniform;
-        for Cell { name: field, kind, length: inner } in cells {
-            if inner.is_some() || kind == Kind::Sampler2D {
+        for Cell { name: field, kind, length: inner } in &cells {
+            if inner.is_some() || *kind == Kind::Sampler2D {
                 return Err(Refused::Syntax);
             }
-            if uniform {
-                for at in 0..length {
-                    let element = [name.as_slice(), format!("[{at}]").as_bytes(), field.get(name.len()..).ok_or(Refused::Syntax)?].concat();
-                    let index = Expr { node: Node::Literal(at.to_string().into_bytes()), kind: Kind::Int };
-                    let place = Place { element: Some(Box::new(index)), ..Place::whole(spelled("g_", &field), kind) };
-                    self.prologue.push(Statement::Assign(place, Expr { node: Node::Name(spelled("u_", &element)), kind }));
-                    self.shader.globals.push(Global { storage, variable: Variable { name: element, kind, length: None }, value: None });
-                }
+            self.shader.globals.push(Global { storage: Storage::Private, variable: Variable { name: field.clone(), kind: *kind, length: Some(length) }, value: None });
+        }
+        // 一様変数の一覧は、要素ごとに欄が並ぶ (guest/gl2struct)。
+        for at in (0..length).filter(|_| uniform) {
+            for Cell { name: field, kind, .. } in &cells {
+                let element = [name.as_slice(), format!("[{at}]").as_bytes(), field.get(name.len()..).ok_or(Refused::Syntax)?].concat();
+                let index = Expr { node: Node::Literal(at.to_string().into_bytes()), kind: Kind::Int };
+                let place = Place { element: Some(Box::new(index)), ..Place::whole(spelled("g_", field), *kind) };
+                self.prologue.push(Statement::Assign(place, Expr { node: Node::Name(spelled("u_", &element)), kind: *kind }));
+                self.shader.globals.push(Global { storage, variable: Variable { name: element, kind: *kind, length: None }, value: None });
             }
-            self.shader.globals.push(Global { storage: Storage::Private, variable: Variable { name: field, kind, length: Some(length) }, value: None });
         }
         self.instances.push((name, Shape { id, length: Some(length), uniform }));
         Ok(())

@@ -238,7 +238,11 @@ mod tests {
     fn unsupported_or_wrong_uses_of_structures_are_refused() {
         for (body, refused) in [
             ("S a; S b; bool c = a == b;", Refused::Syntax),
-            ("S a[2];", Refused::Syntax),
+            ("S a[2]; S b[2] = a;", Refused::Syntax),
+            ("S a[2]; a = a;", Refused::Syntax),
+            ("S a[2]; float c = a[2].x;", Refused::Invalid),
+            ("held[0].x = 1.0;", Refused::Invalid),
+            ("held[1] = S(1.0);", Refused::Invalid),
             ("S a; float c = a.y;", Refused::Invalid),
             ("S a = S(1.0, 2.0);", Refused::Invalid),
             ("T t; S a = t;", Refused::Invalid),
@@ -249,7 +253,7 @@ mod tests {
             ("set(S(1.0));", Refused::Invalid),
             ("T t = made();", Refused::Invalid),
         ] {
-            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nS made() {{ return S(1.0); }}\nvoid take(S s) {{}}\nvoid set(out S s) {{ s = S(2.0); }}\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
+            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nS made() {{ return S(1.0); }}\nvoid take(S s) {{}}\nvoid set(out S s) {{ s = S(2.0); }}\nuniform S held[2];\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
             assert_eq!(read(Stage::Vertex, source.as_bytes()).err(), Some(refused), "{body}");
         }
         for source in ["struct S { float x; };\nvarying S s;\nvoid main() {}", "struct S { float x; };\nattribute S s;\nvoid main() {}"] {
