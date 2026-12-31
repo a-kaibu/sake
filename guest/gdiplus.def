@@ -343,3 +343,14 @@ GdipDrawImagePointsRectI@48
   GdipDrawEllipse@24
   GdipDrawBezier@40
   GdipDrawPath@12
+  GdipStartPathFigure@4
+  GdipClosePathFigure@4
+  GdipClosePathFigures@4
+  GdipAddPathLine@20
+  GdipAddPathLineI@20
+  GdipAddPathLine2@12
+  GdipAddPathLine2I@12
+  GdipAddPathBezier@36
+  GdipAddPathBezierI@36
+  GdipAddPathBeziers@12
+  GdipAddPathBeziersI@12
