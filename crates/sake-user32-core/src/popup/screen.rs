@@ -26,6 +26,16 @@ pub const fn select_state(state: u32) -> u32 {
     state & SELECTED
 }
 
+/// TPM_VERTICAL (TrackPopupMenuEx が避ける長方形から動かす向き)。
+pub const TPM_VERTICAL: u32 = 0x0040;
+
+/// 構造体の 20 バイトを 4 バイトずつの 5 つの符号つきの語にする。
+#[must_use]
+pub const fn words(bytes: [u8; 20]) -> [i32; 5] {
+    let [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3, e0, e1, e2, e3] = bytes;
+    [i32::from_le_bytes([a0, a1, a2, a3]), i32::from_le_bytes([b0, b1, b2, b3]), i32::from_le_bytes([c0, c1, c2, c3]), i32::from_le_bytes([d0, d1, d2, d3]), i32::from_le_bytes([e0, e1, e2, e3])]
+}
+
 /// TrackPopupMenu の旗と点の意味。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Request {
@@ -46,6 +56,21 @@ pub const fn request(flags: u32, at: Point<i32>) -> Option<Request> {
     let across = if flags & TPM_RIGHTALIGN != 0 { Across::Right } else { Across::Left };
     let down = if flags & TPM_BOTTOMALIGN != 0 { Down::Bottom } else { Down::Top };
     Some(Request { anchor: Anchor { at, across, down }, notify: flags & TPM_NONOTIFY == 0, returning: flags & TPM_RETURNCMD != 0 })
+}
+
+/// TrackPopupMenuEx の旗 `flags` と点 `at` の意味。TPM_VERTICAL の他は [`request`] と同じ。
+///
+/// # 契約
+/// - 後: TPM_VERTICAL を除いた旗の [`request`] @test(the_vertical_flag_only_picks_the_direction)
+#[must_use]
+pub const fn request_ex(flags: u32, at: Point<i32>) -> Option<Request> {
+    request(flags & !TPM_VERTICAL, at)
+}
+
+/// 避ける長方形から縦に動かす (TPM_VERTICAL)。
+#[must_use]
+pub const fn vertical(flags: u32) -> bool {
+    flags & TPM_VERTICAL != 0
 }
 
 /// ウィンドウの左上 `origin` からの長方形 `row` の、画面の座標。

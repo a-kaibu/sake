@@ -27,6 +27,15 @@ pub(crate) fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green
     [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
 }
 
+/// 成分の倍率を掛けた色の、最も近い整数。真ん中の値は偶数の側。無い成分は 0。
+///
+/// # 契約
+/// - 後: 0 から成分の最も大きい値 @test(thick_colors_round_to_even)
+pub(crate) fn nearest_thick(color: [f32; 4], bits: [u8; 4]) -> [u8; 4] {
+    let [red, green, blue, alpha] = color.map(f32::round_ties_even);
+    stored_thick([red, green, blue, alpha], bits, Some(0.0))
+}
+
 /// 混ぜる二つの色。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Thick {
@@ -109,7 +118,7 @@ pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f
 
 #[cfg(test)]
 mod tests {
-    use super::{Cell, Thick, blended_modern, blended_thick, stored_thick, weighted};
+    use super::{Cell, Thick, blended_modern, blended_thick, nearest_thick, stored_thick, weighted};
     use crate::blending::{Equation, Modern};
     use crate::names::{DestFactor, SourceFactor};
 
@@ -122,6 +131,12 @@ mod tests {
         let one = (SourceFactor::One, DestFactor::One);
         assert_eq!(blended_modern((&subtract, one), [[1.0, 0.0, 0.0, 1.0], [1.0; 4]], cell, None, None), [255, 0, 0, 0]);
         assert_eq!(blended_modern((&Modern::START, one), [[255.0, 0.0, 128.0, 0.0], [255.0; 4]], cell, Some(255), None), [255, 255, 128, 255]);
+    }
+
+    #[test]
+    fn thick_colors_round_to_even() {
+        assert_eq!(nearest_thick([63.5, 76.5, 229.5, 0.4], [8, 8, 8, 8]), [64, 76, 230, 0]);
+        assert_eq!(nearest_thick([127.5, 20.1, 45.9, 255.0], [8, 8, 8, 0]), [128, 20, 46, 0]);
     }
 
     #[test]

@@ -18,13 +18,12 @@ pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) use sake_gdi32_core::typeface::truetype;
 mod codes;
-mod substitute;
-pub mod system;
+pub use sake_gdi32_core::typeface::system;
+#[cfg(test)]
+pub(crate) mod system_tests;
 pub mod extent;
 pub(crate) mod raster;
-mod sansserif;
-mod control;
-mod linked;
+pub(crate) use sake_gdi32_core::typeface::{control, linked, sansserif};
 pub(crate) mod outline;
 pub(crate) mod widths;
 pub(crate) mod extents;

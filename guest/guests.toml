@@ -7299,6 +7299,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childscroll"
+about = "見える印のある題名の欄つきの子の SetScrollRange と SetScrollPos のゲスト (`guest/childscroll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -15094,6 +15100,13 @@ about = "見える一行の入力欄の描き方と文字の入力のゲスト (
 golden = true
 
 [[guest]]
+name = "menuex"
+about = "TrackPopupMenuEx の避ける長方形と戻り値のゲスト (`guest/menuex.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true
@@ -16383,6 +16396,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2round"
+about = "固定機能の色と線形フィルターの丸めのゲスト (`guest/gl2round.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2active"
 about = "使われない一様変数と属性が、有効な一覧から外れる形 (`guest/gl2active.c`)。"
 golden = true
@@ -16897,6 +16916,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxconst"
+about = "コンパイル済みシェーダーを持つパスの定数の書き方を呼ぶゲスト (`guest/d3dxfxconst.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
 golden = true
@@ -16942,6 +16969,18 @@ behaviors = "none"
 [[guest]]
 name = "gdippgf"
 about = "囲む色が一色の道のグラデーションで長方形を塗る"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
 golden = true
 codepage = 1252
 
@@ -16998,3 +17037,8 @@ name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d11sheets"
+about = "Direct3D 11 の 2D テクスチャの枚の並びを読むゲスト (`guest/d3d11sheets.c`)。"
+golden = true

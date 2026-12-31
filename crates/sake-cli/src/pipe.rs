@@ -10,7 +10,6 @@ use std::io;
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use sake::run::Reference;
 use sake_host_native::Pipe;
 use sake_mac::input::Span;
 
@@ -22,7 +21,7 @@ mod gui;
 mod stage;
 
 use channel::Reading;
-use stage::{Executors, Source, Stage, Step};
+use stage::{Executor, Executors, Source, Stage, Step};
 
 /// 使い方。
 pub(crate) const HELP: &str = "  sake pipe <段> -- <段> [-- …]  (段は <実行ファイル> [引数…] か gui [--fonts <フォントのフォルダー>] [--mount <ゲストの名前>=<ホストの名前>]… -c <agent の命令> [-c …] <実行ファイル> [引数…])";
@@ -59,7 +58,7 @@ fn turn(stages: &mut [Stage<'_>], pipes: &Pipes, spaces: &mut stage::Shared, out
 /// 段を全て終わりまで進めて、最後の段の終了コードを返す。
 fn run(commands: &[&[String]]) -> Result<u8, ExitCode> {
     let pipes: Pipes = (1..commands.len()).map(|_| Rc::new(RefCell::new(Pipe::default()))).collect();
-    let mut executors: Executors = commands.iter().map(|_| Reference).collect();
+    let mut executors: Executors = commands.iter().map(|_| Executor::default()).collect();
     let mut spaces = stage::Shared::default();
     let mut outer = StandardInput::new(io::stdin());
     let mut stages = Vec::new();

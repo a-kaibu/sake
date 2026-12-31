@@ -8,7 +8,7 @@ use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
-use crate::frame::thick::{Thick, blended_modern, blended_thick, stored_thick, weighted};
+use crate::frame::thick::{Thick, blended_modern, blended_thick, nearest_thick, stored_thick, weighted};
 use crate::frame::blend::{Pair, blended, blended_small, byte, dither, logic, passes, rounded};
 use crate::frame::cells::{Channels, largest};
 use crate::frame::{Bounds, Frame, Plane, fixed_depth, indexed, planes};
