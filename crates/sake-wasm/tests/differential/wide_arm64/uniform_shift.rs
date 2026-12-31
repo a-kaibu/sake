@@ -73,7 +73,7 @@ fn uniform_vector_shifts_use_two_vector_shifts_and_match_the_reference() {
             let mut control = program(&[dup ^ 0x800, word, 0x1400_0001], 0);
             let raw = [lifted::<Arm64>(&direct), lifted::<Arm64>(&control)];
             assert!(raw.iter().all(|block| block.steps.len() == 3));
-            for blocks in [&raw, &raw.each_ref().map(|block| simplify(block))] {
+            for blocks in [&raw, &raw.each_ref().map(simplify)] {
                 assert_eq!(shifts(&blocks[0]), 2);
                 assert!(shifts(&blocks[1]) > 2);
                 let (bytes, ops) = module_size(&blocks[0], &head);

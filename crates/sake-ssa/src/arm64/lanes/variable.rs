@@ -7,6 +7,12 @@ use crate::ir::vector::{Packed, VectorBin, VectorUn};
 use crate::arm64::exec::ArmExec;
 use crate::arm64::vector::{full, width};
 
+/// 同じ幅の splat の元の一語。節を読むだけで builder の状態は変えない。
+fn splat_count<W, I>(nodes: &[Node<W, I, Packed>], value: V128, wanted: Width) -> Option<Value> {
+    let Node::Packed(Packed::Splat(source, count)) = nodes.get(value.0.index())? else { return None };
+    (*source == wanted).then_some(*count)
+}
+
 impl ArmExec<'_> {
     /// 要素ごとに `count` (0 から 127) だけずらす。要素の幅以上なら、全ての値を出し切った結果にする。
     fn shifted_by(&mut self, direction: Shift, lane: Lane, mut value: V128, count: V128) -> V128 {
@@ -67,8 +73,7 @@ impl ArmExec<'_> {
     pub(super) fn variable_shift(&mut self, signed: bool, shape: Shape, (round, saturate): (bool, bool), n: V128, m: V128) -> V128 {
         let lane = shape.lane;
         if !round && !saturate && shape.count == u32::from(full(lane))
-            && let Some(Node::Packed(Packed::Splat(source, count))) = self.b.nodes.get(m.0.index()).copied()
-            && source == width(lane)
+            && let Some(count) = splat_count(&self.b.nodes, m, width(lane))
         {
             return self.uniform_shift(signed, lane, n, count);
         }

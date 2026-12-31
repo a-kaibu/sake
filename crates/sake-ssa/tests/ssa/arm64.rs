@@ -184,15 +184,20 @@ fn arm64_conditions_match_the_reference_for_every_flag_source() {
                 cpu.set(Gpr::X(Index::new(1).unwrap()), Size::X, x);
                 cpu.set(Gpr::X(Index::new(2).unwrap()), Size::X, y);
                 cpu.nzcv = Nzcv::from_bits(flags);
-                let entry = cpu;
-                for _ in 0..17 {
-                    step(&mut cpu, &mut ram.clone()).unwrap();
-                }
-                for block in [&whole, &small] {
-                    assert_eq!(eval_watched(block, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{source:#x} {x:#x} {y:#x} {flags:#x}");
-                }
+                compare_register_steps(cpu, &ram, 17, [&whole, &small], || format!("{source:#x} {x:#x} {y:#x} {flags:#x}"));
             }
         }
+    }
+}
+
+/// 記憶を書かない命令の列を参照実行し、写したままと簡約した後の CPU と比べる。
+pub(super) fn compare_register_steps(entry: Cpu, ram: &Flat, steps: usize, blocks: [&Block; 2], detail: impl Fn() -> String) {
+    let mut expected = entry;
+    for _ in 0..steps {
+        step(&mut expected, &mut ram.clone()).unwrap();
+    }
+    for block in blocks {
+        assert_eq!(eval_watched(block, &entry, &mut ram.clone(), |_| false).unwrap().cpu, expected, "{}", detail());
     }
 }
 

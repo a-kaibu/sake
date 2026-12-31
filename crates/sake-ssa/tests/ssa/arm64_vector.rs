@@ -10,7 +10,7 @@ use sake_harness::wide::CODE;
 use sake_ssa::eval::wide::eval_watched;
 use sake_ssa::simplify::simplify;
 
-use super::arm64::{block, program};
+use super::arm64::{block, compare_register_steps, program};
 
 /// `n` の 32 ビットの欄の指数を、`exponent` の下位の 3 ビットで選ぶ端の値の近くにする。
 fn edges(n: u128, exponent: u32) -> u128 {
@@ -254,13 +254,7 @@ fn arm64_uniform_vector_shifts_match_the_reference() {
                 cpu.set(Gpr::X(Index::new(3).unwrap()), Size::X, 0x8123_4567_89AB_CD00 | u64::from(count));
                 cpu.set_vector(Vreg::new(1), 0x8000_0000_0000_0001_7FFF_FFFF_FFFF_FFFE);
                 cpu.status = if count & 1 == 0 { Status::CLEAR } else { Status::SATURATED };
-                let entry = cpu;
-                for _ in 0..3 {
-                    step(&mut cpu, &mut ram.clone()).unwrap();
-                }
-                for variant in [&raw, &small] {
-                    assert_eq!(eval_watched(variant, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{word:#x} {count}");
-                }
+                compare_register_steps(cpu, &ram, 3, [&raw, &small], || format!("{word:#x} {count}"));
             }
         }
     }
