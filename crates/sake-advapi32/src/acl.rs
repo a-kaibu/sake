@@ -10,7 +10,7 @@ use sake::guest::{Va, len32};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::Advapi32;
-use crate::sid::memory::read_valid;
+use crate::sid::read_valid;
 use sake_advapi32_core::acl::{Base, ALLOWED, DENIED, HEAD, Insertion, Listed, Listing, Plain, Refusal, Verdict, Wanted, ace_offset, information, insert, revision as known_revision, verdict};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::state;

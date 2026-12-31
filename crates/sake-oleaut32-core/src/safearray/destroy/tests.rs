@@ -53,13 +53,13 @@ proptest! {
         SafeArrayCopy::start(calling(&mut machine), (Va::new(array), OUT)).unwrap();
         let copy = u32::from_le_bytes(machine.guest().read::<4>(OUT).unwrap());
         let copied = data(&mut machine, copy);
-        prop_assert_eq!(machine.read(copied, count.wrapping_mul(4)), bytes.clone());
+        prop_assert_eq!(machine.read(Va::new(copied), count.wrapping_mul(4)), bytes.clone());
         let bound: Vec<u8> = [kept, 0].iter().flat_map(|word| word.to_le_bytes()).collect();
         machine.guest().write(BOUND, &bound).unwrap();
         SafeArrayRedim::start(calling(&mut machine), (Va::new(copy), BOUND)).unwrap();
         let resized = data(&mut machine, copy);
         let same = count.min(kept).wrapping_mul(4);
-        prop_assert_eq!(machine.read(resized, same), bytes[..sake_num::host_len(same)].to_vec());
+        prop_assert_eq!(machine.read(Va::new(resized), same), bytes[..sake_num::host_len(same)].to_vec());
         SafeArrayDestroy::start(calling(&mut machine), (Va::new(array),)).unwrap();
         SafeArrayDestroy::start(calling(&mut machine), (Va::new(copy),)).unwrap();
         prop_assert!(machine.blocks.is_empty());
