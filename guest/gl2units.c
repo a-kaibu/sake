@@ -209,6 +209,8 @@ static DWORD built(const char *vertex, const char *fragment) {
 }
 
 /* 固定機能の単位 (8 個) より上の単位で、固定機能の状態を読み書きする。 */
+static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
 static void beyond(int unit) {
     static int held[2];
     static DWORD name;
@@ -238,6 +240,37 @@ static void beyond(int unit) {
     glMatrixMode(0x1700);
     line("error", glGetError());
     floats(" current", 0x0B03);
+    floats(" raster coords", 0x0B06);
+    /* 座標の作り方と、行列の積み場の操作。 */
+    glTexGeni(0x2000, 0x2500, 0x2402);
+    line("gen error", glGetError());
+    held[0] = -1;
+    glGetTexGeniv(0x2000, 0x2500, held);
+    value(" gen", (DWORD)held[0]);
+    line("query error", glGetError());
+    glEnable(0x0C60);
+    line("enable error", glGetError());
+    line(" gen on", (DWORD)glIsEnabled(0x0C60));
+    held[0] = -1;
+    glGetTexEnviv(0x2300, 0x2201, held);
+    value(" env color", (DWORD)held[0]);
+    line("query error", glGetError());
+    glMatrixMode(0x1702);
+    glPushMatrix();
+    line("push error", glGetError());
+    glPopMatrix();
+    line("pop error", glGetError());
+    glPopMatrix();
+    line("pop error", glGetError());
+    glLoadMatrixf(identity);
+    line("load error", glGetError());
+    glMatrixMode(0x1700);
+    glPushAttrib(0x40000);
+    line("push attrib error", glGetError());
+    glPopAttrib();
+    line("pop attrib error", glGetError());
+    glGetIntegerv(0x84E0, held);
+    value(" active", (DWORD)held[0]);
     glGenTextures(1, &name);
     glBindTexture(0x0DE1, name);
     line("bind error", glGetError());
