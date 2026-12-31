@@ -441,7 +441,7 @@ sake_core::cases! {
         ScrollAfterDisable = "SIF_DISABLENOSCROLL で置いた後のスクロールバーの範囲",
         ScrollBarWiderThanClient = "枠の内側より大きいスクロールバー",
         ScrollDisable = "測っていない状態での SIF_DISABLENOSCROLL",
-        DrawEdgeFlags = "測っていない形か旗の DrawEdge (16 以上の形、BF_DIAGONAL、二つ以上の塗り方)",
+        DrawEdgeFlags = "測っていない形か旗の DrawEdge (16 以上の形、BF_DIAGONAL、二つ以上の塗り方)", FrameControlState = "測っていない種類か状態か大きさの DrawFrameControl",
         ScrollWindowCaret = "キャレットのあるウィンドウの ScrollWindow",
         ScrollWindowFamily = "子か、見える子のあるウィンドウの ScrollWindow",
         ScrollWindowFlags = "SW_SCROLLCHILDREN・SW_INVALIDATE・SW_ERASE の他の旗の ScrollWindowEx",

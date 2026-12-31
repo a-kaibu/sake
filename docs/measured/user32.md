@@ -1715,3 +1715,18 @@ CI の Windows で測った (guest/dcex.c)。
 - DCX_LOCKWINDOWUPDATE・DCX_VALIDATE・DCX_NORESETATTRS・0x10000 は描ける所を変えない。隠れたウィンドウは何も描けない。
 - 無いウィンドウは 0 と 1400。NULL は画面の DC。
 - 測っていない旗、子の DCX_PARENTCLIP、重なる兄弟のある DCX_CLIPSIBLINGS、CS_OWNDC・CS_CLASSDC のウィンドウは扱わない。
+
+## DrawFrameControl の押しボタンとスクロールの矢印
+
+guest/drawframe.c (x64 は guest/x64drawframe.c) の記録。
+
+- 面は DrawEdge の EDGE_RAISED で、DFCS_PUSHED と押しボタンの DFCS_CHECKED は EDGE_SUNKEN。押しボタンは BF_SOFT の縁。
+  DFCS_FLAT は BF_FLAT、DFCS_MONO は BF_MONO の縁で、中はどれも COLOR_3DFACE。
+- DFCS_CHECKED の押しボタンの中は、DC の座標の x + y が奇数の画素が COLOR_3DHILIGHT の市松。
+- 矢印はスクロールバーの矢印と同じ形で、DFCS_PUSHED は右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
+  COLOR_3DHILIGHT を 1 画素右下に、COLOR_3DSHADOW を元の位置に描く。DFCS_HOT の矢印は COLOR_HOTLIGHT。
+  押しボタンは DFCS_INACTIVE と DFCS_HOT で変わらない。
+- 縁の内側が空になる矩形 (短い辺が 4 以下) は、描いたうえで FALSE。DFCS_ADJUSTRECT は内側の矩形を返す。
+- 描けた矢印は LastError を 0 にする。押しボタンは、プロセスの最初の呼び出しの後は LastError を変えない。
+- DFCS_SCROLLSIZEGRIP と DFCS_SCROLLSIZEGRIPRIGHT の絵は文字の形のように大きさごとに違う。一辺ごとに測る必要がある。
+  sake はこの二つ、一辺が 18 以上の矢印、他の種類と状態を `FrameControlState` で拒む。

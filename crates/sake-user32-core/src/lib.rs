@@ -56,6 +56,7 @@ pub mod extents;
 pub mod listbox;
 pub mod edit_frame;
 pub mod field;
+pub mod framectl;
 pub mod memo;
 pub mod masks;
 pub mod names;
