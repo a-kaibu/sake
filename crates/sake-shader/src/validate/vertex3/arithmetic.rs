@@ -3,7 +3,46 @@
 use super::*;
 use super::operand::{Operand, sources};
 use super::super::registers::{Target, plural};
+use super::flow::COUNTER;
 
+/// setp の書く先の語 `word`。p0 でなければ書く先の誤りを [`predicate_write`] が返すので、ここでは形だけを読む。
+///
+/// # 契約
+/// - 拒む: p0 でも一時レジスタでもなければ `None`
+/// - 後: 書く先 @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
+fn predicate_target(word: u32) -> Option<Target> {
+    let mask = word >> 16 & 0xF;
+    if word & 0xFFF0_FFFF == PREDICATE && mask != 0 {
+        return Some(Target { register: Register { file: File::Temp, index: u32::MAX }, mask, saturate: false });
+    }
+    Target::from_word(word).filter(|target| target.register.file == File::Temp && !target.saturate)
+}
+
+/// setp の書く先の誤り。
+fn predicate_write(word: u32) -> Vec<Fault> {
+    if word & 0xFFF0_FFFF == PREDICATE {
+        return Vec::new();
+    }
+    vec![Fault::new(0x2D0, "The setp instruction must write to the predicate register.".to_owned())]
+}
+
+/// 命令の述語の語 `word` の誤り。
+///
+/// # 契約
+/// - 拒む: p0 でないか、そのままか ! の外の修飾なら `None`
+/// - 後: 入れ替えが一つの成分でも .xyzw でもなければその誤り @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
+fn predicated(word: u32) -> Option<Vec<Fault>> {
+    if word & 0xF000_FFFF != PREDICATE || !matches!(word >> 24 & 0xF, 0 | 13) {
+        return None;
+    }
+    if matches!(word >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF | 0xE4) {
+        return Some(Vec::new());
+    }
+    Some(vec![Fault::new(0x2A5, "Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)".to_owned())])
+}
+
+/// p0 の語 (入れ替えと修飾を除く)。
+const PREDICATE: u32 = 0xB000_1000;
 /// 書く先を a0 にする mova。
 const MOVA: u32 = 0x2E;
 /// 標本化 texldl。
@@ -55,7 +94,7 @@ struct Shape {
 const fn shape(opcode: u32) -> Option<Shape> {
     let (sources, reading) = match opcode {
         MOV | 0x13 | 0x23 | MOVA => (1, Reading::Same),
-        0x02 | 0x05 | 0x0A..=0x0D => (2, Reading::Same),
+        0x02 | 0x05 | 0x0A..=0x0D | SETP => (2, Reading::Same),
         0x04 | 0x12 => (3, Reading::Same),
         RCP | RSQ | EXP | 0x0F | 0x4E | 0x4F | SINCOS => (1, Reading::Scalar),
         POW => (2, Reading::Scalar),
@@ -75,28 +114,63 @@ impl Vertex3 {
     /// - 後: 決まりごとの誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Vec<Vec<Fault>>>)]
-    pub(super) fn arithmetic(&mut self, opcode: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
+    pub(super) fn arithmetic(&mut self, head: u32, operands: &[u32]) -> Option<Vec<Vec<Fault>>> {
+        let opcode = head & 0xFFFF;
         let shape = shape(opcode)?;
-        let (&word, rest) = operands.split_first()?;
-        let target = Target::from_word(word).filter(|_| word & 0x0040_0000 == 0)?;
+        let (&word, mut rest) = operands.split_first()?;
+        // o[aL] の書く先は、後に aL の語が続く。
+        let indexed = word & 0x2000 != 0;
+        let token = if indexed {
+            let (&by, left) = rest.split_first()?;
+            rest = left;
+            (by == COUNTER).then_some(())?;
+            word & !0x2000
+        } else {
+            word
+        };
+        let (target, predicate) = if opcode == SETP {
+            (predicate_target(token)?, None)
+        } else {
+            (Target::from_word(token).filter(|_| token & 0x0040_0000 == 0)?, None::<Vec<Fault>>)
+        };
+        let predicate = if head & PREDICATED == 0 {
+            predicate
+        } else {
+            let (&by, left) = rest.split_first()?;
+            rest = left;
+            Some(predicated(by)?)
+        };
         let found = sources(rest, shape.sources)?;
         let file = target.register.file;
         if (opcode == SINCOS && target.mask > 3) || (target.saturate && !matches!(file, File::Temp | File::Texcoord)) || (opcode == MOVA && file != File::Address) {
             return None;
         }
-        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(word)];
+        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(token)];
+        rules.extend(predicate);
+        let counted = indexed || found.iter().any(|source| source.counted);
+        if counted && !self.blocks.counting()? {
+            // loop の外の aL は、定数の元だけを測っている (loop_outside3)。
+            if indexed || found.iter().any(|source| source.counted && source.register.file != File::Constant) {
+                return None;
+            }
+            rules.push(vec![Fault::new(0x2C3, "aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. ".to_owned())]);
+        }
         for (at, source) in found.iter().enumerate() {
             let sampled = opcode == TEXLDL && at == 1;
             let places = if shape.reading == Reading::Same { target.mask } else { 15 };
             rules.push(if sampled { self.sampled(source)? } else { self.reads(opcode, source, places)? });
         }
         rules.push(scalars(opcode, shape.reading, &found)?);
-        rules.push(self.write(opcode, target, &found)?);
+        rules.push(match opcode {
+            SETP => predicate_write(word),
+            _ if indexed => (target.register.file == File::Texcoord && opcode == MOV).then(Vec::new)?,
+            _ => self.write(opcode, target, &found)?,
+        });
         (!self.doubtful || rules.iter().all(Vec::is_empty)).then_some(rules)
     }
 
     /// 元を読む決まり。
-    fn reads(&mut self, opcode: u32, source: &Operand, places: u32) -> Option<Vec<Fault>> {
+    pub(super) fn reads(&mut self, opcode: u32, source: &Operand, places: u32) -> Option<Vec<Fault>> {
         let index = source.register.index;
         match source.register.file {
             File::Temp if index < 32 => Some(Vec::new()),
@@ -173,7 +247,7 @@ impl Vertex3 {
 /// # 契約
 /// - 拒む: 定数と入力の両方が二つ以上なら `None`
 /// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
+pub(super) fn ports(sources: &[Operand]) -> Option<Vec<Fault>> {
     let distinct = |file: File| {
         let mut seen: Vec<(u32, bool)> = Vec::new();
         for source in sources {

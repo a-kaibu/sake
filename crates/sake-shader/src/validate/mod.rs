@@ -106,7 +106,8 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
         return Some(head >> 16);
     }
     match model {
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
+        Model::Vertex20 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
+        Model::Vertex30 if head & reserved(head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
         Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => None,
         Model::Vertex11 => match head {
             DEF | DEFI => Some(5),
@@ -125,6 +126,14 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
 }
 
+/// vs_3_0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
+const fn reserved(opcode: u32) -> u32 {
+    match opcode {
+        0x29 | 0x2D | 0x5E => 0xF0F8_0000,
+        0x19..=0x1F | 0x26..=0x28 | 0x2A..=0x2C | 0x2F | 0x30 | 0x51 | 0x60 => 0xF0FF_0000,
+        _ => 0xE0FF_0000,
+    }
+}
 /// コメントの命令。
 const COMMENT: u32 = 0xFFFE;
 /// 宣言の命令 dcl。
