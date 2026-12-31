@@ -68,6 +68,47 @@ impl Pen {
         self.color
     }
 
+    /// 色を `color` にする。
+    ///
+    /// # 契約
+    /// - 後: 色だけが変わる @proptest(sake_gdiplus_rules::pen::tests::a_setter_changes_only_its_value)
+    pub const fn set_color(&mut self, color: u32) {
+        self.color = color;
+    }
+
+    /// 太さを `width` にする。確かめないので、負の数も NaN も持つ。
+    ///
+    /// # 契約
+    /// - 後: 太さだけが変わる @proptest(sake_gdiplus_rules::pen::tests::a_setter_changes_only_its_value)
+    pub const fn set_width(&mut self, width: Real) {
+        self.width = width;
+    }
+
+    /// 単位を `unit` にする。
+    ///
+    /// # 契約
+    /// - 拒む: [`Pen::of`] が拒む単位なら、変えずに偽
+    /// - 後: 単位だけが変わって真 @proptest(sake_gdiplus_rules::pen::tests::a_setter_changes_only_its_value)
+    pub const fn set_unit(&mut self, unit: u32) -> bool {
+        let allowed = unit <= LAST_UNIT && unit != DISPLAY;
+        if allowed {
+            self.unit = unit;
+        }
+        allowed
+    }
+
+    /// 持っている太さ (そのまま)。
+    #[must_use]
+    pub const fn stored_width(&self) -> Real {
+        self.width
+    }
+
+    /// 単位の番号。
+    #[must_use]
+    pub const fn unit(&self) -> u32 {
+        self.unit
+    }
+
     /// 不透明か。
     #[must_use]
     pub const fn is_opaque(&self) -> bool {

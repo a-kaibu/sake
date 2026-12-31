@@ -17856,3 +17856,10 @@ about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippenset"
+about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
+golden = true
+codepage = 1252
+behaviors = "none"
