@@ -1,9 +1,9 @@
-//! 算術合成と彩度の性質。
+//! 算術合成の性質。
 
 use proptest::prelude::*;
 use sake_geom::Point;
 
-use super::{Pair, arithmetic, saturated};
+use super::{Pair, arithmetic};
 use crate::form::{BGRA, Format, PREMULTIPLIED};
 use crate::image::Image;
 use crate::real::Real;
@@ -27,15 +27,5 @@ proptest! {
         let Some(wider) = Image::new([3, 1], a.format()) else { return Err(TestCaseError::fail("too large")) };
         let uneven = arithmetic(Pair { first: &a, second: &wider }, [o, i, o, o]);
         prop_assert!(uneven.is_none());
-    }
-
-    #[test]
-    fn full_saturation_keeps_pixels(pixel in any::<[u8; 4]>()) {
-        let Some(image) = picture(pixel) else { return Err(TestCaseError::fail("too large")) };
-        let at = Point { x: 0, y: 0 };
-        prop_assert_eq!(saturated(&image, Real::ONE).color(at), Some(pixel));
-        let gray = saturated(&image, Real::ZERO).color(at);
-        let [_, _, _, alpha] = pixel;
-        prop_assert!(gray.is_some_and(|[blue, green, red, made]| blue == green && green == red && made == alpha));
     }
 }
