@@ -99,6 +99,24 @@ static void set(const char *name, int bar, UINT mask, int min, int max, UINT pag
     shown(1);
 }
 
+static HWND made(HINSTANCE module, HWND parent) {
+    HWND child = CreateWindowExA(0, "SakeScrollFrame", "", WS_CHILD | WS_HSCROLL | WS_VSCROLL, 0, 0, 200, 150, parent, NULL,
+                                 module, NULL);
+    ShowWindow(child, 5);
+    return child;
+}
+
+/* 新しい子で、縦、横の順に一つずつ置き、どの形で覚えを捨てるかを見る。続けて縦を置き直して、捨てた後の形を見る。 */
+static void pair(HINSTANCE module, HWND parent, const char *name, UINT mask, int vmin, int vmax, UINT vpage, int hmin,
+                 int hmax, UINT hpage) {
+    put(name);
+    put("\r\n");
+    watched = made(module, parent);
+    set(" vertical", 1, mask, vmin, vmax, vpage, vmin, TRUE);
+    set(" horizontal", 0, mask, hmin, hmax, hpage, hmin, TRUE);
+    set(" vertical again", 1, 3u, 0, 50, 5, 0, TRUE);
+}
+
 void entry(void) {
     HINSTANCE module = (HINSTANCE)GetModuleHandleA(NULL);
     WNDCLASSA class_ = {0};
@@ -109,9 +127,7 @@ void entry(void) {
     class_.class_name = "SakeScrollFrame";
     RegisterClassA(&class_);
     parent = CreateWindowExA(0, "SakeScrollFrame", "", 0x06CF0000u, 100, 100, 400, 300, NULL, NULL, module, NULL);
-    watched = CreateWindowExA(0, "SakeScrollFrame", "", WS_CHILD | WS_HSCROLL | WS_VSCROLL, 0, 0, 200, 150,
-                              parent, NULL, module, NULL);
-    ShowWindow(watched, 5);
+    watched = made(module, parent);
     set("vertical unmovable", 1, 3u, 0, 3, 4, 0, TRUE);
     set("horizontal unmovable", 0, 3u, 0, 3, 4, 0, TRUE);
     set("vertical movable", 1, 3u, 0, 50, 5, 0, TRUE);
@@ -123,5 +139,12 @@ void entry(void) {
     set("vertical all same", 1, 0x17u, 0, 100, 10, 5, TRUE);
     set("vertical gone quiet", 1, 0x17u, 0, 0, 0, 0, FALSE);
     set("horizontal gone", 0, 0x17u, 0, 0, 0, 0, TRUE);
+    pair(module, parent, "zero zero", 3u, 0, 0, 0, 0, 0, 0);
+    pair(module, parent, "unmovable zero", 3u, 0, 3, 4, 0, 0, 0);
+    pair(module, parent, "zero unmovable", 3u, 0, 0, 0, 0, 3, 4);
+    pair(module, parent, "zero paged", 3u, 0, 0, 5, 0, 0, 5);
+    pair(module, parent, "flat", 3u, 5, 5, 0, 5, 5, 0);
+    pair(module, parent, "all fields", 0x17u, 0, 1, 2, 0, 1, 2);
+    pair(module, parent, "range only", 1u, 0, 0, 0, 0, 0, 0);
     ExitProcess(42);
 }
