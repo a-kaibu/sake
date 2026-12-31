@@ -10590,6 +10590,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dkernel"
+about = "Direct2D の膨張と収縮、畳み込みのエフェクトを DrawImage するゲスト (`guest/d2dkernel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
