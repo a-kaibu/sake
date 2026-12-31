@@ -35,7 +35,7 @@ pub(super) fn errno(refusal: Refusal) -> u8 {
         Refusal::NoDestination => 39,
         Refusal::WrongType => 41,
         Refusal::ConnectionReset => 54,
-        Refusal::FileTooLarge => 27,
+        Refusal::FileTooLarge | Refusal::OverFileSizeLimit => 27,
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,

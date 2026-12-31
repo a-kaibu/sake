@@ -60,13 +60,15 @@ mod names;
 mod outcome;
 mod pipe;
 mod poll;
-mod signal;
+mod signals;
 mod socket;
 mod stdio;
 mod stop;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
 pub use outcome::Outcome;
+pub use signals::Signals;
+pub(crate) use signals::Spread;
 pub use pipe::StandardPipe;
 use io::length;
 use stop::{Stop, errno};
@@ -129,6 +131,8 @@ pub struct Service<'a, R, S, H, I> {
     pub libc: &'a mut Libc,
     /// 待つ呼び出しの、やり直しへ持ち越すもの。
     pub pending: &'a mut Pending,
+    /// シグナルの状態。
+    pub signals: &'a mut Signals,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -161,6 +165,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             arguments = [a, b, c, d, e, 0];
         }
+        if number == 184 {
+            return Ok(Outcome::Sigreturn);
+        }
         if number == 1 {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
@@ -174,7 +181,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
             Err(Stop::Wait) => return Ok(Outcome::Wait),
-            Err(Stop::Signaled(signal)) => return Ok(Outcome::Signaled(signal)),
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
             Err(Stop::Unmeasured(case)) => return Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => return Err(end),
@@ -215,6 +221,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
             37 => self.kill(int(a), int(b)),
+            46 => self.sigaction(int(a), b, c),
+            48 => self.sigprocmask(int(a), b, c),
+            52 => self.sigpending(a),
+            53 => self.sigaltstack(a, b),
+            328 => self.signal_self(int(b)),
             41 => Ok(signed(self.files.duplicate(int(a), 0.., false)?.into())),
             42 => {
                 let (read, write) = self.files.pipe()?;

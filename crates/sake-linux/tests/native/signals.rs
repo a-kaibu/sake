@@ -65,3 +65,9 @@ fn polling_matches_linux() {
         assert_eq!(guest.compare(&[], &input).unwrap().end, Finish::Exited(0));
     }
 }
+
+#[test]
+fn signals_are_sent_like_linux() {
+    let end = place(linux::CAUGHT).unwrap().compare(&["sent"], &[]).unwrap().end;
+    assert_eq!(end, Finish::Signaled(16));
+}

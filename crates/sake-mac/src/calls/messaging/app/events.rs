@@ -111,12 +111,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn launched(&mut self, messaging: &mut Messaging, cpu: &mut Cpu) -> Result<bool, Stop> {
         let state = app(messaging)?;
         let Some(notice) = state.lifecycle.launched() else { return Ok(false) };
-        let (delegate, note) = (state.delegate, state.page.note);
+        let delegate = state.delegate;
         let found = state.page.selectors.iter().find(|(known, _, _)| *known == notice).copied();
         let Some((_, name, selector)) = found else { return Ok(false) };
         if !self.responds(messaging, delegate, name)? {
             return Ok(false);
         }
+        let note = self.lifecycle_note(messaging, notice)?;
         send(cpu, Some(app(messaging)?.message(delegate, selector, note)));
         Ok(true)
     }

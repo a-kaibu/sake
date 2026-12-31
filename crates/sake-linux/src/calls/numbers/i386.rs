@@ -124,6 +124,7 @@ impl FileCall {
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
         1 => Call::Exit,
+        26 => Call::Trace,
         142 => Call::Select(Timeout::Micros32),
         252 => Call::ExitGroup,
         274..=276 => Call::MemoryPolicy,

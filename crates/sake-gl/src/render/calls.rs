@@ -3,7 +3,7 @@
 use core::marker::PhantomData;
 
 use sake_mem::guest::Va;
-use sake_winapi::args::{Coord, Extent, GlEnum};
+use sake_winapi::args::{Coord, Extent, GlEnum, SingleBits};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -65,13 +65,18 @@ fn drawn(mut state: Wgl<'_>, from: Va, image: impl FnOnce(&Context) -> Result<Im
     })
 }
 
-/// glBitmap。位置と進みは単精度の小数なので、引数は殻が読む。
-///
-/// # Errors
-///
-/// 読めない画像か、扱わない使い方。
-pub fn bitmap(state: Wgl<'_>, bitmap: Bitmap, from: Va) -> Result<Stepped, Halt> {
-    drawn(state, from, |_| bits_of(bitmap.size), |kept| Order::DrawBits(bitmap, kept), |source| Job::Bits(bitmap, source))
+/// glBitmap。位置と進みは単精度の小数。
+#[derive(Debug)]
+pub struct Bits;
+
+impl Direct for Bits {
+    type Args = (Extent, Extent, SingleBits, SingleBits, SingleBits, SingleBits, Va);
+
+    fn start(state: Wgl<'_>, (Extent(width), Extent(height), left, bottom, right, up, from): Self::Args) -> Result<Step<Surfacing, Rendering>, Halt> {
+        let [left, bottom, right, up] = [left, bottom, right, up].map(|SingleBits(bits)| f32::from_bits(bits));
+        let bitmap = Bitmap { size: [width, height], origin: [left, bottom], step: [right, up] };
+        unnamed(drawn(state, from, |_| bits_of(bitmap.size), |kept| Order::DrawBits(bitmap, kept), |source| Job::Bits(bitmap, source))?)
+    }
 }
 
 /// glDrawPixels。

@@ -150,6 +150,8 @@ pub enum Call {
     SchedulingAttributes,
     /// sched_setattr。
     SetSchedulingAttributes,
+    /// ptrace。
+    Trace,
     /// kill。
     Kill,
     /// getpgid。

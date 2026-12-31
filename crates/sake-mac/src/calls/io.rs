@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::{Arrival, Input, Span};
 
 use super::{Answer, DONE, PIECE, Service, Stop, TRANSFER_MAX, BAD_ADDRESS, NOT_TERMINAL, COMMANDS, int, signed, stamp};
-use crate::end::{Signal, Case, End};
+use crate::end::{Case, End};
 use crate::flags;
 use crate::mman::room;
 use crate::transfer::{self, Sink};
@@ -143,10 +143,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Sink::Host(stream) => {
                 self.pipe.send(stamp(self.host.wall()));
                 if self.host.write(stream, &data).map_err(End::Host)? == Written::Unread {
-                    return Err(Stop::End(End::Signaled(Signal::Pipe)));
+                    return Err(self.broken_pipe());
                 }
             }
-            Sink::Here => self.files.write(fd, &data)?,
+            Sink::Here => match self.files.write(fd, &data) {
+                Err(sake_files::Failure::Refused(Refusal::NoReader) | sake_files::Failure::Unmeasured(sake_files::Case::NoReader)) => return Err(self.broken_pipe()),
+                other => other?,
+            },
             Sink::At(offset) => self.files.write_at(fd, &data, offset)?,
         }
         if cut {

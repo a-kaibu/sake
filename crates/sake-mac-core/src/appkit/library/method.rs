@@ -56,7 +56,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 216] = [
+    pub const ALL: [Self; 218] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -90,6 +90,7 @@ impl Method {
         Self::Application(Application::SetDelegate),
         Self::Application(Application::Stop),
         Self::Application(Application::IsRunning),
+        Self::Application(Application::Delegate),
         Self::Sending(Sending::Run),
         Self::Sending(Sending::Terminate),
         Self::Sending(Sending::PerformClick),
@@ -272,6 +273,7 @@ impl Method {
         Self::Files(FileMethod::SearchPaths),
         Self::Sending(Sending::Modal),
         Self::Nib(NibMethod::Load),
+        Self::Nib(NibMethod::Main),
         Self::Sending(Sending::Nib),
     ];
 }

@@ -5,7 +5,7 @@ use super::*;
 /// kill(2)。
 ///
 /// # 契約
-/// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals_are_sent_like_linux) @test(groups_behave_like_linux)
+/// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
 pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
     Outcome::Send(Sending { target, group: None, signal, directed: false })
 }
@@ -14,7 +14,7 @@ pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
 ///
 /// # 契約
 /// - 拒む: 0 以下の番号は EINVAL
-/// - 後: 宛先のスレッドは `target` @test(signals_are_sent_like_linux)
+/// - 後: 宛先のスレッドは `target` @test(signals::signals_are_sent_like_linux)
 pub(super) fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
     if target.cast_signed() <= 0 || group.is_some_and(|group| group.cast_signed() <= 0) {
         return Err(Errno::Invalid.into());

@@ -30,6 +30,11 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
+        // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
+        let (request, resumed) = match (request.number, task.own.resumable) {
+            (0, Some((original, waits))) => (original, Some(waits)),
+            _ => (request, resumed),
+        };
         if let Some(form) = M::returning(request.number) {
             return Self::returns(memories, task, form);
         }
@@ -106,6 +111,10 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked)? {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
                 let value = self.tell(memories, task, disk, read, clocks)?;
@@ -123,6 +132,9 @@ impl<M: Machine> Processes<M> {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
                 let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, rings: &mut self.rings, others }.interrupted(&request)?;
+                if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
+                    task.own.resumable = Some((request, waits));
+                }
                 return Self::interrupted(memories, task, restarts, otherwise);
             }
         };

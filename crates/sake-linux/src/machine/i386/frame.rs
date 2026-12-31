@@ -109,7 +109,7 @@ pub(super) fn place(pointer: u32, shape: Shape, alternate: bool, stack: AltStack
 }
 
 /// `words` の、小さい順のバイト。
-fn bytes(words: &[u32]) -> Vec<u8> {
+pub(super) fn bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
@@ -169,7 +169,7 @@ pub(super) struct Frame {
 }
 
 /// siginfo の並び。
-fn info(number: u8, cause: Cause) -> Vec<u8> {
+pub(super) fn info(number: u8, cause: Cause) -> Vec<u8> {
     // (kill の形は番号と利用者、子の形はそれに終了の値と使った時間、命令の失敗の形は番地)
     let (code, fields) = match cause {
         Cause::Sent { process, user } => (0, [process, user, 0, 0, 0]),
@@ -177,6 +177,7 @@ fn info(number: u8, cause: Cause) -> Vec<u8> {
         Cause::Directed { process, user } => (6_u32.wrapping_neg(), [process, user, 0, 0, 0]),
         // (SI_KERNEL)
         Cause::Kernel => (0x80, [0; 5]),
+        Cause::Trapped { code, process, user } => (code, [process, user, 0, 0, 0]),
         Cause::Child { code, process, user, status, ticks } => (code, [process, user, status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
         // (SI_TIMER は -2)
