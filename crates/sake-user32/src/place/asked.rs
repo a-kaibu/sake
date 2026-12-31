@@ -79,11 +79,14 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     let [_, _, width, height] = seq::position(if kept.size { now } else { given });
     let target = spanned([left, top, width, height]);
     let shown = ctx.dll().windows.shown(hwnd);
+    let mut alone = None;
     if shown && target != now {
         if !child {
             return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
         }
         crate::child::shift::covers_old(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
+        // 左上か大きさの片方だけを替える子は、親を描き直す列 (guest/movetree.golden)。
+        alone = ctx.dll().parent_of(hwnd).filter(|_| (now.left, now.top) == (left, top) || now.size() == target.size());
     }
     ctx.dll_mut().placing.insert(hwnd, target);
     // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。
@@ -91,27 +94,40 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     let mut steps = match relocation(base, (now.left, now.top) != (left, top), now.size() != target.size()) {
         Relocation::Same if child && activates(*flags) => return Ok(vec![sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
-        Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
+        Relocation::Moved { placed: flags } => {
+            if let Some(parent) = alone {
+                crate::child::shown::slid(ctx.dll(), (hwnd, parent), now, placed(hwnd, flags))?
+            } else {
+                vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)]
+            }
+        }
         Relocation::Sized { calc, placed: flags } => {
             let copied = if discards(ctx.dll(), hwnd) { SWP_NOCOPYBITS } else { 0 };
             let (calc, flags) = (calc | copied, flags | copied);
-            let check = if shown { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
-            let mut steps = vec![sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check)];
-            if shown {
-                steps.extend(crate::reshape::repaint(hwnd, row));
+            let after = sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after: HWND_TOP, flags, since: client }, Check::Nothing);
+            let check = if shown && alone.is_none() { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
+            let calculate = sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check);
+            if let Some(parent) = alone {
+                crate::child::shown::resized(ctx, (hwnd, parent), (now, target), [calculate, after])?
+            } else {
+                let mut steps = vec![calculate];
+                if shown {
+                    steps.extend(crate::reshape::repaint(hwnd, row));
+                }
+                // メニューの行の数が変われば、左上が同じでもクライアントの原点は動く (Windows 実機 guest/formbar.golden)。
+                steps.push(after);
+                steps
             }
-            // メニューの行の数が変われば、左上が同じでもクライアントの原点は動く (Windows 実機 guest/formbar.golden)。
-            steps.push(sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after: HWND_TOP, flags, since: client }, Check::Nothing));
-            steps
         }
     };
     // SWP_NOACTIVATE の無い子は WM_WINDOWPOSCHANGED の前に WM_CHILDACTIVATE を受ける。旗 0 の HWND_TOP は並びの上へも出る
     // (guest/sheetpage.golden)、SWP_NOZORDER は並びを保つ (guest/rebar.golden の foreign)。
     if child && (u32::from_le_bytes(*flags) == 0 || activates(*flags)) {
-        let changed = steps.pop();
+        let at = steps.iter().position(|step| matches!(step, Step::Send(send) if send.message == WM_WINDOWPOSCHANGED)).unwrap_or(steps.len());
+        let tail = steps.split_off(at);
         let raise = (u32::from_le_bytes(*flags) == 0).then_some(Step::Effect(Effect::Reorder { hwnd, slot: crate::child::arrange::Slot::Top }));
         steps.push(sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing));
-        steps.extend(raise.into_iter().chain(changed));
+        steps.extend(raise.into_iter().chain(tail));
     }
     // メニューの行のあるウィンドウは、位置だけの変化でも行を描き直す WM_UAHINITMENU を送る (Windows 実機 guest/formmenu.golden の moved)。
     if row {

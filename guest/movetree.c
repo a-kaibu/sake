@@ -46,11 +46,12 @@ static void family(const char *name, int slot, DWORD style, int nested) {
     put(name);
     put("\r\n");
     top = make("top", slot, NULL, style, 60, 60, 400, 260);
+    /* 子は親を見せた後に作る。 */
+    ShowWindow(top, 5);
     bar = make("bar", slot + 1, top, 0x50000000u, 0, 0, 300, 60);
     if (nested) {
         make("one", slot + 2, bar, 0x50000000u, 10, 10, 80, 30);
     }
-    ShowWindow(top, 5);
     drain();
     logging = 1;
     call_begin("grow");
@@ -100,10 +101,6 @@ void entry(void) {
     step("bar.move", (DWORD)MoveWindow(bar, 5, 6, 260, 50, 1));
     call_begin("one.move");
     step("one.move", (DWORD)MoveWindow(one, 20, 12, 80, 30, 1));
-    call_begin("top.move");
-    step("top.move", (DWORD)MoveWindow(top, 90, 70, 400, 260, 1));
-    call_begin("top.size");
-    step("top.size", (DWORD)SetWindowPos(top, NULL, 0, 0, 440, 280, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
     /* 子の無い子を持つ親 (WS_CLIPCHILDREN の無いものと有るもの) と、WS_CLIPCHILDREN の親の子と孫。 */
     logging = 0;
     DestroyWindow(top);

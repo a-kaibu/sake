@@ -478,6 +478,7 @@ mod conceal;
 pub(crate) use conceal::conceal_steps;
 pub(crate) mod nonclient;
 pub(super) mod shift;
+pub(crate) mod shown;
 #[cfg(kani)]
 mod proofs;
 
