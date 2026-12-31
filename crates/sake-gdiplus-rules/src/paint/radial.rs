@@ -80,8 +80,21 @@ impl Wedge {
     /// 行 `y` で塗る列の範囲。左の端と右の端を切り上げる。行に掛からなければ `None`。
     fn span(&self, center: Point, y: Real) -> Option<Range<i32>> {
         let corners = [(center, self.near), (self.near, self.far), (self.far, center)];
-        let mut crossings = corners.iter().filter(|(from, to)| from.y.at_most(y) && y.below(to.y) || to.y.at_most(y) && y.below(from.y)).map(|(from, to)| from.x + (to.x - from.x) * (y - from.y) / (to.y - from.y));
-        let (first, second) = (crossings.next()?, crossings.next()?);
+        let mut found = [None; 2];
+        for (from, to) in corners {
+            let crosses = from.y.at_most(y) && y.below(to.y) || to.y.at_most(y) && y.below(from.y);
+            if crosses {
+                let column = from.x + (to.x - from.x) * (y - from.y) / (to.y - from.y);
+                let [first, second] = &mut found;
+                if first.is_none() {
+                    *first = Some(column);
+                } else {
+                    *second = Some(column);
+                }
+            }
+        }
+        let [first, second] = found;
+        let (first, second) = (first?, second?);
         
         Some(ceiled(first.smaller(second))..ceiled(first.larger(second)))
     }
