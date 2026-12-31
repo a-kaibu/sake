@@ -21,6 +21,13 @@ struct Entry {
     inst: Inst,
 }
 
+impl Entry {
+    /// この覚えが、`rip` から読めた `len` バイトの `bytes` の命令か。
+    fn answers(&self, bytes: &[u8; WINDOW], len: u8, rip: u64) -> bool {
+        self.rip == rip && self.inst.len <= len && self.word == first(bytes, self.inst.len)
+    }
+}
+
 /// 解読の覚え。
 pub struct Decoded {
     slots: Box<[Option<Entry>]>,
@@ -53,19 +60,22 @@ impl Decoded {
     /// - 拒む: [`decode`] と同じ
     /// - 後: 何を覚えていても [`decode`] と同じ答え @test(remembering_answers_what_decoding_answers)
     pub fn decode(&mut self, bytes: &[u8; WINDOW], len: u8, rip: u64) -> Result<Inst, DecodeError> {
-        let read = bytes.get(..usize::from(len)).absent(Absent::PastEnd, bytes);
         let [low, high, ..] = rip.to_le_bytes();
-        let Some(slot) = self.slots.get_mut(usize::from(u16::from_le_bytes([low, high])) % SLOTS) else { return decode(read, rip) };
-        if let Some(entry) = slot
-            && entry.rip == rip
-            && entry.inst.len <= len
-            && entry.word == first(bytes, entry.inst.len)
-        {
-            return Ok(entry.inst);
+        let at = usize::from(u16::from_le_bytes([low, high])) % SLOTS;
+        if let Some(inst) = self.remembered(at, bytes, len, rip) {
+            return Ok(inst);
         }
-        let inst = decode(read, rip)?;
-        *slot = Some(Entry { rip, word: first(bytes, inst.len), inst });
+        let inst = decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, bytes), rip)?;
+        if let Some(slot) = self.slots.get_mut(at) {
+            *slot = Some(Entry { rip, word: first(bytes, inst.len), inst });
+        }
         Ok(inst)
+    }
+
+    /// 枠 `at` の覚えが `rip` から読めた命令のものなら、その解読。
+    fn remembered(&self, at: usize, bytes: &[u8; WINDOW], len: u8, rip: u64) -> Option<Inst> {
+        let entry = (*self.slots.get(at)?)?;
+        entry.answers(bytes, len, rip).then_some(entry.inst)
     }
 }
 
