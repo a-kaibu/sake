@@ -61,7 +61,7 @@ impl Update {
     /// # 契約
     /// - 後: 上のとおり @test(a_clipped_update_still_owes_a_paint)
     #[must_use]
-    pub const fn pending(&self) -> bool {
+    pub fn pending(&self) -> bool {
         self.owed || !self.region.is_empty()
     }
 
