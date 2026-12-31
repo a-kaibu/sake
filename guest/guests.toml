@@ -17471,3 +17471,24 @@ golden = true
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
+
+[[guest]]
+name = "gdiptline"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の画素を、ペンの太さと単位と縁の滑らかさを変えて確かめるゲスト (`guest/gdiptline.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlineb"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の線の、太さの境目と端数の移動を確かめるゲスト (`guest/gdiptlineb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiptlinec"
+about = "GDI+ の回転と傾きと縦横で違う拡大の下の、半透明のペンと長さの単位の倍率のある線を確かめるゲスト (`guest/gdiptlinec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
