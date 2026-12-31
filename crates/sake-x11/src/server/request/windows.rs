@@ -1,5 +1,6 @@
 //! ウィンドウを作る・変える・出し入れする・捨てる要求と、木を聞く要求。
 
+use crate::server::screen::Background;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 use crate::server::{Client, Code, Fail, ROOT, Server, Unsupported, VISUAL};
@@ -61,6 +62,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             kept: found.kept.iter().fold(Kept::default(), |kept, keep| keep.apply(kept)),
+            background: found.background.absent(Absent::Omitted, Background::None),
             colormap,
             selected,
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
@@ -134,6 +136,9 @@ impl Server {
             window.override_redirect = redirect;
         }
         window.kept = found.kept.iter().fold(window.kept, |kept, keep| keep.apply(kept));
+        if let Some(background) = found.background {
+            window.background = background;
+        }
         if let Some(colormap) = colormap {
             self.set_colormap(id, colormap);
         }

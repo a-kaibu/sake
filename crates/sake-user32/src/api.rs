@@ -178,7 +178,7 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
-        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
+        other @ (Arg::Pointer(_) | Arg::Double(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
     super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
