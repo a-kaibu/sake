@@ -29,7 +29,11 @@ fn read(vertex: &Shader) -> Vec<Read> {
     let mut made = vec![fixed("gl_Vertex", Kind::Vec4)];
     made.extend(vertex.colored.then(|| fixed("gl_Color", Kind::Vec4)));
     made.extend(vertex.normal.then(|| fixed("gl_Normal", Kind::Vec3)));
-    made.extend(fixed::UNITS.iter().zip(vertex.multi).filter(|(_, used)| *used).map(|(unit, _)| fixed(unit, Kind::Vec4)));
+    for (unit, used) in fixed::UNITS.iter().zip(vertex.multi) {
+        if used {
+            made.push(fixed(unit, Kind::Vec4));
+        }
+    }
     for variable in globals(vertex, Storage::Attribute) {
         if vertex.reads.contains(&variable.name) {
             made.push(Read { name: variable.name.clone(), text: spelled("a_", &variable.name), kind: variable.kind });
