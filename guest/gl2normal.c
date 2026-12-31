@@ -144,6 +144,21 @@ static void placed(int which) {
     }
 }
 
+/* モデルビューの行列の語を書き出す。 */
+static void matrix(int which) {
+    static union {
+        float held[16];
+        DWORD words[16];
+    } read;
+    int i;
+    placed(which);
+    glGetFloatv(0x0BA6, read.held);
+    line("placed", (DWORD)which);
+    for (i = 0; i < 16; i++) {
+        value("m", read.words[i]);
+    }
+}
+
 /* 法線を変えながら四角形を描いて画素を読む。 */
 static void drawn(DWORD program, int which) {
     static const int AT[3][2] = {{8, 8}, {32, 32}, {56, 56}};
@@ -187,6 +202,9 @@ void entry(void) {
     if (find() && found()) {
         int at;
         glViewport(0, 0, 64, 64);
+        for (at = 0; at < 6; at++) {
+            matrix(at);
+        }
         for (i = 0; i < (int)(sizeof CASES / sizeof CASES[0]); i++) {
             line("case", (DWORD)i);
             program = built(CASES[i][0], CASES[i][1]);
