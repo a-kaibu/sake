@@ -394,6 +394,7 @@ static void pause_for(long milliseconds) {
 }
 
 #include "sysv.h"
+#include "sysv_sem.h"
 
 // 記述子が読めるようになるのを `milliseconds` まで待つ。答えは起きた記述子の数。
 static sword readable(int fd, long milliseconds) {
@@ -5422,6 +5423,7 @@ int start(word *stack) {
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "schedules")) schedules();
     else if (same(scene, "message_queues")) message_queues();
+    else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
     else if (same(scene, "io_priorities")) io_priorities();
     else if (same(scene, "personas")) personas();
