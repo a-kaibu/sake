@@ -45,7 +45,7 @@ pub const MASK: u32 = 0xF;
 const _: () = assert!(CORES == 4 && MASK.count_ones() == CORES);
 
 /// 呼び出し元の語の幅。
-pub use crate::memory::counters::Width;
+use sake_winapi::word::Word;
 
 /// 尋ねる種類 (LOGICAL_PROCESSOR_RELATIONSHIP)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,8 +128,8 @@ struct Record {
 }
 
 impl Item {
-    fn record(self, width: Width) -> Record {
-        let word = width.bytes();
+    fn record(self, width: Word) -> Record {
+        let word = sake_num::host_len(width.size());
         let (relation, body, mask): (u32, Vec<u8>, Option<u32>) = match self {
             Item::Core(mask) => (0, vec![0; 24], Some(mask)),
             Item::Package => (3, vec![0; 24], Some(MASK)),
@@ -171,7 +171,7 @@ impl Item {
         bytes.extend_from_slice(&u32::to_le_bytes(size));
         bytes.extend(body);
         // WOW64 は、この形の項目の予約の 6 バイトを書かない。
-        if width == Width::Four && matches!(self, Item::Core(_) | Item::Package | Item::Die | Item::Module(_)) {
+        if width == Word::Narrow && matches!(self, Item::Core(_) | Item::Package | Item::Die | Item::Module(_)) {
             bytes.truncate(bytes.len().saturating_sub(6));
         }
         Record { bytes, size }
@@ -214,7 +214,7 @@ pub struct Query {
     /// 種類。
     pub asked: Asked,
     /// 呼び出し元の語の幅。
-    pub width: Width,
+    pub width: Word,
     /// 入れ物の大きさ。
     pub capacity: u32,
 }
@@ -248,7 +248,7 @@ pub fn answer(Query { asked, width, capacity }: Query) -> Answer {
         }
     }
     let fits = need <= capacity;
-    if !fits && width == Width::Eight {
+    if !fits && width == Word::Wide {
         writes.clear();
     }
     Answer { need, fits, writes }
