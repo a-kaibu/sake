@@ -126,9 +126,9 @@ impl Objects {
         (painted, drawn)
     }
 
-    /// 切り抜きの関数が使う表: 描く先の表、道の表。
-    pub(super) const fn clip_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &BTreeMap<u32, Path>) {
-        (&mut self.graphics, &self.paths)
+    /// 切り抜きの関数が使う表: 描く先の表、道の表、領域の表。
+    pub(super) const fn clip_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &BTreeMap<u32, Path>, &BTreeMap<u32, Region>) {
+        (&mut self.graphics, &self.paths, &self.regions)
     }
 
     /// 筆の関数が使う表: これまでに渡した物の数、筆、行列、道の表。

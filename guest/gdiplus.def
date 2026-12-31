@@ -408,3 +408,4 @@ GdipDrawImagePointsRectI@48
   GdipAddPathEllipse@20
   GdipFillPath@12
   GdipGetClipBounds@8
+  GdipSetClipRegion@12

@@ -9,6 +9,12 @@ impl Area {
         Area::of(Block::EVERYTHING)
     }
 
+    /// 画素の無い領域。
+    #[must_use]
+    pub const fn empty() -> Area {
+        Area { blocks: Vec::new() }
+    }
+
     /// 長方形一つの領域。
     #[must_use]
     pub fn of(block: Block) -> Area {

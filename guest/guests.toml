@@ -18220,3 +18220,10 @@ about = "GDI+ の道の切り抜き"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdipclr"
+about = "GDI+ の領域の切り抜き"
+golden = true
+codepage = 1252
+behaviors = "none"

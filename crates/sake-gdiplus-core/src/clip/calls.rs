@@ -8,10 +8,11 @@ use sake_gdiplus_rules::graphics::{Graphics, Settings};
 use sake_gdiplus_rules::clip::path::covered;
 use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::path::Path;
+use sake_gdiplus_rules::region::Region;
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
-use sake_winapi::args::{Coord, EnumNumber, Extent, GpGraphics, GpPath};
+use sake_winapi::args::{Coord, EnumNumber, Extent, GpGraphics, GpPath, GpRegion};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -27,6 +28,8 @@ pub struct State<'a> {
     pub graphics: &'a mut BTreeMap<u32, Graphics>,
     /// 道の表。
     pub paths: &'a BTreeMap<u32, Path>,
+    /// 領域の表。
+    pub regions: &'a BTreeMap<u32, Region>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
@@ -69,6 +72,37 @@ fn set_rect(state: State<'_>, graphics: GpGraphics, rect: [Real; 4], mode: EnumN
         }
         let Some(block) = placed(rect, &settings.placing(), settings.page.dots()) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into())) };
         Ok(settings.clip.combined(&Area::of(block), how))
+    })
+}
+
+/// `GdipSetClipRegion(描く先, 領域, 組み合わせ方)`。領域の長方形は切り抜きの長方形と同じに画素にする (guest/gdipclr.golden)。長さの単位の下では違うので拒む。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、半画素ずらす設定は `ShiftedPixels`、回転か傾きのある変換の下と、長さの単位の画素数が 1 でない描く先と、画素にできない長方形は `UnmeasuredClip`
+/// - 後: 描く先か領域が NULL か組み合わせ方が 6 以上なら InvalidParameter、他は Ok @test(sake::guests gdipclr::the_default_host_matches_windows)
+pub fn set_clip_region(state: State<'_>, (graphics, region, mode): (GpGraphics, GpRegion, EnumNumber)) -> Result<Answer, Halt> {
+    let Some(how) = Combine::of(mode.0) else { return Ok(answer(Status::InvalidParameter)) };
+    if graphics.0 == 0 || region.0 == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let region = match held(state.regions, region.0)? {
+        Ok(found) => found,
+        Err(status) => return Ok(answer(status)),
+    };
+    reclip(state.graphics, graphics.0, |settings| {
+        let world = straight(settings)?;
+        let dots = settings.page.dots();
+        let refused = || Halt::Refused(GdiplusCase::UnmeasuredClip.into());
+        if !dots.equals(Real::ONE) {
+            return Err(refused());
+        }
+        let one = |rect: [Real; 4]| placed(rect, &world, dots).map(Area::of).ok_or_else(refused);
+        let area = match region {
+            Region::Everything => Area::everything(),
+            Region::Rect(rect) => one(*rect)?,
+            Region::Rects(rects) => rects.iter().try_fold(Area::empty(), |held, &rect| Ok::<_, Halt>(held.combined(&one(rect)?, Combine::Union)))?,
+        };
+        Ok(settings.clip.combined(&area, how))
     })
 }
 
