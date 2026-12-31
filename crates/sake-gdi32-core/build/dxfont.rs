@@ -1,6 +1,6 @@
 //! Windows 実機で測ったフォントごとの値 (guest/dxfont.golden と日本語版の guest/dxfont.ja-golden、書き方は
 //! guest/dxfont.c) から、本体の表 (`OUT_DIR/measured_fonts_table.rs`) を作る。
-//! フォントの表の形は crates/sake-gdi32/src/text/measured.rs の `MeasuredFont` と同じ。
+//! フォントの表の形は crates/sake-gdi32-core/src/measured.rs の `MeasuredFont` と同じ。
 //!
 //! 行の書き方 (語は全て 16 進):
 //! - 節の名前 (`arial14` など) の後の ` language=V` (GetFontLanguageInfo)、` metrics.w=TRUE error=E W0,..,W14` (TEXTMETRICW の
