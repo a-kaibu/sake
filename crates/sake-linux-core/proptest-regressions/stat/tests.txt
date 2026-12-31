@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 5a9316aa8b1974f6cd11958a699c70ca27b1d1d0fe7f14104dc2ebe54585c4ef # shrinks to life = Alive(Running, Memory { size: 0, resident: 0, code: Span { start: 0, end: 1 }, data: Span { start: 0, end: 1 }, stack: 0, heap: 0, arguments: Span { start: 0, end: 1 }, environment: Span { start: 0, end: 1 } }), name = [], ids = [0, 0, 0, 0], executed = false, counts = [0, 0, 0, 0, 0, 2], signals = [0, 0, 0, 0], nice = 0

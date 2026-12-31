@@ -30,7 +30,7 @@ pub enum Stage {
     /// PSHNOTIFY のブロックを取った。
     Headed { hwnd: u32, page: u32, intent: Intent },
     /// DialogBoxIndirectParam が戻った。`block` は枠のひな形、`cookie` は WM_INITDIALOG へ渡した欄。
-    Closed { block: u32, cookie: u32, list: u32, count: u32, owned: u32 },
+    Closed { block: u32, cookie: u32, list: u32, count: u32, owned: u32, templates: u32 },
     /// PSN_KILLACTIVE が戻った。
     Leaving { closing: Closing },
     /// PSN_APPLY が戻った。`index` は知らせたページの番号。
@@ -85,15 +85,22 @@ pub(super) fn tell(state: &mut Sheets<'_>, free: Returns, closing: Closing, noti
 /// - 拒む: 測っていない形
 /// - 後: 次の呼び出し @test(sake::guests sheetcancel::the_default_host_matches_windows)
 pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
+    // 答えの値の無い頼みの後: 全てのブロックを返した所と、呼び返しの無いページのブロックを返した所。
     if let Stage::Released { result } = stage {
         return done(result);
+    }
+    if let (Stage::Releasing { page, result, list, left, owned }, Told::Done) = (stage, &reply) {
+        let free = released(state, page)?;
+        return release(state, free, Listing { list, left, owned }, result);
     }
     let result = value(reply)?;
     match stage {
         Stage::Headed { hwnd, page, intent } => headed(state, Closing { hwnd, page, header: result }, intent),
-        Stage::Closed { block, cookie, list, count, owned } => {
+        Stage::Closed { block, cookie, list, count, owned, templates } => {
             let [_, _, _, page] = words::<4>(&mut state.guest, cookie)?;
-            let mut free = vec![(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック")];
+            let mut free = vec![(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック"), (templates, "プロパティシートのひな形の並びのブロック")];
+            let copies = copied(state, templates, count)?;
+            free.splice(0..0, copies);
             if count == 1 {
                 free.extend(listed(owned));
                 let handle = page.wrapping_sub(super::PAGE_HEAD);
@@ -139,13 +146,15 @@ fn headed(state: &mut Sheets<'_>, closing: Closing, intent: Intent) -> Procedure
     }
 }
 
-/// 写しが `copy` のページの `PSPCB_RELEASE` を呼ぶ。
+/// 写しが `copy` のページの `PSPCB_RELEASE` を呼ぶ。呼び返しの無いページは呼ばずに `next` へ進む。
 ///
 /// # 契約
 /// - 拒む: [`release_call`] の拒むもの
 /// - 後: 呼び返し @test(sake::guests sheetone::the_default_host_matches_windows)
 fn release_page(state: &mut Sheets<'_>, free: Returns, copy: u32, next: Stage) -> Procedure {
-    let invoke = release_call(Pages { guest: state.guest.reborrow(), pages: state.pages }, copy)?;
+    let Some(invoke) = release_call(Pages { guest: state.guest.reborrow(), pages: state.pages }, copy)? else {
+        return give_back(free, next);
+    };
     let args = invoke.args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Ok(value),
         Argument::LongPtr(_) | Argument::Block(_) => Err(mismatched()),
@@ -172,6 +181,18 @@ struct Listing {
     left: u32,
     /// 解き終えたら返す並びのブロック。無ければ 0。
     owned: u32,
+}
+
+/// ひな形の並び `block` の `count` 個のうち、返す写し。
+fn copied(state: &mut Sheets<'_>, block: u32, count: u32) -> Result<Returns, sake_winapi::step::Halt> {
+    let mut found = Vec::new();
+    for index in 0..count {
+        let [address, copy] = words::<2>(&mut state.guest, block.wrapping_add(index.wrapping_mul(8)))?;
+        if copy != 0 {
+            found.push((address, "プロパティシートのひな形の写しのブロック"));
+        }
+    }
+    Ok(found)
 }
 
 /// 返す並びのブロック (無ければ何も無い)。

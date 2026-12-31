@@ -8,7 +8,7 @@ use crate::name::{Name, whole};
 use crate::shown::{Shown, Stat};
 use crate::store::Store;
 use crate::table::Target;
-use crate::tree::{End, Found, Last, NewBody, NodeId, RIGHTS, SEARCH, SET_GROUP, SET_USER, STICKY, WRITE};
+use crate::tree::{End, Found, Last, NewBody, NodeId, Reached, RIGHTS, SEARCH, SET_GROUP, SET_USER, STICKY, WRITE};
 
 /// `mknod` で作るもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +79,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.located(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -151,7 +151,7 @@ impl<S: Store> Files<S> {
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
             Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
             Err(Failure::Unnamed(Unnamed::Socket(id))) => self.table.socket_shown(id),
-            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Watcher)) => Ok(Shown::Anonymous),
+            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier)) => Ok(Shown::Anonymous),
             Err(other) => Err(other),
         }
     }
@@ -190,8 +190,8 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn set_mode(&mut self, path: Path<'_>, mode: u16) -> Answer<()> {
-        let id = self.existing(path, true)?;
-        self.change_mode(id, mode)
+        let reached = self.reach(path, true)?;
+        self.change_mode(&reached, mode)
     }
 
     /// 開いたものの権限を変える。
@@ -203,13 +203,16 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, u16) -> Result<(), Failure>)]
     pub fn set_mode_open(&mut self, fd: i32, mode: u16) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.change_mode(id, mode),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => {
+                let reached = self.reach_open(fd, id)?;
+                self.change_mode(&reached, mode)
+            }
             Target::PipeRead(id) | Target::PipeWrite(id) => match self.rules.manner {
                 Manner::Linux if self.own.identity.user != 0 => self.table.set_pipe_mode(id, mode & 0o7777, self.tree.now()),
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
-            Target::Counter(_) | Target::Watcher(_) => Err(Refusal::NotSupported.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Err(Refusal::NotSupported.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => {
                 let now = self.tree.now();
@@ -227,8 +230,9 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの権限を変える。
-    #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
-    pub(crate) fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, &Reached, u16) -> Result<(), Failure>)]
+    pub(crate) fn change_mode(&mut self, reached: &Reached, mode: u16) -> Answer<()> {
+        let id = reached.node;
         self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
         if self.own.identity.user == 0 {
@@ -243,7 +247,7 @@ impl<S: Store> Files<S> {
         if owner.user != self.own.identity.user {
             return Err(Refusal::NotPermitted.into());
         }
-        self.tree.set_mode(id, mode & 0o7777)
+        self.tree.set_mode(reached, mode & 0o7777)
     }
 
     /// ディレクトリを作る。

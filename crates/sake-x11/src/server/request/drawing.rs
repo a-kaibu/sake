@@ -6,7 +6,7 @@ use crate::region::Region;
 use crate::server::{Code, Fail, Server, Unsupported};
 use crate::server::draw::{Drawable, clipped};
 use crate::server::id::{ContextId, FontId, PixmapId, WindowId};
-use crate::server::resource::{Function, Resource};
+use crate::server::resource::{Context, Function, Resource};
 use crate::wire::Fields;
 use super::{at_most, rectangles};
 
@@ -41,18 +41,23 @@ impl Server {
         let context = ContextId(fields.u32()?);
         let areas = rectangles(fields)?;
         let (target, context) = self.drawing(drawable, context)?;
+        self.paint(target, drawable, &context, &areas, 70)
+    }
+
+    /// 要求 `opcode` の塗る長方形を `target` に置く。
+    pub(in crate::server) fn paint(&mut self, target: Drawable, drawable: u32, context: &Context, areas: &[Rect<i32>], opcode: u8) -> Result<(), Fail> {
         if target == Drawable::Pixmap {
-            return self.fill_picture(PixmapId(drawable), &context, &areas);
+            return self.fill_picture(PixmapId(drawable), context, areas);
         }
         if let Drawable::Window(window) = target {
             match context.function {
                 Function::Copy | Function::Replace => {
-                    for area in areas {
-                        self.cover(window, &clipped(&context, area));
+                    for &area in areas {
+                        self.cover(window, &clipped(context, area));
                     }
                 }
                 Function::Keep => {}
-                Function::Mix => return Err(Fail::Unsupported(Unsupported::Argument(70))),
+                Function::Mix => return Err(Fail::Unsupported(Unsupported::Argument(opcode))),
             }
         }
         Ok(())

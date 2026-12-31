@@ -67,6 +67,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(0)
             }
             // FIONREAD。
+            0x541B if let Some(queued) = self.queued_notices(fd) => {
+                let queued = u32::try_from(queued).map_err(|_| state("知らせの長さ"))?;
+                if self.memory.copy_out(at, &queued.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
+            }
             0x541B if !outside => {
                 // (待ち受けるソケットには、読める内容の量が無い)
                 if self.disk.files.listening(fd) {

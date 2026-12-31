@@ -258,7 +258,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
         {
             return Ok(reply);
         }
-        let mut targets = if wait.all { Vec::new() } else { wait.objects.clone() };
+        let mut targets: sake_winapi::guest::Short<_> = if wait.all { sake_winapi::guest::Short::new() } else { wait.objects.iter().copied().collect() };
         targets.push(wake);
         let timer = if wait.mask & QS_TIMER == 0 { None } else { next_timer(ctx.dll(), thread, now) };
         let until = match (wait.deadline, timer) {

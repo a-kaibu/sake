@@ -81,8 +81,7 @@ pub fn get_async_key_state(keys: &mut Keys, (vk,): (VirtualKey,)) -> Result<Answ
 /// # 契約
 /// - 後: 位置を書いて TRUE @test(the_cursor_is_written) @test(sake::guests showcursor::the_default_host_matches_windows)
 pub fn get_cursor_pos((at, mut guest): (Point<i32>, Guest<'_>), (point,): (Va,)) -> Result<Answer, Halt> {
-    let bytes: Vec<u8> = [at.x, at.y].iter().flat_map(|side| side.to_le_bytes()).collect();
-    guest.write(point, &bytes)?;
+    guest.write_words(point, &[at.x.cast_unsigned(), at.y.cast_unsigned()])?;
     Ok(Answer::new(TRUE))
 }
 

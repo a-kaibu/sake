@@ -175,7 +175,7 @@ pub fn page(code_page: u32, run: CodePage) -> Result<Page, Kernel32Case> {
 /// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 #[must_use]
 pub fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
-    let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
+    let mut filled = Filled { bytes: sake_winapi::guest::Short::new(), short: false, used: false };
     for unit in units {
         let encoded = match page {
             CodePage::Western => western::encode(*unit, best_fit),
@@ -204,7 +204,7 @@ pub fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, c
 #[derive(Debug, PartialEq, Eq)]
 pub struct Filled {
     /// 書いた (大きさを問うなら数えた) バイト。
-    pub bytes: Vec<u8>,
+    pub bytes: sake_winapi::guest::Short<u8>,
     /// 入れ物が足りずに止まった。
     pub short: bool,
     /// 既定の文字を使った。
@@ -276,7 +276,7 @@ pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 #[must_use]
 pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;
-    encode_into(units, CodePage::Japanese, true, default, None).bytes
+    encode_into(units, CodePage::Japanese, true, default, None).bytes.to_vec()
 }
 
 /// 932 の ANSI の性質: どの文字も一バイトか二バイトになり (変換できなければ既定の文字 `?`)、ASCII はそのまま。

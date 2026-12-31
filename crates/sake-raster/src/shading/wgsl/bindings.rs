@@ -5,7 +5,7 @@
 
 use super::super::output::byte;
 use super::super::paint::Slab;
-use super::super::texture::{Reach, Sampler, Sheet, Texels, Texture};
+use super::super::texture::{Reach, Sampler, Sheet, Surfaces, Texels, Texture};
 use crate::drawing::mixed_share;
 use crate::fixed3d::Block;
 use sake_num::{Clamped as _, OrAbsent as _, len64};
@@ -71,6 +71,11 @@ const NARROW: u32 = 1 << 8;
 /// 線形の標本の端数を切り捨てるしるし。
 const TRUNCATES: u32 = 1 << 9;
 
+/// 3D テクスチャのしるし。
+const VOLUME: u32 = 1 << 10;
+/// 立方体テクスチャのしるし。
+const CUBE: u32 = 1 << 11;
+
 /// テクセルの形の語と、圧縮した塊の番号。
 ///
 /// # 契約
@@ -93,9 +98,12 @@ fn format(texels: Texels) -> (u32, u32) {
 /// # 契約
 /// - 後: `texture.wgsl` が CPU の標本と同じ値を読む並び @test(cases_run_on_the_cpu)
 fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
-    let surfaces = texture.layers.iter().flatten().copied();
+    let surfaces = match &texture.surfaces {
+        Surfaces::Layers(groups) | Surfaces::Volume(groups) => groups.iter().flatten().copied().collect(),
+        Surfaces::Cube(_, faces) => faces.iter().flatten().copied().collect::<Vec<_>>(),
+    };
     let size = match texture.texels {
-        Texels::Packed(_) => return (bytes.to_vec(), surfaces.collect()),
+        Texels::Packed(_) => return (bytes.to_vec(), surfaces),
         Texels::Octets(_) => 4,
         Texels::Wide(_) => 16,
     };
@@ -147,10 +155,27 @@ impl Bindings {
             if texture.truncates {
                 format |= TRUNCATES;
             }
-            let (bytes, levels) = laid(texture, bytes);
+            let (bytes, mut levels) = laid(texture, bytes);
             let start = number(made.texels.len().saturating_mul(4));
-            let layers = texture.layers.len();
-            let count = texture.layers.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0);
+            let count = texture.surfaces.count();
+            // 2D は枚の数と枚・段の順の面。3D は一番大きい段の奥行きと、段ごとの初めの面 (後の面は同じ幅で続けて並ぶ)。
+            let layers = match &texture.surfaces {
+                Surfaces::Layers(layers) => layers.len(),
+                Surfaces::Volume(of) => of.first().map(Vec::len).absent(sake_num::Absent::PastEnd, 0),
+                Surfaces::Cube(..) => 1,
+            };
+            if matches!(texture.surfaces, Surfaces::Cube(..)) {
+                format |= CUBE;
+            }
+            if let Surfaces::Volume(of) = &texture.surfaces {
+                let mut next = 0;
+                levels = of.iter().filter_map(|slices| {
+                    let first = levels.get(next).copied();
+                    next = next.saturating_add(slices.len());
+                    first
+                }).collect();
+                format |= VOLUME;
+            }
             made.tables.extend([start, number(bytes.len()), format, kind, number(count), number(layers)]);
             for Slab { offset, row, width, height } in levels {
                 made.tables.extend([number(offset), number(row), u32::from(width), u32::from(height)]);
@@ -170,11 +195,12 @@ impl Bindings {
             let Some(place) = usize::try_from(slot).ok().filter(|slot| *slot < SAMPLERS).map(|slot| places.saturating_add(VIEWS).saturating_add(slot)) else { continue };
             let at = number(made.tables.len());
             let [smaller, larger, between] = sampler.blends.map(u32::from);
-            let [across, down] = sampler.reach.map(reach);
+            let [across, down, deep] = sampler.reach.map(reach);
             let [least, most] = sampler.range;
             made.tables.extend([smaller | larger << 1 | between << 2, across, down, sampler.bias.to_bits(), least.to_bits(), most.to_bits()]);
             made.tables.extend(sampler.border.map(f32::to_bits));
             made.tables.push(u32::from_le_bytes(sampler.border.map(byte)));
+            made.tables.push(deep);
             if let Some(place) = made.tables.get_mut(place) {
                 *place = at;
             }

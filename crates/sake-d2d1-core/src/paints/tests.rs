@@ -15,6 +15,9 @@ use crate::References;
 use crate::canvases::{Place, Target};
 use crate::tests::put;
 
+mod effects;
+mod painting;
+
 pub(crate) const TARGET: ComObject = ComObject(1);
 const LAYER: ComObject = ComObject(2);
 pub(crate) const BRUSH: ComObject = ComObject(3);
@@ -24,6 +27,7 @@ const SHAPE: ComObject = ComObject(6);
 const ELSEWHERE: ComObject = ComObject(7);
 const OPEN: ComObject = ComObject(8);
 const STYLE: ComObject = ComObject(9);
+const OUTPUT: ComObject = ComObject(20);
 pub(crate) const WRITER: ComObject = ComObject(11);
 const RECT: Va = Va::new(0x100);
 const NONE: Va = Va::new(0);
@@ -38,6 +42,8 @@ pub(crate) struct World {
     image: Image,
     /// 増やした参照の番地。
     added: Vec<u32>,
+    /// 番地 20 のエフェクトの出力。
+    effect: Option<Effect>,
 }
 
 impl References for World {
@@ -61,64 +67,6 @@ impl Lists for World {
     fn unpin(&mut self, _at: u32) {}
 }
 
-impl Painting for World {
-    fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {
-        if brush == BRUSH.0 { Ok(blend::solid([Real::ONE; 4], Real::ONE)) } else { Err(D2d1Case::UnmeasuredList) }
-    }
-
-    fn device_of(&self, at: u32) -> Option<u32> {
-        (1..=5).contains(&at).then_some(if at == FOREIGN.0 { 11 } else { 10 })
-    }
-
-    fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {
-        Ok((brush == FAULTY.0).then_some(FAULT))
-    }
-
-    fn figure(&self, at: u32) -> Result<(u32, Option<Figure>), D2d1Case> {
-        let figure = Figure::of(Outline::rectangle([Real::ZERO, Real::ZERO, Real::from_int(8), Real::from_int(8)]));
-        match at {
-            6 => Ok((1, Some(figure))),
-            7 => Ok((2, Some(figure))),
-            8 => Ok((1, None)),
-            _ => Err(D2d1Case::NotObject),
-        }
-    }
-
-    fn stroke(&self, at: u32) -> Result<(u32, Stroke), D2d1Case> {
-        match at {
-            9 => Ok((1, Stroke::new([0; 7], Vec::new()))),
-            10 => Ok((2, Stroke::new([0; 7], Vec::new()))),
-            _ => Err(D2d1Case::NotObject),
-        }
-    }
-
-    fn inked(&self, brush: u32, _canvas: &Canvas, placed: Vec<Placed>) -> Result<Vec<Step>, D2d1Case> {
-        if brush != BRUSH.0 {
-            return Err(D2d1Case::NotObject);
-        }
-        Ok(placed.into_iter().map(|placed| Step::Fill(placed, Box::new(Source::Solid(blend::solid([Real::ONE; 4], Real::ONE))))).collect())
-    }
-
-    fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
-        if bitmap != BRUSH.0 {
-            return Err(D2d1Case::NotObject);
-        }
-        Ok((&self.image, [Real::ONE; 2]))
-    }
-
-    fn layer(&self, at: u32) -> Result<(), D2d1Case> {
-        if at == LAYER.0 { Ok(()) } else { Err(D2d1Case::NotObject) }
-    }
-
-    fn renderer(&self, at: u32) -> Result<Renderer, D2d1Case> {
-        if at == WRITER.0 { Ok(Renderer { target: TARGET.0, brush: BRUSH.0 }) } else { Err(D2d1Case::NotObject) }
-    }
-
-    fn flat(&self, brush: u32) -> Result<[Real; 2], D2d1Case> {
-        if brush == BRUSH.0 { Ok([Real::ONE; 2]) } else { Err(D2d1Case::UnmeasuredLayer) }
-    }
-}
-
 /// 描き始めたなら `begun`。
 pub(crate) fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
     let format = Format { code: 87, alpha: PREMULTIPLIED };
@@ -129,7 +77,7 @@ pub(crate) fn world(begun: bool) -> (World, BTreeMap<u32, u8>) {
     let mut memory: BTreeMap<u32, u8> = (0x100..0x118).map(|at| (at, 0)).collect();
     // 左上 (0, 0)、右下 (8, 8)、角の半径 (2, 2)。楕円では中心と半径。
     put(&mut memory, 0x100, &[0, 0, 0x4100_0000, 0x4100_0000, 0x4000_0000, 0x4000_0000]);
-    (World { target, image: Image::new([8, 8], format).unwrap(), added: Vec::new() }, memory)
+    (World { target, image: Image::new([8, 8], format).unwrap(), added: Vec::new(), effect: None }, memory)
 }
 
 pub(crate) fn painter<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Painter<'a> {

@@ -2911,6 +2911,7 @@ dependencies = [
  "sake-isa",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -3508,6 +3509,7 @@ dependencies = [
  "sake-save",
  "sake-vector",
  "sake-win64",
+ "smallvec",
 ]
 
 [[package]]

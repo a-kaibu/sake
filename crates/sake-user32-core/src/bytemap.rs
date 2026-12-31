@@ -146,7 +146,7 @@ fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
     };
     let units: Vec<u16> = decoded.into_iter().map(|unit| letter.apply(unit)).collect();
     let [default, _] = CP932_INFO.default_char;
-    let mut out = encode_into(&units, CodePage::Japanese, true, default, None).bytes;
+    let mut out = encode_into(&units, CodePage::Japanese, true, default, None).bytes.into_vec();
     out.truncate(bytes.len());
     out
 }

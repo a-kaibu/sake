@@ -14,7 +14,7 @@ use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Picture, Pixels
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
-use super::texture::{Reach, Reduction, Sampler, Octets, Texels, Texture};
+use super::texture::{Reach, Reduction, Sampler, Octets, Stack, Surfaces, Texels, Texture};
 use crate::fixed3d::Block;
 use sake_geom::Size;
 mod compute;
@@ -90,7 +90,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         vertex: Program::new(Rc::new(passes()), Vec::new()),
         pixel: Program::new(Rc::new(pixel), constants),
         textures,
-        samplers: vec![(0, Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 })],
+        samplers: vec![(0, Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 3], bias: 0.0, range: [0.0, 9.0], border: [0.0; 4], anisotropy: 1 })],
         elements: vec![Element { register: 0, stream: 0, offset: 0, field: Field::Singles(2) }, Element { register: 1, stream: 0, offset: 8, field: Field::Singles(2) }],
         streams: vec![Stream { bytes, stride: 16 }],
         indices: vec![0, 1, 2, 2, 1, 3],
@@ -178,7 +178,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers());
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(4, 2)]], truncates: false };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers());
     let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
@@ -194,7 +194,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
 proptest! {
     #[test]
     fn chains_are_sampled_by_their_levels(first in any::<u8>(), second in any::<u8>()) {
-        let sampler = Sampler { reduction: Reduction::Weighted, blends: [false, false, true], reach: [Reach::Wrap; 2], bias: 0.0, range: [0.0, f32::MAX], border: [0.0; 4], anisotropy: 1 };
+        let sampler = Sampler { reduction: Reduction::Weighted, blends: [false, false, true], reach: [Reach::Wrap; 3], bias: 0.0, range: [0.0, f32::MAX], border: [0.0; 4], anisotropy: 1 };
         let picture = Picture::chain(vec![(vec![first; 16], Size { width: 2, height: 2 }), (vec![second; 4], Size { width: 1, height: 1 })], sampler);
         let value = |byte: u8| [f32::from(byte) / 255.0; 4];
         // 差が無ければ初めの段、二つ分の差なら二つ目の段。
@@ -227,9 +227,13 @@ proptest! {
     #[test]
     fn a_layer_is_rounded_to_even_and_kept_inside(count in 1usize..6, step in -40i16..40) {
         let layers: Vec<Vec<Slab>> = (0..count).map(|at| vec![Slab { offset: at, row: 4, width: 1, height: 1 }]).collect();
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers, truncates: false };
+        let flat = Surfaces::Layers(layers.clone());
+        prop_assert_eq!((flat.first().map(|slab| slab.offset), flat.count(), flat.depth()), (Some(0), 1, None));
+        let deep = Surfaces::Volume(layers);
+        prop_assert_eq!((deep.first().map(|slab| slab.offset), deep.count(), deep.depth()), (Some(0), count, Some(1)));
         let at = f32::from(step) / 4.0;
-        let found = texture.layer(at).first().map(|slab| slab.offset);
+        let (Stack::Flat(levels), _) = flat.spot([0.0, 0.0, at]) else { return Err(TestCaseError::fail("2D は一枚の段の並び")) };
+        let found = levels.first().map(|slab| slab.offset);
         // 四分の一ずつの座標の偶数丸め。
         let (whole, rest) = (step.div_euclid(4), step.rem_euclid(4));
         let even = whole.saturating_add(i16::from(rest == 3 || (rest == 2 && whole.rem_euclid(2) == 1)));

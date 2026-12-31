@@ -1,5 +1,6 @@
 //! 頂点の段と画素の段を、呼び手の用意した値で動かす。三角形を塗る規則を持たない呼び手 (OpenGL) のためのもの。
 
+use crate::shading::texture::Surfaces;
 use super::*;
 use super::vertices::Sheets;
 use sake_geom::Size;
@@ -54,7 +55,7 @@ impl Picture {
                 slab
             })
             .collect();
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers: vec![slabs], truncates: false };
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![slabs]), truncates: false };
         Picture { texture, bytes: Rc::new(bytes), sampler }
     }
 
@@ -64,7 +65,7 @@ impl Picture {
     /// - 後: 差が無ければ初めの段を広げる取り方で引いた色 @test(chains_are_sampled_by_their_levels)
     #[must_use]
     pub fn sample(&self, at: [f32; 2], steps: [[f32; 2]; 2]) -> [f32; PARTS] {
-        let Size { width, height } = self.texture.layers.first().and_then(|levels| levels.first()).map(|slab| Size { width: slab.width, height: slab.height }).absent(Absent::PastEnd, Size { width: 1, height: 1 });
+        let Size { width, height } = self.texture.surfaces.first().map(|slab| Size { width: slab.width, height: slab.height }).absent(Absent::PastEnd, Size { width: 1, height: 1 });
         let square = |[u, v]: [f32; 2]| {
             let (across, down) = (u * f32::from(width), v * f32::from(height));
             across * across + down * down
@@ -211,7 +212,7 @@ mod tests {
     proptest! {
         #[test]
         fn stages_sample_the_pictures(rows in proptest::collection::vec(any::<u8>(), 24), column in 0u16..3, row in 0u16..2) {
-            let sampler = Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
+            let sampler = Sampler { reduction: Reduction::Weighted, blends: [false; 3], reach: [Reach::Clamp; 3], bias: 0.0, range: [0.0; 2], border: [0.0; 4], anisotropy: 1 };
             let pictures = [Picture::new(rows.clone(), Size { width: 3, height: 2 }, sampler)];
             let empty = crate::shading::tests::passes();
             let linkage = Linkage { vertex: &empty, pixel: &empty, constants: &[], pictures: &pictures };

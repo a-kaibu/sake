@@ -17,7 +17,7 @@ use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake_kernel32::resname::{Hash, key_of, one_language, wide_key_of};
 use sake::win::abi::{self, Guest};
-use super::cursor::{Cursor, Hcursor, Xor};
+use super::cursor::{Cursor, Xor};
 use sake_gdi32::surface::Depth;
 use sake_user32_core::icon::{DibRefusal, Face, GroupRefusal, IMAGE_LIMIT, MEASURED_SIDE, dib_faces, group_image};
 use sake_user32_core::le::word;
@@ -29,6 +29,8 @@ use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
 use sake::win::{Core, Env, Reply};
 use super::{Encoding, User};
+
+mod tableask;
 
 /// RT_CURSOR。
 const RT_CURSOR: u16 = 1;
@@ -206,24 +208,6 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'stati
     let handle = user.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))?;
     user.cursors.loaded.insert((module, key), handle);
     ctx.fail(WinError::SUCCESS, handle.0)
-}
-
-/// 共有の資源のアイコンか。
-///
-/// # 契約
-/// - 後: LoadIconA が資源のアイコンの組に振った共有のハンドルなら真 @test(sake::translated guest::resicon::the_translated_run_matches_windows)
-#[must_use]
-pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
-    user.cursors.is_shared_icon(handle)
-}
-
-/// 共有の資源のカーソルか。
-///
-/// # 契約
-/// - 後: LoadCursorA が資源から作った共有のハンドルなら真 @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
-#[must_use]
-pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
-    user.cursors.loaded.values().any(|loaded| *loaded == handle)
 }
 
 /// LoadIconA・LoadIconW・LoadImageA の (モジュール, 名前) の共有の大きさ `size` のアイコン。資源のディレクトリのあるモジュール。

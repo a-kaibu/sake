@@ -20,7 +20,7 @@ use sake_kernel32::secured::{Object, object};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
-use crate::sid::memory::read_valid;
+use crate::sid::read_valid;
 
 pub(crate) use self::set::{apply, change};
 use self::set::set_named;

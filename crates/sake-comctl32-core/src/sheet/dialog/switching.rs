@@ -2,9 +2,9 @@
 
 use sake_save::Save;
 
-use super::messages::{DWLP_MSGRESULT, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
+use super::messages::{DWLP_MSGRESULT, PSP_USECALLBACK, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
 use super::{
-    After, Closing, Export, Frame, Procedure, Sheet, Sheets, Slot, Switch, Target, Told, activation, apply, call, call_after, closing, done, guest_call, open_of, opening, page_fields, placing, refused, value,
+    After, Closing, Export, Frame, Procedure, Sheet, Sheets, Slot, Switch, Target, Told, activation, apply, call, call_after, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -77,7 +77,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             if next.window != 0 {
                 return front(state, switch, next.window, false);
             }
-            let [_, _, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, next.copy)?;
+            let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, next.copy)?;
+            if flags & PSP_USECALLBACK == 0 {
+                return create_shown(state, switch, next.copy);
+            }
             guest_call(callback, vec![0, PSPCB_CREATE, next.copy], Stage::Permitted { switch })
         }
         Stage::Permitted { switch } => {
@@ -85,8 +88,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
             let next = slot(state, switch.closing.hwnd, switch.index)?.ok_or_else(pages)?;
-            let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-            opening::create_page(state, Sheet { page: next.copy, ..shown.sheet }, switch.closing.hwnd, Stage::Added { switch })
+            create_shown(state, switch, next.copy)
         }
         Stage::Added { switch } => {
             if result == 0 {
@@ -120,6 +122,12 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
         Stage::Framed => done(0),
     }
+}
+
+/// 写しが `copy` の切り替える先のページを作る。
+fn create_shown(state: &mut Sheets<'_>, switch: Switch, copy: u32) -> Procedure {
+    let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    paging::create_page(state, Sheet { page: copy, ..shown.sheet }, switch.closing.hwnd, switch.index, Stage::Added { switch })
 }
 
 /// 切り替える先のページのウィンドウ `window` を置いて一番上にする。`first` は作ったばかりか。

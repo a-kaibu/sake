@@ -1,5 +1,7 @@
 //! 答えを返し、プロセスを作り、手放す。
 
+use sake_linux_core::ipc::shm::Visit;
+use crate::mman::Layout;
 use super::table;
 use sake_ordered::BTreeMap;
 use sake_files::store::Store;
@@ -70,6 +72,7 @@ impl<M: Machine> Processes<M> {
                 let layout = memory.layout.clone();
                 let process = memories.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
                 memories.layouts.insert(process, layout.copied(self.serial()?));
+                self.attach_copied(&layout, parent.process.number())?;
                 let lease = if sharing == Sharing::Copy { Lease::Own } else { Lease::Waited { parent: waiter } };
                 (process, lease)
             }
@@ -123,7 +126,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 他に使うスレッドが無ければメモリは無くなる。あれば、覚えた番地に 0 を書いて待ち手を一つ起こし、区画の変化とともに残る @test(processes_behave_like_linux) @test(threads_behave_like_linux)
     /// - 失敗: 変えうる self, leaving — 途中まで放して止まる (実行は終わる)
     pub(super) fn release(&mut self, memories: &mut Memories<'_, M::Region>, leaving: Leaving<'_>) -> Result<(), End> {
-        let Leaving { thread, space, running, own, lease, account } = leaving;
+        let Leaving { thread, process, space, running, own, lease, account } = leaving;
         let resident = memories.spaces.of(space).resident()?;
         account.own.peak = account.own.peak.max(resident);
         // (持ったままの robust futex は、メモリを手放す前に、持ち主が終わったと印す)
@@ -145,6 +148,7 @@ impl<M: Machine> Processes<M> {
             }
             memory.space.end_thread(running)?;
         } else {
+            self.detach_segments(memories, space, process)?;
             memories.finish(space)?;
         }
         self.futexes.waiters.leave(thread);
@@ -179,7 +183,7 @@ impl<M: Machine> Processes<M> {
             if thread == pid {
                 leader = Some(entry.strand.own);
             }
-            self.release(memories, entry.strand.leaving(thread, &mut task.process.account))?;
+            self.release(memories, entry.strand.leaving(thread, pid, &mut task.process.account))?;
         }
         Ok(leader)
     }
@@ -199,6 +203,23 @@ impl<M: Machine> Processes<M> {
         }
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);
+        Ok(())
+    }
+
+    /// 写した子の、共有メモリの対応づけを数える (親の呼び出しで開く)。
+    fn attach_copied(&mut self, layout: &Layout, parent: u32) -> Result<(), End> {
+        let by = Visit { process: parent, time: self.seconds };
+        // (写す元が持つので、組は消えない)
+        if self.ipc.segments.settle(&layout.opened_by_copy(), by).is_empty() { Ok(()) } else { Err(state("写した対応づけで共有メモリが消えた")) }
+    }
+
+    /// アドレス空間を手放す前に、そこの共有メモリの対応づけを閉じる。
+    fn detach_segments(&mut self, memories: &mut Memories<'_, M::Region>, space: kome::ProcessId, process: u32) -> Result<(), End> {
+        let by = Visit { process, time: self.seconds };
+        let closed = memories.of(space)?.layout.closed_by_end();
+        for segment in self.ipc.segments.settle(&closed, by) {
+            memories.spaces.of(space).close_sparse(segment)?;
+        }
         Ok(())
     }
 }

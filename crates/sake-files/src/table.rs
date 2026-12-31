@@ -66,6 +66,8 @@ pub(crate) enum Target {
     Counter(u64),
     /// epoll。
     Watcher(u64),
+    /// ファイルの見張り (inotify)。知らせの列は OS の層が持つ。
+    Notifier(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -170,6 +172,8 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     counters: BTreeMap<u64, Counter>,
+    /// ファイルの見張りと、読める知らせがあるか。
+    notifiers: BTreeMap<u64, bool>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。

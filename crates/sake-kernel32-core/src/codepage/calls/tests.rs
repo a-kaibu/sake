@@ -122,7 +122,7 @@ proptest! {
         memory.put(TEXT.saturating_add(u32::try_from(text.len()).unwrap()), &[0, 0, 0]);
         let mut whole = text.clone();
         whole.push(0);
-        prop_assert_eq!(read_bytes(Guest::sole(&mut memory), Va::new(TEXT), Length::Terminated), Ok(Some(whole)));
+        prop_assert_eq!(read_bytes(Guest::sole(&mut memory), Va::new(TEXT), Length::Terminated), Ok(Some(whole.into())));
         let counted = read_units(Guest::sole(&mut memory), Va::new(TEXT), Length::Counted(count));
         let asked = usize::try_from(count).unwrap();
         let expected = asked.saturating_mul(2) <= text.len().saturating_add(3);

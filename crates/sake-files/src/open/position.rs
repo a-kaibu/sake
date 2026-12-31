@@ -43,7 +43,7 @@ impl<S: Store> Files<S> {
     pub fn seek(&mut self, fd: i32, offset: i64, whence: Whence) -> Answer<i64> {
         let description = self.table.description(fd)?;
         // (数を数える口と epoll の位置は、どう動かしても 0)
-        if let Target::Counter(_) | Target::Watcher(_) = description.target {
+        if let Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) = description.target {
             return Ok(0);
         }
         let id = self.seekable(description.target)?;
@@ -117,9 +117,10 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
-                self.cut(id, size)
+                let reached = self.reach_open(fd, id)?;
+                self.cut(&reached, size)
             }
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
@@ -148,7 +149,7 @@ impl<S: Store> Files<S> {
         let id = match description.target {
             Target::Node(id) => id,
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Terminal { .. } => return Err(Refusal::NotSeekable.into()),
-            Target::Counter(_) | Target::Watcher(_) => return Err(Refusal::NoDevice.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => return Err(Refusal::NoDevice.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
         if self.tree.node(id)?.body != Body::File {
@@ -163,7 +164,8 @@ impl<S: Store> Files<S> {
         }
         .map_err(stored)?;
         self.disown(id)?;
-        self.tree.written(id)
+        let reached = self.reach_open(fd, id)?;
+        self.tree.modified(&reached)
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。
@@ -204,7 +206,7 @@ impl<S: Store> Files<S> {
     pub(super) const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
@@ -217,7 +219,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 
@@ -231,6 +233,6 @@ impl<S: Store> Files<S> {
     pub fn write_nothing(&mut self, fd: i32) -> Answer<()> {
         let id = self.writable(fd)?;
         self.disown(id)?;
-        self.tree.written(id)
+        self.tree.stamp_written(id)
     }
 }

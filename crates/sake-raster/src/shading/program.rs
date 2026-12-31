@@ -18,6 +18,7 @@ mod operand_kinds;
 
 pub(super) use self::operand_kinds::{Place, Moved, Value, Read, Write};
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 
@@ -38,6 +39,19 @@ pub enum Stage {
     Pixel,
     /// 計算。
     Compute,
+}
+
+/// 資源の口の宣言した次元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Form {
+    /// 2D の一枚。
+    Plane,
+    /// 2D の枚の並び。
+    Planes,
+    /// 3D。
+    Volume,
+    /// 立方体。
+    Cube,
 }
 
 /// 読んだシェーダー。
@@ -72,7 +86,7 @@ pub struct Recipe {
     /// 2D の資源の口。
     pub(super) views: Vec<u32>,
     /// `views` のうち、2D の枚の並びとして宣言した口。
-    pub(super) stacked: Vec<u32>,
+    pub(super) forms: Vec<(u32, Form)>,
     /// 深さを書くか。
     pub(super) depth: bool,
     /// 画素を捨てるか。
@@ -105,7 +119,7 @@ impl Recipe {
     /// - 後: 命令も入出力も無い @test(sake::guests d3d11shadow::the_default_host_matches_windows)
     #[must_use]
     pub const fn nothing(stage: Stage) -> Self {
-        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), stacked: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
+        Recipe { stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new() }
     }
 
     /// 読む定数のバッファの口と、読む数。
@@ -126,13 +140,13 @@ impl Recipe {
         &self.views
     }
 
-    /// 口 `slot` の資源を、2D の枚の並びとして宣言したか。
+    /// 資源の口 `slot` の宣言した次元。
     ///
     /// # 契約
-    /// - 後: 宣言の次元が texture2darray の口は真 @test(the_used_shaders_are_read) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
+    /// - 後: 宣言の次元。宣言の無い口は [`Form::Plane`] @test(sake::guests d3d11volume::the_default_host_matches_windows) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
     #[must_use]
-    pub fn stacked(&self, slot: u32) -> bool {
-        self.stacked.contains(&slot)
+    pub fn form(&self, slot: u32) -> Form {
+        self.forms.iter().find(|(at, _)| *at == slot).map(|(_, form)| *form).absent(Absent::NotFound, Form::Plane)
     }
 
     /// 標本の結果を、そのまま出力に書くか。座標などの計算はしてよいが、出力に書くのは、標本の命令と、標本の結果の一時の

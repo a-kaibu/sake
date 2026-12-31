@@ -5,9 +5,10 @@ use sake_ordered::BTreeMap;
 use crate::{Answer, Failure, Identity, NewGroup, Refusal, Rules};
 use crate::directory::Directory;
 use crate::name::Name;
+use crate::notice::{Change, Entry};
 use crate::times::Times;
 
-use super::{Collected, GROUP_RUN, named, NewBody, NodeId, SET_GROUP, STICKY, Tree, WRITE};
+use super::{Collected, GROUP_RUN, named, NewBody, NodeId, Reached, SET_GROUP, STICKY, Tree, WRITE};
 use super::node::{Body, Found, Node, Origin};
 
 impl Tree {
@@ -29,7 +30,10 @@ impl Tree {
             }),
         };
         self.permit(at.parent, who, WRITE)?;
-        self.add((at.parent, name), body, Identity { user: who.user, group }, mode)
+        let (parent, directory) = (at.parent, matches!(body, NewBody::Directory));
+        let id = self.add((parent, name.clone()), body, Identity { user: who.user, group }, mode)?;
+        self.tell_entry(parent, &name, directory, Entry::Created);
+        Ok(id)
     }
 
     /// ディレクトリの空いている名前に、新しいものを置く。
@@ -114,33 +118,37 @@ impl Tree {
             Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
+        self.tell_alone(id, Change::Destroyed)?;
         self.nodes.remove(&id);
         Ok(collected)
     }
 
     /// 権限を変える。
-    #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
-    pub(crate) fn set_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
-        self.node_mut(id)?.mode = mode;
-        self.altered(id)
+    #[flux_rs::spec(fn(&mut Self, &Reached, u16) -> Result<(), Failure>)]
+    pub(crate) fn set_mode(&mut self, reached: &Reached, mode: u16) -> Answer<()> {
+        self.node_mut(reached.node)?.mode = mode;
+        self.altered(reached.node)?;
+        self.tell(reached, Change::Attributes)
     }
 
     /// 属性 `name` を `value` にする。`None` なら除く。
-    pub(crate) fn keep_attribute(&mut self, id: NodeId, name: &[u8], value: Option<&[u8]>) -> Answer<()> {
-        let attributes = &mut self.node_mut(id)?.attributes;
+    pub(crate) fn keep_attribute(&mut self, reached: &Reached, name: &[u8], value: Option<&[u8]>) -> Answer<()> {
+        let attributes = &mut self.node_mut(reached.node)?.attributes;
         match value {
             Some(value) => attributes.insert(name.into(), value.into()),
             None => attributes.remove(name),
         };
-        self.altered(id)
+        self.altered(reached.node)?;
+        self.tell(reached, Change::Attributes)
     }
 
     /// 持ち主とグループと権限を変える。
-    pub(crate) fn set_owner(&mut self, id: NodeId, owner: Identity, mode: u16) -> Answer<()> {
-        let node = self.node_mut(id)?;
+    pub(crate) fn set_owner(&mut self, reached: &Reached, owner: Identity, mode: u16) -> Answer<()> {
+        let node = self.node_mut(reached.node)?;
         node.owner = owner;
         node.mode = mode;
-        self.altered(id)
+        self.altered(reached.node)?;
+        self.tell(reached, Change::Attributes)
     }
 
     /// 内容を変える操作が、実行すると持ち主やグループになる印を外す。

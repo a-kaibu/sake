@@ -54,10 +54,10 @@ fn blocks<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> &'a mut dyn Blocks {
 
 /// 値と文字列の間の関数。処理は sake-oleaut32-core。
 static STRINGS: [sake::win::api::Api; 4] = [
-    api!(Oleaut32, "VarBstrCat", narrow pure(speaking) strings::var_bstr_cat),
-    api!(Oleaut32, "VarBstrFromBool", narrow pure(speaking) strings::var_bstr_from_bool),
+    api!(Oleaut32, "VarBstrCat", pure(speaking) strings::var_bstr_cat),
+    api!(Oleaut32, "VarBstrFromBool", pure(speaking) strings::var_bstr_from_bool),
     api!(Oleaut32, "VarBstrFromR8", var_bstr_from_r8),
-    api!(Oleaut32, "VarParseNumFromStr", narrow pure(speaking) strings::var_parse_num_from_str),
+    api!(Oleaut32, "VarParseNumFromStr", pure(speaking) strings::var_parse_num_from_str),
 ];
 
 /// 文字列を扱う関数が借りる、メモリとヒープと既定のロケール。
@@ -79,23 +79,23 @@ fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (LowHalf, HighHalf, L
 
 /// VARIANT の計算の関数。処理は sake-oleaut32-core。
 static ARITHMETIC: [sake::win::api::Api; 7] = [
-    api!(Oleaut32, "VarAdd", narrow pure(speaking) arithmetic::var_add),
-    api!(Oleaut32, "VarDiv", narrow pure(speaking) arithmetic::var_div),
-    api!(Oleaut32, "VarIdiv", narrow pure(speaking) arithmetic::var_idiv),
-    api!(Oleaut32, "VarMod", narrow pure(speaking) arithmetic::var_mod),
-    api!(Oleaut32, "VarMul", narrow pure(speaking) arithmetic::var_mul),
-    api!(Oleaut32, "VarNeg", narrow pure(speaking) arithmetic::var_neg),
-    api!(Oleaut32, "VarSub", narrow pure(speaking) arithmetic::var_sub),
+    api!(Oleaut32, "VarAdd", pure(speaking) arithmetic::var_add),
+    api!(Oleaut32, "VarDiv", pure(speaking) arithmetic::var_div),
+    api!(Oleaut32, "VarIdiv", pure(speaking) arithmetic::var_idiv),
+    api!(Oleaut32, "VarMod", pure(speaking) arithmetic::var_mod),
+    api!(Oleaut32, "VarMul", pure(speaking) arithmetic::var_mul),
+    api!(Oleaut32, "VarNeg", pure(speaking) arithmetic::var_neg),
+    api!(Oleaut32, "VarSub", pure(speaking) arithmetic::var_sub),
 ];
 
 /// VARIANT と SAFEARRAY の、途中でゲストのオブジェクトを呼びうる関数と、次元・範囲・錠の関数。処理は sake-oleaut32-core。
 static HOLDING: [sake::win::api::Api; 12] = [
     api!(Oleaut32, "VariantClear", step(calling) holding::VariantClear),
     api!(Oleaut32, "VariantCopy", step(calling) holding::VariantCopy),
-    api!(Oleaut32, "VariantCopyInd", narrow step(calling) holding::VariantCopyInd),
-    api!(Oleaut32, "VariantInit", narrow pure(calling) holding::variant_init),
-    api!(Oleaut32, "VariantChangeType", narrow step(calling) retype::VariantChangeType),
-    api!(Oleaut32, "VariantChangeTypeEx", narrow step(calling) retype::VariantChangeTypeEx),
+    api!(Oleaut32, "VariantCopyInd", step(calling) holding::VariantCopyInd),
+    api!(Oleaut32, "VariantInit", pure(calling) holding::variant_init),
+    api!(Oleaut32, "VariantChangeType", step(calling) retype::VariantChangeType),
+    api!(Oleaut32, "VariantChangeTypeEx", step(calling) retype::VariantChangeTypeEx),
     api!(Oleaut32, "SafeArrayDestroy", narrow step(calling) destroy::SafeArrayDestroy),
     api!(Oleaut32, "SafeArrayDestroyData", narrow step(calling) destroy::SafeArrayDestroyData),
     api!(Oleaut32, "SafeArrayDestroyDescriptor", narrow pure(blocks) destroy::safe_array_destroy_descriptor),
@@ -129,8 +129,8 @@ fn calling<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Calling<'a> {
 
 /// 値を比べる関数。処理は sake-oleaut32-core。
 static COMPARISONS: [sake::win::api::Api; 2] = [
-    api!(Oleaut32, "VarBstrCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_bstr_cmp),
-    api!(Oleaut32, "VarCmp", narrow pure(comparing) sake_oleaut32_core::compare::var_cmp),
+    api!(Oleaut32, "VarBstrCmp", pure(comparing) sake_oleaut32_core::compare::var_bstr_cmp),
+    api!(Oleaut32, "VarCmp", pure(comparing) sake_oleaut32_core::compare::var_cmp),
 ];
 
 /// 比べる関数が借りる、メモリとヒープと並べ方の覚えと既定のロケール。

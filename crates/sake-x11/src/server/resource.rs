@@ -7,6 +7,7 @@ use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, FontId, PixmapId};
 use super::image::{Paint, Picture};
+use super::line::Line;
 use super::{Client, owner};
 use crate::font::Face;
 use crate::region::Region;
@@ -49,6 +50,7 @@ pub(super) struct Context {
     /// 切り抜く長方形 (原点から)。`None` は切り抜かない。
     pub(super) clip: Option<Region>,
     pub(super) paint: Paint,
+    pub(super) line: Line,
 }
 
 /// 画面に出ない画素の置き場。

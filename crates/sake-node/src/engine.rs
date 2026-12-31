@@ -14,6 +14,7 @@
 //! 番地の幅ごとに、JavaScript は状態の記憶・つなぎの表・受け口を一組ずつ使う (欄の印の幅と状態の記憶の置き方が違う)。
 //! 実行器 [`JsEngine`] は、作るときに自分の幅の組を JavaScript に使わせる。一度に動く実行器は一つだけである。
 
+use sake_wasm::fusion::MultiplyAdd;
 use core::cell::{Cell, RefCell};
 use core::marker::PhantomData;
 use sake_num::Clamped;
@@ -240,6 +241,10 @@ impl Engine for JsEngine<u32> {
 impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
     /// どのブロックも sake_node.wasm の線形メモリを `env.guest` として import する。
     const SHARES_GUEST: bool = true;
+
+    fn multiply_add(&mut self) -> MultiplyAdd {
+        MultiplyAdd::answered(imports::probe(&sake_wasm::fusion::module()))
+    }
 
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<WideCalled, &str>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &i32, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<WideCalled, &'static str> {

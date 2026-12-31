@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use crate::store::Store;
 use crate::table::Target;
-use crate::tree::{Body, NodeId};
+use crate::tree::{Body, Reached};
 use crate::{Answer, Case, Failure, Files, Identity, Manner, Path, Refusal};
 
 /// set-user-ID の印。
@@ -62,8 +62,8 @@ impl<S: Store> Files<S> {
     /// - 後: 持ち主とグループと権限は [`owned`] の通りで、状態を変えた時刻が新しい @test(sake-linux processes_behave_like_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn set_owner(&mut self, path: Path<'_>, follow: bool, wanted: Ownership) -> Answer<()> {
-        let id = self.existing(path, follow)?;
-        self.change_owner(id, wanted)
+        let reached = self.reach(path, follow)?;
+        self.change_owner(&reached, wanted)
     }
 
     /// 開いたものの持ち主とグループを変える。
@@ -83,18 +83,22 @@ impl<S: Store> Files<S> {
     /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
     pub fn set_owner_named(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
         match self.table.located(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.change_owner(id, wanted),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => {
+                let reached = self.reach_open(fd, id)?;
+                self.change_owner(&reached, wanted)
+            }
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => {
                 let own = self.own.identity;
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
             }
             // (anon_inode の節は、持ち主も権限も変えられない)
-            Target::Counter(_) | Target::Watcher(_) => Err(Refusal::NotSupported.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Err(Refusal::NotSupported.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
 
-    fn change_owner(&mut self, id: NodeId, wanted: Ownership) -> Answer<()> {
+    fn change_owner(&mut self, reached: &Reached, wanted: Ownership) -> Answer<()> {
+        let id = reached.node;
         self.tree.plain(id)?;
         if self.own.identity.user == 0 || self.rules.manner == Manner::Xnu {
             return Err(Failure::Unmeasured(Case::Superuser));
@@ -102,7 +106,7 @@ impl<S: Store> Files<S> {
         let node = self.tree.node(id)?;
         let directory = matches!(node.body, Body::Directory(_));
         let (owner, mode) = owned(node.owner, self.own.identity, node.mode, directory, wanted)?;
-        self.tree.set_owner(id, owner, mode)
+        self.tree.set_owner(reached, owner, mode)
     }
 }
 

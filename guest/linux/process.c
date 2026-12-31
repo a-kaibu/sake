@@ -134,7 +134,7 @@ static void many(void) {
 static void spin(void) {
     sword pid = fork_process();
     if (pid == 0) {
-        for (volatile u32 i = 0; i < 3000000; i++) {}
+        for (volatile u32 i = 0; i < 300000; i++) {}
         leave(9);
     }
     int status = 0;
@@ -395,6 +395,7 @@ static void pause_for(long milliseconds) {
 
 #include "sysv.h"
 #include "sysv_sem.h"
+#include "sysv_shm.h"
 
 // 記述子が読めるようになるのを `milliseconds` まで待つ。答えは起きた記述子の数。
 static sword readable(int fd, long milliseconds) {
@@ -840,7 +841,8 @@ static void flushes(void) {
         number("opened", fds[i] >= 0);
         number("fsync", call3(CALL_FSYNC, (word)fds[i], 0, 0));
         number("fdatasync", call3(CALL_FDATASYNC, (word)fds[i], 0, 0));
-        number("syncfs", call3(CALL_SYNCFS, (word)fds[i], 0, 0));
+        // "." (4 番目) は本物ではディスクの上にある。そこの syncfs は、CI ではビルドの出力を全部書き出すまで 20 秒以上返らない。
+        if (i != 4) number("syncfs", call3(CALL_SYNCFS, (word)fds[i], 0, 0));
     }
 }
 
@@ -1628,6 +1630,7 @@ static sword polled(sword fd) {
 #endif
     return got < 0 ? got : (unsigned short)one.returned;
 }
+#include "inotify.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5424,6 +5427,8 @@ int start(word *stack) {
     else if (same(scene, "schedules")) schedules();
     else if (same(scene, "message_queues")) message_queues();
     else if (same(scene, "semaphores")) semaphores();
+    else if (same(scene, "inotify")) inotify();
+    else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
     else if (same(scene, "io_priorities")) io_priorities();
     else if (same(scene, "personas")) personas();

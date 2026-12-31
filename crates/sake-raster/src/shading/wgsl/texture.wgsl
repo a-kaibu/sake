@@ -152,11 +152,12 @@ struct View {
     kind: u32,
     count: u32,
     levels: u32,
+    depth: u32,
 }
 
 struct Picker {
     blends: u32,
-    reach: vec2<u32>,
+    reach: vec3<u32>,
     bias: f32,
     least: f32,
     most: f32,
@@ -165,14 +166,14 @@ struct Picker {
 }
 
 fn view_at(at: u32) -> View {
-    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], at + 6u);
+    return View(tables[at], tables[at + 1u], tables[at + 2u], tables[at + 3u], tables[at + 4u], at + 6u, tables[at + 5u]);
 }
 
 fn picker_at(at: u32) -> Picker {
     let edge = tables[at + 10u];
     return Picker(
         tables[at],
-        vec2<u32>(tables[at + 1u], tables[at + 2u]),
+        vec3<u32>(tables[at + 1u], tables[at + 2u], tables[at + 11u]),
         bitcast<f32>(tables[at + 3u]),
         bitcast<f32>(tables[at + 4u]),
         bitcast<f32>(tables[at + 5u]),
@@ -275,6 +276,14 @@ fn loaded(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, scale
     return made;
 }
 
+// 端数が 0 なら混ぜない `across`。
+fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
+    if share == 0 {
+        return from_value;
+    }
+    return across(from_value, to, share, scaled);
+}
+
 // `share` / 256 だけ `to` の方へ寄せる。`scaled` は整数の値。単精度は非正規化数を 0 にして混ぜる。
 fn across(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
     if scaled {
@@ -288,22 +297,53 @@ fn across(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec
     return stored_word(real(a) + real(step));
 }
 
-// 端数が 0 なら混ぜない `across`。
-fn toward(from_value: vec4<u32>, to: vec4<u32>, share: i32, scaled: bool) -> vec4<u32> {
-    if share == 0 {
-        return from_value;
-    }
-    return across(from_value, to, share, scaled);
+// 一つの画素が読む奥行きの面 (番号が負なら縁の色) と、二面を混ぜる端数。
+struct Slices {
+    first: i32,
+    second: i32,
+    share: i32,
+    mixed: bool,
 }
 
-fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: bool, scaled: bool) -> vec4<u32> {
+fn slices_of(view: View, picker: Picker, level: u32, w: f32, blends: bool) -> Slices {
+    if (view.format & 1024u) == 0u {
+        return Slices(0, 0, 0, false);
+    }
+    let depth = max(view.depth >> min(level, view.count - 1u), 1u);
+    let z = w * f32(depth);
+    if !blends {
+        return Slices(reached(picker.reach.z, floored_int(z), depth), 0, 0, false);
+    }
+    let fine = floored_int((z - 0.5) * 256.0);
+    let first = reached(picker.reach.z, fine >> 8u, depth);
+    let second = reached(picker.reach.z, (fine >> 8u) + 1, depth);
+    return Slices(first, second, fine & 255, depth > 1u || first != second);
+}
+
+// 面 `slice` のテクセル。面が縁の色なら塗り色。
+fn sliced(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, slice: i32, scaled: bool) -> vec4<u32> {
+    var moved = sheet;
+    moved.offset += u32(max(slice, 0)) * sheet.row * sheet.height;
+    return loaded(view, picker, moved, select(column, -1, slice < 0), row, scaled);
+}
+
+fn deep_loaded(view: View, picker: Picker, sheet: Sheet, column: i32, row: i32, z: Slices, scaled: bool) -> vec4<u32> {
+    var made = sliced(view, picker, sheet, column, row, z.first, scaled);
+    if z.mixed {
+        made = across(made, sliced(view, picker, sheet, column, row, z.second, scaled), z.share, scaled);
+    }
+    return made;
+}
+
+fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, w: f32, blends: bool, scaled: bool) -> vec4<u32> {
     let sheet = sheet_of(view, level);
+    let z = slices_of(view, picker, level, w, blends);
     let x = u * f32(sheet.width);
     let y = v * f32(sheet.height);
     if !blends {
         let column = reached(picker.reach.x, floored_int(x), sheet.width);
         let row = reached(picker.reach.y, floored_int(y), sheet.height);
-        return loaded(view, picker, sheet, column, row, scaled);
+        return deep_loaded(view, picker, sheet, column, row, z, scaled);
     }
     let fine_x = floored_int((x - 0.5) * 256.0);
     let fine_y = floored_int((y - 0.5) * 256.0);
@@ -316,8 +356,8 @@ fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: 
     let right = reached(picker.reach.x, first_x + 1, sheet.width);
     for (var side = 0; side < 2; side++) {
         let column = select(left, right, side == 1);
-        let above = loaded(view, picker, sheet, column, top, scaled);
-        let below = loaded(view, picker, sheet, column, bottom, scaled);
+        let above = deep_loaded(view, picker, sheet, column, top, z, scaled);
+        let below = deep_loaded(view, picker, sheet, column, bottom, z, scaled);
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。
         columns[side] = above;
         if sheet.height > 1u || top != bottom {
@@ -330,8 +370,14 @@ fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: 
     return columns[0];
 }
 
-// 一つの画素の標本。結果は四つの要素の単精度の語。
-fn sample_one(view: View, picker: Picker, u: f32, v: f32, lod: f32) -> vec4<u32> {
+// 選んだ段: 広げるか、段の番号、次の段へ混ぜる 1/256 の端数。
+struct Chosen {
+    larger: bool,
+    level: i32,
+    share: i32,
+}
+
+fn chosen_of(view: View, picker: Picker, lod: f32) -> Chosen {
     // Rust の max・min と同じく、数でない値は他方を取る。
     var bounded = lod + picker.bias;
     if (bitcast<u32>(bounded) & 0x7fffffffu) > 0x7f800000u || bounded < picker.least {
@@ -356,61 +402,36 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, lod: f32) -> vec4<u32>
         level = step >> 8u;
         share = step & 255;
     }
+    return Chosen(larger, level, share);
+}
+
+// 128 倍した整数の値を、1 を全てとする単精度の語にする。
+fn shaded_of(view: View, value: vec4<u32>) -> vec4<u32> {
+    var mixed = bitcast<vec4<i32>>(value);
+    if (view.format & 512u) != 0u {
+        mixed = (mixed >> vec4<u32>(7u)) << vec4<u32>(7u);
+    }
+    let index = vec4<u32>(clamp(mixed, vec4<i32>(), vec4<i32>(65535)));
+    return vec4<u32>(tables[SHARE + index.x], tables[SHARE + index.y], tables[SHARE + index.z], tables[SHARE + index.w]);
+}
+
+// 一つの画素の標本。結果は四つの要素の単精度の語。
+fn sample_one(view: View, picker: Picker, u: f32, v: f32, w: f32, lod: f32) -> vec4<u32> {
+    let chosen = chosen_of(view, picker, lod);
+    let level = chosen.level;
+    let share = chosen.share;
+    let larger = chosen.larger;
     let blends = (picker.blends & select(1u, 2u, larger)) != 0u;
     let narrow = (view.format & 256u) != 0u;
     let scaled = (view.format & 15u) != 3u && picker.blends != 4u && (!narrow || blends);
-    var near = level_sample(view, picker, u32(level), u, v, blends, scaled);
+    var near = level_sample(view, picker, u32(level), u, v, w, blends, scaled);
     if share != 0 {
-        near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, blends, scaled), share, scaled);
+        near = toward(near, level_sample(view, picker, u32(level) + 1u, u, v, w, blends, scaled), share, scaled);
     }
     if scaled {
-        var mixed = bitcast<vec4<i32>>(near);
-        if (view.format & 512u) != 0u {
-            mixed = (mixed >> vec4<u32>(7u)) << vec4<u32>(7u);
-        }
-        let clamped_value = min(mixed, vec4<i32>(65535));
-        let index = vec4<u32>(max(clamped_value, vec4<i32>()));
-        return vec4<u32>(tables[SHARE + index.x], tables[SHARE + index.y], tables[SHARE + index.z], tables[SHARE + index.w]);
+        return shaded_of(view, near);
     }
     return near;
-}
-
-// math::level と同じ。`square` は長さの二乗の語で、答えは段の語。
-fn level_of(square: u32) -> u32 {
-    let size = square & 0x7fffffffu;
-    if size > 0x7f800000u || square == 0x7f800000u {
-        return 0x7f7fffffu;
-    }
-    if square >= 0x80000000u || size < 0x00800000u {
-        return 0xff7fffffu;
-    }
-    let power = i32(square >> 23u) - 127;
-    let mantissa = (square & 0x007fffffu) | 0x00800000u;
-    let top = mantissa - 0x00800000u;
-    let bottom = mantissa + 0x00800000u;
-    var rest = top;
-    var quotient = vec2<u32>();
-    for (var digit = 0u; digit < 64u; digit++) {
-        rest <<= 1u;
-        quotient = left_wide(quotient, 1u);
-        if rest >= bottom {
-            rest -= bottom;
-            quotient.y |= 1u;
-        }
-    }
-    let squared = high_product(quotient, quotient);
-    let third = high_product(squared, vec2<u32>(0x55555555u, 0x55555555u));
-    let factor = add_wide(vec2<u32>(0x40000000u, 0u), right_wide(third, 2u));
-    let scaled = high_product(high_product(quotient, factor), vec2<u32>(0xb8aa3b29u, 0x5c17f0bbu));
-    // 2^56 を 1 とする固定小数点で整数の部分を足し、128 倍して半分を足し、床を取る。
-    let whole = add_wide(vec2<u32>(bitcast<u32>(power) << 24u, 0u), right_wide(scaled, 4u));
-    let rounded = add_wide(whole, vec2<u32>(0x00010000u, 0u));
-    // 指数が 127 のときは 2^63 を超えるので、0 以上の指数では符号の無い数として右へずらす。
-    var steps = bitcast<i32>(rounded.x) >> 17u;
-    if power >= 0 {
-        steps = i32(rounded.x >> 17u);
-    }
-    return bitcast<u32>(f32(steps) / 256.0);
 }
 
 fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg {
@@ -431,9 +452,25 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
     if found.count == 0u {
         return made;
     }
-    let last_layer = f32(max(tables[view_place + 5u], 1u) - 1u);
+    let deep = (found.format & 1024u) != 0u;
+    var last_layer = f32(max(found.depth, 1u) - 1u);
+    if deep {
+        last_layer = 0.0;
+    }
     var lods = level;
-    if !given {
+    if given {
+        // 渡した段は 1/256 の最も近い値にする。数でない値と無限大はそのまま。
+        for (var lane = 0u; lane < 4u; lane++) {
+            if (level[lane] & 0x7fffffffu) < 0x7f800000u {
+                lods[lane] = bitcast<u32>(floor(bitcast<f32>(level[lane]) * 256.0 + 0.5) / 256.0);
+            }
+        }
+    }
+    let cube = (found.format & 2048u) != 0u;
+    if !given && cube {
+        lods = cube_levels(found, at);
+    }
+    if !given && !cube {
         let width = f32(sheet_of(found, 0u).width);
         let height = f32(sheet_of(found, 0u).height);
         let u = bitcast<vec4<f32>>(at[0]);
@@ -442,7 +479,12 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
         for (var side = 1u; side <= 2u; side++) {
             let across = u[side] * width - u[0] * width;
             let down = v[side] * height - v[0] * height;
-            squares[side - 1u] = across * across + down * down;
+            var through = 0.0;
+            if deep {
+                let w = bitcast<vec4<f32>>(at[2]);
+                through = w[side] * f32(found.depth) - w[0] * f32(found.depth);
+            }
+            squares[side - 1u] = across * across + down * down + through * through;
         }
         let x = bitcast<u32>(squares.x);
         let y = bitcast<u32>(squares.y);
@@ -462,7 +504,14 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
         let layer = u32(clamp(round(select(0.0, w, number)), 0.0, last_layer));
         var seen = found;
         seen.levels = found.levels + layer * found.count * 4u;
-        let value = sample_one(seen, picker, bitcast<f32>(at[0][lane]), bitcast<f32>(at[1][lane]), bitcast<f32>(lods[lane]));
+        let u = bitcast<f32>(at[0][lane]);
+        let v = bitcast<f32>(at[1][lane]);
+        var value = vec4<u32>();
+        if cube {
+            value = cube_value(found, picker, vec3<f32>(u, v, w), bitcast<f32>(lods[lane]));
+        } else {
+            value = sample_one(seen, picker, u, v, w, bitcast<f32>(lods[lane]));
+        }
         for (var part = 0u; part < 4u; part++) {
             made[part][lane] = value[part];
         }
