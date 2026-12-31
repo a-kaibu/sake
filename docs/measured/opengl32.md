@@ -317,3 +317,13 @@ sake は、値を書いていない小数か、道によって書かない整数
 - glFramebufferTexture は 1 次元のテクスチャも付けられる。無いテクスチャは GL_INVALID_VALUE (glFramebufferTexture2D は
   GL_INVALID_OPERATION)。名前が 0 なら段を見ずに外す。
 - glGetStringi は glBegin の間は NULL で GL_INVALID_OPERATION。GL_EXTENSIONS の他の名前は GL_INVALID_ENUM、番号の外は GL_INVALID_VALUE。
+
+## 2 の累乗でない大きさのテクスチャ (guest/gl2npot.golden、互換パック)
+
+- どの長さの辺も受け付ける (1D・2D・確かめるだけの先・glCopyTexImage)。GDI Generic の 1.1 は 2 の累乗だけ。
+- 繰り返しは幅の余り。段の大きさは半分 (切り捨て、1 まで) で、glGenerateMipmap も同じ並びを作る。
+- 縁のある画像は縁を捨てて内側だけの段にする。幅・高さは内側、GL_TEXTURE_BORDER は 0、glTexSubImage の -1 は GL_INVALID_VALUE。
+  確かめるだけの先は、縁を含む大きさのまま答える。
+- RGB の段の glGetTexImage は、渡した画像にアルファがあっても 1 を返す。
+- 混ぜる見つけ方の間の値は、丸めが実装ごとに違うので比べない。
+

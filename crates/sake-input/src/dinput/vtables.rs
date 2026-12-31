@@ -5,9 +5,8 @@
 
 use crate::dinput8::force::{create_effect, enum_created_effects, enum_effects, escape, find_device, get_device_status, get_effect_info, get_force_state, initialize, initialize_device, send_device_data, send_force_command};
 use crate::dinput8::desk::{UserDesk, UserDesks, view};
-use sake_dinput_core::handlers::{data, enumerate, format, holding, notice, property, reading};
+use sake_dinput_core::handlers::{data, enumerate, factory, unknown, format, holding, notice, property, reading};
 use sake::win::api::api;
-use crate::dinput8::api::{add_ref, create_device, create_device_ex, query_interface, release};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -15,16 +14,16 @@ pub static IDIRECTINPUTA: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputA",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInput::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInput::Release", release)),
-        Slot::Api(api!(Dinput, "IDirectInput::CreateDevice", create_device)),
+        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInput::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInput::Release", narrow step(view) unknown::Release<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInput::CreateDevice", narrow step(view) factory::Create<UserDesks, factory::CreateDevice>)),
         Slot::Api(api!(Dinput, "IDirectInput::EnumDevices", narrow step(view) enumerate::Enumerate<UserDesks, enumerate::Devices>)),
         Slot::Api(api!(Dinput, "IDirectInput::GetDeviceStatus", get_device_status)),
         Slot::Missing("IDirectInputA::RunControlPanel"),
         Slot::Api(api!(Dinput, "IDirectInput::Initialize", initialize)),
         Slot::Api(api!(Dinput, "IDirectInput::FindDevice", find_device)),
-        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", create_device_ex)),
+        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", narrow step(view) factory::Create<UserDesks, factory::CreateDeviceEx>)),
     ],
 };
 
@@ -33,16 +32,16 @@ pub static IDIRECTINPUTW: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputW",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInput::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInput::Release", release)),
-        Slot::Api(api!(Dinput, "IDirectInput::CreateDevice", create_device)),
+        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInput::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInput::Release", narrow step(view) unknown::Release<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInput::CreateDevice", narrow step(view) factory::Create<UserDesks, factory::CreateDevice>)),
         Slot::Api(api!(Dinput, "IDirectInput::EnumDevices", narrow step(view) enumerate::Enumerate<UserDesks, enumerate::Devices>)),
         Slot::Api(api!(Dinput, "IDirectInput::GetDeviceStatus", get_device_status)),
         Slot::Missing("IDirectInputW::RunControlPanel"),
         Slot::Api(api!(Dinput, "IDirectInput::Initialize", initialize)),
         Slot::Api(api!(Dinput, "IDirectInput::FindDevice", find_device)),
-        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", create_device_ex)),
+        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", narrow step(view) factory::Create<UserDesks, factory::CreateDeviceEx>)),
     ],
 };
 
@@ -51,9 +50,9 @@ pub static IDIRECTINPUT_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputUnknown",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInput::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInput::Release", release)),
+        Slot::Api(api!(Dinput, "IDirectInput::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInput::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInput::Release", narrow step(view) unknown::Release<UserDesks>)),
     ],
 };
 
@@ -62,9 +61,9 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputDeviceA",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", narrow step(view) unknown::Release<UserDesks>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", narrow pure(view) reading::get_capabilities::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", narrow step(view) enumerate::Enumerate<UserDesks, enumerate::Objects>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", narrow pure(view) property::get_property::<UserDesk>)),
@@ -99,9 +98,9 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputDeviceW",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", narrow step(view) unknown::Release<UserDesks>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", narrow pure(view) reading::get_capabilities::<UserDesk>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", narrow step(view) enumerate::Enumerate<UserDesks, enumerate::Objects>)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", narrow pure(view) property::get_property::<UserDesk>)),
@@ -136,9 +135,9 @@ pub static IDIRECTINPUTDEVICE_UNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Dinput,
     name: "IDirectInputDeviceUnknown",
     slots: &[
-        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", query_interface)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
-        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", narrow step(view) unknown::QueryInterface<UserDesks>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", narrow pure(view) unknown::add_ref::<UserDesk>)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::Release", narrow step(view) unknown::Release<UserDesks>)),
     ],
 };
 

@@ -28,7 +28,7 @@ proptest! {
         let mut host = Host::new();
         let new = NewLevel { target: Target::Plane, word: 0x0de1, level: 0, internal: 0x8058, size: Size { width: 1, height: 1, border: 0 } };
         let (context, shared) = host.view().current.unwrap();
-        let whole: Whole = Whole::copied(new.target, crate::texture::upload::Spot { word: new.word, level: new.level }, new.internal, new.size).unwrap();
+        let whole: Whole = Whole::copied(new.target, crate::texture::upload::Spot { word: new.word, level: new.level }, new.internal, new.size, crate::texture::upload::Sides::Powers).unwrap();
         let looks: Looks = whole.looks;
         context.copy_into(shared, new.target, &whole, &[vec![color.map(|part| f32::from(part) / 255.0)]]);
         prop_assert_eq!(looks.width, 1);
