@@ -78,6 +78,23 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     Ok(done)
 }
 
+/// 兄弟の並び `siblings` (Z 順の上から) で `hwnd` より上の見える兄弟が、長方形 `client` に重なるか。
+///
+/// # 契約
+/// - 後: 重なる兄弟があれば真 @test(sake::guests scrollkid::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&User, &[Hwnd], (Hwnd, Rect)) -> bool)]
+fn covered(user: &User, siblings: &[Hwnd], (hwnd, client): (Hwnd, Rect)) -> bool {
+    for &sibling in siblings {
+        if sibling == hwnd {
+            break;
+        }
+        if user.window(sibling.0).is_some_and(|window| window.visible() && !window.window.intersect(client).is_empty()) {
+            return true;
+        }
+    }
+    false
+}
+
 /// ウィンドウ `hwnd` のクライアントの見える所 (クライアントの座標)。
 ///
 /// # 契約
@@ -91,8 +108,7 @@ fn seen(user: &User, api: &'static str, hwnd: Hwnd) -> Result<Region, End> {
         return Ok(Clipping { client, parent: client }.visible());
     };
     let holder = user.window(parent.0).ok_or(state("子の親が無い"))?;
-    let covered = holder.children.iter().take_while(|child| **child != hwnd).filter_map(|child| user.window(child.0)).any(|sibling| sibling.visible() && !sibling.window.intersect(client).is_empty());
-    if holder.style & family::WS_CHILD != 0 || covered {
+    if holder.style & family::WS_CHILD != 0 || covered(user, &holder.children, (hwnd, client)) {
         return Err(unsupported(api, User32Case::ScrollWindowFamily));
     }
     Ok(Clipping { client, parent: holder.client() }.visible())
