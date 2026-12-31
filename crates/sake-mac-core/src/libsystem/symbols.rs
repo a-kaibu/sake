@@ -6,7 +6,7 @@ use crate::stdio::Function;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 19] = [
+pub const WRAPPERS: [(&[u8], u16); 32] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -26,6 +26,19 @@ pub const WRAPPERS: [(&[u8], u16); 19] = [
     (b"_rmdir", 137),
     (b"_stat$INODE64", 338),
     (b"_fstat$INODE64", 339),
+    (b"_munmap", 73),
+    (b"_mprotect", 74),
+    (b"_fcntl", 92),
+    (b"_chdir", 12),
+    (b"_chmod", 15),
+    (b"_link", 9),
+    (b"_rename", 128),
+    (b"_access", 33),
+    (b"_fsync", 95),
+    (b"_readlink", 58),
+    (b"_close$NOCANCEL", 399),
+    (b"_pread", 153),
+    (b"_pwrite", 154),
 ];
 
 /// `lseek` は 64 ビットの位置を返す。

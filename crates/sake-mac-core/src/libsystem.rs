@@ -15,12 +15,12 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{CHKSTK, abort, begin, checked, exit, host, isatty, jump, maskrune, raise, sort, to_errno, wrapper};
+use code::{CHKSTK, abort, begin, checked, exit, host, isatty, jump, map, maskrune, raise, sort, to_errno, wrapper};
 use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED};
 pub use symbols::WRAPPERS;
 
-/// 頁の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
-pub const PAGE: usize = 0x1000;
+/// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
+pub const PAGE: usize = 0x4000;
 
 /// システムコールの種類 (BSD) の印。
 const BSD: u32 = 0x200_0000;
@@ -141,6 +141,8 @@ pub fn library(base: u64) -> Library {
     host(&mut code, Function::UnidentifiedMath);
     code.push(0xC3);
     symbols.extend(UNIDENTIFIED.iter().map(|name| (*name, unidentified)));
+    symbols.push((b"_mmap", begin(&mut code)));
+    map(&mut code);
     symbols.push((b"_pthread_once", begin(&mut code)));
     threads::once(&mut code);
     symbols.push((b"_pthread_create", begin(&mut code)));

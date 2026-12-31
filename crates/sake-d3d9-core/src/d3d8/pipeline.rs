@@ -32,10 +32,6 @@ pub const D24S8: u32 = 75;
 /// D3DTS_TEXTURE0。
 const TEXTURE0: u32 = 16;
 
-/// どの頂点でも、画素を測った値に決まっている描画の状態 (D3DRENDERSTATETYPE と値)。
-const FIXED: [(u32, u32); 1] = [
-    (10, 0),  // LINEPATTERN
-];
 /// 状態 `state` で使う段の数。
 ///
 /// # 契約
@@ -151,14 +147,6 @@ fn view(state: &State) -> Option<View> {
     Some(View { x: word(0)?, y: word(1)?, width: word(2)?, height: word(3)?, near: real(state, Key::Viewport, 4), far: real(state, Key::Viewport, 5) })
 }
 
-/// 状態 `state` が、描画の測った組か。
-///
-/// # 契約
-/// - 後: 決まった状態が全て測った値なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn is_measured(state: &State) -> bool {
-    FIXED.iter().all(|(index, value)| state.word(Key::Render(*index), 0) == *value)
-}
-
 /// 場面 `scene` の描画の手順。`colors` は今のパレット。
 ///
 /// # 契約
@@ -177,9 +165,6 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
         }
         None => None,
     };
-    if !is_measured(state) {
-        return Err(Refusal::State);
-    }
     let idle = off().ok_or(Refusal::State)?;
     let mut stages = std::array::from_fn(|_| idle.clone());
     // 画素シェーダーは段の演算を読まず、どの段のテクスチャも標本する。
