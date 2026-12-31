@@ -36,9 +36,9 @@ mod tests {
         for suite in &SUITES {
             assert!(!crates(suite).is_empty(), "{} に照合の対象の crate が無い (COVERED に足す)", suite.name);
         }
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let manifest = include_str!("../../../Cargo.toml");
         for name in COVERED.iter().flat_map(|(_, crates)| crates.iter()) {
-            assert!(repo.join(name).join("src").is_dir(), "{name} が無い");
+            assert!(manifest.lines().any(|line| line.split('=').next().is_some_and(|key| key.trim() == *name)), "{name} が無い");
         }
     }
 
