@@ -7,6 +7,7 @@ use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask as Asks;
 
 use super::heads::Head;
+use crate::incoming::asking::Waiting;
 use super::{Animation, Idat, Markers, Opening, Reading, Sniffing, Stream, Walk};
 
 /// 作り始める呼び出し。
@@ -18,24 +19,6 @@ pub struct Request {
     pub out: Va,
     /// WICDecodeMetadataCacheOnLoad か。
     pub on_load: bool,
-}
-
-/// 呼んだ方法の答えの受け取り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Waiting {
-    /// HRESULT だけ。
-    Plain,
-    /// Seek の書いた位置。
-    Here,
-    /// Stat の書いた STATSTG。
-    Stat,
-    /// Read の書いたブロックと読んだ数。
-    Read {
-        /// ヒープのブロック。
-        block: u32,
-        /// 頼んだ大きさ。
-        len: u32,
-    },
 }
 
 /// デコーダーを作る途中。

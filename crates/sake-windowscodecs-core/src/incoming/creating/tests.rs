@@ -1,4 +1,6 @@
+use crate::refusal::Refusal;
 use proptest::prelude::*;
+use sake_winapi::invoke::Argument;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Step;
 

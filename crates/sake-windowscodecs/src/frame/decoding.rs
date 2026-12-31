@@ -75,15 +75,6 @@ pub(crate) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     core::rows(&mut Watch { ctx, api }, this, rect, shrink).map_err(|stop| halted(api, stop))
 }
 
-/// 絵の矩形の画素。行は `seen` の番目。
-///
-/// # 契約
-/// - 拒む: core の [`core::drawn`] の拒むもの
-/// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
-pub(crate) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Halt> {
-    core::drawn(shot, rect, seen).map_err(|stop| halted("IWICBitmapSource::CopyPixels", stop))
-}
-
 /// ファイルの `range` を流れから読み直す。
 ///
 /// # 契約

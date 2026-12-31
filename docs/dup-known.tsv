@@ -48,3 +48,4 @@ exact	crates/sake-windowscodecs/src/reader/querying.rs#Wanted::carry crates/sake
 exact	crates/sake-ole32-core/src/taskbar.rs#Release::resume crates/sake-ole32-core/src/wmi/calls.rs#Release::resume	区画を返した後は 0 を返すだけの続き。状態と続きの型が違うので、Operation の実装ごとに書く
 exact	crates/sake-ole32-core/src/wmi/calls.rs#ConnectServer::resume crates/sake-ole32-core/src/wmi/calls.rs#CreateInstanceEnum::resume	作った区画を渡すだけの続き。中身は Handed::hand_out への 1 行の委譲で、Operation の実装ごとに書く
 exact	crates/sake-oleaut32-core/src/picture/calls.rs#Release::resume crates/sake-oleaut32-core/src/picture/calls.rs#Render::resume	続きに書いた値を答えるだけの続き。Operation の実装ごとに書く
+exact	crates/sake-windowscodecs-core/src/incoming/copying.rs#Copying::reserved crates/sake-windowscodecs-core/src/incoming/creating.rs#Making::reserved	置き場を取る頼みと続きを組むだけの一行で、頼みと続きの型が写しとデコーダー作りで別。意図した写し
