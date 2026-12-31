@@ -8,7 +8,6 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::Number;
 use sake::win::ctx::Ctx;
-use sake::win::ctx::DllState as _;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake_shell32_core::item::{self as core, Call, Item, Kind, Left, Parsed, Read};
