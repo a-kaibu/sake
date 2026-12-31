@@ -242,6 +242,17 @@ static void buffers(void) {
             run("run", 1);
         }
     }
+    /* 塗り方が前の実行と同じ時と変わる時の、旗 0。 */
+    {
+        static const DWORD ORDER[8][2] = {{3, 0x700}, {3, 0}, {3, 0}, {2, 0x700}, {2, 0}, {2, 0}, {3, 0}, {3, 0}};
+        for (i = 0; i < 8; i++) {
+            word("fill", ORDER[i][0]);
+            word("flags", ORDER[i][1]);
+            end_line();
+            triangle(ORDER[i][0], ORDER[i][1]);
+            run("order", 1);
+        }
+    }
     mixed("solid wire solid", 3, 2, 3);
     mixed("wire solid wire", 2, 3, 2);
     mixed("kept solid wire", 0, 3, 2);
