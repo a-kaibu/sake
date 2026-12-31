@@ -31,7 +31,7 @@ proptest! {
         let whole = values.map(|v| i32::from(v).cast_unsigned());
         prop_assert!(world.memory.put_words(BASE, &bits).is_some());
         prop_assert!(world.memory.put_words(BASE.wrapping_add(32), &whole).is_some());
-        let around = |color: u32, wrap: u32| PathGradient::around(&points, Fresh { color, wrap });
+        let around = |color: u32, wrap: u32| PathGradient::around(&points, Fresh { color, wrap }).map(|brush| brush.outlined(points.to_vec()));
         let made = |world: &World, answered: Result<Answer, Halt>, expected: Option<PathGradient>| {
             let wanted = if expected.is_some() { OK } else { Status::OutOfMemory };
             let found = world.brush(GpBrush(world.told(OUT))).cloned();

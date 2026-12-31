@@ -28,7 +28,7 @@ fn give_gradient(mut state: State<'_>, gradient: Option<PathGradient>, out: Va) 
 /// `count` 個の点を読み、その周りの筆を作る。
 fn around(mut state: State<'_>, (points, count): (Va, usize), wrap: u32, out: Va, real: fn(u32) -> Real) -> Result<Answer, Halt> {
     let points: Vec<Point> = rows::<2>(&mut state.guest, points, count)?.into_iter().map(|[x, y]| Point { x: real(x), y: real(y) }).collect();
-    give_gradient(state, PathGradient::around(&points, Fresh { color: BLACK, wrap }), out)
+    give_gradient(state, PathGradient::around(&points, Fresh { color: BLACK, wrap }).map(|brush| brush.outlined(points)), out)
 }
 
 /// `GdipCreatePathGradient(点の並び, 数, 塗り方, 出力先)`。
