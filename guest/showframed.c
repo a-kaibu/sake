@@ -68,6 +68,13 @@ IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
 #define SW_SHOWDEFAULT 10
+#ifndef SHOW_COMMAND
+#define SHOW_COMMAND SW_SHOWDEFAULT
+#endif
+/* 見せた後に取り出すメッセージの上限。 */
+#ifndef PEEK_LIMIT
+#define PEEK_LIMIT 40
+#endif
 #define MF_BYPOSITION 0x0400u
 #define BLACK_BRUSH 4
 
@@ -270,7 +277,7 @@ void entry(void) {
     put("show.call\r\n");
     SetLastError(MARK);
     depth++;
-    done = ShowWindow(window, SW_SHOWDEFAULT);
+    done = ShowWindow(window, SHOW_COMMAND);
     depth--;
     put_value("show", (DWORD)done);
     put_value(" error", GetLastError());
@@ -283,7 +290,7 @@ void entry(void) {
     put_value("update", (DWORD)done);
     put_value(" error", GetLastError());
     put("\r\n");
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+    for (i = 0; i < PEEK_LIMIT && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
         if (msg.message < 0xC000u) {
             put_value("peek", msg.message);
             put_value(" same", msg.hwnd == window);

@@ -171,14 +171,14 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     ctx.dll().refuse_minimized(API, hwnd)?;
     let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
     if !ctx.dll().windows.shown(handle) {
-        return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0));
+        return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None);
     }
     match window.family {
         Family::Child { parent, .. } => move_child(ctx, API, handle, parent, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } => {
             stay_case(ctx.dll().bars.has(handle), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
-            move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0))
+            move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0), None)
         }
     }
 }
@@ -204,12 +204,12 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 /// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 順序: 移す先を覚えてから列を始める
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
-pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
+pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32, then: Option<Step>) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
     let target = target(ctx.dll(), api, (handle, window), given)?;
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
-    seq::run(ctx, thread, vec![asking(handle, given, flags)], Done::Value(TRUE))
+    seq::run(ctx, thread, std::iter::once(asking(handle, given, flags)).chain(then).collect(), Done::Value(TRUE))
 }
 
 /// 見える親 `parent` の中の見える子 `handle` を `given` に置く (MoveWindow の `api`)。大きさが変わらないか親が最小化していれば

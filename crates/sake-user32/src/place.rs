@@ -50,6 +50,7 @@ use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::moving::move_window;
+use super::placing_set::set_window_placement;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::stacking::{Lift, Standing};
 use super::{Hwnd, Rect};
@@ -66,10 +67,11 @@ pub(crate) mod reveal;
 mod proofs;
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     row!(User32, "SetWindowPos", portable set_window_pos),
     row!(User32, "BringWindowToTop", portable bring_window_to_top),
     row!(User32, "MoveWindow", portable move_window),
+    row!(User32, "SetWindowPlacement", portable set_window_placement),
     row!(User32, "IsWindowVisible", pure(states::window_state) windowstate::is_window_visible, crate::frame::FirstUse::SIZED),
     row!(User32, "IsZoomed", pure(states::window_state) windowstate::is_zoomed),
     row!(User32, "IsIconic", pure(states::window_state) windowstate::is_iconic),
@@ -229,8 +231,8 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     match flags.0 {
         SWP_NOZORDER => return move_shown(ctx, hwnd, given),
         MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
-        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS),
-        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
+        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS, None),
+        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS, None),
         SHOW_QUIET => return show_quiet(ctx, hwnd, given),
         _ => {}
     }

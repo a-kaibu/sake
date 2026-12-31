@@ -5,7 +5,8 @@ use sake_geom::Rect;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
 
-use super::{Iconics, Order, Parked, View, get_window_placement, placement};
+use crate::cases::User32Case;
+use super::{Asked, Iconics, Order, Parked, Placed, Placing, View, get_window_placement, hidden_target, placement};
 use crate::testing::{guest_of, memory_at, no_strays, windows_of};
 
 fn rect() -> impl Strategy<Value = Rect<i32>> {
@@ -28,11 +29,11 @@ proptest! {
 proptest! {
     /// 隠れたウィンドウは拒む。
     #[test]
-    fn a_placement_is_written_for_a_shown_window(length in prop_oneof![Just(44u32), 0u32..50]) {
+    fn a_placement_is_written_for_a_top_window(length in prop_oneof![Just(44u32), 0u32..50]) {
         let windows = windows_of(&[(Hwnd(8), 1)]);
         let mut memory = memory_at(0x1_0000, &[length]);
         let view = View { windows: &windows, strays: no_strays(), iconics: &Iconics::default(), guest: guest_of(&mut memory) };
-        prop_assert!(get_window_placement(view, (Hwnd(8), Va::new(0x1_0000))).is_err());
+        prop_assert_eq!(get_window_placement(view, (Hwnd(8), Va::new(0x1_0000))).is_ok(), length == 44);
     }
 }
 
@@ -60,5 +61,17 @@ proptest! {
             prop_assert_eq!(iconics.minimized(Hwnd(hwnd)), model.get(&hwnd) == Some(&true));
             prop_assert_eq!(iconics.first_minimized(), model.iter().find(|(_, parked)| **parked).map(|(hwnd, _)| Hwnd(*hwnd)));
         }
+    }
+}
+
+proptest! {
+    /// 見えない最上位のウィンドウだけが、SW_HIDE と SW_SHOWNORMAL の置き場を受ける。
+    #[test]
+    fn only_a_hidden_top_window_takes_a_placement(show in 0u32..3, flags in 0u32..2, left in -100i32..100, width in 0i32..100) {
+        let windows = windows_of(&[(Hwnd(8), 1)]);
+        let asked = Asked { flags, show, ends: [u32::MAX; 4], normal: Rect { left, top: 1, right: left.saturating_add(width), bottom: 3 } };
+        let got = hidden_target(Placed { windows: &windows, hwnd: Hwnd(8) }, asked);
+        prop_assert_eq!(got, if show < 2 && flags == 0 { Ok(Placing { given: [left, 1, width, 2], show: show == 1 }) } else { Err(User32Case::SetPlacementForm) });
+        prop_assert_eq!(hidden_target(Placed { windows: &windows, hwnd: Hwnd(9) }, asked), Err(User32Case::SetPlacementForm));
     }
 }
