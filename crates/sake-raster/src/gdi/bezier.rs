@@ -240,7 +240,7 @@ fn flatten_large(p: [(i64, i64); 4]) -> Vec<(i64, i64)> {
 mod tests {
     use proptest::prelude::*;
 
-    use super::flatten;
+    use super::{flatten, flatten_quarter};
 
     fn point() -> impl Strategy<Value = (i64, i64)> {
         prop_oneof![(-9000i64..9000, -9000i64..9000), (-(1i64 << 31)..1 << 31, -(1i64 << 31)..1 << 31)]
@@ -256,6 +256,15 @@ mod tests {
             for (x, y) in line {
                 prop_assert!(around(x, [a.0, b.0, c.0, d.0]) && around(y, [a.1, b.1, c.1, d.1]), "({x}, {y})");
             }
+        }
+    }
+
+    proptest! {
+        /// 1024 画素より小さい曲線の細かい折れ線も、終点の一画素以内で終わる。
+        #[test]
+        fn a_finer_line_ends_where_it_should(a in (0i64..8000, 0i64..8000), b in (0i64..8000, 0i64..8000), c in (0i64..8000, 0i64..8000), d in (0i64..8000, 0i64..8000)) {
+            let line = flatten_quarter([a, b, c, d]);
+            prop_assert!(line.is_some_and(|line| line.last().is_some_and(|end| end.0.abs_diff(d.0) < 16 && end.1.abs_diff(d.1) < 16)));
         }
     }
 }

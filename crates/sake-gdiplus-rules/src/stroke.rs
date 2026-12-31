@@ -197,8 +197,7 @@ pub fn curved(controls: &[Point], smoothing: u32) -> Option<Reach> {
     }
     let placed: Vec<(i64, i64)> = controls.iter().map(|at| spot(*at)).map(|(x, y)| (i64::from(x), i64::from(y))).collect();
     let mut flat: Vec<(i64, i64)> = Vec::new();
-    for (&start, piece) in placed.iter().step_by(3).zip(placed.get(1..)?.chunks_exact(3)) {
-        let &[first, second, end] = piece else { return None };
+    for (&start, &[first, second, end]) in placed.iter().step_by(3).zip(placed.get(1..)?.as_chunks::<3>().0) {
         if flat.is_empty() {
             flat.push(start);
         }

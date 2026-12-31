@@ -129,24 +129,44 @@ macro_rules! drawing {
 }
 pub(super) use drawing;
 
-/// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
-fn fill(state: &mut State<'_>, (graphics, brush): (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
-    let held_graphics = match held(state.image.graphics, graphics)? {
+/// 塗りに使う描く先と筆と絵。
+pub(super) struct Prepared {
+    /// 描く先の設定。
+    pub graphics: Graphics,
+    /// 描くのに使う変換の下の筆。
+    pub brush: Brush,
+    /// 描く絵。
+    pub canvas: Canvas,
+}
+
+/// 描く先 `graphics` と筆 `brush` を引く。知らないものは状態の答え。
+pub(super) fn prepared(state: &State<'_>, (graphics, brush): (u32, u32)) -> Result<Result<Prepared, Status>, Halt> {
+    let graphics = match held(state.image.graphics, graphics)? {
         Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
+        Err(status) => return Ok(Err(status)),
     };
     let brush = match held(state.brushes, brush)? {
         Ok(found) => found.clone(),
-        Err(status) => return Ok(Drawn::Done(status)),
+        Err(status) => return Ok(Err(status)),
     };
-    let canvas = match canvas_of(state, &held_graphics)? {
+    let canvas = match canvas_of(state, &graphics)? {
         Ok(canvas) => canvas,
+        Err(status) => return Ok(Err(status)),
+    };
+    let world = graphics.placing();
+    let brush = if world.is_identity() { brush } else { brush.under(&world) };
+    Ok(Ok(Prepared { graphics, brush, canvas }))
+}
+
+/// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。
+fn fill(state: &mut State<'_>, ids: (u32, u32), rect: [Real; 4]) -> Result<Drawn, Halt> {
+    let Prepared { graphics: held_graphics, brush, canvas } = match prepared(state, ids)? {
+        Ok(found) => found,
         Err(status) => return Ok(Drawn::Done(status)),
     };
     let transformed = || Halt::Refused(GdiplusCase::TransformedDrawing.into());
     let dots = held_graphics.page.dots();
     let world = held_graphics.placing();
-    let brush = if world.is_identity() { brush } else { brush.under(&world) };
     let place = if let Some(placed) = Matrix::placed(rect, &world) {
         reach(PerUnit(dots).scaled(placed), held_graphics.smoothing, canvas.size)
     } else {
