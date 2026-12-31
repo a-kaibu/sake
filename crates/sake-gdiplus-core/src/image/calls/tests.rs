@@ -64,7 +64,7 @@ proptest! {
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, source: None, resolution: Resolution::SCREEN };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, flags: format.image_flags(), source: None, resolution: Resolution::SCREEN };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
@@ -142,7 +142,7 @@ proptest! {
         prop_assert_eq!(world.sheets.held.get(&key).map(|sheet| (sheet.plane.scan0, sheet.owned, sheet.users)), Some((expected, owned, 1)));
         prop_assert_eq!(world.pixels.contains(&block), owned);
 
-        let source = (holds > 0).then_some(Source { flags: 1, stream: 0x44, holds, file: None });
+        let source = (holds > 0).then_some(Source { stream: 0x44, holds, file: None });
         if let Some(sheet) = world.sheets.held.get_mut(&key) {
             sheet.source = source;
         }

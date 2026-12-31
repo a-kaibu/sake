@@ -160,7 +160,7 @@ fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accep
     if !accept.is_empty() {
         headers.push(Header { name: b"Accept".to_vec(), value: accept });
     }
-    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers, flags: flags.0, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default() };
+    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers, flags: flags.0, security: super::security::Mask::default(), sent: None, response: None, moved: None, login: Login::default(), auth: Box::default(), report: None, revalidating: false };
     made(state, Entry { parent: connection.0, timeouts, context: context.0, node })
 }
 

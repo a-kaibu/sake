@@ -17,6 +17,6 @@ pub const fn wide_args_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt
 
 /// 一度で済む関数の、引数の読み方。
 #[must_use]
-pub const fn classes_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> fn() -> Vec<Class> {
-    A::classes
+pub const fn classes_of<V, A: PortableArgs>(_: fn(V, A) -> Result<Answer, Halt>) -> &'static [Class] {
+    A::CLASSES
 }

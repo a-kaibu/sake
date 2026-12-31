@@ -22,7 +22,7 @@ pub trait PortableHandler<M>: Copy {
     const WIDE_ARGS: u8;
 
     /// 引数ごとの読み方。
-    const CLASSES: fn() -> Vec<Class>;
+    const CLASSES: &'static [Class];
 
     /// 表の行の処理を呼ぶ。
     ///
@@ -54,7 +54,7 @@ where
 {
     const ARGS: u8 = A::ARGS;
     const WIDE_ARGS: u8 = A::WIDE_ARGS;
-    const CLASSES: fn() -> Vec<Class> = A::classes;
+    const CLASSES: &'static [Class] = A::CLASSES;
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         alone(self, (loans, process), call, read::<A>(call), A::any_drawing_dc)
@@ -67,7 +67,7 @@ where
 {
     const ARGS: u8 = A::ARGS;
     const WIDE_ARGS: u8 = A::WIDE_ARGS;
-    const CLASSES: fn() -> Vec<Class> = A::classes;
+    const CLASSES: &'static [Class] = A::CLASSES;
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         requesting(self, (loans, process), call, read::<A>(call), A::any_drawing_dc)
@@ -88,7 +88,7 @@ pub const fn wide_args_of<M, H: PortableHandler<M>>(_: &H) -> u8 {
 
 /// 両方の幅の処理の関数の、引数の読み方。
 #[must_use]
-pub const fn classes_of<M, H: PortableHandler<M>>(_: &H) -> fn() -> Vec<Class> {
+pub const fn classes_of<M, H: PortableHandler<M>>(_: &H) -> &'static [Class] {
     H::CLASSES
 }
 

@@ -6516,6 +6516,35 @@ about = "Direct3D 9 の資源に共通の方法・頂点の宣言・インデッ
 golden = true
 
 [[guest]]
+name = "d3dxfxsave"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxsave.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxscope"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxscope.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxflags"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxflags.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3d9vsampler"
+about = "Direct3D 9 の 16 番から後の標本の状態とテクスチャのゲスト (`guest/d3d9vsampler.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9block"
 about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
 golden = true
@@ -7024,6 +7053,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiptxia"
+about = "GDI+ の絵の属性を通した絵の筆の、塗り方と写しの画素・並び・旗を測るゲスト (`guest/gdiptxia.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipnear"
 about = "GDI+ のパレットの絵へ書く色に最も近い番号を、5 ビットずつの全ての色と、替えたパレットで測るゲスト (`guest/gdipnear.c`)。"
 golden = true
@@ -7444,6 +7480,11 @@ golden = true
 [[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
+golden = true
+
+[[guest]]
+name = "hidowner"
+about = "見える持ち主のある隠れたポップアップの子への SetFocus のゲスト (`guest/hidowner.c`)。"
 golden = true
 
 [[guest]]
@@ -17015,6 +17056,13 @@ exit = 42
 [[guest]]
 name = "wininetauth"
 about = "wininet の HTTP の認証: Basic と Digest の問いへの答え、覚えた利用者と合言葉、ハンドルの利用者と合言葉 (`guest/wininetauth.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "wininetcache"
+about = "wininet の URL キャッシュ: 覚える返事、返す時と問い直す時の条件、304 の重ね方、旗、覚えを捨てる要求と返事 (`guest/wininetcache.c`)。"
 golden = true
 codepage = 1252
 exit = 42

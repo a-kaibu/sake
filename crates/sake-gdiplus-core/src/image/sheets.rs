@@ -22,8 +22,6 @@ pub struct Loan {
 /// ファイルか流れから読んだ絵の、画素の他の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Source {
-    /// `GdipGetImageFlags` の答え。
-    pub flags: u32,
     /// 絵が参照を持つ流れ。
     pub stream: u32,
     /// 持っている参照の数。
@@ -47,6 +45,8 @@ pub struct Sheet {
     pub users: u32,
     /// GDI+ が確保した画素か。
     pub owned: bool,
+    /// `GdipGetImageFlags` の答え。
+    pub flags: u32,
     /// ファイルか流れから読んだ絵の値。
     pub source: Option<Source>,
     /// 大きさを指定せずに描くと、画素の数と違う大きさになる解像度か。
@@ -71,7 +71,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None, resolution: Resolution::SCREEN });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN });
         Some(key)
     }
 

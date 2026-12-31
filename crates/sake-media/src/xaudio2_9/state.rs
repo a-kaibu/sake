@@ -8,8 +8,11 @@ use sake_xaudio2_core::state;
 use sake::win::step::Guest;
 use sake_xaudio2_core::queries::Looking;
 use sake_xaudio2_core::control::{Controlling, Effects};
+use sake_xaudio2_core::control::resting::Rest;
 use sake::win::callback::{Arg, Callback};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_winapi::wait::{Wait, Woken};
+use kome::SignalOp;
 use sake_save::Save;
 use sake_xaudio2_core::voice::{Voice, VoiceId};
 
@@ -124,5 +127,22 @@ impl Carry<Xaudio2> for Effects {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Ok(())
+    }
+}
+
+impl Carry<Xaudio2> for Rest {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Xaudio2>, keep: Keep<N>) -> Result<Carried<Woken, N>, End> {
+        if let Some(rested) = self.lower {
+            let process = ctx.process();
+            ctx.env().kernel.signal(process, rested, SignalOp::Set(0))?;
+        }
+        match self.wait.carry(ctx, keep)? {
+            Carried::Now(..) => Err(sake::win::state("下ろした拍の終わりの印が立っていた")),
+            Carried::Later(reply) => Ok(Carried::Later(reply)),
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Woken, End> {
+        <Wait as Carry<Xaudio2>>::received(arrived)
     }
 }

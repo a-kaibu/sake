@@ -29,3 +29,20 @@ proptest! {
         prop_assert_eq!(<Args as PortableArgs>::from_slots(&slots, Word::Narrow).is_some(), length == 4);
     }
 }
+
+
+#[test]
+fn classes_have_the_typed_tuple_order() {
+    use crate::args::{ComObject, SingleBits};
+    use crate::portable::VaList;
+
+    // 各欄の種類は型が決める。並びと重複をそのまま残す。
+    assert_eq!(<()>::CLASSES, &[]);
+    assert_eq!(<(Number,)>::CLASSES, &[Class::Low]);
+    assert_eq!(<(Number, TraceHandle)>::CLASSES, &[Class::Low, Class::Full]);
+    assert_eq!(Args::CLASSES, &[Class::Low, Class::Full, Class::Low]);
+    type Mixed = (Number, ComObject, SingleBits, TraceHandle, VaList, Number);
+    assert_eq!(Mixed::CLASSES, &[Class::Low, Class::Address, Class::Single, Class::Full, Class::VaList, Class::Low]);
+    type Long = (Number, ComObject, SingleBits, TraceHandle, VaList, Number, Number, ComObject, SingleBits, TraceHandle, VaList, Number, Number, ComObject);
+    assert_eq!(Long::CLASSES, &[Class::Low, Class::Address, Class::Single, Class::Full, Class::VaList, Class::Low, Class::Low, Class::Address, Class::Single, Class::Full, Class::VaList, Class::Low, Class::Low, Class::Address]);
+}
