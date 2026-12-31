@@ -41,7 +41,7 @@ pub fn get_shader_source(mut state: Glsl<'_>, (GlEnum(name), GlInt(size), length
 }
 
 /// `glGetShaderInfoLog` と `glGetProgramInfoLog`。ログは空 (文面は実装が決める)。
-fn empty_log(mut state: Glsl<'_>, size: i32, length: Va, out: Va, named: impl FnOnce(&mut Shaders) -> Result<(), GlError>) -> Result<Answer, Halt> {
+pub(super) fn empty_log(mut state: Glsl<'_>, size: i32, length: Va, out: Va, named: impl FnOnce(&mut Shaders) -> Result<(), GlError>) -> Result<Answer, Halt> {
     let held = state.act(|_, shaders| {
         let size = u32::try_from(size).map_err(|_| GlError::InvalidValue)?;
         named(shaders).map(|()| size)
@@ -68,23 +68,44 @@ pub fn program_log(state: Glsl<'_>, (GlEnum(name), GlInt(size), length, out): (G
     empty_log(state, size, length, out, |shaders| shaders.program(name).map(drop))
 }
 
+/// シェーダー `name` の問い合わせ `pname` の値。
+pub(super) fn shader_value(shaders: &mut Shaders, name: u32, pname: u32) -> Result<u32, GlError> {
+    let shader = shaders.shader(name)?;
+    let source = u32::try_from(shader.source.len()).map_err(|_| GlError::OutOfMemory)?;
+    match pname {
+        0x8b4f => Ok(shader.word),
+        0x8b80 => Ok(u32::from(shader.doomed)),
+        0x8b81 => Ok(u32::from(shader.compiled.is_some())),
+        0x8b84 => Ok(0),
+        0x8b88 => Ok(if source == 0 { 0 } else { source.saturating_add(1) }),
+        _ => Err(GlError::InvalidEnum),
+    }
+}
+
+/// プログラム `name` の問い合わせ `pname` の値。有効な一覧を決めきれなければ `None`。
+pub(super) fn program_value(shaders: &mut Shaders, name: u32, pname: u32) -> Result<Option<u32>, GlError> {
+    let program = shaders.program(name)?;
+    let held = match pname {
+        0x8b80 => u32::from(program.doomed),
+        0x8b82 => u32::from(program.linked.is_some()),
+        0x8b83 => u32::from(program.validated),
+        0x8b84 => 0,
+        0x8b85 => u32::try_from(program.attached.len()).map_err(|_| GlError::OutOfMemory)?,
+        0x8b86 => return counted(shaders, name, Which::Uniforms),
+        0x8b87 => return longest(shaders, name, Which::Uniforms),
+        0x8b89 => return counted(shaders, name, Which::Attributes),
+        0x8b8a => return longest(shaders, name, Which::Attributes),
+        _ => return Err(GlError::InvalidEnum),
+    };
+    Ok(Some(held))
+}
+
 /// `glGetShaderiv(shader, pname, params)`。
 ///
 /// # 契約
 /// - 後: 問い合わせの値を書く。誤りなら書かない @test(sake::guests gl2program::the_default_host_matches_windows)
 pub fn get_shader(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
-    let value = state.act(|_, shaders| {
-        let shader = shaders.shader(name)?;
-        let source = u32::try_from(shader.source.len()).map_err(|_| GlError::OutOfMemory)?;
-        match pname {
-            0x8b4f => Ok(shader.word),
-            0x8b80 => Ok(u32::from(shader.doomed)),
-            0x8b81 => Ok(u32::from(shader.compiled.is_some())),
-            0x8b84 => Ok(0),
-            0x8b88 => Ok(if source == 0 { 0 } else { source.saturating_add(1) }),
-            _ => Err(GlError::InvalidEnum),
-        }
-    });
+    let value = state.act(|_, shaders| shader_value(shaders, name, pname));
     state.put(out, value)
 }
 
@@ -94,26 +115,18 @@ pub fn get_shader(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlEn
 /// - 拒む: 有効な一覧を決めきれないプログラムの一覧の問い合わせは [`GlCase::UnsettledActive`]
 /// - 後: 問い合わせの値を書く。誤りなら書かない @test(sake::guests gl2active::the_default_host_matches_windows)
 pub fn get_program(mut state: Glsl<'_>, (GlEnum(name), GlEnum(pname), out): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
-    let value = state.act(|_, shaders| {
-        let program = shaders.program(name)?;
-        let held = match pname {
-            0x8b80 => u32::from(program.doomed),
-            0x8b82 => u32::from(program.linked.is_some()),
-            0x8b83 => u32::from(program.validated),
-            0x8b84 => 0,
-            0x8b85 => u32::try_from(program.attached.len()).map_err(|_| GlError::OutOfMemory)?,
-            0x8b86 => return counted(shaders, name, Which::Uniforms),
-            0x8b87 => return longest(shaders, name, Which::Uniforms),
-            0x8b89 => return counted(shaders, name, Which::Attributes),
-            0x8b8a => return longest(shaders, name, Which::Attributes),
-            _ => return Err(GlError::InvalidEnum),
-        };
-        Ok(Some(held))
-    });
-    match value {
-        Some(None) => Err(Halt::Refused(GlCase::UnsettledActive.into())),
-        Some(value) => state.put(out, value),
-        None => Ok(Answer::new(0)),
+    let value = state.act(|_, shaders| program_value(shaders, name, pname));
+    state.write_value(value, out)
+}
+
+impl Glsl<'_> {
+    /// 一覧を決めきれた値を `out` へ書く。
+    pub(super) fn write_value(&mut self, value: Option<Option<u32>>, out: Va) -> Result<Answer, Halt> {
+        match value {
+            Some(None) => Err(Halt::Refused(GlCase::UnsettledActive.into())),
+            Some(value) => self.put(out, value),
+            None => Ok(Answer::new(0)),
+        }
     }
 }
 

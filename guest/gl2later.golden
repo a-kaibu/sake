@@ -153,6 +153,35 @@ level 1 texel=0xff00ff00
 error=0x00000000
 level 1 last texel=0xff00ff00
 error=0x00000000
+square=0x00000000
+error=0x00000000
+square 7D6DAB378565938F
+square 9D8D8B97658533AF
+square 81797F83
+wide=0x00000000
+error=0x00000000
+wide 8565934F8D5D7BA79595A37F5D8D4B97
+wide 8961877B7991778B
+wide 81797F83
+odd=0x00000000
+error=0x00000000
+odd 6AD084069C8E8E5C
+odd 83AF8931
+tall=0x00000000
+error=0x00000000
+tall 7535835F
+tall 7D2DEBB7
+tall 7931B78B
+colors only=0x00000000
+error=0x00000000
+colors only 7D6DABFF856593FF
+colors only 9D8D8BFF658533FF
+colors only 81797FFF
+gray=0x00000000
+error=0x00000000
+gray 7D0000378500008F
+gray 9D000097650000AF
+gray 81000083
 framebuffer texture=0x00000000
 error=0x00000000
 whole texture=0x00008cd5
@@ -173,6 +202,12 @@ string of the version=0x00000001
 error=0x00000500
 extension far=0x00000001
 error=0x00000501
+extension first=0x00000001
+error=0x00000000
+extension count=0x00000001
+error=0x00000000
+extension past=0x00000001
+error=0x00000501
 none=0x00000000
 error=0x00000000
 samples=0x00000000
@@ -190,5 +225,37 @@ error=0x00000000
 samples=0x00000000
 error=0x00000000
 width=0x00000008
+error=0x00000000
+one=0x00000000
+error=0x00000000
+samples=0x00000002
+error=0x00000000
+width=0x00000008
+error=0x00000000
+two=0x00000000
+error=0x00000000
+samples=0x00000002
+error=0x00000000
+width=0x00000008
+error=0x00000000
+four=0x00000000
+error=0x00000000
+samples=0x00000004
+error=0x00000000
+width=0x00000008
+error=0x00000000
+eight=0x00000000
+error=0x00000000
+samples=0x00000008
+error=0x00000000
+width=0x00000008
+error=0x00000000
+four depth=0x00000000
+error=0x00000000
+samples=0x00000004
+error=0x00000000
+width=0x00000008
+error=0x00000000
+max samples=0x00000010
 error=0x00000000
 gl2later: exit

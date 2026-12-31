@@ -230,6 +230,16 @@ static void filtered(void) {
     chain("tall", 1, 4, GL_RGBA);
     chain("colors only", 4, 4, 0x1907);
     chain("gray", 4, 4, 0x190A);
+    chain("seven", 7, 5, GL_RGBA);
+    chain("eleven", 11, 3, GL_RGBA);
+    chain("thirteen", 1, 13, GL_RGBA);
+    chain("small", 4, 4, 0x8056);
+    chain("packed", 4, 4, 0x8050);
+    chain("fifteen", 4, 4, 0x8057);
+    chain("ten", 4, 4, 0x8059);
+    chain("bytes", 4, 4, 0x2A10);
+    chain("alpha", 4, 4, 0x1906);
+    chain("intensity", 4, 4, 0x8049);
 }
 
 static void whole_textures(void) {
