@@ -109,6 +109,10 @@ impl Channel {
     /// - 後: 符号の無い段は 0 から 1、符号のある段は -1 から 1 で止め、一番大きい値を掛けて最も近い整数 (半分は偶数) へ丸めた値の下の桁 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn raw(self, value: f32) -> u32 {
         if !self.signed {
+            // 8 ビットの段は、同じ値を分岐と丸めの呼び出し無しで作る。
+            if self.bits == 8 {
+                return u32::from(byte(value));
+            }
             return quantized(value, self.bits);
         }
         let most = i16::MAX.unbounded_shr(16u32.saturating_sub(self.bits));
