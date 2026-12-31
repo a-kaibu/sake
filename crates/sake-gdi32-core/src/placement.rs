@@ -64,6 +64,11 @@ pub enum Start {
     },
 }
 
+/// 1/16 画素の点 `at` を画素の数 `by` だけずらす。
+fn shifted((x, y): Spot, by: sake_raster::geom::Point<i32>) -> Spot {
+    (x.saturating_add(i64::from(by.x).saturating_mul(16)), y.saturating_add(i64::from(by.y).saturating_mul(16)))
+}
+
 impl Placement {
     /// 作ったときの写像と位置。
     pub const INITIAL: Placement = Placement { map: Mapping::INITIAL, position: Position::Logical([0, 0]) };
@@ -130,9 +135,10 @@ impl Placement {
     #[must_use]
     pub fn displaced(mut self, by: sake_raster::geom::Point<i32>) -> Placement {
         self.map = self.map.displaced(by);
-        if let Position::Landed { at: (x, y), .. } | Position::Closed { at: (x, y), .. } = &mut self.position {
-            *x = x.saturating_add(i64::from(by.x).saturating_mul(16));
-            *y = y.saturating_add(i64::from(by.y).saturating_mul(16));
+        match &mut self.position {
+            Position::Landed { at, .. } => *at = shifted(*at, by),
+            Position::Closed { at, .. } => *at = shifted(*at, by),
+            Position::Logical(_) => {}
         }
         self
     }
@@ -173,8 +179,10 @@ impl Placement {
         let before = settled(self.map);
         let answer = change(&mut self.map);
         let turned = settled(self.map) != before;
-        if let Position::Landed { remapped, .. } | Position::Closed { remapped, .. } = &mut self.position {
-            *remapped |= turned;
+        match &mut self.position {
+            Position::Landed { remapped, .. } => *remapped |= turned,
+            Position::Closed { remapped, .. } => *remapped |= turned,
+            Position::Logical(_) => {}
         }
         (answer, turned)
     }
