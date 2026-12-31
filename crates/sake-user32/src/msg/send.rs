@@ -17,7 +17,10 @@ use sake::win::abi::{self, Guest};
 
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::args::Lresult as LResultReply;
-use sake_user32_core::sending::SendAsk;
+use sake_user32_core::sending::{Letter, SendAsk};
+use sake_user32_core::sending::notices::Deliver;
+use sake_user32_core::sending::timeout::{Call, Timing};
+use sake::win::api::TRUE;
 use sake_user32_core::sending::calls::Sending;
 use sake_user32_core::stray::Strays;
 use core::fmt::Debug;
@@ -161,4 +164,49 @@ impl Carry<User> for SendAsk {
     fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
         arrived.result().map(LResultReply)
     }
+}
+
+impl Carry<User> for Deliver {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
+        let Letter { message, wparam, lparam } = self.letter;
+        let words = match procedure_words(ctx, self.api, message, wparam, lparam)? {
+            Ok(words) => words,
+            Err(reply) => return Ok(Carried::Later(reply)),
+        };
+        if self.owner == ctx.thread() {
+            send(ctx, self.hwnd, message.0, words.wparam, words.lparam, Then::Value(TRUE)).map(Carried::Later)
+        } else {
+            let (wparam, lparam) = words.narrow?;
+            crate::sent::notify_other_thread(ctx, self.api, self.owner, self.hwnd, message.0, wparam.0, lparam.0).map(Carried::Later)
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<LResultReply, End> {
+        Err(state("知らせは手続きの答えを待たない"))
+    }
+}
+
+impl Carry<User> for Call {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
+        let Letter { message, wparam, lparam } = self.letter;
+        let words = match procedure_words(ctx, self.api, message, wparam, lparam)? {
+            Ok(words) => words,
+            Err(reply) => return Ok(Carried::Later(reply)),
+        };
+        send(ctx, self.hwnd, message.0, words.wparam, words.lparam, keep.then()).map(Carried::Later)
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
+        arrived.result().map(LResultReply)
+    }
+}
+
+/// SendMessageTimeout の借りる状態。
+pub(crate) fn timing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Timing<'a> {
+    let thread = ctx.thread();
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    let user: &User = user;
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    Timing { sending: Sending { thread, windows: &user.windows, roles: user, strays, ime: &user.ime_windows }, guest: sake::win::step::Guest::new(env, process) }
 }
