@@ -16,6 +16,7 @@ mod proofs;
 pub use sake_kernel32_core::files::name::{BACKSLASH, COLON, DOT, MAX_PATH_CHARS, SLASH, SPACE, ascii_eq, is_device, separator};
 mod glob;
 mod queries;
+pub mod legal;
 pub mod reading;
 pub use self::glob::matches;
 pub use self::queries::{Search, absent_device, answer_units, current_name, current_units, encode_name, encode_units, ntfs_order, resolve_wide, search, search_units, terminated};
