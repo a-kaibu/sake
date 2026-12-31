@@ -1,0 +1,12 @@
+spawn: start
+piped=0x00000001 error=0x00000000
+child.flags=0x00000100
+piped.code=0x00000007
+wide=0x00000001 error=0x00000000
+wide.code=0x00000007
+exec=0x00000021 error=0x00000000
+exec.shown=0x00000000
+missing=0x00000000 error=0x00000002
+missing.process=0x00000000
+missing.exec=0x00000002 error=0x00000002
+spawn: end

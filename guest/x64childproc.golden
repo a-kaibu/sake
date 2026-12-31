@@ -1,0 +1,22 @@
+childproc: start
+create=0x00000001 error=0x00000000
+create.process=0x00000001
+create.thread=0x00000001
+create.process_id=0x00000001
+create.thread_id=0x00000001
+exit.before=0x00000001 error=0x000004d2
+exit.before.code=0x00000103
+proc.0x00000000=0x00008001 0x00000001 0x00001234 sent=0x00000001
+proc.0x00000001=0x00008000 0x00000055 0x00000001 sent=0x00000000
+wait.process=0x00000000 error=0x000004d2
+wait.thread=0x00000000 error=0x000004d2
+exit.after=0x00000001 error=0x000004d2
+exit.after.code=0x00000007
+exitthread.after=0x00000001 error=0x000004d2
+exitthread.after.code=0x00000007
+wait.again=0x00000000 error=0x000004d2
+close.process=0x00000001 error=0x000004d2
+close.thread=0x00000001 error=0x000004d2
+missing=0x00000000 error=0x00000002
+missing.process=0x00000000
+childproc: end

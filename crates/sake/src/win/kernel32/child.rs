@@ -27,8 +27,9 @@ use sake_save::Save;
 use kome::{IoId, ProcessId};
 
 use crate::end::End;
-use crate::guest::Va;
-use sake_winapi::portable::ShellExecuteAt;
+use sake_winapi::portable::ProcessInformationOut;
+use sake_winapi::word::Word;
+pub use sake_kernel32_core::launch::{Answer, Handover};
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;
@@ -53,50 +54,6 @@ pub struct Launch {
     pub show: Option<u16>,
 }
 
-/// 子に渡すハンドル: CreateProcessA の継承と、STARTUPINFO の標準ハンドル。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Handover {
-    /// 継承の印のあるハンドルを子に継ぐか。
-    pub inherit: bool,
-    /// STARTF_USESTDHANDLES の標準入力・出力・エラー。
-    pub streams: Option<[u32; 3]>,
-}
-
-/// 子を起こし終えたときの、親への答え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Answer {
-    /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
-    Process(Va),
-    /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    Shell(ShellExecuteAt),
-    /// `ShellExecuteExW`: SHELLEXECUTEINFOW (この番地) の hInstApp と hProcess を書く。
-    ShellWide(ShellExecuteAt),
-    /// `ShellExecuteA`: 0x2A を返し、子のハンドルは残さない。
-    Instance,
-    /// `ShellExecuteW`: 0x2A を返し、子のハンドルは残さない。
-    InstanceWide,
-    /// `WinExec`: 33 を返し、子のハンドルは残さない。
-    Exec,
-    /// `CreateProcessW`: PROCESS_INFORMATION をこの番地へ書く。
-    WideProcess(Va),
-}
-
-impl Answer {
-    /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
-    #[must_use]
-    pub const fn api(self) -> &'static str {
-        match self {
-            Self::Process(_) => "CreateProcessA",
-            Self::Shell(_) => "ShellExecuteExA",
-            Self::ShellWide(_) => "ShellExecuteExW",
-            Self::Instance => "ShellExecuteA",
-            Self::InstanceWide => "ShellExecuteW",
-            Self::Exec => "WinExec",
-            Self::WideProcess(_) => "CreateProcessW",
-        }
-    }
-}
-
 /// STARTF_USESHOWWINDOW (WinExec の子の起動の情報の旗)。
 pub(in crate::win) const SHOW_GIVEN: u32 = 1;
 
@@ -108,13 +65,20 @@ pub(in crate::win) const EXEC_STARTED: u32 = 33;
 /// # 契約
 /// - 拒む: 書けなければ (呼び出しのときは読めた) `CreateProcessA` の `Unsupported`。kome の失敗は `End`
 /// - 後: プロセスのハンドル・スレッドのハンドル・プロセス ID・スレッド ID を `information` へ書く (guest/childproc.golden の create.*) @test(sake::guests childproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(ProcessId, &mut crate::win::Env, Va, [u32; 4]) -> Result<(), End>)]
-pub(in crate::win) fn write_information(process: ProcessId, env: &mut crate::win::Env<'_>, information: Va, values: [u32; 4]) -> Result<(), End> {
-    let mut bytes = Vec::with_capacity(16);
-    for value in values {
-        bytes.extend_from_slice(&value.to_le_bytes());
+#[flux_rs::spec(fn(ProcessId, &mut crate::win::Env, ProcessInformationOut, [u32; 4]) -> Result<(), End>)]
+pub(in crate::win) fn write_information(process: ProcessId, env: &mut crate::win::Env<'_>, information: ProcessInformationOut, values: [u32; 4]) -> Result<(), End> {
+    let [first, second, process_id, thread_id] = values;
+    let mut bytes = Vec::with_capacity(24);
+    for handle in [first, second] {
+        match information.width() {
+            Word::Narrow => bytes.extend_from_slice(&handle.to_le_bytes()),
+            Word::Wide => bytes.extend_from_slice(&u64::from(handle).to_le_bytes()),
+        }
     }
-    abi::write_bytes(process, env, information, &bytes).or_unsupported("CreateProcessA", Kernel32Case::UnwritableProcessInformation)
+    for id in [process_id, thread_id] {
+        bytes.extend_from_slice(&id.to_le_bytes());
+    }
+    abi::write_bytes(process, env, information.at(), &bytes).or_unsupported("CreateProcessA", Kernel32Case::UnwritableProcessInformation)
 }
 
 /// 読み込み中の実行ファイルの、覚えた起動の内容を外す。
