@@ -23,3 +23,4 @@ pub mod tempnaming;
 mod testing;
 pub mod volume;
 pub mod watches;
+pub mod watching;

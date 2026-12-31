@@ -10,6 +10,7 @@ pub mod opening;
 pub mod collation;
 pub mod directories;
 pub mod volumes;
+pub mod watching;
 pub mod zones;
 pub mod typing;
 pub mod console_control;
