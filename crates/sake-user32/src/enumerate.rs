@@ -286,17 +286,6 @@ impl findwindow::Facts for User {
     }
 }
 
-/// `hwnd` が在るウィンドウ (ウィンドウ・デスクトップ・自分の既定の IME のウィンドウ) か。
-///
-/// # 契約
-/// - 拒む: 他のスレッドの既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::inherited::refuse_list`]) と、文字の入力のためのウィンドウなら `Unsupported`
-/// - 後: ウィンドウかデスクトップか既定の IME のウィンドウなら真 @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<bool, End>)]
-pub(super) fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
-    super::inherited::refuse_list(ctx.dll(), hwnd)?;
-    Ok(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)
-}
-
 /// ウィンドウのハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
