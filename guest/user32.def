@@ -244,6 +244,7 @@ GetUserObjectInformationA@20
 GetUserObjectInformationW@20
 BringWindowToTop@4
 GetWindow@8
+GrayStringA@36
 GetWindowInfo@8
 GetWindowDC@4
 GetWindowLongA@8

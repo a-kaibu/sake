@@ -7670,6 +7670,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "graystring"
+about = "GrayStringA の画素と描画の関数へ渡る DC のゲスト (`guest/graystring.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
