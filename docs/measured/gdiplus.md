@@ -702,3 +702,7 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 ## 弧と扇形を描く・塗る (guest/gdippie.golden・gdipjoin.golden、windows-2025 と日本語版、2026-12-31)
 - `GdipDrawArc`・`GdipDrawPie` は道へ弧か扇形を足して `GdipDrawPath` するのと同じ画素。`GdipFillPie` は扇形の道の塗り。幅か高さが空なら 2、回る角 0 は何も描かない。
 - 一画素の滑らかな線で、長さの無い線 (弧の回る角がちょうど 90 度のときなどにできる) をはさむと、継ぎ目の形が変わる。下向きで縦に長い線は終わりの菱形の左下が欠け、次の線の同じ辺も欠ける。右向きで横に長い線の次が上向きで縦に長い線なら、両方の右下が欠ける。他の向きの組は変わらない (12 向きの組 156 通りを記録)。
+
+## ペンの色・太さ・単位と、続きのベジエ (guest/gdippenset.golden・gdipbezs.golden、windows-2025 と日本語版、2026-12-31)
+- `GdipSetPenWidth` は値を確かめずに持ち、`GdipGetPenWidth` はそのまま返す。`GdipSetPenUnit` は 1 (UnitDisplay) と 6 より大きい値 (負も) を 2 で拒み、変えない。
+- `GdipDrawBeziers` は数が 1 より少なければ 2、1 から 3 は何も引かず Ok、4 以上は 3n+1 でなければ 2。

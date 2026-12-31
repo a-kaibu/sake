@@ -17,6 +17,7 @@ use sake::win::callback::{Arg, Then};
 use sake::win::ctx::Ctx;
 
 use crate::User;
+use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 use crate::cases::User32Case;
 
 sake::cases! {
@@ -94,9 +95,18 @@ fn set_window_theme(ctx: &mut Ctx<'_, '_, User>, (hwnd, app, ids): (Hwnd, Va, Va
 /// ウィンドウの手続きの引数 `args` (ウィンドウ、`message`、WPARAM、LPARAM) を、x64 の手続きへ user32 と同じに広げる形にする。
 ///
 /// # 契約
-/// - 後: WM_THEMECHANGED の WPARAM の -1 は符号を広げ、LPARAM の 0x80000001 は 0 で広げる形。他はそのまま @test(sake::guests x64wintheme::the_default_host_matches_windows)
+/// - 後: WM_STYLECHANGING・WM_STYLECHANGED の負の WPARAM は符号を広げる形 @test(sake::guests restylechild::the_default_host_matches_windows)。WM_THEMECHANGED の WPARAM の -1 は符号を広げ、LPARAM の 0x80000001 は 0 で広げる形。他はそのまま @test(sake::guests x64wintheme::the_default_host_matches_windows)
 #[must_use]
 pub fn widened(message: u32, mut args: Vec<Arg>) -> Vec<Arg> {
+    if matches!(message, WM_STYLECHANGING | WM_STYLECHANGED) {
+        // GWL_STYLE・GWL_EXSTYLE は負の番号で、x64 の手続きには符号を広げて渡る (guest/x64restylechild.golden の high)。
+        if let Some(wparam) = args.get_mut(2)
+            && let Arg::Value(index @ 0x8000_0000..) = *wparam
+        {
+            *wparam = Arg::Signed(index);
+        }
+        return args;
+    }
     if message != WM_THEMECHANGED {
         return args;
     }

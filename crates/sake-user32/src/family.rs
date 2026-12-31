@@ -118,7 +118,7 @@ impl inquiry::Facts for User {
 
 /// 家族の関数。
 pub static APIS: [Api; 11] = [
-    row!(User32, "SetParent", super::reparent::set_parent),
+    row!(User32, "SetParent", portable super::reparent::set_parent),
     row!(User32, "GetWindow", pure(view) inquiry::get_window),
     row!(User32, "GetDlgCtrlID", pure(crate::place::states::window_state) sake_user32_core::windowstate::get_dlg_ctrl_id, crate::frame::FirstUse::SIZED),
     row!(User32, "GetClassNameA", pure(view) inquiry::get_class_name_a),

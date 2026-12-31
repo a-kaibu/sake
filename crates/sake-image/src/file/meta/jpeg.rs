@@ -6,7 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::super::Fault;
 use super::super::jpeg::{ORDER, SIGNATURE};
-use super::{exif, Block, Entry, Item, Kind, Name, Value, block, text, unknown};
+use super::{exif, xmp, Block, Entry, Item, Kind, Name, Value, block, text, unknown};
 
 /// 塊。
 ///
@@ -51,14 +51,18 @@ pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
     found
 }
 
+/// XMP の APP1 の名乗り。
+const XMP: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+
 /// 印 `marker` の応用の塊。
 ///
 /// # 契約
-/// - 後: JFIF は値を読み、14 バイトに足りなければ `Pixels`、小さい絵が足りなければ `Short`。Exif は [`exif::block`]、XMP・Photoshop は `Unmeasured`、ほかは印から後の全て @test(blocks_match_windows)
+/// - 後: JFIF は値を読み、14 バイトに足りなければ `Pixels`、小さい絵が足りなければ `Short`。Exif は [`exif::block`]、XMP は [`xmp::block`]、拡張の XMP と Photoshop は `Unmeasured`、ほかは印から後の全て @test(blocks_match_windows)
 fn application(marker: u8, length: [u8; 2], body: &[u8]) -> Entry {
     match marker {
         0xe0 if body.starts_with(b"JFIF\0") => jfif(body),
         0xe1 if body.starts_with(b"Exif\0\0") => exif::block(body.get(6..).absent(Absent::PastEnd, &[])),
+        0xe1 if body.starts_with(XMP) => xmp::block(body.get(XMP.len()..).absent(Absent::PastEnd, &[])),
         0xe1 if body.starts_with(b"http://ns.adobe.com/") => Entry::Unmeasured,
         0xed if body.starts_with(b"Photoshop 3.0\0") => Entry::Unmeasured,
         _ => unknown(&[&[0xff, marker], &length, body].concat()),

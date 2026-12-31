@@ -69,6 +69,30 @@ pub fn held_mut<T>(table: &mut BTreeMap<u32, T>, handle: u32) -> Result<Result<&
     }
 }
 
+/// 並びを渡す呼び出しの引数。
+#[derive(Clone, Copy, Debug)]
+pub struct Listed {
+    /// 描く先。
+    pub graphics: u32,
+    /// 筆かペン。
+    pub tool: u32,
+    /// 並びの番地。
+    pub at: Va,
+    /// 並びの数。
+    pub count: i32,
+}
+
+impl Listed {
+    /// 並びの数。
+    ///
+    /// # 契約
+    /// - 後: 描く先か道具か番地が 0 か、数が 1 より少なければ InvalidParameter @proptest(sake_gdiplus_core::objects::tests::a_list_needs_every_part)
+    pub fn items(&self) -> Result<usize, Status> {
+        let present = self.graphics != 0 && self.tool != 0 && self.at.get() != 0;
+        usize::try_from(self.count).ok().filter(|count| present && *count > 0).ok_or(Status::InvalidParameter)
+    }
+}
+
 /// これまでに `made` 個の物を渡したときの、次に渡すポインタと、それを渡した後の数。
 ///
 /// # 契約

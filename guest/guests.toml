@@ -9876,6 +9876,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptsha2"
+about = "暗号のサービスの SHA-256・SHA-384・SHA-512 と名前のある提供者を確かめるゲスト (`guest/cryptsha2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wsprintfw"
 about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
 golden = true
@@ -11527,6 +11533,21 @@ codepage = 1252
 [[guest]]
 name = "x64menulazy"
 about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "restylechild"
+about = "隠れた持ち主つきのポップアップの様式を WS_CHILD に書き換えて子にするゲスト (`guest/restylechild.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64restylechild"
+about = "guest/restylechild.c の x64 版。"
 machine = "x64"
 golden = true
 exit = 42
@@ -17037,6 +17058,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2units"
+about = "固定機能のテクスチャの単位 0 から 7 とシェーダーの単位の数を確かめるゲスト (`guest/gl2units.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17752,6 +17779,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicxmpfile"
+about = "XMP の APP1 を持つ JPEG のメタデータの読み手"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicexthumb"
 about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
@@ -17923,6 +17956,20 @@ behaviors = "none"
 [[guest]]
 name = "gdipjoin"
 about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippenset"
+about = "GDI+ のペンの色・太さ・単位の読み書きと複製"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipbezs"
+about = "GDI+ の続きのベジエの枠線"
 golden = true
 codepage = 1252
 behaviors = "none"

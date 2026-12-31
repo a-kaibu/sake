@@ -30,7 +30,7 @@ fn the_last_evaluator_stays() {
         enables.switch(second, false);
         assert_eq!([first, second].map(|cap| enables.has(cap)), [false, true]);
         // 戻すときは全て切れる。
-        enables.restore(Enables(0), Mask(0x1_0000));
+        enables.restore(Enables(0), Enables::restored(Mask(0x1_0000)));
         assert_eq!(enables, Enables(0));
     }
 }
@@ -53,14 +53,14 @@ fn pops_restore_the_caps_of_the_mask() {
     saved.set(Cap::Fog, true);
     saved.set(Cap::Blend, true);
     let mut now = Enables::default();
-    now.restore(saved, Mask(0x80));
+    now.restore(saved, Enables::restored(Mask(0x80)));
     assert!(now.has(Cap::Fog) && now.has(Cap::Dither) && !now.has(Cap::Blend));
-    now.restore(saved, Mask(0x2000));
+    now.restore(saved, Enables::restored(Mask(0x2000)));
     assert_eq!(now, saved);
     for (mask, on) in [(0x8, true), (0x10, true), (0x4, false)] {
         saved.set(Cap::PolygonStipple, true);
         now.set(Cap::PolygonStipple, false);
-        now.restore(saved, Mask(mask));
+        now.restore(saved, Enables::restored(Mask(mask)));
         assert_eq!(now.has(Cap::PolygonStipple), on);
     }
 }
