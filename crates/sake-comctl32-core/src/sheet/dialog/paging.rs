@@ -1,0 +1,108 @@
+//! ページ一つのひな形、タブの見出し、ダイアログの作成。
+
+use sake_winapi::guest::Va;
+use sake_winapi::step::Halt;
+
+use super::messages::{PSP_USETITLE, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW};
+use super::{Export, Next, Procedure, Returns, Sheet, Sheets, allocate, call, copy_of, handles, opening, page_fields, refused, words};
+use crate::cases::Comctl32Case;
+use crate::sheet::template;
+
+/// 並び `block` の `index` 番目のページのひな形の番地と、閉じる時に返す写しか (1) どうか (0)。
+fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u32; 2], Halt> {
+    words(&mut state.guest, block.wrapping_add(index.wrapping_mul(8)))
+}
+
+/// `address` のひな形の見出し。
+///
+/// # 契約
+/// - 拒む: 読めないひな形
+/// - 後: 様式と大きさの位置 @test(sake::guests sheetres::the_default_host_matches_windows)
+fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
+    let unreadable = || refused(Comctl32Case::SheetPageShape);
+    let start = state.guest.read_vec(Va::new(address), template::HEAD_PREFIX).map_err(|_| unreadable())?;
+    template::head(&start).ok_or_else(unreadable)
+}
+
+/// `index` 番目のページのひな形の大きさ (cx と cy の 4 バイト)。
+///
+/// # 契約
+/// - 拒む: 読めないひな形
+/// - 後: 大きさ @test(sake::guests sheetres::the_default_host_matches_windows)
+pub(super) fn extent(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<u32, Halt> {
+    let [address, _] = found(state, block, index)?;
+    let head = head(state, address)?;
+    let [size] = words::<1>(&mut state.guest, address.wrapping_add(head.size_at))?;
+    Ok(size)
+}
+
+/// ひな形の題名の番地。メニューとクラスの後にある。
+fn caption(state: &mut Sheets<'_>, address: u32) -> Result<u32, Halt> {
+    let unreadable = || refused(Comctl32Case::SheetPageShape);
+    let mut at = address.wrapping_add(head(state, address)?.menu_at);
+    for _ in 0..2 {
+        let [first] = words::<1>(&mut state.guest, at)?;
+        // 0xFFFF は番号、他は終わりの 0 までの文字列。
+        let units = if first & 0xFFFF == 0xFFFF {
+            2
+        } else {
+            let text = state.guest.wide_string(Va::new(at), usize::MAX).map_err(|_| unreadable())?.ok_or_else(unreadable)?;
+            u32::try_from(text.len()).map_err(|_| unreadable())?.saturating_add(1)
+        };
+        at = at.wrapping_add(units.wrapping_mul(2));
+    }
+    Ok(at)
+}
+
+/// ハンドルの並び `all` の `index` 番目のページの写しと、その初めの 10 語。
+///
+/// # 契約
+/// - 拒む: 無いページ、知らないハンドル、読めない写し
+/// - 後: 写しの番地と語 @test(sake::guests sheetres::the_default_host_matches_windows)
+pub(super) fn page_at(state: &mut Sheets<'_>, all: &[u32], index: u32) -> Result<(u32, [u32; 10]), Halt> {
+    let handle = all.get(sake_num::host_len(index)).copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+    let copy = copy_of(state.pages, handle)?;
+    Ok((copy, page_fields(&mut state.guest, copy)?))
+}
+
+/// `index` 番目のタブの見出しの TCITEM を置く。見出しは PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
+///
+/// # 契約
+/// - 拒む: 読めないページ
+/// - 後: TCITEM のブロックを取る @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows)
+pub(super) fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hwnd: u32, index: u32) -> Procedure {
+    let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
+    let (_, [_, flags, _, _, _, title, ..]) = page_at(state, &all, index)?;
+    let (title, wide) = if flags & PSP_USETITLE != 0 {
+        (title, sheet.wide)
+    } else {
+        let [address, _] = found(state, sheet.templates, index)?;
+        (caption(state, address)?, true)
+    };
+    let item = super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0]);
+    allocate(free, item, opening::Stage::Itemized { sheet, hwnd, index, wide })
+}
+
+/// TCITEM `item` をタブに足す。
+pub(super) fn insert_item(sheet: Sheet, hwnd: u32, item: u32, index: u32, wide: bool) -> Procedure {
+    let message = if wide { TCM_INSERTITEMW } else { TCM_INSERTITEMA };
+    let args = vec![hwnd, template::TAB_ID, message, index, item];
+    call(Export::SendItem { wide }, args, opening::Stage::Inserted { sheet, hwnd, item, index })
+}
+
+/// `index` 番目のページ (写し `sheet.page`) のひな形の様式を書き換えて、ページのダイアログを作る。資源のひな形はすでに写し。
+///
+/// # 契約
+/// - 拒む: 読めないひな形
+/// - 後: CreateDialogIndirectParam の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows)
+/// - 失敗: 変えうる メモリ — ひな形を書いた後で止まる
+pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, index: u32, next: impl Into<Next>) -> Procedure {
+    let shape = || refused(Comctl32Case::SheetPageShape);
+    let [address, _] = found(state, sheet.templates, index)?;
+    let head = head(state, address)?;
+    let at = address.wrapping_add(head.style_at);
+    let [given] = words::<1>(&mut state.guest, at)?;
+    state.guest.write(Va::new(at), &template::page_style(given).to_le_bytes()).map_err(|_| shape())?;
+    let [_, _, instance, _, _, _, proc, ..] = page_fields(&mut state.guest, sheet.page)?;
+    call(Export::CreateDialog { wide: sheet.wide }, vec![instance, address, hwnd, proc, sheet.page], next)
+}
