@@ -73,6 +73,7 @@ static HBITMAP section(HDC dc, int bits) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     HDC screen = GetDC(NULL);
     HDC memory = CreateCompatibleDC(NULL);
     HBITMAP old;
@@ -107,5 +108,5 @@ void entry(void) {
     list("null.dc.type.zero", NULL, 0, 1000000, 100);
     DeleteDC(memory);
     ReleaseDC(NULL, screen);
-    ExitProcess(0);
+    ExitProcess(42);
 }

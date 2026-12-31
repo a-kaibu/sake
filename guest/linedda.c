@@ -59,6 +59,7 @@ static void walk(int x1, int y1, int x2, int y2, int each) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     int dx, dy;
     for (dy = -5; dy <= 5; dy++) {
         for (dx = -5; dx <= 5; dx++) {
@@ -78,5 +79,5 @@ void entry(void) {
     walk((int)0x80000003, 0, (int)0x80000000, 2, 1);
     ANSWER("null.proc", LineDDA(0, 0, 3, 3, NULL, 0));
     ANSWER("null.proc.empty", LineDDA(1, 1, 1, 1, NULL, 0));
-    ExitProcess(0);
+    ExitProcess(42);
 }
