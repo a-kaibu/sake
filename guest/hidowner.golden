@@ -1,0 +1,79 @@
+hidowner: start
+class=0x00000001
+disabled
+owner=0x00000001
+peeked_all=0x00000001
+popup=0x00000001
+child=0x00000001
+peeked_all=0x00000001
+before active=owner focus=0
+focus.child.call
+  proc=owner msg=0x00000086 wparam=0x00000000 lparam=popup
+  ret=owner msg=0x00000086 result=0x00000001
+  proc=owner msg=0x00000006 wparam=0x00000000 window=popup
+  ret=owner msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=popup msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000086 wparam=0x00000000 lparam=owner
+  ret=popup msg=0x00000086 result=0x00000001
+  proc=popup msg=0x00000006 wparam=0x00000001 window=owner
+    proc=popup msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=popup msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000007 window=0 lparam=0x00000000
+    ret=popup msg=0x00000007 result=0x00000000
+  ret=popup msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000008 window=child lparam=0x00000000
+  ret=popup msg=0x00000008 result=0x00000000
+  proc=popup msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+  ret=popup msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=popup lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+focus.child answer=popup error=0x00000000 active=popup focus=child
+peeked_all=0x00000001
+focus.again.call
+focus.again answer=child error=0x000004d2 active=popup focus=child
+peeked_all=0x00000001
+peeked_all=0x00000001
+enabled
+owner=0x00000001
+peeked_all=0x00000001
+popup=0x00000001
+child=0x00000001
+peeked_all=0x00000001
+before active=owner focus=owner
+focus.child.call
+  proc=owner msg=0x00000086 wparam=0x00000000 lparam=popup
+  ret=owner msg=0x00000086 result=0x00000001
+  proc=owner msg=0x00000006 wparam=0x00000000 window=popup
+  ret=owner msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=popup msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000086 wparam=0x00000000 lparam=owner
+  ret=popup msg=0x00000086 result=0x00000001
+  proc=popup msg=0x00000006 wparam=0x00000001 window=owner
+    proc=owner msg=0x00000008 window=popup lparam=0x00000000
+    ret=owner msg=0x00000008 result=0x00000000
+    proc=owner msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=owner msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=popup msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000007 window=owner lparam=0x00000000
+    ret=popup msg=0x00000007 result=0x00000000
+  ret=popup msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000008 window=child lparam=0x00000000
+  ret=popup msg=0x00000008 result=0x00000000
+  proc=popup msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+  ret=popup msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=popup lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+focus.child answer=popup error=0x00000000 active=popup focus=child
+peeked_all=0x00000001
+focus.again.call
+focus.again answer=child error=0x000004d2 active=popup focus=child
+peeked_all=0x00000001
+peeked_all=0x00000001
+hidowner: end
