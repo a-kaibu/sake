@@ -298,6 +298,7 @@ static void restyled(HWND parent, HANDLE instance, HANDLE font) {
     }
     line("rows", (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
     rects("buttons", tab, 2);
+    absent("past end", tab, 2);
 }
 
 void entry(void) {
@@ -373,6 +374,7 @@ void entry(void) {
     }
     restyled(parent, wc.instance, font);
     vacant("vacant", parent, wc.instance, TAB_STYLE, font);
+    vacant("vacant buttons", parent, wc.instance, TAB_STYLE | 0x100u, font);
     vacant("vacant plain", parent, wc.instance, 0x40000000u, font);
     put("tabown: end\r\n");
     ExitProcess(42);
