@@ -841,7 +841,8 @@ static void flushes(void) {
         number("opened", fds[i] >= 0);
         number("fsync", call3(CALL_FSYNC, (word)fds[i], 0, 0));
         number("fdatasync", call3(CALL_FDATASYNC, (word)fds[i], 0, 0));
-        number("syncfs", call3(CALL_SYNCFS, (word)fds[i], 0, 0));
+        // "." (4 番目) は本物ではディスクの上にある。そこの syncfs は、CI ではビルドの出力を全部書き出すまで 20 秒以上返らない。
+        if (i != 4) number("syncfs", call3(CALL_SYNCFS, (word)fds[i], 0, 0));
     }
 }
 

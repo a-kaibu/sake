@@ -97,7 +97,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 46] = [
+pub const SCENARIOS: [Scenario; 48] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -143,6 +143,8 @@ pub const SCENARIOS: [Scenario; 46] = [
     made("writeloop.2x.optimizing", synth::write_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("rewriteloop.1x.optimizing", synth::rewrite_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
     made("rewriteloop.2x.optimizing", synth::rewrite_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
+    made("convertloop.1x.optimizing", synth::convert_loop::<{ synth::CALLS }>, Engine::Optimizing, None),
+    made("convertloop.2x.optimizing", synth::convert_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
     made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
     made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),

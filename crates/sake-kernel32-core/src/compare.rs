@@ -5,7 +5,7 @@ use core::cmp::Ordering;
 
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Short, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
@@ -93,21 +93,21 @@ fn unreadable(halt: Halt) -> Halt {
 }
 
 /// `len` バイト (-1 なら終わりの 0 の手前まで) の列。
-fn bytes(mut guest: Guest<'_>, at: Va, len: u32) -> Result<Vec<u8>, Halt> {
+fn bytes(mut guest: Guest<'_>, at: Va, len: u32) -> Result<Short<u8>, Halt> {
     match length(len)? {
-        Some(count) => guest.read_vec(at, count).map_err(unreadable),
-        None => guest.c_string(at, usize::MAX).map_err(unreadable)?.ok_or(refused(Kernel32Case::UnreadableString)),
+        Some(count) => guest.short_vec(at, count).map_err(unreadable),
+        None => guest.short_string(at).map_err(unreadable)?.ok_or(refused(Kernel32Case::UnreadableString)),
     }
 }
 
 /// `len` 単位 (-1 なら終わりの 0 の手前まで) の列。
-fn units(mut guest: Guest<'_>, at: Va, len: u32) -> Result<Vec<u16>, Halt> {
+fn units(mut guest: Guest<'_>, at: Va, len: u32) -> Result<Short<u16>, Halt> {
     match length(len)? {
         Some(count) => {
-            let bytes = guest.read_vec(at, count.saturating_mul(2)).map_err(unreadable)?;
+            let bytes = guest.short_vec(at, count.saturating_mul(2)).map_err(unreadable)?;
             Ok(bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect())
         }
-        None => guest.wide_string(at, usize::MAX).map_err(unreadable)?.ok_or(refused(Kernel32Case::UnreadableString)),
+        None => guest.short_wide_string(at).map_err(unreadable)?.ok_or(refused(Kernel32Case::UnreadableString)),
     }
 }
 

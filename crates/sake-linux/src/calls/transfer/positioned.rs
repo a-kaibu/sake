@@ -283,12 +283,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             rest = if piped { 0 } else { rest.saturating_sub(transfer(step)) };
         }
         // (パイプへは、長さが 0 なら読んだことにならない)
-        if count > 0 || !piped {
-            self.disk.files.notice(source).map_err(failure)?;
-        }
-        if done > 0 {
-            self.sent(source, to, sink)?;
-        }
+        self.sent((source, count > 0 || !piped), (to, sink), done)?;
         if given.is_some() {
             let bytes = at.to_le_bytes();
             let bytes = bytes.get(..if wide { 8 } else { 4 }).ok_or_else(|| state("位置の欄の長さ"))?;
@@ -301,12 +296,4 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(done)
     }
 
-    /// `source` から `to` へ写したことを、ファイルの層に伝える。
-    fn sent(&mut self, source: i32, to: u32, sink: Sink) -> Result<(), Failure> {
-        self.disk.files.read_through(source).map_err(failure)?;
-        if let Sink::Device(_) = sink {
-            self.disk.files.written_through(to.cast_signed()).map_err(failure)?;
-        }
-        Ok(())
-    }
 }

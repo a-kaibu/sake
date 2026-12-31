@@ -35,7 +35,7 @@ impl Converting {
                 bytes
             }
             Strings::Ansi => {
-                let mut bytes = codepage::encode_into(&units, self.ansi, true, b'?', None).bytes;
+                let mut bytes = codepage::encode_into(&units, self.ansi, true, b'?', None).bytes.into_vec();
                 bytes.push(0);
                 bytes
             }
