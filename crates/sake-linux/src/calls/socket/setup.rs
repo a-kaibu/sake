@@ -155,6 +155,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let answer = match setting {
+            Setting::Peer => return self.read_peer(fd, (value, size), i32::from_le_bytes(room)),
             Setting::Error => match self.disk.files.socket_fault(fd).map_err(failure)? {
                 Some(refusal) => refused(refusal).number(),
                 None => 0,
@@ -186,6 +187,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let written = u32::try_from(length).map_err(|_| state("設定の長さ"))?.to_le_bytes();
+        if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
+    /// `SO_PEERCRED`: 相手の資格を、呼び手の置き場に入るだけ書く。
+    fn read_peer(&mut self, fd: i32, (value, size): Piece, room: i32) -> Result<u64, Failure> {
+        let peer = self.disk.files.peer_credentials(fd).map_err(failure)?;
+        let record = socket::peer_record(peer.map(|peer| (peer.process, peer.identity.user, peer.identity.group)));
+        let length = socket::peer_length(room)?;
+        let shown = record.get(..length).ok_or_else(|| state("資格の長さ"))?;
+        if self.memory.copy_out(value, shown)? < shown.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let written = u32::try_from(length).map_err(|_| state("資格の長さ"))?.to_le_bytes();
         if self.memory.copy_out(size, &written)? < written.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 
@@ -223,7 +237,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let asked = self.address(value, width)?.iter().any(|byte| *byte != 0);
                 done(self.disk.files.set_reports(fd, asked))
             }
-            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening) => Err(Errno::NoSuchOption.into()),
+            Some(Setting::Error | Setting::Kind | Setting::Domain | Setting::Protocol | Setting::Listening | Setting::Peer) => Err(Errno::NoSuchOption.into()),
             None => Err(Failure::Unsupported(Case::SocketOperation)),
         }
     }

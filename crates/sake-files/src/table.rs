@@ -16,6 +16,7 @@ mod mapped;
 mod pipes;
 
 pub use self::status::{Access, Status};
+pub use self::kinds::Credentials;
 pub(crate) use self::kinds::{Bound, Claim, Linked, Route, Socket};
 use sake_net_core::inet::Ports;
 use sake_net_core::inet::attempts::Attempts;
