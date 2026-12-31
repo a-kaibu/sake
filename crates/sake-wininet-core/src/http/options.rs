@@ -28,6 +28,8 @@ const USERNAME: u32 = 28;
 const PASSWORD: u32 = 29;
 /// INTERNET_OPTION_SECURITY_FLAGS。
 const SECURITY_FLAGS: u32 = 31;
+/// INTERNET_OPTION_REQUEST_FLAGS。
+const REQUEST_FLAGS: u32 = 23;
 /// INTERNET_OPTION_URL。
 const URL: u32 = 34;
 /// INTERNET_OPTION_USER_AGENT。
@@ -71,6 +73,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (PARENT, _) => long(u64::from(entry.parent)),
         (CONTEXT, _) => long(entry.context),
         (SECURITY_FLAGS, Node::Request { secure, response, security, .. }) => number(security.reported(*secure && response.is_some())),
+        (REQUEST_FLAGS, Node::Request { report: Some(report), .. }) => number(*report),
         (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { login, .. }) => text(&login.credentials.user),
         (PASSWORD, Node::Connect { login, .. }) => text(&login.credentials.password),

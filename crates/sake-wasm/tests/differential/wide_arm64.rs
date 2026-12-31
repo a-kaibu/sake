@@ -13,6 +13,48 @@ use super::wide_module::{Loaded, Table, case, compare, lifted, modules_match};
 
 mod crc;
 
+/// 同じ writer の二つの生成 module を数え、必要なら実測用の成果物に残す。
+fn generated_pair(head: &Head, blocks: [&sake_ssa::arm64::Block; 2], names: [String; 2]) -> [(Vec<u8>, usize); 2] {
+    let directory = std::env::var_os("SAKE_CRC_MODULE_DIR").filter(|path| !path.is_empty()).map(std::path::PathBuf::from);
+    if let Some(path) = &directory {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let mut names = names.into_iter();
+    blocks.map(|block| {
+        let bytes = sake_wasm::wide::module::<Arm64>(head, core::slice::from_ref(block)).unwrap();
+        let operators = wasmparser::Parser::new(0).parse_all(&bytes).filter_map(|item| {
+            if let wasmparser::Payload::CodeSectionEntry(body) = item.unwrap() {
+                Some(body.get_operators_reader().unwrap().into_iter().map(Result::unwrap).count())
+            } else {
+                None
+            }
+        }).sum();
+        let name = names.next().unwrap();
+        if let Some(path) = &directory {
+            std::fs::write(path.join(name), &bytes).unwrap();
+        }
+        (bytes, operators)
+    })
+}
+
+/// 一命令の新旧の形を同じ入口から作り、同じ writer で計測する。
+struct ComparedModules {
+    case: Case<Cpu>,
+    direct: sake_ssa::arm64::Block,
+    old: sake_ssa::arm64::Block,
+    metrics: [(Vec<u8>, usize); 2],
+}
+
+fn compare_modules(head: &Head, word: u32, old_shape: impl FnOnce(&sake_ssa::arm64::Block) -> sake_ssa::arm64::Block, names: [String; 2]) -> ComparedModules {
+    let case = program(&[word], 0);
+    let entry = lifted::<Arm64>(&case);
+    assert_eq!(entry.steps.len(), 1);
+    let direct = simplify(&entry);
+    let old = old_shape(&entry);
+    let metrics = generated_pair(head, [&direct, &old], names);
+    ComparedModules { case, direct, old, metrics }
+}
+
 /// 番号 `number` のレジスタ。
 fn x(number: u8) -> Gpr {
     Gpr::X(Index::new(number).unwrap())
@@ -205,6 +247,25 @@ fn arm64_import_only_accesses_match_the_empty_table() {
         for addr in [DATA, DATA + 0xFFF, READ_ONLY - 8, READ_ONLY + 8, CODE + 4, 0x5A00_0000_0000_0000 | DATA, (1 << 55) | DATA] {
             let expected = once(word, addr, Table::Empty);
             assert_eq!(once_with_memory(word, addr, Table::Empty, sake_wasm::wide::MemoryPath::ImportOnly), expected, "{word:#x} {addr:#x}");
+        }
+    }
+}
+
+mod pmull;
+
+
+/// 実際の SBFM 別名と拡張オペランドは、どちらも幅に応じた符号拡張一命令で参照実行器と一致する。
+#[test]
+fn arm64_sign_extensions_use_one_operator_and_match_the_reference() {
+    for (words, expected) in [
+        ([0x9340_1C22, 0x8B21_8002], [1, 0, 0, 0, 0, 0]), // sxtb x2,w1; add x2,x0,w1,sxtb
+        ([0x9340_3C22, 0x8B21_A002], [0, 1, 0, 0, 0, 0]), // sxth x2,w1; add x2,x0,w1,sxth
+        ([0x9340_7C22, 0x8B21_C002], [0, 0, 1, 0, 0, 0]), // sxtw x2,w1; add x2,x0,w1,sxtw
+    ] {
+        for word in words {
+            // b +4 terminates the lifted block without returning to its entry.
+            let mut case = program(&[word, 0x1400_0001], 0);
+            super::wide_module::check_sign_extension::<Arm64>(&mut case, expected, |cpu, value| cpu.set(x(1), Size::X, value));
         }
     }
 }

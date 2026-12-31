@@ -9,7 +9,7 @@ mod queues;
 #[cfg(test)]
 mod tests;
 
-pub use self::control::{Command, Layout, Settings, Way};
+pub use self::control::{Command, Settings, Way, settings, size, state};
 pub use self::queues::{Queues, Receiving, Sender, Sending, Sent};
 
 /// 列の数の上限 (`/proc/sys/kernel/msgmni`)。

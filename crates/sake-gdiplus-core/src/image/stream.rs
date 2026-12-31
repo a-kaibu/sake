@@ -171,7 +171,8 @@ pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<
 fn keep(mut state: State<'_>, (stream, out): (u32, Va), loaded: &Loaded, block: u32) -> Result<Step<Wanted, Loading>, Halt> {
     let Some(key) = lay(&mut state, loaded, block)? else { return Ok(Step::Done(answer(Status::OutOfMemory))) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        sheet.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
+        sheet.flags = loaded.flags;
+        sheet.source = Some(Source { stream, holds: loaded.holds, file: None });
     }
     if loaded.holds > 0 {
         return Ok(Step::Ask(Wanted::Hold { stream, times: loaded.holds }, Loading::Holding { sheet: key, out }));

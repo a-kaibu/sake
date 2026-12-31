@@ -148,7 +148,7 @@ impl<M: Machine> Processes<M> {
             memories.finish(space)?;
         }
         self.futexes.waiters.leave(thread);
-        self.queues.forget(thread);
+        self.ipc.forget(thread);
         // (待っていた親は、終わっていることもある)
         if let Lease::Waited { parent } = std::mem::replace(lease, Lease::Own)
             && let Some((waiting, run)) = self.tasks.take(parent)
@@ -189,10 +189,10 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 後: 残りがあれば、呼んだスレッドだけが無くなる。無ければ、長が先に終わっていても `code` でプロセスが終わる @test(threads_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
-    pub(super) fn left<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, mut task: Task<M::Cpu>, code: u8) -> Result<(), End> {
+    pub(super) fn left<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, mut task: Task<M::Cpu>, (code, now): (u8, u64)) -> Result<(), End> {
         let pid = task.process.number();
         if self.tasks.siblings(pid).is_empty() {
-            return self.over(memories, disk, pid, task, End::Exited(code));
+            return self.over(memories, disk, pid, task, (End::Exited(code), now));
         }
         if task.thread == pid {
             task.process.departed = Some(task.own);

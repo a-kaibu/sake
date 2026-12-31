@@ -15,7 +15,7 @@ use sake_d3dx9_core::effect::operation::queries::{
     GetAnnotation, GetAnnotationByName, GetDesc, GetParameter, GetParameterByName, GetParameterBySemantic, GetParameterDesc, GetParameterElement, GetPass, GetPassByName,
     GetPassDesc, GetTechnique, GetTechniqueByName, GetTechniqueDesc,
 };
-use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass};
+use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass, OnLostDevice, OnResetDevice};
 use sake_d3dx9_core::effect::operation::objects::{GetCurrentTechnique, GetDevice, GetString, GetTexture, SetString, SetTechnique, SetTexture};
 use sake_d3dx9_core::effect::operation::values::{
     Boolean, GetArray, GetMatrix, GetMatrixArray, GetMatrixPointerArray, GetScalar, GetValue, GetVector, GetVectorArray, Integer, ReadArray, Real, SetArray, SetBool, SetFloat,
@@ -118,8 +118,8 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Api(narrow!("ID3DXEffect::EndPass", Scripted<EndPass>)),
         Slot::Api(narrow!("ID3DXEffect::End", Scripted<EndEffect>)),
         Slot::Api(narrow!("ID3DXEffect::GetDevice", Scripted<GetDevice>)),
-        Slot::Missing("ID3DXEffect::OnLostDevice"),
-        Slot::Missing("ID3DXEffect::OnResetDevice"),
+        Slot::Api(narrow!("ID3DXEffect::OnLostDevice", Scripted<OnLostDevice>)),
+        Slot::Api(narrow!("ID3DXEffect::OnResetDevice", Scripted<OnResetDevice>)),
         Slot::Missing("ID3DXEffect::SetStateManager"),
         Slot::Missing("ID3DXEffect::GetStateManager"),
         Slot::Missing("ID3DXEffect::BeginParameterBlock"),

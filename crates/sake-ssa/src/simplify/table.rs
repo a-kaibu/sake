@@ -233,7 +233,8 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     pub(super) fn reach_of(&self, node: Node<W, I, V>) -> W {
         match node {
             Node::Const(k) => k,
-            Node::Bin(Bin::And, x, y) => self.constant(x).or_else(|| self.constant(y)).absent(Absent::NotFound, W::MAX),
+            // 積のビットが立つなら、両方の引数でも立てる。
+            Node::Bin(Bin::And, x, y) => self.reach(x) & self.reach(y),
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => W::from(1),
             Node::Un(..) => W::from((W::BITS << 1).wrapping_sub(1)),
             Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => self.reach(x) | self.reach(y),
