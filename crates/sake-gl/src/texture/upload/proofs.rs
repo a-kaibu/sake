@@ -1,6 +1,6 @@
 //! テクスチャの画像の Kani の証明: 大きさと段と部分が、いつも決めた範囲に収まる。
 
-use super::{inside, numbered, span};
+use super::{Sides, inside, numbered, span};
 use crate::error::GlError;
 use crate::texture::level::byte;
 
