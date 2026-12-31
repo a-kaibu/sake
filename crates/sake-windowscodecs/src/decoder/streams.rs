@@ -1,5 +1,6 @@
 //! 流れとファイルからデコーダーを作る。
 
+use sake_winapi::portable::WordOut;
 use super::*;
 use sake_windowscodecs_core::decoder::idat::Idat;
 use sake_windowscodecs_core::decoder::state::Scanned;
@@ -69,8 +70,8 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ta
 /// - 拒む: [`opened`] と同じ
 /// - 後: 出力先に、流れの参照を一つ持つ新しいデコーダー。ゲームの流れは方法を呼ぶ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, bool) -> Result<Reply, Halt>)]
-pub(crate) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, WordOut, bool) -> Result<Reply, Halt>)]
+pub(crate) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, out: WordOut, on_load: bool) -> Result<Reply, Halt> {
     if ctx.dll().objects.kind_ref(stream).is_none() && !needs::is_outer(ctx, stream) {
         return incoming::begin(ctx, stream, out, on_load);
     }
@@ -99,8 +100,8 @@ pub(super) fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, decoding: &Decoding) 
 /// - 拒む: 書けない出力先は `UnwritableOut` で止まる
 /// - 後: 答えの HRESULT。断るときはファイルを閉じ、出力先は触らない @test(sake::guests wicdecoder::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, bool) -> Result<u32, End>)]
-pub(crate) fn from_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u32, out: Va, on_load: bool) -> Result<u32, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, WordOut, bool) -> Result<u32, End>)]
+pub(crate) fn from_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u32, out: WordOut, on_load: bool) -> Result<u32, End> {
     let tap = Tap::Inner(number);
     match opened(ctx, api, tap) {
         Ok(decoding) => {
@@ -108,7 +109,7 @@ pub(crate) fn from_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
                 loaded(ctx, &decoding);
             }
             let addr = made(ctx, Object::Decoder(Box::new(decoding)))?;
-            match write(ctx, out, &addr.to_le_bytes()) {
+            match write(ctx, out.at(), &out.width().address(addr)) {
                 Ok(()) => Ok(S_OK),
                 Err(Halt::Answer(_)) => Err(unsupported(api, WindowscodecsCase::UnwritableOut)),
                 Err(Halt::End(end)) => Err(end),

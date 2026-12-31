@@ -6,10 +6,12 @@
 
 use sake_core::end::Broken;
 use sake_image::{Rect, Size};
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{AccessMask, ComObject, EnumNumber, Pixel, Span};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, stepped};
 use crate::bitmap::{Bitmap, Pixels};
 use crate::lock::Locks;
@@ -37,7 +39,7 @@ fn factory(state: &State<'_>, this: u32) -> Result<(), Stop> {
 }
 
 /// 新しい物を作って `out` に書く頼み。
-fn made(bitmap: Bitmap, out: Va) -> Step<Wanted, Next> {
+fn made(bitmap: Bitmap, out: WordOut) -> Step<Wanted, Next> {
     Step::Ask(Wanted::Object(Box::new(Object::Bitmap(bitmap))), Next::Made(out))
 }
 
@@ -47,23 +49,23 @@ const fn holding(facts: Facts, palette: Option<sake_image::Palette>, pixels: Pix
 }
 
 /// [`CreateBitmapFromSource`] の呼び出し。
-fn whole(state: &mut State<'_>, this: u32, under: u32, option: u32, out: Va) -> Result<Step<Wanted, Next>, Stop> {
+fn whole(state: &mut State<'_>, this: u32, under: u32, option: u32, out: WordOut) -> Result<Step<Wanted, Next>, Stop> {
     // ゲストの作った源は、源に聞きながら作る。ゲストの作った源を読むビットマップは、0 の作り方ではそのまま返す。
     let itself = option == 0 && matches!(state.objects.kind_ref(under), Some(Object::Bitmap(_)));
     if !itself && guest_source(state.objects, under) {
         factory(state, this)?;
-        given(out.get())?;
-        return Ok(Step::Ask(Wanted::Guest { under, out: out.get(), part: Part::Whole(option) }, Next::Forwarded));
+        given(out.at().get())?;
+        return Ok(Step::Ask(Wanted::Guest { under, out, part: Part::Whole(option) }, Next::Forwarded));
     }
     factory(state, this)?;
-    given(out.get())?;
+    given(out.at().get())?;
     given(under)?;
     if option > 2 {
         return Err(Refusal::InvalidArgument.into());
     }
     if itself {
         state.objects.add_ref(under, foreign())?;
-        state.guest.write(out, &under.to_le_bytes())?;
+        pointed(&mut state.guest, out, under)?;
         return Ok(Step::Done(Answer::new(0)));
     }
     let facts = own_facts(state.objects, under)?;
@@ -87,12 +89,12 @@ struct Asked {
 }
 
 /// [`CreateBitmapFromSourceRect`] の呼び出し。
-fn part(state: &State<'_>, this: u32, under: u32, asked: Asked, out: Va) -> Result<Step<Wanted, Next>, Stop> {
+fn part(state: &State<'_>, this: u32, under: u32, asked: Asked, out: WordOut) -> Result<Step<Wanted, Next>, Stop> {
     factory(state, this)?;
-    given(out.get())?;
+    given(out.at().get())?;
     let Asked { x, y, width, height } = asked;
     if guest_source(state.objects, under) {
-        return Ok(Step::Ask(Wanted::Guest { under, out: out.get(), part: Part::Cut { x, y, width, height } }, Next::Forwarded));
+        return Ok(Step::Ask(Wanted::Guest { under, out, part: Part::Cut { x, y, width, height } }, Next::Forwarded));
     }
     given(under)?;
     let whole = own_facts(state.objects, under)?.size;
@@ -111,7 +113,7 @@ fn resumed(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
             Ok(made(holding(facts, palette, Pixels::View(under)), out))
         })()),
         (Next::Made(out), Supplied::Made(address)) => {
-            state.guest.write(out, &address.to_le_bytes())?;
+            pointed(&mut state.guest, out, address)?;
             Ok(Step::Done(Answer::new(0)))
         }
         _ => Err(Halt::Broken(Broken::State("源から作る方法の頼みと違う答えが届いた"))),
@@ -122,7 +124,7 @@ fn resumed(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
 pub struct CreateBitmapFromSource;
 
 impl Operation for CreateBitmapFromSource {
-    type Args = (ComObject, ComObject, EnumNumber, Va);
+    type Args = (ComObject, ComObject, EnumNumber, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -143,7 +145,7 @@ impl Operation for CreateBitmapFromSource {
 pub struct CreateBitmapFromSourceRect;
 
 impl Operation for CreateBitmapFromSourceRect {
-    type Args = (ComObject, ComObject, Pixel, Pixel, Span, Span, Va);
+    type Args = (ComObject, ComObject, Pixel, Pixel, Span, Span, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -165,7 +167,7 @@ impl Operation for CreateBitmapFromSourceRect {
 pub struct CreateDecoderFromStream;
 
 impl Operation for CreateDecoderFromStream {
-    type Args = (ComObject, ComObject, Va, EnumNumber, Va);
+    type Args = (ComObject, ComObject, Va, EnumNumber, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -176,9 +178,9 @@ impl Operation for CreateDecoderFromStream {
     fn start(state: State<'_>, (this, stream, _, cache, out): Self::Args) -> Stepped {
         stepped((|| {
             factory(&state, this.0)?;
-            given(out.get())?;
+            given(out.at().get())?;
             given(stream.0)?;
-            Ok(Step::Ask(Wanted::Stream { stream: stream.0, out: out.get(), on_load: cache.0 == ON_LOAD }, Next::Forwarded))
+            Ok(Step::Ask(Wanted::Stream { stream: stream.0, out, on_load: cache.0 == ON_LOAD }, Next::Forwarded))
         })())
     }
 
@@ -191,7 +193,7 @@ impl Operation for CreateDecoderFromStream {
 pub struct CreateDecoderFromFilename;
 
 impl Operation for CreateDecoderFromFilename {
-    type Args = (ComObject, Va, Va, AccessMask, EnumNumber, Va);
+    type Args = (ComObject, Va, Va, AccessMask, EnumNumber, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -203,8 +205,8 @@ impl Operation for CreateDecoderFromFilename {
         stepped((|| {
             factory(&state, this.0)?;
             given(name.get())?;
-            given(out.get())?;
-            Ok(Step::Ask(Wanted::Open { name: name.get(), access: access.0, out: out.get(), on_load: cache.0 == ON_LOAD }, Next::Forwarded))
+            given(out.at().get())?;
+            Ok(Step::Ask(Wanted::Open { name: name.get(), access: access.0, out, on_load: cache.0 == ON_LOAD }, Next::Forwarded))
         })())
     }
 

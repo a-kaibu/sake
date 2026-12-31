@@ -24,12 +24,21 @@ const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-gue
 pub mod windows;
 
 /// 一覧の行。
-type Rows = BTreeMap<String, toml::Value>;
+pub(crate) type Rows = BTreeMap<String, toml::Value>;
 
 /// 一覧の、名前 -> 行。
 fn rows(text: &str) -> Result<Rows, String> {
     let list: toml::Table = text.parse().map_err(|error| format!("{LIST}: {error}"))?;
     Ok(list.get("guest").and_then(toml::Value::as_array).into_iter().flatten().filter_map(|row| Some((row.get("name")?.as_str()?.to_owned(), row.clone()))).collect())
+}
+
+/// 現在の一覧の行を読む。照合の選び方は呼ぶ側が決める。
+///
+/// # Errors
+///
+/// 一覧を読めない。
+pub(crate) fn listed(repo: &Repo) -> Result<Rows, String> {
+    rows(repo.text(LIST))
 }
 
 /// .c と .rc は別のゲストにも取り込まれる。画像などの材料だけの変更も、それを読む .rc の変更と同じに扱う。
@@ -56,8 +65,6 @@ pub struct Changed {
     pub through: BTreeSet<String>,
     /// `own` のうち一覧で専用の照合を指定したゲストの名前と、使う試験の名前。
     pub tests: BTreeMap<String, String>,
-    /// `own` のうち、翻訳した実行でも比べるもの。
-    pub translated: BTreeSet<String>,
 }
 
 /// 変えたゲストの名前。
@@ -66,7 +73,15 @@ pub struct Changed {
 ///
 /// 一覧を読めない。
 pub fn changed(change: &Change, repo: &Repo) -> Result<Changed, String> {
-    let known = rows(repo.text(LIST))?;
+    changed_using_list(change, repo, &listed(repo)?)
+}
+
+/// 現在の一覧を共有する呼び出し側のための、変更したゲストの選び方。`known` は `listed(repo)` の行。
+///
+/// # Errors
+///
+/// 前の一覧を読めない。
+pub(crate) fn changed_using_list(change: &Change, repo: &Repo, known: &Rows) -> Result<Changed, String> {
     let mut own = BTreeSet::new();
     let mut headers = BTreeSet::new();
     if let Some(list) = change.file(LIST) {
@@ -94,8 +109,7 @@ pub fn changed(change: &Change, repo: &Repo) -> Result<Changed, String> {
             None
         }
     }).collect();
-    let translated = own.iter().filter(|name| known.get(*name).is_some_and(|row| row.get("translated").is_some())).cloned().collect();
-    Ok(Changed { own, through, tests, translated })
+    Ok(Changed { own, through, tests })
 }
 
 /// 変えたら、Windows で全てのゲストを動かすもの。ゲストの源を変えずに結果を変えるので、標本では気づけない。
@@ -208,6 +222,23 @@ mod tests {
         ] {
             let found = compared(&change(path), &sources()).map(|found| (names(&found.native), names(&found.hosted)));
             assert_eq!(found, Ok((native.map(str::to_owned), hosted.map(str::to_owned))), "{path}");
+        }
+    }
+
+    /// 翻訳する試験だけの選択を変えても、ゲスト自身・ヘッダ・実ホスト・実機の選択規則による照合を変えない。
+    #[test]
+    fn translated_fixture_policy_does_not_change_native_selection() {
+        let repo = sources();
+        let paths = ["guest/beta.c", "guest/out.h", "guest/loaddx.c", "crates/sake-host-native/src/lib.rs", "crates/sake-ci/src/guests.rs", "crates/sake-ci/src/guests/windows.rs", ".gitattributes"];
+        for mask in 0..(1usize << paths.len()) {
+            let files = paths.iter().enumerate().filter(|(at, _)| mask & (1usize << at) != 0).flat_map(|(_, path)| change(path).files).collect();
+            let baseline = Change { files };
+            let expected = compared(&baseline, &repo);
+            for policy in ["crates/sake-ci/src/suite/fixtures/translated.rs", "crates/sake-ci/src/suite/fixtures/translated/another.rs"] {
+                let mut combined = baseline.clone();
+                combined.files.extend(change(policy).files);
+                assert_eq!(compared(&combined, &repo), expected, "{mask}: {policy}");
+            }
         }
     }
 }

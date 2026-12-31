@@ -1,21 +1,22 @@
-//! ハッシュの種類と項目の受け取り先、提供者の求め、開いていないハンドルの答え。
+//! ハッシュの種類と値の受け取り先、提供者の求めの答え。
 
 use super::digest::Algorithm;
 use super::provider::{Name, Verdict, verdict};
-use super::{Bad, Room, WinError, room_for};
+use super::{Room, Sizes, room_for};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
 
-/// 受け取り先が NULL なら大きさだけを答え、入るときだけ書く。開いていないハンドルは 0 だけが無効な引数。任意の値。
+/// 受け取り先が NULL なら大きさだけを答え、入るときだけ書く。任意の値。
 #[kani::proof]
 #[kani::unwind(1)]
 fn advapi_crypt_param_answers() {
-    let (data, room, need): (u32, u32, u32) = kani::any();
-    let expected = match (data, room >= need) {
+    let (data, held, need): (u32, u32, u32) = kani::any();
+    let expected = match (data, held >= need) {
         (0, _) => Room::Ask,
         (_, true) => Room::Write,
         (_, false) => Room::Short,
     };
-    assert!(room_for(data, room, need) == expected);
-    assert!((Bad::of(data) == Bad::Null) == (data == 0));
+    assert!(room_for(Va::new(data), Sizes { held, need }) == expected);
 }
 
 /// 番号の種類と番号は互いの逆で、値の長さは MD5 が 16、SHA-1 が 20。任意の番号。

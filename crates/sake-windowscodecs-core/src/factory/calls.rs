@@ -1,10 +1,12 @@
 //! 引数を取らずに物を一つ作る、工場の方法。物の区画を作るのは殻で、[`NewObject`] で頼む。
 
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::ComObject;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, settled};
 use crate::refusal::Refusal;
 
@@ -43,7 +45,7 @@ impl Ask for NewObject {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Made {
     /// ポインタの出力先。
-    out: Va,
+    out: WordOut,
 }
 
 /// 工場の物を番地で引く。
@@ -60,18 +62,18 @@ pub struct State<'a> {
     pub guest: Guest<'a>,
 }
 
-fn start(state: &State<'_>, kind: Kind, (this, out): (ComObject, Va)) -> Result<Step<NewObject, Made>, Halt> {
+fn start(state: &State<'_>, kind: Kind, (this, out): (ComObject, WordOut)) -> Result<Step<NewObject, Made>, Halt> {
     if !state.factories.is_factory(this.0) {
         return Err(foreign());
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
     }
     Ok(Step::Ask(NewObject { kind }, Made { out }))
 }
 
 fn resume(state: &mut State<'_>, made: Made, address: u32) -> Result<Step<NewObject, Made>, Halt> {
-    state.guest.write(made.out, &address.to_le_bytes())?;
+    pointed(&mut state.guest, made.out, address)?;
     Ok(Step::Done(Answer::new(0)))
 }
 
@@ -82,7 +84,7 @@ macro_rules! creations {
             pub struct $name;
 
             impl Operation for $name {
-                type Args = (ComObject, Va);
+                type Args = (ComObject, WordOut);
                 type State<'a> = State<'a>;
                 type Ask = NewObject;
                 type Next = Made;

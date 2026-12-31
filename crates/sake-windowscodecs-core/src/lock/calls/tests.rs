@@ -56,7 +56,7 @@ proptest! {
         let kept = if both { (3, 2) } else { (0xcccc_cccc, 0xcccc_cccc) };
         prop_assert_eq!((word(&world.0, OUT), word(&world.0, OUT.wrapping_add(8))), kept);
         let mut world = World::new();
-        world.call(|state| get_data_pointer(state, (THIS, a, b))).unwrap();
+        world.call(|state| get_data_pointer(state, (THIS, a, sake_winapi::portable::WordOut::narrow(b)))).unwrap();
         let kept = if both { (24, 0x8000) } else { (0xcccc_cccc, 0xcccc_cccc) };
         prop_assert_eq!((word(&world.0, OUT), word(&world.0, OUT.wrapping_add(8))), kept);
         let mut world = World::new();

@@ -1,5 +1,6 @@
 //! 見つかった値の PROPVARIANT。
 
+use sake_winapi::word::Word;
 use sake_core::end::Broken;
 use sake_image::Value;
 use sake_save::Save;
@@ -94,16 +95,16 @@ pub(super) fn varied(mut state: State<'_>, out: Va, value: Value) -> Stepped {
             let head = Head { kind: scalar.kind(), count: Some(count(bytes.len().div_ceil(width.max(1)))?), many: true };
             placing(bytes, head)
         }
-        Value::Texts(texts) => strung(out, texts, Vec::new()),
+        Value::Texts(texts) => strung((out, state.word), texts, Vec::new()),
         Value::Block(_) => Err(Halt::Broken(Broken::State("塊の値が値として見つかった"))),
     }
 }
 
 /// 文字列の並びの次のブロックを頼む。全部置けば、番地の並びを頼んで PROPVARIANT を書く。
-pub(super) fn strung(out: Va, mut texts: Vec<Vec<u8>>, placed: Vec<u32>) -> Result<Step<Wanted, Next>, Halt> {
+pub(super) fn strung((out, word): (Va, Word), mut texts: Vec<Vec<u8>>, placed: Vec<u32>) -> Result<Step<Wanted, Next>, Halt> {
     if texts.is_empty() {
         let many = Some(count(placed.len())?);
-        let pointers = placed.iter().flat_map(|address| address.to_le_bytes()).collect();
+        let pointers = placed.iter().flat_map(|address| word.address(*address)).collect();
         return Ok(Step::Ask(Wanted::Place(pointers), Next::Placed { out, head: Head { kind: 30, count: many, many: true } }));
     }
     let text = texts.remove(0);
