@@ -48,7 +48,6 @@ pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, siz
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: core の [`sampling::resume`] の拒むもの
 /// - 後: 次の呼び出しか、始めた方法の答え @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 写す途中で止まる
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, converting: Option<convert::Resume>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let supplied = Supplied::Returned(Returned { value: result, blocks: contents.to_vec() });
     let step = sampling::resume(counting(ctx), next, supplied);
@@ -60,7 +59,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, convert
 /// # 契約
 /// - 拒む: 頼みの拒むもの
 /// - 後: ゲストの呼び出しか、始めた方法の答え @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 写す途中で止まる
 fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, converting: Option<convert::Resume>, mut step: Result<Step<Wanted, Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
     loop {
         let (wanted, next) = match step {
@@ -89,7 +87,6 @@ fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, converting: Option<convert::Resum
 /// # 契約
 /// - 拒む: 最後のエラーを書けないか、ブロックを返せなければ `End`
 /// - 後: 0 は何もしない @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中で止まる
 fn finish(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32, block: u32, (cmyk, loaded): (bool, bool)) -> Result<(), Halt> {
     if cmyk {
         inked(ctx)?;
