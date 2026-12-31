@@ -2,8 +2,13 @@
 
 use proptest::prelude::*;
 
-use super::{BOUND, Data, Elements, Front, HEAD, HIDDEN, Job, block_len, bound_at, bounds_len, detached, indices_len, vector_room, whole_len};
+use super::{BOUND, Data, Elements, Front, HIDDEN, Job, block_len, bound_at, bounds_len, data_field, detached, head, indices_len, vector_data, vector_room, whole_len};
 use crate::layout::{self, Bound, Owned};
+use sake_winapi::word::Word;
+
+fn word() -> impl Strategy<Value = Word> {
+    prop_oneof![Just(Word::Narrow), Just(Word::Wide)]
+}
 
 fn size() -> impl Strategy<Value = u32> {
     prop_oneof![0u32..100, 0x7FFF_FF00u32..=0x8000_0100, any::<u32>()]
@@ -13,31 +18,35 @@ proptest! {
     #![proptest_config(ProptestConfig { cases: 500, ..ProptestConfig::default() })]
 
     #[test]
-    fn the_lengths_add_up(dims in any::<u16>(), room in prop_oneof![size(), u32::MAX - 100..=u32::MAX]) {
+    fn the_lengths_add_up(dims in any::<u16>(), room in prop_oneof![size(), u32::MAX - 100..=u32::MAX], word in word()) {
+        let wide = word == Word::Wide;
+        prop_assert_eq!(head(word), if wide { 24 } else { 16 });
+        prop_assert_eq!(data_field(word).saturating_add(word.size()), head(word));
+        prop_assert_eq!(vector_data(word), head(word).saturating_add(BOUND));
         let bounds = u64::from(dims).saturating_mul(BOUND.into());
-        let whole = bounds.saturating_add(HIDDEN.into()).saturating_add(HEAD.into());
+        let whole = bounds.saturating_add(HIDDEN.into()).saturating_add(head(word).into());
         prop_assert_eq!(u64::from(bounds_len(dims)), bounds);
         prop_assert_eq!(u64::from(indices_len(dims)), u64::from(dims).saturating_mul(4));
-        prop_assert_eq!(u64::from(whole_len(dims)), whole);
-        prop_assert_eq!(u64::from(block_len(dims, room)), whole.saturating_add(room.into()).min(u32::MAX.into()));
+        prop_assert_eq!(u64::from(whole_len(dims, word)), whole);
+        prop_assert_eq!(u64::from(block_len(dims, room, word)), whole.saturating_add(room.into()).min(u32::MAX.into()));
     }
 
     /// 右の次元を先に、記述の後ろから詰めて数える。
     #[test]
-    fn the_bounds_are_stored_from_the_right(dims in 0u16..40, dim in prop_oneof![0u32..45, any::<u32>()]) {
+    fn the_bounds_are_stored_from_the_right(dims in 0u16..40, dim in prop_oneof![0u32..45, any::<u32>()], word in word()) {
         let expected = (1..=u32::from(dims))
             .rev()
-            .zip((u64::from(HEAD)..).step_by(8))
+            .zip((u64::from(head(word))..).step_by(8))
             .find(|&(found, _)| found == dim)
             .map(|(_, at)| at);
-        prop_assert_eq!(bound_at(dims, dim).map(u64::from), expected);
+        prop_assert_eq!(bound_at(dims, dim, word).map(u64::from), expected);
     }
 
     #[test]
-    fn a_vector_fits_with_its_descriptor(element in prop::sample::select(vec![1u32, 2, 4, 8, 16]), count in prop_oneof![0u32..5, 0x07FF_FFF0u32..0x0800_0010, 0x7FFF_FF00u32..0x8000_0010, any::<u32>()]) {
+    fn a_vector_fits_with_its_descriptor(element in prop::sample::select(vec![1u32, 2, 4, 8, 16]), count in prop_oneof![0u32..5, 0x07FF_FFF0u32..0x0800_0010, 0x7FFF_FF00u32..0x8000_0010, any::<u32>()], word in word()) {
         let bytes = u64::from(element).saturating_mul(count.into());
-        let expected = Some(bytes).filter(|bytes| bytes.saturating_add(u64::from(HEAD.saturating_add(BOUND))) <= 0x7FFF_FFFF);
-        prop_assert_eq!(vector_room(element, Bound { count, low: 0 }).map(u64::from), expected);
+        let expected = Some(bytes).filter(|bytes| bytes.saturating_add(u64::from(head(word).saturating_add(BOUND))) <= 0x7FFF_FFFF);
+        prop_assert_eq!(vector_room(element, Bound { count, low: 0 }, word).map(u64::from), expected);
     }
 
     /// 書いた欄を、読む側の決まりで読み戻す。

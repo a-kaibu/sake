@@ -43,8 +43,8 @@ fn safearray_types() {
     let kind: u16 = kani::any();
     let kept = hidden(kind);
     assert!(kept == HAVE_IID || kept == HAVE_VARTYPE || kept == RECORD);
-    if let Some((bytes, features)) = element(kind) {
-        assert!(bytes.is_power_of_two() && bytes <= 16);
+    if let Some((bytes, features)) = element(kind, kani::any()) {
+        assert!(bytes.is_power_of_two() && bytes <= 24);
         assert_eq!(copied(features), features);
         assert_eq!(features & (BORROWED | RECORD), 0);
         let upper: u16 = kani::any();
@@ -58,7 +58,7 @@ fn safearray_types() {
 fn safearray_sizes() {
     let bounds = [any_bound(), any_bound(), any_bound()];
     let bytes: u32 = kani::any();
-    kani::assume(bytes <= 16);
+    kani::assume(bytes <= 24);
     let first = u64::from(bytes) * u64::from(bounds[0].count);
     match size(bytes, &bounds[..1]) {
         Some(made) => assert_eq!(u64::from(made), first),
@@ -101,7 +101,7 @@ fn safearray_redim_plans() {
 #[kani::unwind(1)]
 fn safearray_owned() {
     let kind: u16 = kani::any();
-    if let Some((_, features)) = element(kind) {
+    if let Some((_, features)) = element(kind, kani::any()) {
         let expected = match kind {
             8 => Some(Owned::Text),
             9 | 0xD => Some(Owned::Object),
