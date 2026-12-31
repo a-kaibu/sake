@@ -15,6 +15,11 @@ impl Area {
         Area { blocks: if block.is_empty() { Vec::new() } else { vec![block] } }
     }
 
+    /// 重ならない長方形の並びの領域。
+    pub(super) const fn disjoint(blocks: Vec<Block>) -> Area {
+        Area { blocks }
+    }
+
     /// 長方形の並び。
     #[must_use]
     pub fn blocks(&self) -> &[Block] {
