@@ -5,7 +5,7 @@ use super::{Failure, MACHINE_MEMORY, Layout, ProcessMemory, read_executes};
 use crate::abi::Abi;
 use crate::elf::{Addressing, Image, Program, Segment, StackMark};
 use crate::errno::Errno;
-use sake_linux_core::limits::StackLimit;
+use sake_linux_core::limits::{Limit, STACK, StackLimit, UNLIMITED};
 use kome::{InstanceId, Kernel, Limits, ProcessId};
 use proptest::prelude::*;
 use sake_process::space::{PAGE_BYTES, Spaces};
@@ -225,4 +225,17 @@ fn a_static_pie_is_placed_by_its_own_length_and_then_aligned() {
     let main = Image { addressing: Addressing::Relative, align: 0x1_0000, interpreter: None, entry: 0x100, headers: 0x40, header_count: 1, segments: vec![segment], end: 0x3_3010, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() };
     let (start, _) = empty.memory().place_program(Program { main, interpreter: None }, Sources::default()).unwrap();
     assert_eq!((start.first, start.base, empty.layout.break_start), (0xFFFF_F7FC_0100, 0, 0xAAAA_AAAA_B000));
+}
+
+proptest! {
+    #[test]
+    fn the_stack_limit_at_execution_bounds_new_mappings(soft in prop_oneof![0_u64..1 << 34, Just(UNLIMITED), any::<u64>()], arm64 in any::<bool>()) {
+        let abi = if arm64 { Abi::Arm64 } else { Abi::I386 };
+        let mut limits = sake_linux_core::limits::Limits::default();
+        limits.set(STACK, Limit { soft, hard: UNLIMITED }, false).unwrap();
+        let top = abi.mmap_base(limits.stack());
+        prop_assert!(top <= abi.task_end().saturating_sub(128 << 20));
+        prop_assert_eq!(top == 0, arm64 && soft == UNLIMITED);
+        prop_assert!(abi.mmap_base(StackLimit::default()) == abi.task_end().saturating_sub(128 << 20));
+    }
 }

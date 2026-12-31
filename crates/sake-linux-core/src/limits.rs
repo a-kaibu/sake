@@ -77,7 +77,7 @@ impl StackLimit {
         }
         let most = (task_end / 6).saturating_mul(5);
         let top = task_end.saturating_sub(self.0.saturating_add(STACK_GUARD).max(LEAST_ABOVE_MAPPINGS).min(most));
-        top.checked_next_multiple_of(PAGE).map_or(task_end, |top| top.min(task_end))
+        (top.saturating_add(PAGE - 1) / PAGE).saturating_mul(PAGE).min(task_end)
     }
 }
 
@@ -153,7 +153,8 @@ impl Limits {
     /// スタックの今の上限。
     #[must_use]
     pub fn stack(&self) -> StackLimit {
-        self.get(STACK).map_or_else(StackLimit::default, |limit| StackLimit(limit.soft))
+        let [_, _, _, stack, ..] = self.0;
+        StackLimit(stack.soft)
     }
 
     /// 資源 `resource` の上限を `wanted` にする。特権 (ユーザー 0) があれば `privileged`。
