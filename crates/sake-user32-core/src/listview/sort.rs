@@ -150,26 +150,26 @@ mod tests {
     use crate::listview::rows::Row;
     use proptest::prelude::{prop, prop_assert_eq, proptest};
 
+    /// 位置 `at` の項目の鍵。
+    fn key(keys: &[i32], at: u32) -> i32 {
+        keys[usize::try_from(at).unwrap()]
+    }
+
     /// 再帰で書いた併合整列。比べた組を `asked` に記録する。
     fn model(items: &[u32], keys: &[i32], asked: &mut Vec<(u32, u32)>) -> Vec<u32> {
         if items.len() < 2 {
             return items.to_vec();
         }
         let (front, back) = items.split_at(items.len() / 2);
-        let (front, back) = (model(front, keys, asked), model(back, keys, asked));
-        let (mut i, mut j, mut out) = (0, 0, Vec::new());
-        while i < front.len() && j < back.len() {
-            asked.push((front[i], back[j]));
-            if keys[front[i] as usize] <= keys[back[j] as usize] {
-                out.push(front[i]);
-                i += 1;
-            } else {
-                out.push(back[j]);
-                j += 1;
-            }
+        let mut front = std::collections::VecDeque::from(model(front, keys, asked));
+        let mut back = std::collections::VecDeque::from(model(back, keys, asked));
+        let mut out = Vec::new();
+        while let (Some(&first), Some(&second)) = (front.front(), back.front()) {
+            asked.push((first, second));
+            out.extend(if key(keys, first) <= key(keys, second) { front.pop_front() } else { back.pop_front() });
         }
-        out.extend_from_slice(&front[i..]);
-        out.extend_from_slice(&back[j..]);
+        out.extend(front);
+        out.extend(back);
         out
     }
 
@@ -184,7 +184,7 @@ mod tests {
             let mut asked = Vec::new();
             while let Some((front, back)) = sorting.pair() {
                 asked.push((front, back));
-                sorting.answer(keys[front as usize] - keys[back as usize]);
+                sorting.answer(key(&keys, front).saturating_sub(key(&keys, back)));
             }
             prop_assert_eq!(asked, expected);
             prop_assert_eq!(sorting.order(), sorted);
@@ -204,7 +204,7 @@ mod tests {
             prop_assert_eq!(done.is_some(), sorted == [0, 1, 2]);
             let params: Vec<u32> = rows.iter().map(|row| row.param).collect();
             let expected = if done.is_some() { order } else { vec![0, 1, 2] };
-            prop_assert_eq!(mark.and_then(|at| params.get(at as usize).copied()), Some(marked));
+            prop_assert_eq!(mark.and_then(|at| params.get(usize::try_from(at).unwrap()).copied()), Some(marked));
             prop_assert_eq!(params, expected);
         }
     }
