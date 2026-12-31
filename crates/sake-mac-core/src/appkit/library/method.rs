@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -44,6 +44,8 @@ pub enum Method {
     Date(DateMethod),
     /// 色のパネルと窓の地の色。
     Panel(PanelMethod),
+    /// パネルと道。
+    Files(FileMethod),
     /// `NSNotificationCenter` のメソッド。
     Center(CenterMethod),
     /// `NSNotification` のメソッド。
@@ -52,7 +54,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 191] = [
+    pub const ALL: [Self; 214] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -244,5 +246,28 @@ impl Method {
         Self::Timer(TimerMethod::Invalidate),
         Self::Timer(TimerMethod::MainLoop),
         Self::Timer(TimerMethod::Add),
+        Self::Files(FileMethod::SavePanel),
+        Self::Files(FileMethod::OpenPanel),
+        Self::Files(FileMethod::SetCanCreate),
+        Self::Files(FileMethod::CanCreate),
+        Self::Files(FileMethod::SetTypes),
+        Self::Files(FileMethod::SetDirectory),
+        Self::Files(FileMethod::SetName),
+        Self::Files(FileMethod::Name),
+        Self::Files(FileMethod::Url),
+        Self::Files(FileMethod::RunModal),
+        Self::Files(FileMethod::SetFiles),
+        Self::Files(FileMethod::SetDirectories),
+        Self::Files(FileMethod::SetMultiple),
+        Self::Files(FileMethod::Files),
+        Self::Files(FileMethod::Directories),
+        Self::Files(FileMethod::Multiple),
+        Self::Files(FileMethod::Urls),
+        Self::Files(FileMethod::Path),
+        Self::Files(FileMethod::FileUrl),
+        Self::Files(FileMethod::FirstObject),
+        Self::Files(FileMethod::ArrayWithObjects),
+        Self::Files(FileMethod::SearchPaths),
+        Self::Sending(Sending::Modal),
     ];
 }

@@ -71,11 +71,17 @@ pub enum Class {
     ColorPanel,
     /// `NSFontPanel`
     FontPanel,
+    /// `NSSavePanel`
+    SavePanel,
+    /// `NSOpenPanel`
+    OpenPanel,
+    /// `NSURL` (Foundation)
+    Url,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 34] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel];
+    pub(super) const ALL: [Self; 37] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel, Self::SavePanel, Self::OpenPanel, Self::Url];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -113,17 +119,21 @@ impl Class {
             Self::Date => b"NSDate",
             Self::ColorPanel => b"NSColorPanel",
             Self::FontPanel => b"NSFontPanel",
+            Self::SavePanel => b"NSSavePanel",
+            Self::OpenPanel => b"NSOpenPanel",
+            Self::Url => b"NSURL",
         }
     }
 
     /// 上のクラス。`None` は `NSObject`。
     pub(super) const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date => None,
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date | Self::Url => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
             Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView => Some(Self::View),
             Self::ComboBox => Some(Self::TextField),
-            Self::ColorPanel | Self::FontPanel => Some(Self::Window),
+            Self::ColorPanel | Self::FontPanel | Self::SavePanel => Some(Self::Window),
+            Self::OpenPanel => Some(Self::SavePanel),
             Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator | Self::ImageView => Some(Self::Control),
         }
     }
@@ -161,7 +171,11 @@ impl Class {
             Self::Event => Some([b"_OBJC_CLASS_$_NSEvent", b"_OBJC_METACLASS_$_NSEvent"]),
             Self::Date => Some([b"_OBJC_CLASS_$_NSDate", b"_OBJC_METACLASS_$_NSDate"]),
             Self::ColorPanel => Some([b"_OBJC_CLASS_$_NSColorPanel", b"_OBJC_METACLASS_$_NSColorPanel"]),
-            Self::Notification | Self::Array | Self::Layer | Self::FontPanel => None,
+            Self::SavePanel => Some([b"_OBJC_CLASS_$_NSSavePanel", b"_OBJC_METACLASS_$_NSSavePanel"]),
+            Self::OpenPanel => Some([b"_OBJC_CLASS_$_NSOpenPanel", b"_OBJC_METACLASS_$_NSOpenPanel"]),
+            Self::Url => Some([b"_OBJC_CLASS_$_NSURL", b"_OBJC_METACLASS_$_NSURL"]),
+            Self::Array => Some([b"_OBJC_CLASS_$_NSArray", b"_OBJC_METACLASS_$_NSArray"]),
+            Self::Notification | Self::Layer | Self::FontPanel => None,
         }
     }
 }
