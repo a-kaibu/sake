@@ -1,16 +1,16 @@
-//! 共有の色のパネル (`NSColorPanel`) と、窓の地の色。
+//! 共有の色のパネル (`NSColorPanel`) とフォントのパネル (`NSFontPanel`) と、窓の地の色。
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::appkit::fonts::{Channel, Srgb};
+use sake_mac_core::appkit::fonts::{Channel, Face, Font, Srgb};
 use sake_mac_core::appkit::library::{Class, Named, PanelMethod};
-use sake_mac_core::appkit::views::{PanelParts, Rgb};
+use sake_mac_core::appkit::views::{Opening, PanelParts, Rgb};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
-use super::{Message, app, argument, receiver};
+use super::{Message, app, argument, receiver, yes};
 use crate::calls::{Messaging, Service, Stop};
 
 /// 窓の地の色。
@@ -20,6 +20,19 @@ pub(super) struct Painting {
     window_color: Option<u64>,
     /// 地の色を決めた窓と、その色。
     pub(super) backgrounds: BTreeMap<u64, u64>,
+    /// `NSFontManager` の持つ `selectedFont`。
+    selected: Option<Font>,
+    /// `changeFont:` を送っている間の、パネルで選んだフォント。`convertFont:` はこれを返し、戻ったら `selected` になる。
+    picking: Option<Font>,
+}
+
+impl Painting {
+    /// `changeFont:` が戻った。
+    pub(super) const fn settle(&mut self) {
+        if let Some(font) = self.picking.take() {
+            self.selected = Some(font);
+        }
+    }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -65,7 +78,79 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 app(messaging)?.painting.backgrounds.insert(this, value);
                 0
             }
+            PanelMethod::SetSelectedFont => {
+                Self::manager_receiver(messaging, this)?;
+                // (複数の選択は測っていない)
+                if yes(cpu.reg(Reg::R10)) {
+                    return Err(argument());
+                }
+                let font = Self::font_at(messaging, value)?;
+                let state = app(messaging)?;
+                (state.painting.selected, state.painting.picking) = (Some(font), None);
+                state.screen.follow(font.face);
+                0
+            }
+            PanelMethod::SelectedFont => {
+                Self::manager_receiver(messaging, this)?;
+                let selected = app(messaging)?.painting.selected;
+                if let Some(font) = selected { self.font_object(messaging, font)? } else { 0 }
+            }
+            PanelMethod::ConvertFont => {
+                Self::manager_receiver(messaging, this)?;
+                Self::font_at(messaging, value)?;
+                let picking = app(messaging)?.painting.picking;
+                if let Some(font) = picking { self.font_object(messaging, font)? } else { value }
+            }
+            PanelMethod::OrderFontPanel => {
+                Self::manager_receiver(messaging, this)?;
+                if app(messaging)?.screen.chooser.is_none() {
+                    self.open_chooser(messaging)?;
+                }
+                let state = app(messaging)?;
+                let window = state.screen.chooser.ok_or_else(receiver)?.window;
+                state.screen.show(window);
+                0
+            }
         })
+    }
+
+    fn manager_receiver(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        if at != app(messaging)?.page.manager {
+            return Err(receiver());
+        }
+        Ok(())
+    }
+
+    /// 出ていないフォントのパネルを作り、決めてあるフォントを選んでおく。
+    fn open_chooser(&mut self, messaging: &mut Messaging) -> Result<(), Stop> {
+        let window = self.owned(messaging, Class::FontPanel)?;
+        let content = self.owned(messaging, Class::View)?;
+        let state = app(messaging)?;
+        // (`NSWindowStyleMaskTitled | NSWindowStyleMaskClosable`)
+        state.screen.open_chooser(Opening { window, content, style: 3 });
+        if let Some(font) = state.painting.selected {
+            state.screen.follow(font.face);
+        }
+        Ok(())
+    }
+
+    /// パネルで書体 `face` を選んだ: 大きさは `selectedFont` のままで、`changeFont:` を主な窓の応答の連なりに送る。
+    pub(super) fn chose(&mut self, messaging: &mut Messaging, face: Face) -> Result<Option<Message>, Stop> {
+        let state = app(messaging)?;
+        // (フォントを決めないまま選ぶ形は測っていない)
+        let size = state.painting.selected.ok_or_else(argument)?.size;
+        state.painting.picking = Some(Font { face, size });
+        let manager = state.page.manager;
+        let selector = state.page.change_font;
+        let Some(content) = state.screen.main_content() else {
+            state.painting.settle();
+            return Ok(None);
+        };
+        let message = self.chained(messaging, selector, content, manager)?;
+        if message.is_none() {
+            app(messaging)?.painting.settle();
+        }
+        Ok(message)
     }
 
     fn panel_class(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
@@ -107,6 +192,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 色のオブジェクト `at` の、パネルの欄に出る値。
     fn rgb(messaging: &mut Messaging, at: u64) -> Result<Rgb, Stop> {
         let state = app(messaging)?;
+        // (欄の初めの文字の色は、欄では黒)
+        if state.text_color == Some(at) {
+            return Ok(Rgb { red: 0, green: 0, blue: 0 });
+        }
         // (明るい見た目の窓の地の色は、欄では白)
         if state.painting.window_color == Some(at) {
             return Ok(Rgb::WHITE);

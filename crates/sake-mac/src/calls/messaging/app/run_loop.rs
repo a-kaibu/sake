@@ -22,6 +22,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Queued::Chain { selector, sender } => self.chained(messaging, selector, sender, sender),
             Queued::Answer { window, code } => self.answer_sheet(messaging, window, code),
             Queued::Picked(color) => self.picked(messaging, color),
+            Queued::Chose(face) => self.chose(messaging, face),
         }
     }
 
@@ -47,6 +48,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Some(fired) = app(messaging)?.firing.take() {
             self.rang(messaging, fired)?;
         }
+        app(messaging)?.painting.settle();
         if let Some(block) = app(messaging)?.dropping.take() {
             self.libc.heap.release(block);
         }
