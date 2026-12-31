@@ -22,6 +22,8 @@ pub struct Built {
     pub positioned: bool,
     /// 段の間の色を渡すか。[`Linked::fronted`] と同じ。
     pub fronted: bool,
+    /// 画素の段の裏の色の入力のレジスタ。[`Linked::backed`] と同じ。
+    pub backed: Option<usize>,
     /// `gl_FragCoord` のレジスタ。[`Linked::located`] と同じ。
     pub located: Option<usize>,
     /// `gl_FrontFacing` のレジスタ。[`Linked::sided`] と同じ。
@@ -61,6 +63,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, fronted: self.fronted, located: self.located, sided: self.sided, turned: self.turned, active: self.active })
+        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, fronted: self.fronted, backed: self.backed, located: self.located, sided: self.sided, turned: self.turned, active: self.active })
     }
 }

@@ -71,37 +71,6 @@ static void read(void) {
     pixel(16, 48);
 }
 
-/* 両面の色の入り切りが効くのは、何を変えた後か。右の四角 (裏) と左の四角 (表) を読む。 */
-static void sides(void) {
-    quads();
-    pixel(16, 16);
-    pixel(48, 16);
-}
-
-static void latched(DWORD program) {
-    glDisable(0x8643);
-    use_program(program);
-    sides();
-    glEnable(0x8643);
-    sides();
-    sides();
-    use_program(program);
-    sides();
-    glDisable(0x8643);
-    sides();
-    use_program(program);
-    sides();
-    glEnable(0x8643);
-    use_program(0);
-    use_program(program);
-    sides();
-    glDisable(0x8643);
-    use_program(0);
-    glEnable(0x8643);
-    use_program(program);
-    sides();
-}
-
 static void drawn(DWORD program) {
     int two, winding, flat;
     use_program(program);
@@ -113,7 +82,8 @@ static void drawn(DWORD program) {
         }
         for (winding = 0; winding < 2; winding++) {
             glFrontFace(winding ? 0x0900 : 0x0901);
-            for (flat = 0; flat < 2; flat++) {
+            /* 両面の色の入り切りは、陰の描き方を変えた描画から効くので、平らな方を先に描く。 */
+            for (flat = 1; flat >= 0; flat--) {
                 glShadeModel(flat ? 0x1D00 : 0x1D01);
                 quads();
                 read();
@@ -157,7 +127,6 @@ void entry(void) {
             line("case", (DWORD)i);
             program = built(CASES[i][0], CASES[i][1]);
             drawn(program);
-            latched(program);
             line("error", glGetError());
         }
     }

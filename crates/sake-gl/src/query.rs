@@ -154,7 +154,9 @@ impl Context {
         if let Some(array) = Array::new(cap) {
             return Ok(self.arrays.get(array).enabled);
         }
-        Ok(self.groups.enables.has(Cap::new(cap).ok_or(GlError::InvalidEnum)?))
+        // 両面の色は 2.0 の機能で、GDI Generic には無い。
+        let known = |cap: &Cap| self.groups.exact || *cap != Cap::VertexProgramTwoSide;
+        Ok(self.groups.enables.has(Cap::new(cap).filter(known).ok_or(GlError::InvalidEnum)?))
     }
 
     /// 光の値 (glGetLight)。

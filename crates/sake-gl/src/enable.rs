@@ -212,6 +212,8 @@ gl_enum! {
         Light7 = 0x4007,
         /// 塗る多角形の奥行きをずらす。
         PolygonOffsetFill = 0x8037,
+        /// 裏の面に頂点の段の裏の色を使う (GL_VERTEX_PROGRAM_TWO_SIDE)。
+        VertexProgramTwoSide = 0x8643,
     }
 }
 
@@ -242,6 +244,7 @@ impl Cap {
             Cap::AlphaTest | Cap::Dither | Cap::Blend | Cap::IndexLogicOp | Cap::ColorLogicOp => Group::ColorBuffer,
             Cap::ScissorTest => Group::Scissor,
             Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ | Cap::Texture1d | Cap::Texture2d => Group::Texture,
+            Cap::VertexProgramTwoSide => Group::Enable,
             Cap::AutoNormal | Cap::Map1Color4 | Cap::Map1Index | Cap::Map1Normal | Cap::Map1TextureCoord1 | Cap::Map1TextureCoord2 | Cap::Map1TextureCoord3 | Cap::Map1TextureCoord4 | Cap::Map1Vertex3 | Cap::Map1Vertex4 | Cap::Map2Color4 | Cap::Map2Index | Cap::Map2Normal | Cap::Map2TextureCoord1 | Cap::Map2TextureCoord2 | Cap::Map2TextureCoord3 | Cap::Map2TextureCoord4 | Cap::Map2Vertex3 | Cap::Map2Vertex4 => Group::Eval,
         }
     }

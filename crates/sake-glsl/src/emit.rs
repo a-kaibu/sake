@@ -62,6 +62,8 @@ pub struct Linked {
     pub positioned: bool,
     /// 段の間に色 `gl_FrontColor` を渡すか。
     pub fronted: bool,
+    /// 表と裏の色を別に書くプログラムの、画素の段の裏の色の入力のレジスタ。
+    pub backed: Option<usize>,
     /// `gl_FragCoord` を入れる画素の段の入力のレジスタ。読まなければ無い。
     pub located: Option<usize>,
     /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
@@ -216,7 +218,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut between = String::from("struct Between {\n    float4 gl_Position : SV_Position;\n");
     let mut at = 0_usize;
     // 段の間の色は一番初めに置く。平らな陰の描き方が、この位置の値を置き換える。
-    let fronted = vertex.fronted || fragment.fronted;
+    let fronted = vertex.fronted || fragment.fronted || vertex.backed;
     if fronted {
         between.push_str("    float4 gl_FrontColor : VARY0;\n");
         at = 1;
@@ -245,6 +247,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         between.push_str(&format!("    {} {}{sized} : VARY{at};\n", variable.kind.hlsl(), spelled("v_", &variable.name)));
         at = at.saturating_add(usize::from(variable.kind.registers()).saturating_mul(elements));
     }
+    // 裏の色。表の色を書かないプログラムでは、裏の色が両面の色になる (guest/gl2backcolor.golden)。
+    let mut backed = None;
+    if vertex.backed {
+        between.push_str(&format!("    float4 gl_BackColor : VARY{at};\n"));
+        backed = vertex.fronted.then_some(at.saturating_add(1));
+    }
     between.push_str("};\n");
 
     let mut attributes = vec![b"gl_Vertex".to_vec()];
@@ -270,7 +278,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     inputs.push_str("};\n");
 
     // 頂点の色は、補間の前に 0 から 1 に止める。
-    let clamped = if fronted { "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n" } else { "" };
+    let clamped = match (fronted, vertex.backed, vertex.fronted) {
+        (_, true, true) => "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n    o.gl_BackColor = saturate(o.gl_BackColor);\n",
+        (_, true, false) => "    o.gl_FrontColor = saturate(o.gl_BackColor);\n",
+        (true, false, _) => "    o.gl_FrontColor = saturate(o.gl_FrontColor);\n",
+        (false, false, _) => "",
+    };
     let prelude = prelude::definitions();
     let first = format!(
         "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
@@ -286,5 +299,5 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, turned, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, backed, located, sided, turned, active })
 }

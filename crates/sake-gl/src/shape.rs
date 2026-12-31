@@ -17,10 +17,12 @@ pub mod seam;
 pub mod smooth;
 pub mod stroke;
 pub mod thread;
+pub(crate) mod two_side;
 
 #[cfg(test)]
 mod tests;
 
+use crate::shape::two_side::Setting;
 use crate::framebuffer::Way;
 use sake_save::Save;
 use crate::texture::cloth::Cloth;
@@ -107,6 +109,7 @@ impl Context {
         } else if let Some((built, values)) = shared.shaders.built(self.program) {
             self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }
+        self.latch.drawn(Setting::of(groups));
         self.settle_color();
     }
 
