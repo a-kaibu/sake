@@ -26,12 +26,13 @@ impl Memory<'_> {
 
     /// 終端までを頁ごとに探す。表の外や、UTF-16 の一単位が二頁にまたがる所は、通常の読みで一単位だけ確かめる。
     /// これで終端の先の頁には触れず、失敗した時は最初に読めない番地が残る。
-    fn terminated<const WIDTH: usize, T>(&mut self, mut at: Va, limit: usize, append: impl Fn(&mut Vec<T>, &[[u8; WIDTH]])) -> Result<Option<Vec<T>>, MemFault> {
-        let mut text = Vec::new();
+    fn terminated<const WIDTH: usize, B: Default>(&mut self, mut at: Va, limit: usize, append: impl Fn(&mut B, &[[u8; WIDTH]])) -> Result<Option<B>, MemFault> {
+        let mut text = B::default();
+        let mut taken = 0_usize;
         let mut buffer = [[0; WIDTH]; 64];
-        while text.len() < limit {
+        while taken < limit {
             let mut first = [0; WIDTH];
-            let units = if let Some(units) = self.window(at, limit.saturating_sub(text.len()), &mut buffer) {
+            let units = if let Some(units) = self.window(at, limit.saturating_sub(taken), &mut buffer) {
                 units
             } else {
                 self.read(at, &mut first)?;
@@ -39,6 +40,7 @@ impl Memory<'_> {
             };
             if let Some(prefix) = units.split(|unit| *unit == [0; WIDTH]).next() {
                 append(&mut text, prefix);
+                taken = taken.saturating_add(prefix.len());
                 if prefix.len() < units.len() {
                     return Ok(Some(text));
                 }
@@ -58,7 +60,7 @@ impl Memory<'_> {
     /// - 順序: 終端か上限まで前から探し、次の頁を先に読まない @test(the_guard_is_reached_only_if_the_next_unit_needs_it)
     #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Option<Vec<u16>>, MemFault>)]
     pub fn read_wide_string(&mut self, addr: Va, limit: usize) -> Result<Option<Vec<u16>>, MemFault> {
-        self.terminated(addr, limit, |text, units| text.extend(units.iter().copied().map(u16::from_le_bytes)))
+        self.terminated(addr, limit, |text: &mut Vec<u16>, units| text.extend(units.iter().copied().map(u16::from_le_bytes)))
     }
 
     /// 0 で終わるバイト列を、終わりの 0 を含めずに読む。`limit` バイト読んでも終わらなければ `None`。
@@ -70,6 +72,16 @@ impl Memory<'_> {
     /// - 順序: 終端か上限まで前から探し、次の頁を先に読まない @test(the_guard_is_reached_only_if_the_next_unit_needs_it)
     #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Option<Vec<u8>>, MemFault>)]
     pub fn read_c_string(&mut self, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, MemFault> {
-        self.terminated::<1, _>(addr, limit, |text, units| text.extend_from_slice(units.as_flattened()))
+        self.terminated::<1, _>(addr, limit, |text: &mut Vec<u8>, units| text.extend_from_slice(units.as_flattened()))
+    }
+
+    /// [`Memory::read_c_string`] を呼ぶ側の置き場へ読む (短い名前なら確保しない置き場を渡せる)。
+    ///
+    /// # 契約
+    /// - 拒む: `read_c_string` と同じ
+    /// - 後: `read_c_string` と同じバイト列 @test(accesses_are_whole_or_change_nothing)
+    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
+    pub fn read_c_string_into<B: Default + Extend<u8>>(&mut self, addr: Va, limit: usize) -> Result<Option<B>, MemFault> {
+        self.terminated::<1, _>(addr, limit, |text: &mut B, units| text.extend(units.as_flattened().iter().copied()))
     }
 }

@@ -21,6 +21,16 @@ impl Guest<'_> {
         Ok(self.terminated::<u8>(at, limit, &mut units)?.then_some(units))
     }
 
+    /// [`Guest::c_string`] を短い列の置き場へ読む。
+    ///
+    /// # Errors
+    ///
+    /// 0 までに触れられなければ [`Halt::Fault`]。
+    pub fn short_c_string(&mut self, at: Va, limit: usize) -> Result<Option<Short<u8>>, Halt> {
+        let mut bytes = Short::new();
+        Ok(self.terminated::<u8>(at, limit, &mut bytes)?.then_some(bytes))
+    }
+
     /// `at` の 0 で終わる UTF-16 の単位の並びを、0 を含めずに読む。`limit` 単位までに 0 が無ければ `None`。
     ///
     /// # Errors

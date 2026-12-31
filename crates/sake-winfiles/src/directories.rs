@@ -14,7 +14,7 @@ use sake_kernel32_core::environ::Environment;
 use sake_kernel32_core::files::names::NamePage;
 use sake_text::Wtf8;
 use sake_winapi::args::DataLength;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Short, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::path::{PathError, current_name, current_units, encode_units, terminated};
@@ -45,8 +45,8 @@ pub trait Directories {
     ///
     /// # Errors
     /// 終端か上限までに読めない番地があればその失敗。
-    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
-        self.guest().c_string(name, limit)
+    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<Short<u8>>, Halt> {
+        self.guest().short_c_string(name, limit)
     }
     /// 既定の ANSI コードページ。
     fn code_page(&self) -> CodePage;

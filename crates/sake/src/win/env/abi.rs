@@ -185,6 +185,12 @@ pub fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usi
     env.mem(process, |mem| mem.read_c_string(addr, limit))?.map_err(GuestError::Fault)
 }
 
+/// [`read_c_string`] を短い名前なら確保しない置き場へ読む。
+#[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<sake_winapi::guest::Short<u8>>, GuestError>)]
+pub fn read_short_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<sake_winapi::guest::Short<u8>>, GuestError> {
+    env.mem(process, |mem| mem.read_c_string_into(addr, limit))?.map_err(GuestError::Fault)
+}
+
 /// `addr` から 0 で終わる UTF-16 の文字列を、終わりの 0 を含めずに読む (W 版の関数の文字列の引数を読む唯一の口)。
 ///
 /// # 契約
