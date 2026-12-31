@@ -39,6 +39,11 @@ enum { SETCURSEL = PSM(101), CHANGED = PSM(104), QUERYSIBLINGS = PSM(108), SETWI
 enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 
 static HWND sheet, pages[5];
+#ifdef SHEET_VARIANTS
+/* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
+static HWND owner;
+static BOOL without_callback, as_array;
+#endif
 static void *handles[5];
 static int count, step, answer, veto = -1;
 static const int *script;
@@ -269,6 +274,10 @@ static void watch_on(int i, HWND hwnd) {
 }
 #endif
 
+#ifdef SHEET_VARIANTS
+static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time);
+#endif
+
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     int i;
     /* 他のプロセスが送るもの (WM_GETICON・WM_GETOBJECT) と、時刻で数の変わる描画 */
@@ -278,6 +287,13 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     if (message == 0x110) {
         pages[((const PAGE *)lparam)->param] = hwnd;
     }
+#ifdef SHEET_VARIANTS
+    /* 呼び返しの無いシートは、始めのページの WM_INITDIALOG でタイマを置く。 */
+    if (message == 0x110 && without_callback && sheet == NULL) {
+        sheet = GetParent(hwnd);
+        SetTimer(sheet, 77, 30, tick);
+    }
+#endif
     put("  ");
     what((DWORD)hwnd);
     put(" ");
@@ -378,6 +394,20 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     number(now);
     error();
     if (step == 1) {
+#ifdef SHEET_VARIANTS
+        {
+            RECT own;
+            GetWindowRect(sheet, &own);
+            put("origin ");
+            number(own.left);
+            put(",");
+            number(own.top);
+            put(" owned by ");
+            put(owner != NULL && (HWND)GetWindowLongA(sheet, -8) == owner ? "owner" : GetWindowLongA(sheet, -8) == 0 ? "none" : "other");
+            put(owner != NULL && IsWindowEnabled(owner) ? " owner enabled" : " owner disabled");
+            put("\r\n");
+        }
+#endif
         dump();
 #ifdef WATCH_SELECTION
         selection();
@@ -603,14 +633,23 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
     }
     SetLastError(1234);
+#ifdef SHEET_VARIANTS
+    for (i = 0; !as_array && i < pages_; i++) {
+#else
     for (i = 0; i < pages_; i++) {
+#endif
         #ifdef SHEET_WIDE
         handles[i] = CreatePropertySheetPageW(&page[i]);
 #else
         handles[i] = CreatePropertySheetPageA(&page[i]);
 #endif
     }
+#ifdef SHEET_VARIANTS
+    header = (HEADER){sizeof(HEADER), flags | (without_callback ? 0 : 0x100) | (as_array ? 0x8 : 0), owner, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start,
+                      as_array ? (void *)page : (void *)handles, without_callback ? NULL : (void *)sheet_call};
+#else
     header = (HEADER){sizeof(HEADER), flags | 0x100, NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start, handles, (void *)sheet_call};
+#endif
 #ifdef SHEET_WIDE
     result = PropertySheetW(&header);
 #else

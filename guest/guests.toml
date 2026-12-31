@@ -15548,6 +15548,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetowner"
+about = "comctl32 の PropertySheetA の、持ち主のあるシート、呼び返しの無いシート、適用の無いシート、ページの配列を問うゲスト (`guest/sheetowner.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetpage"
 about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
 golden = true
