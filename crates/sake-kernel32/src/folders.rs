@@ -5,7 +5,6 @@
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
-pub mod tree;
 
 pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
@@ -28,7 +27,6 @@ use crate::path::resolve_wide;
 use kome::ProcessId;
 use sake::guest::Va;
 use sake::text::Wide;
-pub(crate) use sake_winfiles::info::layout::{directory_bits, file_bits};
 
 /// ディレクトリとファイルを作る・消す関数。
 pub static APIS: [Api; 8] = [
@@ -61,6 +59,14 @@ pub enum Named {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
 pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
     Ok(read_path_ending(ctx, api, name, chars)?.0)
+}
+
+/// 扱わない名前の形の `End`。
+pub(crate) fn refused(api: &'static str, error: PathError) -> End {
+    match error {
+        PathError::Unsupported(case) => unsupported(api, case),
+        PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),
+    }
 }
 
 /// 読んで解釈した名前。

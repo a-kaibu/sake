@@ -194,5 +194,6 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped 
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
     let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help };
-    allocate(Vec::new(), template::frame(options & PSH_NOCONTEXTHELP == 0), opening::Stage::Framed { sheet })
+    let frame = if sheet.wizard() { template::wizard() } else { template::frame(options & PSH_NOCONTEXTHELP == 0) };
+    allocate(Vec::new(), frame, opening::Stage::Framed { sheet })
 }

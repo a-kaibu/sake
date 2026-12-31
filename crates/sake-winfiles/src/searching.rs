@@ -32,6 +32,7 @@ use std::collections::VecDeque;
 
 use sake_host::{HostPath, Listed, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::counts::{Cells, Halves32, Quad};
 use sake_kernel32_core::memory::regions::At as Offset;
@@ -45,7 +46,6 @@ use self::finds::{Finds, Found, HANDLE_STEP};
 use self::matching::matching;
 use crate::changing::Changing;
 use crate::path::encode_name;
-use crate::volume::Chars;
 
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;

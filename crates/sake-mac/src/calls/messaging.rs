@@ -109,7 +109,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
             // (`run` が操作を待つ。何も変えていないので、操作の後に同じ呼び出しを行う)
             Err(Stop::Wait) => Ok(Outcome::Wait),
-            Err(Stop::Signaled(signal)) => Ok(Outcome::Signaled(signal)),
         }
     }
 

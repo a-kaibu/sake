@@ -153,9 +153,7 @@ pub fn shown(path: &HostPath) -> Option<String> {
 /// ディレクトリ `dir` のファイル `file` の道筋。
 #[must_use]
 pub fn inside(dir: &HostPath, file: &str) -> HostPath {
-    let mut parts = dir.parts().to_vec();
-    parts.push(Wtf8::from(file));
-    HostPath::new(parts)
+    dir.child(Wtf8::from(file))
 }
 
 /// 道筋 `path` の DLL `name` を読むために開き、読み込みを出す。
