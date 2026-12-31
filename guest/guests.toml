@@ -11533,6 +11533,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "restylechild"
+about = "隠れた持ち主つきのポップアップの様式を WS_CHILD に書き換えて子にするゲスト (`guest/restylechild.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64restylechild"
+about = "guest/restylechild.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "menuright"
 about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
 golden = true

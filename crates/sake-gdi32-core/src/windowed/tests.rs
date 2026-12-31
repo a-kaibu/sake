@@ -89,3 +89,17 @@ fn a_moved_form_is_shown_again() {
     surfaces.redraw_same(Hwnd(2));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
 }
+
+proptest::proptest! {
+    /// 最上位の面を親の下に移すと、親の面に描き、親をホストへ見せる。
+    #[test]
+    fn an_adopted_surface_draws_on_its_parent(value in 1u8..) {
+        let mut surfaces = parent_and_child(2);
+        surfaces.open(Hwnd(6), None, rect(12, 20, 2, 1), Reach::Hidden);
+        surfaces.adopt(Hwnd(6), Hwnd(2));
+        proptest::prop_assert_eq!(surfaces.draw(Hwnd(6), |pixels| { pixels.fill(value); Ok::<(), u8>(()) }), Some(Ok(())));
+        proptest::prop_assert_eq!(surfaces.pixels_in(Pane::Client(Hwnd(6)), 0..4), Some(vec![value; 4]));
+        proptest::prop_assert_eq!(surfaces.take_drawn(Hwnd(6)), None);
+        proptest::prop_assert!(surfaces.take_drawn(Hwnd(2)).is_some());
+    }
+}

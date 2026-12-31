@@ -16,6 +16,7 @@ fn user_family_get_parent() {
     assert_eq!(parent_answer(Family::Top, style), 0);
     assert_eq!(owner(Family::Top), None);
     let owned = Family::Owned { owner: other };
-    assert_eq!(parent_answer(owned, style), if style & 0x8000_0000 != 0 { other.0 } else { 0 });
+    let expected = if style & 0x4000_0000 != 0 { sake_user32_core::window::DESKTOP } else if style & 0x8000_0000 != 0 { other.0 } else { 0 };
+    assert_eq!(parent_answer(owned, style), expected);
     assert_eq!(owner(owned), Some(other));
 }
