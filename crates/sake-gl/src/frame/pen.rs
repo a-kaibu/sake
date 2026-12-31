@@ -249,15 +249,6 @@ impl<'a> Pen<'a> {
         }
     }
 
-    /// 書く面の高さ。
-    ///
-    /// # 契約
-    /// - 後: 面の行の数 @test(sake::guests gl2deriv::the_default_host_matches_windows)
-    #[must_use]
-    pub(crate) const fn height(&self) -> u32 {
-        self.frame.size().1
-    }
-
     /// 単位 1 のテクスチャを重ねるなら、そのテクスチャ。
     ///
     /// # 契約
