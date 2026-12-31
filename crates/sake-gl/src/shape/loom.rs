@@ -2,7 +2,7 @@
 
 use sake_geom::Point;
 use crate::number::{narrow, real};
-use crate::shape::fill::{Ordered, Post, Row, Rows, Tilt};
+use crate::shape::fill::{Ordered, Post, Row, Rows, Ties, Tilt};
 use crate::shape::grid::{Spot, Sub, pixels};
 use crate::shape::smooth::single;
 use crate::texture::cloth::{Coords, Slopes};
@@ -37,10 +37,10 @@ impl Strand {
     /// # 契約
     /// - 拒む: 描く行の無い三角形は `None`
     /// - 後: まだどの行にもいない @test(strands_walk_down_the_left_edge)
-    fn new([a, b, c]: [Spot; 3], [p, q, r]: [f32; 3]) -> Option<Strand> {
+    fn new([a, b, c]: [Spot; 3], [p, q, r]: [f32; 3], ties: Ties) -> Option<Strand> {
         let post = |spot: Spot, depth: f32| Post { spot, depth };
         let shape = Ordered::new([post(a, p), post(b, q), post(c, r)]);
-        Some(Strand { rows: Rows::new(&shape)?, tilt: Tilt::of(&shape), row: None, column: 0, value: 0.0 })
+        Some(Strand { rows: Rows::new(&shape, ties)?, tilt: Tilt::of(&shape), row: None, column: 0, value: 0.0 })
     }
 
     /// 行 `next` の描き始めの値。
@@ -98,8 +98,8 @@ impl Loom {
     /// - 拒む: 描く行の無い三角形は `None`
     /// - 後: 座標ごとの平面 @test(strands_walk_down_the_left_edge)
     #[must_use]
-    pub fn new(spots: [Spot; 3], [[s0, t0, q0], [s1, t1, q1], [s2, t2, q2]]: [[f32; 3]; 3]) -> Option<Loom> {
-        Some(Loom { s: Strand::new(spots, [s0, s1, s2])?, t: Strand::new(spots, [t0, t1, t2])?, q: Strand::new(spots, [q0, q1, q2])? })
+    pub fn new((spots, ties): ([Spot; 3], Ties), [[s0, t0, q0], [s1, t1, q1], [s2, t2, q2]]: [[f32; 3]; 3]) -> Option<Loom> {
+        Some(Loom { s: Strand::new(spots, [s0, s1, s2], ties)?, t: Strand::new(spots, [t0, t1, t2], ties)?, q: Strand::new(spots, [q0, q1, q2], ties)? })
     }
 
     /// 三つの平面の傾き。
@@ -212,6 +212,7 @@ mod tests {
 
     use super::{Loom, Sheeted};
     use crate::shape::grid::{Spot, Sub};
+    use crate::shape::fill::Ties;
 
     proptest! {
         #[test]
@@ -243,10 +244,10 @@ mod tests {
     fn strands_walk_down_the_left_edge() {
         let spot = |x: i64, y: i64| Spot { x: Sub(x), y: Sub(y) };
         let spots = [spot(0, 0), spot(1024, 0), spot(0, 1024)];
-        let mut loom = Loom::new(spots, [[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [0.0, 8.0, 1.0]]).unwrap();
+        let mut loom = Loom::new((spots, Ties::Generic), [[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [0.0, 8.0, 1.0]]).unwrap();
         assert_eq!([(0, 3), (0, 1), (2, 1), (1, 0)].map(|(x, y)| loom.at(Point { x, y }).at), [[0.5, 7.0, 1.0], [0.5, 3.0, 1.0], [2.5, 3.0, 1.0], [1.5, 1.0, 1.0]]);
         let coords = loom.at(Point { x: 1, y: 0 });
         assert_eq!((coords.across, coords.up), ([1.0, 0.0, 0.0], [0.0, 2.0, 0.0]));
-        assert!(Loom::new([spot(0, 0), spot(256, 0), spot(512, 0)], [[0.0; 3]; 3]).is_none());
+        assert!(Loom::new(([spot(0, 0), spot(256, 0), spot(512, 0)], Ties::Generic), [[0.0; 3]; 3]).is_none());
     }
 }

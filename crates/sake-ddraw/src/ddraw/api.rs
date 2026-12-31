@@ -1,35 +1,33 @@
-//! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。版と問い合わせは [`super::ask`]、参照の数は [`super::refs`]。
+//! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。作る関数と問い合わせは core の処理、参照の数は [`super::refs`]。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
 mod codes;
 mod guest;
-pub(super) use codes::{DD_OK, E_NOTIMPL, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_SURFACEBUSY, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND};
+pub(super) use codes::{DD_OK, E_NOTIMPL, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_SURFACEBUSY, DDERR_NOPALETTEATTACHED, DDERR_NOTFOUND};
 pub(super) use guest::{read_in, read_words, write_out, read_rect};
 
-use sake::win::args::{ComObject, Flags};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
 
 use sake_raster::surface::plane::Rect;
-use super::ask::{direct_draw_create, direct_draw_create_ex};
-use super::refs::{core_of, new_object};
-use super::{Clipper, Device, Kind, Palette, Surface};
+use sake_ddraw_core::create::Create;
+use sake_ddraw_core::create::direct_draw::{DirectDrawCreate, DirectDrawCreateEx, FreeClipper};
+use super::refs::core_of;
+use super::{Device, Kind, Palette, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
 use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::{Reply, state};
+use sake::win::state;
 
-use super::vtables::IDIRECTDRAWCLIPPER;
 use super::surface::surfaces;
 
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 4] = [
-    api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
-    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
-    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreate", narrow step(surfaces) Create<DirectDrawCreate>, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateClipper", narrow step(surfaces) Create<FreeClipper>, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateEx", narrow step(surfaces) Create<DirectDrawCreateEx>, loads Unmeasured),
     api!(Ddraw, "GetSurfaceFromDC", narrow step(surfaces) sake_ddraw_core::hosted::SurfaceFromDc),
 ];
 
@@ -83,45 +81,3 @@ pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
     Ok(palette)
 }
 
-/// DirectDrawCreateClipper が作らずに返す答え。
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum ClipperRefusal {
-    /// 出力先を書かない。
-    Untouched(u32),
-    /// 出力先へ NULL を書く。
-    Cleared(u32),
-}
-
-/// DirectDrawCreateClipper の引数が受けられないときの答え。
-///
-/// # 契約
-/// - 後: 集約 (`outer`) が先で、次に NULL の出力先、最後に旗。受けられれば `None` @test(sake::guests ddclipfree::the_default_host_matches_windows) @kani(ddraw_clipper_refusals)
-pub(super) const fn clipper_refusal(flags: u32, out: u32, outer: u32) -> Option<ClipperRefusal> {
-    match (outer, out, flags) {
-        (1.., _, _) => Some(ClipperRefusal::Untouched(CLASS_E_NOAGGREGATION)),
-        (0, 0, _) => Some(ClipperRefusal::Untouched(DDERR_INVALIDPARAMS)),
-        (0, 1.., 1..) => Some(ClipperRefusal::Cleared(DDERR_INVALIDPARAMS)),
-        (0, 1.., 0) => None,
-    }
-}
-
-/// # 契約
-/// - 拒む: 書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: 集約なら (出力先を書かずに) CLASS_E_NOAGGREGATION、NULL の出力先は DDERR_INVALIDPARAMS、0 でないフラグは NULL を書いて DDERR_INVALIDPARAMS。他はどの DirectDraw の子でもないクリッパを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-/// - 順序: 作ってから番地を書く
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Flags, Va, ComObject)) -> Result<Reply, End>)]
-fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer): (Flags, Va, ComObject)) -> Result<Reply, End> {
-    const API: &str = "DirectDrawCreateClipper";
-    match clipper_refusal(flags.0, out.get(), outer.0) {
-        Some(ClipperRefusal::Untouched(result)) => return Ok(Reply::Return(result)),
-        Some(ClipperRefusal::Cleared(result)) => {
-            write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
-            return Ok(Reply::Return(result));
-        }
-        None => {}
-    }
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: None, hwnd: None, list: None, pending: false }))?;
-    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}

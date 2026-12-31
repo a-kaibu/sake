@@ -47,8 +47,10 @@ pub enum Picture {
     Mono(Mono),
     /// シェルのフォルダーの絵。
     Folder,
-    /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。
-    Resource(u32, sake::pe::Key),
+    /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。描ける像 (32x32 の白黒) を ExtractIconA が読んでいればその面。
+    Resource(u32, sake::pe::Key, Option<Mono>),
+    /// ExtractIconA がファイルから取り出したアイコン。描ける像 (32x32 の白黒) ならその面。
+    Extracted(Option<Mono>),
     /// CreateIconIndirect の面。
     Indirect(Cursor),
     /// 標準のアイコンの CopyIcon の写し (標準のアイコンの番号のハンドル)。絵を描くのを Windows で測っていない。
@@ -59,14 +61,14 @@ impl Picture {
     /// 幅と高さ。
     ///
     /// # 契約
-    /// - 拒む: 資源のアイコンの組と CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
+    /// - 拒む: 面を読んでいない資源やファイルのアイコンと CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
     /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
     const fn size(&self) -> Option<(u32, u32)> {
         match self {
-            Picture::Mono(mono) => Some(mono.size),
+            Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono)) => Some(mono.size),
             Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
-            Picture::Resource(..) | Picture::Indirect(_) | Picture::Stock(_) => None,
+            Picture::Resource(_, _, None) | Picture::Extracted(None) | Picture::Indirect(_) | Picture::Stock(_) => None,
         }
     }
 }
@@ -135,18 +137,18 @@ const fn folder_pixel(x: u32, y: u32) -> Option<Rgb> {
 /// 絵 `picture` の (`x`, `y`) を元の色 `old` の上に描いた色。
 ///
 /// # 契約
-/// - 拒む: 面の外の位置と、資源のアイコンの組と、CreateIconIndirect のアイコンなら `None`
+/// - 拒む: 面の外の位置と、面を読んでいない資源やファイルのアイコンと、CreateIconIndirect のアイコンなら `None`
 /// - 後: 白黒の面は [`mono_pixel`]、フォルダーは [`folder_pixel`] (絵の無い所は元の色) @test(sake::guests seldir::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Picture, Part, (u32, u32), Rgb) -> Option<Rgb>)]
 fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<Rgb> {
     match picture {
-        Picture::Mono(mono) => {
+        Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono)) => {
             let [and, xor] = &mono.planes;
             let bit = |plane: &[u8]| mono_bit(plane, mono.size.0, sake_geom::Point { x, y });
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
         Picture::Folder => Some(folder_pixel(x, y).absent(Absent::Declined, old)),
-        Picture::Resource(..) | Picture::Indirect(_) | Picture::Stock(_) => None,
+        Picture::Resource(_, _, None) | Picture::Extracted(None) | Picture::Indirect(_) | Picture::Stock(_) => None,
     }
 }
 
@@ -156,7 +158,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
 /// - 拒む: 絵の無い画素は `None`
 /// - 後: 白黒の面は AND と XOR をそれぞれ畳んで [`mono_pixel`] で描き、他の絵は区間の最初の画素の [`drawn`] @test(sake::guests drawsize::the_default_host_matches_windows)
 fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
-    let Picture::Mono(mono) = picture else { return drawn(picture, Part::Normal, (cells.columns.start, cells.lines.start), old) };
+    let (Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono))) = picture else { return drawn(picture, Part::Normal, (cells.columns.start, cells.lines.start), old) };
     let [and, xor] = &mono.planes;
     let plane = |plane: &[u8]| folded(cells.clone(), |x, y| mono_bit(plane, mono.size.0, sake_geom::Point { x, y }));
     Some(mono_pixel(Part::Normal, plane(and)?, plane(xor)?, old))
@@ -172,15 +174,30 @@ pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Folder)
 }
 
-/// モジュール `module` の資源のアイコンの組 `name` から、共有でない新しいアイコンを作る (shell32 の ExtractIconA)。
+/// 32x32 の白黒の面 (AND と XOR、行は 4 バイト) の絵。
+fn mono32([and, xor]: [Vec<u8>; 2]) -> Mono {
+    Mono { size: (32, 32), planes: [and, xor] }
+}
+
+/// モジュール `module` の資源のアイコンの組 `name` から、共有でない新しいアイコンを作る (shell32 の ExtractIconA)。`planes` は描ける
+/// 像 (32x32 の白黒) の AND と XOR の面。
 ///
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
-/// - 後: 次の奇数のハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 後: 次の奇数のハンドル @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests iconnumbers::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut User, u32, sake::pe::Key) -> Option<Hcursor>)]
-pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key) -> Option<Hcursor> {
-    user.cursors.create_icon(Picture::Resource(module, name))
+pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key, planes: Option<[Vec<u8>; 2]>) -> Option<Hcursor> {
+    user.cursors.create_icon(Picture::Resource(module, name, planes.map(mono32)))
+}
+
+/// ファイルから取り出した、共有でない新しいアイコンを作る (shell32 の ExtractIconA)。`planes` は描ける像の AND と XOR の面。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 次の奇数のハンドル @test(sake::guests iconnumbers::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests iconnumbers::the_default_host_matches_windows)
+pub fn extract_file(user: &mut User, planes: Option<[Vec<u8>; 2]>) -> Option<Hcursor> {
+    user.cursors.create_icon(Picture::Extracted(planes.map(mono32)))
 }
 
 /// 描くアイコン `handle` の絵。アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE の答え。

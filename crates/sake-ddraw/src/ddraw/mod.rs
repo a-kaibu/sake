@@ -13,7 +13,6 @@ pub(crate) use sake_ddraw_core::planes::{Chain, Clipper, Entries, Owner, Palette
 pub use sake_ddraw_core::cases;
 mod classes;
 pub mod api;
-mod ask;
 mod attach;
 mod cover; mod effects; mod lock; mod screen;
 pub(crate) mod drivers;
@@ -39,7 +38,7 @@ use sake_user32::desk::Desk;
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
 
-pub(crate) use sake_ddraw_core::creation::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
+pub(crate) use sake_ddraw_core::creation::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_LOCALVIDMEM};
 
 /// プロセスの DirectDraw の状態: オブジェクトの表。
 #[derive(Debug, Default, Save)]

@@ -19,6 +19,7 @@ use crate::abi::Abi;
 use crate::calls::time::since_1970;
 use sake_linux_core::futex::Order;
 use crate::calls::{self, Futexes, Await};
+use sake_linux_core::ipc::msg::Queues;
 use crate::disk::Disk;
 use crate::elf::{ElfError, Malformed};
 use crate::program::{self, Unreadable};
@@ -82,6 +83,8 @@ pub struct Processes<M: Machine> {
     layouts: BTreeMap<ProcessId, Layout>,
     /// futex の待ちの列。
     futexes: Futexes,
+    /// System V の伝文の列。
+    queues: Queues,
     /// 次に進めるスレッドを選ぶ順。
     turns: Order,
     /// これまでに作った番地の使い方の数。次の通し番号になる。
@@ -193,7 +196,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), queues: Queues::default(), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
