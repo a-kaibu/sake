@@ -44,7 +44,6 @@ static const char *const PICTURE[TALL] = {
 
 static BITMAPINFO256 info;
 static HDC dc;
-static DWORD *pixels;
 
 /* 白黒の装置のビットマップは灰色でない色を置けないので、ほかの色の画素を境の色にする。 */
 static int mono;
@@ -105,7 +104,6 @@ static void section(WORD bits) {
     info.header.planes = 1;
     info.header.bit_count = bits;
     SelectObject(dc, CreateDIBSection(NULL, &info, 0, &at, NULL, 0));
-    pixels = at;
 }
 
 void entry(void) {
