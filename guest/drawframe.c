@@ -8,18 +8,25 @@
 #include "gdi.h"
 #include "winlog.h"
 
-IMPORT HGDIOBJ WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT BOOL WINAPI DrawFrameControl(HDC dc, RECT *rect, UINT type, UINT state);
 IMPORT DWORD WINAPI GetSysColor(int index);
-IMPORT HDC WINAPI GetDC(HWND hwnd);
 
 #define SIDE 20
 
 static const int INDICES[] = {5, 6, 8, 15, 16, 18, 20, 21, 22, 26};
 static const char LETTERS[] = "wftbshdlko";
 static DWORD colors[10];
+/* 32 ビットの上から下の DIB の画素 (0x00RRGGBB)。GetPixel を画素ごとに呼ばずに読む。 */
+static DWORD *surface;
+static const struct {
+    DWORD size;
+    int width, height;
+    WORD planes, bits;
+    DWORD rest[6];
+} INFO = {40, SIDE, -SIDE, 1, 32, {0, 0, 0, 0, 0, 0}};
 
-static char letter(DWORD color) {
+static char letter(DWORD pixel) {
+    DWORD color = ((pixel >> 16) & 0xFFu) | (pixel & 0xFF00u) | ((pixel & 0xFFu) << 16);
     int i;
     for (i = 0; i < 10; i++) {
         if (colors[i] == color) {
@@ -27,6 +34,17 @@ static char letter(DWORD color) {
         }
     }
     return color == 0x00FF00FFu ? '.' : '?';
+}
+
+/* 同じ色の続く画素では、色の表を引き直さない。 */
+static char pixel_letter(DWORD pixel) {
+    static DWORD last = 0xFFFFFFFFu;
+    static char found;
+    if (pixel != last) {
+        last = pixel;
+        found = letter(pixel);
+    }
+    return found;
 }
 
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
@@ -42,7 +60,7 @@ static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int widt
     error = GetLastError();
     for (y = 0; y < SIDE; y++) {
         for (x = 0; x < SIDE; x++) {
-            line[y * SIDE + x] = letter(GetPixel(dc, x, y));
+            line[y * SIDE + x] = pixel_letter(surface[y * SIDE + x]);
         }
     }
     line[SIDE * SIDE] = 0;
@@ -65,13 +83,12 @@ void entry(void) {
     static const UINT ARROWS[] = {0x300, 0x4100, 0x8100};
     static const int NARROW[][2] = {{4, 4}, {4, 6}, {6, 4}, {3, 8}, {8, 3}, {16, 16}, {17, 17}};
     static const int SIZES[][2] = {{14, 14}, {13, 9}, {8, 12}, {5, 5}, {3, 3}, {1, 1}, {0, 0}, {-3, 4}};
-    HDC screen, dc;
+    HDC dc;
     HBRUSH ground;
     int i, j;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    screen = GetDC(NULL);
-    dc = CreateCompatibleDC(screen);
-    SelectObject(dc, CreateCompatibleBitmap(screen, SIDE, SIDE));
+    dc = CreateCompatibleDC(NULL);
+    SelectObject(dc, CreateDIBSection(dc, &INFO, 0, (LPVOID *)&surface, NULL, 0));
     ground = CreateSolidBrush(0x00FF00FFu);
     for (i = 0; i < 10; i++) {
         colors[i] = GetSysColor(INDICES[i]);
