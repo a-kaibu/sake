@@ -5,6 +5,7 @@ use super::vertices::Sheets;
 use sake_geom::Size;
 
 use crate::shading::contents::Contents;
+use crate::shading::math;
 use crate::shading::texture::{Octets, Texels};
 
 /// 一組の頂点と画素のシェーダーと、二つが読む定数のバッファ。
@@ -34,10 +35,42 @@ impl Picture {
     /// # 契約
     /// - 後: 取り方 `sampler` で引くテクスチャ @test(stages_sample_the_pictures)
     #[must_use]
-    pub fn new(rgba: Vec<u8>, Size { width, height }: Size<u16>, sampler: Sampler) -> Picture {
-        let level = Slab { offset: 0, row: usize::from(width).saturating_mul(4), width, height };
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers: vec![vec![level]] };
-        Picture { texture, bytes: Rc::new(rgba), sampler }
+    pub fn new(rgba: Vec<u8>, size: Size<u16>, sampler: Sampler) -> Picture {
+        Picture::chain(vec![(rgba, size)], sampler)
+    }
+
+    /// 段の並びのテクスチャ。`levels` は大きい段から。画素の並びは [`Picture::new`] と同じ。
+    ///
+    /// # 契約
+    /// - 後: 取り方 `sampler` で引くテクスチャ @test(chains_are_sampled_by_their_levels)
+    #[must_use]
+    pub fn chain(levels: Vec<(Vec<u8>, Size<u16>)>, sampler: Sampler) -> Picture {
+        let mut bytes = Vec::new();
+        let slabs = levels
+            .into_iter()
+            .map(|(rgba, Size { width, height })| {
+                let slab = Slab { offset: bytes.len(), row: usize::from(width).saturating_mul(4), width, height };
+                bytes.extend(rgba);
+                slab
+            })
+            .collect();
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers: vec![slabs] };
+        Picture { texture, bytes: Rc::new(bytes), sampler }
+    }
+
+    /// 座標 `at` の色。`steps` は右と下の隣の画素との座標の差で、段はこの長い方から決まる (画素の段の標本と同じ規則)。
+    ///
+    /// # 契約
+    /// - 後: 差が無ければ初めの段を広げる取り方で引いた色 @test(chains_are_sampled_by_their_levels)
+    #[must_use]
+    pub fn sample(&self, at: [f32; 2], steps: [[f32; 2]; 2]) -> [f32; PARTS] {
+        let Size { width, height } = self.texture.layers.first().and_then(|levels| levels.first()).map(|slab| Size { width: slab.width, height: slab.height }).absent(Absent::PastEnd, Size { width: 1, height: 1 });
+        let square = |[u, v]: [f32; 2]| {
+            let (across, down) = (u * f32::from(width), v * f32::from(height));
+            across * across + down * down
+        };
+        let [right, below] = steps;
+        self.texture.point(&self.bytes, &self.sampler, at, math::level(square(right).max(square(below))))
     }
 }
 

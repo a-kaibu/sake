@@ -68,17 +68,17 @@ impl Painter<'_> {
         let Some((first, rest)) = seen.corners.split_first().filter(|_| seen.crossings <= 2) else { return };
         let rounding = if dressed { Rounding::Scaled } else if mixed { Rounding::Span } else { self.span() };
         let quick = self.pen.cloth().filter(|_| self.pen.over().is_none()).and_then(|cloth| cloth.quick(self.format, self.groups));
-        let (plain, bounds, fogged) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog));
+        let (plain, bounds, fogged, ties) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog), self.ties);
         for [second, third] in rest.array_windows() {
             self.lay_across([first, second, third]);
             let posts = [first, second, third].map(|corner| self.post(corner));
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
-            let mut loom = dressed.then(|| Loom::new(posts.map(|post| post.spot), [first, second, third].map(crate::shape::corner::Corner::woven))).flatten();
+            let mut loom = dressed.then(|| Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(crate::shape::corner::Corner::woven))).flatten();
             if let Some(loom) = &loom {
                 // 速い道は、NICEST でなければ割る数の変わり方を書かない。
                 if quick.is_some() && self.groups.hints.get(HintTarget::PerspectiveCorrection) != HintMode::Nicest {
-                    let flat = Loom::new(posts.map(|post| post.spot), [first, second, third].map(|corner| {
+                    let flat = Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| {
                         let [s, t, ..] = corner.coords;
                         [s, t, 1.0]
                     }));
@@ -91,7 +91,7 @@ impl Painter<'_> {
                 }
             }
             let fog = fogged.then(|| Sheet::new(posts.map(|post| post.spot), [first, second, third].map(|corner| [corner.fog; 4])));
-            triangle(posts, bounds, slant, |x, y, stored| {
+            triangle(posts, (bounds, ties), slant, |x, y, stored| {
                 let color = sheet.as_ref().map(|sheet| sheet.at(Point { x, y })).absent(Absent::Declined, first.color);
                 let fragment = Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area };
                 let Some(coords) = loom.as_mut().map(|loom| loom.at(Point { x, y })) else {

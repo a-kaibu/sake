@@ -9,6 +9,8 @@ use sake_geom::{Point, Rect};
 
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
+/// y だけが CW_USEDEFAULT の子のウィンドウの上の、画面の座標。
+const UNSET_TOP: i32 = -32768;
 
 /// CreateWindowExA に渡した子の位置と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +38,32 @@ pub const fn placed(origin: Point<i32>, Asked { x, y, cx, cy }: Asked) -> Option
     let left = origin.x.wrapping_add(x.cast_signed());
     let top = origin.y.wrapping_add(y.cast_signed());
     Some(Rect { left, top, right: left.wrapping_add(cx.cast_signed()), bottom: top.wrapping_add(cy.cast_signed()) })
+}
+
+/// 子のウィンドウの CreateWindowEx が使う位置と大きさ。x が CW_USEDEFAULT なら x と y を、cx が CW_USEDEFAULT なら cx と cy を 0 にする
+/// (CREATESTRUCT にもこの値が見える。Windows 実機 guest/childdef.golden)。
+///
+/// # 契約
+/// - 後: 上の通りで、他は渡した値 @test(defaults_replace_pairs) @kani(user_child_born)
+#[must_use]
+pub const fn defaulted(Asked { x, y, cx, cy }: Asked) -> Asked {
+    let (x, y) = if x == CW_USEDEFAULT { (0, 0) } else { (x, y) };
+    let (cx, cy) = if cx == CW_USEDEFAULT { (0, 0) } else { (cx, cy) };
+    Asked { x, y, cx, cy }
+}
+
+/// 作る子ウィンドウの、画面の座標の長方形。`asked` は [`defaulted`] の後の値。
+///
+/// # 契約
+/// - 後: 左上は `origin` に (x, y) を足した点 (32 ビットで回る)。y が CW_USEDEFAULT なら上は画面の -32768。大きさは (cx, cy) で、負は 0
+///   (Windows 実機 guest/childdef.golden) @test(born_children_keep_no_negative_size) @kani(user_child_born)
+#[must_use]
+pub const fn born(origin: Point<i32>, Asked { x, y, cx, cy }: Asked) -> Rect<i32> {
+    let left = origin.x.wrapping_add(x.cast_signed());
+    let top = if y == CW_USEDEFAULT { UNSET_TOP } else { origin.y.wrapping_add(y.cast_signed()) };
+    let width = if cx.cast_signed() < 0 { 0 } else { cx.cast_signed() };
+    let height = if cy.cast_signed() < 0 { 0 } else { cy.cast_signed() };
+    Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) }
 }
 
 /// 親への WM_PARENTNOTIFY の wParam: 下の語は知らせ `event` (WM_CREATE か WM_DESTROY)、上の語は番号 `id` の下の 16 ビット。
