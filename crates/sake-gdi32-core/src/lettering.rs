@@ -188,6 +188,18 @@ pub(crate) fn read_units(guest: &mut Guest<'_>, at: Va, len: u32) -> Result<Vec<
     Ok(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
 }
 
+/// ゲストの `len` バイトの文字列。
+pub(crate) fn read_bytes(guest: &mut Guest<'_>, at: Va, len: u32) -> Result<Vec<u8>, Halt> {
+    if len.cast_signed() < 0 {
+        return Err(refused(Gdi32Case::NegativeLength));
+    }
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    let len = usize::try_from(len).map_err(|_| refused(Gdi32Case::TooWide))?;
+    guest.read_vec(at, len).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnreadableString))
+}
+
 /// 出力先に `bytes` を書く。
 pub(crate) fn written(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
     guest.write(out, bytes).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnwritableOut))

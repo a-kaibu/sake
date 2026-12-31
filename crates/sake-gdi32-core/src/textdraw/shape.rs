@@ -1,34 +1,34 @@
-//! 並べた文字列: 書体ごとの字の幅と像を読み、`sake_gdi32_core::typeset` に並べさせる。
+//! 並べた文字列: 書体ごとの字の幅と像を読み、[`crate::typeset`] に並べさせる。
 
-
-use super::super::cleartype;
-use super::super::font::Font;
-use super::super::raster::{Cell, Raster, linked};
-use super::super::strike::Dots;
-use super::super::ttf::Ttf;
-use super::super::sysface::FontFile;
-use super::super::{system, truetype};
-use super::Smoothing;
-use sake::end::End;
-use sake::win::api::unsupported;
-use crate::cases::Gdi32Case;
-use sake_gdi32_core::typeset::{self, Bitmap, Blend, Setting, Solid};
+use sake_font::cleartype;
+use sake_font::strike::Dots;
+use sake_font::sysface::FontFile;
+use sake_font::ttf::Ttf;
 use sake_geom::Point;
+use sake_winapi::step::Halt;
 
-pub(super) use sake_gdi32_core::typeset::{Laid, Marks, Pace};
+use super::Smoothing;
+use crate::cases::Gdi32Case;
+use crate::lettering::refused;
+use crate::logfont::Font;
+use crate::stockraster::{Cell, Raster, linked};
+use crate::typeface::{system, truetype};
+use crate::typeset::{self, Bitmap, Blend, Setting, Solid};
+
+pub(super) use crate::typeset::{Laid, Marks, Pace};
 
 /// メモリのフォントのグリフの列 `glyphs` を並べる。
 ///
 /// # 契約
 /// - 拒む: 大きさの決まらないフォント、進みの列が短いか和の溢れ、走査変換できないグリフなら `End`
 /// - 後: 文字ごとの進みで並べたグリフの画素 (行の範囲の外は除く) と、文字の範囲の背景。ClearType の品質で [`Smoothing::Font`] なら [`blended_line`] の並び @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests textoutw::the_default_host_matches_windows)
-pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: &[u16], extra: i64, pace: &Pace, smoothing: Smoothing) -> Result<Laid, End> {
-    let unsized_font = || unsupported(api, Gdi32Case::FontSizeUndetermined);
+pub(super) fn memory_line(ttf: &Ttf, logical: &Font, glyphs: &[u16], extra: i64, pace: &Pace, smoothing: Smoothing) -> Result<Laid, Halt> {
+    let unsized_font = || refused(Gdi32Case::FontSizeUndetermined);
     let widths = glyphs.iter().map(|&glyph| truetype::glyph_width(ttf, logical, glyph)).collect::<Option<Vec<i64>>>().ok_or_else(unsized_font)?;
-    let pens = pace.pens(&widths, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let pens = pace.pens(&widths, extra).ok_or_else(|| refused(Gdi32Case::TooWide))?;
     let [height, ascent, ..] = truetype::metrics(ttf, logical).ok_or_else(unsized_font)?;
     let size = truetype::sized(ttf, logical).ok_or_else(unsized_font)?;
-    let undrawn = || unsupported(api, Gdi32Case::GlyphNotScanConvertible);
+    let undrawn = || refused(Gdi32Case::GlyphNotScanConvertible);
     if smoothing == Smoothing::Font && system::CLEARTYPE_QUALITIES.contains(&logical.quality()) {
         let images = glyphs.iter().map(|&glyph| truetype::glyph_image(ttf, &size, glyph)).collect::<Option<Vec<cleartype::Image>>>().ok_or_else(undrawn)?;
         return Ok(blended_line(&images, &pens, Setting { ascent, height }));
@@ -49,19 +49,19 @@ pub(super) fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, glyphs: 
 /// # 契約
 /// - 拒む: [`Raster::cells`] の拒む字、[`linked`] の読めない字は `LinkedFontGlyph`、進みの列が短いか和の溢れなら `TooWide`
 /// - 後: 文字ごとの進みで並べた字の点と、文字の範囲の背景 @test(sake::guests stockfont::the_default_host_matches_windows)
-pub(super) fn raster_line(api: &'static str, files: &[FontFile], font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, End> {
+pub(super) fn raster_line(files: &[FontFile], font: &Raster, text: &[u8], extra: i64, pace: &Pace) -> Result<Laid, Halt> {
     let (mut widths, mut glyphs) = (Vec::new(), Vec::new());
     let [height, ascent, ..] = font.longs;
-    for (cell, _) in font.cells(text).map_err(|case| unsupported(api, case))? {
+    for (cell, _) in font.cells(text).map_err(refused)? {
         widths.push(cell.step());
         glyphs.push(match cell {
             Cell::Own(letter) => letter.lit.clone(),
-            Cell::Linked(code) => linked(files, code, ascent).ok_or(unsupported(api, Gdi32Case::LinkedFontGlyph))?,
-            Cell::Elsewhere => return Err(unsupported(api, Gdi32Case::LinkedFontGlyph)),
+            Cell::Linked(code) => linked(files, code, ascent).ok_or_else(|| refused(Gdi32Case::LinkedFontGlyph))?,
+            Cell::Elsewhere => return Err(refused(Gdi32Case::LinkedFontGlyph)),
             Cell::Nothing => Vec::new(),
         });
     }
-    let pens = pace.pens(&widths, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let pens = pace.pens(&widths, extra).ok_or_else(|| refused(Gdi32Case::TooWide))?;
     Ok(Laid { ascent, ..lit_line(&glyphs, &pens, Setting { ascent: 0, height }) })
 }
 

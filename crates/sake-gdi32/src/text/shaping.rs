@@ -12,7 +12,7 @@ use super::font::{Bound, Font};
 use super::{measured, system};
 pub use super::tables::Reshaped;
 pub use super::draw::Behind;
-pub use super::draw::ext::{Frame, glyph_run};
+pub use super::draw::{Frame, glyph_run};
 pub use super::smooth::Smooth;
 use sake_gdi32_core::advances::Shape;
 use sake_gdi32_core::fonted::{Fonted, machine};
