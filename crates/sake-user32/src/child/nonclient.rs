@@ -89,7 +89,7 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
 /// - 後: 隠れた親の中の子なら WS_VISIBLE を外した様式、他はそのままの様式 @test(sake::guests scrollframe::the_default_host_matches_windows)
 pub(crate) fn frame_style(user: &User, window: &Window) -> u32 {
     match window.family {
-        Family::Child { parent, .. } if !user.windows.shown(parent) => window.style & !WS_VISIBLE,
+        Family::Child { parent, .. } if !user.windows.shown(parent) => sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style),
         Family::Child { .. } | Family::Owned { .. } | Family::Top => window.style,
     }
 }
