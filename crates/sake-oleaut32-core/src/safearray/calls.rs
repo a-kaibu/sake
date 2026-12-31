@@ -7,6 +7,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::portable::{SafeArrayAt, WordOut};
 
 use super::{settled, Array, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, Fail, S_OK, after, bounds_at};
 use crate::descriptor::bound_at;
@@ -20,13 +21,19 @@ pub const MOST_LOCKS: u32 = 0xFFFF;
 /// 32 ビットに収まらない上限の代わりに書く値。
 const NO_UPPER: i32 = -1;
 
-/// `dim` 番目 (左から 1) の次元の範囲の端を `out` へ書く。
-fn edge(guest: &mut Guest<'_>, (array, dim, out): (Va, Number, Va), upper: bool) -> Result<u32, Fail> {
-    let array = Array::read(guest, array, E_INVALIDARG)?;
+/// 記述を読む。NULL の記述と NULL の出力は E_INVALIDARG。
+fn described(guest: &mut Guest<'_>, array: SafeArrayAt, out: Va) -> Result<Array, Fail> {
+    let array = Array::read(guest, (array.at(), array.width()), E_INVALIDARG)?;
     if out.get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
-    let offset = bound_at(array.dims, dim.0).ok_or(Fail::Code(DISP_E_BADINDEX))?;
+    Ok(array)
+}
+
+/// `dim` 番目 (左から 1) の次元の範囲の端を `out` へ書く。
+fn edge(guest: &mut Guest<'_>, (array, dim, out): (SafeArrayAt, Number, Va), upper: bool) -> Result<u32, Fail> {
+    let array = described(guest, array, out)?;
+    let offset = bound_at(array.dims, dim.0, array.word).ok_or(Fail::Code(DISP_E_BADINDEX))?;
     let found = bounds_at(guest, after(array.at, offset), 1)?;
     let &[bound] = found.as_slice() else { return Err(Fail::Code(DISP_E_BADINDEX)) };
     if !upper {
@@ -49,8 +56,8 @@ fn edge(guest: &mut Guest<'_>, (array, dim, out): (Va, Number, Va), upper: bool)
 /// # Errors
 ///
 /// 読めない記述は access violation。
-pub fn safe_array_get_dim(mut guest: Guest<'_>, (array,): (Va,)) -> Result<Answer, Halt> {
-    settled(Array::read(&mut guest, array, 0).map(|array| u32::from(array.dims)))
+pub fn safe_array_get_dim(mut guest: Guest<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
+    settled(Array::read(&mut guest, (array.at(), array.width()), 0).map(|array| u32::from(array.dims)))
 }
 
 /// `SafeArrayGetElemsize(配列)`。
@@ -61,8 +68,8 @@ pub fn safe_array_get_dim(mut guest: Guest<'_>, (array,): (Va,)) -> Result<Answe
 /// # Errors
 ///
 /// 読めない記述は access violation。
-pub fn safe_array_get_elemsize(mut guest: Guest<'_>, (array,): (Va,)) -> Result<Answer, Halt> {
-    settled(Array::read(&mut guest, array, 0).map(|array| array.element))
+pub fn safe_array_get_elemsize(mut guest: Guest<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
+    settled(Array::read(&mut guest, (array.at(), array.width()), 0).map(|array| array.element))
 }
 
 /// `SafeArrayGetLBound(配列, 次元, 出力)`。
@@ -74,7 +81,7 @@ pub fn safe_array_get_elemsize(mut guest: Guest<'_>, (array,): (Va,)) -> Result<
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_get_lbound(mut guest: Guest<'_>, args: (Va, Number, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_get_lbound(mut guest: Guest<'_>, args: (SafeArrayAt, Number, Va)) -> Result<Answer, Halt> {
     settled(edge(&mut guest, args, false))
 }
 
@@ -87,16 +94,13 @@ pub fn safe_array_get_lbound(mut guest: Guest<'_>, args: (Va, Number, Va)) -> Re
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_get_ubound(mut guest: Guest<'_>, args: (Va, Number, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_get_ubound(mut guest: Guest<'_>, args: (SafeArrayAt, Number, Va)) -> Result<Answer, Halt> {
     settled(edge(&mut guest, args, true))
 }
 
 /// 配列の型を `out` へ書く。
-fn type_of(guest: &mut Guest<'_>, array: Va, out: Va) -> Result<u32, Fail> {
-    let array = Array::read(guest, array, E_INVALIDARG)?;
-    if out.get() == 0 {
-        return Err(Fail::Code(E_INVALIDARG));
-    }
+fn type_of(guest: &mut Guest<'_>, array: SafeArrayAt, out: Va) -> Result<u32, Fail> {
+    let array = described(guest, array, out)?;
     let stored = u32::from_le_bytes(guest.read::<4>(Va::new(array.at.wrapping_sub(4)))?);
     let found = vartype(array.features, stored).ok_or(Fail::Code(E_INVALIDARG))?;
     guest.write(out, &found.to_le_bytes())?;
@@ -112,13 +116,13 @@ fn type_of(guest: &mut Guest<'_>, array: Va, out: Va) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_get_vartype(mut guest: Guest<'_>, (array, out): (Va, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_get_vartype(mut guest: Guest<'_>, (array, out): (SafeArrayAt, Va)) -> Result<Answer, Halt> {
     settled(type_of(&mut guest, array, out))
 }
 
 /// 配列に錠をかける。
-fn lock(guest: &mut Guest<'_>, array: Va) -> Result<Array, Fail> {
-    let array = Array::read(guest, array, E_INVALIDARG)?;
+fn lock(guest: &mut Guest<'_>, array: SafeArrayAt) -> Result<Array, Fail> {
+    let array = Array::read(guest, (array.at(), array.width()), E_INVALIDARG)?;
     if array.locks >= MOST_LOCKS {
         return Err(Fail::Code(E_UNEXPECTED));
     }
@@ -135,13 +139,13 @@ fn lock(guest: &mut Guest<'_>, array: Va) -> Result<Array, Fail> {
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_lock(mut guest: Guest<'_>, (array,): (Va,)) -> Result<Answer, Halt> {
+pub fn safe_array_lock(mut guest: Guest<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
     settled(lock(&mut guest, array).map(|_| S_OK))
 }
 
 /// 配列の錠を一つ外す。
-fn unlock(guest: &mut Guest<'_>, array: Va) -> Result<u32, Fail> {
-    let array = Array::read(guest, array, E_INVALIDARG)?;
+fn unlock(guest: &mut Guest<'_>, array: SafeArrayAt) -> Result<u32, Fail> {
+    let array = Array::read(guest, (array.at(), array.width()), E_INVALIDARG)?;
     array.set_locks(guest, array.locks.checked_sub(1).ok_or(Fail::Code(E_UNEXPECTED))?)?;
     Ok(S_OK)
 }
@@ -155,17 +159,17 @@ fn unlock(guest: &mut Guest<'_>, array: Va) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_unlock(mut guest: Guest<'_>, (array,): (Va,)) -> Result<Answer, Halt> {
+pub fn safe_array_unlock(mut guest: Guest<'_>, (array,): (SafeArrayAt,)) -> Result<Answer, Halt> {
     settled(unlock(&mut guest, array))
 }
 
 /// 配列に錠をかけて、データの番地を `out` へ書く。
-fn access(guest: &mut Guest<'_>, array: Va, out: Va) -> Result<u32, Fail> {
-    if out.get() == 0 {
+fn access(guest: &mut Guest<'_>, array: SafeArrayAt, out: WordOut) -> Result<u32, Fail> {
+    if out.at().get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
     let array = lock(guest, array)?;
-    guest.write(out, &array.data.to_le_bytes())?;
+    guest.write(out.at(), &out.width().address(array.data))?;
     Ok(S_OK)
 }
 
@@ -178,18 +182,18 @@ fn access(guest: &mut Guest<'_>, array: Va, out: Va) -> Result<u32, Fail> {
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_access_data(mut guest: Guest<'_>, (array, out): (Va, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_access_data(mut guest: Guest<'_>, (array, out): (SafeArrayAt, WordOut)) -> Result<Answer, Halt> {
     settled(access(&mut guest, array, out))
 }
 
 /// 添字の要素の番地を `out` へ書く。
-fn point(guest: &mut Guest<'_>, (array, indices, out): (Va, Va, Va)) -> Result<u32, Fail> {
-    let array = Array::read(guest, array, E_INVALIDARG)?;
-    if indices.get() == 0 || out.get() == 0 {
+fn point(guest: &mut Guest<'_>, (array, indices, out): (SafeArrayAt, Va, WordOut)) -> Result<u32, Fail> {
+    let array = Array::read(guest, (array.at(), array.width()), E_INVALIDARG)?;
+    if indices.get() == 0 || out.at().get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
     let place = array.element_at(guest, indices.get())?;
-    guest.write(out, &place.get().to_le_bytes())?;
+    guest.write(out.at(), &out.width().address(place.get()))?;
     Ok(S_OK)
 }
 
@@ -202,6 +206,6 @@ fn point(guest: &mut Guest<'_>, (array, indices, out): (Va, Va, Va)) -> Result<u
 /// # Errors
 ///
 /// 読み書きできない番地は access violation。
-pub fn safe_array_ptr_of_index(mut guest: Guest<'_>, args: (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn safe_array_ptr_of_index(mut guest: Guest<'_>, args: (SafeArrayAt, Va, WordOut)) -> Result<Answer, Halt> {
     settled(point(&mut guest, args))
 }

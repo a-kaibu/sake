@@ -4,6 +4,7 @@
 //! - データの無い配列の要素は、添字を見ずに E_INVALIDARG。
 
 use sake_winapi::guest::Va;
+use sake_winapi::portable::SafeArrayAt;
 
 use super::calls::MOST_LOCKS;
 use super::elements::{text, word_at};
@@ -21,9 +22,9 @@ fn hold(state: &mut Calling<'_>, work: &mut Errand, array: Array) -> Result<(), 
 
 /// 番地 `array` の配列の、番地 `indices` の添字の要素へ、値を置く手順を積む。数は番地 `value` から写す。`value` そのものが値の BSTR は写しを
 /// 作り、オブジェクトは前の値を Release してから AddRef する。VARIANT は番地 `value` から写す。
-fn store(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (Va, Va, Va)) -> Result<(), Fail> {
+fn store(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (SafeArrayAt, Va, Va)) -> Result<(), Fail> {
     let value = value.get();
-    let array = Array::read(&mut state.memory(), array, E_INVALIDARG)?;
+    let array = Array::read(&mut state.memory(), (array.at(), array.width()), E_INVALIDARG)?;
     if indices.get() == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
@@ -56,9 +57,9 @@ fn store(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (V
 
 /// 番地 `array` の配列の、番地 `indices` の添字の要素を、番地 `value` へ取る手順を積む。数は写し、BSTR は写しを作り (NULL は長さ 0 の BSTR)、
 /// オブジェクトは AddRef する。VARIANT は種類を 0 にしてから写す。`value` に前からあるものは放さない。
-fn load(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (Va, Va, Va)) -> Result<(), Fail> {
+fn load(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (SafeArrayAt, Va, Va)) -> Result<(), Fail> {
     let value = value.get();
-    let array = Array::read(&mut state.memory(), array, E_INVALIDARG)?;
+    let array = Array::read(&mut state.memory(), (array.at(), array.width()), E_INVALIDARG)?;
     if indices.get() == 0 || value == 0 {
         return Err(Fail::Code(E_INVALIDARG));
     }
@@ -92,9 +93,9 @@ fn load(state: &mut Calling<'_>, work: &mut Errand, (array, indices, value): (Va
 
 errand!(
     /// `SafeArrayGetElement(配列, 添字, 値)`。
-    SafeArrayGetElement((Va, Va, Va)) => load
+    SafeArrayGetElement((SafeArrayAt, Va, Va)) => load
 );
 errand!(
     /// `SafeArrayPutElement(配列, 添字, 値)`。
-    SafeArrayPutElement((Va, Va, Va)) => store
+    SafeArrayPutElement((SafeArrayAt, Va, Va)) => store
 );
