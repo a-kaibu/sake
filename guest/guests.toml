@@ -16726,6 +16726,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2backcolor"
+about = "GLSL の gl_BackColor を確かめるゲスト (`guest/gl2backcolor.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blend"
 about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
 golden = true

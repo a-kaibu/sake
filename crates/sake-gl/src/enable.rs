@@ -212,37 +212,49 @@ gl_enum! {
         Light7 = 0x4007,
         /// 塗る多角形の奥行きをずらす。
         PolygonOffsetFill = 0x8037,
+        /// 裏の面に頂点の段の裏の色を使う (GL_VERTEX_PROGRAM_TWO_SIDE)。
+        VertexProgramTwoSide = 0x8643,
     }
 }
 
 impl Cap {
+    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、2.0 で足された両面の色が無い。
+    ///
+    /// # 契約
+    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色を除いたもの @test(caps_have_one_group)
+    #[must_use]
+    pub fn offered(word: u32, exact: bool) -> Option<Cap> {
+        Cap::new(word).filter(|&cap| exact || cap != Cap::VertexProgramTwoSide)
+    }
+
     /// `mask` の組で戻る機能か。
     ///
     /// # 契約
     /// - 後: [`Group::Enable`] か [`Cap::group`] を含むか。GL_POLYGON_STIPPLE は [`Group::PolygonStipple`] でも戻る @test(pops_restore_the_caps_of_the_mask)
     const fn restored(self, mask: Mask) -> bool {
-        mask.has(Group::Enable) || mask.has(self.group()) || (matches!(self, Cap::PolygonStipple) && mask.has(Group::PolygonStipple))
+        mask.has(Group::Enable) || matches!(self.group(), Some(group) if mask.has(group)) || (matches!(self, Cap::PolygonStipple) && mask.has(Group::PolygonStipple))
     }
 
-    /// この機能を持つ組 ([`Group::Enable`] の他に)。
+    /// この機能を持つ組 ([`Group::Enable`] の他に)。Enable の組にしか無い機能は `None`。
     ///
     /// # 契約
     /// - 後: 仕様の表 6.5 の組 @test(caps_have_one_group)
     #[must_use]
-    pub const fn group(self) -> Group {
+    pub const fn group(self) -> Option<Group> {
         match self {
-            Cap::PointSmooth => Group::Point,
-            Cap::LineSmooth | Cap::LineStipple => Group::Line,
-            Cap::PolygonSmooth | Cap::PolygonStipple | Cap::CullFace | Cap::PolygonOffsetPoint | Cap::PolygonOffsetLine | Cap::PolygonOffsetFill => Group::Polygon,
-            Cap::Lighting | Cap::ColorMaterial | Cap::Light0 | Cap::Light1 | Cap::Light2 | Cap::Light3 | Cap::Light4 | Cap::Light5 | Cap::Light6 | Cap::Light7 => Group::Lighting,
-            Cap::Fog => Group::Fog,
-            Cap::DepthTest => Group::DepthBuffer,
-            Cap::StencilTest => Group::StencilBuffer,
-            Cap::Normalize | Cap::ClipPlane0 | Cap::ClipPlane1 | Cap::ClipPlane2 | Cap::ClipPlane3 | Cap::ClipPlane4 | Cap::ClipPlane5 => Group::Transform,
-            Cap::AlphaTest | Cap::Dither | Cap::Blend | Cap::IndexLogicOp | Cap::ColorLogicOp => Group::ColorBuffer,
-            Cap::ScissorTest => Group::Scissor,
-            Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ | Cap::Texture1d | Cap::Texture2d => Group::Texture,
-            Cap::AutoNormal | Cap::Map1Color4 | Cap::Map1Index | Cap::Map1Normal | Cap::Map1TextureCoord1 | Cap::Map1TextureCoord2 | Cap::Map1TextureCoord3 | Cap::Map1TextureCoord4 | Cap::Map1Vertex3 | Cap::Map1Vertex4 | Cap::Map2Color4 | Cap::Map2Index | Cap::Map2Normal | Cap::Map2TextureCoord1 | Cap::Map2TextureCoord2 | Cap::Map2TextureCoord3 | Cap::Map2TextureCoord4 | Cap::Map2Vertex3 | Cap::Map2Vertex4 => Group::Eval,
+            Cap::PointSmooth => Some(Group::Point),
+            Cap::LineSmooth | Cap::LineStipple => Some(Group::Line),
+            Cap::PolygonSmooth | Cap::PolygonStipple | Cap::CullFace | Cap::PolygonOffsetPoint | Cap::PolygonOffsetLine | Cap::PolygonOffsetFill => Some(Group::Polygon),
+            Cap::Lighting | Cap::ColorMaterial | Cap::Light0 | Cap::Light1 | Cap::Light2 | Cap::Light3 | Cap::Light4 | Cap::Light5 | Cap::Light6 | Cap::Light7 => Some(Group::Lighting),
+            Cap::Fog => Some(Group::Fog),
+            Cap::DepthTest => Some(Group::DepthBuffer),
+            Cap::StencilTest => Some(Group::StencilBuffer),
+            Cap::Normalize | Cap::ClipPlane0 | Cap::ClipPlane1 | Cap::ClipPlane2 | Cap::ClipPlane3 | Cap::ClipPlane4 | Cap::ClipPlane5 => Some(Group::Transform),
+            Cap::AlphaTest | Cap::Dither | Cap::Blend | Cap::IndexLogicOp | Cap::ColorLogicOp => Some(Group::ColorBuffer),
+            Cap::ScissorTest => Some(Group::Scissor),
+            Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ | Cap::Texture1d | Cap::Texture2d => Some(Group::Texture),
+            Cap::VertexProgramTwoSide => None,
+            Cap::AutoNormal | Cap::Map1Color4 | Cap::Map1Index | Cap::Map1Normal | Cap::Map1TextureCoord1 | Cap::Map1TextureCoord2 | Cap::Map1TextureCoord3 | Cap::Map1TextureCoord4 | Cap::Map1Vertex3 | Cap::Map1Vertex4 | Cap::Map2Color4 | Cap::Map2Index | Cap::Map2Normal | Cap::Map2TextureCoord1 | Cap::Map2TextureCoord2 | Cap::Map2TextureCoord3 | Cap::Map2TextureCoord4 | Cap::Map2Vertex3 | Cap::Map2Vertex4 => Some(Group::Eval),
         }
     }
 }
