@@ -2,7 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::kind::{Kind, Operator, Sides};
+use crate::algebra::{Operator, Sides};
+use crate::kind::Kind;
 use crate::tree::{Expr, Node, Statement};
 
 /// 括弧に入れた引数の並び。

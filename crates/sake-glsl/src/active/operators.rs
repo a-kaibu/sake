@@ -1,7 +1,8 @@
 //! 演算と呼び出しの値。
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::kind::{Kind, Operator, Sides};
+use crate::algebra::{Operator, Sides};
+use crate::kind::Kind;
 use crate::tree::Expr;
 
 use super::eval::{at_or, at_part, constant, gathered};
