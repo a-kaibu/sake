@@ -6462,6 +6462,27 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxscope"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxscope.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxflags"
+about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxflags.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3d9vsampler"
+about = "Direct3D 9 の 16 番から後の標本の状態とテクスチャのゲスト (`guest/d3d9vsampler.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9block"
 about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
 golden = true

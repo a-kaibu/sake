@@ -1,26 +1,32 @@
-//! Begin、BeginPass、CommitChanges、EndPass、End (guest/d3dxfxapply.golden)。状態を保存しない Begin だけを扱う。
+//! Begin、BeginPass、CommitChanges、EndPass、End (guest/d3dxfxapply.golden、guest/d3dxfxsave.golden)。
 //!
-//! End はパスの中でも受け付け、パスは残るので次の EndPass は成功する。
+//! End はパスの中でも受け付け、パスは残るので次の EndPass は成功する。状態を保存する Begin と End は [`super::saving`] の
+//! ブロックで現在の値を覚えて戻す。OnLostDevice はブロックを返す。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
+use super::saving::{self, Coverage, Saving};
 use super::script::Item;
 use super::values::{done, invalid};
 use super::{Begun, EffectCase, Function, Screen, refused};
+use crate::effect::apply::calls::Call;
 use crate::effect::apply::{Lighting, Planner, Refusal};
 use crate::effect::{Effect, Pass};
 
-/// D3DXFX_DONOTSAVESTATE。
-const DO_NOT_SAVE_STATE: u32 = 1;
+/// Begin のフラグの全て (状態、シェーダー、サンプラーを保存しない)。
+const FLAGS: u32 = 7;
 
 /// Begin の後の状態。
 #[derive(Debug, Default, Save)]
 pub struct Run {
     begun: bool,
+    /// Begin のフラグ。
+    flags: u32,
     pass: Option<u32>,
     lighting: Lighting,
 }
@@ -36,22 +42,70 @@ fn pass(effect: &Effect, number: u32) -> Option<Pass> {
     effect.table.techniques.get(sake_num::host_len(effect.technique))?.passes.get(sake_num::host_len(number)).cloned()
 }
 
-/// `plan` の呼び出しを並べて、書いた語を送り直したことにする。
+fn broken(refusal: Refusal) -> Halt {
+    refused(match refusal {
+        Refusal::Broken => EffectCase::BrokenEffect,
+        Refusal::Unmeasured => EffectCase::UnmeasuredState,
+    })
+}
+
+/// 呼ぶ順の `items` を、次に呼ぶ順の逆に並べる。
+fn script(effect: &mut Effect, items: Vec<Item>) {
+    effect.script.extend(items.into_iter().rev());
+}
+
+/// 今のテクニックの、パスの状態の書く所と、残りの組の中身。
+fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>), Halt> {
+    let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created };
+    let technique = effect.table.techniques.get(sake_num::host_len(effect.technique)).ok_or(refused(EffectCase::BrokenEffect))?;
+    let mut coverage = Coverage::default();
+    let mut rest = Vec::new();
+    for pass in &technique.passes {
+        coverage.state(&planner.stated(pass).map_err(broken)?);
+        let calls = planner.pass(pass, &mut Lighting::default()).map_err(broken)?;
+        rest.extend(calls.into_iter().filter(|call| {
+            !matches!(call, Call::Sampler(..) | Call::VertexShader(_) | Call::PixelShader(_) | Call::Constant { .. })
+        }));
+    }
+    Ok((coverage, rest))
+}
+
+/// 今の Begin のフラグで、ブロックを扱う呼び出し (呼ぶ順)。
+fn saving(effect: &mut Effect, run: impl FnOnce(&mut Saving<'_>) -> Vec<Item>) -> Result<Vec<Item>, Halt> {
+    let (initial, rest) = covered(effect)?;
+    let technique = effect.technique;
+    let coverage = effect.coverage.get(&technique).copied().absent(Absent::Unset, initial);
+    let items = run(&mut Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest, blocks: &mut effect.blocks });
+    effect.coverage.insert(technique, coverage);
+    Ok(items)
+}
+
+/// パスの呼び出し (`commit` は書いた引数を使うものだけ) を並べて、書いた語を送り直したことにする。
 fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) -> Result<Begun, Halt> {
     let effect = screen.effect(this)?;
     let found = pass(effect, number).ok_or(refused(EffectCase::BrokenEffect))?;
     let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created };
     let calls = if commit { planner.commit(&found, &mut effect.run.lighting) } else { planner.pass(&found, &mut effect.run.lighting) };
-    let calls = calls.map_err(|refusal| {
-        refused(match refusal {
-            Refusal::Broken => EffectCase::BrokenEffect,
-            Refusal::Unmeasured => EffectCase::UnmeasuredState,
-        })
-    })?;
+    let calls = calls.map_err(broken)?;
     effect.values.settle();
-    // 次に呼ぶ順の逆に並べる。
-    effect.script.extend(calls.into_iter().rev().map(Item::Apply));
+    let mut items = if commit { Vec::new() } else { grown(effect, &calls)? };
+    items.extend(calls.into_iter().map(Item::Apply));
+    script(effect, items);
     Ok(Begun::Run { effect: this.0, answer: 0 })
+}
+
+/// BeginPass の呼び出し `calls` がブロックの範囲の外を書くなら、ブロックを作り直す呼び出し。
+fn grown(effect: &mut Effect, calls: &[Call]) -> Result<Vec<Item>, Halt> {
+    let technique = effect.technique;
+    let Some(mut coverage) = effect.coverage.get(&technique).copied().filter(|_| effect.run.begun) else { return Ok(Vec::new()) };
+    let groups = coverage.grow(calls);
+    if groups.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rest = covered(effect)?.1;
+    let items = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest, blocks: &mut effect.blocks }.grow(&groups);
+    effect.coverage.insert(technique, coverage);
+    Ok(items)
 }
 
 /// ID3DXEffect::Begin。
@@ -62,16 +116,18 @@ impl Function for Begin {
     type Args = (ComObject, Va, Flags);
 
     fn begin(screen: &mut Screen<'_>, (this, out, Flags(flags)): Self::Args) -> Result<Begun, Halt> {
-        if flags != DO_NOT_SAVE_STATE {
+        if flags > FLAGS {
             return Err(refused(EffectCase::BeginFlags));
         }
         let effect = screen.effect(this)?;
         let count = passes(effect);
-        effect.run = Run { begun: true, pass: None, lighting: Lighting::default() };
+        effect.run = Run { begun: true, flags, pass: None, lighting: Lighting::default() };
+        let items = saving(effect, |found| found.begin())?;
+        script(effect, items);
         if out.get() != 0 {
             screen.guest.write(out, &count.to_le_bytes())?;
         }
-        Ok(done())
+        Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }
 
@@ -128,7 +184,41 @@ impl Function for End {
     type Args = (ComObject,);
 
     fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Result<Begun, Halt> {
-        screen.effect(this)?.run.begun = false;
+        let effect = screen.effect(this)?;
+        if !core::mem::replace(&mut effect.run.begun, false) {
+            return Ok(done());
+        }
+        let items = saving(effect, |found| found.end())?;
+        script(effect, items);
+        Ok(Begun::Run { effect: this.0, answer: 0 })
+    }
+}
+
+/// ID3DXEffect::OnLostDevice。状態のブロックを返し、次の Begin で作り直す。
+#[derive(Debug)]
+pub struct OnLostDevice;
+
+impl Function for OnLostDevice {
+    type Args = (ComObject,);
+
+    fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Result<Begun, Halt> {
+        let effect = screen.effect(this)?;
+        effect.coverage = BTreeMap::new();
+        let items = saving::dropped(&effect.blocks);
+        script(effect, items);
+        Ok(Begun::Run { effect: this.0, answer: 0 })
+    }
+}
+
+/// ID3DXEffect::OnResetDevice。
+#[derive(Debug)]
+pub struct OnResetDevice;
+
+impl Function for OnResetDevice {
+    type Args = (ComObject,);
+
+    fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Result<Begun, Halt> {
+        screen.effect(this)?;
         Ok(done())
     }
 }
