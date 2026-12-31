@@ -1,6 +1,7 @@
 //! `IWIC…_Proxy` の方法。
 
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::args::{ComObject, Passed};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
@@ -71,6 +72,8 @@ arities! {
 pub struct State<'a> {
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 /// 引数を断る答え。
@@ -91,7 +94,7 @@ impl<const SLOT: u32, const NEEDED: u32, A: Words + PortableArgs> Relayed for Pa
     fn call(mut state: State<'_>, args: A) -> Result<Step<Invoke, ()>, Halt> {
         let words = args.words();
         match words.first() {
-            Some(&this) if supplied(&words, NEEDED) => Ok(Step::Ask(method(&mut state.guest, this, SLOT, words.iter().copied().map(Argument::Value).collect())?, ())),
+            Some(&this) if supplied(&words, NEEDED) => Ok(Step::Ask(method(&mut state.guest, (this, state.word), SLOT, words.iter().copied().map(Argument::Value).collect())?, ())),
             Some(_) | None => refused(),
         }
     }
@@ -112,7 +115,7 @@ impl Relayed for SetResolution {
         if this.0 == 0 || !(Halves { low: x.0, high: x_high.0 }).fine() || !(Halves { low: y.0, high: y_high.0 }).fine() {
             return refused();
         }
-        Ok(Step::Ask(method(&mut state.guest, this.0, SET_RESOLUTION, args.words().into_iter().map(Argument::Value).collect())?, ()))
+        Ok(Step::Ask(method(&mut state.guest, (this.0, state.word), SET_RESOLUTION, args.words().into_iter().map(Argument::Value).collect())?, ()))
     }
 }
 
@@ -138,7 +141,7 @@ impl Relayed for WriteSource {
                 None => return refused(),
             }
         }
-        Ok(Step::Ask(method(&mut state.guest, this.0, WRITE_SOURCE, [this.0, source.0, passed].map(Argument::Value).to_vec())?, ()))
+        Ok(Step::Ask(method(&mut state.guest, (this.0, state.word), WRITE_SOURCE, [this.0, source.0, passed].map(Argument::Value).to_vec())?, ()))
     }
 }
 
@@ -163,7 +166,7 @@ impl Operation for GetColorCount {
             return Ok(Step::Done(settled(Err(Stop::Refused(Refusal::InvalidArgument)))?));
         }
         let args = vec![Argument::Value(this.0), Argument::Block(vec![0; 4])];
-        Ok(Step::Ask(method(&mut state.guest, this.0, GET_COLOR_COUNT, args)?, Counted(out)))
+        Ok(Step::Ask(method(&mut state.guest, (this.0, state.word), GET_COLOR_COUNT, args)?, Counted(out)))
     }
 
     fn resume(mut state: State<'_>, Counted(out): Counted, returned: Returned) -> Result<Step<Invoke, Counted>, Halt> {

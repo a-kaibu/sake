@@ -1,6 +1,7 @@
 //! 全ての物の IUnknown。
 
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -20,6 +21,8 @@ pub struct State<'a> {
     pub objects: &'a mut Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 impl State<'_> {

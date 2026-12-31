@@ -9,7 +9,7 @@ use sake_core::end::Broken;
 use sake_image::{Found, Miss, Place, Value};
 use sake_save::Save;
 use super::fetching::{self, Delivered, Demand, Fetching, Progress};
-use sake_winapi::args::ComObject;
+use sake_winapi::{args::ComObject, word::Word};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
@@ -150,6 +150,8 @@ pub struct State<'a> {
     pub ansi: fn(&[u16]) -> Option<Vec<u8>>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
 
 /// 進む先。
@@ -227,7 +229,7 @@ impl Operation for GetMetadataByName {
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
             (Next::Fetching(next, asking), Supplied::Fetched(delivered)) => {
-                let progress = fetching::resume(state.objects, &mut state.guest, next, delivered)?;
+                let progress = fetching::resume(state.objects, (&mut state.guest, state.word), next, delivered)?;
                 fetched(state, progress, asking)
             }
             (Next::Stirred(query), Supplied::Stirred) => found(state, query),
@@ -273,7 +275,7 @@ fn sought(mut state: State<'_>, asking: Asking) -> Stepped {
     source.meta = Rc::clone(&asked.meta);
     let answer = source.meta.find(source.place, &asking.text, &asked.opened, state.ansi);
     if let Err(Miss::Unread(index)) = answer.result {
-        let progress = fetching::start(state.objects, &mut state.guest, source.owner, index)?;
+        let progress = fetching::start(state.objects, (&mut state.guest, state.word), source.owner, index)?;
         return fetched(state, progress, asking);
     }
     let Asking { mut reader, text, out } = asking;

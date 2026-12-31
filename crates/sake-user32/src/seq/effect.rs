@@ -150,7 +150,7 @@ pub enum Effect {
     Slide(Hwnd),
     /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
     Expose(Hwnd),
-    /// 見える親の中で、左上を変えずに大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::exposure::resized`])。
+    /// 見える親の中で、左上か大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::exposure::resized`])。
     Resized {
         /// 子。
         hwnd: Hwnd,
@@ -166,13 +166,6 @@ pub enum Effect {
     },
     /// 元に戻したものにし、最小化する前の長方形を移す先にする ([`crate::iconic::unpark`])。
     Unpark(Hwnd),
-    /// 大きさを変えずに動かした見える子の、親の変わった所を描き直しの要るものにする ([`crate::exposure::slid`])。
-    Slid {
-        /// 子。
-        hwnd: Hwnd,
-        /// 動かす前の長方形。
-        old: crate::Rect,
-    },
     /// 隠れた最上位のウィンドウの重なりの順を、SetWindowPos の後ろの窓 `after` の通りに替える。
     Restack {
         /// 動かすウィンドウ。

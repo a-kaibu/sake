@@ -16,6 +16,8 @@ mod file;
 pub mod flat;
 mod flow;
 mod foreign;
+use sake_winapi::guest::Guest;
+use sake_winapi::word::Word;
 use sake_windowscodecs_core::format;
 mod loads;
 pub mod frame;
@@ -144,3 +146,11 @@ impl Continues for Windowscodecs {
 static TABLES: &[&[sake::win::api::Api]] = &[&flat::APIS, &proxies::APIS, &shorts::APIS];
 
 impl sake::win::ctx::SetsLastError for Windowscodecs {}
+
+/// WIC の状態と、呼んだプログラムのメモリと、番地の幅。
+pub(crate) fn reached<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> (&'a mut Windowscodecs, Guest<'a>, Word) {
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    (windowscodecs, Guest::new(env, process), word)
+}

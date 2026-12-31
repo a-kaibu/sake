@@ -30,7 +30,7 @@ fn placed() -> BTreeMap<u32, u8> {
 
 /// 方法の借りる状態。
 fn reading<'a>(objects: &'a Objects, memory: &'a mut BTreeMap<u32, u8>) -> State<'a> {
-    State { objects, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    State { objects, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))), word: sake_winapi::word::Word::Narrow }
 }
 
 /// 呼び先と引数。

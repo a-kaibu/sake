@@ -93,12 +93,17 @@ impl Assembly {
     /// `nextEventMatchingMask:untilDate:inMode:dequeue:`。頼みをホストに渡し、ホストが送るもの (起動の知らせやタイマーの動作) を
     /// 送ってから聞き直すことをくり返して、答えのイベントを返す。
     pub(super) fn awaiting(&mut self) -> u64 {
+        self.looping(Method::Events(EventMethod::Next), Sending::Await)
+    }
+
+    /// `first` で頼みを渡し、`then` で次に送るものを聞いて送ることを、無くなるまでくり返して、RDX の答えを返す関数。
+    pub(super) fn looping(&mut self, first: Method, then: Sending) -> u64 {
         let at = self.code.begin();
         // push rbx ; mov r10, rcx
         self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
-        self.code.host(Call::App(Method::Events(EventMethod::Next)));
+        self.code.host(Call::App(first));
         // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; jmp 次を聞く
-        self.code.host(Call::App(Method::Sending(Sending::Await)));
+        self.code.host(Call::App(Method::Sending(then)));
         self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x05, 0x41, 0xFF, 0xD3, 0xEB, 0xEF]);
         // mov rax, rdx ; pop rbx ; ret
         self.code.put(&[0x48, 0x89, 0xD0, 0x5B, 0xC3]);

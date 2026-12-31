@@ -89,7 +89,7 @@ impl<S: Store> Files<S> {
     /// カーネルが見せるためのもの (`/proc` の下) は、属性を置けない。
     fn keeps_attributes(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.tree.node(id)?.origin {
-            Origin::User | Origin::Devices => true,
+            Origin::User | Origin::Shared | Origin::Devices => true,
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) => false,
         })
     }
