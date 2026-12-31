@@ -57,6 +57,9 @@ IMPORT HANDLE WINAPI CreateFontW(int height, int width, int escapement, int orie
 #define WS_CHILD 0x40000000u
 #define WS_POPUP 0x80000000u
 #define GWL_STYLE (-16)
+IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
+IMPORT void WINAPI SetLastError(DWORD error);
+IMPORT DWORD WINAPI GetLastError(void);
 #define GWL_EXSTYLE (-20)
 #define WM_SETFONT 0x0030u
 #define TCM_GETITEMCOUNT 0x1304u
@@ -148,7 +151,7 @@ static void rects(const char *label, HWND tab, int count) {
 }
 
 /* 見出し "Ab" と長い見出しのタブを作り、余白 (幅・高さ)、書体の高さ、画像の一覧を替えて見出しを書く。 */
-static void shape(const char *label, HWND parent, HANDLE instance, int height, DWORD padding, int image) {
+static void shape(const char *label, HWND parent, HANDLE instance, int height, DWORD padding, int image, LONG added) {
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
     static const WCHAR EMPTY[] = {0};
     static const WCHAR FACE[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
@@ -157,6 +160,9 @@ static void shape(const char *label, HWND parent, HANDLE instance, int height, D
     int i;
     put(label);
     put("\r\n");
+    if (added != 0) {
+        SetWindowLongW(tab, GWL_STYLE, TAB_STYLE | added);
+    }
     {
         HANDLE font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, FACE);
         measure(font, NAMES[0], 2);
@@ -181,7 +187,7 @@ static void shape(const char *label, HWND parent, HANDLE instance, int height, D
 }
 
 /* 余白を見出しの後に替え、書体と画像の一覧と大きさの置き直しで寸法が変わるかを書く。 */
-static void order(HWND parent, HANDLE instance) {
+static void order(HWND parent, HANDLE instance, LONG added) {
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
     static const WCHAR EMPTY[] = {0};
     static const WCHAR FACE[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
@@ -196,6 +202,10 @@ static void order(HWND parent, HANDLE instance) {
         item.mask = TCIF_TEXT;
         item.text = NAMES[i];
         SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item);
+    }
+    if (added != 0) {
+        SetWindowLongW(tab, GWL_STYLE, TAB_STYLE | added);
+        rects("restyled-late", tab, 2);
     }
     SendMessageW(tab, TCM_SETPADDING, 0, (6 << 16) | 12);
     rects("padded-late", tab, 2);
@@ -265,6 +275,32 @@ static void vacant(const char *label, HWND parent, HANDLE instance, DWORD style,
     adjusted(tab);
 }
 
+/* 隠れた親の中のタブに、後からクラスの様式 TCS_BUTTONS (0x100) を足す。 */
+static void restyled(HWND parent, HANDLE instance, HANDLE font) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static WCHAR NAMES[2][12] = {{'A', 'b', 0}, {'a', ' ', 'l', 'o', 'n', 'g', 'e', 'r', ' ', 'x', 0}};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 200, 100, parent, NULL, instance, NULL);
+    LONG old;
+    int i;
+    put("restyled\r\n");
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    SetLastError(0x4d2);
+    old = SetWindowLongW(tab, GWL_STYLE, GetWindowLongW(tab, GWL_STYLE) | 0x100);
+    line("error", GetLastError());
+    line("old", (DWORD)old);
+    line("style", (DWORD)GetWindowLongW(tab, GWL_STYLE));
+    for (i = 0; i < 2; i++) {
+        TCITEMW item = {0};
+        item.mask = TCIF_TEXT;
+        item.text = NAMES[i];
+        line("insert", (DWORD)SendMessageW(tab, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item));
+    }
+    line("rows", (DWORD)SendMessageW(tab, TCM_GETROWCOUNT, 0, 0));
+    rects("buttons", tab, 2);
+    absent("past end", tab, 2);
+}
+
 void entry(void) {
     static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
@@ -311,15 +347,22 @@ void entry(void) {
     line("select", (DWORD)SendMessageW(tab, TCM_SETCURSEL, 2, 0));
     rects("chosen", tab, 3);
     logging = 0;
-    shape("small", parent, wc.instance, -12, MARK, 0);
-    shape("large", parent, wc.instance, -20, MARK, 0);
-    shape("pad0", parent, wc.instance, -12, 0, 0);
-    shape("pad1", parent, wc.instance, -12, (1 << 16) | 1, 0);
-    shape("pad20", parent, wc.instance, -12, (5 << 16) | 20, 0);
-    shape("image16", parent, wc.instance, -12, MARK, 16);
-    shape("image32", parent, wc.instance, -12, MARK, 32);
-    shape("image16pad20", parent, wc.instance, -20, (5 << 16) | 20, 16);
-    order(parent, wc.instance);
+    shape("small", parent, wc.instance, -12, MARK, 0, 0);
+    shape("large", parent, wc.instance, -20, MARK, 0, 0);
+    shape("pad0", parent, wc.instance, -12, 0, 0, 0);
+    shape("pad1", parent, wc.instance, -12, (1 << 16) | 1, 0, 0);
+    shape("pad20", parent, wc.instance, -12, (5 << 16) | 20, 0, 0);
+    shape("image16", parent, wc.instance, -12, MARK, 16, 0);
+    shape("image32", parent, wc.instance, -12, MARK, 32, 0);
+    shape("image16pad20", parent, wc.instance, -20, (5 << 16) | 20, 16, 0);
+    shape("buttons", parent, wc.instance, -12, MARK, 0, 0x100);
+    shape("buttons large", parent, wc.instance, -20, MARK, 0, 0x100);
+    shape("buttons pad0", parent, wc.instance, -12, 0, 0, 0x100);
+    shape("buttons pad20", parent, wc.instance, -12, (5 << 16) | 20, 0, 0x100);
+    shape("buttons image16", parent, wc.instance, -12, MARK, 16, 0x100);
+    shape("buttons image32", parent, wc.instance, -12, MARK, 32, 0x100);
+    order(parent, wc.instance, 0);
+    order(parent, wc.instance, 0x100);
     {
         static const WCHAR VERDANA[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
         static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
@@ -329,7 +372,9 @@ void entry(void) {
             narrowest(parent, wc.instance, SEGOE, -size);
         }
     }
+    restyled(parent, wc.instance, font);
     vacant("vacant", parent, wc.instance, TAB_STYLE, font);
+    vacant("vacant buttons", parent, wc.instance, TAB_STYLE | 0x100u, font);
     vacant("vacant plain", parent, wc.instance, 0x40000000u, font);
     put("tabown: end\r\n");
     ExitProcess(42);

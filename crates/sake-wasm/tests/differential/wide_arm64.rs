@@ -252,3 +252,20 @@ fn arm64_import_only_accesses_match_the_empty_table() {
 }
 
 mod pmull;
+
+
+/// 実際の SBFM 別名と拡張オペランドは、どちらも幅に応じた符号拡張一命令で参照実行器と一致する。
+#[test]
+fn arm64_sign_extensions_use_one_operator_and_match_the_reference() {
+    for (words, expected) in [
+        ([0x9340_1C22, 0x8B21_8002], [1, 0, 0, 0, 0, 0]), // sxtb x2,w1; add x2,x0,w1,sxtb
+        ([0x9340_3C22, 0x8B21_A002], [0, 1, 0, 0, 0, 0]), // sxth x2,w1; add x2,x0,w1,sxth
+        ([0x9340_7C22, 0x8B21_C002], [0, 0, 1, 0, 0, 0]), // sxtw x2,w1; add x2,x0,w1,sxtw
+    ] {
+        for word in words {
+            // b +4 terminates the lifted block without returning to its entry.
+            let mut case = program(&[word, 0x1400_0001], 0);
+            super::wide_module::check_sign_extension::<Arm64>(&mut case, expected, |cpu, value| cpu.set(x(1), Size::X, value));
+        }
+    }
+}
