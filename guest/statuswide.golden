@@ -1,0 +1,23 @@
+statuswide: start
+init=0x00000001
+made=0x00000001
+setparts=0x00000001
+getparts=0x00000003
+ end=0x00000064
+ end=0x000000dc
+ end=0xffffffff
+settext=0x00000001
+length=0x00000003
+gettext=0x00000003
+ text=abc
+getrect=0x00000001
+ left=0x00000066
+ top=0x00000002
+ right=0x000000dc
+ bottom=0x00000016
+borders=0x00000001
+ border=0x00000000
+ border=0x00000002
+ border=0x00000002
+simple=0x00000000
+statuswide: end
