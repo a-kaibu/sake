@@ -116,7 +116,17 @@ static LRESULT WINAPI listened(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     return answer;
 }
 
+static int forwarding;
+
 static LRESULT WINAPI host_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (forwarding && (msg == 0x0111u || msg == 0x004Eu || msg == 0x002Bu)) {
+        put(" parent message=");
+        put_hex(msg);
+        number(" wparam=", (int)wparam);
+        number(" lparam=", msg == 0x0111u ? named((HWND)lparam) : 0);
+        put("\r\n");
+        return 77;
+    }
     if (listening) {
         received(" parent message=", msg, wparam, lparam);
     }
@@ -227,6 +237,61 @@ static void arranged(const char *name, int count, const int *buttons) {
     DeleteObject(images);
 }
 
+/* 帯に送ったメッセージの答え。 */
+static void sent(const char *label, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT answer = SendMessageW(rebar_window, msg, wparam, lparam);
+    put(label);
+    number(" answer=", (int)answer);
+    put("\r\n");
+}
+
+/* 子の知らせを親へ中継するか、帯の上の点と操作にどう答えるか。 */
+static void asked_around(void) {
+    static const int points[5][2] = {{1, 1}, {10, 10}, {150, 10}, {10, 24}, {150, 40}};
+    DWORD header[12] = {0};
+    RECT window;
+    HWND parent;
+    int count[2] = {3, 4};
+    void *list = ImageList_Create(ICON, ICON, 0x21, 0, 1);
+    int index;
+
+    put("== around\r\n");
+    parent = CreateWindowExA(0, "SakeRebarShow", "parent", 0x00CF0000u, 100, 100, 180, 140, NULL, NULL,
+                             GetModuleHandleA(NULL), NULL);
+    ShowWindow(parent, 5);
+    UpdateWindow(parent);
+    rebar_window = CreateWindowExW(0x80u, REBAR_CLASS, 0, 0x56800649u, 0, 0, 0, 0, parent, NULL, GetModuleHandleA(NULL), NULL);
+    bar_windows[0] = bar_windows[1] = 0;
+    for (index = 0; index < 2; index++) {
+        bar_windows[index] = tools(count[index], list);
+        band(bar_windows[index]);
+    }
+    MoveWindow(rebar_window, 0, 0, 160, (int)SendMessageW(rebar_window, 0x41Bu, 0, 0), 1);
+    UpdateWindow(parent);
+    forwarding = 1;
+    sent("command", 0x0111u, 100, (LPARAM)bar_windows[0]);
+    header[0] = (DWORD)bar_windows[0];
+    header[2] = 0x1234u;
+    sent("notify", 0x004Eu, 0, (LPARAM)header);
+    header[2] = 0xFFFFFFF4u;
+    header[3] = 1;
+    sent("customdraw", 0x004Eu, 0, (LPARAM)header);
+    sent("drawitem", 0x002Bu, 5, 0);
+    GetWindowRect(rebar_window, &window);
+    for (index = 0; index < 5; index++) {
+        LPARAM point = (LPARAM)(((window.top + points[index][1]) << 16) | ((window.left + points[index][0]) & 0xFFFF));
+        sent("hit", 0x0084u, 0, point);
+    }
+    sent("cursor", 0x0020u, (WPARAM)rebar_window, 0x02000001);
+    sent("move", 0x0200u, 0, 0x000A0096);
+    sent("down", 0x0201u, 1, 0x000A0096);
+    sent("up", 0x0202u, 0, 0x000A0096);
+    sent("double", 0x0203u, 1, 0x000A0096);
+    sent("right", 0x0205u, 0, 0x000A0096);
+    forwarding = 0;
+    DestroyWindow(parent);
+}
+
 static void arranged_all(void) {
     static const DWORD controls[2] = {8, 0x404};
     static const int one[1] = {3};
@@ -254,4 +319,5 @@ static void arranged_all(void) {
     arranged("empty", 0, one);
     arranged("one", 1, one);
     arranged("two", 2, two);
+    asked_around();
 }
