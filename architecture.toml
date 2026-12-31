@@ -1509,7 +1509,7 @@ process_globals = []
 
 [component.sake-wininet-core]
 about = "wininet の URL の分解と HTTP の送受信の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["flux-rs", "kome", "psl", "sake-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "md-5", "psl", "sake-core", "sake-crypt32-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -38,6 +38,8 @@ use sake_winapi::step::{Answer, Halt};
 
 pub use strings::Kind;
 
+use crate::auth::{Auth, Login};
+
 use crate::WininetCase;
 
 const FALSE: u32 = 0;
@@ -87,10 +89,8 @@ pub enum Node {
         host: Vec<u8>,
         /// 相手のポート。
         port: u16,
-        /// 利用者の名前。
-        user: Vec<u8>,
-        /// 合言葉。
-        password: Vec<u8>,
+        /// 利用者の名前と合言葉。
+        login: Login,
         /// InternetOpenUrl が作り、要求と一緒に閉じる接続。
         owned: bool,
     },
@@ -114,6 +114,10 @@ pub enum Node {
         response: Option<head::Head>,
         /// リダイレクトで移った先の相手 (道は `path`)。
         moved: Option<redirect::Server>,
+        /// このハンドルに設定した利用者と合言葉。
+        login: Login,
+        /// 認証の状態。
+        auth: Box<Auth>,
     },
 }
 

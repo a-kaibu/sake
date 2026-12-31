@@ -3607,9 +3607,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "md-5",
  "proptest",
  "psl",
  "sake-core",
+ "sake-crypt32-core",
  "sake-kernel32-core",
  "sake-net-core",
  "sake-num",
