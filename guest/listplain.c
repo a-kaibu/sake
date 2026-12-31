@@ -299,6 +299,14 @@ static void advance(void) {
             add("a long string which needs more room than the others do");
         }
         /* データの有る項目と無い項目の削除で、親に WM_DELETEITEM が届くか。 */
+        /* 選んだ項目とその前の項目を足し引きしたときの選び。 */
+        ask("setcursel", 0x0186u, 2, 0);
+        ask("insertstring", 0x0181u, 0, (LPARAM) "before");
+        ask("getcursel", 0x0188u, 0, 0);
+        ask("deletestring", 0x0182u, 0, 0);
+        ask("getcursel", 0x0188u, 0, 0);
+        ask("deletestring", 0x0182u, 2, 0);
+        ask("getcursel", 0x0188u, 0, 0);
         ask("setitemdata", 0x019au, 1, 55);
         ask("deletestring", 0x0182u, 0, 0);
         ask("deletestring", 0x0182u, 0, 0);
