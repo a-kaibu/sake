@@ -55,7 +55,7 @@ sake_core::cases! {
         TrailingTrim = "終わりの空白も測る並べ方での、入りきらない行の削り方",
         NarrowTrim = "一字も入らない幅での、点を置く削り方",
         PathTrim = "道の削り方 (StringTrimmingEllipsisPath) での、二行目から後ろの行か、U+000D のある行の削り方",
-        DottedLine = "削った所に点を置く行を描くこと",
+        DottedLine = "道の削り方で行の中ほどに点を置く行を描くこと",
         UnmeasuredLetterSize = "描いて測っていない大きさの字を描くこと",
         UndrawableLetter = "形を読めないか、その滑らかさで描いて測っていない書体の字を描くこと",
         DecoratedText = "太らせるか傾けて作る字を描くこと",
