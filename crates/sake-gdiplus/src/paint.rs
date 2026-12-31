@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, pies, picture, polygon};
+use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, pies, picture, polygon, regions};
 
 use sake_gdi32::Gdi;
 use sake_gdiplus_core::text::Hint;
@@ -32,11 +32,11 @@ pub(super) fn lent<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> Lent<'a> {
 /// 描く関数が借りる状態。
 pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
     let Lent { image, tables, gdi, system_hint: _ } = lent(ctx);
-    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, paths: tables.paths, gdi }
+    State { image, brushes: tables.brushes, pens: tables.pens, attributes: tables.attributes, paths: tables.paths, regions: tables.regions, gdi }
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!(Gdiplus, "GdipDrawLineI", narrow step(painting) outlines::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
@@ -79,6 +79,7 @@ pub static APIS: [Api; 45] = [
     api!(Gdiplus, "GdipDrawImageRectRectI", narrow step(painting) picture::calls::DrawImageRectRectI),
     api!(Gdiplus, "GdipDrawImagePoints", narrow step(painting) picture::calls::DrawImagePoints),
     api!(Gdiplus, "GdipDrawImagePointsI", narrow step(painting) picture::calls::DrawImagePointsI),
+    api!(Gdiplus, "GdipFillRegion", narrow step(painting) regions::FillRegion),
     api!(Gdiplus, "GdipDrawImagePointRect", narrow step(painting) picture::calls::DrawImagePointRect),
     api!(Gdiplus, "GdipDrawImagePointsRect", narrow step(painting) picture::calls::DrawImagePointsRect),
     api!(Gdiplus, "GdipDrawImagePointsRectI", narrow step(painting) picture::calls::DrawImagePointsRectI),

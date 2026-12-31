@@ -382,3 +382,7 @@ GdipDrawImagePointsRectI@48
   GdipDeleteGraphics@4
   GdipDrawImagePointRect@36
   GdipBitmapSetResolution@12
+  GdipCreateRegionRect@8
+  GdipCreateRegion@4
+  GdipDeleteRegion@4
+  GdipFillRegion@12

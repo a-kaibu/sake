@@ -18037,3 +18037,10 @@ about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdipfrg"
+about = "GDI+ の領域の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
