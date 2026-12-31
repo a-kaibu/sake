@@ -16940,6 +16940,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippgm"
+about = "囲む色が点ごとに違う道のグラデーションの塗り"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippgn"
+about = "囲む色が点ごとに違う道のグラデーションの下地への合成"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdippgs"
 about = "半透明の色と中心と小数の点の道のグラデーションの塗り"
 golden = true
