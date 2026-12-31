@@ -18,18 +18,32 @@ use crate::Positioning;
 #[must_use]
 pub fn begins_pair(tables: Positioning<'_>, glyphs: &[u16]) -> Option<bool> {
     if let Some(table) = tables.gpos.filter(|table| !table.is_empty()) {
-        match by_positioning(&Gpos::read(FontData::new(table)).ok()?, glyphs)? {
+        match by_positioning(table, glyphs)? {
             Positioned::Covered => return Some(true),
             Positioned::Uncovered => return Some(false),
             Positioned::Featureless => {}
         }
     }
-    let Some(table) = tables.kern else { return Some(false) };
+    match tables.kern {
+        Some(table) => by_pairs(table, glyphs),
+        None => Some(false),
+    }
+}
+
+/// kern の表の形式 0 の組の左の字に、どれかが入るか。
+fn by_pairs(table: &[u8], glyphs: &[u16]) -> Option<bool> {
+    let kern = Kern::read(FontData::new(table)).ok()?;
     let mut found = false;
-    for subtable in Kern::read(FontData::new(table)).ok()?.subtables() {
+    for subtable in kern.subtables() {
         let subtable = subtable.ok()?;
-        if let (true, SubtableKind::Format0(pairs)) = (subtable.is_horizontal(), subtable.kind().ok()?) {
-            found = found || pairs.pairs().iter().any(|pair| glyphs.contains(&pair.left().to_u16()));
+        if !subtable.is_horizontal() {
+            continue;
+        }
+        let SubtableKind::Format0(pairs) = subtable.kind().ok()? else { continue };
+        for pair in pairs.pairs() {
+            if glyphs.contains(&pair.left().to_u16()) {
+                found = true;
+            }
         }
     }
     Some(found)
@@ -46,7 +60,8 @@ enum Positioned {
 }
 
 /// GPOS の kern の特徴の組の調整の範囲に入るグリフがあるか。
-fn by_positioning(table: &Gpos<'_>, glyphs: &[u16]) -> Option<Positioned> {
+fn by_positioning(table: &[u8], glyphs: &[u16]) -> Option<Positioned> {
+    let table = Gpos::read(FontData::new(table)).ok()?;
     let features = table.feature_list().ok()?;
     let lookups = table.lookup_list().ok()?;
     let mut listed = false;
@@ -67,8 +82,10 @@ fn by_positioning(table: &Gpos<'_>, glyphs: &[u16]) -> Option<Positioned> {
                     PairPos::Format4(found) => found.coverage(),
                 }
                 .ok()?;
-                if glyphs.iter().any(|glyph| coverage.get(GlyphId::from(*glyph)).is_some()) {
-                    return Some(Positioned::Covered);
+                for glyph in glyphs {
+                    if coverage.get(GlyphId::from(*glyph)).is_some() {
+                        return Some(Positioned::Covered);
+                    }
                 }
             }
         }
