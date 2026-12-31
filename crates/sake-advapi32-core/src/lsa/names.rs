@@ -1,20 +1,36 @@
-//! LSA の名前を引く関数の答え: 特権の名前と、返す `LSA_UNICODE_STRING` の中身 (Windows 実機 guest/lsaname.golden)。
-//!
-//! `LSA_UNICODE_STRING` は長さと入れ物の大きさ (バイト、16 ビット) と文字の番地で、x64 は番地の前に 4 バイトの詰め物がある。
-//! 返すブロックは構造体の直後に文字と終わりの 0 を置き、`LsaFreeMemory` が一度に返せる。
+//! 利用者と特権の名前を引く LSA の関数 (`LsaGetUserName`・`LsaLookupPrivilegeName`・`LsaNtStatusToWinError`・`LsaFreeMemory`。Windows 実機
+//! guest/lsaname.golden)。返す `LSA_UNICODE_STRING` は一つのブロックで、文字は構造体の直後にある。
 
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::alloc::{Allocate, Blocks};
+use sake_winapi::args::{Handle, Number};
+use sake_winapi::error::{WinError, status::dos_error};
+use sake_winapi::guest::{Guest, Ptr};
+use sake_winapi::portable::WordOut;
+use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
+
 use super::Access;
+use super::blocks::Field;
+use super::call::{Block, Lsa, Pending, finish, give, granted, point};
+use crate::account::{MACHINE_NAME, USER_NAME};
+use crate::cases::Advapi32Case;
 use crate::privilege;
 
+/// STATUS_SUCCESS。
+const SUCCESS: u32 = 0;
 /// POLICY_LOOKUP_NAMES。
 const LOOKUP_NAMES: u32 = 0x0800;
 /// STATUS_INVALID_SERVER_STATE (POLICY_LOOKUP_NAMES を持たないハンドルの名前引き)。
 pub const INVALID_SERVER_STATE: u32 = 0xC000_00DC;
 /// STATUS_NO_SUCH_PRIVILEGE。
 pub const NO_SUCH_PRIVILEGE: u32 = 0xC000_0060;
+
+/// 理由 `case` で止まる。
+fn refused(case: Advapi32Case) -> Halt {
+    Halt::Refused(case.into())
+}
 
 /// 権利 `access` のポリシーで引く、番号 `luid` の特権の名前。
 ///
@@ -28,67 +44,99 @@ pub fn privilege_name(access: Access, luid: u64) -> Result<&'static str, u32> {
     u32::try_from(luid).ok().and_then(privilege::name).ok_or(NO_SUCH_PRIVILEGE)
 }
 
-/// 返す文字列のブロックの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pointers {
-    /// 32 ビットのプログラム。
-    Narrow,
-    /// x64 のプログラム。
-    Wide,
+/// 名前 `name` の構造体のブロックを `out` へ渡す頼み。
+fn named(out: WordOut, name: &str) -> Block {
+    Block { out, fields: vec![Field::Text(Some(name.to_owned()))] }
 }
 
-impl Pointers {
-    /// `LSA_UNICODE_STRING` のバイト数。
-    const fn header(self) -> u32 {
-        match self {
-            Self::Narrow => 8,
-            Self::Wide => 16,
+/// 取れたブロックへ名前を書いて渡す。書けない受け取り先の答えは測っていない。
+fn told(guest: Guest<'_>, next: Pending, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Pending>, Halt> {
+    refuse_fault(finish(guest, next, reply), Advapi32Case::UnwritableReceiver)
+}
+
+/// `LsaGetUserName(UserName, DomainName)`。
+///
+/// 利用者の名前を書き、DomainName が NULL でなければ機械の名前も書いて STATUS_SUCCESS で、最後のエラーを 0 にする。
+pub struct GetUserName;
+
+impl Operation for GetUserName {
+    type Args = (WordOut, WordOut);
+    type State<'a> = Lsa<'a>;
+    type Ask = Allocate;
+    type Next = Pending;
+
+    fn start(_: Lsa<'_>, (user, domain): Self::Args) -> Result<Step<Allocate, Pending>, Halt> {
+        let mut blocks = vec![named(user, USER_NAME)];
+        if domain.at().get() != 0 {
+            blocks.push(named(domain, MACHINE_NAME));
         }
+        give(blocks, SUCCESS, None)
+    }
+
+    fn resume(state: Lsa<'_>, next: Pending, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Pending>, Halt> {
+        told(state.guest, next, reply)?;
+        Ok(Step::Done(Answer::fail(WinError::SUCCESS, SUCCESS)))
     }
 }
 
-/// ASCII の名前。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Name(pub &'static str);
+/// `LsaLookupPrivilegeName(PolicyHandle, Value, Name)`。
+///
+/// NULL のハンドルは STATUS_INVALID_HANDLE、閉じたハンドルは RPC の 0xC0030004 で受け取り先に触れない。引けなければ NULL を書いて
+/// [`privilege_name`] の NTSTATUS、引ければ名前を書いて STATUS_SUCCESS。
+pub struct LookupPrivilegeName;
 
-impl Name {
-    /// 文字のバイト数 (終わりの 0 を含まない)。表の名前は短い。
-    fn length(self) -> Option<u16> {
-        u16::try_from(self.0.len().checked_mul(2)?).ok()
-    }
+impl Operation for LookupPrivilegeName {
+    type Args = (Handle, Ptr, WordOut);
+    type State<'a> = Lsa<'a>;
+    type Ask = Allocate;
+    type Next = Pending;
 
-    /// 構造体と文字を入れるブロックのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが 16 ビットに入らなければ `None`
-    /// - 後: 構造体、文字、終わりの 0 の和 @test(sake-advapi32-core::lsa::names tests::the_block_reads_back_as_the_name)
-    #[must_use]
-    pub fn block_size(self, pointers: Pointers) -> Option<u32> {
-        pointers.header().checked_add(u32::from(self.length()?.checked_add(2)?))
-    }
-
-    /// 番地 `at` に置くブロックの中身。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが 16 ビットに入らないか、番地が 32 ビットを越えれば `None`
-    /// - 後: [`Name::block_size`] バイトで、番地は構造体の直後の文字を指す @test(sake-advapi32-core::lsa::names tests::the_block_reads_back_as_the_name)
-    #[must_use]
-    pub fn block(self, at: u32, pointers: Pointers) -> Option<Vec<u8>> {
-        let length = self.length()?;
-        let text = at.checked_add(pointers.header())?;
-        let mut block = Vec::new();
-        block.extend_from_slice(&length.to_le_bytes());
-        block.extend_from_slice(&length.checked_add(2)?.to_le_bytes());
-        match pointers {
-            Pointers::Narrow => block.extend_from_slice(&text.to_le_bytes()),
-            Pointers::Wide => {
-                block.extend_from_slice(&[0; 4]);
-                block.extend_from_slice(&u64::from(text).to_le_bytes());
+    fn start(mut state: Lsa<'_>, (handle, luid, out): Self::Args) -> Result<Step<Allocate, Pending>, Halt> {
+        let access = match granted(state.policies, handle.0)? {
+            Ok(access) => access,
+            Err(status) => return Ok(Step::Done(Answer::new(status))),
+        };
+        let at = luid.near().ok_or_else(|| refused(Advapi32Case::UnreadableArgs))?;
+        let luid = refuse_fault(state.guest.read(at), Advapi32Case::UnreadableArgs)?;
+        match privilege_name(access, u64::from_le_bytes(luid)) {
+            Ok(name) => give(vec![named(out, name)], SUCCESS, None),
+            Err(status) => {
+                refuse_fault(point(&mut state.guest, out, 0), Advapi32Case::UnwritableReceiver)?;
+                Ok(Step::Done(Answer::new(status)))
             }
         }
-        for unit in self.0.bytes().chain([0]) {
-            block.extend_from_slice(&u16::from(unit).to_le_bytes());
-        }
-        Some(block)
     }
+
+    fn resume(state: Lsa<'_>, next: Pending, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Pending>, Halt> {
+        told(state.guest, next, reply)
+    }
+}
+
+/// `LsaNtStatusToWinError(Status)`。
+///
+/// # 契約
+/// - 拒む: 写す先を測っていない NTSTATUS は `Refused`
+/// - 後: `RtlNtStatusToDosError` のエラーを返し、最後のエラーは変えない @test(a_status_becomes_its_error) @test(sake::guests lsaname::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn lsa_nt_status_to_win_error(_: Guest<'_>, (status,): (Number,)) -> Result<Answer, Halt> {
+    let error = dos_error(status.0).ok_or_else(|| refused(Advapi32Case::UnmeasuredStatus))?;
+    Ok(Answer::new(error.number()))
+}
+
+/// `LsaFreeMemory(Buffer)`。
+///
+/// # 契約
+/// - 拒む: NULL でもプロセスのヒープのブロックでもない番地は `Refused`
+/// - 後: NULL とブロックは STATUS_SUCCESS (ブロックは返す) @test(only_blocks_are_freed) @test(sake::guests lsaname::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 上の拒むもの。
+pub fn lsa_free_memory(blocks: &mut dyn Blocks, (buffer,): (Ptr,)) -> Result<Answer, Halt> {
+    let foreign = || refused(Advapi32Case::ForeignMemory);
+    let at = buffer.near().ok_or_else(foreign)?.get();
+    if at == 0 || blocks.give(at)? { Ok(Answer::new(SUCCESS)) } else { Err(foreign()) }
 }

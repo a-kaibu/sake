@@ -15,7 +15,7 @@ impl Table {
             }
         }
         for (id, description) in &self.descriptions {
-            let holders = every.iter().filter(|used| used.1 == *id).count();
+            let holders = every.iter().filter(|used| used.1 == *id).count().saturating_add(self.mappings_of(*id));
             if holders == 0 || holders != description.holders || description.offset < 0 {
                 return Err(Failure::Broken("開いたものの、記述子の数か位置"));
             }

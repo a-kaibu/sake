@@ -60,7 +60,6 @@ const EM_EXLIMITTEXT: u32 = 0x0435;
 const EM_SETBKGNDCOLOR: u32 = 0x0443;
 /// EM_STREAMIN。
 const EM_STREAMIN: u32 = 0x0449;
-
 /// EM_GETEVENTMASK。
 const EM_GETEVENTMASK: u32 = 0x043B;
 /// EM_SETEVENTMASK。
@@ -291,6 +290,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, 
         return Err(unsupported(api, User32Case::UnmeasuredDerivedCreation));
     }
     super::adopt(ctx, hwnd, Derived::RichEdit(RichText::new(edition)))?;
+    ctx.dll_mut().scrolls.discard(hwnd);
     let mut steps = vec![Step::Succeed];
     steps.extend(styles(hwnd, GWL_EXSTYLE, MEASURED_EX_STYLE));
     match edition {

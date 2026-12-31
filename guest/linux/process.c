@@ -5428,6 +5428,7 @@ int start(word *stack) {
     else if (same(scene, "message_queues")) message_queues();
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
+    else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();
     else if (same(scene, "io_priorities")) io_priorities();

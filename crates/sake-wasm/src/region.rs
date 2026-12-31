@@ -13,7 +13,8 @@
 //!
 //! 64 ビットの領域は、入口より低い番地の呼び出し先を通って入口へ戻る周もまとめる ([`loops`])。
 //!
-//! 入口でないブロックへ戻る周 (内側の周) の先頭は入れない。その先頭が自分の領域の入口になる。
+//! 入口でないブロックへ戻る周 (内側の周) の先頭は入れない (その先頭が自分の領域の入口になる)。64 ビットでは、一つのブロックだけの内側の
+//! 周は領域に入れ、そのブロックだけの `loop` で回る ([`Inner`])。
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_cpu::segment::Empty;
@@ -44,6 +45,15 @@ pub const INSTS_MOST: usize = 512;
 pub const FORWARD_MOST: usize = 32;
 /// 64 ビットの周の無い領域の命令の数の上限。32 まで広げると翻訳の量が倍になり、短い実行の起動が遅くなる (docs/measurements.md)。
 pub const WIDE_FORWARD_MOST: usize = 16;
+
+/// 一つのブロックだけの内側の周 (自分へ分岐するブロック) の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Inner {
+    /// 領域に入れず、そのブロックを自分の領域の入口にする (32 ビット)。
+    Apart,
+    /// 領域に入れ、そのブロックだけの `loop` で回る (64 ビット)。
+    Looped,
+}
 
 /// 実際の復帰の行き先が target に等しいときにだけ続ける、追加のブロック。
 #[derive(Clone, Debug)]
@@ -83,7 +93,7 @@ pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty
     chosen::<u32, Page, _>(eip, gate, |at| {
         let part = outline(bus, at, gate, limit);
         (at == eip || part.insts == 0 || !touches_empty(bus, at, gate, empty, limit)).then_some(part)
-    })
+    }, Inner::Apart)
 }
 
 /// [`selection`] のブロックのうち、直接の分岐でたどれるものの先頭 (検査した継続先の他)。
@@ -98,10 +108,10 @@ pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, l
 /// 復帰が実際に移る番地は生成コードで照合する (継続先を仮定しない)。
 ///
 /// # 契約
-/// - 後: 先頭はアドレスの順に並び重ならず、`entry` から始まる。継続先の他は `entry` から領域の中の前への分岐でたどれ、どれも `gate` の外で、終わりまでが `entry` の頁かその次の頁にある。継続先の他の、領域の中の後ろへの分岐は `entry` へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region) @test(a_resume_is_not_a_static_call_target) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, outline: F) -> Selection<A> {
+/// - 後: 先頭はアドレスの順に並び重ならず、`entry` から始まる。継続先の他は `entry` から領域の中の前への分岐でたどれ、どれも `gate` の外で、終わりまでが `entry` の頁かその次の頁にある。継続先の他の、領域の中の後ろへの分岐は `entry` へのものと、[`Inner::Looped`] の自分へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region) @test(a_resume_is_not_a_static_call_target) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
+pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, outline: F, inner: Inner) -> Selection<A> {
     let mut finder = Finder::<A, P, F> { entry, page: P::holding(entry), gate, outline };
-    let near = joinable(finder.forward(), entry);
+    let near = joinable(finder.forward(), entry, inner);
     let mut starts = direct(&near, entry);
     let mut continuation = None;
     for caller in &near {
@@ -119,10 +129,13 @@ pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>
     Selection { starts, continuation }
 }
 
-/// 外形 `near` から、内側の周の先頭を除く (近い順のまま)。
-fn joinable<A: Address>(mut near: Vec<Outline<A>>, entry: A) -> Vec<Outline<A>> {
-    let inner: Vec<A> = near.iter().flat_map(|part| part.targets().filter(|target| *target <= part.start && *target != entry)).collect();
-    near.retain(|part| !inner.contains(&part.start));
+/// 外形 `near` から、内側の周の先頭を除く (近い順のまま)。[`Inner::Looped`] は、自分へだけ戻るブロックを残す。
+fn joinable<A: Address>(mut near: Vec<Outline<A>>, entry: A, inner: Inner) -> Vec<Outline<A>> {
+    let heads: Vec<A> = near
+        .iter()
+        .flat_map(|part| part.targets().filter(move |target| *target <= part.start && *target != entry && (inner == Inner::Apart || *target != part.start)))
+        .collect();
+    near.retain(|part| !heads.contains(&part.start));
     near
 }
 

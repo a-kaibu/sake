@@ -6323,6 +6323,11 @@ about = "頂点シェーダーの出力を切り取りの面で切る描画を�
 golden = true
 
 [[guest]]
+name = "d3d8psvolume"
+about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7531,6 +7536,11 @@ golden = true
 [[guest]]
 name = "movetree"
 about = "見える子と孫のあるウィンドウの大きさと位置を替えるゲスト (`guest/movetree.c`)。"
+golden = true
+
+[[guest]]
+name = "topsize"
+about = "見える一番外のウィンドウの大きさと位置を替えるゲスト (`guest/topsize.c`)。"
 golden = true
 
 [[guest]]
@@ -9611,6 +9621,20 @@ codepage = 1252
 [[guest]]
 name = "showmenunormal"
 about = "隠れたメニューつきのウィンドウへの ShowWindow(SW_SHOWNORMAL) を確かめるゲスト (`guest/showmenunormal.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "showchildren"
+about = "子を持つメニューつきの隠れたウィンドウを SW_SHOWNORMAL で見せるゲスト (`guest/showchildren.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "placechild"
+about = "子のウィンドウの GetWindowPlacement を問うゲスト (`guest/placechild.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -12558,6 +12582,37 @@ codepage = 1252
 [[guest]]
 name = "x64oautstr"
 about = "x64 の oleaut32 の文字列の置き場所と VARIANT を受ける関数のゲスト (`guest/x64oautstr.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oautvar"
+about = "x64 の oleaut32 の VARIANT の関数のゲスト (`guest/x64oautvar.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "vardivzero"
+about = "oleaut32 の 0 での商の答えのゲスト (`guest/vardivzero.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64vardivzero"
+about = "x64 の oleaut32 の 0 での商の答えのゲスト (`guest/vardivzero.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64safearray"
+about = "x64 の oleaut32 の SAFEARRAY の関数のゲスト (`guest/x64safearray.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -17361,6 +17416,12 @@ codepage = 1252
 [[guest]]
 name = "wicgifdemand"
 about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicexnest"
+about = "相互運用の IFD・XP の文字列・番号の順でない項目を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252
 

@@ -77,6 +77,14 @@ proptest! {
         prop_assert_eq!(computed(Sum::Multiply, &operand(left), &operand(right)), expected.map(Made::decimal));
     }
 
+    /// x64 の 0 で割った商は、割られる数が 0 の時だけ範囲の外のまま。
+    #[test]
+    fn a_zero_divisor_on_a_wide_word(dividend in -9_i16..9, divisor in -9_i16..9) {
+        let short = |value: i16| Operand { grade: Grade::Short, amount: Amount::Whole(Whole::Short, value.into()) };
+        let expected = if divisor == 0 && dividend != 0 { Refused::DivideByZero } else { Refused::Overflow };
+        prop_assert_eq!(wide_quotient(Refused::Overflow, &short(dividend), &short(divisor)), expected);
+    }
+
     /// 順は、種類が違っても値の順。左右を入れ替えると逆になる。
     #[test]
     fn numbers_order_by_their_values(left in prop_oneof![real(), money(), decimal(), whole()], right in prop_oneof![real(), money(), decimal(), whole()]) {

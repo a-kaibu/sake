@@ -139,17 +139,17 @@ pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>,
 /// 英語版 (guest/enumthread.golden) では既定の IME のウィンドウだけ。
 ///
 /// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`
+/// - 拒む: ハンドルが尽きれば尽きた資源
 /// - 後: スレッドにウィンドウがあれば既定の IME のウィンドウと、`japanese` なら文字の入力のためのウィンドウ。無ければ空 @test(sake::guests japan::wizlong::the_japanese_host_matches_windows) @test(sake::guests enumthread::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 二つ目のハンドルが尽きたときは、一つ目だけを取っている
-pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Result<Vec<Hwnd>, End> {
-    let Some(own) = default_window(user, thread).map_err(End::Limit)? else { return Ok(Vec::new()) };
+pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Result<Vec<Hwnd>, kome::Resource> {
+    let Some(own) = default_window(user, thread)? else { return Ok(Vec::new()) };
     if !japanese {
         return Ok(vec![own]);
     }
     let text = match user.ime_windows.of.get(&thread).and_then(|pair| pair.text) {
         Some(text) => text,
-        None => user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?,
+        None => user.take_hwnd().ok_or(kome::Resource::HostMemory)?,
     };
     if let Some(pair) = user.ime_windows.of.get_mut(&thread) {
         pair.text = Some(text);
