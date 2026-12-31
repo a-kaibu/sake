@@ -1201,7 +1201,7 @@ process_globals = []
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
-dependencies = ["flux-rs", "harfrust"]
+dependencies = ["flux-rs", "harfrust", "read-fonts"]
 optional = ["proptest", "sake-font", "sake-testkit"]
 unsafe = false
 host_io = []
