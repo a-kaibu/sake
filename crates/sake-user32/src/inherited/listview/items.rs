@@ -16,6 +16,7 @@ use sake::win::Reply;
 use sake::win::abi;
 use sake::win::api::TRUE;
 use sake::win::api::unsupported;
+use sake_user32_core::listview::order::Added;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview as model;
@@ -63,6 +64,15 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
+    let position = match mask & column::ORDER {
+        0 => None,
+        _ => match ctx.read_or_raise::<u32>(Va::new(lparam.wrapping_add(28)))? {
+            // 負の iOrder は Windows がゲストごと止めるので、答えが無い。
+            Ok(position) if position.cast_signed() < 0 => return Err(unsupported(API, User32Case::ListItemForm)),
+            Ok(position) => Some(position),
+            Err(reply) => return Ok(reply),
+        },
+    };
     let text = match text::read(ctx, heading, encoding)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
@@ -76,6 +86,7 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     list.columns.insert(at, Column { text, width, format });
+    list.order.add(Added { column: place, position });
     Ok(Reply::Return(place))
 }
 

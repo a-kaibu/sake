@@ -37,6 +37,7 @@ mod header;
 mod note;
 mod act;
 mod fetch;
+mod columns;
 mod images;
 mod items;
 mod keyboard;
@@ -188,6 +189,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
         LVM_GETSTRINGWIDTHW => header::string_width(ctx, hwnd, lparam.0),
         LVM_GETHEADER => header::window_of(ctx.dll_mut(), hwnd),
+        LVM_GETCOLUMNORDERARRAY => columns::order_array(ctx, hwnd, wparam.0, lparam.0),
         LVM_SETCOLUMNWIDTH => header::set_width(ctx, hwnd, wparam.0, lparam.0),
         WM_GETDLGCODE => Ok(Reply::Return(DLGC_WANTS)),
         WM_KEYDOWN => key_down(ctx, hwnd, wparam.0),

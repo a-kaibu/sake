@@ -22,6 +22,7 @@ pub mod label;
 mod mark;
 pub mod mouse;
 pub mod notice;
+pub mod order;
 pub mod press;
 pub mod protocol;
 pub mod query;

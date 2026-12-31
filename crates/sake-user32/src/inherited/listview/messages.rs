@@ -13,6 +13,8 @@ pub(super) const LVM_DELETEALLITEMS: u32 = 0x1009;
 pub(super) const LVM_INSERTCOLUMNA: u32 = 0x101B;
 pub(super) const LVM_SETCOLUMNWIDTH: u32 = 0x101E;
 pub(super) const LVM_GETHEADER: u32 = 0x101F;
+/// LVM_GETCOLUMNORDERARRAY。
+pub(super) const LVM_GETCOLUMNORDERARRAY: u32 = 0x103B;
 pub(super) const LVM_GETSTRINGWIDTHW: u32 = 0x1057;
 pub(super) const LVM_SETITEMSTATE: u32 = 0x102B;
 pub(super) const LVM_GETITEMTEXTA: u32 = 0x102D;
