@@ -5,11 +5,12 @@ use sake_arm64::inst::Lane;
 use sake_arm64::{Gpr, Size as Width, Vreg};
 use sake_cpu::ieee::Size;
 use crate::exact::lossless::{Lossless, magnitude};
+use crate::ir::vector::{Change};
 use crate::exact::{Extent, Floats};
 use crate::ir::vector::{FloatBin, FloatUn, Order, Packed, Toward, VectorBin, VectorUn};
 use crate::ir::V128;
 use crate::arm64::exec::ArmExec;
-use crate::arm64::vector::sign;
+use crate::arm64::vector::{sign, width};
 use super::{Form, power_of_two};
 
 impl ArmExec<'_> {
@@ -83,5 +84,34 @@ impl ArmExec<'_> {
         }
         let value = self.scaled(form.size, value, from.fraction.cast_signed().wrapping_neg());
         self.finish(form.shape, rd, value);
+    }
+
+    /// 最も近い値へ丸めて狭めた `narrow` (下の二つの欄) を、倍精度の `wide` を奇数へ丸めた値にする: 誤差があれば、絶対値が `wide` 以下の
+    /// 隣へ戻して、最下位のビットを立てる。
+    ///
+    /// # 契約
+    /// - 前: `narrow` は [`Floats::demoted`] の答え (NaN・無限大・非正規化数になる入力は抜けている) @caller
+    /// - 後: 参照実行器の FCVTXN と同じ値 @test(arm64_float_narrowing_to_odd_matches_the_reference)
+    pub(super) fn toward_odd(&mut self, wide: V128, narrow: V128) -> V128 {
+        let back = self.each(VectorUn::Change(Change::Promote), narrow);
+        let same = self.both(VectorBin::Float(FloatBin::Compare(Order::Equal), Size::Double), back, wide);
+        let magnitude = self.each(VectorUn::Float(FloatUn::Abs, Size::Double), wide);
+        let grown = self.each(VectorUn::Float(FloatUn::Abs, Size::Double), back);
+        let grown = self.both(VectorBin::Float(FloatBin::Compare(Order::Less), Size::Double), magnitude, grown);
+        // 倍精度の欄ごとの覆いを、単精度の下の二つの欄へ詰める。上の二つは 0。
+        let zero = self.all(Lane::S, 0);
+        let [same, grown] = [same, grown].map(|mask| {
+            self.arranged(Lane::S, [mask, zero], |at| match at {
+                0 => 0,
+                1 => 2,
+                _ => 4,
+            })
+        });
+        let one = self.all(Lane::S, 1);
+        let one = self.arranged(Lane::D, [one, zero], |at| if at == 0 { 0 } else { 2 });
+        let back_down = self.both(VectorBin::And, grown, one);
+        let toward_zero = self.both(VectorBin::Sub(width(Lane::S)), narrow, back_down);
+        let sticky = self.both(VectorBin::AndNot, one, same);
+        self.both(VectorBin::Or, toward_zero, sticky)
     }
 }

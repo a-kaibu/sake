@@ -115,7 +115,7 @@ proptest! {
 fn the_arm64_reach_is_where_the_lifter_ends() {
     let mut rng = Rng::new(0xA64);
     let (mut inside, mut last, mut before) = (0, 0, 0);
-    for _ in 0..1_200_000 {
+    for _ in 0..2_000_000 {
         let Some(reach) = reach_ends(&mut rng) else { continue };
         *match reach {
             Reach::Inside => &mut inside,

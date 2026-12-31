@@ -31,7 +31,7 @@ pub const STATE_LEN: usize = 912;
 const _: () = assert!(abi::slot(Arm64::SLOTS) == 912 && abi::slot(V).is_multiple_of(16), "STATE_LEN と同じにし、V は 16 バイトの境に並べる");
 
 impl Target for Arm64 {
-    type Outs = Chain<Chain<Zip<FilterMap<Range<u8>, fn(u8) -> Option<Input>>, IntoIter<Value, 31>>, IntoIter<(Input, Value), 5>>, Zip<Map<Range<u8>, fn(u8) -> Input>, IntoIter<Value, 32>>>;
+    type Outs = Chain<Chain<Zip<FilterMap<Range<u8>, fn(u8) -> Option<Input>>, IntoIter<Value, 31>>, IntoIter<(Input, Value), 6>>, Zip<Map<Range<u8>, fn(u8) -> Input>, IntoIter<Value, 32>>>;
     const WORDS: u32 = V;
     const SLOTS: u32 = V + 2 * 32;
     const TAGS: bool = true;
@@ -56,7 +56,7 @@ impl Target for Arm64 {
         let x: fn(u8) -> Option<Input> = |number| Index::new(number).map(Input::X);
         let v: fn(u8) -> Input = |number| Input::V(Vreg::new(number));
         let [addr, bytes] = state.held;
-        let extra = [(Input::Sp, state.sp), (Input::Tpidr, state.tpidr), (Input::HeldAddr, addr), (Input::HeldBytes, bytes), (Input::FloatStatus, state.status)];
+        let extra = [(Input::Sp, state.sp), (Input::Tpidr, state.tpidr), (Input::HeldAddr, addr), (Input::HeldBytes, bytes), (Input::FloatStatus, state.status), (Input::FloatControl, state.control)];
         (0..31).filter_map(x).zip(state.x).chain(extra).chain((0..32).map(v).zip(state.v.map(|value| value.0)))
     }
 
@@ -201,11 +201,11 @@ mod outs_tests {
             let state = State {
                 x: core::array::from_fn(|at| value(u32::try_from(at).unwrap())),
                 sp: value(31), nzcv: value(32), tpidr: value(33), held: [value(35), value(36)],
-                status: value(37), pc: value(38), v: core::array::from_fn(|at| V128(value(39 + u32::try_from(at).unwrap()))),
+                status: value(37), control: value(38), pc: value(39), v: core::array::from_fn(|at| V128(value(40 + u32::try_from(at).unwrap()))),
             };
             let expected: Vec<_> = Input::all().filter_map(|input| if input == Input::Nzcv { None } else { state.of(input).map(|value| (input, value)) }).collect();
             assert_eq!(Arm64::outs(state).collect::<Vec<_>>(), expected);
-            assert_eq!(expected.len(), 68);
+            assert_eq!(expected.len(), 69);
         }
     }
 }
