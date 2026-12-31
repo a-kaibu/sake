@@ -44,7 +44,6 @@ exact	crates/sake-gdiplus-core/src/font/calls/tests.rs#terminated crates/sake-ke
 fragment	crates/sake-gdiplus-core/src/brush/calls/make.rs#cut crates/sake-gdiplus-core/src/image/sole.rs#begin	絵のポインタを calls::keyed で引いて NULL の答えを返す 4 行は共通の入り口を呼ぶだけで、続きは筆の切り出しと画素の分割で別。意図した写し
 fragment	crates/sake-gdiplus-core/src/font/calls/tests.rs#World::state crates/sake-gdiplus-core/src/font/typeface/calls/tests.rs#World::state	試験の世界が族と集まりの表を借りる欄の並び。借りる状態の型が違うので、それぞれが書く
 exact	crates/sake-windowscodecs/src/bitmap/lock.rs#Wanted::received crates/sake-windowscodecs/src/objects/lifetime.rs#Wanted::received crates/sake-windowscodecs/src/scaler.rs#Wanted::received	Carry は頼みの型ごとに実装する。中身は Invoke への委譲 1 行だけで、返す型が方法ごとの Supplied なので一つにまとめられない
-exact	crates/sake-windowscodecs/src/reader/querying.rs#Wanted::carry crates/sake-windowscodecs/src/stream/transfer.rs#Wanted::carry	Carry は頼みの型ごとに実装する。中身は共有の carried への 1 行の委譲だけで、返す型が方法ごとの Supplied なので一つにまとめられない
 exact	crates/sake-ole32-core/src/taskbar.rs#Release::resume crates/sake-ole32-core/src/wmi/calls.rs#Release::resume	区画を返した後は 0 を返すだけの続き。状態と続きの型が違うので、Operation の実装ごとに書く
 exact	crates/sake-ole32-core/src/wmi/calls.rs#ConnectServer::resume crates/sake-ole32-core/src/wmi/calls.rs#CreateInstanceEnum::resume	作った区画を渡すだけの続き。中身は Handed::hand_out への 1 行の委譲で、Operation の実装ごとに書く
 exact	crates/sake-oleaut32-core/src/picture/calls.rs#Release::resume crates/sake-oleaut32-core/src/picture/calls.rs#Render::resume	続きに書いた値を答えるだけの続き。Operation の実装ごとに書く

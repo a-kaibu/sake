@@ -54,6 +54,8 @@ pub enum Miss {
     Broken(Fault),
     /// Windows の答えを測っていない。
     Unmeasured,
+    /// 番目の塊の中身をまだ読んでいない。
+    Unread(u32),
 }
 
 /// 読み手の指す所。
