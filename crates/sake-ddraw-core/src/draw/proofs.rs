@@ -4,7 +4,7 @@
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_device_holds() {
-    use super::super::Rasterizer;
+    use crate::devices::Rasterizer;
     let rasterizer = match kani::any::<u8>() % 4 {
         0 => Rasterizer::Rgb,
         1 => Rasterizer::Mmx,
@@ -20,7 +20,7 @@ fn ddraw_device_holds() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_state_defaults() {
-    use super::super::Rasterizer;
+    use crate::devices::Rasterizer;
     use sake_ddraw_core::states::state_default;
     let index: usize = kani::any();
     let hardware = if kani::any() { Rasterizer::Hal } else { Rasterizer::Tnl };
