@@ -102,7 +102,9 @@ static void query(void *object, const char *name, const GUID_ *iid) {
 static void speakers(void *ds) {
     static const DWORD tried[] = {0,       1,          2,          3,          4,          5,
                                   6,       7,          8,          9,          10,         0x100,
-                                  0x140000, 0x140001, 0x140004, 0x0a0004, 0xffffffff};
+                                  0x140000, 0x140001, 0x140004, 0x0a0004, 0xffffffff,
+                                  0x040004, 0x050004, 0xb40004, 0xb50004, 0x0a0000, 0x0a0002,
+                                  0x0a0005, 0x0a0006, 0x01000004, 0x0b,   0x0204};
     DWORD first = 0x5555, value = 0x5555;
     int i;
     result("speakers", METHOD(ds, 8, One)(ds, &first));

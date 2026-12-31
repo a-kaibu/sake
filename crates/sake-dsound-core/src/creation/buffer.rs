@@ -1,7 +1,7 @@
 //! CreateSoundBuffer — 実機の行列 (dsound.golden)。
 //!
-//! - 一次: bytes 0・形式 NULL でだけ作れる。形式や大きさを足すと出力先に NULL を書いて E_INVALIDARG
-//! - 二次: 形式が要る・大きさ 0 は E_INVALIDARG・制御のフラグは通る
+//! - 一次: bytes 0・形式 NULL でだけ作れる。形式や大きさを足すと出力先に触れずに E_INVALIDARG
+//! - 二次: 形式が要る・大きさ 0 は出力先に触れずに E_INVALIDARG (guest/dsoundwidth.golden)・制御のフラグは通る
 //! - 協調レベルを据えなくても作れる (csb-nocoop)
 
 use sake_save::Save;
@@ -146,7 +146,6 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
     }
     let primary = flags & PRIMARYBUFFER != 0;
     if !described(Primary(primary), bytes, Va::new(wfx)) {
-        give(view, out, 0)?;
         return Ok(Err(E_INVALIDARG));
     }
     if primary {
