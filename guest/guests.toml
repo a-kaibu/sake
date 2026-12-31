@@ -15970,6 +15970,11 @@ about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト
 golden = true
 
 [[guest]]
+name = "d3d11nthandle"
+about = "Direct3D 11 の NT ハンドルでの共有のゲスト (`guest/d3d11nthandle.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11keyed"
 about = "Direct3D 11 の錠付きの共有資源のゲスト (`guest/d3d11keyed.c`)。"
 golden = true
