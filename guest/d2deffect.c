@@ -59,12 +59,12 @@ static void broad(void) {
         DWORD a = i, r = (i * 7u + 3u) % (a + 1u), g = (i * 13u + 5u) % (a + 1u), b = (i * 29u + 11u) % (a + 1u);
         pixels[i] = a << 24 | r << 16 | g << 8 | b;
     }
-    line("source", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 16, 16, (DWORD)pixels, 64, (DWORD)properties, (DWORD)&source));
     many = texture_new(16, 16, BGRA, 0, 0x28, 0);
     surface = surface_of(many);
     line("many.context", D2D1CreateDeviceContext(surface, NULL, &target));
     mine = context;
     context = target;
+    line("source", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 16, 16, (DWORD)pixels, 64, (DWORD)properties, (DWORD)&source));
     colored = effect("matrix", matrix_id);
     if (colored != NULL) {
         SLOT(CALL3, colored, EFFECT_SET_INPUT)(colored, 0, (DWORD)source, 1);
