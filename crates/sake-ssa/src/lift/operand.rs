@@ -54,11 +54,16 @@ impl Exec<'_> {
         }
     }
 
-    /// レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)。
+    /// レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)。平らなら基底は 0 で、足す式は要らない。
     pub(super) fn address(&mut self, regs: Regs, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
-        let base = self.segment(mem.seg);
-        self.b.bin(Bin::Add, base, offset)
+        match mem.seg {
+            Seg::Flat => offset,
+            seg @ (Seg::Fs | Seg::Gs) => {
+                let base = self.segment(seg);
+                self.b.bin(Bin::Add, base, offset)
+            }
+        }
     }
 
     /// 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)。

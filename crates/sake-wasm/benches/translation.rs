@@ -23,6 +23,7 @@
 //! 長い列は値と状態復元の処理量を調べる合成入力で、実ゲームを代表しない。
 
 use sake_cpu::exec::BlockLimit;
+use sake_meter::Off;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
@@ -147,6 +148,14 @@ fn pipeline(head: &Head, bytes: &[u8], mode: Pipeline) -> Option<Vec<u8>> {
     sake_wasm::tier::module(head, &block)
 }
 
+/// 公開の翻訳の入口を通る処理 (持ち上げ・最適化・生成)。節の領域の使い回しは実行統括だけが行う。
+fn production(head: &Head, bytes: &[u8]) -> Option<(Vec<u8>, usize, usize)> {
+    let mut code = Code { base: BASE, bytes };
+    let prepared = sake_wasm::tier::prepare(&mut code, BASE, None, BlockLimit::MAX, &mut Off);
+    let wasm = sake_wasm::tier::module(head, &prepared.block)?;
+    Some((wasm, prepared.block.nodes.len(), prepared.block.effects.len()))
+}
+
 fn measure(name: &str, length: usize, bytes: &[u8], options: &Options) -> Result<(), String> {
     let head = Head::new(Imports::Memory);
     let raw = lifted(bytes);
@@ -167,9 +176,13 @@ fn measure(name: &str, length: usize, bytes: &[u8], options: &Options) -> Result
     let simplify_again_ns = timed(options, || simplify(black_box(&deduped)));
     let emit_ns = timed(options, || sake_wasm::tier::module(&head, black_box(&final_ir)));
     let pipeline_ns = timed(options, || pipeline(&head, black_box(bytes), options.pipeline));
+    let production_ns = timed(options, || production(&head, black_box(bytes)));
+    let Some((production_wasm, production_nodes, production_effects)) = production(&head, bytes) else {
+        return Err(format!("{name}: production module rejected"));
+    };
     println!(
-        "{}\t{name}\t{length}\t{}\t{}\t{}\t{}\t{second_pass}\t{lift_ns}\t{simplify_ns}\t{dedupe_ns}\t{simplify_again_ns}\t{emit_ns}\t{pipeline_ns}",
-        options.pipeline.name(), raw.nodes.len(), final_ir.nodes.len(), final_ir.effects.len(), wasm.len(),
+        "{}\t{name}\t{length}\t{}\t{}\t{}\t{}\t{second_pass}\t{lift_ns}\t{simplify_ns}\t{dedupe_ns}\t{simplify_again_ns}\t{emit_ns}\t{pipeline_ns}\t{production_nodes}\t{production_effects}\t{}\t{production_ns}",
+        options.pipeline.name(), raw.nodes.len(), final_ir.nodes.len(), final_ir.effects.len(), wasm.len(), production_wasm.len(),
     );
     Ok(())
 }
@@ -177,7 +190,7 @@ fn measure(name: &str, length: usize, bytes: &[u8], options: &Options) -> Result
 fn main() -> Result<(), String> {
     let options = Options::parse()?;
     println!("# native target={}-{} pipeline={} millis={} smoke={}", std::env::consts::ARCH, std::env::consts::OS, options.pipeline.name(), options.millis, options.smoke);
-    println!("pipeline\tcase\tinstructions\traw_nodes\tfinal_nodes\teffects\twasm_bytes\tsecond_pass\tlift_ns\tsimplify_ns\tdedupe_ns\tsimplify_again_ns\temit_ns\tpipeline_ns");
+    println!("pipeline\tcase\tinstructions\traw_nodes\tfinal_nodes\teffects\twasm_bytes\tsecond_pass\tlift_ns\tsimplify_ns\tdedupe_ns\tsimplify_again_ns\temit_ns\tpipeline_ns\tproduction_nodes\tproduction_effects\tproduction_wasm_bytes\tproduction_ns");
     for length in [4usize, 16, 64] {
         if options.length.is_some_and(|chosen| chosen != length) {
             continue;

@@ -89,9 +89,8 @@ impl Exec<'_> {
                     a
                 } else {
                     let count = self.b.c(count);
-                    let (result, flags) = self.b.shift(op, width, a, count);
-                    self.flags.set(self.b, Flags::STATUS, flags);
-                    result
+                    // 回数が 0 でない定数ならフラグは遅延できる (0 ならフラグを変えないので遅延の形にできない)。
+                    self.flags.shift_lazy(self.b, op, width, a, count)
                 }
             }
             Count::Cl => {

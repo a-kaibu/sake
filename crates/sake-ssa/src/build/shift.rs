@@ -24,10 +24,10 @@ impl<M: Isa> Builder<M> {
         let zero = self.bin_n(Bin::Eq, a, 0);
         // 上から探す位置は 31 - (上から続く 0 の数)。0 でない値の数は 0 から 31 なので、31 との排他的和と同じ。
         let found = if reverse {
-            let leading = self.push(Node::Un(Un::Clz, a));
+            let leading = self.intern(Node::Un(Un::Clz, a));
             self.bin_n(Bin::Xor, leading, M::Word::BITS.wrapping_sub(1))
         } else {
-            self.push(Node::Un(Un::Ctz, a))
+            self.intern(Node::Un(Un::Ctz, a))
         };
         let flags = self.compose(&[(zero, Flags::ZF)]);
         (found, zero, flags)
