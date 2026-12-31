@@ -45,6 +45,66 @@ static void touched(const char *name, word at, int write) {
     hex(name, (word)status & 0x7f);
 }
 
+static void write_at(sword file, word offset, const char *bytes, word length) {
+    if (call3(19, (word)file, offset, 0) != (sword)offset) leave(3);
+    if (call3(SYS_write, (word)file, (word)bytes, length) != (sword)length) leave(3);
+}
+
+// `/proc/self/maps` の、`mapped.tmp` を写した行の権限の欄を書く。
+static void listed(void) {
+    static char map[4096];
+    sword from = call3(SYS_open, (word)"/proc/self/maps", 0, 0);
+    sword length = call3(3, (word)from, (word)map, sizeof map);
+    call3(6, (word)from, 0, 0);
+    sword line = 0, perms = 0;
+    for (sword at = 0; at < length; at++) {
+        if (map[at] == ' ' && perms == line) perms = at + 1;
+        if (map[at] == '.' && at + 4 <= length && map[at + 1] == 't' && map[at + 2] == 'm' && map[at + 3] == 'p') {
+            call3(SYS_write, 1, (word)(map + perms), 4);
+            text("\n");
+        }
+        if (map[at] == '\n') line = perms = at + 1;
+    }
+}
+
+// 書けないように開いたファイルを分け合って写す。後の変更は写した所に見える。
+static void shared(sword file) {
+    sword reader = call3(SYS_open, (word)"mapped.tmp", 0, 0);
+    answered("shared write only", mapped(0, PAGE, PROT_READ, MAP_SHARED, call3(SYS_open, (word)"mapped.tmp", 1, 0), 0));
+    answered("shared writable", mapped(0, PAGE, PROT_READ | PROT_WRITE, MAP_SHARED, reader, 0));
+    word view = mapped(0, 3 * PAGE, PROT_READ, MAP_SHARED, reader, 0);
+    answered("shared", view);
+    call3(6, (word)reader, 0, 0);
+    listed();
+    seen("shared first", view, 0);
+    seen("shared after", view, SIZE);
+    touched("shared past", view + 2 * PAGE, 0);
+    write_at(file, 0, "x", 1);
+    seen("changed", view, 0);
+    write_at(file, 2 * PAGE + 10, "y", 1);
+    seen("grown", view, 2 * PAGE + 10);
+    seen("gap", view, SIZE + 100);
+    touched("grown inside", view + 2 * PAGE, 0);
+    hex("shrink", -(word)call3(93, (word)file, 100, 0));
+    seen("kept", view, 50);
+    seen("zeroed tail", view, 200);
+    touched("shrunk past", view + PAGE, 0);
+    hex("make writable", -(word)call3(SYS_mprotect, view, PAGE, PROT_READ | PROT_WRITE));
+    hex("hide", -(word)call3(SYS_mprotect, view, PAGE, PROT_NONE));
+    write_at(file, 50, "z", 1);
+    touched("hidden", view, 0);
+    hex("show", -(word)call3(SYS_mprotect, view, PAGE, PROT_READ));
+    seen("shown again", view, 50);
+    sword child = call3(SYS_fork_now, 0, 0, 0);
+    if (child == 0) {
+        write_at(file, 60, "c", 1);
+        leave(0);
+    }
+    int status = 0;
+    if (call4(SYS_waitpid_any, (word)child, (word)&status, 0, 0) != child) leave(1);
+    seen("child wrote", view, 60);
+}
+
 static u8 content[SIZE];
 
 int start(word *stack) {
@@ -102,6 +162,8 @@ int start(word *stack) {
     answered("write only", mapped(0, PAGE, PROT_READ, MAP_PRIVATE, only_write, 0));
     sword directory = call3(SYS_open, (word)".", 0, 0);
     answered("directory", mapped(0, PAGE, PROT_READ, MAP_PRIVATE, directory, 0));
+
+    shared(file);
 
     word empty_from = (word)call3(SYS_open, (word)"mapped.tmp", 2 | 01000, 0);
     word empty = mapped(0, PAGE, PROT_READ, MAP_PRIVATE, (sword)empty_from, 0);

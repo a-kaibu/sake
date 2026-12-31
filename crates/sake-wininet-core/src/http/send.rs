@@ -17,6 +17,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::strings::{Kind, put};
 use super::transfer::{Exchanges, Goal, Line, Pumped};
+use crate::cookie::Jar;
 use request::Verdict;
 use super::{Entry, FALSE, Hinternet, Node, TRUE, Wire, case, done, refuse};
 use crate::WininetCase;
@@ -42,6 +43,10 @@ pub struct Sending<'a> {
     pub exchanges: &'a mut Exchanges,
     /// 通信の表。
     pub line: Line<'a>,
+    /// Cookie の保管庫。
+    pub jar: &'a mut Jar,
+    /// 今 (FILETIME)。
+    pub wall: u64,
 }
 
 impl Sending<'_> {
@@ -51,6 +56,8 @@ impl Sending<'_> {
             wire: Wire { guest: self.wire.guest.reborrow(), handles: self.wire.handles },
             exchanges: self.exchanges,
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
+            jar: self.jar,
+            wall: self.wall,
         }
     }
 }

@@ -9,6 +9,7 @@
 //! - リダイレクトでたどる要求は `Connection: Keep-Alive` を最後に足し、相手が変われば `Host` をその前に回す。
 //! - 同じ要求のハンドルで送り直す要求も、INTERNET_FLAG_KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
 //! - 形の既定のポート (80 か 443) は `Host` に書かない。
+//! - INTERNET_FLAG_NO_COOKIES が無ければ呼んだ側の `Cookie` は送らず、保管庫の Cookie を全てのヘッダーの後ろに付ける。
 
 use super::Header;
 use super::redirect::default_port;
@@ -40,6 +41,17 @@ pub struct Composed<'a> {
     pub secure: bool,
     /// 同じ要求のハンドルで前に送った。
     pub resent: bool,
+    /// Cookie の付け方。
+    pub cookies: Cookies<'a>,
+}
+
+/// `Cookie` ヘッダーの付け方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cookies<'a> {
+    /// 呼んだ側のヘッダーのまま (INTERNET_FLAG_NO_COOKIES)。
+    Caller,
+    /// 呼んだ側の `Cookie` を捨て、保管庫のものを最後に付ける。
+    Jar(Option<&'a [u8]>),
 }
 
 /// 何本目の要求か。
@@ -93,7 +105,8 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     let mut out = [request.verb, b" ", path_bytes(request.path)?.as_slice(), b" HTTP/1.1\r\n"].concat();
     let mut agent = false;
     let mut host = false;
-    for header in request.headers {
+    let sent = request.headers.iter().filter(|header| request.cookies == Cookies::Caller || !header.name.eq_ignore_ascii_case(b"cookie"));
+    for header in sent {
         agent = agent || header.name.eq_ignore_ascii_case(b"user-agent");
         host = host || header.name.eq_ignore_ascii_case(b"host");
         if header.name.eq_ignore_ascii_case(b"content-length") {
@@ -141,6 +154,11 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     let closes = request.headers.iter().any(|header| header.name.eq_ignore_ascii_case(b"connection"));
     if followed || (request.resent && !request.keep_connection && !closes) {
         line(&mut out, b"Connection", b"Keep-Alive");
+    }
+    if let Cookies::Jar(Some(value)) = request.cookies
+        && !value.is_empty()
+    {
+        line(&mut out, b"Cookie", value);
     }
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(request.body);

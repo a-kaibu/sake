@@ -22,6 +22,8 @@ const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 pub const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// WS_EX_ACCEPTFILES。
 pub const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
+/// WS_EX_CLIENTEDGE。
+const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// 題名の欄のあるポップアップから、枠を全て除くときに外れる様式。
@@ -115,6 +117,17 @@ pub struct ExStyles {
     pub told: u32,
     /// ウィンドウの拡張様式。
     pub stored: u32,
+}
+
+/// 隠れた親の中の、棒の無い子の WS_EX_CLIENTEDGE の付け外し (付け外しの無い書き換えも含む)。渡した値のまま変わる
+/// (guest/exedge.golden)。
+///
+/// # 契約
+/// - 拒む: WS_EX_CLIENTEDGE の他が変わる形は `None` @test(an_edge_rewrite_keeps_other_bits)
+/// - 後: 知らせる拡張様式もウィンドウの拡張様式も渡した値 @test(sake::guests exedge::the_default_host_matches_windows)
+#[must_use]
+pub const fn edge_rewrite(Change { old, new }: Change) -> Option<ExStyles> {
+    if (old ^ new) & !WS_EX_CLIENTEDGE == 0 { Some(ExStyles { told: new, stored: new }) } else { None }
 }
 
 /// GWL_EXSTYLE の書き換えの答え。
