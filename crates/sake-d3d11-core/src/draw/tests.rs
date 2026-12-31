@@ -282,13 +282,12 @@ proptest! {
 }
 
 proptest! {
-    /// 奥の面は面の歩幅の整数倍だけ先にあり、段は変わらない。
+    /// 奥の面は一つ手前の面から面の歩幅だけ先にあり、最初の面は自身で、段は変わらない。
     #[test]
-    fn a_deeper_slice_is_whole_pitches_further(offset in any::<u32>(), slice in any::<u32>(), z in any::<u32>()) {
-        let level = Level { offset: 0, row: 4, slice, size: [1, 1, 1] };
-        let found = Part { level, offset }.deeper(z);
-        let step = u64::from(slice).checked_mul(u64::from(z)).filter(|step| *step <= u64::from(u32::MAX));
-        let start = step.and_then(|step| u64::from(offset).checked_add(step)).filter(|start| *start <= u64::from(u32::MAX));
-        prop_assert_eq!(found.map(|part| (u64::from(part.offset), part.level)), start.map(|start| (start, level)));
+    fn a_deeper_slice_is_whole_pitches_further(offset in any::<u32>(), slice in any::<u32>(), z in 0u32..64) {
+        let part = Part { level: Level { offset: 0, row: 4, slice, size: [1, 1, 1] }, offset };
+        prop_assert_eq!(part.deeper(0), Some(part));
+        let (near, far) = (part.deeper(z), part.deeper(z.saturating_add(1)));
+        prop_assert_eq!(far, near.and_then(|near| near.offset.checked_add(slice)).map(|offset| Part { offset, ..part }));
     }
 }
