@@ -25,4 +25,18 @@ proptest! {
             prop_assert_eq!((nib.thickness.bits(), nib.width.bits(), nib.scales, nib.opaque, nib.widens), (pen.dots(dots).bits(), used.bits(), pen.scales(), pen.is_opaque(), pen.widens()));
         }
     }
+
+    #[test]
+    fn a_setter_changes_only_its_value(color: u32, width: u32, unit in prop_oneof![0_u32..9, any::<u32>()]) {
+        let Some(first) = Pen::of(Spec { color: 1, width: Real::ONE, unit: WORLD }) else { return Ok(()) };
+        let width = Real::from_bits(width);
+        let mut pen = first;
+        pen.set_color(color);
+        pen.set_width(width);
+        prop_assert_eq!((pen.color(), pen.stored_width().bits(), pen.unit()), (color, width.bits(), WORLD));
+        let allowed = Pen::of(Spec { color, width, unit }).is_some();
+        prop_assert_eq!(pen.set_unit(unit), allowed);
+        prop_assert_eq!(pen.unit(), if allowed { unit } else { WORLD });
+        prop_assert_eq!((pen.color(), pen.stored_width().bits()), (color, width.bits()));
+    }
 }

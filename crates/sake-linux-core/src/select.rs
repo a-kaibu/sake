@@ -133,6 +133,8 @@ pub enum Timeout {
     Nanos32,
     /// 64 ビットの `struct __kernel_timespec`。i386 の `pselect6_time64` と 64 ビットの `pselect6`。
     Nanos64,
+    /// 64 ビットの `struct timeval` (秒とマイクロ秒)。x86-64 の `select`。
+    Micros64,
 }
 
 /// `bytes` を二つの符号つきの 32 ビット値として読む。
@@ -150,7 +152,7 @@ impl Timeout {
     pub const fn size(self) -> usize {
         match self {
             Timeout::Micros32 | Timeout::Nanos32 => 8,
-            Timeout::Nanos64 => 16,
+            Timeout::Nanos64 | Timeout::Micros64 => 16,
         }
     }
 
@@ -175,6 +177,13 @@ impl Timeout {
                 let (seconds, nanos) = narrow(bytes).ok_or(Errno::Invalid)?;
                 (seconds, u64::try_from(nanos).map_err(|_| Errno::Invalid)?)
             }
+            Timeout::Micros64 => {
+                let (seconds, rest) = bytes.split_first_chunk::<8>().ok_or(Errno::Invalid)?;
+                let micros = i64::from_le_bytes(*rest.first_chunk::<8>().ok_or(Errno::Invalid)?);
+                // (マイクロ秒の 1 秒以上は、秒へ繰り上げる)
+                let seconds = i64::from_le_bytes(*seconds).saturating_add(micros / MICROS);
+                (seconds, u64::try_from(micros % MICROS).map_err(|_| Errno::Invalid)?.saturating_mul(1_000))
+            }
             Timeout::Nanos64 => {
                 let (seconds, rest) = bytes.split_first_chunk::<8>().ok_or(Errno::Invalid)?;
                 let nanos = u64::from_le_bytes(*rest.first_chunk::<8>().ok_or(Errno::Invalid)?);
@@ -198,6 +207,7 @@ impl Timeout {
         match self {
             Timeout::Micros32 => [low(left.as_secs()), low(left.subsec_micros().into())].concat(),
             Timeout::Nanos32 => [low(left.as_secs()), low(left.subsec_nanos().into())].concat(),
+            Timeout::Micros64 => [left.as_secs(), left.subsec_micros().into()].map(u64::to_le_bytes).concat(),
             Timeout::Nanos64 => [left.as_secs().to_le_bytes(), u64::from(left.subsec_nanos()).to_le_bytes()].concat(),
         }
     }

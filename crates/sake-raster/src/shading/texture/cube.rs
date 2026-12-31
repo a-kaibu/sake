@@ -121,7 +121,7 @@ pub(super) fn stepped(direction: [f32; 3], steps: [[f32; 3]; 2], half: f32) -> f
     let face = Face::of(direction);
     let [across, down, out] = face.turned(direction);
     let size = out.abs();
-    let [sideways, downward] = steps.map(|change| {
+    let squared = |change: [f32; 3]| {
         let [change_across, change_down, change_out] = face.turned(change);
         let mut length = 0.0;
         for (part, moved) in [(across, change_across), (down, change_down)] {
@@ -129,8 +129,9 @@ pub(super) fn stepped(direction: [f32; 3], steps: [[f32; 3]; 2], half: f32) -> f
             length += step * step;
         }
         length
-    });
-    math::level(sideways.max(downward))
+    };
+    let [sideways, downward] = steps;
+    math::level(squared(sideways).max(squared(downward)))
 }
 
 /// 面の外に出たテクセルの、隣の面と座標。`column`・`row` のどちらか一つだけが外にあること。
@@ -249,7 +250,9 @@ impl Level<'_> {
                 *sum += f32::from(part) / 255.0 * weight;
             }
         }
-        sums.map(|sum| trunc_i32((sum * 255.0 * 128.0).round_ties_even()))
+        let [red, green, blue, alpha] = sums;
+        let one = |sum: f32| trunc_i32((sum * 255.0 * 128.0).round_ties_even());
+        [one(red), one(green), one(blue), one(alpha)]
     }
 }
 
@@ -270,7 +273,9 @@ pub(super) fn sample(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6]
     let value = |level: Level<'_>| if blends { level.linear(face, at) } else { level.nearest(face, at).map(|part| i32::from(part) << 7) };
     let first = value(near);
     let mixed = if chosen.share == 0 { first } else { toward(sampler.reduction, first, value(next()), chosen.share) };
-    mixed.map(|mixed| share(if cut { mixed >> 7 << 7 } else { mixed }))
+    let [red, green, blue, alpha] = mixed;
+    let one = |mixed: i32| share(if cut { mixed >> 7 << 7 } else { mixed });
+    [one(red), one(green), one(blue), one(alpha)]
 }
 
 #[cfg(test)]

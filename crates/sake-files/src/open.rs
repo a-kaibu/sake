@@ -6,6 +6,8 @@ mod transfer;
 mod writing;
 mod position;
 mod handles;
+mod passing;
+pub use self::passing::{Carried, Installed};
 
 use crate::{Answer, Case, Failure, Files, Refusal};
 use crate::store::{Store, StoreError};

@@ -5,6 +5,8 @@
 
 /// 枠の様式。
 const STYLE: u32 = 0x90C8_20C4;
+/// 右上の疑問符を付ける様式。
+const DS_CONTEXTHELP: u32 = 0x2000;
 /// 枠の位置と大きさ (ダイアログの単位)。
 const FRAME: [u16; 4] = [20, 20, 220, 140];
 /// 書体の大きさ (ポイント)。
@@ -68,11 +70,11 @@ fn text(out: &mut Vec<u8>, value: &str) {
 /// 枠のひな形のバイト列。
 ///
 /// # 契約
-/// - 後: 上の様式・位置・部品の DLGTEMPLATE。部品は 4 バイトの境に置く (@test(sake_comctl32_core::sheet::template::tests::the_template_reads_back))
+/// - 後: 上の様式 (`context_help` でなければ DS_CONTEXTHELP を除く)・位置・部品の DLGTEMPLATE。部品は 4 バイトの境に置く (@test(sake_comctl32_core::sheet::template::tests::the_template_reads_back))
 #[must_use]
-pub fn frame() -> Vec<u8> {
+pub fn frame(context_help: bool) -> Vec<u8> {
     let mut out = Vec::new();
-    dword(&mut out, STYLE);
+    dword(&mut out, if context_help { STYLE } else { STYLE & !DS_CONTEXTHELP });
     dword(&mut out, 0);
     word(&mut out, 5);
     for value in FRAME {
@@ -122,7 +124,7 @@ pub const TAB_ID: u32 = 12320;
 /// - 後: 部品の数を一つ減らし、タブの前で切ったもの (@test(sake_comctl32_core::sheet::template::tests::the_tab_is_cut))
 #[must_use]
 pub fn without_tab(bytes: &[u8]) -> Option<Vec<u8>> {
-    let whole = frame();
+    let whole = frame(true);
     // 部品は見出し (様式・位置・空の 3 語・大きさ・書体) の後。
     let items = HEAD;
     let tab = tab_at(&whole)?;

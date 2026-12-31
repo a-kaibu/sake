@@ -55,7 +55,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             SegmentCall::Control => {
                 let layout = match self.abi {
                     Abi::I386 => Layout::Narrow,
-                    Abi::Arm64 => Layout::Wide,
+                    Abi::Arm64 | Abi::X64 => Layout::Wide,
                 };
                 self.segment_control(ControlSegment { segment: low32(first), command: low32(second), at: third, layout })
             }

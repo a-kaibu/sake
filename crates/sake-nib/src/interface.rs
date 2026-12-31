@@ -41,6 +41,8 @@ pub enum Kind {
         style: Style,
         /// 入っているか。
         on: bool,
+        /// `bezelStyle`。
+        bezel: u64,
     },
     /// `NSTextField`。
     TextField {
@@ -54,6 +56,8 @@ pub enum Kind {
         bordered: bool,
         /// くぼんだ枠があるか。
         bezeled: bool,
+        /// 地を塗るか。
+        background: bool,
     },
 }
 

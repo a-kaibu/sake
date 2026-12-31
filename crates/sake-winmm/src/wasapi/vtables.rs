@@ -3,10 +3,10 @@
 //! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, start, stop};
+use super::client::{get_buffer, get_service, initialize, release_buffer, start, stop};
 use super::pacer::set_event_handle;
 use super::outside::endpoints;
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -91,15 +91,15 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IAudioClient::Release", narrow step(endpoints) unknown::Release)),
         Slot::Api(api!(Winmm, "IAudioClient::Initialize", initialize, loads SoundPrepare)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetBufferSize", get_buffer_size)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetStreamLatency", get_stream_latency)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetCurrentPadding", get_current_padding)),
-        Slot::Api(api!(Winmm, "IAudioClient::IsFormatSupported", is_format_supported)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetMixFormat", get_mix_format, loads SoundMix)),
-        Slot::Api(api!(Winmm, "IAudioClient::GetDevicePeriod", get_device_period)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetBufferSize", narrow step(endpoints) streaming::GetBufferSize)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetStreamLatency", narrow step(endpoints) streaming::GetStreamLatency)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetCurrentPadding", narrow step(endpoints) streaming::GetCurrentPadding)),
+        Slot::Api(api!(Winmm, "IAudioClient::IsFormatSupported", narrow step(endpoints) formats::IsFormatSupported)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetMixFormat", narrow step(endpoints) formats::GetMixFormat, loads SoundMix)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetDevicePeriod", narrow step(endpoints) formats::GetDevicePeriod)),
         Slot::Api(api!(Winmm, "IAudioClient::Start", start)),
         Slot::Api(api!(Winmm, "IAudioClient::Stop", stop)),
-        Slot::Api(api!(Winmm, "IAudioClient::Reset", reset)),
+        Slot::Api(api!(Winmm, "IAudioClient::Reset", narrow step(endpoints) streaming::Reset)),
         Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", set_event_handle)),
         Slot::Api(api!(Winmm, "IAudioClient::GetService", get_service)),
     ],

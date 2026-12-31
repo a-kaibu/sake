@@ -1,10 +1,13 @@
 //! エフェクトの出力を DrawImage する (guest/d2deffect.golden、guest/d2dcompose.golden、
 //! guest/d2daffine.golden、
-//! guest/d2dfilter.golden)。
+//! guest/d2dfilter.golden、
+//! guest/d2dtone.golden、
+//! guest/d2dtransfer.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
-use sake_vector::effect::colors::{Pair, arithmetic, saturated};
+use sake_vector::effect::blends::blended;
+use sake_vector::effect::colors::{Pair, arithmetic};
 use sake_vector::effect::shapes::{Choice, Sampling, Trim, cropped, warped};
 use sake_vector::effect::{Above, composed, flood};
 use sake_vector::form::{BGRA, PREMULTIPLIED};
@@ -75,10 +78,21 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let placed = placed(canvas, &image, offset)?;
             Ok(Some(laid(canvas, image, placed)))
         }
-        Effect::Saturation { amount, input } => {
+        Effect::Tone { tone, input } => {
             let pixels = picture(painting, input)?;
             let placed = placed(canvas, pixels, offset)?;
-            Ok(Some(laid(canvas, saturated(pixels, amount), placed)))
+            Ok(Some(laid(canvas, tone.toned(pixels), placed)))
+        }
+        Effect::Transfer { transfer, input } => {
+            let pixels = picture(painting, input)?;
+            let placed = placed(canvas, pixels, offset)?;
+            Ok(Some(laid(canvas, transfer.moved(pixels), placed)))
+        }
+        Effect::Blend { mode, inputs: [first, second] } => {
+            let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
+            let image = blended(mode, pair).ok_or(D2d1Case::UnmeasuredEffect)?;
+            let placed = placed(canvas, &image, offset)?;
+            Ok(Some(laid(canvas, image, placed)))
         }
         Effect::Composite { mode, inputs: [first, second] } => {
             let under = picture(painting, first)?;

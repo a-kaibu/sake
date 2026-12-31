@@ -24,16 +24,23 @@ static void listed_names(const char *path, const char *const *known) {
 static void listings(void) {
     static const char *const process[] = {".", "..", "fd", "ns", "net", "environ", "status", "comm", "cmdline", "stat", "maps", "cwd", "root", "exe", "mounts", "mountinfo", 0};
     static const char *const network[] = {"dev", "raw", "tcp", "udp", "unix", "route", 0};
-    static const char *const settings[] = {"fs", "kernel", 0};
+    static const char *const settings[] = {"fs", "kernel", "vm", 0};
     static const char *const kernel[] = {"dmesg_restrict", "domainname", "hostname", "ngroups_max", "osrelease", "ostype", "tainted", "version", 0};
     static const char *const files[] = {"inotify", 0};
     static const char *const notices[] = {"max_queued_events", "max_user_instances", "max_user_watches", 0};
+    static const char *const memory[] = {"overcommit_memory", 0};
     listed_names("/proc/self", process);
     listed_names("/proc/self/net", network);
     listed_names("/proc/sys", settings);
     listed_names("/proc/sys/kernel", kernel);
     listed_names("/proc/sys/fs", files);
     listed_names("/proc/sys/fs/inotify", notices);
+    listed_names("/proc/sys/vm", memory);
+    char overcommit[4];
+    sword policy = call4(CALL_OPENAT, (word)-100, (word) "/proc/sys/vm/overcommit_memory", 0, 0);
+    sword got = call3(CALL_READ, (word)policy, (word)overcommit, sizeof overcommit);
+    put(overcommit, got > 0 ? (word)got : 0);
+    number("closed", call3(CALL_CLOSE, (word)policy, 0, 0));
 }
 
 // `/dev/shm` は、誰でも書ける別の tmpfs。`/dev` は名前の有る無しだけを見る (並ぶ順は機械で替わる)。

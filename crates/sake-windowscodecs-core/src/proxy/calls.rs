@@ -5,7 +5,7 @@ use sake_winapi::word::Word;
 use sake_winapi::args::{ComObject, Passed};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned};
-use sake_winapi::portable::PortableArgs;
+use sake_winapi::portable::{DoubleBits, PortableArgs};
 use core::marker::PhantomData;
 
 use sake_core::end::Broken;
@@ -27,10 +27,40 @@ const WRITE_SOURCE: u32 = 11;
 /// IWICPalette::GetColorCount の番号。
 const GET_COLOR_COUNT: u32 = 8;
 
+/// そのまま渡す引数の一つ。
+pub trait Carried: Copy {
+    /// 呼ぶ方法に渡す形。
+    fn argument(self) -> Argument;
+    /// 0 かどうかを見る語 (小数は拒まないので 0 でない語)。
+    fn word(self) -> u32;
+}
+
+impl Carried for Passed {
+    fn argument(self) -> Argument {
+        Argument::Value(self.0)
+    }
+
+    fn word(self) -> u32 {
+        self.0
+    }
+}
+
+impl Carried for DoubleBits {
+    fn argument(self) -> Argument {
+        Argument::Double(self.0)
+    }
+
+    fn word(self) -> u32 {
+        1
+    }
+}
+
 /// そのまま渡す引数の組。
 pub trait Words: Copy {
     /// 引数を左から並べた語。
     fn words(self) -> Vec<u32>;
+    /// 引数を左から並べた渡す形。
+    fn arguments(self) -> Vec<Argument>;
 }
 
 /// 長さごとの引数の組の名前と [`Words`]。
@@ -42,7 +72,12 @@ macro_rules! arities {
         impl Words for $alias {
             fn words(self) -> Vec<u32> {
                 let ($($name,)+) = self;
-                vec![$($name.0),+]
+                vec![$(Carried::word($name)),+]
+            }
+
+            fn arguments(self) -> Vec<Argument> {
+                let ($($name,)+) = self;
+                vec![$(Carried::argument($name)),+]
             }
         }
     )+};
@@ -66,6 +101,35 @@ arities! {
     Of6 = a b c d e f;
     /// 八つの引数。
     Of8 = a b c d e f g h;
+}
+
+/// IWICBitmap_SetResolution の引数 (`this` と二つの解像度) 。
+pub type Resolution = (Passed, DoubleBits, DoubleBits);
+impl Words for Resolution {
+    fn words(self) -> Vec<u32> {
+        let (this, x, y) = self;
+        vec![this.word(), x.word(), y.word()]
+    }
+
+    fn arguments(self) -> Vec<Argument> {
+        let (this, x, y) = self;
+        vec![this.argument(), x.argument(), y.argument()]
+    }
+}
+
+/// IWICFormatConverter_Initialize の引数 (しきい値が倍精度)。
+pub type Converting = (Passed, Passed, Passed, Passed, Passed, DoubleBits, Passed);
+
+impl Words for Converting {
+    fn words(self) -> Vec<u32> {
+        let (a, b, c, d, e, f, g) = self;
+        vec![a.word(), b.word(), c.word(), d.word(), e.word(), f.word(), g.word()]
+    }
+
+    fn arguments(self) -> Vec<Argument> {
+        let (a, b, c, d, e, f, g) = self;
+        vec![a.argument(), b.argument(), c.argument(), d.argument(), e.argument(), f.argument(), g.argument()]
+    }
 }
 
 /// 呼ぶ方法を探すゲストのメモリ。
@@ -94,28 +158,34 @@ impl<const SLOT: u32, const NEEDED: u32, A: Words + PortableArgs> Relayed for Pa
     fn call(mut state: State<'_>, args: A) -> Result<Step<Invoke, ()>, Halt> {
         let words = args.words();
         match words.first() {
-            Some(&this) if supplied(&words, NEEDED) => Ok(Step::Ask(method(&mut state.guest, (this, state.word), SLOT, words.iter().copied().map(Argument::Value).collect())?, ())),
+            Some(&this) if supplied(&words, NEEDED) => Ok(Step::Ask(method(&mut state.guest, (this, state.word), SLOT, args.arguments())?, ())),
             Some(_) | None => refused(),
         }
     }
+}
+
+/// 解像度のビット列が通る大きさか。
+fn resolution(value: DoubleBits) -> bool {
+    let halves = sake_num::Halves::of(value.0);
+    Halves { low: halves.low, high: halves.high }.fine()
 }
 
 /// IWICBitmapFrameEncode_SetResolution_Proxy。
 pub struct SetResolution;
 
 impl Relayed for SetResolution {
-    type Args = Of5;
+    type Args = Resolution;
     type State<'a> = State<'a>;
 
     /// # 契約
     /// - 拒む: `this` の NULL と、[`Halves::fine`] でない解像度は呼ばない。`this` の表を読めなければ access violation
     /// - 後: 同じ引数で呼ぶ @test(sake::guests wicproxy::the_default_host_matches_windows)
-    fn call(mut state: State<'_>, args: Of5) -> Result<Step<Invoke, ()>, Halt> {
-        let (this, x, x_high, y, y_high) = args;
-        if this.0 == 0 || !(Halves { low: x.0, high: x_high.0 }).fine() || !(Halves { low: y.0, high: y_high.0 }).fine() {
+    fn call(mut state: State<'_>, args: Resolution) -> Result<Step<Invoke, ()>, Halt> {
+        let (this, x, y) = args;
+        if this.0 == 0 || !resolution(x) || !resolution(y) {
             return refused();
         }
-        Ok(Step::Ask(method(&mut state.guest, (this.0, state.word), SET_RESOLUTION, args.words().into_iter().map(Argument::Value).collect())?, ()))
+        Ok(Step::Ask(method(&mut state.guest, (this.0, state.word), SET_RESOLUTION, args.arguments())?, ()))
     }
 }
 

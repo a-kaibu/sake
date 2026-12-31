@@ -80,7 +80,7 @@ pub enum MemoryPath {
 /// - 後: [`module`] と同じ実行を、指定したメモリへの経路で行う module @test(x64_import_only_accesses_match_the_empty_table)
 #[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], MemoryPath) -> Option<Vec<u8>>)]
 pub fn module_with_memory<M: Target>(head: &head::Head, blocks: &[Block<M>], path: MemoryPath) -> Option<Vec<u8>> {
-    joined(head, blocks, None, path)
+    joined(head, blocks, None, &[], path)
 }
 
 /// 先頭のアドレスの順に並んだブロック `blocks` (最初が入口) の module。一つだけで先頭へ戻らなければブロックの module、他は領域
@@ -91,8 +91,8 @@ pub fn module_with_memory<M: Target>(head: &head::Head, blocks: &[Block<M>], pat
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
 #[must_use]
-#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>, MemoryPath) -> Option<Vec<u8>>)]
-pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>, path: MemoryPath) -> Option<Vec<u8>> {
+#[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>, &[(Addr64, Addr64)], MemoryPath) -> Option<Vec<u8>>)]
+pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: MemoryPath) -> Option<Vec<u8>> {
     const { assert!(<M::Word as Word>::BITS == 64, "値はどれも i64 の局所変数に置く") };
     let mut ways: Vec<Way<M::Word>> = Vec::with_capacity(blocks.len());
     for block in blocks {
@@ -104,7 +104,7 @@ pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continua
     {
         return straight::module(head, block, path);
     }
-    region::module(head, blocks, &ways, continuation, path)
+    region::module(head, blocks, &ways, continuation, guards, path)
 }
 
 /// 終わり `way` が番地 `start` へ移りうるか。

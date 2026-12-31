@@ -21,8 +21,8 @@ pub(super) fn sample<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>
         return sheet(index).sample(at, blends, sampler, |sheet, place| load(sheet, index.and(place)));
     }
     let fine = floor((z - 0.5) * 256.0);
-    let [near, far] = [fine >> 8, (fine >> 8).saturating_add(1)].map(|index| deep.index(index, count));
-    let [near_sheet, far_sheet] = [near, far].map(sheet);
+    let [near, far] = [deep.index(fine >> 8, count), deep.index((fine >> 8).saturating_add(1), count)];
+    let [near_sheet, far_sheet] = [sheet(near), sheet(far)];
     near_sheet.sample(at, blends, sampler, |_, place| {
         let front = load(&near_sheet, near.and(place));
         if count > 1 || near != far { across(sampler.reduction, front, load(&far_sheet, far.and(place)), fine & 255) } else { front }

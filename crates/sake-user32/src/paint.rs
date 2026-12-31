@@ -30,6 +30,7 @@ use sake::win::error::WinError;
 use sake_gdi32::surface::Region;
 use sake::win::{Reply, access_violation, state};
 
+pub(crate) mod dcex;
 #[cfg(kani)]
 mod proofs;
 
@@ -62,7 +63,6 @@ impl DcKind {
         }
     }
 }
-
 
 /// ウィンドウ `hwnd` のクラスの、使い続ける DC の種類 ([`DcKind::kept`])。
 ///
@@ -242,7 +242,7 @@ pub(super) fn get_window_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     if !super::needs::surfaces(ctx).1.frame(hwnd, whole) {
         return Err(unsupported(API, User32Case::WindowDcOfChild));
     }
-    let dc = ctx.under_mut().whole_dc(hwnd).ok_or(End::Limit(kome::Resource::Objects))?;
+    let dc = ctx.under_mut().whole_dc(hwnd, None).ok_or(End::Limit(kome::Resource::Objects))?;
     ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
 }

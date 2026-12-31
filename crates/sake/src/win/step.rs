@@ -19,6 +19,7 @@ pub use self::invoke::{served, told};
 mod keep;
 mod memory;
 mod ported;
+pub(in crate::win) mod rework;
 mod stacked;
 mod wait;
 pub(in crate::win) mod whole;
@@ -198,6 +199,12 @@ fn driven<D: SetsLastError, O: Operation>(
             Err(halt) => return halted(api.name, ctx.at(), halt),
         }
     }
+}
+
+/// 呼んだプログラムのメモリだけを借りる関数のビュー。
+pub fn guest<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
 }
 
 /// 切り出した crate の処理の関数の結果 `outcome` を、関数 `api` の答えにする。

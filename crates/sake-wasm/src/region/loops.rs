@@ -10,7 +10,10 @@ use sake_ssa::lift::{Ending, Outline};
 
 use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Inner, Selection, WIDE_FORWARD_MOST, chosen, joinable, reachable};
 
+mod observed;
 mod recursive;
+
+pub(crate) use self::observed::Seen;
 
 /// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。周が無ければ
 /// 入口の先のブロックを少しまとめる ([`Finder::ahead`])。
@@ -24,9 +27,15 @@ mod recursive;
 ///
 /// # 契約
 /// - 後: `entry` から始まる。周があれば、どれも領域の中の分岐か継続先への復帰で `entry` へ戻れる。周が無ければ入口の先のブロック。継続先が残るのは、継続先が `entry` へ戻れるときだけ @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop) @test(a_wide_loop_with_a_call_is_one_module) @test(a_wide_loop_calling_lower_code_is_one_module)
-pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Selection<A> {
+pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, targets: &Seen<A>, mut outline: F) -> Selection<A> {
+    if !targets.is_empty() {
+        let mut finder = Finder::<A, P, _> { entry, page: P::holding(entry), gate, outline: &mut outline };
+        if let Some(selection) = finder.observed(targets) {
+            return selection;
+        }
+    }
     let mut seen: Vec<Outline<A>> = Vec::new();
-    let Selection { mut starts, continuation } = chosen::<A, P, _>(entry, gate, |at| {
+    let Selection { mut starts, continuation, guards: _ } = chosen::<A, P, _>(entry, gate, |at| {
         let part = outline(at)?;
         seen.push(part);
         Some(part)
@@ -59,9 +68,9 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
         if let Some(selection) = finder.lower() {
             return selection;
         }
-        return Selection { starts: finder.ahead(), continuation: None };
+        return Selection { starts: finder.ahead(), continuation: None, guards: Vec::new() };
     }
-    Selection { starts, continuation }
+    Selection { starts, continuation, guards: Vec::new() }
 }
 
 impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F> {
@@ -123,7 +132,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
         }
         let starts: Vec<A> = order.iter().map(|part| part.start).filter(|start| back.contains(start)).collect();
         let returns: Vec<A> = returns.into_iter().filter(|start| starts.contains(start)).collect();
-        (starts.len() <= BLOCKS_MOST && !returns.is_empty()).then_some(Selection { starts, continuation: Some(Continuation { target, returns }) })
+        (starts.len() <= BLOCKS_MOST && !returns.is_empty()).then_some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new() })
     }
 
     /// 入口へ戻る周が無いときの領域: 入口に近いブロックを [`WIDE_FORWARD_MOST`] 命令まで (アドレスの順)。入口でない、呼び出しで

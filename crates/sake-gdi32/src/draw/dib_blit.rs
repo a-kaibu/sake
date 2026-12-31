@@ -14,8 +14,14 @@ use crate::Gdi;
 
 /// 画素を写す関数の借りるもの。
 pub(crate) fn blitting<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Blitting<'a> {
-    let (process, bits) = (ctx.core().process, crate::mapping::bits(ctx));
-    let (gdi, _, _, env) = ctx.layers();
+    blitting_of(ctx.again())
+}
+
+/// 上の DLL の作った文脈 `ctx` から、画素を写す関数の借りるもの。
+#[must_use]
+pub fn blitting_of<'a>(ctx: Ctx<'a, '_, Gdi>) -> Blitting<'a> {
+    let (process, bits) = (ctx.core().process, crate::mapping::bits(&ctx));
+    let (gdi, _, _, env) = ctx.into_layers();
     Blitting { table: gdi, memory: env, process, bits }
 }
 

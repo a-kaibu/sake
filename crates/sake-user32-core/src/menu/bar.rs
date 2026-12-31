@@ -32,15 +32,13 @@ impl Bar {
         BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
     }
 
-    /// GetMenuItemRect が忘れた行を並べ直すときの UAHMENU の旗 (Windows 実機 guest/killmenu.golden: 並べた後で、
-    /// 活性の色の行は [`BAR_LAID_OUT`] だけ)。
+    /// GetMenuItemRect が行を並べ直すときの UAHMENU の旗: [`Bar::flags`] から [`BAR_BASE`] を除いたもの (Windows 実機
+    /// guest/menulazy.golden: 並べていない行は 0、非活性の色で描いた行は 0x810)。
     ///
     /// # 契約
-    /// - 拒む: 並べていないか、非活性の色で描いた行 (測っていない状態) は `None`
-    /// - 後: [`BAR_LAID_OUT`] @test(sake::guests killmenu::the_default_host_matches_windows)
+    /// - 後: [`Bar::flags`] から [`BAR_BASE`] を除いたもの @test(a_rect_query_flags_the_bar_without_the_frame_bit) @test(sake::guests menulazy::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::sig(fn(Bar) -> Option<u32{v: v == 0x800}>)]
-    pub const fn relaid_flags(self) -> Option<u32> {
-        if self.laid_out && !self.inactive { Some(BAR_LAID_OUT) } else { None }
+    pub const fn bare_flags(self) -> u32 {
+        self.flags() & !BAR_BASE
     }
 }

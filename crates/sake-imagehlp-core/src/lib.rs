@@ -1,6 +1,6 @@
-//! imagehlp の計算。
+//! imagehlp の計算と処理の関数。
 //!
-//! この crate は `sake` を引かない。ゲストのメモリも実行の文脈も名指せず、像のバイトから答えを作るだけである。
+//! この crate は `sake` を引かないので、実行の文脈は名指せない。関数はゲストのメモリと開いたファイルを、借りた口からだけ触る。
 
 // Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
 #[cfg(flux)]
@@ -12,4 +12,5 @@ pub mod cert;
 pub mod checksum;
 pub mod digest;
 mod header;
+mod opened;
 pub mod tree;

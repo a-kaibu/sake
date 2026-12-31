@@ -1,16 +1,17 @@
-//! `GdipDrawEllipse`・`GdipDrawBezier`・`GdipDrawPath`。一画素のペンの曲線と道の枠線。
+//! `GdipDrawEllipse`・`GdipDrawBezier`・`GdipDrawBeziers`・`GdipDrawPath`。一画素のペンの曲線と道の枠線。
 
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::path::ellipse_points;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{Nib, is_bezier, placed_nib, reached, stroke, traced};
+use sake_gdiplus_rules::stroke::{Nib, is_bezier, placed_nib, reached, spent, stroke_to, traced};
 use sake_save::Save;
 use sake_vector::real::Real;
-use sake_winapi::args::{Coord, Extent, GpGraphics, GpPath, GpPen};
+use sake_winapi::args::{Coord, DataLength, Extent, GpGraphics, GpPath, GpPen};
+use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::cases::GdiplusCase;
-use crate::objects::held;
+use crate::objects::{Listed, held, rows};
 use crate::paint::calls::{Order, drawing};
 use crate::paint::outlines::{Stroking, lay, stroking};
 use crate::paint::shaped::device;
@@ -38,13 +39,13 @@ impl Curve {
         let curved = self.nodes.iter().any(|&(_, kind)| is_bezier(kind));
         let placed = placed_nib(nib, &world);
         let nib = Nib { opaque: placed.opaque && !curved, ..placed };
-        let places = segments.into_iter().map(|ends| (stroke(ends, nib, (Real::ONE, smoothing), canvas.size), reached(ends, nib, Real::ONE)));
+        let places = spent(segments).into_iter().map(|(ends, cut)| (stroke_to(ends, nib, (Real::ONE, smoothing, cut), canvas.size), reached(ends, nib, Real::ONE)));
         lay(state, &canvas, color, places.collect())
     }
 }
 
 /// ペンの呼び出しの、描く先かペンが NULL か。
-fn curve(graphics: u32, pen: u32, nodes: impl IntoIterator<Item = (Point, u8)>) -> Result<Order, Status> {
+pub(super) fn curve(graphics: u32, pen: u32, nodes: impl IntoIterator<Item = (Point, u8)>) -> Result<Order, Status> {
     if graphics == 0 || pen == 0 {
         return Err(Status::InvalidParameter);
     }
@@ -99,4 +100,37 @@ drawing! {
         };
         Ok(curve(graphics.0, pen.0, found.nodes.iter().map(|node| (node.at, node.kind))))
     }
+}
+
+/// ゲストの点の並びを、ベジエの鎖として引く呼び出し。`real` は一つの座標の読み方。
+fn chain(state: &mut State<'_>, (graphics, pen, at): (u32, u32, Va), count: i32, real: fn(u32) -> Real) -> Result<Result<Order, Status>, Halt> {
+    let count = match (Listed { graphics, tool: pen, at, count }).items() {
+        Ok(count) => count,
+        Err(status) => return Ok(Err(status)),
+    };
+    // 4 点より少ないと何も描かずに Ok (実機のとおり)
+    if count < 4 {
+        return Ok(curve(graphics, pen, []));
+    }
+    if count % 3 != 1 {
+        return Ok(Err(Status::InvalidParameter));
+    }
+    let points = rows(&mut state.image.guest, at, count)?.into_iter().map(|[x, y]| Point { x: real(x), y: real(y) });
+    Ok(curve(graphics, pen, points.enumerate().map(|(index, point)| (point, if index == 0 { 0 } else { 3 }))))
+}
+
+drawing! {
+    /// `GdipDrawBeziers(描く先, ペン, 点, 数)`。
+    ///
+    /// # 契約
+    /// - 後: 描く先かペンか点が NULL、数が 1 より少ないか 4 以上で 3n+1 でなければ InvalidParameter。3 以下は何も引かない。他は続きの三次ベジエ @test(sake::guests gdipbezs::the_default_host_matches_windows)
+    DrawBeziers((GpGraphics, GpPen, Va, DataLength)) = |state, (graphics, pen, at, count)| chain(state, (graphics.0, pen.0, at), count.0.cast_signed(), Real::from_bits)
+}
+
+drawing! {
+    /// `GdipDrawBeziersI`。[`DrawBeziers`] の整数の版。
+    ///
+    /// # 契約
+    /// - 後: 整数の点の [`DrawBeziers`] の答え @test(sake::guests gdipbezs::the_default_host_matches_windows)
+    DrawBeziersI((GpGraphics, GpPen, Va, DataLength)) = |state, (graphics, pen, at, count)| chain(state, (graphics.0, pen.0, at), count.0.cast_signed(), |word| Real::from_int(word.cast_signed()))
 }

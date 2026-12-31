@@ -3,8 +3,8 @@
 //! Windows 実機 (guest/menu.golden・killmenu.golden) で測った規則:
 //! - 項目は左から並べ、行の右から [`WRAP_ROOM`] の内に収まらない項目は次の行の左へ移る。行の高さは [`ITEM_HEIGHT`]。
 //! - GetMenuItemRect は最上段の項目の長方形を画面の座標で書いて TRUE、最後のエラーは変えない。
-//! - 位置で消したメニューを付けたウィンドウは並べた長方形を忘れ、次の GetMenuItemRect が手続きへ WM_UAHINITMENU を一度
-//!   送ってから並べ直す (UAHMENU の旗は並べた印 0x800 だけ。WM_UAHMEASUREMENUITEM は送らない。並べ直した長方形は、続く DrawMenuBar の後と同じ)。
+//! - 項目を足したか位置で消した行は、次の GetMenuItemRect か描くときに、手続きへ計るメッセージを送ってから並べ直す
+//!   (クライアントは変えない。guest/menulazy.golden)。
 
 use sake_save::Save;
 use sake_geom::Point;
@@ -16,24 +16,23 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use super::super::frame::Insets;
 use super::super::{Hwnd, Rect};
-use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::super::seq::{self, Done};
 use super::item::MFT_RIGHTJUSTIFY;
-use super::{ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, widths};
+use super::measure::{Flagging, captioned_window, measuring, widths};
+use super::{ITEM_HEIGHT, LAYOUT};
 use sake_user32_core::menubar::{Row, Strip, justify, layout, on_screen};
 use sake::end::End;
 use sake::win::api::{Api, At, unsupported};
-use sake_gdi32::Hgdi;
 use sake::win::Reply;
 
 /// メニューの行の長方形の関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "GetMenuItemRect", get_menu_item_rect),
+    row!(User32, "GetMenuItemRect", portable get_menu_item_rect),
 ];
 
 /// # 契約
-/// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、[`super::Menu::relaid_flags`] の拒む、並べた長方形を忘れた行、[`bar_layout`] の拒む行、DC を作れない、列を処理できない、範囲の外の項目なら `End`
-/// - 後: 並べた長方形を忘れた行 (位置で消した後。Windows 実機 guest/killmenu.golden) は計る DC を作り、WM_UAHINITMENU (旗は [`super::Menu::relaid_flags`]。答えが 1 でなければ拒む) を送る列を始め、終われば [`relaid`] が並べ直して答える。並べた行は最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DC を作った後で止まる
+/// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、[`measuring`]・[`bar_layout`] の拒む行、列を処理できない、範囲の外の項目なら `End`
+/// - 後: 古くなった行 ([`super::Menu::stale`]) は [`measuring`] の列 (WM_UAHINITMENU の答えが 1 でなければ拒む) を始め、終われば [`relaid`] が並べ直して答える。並べた行は最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menulazy::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End>)]
 fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
@@ -48,21 +47,13 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hw
     let Some(placed) = ctx.dll().bars.of(hwnd).filter(|placed| placed.handle == menu.0) else {
         return Err(unsupported(API, User32Case::NotWindowMenuBar));
     };
-    if !placed.items.is_empty() {
-        return item_rect(ctx, Relaying { hwnd, item: item.0, rect: rect.get(), dc: None, at });
+    let asked = Relaying { hwnd, item: item.0, rect: rect.get(), at };
+    let stale = ctx.dll().menus.bar(menu.0).is_some_and(|found| found.stale(placed.items.len(), captioned_window(ctx, hwnd)));
+    if !stale {
+        return item_rect(ctx, asked);
     }
-    let Some(flags) = ctx.dll().menus.bar(menu.0).and_then(super::Menu::relaid_flags) else {
-        return Err(unsupported(API, User32Case::MenuBarNotRelaid));
-    };
-    let dc = super::super::needs::window_dc(ctx, hwnd, None)?;
-    let steps = vec![Step::Send(Send {
-        hwnd,
-        message: WM_UAHINITMENU,
-        wparam: Param::Value(0),
-        lparam: Param::Measure(Measure::Init { menu: menu.0, dc, flags }),
-        check: Check::MenuInit(hwnd),
-    })];
-    seq::run(ctx, at.thread, steps, Done::MenuRect(Relaying { hwnd, item: item.0, rect: rect.get(), dc: Some(dc), at }))
+    let steps = measuring(ctx, hwnd, menu.0, Flagging::Rect)?;
+    seq::run(ctx, at.thread, steps, Done::MenuRect(asked))
 }
 
 /// 開いているポップアップのメニュー `menu` の項目 `item` の長方形 (画面の座標) を `rect` に書いて TRUE。
@@ -81,7 +72,7 @@ fn popup_item_rect(ctx: &mut Ctx<'_, '_, User>, menu: Hmenu, item: u32, rect: Va
     super::super::frame::write_rect(ctx, at, rect.get(), screen, 1)
 }
 
-/// GetMenuItemRect の続き (並べ直すときは WM_UAHINITMENU を送り終えた後)。
+/// GetMenuItemRect の続き (並べ直すときは計るメッセージを送り終えた後)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Relaying {
     /// ウィンドウ。
@@ -90,27 +81,31 @@ pub struct Relaying {
     item: u32,
     /// 長方形を書く番地。
     rect: u32,
-    /// 並べ直すために作った DC (並べた行なら無い)。
-    dc: Option<Hgdi>,
     /// GetMenuItemRect を呼んだスレッドと番地。
     at: At,
 }
 
-/// WM_UAHINITMENU を送り終えた: DC を消し、行を並べ直して覚え、項目の長方形を書く。
+/// 計るメッセージを送り終えた: 行を並べ直して覚え、項目の長方形を書く。
 ///
 /// # 契約
-/// - 拒む: ウィンドウかメニューの行が無い、[`bar_layout`] の拒む行、範囲の外の項目なら `End`
-/// - 後: 作った DC を消し、ウィンドウの今の幅で並べた項目を覚え、[`item_rect`] の答え @test(sake::guests killmenu::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DC を消した後で止まる
+/// - 拒む: [`lay`] の拒むもの、範囲の外の項目なら `End`
+/// - 後: [`lay`] の後の [`item_rect`] の答え @test(sake::guests killmenu::the_default_host_matches_windows)
 pub(crate) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, End> {
-    if let Some(dc) = relaying.dc {
-        super::super::needs::discard_dc(ctx, dc);
-    }
-    let window = ctx.dll().window(relaying.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
-    let width = sake_user32_core::masks::Less { from: window.window.right, by: window.window.left }.value();
-    let (_, items, _) = bar_layout(ctx, relaying.hwnd, width)?;
-    ctx.dll_mut().bars.lay(relaying.hwnd, items.into_boxed_slice());
+    lay(ctx, relaying.hwnd)?;
     item_rect(ctx, relaying)
+}
+
+/// ウィンドウ `hwnd` の行を、今の幅で並べて覚える (クライアントは変えない)。
+///
+/// # 契約
+/// - 拒む: ウィンドウかメニューの行が無い、[`bar_layout`] の拒む行なら `End`
+/// - 後: ウィンドウの今の幅で並べた項目を覚える @test(sake::guests menulazy::the_default_host_matches_windows)
+pub(super) fn lay(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
+    let width = sake_user32_core::masks::Less { from: window.window.right, by: window.window.left }.value();
+    let (_, items, _) = bar_layout(ctx, hwnd, width)?;
+    ctx.dll_mut().bars.lay(hwnd, items.into_boxed_slice());
+    Ok(())
 }
 
 /// 並べた行の項目の長方形を画面の座標で書く。

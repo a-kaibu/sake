@@ -1,0 +1,152 @@
+shfileop2: start
+operate copy null to function=0x00000002 flags=0x00000614 result=0x00000071 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate move null to function=0x00000001 flags=0x00000614 result=0x00000071 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\one.txt:f
+operate rename null to function=0x00000004 flags=0x00000614 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\one.txt:f
+operate copy empty to function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 one.txt:f
+operate copy wild to function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\d:d sh\d\one.txt:-
+operate copy wild both function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\one.bak:- sh\two.bak:-
+operate copy wild to name function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\x:-
+operate rename wild function=0x00000004 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\one.txt:f sh\one.old:-
+operate rename wild source function=0x00000004 flags=0x00000614 result=0x00000072 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\two.txt:f sh\three:-
+operate rename wild target function=0x00000004 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\one.txt:f sh\four:-
+operate copy two three function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\t1:d sh\t2:d sh\t3:-
+operate copy three two function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\u1:d sh\u2:d sh\u1\one.txt:f sh\u2\two.txt:f
+operate copy two without multi function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\v1:d sh\v1\one.txt:f sh\v2:-
+operate copy one two function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\w1:f sh\w2:-
+operate copy below file function=0x00000002 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\file\sub:-
+operate copy below file into function=0x00000002 flags=0x00000614 result=0x00000003 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate move below file function=0x00000001 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh\two.txt:f
+operate clean shapes function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sh:-
+operate copy no recursion function=0x00000002 flags=0x00001614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\flat:d fl\flat\top:f fl\flat\below:d fl\flat\below\deep:f
+operate copy wild no recursion function=0x00000002 flags=0x00001614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\wild\top:f fl\wild\below:d fl\wild\below\deep:f
+operate copy no security function=0x00000002 flags=0x00000e14 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\sec:f
+operate copy no connected function=0x00000002 flags=0x00002614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\conn:f
+operate copy no reparse function=0x00000002 flags=0x00008614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\rep\below\deep:f
+operate copy confirm mouse function=0x00000002 flags=0x00000616 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\mouse:f
+operate copy want nuke function=0x00000002 flags=0x00004614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\nuke:f
+operate map plain result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001
+operate map over result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001
+operate map collision result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [fl\b > fl\b - Copy] fl\b - Copy:f
+operate map collisions result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [fl\m2 > fl\m2 - Copy] fl\m2:f fl\m2 - Copy:f
+operate map tree result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001
+operate map move result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [fl\b > fl\b - Copy (2)]
+operate map missing result=0x00000002 error=0x00000000 aborted=0x00000000 null=0x00000001
+operate delete no recursion function=0x00000003 flags=0x00001614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\flat:-
+operate delete wild no recursion function=0x00000003 flags=0x00001614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\wild\top:- fl\wild\below:-
+operate loud copy new function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\loud:f
+operate loud move new function=0x00000001 flags=0x00000400 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\loud2:f
+operate loud rename function=0x00000004 flags=0x00000004 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl\loud3:f
+operate clean flags function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 fl:-
+operate null to renaming function=0x00000002 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 nt\ntfile - Copy:f | ntfile:- ntfile - Copy:-
+operate null to from here function=0x00000002 flags=0x00000614 result=0x00000071 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate null to dir function=0x00000002 flags=0x00000614 result=0x0000007d error=0x00000000 aborted=0x00000000 mappings=0x00000000 ntdir:-
+operate null to missing function=0x00000002 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate empty to dir function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ntdir:d ntdir\in:f
+operate empty to again function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ntfile:f
+operate empty to missing function=0x00000002 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate empty to rename function=0x00000004 flags=0x00000614 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 nt\ntfile:f
+operate empty to rename here function=0x00000004 flags=0x00000614 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 rootfile:f
+operate null to rename here function=0x00000004 flags=0x00000614 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 rootfile:f
+operate empty to move function=0x00000001 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 nt\ntfile:- ntfile:f ntfile - Copy:f
+operate empty from empty to function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate delete here function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate clean dir function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate clean nothing function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild to missing function=0x00000002 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000 wd\a:d
+operate wild to move function=0x00000001 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 wd\b:d wd\one:f
+operate wild in middle function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 wd\q:-
+operate wild to two function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 wd\c:d
+operate wild to pairs function=0x00000002 flags=0x00000615 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 wd\p1:d
+operate wild to rename missing function=0x00000004 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild to rename many function=0x00000004 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild source rename none function=0x00000004 flags=0x00000614 result=0x00000072 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild to same function=0x00000002 flags=0x00000614 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate clean wild function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate two three function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:f un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:d un\y\one:- un\y\two:f un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate three two function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:f un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:d un\y\one:- un\y\two:f un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate two without multi function=0x00000002 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:f un\x\two:f un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate three two move function=0x00000001 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:f un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:d un\y\one:- un\y\two:f un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:- un\two:- un\three:-
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate one two move function=0x00000001 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:f un\x\one:- un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:- un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild two function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:- un\x\two:f un\x\three:f un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild and name function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:- un\x\two:f un\x\three:f un\x\one\one:- un\x\two\two:- un\y:d un\y\one:f un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate three two existing function=0x00000002 flags=0x00000615 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:- un\x\one:- un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below trailing function=0x00000002 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below dir function=0x00000002 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below deep function=0x00000002 flags=0x00000614 result=0x00000003 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below missing source function=0x00000002 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below rename function=0x00000004 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate below dir move function=0x00000001 flags=0x00000614 result=0x0000007c error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate clean below function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate map same dir result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [mp\d > mp\d - Copy] mp\d - Copy\in:f
+operate map dir onto dir result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [mp\into\d > mp\into\d - Copy] mp\into\d - Copy:d mp\into\d\in - Copy:-
+operate map two result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [mp > mp - Copy] [mp > mp - Copy (3)]
+operate map then missing result=0x00000002 error=0x00000000 aborted=0x00000000 null=0x00000001
+operate map rename result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [mp\d > mp\d (2)] mp\d (2):f mp\d - Copy (2):-
+operate clean map function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate dir into own parent function=0x00000002 flags=0x00000614 result=0x0000007d error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate dir move into own parent function=0x00000001 flags=0x00000614 result=0x0000007d error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\dir\in:f
+operate dir move null function=0x00000001 flags=0x00000614 result=0x0000007d error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\dir\in:f
+operate dir move onto itself function=0x00000001 flags=0x00000614 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\dir\in:f sp\dir\dir:-
+operate dir null renaming function=0x00000002 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\dir - Copy\in:f
+operate file move null renaming function=0x00000001 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\file:f sp\file - Copy:-
+operate file move renaming onto itself function=0x00000001 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\file - Copy:-
+operate null several function=0x00000002 flags=0x00000614 result=0x00000071 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate trailing missing parent function=0x00000002 flags=0x00000614 result=0x0000010b error=0x00000000 aborted=0x00000000 mappings=0x00000000 sp\no:d sp\no\t:-
+operate clean same function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate leftover three two result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001 lo\lo4:f lo\x:d lo\x\lo1:f lo\y:d lo\y\lo2:f lo1:- lo3:f lo4:-
+operate clean leftover function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate leftover two three result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001 lo\lo3:f lo\lo4:f lo\x:d lo\x\lo1:f lo\y:d lo\y\lo2:f lo1:- lo3:f lo4:-
+operate clean leftover function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate one wild and name function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:- un\x\two:f un\x\three:- un\x\one\one:- un\x\two\two:- un\y:d un\y\one:f un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate name and one wild function=0x00000002 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:f un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:d un\y\one:- un\y\two:f un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate name then wild target function=0x00000002 flags=0x00000615 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:d un\x\one:- un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wild target then name function=0x00000002 flags=0x00000615 result=0x0000007b error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:- un\x\one:- un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate pairs one missing function=0x00000002 flags=0x00000615 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000 un\x:- un\x\one:- un\x\two:- un\x\three:- un\x\one\one:- un\x\two\two:- un\y:- un\y\one:- un\y\two:- un\y\three:- un\y\one\one:- un\y\two\two:- un\z:- un\z\one:- un\z\two:- un\z\three:- un\z\one\one:- un\z\two\two:- un\one:f un\two:f un\three:f
+operate clean uneven function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate rename collision result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [rn\b.txt > rn\b (2).txt] rn\a.txt:- rn\b (2).txt:f
+operate rename collision again result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [rn\b.txt > rn\b (3).txt] rn\b (3).txt:f
+operate rename to itself result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000001 rn\d.txt:f rn\d (2).txt:-
+operate rename one to two function=0x00000004 flags=0x00000615 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 rn\x:f rn\b.txt:-
+operate rename two to one function=0x00000004 flags=0x00000614 result=0x00000072 error=0x00000000 aborted=0x00000000 mappings=0x00000000 rn\x:f
+operate rename missing below file function=0x00000004 flags=0x00000614 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate map same target result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [rn\k > rn\k - Copy] [rn\k > rn\k - Copy (3)]
+operate map three same result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000003 [rn\g > rn\g - Copy] [rn\g > rn\g - Copy (3)] [rn\g > rn\g - Copy (4)]
+operate map two onto dir result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [rn\dd > rn\dd - Copy] [rn\dd > rn\dd - Copy (3)]
+operate map then into itself result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [rn\k > rn\k - Copy (2)]
+operate clean renamed function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number three k result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [nb\k > nb\k - Copy] [nb\k > nb\k - Copy (3)] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\k - Copy (3):f nb\s1:d nb\s1\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number present result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [nb\k > nb\k - Copy] [nb\k > nb\k - Copy (3)] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\k - Copy (3):f nb\s1:d nb\s1\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number both result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [nb\k > nb\k - Copy (2)] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\k - Copy (2):f nb\s1:d nb\s1\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number other result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [nb\k > nb\k - Copy] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\p:f nb\s1:d nb\s1\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number two targets result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000002 [nb\k > nb\k - Copy] [nb\c > nb\c - Copy] nb\a:f nb\b:f nb\c:f nb\c - Copy:f nb\d:d nb\k:f nb\k - Copy:f nb\s1:d nb\s1\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number into self result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [nb\k > nb\k - Copy] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\s1:d nb\s1\f:f nb\s1\sub:d nb\s1\sub\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate number self first result=0x00000000 error=0x00000000 aborted=0x00000000 null=0x00000000 count=0x00000001 [nb\k > nb\k - Copy] nb\a:f nb\b:f nb\c:f nb\d:d nb\k:f nb\k - Copy:f nb\s1:d nb\s1\f:f nb\s1\sub:d nb\s1\sub\f:f nb\s2:d nb\s2\f:f nb\s3:d nb\s3\f:f
+operate clean numbers function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate inside renaming function=0x00000002 flags=0x0000061c result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 is\s:d is\s\f:f is\s\sub:d is\s\sub\f:f
+operate clean inside function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate inside many function=0x00000002 flags=0x00000615 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 is\s:d is\s\f:f
+operate clean inside function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate inside move renaming function=0x00000001 flags=0x0000061c result=0x00000085 error=0x00000000 aborted=0x00000000 mappings=0x00000000 is\s:d is\s\f:f
+operate clean inside function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate inside move many function=0x00000001 flags=0x00000615 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 is\s:d is\s\f:f
+operate clean inside function=0x00000003 flags=0x00000614 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+
+shfileop2: end

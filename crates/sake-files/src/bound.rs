@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
-use crate::table::{Bound, Claim, READABLE_NOW, Status, Target, WRITTEN_OUT};
+use crate::table::{Bound, Claim, Credentials, READABLE_NOW, Status, Target, WRITTEN_OUT};
 
 /// `bind` に渡す名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +45,23 @@ pub struct Datagram {
 const NODE_MODE: u16 = 0o777;
 
 impl<S: crate::store::Store> Files<S> {
+    pub(crate) const fn credentials(&self) -> Credentials {
+        Credentials { process: self.tree.process().0, identity: self.own.identity }
+    }
+
+    /// ソケットの相手の資格 (`SO_PEERCRED`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 相手が決まっていなければ `None` @test(processes_behave_like_linux)
+    pub fn peer_credentials(&self, fd: i32) -> Answer<Option<Credentials>> {
+        match self.table.description(fd)?.target {
+            // (IPv4 と問い合わせのソケットは、相手の資格を持たない)
+            Target::Inet(_) | Target::Route(_) => Ok(None),
+            Target::Socket(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Terminal { .. } => Ok(self.table.socket_state(self.socket_number(fd)?)?.peer),
+        }
+    }
+
     fn socket_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(id),
@@ -154,7 +171,8 @@ impl<S: crate::store::Store> Files<S> {
             SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
             SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
             SocketKind::Stream => {
-                if self.table.queue(id, peer)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
+                let caller = self.credentials();
+                if self.table.queue(id, peer, caller)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
             }
         }
     }
@@ -227,6 +245,8 @@ impl<S: crate::store::Store> Files<S> {
         if self.table.bound(id).is_none() || self.table.pairs().holds(id) {
             return Err(Refusal::Invalid.into());
         }
+        let owner = self.credentials();
+        self.table.socket_mut(id)?.peer = Some(owner);
         self.table.listen(id, backlog);
         Ok(())
     }

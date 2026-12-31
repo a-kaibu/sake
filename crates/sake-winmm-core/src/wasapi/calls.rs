@@ -1,11 +1,13 @@
 //! 音の終端の COM の関数: IUnknown と終端の列挙。区画の確保・後片付け・ゲストのヒープは呼ぶ側に頼む。
 
 pub mod enumeration;
+pub mod formats;
 pub mod properties;
+pub mod streaming;
 pub mod unknown;
 pub mod values;
 
-use kome::ObjectId;
+use kome::{Instant, ObjectId};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
@@ -25,6 +27,8 @@ sake_core::cases! {
         States = "測っていない終端の状態の組",
         EndpointName = "終端の番号の形でない、波括弧で始まる名前",
         Property = "測っていない音の終端の項目",
+        Exclusive = "排他モードの音の流れ",
+        Format = "測っていない形の WAVEFORMATEX",
         Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
     }
 }
@@ -46,6 +50,8 @@ pub struct Endpoints<'a> {
     pub audio: &'a mut Audio,
     /// 仮想の音の装置があるか。
     pub speakers: bool,
+    /// 今の時刻。
+    pub now: Instant,
 }
 
 /// 参照の無くなった物一つの後片付け。
@@ -69,14 +75,36 @@ pub enum Wanting {
     /// `thing` のもう一つのポインタの区画を作る。
     MakeSecond(Thing),
     /// CoTaskMemAlloc の新しいブロックに `bytes` を入れる。
-    Text {
+    Block {
         /// 中身。
         bytes: Vec<u8>,
-        /// IPropertyStore::GetValue の文字列か (IMMDevice::GetId との区別)。
-        value: bool,
+        /// 何のブロックか (ヒープから取れない時の訳を言う関数の名前を決める)。
+        of: Block,
     },
     /// 参照の無くなった物を片付ける。
     Dispose(Vec<Gone>),
+    /// クライアント `client` の流れから装置が取ったフレームをホストへ渡す。
+    Play {
+        /// クライアント。
+        client: u32,
+        /// 取った時刻。
+        at: Instant,
+        /// PCM のバイト。
+        bytes: Vec<u8>,
+    },
+}
+
+/// ゲストのヒープに作るブロックの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Block {
+    /// IMMDevice::GetId の文字列。
+    Id,
+    /// IPropertyStore::GetValue の文字列。
+    Value,
+    /// IAudioClient::GetMixFormat の形式。
+    Mix,
+    /// IAudioClient::IsFormatSupported の近い形式。
+    Closest,
 }
 
 impl Ask for Wanting {

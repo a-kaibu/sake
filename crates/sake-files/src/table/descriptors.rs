@@ -168,7 +168,7 @@ impl Table {
 
     /// 開いたもの `id` を持つものが一つ減る。無くなれば、開いたものを捨てて返す。
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Option<(u64, Target, Access)>, Failure>)]
-    pub(super) fn drop_holder(&mut self, id: u64) -> Answer<Option<(u64, Target, Access)>> {
+    pub(crate) fn drop_holder(&mut self, id: u64) -> Answer<Option<(u64, Target, Access)>> {
         let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.checked_sub(1).ok_or(Failure::Broken("記述子の数が足りない"))?;
         if description.holders != 0 {
@@ -248,7 +248,7 @@ impl Table {
                 let receiver = self.mail.peer(id);
                 self.mail.close(id, name.clone());
                 let peer = self.pairs.peer(id);
-                self.pairs.leave(id, name);
+                self.orphaned.extend(self.pairs.leave(id, name));
                 for other in [receiver, peer].into_iter().flatten() {
                     self.stir(other, u32::MAX);
                 }
@@ -257,7 +257,7 @@ impl Table {
                     self.sockets.remove(&waiting);
                     let name = self.bound.remove(&waiting).map(|bound| bound.path);
                     let client = self.pairs.peer(waiting);
-                    self.pairs.abandon(waiting, name);
+                    self.orphaned.extend(self.pairs.abandon(waiting, name));
                     if let Some(client) = client {
                         self.stir(client, u32::MAX);
                     }

@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::info::layout::{directory_bits, file_bits};
 use crate::marking::Marking;
-use crate::path::PathError;
+use crate::path::{Ending, PathError};
 use crate::path::reading::spelled;
 use crate::volume::Kind;
 
@@ -65,6 +65,11 @@ pub fn look(state: &mut dyn Marking, name: Va, chars: Chars) -> Result<Result<Se
         Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::NameOverMaxPath)) => return Ok(Err(WinError::PATH_NOT_FOUND)),
         Err(PathError::Unsupported(case)) => return Err(refused(case)),
     };
+    look_at(state, path, ending)
+}
+
+/// 終わり方が `ending` の道筋 `path` の、有るものの種類と属性。根は隠し・システム・ディレクトリ。無いものはそのエラー。
+pub(crate) fn look_at(state: &mut (impl Marking + ?Sized), path: HostPath, ending: Ending) -> Result<Result<Seen, WinError>, Halt> {
     if path.parts().is_empty() {
         return Ok(Ok(Seen { path, kind: Kind::Directory, attributes: ROOT_ATTRIBUTES }));
     }
