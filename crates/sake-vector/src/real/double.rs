@@ -153,6 +153,16 @@ impl Double {
         Double(libm::pow(f64::from_bits(self.0), f64::from_bits(exponent.0)).to_bits())
     }
 
+    /// 弧度で表した小さい角の (sin, cos)。
+    ///
+    /// # 契約
+    /// - 後: 倍精度の sin と cos @proptest(sake_vector::real::tests::an_angle_points_back)
+    #[must_use]
+    pub fn sin_cos(self) -> (Double, Double) {
+        let radians = f64::from_bits(self.0);
+        (Double(libm::sin(radians).to_bits()), Double(libm::cos(radians).to_bits()))
+    }
+
     /// 度で表した角 `degrees` の (sin, cos)。弧度へは倍精度の π を掛けて 180 で割る。
     ///
     /// Windows は小さい角を正しく丸め、大きい角を x87 の FSINCOS (66 ビットの π) で計算する。FSINCOS の範囲の外は [`Real::sin_cos_degrees`] と
@@ -175,6 +185,15 @@ impl Double {
             }
         }
     }
+}
+
+/// 向き (`across`, `down`) の、横軸からの角 (弧度)。
+///
+/// # 契約
+/// - 後: x87 の atan2(`down`, `across`) を単精度へ 0 の方向に丸めた数 (実機の GDI+ の弧の角)。範囲は -π から π @proptest(sake_vector::real::tests::an_angle_points_back)
+#[must_use]
+pub fn bearing(across: Double, down: Double) -> Real {
+    single(u64::from(F80::from_f64_bits(across.0).value.atan2(F80::from_f64_bits(down.0).value, Rounding::Nearest).value.to_f32_bits(Rounding::Zero).0))
 }
 
 /// x87 の数を倍精度に丸めた数。

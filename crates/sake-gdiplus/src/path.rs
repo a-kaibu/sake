@@ -21,7 +21,7 @@ fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 道の関数。
-pub static APIS: [Api; 28] = [
+pub static APIS: [Api; 32] = [
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
     api!(Gdiplus, "GdipAddPathPolygon", narrow pure(paths) calls::add_path_polygon),
@@ -39,6 +39,10 @@ pub static APIS: [Api; 28] = [
     api!(Gdiplus, "GdipAddPathBezierI", narrow pure(paths) calls::add_path_bezier_i),
     api!(Gdiplus, "GdipAddPathBeziers", narrow pure(paths) calls::add_path_beziers),
     api!(Gdiplus, "GdipAddPathBeziersI", narrow pure(paths) calls::add_path_beziers_i),
+    api!(Gdiplus, "GdipAddPathArc", narrow pure(paths) calls::add_path_arc),
+    api!(Gdiplus, "GdipAddPathArcI", narrow pure(paths) calls::add_path_arc_i),
+    api!(Gdiplus, "GdipAddPathPie", narrow pure(paths) calls::add_path_pie),
+    api!(Gdiplus, "GdipAddPathPieI", narrow pure(paths) calls::add_path_pie_i),
     api!(Gdiplus, "GdipClonePath", narrow pure(paths) calls::clone_path),
     api!(Gdiplus, "GdipCreatePath", narrow pure(paths) calls::create_path),
     api!(Gdiplus, "GdipCreatePath2", narrow pure(paths) calls::create_path2),

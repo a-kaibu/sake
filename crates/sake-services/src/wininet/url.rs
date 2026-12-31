@@ -1,4 +1,4 @@
-//! URL の関数 (InternetCrackUrl)。計算は `sake-wininet-core`。
+//! URL の関数 (InternetCrackUrl・InternetCanonicalizeUrl)。計算は `sake-wininet-core`。
 
 use sake::end::End;
 use sake::win::Reply;
@@ -9,13 +9,50 @@ use sake::win::ctx::Ctx;
 use sake::win::portable::UrlComponentsAt;
 use sake::win::step::concluded;
 use sake_winapi::guest::Guest;
+use sake_wininet_core::canon::api::{Call as CanonCall, canonicalize_url};
 use sake_wininet_core::crack::api::{Call, crack_url, scratch_size};
+use sake_wininet_core::http::Kind;
 
 use crate::wininet::Wininet;
 use sake_wininet_core::WininetCase;
 
 /// URL の関数。
-pub static APIS: [Api; 2] = [api!(Wininet, "InternetCrackUrlA", portable internet_crack_url_a), api!(Wininet, "InternetCrackUrlW", portable internet_crack_url_w)];
+pub static APIS: [Api; 4] = [
+    api!(Wininet, "InternetCrackUrlA", portable internet_crack_url_a),
+    api!(Wininet, "InternetCrackUrlW", portable internet_crack_url_w),
+    api!(Wininet, "InternetCanonicalizeUrlA", portable internet_canonicalize_url_a),
+    api!(Wininet, "InternetCanonicalizeUrlW", portable internet_canonicalize_url_w),
+];
+
+/// `InternetCanonicalizeUrlA(URL, 入れ物, 文字の数, フラグ)`。
+///
+/// # 契約
+/// - 後: [`canonicalize`] の通り @test(sake::guests canonurl::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Va, Va, Flags)) -> Result<Reply, End>)]
+fn internet_canonicalize_url_a(ctx: &mut Ctx<'_, '_, Wininet>, (url, buffer, length, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
+    canonicalize(ctx, "InternetCanonicalizeUrlA", CanonCall { url, buffer, length, flags, kind: Kind::Ansi })
+}
+
+/// `InternetCanonicalizeUrlW`。
+///
+/// # 契約
+/// - 後: [`canonicalize`] の通り @test(sake::guests canonurl::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Wininet>, (Va, Va, Va, Flags)) -> Result<Reply, End>)]
+fn internet_canonicalize_url_w(ctx: &mut Ctx<'_, '_, Wininet>, (url, buffer, length, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
+    canonicalize(ctx, "InternetCanonicalizeUrlW", CanonCall { url, buffer, length, flags, kind: Kind::Wide })
+}
+
+/// 二つの関数の本体。
+///
+/// # 契約
+/// - 後: `sake_wininet_core::canon::api::canonicalize_url` の通り @test(sake::guests canonurl::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Wininet>, &str, CanonCall) -> Result<Reply, End>)]
+fn canonicalize(ctx: &mut Ctx<'_, '_, Wininet>, api: &'static str, call: CanonCall) -> Result<Reply, End> {
+    let process = ctx.core().process;
+    let env = ctx.env();
+    let outcome = canonicalize_url(Guest::new(env, process), call);
+    concluded(ctx, api, outcome)
+}
 
 /// `InternetCrackUrlA(URL, 長さ, フラグ, URL_COMPONENTS)`。
 ///

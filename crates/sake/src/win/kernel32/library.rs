@@ -62,13 +62,13 @@ impl Windows {
             }
             // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけか、読み込まれている DLL の集まりが分かれば無い
             // (guest/loadexw.golden の start.user32.dll、guest/procmods.golden の start など)。
-            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
             };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
+            return match unloaded(self.own.kernel32.unloaded_is_absent(&stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
