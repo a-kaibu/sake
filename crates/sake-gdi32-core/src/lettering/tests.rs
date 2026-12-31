@@ -11,7 +11,7 @@ use super::{Lettered, Lettering, is_no_dc, is_stock, source, system_halt};
 use crate::dc::Hgdi;
 use crate::logfont::Font;
 use crate::memfonts::Registered;
-use crate::state::{Bitmap, DcState};
+use crate::state::{Bitmap, DcState, Trace};
 use crate::stockraster::Raster;
 use crate::testing::Placed;
 use crate::typeface::system::SystemError;
@@ -51,6 +51,8 @@ impl Lettering for Bare {
     fn bitmap(&self, _: Hgdi) -> Option<&Bitmap> {
         None
     }
+
+    fn text_used(&mut self, _: Hgdi, _: Trace) {}
 
     fn used(&mut self, _: Hgdi) {}
 }

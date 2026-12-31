@@ -26,6 +26,8 @@ pub(super) fn log_args(repo: &str, id: u64, allow: bool) -> Vec<String> {
 
 pub(super) enum LogError {
     UnsupportedFlag,
+    /// ログそのものが無い。runner との通信が切れたジョブは、いつまでも 404 になる。
+    Missing,
     Failed(String),
 }
 
@@ -39,21 +41,25 @@ pub(super) fn log_result(allow: bool, success: bool, status: impl std::fmt::Disp
         Ok(stdout)
     } else if allow && unsupported_flag(stderr) {
         Err(LogError::UnsupportedFlag)
+    } else if String::from_utf8_lossy(stderr).lines().any(|line| line.trim_end().ends_with("HTTP 404")) {
+        Err(LogError::Missing)
     } else {
         Err(LogError::Failed(format!("gh が失敗した ({status})")))
     }
 }
 
 /// 古い gh は旗そのものを知らない場合だけ、元の呼び出しを一度試す。
-pub(super) fn read_log_with(mut read: impl FnMut(bool) -> Result<Vec<u8>, LogError>) -> Result<String, String> {
+pub(super) fn read_log_with(mut read: impl FnMut(bool) -> Result<Vec<u8>, LogError>) -> Result<Option<String>, String> {
     let done = match read(true) {
         Err(LogError::UnsupportedFlag) => read(false),
         other => other,
     };
-    done.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).map_err(|error| match error {
-        LogError::UnsupportedFlag => "gh のログを取る旗が使えない".to_owned(),
-        LogError::Failed(error) => error,
-    })
+    match done {
+        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        Err(LogError::Missing) => Ok(None),
+        Err(LogError::UnsupportedFlag) => Err("gh のログを取る旗が使えない".to_owned()),
+        Err(LogError::Failed(error)) => Err(error),
+    }
 }
 
 type Api<'a> = dyn FnMut(&str, &str) -> Result<String, String> + 'a;
@@ -188,7 +194,7 @@ enum Recovery {
     Unknown,
 }
 
-fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u64) -> Result<String,String>) -> Result<Recovery, String> {
+fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u64) -> Result<Option<String>,String>) -> Result<Recovery, String> {
     let Some(jobs) = jobs(run, failure, api)? else { return Ok(Recovery::Unknown) };
     let scope = jobs.get("scope").map(|job| job.conclusion.as_str());
     // 最初の試行で scope だけが落ち、他の全ジョブが飛ばされた run は、一度も検査を始めていない。
@@ -212,7 +218,7 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
         }
         failed = failed.saturating_add(1);
         if failed > LOGS { return Ok(Recovery::Unknown) }
-        let log = log(job.id)?;
+        let Some(log) = log(job.id)? else { return Ok(Recovery::Unknown) };
         // 結果の途中までの記録から先へ進めない。通常の runner の終了行を確かめる。
         let ended = log.lines().any(|line| line.trim_end().ends_with("Cleaning up orphan processes"));
         if !ended || !again.read(&name, &log) {
@@ -225,7 +231,7 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
 
 /// 検査を始めなかった失敗だけを飛ばす (最大三件)。他の失敗は復元できなければ最後の成功へ戻る。
 /// 成功も確認できなければ起点を置かず全件を確認する。
-pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut(&str,&str) -> Result<String,String>, mut log: impl FnMut(u64) -> Result<String,String>) -> Result<(Option<String>,Again),String> {
+pub(super) fn checked(own: u64, ours: impl Fn(&str) -> bool, mut api: impl FnMut(&str,&str) -> Result<String,String>, mut log: impl FnMut(u64) -> Result<Option<String>,String>) -> Result<(Option<String>,Again),String> {
     let mut requests=0_usize;
     let mut bounded = |path: &str, query: &str| {
         requests = requests.saturating_add(1);
