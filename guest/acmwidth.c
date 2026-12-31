@@ -109,6 +109,9 @@ void entry(void) {
     tag("tag.w", 0, 0, 120, TRUE);
     tag("tag.short", 0, 0, 20, FALSE);
     tag("tag.past", 0x100, 0, 72, FALSE);
+    SetLastError(MARK);
+    answer("remove.again", acmDriverRemove(0, 0));
+    end();
     suggest();
     put("acmwidth: exit\r\n");
     ExitProcess(42);
