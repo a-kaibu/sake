@@ -26,6 +26,7 @@ pub mod batch;
 pub mod cascade;
 pub mod changes;
 pub mod classes;
+pub mod classlong;
 pub mod charstep;
 pub mod chartype;
 pub mod child;
