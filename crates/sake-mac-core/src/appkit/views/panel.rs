@@ -155,10 +155,7 @@ impl Screen {
                 front = Some((window.raised, window.content));
             }
         }
-        match front {
-            Some((_, content)) => Some(content),
-            None => None,
-        }
+        front.map(|(_, content)| content)
     }
 }
 
