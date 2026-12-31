@@ -7,7 +7,9 @@ use sake_cpu::Cpu;
 use sake_float::Floats;
 use sake_winapi::args::{Flags, SingleBits};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{DspSettingsAt, EmitterAt, ListenerAt};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::word::Word;
 
 use super::build::Build;
 use super::calculate::{Arguments, Setup};
@@ -20,6 +22,7 @@ sake_core::cases! {
     /// X3DAudio の、扱わない使い方。
     X3daudioCase {
         HugeAngle = "三角関数の範囲を越える大きさの角 (チャンネルの方位・内側の角・円錐の角)",
+        FarPointer = "構造体の番地の欄が 4 GiB より上",
         MaskedOff = "隠していない浮動小数点の例外",
     }
 }
@@ -58,17 +61,24 @@ fn initialized(mut state: X3d<'_>, build: Build, (mask, speed, handle): (Flags, 
 }
 
 /// X3DAudioCalculate の計算をして、起きた例外の旗をスレッドに残す。
-fn calculated(state: X3d<'_>, build: Build, (handle, listener, emitter, flags, settings): (Va, Va, Va, Flags, Va)) -> Result<Answer, Halt> {
+fn calculated(state: X3d<'_>, build: Build, (handle, listener, emitter, flags, settings): (Va, ListenerAt, EmitterAt, Flags, DspSettingsAt)) -> Result<Answer, Halt> {
+    let width = settings.width();
+    // x64 の DLL は x87 を持たず、SSE の単精度で計算する。
+    let build = match width {
+        Word::Narrow => build,
+        Word::Wide => Build::Sse2,
+    };
     let X3d { mut guest, cpu } = state;
     let cpu = cpu.ok_or(Halt::Broken(Broken::State("計算の関数を呼んだスレッドの状態が無い")))?;
     let floats = Floats::of(cpu).ok_or(Halt::Refused(X3daudioCase::MaskedOff.into()))?;
-    let asked = Arguments { handle: handle.get(), listener: listener.get(), emitter: emitter.get(), flags: flags.0, settings: settings.get() };
+    let asked = Arguments { handle: handle.get(), listener: listener.at().get(), emitter: emitter.at().get(), flags: flags.0, settings: settings.at().get(), width };
     let (done, seen) = calculate(&mut Lent(&mut guest), build, floats, asked);
     seen.settle(cpu);
     match done {
         Ok(()) => Ok(Answer::new(0)),
         Err(Stop::Memory(halt)) => Err(halt),
         Err(Stop::Angle(_)) => Err(Halt::Refused(X3daudioCase::HugeAngle.into())),
+        Err(Stop::Far) => Err(Halt::Refused(X3daudioCase::FarPointer.into())),
     }
 }
 
@@ -115,6 +125,6 @@ x3d!(
     /// - 後: 距離はいつも、他は頼まれた欄だけを書いた。計算で起きた例外の旗がスレッドに残る @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
     /// - 失敗: 変えうる state — 前の欄を書いた後で止まる
     Calculate,
-    (Va, Va, Va, Flags, Va),
+    (Va, ListenerAt, EmitterAt, Flags, DspSettingsAt),
     calculated
 );

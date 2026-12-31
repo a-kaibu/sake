@@ -10,6 +10,7 @@ use sake_winapi::step::{Halt, Operation, Step};
 
 use super::{Calculate, Initialize, X3d, X3daudioCase};
 use crate::x3daudio::calculate::Setup;
+use sake_winapi::portable::{DspSettingsAt, EmitterAt, ListenerAt};
 
 /// ハンドルの番地。
 const HANDLE: u32 = 0x1000;
@@ -43,7 +44,7 @@ proptest! {
         let mut memory = memory();
         let mut cpu = Cpu::new(0);
         cpu.fpu.set_control(0);
-        let args = (Va::new(HANDLE), Va::new(HANDLE), Va::new(HANDLE), Flags(flags), Va::new(HANDLE));
+        let args = (Va::new(HANDLE), ListenerAt::narrow(Va::new(HANDLE)), EmitterAt::narrow(Va::new(HANDLE)), Flags(flags), DspSettingsAt::narrow(Va::new(HANDLE)));
         let refused = Calculate::<false>::start(X3d { guest: Guest::sole(&mut memory), cpu: Some(&mut cpu) }, args);
         prop_assert_eq!(refused, Err(Halt::Refused(X3daudioCase::MaskedOff.into())));
     }

@@ -61,7 +61,7 @@ impl<M: Memory> Work<'_, M> {
         }
         for (flag, field, factor) in [(LPF_DIRECT, 0x10, factors.muffle), (LPF_REVERB, 0x14, factors.muffle), (REVERB, 0x18, factors.reverb)] {
             if flags & flag != 0 {
-                self.scale(settings.at.wrapping_add(field), factor)?;
+                self.scale(settings.answers.wrapping_add(field), factor)?;
             }
         }
         Ok(())
@@ -95,14 +95,14 @@ impl<M: Memory> Work<'_, M> {
         let zero = self.floats.zero();
         for (flag, field) in [(LPF_DIRECT, 0x10), (LPF_REVERB, 0x14)] {
             if flags & flag != 0 {
-                let at = settings.at.wrapping_add(field);
+                let at = settings.answers.wrapping_add(field);
                 let left = self.value(at)? - factors.muffle;
                 let left = if self.above(zero, left) { zero.after(sake_float::Raised::of(&[left])) } else { left };
                 self.write(at, left)?;
             }
         }
         if flags & REVERB != 0 {
-            self.scale(settings.at.wrapping_add(0x18), factors.reverb)?;
+            self.scale(settings.answers.wrapping_add(0x18), factors.reverb)?;
         }
         Ok(())
     }

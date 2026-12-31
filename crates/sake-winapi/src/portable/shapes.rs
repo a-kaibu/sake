@@ -67,6 +67,12 @@ width_shaped! {
     WaveHeaderAt,
     /// ACMSTREAMHEADER を指す引数。dwUser・pbSrc・pbDst などが番地の幅で、後ろの欄の場所は幅で決まる。
     StreamHeaderAt,
+    /// X3DAUDIO_LISTENER を指す引数。pCone が番地の幅。
+    ListenerAt,
+    /// X3DAUDIO_EMITTER を指す引数。pCone と曲線の番地が番地の幅なので、後ろの欄の場所は幅で決まる。
+    EmitterAt,
+    /// X3DAUDIO_DSP_SETTINGS を指す引数。行列と遅れの番地が番地の幅で、後ろの欄の場所は幅で決まる。
+    DspSettingsAt,
     /// acmFormatSuggest の写す先。形式の形は同じだが、x64 は 0 バイトの写す先を引数の検めで断る。
     SuggestedAt,
     /// ACMDRIVERDETAILS の書き戻し先。hicon が番地の幅なので、後ろの文字の欄の場所は幅で決まる。

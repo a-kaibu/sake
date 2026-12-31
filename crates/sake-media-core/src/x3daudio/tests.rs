@@ -3,6 +3,7 @@ use sake_ordered::BTreeMap;
 use proptest::prelude::*;
 use sake_cpu::sse::Mxcsr;
 use sake_float::Floats;
+use sake_winapi::word::Word;
 
 use super::build::Build;
 use super::{Arguments, Memory, Setup, Stop, calculate};
@@ -85,7 +86,7 @@ fn floats() -> Floats {
 }
 
 fn arguments(flags: u32) -> Arguments {
-    Arguments { handle: HANDLE, listener: LISTENER, emitter: EMITTER, flags, settings: SETTINGS }
+    Arguments { handle: HANDLE, listener: LISTENER, emitter: EMITTER, flags, settings: SETTINGS, width: Word::Narrow }
 }
 
 fn build(sse2: bool) -> Build {

@@ -9,8 +9,8 @@ use super::X3daudio;
 
 /// 実装している x3daudio1_7 の X3DAudio の関数。
 pub static APIS: [Api; 2] = [
-    api!(X3daudio1_7, "X3DAudioInitialize", cdecl step(x3d) Initialize<false>),
-    api!(X3daudio1_7, "X3DAudioCalculate", cdecl step(x3d) Calculate<false>),
+    api!(X3daudio1_7, "X3DAudioInitialize", cdecl portable step(x3d) Initialize<false>),
+    api!(X3daudio1_7, "X3DAudioCalculate", cdecl portable step(x3d) Calculate<false>),
 ];
 
 /// X3DAudio の関数の借りる状態。

@@ -2,6 +2,7 @@
 
 use sake_float::{ONE, Single};
 
+use super::shape::shape;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
 use super::layout::TURN;
 use super::math::line;
@@ -38,7 +39,8 @@ impl<M: Memory> Work<'_, M> {
                 Standard::Inverse => one,
             });
         }
-        let [points, count]: [u32; 2] = self.read(curve)?;
+        let points = self.pointer(curve)?;
+        let [count]: [u32; 1] = self.read(curve.wrapping_add(shape(self.width).curve_count()))?;
         let point = |index: u32| points.wrapping_add(index.wrapping_mul(8));
         for index in 1..count {
             let far = self.value(point(index))?;
@@ -67,7 +69,7 @@ impl<M: Memory> Work<'_, M> {
         ] {
             if flags & flag != 0 {
                 let value = self.along(curve, standard, at)?;
-                self.write(settings.at.wrapping_add(field), value)?;
+                self.write(settings.answers.wrapping_add(field), value)?;
             }
         }
         if flags & MATRIX == 0 {
