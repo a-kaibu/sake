@@ -50,10 +50,10 @@ fn packed(picture: &Picture, area: Rect<i32>, format: u8, planes: u32) -> Vec<u8
     for y in area.top..area.bottom {
         let mut line = vec![0_u8; width.div_ceil(32).saturating_mul(4)];
         for (index, x) in (area.left..area.right).enumerate() {
-            if picture.read(Point { x, y }) & planes & 1 != 0 {
-                if let Some(byte) = line.get_mut(index / 8) {
-                    *byte |= 1_u8 << (index % 8);
-                }
+            if picture.read(Point { x, y }) & planes & 1 != 0
+                && let Some(byte) = line.get_mut(index / 8)
+            {
+                *byte |= 1_u8 << (index % 8);
             }
         }
         data.extend_from_slice(&line);
