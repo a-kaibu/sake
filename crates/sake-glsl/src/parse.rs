@@ -4,9 +4,9 @@ use crate::Refused;
 use crate::fixed;
 use crate::functions::recurses;
 use crate::kind::Kind;
-use crate::records::Record;
+use crate::records::{Record, Shape};
 use crate::tokens::{Token, Version, tokens};
-use crate::tree::{Shader, Stage, Storage, Variable};
+use crate::tree::{Shader, Stage, Statement, Storage, Variable};
 
 /// 読んでいる途中。
 pub(crate) struct Parser {
@@ -34,7 +34,9 @@ pub(crate) struct Parser {
     /// 構造体の型。
     pub(crate) records: Vec<Record>,
     /// 大域の構造体の変数の名前と型。
-    pub(crate) instances: Vec<(Vec<u8>, usize)>,
+    pub(crate) instances: Vec<(Vec<u8>, Shape)>,
+    /// `main` の初めにする、一様変数の配列の写し。
+    pub(crate) prologue: Vec<Statement>,
 }
 
 /// 引数か変数。
@@ -120,7 +122,9 @@ impl Parser {
         self.calls.clear();
         self.result = None;
         self.gives = None;
-        self.shader.body = self.block()?.0;
+        let mut body = core::mem::take(&mut self.prologue);
+        body.extend(self.block()?.0);
+        self.shader.body = body;
         self.shader.calls = core::mem::take(&mut self.calls);
         Ok(())
     }
@@ -196,7 +200,7 @@ pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
         return Err(Refused::Invalid);
     }
     let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, gives: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new() };
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, gives: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new(), prologue: Vec::new() };
     parser.unit()?;
     crate::flow::assigned(&parser.shader)?;
     Ok(parser.shader)

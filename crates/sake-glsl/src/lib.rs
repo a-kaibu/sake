@@ -28,6 +28,7 @@ mod prelude;
 mod records;
 mod relational;
 mod source;
+mod spelling;
 mod statement;
 mod textures;
 mod tokens;
