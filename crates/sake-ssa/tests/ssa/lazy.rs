@@ -54,7 +54,7 @@ fn lazy_flags_match_the_reference_alu() {
             let (a, b) = (pick(&mut rng), pick(&mut rng));
             // シフトの回数は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。1 から 31 に写す。
             let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
-            let b = if shift { b % 31 + 1 } else { b };
+            let b = if shift { (b % 31).wrapping_add(1) } else { b };
             // シフトの引数は幅に収まる契約 (幅の外のビットはキャリーに影響するので、足し算と違ってごまかせない)。
             let a = if shift { a & op.width.mask() } else { a };
             let prior = Flags::from_bits(rng.word() & (Flags::STATUS | Flags::DF | Flags::IF)).bits();
