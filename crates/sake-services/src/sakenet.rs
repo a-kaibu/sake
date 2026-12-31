@@ -15,6 +15,7 @@ use sake::win::leaf::Bell;
 use sake_ordered::BTreeMap;
 use sake_net_core::winsock::Machine;
 use sake_save::Save;
+use sake_wininet_core::cookie::Jar;
 
 sake::win::leaf::leaf!(Sakenet, Sakenet);
 
@@ -25,6 +26,8 @@ static TABLES: &[&[Api]] = &[];
 #[derive(Debug, Default, Save)]
 pub struct Sakenet {
     pub(crate) machine: Machine<NetOwner>,
+    /// wininet の Cookie の保管庫。
+    pub(crate) jar: Jar,
     /// ソケットの呼び出しで止まっているスレッドの鈴。表が変わるたびに全て鳴らし、起きたスレッドが確かめ直す。
     pub(crate) blocked: BTreeMap<(ProcessId, ThreadId), ObjectId>,
 }
@@ -47,9 +50,15 @@ impl Sakenet {
         self.bells()
     }
 
+    /// 通信の表と Cookie の保管庫を同時に。
+    pub(crate) const fn wire_and_jar(&mut self) -> (&mut Machine<NetOwner>, &mut Jar) {
+        (&mut self.machine, &mut self.jar)
+    }
+
     /// プロセス `process` のソケットを全て閉じ、鳴らす鈴を返す。
     pub fn ended(&mut self, process: ProcessId) -> Vec<Bell> {
         self.machine.close_where(|owner| owner.process() == process);
+        self.jar.ended(process);
         self.blocked.retain(|&(owner, _), _| owner != process);
         self.bells()
     }
