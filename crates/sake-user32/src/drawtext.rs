@@ -179,7 +179,7 @@ fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLength, Va, Flag
 /// # 契約
 /// - 後: DT_CALCRECT と DT_EXPANDTABS に DT_NOCLIP・DT_NOPREFIX・DT_WORDBREAK を足したものの他の旗が無ければ真 @test(sake::guests wrapa::the_default_host_matches_windows)
 #[flux_rs::spec(fn(u32) -> bool)]
-fn measuring(flags: u32) -> bool {
+const fn measuring(flags: u32) -> bool {
     flags & !(NO_PREFIX | WORD_BREAK | NO_CLIP) == MEASURE
 }
 
