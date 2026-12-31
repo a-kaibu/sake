@@ -210,6 +210,16 @@ fn only_on_sake(scene: &str) -> Tried<Seen> {
     place(linux::PROCESS)?.sake(Reference, Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 }, &[scene], &[])
 }
 
+/// IPv6 の無い Linux (`ipv6.disable=1`) と同じに、AF_INET6 を無いと断る。IPv6 の無い機械では本物とも比べる。
+#[test]
+fn a_machine_without_ipv6_refuses_the_family() {
+    const WANTED: &str = "socket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -97\nsocket -22\nsocket -22\npair -97\nunwritable -14\n";
+    assert_eq!(only_on_sake("inet6").unwrap().out, WANTED);
+    if !std::path::Path::new("/proc/sys/net/ipv6").exists() {
+        assert_eq!(place(linux::PROCESS).unwrap().compare(&["inet6"], &[]).unwrap().out, WANTED);
+    }
+}
+
 /// pivot_root は、名乗る版 6.8 の順で、名前をたどる前に権限で断る (v6.8 の `fs/namespace.c` の `may_mount`)。
 #[test]
 fn pivot_root_refuses_before_looking_at_names() {

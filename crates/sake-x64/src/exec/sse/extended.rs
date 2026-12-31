@@ -71,14 +71,14 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// ROUNDPS・ROUNDPD・ROUNDSS・ROUNDSD。
     pub(super) fn round(&mut self, lanes: Lanes, control: u8, dst: XmmReg, src: Xmm) -> Result<Done, Exit> {
         let second = self.xmm(src, lanes.bytes(), lanes.bytes() == 16)?;
-        let value = self.next.mxcsr.round(lanes, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
+        let value = self.vector.of(self.old).mxcsr.round(lanes, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
         Ok(self.set_xmm(dst, value))
     }
 
     /// DPPS・DPPD。
     pub(super) fn dot_product(&mut self, size: Size, control: u8, dst: XmmReg, src: Xmm) -> Result<Done, Exit> {
         let second = self.xmm(src, 16, true)?;
-        let value = self.next.mxcsr.dot_product(size, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
+        let value = self.vector.of(self.old).mxcsr.dot_product(size, Operands { a: self.old.xmm(dst), b: second }, control).map_err(simd_error)?;
         Ok(self.set_xmm(dst, value))
     }
 }

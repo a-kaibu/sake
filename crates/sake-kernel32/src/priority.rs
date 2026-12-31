@@ -10,14 +10,15 @@ mod proofs;
 
 use sake_kernel32_core::thread::access::{self, Asking, thread_object};
 use sake::win::kernel32::{needs, Kernel32};
-use sake_kernel32_core::thread::priority::Priority;
+use sake::win::kernel32::roster::roster;
+use sake_kernel32_core::thread::calls::placing::{get_thread_priority, set_thread_priority};
+pub use sake_kernel32_core::thread::access::{QUERY_ANY, SET_ANY};
 use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::PriorityNumber;
 use sake::win::cases::Kernel32Case;
-use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
-use sake::win::{Reply, state};
+use sake::win::Reply;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::needs::id_of;
@@ -26,22 +27,13 @@ use sake::win::kernel32::needs::id_of;
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "ResumeThread", portable resume_thread),
     api!(Kernel32, "GetCurrentThread", portable get_current_thread),
-    api!(Kernel32, "SetThreadPriority", set_thread_priority),
-    api!(Kernel32, "GetThreadPriority", get_thread_priority),
+    api!(Kernel32, "SetThreadPriority", narrow pure(roster) set_thread_priority),
+    api!(Kernel32, "GetThreadPriority", narrow pure(roster) get_thread_priority),
     api!(Kernel32, "SwitchToThread", switch_to_thread),
 ];
 
-/// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
-pub const QUERY_ANY: u32 = 0x840;
-
-/// スレッドの設定を変える権利のどちらか (THREAD_SET_INFORMATION・THREAD_SET_LIMITED_INFORMATION)。
-pub const SET_ANY: u32 = 0x420;
-
 /// スレッドを止めて動かす権利 (THREAD_SUSPEND_RESUME)。
 pub const SUSPEND_RESUME: u32 = 0x2;
-
-/// GetThreadPriority の失敗 (THREAD_PRIORITY_ERROR_RETURN)。
-const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
 
 /// ハンドルが `right` のどれかの権利で指すスレッドの ID (疑似ハンドルは呼んだスレッドで、全ての権利を持つ)。
 ///
@@ -55,33 +47,6 @@ pub fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle,
 /// 呼んだスレッドの疑似ハンドル 0xFFFFFFFE。
 const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_THREAD))
-}
-
-/// # 契約
-/// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
-/// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら覚えて TRUE (進め方は変えない。終わったスレッドも、最後のエラーは変えない)。他の優先度は ERROR_INVALID_PARAMETER、使えないハンドルは [`thread_id`] のエラーで FALSE @test(sake::guests waitmany::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, PriorityNumber)) -> Result<Reply, End>)]
-fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (Handle, PriorityNumber)) -> Result<Reply, End> {
-    let id = match thread_id(ctx, "SetThreadPriority", handle, SET_ANY)? {
-        Ok(id) => id,
-        Err(error) => return ctx.fail(error, FALSE),
-    };
-    let Some(priority) = Priority::of(priority.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    needs::records_mut(ctx).set_priority(id, priority).ok_or(state("優先度を置くスレッドの記録が無い"))?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
-/// - 後: 疑似ハンドルかスレッドのハンドルの優先度 (置いていなければ 0。終わったスレッドも、最後のエラーは変えない)。使えないハンドルは [`thread_id`] のエラーで THREAD_PRIORITY_ERROR_RETURN @test(sake::guests waitmany::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    let id = match thread_id(ctx, "GetThreadPriority", handle, QUERY_ANY)? {
-        Ok(id) => id,
-        Err(error) => return ctx.fail(error, PRIORITY_ERROR),
-    };
-    let priority = needs::records(ctx).priority(id).ok_or(state("優先度を読むスレッドの記録が無い"))?;
-    Ok(Reply::Return(priority.word()))
 }
 
 /// 他に `ready` 本の実行待ちのスレッドがあるときの SwitchToThread の答え。

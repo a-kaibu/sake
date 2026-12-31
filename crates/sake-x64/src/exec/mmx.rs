@@ -59,7 +59,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             if let Mmx::MaskedStore { .. } = op
                 && let Err(exit) = Window::new(self.bus, self.old, self.next.rip, Some(mem)).probe(0, 8, Access::Write)
             {
-                let _ = self.next.fpu.enter_mmx();
+                let _ = self.vector.of(self.old).fpu.enter_mmx();
                 return Err(exit);
             }
         }
@@ -80,13 +80,13 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             None => 0,
         };
         let done = self.narrowed(&mut cpu, sake_cpu::inst::Op::Mmx(op), mem);
-        self.next.fpu = cpu.fpu;
-        self.next.mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
+        self.vector.of(self.old).fpu = cpu.fpu;
+        self.vector.of(self.old).mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
         done?;
         match (other, written(op)) {
             (Some(Other::Gpr(reg)), Some(Width::W64)) => self.next.set_reg(reg, lane(cpu.sse.reg(number), Lane::Q, 0)),
             (Some(Other::Gpr(reg)), Some(width)) => self.next.set_part(width, RegRef::Low(reg), u64::from(cpu.regs.reg(sake_cpu::Reg::from_bits(number)))),
-            (Some(Other::Xmm(reg)), _) => self.next.set_xmm(reg, cpu.sse.reg(number)),
+            (Some(Other::Xmm(reg)), _) => self.vector.of(self.old).set_xmm(reg, cpu.sse.reg(number)),
             (Some(Other::Gpr(_)), None) | (None, _) => {}
         }
         Ok(Done::NOTHING)

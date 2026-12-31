@@ -71,7 +71,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
         let texels = texels(view.format).filter(|_| view.dimension == Dimension::Plane && slices == 1 && resource.samples == 1).ok_or_else(refused)?;
         let mut levels = Vec::new();
         for mip in (Slots { start: first, count }).range() {
-            levels.push(surface(resource, Subresource { level: mip, slice }).ok_or_else(refused)?);
+            levels.push(resource.at(Subresource { level: mip, slice }).and_then(surface).ok_or_else(refused)?);
         }
         let memory = store::contents(ctx, view.resource)?;
         textures.push((slot, Texture { memory, texels, levels }));

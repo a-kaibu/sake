@@ -79,7 +79,7 @@ fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, MsgAt)) -
     if keyboard.windows().get(&target).is_none_or(|window| window.thread != thread) {
         return Err(refused(User32Case::MessageToOtherThreadWindow));
     }
-    let input = Input { dialog: hwnd, message, msg: msg.at().get() };
+    let input = Input { dialog: hwnd, message, msg: Some(msg.at().get()) };
     match route(message.message) {
         Route::Unmeasured => return Err(refused(User32Case::DialogInputMessage)),
         Route::Key => return then(pressed(keyboard, input)?),
